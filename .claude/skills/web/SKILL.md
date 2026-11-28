@@ -99,7 +99,7 @@ notebook shape. Fix them in the shared code, keeping the notebook working until 
 | 3 | **Tables hold formatted text.** Cells are `'2.1 GB'`, `'3d ago'`; sorting only worked through the notebook's CSS. | Fixed for sorting: tables carry `sort_values` (bytes, dollars, seconds, dates) and `sort_kinds`. Still open: raw values per column come only from `ReportData`, which 5 of 12 services have (lambda, s3, dynamodb, stepfunctions, apigateway). The others need a `<service>/analysis/datasets.py`. |
 | 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Open. Phase 5 per service: make the reads a page needs public analyzer methods (with tests), and serve them as resource endpoints returning dataclasses as JSON, not as View reports. |
 | 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Open. Keep Views for command pages; resource endpoints call analyzers directly. |
-| 6 | **Notebook words in reports.** `next(1)`, `ui.data()`, `help()`, the "🐼 As data" fold, "⚙ Ran with", `_window_text`'s rewrites. | Open. The page draws its own actions from #2; drop these blocks from the page's JSON once components replace them. |
+| 6 | **Notebook words in reports.** `next(1)`, `ui.data()`, `help()`, the "🐼 As data" fold, "⚙ Ran with", `_window_text`'s rewrites. | Mostly fixed: the page draws reports from blocks, its calls as actions (a click runs or copies), and leaves out `NOTEBOOK_ONLY` (the data fold, Ran with) and `_Next`'s hint. Still open: `help()` and `ui.` in a few services' own HTML blocks, which go as those blocks get components. |
 | 7 | **The chats are ipywidgets.** The agent's and `bedrock_chat`'s windows, with no token streaming. | Open: Phase 6. |
 | 8 | **CSS-only interactivity** (`report.rules`, `--a<j>` sort variables, `:has()` filters, radio-button zoom). | Goes away by itself as components replace HTML blocks; nothing new may rely on it. |
 
@@ -114,8 +114,9 @@ These come on top of CLAUDE.md's product goal and hard constraints, which still 
   operation. If a write ever comes to the web (Lambda's `invoke()` is the only candidate), it needs the user's say-so
   first (see "Open decisions"), a confirm dialog showing exactly what will run, and a POST of its own.
 - **AWS data is untrusted.** A name, tag, log line or knowledge-base passage can hold HTML or script. Insert it with
-  `textContent` or the framework's escaping, never `innerHTML`. The one exception is the server-rendered report HTML
-  from Phase 1, which the Views escape. It goes away block by block in Phase 5. A block's `data` (blocker 1) is AWS
+  `textContent` or the framework's escaping, never `innerHTML`. The one exception is the server-rendered HTML of the
+  blocks with no component yet (and charts), which the Views escape, inserted only by `web/src/blocks/Html.tsx`. It
+  goes away block by block in Phase 5. A block's `data` (blocker 1) is AWS
   data too: draw it with components, never as HTML.
 - **The page talks only to its own server.** The CSP stays `script-src 'self'` and `connect-src 'self'`: no CDN, no
   `eval`, no inline scripts. Every library is vendored into the package (pinned, with its license in
@@ -339,8 +340,8 @@ adds what a page can: virtualised logs, brushing a chart to set the time range, 
 chosen.
 
 The components, built as the pages need them:
-1. `_Title`, `_Cards`, `_Note`, `_Findings`, `_Verdict`, `_Next`: findings and next steps become actions (open, copy
-   as cell).
+1. `_Title`, `_Cards`, `_Note`, `_Findings`, `_Verdict`, `_Next` (done): findings and next steps become actions (open, copy
+   as cell). Also `_Text`, `_Tabs` and a first `_Table` (sort by `sort_values`, tones, keys, prose cells, "Show all").
 2. `_Table` as a data grid: virtualised rows, sort, filter and group by any column, sticky header, copy as CSV or
    Markdown, a cell that names a resource links to its page.
 3. Charts (`_Bars`, `_Split`, `_Meter`, `_Dots`, `_Treemap`, Lambda's run charts, the error chart) in **Vega-Lite**,
@@ -350,6 +351,26 @@ The components, built as the pages need them:
 5. The rest (`_Passage`, `_Answer`, `_Chunks`, `_Pages`, `_Flow`, `_Media`, ...).
 
 Done when: every service has its pages, and `POST /api/run` can drop `html` (the command pages draw blocks too).
+
+How the first components are built (the pull request before Lambda's pages):
+- `web/src/blocks/`: `Report.tsx` draws a `ReportBlocks` (a component per kind, `NOTEBOOK_ONLY` left out, everything
+  else through `Html.tsx`'s `HtmlBlock`, in a box with the report's `box_class` so the service's stylesheet,
+  `useServiceStyle`, reaches it); `Shared.tsx` the shared blocks; `Table.tsx` with its pure side in `table.ts`
+  (`nextSort`, `sortedRows`, `splitPath`, tested with Vitest); `actions.tsx` (`ActionsContext`: the commands offered
+  and what running one does; `Prose`, `CallChip`, `CopyButton`). `ui/Result.tsx` draws `report.reports` with them.
+- The server sends what the page would otherwise re-parse: `_prose_parts` in `_kit/blockjson.py` (text, money and
+  calls with their `action`), a note's `lead` / `body`, a finding's `headline` / `points` (`render._finding_parts`, the
+  same split the notebook's panel makes), `sub_parts`, `headline_parts`, `detail_parts`, `why_parts`, `title_parts`, a
+  table's `prose` cells, and a chart's `html` until the page draws charts.
+- Long reports in parts (the user's direction: a long report shouldn't need a long scroll; the page is wide, so use
+  the width): `sections.ts`'s pure `reportLayout` keeps the answer (title, verdict, cards, early notes) on top and
+  makes a part of each block that names itself (a table's or text's title, `label`, the findings), and `Parts.tsx`
+  shows one part at a time with the list of them on the right (the page's own sidebar is on the left; the user's
+  call) (warnings counted, ↑ ↓, *Next part*, the next steps under the
+  part, *Show as one page* kept in localStorage). A report under `FEWEST_SECTIONS` parts is drawn as it is. The
+  command form folds into its call under a report. Resource pages (Lambda's next) should lay out the same way.
+- Found on the way: a job's stream could say `done` before the report the job added as it ended (`_job_events` read
+  whether it had ended after its events), so a command page now and then showed no report. Fixed, with a test.
 
 ### Phase 6: the agent and the chats in the browser
 
@@ -436,13 +457,14 @@ not started, needs the user.
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
 | blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
-| 5: resource pages | not started | | service by service, Lambda first, from blocks as JSON; grid, Vega-Lite, ELK.js |
+| 5: resource pages | in progress | #312 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; next: Lambda's endpoints and function page; then grid, Vega-Lite, ELK.js |
 | 6: agent and chats | not started | | token streaming, live tool steps, ✦ Ask everywhere |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |
 
 Known issues to fix on the way:
-- In dark mode, the reports' "🐼 This report as data" fold falls back to a light background
-  (`var(--card, #faf7f2)` in `_kit/dataview.py`). Notebooks have the same bug.
-- The page's notebook-only hints (`next(1)`, the data fold's `ui.data()`) are hidden or say notebook things. Phase 5's
-  components replace them with web actions.
+- In dark mode, the notebook's "🐼 This report as data" fold falls back to a light background
+  (`var(--card, #faf7f2)` in `_kit/dataview.py`). The page no longer shows the fold.
+- `tests/test_web_page.py` has two flaky tests, both older than the block components: the tabs-and-Enter test (seen
+  on main too, about 1 run in 12) and the attention test, which fails when an earlier test left S3's check on the
+  shared server.

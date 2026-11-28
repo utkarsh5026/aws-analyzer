@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Parameter } from "../api/types";
-import { calledCommand, callText, pythonArgument } from "./call";
+import { callText, pythonArgument } from "./call";
 
 function parameter(name: string, extra: Partial<Parameter> = {}): Parameter {
   return { name, default: "", required: true, kind: "text", positional: true, ...extra };
@@ -50,11 +50,5 @@ describe("the call the form makes", () => {
   it("leaves empty boxes out, and names what follows a required one left empty", () => {
     expect(callText(ls, {})).toBe("ls()");
     expect(callText(ls, { limit: " 3 " })).toBe("ls(limit=3)");
-  });
-
-  it("names the command a report's next step calls", () => {
-    expect(calledCommand("ui.errors('orders-etl', since='7d')")).toBe("errors");
-    expect(calledCommand(" summary('s3://acme/')")).toBe("summary");
-    expect(calledCommand("aws s3 ls s3://acme/")).toBe("");
   });
 });

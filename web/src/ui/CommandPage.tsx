@@ -104,6 +104,9 @@ export function CommandPage({ service, command, route }: PageProps) {
   const [flags, setFlags] = useState<Flags>(() => startingFlags(command, route.args));
   const [typedCall, setTypedCall] = useState<string | null>(null);
   const { shown, runForm, runCall, stop } = useRuns(service, command);
+  const [editing, setEditing] = useState(false);
+  const hasReport = shown.report !== null;
+  const showsFields = !hasReport || editing;
 
   const values = formValues(command, texts, flags);
   const call = typedCall ?? callText(command, values);
@@ -130,12 +133,14 @@ export function CommandPage({ service, command, route }: PageProps) {
         <h1>
           <code>{`${command.name}${command.signature}`}</code>
         </h1>
-        <p class="aa-lede">{command.about}</p>
+        <p class={hasReport ? "aa-lede aa-clamped" : "aa-lede"} title={hasReport ? command.about : undefined}>
+          {command.about}
+        </p>
         <Description command={command} />
       </div>
       <form class="aa-form" autocomplete="off" onSubmit={submit}>
         {command.parameters.length ? (
-          <div class="aa-fields">
+          <div class="aa-fields" hidden={!showsFields}>
             {command.parameters.map((parameter) => (
               <Field
                 key={parameter.name}
@@ -152,6 +157,16 @@ export function CommandPage({ service, command, route }: PageProps) {
           <button class="aa-run" type="submit">
             ▶ Run
           </button>
+          {hasReport && command.parameters.length ? (
+            <button
+              class="aa-ghost aa-options"
+              type="button"
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              {editing ? "Hide options" : "⚙ Options"}
+            </button>
+          ) : null}
           <div class="aa-callbox">
             <input
               type="text"

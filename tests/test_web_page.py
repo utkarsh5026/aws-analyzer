@@ -363,6 +363,56 @@ def test_a_next_step_runs_with_a_click_and_moves_to_its_command(page, served):
     expect(_status(page)).not_to_contain_text("shown from earlier")
 
 
+def test_a_long_report_opens_in_parts_one_at_a_time(page, served):
+    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _wait_for_report(page)
+    parts = page.locator(".aa-b-partlist [role=tab]")
+    expect(parts.first).to_have_text("When it failed")
+    expect(parts.first).to_have_attribute("aria-selected", "true")
+    expect(page.locator(".aa-b-verdict")).to_be_visible()
+    expect(page.locator(".aa-report")).not_to_contain_text("Errors by cause (from its log lines")
+    page.locator(".aa-b-partlist [role=tab]", has_text="Errors by cause").click()
+    expect(page.locator(".aa-report")).to_contain_text("KeyError")
+    expect(page.locator(".aa-report")).not_to_contain_text("When it failed, a column per hour")
+    page.keyboard.press("ArrowDown")
+    expect(page.locator(".aa-b-partlist [aria-selected=true]")).to_have_text("The newest error lines")
+    expect(page.locator(".aa-b-next")).to_be_visible()
+    expect(page.locator(".aa-report")).not_to_contain_text("Ran with")
+
+
+def test_a_report_in_parts_can_be_read_as_one_page_and_the_page_remembers(page, served):
+    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _wait_for_report(page)
+    page.locator("button", has_text="Show as one page").click()
+    expect(page.locator(".aa-b-partlist")).to_have_count(0)
+    expect(page.locator(".aa-report")).to_contain_text("When it failed, a column per hour")
+    expect(page.locator(".aa-report")).to_contain_text("KeyError")
+    page.reload()
+    _wait_for_report(page)
+    expect(page.locator(".aa-b-partlist")).to_have_count(0)
+    page.locator("button", has_text="Show in parts").click()
+    expect(page.locator(".aa-b-partlist")).to_be_visible()
+
+
+def test_a_call_in_a_finding_runs_with_a_click(page, served):
+    _open(page, served, "#/lambda_functions/function_info?name=orders-etl&run=1")
+    _wait_for_report(page)
+    call = page.locator(".aa-b-finding .aa-call-run", has_text="errors('orders-etl')").first
+    expect(call).to_have_attribute("title", "Run errors('orders-etl') here")
+    call.click()
+    expect(page.locator(".aa-head h1 code")).to_contain_text("errors(")
+    _wait_for_report(page)
+    assert _hash(page) == "#/lambda_functions/errors?name=orders-etl&run=1"
+
+
+def test_the_form_folds_away_under_a_report(page, served):
+    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _wait_for_report(page)
+    expect(page.locator("#f-since")).to_be_hidden()
+    page.locator(".aa-options").click()
+    expect(page.locator("#f-since")).to_be_visible()
+
+
 def test_an_edited_call_runs_as_written_and_fills_the_form(page, served):
     _open(page, served, "#/s3/ls")
     page.fill(".aa-callbox input", "ls('s3://demo-lake/')")
