@@ -28,9 +28,9 @@ from aws_analyzer.lambda_functions.blocks.wiring import _Wiring
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.server import feeds as feeds_module
 from aws_analyzer.server import live as live_module
-from aws_analyzer.server.app import TOKEN_HEADER, create_app
+from aws_analyzer.server.app import TOKEN_HEADER, _job_events, create_app
 from aws_analyzer.server.feeds import FEEDS, Feed, FeedProblem, feed_params
-from aws_analyzer.server.jobs import JobStopped
+from aws_analyzer.server.jobs import Job, JobStopped
 from aws_analyzer.server.live import LiveHub
 from aws_analyzer.server.runner import VIEWS_PER_SERVICE, CantRun, ReportRunner, Settings, style_of
 from aws_analyzer.server.streams import last_seen, sse_message
@@ -107,6 +107,15 @@ class Gate:
         self.view._show([_Title("Summary held back"), _Note("done")])
 
 
+class _StayingPage:
+    """
+    A request whose page never leaves, for following a job's stream without a server.
+    """
+
+    async def is_disconnected(self) -> bool:
+        return False
+
+
 @pytest.fixture
 def gate(runner):
     view = runner._services["s3"].lanes[0].view
@@ -131,7 +140,7 @@ def test_each_shared_block_comes_as_its_parts():
     assert cards["items"][1] == {"label": "Errors", "value": "3", "tone": "warn"}
     assert [item["level"] for item in findings["items"]] == ["warn", "info"]
     assert table["rows"][0] == ["etl", {"text": "failing", "tone": "bad"}] and table["max_rows"] == 50
-    assert steps["items"] == [{"call": "errors('etl')", "why": "its errors",
+    assert steps["items"] == [{"call": "errors('etl')", "why": "its errors", "why_parts": [{"text": "its errors"}],
                                "action": {"call": "errors('etl')", "command": "errors", "args": ["etl"], "kwargs": {}}}]
     assert bars["values"] == [3.0] and tabs["tabs"][0]["blocks"][0]["kind"] == "note"
     assert report["box_class"] == f"{lambda_style._ROOT} theme-console"
@@ -157,6 +166,27 @@ def test_the_calls_a_report_names_come_as_actions():
                            "kwargs": {"since": "7d"}}
     assert cli["cli"] is True and cli["call"].startswith("aws logs put-retention-policy")
     assert steps["items"][0]["action"]["command"] == "logs" and steps["items"][0]["action"]["kwargs"] == {"n": 20}
+
+
+def test_the_sentences_a_report_wrote_come_as_parts():
+    message = "Logs are kept forever: they cost $12.40/month. See errors('etl', since='7d'). Then set a retention."
+    report = _report_json([_Findings([("warn", message)]), _Note("Versioning is on: see bucket_info('b')."),
+                           _Table(["what"], [["Run errors('etl') first."]], title="Warnings", prose_cols=(0,))],
+                          50, lambda_style._LOOK)
+    findings, note, table = report["blocks"]
+    finding = findings["items"][0]
+    assert finding["headline"] == [{"text": "Logs are kept forever"}]
+    cost, see, then = finding["points"]
+    assert cost == [{"text": "They cost "}, {"money": "$12.40/month"}, {"text": "."}]
+    assert see[1]["call"] == "errors('etl', since='7d')" and see[1]["action"]["kwargs"] == {"since": "7d"}
+    assert then == [{"text": "Then set a retention."}]
+    assert note["lead"] == [{"text": "Versioning is on:"}] and note["body"][1]["action"]["command"] == "bucket_info"
+    assert table["prose"]["0"][0][1]["call"] == "errors('etl')"
+
+
+def test_a_chart_comes_with_its_html_until_the_page_draws_charts():
+    bars = _report_json([_Bars(["mon"], [3.0], ["3"])], 50, lambda_style._LOOK)["blocks"][0]
+    assert bars["kind"] == "bars" and bars["values"] == [3.0] and bars["html"].startswith("<div")
 
 
 def test_a_tables_cells_come_with_what_they_sort_by():
@@ -220,6 +250,28 @@ def test_stop_ends_a_job_at_its_next_tick_and_says_so(client, gate):
     report = next(data for kind, data in events if kind == "report")
     assert "Stopped before it finished" in report["html"]
     assert "_progress" not in vars(gate.view) and "_show" not in vars(gate.view)
+
+
+def test_a_report_added_as_the_job_ends_is_sent_before_its_end():
+    job = Job("s3", "summary", "summary()", {})
+    events_after = job.events_after
+
+    def ends_while_read(number: int) -> list:
+        read = events_after(number)
+        if job.is_running:
+            job.add("report", {"html": "<p>the report</p>"})
+            job.finish("done")
+        return read
+
+    job.events_after = ends_while_read
+
+    async def stream() -> list[str]:
+        return [message async for message in _job_events(job, 0, _StayingPage())]
+
+    messages = asyncio.run(stream())
+    kinds = [line.removeprefix("event: ") for message in messages for line in message.splitlines()
+             if line.startswith("event: ")]
+    assert kinds == ["report", "done"]
 
 
 def test_a_stream_opened_late_or_again_gets_what_it_missed(client, gate):

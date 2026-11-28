@@ -40,10 +40,3 @@ export function callText(command: Command, values: Record<string, string>): stri
   }
   return `${command.name}(${parts.join(", ")})`;
 }
-
-const STEP_CALL = /^(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\(/;
-
-/** The command a report's next step calls ('ui.errors(\'etl\')' -> 'errors'), or '' when it isn't a call. */
-export function calledCommand(step: string): string {
-  return STEP_CALL.exec(step.trim())?.[1] ?? "";
-}

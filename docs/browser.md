@@ -225,8 +225,10 @@ Each line is a function's calls, failed calls and most runs at once in the last 
 A report's Next steps each get a ▶ Run button: it runs the step here and fills in the form it opens.
 { .gist }
 
-![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button and what it shows, then the Ran with line with other ways to run it](images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button and what it shows, then the Ran with line with other ways to run it](images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+A call inside a finding or a note works the same way: click it to run it here. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
+
+![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows](images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows](images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The errors report's next steps. ▶ Run beside the first opens the run behind the newest error.
 { .muted }

@@ -240,18 +240,21 @@ def _add_job_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..
 async def _job_events(job: Job, after: int, request: Request) -> AsyncIterator[str]:
     """
     A job's events after the `after`th, as they come, ending with 'done' (said again to a page that comes back after
-    it ended); a heartbeat while nothing happens; nothing more once the page has gone.
+    it ended); a heartbeat while nothing happens; nothing more once the page has gone. Whether the job had ended is
+    read before its events are, so a report it added just before it ended is always sent before the 'done' this
+    stream says for it.
     """
     sent = after
     with job.listening() as woken:
         while True:
             woken.clear()
+            had_ended = not job.is_running
             for event in job.events_after(sent):
                 sent = event.number
                 yield sse_message(event.kind, event.data, event.number)
                 if event.kind == "done":
                     return
-            if not job.is_running:
+            if had_ended:
                 yield sse_message("done", {"state": job.state, "seconds": job.seconds})
                 return
             if await request.is_disconnected():

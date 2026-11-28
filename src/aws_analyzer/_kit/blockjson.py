@@ -7,8 +7,10 @@ them with its own components. A block that has no JSON drawing (a service's own:
 block, and with its fields as plain JSON in "data" (_block_fields), so the page can draw it with a component of its own
 instead, block by block, without a change here; the stylesheet comes once per service (_look_css), and the rules a report's blocks add (a table's filters) in
 the report's "rules". Text the tool wrote (notes, findings, a title's sub) stays as written, and the calls in it
-come beside it as actions ({call, command, args, kwargs}, or {call, cli} for an AWS CLI command), so the page needn't
-read Python. A table's cells also come with what each sorts by ("sort_values") and each column's kind
+come beside it as actions ({call, command, args, kwargs}, or {call, cli} for an AWS CLI command), and as parts
+(_prose_parts: text, calls and amounts of money, a note's lead and a finding's headline and points split off as the
+notebook splits them), so the page needn't read Python. A chart also sends its HTML, which the page draws until it has
+charts of its own. A table's cells also come with what each sorts by ("sort_values") and each column's kind
 ("sort_kinds"), the same keys the notebook's CSS sorting uses, so the page sorts '2.1 GB' as bytes.
 """
 
@@ -39,7 +41,18 @@ from .blocks import (
 )
 from .charts import _Bars, _Dots, _Meter, _Split, _Treemap
 from .datasets import json_value
-from .render import _CALL_RE, _block_html, _Look, _ordered, _sort_key, _sort_kind, _tone
+from .render import (
+    _CALL_RE,
+    _MONEY_RE,
+    _block_html,
+    _finding_parts,
+    _Look,
+    _ordered,
+    _sort_key,
+    _sort_kind,
+    _split_lead,
+    _tone,
+)
 from .themes import _theme_class, _theme_css
 from .view import _parse_call
 
@@ -72,6 +85,52 @@ def _actions_in(text: str) -> list[dict[str, Any]]:
     return [_action(match.group(0)) for match in _CALL_RE.finditer(text or "")]
 
 
+def _money_parts(text: str) -> list[dict[str, str]]:
+    """
+    Text with its amounts of money split off: [{"text": "costing "}, {"money": "$12.40/month"}].
+    """
+    pieces = _MONEY_RE.split(text)
+    return [{"money": piece} if i % 2 else {"text": piece} for i, piece in enumerate(pieces) if piece]
+
+
+def _prose_parts(text: Any) -> list[dict[str, Any]]:
+    """
+    A sentence this tool wrote as the pieces the page draws, the way _prose marks them: {"text"}, {"money"} for an
+    amount to stress, and {"call", "action"} for a call it names (a Python call or an AWS CLI command, with its
+    _action), so the page shows each call as code to run or copy and never reads Python.
+    """
+    parts: list[dict[str, Any]] = []
+    for i, piece in enumerate(_CALL_RE.split("" if text is None else str(text))):
+        if not piece:
+            continue
+        if i % 2:
+            parts.append({"call": piece, "action": _action(piece)})
+        else:
+            parts.extend(_money_parts(piece))
+    return parts
+
+
+def _lead_parts(text: str) -> dict[str, list[dict[str, Any]]]:
+    """
+    A note's sentence as its lead, in bold on the page ('Versioning is on:'), and the rest, each as _prose_parts;
+    the lead is empty when the sentence has none.
+    """
+    head, mark, rest = _split_lead(text or "")
+    if not head:
+        return {"lead": [], "body": _prose_parts(text)}
+    return {"lead": _prose_parts(head + mark), "body": _prose_parts(rest)}
+
+
+def _finding_json(level: str, message: str) -> dict[str, Any]:
+    """
+    One finding: its level and message, the calls it names, and its headline and the points of its detail as
+    _prose_parts, split as the notebook's findings panel splits them.
+    """
+    headline, points = _finding_parts(message)
+    return {"level": level, "message": message, "actions": _actions_in(message),
+            "headline": _prose_parts(headline), "points": [_prose_parts(point) for point in points]}
+
+
 def _block_fields(value: Any, depth: int = 0) -> Any:
     """
     A block's field as plain JSON: a dataclass as its fields (its private ones left out), bytes as base64, an enum
@@ -99,7 +158,8 @@ def _block_fields(value: Any, depth: int = 0) -> Any:
 
 @_draws(_Title, "json")
 def _title_json(block: _Title, report: _Report) -> dict[str, Any]:
-    return {"kind": "title", "text": block.text, "sub": block.sub, "badge": report.badge}
+    return {"kind": "title", "text": block.text, "sub": block.sub, "sub_parts": _prose_parts(block.sub),
+            "badge": report.badge}
 
 
 @_draws(_Cards, "json")
@@ -113,7 +173,8 @@ def _cards_json(block: _Cards, report: _Report) -> dict[str, Any]:
 
 @_draws(_Note, "json")
 def _note_json(block: _Note, report: _Report) -> dict[str, Any]:
-    return {"kind": "note", "text": block.text, "level": block.level, "actions": _actions_in(block.text)}
+    return {"kind": "note", "text": block.text, "level": block.level, "actions": _actions_in(block.text),
+            **_lead_parts(block.text)}
 
 
 @_draws(_Text, "json")
@@ -127,19 +188,20 @@ def _findings_json(block: _Findings, report: _Report) -> dict[str, Any]:
     """
     The findings, warnings first (as the panel shows them), and what to say when there are none.
     """
-    items = [{"level": level, "message": message, "actions": _actions_in(message)}
-             for level, message in _ordered(block.items)]
+    items = [_finding_json(level, message) for level, message in _ordered(block.items)]
     return {"kind": "findings", "items": items, "empty": block.empty}
 
 
 @_draws(_Verdict, "json")
 def _verdict_json(block: _Verdict, report: _Report) -> dict[str, Any]:
-    return {"kind": "verdict", "headline": block.headline, "detail": block.detail, "tone": block.tone}
+    return {"kind": "verdict", "headline": block.headline, "detail": block.detail, "tone": block.tone,
+            "headline_parts": _prose_parts(block.headline), "detail_parts": _prose_parts(block.detail)}
 
 
 @_draws(_Next, "json")
 def _next_json(block: _Next, report: _Report) -> dict[str, Any]:
-    steps = [{"call": call, "why": why, "action": _action(call)} for call, why in block.items]
+    steps = [{"call": call, "why": why, "why_parts": _prose_parts(why), "action": _action(call)}
+             for call, why in block.items]
     return {"kind": "next", "title": block.title, "items": steps, "numbered": block.numbered, "hint": block.hint}
 
 
@@ -182,6 +244,16 @@ def _sort_kinds(rows: list[list[Any]], width: int) -> list[str]:
     return kinds
 
 
+def _prose_columns(block: _Table) -> dict[str, list[list[dict[str, Any]]]]:
+    """
+    The cells of a table's prose columns (sentences this tool wrote) as _prose_parts, by column number.
+    """
+    columns = {}
+    for column in block.prose_cols:
+        columns[str(column)] = [_prose_parts(row[column] if column < len(row) else "") for row in block.rows]
+    return columns
+
+
 @_draws(_Table, "json")
 def _table_json(block: _Table, report: _Report) -> dict[str, Any]:
     """
@@ -190,7 +262,8 @@ def _table_json(block: _Table, report: _Report) -> dict[str, Any]:
     """
     rows = [[_cell_json(cell) for cell in row] for row in block.rows]
     cap = report.max_rows if block.max_rows is None else block.max_rows
-    return {"kind": "table", "title": block.title, "headers": list(block.headers), "rows": rows,
+    return {"kind": "table", "title": block.title, "title_parts": _prose_parts(block.title),
+            "headers": list(block.headers), "rows": rows, "prose": _prose_columns(block),
             "bars": block.bars, "bar_label": block.bar_label, "tree": block.tree, "max_rows": cap,
             "code_cols": list(block.code_cols), "prose_cols": list(block.prose_cols), "collapsed": block.collapsed,
             "path_cols": list(block.path_cols), "sortable": block.sortable,
@@ -205,9 +278,10 @@ def _tabs_json(block: _Tabs, report: _Report) -> dict[str, Any]:
 
 def _chart_json(block: Any, report: _Report) -> dict[str, Any]:
     """
-    A chart as its fields (parts, values, texts, limit...), which the page draws with its own charts.
+    A chart as its fields (parts, values, texts, limit...), for the page's own charts, and its HTML, which the
+    page draws until it has them.
     """
-    return {"kind": _CHARTS[type(block)], **json_value(asdict(block))}
+    return {"kind": _CHARTS[type(block)], **json_value(asdict(block)), "html": _block_html(block, report)}
 
 
 for _chart in _CHARTS:
