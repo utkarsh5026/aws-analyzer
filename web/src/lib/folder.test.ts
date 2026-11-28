@@ -30,7 +30,6 @@ function file(key: string, size = 1, modified = "2026-11-01T00:00:00+00:00", typ
     archived: false,
     type,
     types: types ?? (type ? [type] : []),
-    icon: "📄",
   };
 }
 

@@ -7,8 +7,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BrowsedEntry } from "../../api/types";
 import { changedAgo } from "../../lib/ago";
+import { kindOf } from "../../lib/fileKinds";
 import { folderBelow, type SortColumn } from "../../lib/folder";
 import { humanSize } from "../../lib/progress";
+import { FileIcon } from "./FileIcon";
 
 const ROW_HEIGHT = 36;
 const DRAWN_BEYOND = 12;
@@ -92,9 +94,7 @@ function Row({ entry, index, where, href, isPicked, isActive }: RowProps) {
       aria-current={isPicked ? "true" : undefined}
     >
       <span class="aa-s3-name">
-        <span class="aa-s3-icon" aria-hidden="true">
-          {entry.icon}
-        </span>
+        <FileIcon kind={kindOf(entry)} />
         {where ? (
           <span class="aa-s3-where">
             <bdi>{where}</bdi>

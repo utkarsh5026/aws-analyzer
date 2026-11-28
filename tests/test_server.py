@@ -397,13 +397,13 @@ def test_the_browser_lists_a_folder_a_page_at_a_time_keeping_nothing(client, aws
     headers = {TOKEN_HEADER: TOKEN}
     buckets = client.get("/api/s3/folder", headers=headers).json()
     assert [entry["name"] for entry in buckets["entries"]] == [BUCKET]
-    assert buckets["crumbs"][0]["label"] == "All buckets" and buckets["entries"][0]["icon"] == "🪣"
+    assert buckets["crumbs"][0]["label"] == "All buckets" and buckets["entries"][0]["kind"] == "bucket"
     raw = client.get("/api/s3/folder", params={"uri": f"{BUCKET}/raw"}, headers=headers).json()
     assert raw["uri"] == f"s3://{BUCKET}/raw/"
     assert [crumb["label"] for crumb in raw["crumbs"]] == ["All buckets", BUCKET, "raw"]
     assert [(e["kind"], e["name"]) for e in raw["entries"]] == [("folder", "more"), ("file", "events.csv")]
     csv = raw["entries"][1]
-    assert csv["type"] == "csv" and csv["icon"] == "📊" and csv["size"] == 20 and not raw["more"]
+    assert csv["type"] == "csv" and csv["size"] == 20 and not raw["more"]
     assert csv["modified"].startswith("20")
     assert raw["console"].startswith("https://console.aws.amazon.com/s3/buckets/acme-lake?prefix=raw%2F")
 
@@ -556,6 +556,13 @@ def test_the_committed_build_is_made_from_the_web_sources_as_they_are():
 
 
 @NEEDS_WEB
+def test_every_library_the_page_bundles_has_its_licence_beside_it():
+    notices = (STATIC / "THIRD_PARTY.md").read_text(encoding="utf-8")
+    bundled = json.loads((WEB / "package.json").read_text(encoding="utf-8"))["dependencies"]
+    for name, version in bundled.items():
+        assert f"| {name} | {version} |" in notices, f"{name} {version} isn't in server/static/THIRD_PARTY.md"
+
+
 def test_the_build_settings_the_hash_reads_are_the_ones_web_lists():
     listed = re.search(r"BUILD_SETTINGS = \[([^\]]*)\]", (WEB / "sources.ts").read_text()).group(1)
     assert re.findall(r'"([^"]+)"', listed) == list(BUILD_SETTINGS)

@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { BrowsedEntry, OpenedPath, Service } from "../../api/types";
+import { kindOfType } from "../../lib/fileKinds";
 import {
   browseRoute,
   countTypes,
@@ -25,11 +26,13 @@ import {
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { Crumbs, MaybeLink } from "../bits";
+import { FileIcon } from "./FileIcon";
 import { FileList, type ListProps, type Sorting } from "./FileList";
 import { FilePanel } from "./FilePanel";
 import { LIST_LIMIT, type Listing, useFolder } from "./useFolder";
 
 const TYPE_CHIPS = 8;
+const CHIP_ICON_SIZE = 14;
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: "all", label: "All" },
   { kind: "folders", label: "Folders" },
@@ -60,7 +63,6 @@ function fileFromUri(uri: string): BrowsedEntry {
     archived: false,
     type: "",
     types: [],
-    icon: "📄",
   };
 }
 
@@ -212,6 +214,7 @@ function Search({ text, kind, entries, onText, onKind }: SearchProps) {
             title={`${count(type.files, "file")}, ${humanSize(type.bytes)}`}
             onClick={() => onText(toggleType(text, type.type))}
           >
+            <FileIcon kind={kindOfType(type.type)} size={CHIP_ICON_SIZE} />
             {`.${type.type} ${type.files.toLocaleString("en-US")}`}
           </button>
         );

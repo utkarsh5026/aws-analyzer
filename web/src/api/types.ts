@@ -245,8 +245,6 @@ export interface BrowsedEntry {
   type: string;
   /** Every type a '.csv' search word finds it by. */
   types: string[];
-  /** The reports' icon for it: 🪣, 📁, 📊 for a table, ... */
-  icon: string;
 }
 
 /** One step of the path above the list. */

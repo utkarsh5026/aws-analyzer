@@ -16,8 +16,7 @@ from typing import Any, Callable
 from fastapi import Depends, FastAPI
 
 from ..s3.explorer.navigator import (
-    Entry, Folder, S3Navigator, breadcrumbs, console_url, entry_icon, explain_list_error, folder_uri,
-    parse_location,
+    Entry, Folder, S3Navigator, breadcrumbs, console_url, explain_list_error, folder_uri, parse_location,
 )
 from .runner import ReportRunner
 
@@ -43,8 +42,8 @@ class Crumb:
 class BrowsedEntry:
     """
     A bucket, folder or file as the page lists it. `modified` is ISO time (a bucket's creation date); `type` is what
-    the file is counted under ('csv'), `types` every type a '.csv' search word finds it by, `icon` the reports' icon
-    for it (🪣, 📁, 📊 for a table, ...).
+    the file is counted under ('csv'), `types` every type a '.csv' search word finds it by (the page picks its icon
+    from `type`).
     """
 
     kind: str
@@ -57,7 +56,6 @@ class BrowsedEntry:
     archived: bool
     type: str
     types: list[str]
-    icon: str
 
 
 @dataclass
@@ -114,7 +112,7 @@ def browsed_entry(entry: Entry) -> BrowsedEntry:
     An S3Navigator entry as the page gets it.
     """
     return BrowsedEntry(entry.kind, entry.name, entry.key, entry.uri, entry.size, _iso(entry.modified),
-                        entry.storage_class, entry.archived, entry.file_type, entry.types, entry_icon(entry))
+                        entry.storage_class, entry.archived, entry.file_type, entry.types)
 
 
 def normal_uri(text: str | None) -> str:

@@ -1554,12 +1554,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   the terminal prints its link on SageMaker. It goes once the transport is chosen.
 - `s3_browse.py`: S3's browser (`GET /api/s3/folder`, `/api/s3/open`, `/api/s3/lookup`): `S3Browser` keeps one
   `S3Navigator` on `ReportRunner.core("s3")` and calls its stateless reads (`page`, `resolve`, `starting_with`), each a
-  request or two, keeping nothing; `FolderPage` / `BrowsedEntry` are what the page gets (an entry's `types`, what a
-  `.csv` search word finds it by, and `icon`), a listing error its `error` and `explanation`, not a failed request.
+  request or two, keeping nothing; `FolderPage` / `BrowsedEntry` are what the page gets (an entry's `type`, from
+  which the page picks its icon, and `types`, what a `.csv` search word finds it by), a listing error its `error` and
+  `explanation`, not a failed request.
   The page is `web/src/ui/s3/` (`#/s3/browse?uri=...&file=...&deep=1`, a service's own page through `ui/pages.ts`):
   `useFolder` lists the rest of a folder in the background up to `LIST_LIMIT`, `lib/folder.ts` filters (the notebook
-  explorer's language), sorts and counts in the page, `FileList` draws only the rows on screen, and `FilePanel` runs
-  `preview` / `head` through `/api/run` for the file picked.
+  explorer's language), sorts and counts in the page, `FileList` draws only the rows on screen (each with
+  `FileIcon`: a Lucide line drawing for `lib/fileKinds.ts`'s kind of file, coloured by `aa-ft-<kind>`), and
+  `FilePanel` runs `preview` / `head` through `/api/run` for the file picked.
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in
   use from boto3's session, a warning when `--host` isn't loopback).
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and

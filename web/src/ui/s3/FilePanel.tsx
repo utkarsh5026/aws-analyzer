@@ -10,11 +10,13 @@ import { api } from "../../api/client";
 import type { BrowsedEntry, Report, Service } from "../../api/types";
 import { startJob } from "../../jobs";
 import { changedAgo } from "../../lib/ago";
+import { kindOf } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { runs } from "../../state";
 import { MaybeLink } from "../bits";
 import { ReportBox } from "../Result";
+import { FileIcon } from "./FileIcon";
 
 export type Look = "preview" | "head";
 
@@ -22,6 +24,8 @@ const LOOKS: { look: Look; label: string }[] = [
   { look: "preview", label: "Preview" },
   { look: "head", label: "Details" },
 ];
+
+const PANEL_ICON_SIZE = 24;
 
 const kept = new Map<string, Report>();
 
@@ -119,9 +123,7 @@ export function FilePanel({ entry, service, previous, next, close }: PanelProps)
   return (
     <aside class="aa-s3-panel" aria-label={`The file ${entry.name}`}>
       <div class="aa-s3-panel-head">
-        <span class="aa-s3-icon" aria-hidden="true">
-          {entry.icon}
-        </span>
+        <FileIcon kind={kindOf(entry)} size={PANEL_ICON_SIZE} />
         <div class="aa-s3-panel-name">
           <p>{entry.name}</p>
           <p class="aa-quiet">{facts.join(" · ")}</p>

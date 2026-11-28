@@ -276,6 +276,8 @@ S3's page opens a browser: click from a bucket into its folders, search what's t
 A folder of demo-lake, with customers.csv open beside it.
 { .muted }
 
+Each line's icon says what kind of file it is (a table, a model, an archive, a picture, ...), in that kind's colour, so a folder of mixed files reads at a glance.
+
 Paste an `s3://` path, a bucket's name, a console link or an object URL in the box at the top to go there: a file's path opens its folder with the file beside it. The trail under the box goes back up. Back and forward work as in any page, and every place has its own address, so a folder or a file can be bookmarked or opened in a tab.
 
 The list is read 1,000 names at a time, and the rest of the folder keeps coming in the background, up to 10,000 (*List more* goes on). What's listed stays in the page, so searching, sorting and the type chips ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does. Past what's listed, *Ask S3 for names starting with ...* looks a name up.
