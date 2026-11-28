@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@preact/signals": "2.11.4",
+    "hyparquet": "1.33.2",
     "lucide-preact": "1.83.0",
     "preact": "11.2.0"
   },

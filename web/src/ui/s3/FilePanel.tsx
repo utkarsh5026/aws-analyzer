@@ -1,12 +1,14 @@
 /**
- * The file picked in the list, beside it: its preview (the first rows of a table, a picture, a document's text: the
- * notebook's preview() report) or its details (head(): its headers, tags and how it's stored), read when it's
- * picked and kept, so ‹ › stepping back through the files shows them at once. An archived file isn't read: it says
- * it needs a restore first.
+ * The file picked in the list, beside it: its preview drawn in the page (Previews.tsx: a table's first rows, JSON as a
+ * tree, a picture, a video...), the notebook's preview() report ("As in a notebook", the preview itself for a file
+ * the page can't read), or its details (head(): its headers, tags and how it's stored), each read when it's first
+ * shown and kept, so ‹ › stepping back through the files shows them at once; ⬇ Download saves it. An archived file
+ * isn't read: it says it needs a restore first.
  */
 
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api/client";
+import { objectAddress } from "../../api/s3files";
 import type { BrowsedEntry, Report, Service } from "../../api/types";
 import { startJob } from "../../jobs";
 import { changedAgo } from "../../lib/ago";
@@ -17,10 +19,16 @@ import { runs } from "../../state";
 import { MaybeLink } from "../bits";
 import { ReportBox } from "../Result";
 import { FileIcon } from "./FileIcon";
+import { hasPagePreview, PagePreview } from "./Previews";
 
-export type Look = "preview" | "head";
+export type Look = "page" | "preview" | "head";
 
 const LOOKS: { look: Look; label: string }[] = [
+  { look: "page", label: "Preview" },
+  { look: "preview", label: "As in a notebook" },
+  { look: "head", label: "Details" },
+];
+const REPORT_LOOKS: { look: Look; label: string }[] = [
   { look: "preview", label: "Preview" },
   { look: "head", label: "Details" },
 ];
@@ -97,9 +105,14 @@ interface ReportPartProps {
   again: number;
 }
 
-function PanelReport({ look, entry, service, again }: ReportPartProps) {
+function ReportPart({ look, entry, service, again }: ReportPartProps) {
   const reading = useReading(look, entry.uri, again);
   return <Reported reading={reading} service={service} name={entry.name} />;
+}
+
+function PanelReport({ look, entry, service, again }: ReportPartProps) {
+  if (look === "page") return <PagePreview entry={entry} again={again} />;
+  return <ReportPart look={look} entry={entry} service={service} again={again} />;
 }
 
 interface PanelProps {
@@ -111,8 +124,10 @@ interface PanelProps {
 }
 
 export function FilePanel({ entry, service, previous, next, close }: PanelProps) {
-  const [look, setLook] = useState<Look>("preview");
+  const [chosen, setLook] = useState<Look>("page");
   const [again, setAgain] = useState(0);
+  const looks = hasPagePreview(entry) ? LOOKS : REPORT_LOOKS;
+  const look = looks.some((each) => each.look === chosen) ? chosen : "preview";
   const isReadable = !entry.archived || look === "head";
   const facts = [entry.size === null ? "" : humanSize(entry.size), changedAgo(entry.modified)].filter(Boolean);
   const readAgain = () => {
@@ -136,7 +151,7 @@ export function FilePanel({ entry, service, previous, next, close }: PanelProps)
       </div>
       <div class="aa-s3-panel-bar">
         <fieldset class="aa-seg" aria-label="What to show">
-          {LOOKS.map((each) => (
+          {looks.map((each) => (
             <button
               key={each.look}
               type="button"
@@ -151,7 +166,10 @@ export function FilePanel({ entry, service, previous, next, close }: PanelProps)
         <button type="button" class="aa-ghost" onClick={readAgain} title="Read it again">
           ↻
         </button>
-        <a class="aa-ghost" href={routeFor("s3", look, { uri: entry.uri, run: "1" })}>
+        <a class="aa-ghost" href={objectAddress(entry.uri, true)} download={entry.name}>
+          ⬇ Download
+        </a>
+        <a class="aa-ghost" href={routeFor("s3", look === "page" ? "preview" : look, { uri: entry.uri, run: "1" })}>
           Open as page
         </a>
       </div>

@@ -7,11 +7,13 @@ the terminal command. The page itself is driven in a real browser in tests/test_
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 import re
 import subprocess
 import sys
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -442,6 +444,75 @@ def test_the_browser_says_where_a_pasted_path_goes_and_looks_names_up(client):
     assert found["asked"] and [e["name"] for e in found["entries"]] == ["events.csv"]
     nothing = client.get("/api/s3/lookup", params={"uri": f"s3://{BUCKET}/raw/", "text": "a/b"}, headers=headers)
     assert nothing.json() == {"uri": f"s3://{BUCKET}/raw/", "text": "a/b", "asked": False, "entries": []}
+
+
+def test_a_file_comes_whole_or_in_a_range_and_never_runs_in_the_page(client, aws):
+    headers = {TOKEN_HEADER: TOKEN}
+    whole = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/events.csv"}, headers=headers)
+    assert whole.status_code == 200 and whole.content == b"id,amount\n1,10\n2,20\n"
+    assert whole.headers["content-type"] == "application/octet-stream"
+    assert whole.headers["content-disposition"].startswith("attachment;")
+    assert whole.headers["content-security-policy"].startswith("sandbox;")
+    part = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/events.csv"},
+                      headers={**headers, "Range": "bytes=0-8"})
+    assert part.status_code == 206 and part.content == b"id,amount"
+    assert part.headers["content-range"] == "bytes 0-8/20" and part.headers["accept-ranges"] == "bytes"
+
+    aws.put_object(Bucket=BUCKET, Key="pics/logo.svg", Body=b"<svg onload='alert(1)'/>", ContentType="text/html")
+    aws.put_object(Bucket=BUCKET, Key="docs/a.pdf", Body=b"%PDF-1.4")
+    svg = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/pics/logo.svg", "token": TOKEN})
+    assert svg.headers["content-type"] == "image/svg+xml" and svg.headers["content-disposition"].startswith("inline")
+    assert "sandbox" in svg.headers["content-security-policy"]
+    pdf = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/docs/a.pdf", "token": TOKEN})
+    assert pdf.headers["content-type"] == "application/pdf" and "sandbox" not in pdf.headers["content-security-policy"]
+    saved = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/docs/a.pdf", "download": "1", "token": TOKEN})
+    assert saved.headers["content-disposition"] == "attachment; filename*=UTF-8''a.pdf"
+
+
+def test_a_file_that_cant_be_sent_says_why(client):
+    headers = {TOKEN_HEADER: TOKEN}
+    missing = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/nope.csv"}, headers=headers)
+    assert missing.status_code == 404 and "no file at" in missing.json()["message"]
+    folder = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/"}, headers=headers)
+    assert folder.status_code == 400
+    several = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/events.csv"},
+                         headers={**headers, "Range": "bytes=0-1,4-5"})
+    assert several.status_code == 416
+    assert client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/events.csv"}).status_code == 403
+
+
+def test_picked_files_and_folders_come_as_one_zip_below_the_folder_they_share(client, aws):
+    form = {"token": TOKEN, "uri": [f"s3://{BUCKET}/raw/more/", f"s3://{BUCKET}/raw/events.csv"], "name": ""}
+    answer = client.post("/api/s3/zip", data=form)
+    assert answer.status_code == 200 and answer.headers["content-type"] == "application/zip"
+    assert answer.headers["content-disposition"] == "attachment; filename*=UTF-8''raw.zip"
+    archive = zipfile.ZipFile(io.BytesIO(answer.content))
+    assert sorted(archive.namelist()) == ["events.csv", "more/a.json"]
+    assert archive.read("more/a.json") == b'{"a": 1}'
+    assert client.post("/api/s3/zip", data={"uri": f"s3://{BUCKET}/raw/"}).status_code == 403
+    empty = client.post("/api/s3/zip", data={"token": TOKEN, "uri": f"s3://{BUCKET}/nothing/"})
+    assert empty.status_code == 404 and "no files" in empty.json()["message"]
+
+
+def test_a_zip_too_big_is_refused_before_it_starts(client, monkeypatch):
+    from aws_analyzer.server import s3_files
+    monkeypatch.setattr(s3_files, "ZIP_MOST_FILES", 1)
+    many = client.post("/api/s3/zip", data={"token": TOKEN, "uri": f"s3://{BUCKET}/raw/"})
+    assert many.status_code == 413 and "more than 1 files" in many.json()["message"]
+    monkeypatch.setattr(s3_files, "ZIP_MOST_FILES", 10)
+    monkeypatch.setattr(s3_files, "ZIP_MOST_BYTES", 10)
+    big = client.post("/api/s3/zip", data={"token": TOKEN, "uri": f"s3://{BUCKET}/raw/"})
+    assert big.status_code == 413 and "aws s3 cp --recursive" in big.json()["message"]
+
+
+def test_a_zips_paths_and_name_stay_inside_it():
+    from aws_analyzer.server.s3_files import common_folder, zip_name, zip_path
+    assert zip_path("raw/../../etc/passwd", "") == "raw/etc/passwd"
+    assert zip_path("raw/2026/a.csv", "raw/") == "2026/a.csv"
+    assert common_folder(["raw/2026/a.csv", "raw/2026/b/c.csv"]) == "raw/2026/"
+    assert common_folder(["a.csv", "b/c.csv"]) == ""
+    assert zip_name("../my files.zip", ["x"]) == "my files.zip"
+    assert zip_name("", ["a.csv", "b.csv"]) == "files.zip"
 
 
 def test_a_services_check_reads_its_overview_once_and_says_what_needs_attention(runner, aws):

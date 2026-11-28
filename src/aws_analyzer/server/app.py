@@ -6,8 +6,8 @@ background, GET /api/jobs/<id>/events follows its progress and reports as Server
 stops it: jobs.py), the live streams (GET /api/live/...: live.py), GET /api/data/... the tables a report is drawn from
 as JSON (for the services whose Views have data()), GET /api/resources/<service> one service's names for the page's
 search (resources.py), GET /api/attention/<service> what needs attention in one service (attention.py) and
-GET /api/attention the checks already made, GET /api/s3/... the S3 browser's folders (s3_browse.py), and for now
-GET /ping, a check of what the notebook's proxy passes (ping.py).
+GET /api/attention the checks already made, GET /api/s3/... the S3 browser's folders (s3_browse.py) and files
+(s3_files.py), and for now GET /ping, a check of what the notebook's proxy passes (ping.py).
 
 Every request but the page's own files needs the token the terminal printed: the page's address carries it once
 (?token=...), the server keeps it in a cookie for that address, and the page sends it back with each API call in a
@@ -41,6 +41,7 @@ from .ping import add_ping_routes
 from .attention import check_for
 from .resources import is_searchable
 from .s3_browse import S3Browser, add_s3_routes
+from .s3_files import S3Files, add_s3_file_routes
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
 from .streams import HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, last_seen, sse_message
 
@@ -366,6 +367,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
     _add_routes(app, runner, token, cookie)
     add_live_routes(app, hub, check=lambda request, given: _check_stream_token(request, given, token),
                     header=TOKEN_HEADER)
+    add_s3_file_routes(app, S3Files(runner), lambda request, given: _check_stream_token(request, given, token))
     add_ping_routes(app, token=token, cookie=cookie, is_token=lambda given: _is_token(given, token), header=TOKEN_HEADER)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

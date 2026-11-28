@@ -1,11 +1,20 @@
 {
+  "node_modules/hyparquet/src/index.js": {
+    "file": "assets/src-C4FGSfcY.js",
+    "name": "src",
+    "src": "node_modules/hyparquet/src/index.js",
+    "isDynamicEntry": true
+  },
   "src/main.tsx": {
-    "file": "assets/main-BrTOBt5F.js",
+    "file": "assets/main-DL-bEd-d.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
+    "dynamicImports": [
+      "node_modules/hyparquet/src/index.js"
+    ],
     "css": [
-      "assets/main-COK_zBWK.css"
+      "assets/main-iQMgBYd8.css"
     ]
   }
 }

@@ -8,12 +8,14 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable, Iterator
 
 from .._kit.deps import _require
 from .._kit.fmt import Stat, file_extension, human_size
 
 from .helpers import _count_words, parse_s3_uri, s3_uri
+
+CHUNK_BYTES = 1024 * 1024
 
 if TYPE_CHECKING:
     from .analysis.downloads import ZipPlan
@@ -54,6 +56,30 @@ class ObjectInfo:
         return (
             "-" in self.etag
         )  # multipart ETags look like "<md5-of-md5s>-<part count>"
+
+
+@dataclass
+class ObjectStream:
+    """
+    An object's bytes as S3 sends them, not read yet (open_object): the whole object or one range of it. `length` is
+    how many bytes `body` holds, `size` the whole object's, and `content_range` S3's 'bytes 0-1023/52000' for a range.
+    """
+
+    body: Any
+    length: int
+    size: int
+    content_range: str = ""
+    etag: str = ""
+    modified: datetime | None = None
+
+    def chunks(self, size: int = CHUNK_BYTES) -> Iterator[bytes]:
+        """
+        The bytes a piece at a time, closing the stream once they're read (or the reader stops).
+        """
+        try:
+            yield from self.body.iter_chunks(size)
+        finally:
+            self.body.close()
 
 
 @dataclass
