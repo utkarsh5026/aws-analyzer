@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🧰 **Browser tab: reports drawn by the page, calls you can click** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🧰 **Browser tab: reports drawn by the page, calls you can click** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
   - A call inside a finding or note runs with a click; an AWS CLI command copies with one, and every next step has Copy.
   - Tables sort by what a cell means (2 KB before 1.5 MB, newest first), and a long one shows its first rows until *Show all*.
   - The notebook-only folds (*Ran with*, *This report as data*) are gone from the page.
@@ -37,7 +37,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🧰 **Browser tab: a report that finished could show nothing** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🧰 **Browser tab: a report that finished could show nothing** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
   - A command that ended right as its report was ready now always shows it.
 
 ## [0.67.1] - 2026-11-28
