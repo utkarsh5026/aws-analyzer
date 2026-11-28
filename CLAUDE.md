@@ -44,7 +44,10 @@ The reports in a browser tab, growing from the served reports of Phase 1 into a 
 the drawing, sorting, searching, graph layout and live updates, and Python keeps the AWS calls and the analysis. The
 vision, the rules the web layer keeps, the phases, the open decisions and the progress table are in
 `.claude/skills/web/SKILL.md` (`/web`). Read it before changing anything in `src/aws_analyzer/server/`, and update its
-progress table in the same pull request.
+progress table in the same pull request. The web app is to replace the notebook UI: the notebook front ends (reports in
+cells, explorer and chat windows) are frozen, getting fixes but no new features, and go service by service once the
+web app covers them; the core stays a library. `/web`'s "What blocks a JavaScript-first page" lists what in the shared
+code still stops a page drawing data with JavaScript.
 
 ## Product goal: help the user decide what to do
 
@@ -136,7 +139,9 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   (`_error_code`, `_error_name`, `_why`, `_Hint`), `blocks.py` (the
   render blocks every service uses, `_Title`, `_Cards`, `_Table`, `_Note`, `_Text`, `_Findings`, `_Verdict` (a report's answer in one coloured sentence), `_Next` and the
   `_Tone` cell, and the registry of how each kind is drawn: `_Report`, `@_draws`), `blockjson.py` (the blocks as JSON
-  for the web page: each kind's `@_draws(kind, "json")`, `_report_json`, `_look_css`) and `render.py` (`_base_css`,
+  for the web page: each kind's `@_draws(kind, "json")`, `_report_json`, `_look_css`; a block without one also sends
+  its fields as `data`, `_block_fields`; the calls a finding, note or next step names come as `actions`, `_action`; a
+  table's cells come with `sort_values` and `sort_kinds`) and `render.py` (`_base_css`,
   `_prose`, `_lead`, `_call`, `_signature`, the shared blocks' drawers with the tables' sorting, filters and key
   columns, `_report_html`, `_render_text`, `_blocks_html`),
   `progress.py` (`_progress_bar_class`, `_progress_bar`, `_progress_text`), `view.py` (`_BaseView`, which every

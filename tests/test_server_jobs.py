@@ -131,18 +131,41 @@ def test_each_shared_block_comes_as_its_parts():
     assert cards["items"][1] == {"label": "Errors", "value": "3", "tone": "warn"}
     assert [item["level"] for item in findings["items"]] == ["warn", "info"]
     assert table["rows"][0] == ["etl", {"text": "failing", "tone": "bad"}] and table["max_rows"] == 50
-    assert steps["items"] == [{"call": "errors('etl')", "why": "its errors"}]
+    assert steps["items"] == [{"call": "errors('etl')", "why": "its errors",
+                               "action": {"call": "errors('etl')", "command": "errors", "args": ["etl"], "kwargs": {}}}]
     assert bars["values"] == [3.0] and tabs["tabs"][0]["blocks"][0]["kind"] == "note"
     assert report["box_class"] == f"{lambda_style._ROOT} theme-console"
     assert json.loads(json.dumps(report)) == report
 
 
-def test_a_block_with_no_json_drawing_comes_as_its_html():
+def test_a_block_with_no_json_drawing_comes_as_its_html_and_its_fields():
     wiring = _Wiring([("SQS", "orders", "", "")], ("etl", "python3.12"), [])
     report = _report_json([wiring], 50, lambda_style._LOOK)
     block = report["blocks"][0]
     assert block["kind"] == "html" and block["block"] == "Wiring"
     assert "<style" not in block["html"]
+    assert block["data"]["inputs"] == [["SQS", "orders", "", ""]] and block["data"]["center"] == ["etl", "python3.12"]
+
+
+def test_the_calls_a_report_names_come_as_actions():
+    message = "Logs are kept forever: they cost money. See errors('etl', since='7d') or run aws logs put-retention-policy --log-group-name /aws/lambda/etl --retention-in-days 30"
+    report = _report_json([_Findings([("warn", message)]), _Next([("ui.logs('etl', n=20)", "")])], 50,
+                          lambda_style._LOOK)
+    findings, steps = report["blocks"]
+    python_call, cli = findings["items"][0]["actions"]
+    assert python_call == {"call": "errors('etl', since='7d')", "command": "errors", "args": ["etl"],
+                           "kwargs": {"since": "7d"}}
+    assert cli["cli"] is True and cli["call"].startswith("aws logs put-retention-policy")
+    assert steps["items"][0]["action"]["command"] == "logs" and steps["items"][0]["action"]["kwargs"] == {"n": 20}
+
+
+def test_a_tables_cells_come_with_what_they_sort_by():
+    table = _Table(["file", "size", "changed"], [["a.csv", "2 KB", "3d ago"], ["b.csv", "1.5 MB", "just now"],
+                                                 ["c.csv", "", "1h ago"]])
+    block = _report_json([table], 50, lambda_style._LOOK)["blocks"][0]
+    assert block["sort_kinds"] == ["text", "number", "age"]
+    assert [row[1] for row in block["sort_values"]] == [2048.0, 1572864.0, None]
+    assert [row[0] for row in block["sort_values"]] == [None, None, None]
 
 
 def test_a_services_stylesheet_is_plain_css_with_its_themes_rules():

@@ -4,15 +4,20 @@ A report's blocks as JSON, for the web page: the third drawing beside HTML and t
 Each block becomes a dict with its "kind" ('title', 'cards', 'table', ...) and its parts as plain JSON: the page draws
 them with its own components. A block that has no JSON drawing (a service's own: _Wiring, _Passage, ...) goes as
 {"kind": "html", "html": ...}, drawn by its HTML drawer without the report's stylesheet, so a page always shows every
-block; the stylesheet comes once per service (_look_css), and the rules a report's blocks add (a table's filters) in
-the report's "rules". Text the tool wrote (notes, findings, a title's sub) stays as written: the page finds the calls
-in it, as _prose does in HTML.
+block, and with its fields as plain JSON in "data" (_block_fields), so the page can draw it with a component of its own
+instead, block by block, without a change here; the stylesheet comes once per service (_look_css), and the rules a report's blocks add (a table's filters) in
+the report's "rules". Text the tool wrote (notes, findings, a title's sub) stays as written, and the calls in it
+come beside it as actions ({call, command, args, kwargs}, or {call, cli} for an AWS CLI command), so the page needn't
+read Python. A table's cells also come with what each sorts by ("sort_values") and each column's kind
+("sort_kinds"), the same keys the notebook's CSS sorting uses, so the page sorts '2.1 GB' as bytes.
 """
 
 from __future__ import annotations
 
+import base64
+import enum
 import re
-from dataclasses import asdict
+from dataclasses import asdict, fields, is_dataclass
 from typing import Any
 
 from .blocks import (
@@ -34,11 +39,62 @@ from .blocks import (
 )
 from .charts import _Bars, _Dots, _Meter, _Split, _Treemap
 from .datasets import json_value
-from .render import _block_html, _Look, _ordered, _tone
+from .render import _CALL_RE, _block_html, _Look, _ordered, _sort_key, _sort_kind, _tone
 from .themes import _theme_class, _theme_css
+from .view import _parse_call
 
 _STYLE_TAG = re.compile(r"</?style[^>]*>")
+_DEEPEST = 12
+_CLI_PREFIX = "aws "
 _CHARTS = {_Meter: "meter", _Split: "split", _Bars: "bars", _Treemap: "treemap", _Dots: "dots"}
+
+
+def _action(call: str) -> dict[str, Any]:
+    """
+    A call a report names, as the page acts on it: {call, command, args, kwargs} for a Python call with literal
+    arguments ("errors('etl', since='7d')", a leading "ui." or "." dropped), {call, cli: True} for an AWS CLI command
+    (to copy, never run), and {call} alone for anything else.
+    """
+    text = call.strip()
+    if text.startswith(_CLI_PREFIX):
+        return {"call": text, "cli": True}
+    parsed = _parse_call(text.removeprefix("ui.").removeprefix("."))
+    if parsed is None:
+        return {"call": text}
+    return {"call": text, "command": parsed.name, "args": json_value(parsed.args),
+            "kwargs": json_value(parsed.kwargs)}
+
+
+def _actions_in(text: str) -> list[dict[str, Any]]:
+    """
+    Every call a sentence the tool wrote names (what _prose shows as code), as _action.
+    """
+    return [_action(match.group(0)) for match in _CALL_RE.finditer(text or "")]
+
+
+def _block_fields(value: Any, depth: int = 0) -> Any:
+    """
+    A block's field as plain JSON: a dataclass as its fields (its private ones left out), bytes as base64, an enum
+    as its value, a set sorted when it can be, the rest as json_value has it. Past _DEEPEST levels a value is its
+    text, so a block that holds itself can't loop.
+    """
+    if depth > _DEEPEST:
+        return str(value)
+    if is_dataclass(value) and not isinstance(value, type):
+        return {field.name: _block_fields(getattr(value, field.name), depth + 1)
+                for field in fields(value) if not field.name.startswith("_")}
+    if isinstance(value, (bytes, bytearray)):
+        return base64.b64encode(bytes(value)).decode("ascii")
+    if isinstance(value, enum.Enum):
+        return _block_fields(value.value, depth + 1)
+    if isinstance(value, dict):
+        return {str(key): _block_fields(item, depth + 1) for key, item in value.items()}
+    if isinstance(value, (set, frozenset)):
+        items = [_block_fields(item, depth + 1) for item in value]
+        return sorted(items, key=str)
+    if isinstance(value, (list, tuple)):
+        return [_block_fields(item, depth + 1) for item in value]
+    return json_value(value)
 
 
 @_draws(_Title, "json")
@@ -57,7 +113,7 @@ def _cards_json(block: _Cards, report: _Report) -> dict[str, Any]:
 
 @_draws(_Note, "json")
 def _note_json(block: _Note, report: _Report) -> dict[str, Any]:
-    return {"kind": "note", "text": block.text, "level": block.level}
+    return {"kind": "note", "text": block.text, "level": block.level, "actions": _actions_in(block.text)}
 
 
 @_draws(_Text, "json")
@@ -71,7 +127,8 @@ def _findings_json(block: _Findings, report: _Report) -> dict[str, Any]:
     """
     The findings, warnings first (as the panel shows them), and what to say when there are none.
     """
-    items = [{"level": level, "message": message} for level, message in _ordered(block.items)]
+    items = [{"level": level, "message": message, "actions": _actions_in(message)}
+             for level, message in _ordered(block.items)]
     return {"kind": "findings", "items": items, "empty": block.empty}
 
 
@@ -82,7 +139,7 @@ def _verdict_json(block: _Verdict, report: _Report) -> dict[str, Any]:
 
 @_draws(_Next, "json")
 def _next_json(block: _Next, report: _Report) -> dict[str, Any]:
-    steps = [{"call": call, "why": why} for call, why in block.items]
+    steps = [{"call": call, "why": why, "action": _action(call)} for call, why in block.items]
     return {"kind": "next", "title": block.title, "items": steps, "numbered": block.numbered, "hint": block.hint}
 
 
@@ -100,6 +157,31 @@ def _cell_json(cell: Any) -> Any:
     return json_value(cell)
 
 
+def _sort_values(rows: list[list[Any]]) -> list[list[Any]]:
+    """
+    What each cell sorts by, as the notebook's table sorts it: a number for sizes, money, counts, shares and ages
+    (in bytes, dollars, seconds), the text for a date, None for the rest (the page sorts those as text) and for an
+    empty cell.
+    """
+    sorted_rows = []
+    for row in rows:
+        keys = [_sort_key(str(cell)) for cell in row]
+        sorted_rows.append([key[1] if key is not None and key[0] < 2 else None for key in keys])
+    return sorted_rows
+
+
+def _sort_kinds(rows: list[list[Any]], width: int) -> list[str]:
+    """
+    Each column's kind ('number', 'age', 'date' or 'text'), which says which way its first sort goes.
+    """
+    kinds = []
+    for column in range(width):
+        values = [str(row[column]) for row in rows if column < len(row)]
+        keys = [key for key in map(_sort_key, values) if key is not None]
+        kinds.append(_sort_kind(values, keys) if keys else "text")
+    return kinds
+
+
 @_draws(_Table, "json")
 def _table_json(block: _Table, report: _Report) -> dict[str, Any]:
     """
@@ -111,7 +193,8 @@ def _table_json(block: _Table, report: _Report) -> dict[str, Any]:
     return {"kind": "table", "title": block.title, "headers": list(block.headers), "rows": rows,
             "bars": block.bars, "bar_label": block.bar_label, "tree": block.tree, "max_rows": cap,
             "code_cols": list(block.code_cols), "prose_cols": list(block.prose_cols), "collapsed": block.collapsed,
-            "path_cols": list(block.path_cols), "sortable": block.sortable}
+            "path_cols": list(block.path_cols), "sortable": block.sortable,
+            "sort_values": _sort_values(block.rows), "sort_kinds": _sort_kinds(block.rows, len(block.headers))}
 
 
 @_draws(_Tabs, "json")
@@ -133,12 +216,16 @@ for _chart in _CHARTS:
 
 def _block_json(block: Any, report: _Report) -> dict[str, Any]:
     """
-    One block as JSON: its own drawing, or {"kind": "html"} with its HTML when it has none.
+    One block as JSON: its own drawing, or {"kind": "html"} with its HTML when it has none, and its fields in "data"
+    for a page component to draw it from.
     """
     draw = _drawer(_JSON, block)
     if draw is not None:
         return draw(block, report)
-    return {"kind": "html", "block": type(block).__name__.lstrip("_"), "html": _block_html(block, report)}
+    drawn = {"kind": "html", "block": type(block).__name__.lstrip("_"), "html": _block_html(block, report)}
+    if is_dataclass(block):
+        drawn["data"] = _block_fields(block)
+    return drawn
 
 
 def _report_json(blocks: list[Any], max_rows: int, look: _Look, *, theme: str = "") -> dict[str, Any]:
