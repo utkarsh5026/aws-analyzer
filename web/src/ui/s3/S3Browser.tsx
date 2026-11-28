@@ -23,13 +23,17 @@ import {
   toggleType,
   totalsOf,
 } from "../../lib/folder";
+import { typeOfName } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { Crumbs, MaybeLink } from "../bits";
 import { FileIcon } from "./FileIcon";
 import { FileList, type ListProps, type Sorting } from "./FileList";
 import { FilePanel } from "./FilePanel";
+import { FolderPanel } from "./FolderPanel";
+import { Picks } from "./Picks";
 import { LIST_LIMIT, type Listing, useFolder } from "./useFolder";
+import { useFolderChanges } from "./useFolderChanges";
 
 const TYPE_CHIPS = 8;
 const CHIP_ICON_SIZE = 14;
@@ -52,16 +56,17 @@ function titleOf(uri: string): string {
 
 function fileFromUri(uri: string): BrowsedEntry {
   const key = uri.replace(/^s3:\/\/[^/]+\//, "");
+  const name = key.split("/").at(-1) ?? key;
   return {
     kind: "file",
-    name: key.split("/").at(-1) ?? key,
+    name,
     key,
     uri,
     size: null,
     modified: null,
     storage_class: "STANDARD",
     archived: false,
-    type: "",
+    type: typeOfName(name),
     types: [],
   };
 }
@@ -331,7 +336,12 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
   const [kind, setKind] = useState<Kind>("all");
   const [sorting, setSorting] = useState<Sorting>(FIRST_SORT);
 
-  useEffect(() => setText(""), [place.uri]);
+  const [checked, setChecked] = useState<Map<string, BrowsedEntry>>(new Map());
+
+  useEffect(() => {
+    setText("");
+    setChecked(new Map());
+  }, [place.uri, place.deep]);
 
   const entries = listing?.entries ?? [];
   const shown = useMemo(
@@ -345,6 +355,25 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
   const hrefOf = (entry: BrowsedEntry) =>
     entry.kind === "file" ? fileHref(entry) : browseRoute({ uri: entry.uri, deep: place.deep });
   const prefix = place.uri.replace(/^s3:\/\/[^/]+\//, "");
+  const bucket = /^s3:\/\/([^/]+)\//.exec(place.uri)?.[1] ?? "";
+  const changes = useFolderChanges(listing);
+  const fresh = useMemo(() => new Set(changes?.added ?? []), [changes]);
+  const check = (entry: BrowsedEntry, isChecked: boolean) => {
+    const next = new Map(checked);
+    if (isChecked) next.set(entry.uri, entry);
+    else next.delete(entry.uri);
+    setChecked(next);
+  };
+  const checkAll = (isChecked: boolean) => {
+    const next = new Map(checked);
+    for (const entry of shown) {
+      if (entry.kind === "bucket") continue;
+      if (isChecked) next.set(entry.uri, entry);
+      else next.delete(entry.uri);
+    }
+    setChecked(next);
+  };
+  const hasFolderPanel = Boolean(bucket && listing && !listing.error && !place.file);
 
   return (
     <div class="aa-s3">
@@ -363,6 +392,7 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
               <Search text={text} kind={kind} entries={entries} onText={setText} onKind={setKind} />
               <ListingLine listing={listing} onMore={listMore} />
               <LookUp text={text} listing={listing} onLookUp={lookUp} />
+              {checked.size ? <Picks picks={[...checked.values()]} onClear={() => setChecked(new Map())} /> : null}
             </>
           )}
         </>
@@ -372,7 +402,7 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
           {place.uri ? `Listing ${place.uri}…` : "Listing the buckets…"}
         </p>
       )}
-      <div class={`aa-s3-body${place.file ? " aa-with-file" : ""}`}>
+      <div class={`aa-s3-body${place.file || hasFolderPanel ? " aa-with-file" : ""}`}>
         {listing && !listing.error ? (
           <ListPart
             listing={listing}
@@ -385,8 +415,15 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
               sorting,
               onSort: (column) => setSorting(nextSorting(sorting, column)),
               hrefOf,
+              fresh,
+              checked: new Set(checked.keys()),
+              onCheck: check,
+              onCheckAll: checkAll,
             }}
           />
+        ) : null}
+        {hasFolderPanel && listing ? (
+          <FolderPanel listing={listing} bucket={bucket} prefix={prefix} changes={changes} />
         ) : null}
         {place.file ? (
           <FilePanel

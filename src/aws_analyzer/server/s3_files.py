@@ -1,7 +1,8 @@
 """
 S3 files for the page, read-only: GET /api/s3/object is a file's bytes (all of them, or the range the page asks for:
-the first part of a table to preview, a Parquet footer, the part of a video it plays), and POST /api/s3/zip is many
-files and folders as one .zip, streamed as it's made. Both take the page's token as a header or ?token= / a form
+the first part of a table to preview, a Parquet footer, the part of a video it plays), POST /api/s3/zip-plan says
+what a .zip of some picks would hold (or why it can't be made), and POST /api/s3/zip is that .zip, streamed as it's
+made. Both take the page's token as a header or ?token= / a form
 field, since an <img>, a <video> and a download can't add a header.
 
 What reaches the browser from S3 is untrusted, so the page's own origin never runs it: a file is sent as a type
@@ -16,13 +17,14 @@ import posixpath
 import re
 import zipfile
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.parse import parse_qs, quote
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel
 from fastapi.responses import Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -160,12 +162,13 @@ def common_folder(keys: list[str]) -> str:
     return shared[: shared.rfind("/") + 1]
 
 
-def zip_name(text: str, keys: list[str]) -> str:
+def zip_name(text: str, keys: list[str], bucket: str = "") -> str:
     """
-    The .zip's file name: the one asked for, cleaned, else the folder the files share, else 'files'.
+    The .zip's file name: the one asked for, cleaned, else the folder the files share, else their bucket, else 'files'.
     """
     asked = ZIP_NAME.sub("-", text.strip()).strip("-. ")
-    base = asked.removesuffix(".zip") or posixpath.basename(common_folder(keys).rstrip("/")) or "files"
+    shared = posixpath.basename(common_folder(keys).rstrip("/"))
+    base = asked.removesuffix(".zip") or shared or bucket or "files"
     return f"{base}.zip"
 
 
@@ -279,6 +282,32 @@ class S3Files:
         yield from sink.take()
 
 
+class ZipAsk(BaseModel):
+    """
+    What the page asks a .zip's plan for: the picks (files and folders) and the name it would have.
+    """
+
+    uris: list[str]
+    name: str = ""
+
+
+@dataclass
+class ZipPlan:
+    """
+    What a .zip of the picks would hold: how many files, their bytes, and its name.
+    """
+
+    files: int
+    bytes: int
+    name: str
+
+
+def zip_plan(files: S3Files, ask: ZipAsk) -> ZipPlan:
+    members = files.zip_members(ask.uris)
+    name = zip_name(ask.name, [parse_s3_uri(member.uri)[1] for member in members], parse_s3_uri(members[0].uri)[0])
+    return ZipPlan(len(members), sum(member.size for member in members), name)
+
+
 def _object_response(files: S3Files, uri: str, byte_range: str, *, download: bool) -> Response:
     stream = files.open(uri, byte_range)
     headers = {"Accept-Ranges": "bytes", "Content-Length": str(stream.length),
@@ -299,8 +328,8 @@ def _form_fields(body: bytes) -> dict[str, list[str]]:
 
 def add_s3_file_routes(app: FastAPI, files: S3Files, check: Callable[[Request, str | None], None]) -> None:
     """
-    GET /api/s3/object?uri=...[&download=1] (a Range header for part of it) and POST /api/s3/zip (a form: token,
-    uri repeated, name): see the module's docstring. `check` checks the token from the header or ?token=.
+    GET /api/s3/object?uri=...[&download=1] (a Range header for part of it), POST /api/s3/zip-plan (JSON: uris,
+    name) and POST /api/s3/zip (a form: token, uri repeated, name): see the module's docstring. `check` checks the token from the header or ?token=.
     """
 
     @app.get("/api/s3/object")
@@ -308,6 +337,14 @@ def add_s3_file_routes(app: FastAPI, files: S3Files, check: Callable[[Request, s
         check(request, request.headers.get("X-AWS-Analyzer-Token"))
         try:
             return _object_response(files, uri, checked_range(request.headers.get("Range")), download=download)
+        except CantSend as exc:
+            raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+    @app.post("/api/s3/zip-plan")
+    def plan(request: Request, ask: ZipAsk) -> dict[str, Any]:
+        check(request, request.headers.get("X-AWS-Analyzer-Token"))
+        try:
+            return asdict(zip_plan(files, ask))
         except CantSend as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 
@@ -321,7 +358,8 @@ def add_s3_file_routes(app: FastAPI, files: S3Files, check: Callable[[Request, s
             members = await run_in_threadpool(files.zip_members, uris)
         except CantSend as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
-        name = zip_name((fields.get("name") or [""])[0], [parse_s3_uri(m.uri)[1] for m in members])
+        keys = [parse_s3_uri(member.uri)[1] for member in members]
+        name = zip_name((fields.get("name") or [""])[0], keys, parse_s3_uri(members[0].uri)[0])
         headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
                    "Content-Security-Policy": SANDBOXED}
         return StreamingResponse(files.zip_stream(members), media_type="application/zip", headers=headers)

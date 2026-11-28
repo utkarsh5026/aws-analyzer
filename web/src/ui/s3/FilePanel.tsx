@@ -28,10 +28,8 @@ const LOOKS: { look: Look; label: string }[] = [
   { look: "preview", label: "As in a notebook" },
   { look: "head", label: "Details" },
 ];
-const REPORT_LOOKS: { look: Look; label: string }[] = [
-  { look: "preview", label: "Preview" },
-  { look: "head", label: "Details" },
-];
+const READ_BY_PAGE: Look[] = ["page", "preview", "head"];
+const READ_BY_REPORT: Look[] = ["page", "head"];
 
 const PANEL_ICON_SIZE = 24;
 
@@ -111,8 +109,9 @@ function ReportPart({ look, entry, service, again }: ReportPartProps) {
 }
 
 function PanelReport({ look, entry, service, again }: ReportPartProps) {
-  if (look === "page") return <PagePreview entry={entry} again={again} />;
-  return <ReportPart look={look} entry={entry} service={service} again={again} />;
+  if (look !== "page") return <ReportPart look={look} entry={entry} service={service} again={again} />;
+  if (hasPagePreview(entry)) return <PagePreview entry={entry} again={again} />;
+  return <ReportPart look="preview" entry={entry} service={service} again={again} />;
 }
 
 interface PanelProps {
@@ -126,12 +125,13 @@ interface PanelProps {
 export function FilePanel({ entry, service, previous, next, close }: PanelProps) {
   const [chosen, setLook] = useState<Look>("page");
   const [again, setAgain] = useState(0);
-  const looks = hasPagePreview(entry) ? LOOKS : REPORT_LOOKS;
-  const look = looks.some((each) => each.look === chosen) ? chosen : "preview";
+  const offered = hasPagePreview(entry) ? READ_BY_PAGE : READ_BY_REPORT;
+  const looks = LOOKS.filter((each) => offered.includes(each.look));
+  const look = offered.includes(chosen) ? chosen : "page";
   const isReadable = !entry.archived || look === "head";
   const facts = [entry.size === null ? "" : humanSize(entry.size), changedAgo(entry.modified)].filter(Boolean);
   const readAgain = () => {
-    kept.delete(keyOf(look, entry.uri));
+    kept.delete(keyOf(look === "page" ? "preview" : look, entry.uri));
     setAgain(again + 1);
   };
 

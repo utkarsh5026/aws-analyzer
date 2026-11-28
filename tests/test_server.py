@@ -494,6 +494,15 @@ def test_picked_files_and_folders_come_as_one_zip_below_the_folder_they_share(cl
     assert empty.status_code == 404 and "no files" in empty.json()["message"]
 
 
+def test_a_zips_plan_says_what_it_holds_before_the_download(client):
+    headers = {TOKEN_HEADER: TOKEN}
+    plan = client.post("/api/s3/zip-plan", json={"uris": [f"s3://{BUCKET}/raw/"], "name": "my lake"}, headers=headers)
+    assert plan.json() == {"files": 2, "bytes": 28, "name": "my lake.zip"}
+    empty = client.post("/api/s3/zip-plan", json={"uris": [f"s3://{BUCKET}/nothing/"]}, headers=headers)
+    assert empty.status_code == 404
+    assert client.post("/api/s3/zip-plan", json={"uris": []}).status_code == 403
+
+
 def test_a_zip_too_big_is_refused_before_it_starts(client, monkeypatch):
     from aws_analyzer.server import s3_files
     monkeypatch.setattr(s3_files, "ZIP_MOST_FILES", 1)
@@ -512,6 +521,7 @@ def test_a_zips_paths_and_name_stay_inside_it():
     assert common_folder(["raw/2026/a.csv", "raw/2026/b/c.csv"]) == "raw/2026/"
     assert common_folder(["a.csv", "b/c.csv"]) == ""
     assert zip_name("../my files.zip", ["x"]) == "my files.zip"
+    assert zip_name("", ["a.csv", "b.csv"], "lake") == "lake.zip"
     assert zip_name("", ["a.csv", "b.csv"]) == "files.zip"
 
 

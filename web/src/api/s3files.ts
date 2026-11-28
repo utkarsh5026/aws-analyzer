@@ -5,7 +5,7 @@
  */
 
 import type { AsyncBuffer } from "hyparquet";
-import { streamAddress, tokenHeaders } from "./client";
+import { api, pageToken, streamAddress, tokenHeaders } from "./client";
 
 const TAIL_FOR_SIZE = "bytes=-1";
 
@@ -123,4 +123,41 @@ export function rangedFile(uri: string, size: number): AsyncBuffer {
       return response.arrayBuffer();
     },
   };
+}
+
+/** What a .zip of some picks would hold (POST /api/s3/zip-plan). */
+export interface ZipPlan {
+  files: number;
+  bytes: number;
+  name: string;
+}
+
+/** The plan of a .zip of the picks, or an Error with the server's words (too many, too big, nothing in them). */
+export function zipPlan(uris: string[], name = ""): Promise<ZipPlan> {
+  return api<ZipPlan>("api/s3/zip-plan", { uris, name });
+}
+
+function hiddenField(form: HTMLFormElement, name: string, value: string) {
+  const field = document.createElement("input");
+  field.type = "hidden";
+  field.name = name;
+  field.value = value;
+  form.append(field);
+}
+
+/**
+ * Downloads the picks as one .zip: a form posted to POST /api/s3/zip, so the browser saves the answer as it comes
+ * (a .zip can be gigabytes; the page never holds it). The token goes in the form, since a download can't add a header.
+ */
+export function downloadZip(uris: string[], name: string) {
+  const form = document.createElement("form");
+  form.method = "post";
+  form.action = "api/s3/zip";
+  form.hidden = true;
+  hiddenField(form, "token", pageToken());
+  hiddenField(form, "name", name);
+  for (const uri of uris) hiddenField(form, "uri", uri);
+  document.body.append(form);
+  form.submit();
+  form.remove();
 }

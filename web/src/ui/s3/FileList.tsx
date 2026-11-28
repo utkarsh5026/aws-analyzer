@@ -38,32 +38,69 @@ export interface ListProps {
   picked: string;
   sorting: Sorting;
   onSort: (column: SortColumn) => void;
+  /** The keys of the files new since the last visit, marked with a dot. */
+  fresh: Set<string>;
   /** Where a row goes: a folder's listing, or the folder with the file beside it. */
   hrefOf: (entry: BrowsedEntry) => string;
+  /** The addresses picked for a download. */
+  checked: Set<string>;
+  onCheck: (entry: BrowsedEntry, isChecked: boolean) => void;
+  onCheckAll: (isChecked: boolean) => void;
 }
 
-function Header({ sorting, onSort }: { sorting: Sorting; onSort: (column: SortColumn) => void }) {
+function checkedOf(entries: BrowsedEntry[], checked: Set<string>): "all" | "some" | "none" {
+  const count = entries.filter((entry) => checked.has(entry.uri)).length;
+  if (!count) return "none";
+  return count === entries.length ? "all" : "some";
+}
+
+interface HeaderProps {
+  sorting: Sorting;
+  onSort: (column: SortColumn) => void;
+  /** 'all', 'some' or 'none' of the rows shown are picked. */
+  checked: "all" | "some" | "none";
+  onCheckAll: (isChecked: boolean) => void;
+  canPick: boolean;
+}
+
+function SortButton({
+  column,
+  label,
+  sorting,
+  onSort,
+}: { column: SortColumn; label: string } & Omit<HeaderProps, "checked" | "onCheckAll" | "canPick">) {
+  const isSorted = sorting.column === column;
+  const direction = sorting.descending ? "largest, newest or Z first" : "smallest, oldest or A first";
+  return (
+    <button type="button" onClick={() => onSort(column)} title={isSorted ? `Sorted ${direction}` : `Sort by ${label}`}>
+      {label}
+      {isSorted ? <span aria-hidden="true">{sorting.descending ? " ↓" : " ↑"}</span> : null}
+    </button>
+  );
+}
+
+function Header({ sorting, onSort, checked, onCheckAll, canPick }: HeaderProps) {
   return (
     <div class="aa-s3-row aa-s3-header">
-      {COLUMNS.map(({ column, label }) => {
-        if (!column) {
-          return <span key={label}>{label}</span>;
-        }
-        const isSorted = sorting.column === column;
-        const direction = sorting.descending ? "largest, newest or Z first" : "smallest, oldest or A first";
-        return (
+      {canPick ? (
+        <input
+          class="aa-s3-check"
+          type="checkbox"
+          checked={checked === "all"}
+          indeterminate={checked === "some"}
+          aria-label="Pick every line shown"
+          onChange={(event) => onCheckAll(event.currentTarget.checked)}
+        />
+      ) : (
+        <span class="aa-s3-check" />
+      )}
+      <div class="aa-s3-open">
+        {COLUMNS.map(({ column, label }) => (
           <span key={label}>
-            <button
-              type="button"
-              onClick={() => onSort(column)}
-              title={isSorted ? `Sorted ${direction}` : `Sort by ${label}`}
-            >
-              {label}
-              {isSorted ? <span aria-hidden="true">{sorting.descending ? " ↓" : " ↑"}</span> : null}
-            </button>
+            {column ? <SortButton column={column} label={label} sorting={sorting} onSort={onSort} /> : label}
           </span>
-        );
-      })}
+        ))}
+      </div>
     </div>
   );
 }
@@ -80,34 +117,57 @@ interface RowProps {
   href: string;
   isPicked: boolean;
   isActive: boolean;
+  isNew: boolean;
+  isChecked: boolean;
+  onCheck: (entry: BrowsedEntry, isChecked: boolean) => void;
 }
 
-function Row({ entry, index, where, href, isPicked, isActive }: RowProps) {
+function rowClasses({ isPicked, isActive, isNew, isChecked, entry }: RowProps): string {
   const classes = ["aa-s3-row", isPicked ? "aa-on" : "", isActive ? "aa-active" : "", entry.archived ? "aa-cold" : ""];
+  if (isNew) classes.push("aa-new");
+  if (isChecked) classes.push("aa-ticked");
+  return classes.filter(Boolean).join(" ");
+}
+
+function Row(props: RowProps) {
+  const { entry, index, where, href, isPicked, isNew, isChecked, onCheck } = props;
+  const label = entry.kind === "file" ? entry.name : `${entry.name}/`;
   return (
-    <a
-      class={classes.filter(Boolean).join(" ")}
-      href={href}
-      tabindex={-1}
-      data-index={index}
-      style={{ top: `${index * ROW_HEIGHT}px` }}
-      aria-current={isPicked ? "true" : undefined}
-    >
-      <span class="aa-s3-name">
-        <FileIcon kind={kindOf(entry)} />
-        {where ? (
-          <span class="aa-s3-where">
-            <bdi>{where}</bdi>
-          </span>
-        ) : null}
-        <span class="aa-s3-label">{entry.kind === "file" ? entry.name : `${entry.name}/`}</span>
-      </span>
-      <span class="aa-s3-size">{entry.size === null || entry.kind !== "file" ? "" : humanSize(entry.size)}</span>
-      <span class="aa-s3-age" title={entry.modified ?? ""}>
-        {changedAgo(entry.modified)}
-      </span>
-      <span class="aa-s3-class">{storageText(entry)}</span>
-    </a>
+    <div class={rowClasses(props)} style={{ top: `${index * ROW_HEIGHT}px` }}>
+      {entry.kind === "bucket" ? (
+        <span class="aa-s3-check" />
+      ) : (
+        <input
+          class="aa-s3-check"
+          type="checkbox"
+          tabindex={-1}
+          checked={isChecked}
+          aria-label={`Pick ${label}`}
+          onChange={(event) => onCheck(entry, event.currentTarget.checked)}
+        />
+      )}
+      <a class="aa-s3-open" href={href} tabindex={-1} data-index={index} aria-current={isPicked ? "true" : undefined}>
+        <span class="aa-s3-name">
+          <FileIcon kind={kindOf(entry)} />
+          {where ? (
+            <span class="aa-s3-where">
+              <bdi>{where}</bdi>
+            </span>
+          ) : null}
+          <span class="aa-s3-label">{label}</span>
+          {isNew ? (
+            <span class="aa-s3-dot" title="New since your last visit">
+              ●
+            </span>
+          ) : null}
+        </span>
+        <span class="aa-s3-size">{entry.size === null || entry.kind !== "file" ? "" : humanSize(entry.size)}</span>
+        <span class="aa-s3-age" title={entry.modified ?? ""}>
+          {changedAgo(entry.modified)}
+        </span>
+        <span class="aa-s3-class">{storageText(entry)}</span>
+      </a>
+    </div>
   );
 }
 
@@ -147,7 +207,8 @@ function keepInView(element: HTMLElement, index: number) {
   }
 }
 
-export function FileList({ entries, prefix, deep, picked, sorting, onSort, hrefOf }: ListProps) {
+export function FileList(props: ListProps) {
+  const { entries, prefix, deep, picked, sorting, onSort, hrefOf, fresh, checked, onCheck, onCheckAll } = props;
   const box = useRef<HTMLElement>(null);
   const view = useViewport(box);
   const [active, setActive] = useState(-1);
@@ -185,7 +246,13 @@ export function FileList({ entries, prefix, deep, picked, sorting, onSort, hrefO
 
   return (
     <div class="aa-s3-table">
-      <Header sorting={sorting} onSort={onSort} />
+      <Header
+        sorting={sorting}
+        onSort={onSort}
+        checked={checkedOf(entries, checked)}
+        onCheckAll={onCheckAll}
+        canPick={entries.some((entry) => entry.kind !== "bucket")}
+      />
       <section
         ref={box}
         class="aa-s3-rows"
@@ -202,6 +269,9 @@ export function FileList({ entries, prefix, deep, picked, sorting, onSort, hrefO
               where={deep ? folderBelow(entry, prefix) : ""}
               href={hrefOf(entry)}
               isPicked={entry.uri === picked}
+              isNew={fresh.has(entry.key)}
+              isChecked={checked.has(entry.uri)}
+              onCheck={onCheck}
               isActive={first + offset === active}
             />
           ))}

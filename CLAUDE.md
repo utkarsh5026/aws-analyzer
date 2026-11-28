@@ -1560,8 +1560,23 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   The page is `web/src/ui/s3/` (`#/s3/browse?uri=...&file=...&deep=1`, a service's own page through `ui/pages.ts`):
   `useFolder` lists the rest of a folder in the background up to `LIST_LIMIT`, `lib/folder.ts` filters (the notebook
   explorer's language), sorts and counts in the page, `FileList` draws only the rows on screen (each with
-  `FileIcon`: a Lucide line drawing for `lib/fileKinds.ts`'s kind of file, coloured by `aa-ft-<kind>`), and
-  `FilePanel` runs `preview` / `head` through `/api/run` for the file picked.
+  `FileIcon`: a Lucide line drawing for `lib/fileKinds.ts`'s kind of file, coloured by `aa-ft-<kind>`, a checkbox, and
+  ● when `useFolderChanges` finds it new), `FilePanel` shows the file picked (`Previews.tsx`, drawn in the page from
+  its bytes by `lib/preview.ts`'s kind: delimited text, JSON Lines, gzip undone by `DecompressionStream`, Parquet by
+  hyparquet a range at a time, lazy-loaded, `JsonTree`, text, and pictures, sound, video and PDFs from
+  `api/s3files.ts`'s `objectAddress`; *As in a notebook* and *Details* run `preview` / `head` through `/api/run`),
+  `FolderPanel` the folder when no file is (`lib/treemap.ts`'s squarified layout over `lib/folderLook.ts`'s space by
+  subfolder or type, and the changes since the last visit, looks kept in localStorage per folder, `VISIT_GAP_MS`), and
+  `Picks` the bar over the list while lines are ticked (`/api/s3/zip-plan`, then one file's address or `downloadZip`,
+  a form posted to `/api/s3/zip`).
+- `s3_files.py`: S3 files for the page, read-only, through `S3Analyzer.open_object()` (an `ObjectStream`): `GET
+  /api/s3/object` (a file whole or one `Range`, `?download=1`; sent as a type from its name, `SHOWN_IN_PLACE` only
+  pictures, sound, video and PDFs, never S3's Content-Type, with the `SANDBOXED` Content-Security-Policy but for a
+  PDF), `POST /api/s3/zip-plan` and `POST /api/s3/zip` (`S3Files.zip_members`: the picks' files below the folder they
+  share, at most `ZIP_MOST_FILES` and `ZIP_MOST_BYTES`, refused with 413 before anything is sent; `zip_stream` writes
+  them through zipfile into `_Chunks`, which has no `tell()`, so the .zip streams as it's made). An `<img>`, a
+  `<video>` and a download can't add a header, so these take the token as `?token=` or a form field too. Every
+  library the page bundles is in `static/THIRD_PARTY.md` with its licence (a test checks it against `web/package.json`).
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in
   use from boto3's session, a warning when `--host` isn't loopback).
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and

@@ -608,14 +608,14 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     assert _hash(page) == "#/s3/browse?uri=s3://demo-lake/curated/&file=s3://demo-lake/curated/customers.csv"
     panel = page.locator(".aa-s3-panel")
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("customers.csv")
-    expect(panel.locator(".aa-report")).to_contain_text("Preview of s3://demo-lake/curated/customers.csv")
-    expect(panel.locator(".aa-report")).to_contain_text("USER#0")
+    expect(panel.locator(".aa-pv-table")).to_contain_text("USER#0")
     panel.locator("button", has_text="Details").click()
     expect(panel.locator(".aa-report")).to_contain_text("text/csv")
     panel.locator("a[title='The file before']").click()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
     panel.locator("a[title='Close']").click()
-    expect(page.locator(".aa-s3-panel")).to_have_count(0)
+    expect(page.locator(".aa-s3-panel:not(.aa-fp)")).to_have_count(0)
+    expect(page.locator(".aa-fp")).to_be_visible()
     page.go_back()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
 
@@ -667,3 +667,84 @@ def test_a_bucket_found_by_the_search_can_be_browsed(page, served):
     page.locator(".aa-look a", has_text="Browse its folders").click()
     expect(page.locator(".aa-s3 h1")).to_have_text("demo-models")
     expect(_browser_rows(page)).to_have_count(1)
+
+
+PNG_1X1 = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360f8cf000000020001e221bc330000000049454e44ae426082")
+
+
+def _panel(page: Page):
+    return page.locator(".aa-s3-panel")
+
+
+def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/&file=s3://demo-lake/curated/customers.csv")
+    table = _panel(page).locator(".aa-pv-table")
+    expect(table.locator("th").nth(1)).to_have_text("user_id")
+    expect(table.locator("tbody tr").first).to_contain_text("USER#0")
+    expect(_panel(page).locator(".aa-pv-said")).to_contain_text("The whole file")
+    _panel(page).locator("button", has_text="As in a notebook").click()
+    expect(_panel(page).locator(".aa-report")).to_contain_text("Preview of s3://demo-lake/curated/customers.csv")
+
+    page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/curated/orders/&file=s3://demo-lake/curated/orders/part-00000.parquet'")
+    _panel(page).get_by_role("button", name="Preview", exact=True).click()
+    expect(_panel(page).locator(".aa-pv-said")).to_contain_text("rows, 4 columns")
+    expect(_panel(page).locator(".aa-pv-table tbody tr").first).to_contain_text("ORDER#000000")
+
+    page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/raw/events/2026/09/01/&file=s3://demo-lake/raw/events/2026/09/01/part-0000.json.gz'")
+    expect(_panel(page).locator(".aa-pv-said")).to_contain_text("lines")
+    expect(_panel(page).locator(".aa-pv-table th").nth(1)).to_have_text("event_id")
+
+
+def test_a_picture_is_shown_from_its_address_and_a_file_downloads(page, served):
+    import boto3
+    boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="pics/dot.png", Body=PNG_1X1)
+    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/pics/&file=s3://demo-scratch/pics/dot.png")
+    picture = _panel(page).locator("img.aa-pv-image")
+    expect(picture).to_be_visible()
+    page.wait_for_function("document.querySelector('img.aa-pv-image').naturalWidth === 1")
+    with page.expect_download() as saved:
+        _panel(page).locator("a", has_text="Download").click()
+    assert saved.value.suggested_filename == "dot.png"
+    assert Path(saved.value.path()).read_bytes() == PNG_1X1
+
+
+def test_picked_lines_download_as_one_zip(page, served):
+    import io
+    import zipfile
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/")
+    rows = page.locator(".aa-s3-rows .aa-s3-row")
+    rows.filter(has_text="orders/").locator("input").check()
+    rows.filter(has_text="customers.csv").locator("input").check()
+    picks = page.locator(".aa-s3-picks")
+    expect(picks).to_contain_text("2 lines picked")
+    expect(picks).to_contain_text("5 files")
+    expect(picks).to_contain_text("as curated.zip")
+    with page.expect_download() as saved:
+        picks.locator("button", has_text="Download .zip").click()
+    assert saved.value.suggested_filename == "curated.zip"
+    names = zipfile.ZipFile(io.BytesIO(Path(saved.value.path()).read_bytes())).namelist()
+    assert sorted(names) == ["customers.csv"] + [f"orders/part-0000{i}.parquet" for i in range(4)]
+    picks.locator("button", has_text="Clear").click()
+    expect(page.locator(".aa-s3-picks")).to_have_count(0)
+
+
+def test_the_folder_says_where_its_space_goes_and_what_changed_since_the_last_visit(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
+    folder = page.locator(".aa-fp")
+    expect(folder.locator(".aa-tm-link", has_text="logs/")).to_have_attribute(
+        "href", "#/s3/browse?uri=s3%3A%2F%2Fdemo-lake%2Flogs%2F&deep=1")
+    expect(folder).to_contain_text("The first visit here in this browser")
+
+    page.goto(f"{served}/?token={TOKEN}#/s3/browse?uri=s3://demo-lake/curated/")
+    expect(page.locator(".aa-fp")).to_contain_text("The first visit here")
+    two_hours_ago = "Date.now() - 2 * 3600 * 1000"
+    page.evaluate(f"""() => {{
+        const look = {{at: {two_hours_ago}, files: {{"curated/_SUCCESS": [0, 0]}}}};
+        localStorage.setItem("aa-s3-look:s3://demo-lake/curated/", JSON.stringify({{before: null, latest: look}}));
+    }}""")
+    page.reload()
+    changed = page.locator(".aa-fp-changed")
+    expect(changed).to_contain_text("Since 2 h ago: 1 new, 0 gone, 1 changed")
+    expect(page.locator(".aa-s3-row.aa-new")).to_contain_text("customers.csv")

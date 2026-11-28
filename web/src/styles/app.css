@@ -745,20 +745,27 @@ a.aa-ghost { display: inline-block; text-decoration: none; }
 .aa-s3-table {
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); overflow: hidden;
 }
-.aa-s3-row {
-  display: grid; grid-template-columns: minmax(0, 1fr) 84px 88px 92px; align-items: center; gap: 10px;
-  height: 36px; padding: 0 14px; color: var(--ink); text-decoration: none; font-size: .88rem;
+.aa-s3-row { display: flex; align-items: center; height: 36px; padding: 0 14px 0 8px; color: var(--ink); font-size: .88rem; }
+.aa-s3-open {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 84px 88px 92px; align-items: center;
+  gap: 10px; height: 100%; color: inherit; text-decoration: none;
 }
+.aa-s3-check { flex: none; width: 15px; height: 15px; margin: 0 10px 0 2px; accent-color: var(--accent); cursor: pointer; }
+span.aa-s3-check { cursor: default; }
+.aa-s3-rows .aa-s3-check { opacity: 0; }
+.aa-s3-rows .aa-s3-row:hover .aa-s3-check, .aa-s3-check:checked, .aa-s3-check:focus-visible, .aa-s3-table:has(.aa-s3-rows .aa-s3-check:checked) .aa-s3-check { opacity: 1; }
+.aa-s3-rows .aa-s3-row.aa-ticked { background: var(--accent-soft); }
+.aa-s3-dot { flex: none; color: var(--accent); font-size: .6rem; }
+.aa-s3-open:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .aa-s3-rows .aa-s3-row { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
 .aa-s3-rows .aa-s3-row:hover { background: var(--paper); }
 .aa-s3-rows .aa-s3-row.aa-on { background: var(--accent-soft); }
 .aa-s3-rows .aa-s3-row.aa-active { box-shadow: inset 3px 0 0 var(--accent); }
-.aa-s3-rows .aa-s3-row:focus-visible { outline-offset: -2px; border-radius: 0; }
 .aa-s3-row.aa-cold { color: var(--muted); }
 .aa-s3-header { background: var(--paper); color: var(--muted); font-size: .74rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 .aa-s3-header button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
 .aa-s3-header button:hover { color: var(--accent); }
-.aa-s3-header > :is(:nth-child(2), :nth-child(3)), .aa-s3-size, .aa-s3-age { text-align: right; }
+.aa-s3-header .aa-s3-open > :is(:nth-child(2), :nth-child(3)), .aa-s3-size, .aa-s3-age { text-align: right; }
 .aa-s3-rows { position: relative; height: max(320px, calc(100vh - 330px)); overflow-y: auto; outline: none; }
 .aa-s3-space { position: relative; }
 .aa-s3-name { display: flex; align-items: center; gap: 7px; min-width: 0; font-family: var(--mono); font-size: .84rem; font-feature-settings: "calt" 0, "liga" 0; }
@@ -781,15 +788,15 @@ a.aa-ghost { display: inline-block; text-decoration: none; }
 .aa-s3-panel .aa-report { padding: 2px 14px 12px; }
 .aa-s3-cold-note { margin: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-size: .88rem; }
 .aa-s3-cold-note a { color: var(--accent); }
-.aa-with-file .aa-s3-row { grid-template-columns: minmax(0, 1fr) 68px 72px; padding: 0 12px; }
-.aa-with-file .aa-s3-row > :nth-child(4) { display: none; }
+.aa-with-file .aa-s3-open { grid-template-columns: minmax(0, 1fr) 68px 72px; }
+.aa-with-file .aa-s3-open > :nth-child(4) { display: none; }
 @media (max-width: 1100px) {
   .aa-s3-body.aa-with-file { grid-template-columns: minmax(0, 1fr); }
   .aa-s3-panel { position: static; max-height: none; }
 }
 @media (max-width: 640px) {
-  .aa-s3-row { grid-template-columns: minmax(0, 1fr) 70px 70px; }
-  .aa-s3-row > :nth-child(4) { display: none; }
+  .aa-s3-open { grid-template-columns: minmax(0, 1fr) 70px 70px; }
+  .aa-s3-open > :nth-child(4) { display: none; }
 }
 
 /* File icons: a line drawing per kind of file, each kind its own muted colour, lighter on a dark page. */
@@ -874,3 +881,34 @@ audio.aa-pv-media { background: none; }
 .aa-js-string { color: var(--ft-table); }
 .aa-js-number { color: var(--ft-model); }
 .aa-js-bool, .aa-js-null { color: var(--ft-image); }
+
+/* The picks' bar over the list. */
+.aa-s3-picks {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 10px; padding: 8px 12px;
+  border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); font-size: .86rem;
+}
+.aa-s3-picks.aa-bad { border-color: var(--bad); background: var(--bad-soft); }
+.aa-s3-picks-said { color: var(--muted); }
+.aa-s3-picks.aa-bad .aa-s3-picks-said { color: var(--bad); }
+.aa-s3-picks .aa-run { padding: 4px 14px; font-size: .84rem; }
+
+/* The folder beside its list: where the space goes, what changed, when its files changed. */
+.aa-fp { gap: 14px; }
+.aa-fp-part h3 { margin: 0 0 8px; color: var(--muted); font-size: .74rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.aa-fp-part p { margin: 0 0 4px; font-size: .86rem; }
+.aa-fp-part a, .aa-fp-more a { color: var(--accent); }
+.aa-fp-changed { font-weight: 600; }
+.aa-fp-names { color: var(--muted); overflow-wrap: anywhere; }
+.aa-fp-names span { color: var(--ink); font-weight: 600; }
+.aa-fp-more { margin: 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
+.aa-tm { position: relative; width: 100%; overflow: hidden; border-radius: 8px; background: var(--paper-2); }
+.aa-tm-tile {
+  position: absolute; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; padding: 6px 7px;
+  overflow: hidden; border: 2px solid var(--paper); border-radius: 6px; background: var(--accent-soft); color: var(--ink);
+  text-decoration: none; font-size: .74rem; line-height: 1.25;
+}
+.aa-tm-tile:nth-child(3n + 2) { background: color-mix(in srgb, var(--ft-table) 16%, var(--surface)); }
+.aa-tm-tile:nth-child(3n) { background: color-mix(in srgb, var(--ft-data) 16%, var(--surface)); }
+.aa-tm-link:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
+.aa-tm-name { overflow: hidden; font-family: var(--mono); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.aa-tm-size { color: var(--muted); white-space: nowrap; }

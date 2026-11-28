@@ -6,7 +6,7 @@
     "isDynamicEntry": true
   },
   "src/main.tsx": {
-    "file": "assets/main-DL-bEd-d.js",
+    "file": "assets/main-BK5uEGl0.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -14,7 +14,7 @@
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-iQMgBYd8.css"
+      "assets/main-cy_IhAba.css"
     ]
   }
 }

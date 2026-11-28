@@ -81,6 +81,21 @@ const OTHER_COMPRESSION = /\.(bz2|xz|zst|zstd|snappy|lz4|z)$/i;
 const JSON_LINES_CHECKED = 20;
 const NAMES_OF_TEXT = new Set(["readme", "license", "makefile", "dockerfile", "_success"]);
 
+const SAME_TYPE: Record<string, string> = { jpeg: "jpg", yml: "yaml", tif: "tiff", htm: "html" };
+const COMPRESSION_ENDING = /\.(gz|gzip|bz2|xz|zst|zstd|snappy|lz4|z)$/i;
+
+/**
+ * A file's type from its name alone ('a.CSV.gz' -> 'csv'), for a file the page hasn't listed yet; a listed file's
+ * type comes from the server, which counts types the same way.
+ */
+export function typeOfName(name: string): string {
+  const bare = name.toLowerCase().replace(COMPRESSION_ENDING, "");
+  const dot = bare.lastIndexOf(".");
+  if (dot <= 0) return "";
+  const type = bare.slice(dot + 1);
+  return SAME_TYPE[type] ?? type;
+}
+
 /** Whether a file is gzip-compressed (the browser undoes gzip itself: DecompressionStream). */
 export function isGzipped(name: string): boolean {
   return COMPRESSED.test(name);

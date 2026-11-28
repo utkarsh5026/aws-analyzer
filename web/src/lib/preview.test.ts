@@ -9,6 +9,7 @@ import {
   previewKind,
   rowsOfObjects,
   separatorOf,
+  typeOfName,
 } from "./preview";
 
 describe("which preview a file gets", () => {
@@ -36,6 +37,14 @@ describe("which preview a file gets", () => {
     expect(previewKind("npy", "a.npy")).toBe("report");
     expect(isGzipped("a.csv.GZ")).toBe(true);
     expect(separatorOf("tsv")).toBe("\t");
+  });
+
+  it("works out a type from a name, for a file not listed yet", () => {
+    expect(typeOfName("part-0.parquet")).toBe("parquet");
+    expect(typeOfName("a.CSV.gz")).toBe("csv");
+    expect(typeOfName("x.jpeg")).toBe("jpg");
+    expect(typeOfName("README")).toBe("");
+    expect(typeOfName(".hidden")).toBe("");
   });
 });
 
