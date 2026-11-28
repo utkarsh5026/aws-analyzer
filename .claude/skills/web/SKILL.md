@@ -97,8 +97,8 @@ notebook shape. Fix them in the shared code, keeping the notebook working until 
 | 1 | **Report content trapped in HTML.** Of 66 block kinds, only 15 (the shared ones and `_kit`'s charts) had a JSON drawing; the 51 services' own (`_Causes`, `_Fates`, `_Wiring`, `_LogRuns`, `_FlowGraph`, `_HopMap`, `_Waterfall`, `_Graph`, ...) reached the page only as HTML. | Fixed at the seam: every block without a JSON drawing now also sends `data`, its fields as plain JSON (`blockjson._block_fields`: dataclasses by field, bytes as base64, sets sorted). Checked on all 468 reports `snapshot.py run` draws. A page component per block can now be written without touching Python. |
 | 2 | **Actions are Python in prose.** A finding's next step, a note's hint and `_Next` were strings of Python for the user to copy into a cell; the page re-parsed them with a regex. | Fixed: findings and notes carry `actions`, `_Next` items an `action`: `{call, command, args, kwargs}` (read with `ast.literal_eval`, nothing run; `ui.` dropped) or `{call, cli: true}` for an AWS CLI command. |
 | 3 | **Tables hold formatted text.** Cells are `'2.1 GB'`, `'3d ago'`; sorting only worked through the notebook's CSS. | Fixed for sorting: tables carry `sort_values` (bytes, dollars, seconds, dates) and `sort_kinds`. Still open: raw values per column come only from `ReportData`, which 5 of 12 services have (lambda, s3, dynamodb, stepfunctions, apigateway). The others need a `<service>/analysis/datasets.py`. |
-| 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Started with Lambda: a function's page, errors, one run and source lines are served as data (`server/lambda_pages.py`) from public reads (`describe`, `errors`, `log_events(request_id=)`, `code(file=)`) and pure analysis (`cause_cases`, `chart_columns`, ...). Each later service does the same: make the reads its page needs public (with tests), and serve dataclasses as JSON, not View reports. |
-| 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Started with Lambda: its page endpoints call `ReportRunner.core()` directly; Views stay for command pages. |
+| 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Started with Lambda: the Logs tab reads `GET /api/lambda_functions/runs` (`server/runs.py`) over the public `log_runs()`, and a function's page, its errors and source lines are served as data (`server/lambda_pages.py`) from `describe()`, `errors()` and `code(file=)` with pure analysis (`cause_cases`, `chart_columns`, ...), dataclasses as JSON. Still open: the three-step function list and Live's `activity()` per function, for Lambda's list page and later services. |
+| 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Started: `server/runs.py` and `server/lambda_pages.py` call the analyzer directly (`ReportRunner.core`). The report tabs of a thing's page still run View commands, which is fine while their reports are blocks; Lambda's tabs move to the page endpoints as their components come. |
 | 6 | **Notebook words in reports.** `next(1)`, `ui.data()`, `help()`, the "🐼 As data" fold, "⚙ Ran with", `_window_text`'s rewrites. | Mostly fixed: the page draws reports from blocks, its calls as actions (a click runs or copies), and leaves out `NOTEBOOK_ONLY` (the data fold, Ran with) and `_Next`'s hint. Still open: `help()` and `ui.` in a few services' own HTML blocks, which go as those blocks get components. |
 | 7 | **The chats are ipywidgets.** The agent's and `bedrock_chat`'s windows, with no token streaming. | Open: Phase 6. |
 | 8 | **CSS-only interactivity** (`report.rules`, `--a<j>` sort variables, `:has()` filters, radio-button zoom). | Goes away by itself as components replace HTML blocks; nothing new may rely on it. |
@@ -379,24 +379,26 @@ compare) without asking again. What it holds:
   in the browser, from the runs read and `LAMBDA_PRICES`, the biggest run, the typical run and the cost a month
   (labelled an estimate), with the `update-function-configuration` command to copy.
 
-The endpoints it reads (done, `server/lambda_pages.py`, routes in `app.py`; imported on first use, so the server
-still loads no analyzer alone): `GET /api/lambda_functions/functions/<name>` (`FunctionPage`: settings without
-`Function.raw` or the package link, runtime status, wiring, limits, CloudWatch's numbers, the monthly cost by part,
-findings worst first, each as `_finding_json`'s parts; `?days=`), `.../errors` (`ErrorsPage`: `cause_cases`, now pure
-in `analysis/causes.py` and shared with the notebook's cards, each cause with its times, versions, runs, state,
-advice as parts, frame and log search; `chart_columns` with the lanes in the causes' order; the verdict; the newest
-lines; fates and the findings that aren't a cause's own; published versions; `?since=&until=`), `.../runs/<request_id>`
-(`RunPage`: the run's lines from `log_events(request_id=)` with each line's level, its REPORT line) and
-`.../source?file=&line=&around=` (`SourcePage`: lines of the package around one, from `code(file=)`, which keeps the
-package). Each takes `?region=`; 404 for a function, run or file that isn't there (or a secrets file), 400 for what
-can't be read as asked, 502 for any other AWS refusal, in words (`_page_answer`).
+The endpoints it reads (`server/lambda_pages.py`, routes in `app.py`; imported on first use, so the server still
+loads no analyzer alone), beside #314's `GET /api/lambda_functions/runs` for the Logs tab and a run's lines:
+`GET /api/lambda_functions/functions/<name>` (`FunctionPage`: settings without `Function.raw` or the package link,
+runtime status, wiring, limits, CloudWatch's numbers, the monthly cost by part, findings worst first, each as
+`_finding_json`'s parts; `?days=`), `.../errors` (`ErrorsPage`: `cause_cases`, pure in `analysis/causes.py` and
+shared with the notebook's cards, each cause with its times, versions, runs, state, advice as parts, frame and log
+search; `chart_columns` with the lanes in the causes' order; the verdict; the newest lines; fates and the findings that
+aren't a cause's own; published versions; `?since=&until=`) and `.../source?file=&line=&around=` (`SourcePage`: lines
+of the package around one, from `code(file=)`, which keeps the package). Each takes `?region=`; 404 for a function or
+file that isn't there (or a secrets file), 400 for what can't be read as asked, 502 for any other AWS refusal, in
+words (`_page_answer`).
 
-Next, a pull request each: the function page's frame and Overview on these endpoints; the Errors tab (the chart in
-whichever library the chart decision picks, the triage list, the side panel); Logs and Runs (virtualised); Performance
-and Cost with the what-if; Wired to and Code (ELK, highlighting); live errors and comparing windows. Two decisions are
-the user's before the Errors tab: Vega-Lite (declarative, brushing built in, about 250 KB, needs its CSP-safe
-interpreter build since its expressions otherwise compile with `new Function`) or uPlot and our own SVG (small, every
-interaction hand-written); and whether comparing windows and live errors are Lambda's Phase 5 or Phase 7's.
+#314 built the page's frame (`@function`, report tabs through `useRuns`, Logs with runs and a run panel). Next, a pull
+request each, moving the tabs from reports to these endpoints and the design above: the Errors tab (the chart in
+whichever library the chart decision picks, the triage list, the side panel with the failing line and the run from
+the Logs read); Overview's findings as cards and Wired to; Performance and Cost with the what-if; Code (highlighting);
+live errors and comparing windows. Two decisions are the user's before the Errors tab: Vega-Lite (declarative,
+brushing built in, about 250 KB, needs its CSP-safe interpreter build since its expressions otherwise compile with
+`new Function`) or uPlot and our own SVG (small, every interaction hand-written); and whether comparing windows and
+live errors are Lambda's Phase 5 or Phase 7's.
 
 How the first components are built (the pull request before Lambda's pages):
 - `web/src/blocks/`: `Report.tsx` draws a `ReportBlocks` (a component per kind, `NOTEBOOK_ONLY` left out, everything
@@ -415,6 +417,14 @@ How the first components are built (the pull request before Lambda's pages):
   call) (warnings counted, ↑ ↓, *Next part*, the next steps under the
   part, *Show as one page* kept in localStorage). A report under `FEWEST_SECTIONS` parts is drawn as it is. The
   command form folds into its call under a report. Resource pages (Lambda's next) should lay out the same way.
+- Lambda's function page (#314): `#/lambda_functions/@function/<name>?tab=...` (`lib/route.ts`'s
+  `pageRoute`; `@` marks a thing's page, since no command starts with it), `ui/FunctionPage.tsx` with
+  `lib/pages.ts`'s tabs. A report tab runs its command through `useRuns(service, command, target)`, the command's own
+  address as the key, so the tab and the command's page share one report. Logs is the page's own: `ui/RunsTab.tsx`
+  on `GET /api/lambda_functions/runs` (`server/runs.py`), with chips, a search kept in the address and the open run's
+  lines beside the list. Report actions now reach the page as `Action`s, and `pageForAction` sends a call about this
+  function to its tab (`logs(name, request_id=)` opens that run). Search results, the quick look, attention's targets
+  and Lambda's live list open the page (`openRoute`). Home now keeps an Enter pressed before the names arrive.
 - Found on the way: a job's stream could say `done` before the report the job added as it ended (`_job_events` read
   whether it had ended after its events), so a command page now and then showed no report. Fixed, with a test.
 
@@ -503,7 +513,7 @@ not started, needs the user.
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
 | blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
-| 5: resource pages | in progress | #312, this PR | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's page designed and its endpoints served as data (`lambda_pages.py`); next: the function page's frame and Overview, then Errors; then grid, Vega-Lite, ELK.js |
+| 5: resource pages | in progress | #312, #314, #315 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's function page (`@function`: report tabs, Logs with runs and a run panel, calls opening tabs); its page and errors as data (`lambda_pages.py`) for the redesigned tabs; next: the Errors tab on them, Lambda's list page (the three-step read), "Wired to" links, components for Lambda's blocks (`_Causes`, `_Fates`, `_Wiring`); then grid, Vega-Lite, ELK.js |
 | 6: agent and chats | not started | | token streaming, live tool steps, ✦ Ask everywhere |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |

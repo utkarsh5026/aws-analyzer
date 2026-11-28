@@ -223,6 +223,60 @@ export interface Attention {
   from_memory: boolean;
 }
 
+/** One line a Lambda run logged, as the Logs tab shows it (server/runs.py). */
+export interface RunLine {
+  time: string;
+  /** The line without what Lambda writes before it; a REPORT line summed up. */
+  text: string;
+  /** It matched the search that found its run. */
+  matched: boolean;
+  /** It reports an error. */
+  error: boolean;
+  /** It's the REPORT line Lambda logs at the end of a run. */
+  report: boolean;
+}
+
+/** What a run's status is: how it ended, or that it hasn't. */
+export type RunStatus = "ok" | "failed" | "timeout" | "logged" | "running";
+
+/** One run of a Lambda function (server/runs.py's run_json). */
+export interface RunInfo {
+  key: string;
+  request_id: string;
+  stream: string;
+  version: string | null;
+  status: RunStatus;
+  start: string;
+  end: string;
+  cold: boolean;
+  duration_ms: number | null;
+  billed_ms: number | null;
+  memory_mb: number | null;
+  max_memory_mb: number | null;
+  init_ms: number | null;
+  error: { kind: string; summary: string } | null;
+  lines: RunLine[];
+}
+
+/** A function's runs in a window (GET /api/lambda_functions/runs). */
+export interface RunsPage {
+  function: string;
+  region: string;
+  log_group: string;
+  timeout_s: number;
+  since: string;
+  until: string;
+  search: string;
+  pattern: string | null;
+  /** The read stopped at its limit before reaching `since`. */
+  truncated: boolean;
+  covered_from: string | null;
+  /** The newest line in the log group, when the window had none. */
+  latest: string | null;
+  errors: Record<string, string>;
+  runs: RunInfo[];
+}
+
 /** A check and the report it was read from (GET /api/attention/<service>). */
 export interface Checked {
   attention: Attention;

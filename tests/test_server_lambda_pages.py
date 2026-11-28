@@ -22,7 +22,7 @@ from aws_analyzer.server import lambda_pages
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
 
-from test_lambda_functions import CODE, REGION, RID, aws, lambda_clients, role, seed_runs, seeded  # noqa: F401
+from test_lambda_functions import CODE, REGION, RID, aws, lambda_clients, role, seeded  # noqa: F401
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 TOKEN = "t0ken-for-tests"
@@ -95,20 +95,6 @@ def test_the_errors_page_holds_each_cause_its_lane_and_where_it_fails(client):
     assert isinstance(page["versions"], list) and isinstance(page["fates"], list)
 
 
-def test_the_run_page_is_one_whole_run(client):
-    page = _get(client, f"etl-nightly/runs/{RID}").json()
-    assert page["request_id"] == RID and page["failed_lines"] == 1
-    assert [line["level"] for line in page["lines"]][0] == "platform"
-    assert page["lines"][-1]["level"] == "report" and page["report"]["max_memory"] == 88
-
-
-def test_a_run_from_a_stream_of_its_own_comes_back_without_the_others(client):
-    ids = seed_runs(datetime.now(timezone.utc))
-    page = _get(client, f"etl-nightly/runs/{ids[1]}").json()
-    assert page["request_id"] == ids[1] and len(page["lines"]) == 4
-    assert any("ORD-77" in line["message"] for line in page["lines"])
-
-
 def test_the_source_page_is_the_lines_around_one(client):
     page = _get(client, "etl-nightly/source", file="app.py", line=2, around=1).json()
     assert page["file"] == "app.py" and page["handler_file"] == "app.py" and page["total_lines"] == 2
@@ -118,8 +104,6 @@ def test_the_source_page_is_the_lines_around_one(client):
 def test_problems_come_back_in_words(client):
     missing = _get(client, "no-such-function")
     assert missing.status_code == 404 and "no function no-such-function" in missing.json()["message"]
-    no_run = _get(client, "etl-nightly/runs/00000000-0000-4000-8000-000000000000")
-    assert no_run.status_code == 404 and "No run" in no_run.json()["message"]
     secret = _get(client, "etl-nightly/source", file=".env")
     assert secret.status_code == 404 and "secrets file" in secret.json()["message"]
     assert "hunter2" not in secret.text
@@ -129,8 +113,6 @@ def test_problems_come_back_in_words(client):
     assert bad_time.status_code == 400 and "since=" in bad_time.json()["message"]
     too_many = _get(client, "etl-nightly/source", file="app.py", around=lambda_pages.MOST_SOURCE_AROUND + 1)
     assert too_many.status_code == 404 and "around=" in too_many.json()["message"]
-    no_logs = _get(client, f"api-handler/runs/{RID}")
-    assert no_logs.status_code == 404 and "logs can't be read" in no_logs.json()["message"]
 
 
 def test_the_pages_need_the_token(client):

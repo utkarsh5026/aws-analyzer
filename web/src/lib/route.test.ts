@@ -1,18 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { isSameRoute, parseRoute, routeFor } from "./route";
+import { isPage, isSameRoute, pageRoute, parseRoute, routeFor } from "./route";
 
 describe("the address", () => {
   it("names the service, the command and the form's texts", () => {
     expect(parseRoute("#/lambda_functions/errors?name=orders-etl&since=7d&run=1")).toEqual({
       service: "lambda_functions",
       command: "errors",
+      name: "",
       args: { name: "orders-etl", since: "7d", run: "1" },
     });
   });
 
   it("is the home page when it's empty, and a service's page without a command", () => {
-    expect(parseRoute("")).toEqual({ service: "", command: "", args: {} });
-    expect(parseRoute("#/s3")).toEqual({ service: "s3", command: "", args: {} });
+    expect(parseRoute("")).toEqual({ service: "", command: "", name: "", args: {} });
+    expect(parseRoute("#/s3")).toEqual({ service: "s3", command: "", name: "", args: {} });
   });
 
   it("leaves empty boxes out and comes back as it went in", () => {
@@ -28,5 +29,20 @@ describe("the address", () => {
     expect(isSameRoute("#/s3/ls?uri=a&limit=5", "#/s3/ls?limit=5&uri=a")).toBe(true);
     expect(isSameRoute("#/s3/ls?uri=a", "#/s3/ls?uri=b")).toBe(false);
     expect(isSameRoute("#/s3/ls?uri=a", "#/s3/tree?uri=a")).toBe(false);
+  });
+
+  it("names a thing's page, its kind and its name, apart from a command", () => {
+    const hash = pageRoute("lambda_functions", "function", "orders-etl", { tab: "errors", request: "" });
+    expect(hash).toBe("#/lambda_functions/@function/orders-etl?tab=errors");
+    const route = parseRoute(hash);
+    expect(route).toEqual({
+      service: "lambda_functions",
+      command: "@function",
+      name: "orders-etl",
+      args: { tab: "errors" },
+    });
+    expect(isPage(route)).toBe(true);
+    expect(isPage(parseRoute("#/lambda_functions/errors?name=orders-etl"))).toBe(false);
+    expect(isSameRoute(hash, pageRoute("lambda_functions", "function", "report-api", { tab: "errors" }))).toBe(false);
   });
 });

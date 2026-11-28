@@ -11,10 +11,10 @@ import type { Action, Part } from "./types";
 
 const COPIED_MS = 1500;
 
-/** The commands a report's calls can run here, and what running one does. */
+/** The commands a report's calls can run here, and what running one does (open its tab, or its command's page). */
 export interface ReportActions {
   offered: Set<string>;
-  run: (call: string) => void;
+  run: (action: Action) => void;
 }
 
 export const ActionsContext = createContext<ReportActions>({ offered: new Set(), run: () => undefined });
@@ -91,7 +91,7 @@ export function CallChip({ action }: { action: Action }) {
   const [copied, copy] = useCopied();
   if (isRunnable(action, offered)) {
     return (
-      <PressableCode label={`Run ${action.call} here`} className="aa-call aa-call-run" onPress={() => run(action.call)}>
+      <PressableCode label={`Run ${action.call} here`} className="aa-call aa-call-run" onPress={() => run(action)}>
         {action.call}
       </PressableCode>
     );

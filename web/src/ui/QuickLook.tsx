@@ -8,7 +8,7 @@ import { useState } from "preact/hooks";
 import type { Resource, Service } from "../api/types";
 import { concernsAbout } from "../lib/attention";
 import { callText } from "../lib/call";
-import { routeFor } from "../lib/route";
+import { openRoute } from "../lib/pages";
 import { attentions, openInNewTab, reports } from "../state";
 import { ConcernLine } from "./Attention";
 import { ServiceIcon } from "./bits";
@@ -18,7 +18,7 @@ const MOST_CONCERNS = 3;
 
 /** Where a resource's report opens, run at once. */
 export function openTarget(service: string, resource: Resource): string {
-  return routeFor(service, resource.command, { ...resource.arguments, run: "1" });
+  return openRoute(service, resource.command, resource.arguments);
 }
 
 /** The resource's report as a notebook cell: 'ui.function_info('orders-etl')'. */

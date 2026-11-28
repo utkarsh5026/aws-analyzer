@@ -5,9 +5,10 @@ GET /api/style/<service> the stylesheet those blocks are drawn with, the jobs (P
 background, GET /api/jobs/<id>/events follows its progress and reports as Server-Sent Events, DELETE /api/jobs/<id>
 stops it: jobs.py), the live streams (GET /api/live/...: live.py), GET /api/data/... the tables a report is drawn from
 as JSON (for the services whose Views have data()), GET /api/resources/<service> one service's names for the page's
-search (resources.py), GET /api/lambda_functions/functions/<name>[/errors|/runs/<id>|/source] a function's page as
-data (lambda_pages.py), GET /api/attention/<service> what needs attention in one service (attention.py) and
-GET /api/attention the checks already made, and for now GET /ping, a check of what the notebook's proxy passes
+search (resources.py), GET /api/attention/<service> what needs attention in one service (attention.py) and
+GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
+Logs tab (runs.py), GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
+errors as data (lambda_pages.py), and for now GET /ping, a check of what the notebook's proxy passes
 (ping.py).
 
 Every request but the page's own files needs the token the terminal printed: the page's address carries it once
@@ -30,7 +31,6 @@ from types import ModuleType
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
-
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -46,6 +46,7 @@ from .ping import add_ping_routes
 from .attention import check_for
 from .resources import is_searchable
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
+from .runs import CantReadRuns, RunsAsked, read_runs
 from .streams import HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, last_seen, sse_message
 
 log = logging.getLogger("aws_analyzer.server")
@@ -158,6 +159,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     _add_style_route(app, check_token)
     _add_data_routes(app, runner, check_token)
     _add_resource_routes(app, runner, check_token)
+    _add_runs_route(app, runner, check_token)
     _add_job_routes(app, runner, check_token)
     _add_job_stream(app, runner, token)
     _add_attention_routes(app, runner, check_token)
@@ -200,7 +202,7 @@ def _lambda_pages() -> ModuleType:
 
 def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
     """
-    A function's page as the API answers it: 404 for a function, run or file that isn't there, 400 for what can't be
+    A function's page as the API answers it: 404 for a function or file that isn't there, 400 for what can't be
     read as asked (since='last tuesday', a file the package doesn't hold), 502 for any other refusal from AWS, the
     reason in words each time.
     """
@@ -225,8 +227,8 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
     """
     A Lambda function's page as data (lambda_pages.py): GET /api/lambda_functions/functions/<name> (its settings,
     wiring, numbers, cost and findings; ?days=30), .../errors (each cause, the chart's columns and what happened to
-    the failed events; ?since=24h&until=), .../runs/<request_id> (one run's lines; ?since=24h) and .../source?file=
-    &line= (the lines of its package around one; ?around=8). Each takes ?region= too.
+    the failed events; ?since=24h&until=) and .../source?file=&line= (the lines of its package around one;
+    ?around=8). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
     """
     base = f"/api/{LAMBDA}/functions/{{name}}"
 
@@ -243,11 +245,6 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
     @app.get(f"{base}/errors", dependencies=[Depends(check_token)])
     def errors(name: str, region: str | None = None, since: str = "24h", until: str | None = None) -> dict[str, Any]:
         return _page_answer(lambda: _lambda_pages().errors_page(core(), ref(name, region), since=since, until=until),
-                            name)
-
-    @app.get(f"{base}/runs/{{request_id}}", dependencies=[Depends(check_token)])
-    def run(name: str, request_id: str, region: str | None = None, since: str = "24h") -> dict[str, Any]:
-        return _page_answer(lambda: _lambda_pages().run_page(core(), ref(name, region), request_id, since=since),
                             name)
 
     @app.get(f"{base}/source", dependencies=[Depends(check_token)])
@@ -382,6 +379,35 @@ def _add_resource_routes(app: FastAPI, runner: ReportRunner, check_token: Callab
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except CantList as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+_NOT_FOUND = "ResourceNotFoundException"
+_AWS_REFUSED = 502
+
+
+def _add_runs_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+    """
+    GET /api/lambda_functions/runs?name=...[&since=1h][&search=...][&request_id=...][&region=...]: a function's runs as
+    JSON for its page's Logs tab (runs.py). 400 when no function is named, 404 when there's none of that name, 502
+    with AWS's words when AWS refused the read.
+    """
+
+    @app.get("/api/lambda_functions/runs", dependencies=[Depends(check_token)])
+    def runs(name: str = "", since: str = "", search: str = "", request_id: str = "",
+             region: str = "") -> dict[str, Any]:
+        try:
+            asked = RunsAsked(name, since=since, search=search, request_id=request_id, region=region)
+            return read_runs(runner.core("lambda_functions"), asked)
+        except (CantReadRuns, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ClientError as exc:
+            error = exc.response.get("Error", {})
+            if error.get("Code") == _NOT_FOUND:
+                raise HTTPException(status_code=404, detail=f"There's no Lambda function named {name}.") from exc
+            words = f"AWS refused to read the runs: {error.get('Code', 'an error')}: {error.get('Message', '')}"
+            raise HTTPException(status_code=_AWS_REFUSED, detail=words.strip()) from exc
+        except BotoCoreError as exc:
+            raise HTTPException(status_code=_AWS_REFUSED, detail=f"Couldn't reach AWS: {exc}") from exc
 
 
 def _data_answer(read: Callable[[], Any]) -> dict[str, Any]:

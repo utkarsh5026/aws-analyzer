@@ -82,7 +82,11 @@ function shownForEarlier(earlier: Earlier | null): Shown {
   return { status: { kind: "done", call: earlier.report.call, when }, report: earlier.report, waiting: false };
 }
 
-export function useRuns(service: Service, command: Command): Runs {
+/**
+ * Runs `command` and keeps what the page says about it, under `target`: the address its report is kept for (the
+ * page's own, or the command's address for a tab of a thing's page, so the two share it).
+ */
+export function useRuns(service: Service, command: Command, target?: string): Runs {
   const [jobId, setJobId] = useState("");
   const [earlier, setEarlier] = useState<Earlier | null>(null);
   const [failure, setFailure] = useState<Status | null>(null);
@@ -100,7 +104,7 @@ export function useRuns(service: Service, command: Command): Runs {
   };
 
   const runForm = async (again: boolean) => {
-    const key = location.hash;
+    const key = target ?? location.hash;
     const handedOver = runs.handedOver.target === key ? runs.handedOver.id : "";
     runs.handedOver = { target: "", id: "" };
     const running = handedOver || jobFor(key)?.id;

@@ -10,8 +10,9 @@ notebook's reports don't:
                    stopped, what it means and what to do, and where it fails in the code; the chart's columns, the
                    verdict, what happened to the failed events, and the versions published (for the deploys a chart
                    marks)
-    run_page       log_events(request_id=): one run's lines, START to REPORT
     source_page    code(file=): a few lines of the package around one line, the one a cause fails at
+
+A run's lines are the Logs tab's (runs.py, over log_runs()), so a cause names its runs by request ID for that tab.
 
 A finding, a cause's step or a note comes as its parts (`_prose_parts`: text, money, and calls with their action), so
 the page shows a call as code to run or copy and never reads Python. Environment variable values never reach a page:
@@ -41,7 +42,7 @@ from ..lambda_functions.analysis.fates import fate_findings
 from ..lambda_functions.analysis.findings import function_findings
 from ..lambda_functions.analysis.functions import runtime_status
 from ..lambda_functions.analysis.limits import connection_limits, limit_findings
-from ..lambda_functions.analysis.logs import LogRun, line_level, readable_line, split_runs
+from ..lambda_functions.analysis.logs import line_level, readable_line
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.models import ErrorReport, Function, FunctionDetail, LogEvent
 
@@ -49,7 +50,6 @@ EXAMPLE_CHARS = 4_000
 LINE_CHARS = 2_000
 SOURCE_AROUND = 8
 MOST_SOURCE_AROUND = 40
-RUN_LOOKS_BACK = "24h"
 HIDDEN_FIELDS = ("raw", "code_location")
 
 
@@ -66,7 +66,8 @@ class FunctionRef:
 
 class PageProblem(LookupError):
     """
-    A page that can't be drawn from what was asked: a run that isn't in the logs read, a file with no text to show.
+    A page that can't be drawn from what was asked: a file with no text to show, or more lines around one than it
+    shows.
     The message says which, in words for the page.
     """
 
@@ -174,21 +175,6 @@ class ErrorsPage:
     errors: dict[str, str] = field(default_factory=dict)
     fate_errors: dict[str, str] = field(default_factory=dict)
 
-
-@dataclass
-class RunPage:
-    """
-    One run: its request ID and stream, every line it logged (START to REPORT, the start-up lines before START on a
-    cold start), what its REPORT line says (run time, memory, cold start; None when it hasn't ended), and the lines
-    that report an error.
-    """
-
-    function: str
-    request_id: str
-    stream: str
-    lines: list[PageLine]
-    report: dict[str, Any] | None
-    failed_lines: int
 
 
 @dataclass
@@ -339,28 +325,6 @@ def errors_page(core: LambdaAnalyzer, ref: FunctionRef, *, since: Any = "24h", u
         versions=versions, errors_found=report.errors_found, truncated=report.truncated,
         covered_from=report.covered_from, errors=errors, fate_errors=dict(report.fate_errors),
     )
-
-
-def _run_named(runs: list[LogRun], request_id: str) -> LogRun | None:
-    return next((run for run in runs if run.request_id == request_id), None)
-
-
-def run_page(core: LambdaAnalyzer, ref: FunctionRef, request_id: str, *, since: Any = RUN_LOOKS_BACK,
-             until: Any = None) -> RunPage:
-    """
-    One run's page, from log_events(request_id=): every line its stream logged from its first line to its last.
-    """
-    wanted = request_id.strip()
-    page = core.log_events(ref.name, request_id=wanted, since=since, until=until, region=ref.region)
-    if "logs" in page.errors:
-        raise PageProblem(f"{page.function.name}'s logs can't be read ({page.errors['logs']}).")
-    run = _run_named(split_runs(page.events), wanted)
-    if run is None:
-        raise PageProblem(f"No run {wanted} in {page.function.name}'s logs since {since}: it may be older, so pass a "
-                          "longer since=.")
-    report = None if run.report is None else asdict(run.report)
-    return RunPage(page.function.name, wanted, run.stream, [_page_line(event) for event in run.events], report,
-                   len(run.failures))
 
 
 def _window(text: str, line: int, around: int) -> tuple[int, int, list[SourceLine]]:
