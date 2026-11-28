@@ -1,13 +1,13 @@
 /**
  * The line above a report (running with its progress and a Stop button, stopped, failed, or which call it was) and
- * the report: HTML drawn by the server's Views, which escape what AWS returns. It's the one HTML the page inserts;
- * its next steps that name a command the page offers get a ▶ Run. While a job runs, the reports it has shown so far
- * are drawn as they come.
+ * the report, drawn from its blocks (blocks/): a call in it that names a command the page offers runs with a click,
+ * and any other copies. While a job runs, the reports it has shown so far are drawn as they come.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Progress, Report, Service } from "../api/types";
-import { calledCommand } from "../lib/call";
+import { ActionsContext } from "../blocks/actions";
+import { ReportView } from "../blocks/Report";
 import { duration, progressShare, progressText } from "../lib/progress";
 import type { Shown, Status } from "./useRuns";
 
@@ -84,30 +84,6 @@ function StatusLine({ status, onAgain, onStop }: LineProps) {
   );
 }
 
-function stepButton(call: string, onStep: (call: string) => void): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.className = "aa-step-run";
-  button.type = "button";
-  button.textContent = "▶ Run";
-  button.title = `Run ${call} here`;
-  button.addEventListener("click", () => onStep(call));
-  return button;
-}
-
-function addStepButtons(report: HTMLElement, offered: Set<string>, onStep: (call: string) => void) {
-  for (const step of report.querySelectorAll(".next .ni code")) {
-    const call = step.textContent?.trim() ?? "";
-    if (!offered.has(calledCommand(call))) continue;
-    let why = step.parentElement?.querySelector(".nw");
-    if (!why) {
-      why = document.createElement("span");
-      why.className = "nw";
-      step.after(why);
-    }
-    why.prepend(stepButton(call, onStep));
-  }
-}
-
 export interface ReportProps {
   report: Report;
   waiting: boolean;
@@ -115,14 +91,17 @@ export interface ReportProps {
   onStep: (call: string) => void;
 }
 
-export function ReportHtml({ report, waiting, service, onStep }: ReportProps) {
-  const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (!box.current) return;
-    box.current.innerHTML = report.html;
-    addStepButtons(box.current, new Set(service.commands.map((command) => command.name)), onStep);
-  }, [report.html]);
-  return <div ref={box} class={`aa-report${waiting ? " aa-waiting" : ""}`} />;
+export function ReportBox({ report, waiting, service, onStep }: ReportProps) {
+  const actions = { offered: new Set(service.commands.map((command) => command.name)), run: onStep };
+  return (
+    <div class={`aa-report${waiting ? " aa-waiting" : ""}`}>
+      <ActionsContext.Provider value={actions}>
+        {report.reports.map((shown, index) => (
+          <ReportView key={index} report={shown} service={report.service} />
+        ))}
+      </ActionsContext.Provider>
+    </div>
+  );
 }
 
 interface ResultProps {
@@ -138,7 +117,7 @@ export function Result({ shown, service, onAgain, onStop, onStep }: ResultProps)
     <div class="aa-result">
       {shown.status ? <StatusLine status={shown.status} onAgain={onAgain} onStop={onStop} /> : null}
       {shown.report ? (
-        <ReportHtml
+        <ReportBox
           key={shown.report.call}
           report={shown.report}
           waiting={shown.waiting}

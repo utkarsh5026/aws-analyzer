@@ -1,0 +1,116 @@
+/**
+ * A report drawn from its blocks (POST /api/run's and a job's `reports`): each block by its component, and the ones
+ * with none yet as the server's HTML. A long one is laid out in parts (sections.ts, Parts.tsx): its answer on top,
+ * then one part at a time beside the list of them, so it reads without a long scroll; a short one, or any when the
+ * reader asked for one page, is drawn top to bottom. What only a notebook needs is left out: the "As data" fold and
+ * "Ran with" (the page has its own ways to those), and the hint under the next steps that says to run next(1).
+ */
+
+import { useState } from "preact/hooks";
+import type { Block, ReportBlocks } from "../api/types";
+import { HtmlBlock, useServiceStyle } from "./Html";
+import { Parts, reportViewMode, ViewSwitch } from "./Parts";
+import { Cards, Findings, Next, Note, Text, Title, Verdict } from "./Shared";
+import { FEWEST_SECTIONS, isNotebookOnly, reportLayout } from "./sections";
+import { Table } from "./Table";
+import type {
+  CardsBlock,
+  FindingsBlock,
+  HtmlBlock as HtmlBlockShape,
+  NextBlock,
+  NoteBlock,
+  TableBlock,
+  TabsBlock,
+  TextBlock,
+  TitleBlock,
+  VerdictBlock,
+} from "./types";
+
+function Tabs({ block, boxClass }: { block: TabsBlock; boxClass: string }) {
+  const [picked, setPicked] = useState(0);
+  const shown = block.tabs[picked] ?? block.tabs[0];
+  return (
+    <section class="aa-b-tabs">
+      <div class="aa-b-tabbar" role="tablist">
+        {block.tabs.map((tab, index) => (
+          <button
+            key={tab.name}
+            type="button"
+            role="tab"
+            aria-selected={index === picked}
+            class={index === picked ? "aa-on" : ""}
+            onClick={() => setPicked(index)}
+          >
+            {tab.name}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel">{shown ? <Blocks blocks={shown.blocks} boxClass={boxClass} /> : null}</div>
+    </section>
+  );
+}
+
+function BlockView({ block, boxClass }: { block: Block; boxClass: string }) {
+  switch (block.kind) {
+    case "title":
+      return <Title block={block as unknown as TitleBlock} />;
+    case "cards":
+      return <Cards block={block as unknown as CardsBlock} />;
+    case "verdict":
+      return <Verdict block={block as unknown as VerdictBlock} />;
+    case "note":
+      return <Note block={block as unknown as NoteBlock} />;
+    case "findings":
+      return <Findings block={block as unknown as FindingsBlock} />;
+    case "text":
+      return <Text block={block as unknown as TextBlock} />;
+    case "table":
+      return <Table block={block as unknown as TableBlock} />;
+    case "next":
+      return <Next block={block as unknown as NextBlock} />;
+    case "tabs":
+      return <Tabs block={block as unknown as TabsBlock} boxClass={boxClass} />;
+    default:
+      return <HtmlBlock html={(block as unknown as HtmlBlockShape).html ?? ""} boxClass={boxClass} />;
+  }
+}
+
+function Blocks({ blocks, boxClass }: { blocks: Block[]; boxClass: string }) {
+  return (
+    <>
+      {blocks
+        .filter((block) => !isNotebookOnly(block))
+        .map((block, index) => (
+          <BlockView key={index} block={block} boxClass={boxClass} />
+        ))}
+    </>
+  );
+}
+
+/**
+ * One report, in parts when it has enough of them and the reader hasn't asked for one page, with the CSS rules its
+ * server-drawn blocks added (a chart's) after the stylesheet.
+ */
+export function ReportView({ report, service }: { report: ReportBlocks; service: string }) {
+  useServiceStyle(service);
+  const layout = reportLayout(report.blocks);
+  const hasParts = layout.sections.length >= FEWEST_SECTIONS;
+  const draw = (blocks: Block[]) => <Blocks blocks={blocks} boxClass={report.box_class} />;
+  const rules = report.rules.length ? <style>{report.rules.join("\n")}</style> : null;
+  if (!hasParts || reportViewMode.value === "page") {
+    return (
+      <div class="aa-b-report">
+        {rules}
+        {hasParts ? <ViewSwitch mode="page" /> : null}
+        {draw(report.blocks)}
+      </div>
+    );
+  }
+  return (
+    <div class="aa-b-report">
+      {rules}
+      <div class="aa-b-head">{draw(layout.head)}</div>
+      <Parts sections={layout.sections} next={layout.next} draw={draw} />
+    </div>
+  );
+}

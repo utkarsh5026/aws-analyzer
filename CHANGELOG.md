@@ -11,6 +11,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🧰 **Browser tab: reports drawn by the page, calls you can click** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
+  - A call inside a finding or note runs with a click; an AWS CLI command copies with one, and every next step has Copy.
+  - Tables sort by what a cell means (2 KB before 1.5 MB, newest first), and a long one shows its first rows until *Show all*.
+  - The notebook-only folds (*Ran with*, *This report as data*) are gone from the page.
+- 🧰 **Browser tab: long reports in parts, not one long scroll** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
+  - The answer stays on top; each table, chart or panel is a part, picked from a list beside it, with its warnings counted.
+  - *Show as one page* draws reports top to bottom again, and the page remembers which you chose.
+  - The command's form folds into its call once a report shows (⚙ Options opens it).
 - 🧰 **Browser tab: search one service at a time, in tabs** ([#307](https://github.com/utkarsh5026/aws-analyzer/pull/307))
   - The home page searches a service's functions, buckets, tables or queues; only the service you pick is read.
   - What you open stays in a tab along the top, and the tabs come back after a reload; Ctrl K finds names already read.
@@ -34,6 +42,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - `GET /api/data/lambda_functions/errors?name=orders-etl` gives what `ui.data('errors', 'orders-etl')` gives, as JSON.
   - Each column says what it means and its kind (`ms`, `share`, `time`, ...); Lambda, S3, DynamoDB, Step Functions and API Gateway.
   - In Python, `ReportData.to_json()` does the same for any report's data.
+
+### Fixed
+
+- 🧰 **Browser tab: a report that finished could show nothing** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
+  - A command that ended right as its report was ready now always shows it.
 
 ## [0.67.1] - 2026-11-28
 

@@ -14,7 +14,7 @@ import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { runs } from "../../state";
 import { MaybeLink } from "../bits";
-import { ReportHtml } from "../Result";
+import { ReportBox } from "../Result";
 
 export type Look = "preview" | "head";
 
@@ -72,7 +72,7 @@ function Reported({ reading, service, name }: { reading: Reading; service: Servi
     );
   }
   if (reading.state === "failed") return <p class="aa-status aa-bad">{`Couldn't read ${name}: ${reading.message}`}</p>;
-  return <ReportHtml report={reading.report} waiting={false} service={service} onStep={runStep} />;
+  return <ReportBox report={reading.report} waiting={false} service={service} onStep={runStep} />;
 }
 
 function Archived({ entry }: { entry: BrowsedEntry }) {

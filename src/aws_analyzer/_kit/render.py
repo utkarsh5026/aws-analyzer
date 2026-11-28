@@ -350,16 +350,28 @@ def _lead(value: Any) -> str:
     return f'<span class="ld">{_prose(head + mark, money=True)}</span> {_prose(rest, money=True)}'
 
 
+_LONGEST_HEADLINE = 200
+
+
+def _finding_parts(message: str) -> tuple[str, list[str]]:
+    """
+    A finding as its headline (what's wrong, without its full stop) and the sentences of its detail (why it
+    matters, what it costs, what to do): ('Versioning is on', ['Every deleted file is kept.']). The headline is ''
+    for a long message with no lead.
+    """
+    head, _, rest = _split_lead(message)
+    if not head:
+        head, rest = (message, "") if len(message) <= _LONGEST_HEADLINE else ("", message)
+    head = head.rstrip().removesuffix(".") if not head.endswith("..") else head
+    return head, _prose_sentences(_capitalized(rest)) if rest else []
+
+
 def _finding_html(level: str, message: str) -> str:
     """
     One finding as a headline (what's wrong) over its detail (why it matters, what it costs, what to do),
     the detail's sentences as points when there are several.
     """
-    head, _, rest = _split_lead(message)
-    if not head:
-        head, rest = (message, "") if len(message) <= 200 else ("", message)
-    head = head.rstrip().removesuffix(".") if not head.endswith("..") else head
-    parts = _prose_sentences(_capitalized(rest)) if rest else []
+    head, parts = _finding_parts(message)
     if len(parts) > 1:
         detail = '<ul class="dt">' + "".join(f"<li>{_prose(p, money=True)}</li>" for p in parts) + "</ul>"
     else:
