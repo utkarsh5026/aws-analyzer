@@ -17,8 +17,7 @@ from ..._kit.text import _clip, _esc
 
 from ..models import ErrorGroup, ErrorReport
 from ..analysis.causes import (
-    NEW, STOPPED, CauseAdvice, CauseState, ChartColumns, cause_advice, cause_state, chart_columns, errors_verdict,
-    failure_pattern,
+    NEW, STOPPED, CauseCase, ChartColumns, cause_cases, chart_columns, errors_verdict, failure_pattern,
 )
 from ..analysis.errors import failing_frame
 from ..analysis.logs import readable_line
@@ -231,18 +230,7 @@ def _cause_headline(group: ErrorGroup) -> str:
     return _clip(first_line, _MESSAGE_CHARS)
 
 
-@dataclass
-class _CaseFacts:
-    """
-    What errors() worked out about one cause before it's drawn: its group, its state and the advice for it.
-    """
-
-    group: ErrorGroup
-    state: CauseState
-    advice: CauseAdvice
-
-
-def _cause(number: int, facts: _CaseFacts, *, until: datetime, lines: int, run_call: Callable[[str], str]) -> _Cause:
+def _cause(number: int, facts: CauseCase, *, until: datetime, lines: int, run_call: Callable[[str], str]) -> _Cause:
     """
     One cause's card, its count a share of `lines` error lines.
     """
@@ -316,16 +304,6 @@ def _causes_lines(block: _Causes, report: _Report) -> list[str]:
     return out
 
 
-
-def _case_facts(report: ErrorReport) -> list[_CaseFacts]:
-    """
-    Each cause with its state and advice, the ones still failing first, then by how often.
-    """
-    facts = [_CaseFacts(group, cause_state(group, since=report.since, until=report.until, metrics=report.metrics),
-                        cause_advice(group, report.function)) for group in report.groups]
-    return sorted(facts, key=lambda fact: fact.state.state == STOPPED)
-
-
 def _newest_lines(report: ErrorReport) -> _Table:
     rows = [[_fmt_dt(event.time, seconds=True), event.request_id or "-",
              _clip(readable_line(event.message).strip().splitlines()[0], _LINE_CHARS)] for event in report.newest]
@@ -337,7 +315,7 @@ def _cause_blocks(report: ErrorReport, *, run_call: Callable[[str], str]) -> lis
     """
     errors()' verdict, chart, a card per cause and the newest error lines folded, for a report with causes.
     """
-    facts = _case_facts(report)
+    facts = cause_cases(report)
     verdict = errors_verdict(report, [fact.state for fact in facts])
     columns = chart_columns(report)
     lanes_by_group = {id(group): lane for group, lane in zip(report.groups, columns.lanes)}

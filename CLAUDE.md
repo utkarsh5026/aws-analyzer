@@ -1537,6 +1537,20 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `checkable`) and `GET /api/attention` (the checks kept, `ReportRunner.checked`, nothing read);
   the API needs the token in the `X-AWS-Analyzer-Token` header (another site can't add it), and every answer has
   `SECURITY_HEADERS`, a Content-Security-Policy that runs only the server's own scripts.
+- `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
+  in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`
+  still loads no analyzer. `GET /api/lambda_functions/functions/<name>` is `FunctionPage` (from `describe()` and the
+  pure analysis `function_info()` draws: runtime status, wiring, `connection_limits`, CloudWatch's numbers,
+  `function_monthly_cost`, findings worst first as `_finding_json`'s parts), `.../errors` `ErrorsPage` (`errors()`;
+  `cause_cases`, pure in `lambda_functions/analysis/causes.py` and shared with the notebook's cause cards, each cause
+  with every line's time, its state, advice as `_prose_parts`, `failing_frame` and `cause_search`; `chart_columns`
+  with its lanes in the causes' order; the verdict, fates, the findings that aren't a cause's own, published versions
+  for the deploys), `.../runs/<request_id>` `RunPage` (`log_events(request_id=)`, `split_runs`) and
+  `.../source?file=&line=&around=` `SourcePage` (`code(file=)`), each `?region=`, read on `ReportRunner.core()`, its
+  dataclass answered by `page_json` (`json_value`: times ISO UTC). `Function.raw` and the package link never go out.
+  `_page_answer` says each problem in words: `PageProblem` (no such run, a file with no text, a secrets file) 404, a
+  function that isn't there 404, `ValueError` 400, another AWS refusal 502. `tests/test_server_lambda_pages.py` runs
+  them on `test_lambda_functions`' seeded moto functions.
 - `jobs.py`: a command as a job (`POST /api/jobs`, from `ReportRunner.start_job` / `start_call_job`): `JobBoard` runs
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a
