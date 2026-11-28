@@ -539,3 +539,81 @@ def test_a_service_page_says_what_needs_attention_and_home_remembers_it(page, se
     page.fill("#search", "orders-etl")
     expect(page.locator(".aa-look-check")).to_contain_text("What functions() found")
     expect(page.locator(".aa-look-check")).to_contain_text("Started failing after a change")
+
+
+def _browser_rows(page: Page):
+    return page.locator(".aa-s3-rows .aa-s3-row")
+
+
+def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(page, served):
+    _open(page, served, "#/s3")
+    page.locator(".aa-page-card", has_text="Browse").click()
+    expect(page.locator(".aa-s3-line")).to_have_text("3 buckets")
+    _browser_rows(page).filter(has_text="demo-lake").click()
+    expect(page.locator(".aa-s3 h1")).to_have_text("demo-lake")
+    _browser_rows(page).filter(has_text="curated/").click()
+    expect(page.locator(".aa-s3-trail")).to_have_text("All buckets/demo-lake/curated")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("…/curated/")
+    page.locator(".aa-s3-row", has_text="customers.csv").click()
+    assert _hash(page) == "#/s3/browse?uri=s3://demo-lake/curated/&file=s3://demo-lake/curated/customers.csv"
+    panel = page.locator(".aa-s3-panel")
+    expect(panel.locator(".aa-s3-panel-name")).to_contain_text("customers.csv")
+    expect(panel.locator(".aa-report")).to_contain_text("Preview of s3://demo-lake/curated/customers.csv")
+    expect(panel.locator(".aa-report")).to_contain_text("USER#0")
+    panel.locator("button", has_text="Details").click()
+    expect(panel.locator(".aa-report")).to_contain_text("text/csv")
+    panel.locator("a[title='The file before']").click()
+    expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
+    panel.locator("a[title='Close']").click()
+    expect(page.locator(".aa-s3-panel")).to_have_count(0)
+    page.go_back()
+    expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
+
+
+def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
+    page.locator(".aa-s3-actions a", has_text="Include subfolders").click()
+    expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
+    expect(page.locator(".aa-s3-actions a", has_text="Including subfolders")).to_be_visible()
+    page.locator(".aa-s3-search .aa-chip", has_text=".parquet").click()
+    expect(page.locator("#aa-s3-find")).to_have_value(".parquet")
+    expect(_browser_rows(page)).to_have_count(5)
+    expect(_browser_rows(page).first.locator(".aa-s3-where")).to_have_text("curated/orders/")
+    page.fill("#aa-s3-find", ".parquet part-0000[12]*")
+    expect(_browser_rows(page)).to_have_count(2)
+    page.fill("#aa-s3-find", "")
+    page.locator(".aa-s3-header button", has_text="Size").click()
+    expect(_browser_rows(page).first).to_contain_text("archive/")
+    page.locator(".aa-s3-search button", has_text="Files").click()
+    biggest = _browser_rows(page).first
+    expect(biggest).to_contain_text("events.json.gz")
+    expect(biggest).to_contain_text("glacier")
+    rows = page.locator(".aa-s3-rows")
+    rows.focus()
+    rows.press("ArrowDown")
+    rows.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-s3-panel")).to_contain_text("restored")
+
+
+def test_a_pasted_path_opens_its_folder_with_the_file_beside_it(page, served):
+    _open(page, served, "#/s3/browse")
+    page.fill("#aa-s3-path", "https://s3.console.aws.amazon.com/s3/object/demo-lake?prefix=curated/customers.csv")
+    page.locator("#aa-s3-path").press("Enter")
+    expect(page.locator(".aa-s3 h1")).to_have_text("curated")
+    expect(page.locator(".aa-s3-row.aa-on")).to_contain_text("customers.csv")
+    page.fill("#aa-s3-path", "s3://demo-lake/curated/nope")
+    page.locator("#aa-s3-path").press("Enter")
+    expect(page.locator(".aa-s3-notice")).to_contain_text("no file or folder named 'nope'")
+    page.fill("#aa-s3-path", "s3://ghost-bucket/")
+    page.locator("#aa-s3-path").press("Enter")
+    expect(page.locator(".aa-s3-problem")).to_contain_text("There's no bucket named 'ghost-bucket'")
+
+
+def test_a_bucket_found_by_the_search_can_be_browsed(page, served):
+    _open(page, served)
+    page.locator(".aa-chip", has_text="S3").click()
+    page.fill("#search", "demo-models")
+    page.locator(".aa-look a", has_text="Browse its folders").click()
+    expect(page.locator(".aa-s3 h1")).to_have_text("demo-models")
+    expect(_browser_rows(page)).to_have_count(1)

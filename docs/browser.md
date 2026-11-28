@@ -54,6 +54,7 @@ Using it
 -   [What's running in Lambda right now?](#live) <span class="how">Lambda's page</span>
 -   [Can I run a report's next step?](#next) <span class="how">▶ Run beside it</span>
 -   [How do I jump to something quickly?](#find) <span class="how">Ctrl K</span>
+-   [Can I click through a bucket's folders?](#s3) <span class="how">S3 › Browse</span>
 -   [Is there a dark mode?](#tabs) <span class="how">Light, Dark or Auto</span>
 
 </div>
@@ -243,6 +244,33 @@ Ctrl K (⌘K on a Mac) finds a name already read, or any command of any service,
 
 Ctrl K with *orders* typed: the function the search read earlier comes first, then the commands about it.
 { .muted }
+
+## Browse S3 { #s3 }
+
+S3's page opens a browser: click from a bucket into its folders, search what's there, and see inside a file beside the list.
+{ .gist }
+
+![S3's browser in the page: the folder s3://demo-lake/curated/ with its path box, the trail All buckets / demo-lake / curated, Up, Refresh and Include subfolders, links to what takes the space, the bucket's settings and the AWS console, a search box with All, Folders and Files and a .csv chip; the list holds orders/, _SUCCESS and customers.csv, picked; beside it customers.csv, 1.6 KB, changed a month ago, with ‹ › ✕, Preview and Details, and its preview: the first 20 rows, user_id, name, city and signup](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's browser in the page: the folder s3://demo-lake/curated/ with its path box, the trail All buckets / demo-lake / curated, Up, Refresh and Include subfolders, links to what takes the space, the bucket's settings and the AWS console, a search box with All, Folders and Files and a .csv chip; the list holds orders/, _SUCCESS and customers.csv, picked; beside it customers.csv, 1.6 KB, changed a month ago, with ‹ › ✕, Preview and Details, and its preview: the first 20 rows, user_id, name, city and signup](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+A folder of demo-lake, with customers.csv open beside it.
+{ .muted }
+
+Paste an `s3://` path, a bucket's name, a console link or an object URL in the box at the top to go there: a file's path opens its folder with the file beside it. The trail under the box goes back up. Back and forward work as in any page, and every place has its own address, so a folder or a file can be bookmarked or opened in a tab.
+
+The list is read 1,000 names at a time, and the rest of the folder keeps coming in the background, up to 10,000 (*List more* goes on). What's listed stays in the page, so searching, sorting and the type chips ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does. Past what's listed, *Ask S3 for names starting with ...* looks a name up.
+
+![Everything in demo-lake with Include subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Everything in demo-lake with Include subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+*Include subfolders* lists everything below the folder, each name after its folder; here only the .csv files, newest first.
+{ .muted }
+
+Picking a file shows its preview (a table's first rows, a picture, a document's text: what `preview()` shows) or its details (`head()`), read when you pick it and kept, so ‹ › step through the files at once. A file in Glacier isn't read: it says it needs a restore. ↑ ↓ move through the list, and Enter opens what's picked.
+
+??? more "What it reads"
+
+    Opening a folder is one `ListObjectsV2` request per 1,000 names (`s3:ListBucket`); the list of buckets is `ListBuckets` (`s3:ListAllMyBuckets`). A preview reads the start of the file (`s3:GetObject`), like `preview()`. Nothing is downloaded to the machine, and nothing is written. A script can ask the same, with the page's token in its header: `GET /api/s3/folder?uri=s3://bucket/prefix/` (one page; `token=` the next, `deep=true` everything below), `GET /api/s3/open?path=...` and `GET /api/s3/lookup?uri=...&text=...`.
 
 <p class="part">Reference</p>
 

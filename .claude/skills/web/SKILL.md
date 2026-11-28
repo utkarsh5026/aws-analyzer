@@ -97,8 +97,8 @@ notebook shape. Fix them in the shared code, keeping the notebook working until 
 | 1 | **Report content trapped in HTML.** Of 66 block kinds, only 15 (the shared ones and `_kit`'s charts) had a JSON drawing; the 51 services' own (`_Causes`, `_Fates`, `_Wiring`, `_LogRuns`, `_FlowGraph`, `_HopMap`, `_Waterfall`, `_Graph`, ...) reached the page only as HTML. | Fixed at the seam: every block without a JSON drawing now also sends `data`, its fields as plain JSON (`blockjson._block_fields`: dataclasses by field, bytes as base64, sets sorted). Checked on all 468 reports `snapshot.py run` draws. A page component per block can now be written without touching Python. |
 | 2 | **Actions are Python in prose.** A finding's next step, a note's hint and `_Next` were strings of Python for the user to copy into a cell; the page re-parsed them with a regex. | Fixed: findings and notes carry `actions`, `_Next` items an `action`: `{call, command, args, kwargs}` (read with `ast.literal_eval`, nothing run; `ui.` dropped) or `{call, cli: true}` for an AWS CLI command. |
 | 3 | **Tables hold formatted text.** Cells are `'2.1 GB'`, `'3d ago'`; sorting only worked through the notebook's CSS. | Fixed for sorting: tables carry `sort_values` (bytes, dollars, seconds, dates) and `sort_kinds`. Still open: raw values per column come only from `ReportData`, which 5 of 12 services have (lambda, s3, dynamodb, stepfunctions, apigateway). The others need a `<service>/analysis/datasets.py`. |
-| 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Open. Phase 5 per service: make the reads a page needs public analyzer methods (with tests), and serve them as resource endpoints returning dataclasses as JSON, not as View reports. |
-| 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Open. Keep Views for command pages; resource endpoints call analyzers directly. |
+| 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Open. Phase 5 per service: make the reads a page needs public analyzer methods (with tests), and serve them as resource endpoints returning dataclasses as JSON, not as View reports. Done for S3's browser: `S3Navigator.page()` / `starting_with()` / `resolve()`, served by `server/s3_browse.py`. |
+| 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Open. Keep Views for command pages; resource endpoints call analyzers directly (S3's browser does: `S3Browser` makes its `S3Navigator` on `ReportRunner.core('s3')`). |
 | 6 | **Notebook words in reports.** `next(1)`, `ui.data()`, `help()`, the "🐼 As data" fold, "⚙ Ran with", `_window_text`'s rewrites. | Open. The page draws its own actions from #2; drop these blocks from the page's JSON once components replace them. |
 | 7 | **The chats are ipywidgets.** The agent's and `bedrock_chat`'s windows, with no token streaming. | Open: Phase 6. |
 | 8 | **CSS-only interactivity** (`report.rules`, `--a<j>` sort variables, `:has()` filters, radio-button zoom). | Goes away by itself as components replace HTML blocks; nothing new may rely on it. |
@@ -331,9 +331,10 @@ user didn't pick.
 ### Phase 5: resource pages, service by service
 
 One service per pull request, each page built from Phase 3's blocks as JSON and data, drawn by Preact components
-(the components list below), in light and dark. Lambda first (the list with attention, a function's page with its
+(the components list below), in light and dark. S3's browser came first, at the user's ask (folders, then previews
+in the browser); then Lambda (the list with attention, a function's page with its
 tabs, the run side panel, "Wired to"), then Step Functions (the path a run took, where the time went, the Lambda run
-behind a failed step), Messaging, S3 (folders, previews in the browser), API Gateway, DynamoDB, Athena, OpenSearch,
+behind a failed step), Messaging, API Gateway, DynamoDB, Athena, OpenSearch,
 Bedrock and SageMaker. Each keeps what its notebook explorer window does (its tabs, its findings, its `focus`) and
 adds what a page can: virtualised logs, brushing a chart to set the time range, live updates once the transport is
 chosen.
@@ -436,7 +437,7 @@ not started, needs the user.
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
 | blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
-| 5: resource pages | not started | | service by service, Lambda first, from blocks as JSON; grid, Vega-Lite, ELK.js |
+| 5: resource pages | in progress | #PR | S3 first, at the user's ask: the browser (`#/s3/browse`, `ui/pages.ts`, `ui/s3/`), folders a page at a time over `/api/s3/folder`, search, sort and type chips in the page, a virtualised list, the file's preview / head report beside it. Next for S3: previews drawn in the browser, folder pages, selecting and downloading. Then Lambda, Step Functions, ... |
 | 6: agent and chats | not started | | token streaming, live tool steps, ✦ Ask everywhere |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |

@@ -108,14 +108,14 @@ function addStepButtons(report: HTMLElement, offered: Set<string>, onStep: (call
   }
 }
 
-interface ReportProps {
+export interface ReportProps {
   report: Report;
   waiting: boolean;
   service: Service;
   onStep: (call: string) => void;
 }
 
-function ReportHtml({ report, waiting, service, onStep }: ReportProps) {
+export function ReportHtml({ report, waiting, service, onStep }: ReportProps) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!box.current) return;

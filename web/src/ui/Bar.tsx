@@ -22,6 +22,7 @@ const MAIN_PAGES = new Set([
   "topic_info",
   "rule_info",
   "ls",
+  "browse",
 ]);
 const THEME_WORDS: Record<ThemeChoice, string> = { light: "Light", dark: "Dark", auto: "Auto" };
 
@@ -39,7 +40,7 @@ function shortName(value: string): string {
 /** 'orders-etl' on a function's main page, 'orders-etl · errors' on another of its commands, else the command. */
 function tabLabel(route: Route, serviceTitle: string): string {
   const naming = NAMING_ARGUMENTS.map((name) => route.args[name]).find(Boolean);
-  if (!naming) return route.command || serviceTitle;
+  if (!naming) return route.command === "browse" ? `${serviceTitle} · buckets` : route.command || serviceTitle;
   const name = shortName(naming);
   return MAIN_PAGES.has(route.command) ? name : `${name} · ${route.command}`;
 }

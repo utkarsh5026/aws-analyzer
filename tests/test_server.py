@@ -34,6 +34,7 @@ from aws_analyzer.server.catalog import (
 from aws_analyzer.server.links import page_link, read_metadata
 from aws_analyzer.server import attention as attention_module
 from aws_analyzer.server import resources as resources_module
+from aws_analyzer.server import s3_browse
 from aws_analyzer.server.attention import Target
 from aws_analyzer.server.resources import Resource, is_searchable
 from aws_analyzer.server.runner import CantList, CantRun, NoData, ReportRunner, Settings, _form_arguments, gives_data
@@ -390,6 +391,57 @@ def test_resources_from_the_page(client):
     services = client.get("/api/catalog", headers=headers).json()["services"]
     searchable = {service["key"]: service["searchable"] for service in services}
     assert searchable["lambda_functions"] and not searchable["sagemaker_env"]
+
+
+def test_the_browser_lists_a_folder_a_page_at_a_time_keeping_nothing(client, aws, monkeypatch):
+    headers = {TOKEN_HEADER: TOKEN}
+    buckets = client.get("/api/s3/folder", headers=headers).json()
+    assert [entry["name"] for entry in buckets["entries"]] == [BUCKET]
+    assert buckets["crumbs"][0]["label"] == "All buckets" and buckets["entries"][0]["icon"] == "🪣"
+    raw = client.get("/api/s3/folder", params={"uri": f"{BUCKET}/raw"}, headers=headers).json()
+    assert raw["uri"] == f"s3://{BUCKET}/raw/"
+    assert [crumb["label"] for crumb in raw["crumbs"]] == ["All buckets", BUCKET, "raw"]
+    assert [(e["kind"], e["name"]) for e in raw["entries"]] == [("folder", "more"), ("file", "events.csv")]
+    csv = raw["entries"][1]
+    assert csv["type"] == "csv" and csv["icon"] == "📊" and csv["size"] == 20 and not raw["more"]
+    assert csv["modified"].startswith("20")
+    assert raw["console"].startswith("https://console.aws.amazon.com/s3/buckets/acme-lake?prefix=raw%2F")
+
+    monkeypatch.setattr(s3_browse, "PAGE_SIZE", 1)
+    client = TestClient(create_app(ReportRunner(Settings(region="us-east-1")), TOKEN))
+    for i in range(3):
+        aws.put_object(Bucket=BUCKET, Key=f"many/f{i}.txt", Body=b"x")
+    first = client.get("/api/s3/folder", params={"uri": f"s3://{BUCKET}/many/"}, headers=headers).json()
+    second = client.get("/api/s3/folder", params={"uri": f"s3://{BUCKET}/many/", "token": first["token"]},
+                        headers=headers).json()
+    assert first["more"] and [e["name"] for e in first["entries"] + second["entries"]] == ["f0.txt", "f1.txt"]
+    deep = client.get("/api/s3/folder", params={"uri": f"s3://{BUCKET}/raw/", "deep": "true"}, headers=headers).json()
+    assert deep["deep"] and deep["entries"][0]["key"] == "raw/events.csv"
+    assert client.get("/api/s3/folder").status_code == 403
+
+
+def test_a_folder_that_cant_be_listed_says_why_on_the_page(client):
+    ghost = client.get("/api/s3/folder", params={"uri": "s3://ghost-bucket/"}, headers={TOKEN_HEADER: TOKEN}).json()
+    assert ghost["error_code"] == "NoSuchBucket" and "no bucket named 'ghost-bucket'" in ghost["explanation"]
+    assert ghost["entries"] == []
+    assert s3_browse.list_explanation("NoCredentialsError", "b", "") == s3_browse.CREDENTIALS_HINT
+    assert "--profile" in s3_browse.CREDENTIALS_HINT
+    assert s3_browse.list_explanation("", "b", "") == ""
+
+
+def test_the_browser_says_where_a_pasted_path_goes_and_looks_names_up(client):
+    headers = {TOKEN_HEADER: TOKEN}
+    opened = client.get("/api/s3/open", params={"path": f"s3://{BUCKET}/raw/events.csv"}, headers=headers).json()
+    assert opened == {"folder": f"s3://{BUCKET}/raw/", "file": f"s3://{BUCKET}/raw/events.csv", "notice": ""}
+    link = f"https://s3.console.aws.amazon.com/s3/buckets/{BUCKET}?prefix=raw/more/"
+    opened_link = client.get("/api/s3/open", params={"path": link}, headers=headers).json()
+    assert opened_link["folder"] == f"s3://{BUCKET}/raw/more/"
+    missing = client.get("/api/s3/open", params={"path": f"{BUCKET}/raw/nope"}, headers=headers).json()
+    assert "no file or folder named 'nope'" in missing["notice"]
+    found = client.get("/api/s3/lookup", params={"uri": f"s3://{BUCKET}/raw/", "text": "ev"}, headers=headers).json()
+    assert found["asked"] and [e["name"] for e in found["entries"]] == ["events.csv"]
+    nothing = client.get("/api/s3/lookup", params={"uri": f"s3://{BUCKET}/raw/", "text": "a/b"}, headers=headers)
+    assert nothing.json() == {"uri": f"s3://{BUCKET}/raw/", "text": "a/b", "asked": False, "entries": []}
 
 
 def test_a_services_check_reads_its_overview_once_and_says_what_needs_attention(runner, aws):

@@ -18,6 +18,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser tab: browse S3** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - S3's page opens a browser: buckets, then folders, then files; the path box takes `s3://` paths and console links.
+  - Search, sort and the type chips work on what's listed, with no new reads; *Include subfolders* lists everything below.
+  - Pick a file to see its preview or details beside the list, and step through the files with ‹ ›.
 - 🧰 **Browser tab: progress, Stop, and Lambda live** ([#310](https://github.com/utkarsh5026/aws-analyzer/pull/310))
   - A long command shows how far it's got and the time left; ■ Stop ends it, and *N running* in the top bar lists what's still going.
   - A command keeps going when you open another page or reload; two commands for one service run side by side.

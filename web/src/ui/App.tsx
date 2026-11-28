@@ -10,6 +10,7 @@ import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
 import { Finder } from "./Finder";
 import { Home } from "./Home";
+import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
 
@@ -19,12 +20,15 @@ function Page({ loaded }: { loaded: Catalog }) {
   const route = currentRoute();
   const service = loaded.services.find((each) => each.key === route.service);
   const command = service?.commands.find((each) => each.name === route.command);
+  const page = service ? pageFor(service.key, route.command) : undefined;
 
   useEffect(() => {
-    if (command && service) document.title = `${command.name} · ${service.title} · ${TITLE}`;
+    if (page && service) document.title = `${page.title} · ${service.title} · ${TITLE}`;
+    else if (command && service) document.title = `${command.name} · ${service.title} · ${TITLE}`;
     else document.title = service ? `${service.title} · ${TITLE}` : TITLE;
-  }, [service, command]);
+  }, [service, command, page]);
 
+  if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;
   return <Home loaded={loaded} />;

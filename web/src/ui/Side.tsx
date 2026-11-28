@@ -5,10 +5,21 @@ import { byGroup } from "../lib/find";
 import { routeFor } from "../lib/route";
 import { catalog, currentRoute } from "../state";
 import { ServiceIcon } from "./bits";
+import { pagesOf } from "./pages";
 
 function CommandList({ service, current }: { service: Service; current: string }) {
   return (
     <div class="aa-cmds">
+      {pagesOf(service.key).map((page) => (
+        <a
+          key={page.name}
+          class={`aa-cmd aa-page-link${page.name === current ? " aa-on" : ""}`}
+          href={`#/${service.key}/${page.name}`}
+          title={page.about}
+        >
+          {page.title}
+        </a>
+      ))}
       {[...byGroup(service.commands)].map(([group, commands]) => [
         <h4 key={group}>{group}</h4>,
         ...commands.map((command) => (

@@ -288,6 +288,38 @@ def test_navigator_pages_and_lookup(core):
     assert nav.lookup("") == 0 and nav.lookup("zzz") == 0
 
 
+def test_a_page_is_one_request_from_its_token_and_moves_nothing(core):
+    nav = S3Navigator(core, page_size=10)
+    first = nav.page("s3://lake/many/")
+    assert len(first.entries) == 10 and first.more and first.token and first.requests == 1
+    second = nav.page("s3://lake/many/", first.token)
+    third = nav.page("s3://lake/many/", second.token)
+    names = [e.name for e in first.entries + second.entries + third.entries]
+    assert names == [f"f{i:02d}.txt" for i in range(25)] and not third.more and third.token is None
+    is_never_cached = nav.page("s3://lake/many/") is not nav.page("s3://lake/many/")
+    assert nav.location == "" and is_never_cached
+    assert [e.name for e in nav.page("").entries] == [LAKE, "models"]
+    below = nav.page("s3://lake/raw/", deep=True)
+    assert below.deep and {e.key for e in below.entries} >= {"raw/events/", "raw/events/part-2.csv"}
+    assert not nav.page("", deep=True).deep
+    assert nav.page("s3://ghost-bucket/").error_code == "NoSuchBucket"
+
+
+def test_names_starting_with_some_text_are_asked_for_without_listing_the_folder(core):
+    nav = S3Navigator(core)
+    assert [e.name for e in nav.starting_with("s3://lake/many/", "f2")] == [f"f2{i}.txt" for i in range(5)]
+    assert [e.kind for e in nav.starting_with("s3://lake/", "ra")] == ["folder"]
+    assert nav.starting_with("s3://lake/", "") is None and nav.starting_with("s3://lake/", "raw/e") is None
+    assert nav.starting_with("", "x") is None and nav.location == ""
+    assert nav.resolve("s3://lake/raw/readme.md") == ("s3://lake/raw/", "s3://lake/raw/readme.md", "")
+    assert nav.location == ""
+
+
+def test_an_entry_says_what_type_a_filter_finds_it_by():
+    assert file("a/b.csv.gz").file_type == "csv" and file("a/b.csv.gz").types == ["csv", "csv.gz", "gz"]
+    assert folder("a/").types == [] and folder("a.csv/").file_type == ""
+
+
 def test_navigator_lists_the_rest_of_a_folder(core):
     nav = S3Navigator(core, page_size=10, list_limit=20)
     many = nav.open("s3://lake/many/")
