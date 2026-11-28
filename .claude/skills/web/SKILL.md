@@ -27,8 +27,14 @@ reading files, keeping history. Python keeps what only it can do: AWS calls thro
 analysis that turns AWS data into findings with actions. When a change could go either way, pick the one that puts
 more in the browser.
 
-The notebook isn't going away. Reports in cells stay the default, because they survive in a saved notebook, which a
-browser tab doesn't. The web app is a second front end on the same core, like the agent is.
+**The web app replaces the notebook UI (the user's direction, November 2026).** The goal is to move entirely to the
+browser: the reports in cells, the ipywidgets explorer windows and the chat windows will go, once the web app does
+what they do. The core stays as a library (helpers, models, analysis, analyzers, `ReportData`), usable from any
+Python as it is today, and so do the agent's toolkits. Until the web app covers a service, its notebook front end
+keeps working, but it's frozen: new features go to the web, the notebook gets fixes only, and nothing new may be
+designed around a notebook's limits (no-JavaScript HTML, CSS-only interactivity, calls in prose for a user to copy into
+a cell). When something in the notebook layer stops the web app from showing data the way JavaScript can, remove that
+obstacle in the shared code rather than work around it (see "What blocks a JavaScript-first page" below).
 
 ```
             ┌──────── core (per service): helpers · models · analysis · analyzer ────────┐
@@ -81,6 +87,25 @@ commands that read them. What was decided, in order of how much it shapes the co
 - **The notebook stays one click away:** every page has "Copy as cell", and the command pages (the form and the
   cell's report) stay reachable from each service's page and Ctrl K.
 
+## What blocks a JavaScript-first page
+
+Found by reading the code against the direction above. Each is a place where the data a page needs exists only in a
+notebook shape. Fix them in the shared code, keeping the notebook working until its service is moved.
+
+| # | Blocker | Status |
+|---|---|---|
+| 1 | **Report content trapped in HTML.** Of 66 block kinds, only 15 (the shared ones and `_kit`'s charts) had a JSON drawing; the 51 services' own (`_Causes`, `_Fates`, `_Wiring`, `_LogRuns`, `_FlowGraph`, `_HopMap`, `_Waterfall`, `_Graph`, ...) reached the page only as HTML. | Fixed at the seam: every block without a JSON drawing now also sends `data`, its fields as plain JSON (`blockjson._block_fields`: dataclasses by field, bytes as base64, sets sorted). Checked on all 468 reports `snapshot.py run` draws. A page component per block can now be written without touching Python. |
+| 2 | **Actions are Python in prose.** A finding's next step, a note's hint and `_Next` were strings of Python for the user to copy into a cell; the page re-parsed them with a regex. | Fixed: findings and notes carry `actions`, `_Next` items an `action`: `{call, command, args, kwargs}` (read with `ast.literal_eval`, nothing run; `ui.` dropped) or `{call, cli: true}` for an AWS CLI command. |
+| 3 | **Tables hold formatted text.** Cells are `'2.1 GB'`, `'3d ago'`; sorting only worked through the notebook's CSS. | Fixed for sorting: tables carry `sort_values` (bytes, dollars, seconds, dates) and `sort_kinds`. Still open: raw values per column come only from `ReportData`, which 5 of 12 services have (lambda, s3, dynamodb, stepfunctions, apigateway). The others need a `<service>/analysis/datasets.py`. |
+| 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Open. Phase 5 per service: make the reads a page needs public analyzer methods (with tests), and serve them as resource endpoints returning dataclasses as JSON, not as View reports. |
+| 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Open. Keep Views for command pages; resource endpoints call analyzers directly. |
+| 6 | **Notebook words in reports.** `next(1)`, `ui.data()`, `help()`, the "🐼 As data" fold, "⚙ Ran with", `_window_text`'s rewrites. | Open. The page draws its own actions from #2; drop these blocks from the page's JSON once components replace them. |
+| 7 | **The chats are ipywidgets.** The agent's and `bedrock_chat`'s windows, with no token streaming. | Open: Phase 6. |
+| 8 | **CSS-only interactivity** (`report.rules`, `--a<j>` sort variables, `:has()` filters, radio-button zoom). | Goes away by itself as components replace HTML blocks; nothing new may rely on it. |
+
+When the web app covers a service (its resource pages and what its explorer window does), its explorer window, the
+notebook-only View blocks and their tests can be removed, in a pull request of their own, with the user's go-ahead.
+
 ## Rules the web layer keeps
 
 These come on top of CLAUDE.md's product goal and hard constraints, which still apply to every page.
@@ -90,7 +115,8 @@ These come on top of CLAUDE.md's product goal and hard constraints, which still 
   first (see "Open decisions"), a confirm dialog showing exactly what will run, and a POST of its own.
 - **AWS data is untrusted.** A name, tag, log line or knowledge-base passage can hold HTML or script. Insert it with
   `textContent` or the framework's escaping, never `innerHTML`. The one exception is the server-rendered report HTML
-  from Phase 1, which the Views escape. It goes away block by block in Phase 5.
+  from Phase 1, which the Views escape. It goes away block by block in Phase 5. A block's `data` (blocker 1) is AWS
+  data too: draw it with components, never as HTML.
 - **The page talks only to its own server.** The CSP stays `script-src 'self'` and `connect-src 'self'`: no CDN, no
   `eval`, no inline scripts. Every library is vendored into the package (pinned, with its license in
   `server/static/THIRD_PARTY.md`). Add `'wasm-unsafe-eval'` only in the phase that ships WebAssembly, and say so in the
@@ -409,6 +435,7 @@ not started, needs the user.
 | 2: frontend foundation | done | #301 | `web/` (Preact, TypeScript), committed `dist/`, CI's Web page job, and Playwright page tests in CI's Page tests job |
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
+| blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
 | 5: resource pages | not started | | service by service, Lambda first, from blocks as JSON; grid, Vega-Lite, ELK.js |
 | 6: agent and chats | not started | | token streaming, live tool steps, ✦ Ask everywhere |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
