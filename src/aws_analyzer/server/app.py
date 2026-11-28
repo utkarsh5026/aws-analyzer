@@ -6,7 +6,8 @@ background, GET /api/jobs/<id>/events follows its progress and reports as Server
 stops it: jobs.py), the live streams (GET /api/live/...: live.py), GET /api/data/... the tables a report is drawn from
 as JSON (for the services whose Views have data()), GET /api/resources/<service> one service's names for the page's
 search (resources.py), GET /api/attention/<service> what needs attention in one service (attention.py) and
-GET /api/attention the checks already made, and for now GET /ping, a check of what the notebook's proxy passes
+GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
+Logs tab (runs.py), and for now GET /ping, a check of what the notebook's proxy passes
 (ping.py).
 
 Every request but the page's own files needs the token the terminal printed: the page's address carries it once
@@ -27,6 +28,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -41,6 +43,7 @@ from .ping import add_ping_routes
 from .attention import check_for
 from .resources import is_searchable
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
+from .runs import CantReadRuns, RunsAsked, read_runs
 from .streams import HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, last_seen, sse_message
 
 log = logging.getLogger("aws_analyzer.server")
@@ -153,6 +156,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     _add_style_route(app, check_token)
     _add_data_routes(app, runner, check_token)
     _add_resource_routes(app, runner, check_token)
+    _add_runs_route(app, runner, check_token)
     _add_job_routes(app, runner, check_token)
     _add_job_stream(app, runner, token)
     _add_attention_routes(app, runner, check_token)
@@ -303,6 +307,35 @@ def _add_resource_routes(app: FastAPI, runner: ReportRunner, check_token: Callab
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except CantList as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+_NOT_FOUND = "ResourceNotFoundException"
+_AWS_REFUSED = 502
+
+
+def _add_runs_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+    """
+    GET /api/lambda_functions/runs?name=...[&since=1h][&search=...][&request_id=...][&region=...]: a function's runs as
+    JSON for its page's Logs tab (runs.py). 400 when no function is named, 404 when there's none of that name, 502
+    with AWS's words when AWS refused the read.
+    """
+
+    @app.get("/api/lambda_functions/runs", dependencies=[Depends(check_token)])
+    def runs(name: str = "", since: str = "", search: str = "", request_id: str = "",
+             region: str = "") -> dict[str, Any]:
+        try:
+            asked = RunsAsked(name, since=since, search=search, request_id=request_id, region=region)
+            return read_runs(runner.core("lambda_functions"), asked)
+        except (CantReadRuns, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except ClientError as exc:
+            error = exc.response.get("Error", {})
+            if error.get("Code") == _NOT_FOUND:
+                raise HTTPException(status_code=404, detail=f"There's no Lambda function named {name}.") from exc
+            words = f"AWS refused to read the runs: {error.get('Code', 'an error')}: {error.get('Message', '')}"
+            raise HTTPException(status_code=_AWS_REFUSED, detail=words.strip()) from exc
+        except BotoCoreError as exc:
+            raise HTTPException(status_code=_AWS_REFUSED, detail=f"Couldn't reach AWS: {exc}") from exc
 
 
 def _data_answer(read: Callable[[], Any]) -> dict[str, Any]:

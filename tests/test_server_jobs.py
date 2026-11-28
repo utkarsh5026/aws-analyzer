@@ -463,3 +463,42 @@ def test_a_live_feed_on_the_runner_uses_its_views_analyzer(demo_lambda):
     runner = ReportRunner(Settings(region="us-east-1"), views={"lambda_functions": view})
     assert runner.core("lambda_functions") is demo_lambda
     assert feeds_module.ACTIVITY_SECONDS >= 60
+
+
+def _runs_client(core: LambdaAnalyzer) -> TestClient:
+    view = LambdaView(core, mode="html", progress="off")
+    runner = ReportRunner(Settings(region="us-east-1"), views={"lambda_functions": view})
+    return TestClient(create_app(runner, TOKEN, cookie="aws_analyzer_8765"))
+
+
+def test_a_functions_runs_come_as_json_newest_first_each_with_its_lines(demo_lambda):
+    answer = _runs_client(demo_lambda).get("/api/lambda_functions/runs?name=orders-etl&since=24h", headers=HEADERS)
+    assert answer.status_code == 200
+    page = answer.json()
+    assert page["function"] == "orders-etl" and page["timeout_s"] == 60 and page["search"] == ""
+    runs = page["runs"]
+    assert runs and [run["start"] for run in runs] == sorted((run["start"] for run in runs), reverse=True)
+    failed = next(run for run in runs if run["status"] == "failed")
+    assert failed["error"] == {"kind": "KeyError", "summary": "KeyError: 'customer_id'"}
+    assert any(line["error"] for line in failed["lines"]) and failed["lines"][-1]["report"]
+    assert failed["duration_ms"] > 0 and failed["memory_mb"] == 1024
+    assert {run["status"] for run in runs} >= {"ok", "failed", "timeout"}
+    assert json.loads(json.dumps(page)) == page
+
+
+def test_a_request_id_finds_its_one_run_in_the_last_day(demo_lambda):
+    client = _runs_client(demo_lambda)
+    every = client.get("/api/lambda_functions/runs?name=orders-etl&since=24h", headers=HEADERS).json()["runs"]
+    wanted = next(run for run in every if run["status"] == "failed")["request_id"]
+    page = client.get(f"/api/lambda_functions/runs?name=orders-etl&request_id={wanted}", headers=HEADERS).json()
+    assert page["search"] == wanted and [run["request_id"] for run in page["runs"]] == [wanted]
+    assert any(line["matched"] for line in page["runs"][0]["lines"])
+
+
+def test_runs_say_what_was_wrong_with_the_question(demo_lambda):
+    client = _runs_client(demo_lambda)
+    unnamed = client.get("/api/lambda_functions/runs", headers=HEADERS)
+    assert unnamed.status_code == 400 and "Name the function" in unnamed.json()["message"]
+    missing = client.get("/api/lambda_functions/runs?name=no-such-function", headers=HEADERS)
+    assert missing.status_code == 404 and "no-such-function" in missing.json()["message"]
+    assert client.get("/api/lambda_functions/runs?name=orders-etl").status_code == 403

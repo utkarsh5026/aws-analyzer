@@ -1,8 +1,9 @@
 /**
  * The home page: search one service at a time. The service picked is the only one read (its listing call, through
  * GET /api/resources); services read before search instantly and their matches show "from memory"; the others are
- * buttons, so reading one is a click. A pasted s3:// path, ARN or console link picks its service by itself. The line
- * picked has a quick look beside the results, and "Checked so far" lists what each service's check found.
+ * buttons, so reading one is a click. A pasted s3:// path, ARN or console link picks its service by itself. Enter
+ * pressed before the names have arrived opens the first match when they do. The line picked has a quick look beside
+ * the results, and "Checked so far" lists what each service's check found.
  */
 
 import { useEffect, useState } from "preact/hooks";
@@ -232,9 +233,16 @@ export function Home({ loaded }: { loaded: Catalog }) {
   const key = service?.key ?? "";
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(0);
+  const [enterWaiting, setEnterWaiting] = useState(false);
   const { reading, readAgain } = useIndex(key);
   const index = indexes.value.get(key);
   const hits = index ? rankResources(index.resources, query) : [];
+
+  useEffect(() => {
+    if (!enterWaiting || !index) return;
+    setEnterWaiting(false);
+    if (hits[0]) location.hash = openTarget(key, hits[0]);
+  }, [enterWaiting, index]);
 
   if (!service) return <p class="aa-loading">No service can be searched yet.</p>;
 
@@ -247,6 +255,7 @@ export function Home({ loaded }: { loaded: Catalog }) {
       setQuery(text);
     }
     setPicked(0);
+    setEnterWaiting(false);
   };
   const keys = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -255,6 +264,8 @@ export function Home({ loaded }: { loaded: Catalog }) {
       setPicked(Math.max(0, Math.min(hits.length - 1, picked + step)));
     } else if (event.key === "Enter" && hits[picked]) {
       location.hash = openTarget(key, hits[picked]);
+    } else if (event.key === "Enter" && !index) {
+      setEnterWaiting(true);
     }
   };
 

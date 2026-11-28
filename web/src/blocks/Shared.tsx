@@ -162,7 +162,7 @@ function Step({ step }: { step: NextStep }) {
       <code class="aa-b-step-call">{step.call}</code>
       <span class="aa-b-step-do">
         {isRunnable(step.action, offered) ? (
-          <button class="aa-step-run" type="button" title={`Run ${step.call} here`} onClick={() => run(step.call)}>
+          <button class="aa-step-run" type="button" title={`Run ${step.call} here`} onClick={() => run(step.action)}>
             ▶ Run
           </button>
         ) : null}

@@ -48,6 +48,7 @@ Using it
 -   [Why one service at a time?](#search) <span class="how">only what you pick is read</span>
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
+-   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
@@ -143,7 +144,7 @@ Only the service you pick is read, with the one listing call its report would ma
 - **Services already read** carry a green dot, and their matches show under the results as *from memory · no new reads*.
 - **Services not read yet** are buttons under the results: reading one is always a click you chose.
 - **Pasting** an `s3://` path, an ARN or a console link picks its service and searches for its name.
-- **↑ ↓ and Enter** open a match from the keyboard. Until each thing has a page of its own, it opens its service's main report for it (`function_info`, `bucket_info`, `table_info`, ...).
+- **↑ ↓ and Enter** open a match from the keyboard, even when pressed before the names have arrived. A Lambda function opens its own page ([below](#function)); anything else, until it has a page of its own, opens its service's main report for it (`bucket_info`, `table_info`, ...).
 
 Search covers Lambda, S3, DynamoDB, Step Functions, API Gateway, and SQS queues and SNS topics. The other services' commands are under *Every command, by service* on the right.
 
@@ -152,7 +153,7 @@ Search covers Lambda, S3, DynamoDB, Step Functions, API Gateway, and SQS queues 
 The result you pick shows a preview beside the results, made from what's already been read: it asks AWS nothing.
 { .gist }
 
-Click a line, or move with ↑ ↓, and the quick look shows what the listing said about it (a function's runtime, handler, memory, timeout and last change; a bucket's region and when it was made; an API's kind and ID), and what its service's check found about it, when the service has been checked. A service not checked yet says so, with a link to its page. Open (or Enter) shows its report in this tab, ↗ New tab in another, and *Copy as cell* copies the same report as a line for a notebook (`ui.function_info('orders-etl')`).
+Click a line, or move with ↑ ↓, and the quick look shows what the listing said about it (a function's runtime, handler, memory, timeout and last change; a bucket's region and when it was made; an API's kind and ID), and what its service's check found about it, when the service has been checked. A service not checked yet says so, with a link to its page. Open (or Enter) shows its page or report in this tab, ↗ New tab in another, and *Copy as cell* copies the same report as a line for a notebook (`ui.function_info('orders-etl')`).
 
 ## What needs attention, per service { #attention }
 
@@ -162,7 +163,7 @@ Opening a service's page checks it, and only it: the page leads with what needs 
 ![Lambda's page: the tabs Home, demo-lake and Lambda; its commands down the side; and first on the page, Needs attention in Lambda, 7 warnings and 5 notes: the verdict 4 of 5 functions need you, cards for 5 functions, 1 failing, 3 needing a fix, 192,496 calls in 30 days, 0.3% failed, $93.80 a month; then each warning with what it means and the functions it names: started failing after a change (orders-etl), open to anyone (report-api), paying for capacity nobody uses (churn-scoring), calls failing (orders-etl)](images/browser-attention-light.webp#only-light){ width="984" height="615" loading=lazy }
 ![Lambda's page: the tabs Home, demo-lake and Lambda; its commands down the side; and first on the page, Needs attention in Lambda, 7 warnings and 5 notes: the verdict 4 of 5 functions need you, cards for 5 functions, 1 failing, 3 needing a fix, 192,496 calls in 30 days, 0.3% failed, $93.80 a month; then each warning with what it means and the functions it names: started failing after a change (orders-etl), open to anyone (report-api), paying for capacity nobody uses (churn-scoring), calls failing (orders-etl)](images/browser-attention-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-Lambda's page leads with what its check found; each function's name opens its report.
+Lambda's page leads with what its check found; each function's name opens its page.
 { .muted }
 
 The check is the service's own overview, the report you'd run first in a notebook: Lambda's `functions()`, S3's `overview()`, DynamoDB's `tables()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
@@ -172,6 +173,21 @@ Home's *Checked so far* lists the services checked and what each found, and says
 ??? more "What a check reads, and what it costs"
 
     The same as the overview it runs, in a notebook: Lambda's reads each function's CloudWatch numbers, S3's each bucket's settings and size. CloudWatch's GetMetricData is the one call that costs anything, a fraction of a cent for most accounts; each report's note says how many metrics it read.
+
+## A function's page { #function }
+
+Each Lambda function has a page of its own: its name and what the search knows about it, then a tab for each question about it.
+{ .gist }
+
+![orders-etl's page in the browser: its name, runtime python3.9, handler etl.handler, 1,024 MB, a 60 s timeout and x86_64 under it, then the tabs Overview, Errors, Logs, Performance and Code, Logs picked: from the last 24h, a search box, the chips All 70, Failed 13, Timed out 3, Logged an error 0 and Cold starts 8, a line per run with its time, status, run time and what it logged, and beside them the failed run opened: KeyError: 'customer_id' in red, its start, run time, memory, version, and its log lines with the traceback](images/browser-function-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's page in the browser: its name, runtime python3.9, handler etl.handler, 1,024 MB, a 60 s timeout and x86_64 under it, then the tabs Overview, Errors, Logs, Performance and Code, Logs picked: from the last 24h, a search box, the chips All 70, Failed 13, Timed out 3, Logged an error 0 and Cold starts 8, a line per run with its time, status, run time and what it logged, and beside them the failed run opened: KeyError: 'customer_id' in red, its start, run time, memory, version, and its log lines with the traceback](images/browser-function-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's Logs tab, its failed run open.
+{ .muted }
+
+**Overview**, **Errors**, **Performance** and **Code** are the reports `function_info`, `errors`, `performance` and `code` draw, each read the first time its tab opens and kept, so coming back, or opening the same command's page, asks AWS nothing. **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
+
+A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the window and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
 
 ## Tabs, and light or dark { #tabs }
 
@@ -236,7 +252,7 @@ Lambda's page shows which functions ran in the last 10 minutes, kept up to date 
 *Running now* on Lambda's page: a line per function that ran, its calls a minute, the failed part in red.
 { .muted }
 
-Each line is a function's calls, failed calls and most runs at once in the last 10 minutes, from CloudWatch, which publishes each minute a minute or two late. A name opens its report. The server reads once a minute however many tabs are open, and stops after 15 minutes so a forgotten tab doesn't read CloudWatch all day: *Watch again* goes on, and Pause stops it sooner. The line under the list says what reading costs.
+Each line is a function's calls, failed calls and most runs at once in the last 10 minutes, from CloudWatch, which publishes each minute a minute or two late. A name opens its page. The server reads once a minute however many tabs are open, and stops after 15 minutes so a forgotten tab doesn't read CloudWatch all day: *Watch again* goes on, and Pause stops it sooner. The line under the list says what reading costs.
 
 ## Next steps, with a click { #next }
 
