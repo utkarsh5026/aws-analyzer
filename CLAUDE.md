@@ -1563,7 +1563,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   without Babel (Vite's JSX transform). `src/main.tsx` mounts `ui/App`; `api/` is the client (the token in its header)
   and the server's shapes, `lib/` the pure logic (`route`, `call`, `find`, tested with Vitest beside it), `ui/` the
   components, `state.ts` the signals and the reports already run, `styles/app.css` the stylesheet. Routes are the hash
-  (`#/<service>/<command>?<name>=<text>&run=1`), so back, forward, reload and bookmarks work. Home (`ui/Home.tsx`) is the
+  (`#/<service>/<command>?<name>=<text>&run=1`, and `#/<service>/@<kind>/<name>?tab=...` for a thing's own page,
+  `lib/route.ts`'s `pageRoute` / `isPage`), so back, forward, reload and bookmarks work. A Lambda function's page
+  (`ui/FunctionPage.tsx`; `lib/pages.ts`, pure: `FUNCTION_TABS`, `pageForAction` turns a report's call about this
+  function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has the report tabs,
+  each its command run through `useRuns(service, command, target)` under the command's own address, so the command's
+  page shares the report, and Logs (`ui/RunsTab.tsx`, `lib/runs.ts`): `GET /api/lambda_functions/runs`
+  (`server/runs.py`: `read_runs` over `LambdaAnalyzer.log_runs`, `run_json`, a request ID searching the last day)
+  as a list of runs with chips, the open one's lines in a panel beside it. A report's actions reach the page as
+  `Action`s (`ActionsContext.run`), so a page decides where a call goes. Home (`ui/Home.tsx`) is the
   search, one service at a time (`/web`'s design: `lib/search.ts` ranks names and reads a pasted `s3://` path, ARN or
   console link; `state.indexes` keeps each service's names for Ctrl K and the "from memory" matches), with the quick
   look beside the results (`ui/QuickLook.tsx`: the picked line's `facts` and what its service's check said about it,

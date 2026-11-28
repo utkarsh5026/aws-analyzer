@@ -26,6 +26,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser tab: a page for each Lambda function** ([#314](https://github.com/utkarsh5026/aws-analyzer/pull/314))
+  - Its tabs are Overview, Errors, Logs, Performance and Code; the search and *Needs attention* open it.
+  - Logs lists its runs with chips for failed, timed-out and cold ones; a click opens the run's lines beside the list.
+  - An error's next step opens the run behind it in Logs, without leaving the page.
 - 🧰 **Browser tab: progress, Stop, and Lambda live** ([#310](https://github.com/utkarsh5026/aws-analyzer/pull/310))
   - A long command shows how far it's got and the time left; ■ Stop ends it, and *N running* in the top bar lists what's still going.
   - A command keeps going when you open another page or reload; two commands for one service run side by side.
@@ -41,6 +45,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🧰 **Browser tab: Enter in the search before the names arrived did nothing** ([#314](https://github.com/utkarsh5026/aws-analyzer/pull/314))
+  - It now opens the first match as soon as they do.
 - 🧰 **Browser tab: a report that finished could show nothing** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
   - A command that ended right as its report was ready now always shows it.
 

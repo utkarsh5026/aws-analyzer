@@ -182,7 +182,13 @@ export function CommandPage({ service, command, route }: PageProps) {
           </div>
         </div>
       </form>
-      <Result shown={shown} service={service} onAgain={() => runForm(true)} onStop={stop} onStep={runCall} />
+      <Result
+        shown={shown}
+        service={service}
+        onAgain={() => runForm(true)}
+        onStop={stop}
+        onAction={(action) => runCall(action.call)}
+      />
     </>
   );
 }

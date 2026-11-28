@@ -9,7 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import { follow } from "../api/events";
 import type { ActivityRow, ActivitySample, LiveStart, NoteEvent } from "../api/types";
 import { agoText, lastCalledText, minuteBars, watchCost } from "../lib/live";
-import { routeFor } from "../lib/route";
+import { functionPage } from "../lib/pages";
 
 const STREAM = "api/live/lambda_functions/activity";
 const TICK_MS = 5000;
@@ -96,7 +96,7 @@ function RowWords({ row }: { row: ActivityRow }) {
 function ActivityLine({ row }: { row: ActivityRow }) {
   return (
     <li class="aa-live-row">
-      <a href={routeFor("lambda_functions", "function_info", { name: row.name, run: "1" })}>
+      <a href={functionPage(row.name)}>
         <code>{row.name}</code>
       </a>
       <MinuteBars row={row} />
