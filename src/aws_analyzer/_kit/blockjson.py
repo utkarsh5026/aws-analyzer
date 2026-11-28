@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import enum
+import html
 import re
 from dataclasses import asdict, fields, is_dataclass
 from typing import Any
@@ -57,6 +58,8 @@ from .themes import _theme_class, _theme_css
 from .view import _parse_call
 
 _STYLE_TAG = re.compile(r"</?style[^>]*>")
+_HEADING = re.compile(r"<(?:h[1-6]|summary)\b[^>]*>(.*?)</(?:h[1-6]|summary)>", re.S)
+_TAG = re.compile(r"<[^>]+>")
 _DEEPEST = 12
 _CLI_PREFIX = "aws "
 _CHARTS = {_Meter: "meter", _Split: "split", _Bars: "bars", _Treemap: "treemap", _Dots: "dots"}
@@ -276,12 +279,27 @@ def _tabs_json(block: _Tabs, report: _Report) -> dict[str, Any]:
     return {"kind": "tabs", "tabs": tabs}
 
 
+def _label(block: Any, drawn: str) -> str:
+    """
+    What a block drawn as HTML is about, in words, for the page's list of a report's parts: its title, else the text
+    of the first heading (or fold's summary) it draws, else ''.
+    """
+    title = getattr(block, "title", "")
+    if isinstance(title, str) and title.strip():
+        return title.strip()
+    heading = _HEADING.search(drawn)
+    if heading is None:
+        return ""
+    return " ".join(html.unescape(_TAG.sub(" ", heading.group(1))).split())
+
+
 def _chart_json(block: Any, report: _Report) -> dict[str, Any]:
     """
     A chart as its fields (parts, values, texts, limit...), for the page's own charts, and its HTML, which the
-    page draws until it has them.
+    page draws until it has them, with its label.
     """
-    return {"kind": _CHARTS[type(block)], **json_value(asdict(block)), "html": _block_html(block, report)}
+    drawn = _block_html(block, report)
+    return {"kind": _CHARTS[type(block)], **json_value(asdict(block)), "html": drawn, "label": _label(block, drawn)}
 
 
 for _chart in _CHARTS:
@@ -290,13 +308,15 @@ for _chart in _CHARTS:
 
 def _block_json(block: Any, report: _Report) -> dict[str, Any]:
     """
-    One block as JSON: its own drawing, or {"kind": "html"} with its HTML when it has none, and its fields in "data"
-    for a page component to draw it from.
+    One block as JSON: its own drawing, or {"kind": "html"} with its HTML when it has none, its label (_label) and
+    its fields in "data" for a page component to draw it from.
     """
     draw = _drawer(_JSON, block)
     if draw is not None:
         return draw(block, report)
-    drawn = {"kind": "html", "block": type(block).__name__.lstrip("_"), "html": _block_html(block, report)}
+    drawn_html = _block_html(block, report)
+    drawn = {"kind": "html", "block": type(block).__name__.lstrip("_"), "html": drawn_html,
+             "label": _label(block, drawn_html)}
     if is_dataclass(block):
         drawn["data"] = _block_fields(block)
     return drawn

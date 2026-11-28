@@ -19,8 +19,8 @@ import pytest
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
-from aws_analyzer._kit.blockjson import _report_json
-from aws_analyzer._kit.blocks import _Cards, _Findings, _Next, _Note, _Table, _Tabs, _Title, _Tone
+from aws_analyzer._kit.blockjson import _label, _report_json
+from aws_analyzer._kit.blocks import _Cards, _Findings, _Next, _Note, _Table, _Tabs, _Text, _Title, _Tone
 from aws_analyzer._kit.charts import _Bars
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.lambda_functions import style as lambda_style
@@ -151,9 +151,18 @@ def test_a_block_with_no_json_drawing_comes_as_its_html_and_its_fields():
     wiring = _Wiring([("SQS", "orders", "", "")], ("etl", "python3.12"), [])
     report = _report_json([wiring], 50, lambda_style._LOOK)
     block = report["blocks"][0]
-    assert block["kind"] == "html" and block["block"] == "Wiring"
+    assert block["kind"] == "html" and block["block"] == "Wiring" and block["label"] == ""
     assert "<style" not in block["html"]
     assert block["data"]["inputs"] == [["SQS", "orders", "", ""]] and block["data"]["center"] == ["etl", "python3.12"]
+
+
+def test_a_block_drawn_as_html_is_labelled_by_its_title_or_first_heading():
+    titled = _Wiring([("SQS", "orders", "", "")], ("etl", "python3.12"), [], title="How it's wired")
+    folded = _Text("{}", title="Raw &amp; JSON")
+    blocks = _report_json([titled], 50, lambda_style._LOOK)["blocks"]
+    assert blocks[0]["label"] == "How it's wired"
+    assert _label(folded, "<details><summary><b>Raw &amp; <i>JSON</i></b></summary></details>") == "Raw &amp; JSON"
+    assert _label(object(), "<div><h4>Errors by <b>cause</b> &amp; why</h4></div>") == "Errors by cause & why"
 
 
 def test_the_calls_a_report_names_come_as_actions():
@@ -187,6 +196,8 @@ def test_the_sentences_a_report_wrote_come_as_parts():
 def test_a_chart_comes_with_its_html_until_the_page_draws_charts():
     bars = _report_json([_Bars(["mon"], [3.0], ["3"])], 50, lambda_style._LOOK)["blocks"][0]
     assert bars["kind"] == "bars" and bars["values"] == [3.0] and bars["html"].startswith("<div")
+    titled = _report_json([_Bars(["mon"], [3.0], ["3"], title="Calls a day")], 50, lambda_style._LOOK)["blocks"][0]
+    assert bars["label"] == "" and titled["label"] == "Calls a day"
 
 
 def test_a_tables_cells_come_with_what_they_sort_by():

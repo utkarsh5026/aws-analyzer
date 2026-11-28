@@ -52,6 +52,7 @@ Using it
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
 -   [What's running in Lambda right now?](#live) <span class="how">Lambda's page</span>
+-   [A report is long: can I skip to a part?](#parts) <span class="how">the list of parts beside it</span>
 -   [Can I run a report's next step?](#next) <span class="how">▶ Run beside it</span>
 -   [How do I jump to something quickly?](#find) <span class="how">Ctrl K</span>
 -   [Is there a dark mode?](#tabs) <span class="how">Light, Dark or Auto</span>
@@ -190,7 +191,24 @@ Each command's page has its description (the same as `help('errors')`), a box pe
 
 Values are read the way the notebook reads them: `7d`, `10MB`, `s3://bucket/prefix` and console links are fine as typed, and a number in a box whose default is a number becomes one (`1,000` too).
 
+Once a report shows, the form folds into its call so the report starts higher: ⚙ Options opens the boxes again.
+
 Commands that write files or change something (`download`, `invoke`, `new_env`, `to_excel`, ...) aren't on the page: run those in the notebook, where you see the code before it runs. Neither are the notebook windows (`explore()`, `chat()`), which are widgets.
+
+## Long reports, in parts { #parts }
+
+A long report opens in parts: its answer on top, then one part at a time, picked from the list on its right.
+{ .gist }
+
+![The errors report for orders-etl in parts: the verdict, 8 events were lost, 2 causes are still failing and 1 stopped, and the cards across the top; under them, on the right, a list of 5 parts, When it failed, What happened to the failed events, Findings with 1 warning, Errors by cause (picked) and The newest error lines, and on the left the part picked: the causes, KeyError: 'customer_id' 8 times and Task timed out after 60.00 seconds 3 times, each with what it means and what to do](images/browser-parts-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The errors report for orders-etl in parts: the verdict, 8 events were lost, 2 causes are still failing and 1 stopped, and the cards across the top; under them, on the right, a list of 5 parts, When it failed, What happened to the failed events, Findings with 1 warning, Errors by cause (picked) and The newest error lines, and on the left the part picked: the causes, KeyError: 'customer_id' 8 times and Task timed out after 60.00 seconds 3 times, each with what it means and what to do](images/browser-parts-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+`errors('orders-etl')` in parts, on *Errors by cause*.
+{ .muted }
+
+The verdict and the cards stay on top, so the answer is always in view. Each table, chart or panel of the report is a part in the list, named by its title, with a count where it holds warnings; ↑ and ↓ move through it, and *Next part* under each part goes on to the next. The next steps sit under whichever part is open. A report of one or two parts is drawn as it is.
+
+Rather scroll? *Show as one page* draws every report top to bottom, as in a notebook cell, and the page remembers it; *Show in parts* goes back.
 
 ## Long commands: progress, and Stop { #jobs }
 
@@ -227,8 +245,8 @@ A report's Next steps each get a ▶ Run button: it runs the step here and fills
 
 A call inside a finding or a note works the same way: click it to run it here. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
 
-![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows](images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows](images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows, under the Errors by cause part, with the list of parts on the right](images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows, under the Errors by cause part, with the list of parts on the right](images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The errors report's next steps. ▶ Run beside the first opens the run behind the newest error.
 { .muted }

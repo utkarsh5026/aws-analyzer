@@ -362,6 +362,13 @@ How the first components are built (the pull request before Lambda's pages):
   calls with their `action`), a note's `lead` / `body`, a finding's `headline` / `points` (`render._finding_parts`, the
   same split the notebook's panel makes), `sub_parts`, `headline_parts`, `detail_parts`, `why_parts`, `title_parts`, a
   table's `prose` cells, and a chart's `html` until the page draws charts.
+- Long reports in parts (the user's direction: a long report shouldn't need a long scroll; the page is wide, so use
+  the width): `sections.ts`'s pure `reportLayout` keeps the answer (title, verdict, cards, early notes) on top and
+  makes a part of each block that names itself (a table's or text's title, `label`, the findings), and `Parts.tsx`
+  shows one part at a time with the list of them on the right (the page's own sidebar is on the left; the user's
+  call) (warnings counted, ↑ ↓, *Next part*, the next steps under the
+  part, *Show as one page* kept in localStorage). A report under `FEWEST_SECTIONS` parts is drawn as it is. The
+  command form folds into its call under a report. Resource pages (Lambda's next) should lay out the same way.
 - Found on the way: a job's stream could say `done` before the report the job added as it ended (`_job_events` read
   whether it had ended after its events), so a command page now and then showed no report. Fixed, with a test.
 
@@ -450,7 +457,7 @@ not started, needs the user.
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
 | blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
-| 5: resource pages | in progress | #312 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy); next: Lambda's endpoints and function page; then grid, Vega-Lite, ELK.js |
+| 5: resource pages | in progress | #312 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; next: Lambda's endpoints and function page; then grid, Vega-Lite, ELK.js |
 | 6: agent and chats | not started | | token streaming, live tool steps, ✦ Ask everywhere |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |

@@ -1,13 +1,17 @@
 /**
  * A report drawn from its blocks (POST /api/run's and a job's `reports`): each block by its component, and the ones
- * with none yet as the server's HTML. What only a notebook needs is left out: the "As data" fold and "Ran with"
- * (the page has its own ways to those), and the hint under the next steps that says to run next(1).
+ * with none yet as the server's HTML. A long one is laid out in parts (sections.ts, Parts.tsx): its answer on top,
+ * then one part at a time beside the list of them, so it reads without a long scroll; a short one, or any when the
+ * reader asked for one page, is drawn top to bottom. What only a notebook needs is left out: the "As data" fold and
+ * "Ran with" (the page has its own ways to those), and the hint under the next steps that says to run next(1).
  */
 
 import { useState } from "preact/hooks";
 import type { Block, ReportBlocks } from "../api/types";
 import { HtmlBlock, useServiceStyle } from "./Html";
+import { Parts, reportViewMode, ViewSwitch } from "./Parts";
 import { Cards, Findings, Next, Note, Text, Title, Verdict } from "./Shared";
+import { FEWEST_SECTIONS, isNotebookOnly, reportLayout } from "./sections";
 import { Table } from "./Table";
 import type {
   CardsBlock,
@@ -21,13 +25,6 @@ import type {
   TitleBlock,
   VerdictBlock,
 } from "./types";
-
-/** The blocks a notebook shows that the page doesn't: they say how to do in a cell what the page does itself. */
-export const NOTEBOOK_ONLY = new Set(["DataGuide", "Options"]);
-
-function isNotebookOnly(block: Block): boolean {
-  return block.kind === "html" && NOTEBOOK_ONLY.has(String(block.block ?? ""));
-}
 
 function Tabs({ block, boxClass }: { block: TabsBlock; boxClass: string }) {
   const [picked, setPicked] = useState(0);
@@ -90,13 +87,30 @@ function Blocks({ blocks, boxClass }: { blocks: Block[]; boxClass: string }) {
   );
 }
 
-/** One report: its blocks, and the CSS rules its server-drawn blocks added (a chart's), after the stylesheet. */
+/**
+ * One report, in parts when it has enough of them and the reader hasn't asked for one page, with the CSS rules its
+ * server-drawn blocks added (a chart's) after the stylesheet.
+ */
 export function ReportView({ report, service }: { report: ReportBlocks; service: string }) {
   useServiceStyle(service);
+  const layout = reportLayout(report.blocks);
+  const hasParts = layout.sections.length >= FEWEST_SECTIONS;
+  const draw = (blocks: Block[]) => <Blocks blocks={blocks} boxClass={report.box_class} />;
+  const rules = report.rules.length ? <style>{report.rules.join("\n")}</style> : null;
+  if (!hasParts || reportViewMode.value === "page") {
+    return (
+      <div class="aa-b-report">
+        {rules}
+        {hasParts ? <ViewSwitch mode="page" /> : null}
+        {draw(report.blocks)}
+      </div>
+    );
+  }
   return (
     <div class="aa-b-report">
-      {report.rules.length ? <style>{report.rules.join("\n")}</style> : null}
-      <Blocks blocks={report.blocks} boxClass={report.box_class} />
+      {rules}
+      <div class="aa-b-head">{draw(layout.head)}</div>
+      <Parts sections={layout.sections} next={layout.next} draw={draw} />
     </div>
   );
 }

@@ -140,7 +140,7 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   render blocks every service uses, `_Title`, `_Cards`, `_Table`, `_Note`, `_Text`, `_Findings`, `_Verdict` (a report's answer in one coloured sentence), `_Next` and the
   `_Tone` cell, and the registry of how each kind is drawn: `_Report`, `@_draws`), `blockjson.py` (the blocks as JSON
   for the web page: each kind's `@_draws(kind, "json")`, `_report_json`, `_look_css`; a block without one also sends
-  its fields as `data`, `_block_fields`; the calls a finding, note or next step names come as `actions`, `_action`, and the tool's sentences as parts, `_prose_parts` (text, money, calls), a note's lead and a finding's headline and points split as the notebook splits them (`_finding_parts`); a chart also sends its `html`; a
+  its fields as `data`, `_block_fields`; the calls a finding, note or next step names come as `actions`, `_action`, and the tool's sentences as parts, `_prose_parts` (text, money, calls), a note's lead and a finding's headline and points split as the notebook splits them (`_finding_parts`); a chart also sends its `html`, and it and every block drawn as HTML a `label` (`_label`: its title, else its first heading); a
   table's cells come with `sort_values` and `sort_kinds`) and `render.py` (`_base_css`,
   `_prose`, `_lead`, `_call`, `_signature`, the shared blocks' drawers with the tables' sorting, filters and key
   columns, `_report_html`, `_render_text`, `_blocks_html`),
@@ -1577,7 +1577,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`Shared.tsx`: title, cards, verdict, note, findings, text, next; `Table.tsx`, sorting by `sort_values` with the pure
   `table.ts`; tabs), the tool's sentences come as parts (`_prose_parts`: text, money, and calls with their `action`) that
   `actions.tsx`'s `Prose` draws, a call to an offered command running with a click (`ActionsContext`) and any other
-  copying, and the notebook-only blocks (`NOTEBOOK_ONLY`: the data fold, Ran with) are left out. A block with no
+  copying, and the notebook-only blocks (`NOTEBOOK_ONLY`: the data fold, Ran with) are left out. A report of
+  `FEWEST_SECTIONS` parts or more is laid out in parts (`sections.ts`'s pure `reportLayout`: title, verdict, cards and
+  early notes on top; a part per block that names itself, a table's or text's title, a block's `label`, the findings,
+  a run of one kind of block kept as one; the next steps under the part; `Parts.tsx`: the list beside the part, ↑ ↓,
+  *Show as one page*, kept as `aa-report-view`), and the command form folds into its call under a report (⚙ Options). A block with no
   component yet, and a chart, is the server's HTML in a box with its service's class (`Html.tsx`, the only
   `innerHTML`; the stylesheet from `GET /api/style/<service>`, once); everything else is JSX. Ctrl K opens the finder (names already read, then commands). Every class is `aa-`-prefixed and every rule is scoped to the page's own elements, since
   report CSS shares the page (an unscoped `[hidden]` rule once hid the reports' Copy buttons); the reports'

@@ -5,7 +5,7 @@
  * money stressed: text only, never HTML.
  */
 
-import { createContext } from "preact";
+import { type ComponentChildren, createContext } from "preact";
 import { useContext, useEffect, useState } from "preact/hooks";
 import type { Action, Part } from "./types";
 
@@ -58,28 +58,50 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   );
 }
 
+const PRESS_KEYS = new Set(["Enter", " "]);
+
+interface PressableProps {
+  label: string;
+  className: string;
+  onPress: () => void;
+  children: ComponentChildren;
+}
+
+/**
+ * Code in a sentence that acts as a button: a <span> rather than a <button>, so a long call wraps with the text
+ * around it and the full stop after it stays on its line, focusable and pressed with Enter or Space.
+ */
+function PressableCode({ label, className, onPress, children }: PressableProps) {
+  const pressed = (event: KeyboardEvent) => {
+    if (!PRESS_KEYS.has(event.key)) return;
+    event.preventDefault();
+    onPress();
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a <button> can't wrap inside a sentence, which a long call must
+    <span class={className} role="button" tabIndex={0} title={label} onClick={onPress} onKeyDown={pressed}>
+      {children}
+    </span>
+  );
+}
+
 /** A call in a sentence: runs with a click when the page offers its command, else copies with one. */
 export function CallChip({ action }: { action: Action }) {
   const { offered, run } = useContext(ActionsContext);
   const [copied, copy] = useCopied();
   if (isRunnable(action, offered)) {
     return (
-      <button
-        class="aa-call aa-call-run"
-        type="button"
-        title={`Run ${action.call} here`}
-        onClick={() => run(action.call)}
-      >
+      <PressableCode label={`Run ${action.call} here`} className="aa-call aa-call-run" onPress={() => run(action.call)}>
         {action.call}
-      </button>
+      </PressableCode>
     );
   }
   const what = action.cli ? "this AWS CLI command" : "this call, for a notebook cell";
   return (
-    <button class="aa-call" type="button" title={`Copy ${what}`} onClick={() => copy(action.call)}>
+    <PressableCode label={`Copy ${what}`} className="aa-call" onPress={() => copy(action.call)}>
       {action.call}
       {copied ? <span class="aa-call-copied"> ✓</span> : null}
-    </button>
+    </PressableCode>
   );
 }
 
