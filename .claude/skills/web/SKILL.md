@@ -369,7 +369,7 @@ How the first components are built (the pull request before Lambda's pages):
   call) (warnings counted, ↑ ↓, *Next part*, the next steps under the
   part, *Show as one page* kept in localStorage). A report under `FEWEST_SECTIONS` parts is drawn as it is. The
   command form folds into its call under a report. Resource pages (Lambda's next) should lay out the same way.
-- Lambda's function page (the pull request after it): `#/lambda_functions/@function/<name>?tab=...` (`lib/route.ts`'s
+- Lambda's function page (#314): `#/lambda_functions/@function/<name>?tab=...` (`lib/route.ts`'s
   `pageRoute`; `@` marks a thing's page, since no command starts with it), `ui/FunctionPage.tsx` with
   `lib/pages.ts`'s tabs. A report tab runs its command through `useRuns(service, command, target)`, the command's own
   address as the key, so the tab and the command's page share one report. Logs is the page's own: `ui/RunsTab.tsx`
@@ -465,7 +465,7 @@ not started, needs the user.
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
 | blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
-| 5: resource pages | in progress | #312 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's function page (`@function`: report tabs, Logs with runs and a run panel, calls opening tabs); next: Lambda's list page (the three-step read), "Wired to" links, components for Lambda's blocks (`_Causes`, `_Fates`, `_Wiring`); then grid, Vega-Lite, ELK.js |
+| 5: resource pages | in progress | #312, #314 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's function page (`@function`: report tabs, Logs with runs and a run panel, calls opening tabs); next: Lambda's list page (the three-step read), "Wired to" links, components for Lambda's blocks (`_Causes`, `_Fates`, `_Wiring`); then grid, Vega-Lite, ELK.js |
 | 6: agent and chats | not started | | token streaming, live tool steps, ✦ Ask everywhere |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |
