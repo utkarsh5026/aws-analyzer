@@ -22,6 +22,7 @@ import {
   stepRun,
   WINDOWS,
 } from "../lib/runs";
+import { useEscape } from "./useEscape";
 
 const kept = new Map<string, RunsPage>();
 const STATUS_WORDS: Record<string, string> = {
@@ -192,13 +193,7 @@ interface PanelProps {
 }
 
 function RunPanel({ run, previous, next, onOpen }: PanelProps) {
-  useEffect(() => {
-    const keys = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpen(null);
-    };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, [run.key]);
+  useEscape(() => onOpen(null));
   return (
     <aside class="aa-run-panel" aria-label={`Run ${run.request_id}`}>
       <div class="aa-run-panel-head">
