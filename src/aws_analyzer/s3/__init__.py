@@ -54,7 +54,7 @@ from .models import (
     ArchiveEntry, ArchiveListing, BucketChecks, BucketConfig, BucketInfo, BucketMetrics, BucketReport, Check,
     CompareResult, DeletedFiles, DeletedObject, Document, DownloadsCleanup, DownloadsFolder, DuplicateFolder,
     DuplicateGroup, DuplicateReport, FileDetailsReport, Fix, FolderDownload, FolderTree, LifecycleImpact, Listing,
-    LocalDownload, MultipartUpload, ObjectInfo, ObjectVersion, OverviewVerdict, PdfLine, PdfPage, Picture,
+    LocalDownload, MultipartUpload, ObjectInfo, ObjectStream, ObjectVersion, OverviewVerdict, PdfLine, PdfPage, Picture,
     PolicyStatement, PrefixSummary, Preview, VersionStats, ZipDownload, objects_to_df,
 )
 from .readers.formats import detect_format, sniff_format
@@ -147,6 +147,7 @@ __all__ = [
     "LocalDownload",
     "MultipartUpload",
     "ObjectInfo",
+    "ObjectStream",
     "ObjectVersion",
     "OverviewVerdict",
     "PdfLine",

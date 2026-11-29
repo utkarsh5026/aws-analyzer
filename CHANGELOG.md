@@ -26,6 +26,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser tab: browse S3** ([#313](https://github.com/utkarsh5026/aws-analyzer/pull/313))
+  - S3's page opens a browser: buckets, folders and files, each with an icon for its kind, searched and sorted in the page.
+  - A file previews beside the list: a table's or Parquet file's first rows, JSON as a tree, text, pictures, video, PDFs.
+  - Each folder shows where its space goes and what changed since your last visit; tick lines to download them (.zip).
 - 🧰 **Browser tab: a page for each Lambda function** ([#314](https://github.com/utkarsh5026/aws-analyzer/pull/314))
   - Its tabs are Overview, Errors, Logs, Performance and Code; the search and *Needs attention* open it.
   - Logs lists its runs with chips for failed, timed-out and cold ones; a click opens the run's lines beside the list.

@@ -1,5 +1,6 @@
 /** Small pieces every part of the page uses. */
 
+import type { ComponentChildren } from "preact";
 import type { Service } from "../api/types";
 
 const ICON_SIZE = 22;
@@ -20,5 +21,21 @@ export function Crumbs({ service, group }: { service?: Service; group?: string }
       {group ? " › " : null}
       {group ?? null}
     </p>
+  );
+}
+
+/** A link, or the same face greyed out when there's nowhere to go (`href` is ''). */
+export function MaybeLink({ href, label, title }: { href: string; label: ComponentChildren; title?: string }) {
+  if (!href) {
+    return (
+      <span class="aa-ghost aa-off" aria-disabled="true" title={title}>
+        {label}
+      </span>
+    );
+  }
+  return (
+    <a class="aa-ghost" href={href} title={title}>
+      {label}
+    </a>
   );
 }

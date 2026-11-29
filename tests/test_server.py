@@ -7,11 +7,13 @@ the terminal command. The page itself is driven in a real browser in tests/test_
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 import re
 import subprocess
 import sys
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -34,6 +36,7 @@ from aws_analyzer.server.catalog import (
 from aws_analyzer.server.links import page_link, read_metadata
 from aws_analyzer.server import attention as attention_module
 from aws_analyzer.server import resources as resources_module
+from aws_analyzer.server import s3_browse
 from aws_analyzer.server.attention import Target
 from aws_analyzer.server.resources import Resource, is_searchable
 from aws_analyzer.server.runner import CantList, CantRun, NoData, ReportRunner, Settings, _form_arguments, gives_data
@@ -392,6 +395,136 @@ def test_resources_from_the_page(client):
     assert searchable["lambda_functions"] and not searchable["sagemaker_env"]
 
 
+def test_the_browser_lists_a_folder_a_page_at_a_time_keeping_nothing(client, aws, monkeypatch):
+    headers = {TOKEN_HEADER: TOKEN}
+    buckets = client.get("/api/s3/folder", headers=headers).json()
+    assert [entry["name"] for entry in buckets["entries"]] == [BUCKET]
+    assert buckets["crumbs"][0]["label"] == "All buckets" and buckets["entries"][0]["kind"] == "bucket"
+    raw = client.get("/api/s3/folder", params={"uri": f"{BUCKET}/raw"}, headers=headers).json()
+    assert raw["uri"] == f"s3://{BUCKET}/raw/"
+    assert [crumb["label"] for crumb in raw["crumbs"]] == ["All buckets", BUCKET, "raw"]
+    assert [(e["kind"], e["name"]) for e in raw["entries"]] == [("folder", "more"), ("file", "events.csv")]
+    csv = raw["entries"][1]
+    assert csv["type"] == "csv" and csv["size"] == 20 and not raw["more"]
+    assert csv["modified"].startswith("20")
+    assert raw["console"].startswith("https://console.aws.amazon.com/s3/buckets/acme-lake?prefix=raw%2F")
+
+    monkeypatch.setattr(s3_browse, "PAGE_SIZE", 1)
+    client = TestClient(create_app(ReportRunner(Settings(region="us-east-1")), TOKEN))
+    for i in range(3):
+        aws.put_object(Bucket=BUCKET, Key=f"many/f{i}.txt", Body=b"x")
+    first = client.get("/api/s3/folder", params={"uri": f"s3://{BUCKET}/many/"}, headers=headers).json()
+    second = client.get("/api/s3/folder", params={"uri": f"s3://{BUCKET}/many/", "token": first["token"]},
+                        headers=headers).json()
+    assert first["more"] and [e["name"] for e in first["entries"] + second["entries"]] == ["f0.txt", "f1.txt"]
+    deep = client.get("/api/s3/folder", params={"uri": f"s3://{BUCKET}/raw/", "deep": "true"}, headers=headers).json()
+    assert deep["deep"] and deep["entries"][0]["key"] == "raw/events.csv"
+    assert client.get("/api/s3/folder").status_code == 403
+
+
+def test_a_folder_that_cant_be_listed_says_why_on_the_page(client):
+    ghost = client.get("/api/s3/folder", params={"uri": "s3://ghost-bucket/"}, headers={TOKEN_HEADER: TOKEN}).json()
+    assert ghost["error_code"] == "NoSuchBucket" and "no bucket named 'ghost-bucket'" in ghost["explanation"]
+    assert ghost["entries"] == []
+    assert s3_browse.list_explanation("NoCredentialsError", "b", "") == s3_browse.CREDENTIALS_HINT
+    assert "--profile" in s3_browse.CREDENTIALS_HINT
+    assert s3_browse.list_explanation("", "b", "") == ""
+
+
+def test_the_browser_says_where_a_pasted_path_goes_and_looks_names_up(client):
+    headers = {TOKEN_HEADER: TOKEN}
+    opened = client.get("/api/s3/open", params={"path": f"s3://{BUCKET}/raw/events.csv"}, headers=headers).json()
+    assert opened == {"folder": f"s3://{BUCKET}/raw/", "file": f"s3://{BUCKET}/raw/events.csv", "notice": ""}
+    link = f"https://s3.console.aws.amazon.com/s3/buckets/{BUCKET}?prefix=raw/more/"
+    opened_link = client.get("/api/s3/open", params={"path": link}, headers=headers).json()
+    assert opened_link["folder"] == f"s3://{BUCKET}/raw/more/"
+    missing = client.get("/api/s3/open", params={"path": f"{BUCKET}/raw/nope"}, headers=headers).json()
+    assert "no file or folder named 'nope'" in missing["notice"]
+    found = client.get("/api/s3/lookup", params={"uri": f"s3://{BUCKET}/raw/", "text": "ev"}, headers=headers).json()
+    assert found["asked"] and [e["name"] for e in found["entries"]] == ["events.csv"]
+    nothing = client.get("/api/s3/lookup", params={"uri": f"s3://{BUCKET}/raw/", "text": "a/b"}, headers=headers)
+    assert nothing.json() == {"uri": f"s3://{BUCKET}/raw/", "text": "a/b", "asked": False, "entries": []}
+
+
+def test_a_file_comes_whole_or_in_a_range_and_never_runs_in_the_page(client, aws):
+    headers = {TOKEN_HEADER: TOKEN}
+    whole = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/events.csv"}, headers=headers)
+    assert whole.status_code == 200 and whole.content == b"id,amount\n1,10\n2,20\n"
+    assert whole.headers["content-type"] == "application/octet-stream"
+    assert whole.headers["content-disposition"].startswith("attachment;")
+    assert whole.headers["content-security-policy"].startswith("sandbox;")
+    part = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/events.csv"},
+                      headers={**headers, "Range": "bytes=0-8"})
+    assert part.status_code == 206 and part.content == b"id,amount"
+    assert part.headers["content-range"] == "bytes 0-8/20" and part.headers["accept-ranges"] == "bytes"
+
+    aws.put_object(Bucket=BUCKET, Key="pics/logo.svg", Body=b"<svg onload='alert(1)'/>", ContentType="text/html")
+    aws.put_object(Bucket=BUCKET, Key="docs/a.pdf", Body=b"%PDF-1.4")
+    svg = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/pics/logo.svg", "token": TOKEN})
+    assert svg.headers["content-type"] == "image/svg+xml" and svg.headers["content-disposition"].startswith("inline")
+    assert "sandbox" in svg.headers["content-security-policy"]
+    pdf = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/docs/a.pdf", "token": TOKEN})
+    assert pdf.headers["content-type"] == "application/pdf" and "sandbox" not in pdf.headers["content-security-policy"]
+    saved = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/docs/a.pdf", "download": "1", "token": TOKEN})
+    assert saved.headers["content-disposition"] == "attachment; filename*=UTF-8''a.pdf"
+
+
+def test_a_file_that_cant_be_sent_says_why(client):
+    headers = {TOKEN_HEADER: TOKEN}
+    missing = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/nope.csv"}, headers=headers)
+    assert missing.status_code == 404 and "no file at" in missing.json()["message"]
+    folder = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/"}, headers=headers)
+    assert folder.status_code == 400
+    several = client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/events.csv"},
+                         headers={**headers, "Range": "bytes=0-1,4-5"})
+    assert several.status_code == 416
+    assert client.get("/api/s3/object", params={"uri": f"s3://{BUCKET}/raw/events.csv"}).status_code == 403
+
+
+def test_picked_files_and_folders_come_as_one_zip_below_the_folder_they_share(client, aws):
+    form = {"token": TOKEN, "uri": [f"s3://{BUCKET}/raw/more/", f"s3://{BUCKET}/raw/events.csv"], "name": ""}
+    answer = client.post("/api/s3/zip", data=form)
+    assert answer.status_code == 200 and answer.headers["content-type"] == "application/zip"
+    assert answer.headers["content-disposition"] == "attachment; filename*=UTF-8''raw.zip"
+    archive = zipfile.ZipFile(io.BytesIO(answer.content))
+    assert sorted(archive.namelist()) == ["events.csv", "more/a.json"]
+    assert archive.read("more/a.json") == b'{"a": 1}'
+    assert client.post("/api/s3/zip", data={"uri": f"s3://{BUCKET}/raw/"}).status_code == 403
+    empty = client.post("/api/s3/zip", data={"token": TOKEN, "uri": f"s3://{BUCKET}/nothing/"})
+    assert empty.status_code == 404 and "no files" in empty.json()["message"]
+
+
+def test_a_zips_plan_says_what_it_holds_before_the_download(client):
+    headers = {TOKEN_HEADER: TOKEN}
+    plan = client.post("/api/s3/zip-plan", json={"uris": [f"s3://{BUCKET}/raw/"], "name": "my lake"}, headers=headers)
+    assert plan.json() == {"files": 2, "bytes": 28, "name": "my lake.zip"}
+    empty = client.post("/api/s3/zip-plan", json={"uris": [f"s3://{BUCKET}/nothing/"]}, headers=headers)
+    assert empty.status_code == 404
+    assert client.post("/api/s3/zip-plan", json={"uris": []}).status_code == 403
+
+
+def test_a_zip_too_big_is_refused_before_it_starts(client, monkeypatch):
+    from aws_analyzer.server import s3_files
+    monkeypatch.setattr(s3_files, "ZIP_MOST_FILES", 1)
+    many = client.post("/api/s3/zip", data={"token": TOKEN, "uri": f"s3://{BUCKET}/raw/"})
+    assert many.status_code == 413 and "more than 1 files" in many.json()["message"]
+    monkeypatch.setattr(s3_files, "ZIP_MOST_FILES", 10)
+    monkeypatch.setattr(s3_files, "ZIP_MOST_BYTES", 10)
+    big = client.post("/api/s3/zip", data={"token": TOKEN, "uri": f"s3://{BUCKET}/raw/"})
+    assert big.status_code == 413 and "aws s3 cp --recursive" in big.json()["message"]
+
+
+def test_a_zips_paths_and_name_stay_inside_it():
+    from aws_analyzer.server.s3_files import common_folder, zip_name, zip_path
+    assert zip_path("raw/../../etc/passwd", "") == "raw/etc/passwd"
+    assert zip_path("raw/2026/a.csv", "raw/") == "2026/a.csv"
+    assert common_folder(["raw/2026/a.csv", "raw/2026/b/c.csv"]) == "raw/2026/"
+    assert common_folder(["a.csv", "b/c.csv"]) == ""
+    assert zip_name("../my files.zip", ["x"]) == "my files.zip"
+    assert zip_name("", ["a.csv", "b.csv"], "lake") == "lake.zip"
+    assert zip_name("", ["a.csv", "b.csv"]) == "files.zip"
+
+
 def test_a_services_check_reads_its_overview_once_and_says_what_needs_attention(runner, aws):
     checked = runner.attention("s3")
     found = checked.attention
@@ -504,6 +637,13 @@ def test_the_committed_build_is_made_from_the_web_sources_as_they_are():
 
 
 @NEEDS_WEB
+def test_every_library_the_page_bundles_has_its_licence_beside_it():
+    notices = (STATIC / "THIRD_PARTY.md").read_text(encoding="utf-8")
+    bundled = json.loads((WEB / "package.json").read_text(encoding="utf-8"))["dependencies"]
+    for name, version in bundled.items():
+        assert f"| {name} | {version} |" in notices, f"{name} {version} isn't in server/static/THIRD_PARTY.md"
+
+
 def test_the_build_settings_the_hash_reads_are_the_ones_web_lists():
     listed = re.search(r"BUILD_SETTINGS = \[([^\]]*)\]", (WEB / "sources.ts").read_text()).group(1)
     assert re.findall(r'"([^"]+)"', listed) == list(BUILD_SETTINGS)

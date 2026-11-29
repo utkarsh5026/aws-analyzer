@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import {
+  cellText,
+  isGzipped,
+  isJsonLines,
+  isShownByBrowser,
+  parseDelimited,
+  parseJsonLines,
+  previewKind,
+  rowsOfObjects,
+  separatorOf,
+  typeOfName,
+} from "./preview";
+
+describe("which preview a file gets", () => {
+  it("reads tables, Parquet, JSON and text in the page", () => {
+    expect(previewKind("csv", "a.csv")).toBe("table");
+    expect(previewKind("csv", "a.csv.gz")).toBe("table");
+    expect(previewKind("parquet", "part-0.parquet")).toBe("parquet");
+    expect(previewKind("json", "a.json")).toBe("json");
+    expect(previewKind("jsonl", "a.jsonl.gz")).toBe("jsonl");
+    expect(previewKind("log", "app.log")).toBe("text");
+    expect(previewKind("", "_SUCCESS")).toBe("text");
+  });
+
+  it("lets the browser show pictures, sound, video and PDFs, but not compressed ones", () => {
+    expect(previewKind("png", "a.png")).toBe("image");
+    expect(previewKind("mp4", "a.mp4")).toBe("video");
+    expect(previewKind("pdf", "a.pdf")).toBe("pdf");
+    expect(isShownByBrowser("pdf")).toBe(true);
+    expect(previewKind("png", "a.png.gz")).toBe("report");
+  });
+
+  it("leaves the rest to the notebook's report", () => {
+    expect(previewKind("docx", "a.docx")).toBe("report");
+    expect(previewKind("csv", "a.csv.zst")).toBe("report");
+    expect(previewKind("npy", "a.npy")).toBe("report");
+    expect(isGzipped("a.csv.GZ")).toBe(true);
+    expect(separatorOf("tsv")).toBe("\t");
+  });
+
+  it("works out a type from a name, for a file not listed yet", () => {
+    expect(typeOfName("part-0.parquet")).toBe("parquet");
+    expect(typeOfName("a.CSV.gz")).toBe("csv");
+    expect(typeOfName("x.jpeg")).toBe("jpg");
+    expect(typeOfName("README")).toBe("");
+    expect(typeOfName(".hidden")).toBe("");
+  });
+});
+
+describe("reading the first bytes", () => {
+  it("reads delimited text with quotes, doubled quotes and line breaks in a field", () => {
+    const text = 'id,name,note\n1,"Smith, J","said ""hi"""\r\n2,Lee,"two\nlines"\n';
+    expect(parseDelimited(text, ",", 10)).toEqual({
+      columns: ["id", "name", "note"],
+      rows: [
+        ["1", "Smith, J", 'said "hi"'],
+        ["2", "Lee", "two\nlines"],
+      ],
+    });
+  });
+
+  it("stops at the rows asked for, and leaves out a row cut off by the read", () => {
+    const text = "a|b\n1|2\n3|4\n5|";
+    expect(parseDelimited(text, "|", 1).rows).toEqual([["1", "2"]]);
+    expect(parseDelimited(text, "|", 10, true).rows).toEqual([
+      ["1", "2"],
+      ["3", "4"],
+    ]);
+  });
+
+  it("reads JSON Lines into a column per key", () => {
+    const values = parseJsonLines('{"a":1,"b":"x"}\n\nnot json\n{"b":"y","c":[1]}\n{"cut', 10, true);
+    expect(values).toEqual([{ a: 1, b: "x" }, "not json", { b: "y", c: [1] }]);
+    expect(rowsOfObjects(values)).toEqual({
+      columns: ["a", "b", "c"],
+      rows: [
+        ["1", "x", ""],
+        ["", "", ""],
+        ["", "y", "[1]"],
+      ],
+    });
+  });
+
+  it("knows JSON Lines kept under a .json name", () => {
+    expect(isJsonLines('{"a":1}\n{"a":2}\n')).toBe(true);
+    expect(isJsonLines('{"a":1}\n{"a"', true)).toBe(true);
+    expect(isJsonLines("hello\nworld")).toBe(false);
+    expect(isJsonLines("")).toBe(false);
+  });
+
+  it("writes cells readably", () => {
+    expect(cellText(null)).toBe("");
+    expect(cellText(12n)).toBe("12");
+    expect(cellText(new Date("2026-11-01T00:00:00Z"))).toBe("2026-11-01T00:00:00Z");
+    expect(cellText({ big: 3n })).toBe('{"big":"3"}');
+    expect(cellText(new Uint8Array(4))).toBe("4 bytes");
+  });
+});

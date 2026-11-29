@@ -85,14 +85,14 @@ function StatusLine({ status, onAgain, onStop }: LineProps) {
   );
 }
 
-interface ReportProps {
+export interface ReportProps {
   report: Report;
   waiting: boolean;
   service: Service;
   onAction: (action: Action) => void;
 }
 
-function ReportBox({ report, waiting, service, onAction }: ReportProps) {
+export function ReportBox({ report, waiting, service, onAction }: ReportProps) {
   const actions = { offered: new Set(service.commands.map((command) => command.name)), run: onAction };
   return (
     <div class={`aa-report${waiting ? " aa-waiting" : ""}`}>

@@ -56,6 +56,10 @@ Using it
 -   [A report is long: can I skip to a part?](#parts) <span class="how">the list of parts beside it</span>
 -   [Can I run a report's next step?](#next) <span class="how">▶ Run beside it</span>
 -   [How do I jump to something quickly?](#find) <span class="how">Ctrl K</span>
+-   [Can I click through a bucket's folders?](#s3) <span class="how">S3 › Browse</span>
+-   [Can I look inside a file?](#s3-preview) <span class="how">pick it</span>
+-   [What takes the space in a folder?](#s3-folder) <span class="how">the folder's panel</span>
+-   [How do I download files?](#s3-download) <span class="how">tick them</span>
 -   [Is there a dark mode?](#tabs) <span class="how">Light, Dark or Auto</span>
 
 </div>
@@ -279,6 +283,63 @@ Ctrl K (⌘K on a Mac) finds a name already read, or any command of any service,
 
 Ctrl K with *orders* typed: the function the search read earlier comes first, then the commands about it.
 { .muted }
+
+## Browse S3 { #s3 }
+
+S3's page opens a browser: click from a bucket into its folders, search them, look inside a file, see where the space goes, and download what you pick.
+{ .gist }
+
+![S3's browser in the page: the folder s3://demo-lake/curated/orders/ with its path box, the trail All buckets / demo-lake / curated / orders, Up, Refresh and Include subfolders, a search box with All, Folders and Files and a .parquet chip; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, Preview, As in a notebook, Details, Download and Open as page, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's browser in the page: the folder s3://demo-lake/curated/orders/ with its path box, the trail All buckets / demo-lake / curated / orders, Up, Refresh and Include subfolders, a search box with All, Folders and Files and a .parquet chip; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, Preview, As in a notebook, Details, Download and Open as page, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+A Parquet file's first rows, read by the page a range at a time.
+{ .muted }
+
+Each line's icon says what kind of file it is (a table, a model, an archive, a picture, ...), in that kind's colour, so a folder of mixed files reads at a glance.
+
+Paste an `s3://` path, a bucket's name, a console link or an object URL in the box at the top to go there: a file's path opens its folder with the file beside it. The trail under the box goes back up. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
+
+### Search a folder { #s3-search }
+
+The list is read 1,000 names at a time, and the rest of the folder keeps coming in the background, up to 10,000 (*List more* goes on). Searching, sorting and the type chips then ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does.
+
+![Everything in demo-lake with Include subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Everything in demo-lake with Include subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+*Include subfolders* lists everything below the folder, each name after its folder; here only the .csv files, newest first.
+{ .muted }
+
+Past what's listed, *Ask S3 for names starting with ...* looks a name up. ↑ ↓ move through the list, and Enter opens a line.
+
+### Look inside a file { #s3-preview }
+
+Picking a file previews it beside the list, drawn by the page from the file's first bytes. A table shows its first rows (CSV, TSV, JSON Lines, gzipped or not), and a Parquet file its first 100 rows, reading only the parts of the file they're in. JSON is a tree to fold, text and logs show as they are, and pictures, sound, video and PDFs are shown by the browser.
+
+The line under a preview says how much it read, at most the first 256 KB. *As in a notebook* shows the notebook's `preview()` report instead, which also covers Word, PowerPoint, Excel, Avro and NumPy files. *Details* is `head()`. ‹ › step through the files, and a file in Glacier says it needs a restore rather than being read.
+
+### Where the space goes, and what changed { #s3-folder }
+
+With no file picked, the panel beside the list is the folder's: where its space goes, what changed since your last visit, and when its files last changed.
+
+![demo-lake with Include subfolders on and two lines picked, archive/ and curated/: the bar over the list says 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-light.webp#only-light){ width="984" height="615" loading=lazy }
+![demo-lake with Include subfolders on and two lines picked, archive/ and curated/: the bar over the list says 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+The whole bucket, two folders picked for a download.
+{ .muted }
+
+The treemap shows each subfolder's share once *Include subfolders* lists everything below; one level only shows its file types. A tile opens its folder. Your browser keeps each file's size and date from your last visit to a folder (the last 20 folders). The next visit says what's new, gone or changed, and puts a ● on the new lines.
+
+### Download { #s3-download }
+
+Tick the lines to download (the box at the top picks every line shown). The bar over the list says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. *⬇ Download* in a file's panel saves that file.
+
+??? more "What it reads, and how it stays safe"
+
+    Opening a folder is one `ListObjectsV2` request per 1,000 names (`s3:ListBucket`); the list of buckets is `ListBuckets` (`s3:ListAllMyBuckets`). Previews and downloads read the file (`s3:GetObject`), a range of it for a preview. Nothing is written to S3 or saved on the machine running the server: a download goes straight to your browser.
+
+    What's in a bucket is untrusted, so the page never runs it: a file is sent with a type chosen from its name, never the one S3 holds, only pictures, sound, video and PDFs are shown in place, and every file but a PDF comes with a sandboxing Content-Security-Policy, so an SVG or HTML file opened from its address runs nothing.
+
+    A script can ask the same, with the page's token in the `X-AWS-Analyzer-Token` header: `GET /api/s3/folder?uri=s3://bucket/prefix/` (one page; `token=` the next, `deep=true` everything below), `GET /api/s3/open?path=...`, `GET /api/s3/lookup?uri=...&text=...`, `GET /api/s3/object?uri=...` (a `Range` header for part of it, `download=1` to save it), `POST /api/s3/zip-plan` (`{"uris": [...]}`) and `POST /api/s3/zip` (a form: `token`, `uri` once per pick, `name`).
 
 <p class="part">Reference</p>
 
