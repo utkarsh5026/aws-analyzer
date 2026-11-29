@@ -163,3 +163,45 @@ def test_the_function_page_shows_how_each_part_of_its_cost_was_worked_out(client
     parts = [working["part"] for working in page["cost_workings"]]
     assert parts == list(page["monthly_cost"]) and page["prices"] == "us-east-1 list prices"
     assert all(working["sum"] and working["price"] for working in page["cost_workings"])
+
+
+def test_the_code_page_lists_every_file_and_shows_the_handlers(client):
+    answer = _get(client, "etl-nightly/code")
+    assert answer.status_code == 200
+    page = answer.json()
+    kinds = {file["path"]: file["kind"] for file in page["files"]}
+    assert kinds == {"app.py": "own", "utils.py": "own", ".env": "secret"}
+    assert page["handler_file"] == "app.py" and page["file"] == "app.py"
+    assert page["source"].startswith("def handler(event, context):") and not page["truncated"]
+    assert page["unzipped"] == sum(file["size"] for file in page["files"]) and page["size"] > 0
+    assert not page["handler_missing"] and not page["too_big"]
+    assert any(".env" in finding["message"] for finding in page["findings"])
+    assert "raw" not in page["function"] and "code_location" not in page["function"]
+
+
+def test_the_code_page_shows_another_file_but_never_a_secrets_files_text(client):
+    other = _get(client, "etl-nightly/code", file="utils.py").json()
+    assert other["file"] == "utils.py" and other["source"]
+    secret = _get(client, "etl-nightly/code", file=".env")
+    assert secret.status_code == 200
+    assert secret.json()["source"] is None and "secrets file" in secret.json()["note"]
+    assert "hunter2" not in secret.text
+    assert _get(client, "etl-nightly/code", file="nothing.py").status_code == 400
+
+
+def test_the_code_search_finds_lines_and_says_what_it_cant_search(client):
+    page = _get(client, "etl-nightly/code/search", q="customer_id").json()
+    assert page["total"] == 1 and page["files_matched"] == 1 and page["files_searched"] == 2
+    match = page["matches"][0]
+    assert match["file"] == "app.py" and match["line"] == 2 and "customer_id" in match["text"]
+    assert [number for number, _ in match["context"]] == [1, 2]
+    assert _get(client, "etl-nightly/code/search", q="cust.mer", regex="true").json()["total"] == 1
+    assert _get(client, "etl-nightly/code/search", q="(unclosed", regex="true").status_code == 400
+    assert _get(client, "etl-nightly/code/search", q="  ").status_code == 400
+
+
+def test_the_code_symbol_says_where_a_name_is_defined_and_used(client):
+    page = _get(client, "etl-nightly/code/symbol", symbol="handler").json()
+    assert [(each["file"], each["line"], each["kind"]) for each in page["definitions"]] == [("app.py", 1, "function")]
+    assert page["files_read"] == 2
+    assert _get(client, "etl-nightly/code/symbol", symbol=" ").status_code == 400

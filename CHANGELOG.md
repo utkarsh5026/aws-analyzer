@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser tab: a function's Code tab, in colour** ([#325](https://github.com/utkarsh5026/aws-analyzer/pull/325))
+  - Its package's files as a tree beside the file picked, highlighted, with line numbers you can link to.
+  - Search its own files like `grep -rn`, and click a Python name to see where it's defined and used.
+  - A secrets file is listed but its text never sent; the Errors tab's *Open in Code* opens the failing line.
+
 - 🧰 **Browser tab: a function's Performance and Cost tabs** ([#324](https://github.com/utkarsh5026/aws-analyzer/pull/324))
   - Performance draws every run under the timeout; drag across it to narrow the numbers, click a run to open its lines.
   - Cost writes out each part's sum, and a memory slider shows what another size would cost and how fast runs might be.

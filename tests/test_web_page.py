@@ -582,10 +582,66 @@ def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
 
 
 def test_a_tab_and_its_commands_page_share_one_report(page, served):
-    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=code")
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=syncs")
     _wait_for_report(page)
-    page.evaluate("location.hash = '#/lambda_functions/code?name=orders-etl&run=1'")
+    page.evaluate("location.hash = '#/bedrock_kb/syncs?kb=support-docs&run=1'")
     expect(_status(page)).to_contain_text("shown from earlier")
+
+
+def _code_tab(page: Page, served: str, options: str = "") -> None:
+    _open(page, served, f"#/lambda_functions/@function/orders-etl?tab=code{options}")
+    expect(page.locator(".aa-code-lines li").first).to_be_visible(timeout=20_000)
+
+
+def test_the_code_tab_shows_the_handlers_file_in_colour_beside_its_files(page, served):
+    _code_tab(page, served)
+    expect(page.locator(".aa-b-card", has_text="Handler file")).to_contain_text("etl.py")
+    expect(page.locator(".aa-code-row.aa-on")).to_contain_text("etl.py")
+    expect(page.locator(".aa-code-filehead code")).to_have_text("etl.py")
+    expect(page.locator(".aa-code-lines .tok-keyword").first).to_be_visible()
+    page.locator(".aa-code-row", has_text="db.py").click()
+    expect(page.locator(".aa-code-filehead code")).to_have_text("db.py")
+    assert "file=db.py" in _hash(page)
+    page.locator(".aa-code-row", has_text=".env").click()
+    expect(page.locator(".aa-code-file .aa-b-note")).to_contain_text("secrets file")
+    expect(page.locator(".aa-code-lines")).to_have_count(0)
+    page.fill(".aa-code-filter", "endpoints")
+    expect(page.locator(".aa-code-tree li")).to_have_count(3)
+
+
+def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served):
+    _code_tab(page, served)
+    page.fill(".aa-code-search input[type='search']", "environ")
+    page.locator(".aa-code-search input[type='search']").press("Enter")
+    expect(page.locator(".aa-code-results-head")).to_contain_text("2 lines in 1 file")
+    page.locator(".aa-code-hit").nth(1).click()
+    expect(page.locator(".aa-code-lines li.aa-on")).to_contain_text("DB_PASSWORD")
+    expect(page.locator(".aa-code-lines li.aa-on .aa-code-found").first).to_have_text("environ")
+    assert "q=environ" in _hash(page) and "line=19" in _hash(page)
+    page.get_by_role("link", name="✕ Back to the files").click()
+    expect(page.locator(".aa-code-tree")).to_be_visible()
+
+
+def test_a_click_on_a_python_name_says_where_its_defined_and_used(page, served):
+    _code_tab(page, served)
+    page.locator(".aa-code-lines [data-name='connect']").first.click()
+    panel = page.locator(".aa-code-symbol")
+    expect(panel.locator("h3")).to_contain_text("connect")
+    expect(panel.locator(".aa-code-def")).to_contain_text("def connect(host, password)")
+    expect(panel.locator(".aa-code-uses li")).to_have_count(2)
+    panel.locator(".aa-code-def").click()
+    expect(page.locator(".aa-code-filehead code")).to_have_text("db.py")
+    expect(page.locator(".aa-code-lines li.aa-on")).to_contain_text("def connect")
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+    assert "symbol=" not in _hash(page)
+
+
+def test_where_an_error_fails_opens_on_its_line_in_the_code_tab(page, served):
+    _errors_tab(page, served)
+    page.locator(".aa-err-source").get_by_role("link", name="Open in Code").click()
+    expect(page.locator(".aa-code-lines li.aa-on")).to_contain_text('row["customer_id"]')
+    assert "tab=code" in _hash(page) and "line=" in _hash(page)
 
 
 def test_an_edited_call_runs_as_written_and_fills_the_form(page, served):

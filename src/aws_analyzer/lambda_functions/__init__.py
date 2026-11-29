@@ -125,9 +125,10 @@ from .analysis.runs import (
     run_table, runs_findings,
 )
 from .analysis.package import (
-    DOWNLOADS, handler_file, package_file_name, package_findings, page_file_name, read_package,
+    DOWNLOADS, PackageMarks, handler_file, is_secret_file, package_file_name, package_findings, package_marks,
+    page_file_name, read_package,
 )
-from .analysis.source import find_symbol_in, read_sources, search_package, source_files
+from .analysis.source import file_kinds, find_symbol_in, read_sources, search_package, source_files
 from .analysis.versions import diff_findings, diff_packages, diff_settings, version_before
 from .analysis.changes import (
     FunctionChanges, FunctionLook, cause_key, change_findings, function_changes, function_look, new_causes_finding,
@@ -308,6 +309,7 @@ __all__ = [
     "log_storage_monthly_cost",
     "map_code",
     "map_package",
+    "file_kinds",
     "find_symbol_in",
     "read_sources",
     "search_package",
@@ -331,6 +333,9 @@ __all__ = [
     "performance_findings",
     "provisioned_monthly_cost",
     "read_package",
+    "is_secret_file",
+    "package_marks",
+    "PackageMarks",
     "readable_line",
     "request_id_of",
     "runtime_family",

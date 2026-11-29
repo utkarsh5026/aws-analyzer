@@ -15,6 +15,7 @@ export const FIRST_TAB = "overview";
 export const LOGS_TAB = "logs";
 export const PERFORMANCE_TAB = "performance";
 export const COST_TAB = "cost";
+export const CODE_TAB = "code";
 
 /** One tab of a function's page: what the address calls it, what it says, and the command that draws it. */
 export interface PageTab {
@@ -30,7 +31,7 @@ export const FUNCTION_TABS: PageTab[] = [
   { key: LOGS_TAB, label: "Logs", command: "" },
   { key: PERFORMANCE_TAB, label: "Performance", command: "performance" },
   { key: COST_TAB, label: "Cost", command: "" },
-  { key: "code", label: "Code", command: "code" },
+  { key: CODE_TAB, label: "Code", command: "code" },
 ];
 
 const TAB_OF_COMMAND = new Map(FUNCTION_TABS.filter((tab) => tab.command).map((tab) => [tab.command, tab.key]));

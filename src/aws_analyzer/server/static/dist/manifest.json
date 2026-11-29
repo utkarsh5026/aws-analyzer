@@ -1,9 +1,56 @@
 {
-  "_CartesianChart-N4-7ai6z.js": {
-    "file": "assets/CartesianChart-N4-7ai6z.js",
+  "_CartesianChart-B02Wm3oa.js": {
+    "file": "assets/CartesianChart-B02Wm3oa.js",
     "name": "CartesianChart",
     "imports": [
       "src/main.tsx"
+    ]
+  },
+  "_dist-_Jwa9WDJ.js": {
+    "file": "assets/dist-_Jwa9WDJ.js",
+    "name": "dist",
+    "imports": [
+      "src/code/highlight.ts"
+    ]
+  },
+  "node_modules/@lezer/javascript/dist/index.js": {
+    "file": "assets/dist-B5ikScGP.js",
+    "name": "dist",
+    "src": "node_modules/@lezer/javascript/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-_Jwa9WDJ.js",
+      "src/code/highlight.ts"
+    ]
+  },
+  "node_modules/@lezer/json/dist/index.js": {
+    "file": "assets/dist-aMBuX3bX.js",
+    "name": "dist",
+    "src": "node_modules/@lezer/json/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-_Jwa9WDJ.js",
+      "src/code/highlight.ts"
+    ]
+  },
+  "node_modules/@lezer/python/dist/index.js": {
+    "file": "assets/dist-Er3-bYNX.js",
+    "name": "dist",
+    "src": "node_modules/@lezer/python/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-_Jwa9WDJ.js",
+      "src/code/highlight.ts"
+    ]
+  },
+  "node_modules/@lezer/yaml/dist/index.js": {
+    "file": "assets/dist-CVTp6c61.js",
+    "name": "dist",
+    "src": "node_modules/@lezer/yaml/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-_Jwa9WDJ.js",
+      "src/code/highlight.ts"
     ]
   },
   "node_modules/hyparquet/src/index.js": {
@@ -13,37 +60,53 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-LPcCpmVD.js",
+    "file": "assets/ErrorsChart-DKQEbdDl.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_CartesianChart-N4-7ai6z.js"
+      "_CartesianChart-B02Wm3oa.js"
     ]
   },
   "src/charts/RunsChart.tsx": {
-    "file": "assets/RunsChart-DrdjoMu_.js",
+    "file": "assets/RunsChart-DCd-rwan.js",
     "name": "RunsChart",
     "src": "src/charts/RunsChart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_CartesianChart-N4-7ai6z.js"
+      "_CartesianChart-B02Wm3oa.js"
+    ]
+  },
+  "src/code/highlight.ts": {
+    "file": "assets/highlight-CE5gKSx7.js",
+    "name": "highlight",
+    "src": "src/code/highlight.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx"
+    ],
+    "dynamicImports": [
+      "node_modules/@lezer/python/dist/index.js",
+      "node_modules/@lezer/javascript/dist/index.js",
+      "node_modules/@lezer/json/dist/index.js",
+      "node_modules/@lezer/yaml/dist/index.js"
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-DFg_NZCD.js",
+    "file": "assets/main-CAg5lxKf.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
     "dynamicImports": [
       "src/charts/ErrorsChart.tsx",
+      "src/code/highlight.ts",
       "src/charts/RunsChart.tsx",
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-DFWfUNRS.css"
+      "assets/main-0rKWXpYD.css"
     ]
   }
 }

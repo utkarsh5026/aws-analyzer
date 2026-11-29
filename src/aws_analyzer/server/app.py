@@ -171,6 +171,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     _add_job_stream(app, runner, token)
     _add_attention_routes(app, runner, check_token)
     _add_lambda_routes(app, runner, check_token)
+    _add_code_routes(app, runner, check_token)
     add_s3_routes(app, S3Browser(runner), check_token)
     add_chat_routes(app, KbChats(runner), check_token)
     add_kb_routes(app, runner, check_token)
@@ -228,6 +229,15 @@ def _lambda_performance() -> ModuleType:
     return lambda_performance
 
 
+def _lambda_code() -> ModuleType:
+    """
+    lambda_code, imported the first time a function's Code tab is asked for.
+    """
+    from . import lambda_code
+
+    return lambda_code
+
+
 def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
     """
     A function's page as the API answers it: 404 for a function or file that isn't there, 400 for what can't be
@@ -251,6 +261,35 @@ def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail=f"AWS couldn't be reached ({type(exc).__name__}).") from exc
 
 
+def _add_code_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+    """
+    A Lambda function's Code tab (lambda_code.py): GET /api/lambda_functions/functions/<name>/code?file= (its package's
+    files and one file's text), .../code/search?q=&regex=&files= (the lines that hold some text) and
+    .../code/symbol?symbol= (where a Python name is defined and used), each with ?region= too.
+    """
+    base = f"/api/{LAMBDA}/functions/{{name}}"
+
+    def ref(name: str, region: str | None) -> Any:
+        return _lambda_pages().FunctionRef(name, region or None)
+
+    def core() -> Any:
+        return runner.core(LAMBDA)
+
+    @app.get(f"{base}/code", dependencies=[Depends(check_token)])
+    def code(name: str, file: str | None = None, region: str | None = None) -> dict[str, Any]:
+        return _page_answer(lambda: _lambda_code().code_page(core(), ref(name, region), file=file or None), name)
+
+    @app.get(f"{base}/code/search", dependencies=[Depends(check_token)])
+    def code_search(name: str, q: str, regex: bool = False, files: str = "",
+                    region: str | None = None) -> dict[str, Any]:
+        return _page_answer(lambda: _lambda_code().search_page(core(), ref(name, region), q, regex=regex,
+                                                               files=files or None), name)
+
+    @app.get(f"{base}/code/symbol", dependencies=[Depends(check_token)])
+    def code_symbol(name: str, symbol: str, region: str | None = None) -> dict[str, Any]:
+        return _page_answer(lambda: _lambda_code().symbol_page(core(), ref(name, region), symbol), name)
+
+
 def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
     Lambda's function list (lambda_list.py): GET /api/lambda_functions/functions?region=&step=list|numbers|extras,
@@ -259,7 +298,7 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
     wiring, numbers, cost and how it's worked out, and findings; ?days=30), .../performance (every run's time and
     memory, the verdict and what the memory what-if works from; ?since=24h), .../errors (each cause, the chart's columns and what happened to
     the failed events; ?since=24h&until=) and .../source?file=&line= (the lines of its package around one;
-    ?around=8). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
+    ?around=8), and the Code tab's (_add_code_routes). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
     """
     base = f"/api/{LAMBDA}/functions/{{name}}"
     lister: list[Any] = []

@@ -18,6 +18,12 @@
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
+    "@lezer/common": "1.5.7",
+    "@lezer/highlight": "1.2.5",
+    "@lezer/javascript": "1.5.7",
+    "@lezer/json": "1.0.3",
+    "@lezer/python": "1.1.20",
+    "@lezer/yaml": "1.0.4",
     "@preact/signals": "2.11.4",
     "hyparquet": "1.33.2",
     "lucide-preact": "1.83.0",

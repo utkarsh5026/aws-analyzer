@@ -1564,6 +1564,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   architecture, how the window scales to a month, Lambda's memory sizes, `MEMORY_PER_VCPU`, the CLI options, whose
   prices), from which the page works the what-if out itself. The function page also sends `cost_workings` and
   `prices`.
+- `lambda_code.py`: a function's Code tab (routes in `app.py`'s `_add_code_routes`, imported on first use): `GET
+  /api/lambda_functions/functions/<name>/code?file=` (`CodePage`: every file with its kind, 'own', 'library', 'secret'
+  or 'other', from `analysis/source.py`'s `file_kinds`; the handler's file; one file's text from `code(file=)`, a
+  secrets file's never; `package_findings` and `package_marks`, what the cards are toned by, shared with the `code`
+  report), `.../code/search?q=&regex=&files=` (`SearchPage`, `search_code()`) and `.../code/symbol?symbol=`
+  (`SymbolPage`, `find_symbol()`). The package is downloaded once and kept by the analyzer. The page is
+  `web/src/ui/lambda/CodeTab.tsx` (pure side `lib/codeTree.ts`: the tree, `languageOf`, `markFound`), each file
+  highlighted by Lezer's parsers (`code/highlight.ts`, imported when a file is shown, each language's parser with its
+  own `import()`), its pieces drawn as JSX with Lezer's `tok-*` classes; file=, line=, q= and symbol= are in the address.
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,
@@ -1652,9 +1661,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   its run in Logs), run-time bins, the memory meter, cold vs warm, containers, findings), Cost
   (`ui/lambda/CostTab.tsx`: the function page's `cost_workings` as a table, then the memory what-if, `memoryWhatIf`,
   pure, anchored on CloudWatch's Compute line and scaled by memory, and by `cpuSlowdown` for code that computes, from
-  the `CostBasis` the performance page sends; the size in the address, `memory=`), the report tab
-  (Code), its command run through `useRuns(service, command, target)` under the command's
-  own address, so the command's page shares the report; Errors (`ui/ErrorsTab.tsx`, pure side `lib/errors.ts`, shapes
+  the `CostBasis` the performance page sends; the size in the address, `memory=`), Code (`ui/lambda/CodeTab.tsx`, on `server/lambda_code.py`: the package's
+  files as a tree beside the file in colour, a search like grep, a Python name's definition and uses); Errors (`ui/ErrorsTab.tsx`, pure side `lib/errors.ts`, shapes
   in `api/errors.ts`, reads through `ui/useRead.ts`): `server/lambda_pages.py`'s `.../errors` as a verdict, a Recharts
   chart (`charts/ErrorsChart.tsx`, imported with `import()` when the tab opens, so the first load carries no
   Recharts: calls and failed calls on their own axes, deploys marked, a drag across it narrowing the causes' counts,
