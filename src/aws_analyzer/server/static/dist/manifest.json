@@ -6,7 +6,7 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-nZ0OALyz.js",
+    "file": "assets/ErrorsChart-pc80WEyR.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
@@ -15,7 +15,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-DJB4KLqy.js",
+    "file": "assets/main-Bc3fgTB8.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
