@@ -46,6 +46,8 @@ function page(overrides: Partial<FunctionPage> = {}): FunctionPage {
       ],
     },
     monthly_cost: { requests: 0.01, compute: 2.4, logs: 15.48, log_storage: 0 },
+    cost_workings: [],
+    prices: "us-east-1 list prices",
     findings: [],
     days: 3,
     read_at: "2026-11-28T10:00:00Z",

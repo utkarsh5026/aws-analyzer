@@ -1,8 +1,9 @@
 /**
  * A Lambda function's own page (`#/lambda_functions/@function/orders-etl`): its name and what the search already
  * knows about it, then its tabs. Overview (lambda/OverviewTab: its page as data), Errors (ErrorsTab: its errors as
- * data, drawn with Recharts) and Logs (RunsTab) are the page's own; Performance and Code are its commands' reports
- * (performance, code), each run once when its tab opens and kept under the command's address, so the command's page shows the same report
+ * data, drawn with Recharts), Logs (RunsTab), Performance (lambda/PerformanceTab: its runs as data) and Cost
+ * (lambda/CostTab: its cost worked out, and a memory what-if) are the page's own; Code is its command's report (code),
+ * run once when its tab opens and kept under the command's address, so the command's page shows the same report
  * without asking AWS again. A call in a report about this function opens its tab here, so following a failure from
  * its cause to its run stays on one page.
  */
@@ -10,12 +11,14 @@
 import type { Resource, Service } from "../api/types";
 import { copyText } from "../blocks/actions";
 import {
+  COST_TAB,
   commandArguments,
   FIRST_TAB,
   FUNCTION_TABS,
   functionPage,
   LAMBDA,
   type PageTab,
+  PERFORMANCE_TAB,
   pageForAction,
   tabOf,
 } from "../lib/pages";
@@ -23,7 +26,9 @@ import type { Route } from "../lib/route";
 import { indexes } from "../state";
 import { ServiceIcon } from "./bits";
 import { ErrorsTab } from "./ErrorsTab";
+import { CostTab } from "./lambda/CostTab";
 import { OverviewTab } from "./lambda/OverviewTab";
+import { PerformanceTab } from "./lambda/PerformanceTab";
 import { ReportTab } from "./ReportTab";
 import { RunsTab } from "./RunsTab";
 
@@ -68,6 +73,9 @@ function TabBar({ name, picked }: { name: string; picked: PageTab }) {
 
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: PageTab }) {
   if (tab.key === FIRST_TAB) return <OverviewTab key={route.name} service={service} name={route.name} />;
+  if (tab.key === PERFORMANCE_TAB)
+    return <PerformanceTab key={route.name} service={service} name={route.name} args={route.args} />;
+  if (tab.key === COST_TAB) return <CostTab key={route.name} name={route.name} args={route.args} />;
   if (tab.key === ERRORS_TAB) return <ErrorsTab key={route.name} name={route.name} args={route.args} />;
   if (!tab.command)
     return <RunsTab key={`${route.name}|${JSON.stringify(route.args)}`} name={route.name} args={route.args} />;

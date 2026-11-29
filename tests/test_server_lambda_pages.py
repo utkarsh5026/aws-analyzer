@@ -138,3 +138,28 @@ def test_the_function_page_says_how_it_is_wired_and_what_its_numbers_say(client)
         assert (node["tone"] == "bad") == (f"{node['kind']} {node['name']}" in wiring["clashes"])
         assert bool(node["fix_parts"]) == bool(node["fix"])
     assert set(page["marks"]) == {"errors_level", "near_timeout", "caller_gives_up", "is_public"}
+
+
+def test_the_performance_page_holds_every_run_and_what_the_what_if_works_from(client):
+    page = _get(client, "etl-nightly/performance", since="7d").json()
+    assert page["window"] and page["timeout_s"] == 900 and page["stats"]["runs"] == len(page["runs"])
+    run = page["runs"][0]
+    assert set(run) >= {"request_id", "time", "duration_ms", "billed_ms", "used_mb", "cold", "status"}
+    assert run["status"] in ("ok", "timeout", "error")
+    basis = page["basis"]
+    assert basis["gb_second"] > 0 and basis["month_factor"] > 0 and basis["memory_per_vcpu"] == 1769
+    assert basis["cli"] == "--function-name etl-nightly --region us-east-1"
+    assert basis["prices"] == "us-east-1 list prices" and 128 in basis["memory_steps"]
+    assert "raw" not in page["function"]
+
+
+def test_the_performance_page_says_a_window_it_cant_read_in_words(client):
+    answer = _get(client, "etl-nightly/performance", since="last tuesday")
+    assert answer.status_code == 400
+
+
+def test_the_function_page_shows_how_each_part_of_its_cost_was_worked_out(client):
+    page = _get(client, "etl-nightly").json()
+    parts = [working["part"] for working in page["cost_workings"]]
+    assert parts == list(page["monthly_cost"]) and page["prices"] == "us-east-1 list prices"
+    assert all(working["sum"] and working["price"] for working in page["cost_workings"])

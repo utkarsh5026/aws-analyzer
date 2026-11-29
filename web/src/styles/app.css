@@ -1493,3 +1493,56 @@ a.aa-ov-node-name:hover { color: var(--accent); text-decoration: underline; }
   .aa-ov-wiring, .aa-ov-pair { grid-template-columns: minmax(0, 1fr); }
   .aa-ov-arrow { transform: rotate(90deg); justify-self: center; }
 }
+
+/* A Lambda function's Performance tab (ui/lambda/PerformanceTab.tsx, charts/RunsChart.tsx) */
+.aa-chart.aa-runs-chart { height: 240px; cursor: crosshair; user-select: none; touch-action: none; }
+.aa-runs-warm :is(path, circle, .recharts-symbols) { fill: color-mix(in srgb, var(--muted) 55%, transparent); }
+.aa-runs-cold :is(path, circle, .recharts-symbols) { fill: var(--accent); }
+.aa-runs-failed :is(path, circle, .recharts-symbols) { fill: var(--bad); }
+:is(.aa-runs-warm, .aa-runs-cold, .aa-runs-failed) :is(path, circle) { cursor: pointer; }
+.aa-chart-timeout line { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.aa-chart-timeout-label { fill: var(--bad); font: 600 .72rem var(--mono); }
+.aa-pf-key-warm { background: color-mix(in srgb, var(--muted) 55%, transparent); border-radius: 50%; }
+.aa-pf-key-cold { background: var(--accent); border-radius: 50%; }
+.aa-pf-key-failed { background: var(--bad); border-radius: 50%; }
+.aa-pf-stretch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 0 0; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.aa-pf-stretch .aa-ghost { padding: 2px 8px; font-size: .78rem; }
+.aa-pf-bad { color: var(--bad); }
+.aa-pf-warn { color: var(--warn); }
+.aa-ov a:not(.aa-ghost, .aa-run, .aa-chip, .aa-ov-node-name) { color: var(--accent); }
+.aa-ov a:not(.aa-ghost, .aa-run, .aa-chip, .aa-ov-node-name):hover { color: var(--accent-deep); }
+.aa-pf-bins { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; font-size: .8rem; }
+.aa-pf-bins li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 3.5em; gap: 8px; align-items: center; }
+.aa-pf-bin-label { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aa-pf-bin-bar { height: 12px; border-radius: 3px; background: var(--paper); overflow: hidden; }
+.aa-pf-bin-bar span { display: block; height: 100%; background: var(--line-2); }
+.aa-pf-bin-count { text-align: right; font-variant-numeric: tabular-nums; }
+.aa-pf-meter { position: relative; height: 14px; border-radius: 7px; background: var(--paper); border: 1px solid var(--line); overflow: hidden; margin: 6px 0; }
+.aa-pf-meter-used { position: absolute; inset: 0 auto 0 0; background: var(--accent); opacity: .75; }
+.aa-pf-meter.aa-tone-bad .aa-pf-meter-used { background: var(--bad); }
+.aa-pf-meter-mark { position: absolute; top: -2px; bottom: -2px; border-left: 2px dashed var(--ink); }
+
+/* A Lambda function's Cost tab (ui/lambda/CostTab.tsx) */
+.aa-cost-table { width: 100%; margin: 10px 0 6px; border-collapse: collapse; font-size: .82rem; }
+.aa-cost-table :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.aa-cost-table thead th { color: var(--muted); font-size: .7rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.aa-cost-table tbody th { font-weight: 600; text-transform: capitalize; white-space: nowrap; }
+.aa-cost-table code { font: .76rem var(--mono); overflow-wrap: anywhere; }
+.aa-cost-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aa-cost-slider { display: grid; grid-template-columns: auto minmax(160px, 1fr) auto auto; gap: 12px; align-items: center; margin: 10px 0; }
+.aa-cost-slider label { font-weight: 600; font-size: .86rem; }
+.aa-cost-slider input { width: 100%; accent-color: var(--accent); }
+.aa-cost-slider input:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 6px; }
+.aa-cost-slider output { font: 600 1rem var(--mono); font-variant-numeric: tabular-nums; min-width: 6em; }
+.aa-cost-outcome { display: flex; flex-direction: column; gap: 8px; }
+.aa-cost-outcome .aa-ov-card span { font-size: .74rem; color: var(--muted); }
+.aa-cost-outcome .aa-ov-card.aa-tone-warn span { color: var(--warn); }
+.aa-cost-fit { margin: 0; font-size: .86rem; }
+.aa-cost-fit.aa-tone-bad { color: var(--bad); }
+.aa-cost-fit.aa-tone-warn { color: var(--warn); }
+.aa-cost-fit.aa-tone-ok { color: var(--ok); }
+.aa-cost-command { display: flex; align-items: flex-start; gap: 8px; margin: 0; }
+.aa-cost-command code { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 6px; background: var(--paper); font: .78rem var(--mono); overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .aa-cost-slider { grid-template-columns: minmax(0, 1fr); }
+}

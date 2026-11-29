@@ -84,6 +84,15 @@ export interface FunctionSettings {
   last_modified: string | null;
 }
 
+/** How one part of the monthly cost was worked out: what was measured, the price, the sum, and what it came to. */
+export interface CostWorking {
+  part: string;
+  measured: string;
+  price: string;
+  sum: string;
+  cost: number;
+}
+
 /** A function's page as the server answers it. */
 export interface FunctionPage {
   function: FunctionSettings;
@@ -94,6 +103,9 @@ export interface FunctionPage {
   limits: ConnectionLimit[];
   metrics: FunctionMetrics | null;
   monthly_cost: Record<string, number>;
+  cost_workings: CostWorking[];
+  /** Whose prices the costs are worked out with: 'us-east-1 list prices' or 'your prices'. */
+  prices: string;
   findings: PageFinding[];
   days: number;
   read_at: string;

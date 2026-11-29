@@ -427,7 +427,7 @@ def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     expect(page.locator(".aa-ov-cards")).to_be_visible()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
-    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Errors", "Logs", "Performance", "Code"])
+    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Errors", "Logs", "Performance", "Cost", "Code"])
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Overview")
     expect(page.locator(".aa-ov-center")).to_contain_text("orders-etl")
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl")
@@ -582,9 +582,9 @@ def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
 
 
 def test_a_tab_and_its_commands_page_share_one_report(page, served):
-    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=performance")
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=code")
     _wait_for_report(page)
-    page.evaluate("location.hash = '#/lambda_functions/performance?name=orders-etl&run=1'")
+    page.evaluate("location.hash = '#/lambda_functions/code?name=orders-etl&run=1'")
     expect(_status(page)).to_contain_text("shown from earlier")
 
 
@@ -1020,3 +1020,37 @@ def test_a_functions_overview_shows_its_cards_findings_and_wiring(page, served):
     expect(page.locator(".aa-ov-day")).to_have_count(30)
     page.locator(".aa-ov-finding a", has_text="Open Errors").first.click()
     assert _hash(page).startswith("#/lambda_functions/@function/orders-etl?tab=errors")
+
+
+def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=performance")
+    chart = page.locator(".aa-runs-chart")
+    expect(chart.locator(".recharts-surface")).to_be_visible(timeout=20_000)
+    expect(page.locator(".aa-b-verdict")).to_contain_text("Typical run")
+    stretch = page.locator(".aa-pf-stretch")
+    expect(stretch).to_contain_text("The whole 24 hours")
+    box = chart.bounding_box()
+    page.mouse.move(box["x"] + box["width"] * 0.3, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.7, box["y"] + box["height"] / 2, steps=8)
+    page.mouse.up()
+    expect(stretch).to_contain_text("From ")
+    stretch.get_by_role("button", name="✕ Whole window").click()
+    expect(stretch).to_contain_text("The whole 24 hours")
+    page.locator(".aa-runs-warm path, .aa-runs-warm .recharts-symbols").first.click(force=True)
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
+    assert "request=" in _hash(page)
+
+
+def test_the_cost_tab_works_out_its_cost_and_another_memory_size(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=cost")
+    expect(page.locator(".aa-cost-table tbody tr")).to_have_count(4, timeout=20_000)
+    slider = page.locator("#aa-cost-memory")
+    expect(page.locator(".aa-cost-slider output")).to_have_text("256 MB")
+    slider.press("ArrowRight")
+    expect(page.locator(".aa-cost-slider output")).to_have_text("512 MB")
+    expect(page.locator(".aa-cost-command code")).to_contain_text("--memory-size 512")
+    slider.press("Home")
+    expect(page.locator(".aa-cost-slider output")).to_have_text("128 MB")
+    expect(page.locator(".aa-cost-fit")).to_contain_text("Too small")
+    assert "memory=128" in _hash(page)

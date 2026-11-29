@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser tab: a function's Performance and Cost tabs** ([#324](https://github.com/utkarsh5026/aws-analyzer/pull/324))
+  - Performance draws every run under the timeout; drag across it to narrow the numbers, click a run to open its lines.
+  - Cost writes out each part's sum, and a memory slider shows what another size would cost and how fast runs might be.
+  - The size and its `aws lambda update-function-configuration` command are ready to copy; nothing is changed for you.
+
 - 🧰 **Browser tab: a function's Overview, drawn in the page** ([#323](https://github.com/utkarsh5026/aws-analyzer/pull/323))
   - Cards with a bar a day, and its findings as cards whose buttons open the Errors, Logs or Performance tab.
   - Wired to shows what calls it and where its failures and logs go; a caller that clashes with its settings is red, with the fix.
