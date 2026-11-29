@@ -137,6 +137,20 @@ class Entry:
     def archived(self) -> bool:
         return self.storage_class in _ARCHIVED
 
+    @property
+    def file_type(self) -> str:
+        """
+        The type a file is counted under ('a.csv.gz' -> 'csv'); '' for a folder, a bucket or a name without one.
+        """
+        return "" if self.is_folder else _file_type(self.name)
+
+    @property
+    def types(self) -> list[str]:
+        """
+        Every type a filter's '.csv' word finds this file by ('a.csv.gz' -> csv, csv.gz, gz), sorted; none for a folder.
+        """
+        return [] if self.is_folder else sorted(_types_of(self.name))
+
 
 @dataclass
 class Folder:
@@ -488,7 +502,7 @@ class S3Navigator:
         Go to a folder. A file's path opens its folder with `focus` set to the file. A path that doesn't
         end in '/' is checked first: 's3://b/data' opens the folder data/ when there is one.
         """
-        target, self.focus, self.notice = self._resolve(uri)
+        target, self.focus, self.notice = self.resolve(uri)
         self._go(target)
         return self.folder()
 
@@ -597,18 +611,47 @@ class S3Navigator:
         the current folder. Returns how many weren't loaded yet.
         """
         folder = self.folder()
-        bucket, prefix = parse_location(folder.uri)
-        if not bucket or not text or "/" in text:  # a '/' would find what's in a sub-folder, not here
+        found = self.starting_with(folder.uri, text)
+        if found is None:
             return 0
+        folder.requests += 1
+        known = {entry.key for entry in folder.entries}
+        new = [entry for entry in found if entry.key not in known]
+        folder.entries += new
+        return len(new)
+
+    def starting_with(self, uri: str, text: str) -> list[Entry] | None:
+        """
+        The entries of the folder `uri` whose names start with `text`, in one S3 request (at most page_size), without
+        listing the folder or changing where the navigator is. None when there's nothing to ask (no bucket, no text,
+        or a '/' in it, which would find what's in a sub-folder) or S3 refused.
+        """
+        bucket, prefix = parse_location(uri)
+        if not bucket or not text or "/" in text:
+            return None
         try:
             page = self.core.client.list_objects_v2(Bucket=bucket, Prefix=prefix + text, Delimiter="/",
                                                     MaxKeys=self.page_size)
         except (ClientError, BotoCoreError):
-            return 0
-        folder.requests += 1
-        new = self._entries(folder, page, {entry.key for entry in folder.entries})
-        folder.entries += new
-        return len(new)
+            return None
+        return self._entries(Folder(folder_uri(bucket, prefix)), page, set())
+
+    def page(self, uri: str, token: str | None = None, *, deep: bool = False) -> Folder:
+        """
+        One page of a folder (up to page_size entries) from `token` on, or every bucket for '': a new Folder each
+        time, neither cached nor changing where the navigator is, so pages can be asked for side by side from
+        threads (the web page keeps where it is itself). deep=True lists everything below the folder, not only its
+        first level. The Folder's token is where the next page starts; an error lands in Folder.error.
+        """
+        folder = Folder(uri, token=token, more=bool(token), deep=deep and bool(parse_location(uri)[0]))
+        if not parse_location(uri)[0]:
+            self._load(folder)
+            return folder
+        try:
+            self._add(folder, self._request(folder, token, self.page_size))
+        except (ClientError, BotoCoreError) as exc:
+            self._failed(folder, exc)
+        return folder
 
     def _deep(self, uri: str | None, keys: int, progress: Callable[[int], None] | None = None) -> Folder:
         """
@@ -728,9 +771,11 @@ class S3Navigator:
                 add("file", key, o)
         return new
 
-    def _resolve(self, uri: str | None) -> tuple[str, str, str]:
+    def resolve(self, uri: str | None) -> tuple[str, str, str]:
         """
-        (folder to open, file to focus, notice) for a path someone typed or pasted.
+        (folder to open, file to focus, notice) for a path someone typed or pasted: a file's path opens its folder
+        with the file to focus, 's3://b/data' the folder data/ when there's one, and a name that's neither its folder
+        with a notice saying so. Asks S3 at most twice and changes nothing.
         """
         bucket, key = parse_location(uri)
         if not bucket:

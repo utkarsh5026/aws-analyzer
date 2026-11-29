@@ -9,23 +9,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
-### Changed
-
-- 🧰 **Browser tab: reports drawn by the page, calls you can click** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
-  - A call inside a finding or note runs with a click; an AWS CLI command copies with one, and every next step has Copy.
-  - Tables sort by what a cell means (2 KB before 1.5 MB, newest first), and a long one shows its first rows until *Show all*.
-  - The notebook-only folds (*Ran with*, *This report as data*) are gone from the page.
-- 🧰 **Browser tab: long reports in parts, not one long scroll** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
-  - The answer stays on top; each table, chart or panel is a part, picked from a list beside it, with its warnings counted.
-  - *Show as one page* draws reports top to bottom again, and the page remembers which you chose.
-  - The command's form folds into its call once a report shows (⚙ Options opens it).
-- 🧰 **Browser tab: search one service at a time, in tabs** ([#307](https://github.com/utkarsh5026/aws-analyzer/pull/307))
-  - The home page searches a service's functions, buckets, tables or queues; only the service you pick is read.
-  - What you open stays in a tab along the top, and the tabs come back after a reload; Ctrl K finds names already read.
-  - A Light, Dark and Auto switch in the top bar, kept in your browser.
+## [0.68.0] - 2026-11-29
 
 ### Added
 
+- 🧰 **Browser tab: browse S3** ([#313](https://github.com/utkarsh5026/aws-analyzer/pull/313))
+  - S3's page opens a browser: buckets, folders and files, each with an icon for its kind, searched and sorted in the page.
+  - A file previews beside the list: a table's or Parquet file's first rows, JSON as a tree, text, pictures, video, PDFs.
+  - Each folder shows where its space goes and what changed since your last visit; tick lines to download them (.zip).
 - 🧰 **Browser tab: a page for each Lambda function** ([#314](https://github.com/utkarsh5026/aws-analyzer/pull/314))
   - Its tabs are Overview, Errors, Logs, Performance and Code; the search and *Needs attention* open it.
   - Logs lists its runs with chips for failed, timed-out and cold ones; a click opens the run's lines beside the list.
@@ -42,6 +33,21 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - `GET /api/data/lambda_functions/errors?name=orders-etl` gives what `ui.data('errors', 'orders-etl')` gives, as JSON.
   - Each column says what it means and its kind (`ms`, `share`, `time`, ...); Lambda, S3, DynamoDB, Step Functions and API Gateway.
   - In Python, `ReportData.to_json()` does the same for any report's data.
+
+### Changed
+
+- 🧰 **Browser tab: reports drawn by the page, calls you can click** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
+  - A call inside a finding or note runs with a click; an AWS CLI command copies with one, and every next step has Copy.
+  - Tables sort by what a cell means (2 KB before 1.5 MB, newest first), and a long one shows its first rows until *Show all*.
+  - The notebook-only folds (*Ran with*, *This report as data*) are gone from the page.
+- 🧰 **Browser tab: long reports in parts, not one long scroll** ([#312](https://github.com/utkarsh5026/aws-analyzer/pull/312))
+  - The answer stays on top; each table, chart or panel is a part, picked from a list beside it, with its warnings counted.
+  - *Show as one page* draws reports top to bottom again, and the page remembers which you chose.
+  - The command's form folds into its call once a report shows (⚙ Options opens it).
+- 🧰 **Browser tab: search one service at a time, in tabs** ([#307](https://github.com/utkarsh5026/aws-analyzer/pull/307))
+  - The home page searches a service's functions, buckets, tables or queues; only the service you pick is read.
+  - What you open stays in a tab along the top, and the tabs come back after a reload; Ctrl K finds names already read.
+  - A Light, Dark and Auto switch in the top bar, kept in your browser.
 
 ### Fixed
 
@@ -1656,7 +1662,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.67.1...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.68.0...HEAD
+[0.68.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.67.1...v0.68.0
 [0.67.1]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.67.0...v0.67.1
 [0.67.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.66.0...v0.67.0
 [0.66.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.65.0...v0.66.0

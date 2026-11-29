@@ -282,3 +282,58 @@ export interface Checked {
   attention: Attention;
   report: Report;
 }
+
+/** A bucket, folder or file as the S3 browser lists it (server/s3_browse.py's BrowsedEntry). */
+export interface BrowsedEntry {
+  kind: "bucket" | "folder" | "file";
+  name: string;
+  key: string;
+  uri: string;
+  size: number | null;
+  /** ISO time it last changed (a bucket's: when it was made), null for a folder. */
+  modified: string | null;
+  storage_class: string;
+  /** In Glacier or Deep Archive: it needs a restore before it can be read. */
+  archived: boolean;
+  /** The type it's counted under ('csv' for a.csv.gz), '' for a folder. */
+  type: string;
+  /** Every type a '.csv' search word finds it by. */
+  types: string[];
+}
+
+/** One step of the path above the list. */
+export interface Crumb {
+  label: string;
+  uri: string;
+}
+
+/** One page of a folder (GET /api/s3/folder): its entries in S3's order, and where the next page starts. */
+export interface FolderPage {
+  uri: string;
+  bucket: string;
+  prefix: string;
+  deep: boolean;
+  crumbs: Crumb[];
+  entries: BrowsedEntry[];
+  more: boolean;
+  token: string | null;
+  console: string;
+  error: string;
+  error_code: string;
+  explanation: string;
+}
+
+/** Where a pasted path goes (GET /api/s3/open). */
+export interface OpenedPath {
+  folder: string;
+  file: string;
+  notice: string;
+}
+
+/** A folder's names that start with some text (GET /api/s3/lookup). */
+export interface LookedUp {
+  uri: string;
+  text: string;
+  asked: boolean;
+  entries: BrowsedEntry[];
+}

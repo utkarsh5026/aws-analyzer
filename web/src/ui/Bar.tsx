@@ -23,6 +23,7 @@ const MAIN_PAGES = new Set([
   "topic_info",
   "rule_info",
   "ls",
+  "browse",
 ]);
 const THEME_WORDS: Record<ThemeChoice, string> = { light: "Light", dark: "Dark", auto: "Auto" };
 
@@ -47,7 +48,7 @@ function pageLabel(route: Route): string {
 function tabLabel(route: Route, serviceTitle: string): string {
   if (isPage(route)) return pageLabel(route);
   const naming = NAMING_ARGUMENTS.map((name) => route.args[name]).find(Boolean);
-  if (!naming) return route.command || serviceTitle;
+  if (!naming) return route.command === "browse" ? `${serviceTitle} · buckets` : route.command || serviceTitle;
   const name = shortName(naming);
   return MAIN_PAGES.has(route.command) ? name : `${name} · ${route.command}`;
 }

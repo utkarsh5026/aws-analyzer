@@ -8,6 +8,7 @@ import { useState } from "preact/hooks";
 import type { Resource, Service } from "../api/types";
 import { concernsAbout } from "../lib/attention";
 import { callText } from "../lib/call";
+import { browseRoute } from "../lib/folder";
 import { openRoute } from "../lib/pages";
 import { attentions, openInNewTab, reports } from "../state";
 import { ConcernLine } from "./Attention";
@@ -112,6 +113,11 @@ export function QuickLook({ service, resource }: { service: Service; resource: R
         <a class="aa-run aa-run-link" href={target}>
           {`Open ${resource.command}()`}
         </a>
+        {resource.kind === "bucket" ? (
+          <a class="aa-ghost" href={browseRoute({ uri: `s3://${resource.name}/` })}>
+            Browse its folders
+          </a>
+        ) : null}
         <button type="button" class="aa-ghost" onClick={() => openInNewTab(target)}>
           ↗ New tab
         </button>

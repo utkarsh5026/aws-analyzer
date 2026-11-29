@@ -10,6 +10,7 @@ import { routeFor } from "../lib/route";
 import { NeedsAttention } from "./Attention";
 import { Crumbs } from "./bits";
 import { LiveActivity } from "./LiveActivity";
+import { pagesOf } from "./pages";
 
 const LIVE_PANELS: Record<string, ComponentType> = { lambda_functions: LiveActivity };
 
@@ -25,6 +26,16 @@ export function ServicePage({ service }: { service: Service }) {
           {`${service.commands.length} commands, the same as ${viewName} has in a notebook. Each one only reads.`}
         </p>
       </div>
+      {pagesOf(service.key).length ? (
+        <div class="aa-cards aa-page-cards">
+          {pagesOf(service.key).map((page) => (
+            <a key={page.name} class="aa-card aa-page-card" href={`#/${service.key}/${page.name}`}>
+              <strong>{page.title}</strong>
+              <p>{page.about}</p>
+            </a>
+          ))}
+        </div>
+      ) : null}
       <NeedsAttention service={service} />
       {Live ? <Live /> : null}
       {[...byGroup(service.commands)].map(([group, commands]) => [

@@ -38,6 +38,16 @@ export function streamAddress(path: string): string {
   return `${path}${joiner}token=${encodeURIComponent(pageMeta("aws-analyzer-token"))}`;
 }
 
+/** The header that carries the page's token, for a request the page makes itself with fetch(). */
+export function tokenHeaders(): Record<string, string> {
+  return { [TOKEN_HEADER]: pageMeta("aws-analyzer-token") };
+}
+
+/** The page's token, for a form it sends (a download the browser saves can't carry a header). */
+export function pageToken(): string {
+  return pageMeta("aws-analyzer-token");
+}
+
 /** GETs `path`, or POSTs `body` to it as JSON, and returns the answer, or throws an Error with the server's words. */
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   const options: RequestInit = { headers: { [TOKEN_HEADER]: pageMeta("aws-analyzer-token") } };

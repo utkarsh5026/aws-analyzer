@@ -22,7 +22,7 @@ from ..._kit.fmt import parse_size
 
 from ..helpers import KB, MB, parse_s3_uri, s3_uri
 from ..prices import ARCHIVE_CLASSES
-from ..models import ArchiveEntry, ArchiveListing, Document, FileDetailsReport, ObjectInfo, Picture
+from ..models import ArchiveEntry, ArchiveListing, Document, FileDetailsReport, ObjectInfo, ObjectStream, Picture
 from ..readers.formats import (
     _CODEC_ALIASES, _CSV_SEPARATORS, _DECOMPRESSORS, _READ_ERRORS, _browser_type, detect_format, sniff_format,
 )
@@ -276,6 +276,20 @@ class _FileReads:
         ):  # C-level readers (zstandard) close their source themselves
             pass
         return reader
+
+    def open_object(self, uri: str, *, byte_range: str = "") -> ObjectStream:
+        """
+        A file's bytes as a stream, not read yet: the whole file, or one range written as an HTTP Range header says it
+        ('bytes=0-1023', 'bytes=-500' for the last 500). What the web page's previews and downloads read.
+        """
+        bucket, key = parse_s3_uri(uri)
+        extra = {"Range": byte_range} if byte_range else {}
+        response = self.client.get_object(Bucket=bucket, Key=key, **extra)
+        content_range = response.get("ContentRange", "")
+        length = int(response.get("ContentLength", 0))
+        size = int(content_range.rpartition("/")[2]) if content_range else length
+        return ObjectStream(response["Body"], length, size, content_range, response.get("ETag", "").strip('"'),
+                            response.get("LastModified"))
 
     def read_bytes(
         self, uri: str, start: int | None = None, end: int | None = None
