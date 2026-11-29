@@ -46,7 +46,7 @@ CHECKS: dict[str, Check] = {
     "apigateway": Check("apis", opens=("api_info", "name")),
     "messaging": Check("overview"),
     "athena": Check("overview"),
-    "bedrock_kb": Check("kbs", opens=("kb_info", "name")),
+    "bedrock_kb": Check("kbs", opens=("kb_info", "kb")),
     "bedrock_chat": Check("kbs"),
     "opensearch": Check("overview", opens=("indexes", "name")),
     "sagemaker_env": Check("running"),

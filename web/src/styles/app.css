@@ -1264,3 +1264,72 @@ audio.aa-pv-media { background: none; }
   :is(.aa-fl-head, .aa-fl-row) { grid-template-columns: 10px minmax(0, 1fr) 4.6em 4.8em 2em; }
   :is(.aa-fl-c-problems, .aa-fl-c-duration, .aa-fl-c-cost, .aa-fl-c-called) { display: none; }
 }
+
+/* A Bedrock knowledge base's page: its Files tab and the file open beside the list. */
+.aa-kb h2, .aa-kb-panel h3 { margin: 0 0 6px; font-size: .9rem; font-weight: 600; }
+.aa-kb-syncs { padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 10px; background: var(--surface); }
+.aa-kb-syncs p { margin: 0 0 8px; }
+.aa-kb-syncs ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.aa-kb-syncs li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.aa-kb-syncs code { flex: 1 1 360px; min-width: 0; padding: 4px 8px; border-radius: 6px; background: var(--paper); font: .78rem var(--mono); overflow-wrap: anywhere; }
+.aa-kb-sync-name { min-width: 8em; font-weight: 600; font-size: .86rem; }
+.aa-kb-chip-bad:not(.aa-on) { border-color: var(--bad); color: var(--bad); }
+.aa-kb-chip-warn:not(.aa-on) { border-color: var(--warn); color: var(--warn); }
+.aa-kb-file {
+  display: grid; grid-template-columns: 10.5em minmax(0, 2fr) 5.5em 5.5em minmax(0, 3fr); gap: 10px; align-items: center;
+  width: 100%; padding: 7px 12px; border: 0; background: none; text-align: left; cursor: pointer;
+}
+.aa-kb-file:hover { background: var(--paper); }
+.aa-kb-file.aa-on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.aa-kb-file:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.aa-kb-file .aa-pill { justify-self: start; white-space: nowrap; }
+.aa-kb-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: .84rem var(--mono); }
+.aa-kb-file-folder { color: var(--muted); }
+.aa-kb-file-size { text-align: right; font-variant-numeric: tabular-nums; font-size: .82rem; }
+.aa-kb-file-age { color: var(--muted); font-size: .8rem; }
+.aa-kb-file-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .8rem; }
+.aa-with-panel .aa-kb-file { grid-template-columns: 10.5em minmax(0, 1fr) 5.5em; }
+.aa-with-panel .aa-kb-file-age, .aa-with-panel .aa-kb-file-note { display: none; }
+.aa-kb-panel { overflow: auto; }
+.aa-kb-panel-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.aa-kb-panel-note { margin: 0; font-size: .86rem; }
+.aa-kb-panel-body { display: flex; flex-direction: column; gap: 14px; }
+.aa-kb-panel-body section { display: flex; flex-direction: column; gap: 6px; }
+.aa-kb-steps { margin: 0; padding: 0; list-style: none; border-left: 2px solid var(--line-2); }
+.aa-kb-step { position: relative; display: flex; flex-direction: column; padding: 4px 0 8px 16px; font-size: .84rem; }
+.aa-kb-step::before {
+  content: ""; position: absolute; left: -6px; top: 9px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--line-2);
+}
+.aa-kb-step.aa-tone-ok::before { background: var(--ok); border-color: var(--ok); }
+.aa-kb-step.aa-tone-warn::before { background: var(--warn); border-color: var(--warn); }
+.aa-kb-step.aa-tone-bad::before { background: var(--bad); border-color: var(--bad); }
+.aa-kb-step-name { font-weight: 600; }
+.aa-kb-step-detail { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+.aa-kb-chunk-summary { margin: 0; }
+.aa-kb-bars { display: flex; margin: 0; min-inline-size: 0; align-items: flex-end; gap: 2px; height: 48px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.aa-kb-bar { flex: 1 1 0; min-width: 3px; max-width: 28px; padding: 0; border: 0; border-radius: 2px 2px 0 0; background: var(--accent); opacity: .7; cursor: pointer; }
+.aa-kb-bar:hover, .aa-kb-bar:focus-visible { opacity: 1; outline: 2px solid var(--focus); outline-offset: 1px; }
+.aa-kb-chunks { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 8px; }
+.aa-kb-chunks li + li { border-top: 1px solid var(--line); }
+.aa-kb-chunks summary { padding: 6px 10px; cursor: pointer; font-size: .8rem; color: var(--muted); }
+.aa-kb-chunks details[open] summary { color: var(--ink); font-weight: 600; }
+.aa-kb-chunk-text { margin: 0; padding: 0 10px 10px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .82rem; line-height: 1.6; }
+.aa-kb-repeat { background: var(--accent-soft); color: var(--muted); }
+.aa-kb-problems { margin: 0; padding-left: 18px; color: var(--warn); font-size: .84rem; }
+.aa-kb-attributes { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.aa-kb-attributes th { text-align: left; color: var(--muted); font-size: .7rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.aa-kb-attributes :is(th, td) { padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.aa-kb-raw summary, .aa-kb-passages summary { cursor: pointer; font-size: .8rem; color: var(--muted); }
+.aa-kb-raw pre { margin: 6px 0 0; padding: 8px; border-radius: 6px; background: var(--paper); font: .76rem var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.aa-kb-ask { display: flex; gap: 8px; }
+.aa-kb-ask input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; }
+.aa-kb-ask input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.aa-kb-probe { padding: 10px 12px; border-radius: 8px; background: var(--paper); }
+.aa-kb-rank { margin: 0; font-weight: 600; font-size: .88rem; }
+.aa-kb-passages ol { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.aa-kb-passages li { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; background: var(--surface); font-size: .8rem; }
+.aa-kb-passages li.aa-on { box-shadow: inset 3px 0 0 var(--accent); }
+.aa-kb-passage-head { color: var(--muted); font-size: .74rem; }
+.aa-kb-passage-text { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .aa-kb-bar { transition: none; } }

@@ -35,7 +35,7 @@ from ..lambda_functions.analysis.overview import Overview
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.helpers import _midnight
 from ..lambda_functions.models import Function
-from .lambda_pages import PageFinding, _findings
+from .page_parts import PageFinding, page_findings
 
 STEPS = ("list", "numbers", "extras")
 EVERY_REGION = "all"
@@ -159,7 +159,7 @@ def listed_function(fn: Function, ov: Overview, prices: dict[str, float], now: d
         timeout_s=fn.timeout, architecture=fn.architecture, package_type=fn.package_type,
         last_modified=fn.last_modified, triggers=list(dict.fromkeys(t.short for t in detail.triggers)),
         is_public=any(t.public for t in detail.triggers), tone=tone,
-        headline=_headline(leading_warning(fn, m, status, found, now)), warnings=warnings, findings=_findings(found),
+        headline=_headline(leading_warning(fn, m, status, found, now)), warnings=warnings, findings=page_findings(found),
         calls=calls, errors=m.errors if is_read else None, error_rate=m.error_rate if has_calls else None,
         error_level=_errors_level(m, now), throttles=m.throttles if is_read else None,
         avg_ms=m.avg_duration if has_calls else None, max_ms=m.duration_max if has_calls else None,

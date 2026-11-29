@@ -1,0 +1,41 @@
+"""
+What every thing's page shares when it's served as data rather than as a drawn report: a finding as the page draws it
+(its headline and points as parts, and the calls it names), findings put worst first, and a page's dataclass as JSON.
+Imports no analyzer, so any service's page module can use it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from .._kit.blockjson import _finding_json
+from .._kit.datasets import json_value
+
+
+@dataclass
+class PageFinding:
+    """
+    A finding as the page draws it: its level, its headline and points as parts, and the calls it names.
+    """
+
+    level: str
+    message: str
+    headline: list[dict[str, Any]]
+    points: list[list[dict[str, Any]]]
+    actions: list[dict[str, Any]]
+
+
+def page_findings(pairs: list[tuple[str, str]]) -> list[PageFinding]:
+    """
+    Findings worst first, each as the page draws it.
+    """
+    ordered = sorted(pairs, key=lambda pair: pair[0] != "warn")
+    return [PageFinding(**_finding_json(level, message)) for level, message in ordered]
+
+
+def page_json(page: Any) -> dict[str, Any]:
+    """
+    A page as the API answers it: its dataclass as JSON, times ISO UTC.
+    """
+    return json_value(asdict(page))

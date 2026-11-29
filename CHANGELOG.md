@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Lambda › Functions lists every function in the region, or every region, the ones that need you first.
   - Its calls, errors, run time, cost and a 14-day trend fill in as CloudWatch is read; chips, search and sorting work in the page.
   - A click shows its findings beside the list; its name opens its page.
+- 🧰 **Browser tab: a knowledge base's page** ([#320](https://github.com/utkarsh5026/aws-analyzer/pull/320))
+  - Search Bedrock knowledge bases on Home; each opens on its own page with Overview, Files and Syncs tabs.
+  - Files lists every file next to Bedrock's record of it, problems first, with the command that syncs what needs it.
+  - Click a file for how it was indexed, its chunks in order and its metadata, and ask it a question to see if it ranks.
 
 ## [0.70.0] - 2026-11-29
 

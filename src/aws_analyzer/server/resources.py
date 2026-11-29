@@ -1,7 +1,7 @@
 """
 The things in an account the page searches, one service at a time: a service's functions, buckets, tables, state
 machines, APIs, queues or topics, read with the cheap listing call its analyzer already makes (ListFunctions,
-ListBuckets, ListTables, ...), never every service at once. Each `Resource` names the command and arguments that open
+ListBuckets, ListTables, ListKnowledgeBases, ...), never every service at once. Each `Resource` names the command and arguments that open
 it, so the page can open its report in a tab until it has a page of its own, and the facts that listing call already
 returned (a function's runtime, memory and last change; a bucket's region), for the quick look beside the results.
 
@@ -179,6 +179,20 @@ def messaging_resources(core: Any) -> list[Resource]:
     return queues + topics
 
 
+def _kb_facts(kb: Any) -> list[Fact]:
+    return _facts(("ID", kb.id), ("Status", kb.status.title() if kb.status else ""),
+                  ("Updated", _short_date(kb.updated)), ("Description", _clipped(kb.description)))
+
+
+def bedrock_kb_resources(core: Any) -> list[Resource]:
+    """
+    The region's knowledge bases (ListKnowledgeBases, without describing each), each opening kb_info().
+    """
+    return [Resource("knowledge base", kb.name or kb.id, f"Knowledge base · {kb.id}", "kb_info",
+                     {"kb": kb.name or kb.id}, _kb_facts(kb))
+            for kb in core.list_knowledge_bases(details=False)]
+
+
 LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "lambda_functions": lambda_resources,
     "s3": s3_resources,
@@ -186,6 +200,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "stepfunctions": stepfunctions_resources,
     "apigateway": apigateway_resources,
     "messaging": messaging_resources,
+    "bedrock_kb": bedrock_kb_resources,
 }
 
 
