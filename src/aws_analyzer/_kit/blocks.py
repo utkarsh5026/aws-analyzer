@@ -187,6 +187,7 @@ _HTML: dict[type, Callable[[Any, _Report], str]] = {}
 _TEXT: dict[type, Callable[[Any, _Report], list[str]]] = {}
 _JSON: dict[type, Callable[[Any, _Report], dict[str, Any]]] = {}
 _CELLS: dict[type, Callable[[Any, str], str]] = {}
+_CELL_JSON: dict[type, Callable[[Any, str], dict[str, Any]]] = {}
 
 
 def _draws(kind: type, mode: str) -> Callable[[Callable], Callable]:
@@ -194,9 +195,12 @@ def _draws(kind: type, mode: str) -> Callable[[Callable], Callable]:
     @_draws(_Passage, "html") makes the function under it the way a _Passage block is drawn in HTML:
     f(block, report) -> str. "text" registers its lines in text mode, f(block, report) -> list[str], "json" the block
     as JSON for the web page, f(block, report) -> dict with its "kind" (a block without one goes to the page as its
-    HTML), and "cell" how a table cell of that type shows in HTML, f(cell, text) -> str (text mode shows str(cell)).
+    HTML), "cell" how a table cell of that type shows in HTML, f(cell, text) -> str (text mode shows str(cell)), and
+    "cell-json" what the web page gets for it beside its text, f(cell, text) -> dict ({"link": url}).
     """
-    registry: dict[type, Callable] = {"html": _HTML, "text": _TEXT, "json": _JSON, "cell": _CELLS}[mode]
+    registries: dict[str, dict[type, Callable]] = {"html": _HTML, "text": _TEXT, "json": _JSON, "cell": _CELLS,
+                                                   "cell-json": _CELL_JSON}
+    registry = registries[mode]
 
     def register(draw: Callable) -> Callable:
         registry[kind] = draw

@@ -3,6 +3,7 @@
  * question asked of one. Times are ISO UTC. Text from the knowledge base is drawn as text, never as HTML.
  */
 
+import type { ChunksBlock, IndexStep } from "../blocks/bedrockTypes";
 import type { Tone } from "../blocks/types";
 import type { PageFinding } from "./errors";
 
@@ -71,27 +72,8 @@ export interface FilesPage {
   from_memory: boolean;
 }
 
-export interface IndexStep {
-  step: string;
-  says: string;
-  detail: string;
-  tone: Tone;
-}
-
-export interface KbChunk {
-  number: number;
-  chunk_id: string;
-  text: string;
-  page: number | null;
-  tokens: number;
-  words: number;
-  /** Characters it repeats from the chunk before. */
-  overlap: number;
-  /** Where it sits in the file's text, 0 to 1, when the text was read. */
-  start: number | null;
-  end: number | null;
-  metadata: Record<string, unknown>;
-}
+/** A file's chunks, as file()'s report sends them (the chunks block, without its kind). */
+export type KbChunks = Omit<ChunksBlock, "kind">;
 
 export interface ChunkSummary {
   count: number;
@@ -125,7 +107,7 @@ export interface FilePage {
   kb: KbSummary;
   file: KbFile;
   steps: IndexStep[];
-  chunks: KbChunk[] | null;
+  chunks: KbChunks | null;
   chunk_summary: ChunkSummary | null;
   metadata: KbMetadata | null;
   findings: PageFinding[];

@@ -33,6 +33,7 @@ from .._kit.text import _clip
 from ..bedrock_kb.analysis.files import (
     file_findings, file_state, file_steps, find_files, inventory_findings, probe_findings, sort_files, sync_needed,
 )
+from ..bedrock_kb.blocks import _Chunks, _chunks_payload
 from ..bedrock_kb.helpers import file_type, sync_command
 from ..bedrock_kb.models import (
     FILE_STATES, DocumentChunks, FileInventory, FileProbe, KBFile, KnowledgeBaseInfo, MetadataFile,
@@ -144,26 +145,6 @@ class IndexStep:
 
 
 @dataclass
-class PageChunk:
-    """
-    One of a file's chunks, in document order: its number, its text, its page, its estimated tokens and words, the
-    characters it repeats from the chunk before, where it sits in the file's text (shares 0 to 1, when the text was
-    read), and the metadata it carries.
-    """
-
-    number: int
-    chunk_id: str
-    text: str
-    page: int | None
-    tokens: int
-    words: int
-    overlap: int
-    start: float | None
-    end: float | None
-    metadata: dict[str, Any]
-
-
-@dataclass
 class ChunkSummary:
     """
     What a file's chunks add up to: how many (`truncated` when Retrieve returned all it was asked for), their median
@@ -208,15 +189,16 @@ class PageMetadata:
 @dataclass
 class FilePage:
     """
-    One file of a knowledge base: the file, how it was indexed step by step, its chunks in document order and what
-    they add up to (None for a file with none to read: not searchable, or not in S3), its metadata file (None outside
+    One file of a knowledge base: the file, how it was indexed step by step, its chunks in document order (as
+    file()'s report sends them: _chunks_json) and what they add up to (None for a file with none to read: not
+    searchable, or not in S3), its metadata file (None outside
     S3), its findings worst first, and notes on what couldn't be read.
     """
 
     kb: dict[str, str]
     file: PageFile
     steps: list[IndexStep]
-    chunks: list[PageChunk] | None
+    chunks: dict[str, Any] | None
     chunk_summary: ChunkSummary | None
     metadata: PageMetadata | None
     findings: list[PageFinding]
@@ -289,24 +271,19 @@ def _passage(passage: Any, uri: str) -> PagePassage:
                        _clip(passage.text, PASSAGE_CHARS))
 
 
-def _text_share(position: int, length: int) -> float | None:
-    return position / length if length else None
-
-
-def _page_chunks(found: DocumentChunks) -> list[PageChunk]:
-    stats, length = found.stats, found.text_length
-    chunks = []
-    for index, passage in enumerate(found.chunks):
-        span = found.spans.get(passage.key)
-        chunks.append(PageChunk(
-            number=index + 1, chunk_id=passage.chunk_id, text=_clip(passage.text, PASSAGE_CHARS), page=passage.page,
-            tokens=stats.tokens[index] if index < len(stats.tokens) else 0,
-            words=stats.words[index] if index < len(stats.words) else 0,
-            overlap=stats.overlaps[index] if index < len(stats.overlaps) else 0,
-            start=_text_share(span[0], length) if span else None, end=_text_share(span[1], length) if span else None,
-            metadata=dict(passage.metadata),
-        ))
-    return chunks
+def _chunks_json(found: DocumentChunks) -> dict[str, Any]:
+    """
+    A file's chunks as the page's chunks component draws them, the same JSON as file()'s report sends
+    (bedrock_kb's _Chunks): each chunk with its page, size, the text it repeats from the one before and the rest, and
+    where each sits in the file's text when it was read.
+    """
+    items = [(number, passage, found.stats.overlaps[number - 1] if number <= len(found.stats.overlaps) else 0)
+             for number, passage in enumerate(found.chunks, 1)]
+    length = found.text_length
+    spans = [(found.spans[p.key][0] / length, found.spans[p.key][1] / length)
+             for p in found.chunks if length and p.key in found.spans]
+    block = _Chunks(items, spans=spans, coverage=found.stats.coverage)
+    return _chunks_payload(block)
 
 
 def _chunk_summary(found: DocumentChunks) -> ChunkSummary:
@@ -458,7 +435,7 @@ class KbPages:
         return FilePage(
             kb=_kb_json(info, self._core().region), file=_page_file(f, kept.inventory.sources),
             steps=[IndexStep(*step) for step in file_steps(f, source, info, chunks)],
-            chunks=None if chunks is None else _page_chunks(chunks),
+            chunks=None if chunks is None else _chunks_json(chunks),
             chunk_summary=None if chunks is None else _chunk_summary(chunks),
             metadata=None if meta is None else _page_metadata(meta), findings=page_findings(found), notes=notes,
             can_ask=_can_ask(f),

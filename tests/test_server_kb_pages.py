@@ -91,11 +91,12 @@ def test_a_file_shows_how_it_was_indexed_its_chunks_in_order_and_its_metadata(cl
     assert page["file"]["name"] == "warranty.pdf" and page["file"]["state"] == "indexed"
     assert [step["step"] for step in page["steps"]][0] == "Stored in S3"
     assert page["steps"][-1]["step"] == "Now" and page["steps"][-1]["tone"] == "ok"
-    chunks = page["chunks"]
+    chunks = page["chunks"]["chunks"]
     assert [chunk["number"] for chunk in chunks] == [1, 2, 3, 4, 5]
     assert [chunk["page"] for chunk in chunks] == [1, 2, 4, 6, 8]
-    assert chunks[0]["text"].startswith("Warranty policy.") and chunks[0]["tokens"] > 0
-    assert chunks[0]["overlap"] == 0 and chunks[1]["overlap"] > 0
+    assert chunks[0]["rest"][0]["text"].startswith("Warranty policy.") and chunks[0]["tokens"] > 0
+    assert chunks[0]["overlap"] == 0 and not chunks[0]["repeated"]
+    assert chunks[1]["overlap"] > 0 and chunks[1]["repeated"][0]["text"]
     assert page["chunk_summary"]["count"] == 5 and page["chunk_summary"]["median_tokens"] > 0
     assert page["metadata"]["found"] and page["metadata"]["attributes"]["team"] == "legal"
     assert page["can_ask"] is True

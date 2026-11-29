@@ -1,7 +1,7 @@
 /**
  * A Bedrock knowledge base's own page (`#/bedrock_kb/@kb/support-docs`): its tabs, each the command that draws it or
  * one the page draws itself (Files), where a call goes on it, and the pure side of its Files tab: which files a state
- * chip and the search keep, in which order, and how big each chunk draws.
+ * chip and the search keep, and in which order.
  */
 
 import type { KbFile, StateCount } from "../api/kb";
@@ -175,20 +175,6 @@ export function chipCounts(files: KbFile[], counts: StateCount[], search: string
 export function stepFile(files: KbFile[], uri: string, step: number): KbFile | null {
   const index = files.findIndex((file) => file.uri === uri);
   return index < 0 ? null : (files[index + step] ?? null);
-}
-
-const SMALLEST_BAR = 0.04;
-
-/** Each chunk's bar as a share of the biggest chunk's tokens (never below SMALLEST_BAR, so a tiny one shows). */
-export function chunkBars(tokens: number[]): number[] {
-  const biggest = Math.max(0, ...tokens);
-  return tokens.map((count) => (biggest ? Math.max(SMALLEST_BAR, count / biggest) : SMALLEST_BAR));
-}
-
-/** A chunk's text split into what it repeats from the chunk before (its first `overlap` characters) and the rest. */
-export function splitOverlap(text: string, overlap: number): [string, string] {
-  const repeated = Math.max(0, Math.min(overlap, text.length));
-  return [text.slice(0, repeated), text.slice(repeated)];
 }
 
 /** Where a file's best passage ranks, in words: '#2 of the top 20', 'not in the top 20'. */

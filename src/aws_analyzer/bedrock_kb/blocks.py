@@ -11,7 +11,7 @@ from typing import Any
 
 from .._bedrock.estimates import estimate_tokens
 from .._bedrock.models import Passage
-from .._bedrock.words import _highlight, best_snippet
+from .._bedrock.words import _highlight, _highlight_parts, best_snippet
 from .._kit.blocks import _Report, _draws
 from .._kit.fmt import _plural
 from .._kit.render import _SELECT, _TONES, _copyable, _prose
@@ -60,6 +60,8 @@ class _Steps:
 
 
 Pin = tuple[str, str, str]
+
+_TINY_WORDS = 20
 
 
 @dataclass
@@ -345,6 +347,77 @@ def _link_block_lines(block: _Link, report: _Report) -> list[str]:
 @_draws(_Link, "cell")
 def _link_cell_html(cell: _Link, text: str) -> str:
     return _link_html(cell.url, text) if text else _esc(text)
+
+
+def _safe_url(url: str) -> str:
+    """
+    The address when it opens over http(s), else '' (the page then shows the name as text).
+    """
+    return url if url.lower().startswith(("https://", "http://")) else ""
+
+
+@_draws(_Link, "json")
+def _link_block_json(block: _Link, report: _Report) -> dict[str, Any]:
+    return {"kind": "link", "url": _safe_url(block.url), "text": block.label, "label": ""}
+
+
+@_draws(_Link, "cell-json")
+def _link_cell_json(cell: _Link, text: str) -> dict[str, Any]:
+    return {"link": _safe_url(cell.url)}
+
+
+@_draws(_Steps, "json")
+def _steps_block_json(block: _Steps, report: _Report) -> dict[str, Any]:
+    """
+    Each step as {step, says, detail, tone}, in order.
+    """
+    items = [{"step": step, "says": says, "detail": detail, "tone": tone} for step, says, detail, tone in block.items]
+    return {"kind": "steps", "title": block.title, "items": items, "label": block.title}
+
+
+@_draws(_Passage, "json")
+def _passage_block_json(block: _Passage, report: _Report) -> dict[str, Any]:
+    """
+    A passage for the web page: its rank, score and its share of the best one's, its source (with an http(s) link
+    to open it) and page, its metadata, and its text as parts with the question's words marked.
+    """
+    return {"kind": "passage", "rank": block.rank, "score": block.score, "score_share": block.score_share,
+            "source": block.source, "detail": block.detail, "meta": block.meta, "url": _safe_url(block.url),
+            "parts": _highlight_parts(block.text, block.terms), "label": "Passages"}
+
+
+def _chunk_json(number: int, passage: Passage, overlap: int, terms: list[str]) -> dict[str, Any]:
+    """
+    One of a file's chunks for the web page: its number, page, size, the characters it repeats from the one before,
+    a snippet, its score when a question picked it, its metadata, and its text as what it repeats (`repeated`) and the
+    rest, each as parts with the question's words marked. The overlap is measured on the text with its whitespace
+    collapsed, so where it ends in the text as written is _raw_offset's.
+    """
+    cut = _raw_offset(passage.text, overlap) if overlap else 0
+    meta = " · ".join(filter(None, [_meta_label(passage.metadata),
+                                     f"chunk {passage.chunk_id}" if passage.chunk_id else ""]))
+    words = len(passage.text.split())
+    return {"number": number, "page": passage.page, "tokens": estimate_tokens(passage.text), "words": words,
+            "tiny": words < _TINY_WORDS, "overlap": overlap, "snippet": best_snippet(passage.text, terms, 140),
+            "score": passage.score if terms else None, "meta": meta,
+            "repeated": _highlight_parts(passage.text[:cut], terms),
+            "rest": _highlight_parts(passage.text[cut:], terms)}
+
+
+def _chunks_payload(block: _Chunks) -> dict[str, Any]:
+    """
+    A file's chunks in document order (each _chunk_json), where each sits in the file's text (0 to 1, when it was
+    read) and the share of the text inside a chunk: what the web page's chunks component draws, in a report or on a
+    knowledge base's page.
+    """
+    chunks = [_chunk_json(number, passage, overlap, block.terms) for number, passage, overlap in block.items]
+    return {"kind": "chunks", "title": block.title, "chunks": chunks, "spans": [list(span) for span in block.spans],
+            "coverage": block.coverage, "label": block.title or "Chunks"}
+
+
+@_draws(_Chunks, "json")
+def _chunks_block_json(block: _Chunks, report: _Report) -> dict[str, Any]:
+    return _chunks_payload(block)
 
 
 def _meta_label(metadata: dict[str, Any]) -> str:

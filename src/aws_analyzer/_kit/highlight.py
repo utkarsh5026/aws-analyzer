@@ -1,5 +1,5 @@
 """
-Source code as HTML, every piece escaped: JSON and Python with their tokens in colour (jk / js / jn / jl for JSON's
+Source code as HTML, every piece escaped (or as coloured tokens, for the web page): JSON and Python with their tokens in colour (jk / js / jn / jl for JSON's
 keys, text, numbers and literals; pk / pf / pa / pc for Python's keywords, calls, keyword arguments and comments).
 The chat's code to copy and the Lambda explorer's Code tab draw with them; each service's stylesheet colours them.
 """
@@ -16,20 +16,40 @@ from .text import _esc
 _JSON_TOKEN_RE = re.compile(r'("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b')
 
 
+Token = tuple[str, str]
+
+
+def _tokens_html(tokens: list[Token]) -> str:
+    """
+    Coloured tokens as HTML: each piece escaped, in a <span> of its class when it has one.
+    """
+    return "".join(f'<span class="{css}">{_esc(text)}</span>' if css else _esc(text) for text, css in tokens)
+
+
+def _json_tokens(text: str) -> list[Token]:
+    """
+    JSON text as (piece, colour class) pairs covering all of it: keys jk, text js, numbers jn, true / false / null
+    jl, and '' for the rest.
+    """
+    out: list[Token] = []
+    last = 0
+    for m in _JSON_TOKEN_RE.finditer(text):
+        out.append((text[last:m.start()], ""))
+        if m.group(1):
+            out.append((m.group(1), "jk" if m.group(2) else "js"))
+            out.append((m.group(2) or "", ""))
+        else:
+            out.append((m.group(0), "jn" if m.group(3) else "jl"))
+        last = m.end()
+    out.append((text[last:], ""))
+    return [token for token in out if token[0]]
+
+
 def _json_source_html(text: str) -> str:
     """
     JSON text with its keys, text, numbers and true / false / null in their own colours (escaped).
     """
-    out, last = [], 0
-    for m in _JSON_TOKEN_RE.finditer(text):
-        out.append(_esc(text[last:m.start()]))
-        if m.group(1):
-            css = "jk" if m.group(2) else "js"
-            out.append(f'<span class="{css}">{_esc(m.group(1))}</span>{_esc(m.group(2) or "")}')
-        else:
-            out.append(f'<span class="{"jn" if m.group(3) else "jl"}">{_esc(m.group(0))}</span>')
-        last = m.end()
-    return "".join(out) + _esc(text[last:])
+    return _tokens_html(_json_tokens(text))
 
 
 _PY_LITERALS = frozenset({"True", "False", "None"})
@@ -70,16 +90,17 @@ def _source_offset(line_starts: list[int], position: tuple[int, int], code: str)
     return line_starts[line - 1] + column if line - 1 < len(line_starts) else len(code)
 
 
-def _python_html(code: str) -> str:
+def _python_tokens(code: str) -> list[Token]:
     """
-    Python as HTML: keywords, text, numbers, True / False / None, calls, keyword arguments, dict keys and
-    comments in their own colours. Every piece is escaped; code that doesn't tokenize is shown plain.
+    Python as (piece, colour class) pairs covering all of it: keywords, text, numbers, True / False / None, calls,
+    keyword arguments, dict keys and comments in their own classes (_python_css); code that doesn't tokenize is one
+    plain piece.
     """
     try:
         tokens = [token for token in tokenize.generate_tokens(io.StringIO(code).readline)
                   if token.type not in _LAYOUT_TOKENS]
     except (tokenize.TokenError, SyntaxError):
-        return _esc(code)
+        return [(code, "")] if code else []
 
     line_starts = [0]
     for line in code.splitlines(keepends=True):
@@ -89,15 +110,24 @@ def _python_html(code: str) -> str:
                  for k, token in enumerate(code_tokens)}
     previous = {id(token): code_tokens[k - 1].string if k else "" for k, token in enumerate(code_tokens)}
 
-    out, last = [], 0
+    out: list[Token] = []
+    last = 0
     for token in tokens:
         start = _source_offset(line_starts, token.start, code)
         end = _source_offset(line_starts, token.end, code)
         if start < last or end <= start:
             continue
         css = _python_css(token, previous.get(id(token), ""), following.get(id(token), ""))
-        piece = _esc(code[start:end])
-        out.append(_esc(code[last:start]))
-        out.append(f'<span class="{css}">{piece}</span>' if css else piece)
+        out.append((code[last:start], ""))
+        out.append((code[start:end], css))
         last = end
-    return "".join(out) + _esc(code[last:])
+    out.append((code[last:], ""))
+    return [token for token in out if token[0]]
+
+
+def _python_html(code: str) -> str:
+    """
+    Python as HTML: keywords, text, numbers, True / False / None, calls, keyword arguments, dict keys and
+    comments in their own colours. Every piece is escaped; code that doesn't tokenize is shown plain.
+    """
+    return _tokens_html(_python_tokens(code))

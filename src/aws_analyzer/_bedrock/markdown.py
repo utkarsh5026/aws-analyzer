@@ -1,6 +1,7 @@
 """
-An answer's markdown laid out as HTML, stdlib only, keeping each character's offset in the answer,
-since citations are offsets into the raw text; and the answer as text lines with its [n] markers.
+An answer's markdown laid out as HTML (or as a tree of nodes, for the web page), stdlib only, keeping each
+character's offset in the answer, since citations are offsets into the raw text; and the answer as text lines with
+its [n] markers.
 """
 
 from __future__ import annotations
@@ -700,6 +701,140 @@ class _Markdown:
                 opening, closing = _MD_TAGS[kind]
                 out.append(opening + self.nodes(s, where, node[1]) + closing)
         return "".join(out)
+
+
+Node = dict[str, Any]
+
+
+class _MarkdownTree(_Markdown):
+    """
+    The same markdown as _Markdown reads it, as a tree of nodes for the web page instead of HTML, so the page draws
+    it with its own components and never parses a model's text. Blocks: {"t": "p" | "h" | "hr" | "code" | "quote" |
+    "list" | "table", ...}. Inline: {"t": "text", "text", "cited"}, {"t": "mark", "text": "[1]"} (a citation marker),
+    {"t": "br"}, {"t": "code" | "em" | "strong" | "strongem" | "del", "children"} and {"t": "a", "href",
+    "children"} (href '' for a link that may not open). The text stays text: the page escapes it as it draws it.
+    """
+
+    def tree(self) -> list[Node]:
+        lines, at = [], 0
+        for line in self.text.split("\n"):
+            lines.append((at, line[:-1] if line.endswith("\r") else line))
+            at += len(line) + 1
+        out = self.block_nodes(_md_blocks(lines))
+        rest = self.mark_nodes(len(self.text) + 1)
+        return out + ([{"t": "p", "children": rest}] if rest else [])
+
+    def mark_nodes(self, offset: int) -> list[Node]:
+        """
+        Markers placed before this offset not shown yet (their character was markup), as nodes.
+        """
+        out: list[Node] = []
+        while self.next_mark < len(self.marks) and self.marks[self.next_mark][0] < offset:
+            out.append({"t": "mark", "text": self.marks[self.next_mark][1]})
+            self.next_mark += 1
+        return out
+
+    def text_nodes(self, text: str, *, code: bool, cited: bool) -> list[Node]:
+        """
+        A run of text, cited or not; with inline markers (engine='converse'), each [n] in it as a marker node.
+        """
+        if not self.inline or code:
+            return [{"t": "text", "text": text, "cited": cited}]
+        nodes: list[Node] = []
+        for i, piece in enumerate(_MARKER_RE.split(text)):
+            if i % 2:
+                nodes.append({"t": "mark", "text": f"[{piece}]"})
+            elif piece:
+                nodes.append({"t": "text", "text": piece, "cited": cited})
+        return nodes
+
+    def char_nodes(self, s: str, where: list[int], i: int, j: int, code: bool = False) -> list[Node]:
+        """
+        s[i:j] as runs of text, cited or not, with each marker after the character it follows (as chars() places
+        them in the HTML).
+        """
+        out: list[Node] = []
+        run: list[str] = []
+        shaded = False
+        for k in range(i, j):
+            at = where[k]
+            cited = bool(at < len(self.cited) and self.cited[at])
+            pending = self.mark_nodes(at)
+            if pending or cited != shaded:
+                out += self.text_nodes("".join(run), code=code, cited=shaded) if run else []
+                run.clear()
+                out += pending
+                shaded = cited
+            run.append(s[k])
+            if self.next_mark < len(self.marks) and self.marks[self.next_mark][0] == at:
+                out += self.text_nodes("".join(run), code=code, cited=shaded)
+                run.clear()
+                out.append({"t": "mark", "text": self.marks[self.next_mark][1]})
+                self.next_mark += 1
+        return out + (self.text_nodes("".join(run), code=code, cited=shaded) if run else [])
+
+    def inline_nodes(self, lines: list[_Line]) -> list[Node]:
+        s, where = _md_source(lines)
+        out = self.node_list(s, where, self.parse(s, 0, len(s)))
+        return out + self.mark_nodes(where[-1] + 1 if where else 0)
+
+    def node_list(self, s: str, where: list[int], nodes: list[tuple[Any, ...]]) -> list[Node]:
+        out: list[Node] = []
+        for node in nodes:
+            kind = node[0]
+            if kind == "t":
+                out += self.char_nodes(s, where, node[1], node[2])
+            elif kind == "br":
+                out.append({"t": "br"})
+            elif kind == "code":
+                out.append({"t": "code", "children": self.char_nodes(s, where, node[1], node[2], code=True)})
+            elif kind == "a":
+                out.append({"t": "a", "href": node[1], "children": self.node_list(s, where, node[2])})
+            else:
+                out.append({"t": kind, "children": self.node_list(s, where, node[1])})
+        return out
+
+    def code_node(self, block: tuple[Any, ...]) -> Node:
+        s, where = _md_source(block[2])
+        children = self.char_nodes(s, where, 0, len(s), code=True) + self.mark_nodes(where[-1] + 1 if where else 0)
+        return {"t": "code", "lang": block[1], "text": s, "children": children}
+
+    def table_node(self, block: tuple[Any, ...]) -> Node:
+        _, aligns, header, rows = block
+        return {"t": "table", "aligns": list(aligns), "header": [self.inline_nodes([cell]) for cell in header],
+                "rows": [[self.inline_nodes([cell]) for cell in row] for row in rows]}
+
+    def list_node(self, block: tuple[Any, ...]) -> Node:
+        _, ordered, start, items, loose = block
+        return {"t": "list", "ordered": ordered, "start": start, "loose": loose,
+                "items": [self.block_nodes(item) for item in items]}
+
+    def block_node(self, block: tuple[Any, ...]) -> Node:
+        kind = block[0]
+        if kind == "p":
+            return {"t": "p", "children": self.inline_nodes(block[1])}
+        if kind == "h":
+            return {"t": "h", "level": block[1], "children": self.inline_nodes(block[2])}
+        if kind == "code":
+            return self.code_node(block)
+        if kind == "quote":
+            return {"t": "quote", "children": self.block_nodes(block[1])}
+        if kind == "list":
+            return self.list_node(block)
+        if kind == "table":
+            return self.table_node(block)
+        return {"t": "hr"}
+
+    def block_nodes(self, blocks: list[tuple[Any, ...]]) -> list[Node]:
+        return [self.block_node(block) for block in blocks]
+
+
+def _markdown_tree(text: str, citations: Iterable[Citation] = (), inline: bool = False) -> list[Node]:
+    """
+    Markdown as a tree of nodes for the web page (_MarkdownTree): the blocks and inline markup _markdown_html lays
+    out, with the cited runs marked and each [n] after its span, as text the page escapes.
+    """
+    return _MarkdownTree(text, citations, inline).tree()
 
 
 def _markdown_html(text: str, citations: Iterable[Citation] = (), inline: bool = False) -> str:
