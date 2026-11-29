@@ -1541,7 +1541,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
 - `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
   in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`
   still loads no analyzer. `GET /api/lambda_functions/functions/<name>` is `FunctionPage` (from `describe()` and the
-  pure analysis `function_info()` draws: runtime status, wiring, `connection_limits`, CloudWatch's numbers,
+  pure analysis `function_info()` draws: runtime status, `wiring` (`lambda_functions/analysis/wiring.py`'s
+  `function_wiring`, shared with the notebook's `_Wiring` diagram: a `WireNode` per caller and destination, a caller
+  whose `ConnectionLimit` clashes marked 'bad' with why and the fix, sent with `why_parts` / `fix_parts`), `marks`
+  (`analysis/health.py`'s `health_marks`, what function_info()'s cards are toned by), `connection_limits`, CloudWatch's numbers,
   `function_monthly_cost`, findings worst first as `_finding_json`'s parts), `.../errors` `ErrorsPage` (`errors()`;
   `cause_cases`, pure in `lambda_functions/analysis/causes.py` and shared with the notebook's cause cards, each cause
   with every line's time, its state, advice as `_prose_parts`, `failing_frame` and `cause_search`; `chart_columns`
@@ -1622,8 +1625,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`#/<service>/<command>?<name>=<text>&run=1`, and `#/<service>/@<kind>/<name>?tab=...` for a thing's own page,
   `lib/route.ts`'s `pageRoute` / `isPage`), so back, forward, reload and bookmarks work. A Lambda function's page
   (`ui/FunctionPage.tsx`; `lib/pages.ts`, pure: `FUNCTION_TABS`, `pageForAction` turns a report's call about this
-  function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has the report tabs
-  (Overview, Performance, Code), each its command run through `useRuns(service, command, target)` under the command's
+  function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has Overview
+  (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
+  with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
+  (`wireTarget`), calls a day with deploys marked and the cost by part, all HTML, no chart library), the report tabs
+  (Performance, Code), each its command run through `useRuns(service, command, target)` under the command's
   own address, so the command's page shares the report; Errors (`ui/ErrorsTab.tsx`, pure side `lib/errors.ts`, shapes
   in `api/errors.ts`, reads through `ui/useRead.ts`): `server/lambda_pages.py`'s `.../errors` as a verdict, a Recharts
   chart (`charts/ErrorsChart.tsx`, imported with `import()` when the tab opens, so the first load carries no

@@ -5107,3 +5107,22 @@ def test_api_waits_are_read_from_integrations_that_call_the_function():
     detail = FunctionDetail(fn(timeout=20), triggers=[trigger], api_waits={"a1": ApiWait("a1", "REST", "GET /", 10_000)})
     assert lfmod.connection_limits(detail)[0].tone == "warn"
     assert "API Gateway a1 stops waiting after 10 s" in raising_timeout_note(detail, 40)
+
+
+def test_a_caller_that_clashes_with_the_function_is_marked_on_its_box():
+    from aws_analyzer.lambda_functions.analysis.limits import ConnectionLimit
+    from aws_analyzer.lambda_functions.analysis.wiring import function_wiring
+    from aws_analyzer.lambda_functions.models import FunctionDetail, Trigger
+
+    queue = Trigger("SQS queue", "orders-queue", arn="arn:aws:sqs:us-east-1:1:orders-queue")
+    bucket = Trigger("S3 bucket", "uploads", arn="arn:aws:s3:::uploads")
+    detail = FunctionDetail(Function("etl", role="arn:aws:iam::1:role/etl"), triggers=[queue, bucket])
+    clash = ConnectionLimit("SQS queue orders-queue", "hides 30 s", "60 s timeout", "Messages come back.",
+                            tone="warn", fix="Hide them longer.")
+    fits = ConnectionLimit("S3 bucket uploads", "hands events over", "3 tries", "Fine.", tone="ok")
+    wiring = function_wiring(detail, [clash, fits])
+    marked = {node.name: node for node in wiring.inputs}
+    assert marked["orders-queue"].tone == "bad" and marked["orders-queue"].fix == "Hide them longer."
+    assert marked["uploads"].tone == "" and wiring.clashes == ["SQS queue orders-queue"]
+    assert [node.kind for node in wiring.outputs] == ["Logs", "Allowed to use"]
+    assert function_wiring(detail).inputs[0].tone == ""

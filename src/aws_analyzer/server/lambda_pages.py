@@ -40,7 +40,9 @@ from ..lambda_functions.analysis.errors import cause_search, error_findings, fai
 from ..lambda_functions.analysis.fates import fate_findings
 from ..lambda_functions.analysis.findings import function_findings
 from ..lambda_functions.analysis.functions import runtime_status
+from ..lambda_functions.analysis.health import HealthMarks, health_marks
 from ..lambda_functions.analysis.limits import connection_limits, limit_findings
+from ..lambda_functions.analysis.wiring import Wiring, function_wiring
 from ..lambda_functions.analysis.logs import line_level, readable_line
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.models import ErrorReport, Function, FunctionDetail, LogEvent
@@ -77,13 +79,17 @@ class PageProblem(LookupError):
 class FunctionPage:
     """
     A function's page: its configuration (environment values and the package link left out), where its runtime
-    stands, what calls it and where its results go, how what's connected limits it, CloudWatch's numbers, what it
+    stands, what calls it and where its results go (`wiring`, a box each, a caller that clashes with its settings
+    marked 'bad' with why and the fix), what its numbers say (`marks`: errors worth acting on, near the timeout, a
+    caller that gives up, public), how what's connected limits it, CloudWatch's numbers, what it
     costs a month by part (USD, an estimate), its findings worst first, and the sections that couldn't be read.
     """
 
     function: dict[str, Any]
     runtime: dict[str, Any]
     detail: dict[str, Any]
+    wiring: dict[str, Any]
+    marks: HealthMarks
     limits: list[dict[str, Any]]
     metrics: dict[str, Any] | None
     monthly_cost: dict[str, float]
@@ -211,6 +217,19 @@ def _detail_json(detail: FunctionDetail) -> dict[str, Any]:
     return shown
 
 
+def _wiring_json(wiring: Wiring) -> dict[str, Any]:
+    """
+    The wiring as the page draws it: each box with its why and fix also as parts (text, money, and calls and AWS CLI
+    commands with their action), so a fix's command shows as code to copy inside its sentence.
+    """
+    shown = asdict(wiring)
+    for side in ("inputs", "outputs"):
+        for node in shown[side]:
+            node["why_parts"] = _prose_parts(node["why"]) if node["why"] else []
+            node["fix_parts"] = _prose_parts(node["fix"]) if node["fix"] else []
+    return shown
+
+
 def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> FunctionPage:
     """
     A function's page, from describe() and the pure analysis function_info() draws.
@@ -225,6 +244,7 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
     runtime = {**asdict(status), "label": status.label}
     return FunctionPage(
         function=_function_json(fn), runtime=runtime, detail=_detail_json(detail),
+        wiring=_wiring_json(function_wiring(detail, limits)), marks=health_marks(detail, limits, now),
         limits=[asdict(limit) for limit in limits], metrics=None if metrics is None else asdict(metrics),
         monthly_cost=cost, findings=page_findings(found), days=days,
         read_at=now, errors=dict(detail.errors),

@@ -9,108 +9,32 @@ from datetime import datetime, timedelta, timezone
 
 from ..._kit.blocks import _Table, _Tone
 from ..._kit.charts import _Part, _Split
-from ..._kit.fmt import _count, _plural, _total, human_money, human_size
+from ..._kit.fmt import _count, _total, human_money
 
-from ..helpers import MB, _midnight, _pct, human_ms
+from ..helpers import _midnight, _pct, human_ms
 from ..models import FunctionDetail
 from ..prices import DAYS_PER_MONTH
 from ..analysis.cost import CostWorking
-from ..analysis.functions import _source_name
 from ..analysis.limits import ConnectionLimit
+from ..analysis.wiring import WireNode, function_wiring
 from .logs import _short_day
 from .wiring import _Columns, _Wiring
 
-_DESTINATION_KINDS = {"sqs": "SQS queue", "sns": "SNS topic", "lambda": "Lambda function",
-                      "events": "EventBridge bus", "s3": "S3 bucket"}
-_BIG_LOGS_KEPT_FOREVER = 100 * MB
 _ONE_DAY = 86400
 
 
-def _retries(count: int) -> str:
-    return "no retries" if not count else "1 retry" if count == 1 else f"{count} retries"
-
-
-def _destination(arn: str | None) -> tuple[str, str]:
-    """
-    (what it is, its name) for an on-success / on-failure destination or a dead-letter queue: an SQS queue, an SNS
-    topic, another function...
-    """
-    parts = (arn or "").split(":")
-    kind = _DESTINATION_KINDS.get(parts[2], parts[2]) if len(parts) > 5 else ""
-    return kind or "destination", _source_name(arn)[0] or (arn or "-")
-
-
-def _input_nodes(detail: FunctionDetail) -> list[tuple[str, str, str, str]]:
-    """
-    What calls the function, a node each, marked when it's public, disabled or its last read had a problem.
-    """
-    nodes = []
-    for trigger in detail.triggers:
-        is_disabled = (trigger.state or "").lower() == "disabled"
-        has_problem = bool(trigger.last_result and trigger.last_result.upper().startswith("PROBLEM"))
-        detail_text = "; ".join(filter(None, [
-            "anyone on the internet can call it" if trigger.public else "", "disabled" if is_disabled else "",
-            trigger.detail, trigger.last_result]))
-        tone = "warn" if trigger.public or is_disabled or has_problem else ""
-        nodes.append((trigger.kind, trigger.source or ("anyone" if trigger.public else "-"), detail_text, tone))
-    return nodes
-
-
-def _log_node(detail: FunctionDetail) -> tuple[str, str, str, str]:
-    """
-    Where its logs go, how long they're kept and how much is stored, marked when big logs are kept forever.
-    """
-    fn, group = detail.function, detail.log_group
-    if group is not None and group.retention_days is None:
-        kept = "kept forever"
-    elif group is not None and group.retention_days:
-        kept = f"kept {_plural(group.retention_days, 'day')}"
-    elif group is None and "log_group" not in detail.errors:
-        kept = "no log group yet"
-    else:
-        kept = ""
-    stored = f", {human_size(group.stored_bytes)} stored" if group is not None and group.stored_bytes else ""
-    is_kept_forever = group is not None and group.retention_days is None
-    is_big_forever = is_kept_forever and (group.stored_bytes or 0) >= _BIG_LOGS_KEPT_FOREVER
-    return ("Logs", fn.log_group, (kept + stored).strip(", "), "warn" if is_big_forever else "")
-
-
-def _output_nodes(detail: FunctionDetail) -> list[tuple[str, str, str, str]]:
-    """
-    Where its results, failed events and logs go, and the role it runs as.
-    """
-    fn, config = detail.function, detail.async_config
-    nodes = []
-    if config is not None and config.on_success:
-        kind, name = _destination(config.on_success)
-        nodes.append(("On success", name, f"{kind}: each asynchronous call's result", ""))
-    failure = (config.on_failure if config is not None else None) or fn.dead_letter
-    asynchronous = list(dict.fromkeys(t.kind for t in detail.triggers if t.asynchronous))
-    if failure:
-        kind, name = _destination(failure)
-        retries = f"after {_retries(config.retries)}" if config is not None else ""
-        nodes.append(("On failure", name, f"{kind}, {retries}".rstrip(", "), ""))
-    elif asynchronous and config is not None:
-        nodes.append(("On failure", "nowhere: dropped",
-                      f"events from {', '.join(asynchronous)} that still fail after {_retries(config.retries)} "
-                      "are lost", "warn"))
-    nodes.append(_log_node(detail))
-    if fn.role:
-        nodes.append(("Allowed to use", fn.role.split("/")[-1],
-                      f"its execution role{' · in VPC ' + fn.vpc_id if fn.vpc_id else ''}", ""))
-    return nodes
+def _node_tuple(node: WireNode) -> tuple[str, str, str, str]:
+    return node.kind, node.name, node.detail, node.tone
 
 
 def wiring_block(detail: FunctionDetail) -> _Wiring:
     """
     What calls the function, and where its results, failed events and logs go, as a diagram.
     """
-    fn = detail.function
-    center = (fn.name, " · ".join(filter(None, [fn.runtime or "container image", f"{fn.memory:,} MB",
-                                                f"{fn.timeout} s timeout", fn.architecture])))
-    return _Wiring(_input_nodes(detail), center, _output_nodes(detail),
-                   title="How it's wired: what calls it, and where its results and logs go",
-                   empty="Nothing calls it on its own: it's called directly (an SDK, Step Functions...)")
+    wiring = function_wiring(detail)
+    return _Wiring([_node_tuple(node) for node in wiring.inputs], (wiring.name, wiring.runs),
+                   [_node_tuple(node) for node in wiring.outputs],
+                   title="How it's wired: what calls it, and where its results and logs go", empty=wiring.empty)
 
 
 _TOGETHER = {"warn": _Tone("clash", "warn"), "ok": _Tone("fits", "ok"), "": "worth knowing"}
