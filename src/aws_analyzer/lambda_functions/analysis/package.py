@@ -12,6 +12,7 @@ import posixpath
 import re
 import zipfile
 from collections import Counter
+from dataclasses import dataclass
 from typing import Iterable
 
 from ..._kit.fmt import human_size
@@ -22,6 +23,8 @@ from .text import _cli
 
 
 _HANDLER_EXTENSIONS = {"python": (".py",), "nodejs": (".js", ".mjs", ".cjs"), "ruby": (".rb",)}
+
+_NEAR_LIMIT = 0.8
 
 _SOURCE_LIMIT = 200 * KB  # the most of one file code() reads and shows
 
@@ -162,6 +165,35 @@ def read_package(fn: Function, data: bytes | None, file: str | None = None) -> C
     return package
 
 
+def is_secret_file(path: str) -> bool:
+    """
+    Whether a file in a package looks like it holds secrets (.env, keys, credentials, .npmrc), so its text is never
+    read or shown.
+    """
+    return bool(_SECRET_FILE_RE.search(path))
+
+
+@dataclass
+class PackageMarks:
+    """
+    What package_findings() warns about that a report's cards are toned by: no file matches the handler, and the code
+    and layers take most of what Lambda allows unzipped.
+    """
+
+    handler_missing: bool
+    too_big: bool
+
+
+def package_marks(pkg: CodePackage) -> PackageMarks:
+    """
+    The package's two warnings as yes or no, so a card is amber only when a warning in the same report is about it.
+    """
+    fn = pkg.function
+    handler_missing = bool(fn.handler) and runtime_family(fn.runtime) in _HANDLER_EXTENSIONS and not pkg.handler_file
+    too_big = pkg.unzipped + fn.layer_size >= _NEAR_LIMIT * UNZIPPED_LIMIT
+    return PackageMarks(handler_missing=handler_missing, too_big=too_big)
+
+
 def package_findings(pkg: CodePackage) -> list[tuple[str, str]]:
     """
     What's worth knowing about a deployment package: a handler no file matches, secrets packed in it, size near
@@ -172,7 +204,8 @@ def package_findings(pkg: CodePackage) -> list[tuple[str, str]]:
     if not pkg.files:
         return found
     family = runtime_family(fn.runtime)
-    if fn.handler and family in _HANDLER_EXTENSIONS and not pkg.handler_file:
+    marks = package_marks(pkg)
+    if marks.handler_missing:
         module = fn.handler.rsplit(".", 1)[0]
         expected = (module.replace(".", "/") if family == "python" else module) + _HANDLER_EXTENSIONS[family][0]
         found.append(("warn", (
@@ -187,7 +220,7 @@ def package_findings(pkg: CodePackage) -> list[tuple[str, str]]:
             "secrets out of the package, and keep them in Secrets Manager or Parameter Store."
         )))
     total = pkg.unzipped + fn.layer_size
-    if total >= 0.8 * UNZIPPED_LIMIT:
+    if marks.too_big:
         found.append(("warn", (
             f"Its code and layers take {human_size(total)} unzipped, of the {human_size(UNZIPPED_LIMIT)} Lambda "
             "allows: the next dependency may not fit. Move big libraries into a layer, or deploy it as a container "

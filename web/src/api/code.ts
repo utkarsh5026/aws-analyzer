@@ -1,0 +1,80 @@
+/**
+ * What the server sends for a Lambda function's Code tab (server/lambda_code.py): its package's files and one file's
+ * text, the lines a search found, and where a Python name is defined and used.
+ */
+
+import type { PageFinding } from "./errors";
+
+/** What a file in the package is: its own source, a library's, a secrets file (never read), or anything else. */
+export type PackageFileKind = "own" | "library" | "secret" | "other";
+
+export interface PageFile {
+  path: string;
+  size: number;
+  kind: PackageFileKind;
+}
+
+export interface CodePage {
+  function: { name: string; runtime: string | null; handler: string | null; layers: unknown[]; package_type: string };
+  size: number;
+  unzipped: number;
+  layer_size: number;
+  files: PageFile[];
+  handler_file: string | null;
+  file: string | null;
+  source: string | null;
+  truncated: boolean;
+  source_limit: number;
+  note: string | null;
+  handler_missing: boolean;
+  too_big: boolean;
+  findings: PageFinding[];
+}
+
+/** A line a search found, with the lines around it as [number, text], itself included. */
+export interface CodeMatch {
+  file: string;
+  line: number;
+  text: string;
+  context: [number, string][];
+}
+
+export interface SearchPage {
+  pattern: string;
+  regex: boolean;
+  matches: CodeMatch[];
+  total: number;
+  files_matched: number;
+  files_searched: number;
+  skipped: string[];
+  note: string | null;
+}
+
+export interface CodeSymbol {
+  name: string;
+  kind: string;
+  file: string;
+  line: number;
+  end_line: number;
+  signature: string;
+  decorators: string[];
+  doc: string;
+}
+
+export interface SymbolUse {
+  file: string;
+  line: number;
+  text: string;
+  kind: string;
+  within: string;
+}
+
+export interface SymbolPage {
+  name: string;
+  definitions: CodeSymbol[];
+  uses: SymbolUse[];
+  total_uses: number;
+  files_read: number;
+  skipped: string[];
+  note: string | null;
+}

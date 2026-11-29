@@ -31,7 +31,7 @@ import {
   stateTone,
   windowOf,
 } from "../lib/errors";
-import { functionPage, LAMBDA, LOGS_TAB } from "../lib/pages";
+import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { RunLines } from "./RunsTab";
 import { useRead } from "./useRead";
@@ -163,7 +163,8 @@ function SourceLines({ name, cause }: { name: string; cause: PageCause }) {
   return (
     <section class="aa-err-source" aria-label={heading}>
       <h3>
-        {heading} <a href={functionPage(name, "code", { file: frame.path })}>Open in Code</a>
+        {heading}{" "}
+        <a href={functionPage(name, CODE_TAB, { file: frame.path, line: String(frame.line) })}>Open in Code</a>
       </h3>
       {source.error ? <p class="aa-quiet">{source.error}</p> : null}
       {source.data ? (

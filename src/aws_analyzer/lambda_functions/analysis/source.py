@@ -21,7 +21,7 @@ from ..helpers import MB, runtime_family
 from ..models import (
     CodeMatch, CodePackage, CodeSearch, CodeSymbol, Function, PackageSources, SymbolReport, SymbolUse,
 )
-from .package import _SECRET_FILE_RE, read_package
+from .package import _SECRET_FILE_RE, is_secret_file, read_package
 
 _SOURCE_EXTENSIONS = frozenset({".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".json", ".yaml", ".yml", ".toml",
                                 ".cfg", ".ini", ".txt", ".sql", ".sh", ".html"})
@@ -87,6 +87,34 @@ def source_files(pkg: CodePackage) -> list[str]:
     libraries = _library_names(paths)
     own = [path for path in paths if _is_source_file(path) and not _is_library_file(path, libraries)]
     return sorted(own, key=lambda path: (path != pkg.handler_file, path.count("/"), path))
+
+
+OWN = "own"
+LIBRARY = "library"
+SECRET = "secret"
+OTHER = "other"
+
+
+def file_kinds(pkg: CodePackage) -> dict[str, str]:
+    """
+    What each file in a deployment package is, by path: 'own' for its own source files (source_files()), 'library'
+    for what a library packed with it holds, 'secret' for a file that looks like it holds secrets (never read), and
+    'other' for the rest of its own files (pictures, binaries, data).
+    """
+    paths = [f.path for f in pkg.files]
+    libraries = _library_names(paths)
+    own = set(source_files(pkg))
+    kinds = {}
+    for path in paths:
+        if is_secret_file(path):
+            kinds[path] = SECRET
+        elif path in own:
+            kinds[path] = OWN
+        elif _is_library_file(path, libraries):
+            kinds[path] = LIBRARY
+        else:
+            kinds[path] = OTHER
+    return kinds
 
 
 def _path_matches(path: str, wanted: str) -> bool:

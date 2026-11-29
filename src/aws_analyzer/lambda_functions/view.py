@@ -32,7 +32,7 @@ from .._kit.themes import _theme_name
 from .._kit.view import _BaseView, _friendly_errors
 
 from .helpers import (
-    MAX_TIMEOUT, MEMORY_PER_VCPU, UNZIPPED_LIMIT, _in_days, _mb, _ms, _pct, human_ms, parse_function_ref,
+    MAX_TIMEOUT, MEMORY_PER_VCPU, _in_days, _mb, _ms, _pct, human_ms, parse_function_ref,
     runtime_family,
 )
 from .models import (
@@ -64,7 +64,7 @@ from .analysis.fleet import (
 )
 from .analysis.word_search import WordSearch, word_search
 from .analysis.package import (
-    _HANDLER_EXTENSIONS, _JUNK_RE, _SOURCE_LIMIT, _local_path, _top_folder, package_file_name, package_findings,
+    _JUNK_RE, _SOURCE_LIMIT, _local_path, _top_folder, package_file_name, package_findings, package_marks,
 )
 from .analysis.codemap.terms import _LAMBDA_ENV
 from .analysis.codemap.aws_model import _event_kind
@@ -1199,16 +1199,13 @@ class LambdaView(_DataCommands, _BaseView):
         if package.note and not package.files:
             blocks += [_Note(package.note), _Next([(self._call_for("function_info", fn), "its settings")])]
             return blocks
-        # the same checks package_findings() warns about, so a card is amber only when a warning is about it
-        handler_missing = bool(fn.handler) and runtime_family(fn.runtime) in _HANDLER_EXTENSIONS and not (
-            package.handler_file)
-        too_big = package.unzipped + fn.layer_size >= 0.8 * UNZIPPED_LIMIT
+        marks = package_marks(package)
         blocks.append(_Cards([
             ("Package (zipped)", human_size(package.size)),
-            ("Unzipped", human_size(package.unzipped), "warn" if too_big else ""),
+            ("Unzipped", human_size(package.unzipped), "warn" if marks.too_big else ""),
             ("Files", _count(len(package.files))),
             ("Layers", f"{len(fn.layers):,}" + (f" · {human_size(fn.layer_size)}" if fn.layers else "")),
-            ("Handler file", package.handler_file or "-", "warn" if handler_missing else ""),
+            ("Handler file", package.handler_file or "-", "warn" if marks.handler_missing else ""),
         ]))
         blocks.append(_Findings(found, empty="Nothing in the package stands out: the handler's file is there, no "
                                              "secrets files, and it's well inside Lambda's size limit."))

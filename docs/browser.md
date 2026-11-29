@@ -54,6 +54,7 @@ Using it
 -   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
 -   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
 -   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
+-   [What's in its code, and where is something used?](#code) <span class="how">its Code tab</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
@@ -218,7 +219,7 @@ Each Lambda function has a page of its own: its name and what the search knows a
 orders-etl's Logs tab, its failed run open.
 { .muted }
 
-**Code** is the report `code` draws, read the first time its tab opens and kept, so coming back, or opening the same command's page, asks AWS nothing. **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
+**Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
 
 A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the window and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
 
@@ -273,6 +274,29 @@ Each part of the monthly estimate (requests, compute, logs, log storage) shows w
 !!! tip "Worth knowing"
     Memory also sets the CPU: a full vCPU at 1,769 MB, in proportion below it. Code that waits on the network stays about as fast with less memory, and code that computes slows in proportion, so the cost and run times are a range between the two. Try a size, then check the Performance tab a day later.
 
+### What's in its code: the Code tab { #code }
+
+The Code tab shows what's in the function's deployment package: its files, each in colour, a search across them, and where a Python name is defined and used.
+{ .gist }
+
+![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, of the 3 of its own files read, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in colour with line numbers, environ marked wherever it appears and line 19, the second match, picked](images/browser-code-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, of the 3 of its own files read, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in colour with line numbers, environ marked wherever it appears and line 19, the second match, picked](images/browser-code-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's code, searched for `environ`: the second line found is open in etl.py.
+{ .muted }
+
+- **The cards and findings** say how big the package is, which file holds the handler, and what's wrong: a secrets file packed in it, a handler no file matches, size close to Lambda's limit, libraries the runtime already has.
+- **The files** are a tree, the function's own folders open and the libraries packed with it folded. Type in the filter to find a file by name. A secrets file (`.env`, keys) is listed with a lock, and its text is never sent to the page.
+- **The file** is shown in colour with line numbers (Python, JavaScript, TypeScript, JSON and YAML). A click on a line number puts that line in the address, so you can send a link to it.
+- **Search its code** lists every line of its own files that holds the text, like `grep -rn`, with the lines around it, and marks the text in the file. Tick `.*` to search with a regular expression.
+- In a Python file, **click a name**, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
+
+*Open in Code* on the Errors tab opens the failing line here. The file, line, search and name are in the address, so back, reload and bookmarks bring you back to the same view. *See it as a report* opens the `code` report as a notebook draws it.
+
+??? more "What it reads"
+
+    `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=` and `.../code/symbol?symbol=`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file or searching reads nothing new from AWS. Nothing in it is run: Python names are found by reading the code with Python's `ast`. The colours come from [Lezer](https://lezer.codemirror.net), CodeMirror's parsers, loaded only when a file in that language is shown.
+
 ### Why it's failing: the Errors tab { #errors }
 
 The Errors tab answers "what's breaking, since when, and where in the code" on one screen, and a drag across its chart narrows it to the hours you care about.
@@ -289,7 +313,7 @@ Under the verdict, the chart shows calls and failed calls in each period, each o
 The causes are listed still failing first, each with how many lines, the versions that logged it and whether it's new, still failing or stopped. Pick one, from the list, its lane or the panel's ‹ ›, and the panel beside it shows:
 
 -   what it means and what to do, with commands to copy;
--   the line of the function's own code it fails at, with the lines around it (*Open in Code* shows the whole file);
+-   the line of the function's own code it fails at, with the lines around it (*Open in Code* opens the whole file on that line);
 -   the runs that hit it, each run's lines a click away (*Open this run in Logs* opens it there, and *Find every run it failed in* searches the Logs tab for the cause).
 
 Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The chips pick the window (the last 6 hours to 7 days), which the address keeps. *See it as a report* opens the `errors` report as a notebook draws it.
