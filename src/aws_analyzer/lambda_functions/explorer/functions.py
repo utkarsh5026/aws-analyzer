@@ -7,7 +7,7 @@ from __future__ import annotations
 import time
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from ..._kit.blocks import _Note
@@ -22,9 +22,9 @@ from ..models import Function, FunctionMetrics, ProvisionedConcurrency, RuntimeS
 from ..analysis.functions import runtime_status
 from ..analysis.cost import function_monthly_cost
 from ..analysis.overview import Overview
-from ..analysis.findings import (
-    RECENT_DAYS, _day_age, _errors_level, _recent, _runtime_findings, account_findings, function_findings,
-)
+from ..analysis.findings import RECENT_DAYS, _day_age, _errors_level, _recent, account_findings, function_findings
+from ..analysis.listing import function_tone, leading_warning, problem_rank
+from ..analysis.listing import trend_days as _trend_days
 from ..analysis.changes import FunctionChanges, FunctionLook, function_changes, function_look
 from ..view import _unread
 from .frame import _FUNCTION_PAGE, _FUNCTION_TABS, _window_text
@@ -48,7 +48,6 @@ _FUNCTION_CHIPS = (  # (key, label, tone): a chip shows only the functions it na
     ("runtime", "Old runtime", "warn"), ("public", "Public", "warn"), ("idle", "Not called", "idle"),
 )
 
-_TREND_DAYS = 14
 
 
 _CHIP_TIPS = {
@@ -96,49 +95,21 @@ def _function_facts(fn: Function, ov: Overview, prices: dict[str, float], now: d
     found = function_findings(fn, m, detail, prices=prices, now=now)
     status = runtime_status(fn.runtime, package_type=fn.package_type, today=now.date())
     cost = _total(function_monthly_cost(fn, m, detail.provisioned, detail.log_group, prices=prices))
-    if _errors_level(m, now) == "warn" or fn.state == "Failed" or fn.last_update == "Failed" or (
-            fn.reserved_concurrency == 0):
-        tone = "bad"
-    elif any(level == "warn" for level, _ in found):
-        tone = "warn"
-    elif m is not None:
-        tone = "ok" if m.invocations else "idle"
-    else:
-        tone = ""
+    tone = function_tone(fn, m, found, now)
     return _Facts(fn, m, status, found, detail.triggers, cost, tone, _headline(fn, m, status, found, now))
 
 
 def _headline(fn: Function, m: FunctionMetrics | None, status: RuntimeStatus, found: list[tuple[str, str]],
               now: datetime) -> str:
     """
-    What a function's line in the list says is wrong: the lead of its first warning ('3 of 120 calls failed (2.5%)
-    in the last 30 days'), or '' when it has none. When its calls fail often enough to act on, that comes before an
-    old runtime, so the line says why its dot is red.
+    What a function's line in the list says is wrong: the lead of the warning it leads with ('3 of 120 calls failed
+    (2.5%) in the last 30 days'), or '' when it has none.
     """
-    warnings = [message for level, message in found if level == "warn"]
-    if _errors_level(m, now) == "warn":
-        about_runtime = {message for _, message in _runtime_findings(fn, status)}
-        warnings = [message for message in warnings if message not in about_runtime] or warnings
-    if not warnings:
+    warning = leading_warning(fn, m, status, found, now)
+    if not warning:
         return ""
-    lead, _, _ = _split_lead(warnings[0])
-    return _window_text(lead or warnings[0])
-
-
-def _trend_days(m: FunctionMetrics | None, now: datetime) -> list[tuple[float, float]]:
-    """
-    (calls, failed calls) for each of the last _TREND_DAYS UTC days, oldest first, 0 for a day without calls; [] when
-    CloudWatch's numbers aren't daily ones.
-    """
-    if m is None or m.period < 86400:
-        return []
-    by_day = {d.start.astimezone(timezone.utc).date(): d for d in m.daily}
-    today = _midnight(now)
-    days = []
-    for back in range(_TREND_DAYS - 1, -1, -1):
-        usage = by_day.get((today - timedelta(days=back)).date())
-        days.append((usage.invocations, usage.errors) if usage is not None else (0.0, 0.0))
-    return days
+    lead, _, _ = _split_lead(warning)
+    return _window_text(lead or warning)
 
 
 def _function_face(f: _Facts, words: list[str], multi: bool, numbers: bool, now: datetime) -> str:
@@ -186,12 +157,9 @@ def _function_face(f: _Facts, words: list[str], multi: bool, numbers: bool, now:
 
 def _problem_rank(f: _Facts) -> tuple[float, ...]:
     """
-    How far up the list's "problems first" order puts a function: failing, then warned, then the most warnings,
-    failed calls and calls.
+    How far up the list's "problems first" order puts a function.
     """
-    m = f.metrics
-    calls = m.invocations if m is not None else -1.0
-    return ({"bad": 3, "warn": 2}.get(f.tone, 0), len(f.warnings), m.errors if m is not None else 0.0, calls)
+    return problem_rank(f.tone, len(f.warnings), f.metrics)
 
 
 def _triggers_text(triggers: list[Trigger]) -> str:
@@ -361,7 +329,7 @@ class _FunctionsTab:
         functions = list(ov.functions)
         self._finish("list", f"{_plural(len(functions), 'function')} in {self._where()} · reading who may call each one…",
                      tabs=("functions",), busy=True)
-        self._later("extras", lambda: self.core._all_extras(functions), self._got_extras, self._extras_failed)
+        self._later("extras", lambda: self.core.overview_extras(functions), self._got_extras, self._extras_failed)
 
     def _extras_failed(self, exc: BaseException) -> None:
         self._status(f"Couldn't read the functions' resource policies: {self._error_text(exc)}", "warn")

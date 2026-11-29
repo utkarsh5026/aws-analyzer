@@ -7,7 +7,8 @@ stops it: jobs.py), the live streams (GET /api/live/...: live.py), GET /api/data
 as JSON (for the services whose Views have data()), GET /api/resources/<service> one service's names for the page's
 search (resources.py), GET /api/attention/<service> what needs attention in one service (attention.py) and
 GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
-Logs tab (runs.py), GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
+Logs tab (runs.py), GET /api/lambda_functions/functions the function list in three steps (lambda_list.py),
+GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
 errors as data (lambda_pages.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/s3/... the S3 browser's folders (s3_browse.py) and files (s3_files.py), and for now
 GET /ping, a check of what the notebook's proxy passes (ping.py).
@@ -206,6 +207,15 @@ def _lambda_pages() -> ModuleType:
     return lambda_pages
 
 
+def _lambda_list() -> ModuleType:
+    """
+    lambda_list, imported the first time the function list is asked for.
+    """
+    from . import lambda_list
+
+    return lambda_list
+
+
 def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
     """
     A function's page as the API answers it: 404 for a function or file that isn't there, 400 for what can't be
@@ -231,12 +241,24 @@ def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
 
 def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    A Lambda function's page as data (lambda_pages.py): GET /api/lambda_functions/functions/<name> (its settings,
+    Lambda's function list (lambda_list.py): GET /api/lambda_functions/functions?region=&step=list|numbers|extras,
+    the region's functions read in three steps, each answering the whole list as far as it's read (&refresh=true reads
+    again). A Lambda function's page as data (lambda_pages.py): GET /api/lambda_functions/functions/<name> (its settings,
     wiring, numbers, cost and findings; ?days=30), .../errors (each cause, the chart's columns and what happened to
     the failed events; ?since=24h&until=) and .../source?file=&line= (the lines of its package around one;
     ?around=8). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
     """
     base = f"/api/{LAMBDA}/functions/{{name}}"
+    lister: list[Any] = []
+
+    def kept_lister() -> Any:
+        if not lister:
+            lister.append(_lambda_list().FunctionLister())
+        return lister[0]
+
+    @app.get(f"/api/{LAMBDA}/functions", dependencies=[Depends(check_token)])
+    def functions(region: str = "", step: str = "list", refresh: bool = False) -> dict[str, Any]:
+        return _page_answer(lambda: kept_lister().read(core(), region=region, step=step, refresh=refresh), "")
 
     def ref(name: str, region: str | None) -> Any:
         return _lambda_pages().FunctionRef(name, region or None)

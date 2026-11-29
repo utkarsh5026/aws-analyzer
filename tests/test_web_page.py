@@ -905,3 +905,25 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     page.get_by_role("button", name="New chat").click()
     expect(page.locator(".aa-chat-question")).to_have_count(0)
     expect(page.locator(".aa-chat-empty")).to_contain_text("Ask the knowledge base a question")
+
+
+def test_the_function_list_fills_in_step_by_step_sorts_filters_and_opens_a_function(page, served):
+    _open(page, served, "#/lambda_functions/list")
+    rows = page.locator(".aa-fl-row")
+    expect(page.locator(".aa-fl-line")).to_contain_text("need attention", timeout=20_000)
+    expect(rows.first).to_be_visible()
+    expect(rows.first.locator(".aa-fl-day").first).to_be_attached()
+    first = rows.first.locator(".aa-fl-name a").inner_text()
+    expect(rows.first.locator(".aa-fl-dot")).to_have_class(re.compile(r"aa-tone-(bad|warn)"))
+    page.get_by_role("button", name=re.compile(r"^Function")).click()
+    names = rows.locator(".aa-fl-name a").all_inner_texts()
+    assert names == sorted(names)
+    page.get_by_label("Search the functions").fill(first)
+    expect(rows).to_have_count(1)
+    rows.first.locator(".aa-fl-open").click()
+    panel = page.locator(".aa-fl-panel")
+    expect(panel.locator("h2")).to_have_text(first)
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+    rows.first.locator(".aa-fl-name a").click()
+    assert _hash(page) == f"#/lambda_functions/@function/{first}"

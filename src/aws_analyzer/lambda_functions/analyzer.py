@@ -591,7 +591,7 @@ class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads
             if out.get("account") is not None:
                 ov.accounts[region] = out["account"]
         if details and ov.functions:
-            ov.add_extras(self._all_extras(ov.functions, progress=progress))
+            ov.add_extras(self.overview_extras(ov.functions, progress=progress))
         if metrics:
             ov.add_numbers(*self.overview_numbers(ov.functions, since=since, until=until, limits=set(ov.accounts)))
         return ov
@@ -618,11 +618,13 @@ class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads
             errors["provisioned"] = type(exc).__name__
         return triggers, provisioned, errors
 
-    def _all_extras(
+    def overview_extras(
         self, functions: list[Function], *, progress: Callable[..., None] | None = None
     ) -> dict[str, tuple[list[Trigger], list[ProvisionedConcurrency], dict[str, str]]]:
         """
-        _extras() for each function, in parallel, by function ARN (Overview.add_extras adds them).
+        What overview() reads per function, for each of `functions` in parallel, by function ARN: the callers its
+        resource policy allows, its provisioned concurrency, and section -> error code for what couldn't be read
+        (Overview.add_extras adds them). A list read with details=False gets them afterwards this way.
         """
         for region in dict.fromkeys(fn.region for fn in functions):  # each region's client before the threads use it
             self._service("lambda", region or None)

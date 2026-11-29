@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🧰 **Browser tab: Lambda's function list** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pulls))
+  - Lambda › Functions lists every function in the region, or every region, the ones that need you first.
+  - Its calls, errors, run time, cost and a 14-day trend fill in as CloudWatch is read; chips, search and sorting work in the page.
+  - A click shows its findings beside the list; its name opens its page.
+
 ## [0.70.0] - 2026-11-29
 
 ### Added
