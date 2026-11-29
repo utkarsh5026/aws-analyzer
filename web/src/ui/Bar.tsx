@@ -6,8 +6,9 @@
 import { VERSION } from "../api/client";
 import type { Catalog } from "../api/types";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
+import { FIRST_TAB, tabOf } from "../lib/pages";
 import { progressText } from "../lib/progress";
-import { parseRoute, type Route } from "../lib/route";
+import { isPage, parseRoute, type Route } from "../lib/route";
 import { THEME_CHOICES, type ThemeChoice } from "../lib/theme";
 import { catalog, chooseTheme, closeTabAt, finderOpen, tabs, themeChoice } from "../state";
 
@@ -38,11 +39,23 @@ function shortName(value: string): string {
 }
 
 /** 'orders-etl' on a function's main page, 'orders-etl · errors' on another of its commands, else the command. */
+function pageLabel(route: Route): string {
+  const tab = tabOf(route.args);
+  const name = shortName(route.name);
+  return tab.key === FIRST_TAB ? name : `${name} · ${tab.label.toLowerCase()}`;
+}
+
 function tabLabel(route: Route, serviceTitle: string): string {
+  if (isPage(route)) return pageLabel(route);
   const naming = NAMING_ARGUMENTS.map((name) => route.args[name]).find(Boolean);
   if (!naming) return route.command === "browse" ? `${serviceTitle} · buckets` : route.command || serviceTitle;
   const name = shortName(naming);
   return MAIN_PAGES.has(route.command) ? name : `${name} · ${route.command}`;
+}
+
+function aboutText(route: Route, serviceTitle: string): string {
+  if (isPage(route)) return `${serviceTitle} · ${route.command.slice(1)} ${route.name}`;
+  return route.command ? `${serviceTitle} · ${route.command}()` : serviceTitle;
 }
 
 /** What a tab shows for its address: what it's about (a function's name, a bucket...) or the page's name. */
@@ -51,7 +64,7 @@ function tabFace(target: string, loaded: Catalog | null): TabFace {
   const service = loaded?.services.find((each) => each.key === route.service);
   if (!service) return { label: route.service ? route.service : "Home", about: "", icon: null };
   const label = tabLabel(route, service.title);
-  const about = route.command ? `${service.title} · ${route.command}()` : service.title;
+  const about = aboutText(route, service.title);
   return { label, about, icon: service.icon };
 }
 

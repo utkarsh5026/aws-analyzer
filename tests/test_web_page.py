@@ -233,7 +233,7 @@ def test_a_result_opens_in_a_tab_that_comes_back_after_a_reload(page, served):
     page.fill("#search", "orders-etl")
     page.locator(".aa-hit-name", has_text="orders-etl").click()
     _wait_for_report(page)
-    assert _hash(page) == "#/lambda_functions/function_info?name=orders-etl&run=1"
+    assert _hash(page) == "#/lambda_functions/@function/orders-etl"
     tab = page.locator(".aa-tab.aa-on")
     expect(tab).to_contain_text("orders-etl")
     expect(page.locator(".aa-tab")).to_have_count(2)
@@ -277,7 +277,8 @@ def test_ctrl_k_finds_names_already_read(page, served):
     first = page.locator("#palette-list li").first
     expect(first.locator(".aa-t")).to_have_text("orders-etl · function · Lambda")
     page.keyboard.press("Enter")
-    assert _hash(page) == "#/lambda_functions/function_info?name=orders-etl&run=1"
+    expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
+    assert _hash(page) == "#/lambda_functions/@function/orders-etl"
 
 
 def test_a_service_lists_its_commands_by_group_beside_and_on_its_page(page, served):
@@ -411,6 +412,64 @@ def test_the_form_folds_away_under_a_report(page, served):
     expect(page.locator("#f-since")).to_be_hidden()
     page.locator(".aa-options").click()
     expect(page.locator("#f-since")).to_be_visible()
+
+
+def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    _wait_for_report(page)
+    expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
+    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Errors", "Logs", "Performance", "Code"])
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Overview")
+    expect(page.locator(".aa-report")).to_contain_text("Function orders-etl")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl")
+    page.locator(".aa-pagetabs a", has_text="Errors").click()
+    _wait_for_report(page)
+    expect(page.locator(".aa-report")).to_contain_text("Errors in orders-etl")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl · errors")
+
+
+def test_an_errors_next_step_opens_its_run_in_the_logs_tab(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=errors")
+    _wait_for_report(page)
+    page.locator(".aa-b-next li", has_text="request_id").locator(".aa-step-run").click()
+    panel = page.locator(".aa-run-panel")
+    expect(panel).to_contain_text("KeyError: 'customer_id'")
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
+    assert _hash(page).startswith("#/lambda_functions/@function/orders-etl?tab=logs&request=")
+    expect(panel.locator(".aa-line-matched").first).to_be_visible()
+
+
+def test_the_logs_tab_keeps_the_failed_runs_and_steps_through_them(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    rows = page.locator(".aa-run-row")
+    expect(rows.first).to_be_visible()
+    every = rows.count()
+    page.locator(".aa-runs-chips button", has_text="Failed").click()
+    expect(rows).not_to_have_count(every)
+    assert all(text in ("failed", "timed out") for text in rows.locator(".aa-pill").all_inner_texts())
+    rows.first.click()
+    panel = page.locator(".aa-run-panel")
+    first = panel.locator("code").inner_text()
+    panel.get_by_title("Older").click()
+    expect(panel.locator("code")).not_to_have_text(first)
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+
+
+def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    page.fill(".aa-runs-search", "KeyError")
+    page.locator(".aa-runs-search").press("Enter")
+    expect(page.locator(".aa-runs-note")).to_contain_text("holding KeyError")
+    assert _hash(page) == "#/lambda_functions/@function/orders-etl?tab=logs&since=24h&search=KeyError"
+    assert all("KeyError" in text for text in page.locator(".aa-run-summary").all_inner_texts())
+
+
+def test_a_tab_and_its_commands_page_share_one_report(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=performance")
+    _wait_for_report(page)
+    page.evaluate("location.hash = '#/lambda_functions/performance?name=orders-etl&run=1'")
+    expect(_status(page)).to_contain_text("shown from earlier")
 
 
 def test_an_edited_call_runs_as_written_and_fills_the_form(page, served):
@@ -562,7 +621,7 @@ def test_the_result_picked_has_a_quick_look_from_what_the_search_read(page, serv
     expect(look.locator(".aa-look-name")).to_have_text("orders-etl")
     expect(look.locator(".aa-facts")).to_contain_text("Handler")
     expect(look.locator(".aa-facts")).to_contain_text("Memory")
-    expect(look.locator(".aa-run-link")).to_have_attribute("href", "#/lambda_functions/function_info?name=orders-etl&run=1")
+    expect(look.locator(".aa-run-link")).to_have_attribute("href", "#/lambda_functions/@function/orders-etl")
     page.fill("#search", "")
     page.locator("#search").press("ArrowDown")
     second = page.locator(".aa-hit").nth(1).locator(".aa-hit-name").inner_text()
@@ -576,7 +635,7 @@ def test_a_service_page_says_what_needs_attention_and_home_remembers_it(page, se
     expect(block.locator(".aa-verdict")).to_contain_text("need you")
     failing = block.locator(".aa-concern", has_text="Started failing after a change")
     expect(failing.locator(".aa-targets a", has_text="orders-etl")).to_have_attribute(
-        "href", "#/lambda_functions/function_info?name=orders-etl&run=1")
+        "href", "#/lambda_functions/@function/orders-etl")
     expect(block.locator(".aa-attention-meta")).to_contain_text("From functions()")
     block.locator("a", has_text="See the whole report").click()
     _wait_for_report(page)

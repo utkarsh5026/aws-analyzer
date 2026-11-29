@@ -5,10 +5,13 @@
 
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
+import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
+import { isPage } from "../lib/route";
 import { catalog, currentRoute, finderOpen, hash, loadError } from "../state";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
 import { Finder } from "./Finder";
+import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
@@ -21,13 +24,16 @@ function Page({ loaded }: { loaded: Catalog }) {
   const service = loaded.services.find((each) => each.key === route.service);
   const command = service?.commands.find((each) => each.name === route.command);
   const page = service ? pageFor(service.key, route.command) : undefined;
+  const isFunctionPage = service?.key === LAMBDA && isPage(route) && route.command === `@${FUNCTION_KIND}`;
 
   useEffect(() => {
-    if (page && service) document.title = `${page.title} · ${service.title} · ${TITLE}`;
+    if (isFunctionPage) document.title = `${route.name} · ${service?.title} · ${TITLE}`;
+    else if (page && service) document.title = `${page.title} · ${service.title} · ${TITLE}`;
     else if (command && service) document.title = `${command.name} · ${service.title} · ${TITLE}`;
     else document.title = service ? `${service.title} · ${TITLE}` : TITLE;
-  }, [service, command, page]);
+  }, [service, command, route.name, page]);
 
+  if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;

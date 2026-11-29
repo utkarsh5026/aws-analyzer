@@ -10,6 +10,7 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import { objectAddress } from "../../api/s3files";
 import type { BrowsedEntry, Report, Service } from "../../api/types";
+import type { Action } from "../../blocks/types";
 import { startJob } from "../../jobs";
 import { changedAgo } from "../../lib/ago";
 import { kindOf } from "../../lib/fileKinds";
@@ -51,8 +52,8 @@ async function readLook(look: Look, uri: string): Promise<Report> {
 }
 
 /** Runs a report's next step as a job, then moves to its command's page, which picks the job up. */
-async function runStep(call: string) {
-  const job = await startJob({ service: "s3", call });
+async function runStep(action: Action) {
+  const job = await startJob({ service: "s3", call: action.call });
   runs.handedOver = { target: job.target, id: job.id };
   location.hash = job.target;
 }
@@ -82,7 +83,7 @@ function Reported({ reading, service, name }: { reading: Reading; service: Servi
     );
   }
   if (reading.state === "failed") return <p class="aa-status aa-bad">{`Couldn't read ${name}: ${reading.message}`}</p>;
-  return <ReportBox report={reading.report} waiting={false} service={service} onStep={runStep} />;
+  return <ReportBox report={reading.report} waiting={false} service={service} onAction={runStep} />;
 }
 
 function Archived({ entry }: { entry: BrowsedEntry }) {

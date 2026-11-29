@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Resource, Service } from "../api/types";
 import { type Hit as CommandHit, findCommands } from "../lib/find";
+import { openRoute } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { rankResources } from "../lib/search";
 import { catalog, finderOpen, indexes } from "../state";
@@ -37,7 +38,7 @@ function resourceHits(services: Service[], query: string): ResourceHit[] {
 
 function targetOf(hit: FinderHit): string {
   if (hit.type === "command") return routeFor(hit.service.key, hit.command.name);
-  return routeFor(hit.service.key, hit.resource.command, { ...hit.resource.arguments, run: "1" });
+  return openRoute(hit.service.key, hit.resource.command, hit.resource.arguments);
 }
 
 function keyOf(hit: FinderHit): string {

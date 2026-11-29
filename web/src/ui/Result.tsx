@@ -8,6 +8,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Progress, Report, Service } from "../api/types";
 import { ActionsContext } from "../blocks/actions";
 import { ReportView } from "../blocks/Report";
+import type { Action } from "../blocks/types";
 import { duration, progressShare, progressText } from "../lib/progress";
 import type { Shown, Status } from "./useRuns";
 
@@ -88,11 +89,11 @@ export interface ReportProps {
   report: Report;
   waiting: boolean;
   service: Service;
-  onStep: (call: string) => void;
+  onAction: (action: Action) => void;
 }
 
-export function ReportBox({ report, waiting, service, onStep }: ReportProps) {
-  const actions = { offered: new Set(service.commands.map((command) => command.name)), run: onStep };
+export function ReportBox({ report, waiting, service, onAction }: ReportProps) {
+  const actions = { offered: new Set(service.commands.map((command) => command.name)), run: onAction };
   return (
     <div class={`aa-report${waiting ? " aa-waiting" : ""}`}>
       <ActionsContext.Provider value={actions}>
@@ -109,10 +110,10 @@ interface ResultProps {
   service: Service;
   onAgain: () => void;
   onStop: () => void;
-  onStep: (call: string) => void;
+  onAction: (action: Action) => void;
 }
 
-export function Result({ shown, service, onAgain, onStop, onStep }: ResultProps) {
+export function Result({ shown, service, onAgain, onStop, onAction }: ResultProps) {
   return (
     <div class="aa-result">
       {shown.status ? <StatusLine status={shown.status} onAgain={onAgain} onStop={onStop} /> : null}
@@ -122,7 +123,7 @@ export function Result({ shown, service, onAgain, onStop, onStep }: ResultProps)
           report={shown.report}
           waiting={shown.waiting}
           service={service}
-          onStep={onStep}
+          onAction={onAction}
         />
       ) : null}
     </div>

@@ -9,6 +9,7 @@ import { api } from "../api/client";
 import type { Attention, Checked, Concern, Service } from "../api/types";
 import { readAgo } from "../lib/ago";
 import { countLevels, countsText, levelWord, worstLevel } from "../lib/attention";
+import { openRoute } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { attentions, keepAttention, reports } from "../state";
 import { ServiceIcon } from "./bits";
@@ -61,7 +62,7 @@ function TargetLinks({ service, concern }: { service: Service; concern: Concern 
     <span class="aa-targets">
       {shown.map((target) =>
         target.command ? (
-          <a key={target.name} href={routeFor(service.key, target.command, { ...target.arguments, run: "1" })}>
+          <a key={target.name} href={openRoute(service.key, target.command, target.arguments)}>
             {target.name}
           </a>
         ) : (
