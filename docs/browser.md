@@ -49,6 +49,7 @@ Using it
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">Lambda › Functions</span>
+-   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
 -   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
 -   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
@@ -215,9 +216,27 @@ Each Lambda function has a page of its own: its name and what the search knows a
 orders-etl's Logs tab, its failed run open.
 { .muted }
 
-**Overview**, **Performance** and **Code** are the reports `function_info`, `performance` and `code` draw, each read the first time its tab opens and kept, so coming back, or opening the same command's page, asks AWS nothing. **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
+**Performance** and **Code** are the reports `performance` and `code` draw, each read the first time its tab opens and kept, so coming back, or opening the same command's page, asks AWS nothing. **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
 
 A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the window and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
+
+### What it is and what's wrong: the Overview tab { #overview }
+
+The Overview says how the function is doing, what to fix first, and what it's connected to.
+{ .gist }
+
+![orders-etl's Overview tab, at Wired to: the SQS queue orders-queue in red, calling orders-etl, its messages coming back while still being worked on because it hides one for 30 s and a run may take 60 s, with the aws sqs command that fixes it, and the S3 bucket acme-uploads; on the right failed events go nowhere and are dropped, logs go to /aws/lambda/orders-etl, kept forever with 24.5 GB stored, and it runs as acme-lambda-role; under it calls a day for 30 days with two deploys marked, and the cost by part, log ingestion $15.46 of it](images/browser-overview-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Overview tab, at Wired to: the SQS queue orders-queue in red, calling orders-etl, its messages coming back while still being worked on because it hides one for 30 s and a run may take 60 s, with the aws sqs command that fixes it, and the S3 bucket acme-uploads; on the right failed events go nowhere and are dropped, logs go to /aws/lambda/orders-etl, kept forever with 24.5 GB stored, and it runs as acme-lambda-role; under it calls a day for 30 days with two deploys marked, and the cost by part, log ingestion $15.46 of it](images/browser-overview-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's Overview: a queue that clashes with its timeout is the red box.
+{ .muted }
+
+- **The cards** show its runtime, calls, error rate, run times, timeout, cost and triggers over the last 30 days, each with a bar a day. A card is red or amber only when a finding on the page is about it.
+- **What to look at** is a card per finding, warnings first, each with what to do. A call about this function, like `errors('orders-etl')`, opens its tab here.
+- **Wired to** shows what calls it, the function, and where its failed events and logs go. A caller whose rule clashes with the function's settings, such as a queue that hides a message for less time than a run can take, is red, with why and the command that fixes it. Each box opens its own page: a queue's or topic's report, a bucket in Browse S3, another function.
+- **Calls a day** marks the failed part in red and each deploy with a dashed line; **Where its cost goes** splits the monthly estimate by part.
+
+*See it as a report* shows `function_info`, the same report a notebook cell draws.
 
 ### Why it's failing: the Errors tab { #errors }
 

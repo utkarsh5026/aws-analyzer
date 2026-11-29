@@ -24,6 +24,7 @@ import { Findings } from "../../blocks/Shared";
 import { changedAgo } from "../../lib/ago";
 import { chunkBars, rankWords, splitOverlap } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
+import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 
 const PERCENT = 100;
@@ -357,13 +358,7 @@ function Body({
 export function FilePanel({ kb, listed, question, previous, next, onOpen, onAsk }: PanelProps) {
   const { data, error, reading } = useRead<FilePage>(fileAddress(kb, listed.uri));
 
-  useEffect(() => {
-    const keys = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpen(null);
-    };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, [listed.uri]);
+  useEscape(() => onOpen(null));
 
   const file = data?.file ?? listed;
   return (

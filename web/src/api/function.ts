@@ -1,0 +1,101 @@
+/**
+ * What a Lambda function's Overview tab reads (server/lambda_pages.py): GET /api/lambda_functions/functions/<name>,
+ * the function's settings, how it's wired, what its numbers say, CloudWatch's days, its cost and its findings. Times
+ * are ISO UTC. Only the fields the tab uses are typed.
+ */
+
+import type { Part } from "../blocks/types";
+import type { PageFinding, PublishedVersion } from "./errors";
+
+/** One box of the Wired to diagram (lambda_functions' WireNode). */
+export interface WireNode {
+  kind: string;
+  name: string;
+  detail: string;
+  /** 'bad' a link that clashes with the function's settings, 'warn' something to look at, '' fine. */
+  tone: string;
+  /** The ARN or name it stands for, for a link to its page. */
+  arn: string;
+  /** Why the link clashes, and the fix, for a 'bad' one. */
+  why: string;
+  fix: string;
+  why_parts: Part[];
+  fix_parts: Part[];
+}
+
+/** What calls the function, the function, and where its results, failed events and logs go. */
+export interface Wiring {
+  inputs: WireNode[];
+  name: string;
+  runs: string;
+  outputs: WireNode[];
+  empty: string;
+  clashes: string[];
+}
+
+/** What the function's numbers say, which the cards are toned by. */
+export interface HealthMarks {
+  errors_level: string;
+  near_timeout: boolean;
+  caller_gives_up: boolean;
+  is_public: boolean;
+}
+
+/** One way something connected to the function limits it. */
+export interface ConnectionLimit {
+  caller: string;
+  limit: string;
+  setting: string;
+  effect: string;
+  tone: string;
+  fix: string;
+}
+
+/** CloudWatch's numbers for one day. */
+export interface DayUsage {
+  start: string;
+  invocations: number;
+  errors: number;
+  throttles: number;
+  duration_sum: number;
+  duration_max: number | null;
+}
+
+/** CloudWatch's numbers over the page's days. */
+export interface FunctionMetrics {
+  invocations: number;
+  errors: number;
+  throttles: number;
+  duration_sum: number;
+  duration_max: number | null;
+  period: number;
+  daily: DayUsage[];
+}
+
+/** The function's own settings, as far as the tab shows them. */
+export interface FunctionSettings {
+  name: string;
+  arn: string;
+  description: string;
+  runtime: string;
+  memory: number;
+  timeout: number;
+  architecture: string;
+  last_modified: string | null;
+}
+
+/** A function's page as the server answers it. */
+export interface FunctionPage {
+  function: FunctionSettings;
+  runtime: { label: string; tone: string; state: string };
+  detail: { versions: PublishedVersion[]; triggers: unknown[] };
+  wiring: Wiring;
+  marks: HealthMarks;
+  limits: ConnectionLimit[];
+  metrics: FunctionMetrics | null;
+  monthly_cost: Record<string, number>;
+  findings: PageFinding[];
+  days: number;
+  read_at: string;
+  errors: Record<string, string>;
+}

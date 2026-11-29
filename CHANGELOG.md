@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser tab: a function's Overview, drawn in the page** ([#323](https://github.com/utkarsh5026/aws-analyzer/pull/323))
+  - Cards with a bar a day, and its findings as cards whose buttons open the Errors, Logs or Performance tab.
+  - Wired to shows what calls it and where its failures and logs go; a caller that clashes with its settings is red, with the fix.
+  - Calls a day with the deploys marked, and the monthly cost by part.
 - 🧰 **Browser tab: Lambda's function list** ([#321](https://github.com/utkarsh5026/aws-analyzer/pull/321))
   - Lambda › Functions lists every function in the region, or every region, the ones that need you first.
   - Its calls, errors, run time, cost and a 14-day trend fill in as CloudWatch is read; chips, search and sorting work in the page.

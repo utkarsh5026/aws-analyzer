@@ -36,6 +36,7 @@ import {
 } from "../../lib/functionList";
 import { functionPage } from "../../lib/pages";
 import { Crumbs } from "../bits";
+import { useEscape } from "../useEscape";
 
 const kept = new Map<string, Listing>();
 const PERCENT = 100;
@@ -346,13 +347,7 @@ interface PanelProps {
 }
 
 function FunctionPanel({ fn, isMulti, place, total, onStep, onClose }: PanelProps) {
-  useEffect(() => {
-    const keys = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, [onClose]);
+  useEscape(onClose);
   const name = pageName(fn, isMulti);
   const facts = [
     fn.runtime_label,

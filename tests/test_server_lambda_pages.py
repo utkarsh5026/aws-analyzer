@@ -124,3 +124,17 @@ def test_the_server_loads_lambda_only_when_a_page_is_asked_for():
     environment = {**os.environ, "PYTHONPATH": str(SRC)}
     loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env=environment)
     assert loaded.stdout.strip() == "False"
+
+
+def test_the_function_page_says_how_it_is_wired_and_what_its_numbers_say(client):
+    page = _get(client, "etl-nightly").json()
+    wiring = page["wiring"]
+    assert wiring["name"] == "etl-nightly" and "python3.9" in wiring["runs"]
+    kinds = {node["kind"] for node in wiring["inputs"]}
+    assert kinds == {"S3 bucket", "SQS queue"}
+    assert all(node["arn"].startswith("arn:aws:") for node in wiring["inputs"])
+    assert "Logs" in {node["kind"] for node in wiring["outputs"]}
+    for node in wiring["inputs"]:
+        assert (node["tone"] == "bad") == (f"{node['kind']} {node['name']}" in wiring["clashes"])
+        assert bool(node["fix_parts"]) == bool(node["fix"])
+    assert set(page["marks"]) == {"errors_level", "near_timeout", "caller_gives_up", "is_public"}

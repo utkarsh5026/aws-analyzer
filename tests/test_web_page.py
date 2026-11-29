@@ -241,7 +241,7 @@ def test_a_result_opens_in_a_tab_that_comes_back_after_a_reload(page, served):
     _open(page, served)
     page.fill("#search", "orders-etl")
     page.locator(".aa-hit-name", has_text="orders-etl").click()
-    _wait_for_report(page)
+    expect(page.locator(".aa-ov-cards")).to_be_visible()
     assert _hash(page) == "#/lambda_functions/@function/orders-etl"
     tab = page.locator(".aa-tab.aa-on")
     expect(tab).to_contain_text("orders-etl")
@@ -425,11 +425,11 @@ def test_the_form_folds_away_under_a_report(page, served):
 
 def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    _wait_for_report(page)
+    expect(page.locator(".aa-ov-cards")).to_be_visible()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
     expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Errors", "Logs", "Performance", "Code"])
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Overview")
-    expect(page.locator(".aa-report")).to_contain_text("Function orders-etl")
+    expect(page.locator(".aa-ov-center")).to_contain_text("orders-etl")
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl")
     page.locator(".aa-pagetabs a", has_text="Errors").click()
     expect(page.locator(".aa-err-chart")).to_be_visible()
@@ -978,3 +978,15 @@ def test_the_function_list_fills_in_step_by_step_sorts_filters_and_opens_a_funct
     expect(panel).to_have_count(0)
     rows.first.locator(".aa-fl-name a").click()
     assert _hash(page) == f"#/lambda_functions/@function/{first}"
+
+
+def test_a_functions_overview_shows_its_cards_findings_and_wiring(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-card", has_text="Error rate")).to_be_visible(timeout=20_000)
+    expect(page.locator(".aa-ov-finding").first).to_be_visible()
+    clash = page.locator(".aa-ov-node.aa-tone-bad")
+    expect(clash).to_contain_text("orders-queue")
+    expect(clash.locator(".aa-call")).to_contain_text("aws sqs set-queue-attributes")
+    expect(page.locator(".aa-ov-day")).to_have_count(30)
+    page.locator(".aa-ov-finding a", has_text="Open Errors").first.click()
+    assert _hash(page).startswith("#/lambda_functions/@function/orders-etl?tab=errors")

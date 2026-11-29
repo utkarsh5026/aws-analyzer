@@ -44,7 +44,7 @@ from .analysis.text import _reason, _window
 from .analysis.functions import runtime_status
 from .analysis.performance import run_stats
 from .analysis.cost import cost_workings, function_monthly_cost, provisioned_monthly_cost
-from .analysis.findings import _errors_level, _times, account_findings, function_findings
+from .analysis.findings import _times, account_findings, function_findings
 from .analysis.errors import (
     _LIFECYCLE_RE, _filter_pattern, _phrase, classify_error, error_findings, window_findings,
 )
@@ -57,6 +57,7 @@ from .analysis.datasets import (
     runs_data,
 )
 from .analysis.fates import fate_findings
+from .analysis.health import health_marks
 from .analysis.limits import connection_limits, limit_findings
 from .analysis.fleet import (
     FleetIssue, FleetRow, bill_note, bill_parts, first_issues, fleet_issues, fleet_rows, fleet_verdict,
@@ -611,12 +612,11 @@ class LambdaView(_DataCommands, _BaseView):
         prices = self.core.prices
         limits = connection_limits(detail, detail.queues)
         found = function_findings(fn, m, detail, prices=prices, now=now) + limit_findings(limits)
-        caller_gives_up = any(limit.level == "warn" and limit.topic == "timeout" for limit in limits)
+        marks = health_marks(detail, limits, now)
+        caller_gives_up, near_timeout, public = marks.caller_gives_up, marks.near_timeout, marks.is_public
+        level = marks.errors_level
         status = runtime_status(fn.runtime, package_type=fn.package_type, today=now.date())
         cost = function_monthly_cost(fn, m, detail.provisioned, detail.log_group, prices=prices)
-        level = _errors_level(m, now)
-        near_timeout = bool(m and m.duration_max and fn.timeout and m.duration_max >= 0.9 * fn.timeout * 1000)
-        public = any(t.public for t in detail.triggers)
         _, qualifier, _ = parse_function_ref(name or fn.name)
         sections: dict[str, list[Any]] = {part: [] for part in _INFO_ORDER}
         cards: list[tuple[str, ...]] = [
