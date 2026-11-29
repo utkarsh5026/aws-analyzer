@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🧰 **Browser tab: a function's Code tab, in colour** ([#PRNUM](https://github.com/utkarsh5026/aws-analyzer/pull/PRNUM))
+- 🧰 **Browser tab: a function's Code tab, in colour** ([#325](https://github.com/utkarsh5026/aws-analyzer/pull/325))
   - Its package's files as a tree beside the file picked, highlighted, with line numbers you can link to.
   - Search its own files like `grep -rn`, and click a Python name to see where it's defined and used.
   - A secrets file is listed but its text never sent; the Errors tab's *Open in Code* opens the failing line.
