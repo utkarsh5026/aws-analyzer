@@ -6,7 +6,7 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-N4Nda9LE.js",
+    "file": "assets/ErrorsChart-CAgZexDU.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
@@ -15,7 +15,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-BMtSSQgG.js",
+    "file": "assets/main-DXf9di-9.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -24,7 +24,7 @@
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-C39gMx0G.css"
+      "assets/main-CeHoq_xn.css"
     ]
   }
 }

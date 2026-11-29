@@ -48,6 +48,7 @@ Using it
 -   [Why one service at a time?](#search) <span class="how">only what you pick is read</span>
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
+-   [Which of my functions need me?](#functions) <span class="how">Lambda › Functions</span>
 -   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
 -   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
@@ -181,6 +182,27 @@ Home's *Checked so far* lists the services checked and what each found, and says
 ??? more "What a check reads, and what it costs"
 
     The same as the overview it runs, in a notebook: Lambda's reads each function's CloudWatch numbers, S3's each bucket's settings and size. CloudWatch's GetMetricData is the one call that costs anything, a fraction of a cent for most accounts; each report's note says how many metrics it read.
+
+## Every function, at a glance { #functions }
+
+Lambda's *Functions* page lists every function in the region, the ones that need you first.
+{ .gist }
+
+![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 needing attention, 36 CloudWatch metrics read for under $0.01; a search box and the chips All 5, Needs attention 4, With errors 2, Old runtime 3, Public 1 and Not called 1; a line per function, problems first, each with a dot for its health, its name and runtime, what's wrong with it, a bar a day for 14 days, calls, the share that failed and its warnings: orders-etl first, red, 224 of 35,130 calls failed; beside the list orders-etl's panel, its settings, Open its page, Errors and Logs, and its first warning, python3.9 reached end of support](images/browser-functions-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 needing attention, 36 CloudWatch metrics read for under $0.01; a search box and the chips All 5, Needs attention 4, With errors 2, Old runtime 3, Public 1 and Not called 1; a line per function, problems first, each with a dot for its health, its name and runtime, what's wrong with it, a bar a day for 14 days, calls, the share that failed and its warnings: orders-etl first, red, 224 of 35,130 calls failed; beside the list orders-etl's panel, its settings, Open its page, Errors and Logs, and its first warning, python3.9 reached end of support](images/browser-functions-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+The function list, orders-etl's panel open beside it.
+{ .muted }
+
+It's the explorer window's Functions tab in a tab of its own. A line per function: a dot for its health (red failing, amber a warning, green fine, a ring for not called), its name and runtime, what's wrong with it (else its description), a bar a day for the last 14 days with the failed part in red, then its calls, the share that failed, its average run time, what it costs a month and when it was last called, over the last 30 days.
+
+It reads in three steps, so the names show at once: first the functions, then CloudWatch's numbers, then who each one's resource policy lets call it. The line under the menu says which step it's on, and when it's done, how many CloudWatch metrics it read and what that cost. The server keeps what it read for 5 minutes, so another tab reads nothing; ↻ Read again reads it afresh.
+
+- **The chips** keep the functions that need attention, have failed calls, run on an old runtime, can be called by anyone, or weren't called at all.
+- **The search** keeps the functions with every word you type in their name, description, runtime or triggers.
+- **A click on a column** sorts by it, the largest first; again, the other way. The list starts problems first.
+- **A click on a line** opens its findings beside the list, each with what to do; ‹ › go to the lines either side, Esc closes it. Its name opens [its page](#function).
+- **The region menu** reads another region, or every region at once.
 
 ## A function's page { #function }
 

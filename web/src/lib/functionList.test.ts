@@ -1,0 +1,134 @@
+import { describe, expect, it } from "vitest";
+import type { FunctionList, ListedFunction } from "../api/functions";
+import {
+  chipCounts,
+  errorShare,
+  FIRST_SORT,
+  lastCalled,
+  listAddress,
+  listPage,
+  matchesSearch,
+  monthlyMoney,
+  nextSorting,
+  nextStep,
+  runTime,
+  shortCount,
+  shownFunctions,
+  sortFunctions,
+  trendPeak,
+} from "./functionList";
+
+function fn(name: string, overrides: Partial<ListedFunction> = {}): ListedFunction {
+  return {
+    name,
+    arn: `arn:aws:lambda:us-east-1:123456789012:function:${name}`,
+    region: "us-east-1",
+    description: "",
+    runtime: "python3.12",
+    runtime_label: "python3.12",
+    runtime_state: "supported",
+    runtime_tone: "",
+    memory_mb: 128,
+    timeout_s: 3,
+    architecture: "x86_64",
+    package_type: "Zip",
+    last_modified: null,
+    triggers: [],
+    is_public: false,
+    tone: "ok",
+    headline: "",
+    warnings: 0,
+    findings: [],
+    calls: 100,
+    errors: 0,
+    error_rate: 0,
+    error_level: "",
+    throttles: 0,
+    avg_ms: 120,
+    max_ms: 400,
+    last_called: "2026-11-28T10:00:00Z",
+    monthly_cost: 1.5,
+    trend: [],
+    rank: [1, 0, 0, 100],
+    ...overrides,
+  };
+}
+
+const failing = fn("orders-etl", {
+  tone: "bad",
+  warnings: 2,
+  errors: 40,
+  error_rate: 0.04,
+  calls: 1000,
+  rank: [3, 2, 40, 1000],
+  triggers: ["SQS"],
+});
+const idle = fn("old-report", { calls: 0, error_rate: null, avg_ms: null, tone: "idle", rank: [0, 0, 0, 0] });
+const unread = fn("image-resize", { calls: null, errors: null, error_rate: null, avg_ms: null, rank: [0, 0, 0, -1] });
+const functions = [idle, failing, unread, fn("api")];
+
+describe("the function list", () => {
+  it("counts what each chip keeps", () => {
+    const counts = chipCounts(functions);
+    expect(counts.all).toBe(4);
+    expect(counts.attention).toBe(1);
+    expect(counts.errors).toBe(1);
+    expect(counts.idle).toBe(1);
+  });
+
+  it("searches every word in the name, runtime and triggers", () => {
+    expect(matchesSearch(failing, "orders sqs")).toBe(true);
+    expect(matchesSearch(failing, "orders api")).toBe(false);
+    expect(matchesSearch(failing, "PYTHON")).toBe(true);
+  });
+
+  it("puts problems first by default, and keeps unread numbers last", () => {
+    expect(sortFunctions(functions, FIRST_SORT)[0]?.name).toBe("orders-etl");
+    const byCalls = sortFunctions(functions, { column: "calls", descending: false });
+    expect(byCalls.map((each) => each.name)).toEqual(["old-report", "api", "orders-etl", "image-resize"]);
+    expect(sortFunctions(functions, { column: "calls", descending: true }).at(-1)?.name).toBe("image-resize");
+  });
+
+  it("sorts names A to Z first and the rest largest first, a second click the other way", () => {
+    expect(nextSorting(FIRST_SORT, "name")).toEqual({ column: "name", descending: false });
+    expect(nextSorting(FIRST_SORT, "cost")).toEqual({ column: "cost", descending: true });
+    expect(nextSorting({ column: "cost", descending: true }, "cost").descending).toBe(false);
+  });
+
+  it("filters by chip and search together", () => {
+    const shown = shownFunctions(functions, { chip: "errors", text: "orders", sorting: FIRST_SORT });
+    expect(shown.map((each) => each.name)).toEqual(["orders-etl"]);
+  });
+
+  it("says the numbers in words", () => {
+    expect(shortCount(12_400)).toBe("12.4K");
+    expect(shortCount(null)).toBe("—");
+    expect(errorShare(failing)).toBe("4.0%");
+    expect(errorShare(idle)).toBe("—");
+    expect(runTime(5700)).toBe("5.7 s");
+    expect(monthlyMoney(0.001)).toBe("<$0.01");
+    expect(monthlyMoney(12.4)).toBe("$12.40");
+    const now = Date.parse("2026-11-29T09:00:00Z");
+    expect(lastCalled(failing, 30, now)).toBe("yesterday");
+    expect(lastCalled(fn("x", { last_called: null }), 30, now)).toBe("not in 30d");
+    expect(lastCalled(unread, 30, now)).toBe("");
+  });
+
+  it("reads the steps in order", () => {
+    const listing = { steps: ["list"] } as FunctionList;
+    expect(nextStep(listing)).toBe("numbers");
+    expect(nextStep({ ...listing, steps: ["list", "numbers", "extras"] })).toBeNull();
+  });
+
+  it("writes the addresses", () => {
+    expect(listAddress("", "numbers")).toBe("api/lambda_functions/functions?step=numbers");
+    expect(listAddress("all", "list", true)).toBe("api/lambda_functions/functions?step=list&region=all&refresh=true");
+    expect(listPage("eu-west-1")).toBe("#/lambda_functions/list?region=eu-west-1");
+    expect(
+      trendPeak([
+        [3, 1],
+        [9, 0],
+      ]),
+    ).toBe(9);
+  });
+});

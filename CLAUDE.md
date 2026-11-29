@@ -882,7 +882,7 @@ How the View layer works:
   with its searchable list and `backdrop`), custom tab buttons over pages (`_EXPLORER_TABS`, `_tab_bar`). The region
   field (`region_pick`: a region, or `"all"`) and the
   function field pick what it shows. The Functions tab is `overview()` read in three background steps so the list shows
-  at once: `overview(metrics=False, details=False)`, then `overview_numbers()` (CloudWatch) and `_all_extras()` (resource
+  at once: `overview(metrics=False, details=False)`, then `overview_numbers()` (CloudWatch) and `overview_extras()` (resource
   policies, provisioned concurrency), which return data that `Overview.add_numbers` / `add_extras` merge on the loop
   (`overview()` itself is built from the same three). `_function_facts` works out each line (findings, cost, the dot's
   tone); the list sorts by a click on a column header (`_COLUMNS`, `_sort_by`) and filters with `_FUNCTION_CHIPS` and
@@ -1537,6 +1537,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `checkable`) and `GET /api/attention` (the checks kept, `ReportRunner.checked`, nothing read);
   the API needs the token in the `X-AWS-Analyzer-Token` header (another site can't add it), and every answer has
   `SECURITY_HEADERS`, a Content-Security-Policy that runs only the server's own scripts.
+- `lambda_list.py`: Lambda's function list (`#/lambda_functions/list`, `web/src/ui/lambda/FunctionList.tsx`, pure side `web/src/lib/functionList.ts`; the address is `list` because the View has a `functions` command): `GET /api/lambda_functions/functions?region=&step=list|numbers|extras`, the explorer's three steps (`overview(metrics=False, details=False)`, `overview_numbers()`, `overview_extras()`), each answering the whole `FunctionList` as far as it's read; `FunctionLister` keeps each region's `Overview` for `LIST_KEPT` and its steps done, a later step asked first making the earlier ones. Each `ListedFunction` comes from `lambda_functions/analysis/listing.py` (pure, shared with the explorer's Functions tab: `function_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `function_findings`; the page reads the steps in turn and filters, sorts and opens the panel itself.
 - `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
   in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`
   still loads no analyzer. `GET /api/lambda_functions/functions/<name>` is `FunctionPage` (from `describe()` and the
