@@ -101,8 +101,8 @@ from .analysis.datasets import (
 from .analysis.fates import event_fates, fate_findings, parse_async_config, parse_redrive
 from .analysis.limits import ConnectionLimit, connection_limits, limit_findings
 from .analysis.causes import (
-    CauseAdvice, CauseState, ChartColumns, Verdict, calls_after, cause_advice, cause_state, chart_columns,
-    column_counts, errors_verdict, failure_pattern, runs_verdict,
+    CauseAdvice, CauseCase, CauseState, ChartColumns, Verdict, calls_after, cause_advice, cause_cases, cause_state,
+    chart_columns, column_counts, errors_verdict, failure_pattern, runs_verdict,
 )
 from .analysis.logs import (
     LogPage, LogRun, TimeBucket, line_level, parse_report, readable_line, run_console_url, run_insights_query,
@@ -284,11 +284,13 @@ __all__ = [
     "failing_frame",
     "time_slots",
     "CauseAdvice",
+    "CauseCase",
     "CauseState",
     "ChartColumns",
     "Verdict",
     "calls_after",
     "cause_advice",
+    "cause_cases",
     "cause_state",
     "chart_columns",
     "column_counts",

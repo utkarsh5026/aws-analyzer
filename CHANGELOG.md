@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Bedrock chat's Chat page writes each answer in as Bedrock streams it, then shows its citations and sources.
   - Follow-up questions keep the conversation; Search only lists the passages; ■ Stop ends an answer.
   - The Settings beside it (passages, search type, temperature, prompt, ...) go with every question.
+- 🧰 **Browser tab: a Lambda function's Errors tab, drawn in the page** ([#315](https://github.com/utkarsh5026/aws-analyzer/pull/315))
+  - A chart of calls and failed calls with a lane of dots per cause under it and the deploys marked; drag across it to count each cause in that range.
+  - Pick a cause to see what it means, what to do, the line of code it fails at and the runs that hit it, beside the list.
+  - What happened to the failed events follows; *See it as a report* still opens the notebook's `errors` report.
 
 ## [0.68.0] - 2026-11-29
 

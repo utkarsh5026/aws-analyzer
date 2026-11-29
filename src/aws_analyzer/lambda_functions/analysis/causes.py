@@ -207,6 +207,27 @@ def cause_advice(group: ErrorGroup, fn: Function) -> CauseAdvice:
     return _exception_advice(group)
 
 
+@dataclass
+class CauseCase:
+    """
+    One cause as errors() works it out before anything draws it: its group of error lines, whether it's new, still
+    failing or stopped, and what it means and what to do.
+    """
+
+    group: ErrorGroup
+    state: CauseState
+    advice: CauseAdvice
+
+
+def cause_cases(report: ErrorReport) -> list[CauseCase]:
+    """
+    Each cause of a report with its state and advice, the ones still failing first, then by how often.
+    """
+    cases = [CauseCase(group, cause_state(group, since=report.since, until=report.until, metrics=report.metrics),
+                       cause_advice(group, report.function)) for group in report.groups]
+    return sorted(cases, key=lambda case: case.state.state == STOPPED)
+
+
 def _floor(moment: datetime, period: int) -> datetime:
     seconds = int(moment.timestamp())
     return datetime.fromtimestamp(seconds - seconds % period, tz=timezone.utc)

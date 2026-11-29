@@ -97,8 +97,8 @@ notebook shape. Fix them in the shared code, keeping the notebook working until 
 | 1 | **Report content trapped in HTML.** Of 66 block kinds, only 15 (the shared ones and `_kit`'s charts) had a JSON drawing; the 51 services' own (`_Causes`, `_Fates`, `_Wiring`, `_LogRuns`, `_FlowGraph`, `_HopMap`, `_Waterfall`, `_Graph`, ...) reached the page only as HTML. | Fixed at the seam: every block without a JSON drawing now also sends `data`, its fields as plain JSON (`blockjson._block_fields`: dataclasses by field, bytes as base64, sets sorted). Checked on all 468 reports `snapshot.py run` draws. A page component per block can now be written without touching Python. |
 | 2 | **Actions are Python in prose.** A finding's next step, a note's hint and `_Next` were strings of Python for the user to copy into a cell; the page re-parsed them with a regex. | Fixed: findings and notes carry `actions`, `_Next` items an `action`: `{call, command, args, kwargs}` (read with `ast.literal_eval`, nothing run; `ui.` dropped) or `{call, cli: true}` for an AWS CLI command. |
 | 3 | **Tables hold formatted text.** Cells are `'2.1 GB'`, `'3d ago'`; sorting only worked through the notebook's CSS. | Fixed for sorting: tables carry `sort_values` (bytes, dollars, seconds, dates) and `sort_kinds`. Still open: raw values per column come only from `ReportData`, which 5 of 12 services have (lambda, s3, dynamodb, stepfunctions, apigateway). The others need a `<service>/analysis/datasets.py`. |
-| 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Open. Phase 5 per service: make the reads a page needs public analyzer methods (with tests), and serve them as resource endpoints returning dataclasses as JSON, not as View reports. Done for S3's browser: `S3Navigator.page()` / `starting_with()` / `resolve()`, served by `server/s3_browse.py`. |
-| 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Started: `server/runs.py` calls the analyzer directly (`ReportRunner.core`). The report tabs of a thing's page still run View commands, which is fine while their reports are blocks. S3's browser does too: `S3Browser` and `S3Files` on `ReportRunner.core('s3')`. |
+| 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Started with Lambda: the Logs tab reads `GET /api/lambda_functions/runs` (`server/runs.py`) over the public `log_runs()`, and a function's page, its errors and source lines are served as data (`server/lambda_pages.py`) from `describe()`, `errors()` and `code(file=)` with pure analysis (`cause_cases`, `chart_columns`, ...), dataclasses as JSON. Still open: the three-step function list and Live's `activity()` per function, for Lambda's list page and later services. Done for S3's browser too: `S3Navigator.page()` / `starting_with()` / `resolve()`, served by `server/s3_browse.py`. |
+| 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Started: `server/runs.py` and `server/lambda_pages.py` call the analyzer directly (`ReportRunner.core`). The report tabs of a thing's page still run View commands, which is fine while their reports are blocks; Lambda's tabs move to the page endpoints as their components come. S3's browser does too: `S3Browser` and `S3Files` on `ReportRunner.core('s3')`. |
 | 6 | **Notebook words in reports.** `next(1)`, `ui.data()`, `help()`, the "🐼 As data" fold, "⚙ Ran with", `_window_text`'s rewrites. | Mostly fixed: the page draws reports from blocks, its calls as actions (a click runs or copies), and leaves out `NOTEBOOK_ONLY` (the data fold, Ran with) and `_Next`'s hint. Still open: `help()` and `ui.` in a few services' own HTML blocks, which go as those blocks get components. |
 | 7 | **The chats are ipywidgets.** The agent's and `bedrock_chat`'s windows, with no token streaming. | Started: `bedrock_chat`'s conversation and settings are a page, its answers streamed (`server/kb_chat.py`). Open: its Test and Runs tabs, and the agent's chat. |
 | 8 | **CSS-only interactivity** (`report.rules`, `--a<j>` sort variables, `:has()` filters, radio-button zoom). | Goes away by itself as components replace HTML blocks; nothing new may rely on it. |
@@ -345,13 +345,85 @@ The components, built as the pages need them:
    as cell). Also `_Text`, `_Tabs` and a first `_Table` (sort by `sort_values`, tones, keys, prose cells, "Show all").
 2. `_Table` as a data grid: virtualised rows, sort, filter and group by any column, sticky header, copy as CSV or
    Markdown, a cell that names a resource links to its page.
-3. Charts (`_Bars`, `_Split`, `_Meter`, `_Dots`, `_Treemap`, Lambda's run charts, the error chart) in **Vega-Lite**,
-   the grammar the agent's charts use, lazy-loaded; tooltips, brushing a range, PNG / SVG export.
+3. Charts (`_Bars`, `_Split`, `_Meter`, `_Dots`, `_Treemap`, Lambda's run charts, the error chart) in **Recharts**
+   (the user's decision, November 2026, after a spike; see "Charts" below), lazy-loaded; tooltips, brushing a range,
+   PNG / SVG export. The agent's Vega-Lite charts already arrive as SVG drawn by its sandbox, so the page needs no Vega.
 4. `_JsonTree`, code (vendored highlighting), `_Graph` / `_FlowGraph` / `_HopMap` laid out with **ELK.js**, pan and
    zoom.
 5. The rest (`_Passage`, `_Answer`, `_Chunks`, `_Pages`, `_Flow`, `_Media`, ...).
 
 Done when: every service has its pages, and `POST /api/run` can drop `html` (the command pages draw blocks too).
+
+**Lambda's function page (decided with the user, November 2026).** Worked out on a design canvas ("aws-analyzer web:
+Lambda function page prototypes": Overview, Errors, Performance, Where the events went), and approved. The page is an
+instrument, not a document: the server sends facts and judgements (findings, verdicts, cause states, fates, advice,
+all from Python, which the agent and the notebook share), and the browser does the looking (filter, group, zoom, link,
+compare) without asking again. What it holds:
+- **The frame:** the name, pills for runtime, memory, timeout, architecture and the version deployed; the verdict in
+  one sentence; five cards with a sparkline each; one time range for the whole page, in the hash; the tabs (Overview,
+  Errors, Logs, Performance, Code, Settings, Cost); details open in a side panel beside the list, ‹ › stepping
+  through them.
+- **Overview:** findings as cards with buttons (open the cause, copy the command); **Wired to** as boxes (what calls
+  it, the function, where results and failures go), the link that breaks in red with why (`connection_limits`), each
+  box a link to its page; calls a day with the deploys marked.
+- **Errors:** one chart of calls and failed calls an hour, a lane per cause with a dot per line logged
+  (`ErrorGroup.times`) and the deploys as rules (published versions, `last_modified`); dragging across it narrows
+  the cause list and its counts in the browser. The causes as a triage list (state pill, count, versions), the one
+  picked in the side panel: what it means and what to do (`cause_advice`), the failing line in its file
+  (`failing_frame` and the source lines around it), the runs that hit it as tabs, each run's lines, and Copy / Open in
+  Logs / ✦ Ask.
+- **Where the failed events went:** each source's failed events as one bar of what happened to them (`event_fates`:
+  done on a retry, lost, at risk in a dead-letter queue, with the caller), what it means and the fix beside it; and
+  **What changed**, causes since a deploy against before (new, more, gone) and the function's own changes between
+  versions.
+- **Performance:** every run as a dot by start and run time under the timeout and the API's limit, coloured by cold
+  start or version, brushable, a histogram and the memory meter beside it; a **memory what-if** slider that works out
+  in the browser, from the runs read and `LAMBDA_PRICES`, the biggest run, the typical run and the cost a month
+  (labelled an estimate), with the `update-function-configuration` command to copy.
+
+The endpoints it reads (`server/lambda_pages.py`, routes in `app.py`; imported on first use, so the server still
+loads no analyzer alone), beside #314's `GET /api/lambda_functions/runs` for the Logs tab and a run's lines:
+`GET /api/lambda_functions/functions/<name>` (`FunctionPage`: settings without `Function.raw` or the package link,
+runtime status, wiring, limits, CloudWatch's numbers, the monthly cost by part, findings worst first, each as
+`_finding_json`'s parts; `?days=`), `.../errors` (`ErrorsPage`: `cause_cases`, pure in `analysis/causes.py` and
+shared with the notebook's cards, each cause with its times, versions, runs, state, advice as parts, frame and log
+search; `chart_columns` with the lanes in the causes' order; the verdict; the newest lines; fates and the findings that
+aren't a cause's own; published versions; `?since=&until=`) and `.../source?file=&line=&around=` (`SourcePage`: lines
+of the package around one, from `code(file=)`, which keeps the package). Each takes `?region=`; 404 for a function or
+file that isn't there (or a secrets file), 400 for what can't be read as asked, 502 for any other AWS refusal, in
+words (`_page_answer`).
+
+#314 built the page's frame (`@function`, report tabs through `useRuns`, Logs with runs and a run panel). #315 drew
+the **Errors tab** from `.../errors` (`ui/ErrorsTab.tsx`, pure side `lib/errors.ts`, reads through `ui/useRead.ts`,
+kept by address for the session): the verdict, `charts/ErrorsChart.tsx` (Recharts: calls and failed calls on their own
+axes, the deploys from `deployMarks` as `ReferenceLine`s, the dragged range as a `ReferenceArea`), a lane per cause
+under it in HTML, the causes as a triage list (counts in the dragged range, `causeRows`), the picked one in a panel
+(advice as `Prose`, the failing line from `.../source`, its runs through the Logs tab's read and `RunsTab`'s
+`RunLines`), the fates and the other findings (`Findings`). The window (`since=`, `ERROR_WINDOWS`) is in the address;
+*See it as a report* links the `errors` command's page. Next, a pull request each: Overview's findings as cards and
+Wired to; Performance and Cost with the what-if (the next Recharts charts); Code (highlighting). Still the user's:
+whether comparing windows and live errors are Lambda's Phase 5 or Phase 7's.
+
+**Charts (decided with the user after a spike, November 2026): Recharts.** Measured lazily loaded, gzipped: Recharts
+123 KB (with the Redux Toolkit, react-redux, immer and d3 pieces it bundles), Vega-Lite with its interpreter 283 KB,
+uPlot 23 KB; the first load grew 4.7 KB with the Errors tab. Recharts evaluates nothing, so the CSP stays as it is
+(Vega compiles expressions with `new Function`). How a chart is built here, from what the spike and the Errors tab
+found:
+- The page is Preact: `vite.config.ts` aliases `react` / `react-dom` / `react/jsx-runtime` to `preact/compat`
+  (`REACT_AS_PREACT`), and `tsconfig.json`'s `paths` do the same for the types. `preact/compat` types React's
+  `ReactNode` as one Preact child, so a chart with several children wraps them in one fragment (Biome calls it useless;
+  it isn't).
+- A chart lives in `web/src/charts/`, imported with `import()` from the tab that draws it (`useChart` in
+  `ErrorsTab.tsx`), never statically, so Recharts stays out of the first load.
+- Colours come from CSS classes on the SVG (`.aa-chart-calls path { fill: var(--line-2) }`), never `fill=` props, so
+  light and dark follow the theme switch; a class goes on the shape (`rect`, `path`) the rule styles.
+- HTML that lines up with a chart's columns (the cause lanes) uses `charts/layout.ts`: the chart's margins and axis
+  widths are fixed, and the HTML pads by `plotInset()` and splits the rest into equal columns, as a category axis does.
+- Recharts keeps the event handlers it was given before a drag began, so a drag's ends live in refs and its state
+  only draws the shaded range (`useDrag` in `ErrorsChart.tsx`).
+- The chart box is `user-select: none`, or a drag selects the axis text.
+- Licences: every package the chart chunk bundles is in `server/static/THIRD_PARTY.md` (list them from a sourcemap
+  build, not just `package.json`'s dependencies).
 
 How the first components are built (the pull request before Lambda's pages):
 - `web/src/blocks/`: `Report.tsx` draws a `ReportBlocks` (a component per kind, `NOTEBOOK_ONLY` left out, everything
@@ -387,7 +459,7 @@ How the first components are built (the pull request before Lambda's pages):
   - **Answers streamed token by token.** LangChain's `astream_events` over a WebSocket. On Bedrock that means
     `ConverseStream`, a generation call like `Converse`, so it carries the `# read-only:` marker for `rules.py`.
   - Each tool step drawn live as it runs, the plan's checklist ticking, citations that scroll to the tool result they
-    cite, and charts as interactive Vega-Lite.
+    cite, and charts drawn from their Vega-Lite specs (as SVG from the sandbox, or in Recharts).
 - **✦ Ask** in every window page: the same drawer, fed the page's `focus`, with buttons that navigate the page.
 - The 🔌 MCP, 🧠 memory, 🗂 chats and ⚙ model panels as pages.
 - `bedrock_chat` as a page: the conversation streaming, the settings form from `request_schema()`, the Test tab's
@@ -435,8 +507,8 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
   (TanStack Table + TanStack Virtual, or a small grid of our own).
 - **SQL in the tab:** DuckDB-WASM over a report's tables and S3 previews ("group the runs by cold start and memory").
   Needs `'wasm-unsafe-eval'`.
-- **Charts:** Vega-Lite for everything declarative, uPlot for high-rate live series (Live tabs, the machine
-  dashboard).
+- **Charts:** Recharts (decided; see Phase 5's "Charts"), uPlot if a high-rate live series (Live tabs, the machine
+  dashboard) ever needs more than SVG can draw.
 - **Graphs:** ELK.js layout for Step Functions, messaging and how-it-works graphs, with pan and zoom (d3-zoom), a
   minimap and animated execution replay.
 - **Code and text:** Shiki highlighting, CodeMirror 6 for the call box and Athena SQL (autocomplete from the catalog
@@ -463,7 +535,7 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
 | Push transport | Server-Sent Events, built in Phase 3 (see its notes); revisit if Phase 0 finds SageMaker's proxy holds them back | Depends on real SageMaker |
 | `invoke()` on the web | Leave it in the notebook | The only write; a deliberate product choice |
 | Bundle budget | 300 KB gzipped first load | Trades start-up speed against features on the first page |
-| Vega-Lite size (~250 KB gz) | Lazy-load it with the first chart | Could pick uPlot everywhere instead and lose declarative specs |
+| Chart library | Decided: Recharts, lazy-loaded (123 KB gz; Vega-Lite measured 283 KB) | Settled with the user after a spike, November 2026 |
 
 ## Progress
 
@@ -478,7 +550,7 @@ not started, needs the user.
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
 | blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
-| 5: resource pages | in progress | #312, #313, #314 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's function page (`@function`: report tabs, Logs with runs and a run panel, calls opening tabs); S3 done, at the user's ask, in one pull request (#313): the browser (`#/s3/browse`, `ui/pages.ts`, `ui/s3/`) with folders a page at a time over `/api/s3/folder`, search, sort, type chips and Lucide icons in the page, a virtualised list; previews drawn in the page from `/api/s3/object` (ranges; CSV, JSON Lines, gzip, Parquet by hyparquet, JSON, text, pictures, video, PDFs), the notebook's report kept as *As in a notebook*; the folder panel (treemap, changes since the last visit in localStorage); picks downloaded, one file or a streamed .zip (`/api/s3/zip`).; next: Lambda's list page (the three-step read), "Wired to" links, components for Lambda's blocks (`_Causes`, `_Fates`, `_Wiring`); then grid, Vega-Lite, ELK.js |
+| 5: resource pages | in progress | #312, #313, #314, #315 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's function page (`@function`: report tabs, Logs with runs and a run panel, calls opening tabs); S3 done, at the user's ask, in one pull request (#313): the browser (`#/s3/browse`, `ui/pages.ts`, `ui/s3/`) with folders a page at a time over `/api/s3/folder`, search, sort, type chips and Lucide icons in the page, a virtualised list; previews drawn in the page from `/api/s3/object` (ranges; CSV, JSON Lines, gzip, Parquet by hyparquet, JSON, text, pictures, video, PDFs), the notebook's report kept as *As in a notebook*; the folder panel (treemap, changes since the last visit in localStorage); picks downloaded, one file or a streamed .zip (`/api/s3/zip`); Lambda's page and errors as data (`lambda_pages.py`) and the Errors tab drawn from them with Recharts (#315); next: Lambda's Overview (findings as cards, "Wired to") and Performance with the what-if in Recharts, Lambda's list page (the three-step read); then grid, ELK.js |
 | 6: agent and chats | in progress | #317 | `bedrock_chat`'s Chat page (`#/bedrock_chat/chat`, `ui/chat/`, `server/kb_chat.py`): pick a knowledge base and model, the answer streamed as `text` events of a job then drawn as a `turn` (its `_Answer` as the server's HTML for now, findings and sources as components), follow-ups on a View of its own per conversation, Search only, Stop, kept across a reload; the Settings panel from `request_schema()` (`/api/bedrock_chat/settings`, checked by `settings_of` before a question starts); next: an `_Answer` component (markdown with offsets as JSON), the Request / Response / Code views, the Test tab's runs as a grid, sweeps as a heatmap; then the agent's chat |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |

@@ -1,0 +1,126 @@
+"""
+A Lambda function's page as data (src/aws_analyzer/server/lambda_pages.py and its routes in app.py): what each
+endpoint answers on moto's etl-nightly (test_lambda_functions' seeded functions), what it leaves out, and how each
+kind of problem comes back.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
+from aws_analyzer.lambda_functions.analysis.causes import NEW, STOPPED, cause_cases
+from aws_analyzer.lambda_functions.models import ErrorGroup, ErrorReport, Function
+from aws_analyzer.server import lambda_pages
+from aws_analyzer.server.app import TOKEN_HEADER, create_app
+from aws_analyzer.server.runner import ReportRunner, Settings
+
+from test_lambda_functions import CODE, REGION, RID, aws, lambda_clients, role, seeded  # noqa: F401
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+TOKEN = "t0ken-for-tests"
+BASE = "/api/lambda_functions/functions"
+
+
+@pytest.fixture
+def core(seeded):  # noqa: F811
+    analyzer = LambdaAnalyzer(region=REGION, clients={"lambda": lambda_clients()})
+    analyzer._download = lambda url, most: CODE
+    return analyzer
+
+
+@pytest.fixture
+def client(core):
+    view = LambdaView(core, mode="html", progress="off")
+    runner = ReportRunner(Settings(region=REGION), views={"lambda_functions": view})
+    return TestClient(create_app(runner, TOKEN, cookie="aws_analyzer_8765"))
+
+
+def _get(client: TestClient, path: str, **params: object):
+    return client.get(f"{BASE}/{path}", params=params, headers={TOKEN_HEADER: TOKEN})
+
+
+def test_cause_cases_put_the_causes_still_failing_first():
+    until = datetime(2026, 11, 28, 12, tzinfo=timezone.utc)
+    since = until.replace(hour=0)
+    old = ErrorGroup("KeyError", "KeyError: 'id'", 9, since, since.replace(hour=1), "KeyError: 'id'")
+    fresh = ErrorGroup("Timeout", "Task timed out", 2, until.replace(hour=11), until, "Task timed out")
+    report = ErrorReport(Function("etl"), "/aws/lambda/etl", since, until, groups=[old, fresh])
+    cases = cause_cases(report)
+    assert [case.group.kind for case in cases] == ["Timeout", "KeyError"]
+    assert [case.state.state for case in cases] == [NEW, STOPPED]
+    assert "Lambda stopped the run" in cases[0].advice.means
+
+
+def test_the_function_page_holds_its_settings_wiring_numbers_cost_and_findings(client):
+    answer = _get(client, "etl-nightly")
+    assert answer.status_code == 200
+    page = answer.json()
+    assert page["function"]["name"] == "etl-nightly" and page["function"]["timeout"] == 900
+    assert "raw" not in page["function"] and "code_location" not in page["function"]
+    assert "hunter2" not in answer.text and page["function"]["env_names"] == ["DB_PASSWORD", "MODE"]
+    assert page["runtime"]["runtime"] == "python3.9" and page["runtime"]["label"].startswith("python3.9")
+    assert {trigger["kind"] for trigger in page["detail"]["triggers"]} == {"S3 bucket", "SQS queue"}
+    assert page["metrics"]["invocations"] == 1000 and page["metrics"]["errors"] == 40
+    assert page["monthly_cost"] and all(isinstance(value, float) for value in page["monthly_cost"].values())
+    levels = [finding["level"] for finding in page["findings"]]
+    assert levels == sorted(levels, key=lambda level: level != "warn") and "warn" in levels
+    finding = page["findings"][0]
+    assert finding["headline"] and all("text" in part or "call" in part or "money" in part
+                                       for part in finding["headline"])
+    assert page["read_at"].endswith("Z") and page["days"] == 30
+
+
+def test_the_errors_page_holds_each_cause_its_lane_and_where_it_fails(client):
+    page = _get(client, "etl-nightly/errors").json()
+    assert page["errors_found"] == 1 and not page["truncated"]
+    cause = page["causes"][0]
+    assert cause["kind"] == "KeyError" and cause["count"] == 1 and len(cause["times"]) == 1
+    assert cause["request_ids"] == [RID] and cause["state"] in (NEW, "still failing")
+    assert cause["frame"] == {"path": "app.py", "line": 2, "function": "handler", "library": False}
+    assert cause["means"] and cause["steps"] and cause["search"]
+    chart = page["chart"]
+    assert len(chart["lanes"]) == len(page["causes"]) and sum(chart["lanes"][0]) == 1
+    assert len(chart["starts"]) == len(chart["lanes"][0]) and chart["period"] > 0
+    assert page["verdict"]["tone"] == "bad" and page["verdict"]["headline"]
+    assert page["newest"][0]["level"] == "error" and page["newest"][0]["request_id"] == RID
+    assert page["metrics"]["errors"] == 40 and page["since"] < page["until"]
+    assert isinstance(page["versions"], list) and isinstance(page["fates"], list)
+
+
+def test_the_source_page_is_the_lines_around_one(client):
+    page = _get(client, "etl-nightly/source", file="app.py", line=2, around=1).json()
+    assert page["file"] == "app.py" and page["handler_file"] == "app.py" and page["total_lines"] == 2
+    assert [line["number"] for line in page["lines"]] == [1, 2] and "customer_id" in page["lines"][1]["text"]
+
+
+def test_problems_come_back_in_words(client):
+    missing = _get(client, "no-such-function")
+    assert missing.status_code == 404 and "no function no-such-function" in missing.json()["message"]
+    secret = _get(client, "etl-nightly/source", file=".env")
+    assert secret.status_code == 404 and "secrets file" in secret.json()["message"]
+    assert "hunter2" not in secret.text
+    wrong_file = _get(client, "etl-nightly/source", file="util.py")
+    assert wrong_file.status_code == 400 and "utils.py" in wrong_file.json()["message"]
+    bad_time = _get(client, "etl-nightly/errors", since="last tuesday")
+    assert bad_time.status_code == 400 and "since=" in bad_time.json()["message"]
+    too_many = _get(client, "etl-nightly/source", file="app.py", around=lambda_pages.MOST_SOURCE_AROUND + 1)
+    assert too_many.status_code == 404 and "around=" in too_many.json()["message"]
+
+
+def test_the_pages_need_the_token(client):
+    assert client.get(f"{BASE}/etl-nightly").status_code == 403
+
+
+def test_the_server_loads_lambda_only_when_a_page_is_asked_for():
+    code = "import sys, aws_analyzer.server.app; print('aws_analyzer.lambda_functions' in sys.modules)"
+    environment = {**os.environ, "PYTHONPATH": str(SRC)}
+    loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env=environment)
+    assert loaded.stdout.strip() == "False"

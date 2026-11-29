@@ -49,6 +49,7 @@ Using it
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
+-   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
@@ -191,9 +192,34 @@ Each Lambda function has a page of its own: its name and what the search knows a
 orders-etl's Logs tab, its failed run open.
 { .muted }
 
-**Overview**, **Errors**, **Performance** and **Code** are the reports `function_info`, `errors`, `performance` and `code` draw, each read the first time its tab opens and kept, so coming back, or opening the same command's page, asks AWS nothing. **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
+**Overview**, **Performance** and **Code** are the reports `function_info`, `performance` and `code` draw, each read the first time its tab opens and kept, so coming back, or opening the same command's page, asks AWS nothing. **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
 
 A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the window and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
+
+### Why it's failing: the Errors tab { #errors }
+
+The Errors tab answers "what's breaking, since when, and where in the code" on one screen, and a drag across its chart narrows it to the hours you care about.
+{ .gist }
+
+![orders-etl's Errors tab in the browser: the window chips last 6h, last 24h (picked), last 3d and last 7d, then the verdict "8 events were lost, 2 causes are still failing and 1 stopped" with 62 of 2,096 calls failing, a chart of calls and failed calls an hour on their own scales with version 1's deploy marked as a dashed line, a lane of dots under it for each cause (KeyError, Timeout, ClientError), and the causes as a list, KeyError: 'customer_id' picked and opened beside it](images/browser-errors-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Errors tab in the browser: the window chips last 6h, last 24h (picked), last 3d and last 7d, then the verdict "8 events were lost, 2 causes are still failing and 1 stopped" with 62 of 2,096 calls failing, a chart of calls and failed calls an hour on their own scales with version 1's deploy marked as a dashed line, a lane of dots under it for each cause (KeyError, Timeout, ClientError), and the causes as a list, KeyError: 'customer_id' picked and opened beside it](images/browser-errors-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's Errors tab, its first cause open.
+{ .muted }
+
+Under the verdict, the chart shows calls and failed calls in each period, each on its own scale, with a dashed line where a version was published or the function changed. Under the chart, each cause has a lane with a dot in every period it logged a line, so you can see when one started, whether it lines up with a deploy, and which have stopped. **Drag across the chart** to pick a range: the causes count only their lines in it. *Show the whole window* puts it back. Nothing is read again.
+
+The causes are listed still failing first, each with how many lines, the versions that logged it and whether it's new, still failing or stopped. Pick one, from the list, its lane or the panel's ‹ ›, and the panel beside it shows:
+
+-   what it means and what to do, with commands to copy;
+-   the line of the function's own code it fails at, with the lines around it (*Open in Code* shows the whole file);
+-   the runs that hit it, each run's lines a click away (*Open this run in Logs* opens it there, and *Find every run it failed in* searches the Logs tab for the cause).
+
+Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The chips pick the window (the last 6 hours to 7 days), which the address keeps. *See it as a report* opens the `errors` report as a notebook draws it.
+
+??? more "What it reads"
+
+    `GET /api/lambda_functions/functions/<name>/errors?since=24h`: the same reads as `errors()` (CloudWatch Logs' error lines, CloudWatch's numbers and what calls the function), plus the function's published versions for the deploys. The failing line comes from `.../source?file=&line=`, which reads the deployment package once, as `code()` does, and a run's lines from the Logs tab's read. The chart is drawn with [Recharts](https://recharts.org), loaded only when the tab opens.
 
 ## Tabs, and light or dark { #tabs }
 

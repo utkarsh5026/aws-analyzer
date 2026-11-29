@@ -15,11 +15,11 @@ from ..._kit.fmt import _count, _fmt_dt, _plural, _share, _tz_label
 
 from ..helpers import human_ms
 from ..models import ErrorGroup
-from ..analysis.causes import STOPPED, CauseState, cause_advice, cause_state, runs_verdict
+from ..analysis.causes import STOPPED, CauseCase, CauseState, cause_advice, cause_state, runs_verdict
 from ..analysis.logs import LogRun
 from ..analysis.performance import percentile, slice_counts, time_slices
 from ..analysis.runs import DEFAULT_COLUMNS, RunGroup, RunTable, failure_groups, format_value, runs_findings
-from .causes import _CaseFacts, _Causes, _cause
+from .causes import _Causes, _cause
 from .run_charts import _RunMark, _RunTimeline
 
 _STATUS_TONES = {"failed": "bad", "timeout": "bad", "logged": "warn"}
@@ -125,7 +125,7 @@ def _runs_timeline(table: RunTable) -> _RunTimeline | None:
                         title=f"Every run, by when it started and how long it took ({_tz_label()})")
 
 
-def _cause_cards(table: RunTable, facts: list[_CaseFacts], run_call: Callable[[str], str]) -> _Causes:
+def _cause_cards(table: RunTable, facts: list[CauseCase], run_call: Callable[[str], str]) -> _Causes:
     """
     A card per cause of the failed runs, still failing first: what it means, where it fails and what to do.
     """
@@ -135,13 +135,13 @@ def _cause_cards(table: RunTable, facts: list[_CaseFacts], run_call: Callable[[s
     return _Causes(causes, "Why runs failed: a card per cause")
 
 
-def _failure_facts(table: RunTable) -> list[_CaseFacts]:
+def _failure_facts(table: RunTable) -> list[CauseCase]:
     """
     The failed runs' causes with their state and advice, the ones still failing first, then by how many runs.
     """
     groups: list[ErrorGroup] = failure_groups(table)
-    facts = [_CaseFacts(group, cause_state(group, since=table.since, until=table.until),
-                        cause_advice(group, table.function)) for group in groups]
+    facts = [CauseCase(group, cause_state(group, since=table.since, until=table.until),
+                       cause_advice(group, table.function)) for group in groups]
     return sorted(facts, key=lambda fact: fact.state.state == STOPPED)
 
 

@@ -1,9 +1,10 @@
 /**
  * A Lambda function's own page (`#/lambda_functions/@function/orders-etl`): its name and what the search already
- * knows about it, then its tabs. Overview, Errors, Performance and Code are its commands' reports (function_info,
- * errors, performance, code), each run once when its tab opens and kept under the command's address, so the
- * command's page shows the same report without asking AWS again; Logs is the page's own (RunsTab). A call in a
- * report about this function opens its tab here, so following a failure from its cause to its run stays on one page.
+ * knows about it, then its tabs. Errors (ErrorsTab: its errors as data, drawn with Recharts) and Logs (RunsTab) are
+ * the page's own; Overview, Performance and Code are its commands' reports (function_info, performance, code), each
+ * run once when its tab opens and kept under the command's address, so the command's page shows the same report
+ * without asking AWS again. A call in a report about this function opens its tab here, so following a failure from
+ * its cause to its run stays on one page.
  */
 
 import { useEffect } from "preact/hooks";
@@ -22,11 +23,13 @@ import {
 import { type Route, routeFor } from "../lib/route";
 import { indexes } from "../state";
 import { ServiceIcon } from "./bits";
+import { ErrorsTab } from "./ErrorsTab";
 import { Result } from "./Result";
 import { RunsTab } from "./RunsTab";
 import { useRuns } from "./useRuns";
 
 const MOST_FACTS = 5;
+const ERRORS_TAB = "errors";
 
 function knownResource(name: string): Resource | undefined {
   return indexes.value.get(LAMBDA)?.resources.find((resource) => resource.name === name);
@@ -89,6 +92,7 @@ function ReportTab({ service, command, name, args }: ReportTabProps) {
 }
 
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: PageTab }) {
+  if (tab.key === ERRORS_TAB) return <ErrorsTab key={route.name} name={route.name} args={route.args} />;
   if (!tab.command)
     return <RunsTab key={`${route.name}|${JSON.stringify(route.args)}`} name={route.name} args={route.args} />;
   const command = service.commands.find((each) => each.name === tab.command);
