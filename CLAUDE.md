@@ -549,7 +549,8 @@ How the View layer works:
   badge and root class, and the whole report's blocks). What a report's blocks share while it's drawn goes on it: a
   table adds the CSS rules its filters and columns need to `report.rules` (written in a `<style>` after the
   stylesheet, so they ship with the table), and S3's PDF pages share one `_Zoom` through `report.shared(...)`. A
-  table cell of a new type registers `"cell"`, `f(cell, text) -> str` (`bedrock_kb`'s `_Link`); text mode shows
+  table cell of a new type registers `"cell"`, `f(cell, text) -> str` (`bedrock_kb`'s `_Link`), and for the web page
+  `"cell-json"`, `f(cell, text) -> dict` (its `{"link": url}`; without one the page gets the cell's HTML); text mode shows
   `str(cell)`. A block that nothing draws shows as a warning note saying so. The shared blocks' drawers are in
   `_kit/render.py`; a window that has the stylesheet already draws blocks with `_blocks_html([...], root=_ROOT)`
   (the chat's Test and Runs tabs). The shared rules use class names a service's own blocks and windows must not
@@ -1562,6 +1563,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `search_file()`, `syncs()` and `kb_info()` calls to their place on the page. `page_parts.py` holds what the pages
   share (`PageFinding`, `page_findings`, `page_json`). Knowledge bases are in the search (`resources.py`'s
   `bedrock_kb_resources`, ListKnowledgeBases without describing each).
+  No Bedrock report sends HTML: every Bedrock block has a JSON drawing (`_Answer` as `_bedrock/markdown.py`'s
+  `_markdown_tree`, a `_MarkdownTree` over the same parser so citations land where the notebook puts them; `_Passage`,
+  `_Chunks` (`_chunk_json`, the overlap split with `_raw_offset`), `_Steps`, `_Link`, `_Json`, `_Code` as
+  `_kit/highlight.py`'s coloured tokens, `_Turn` / `_Results` as one `exchange`; the question's words as
+  `_bedrock/words.py`'s `_highlight_parts`), a link in a table comes through `@_draws(kind, "cell-json")` as
+  `{text, link}`, and `web/src/blocks/Bedrock.tsx` / `Markdown.tsx` draw them (`bedrockTypes.ts`, pure side
+  `bedrockParts.ts`: `safeHref` opens only http(s) and mailto); `tests/test_bedrock_blocks_json.py` fails on any
+  Bedrock report that sends HTML.
 - `jobs.py`: a command as a job (`POST /api/jobs`, from `ReportRunner.start_job` / `start_call_job`): `JobBoard` runs
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a

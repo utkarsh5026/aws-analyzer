@@ -3,7 +3,6 @@ import type { KbFile } from "../api/kb";
 import type { Command } from "../api/types";
 import {
   chipCounts,
-  chunkBars,
   filesShown,
   formTextsOf,
   kbActionRoute,
@@ -13,7 +12,6 @@ import {
   kbTabOf,
   matchesSearch,
   rankWords,
-  splitOverlap,
   stepFile,
 } from "./kbPages";
 import { openRoute } from "./pages";
@@ -158,18 +156,7 @@ describe("the Files tab", () => {
   });
 });
 
-describe("a file's chunks", () => {
-  it("draw as bars against the biggest, a tiny one still showing", () => {
-    expect(chunkBars([300, 150, 1])).toEqual([1, 0.5, 0.04]);
-    expect(chunkBars([])).toEqual([]);
-  });
-
-  it("mark what they repeat from the chunk before", () => {
-    expect(splitOverlap("abcdef", 2)).toEqual(["ab", "cdef"]);
-    expect(splitOverlap("abc", 10)).toEqual(["abc", ""]);
-    expect(splitOverlap("abc", 0)).toEqual(["", "abc"]);
-  });
-
+describe("a question asked of a file", () => {
   it("say where a file ranks", () => {
     expect(rankWords(2, 20)).toBe("#2 of the top 20");
     expect(rankWords(null, 20)).toBe("not in the top 20");

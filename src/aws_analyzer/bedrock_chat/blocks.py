@@ -1,6 +1,6 @@
 """
 bedrock_chat's own render blocks and their drawings: a turn of the conversation, code to copy and a
-test run's results, with the HTML pieces the View and the window share.
+test run's results, with the HTML pieces the View and the window share, and each as JSON for the web page.
 """
 
 from __future__ import annotations
@@ -13,12 +13,13 @@ from typing import Any, Iterable
 
 from .._bedrock.blocks import _Answer, _answer_html, _json_html, _plain_json
 from .._bedrock.helpers import source_name
-from .._bedrock.markdown import _answer_lines, _markdown_html, _with_markers
+from .._bedrock.markdown import _answer_lines, _markdown_html, _markdown_tree, _with_markers
 from .._bedrock.models import Passage
-from .._bedrock.words import _highlight, best_snippet, question_terms
+from .._bedrock.words import _highlight, _highlight_parts, best_snippet, question_terms
 from .._kit.blocks import _Report, _draws
 from .._kit.fmt import _plural
-from .._kit.highlight import _json_source_html, _python_html
+from .._kit.blockjson import _finding_json, _prose_parts
+from .._kit.highlight import _json_source_html, _json_tokens, _python_html, _python_tokens
 from .._kit.render import _MARKS, _SELECT, _TONES, _copyable, _ordered, _prose, _text_lines
 from .._kit.text import _clip, _esc
 from .._kit.window import _HUMAN, _MACHINE
@@ -461,3 +462,105 @@ def _setting_marks(keys: Iterable[str], schema: Schema, retrieve_only: bool = Fa
 
 
 _QUICK = ("n", "search_type", "filter", "reranker", "temperature", "top_p", "max_tokens", "prompt", "query_decomposition")
+
+
+def _shell_tokens(command: str) -> list[tuple[str, str]]:
+    """
+    A shell command as (piece, colour class) pairs: its options 'pa', the JSON it passes in single quotes as JSON's
+    tokens, and '' for the rest.
+    """
+    out: list[tuple[str, str]] = []
+    last = 0
+    for m in _SHELL_RE.finditer(command):
+        out.append((command[last:m.start()], ""))
+        if m.group(1):
+            out.append((m.group(1), "pa"))
+        else:
+            out += [("'", ""), *_json_tokens(m.group(2)), ("'", "")]
+        last = m.end()
+    out.append((command[last:], ""))
+    return [token for token in out if token[0]]
+
+
+_TOKENIZERS = {"python": _python_tokens, "json": _json_tokens, "shell": _shell_tokens}
+
+
+def _code_tokens(text: str, lang: str) -> list[tuple[str, str]]:
+    """
+    Code as coloured tokens by its language, plain for one this doesn't know.
+    """
+    tokenize_code = _TOKENIZERS.get(lang)
+    return tokenize_code(text) if tokenize_code else [(text, "")]
+
+
+@_draws(_Code, "json")
+def _code_block_json(block: _Code, report: _Report) -> dict[str, Any]:
+    return {"kind": "code", "title": block.title, "lang": block.lang, "text": block.text,
+            "tokens": [list(token) for token in _code_tokens(block.text, block.lang)], "label": block.title}
+
+
+def _metadata_json(p: Passage) -> list[dict[str, Any]]:
+    """
+    A passage's metadata as {key, value, bedrock} lines: the file's own first, then Bedrock's.
+    """
+    own = [{"key": key, "value": _meta_value(value), "bedrock": False} for key, value in p.metadata.items()]
+    return own + [{"key": key, "value": _meta_value(value), "bedrock": True} for key, value in _bedrock_keys(p).items()]
+
+
+def _source_json(number: int, p: Passage, terms: list[str], *, top: float | None = None,
+                 cited_as: int | None = None) -> dict[str, Any]:
+    """
+    One passage under an answer or a search: its number, file and page, its score and its share of the best one's,
+    the [n] the answer cites it as, and its text (and a snippet) as parts with the question's words marked.
+    """
+    share = None if p.score is None or not top else max(0.0, min(1.0, p.score / top))
+    return {"number": number, "name": source_name(p.uri) or p.uri or "(unknown source)", "page": p.page,
+            "uri": p.uri, "score": p.score, "score_share": share, "cited_as": cited_as,
+            "parts": _highlight_parts(p.text, terms),
+            "snippet": _highlight_parts(best_snippet(p.text, terms, 220), terms), "metadata": _metadata_json(p),
+            "no_own_metadata": _NO_OWN_METADATA if not p.metadata else ""}
+
+
+def _exchange_json(a: Answer, meta: str, findings: list[tuple[str, str]], ranks: dict[int, int]) -> dict[str, Any]:
+    """
+    A question and what came back, as the page draws it: who answered and the numbers beside it ('meta' split as the
+    notebook splits it), the answer as a markdown tree (None for a search), the findings, the passages (the cited
+    sources, or every passage a search found with the [n] the answer to the same question cites it as), and the
+    request and response.
+    """
+    terms = question_terms(a.question)
+    model, _, numbers = meta.partition(" · ")
+    if a.retrieve_only:
+        top = max((p.score for p in a.sources if p.score is not None and p.score > 0), default=None)
+        sources = [_source_json(p.rank, p, terms, top=top, cited_as=ranks.get(p.rank)) for p in a.sources]
+    else:
+        sources = [_source_json(number, p, terms) for number, p in enumerate(a.sources, 1)]
+    answer = None if a.retrieve_only else _markdown_tree(a.text, a.citations)
+    return {"question": a.question, "retrieve_only": a.retrieve_only, "model": model, "numbers": numbers,
+            "answer": answer, "findings": [_finding_json(level, message) for level, message in _ordered(findings)],
+            "sources": sources, "request": _plain_json(a.request), "response": _plain_json(a.response)}
+
+
+@_draws(_Turn, "json")
+def _turn_block_json(block: _Turn, report: _Report) -> dict[str, Any]:
+    return {"kind": "exchange", **_exchange_json(block.answer, block.meta, block.findings, block.ranks),
+            "label": _clip(block.answer.question, 60)}
+
+
+def _result_json(row: _ResultRow) -> dict[str, Any]:
+    """
+    A test question as the page lists it: its number, question, verdict and tone, its numbers, what changed since
+    the last run, the source it was expected to cite, and its exchange (None when it wasn't answered, with why).
+    """
+    item, a = row.item, row.item.answer
+    unanswered = "" if a is not None else row.error or item.error or "Not asked: the run stopped before this question."
+    exchange = None if a is None else _exchange_json(a, row.meta, row.findings, {})
+    return {"number": row.number, "question": item.question, "verdict": row.verdict,
+            "tone": row.tone if row.tone in _TONES else "", "stats": _row_stats(item), "change": row.change,
+            "better": row.better, "expected": _expected_text(item), "unanswered": _prose_parts(unanswered),
+            "failed": bool(item.error), "exchange": exchange}
+
+
+@_draws(_Results, "json")
+def _results_block_json(block: _Results, report: _Report) -> dict[str, Any]:
+    return {"kind": "results", "rows": [_result_json(row) for row in block.rows], "label": "Questions"}

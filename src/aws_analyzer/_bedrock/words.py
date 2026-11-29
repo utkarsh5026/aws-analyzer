@@ -1,6 +1,6 @@
 """
 The question's words: what counts as one, a snippet of a passage around them, and the passage as HTML
-with them marked.
+with them marked (or as parts, for the web page).
 """
 
 from __future__ import annotations
@@ -84,6 +84,16 @@ def best_snippet(text: str, terms: Iterable[str], width: int = 320) -> str:
     return (
         ("…" if start > 0 else "") + flat[start:end] + ("…" if end < len(flat) else "")
     )
+
+
+def _highlight_parts(text: str, terms: Iterable[str]) -> list[dict[str, object]]:
+    """
+    `text` split on the question's words, as the web page draws it: [{"text": "Refunds", "hit": True}, {"text": " are
+    issued", "hit": False}], the same words _highlight marks. Empty pieces are left out.
+    """
+    regex = _terms_regex(terms)
+    pieces = regex.split(text) if regex is not None else [text]
+    return [{"text": piece, "hit": bool(i % 2)} for i, piece in enumerate(pieces) if piece]
 
 
 def _highlight(text: str, terms: Iterable[str]) -> str:

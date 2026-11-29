@@ -24,6 +24,7 @@ from dataclasses import asdict, fields, is_dataclass
 from typing import Any
 
 from .blocks import (
+    _CELL_JSON,
     _CELLS,
     _JSON,
     _Cards,
@@ -210,11 +211,16 @@ def _next_json(block: _Next, report: _Report) -> dict[str, Any]:
 
 def _cell_json(cell: Any) -> Any:
     """
-    A table cell as JSON: its value as it is (text, a number), a _Tone as {text, tone}, and a cell of a type with its
-    own HTML (bedrock_kb's _Link) as {text, html}.
+    A table cell as JSON: its value as it is (text, a number), a _Tone as {text, tone}, a cell of a type with a JSON
+    drawing (bedrock_kb's _Link) as {text, ...} with what that adds ({"link": url}), and one with only its own HTML
+    (Lambda's _Spark) as {text, html}.
     """
     if isinstance(cell, _Tone):
         return {"text": cell.text, "tone": cell.tone}
+    as_json = _drawer(_CELL_JSON, cell)
+    if as_json is not None:
+        text = str(cell)
+        return {"text": text, **as_json(cell, text)}
     draw = _drawer(_CELLS, cell)
     if draw is not None:
         text = str(cell)

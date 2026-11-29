@@ -112,8 +112,10 @@ def test_an_answer_streams_then_comes_as_a_turn_with_its_citations_and_sources(c
     assert turn["kb"]["name"] == "support-docs" and turn["model"] == "Claude Haiku 4.5"
     assert 0 < turn["grounded"] <= 1 and turn["cited"] == 3
     blocks = turn["report"]["blocks"]
-    assert [block["kind"] for block in blocks] == ["html", "findings", "table"]
-    assert 'class="ans"' in blocks[0]["html"] and "<sup" in blocks[0]["html"]
+    assert [block["kind"] for block in blocks] == ["answer", "findings", "table"]
+    assert "html" not in blocks[0]
+    inline = [node for paragraph in blocks[0]["blocks"] for node in paragraph.get("children", [])]
+    assert any(node["t"] == "mark" for node in inline) and any(node.get("cited") for node in inline)
     assert blocks[2]["title"] == "Sources"
     assert view.answers == []
 
