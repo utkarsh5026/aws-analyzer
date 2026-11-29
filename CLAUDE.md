@@ -1605,9 +1605,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`#/<service>/<command>?<name>=<text>&run=1`, and `#/<service>/@<kind>/<name>?tab=...` for a thing's own page,
   `lib/route.ts`'s `pageRoute` / `isPage`), so back, forward, reload and bookmarks work. A Lambda function's page
   (`ui/FunctionPage.tsx`; `lib/pages.ts`, pure: `FUNCTION_TABS`, `pageForAction` turns a report's call about this
-  function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has the report tabs,
-  each its command run through `useRuns(service, command, target)` under the command's own address, so the command's
-  page shares the report, and Logs (`ui/RunsTab.tsx`, `lib/runs.ts`): `GET /api/lambda_functions/runs`
+  function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has the report tabs
+  (Overview, Performance, Code), each its command run through `useRuns(service, command, target)` under the command's
+  own address, so the command's page shares the report; Errors (`ui/ErrorsTab.tsx`, pure side `lib/errors.ts`, shapes
+  in `api/errors.ts`, reads through `ui/useRead.ts`): `server/lambda_pages.py`'s `.../errors` as a verdict, a Recharts
+  chart (`charts/ErrorsChart.tsx`, imported with `import()` when the tab opens, so the first load carries no
+  Recharts: calls and failed calls on their own axes, deploys marked, a drag across it narrowing the causes' counts,
+  `useDrag` keeping its ends in refs), a lane of dots per cause in HTML lined up by `charts/layout.ts`'s fixed axis
+  widths, the causes as a triage list and the picked one in a panel (advice, the failing line from `.../source`, its
+  runs through the Logs read and `RunsTab`'s `RunLines`), then the fates and findings, the window (`since=`) in the
+  address; Recharts runs on Preact through `vite.config.ts`'s `REACT_AS_PREACT` alias to `preact/compat` (and
+  `tsconfig.json`'s `paths`), a chart's several children wrapped in one fragment for `preact/compat`'s types, its
+  colours from CSS classes so the theme follows, and every package its chunk bundles listed in
+  `server/static/THIRD_PARTY.md`; and Logs (`ui/RunsTab.tsx`, `lib/runs.ts`): `GET /api/lambda_functions/runs`
   (`server/runs.py`: `read_runs` over `LambdaAnalyzer.log_runs`, `run_json`, a request ID searching the last day)
   as a list of runs with chips, the open one's lines in a panel beside it. A report's actions reach the page as
   `Action`s (`ActionsContext.run`), so a page decides where a call goes. Home (`ui/Home.tsx`) is the

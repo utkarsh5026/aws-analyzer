@@ -12,6 +12,14 @@ import { sourceHash } from "./sources.ts";
 const WEB = fileURLToPath(new URL(".", import.meta.url));
 const DIST = fileURLToPath(new URL("../src/aws_analyzer/server/static/dist/", import.meta.url));
 
+/** Recharts is written for React: its imports of react and react-dom go to Preact's compatibility layer. */
+const REACT_AS_PREACT = {
+  "react-dom/test-utils": "preact/test-utils",
+  "react-dom": "preact/compat",
+  "react/jsx-runtime": "preact/jsx-runtime",
+  react: "preact/compat",
+};
+
 function writeSourceHash(): Plugin {
   return {
     name: "aws-analyzer-source-hash",
@@ -26,6 +34,7 @@ export default defineConfig({
   root: WEB,
   publicDir: false,
   oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
+  resolve: { alias: REACT_AS_PREACT },
   build: {
     outDir: DIST,
     emptyOutDir: true,

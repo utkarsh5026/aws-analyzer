@@ -5,16 +5,26 @@
     "src": "node_modules/hyparquet/src/index.js",
     "isDynamicEntry": true
   },
+  "src/charts/ErrorsChart.tsx": {
+    "file": "assets/ErrorsChart-BtYcYpe0.js",
+    "name": "ErrorsChart",
+    "src": "src/charts/ErrorsChart.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx"
+    ]
+  },
   "src/main.tsx": {
-    "file": "assets/main-BuUr7dlk.js",
+    "file": "assets/main-CvLvHtwL.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
     "dynamicImports": [
+      "src/charts/ErrorsChart.tsx",
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-DYuGGJJm.css"
+      "assets/main-Bha9EqvU.css"
     ]
   }
 }

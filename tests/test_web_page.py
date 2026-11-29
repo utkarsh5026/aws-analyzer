@@ -423,20 +423,79 @@ def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     expect(page.locator(".aa-report")).to_contain_text("Function orders-etl")
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl")
     page.locator(".aa-pagetabs a", has_text="Errors").click()
-    _wait_for_report(page)
-    expect(page.locator(".aa-report")).to_contain_text("Errors in orders-etl")
+    expect(page.locator(".aa-err-chart")).to_be_visible()
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl · errors")
 
 
-def test_an_errors_next_step_opens_its_run_in_the_logs_tab(page, served):
-    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=errors")
+def _errors_tab(page: Page, served: str, options: str = "") -> None:
+    _open(page, served, f"#/lambda_functions/@function/orders-etl?tab=errors{options}")
+    expect(page.locator(".aa-chart .recharts-surface")).to_be_visible()
+
+
+def test_the_errors_tab_draws_the_chart_a_lane_per_cause_and_the_cause_picked(page, served):
+    _errors_tab(page, served)
+    expect(page.locator(".aa-b-verdict")).to_contain_text("still failing")
+    expect(page.locator(".aa-chart .aa-chart-failed path").first).to_be_visible()
+    causes = page.locator(".aa-err-cause-message")
+    expect(page.locator(".aa-err-lane")).to_have_count(causes.count())
+    expect(causes.first).to_have_text("KeyError: 'customer_id'")
+    panel = page.locator(".aa-err-panel")
+    expect(panel.locator(".aa-err-panel-title")).to_have_text("KeyError: 'customer_id'")
+    expect(panel.locator(".aa-err-advice")).to_contain_text("didn't have ('customer_id')")
+    expect(panel.locator(".aa-err-code li.aa-on")).to_contain_text('row["customer_id"]')
+    expect(panel.locator(".aa-err-runs .aa-line-error").first).to_contain_text("KeyError")
+    expect(page.locator(".aa-err-fate", has_text="lost")).to_contain_text("acme-uploads")
+
+
+def test_a_cause_is_picked_from_its_line_its_lane_or_the_panels_arrows(page, served):
+    _errors_tab(page, served)
+    panel_title = page.locator(".aa-err-panel-title")
+    page.locator(".aa-err-cause").nth(1).click()
+    expect(panel_title).to_have_text("Task timed out after 60.00 seconds")
+    expect(page.locator(".aa-err-lane.aa-on .aa-err-lane-name")).to_have_text("Timeout")
+    page.get_by_title("Cause above").click()
+    expect(panel_title).to_have_text("KeyError: 'customer_id'")
+    page.locator(".aa-err-lane-name", has_text="ClientError").click()
+    expect(panel_title).to_contain_text("AccessDeniedException")
+
+
+def test_dragging_across_the_chart_counts_the_causes_in_that_range(page, served):
+    _errors_tab(page, served)
+    counts = page.locator(".aa-err-cause-count")
+    whole = [int(text) for text in counts.all_inner_texts()]
+    plot = page.locator(".aa-chart .recharts-wrapper").bounding_box()
+    middle = plot["y"] + plot["height"] / 2
+    page.mouse.move(plot["x"] + plot["width"] * 0.6, middle)
+    page.mouse.down()
+    page.mouse.move(plot["x"] + plot["width"] * 0.8, middle, steps=5)
+    page.mouse.move(plot["x"] + plot["width"] * 0.95, middle, steps=5)
+    page.mouse.up()
+    expect(page.locator(".aa-err-range")).to_contain_text("failed calls")
+    narrowed = [int(text) for text in counts.all_inner_texts()]
+    assert sum(narrowed) < sum(whole) and all(part <= total for part, total in zip(narrowed, whole))
+    page.get_by_role("button", name="Show the whole window").click()
+    expect(page.locator(".aa-err-range")).to_have_count(0)
+    assert [int(text) for text in counts.all_inner_texts()] == whole
+
+
+def test_the_errors_tab_keeps_its_window_in_the_address_and_links_its_report(page, served):
+    _errors_tab(page, served)
+    page.locator(".aa-err-windows a", has_text="last 7d").click()
+    expect(page.locator(".aa-err-windows a.aa-on")).to_have_text("last 7d")
+    assert _hash(page) == "#/lambda_functions/@function/orders-etl?tab=errors&since=7d"
+    page.locator(".aa-err-report").click()
     _wait_for_report(page)
-    page.locator(".aa-b-next li", has_text="request_id").locator(".aa-step-run").click()
+    expect(page.locator(".aa-report")).to_contain_text("Errors in orders-etl")
+
+
+def test_a_causes_run_opens_in_the_logs_tab(page, served):
+    _errors_tab(page, served)
+    page.locator(".aa-err-runs .aa-line").first.wait_for()
+    page.locator(".aa-err-links a", has_text="Open this run in Logs").click()
     panel = page.locator(".aa-run-panel")
     expect(panel).to_contain_text("KeyError: 'customer_id'")
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
     assert _hash(page).startswith("#/lambda_functions/@function/orders-etl?tab=logs&request=")
-    expect(panel.locator(".aa-line-matched").first).to_be_visible()
 
 
 def test_the_logs_tab_keeps_the_failed_runs_and_steps_through_them(page, served):

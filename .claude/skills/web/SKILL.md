@@ -345,8 +345,9 @@ The components, built as the pages need them:
    as cell). Also `_Text`, `_Tabs` and a first `_Table` (sort by `sort_values`, tones, keys, prose cells, "Show all").
 2. `_Table` as a data grid: virtualised rows, sort, filter and group by any column, sticky header, copy as CSV or
    Markdown, a cell that names a resource links to its page.
-3. Charts (`_Bars`, `_Split`, `_Meter`, `_Dots`, `_Treemap`, Lambda's run charts, the error chart) in **Vega-Lite**,
-   the grammar the agent's charts use, lazy-loaded; tooltips, brushing a range, PNG / SVG export.
+3. Charts (`_Bars`, `_Split`, `_Meter`, `_Dots`, `_Treemap`, Lambda's run charts, the error chart) in **Recharts**
+   (the user's decision, November 2026, after a spike; see "Charts" below), lazy-loaded; tooltips, brushing a range,
+   PNG / SVG export. The agent's Vega-Lite charts already arrive as SVG drawn by its sandbox, so the page needs no Vega.
 4. `_JsonTree`, code (vendored highlighting), `_Graph` / `_FlowGraph` / `_HopMap` laid out with **ELK.js**, pan and
    zoom.
 5. The rest (`_Passage`, `_Answer`, `_Chunks`, `_Pages`, `_Flow`, `_Media`, ...).
@@ -392,14 +393,37 @@ of the package around one, from `code(file=)`, which keeps the package). Each ta
 file that isn't there (or a secrets file), 400 for what can't be read as asked, 502 for any other AWS refusal, in
 words (`_page_answer`).
 
-#314 built the page's frame (`@function`, report tabs through `useRuns`, Logs with runs and a run panel). Next, a pull
-request each, moving the tabs from reports to these endpoints and the design above: the Errors tab (the chart in
-whichever library the chart decision picks, the triage list, the side panel with the failing line and the run from
-the Logs read); Overview's findings as cards and Wired to; Performance and Cost with the what-if; Code (highlighting);
-live errors and comparing windows. Two decisions are the user's before the Errors tab: Vega-Lite (declarative,
-brushing built in, about 250 KB, needs its CSP-safe interpreter build since its expressions otherwise compile with
-`new Function`) or uPlot and our own SVG (small, every interaction hand-written); and whether comparing windows and
-live errors are Lambda's Phase 5 or Phase 7's.
+#314 built the page's frame (`@function`, report tabs through `useRuns`, Logs with runs and a run panel). #315 drew
+the **Errors tab** from `.../errors` (`ui/ErrorsTab.tsx`, pure side `lib/errors.ts`, reads through `ui/useRead.ts`,
+kept by address for the session): the verdict, `charts/ErrorsChart.tsx` (Recharts: calls and failed calls on their own
+axes, the deploys from `deployMarks` as `ReferenceLine`s, the dragged range as a `ReferenceArea`), a lane per cause
+under it in HTML, the causes as a triage list (counts in the dragged range, `causeRows`), the picked one in a panel
+(advice as `Prose`, the failing line from `.../source`, its runs through the Logs tab's read and `RunsTab`'s
+`RunLines`), the fates and the other findings (`Findings`). The window (`since=`, `ERROR_WINDOWS`) is in the address;
+*See it as a report* links the `errors` command's page. Next, a pull request each: Overview's findings as cards and
+Wired to; Performance and Cost with the what-if (the next Recharts charts); Code (highlighting). Still the user's:
+whether comparing windows and live errors are Lambda's Phase 5 or Phase 7's.
+
+**Charts (decided with the user after a spike, November 2026): Recharts.** Measured lazily loaded, gzipped: Recharts
+123 KB (with the Redux Toolkit, react-redux, immer and d3 pieces it bundles), Vega-Lite with its interpreter 283 KB,
+uPlot 23 KB; the first load grew 4.7 KB with the Errors tab. Recharts evaluates nothing, so the CSP stays as it is
+(Vega compiles expressions with `new Function`). How a chart is built here, from what the spike and the Errors tab
+found:
+- The page is Preact: `vite.config.ts` aliases `react` / `react-dom` / `react/jsx-runtime` to `preact/compat`
+  (`REACT_AS_PREACT`), and `tsconfig.json`'s `paths` do the same for the types. `preact/compat` types React's
+  `ReactNode` as one Preact child, so a chart with several children wraps them in one fragment (Biome calls it useless;
+  it isn't).
+- A chart lives in `web/src/charts/`, imported with `import()` from the tab that draws it (`useChart` in
+  `ErrorsTab.tsx`), never statically, so Recharts stays out of the first load.
+- Colours come from CSS classes on the SVG (`.aa-chart-calls path { fill: var(--line-2) }`), never `fill=` props, so
+  light and dark follow the theme switch; a class goes on the shape (`rect`, `path`) the rule styles.
+- HTML that lines up with a chart's columns (the cause lanes) uses `charts/layout.ts`: the chart's margins and axis
+  widths are fixed, and the HTML pads by `plotInset()` and splits the rest into equal columns, as a category axis does.
+- Recharts keeps the event handlers it was given before a drag began, so a drag's ends live in refs and its state
+  only draws the shaded range (`useDrag` in `ErrorsChart.tsx`).
+- The chart box is `user-select: none`, or a drag selects the axis text.
+- Licences: every package the chart chunk bundles is in `server/static/THIRD_PARTY.md` (list them from a sourcemap
+  build, not just `package.json`'s dependencies).
 
 How the first components are built (the pull request before Lambda's pages):
 - `web/src/blocks/`: `Report.tsx` draws a `ReportBlocks` (a component per kind, `NOTEBOOK_ONLY` left out, everything
@@ -435,7 +459,7 @@ How the first components are built (the pull request before Lambda's pages):
   - **Answers streamed token by token.** LangChain's `astream_events` over a WebSocket. On Bedrock that means
     `ConverseStream`, a generation call like `Converse`, so it carries the `# read-only:` marker for `rules.py`.
   - Each tool step drawn live as it runs, the plan's checklist ticking, citations that scroll to the tool result they
-    cite, and charts as interactive Vega-Lite.
+    cite, and charts drawn from their Vega-Lite specs (as SVG from the sandbox, or in Recharts).
 - **✦ Ask** in every window page: the same drawer, fed the page's `focus`, with buttons that navigate the page.
 - The 🔌 MCP, 🧠 memory, 🗂 chats and ⚙ model panels as pages.
 - `bedrock_chat` as a page: the conversation streaming, the settings form from `request_schema()`, the Test tab's
@@ -471,8 +495,8 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
   (TanStack Table + TanStack Virtual, or a small grid of our own).
 - **SQL in the tab:** DuckDB-WASM over a report's tables and S3 previews ("group the runs by cold start and memory").
   Needs `'wasm-unsafe-eval'`.
-- **Charts:** Vega-Lite for everything declarative, uPlot for high-rate live series (Live tabs, the machine
-  dashboard).
+- **Charts:** Recharts (decided; see Phase 5's "Charts"), uPlot if a high-rate live series (Live tabs, the machine
+  dashboard) ever needs more than SVG can draw.
 - **Graphs:** ELK.js layout for Step Functions, messaging and how-it-works graphs, with pan and zoom (d3-zoom), a
   minimap and animated execution replay.
 - **Code and text:** Shiki highlighting, CodeMirror 6 for the call box and Athena SQL (autocomplete from the catalog
@@ -499,7 +523,7 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
 | Push transport | Server-Sent Events, built in Phase 3 (see its notes); revisit if Phase 0 finds SageMaker's proxy holds them back | Depends on real SageMaker |
 | `invoke()` on the web | Leave it in the notebook | The only write; a deliberate product choice |
 | Bundle budget | 300 KB gzipped first load | Trades start-up speed against features on the first page |
-| Vega-Lite size (~250 KB gz) | Lazy-load it with the first chart | Could pick uPlot everywhere instead and lose declarative specs |
+| Chart library | Decided: Recharts, lazy-loaded (123 KB gz; Vega-Lite measured 283 KB) | Settled with the user after a spike, November 2026 |
 
 ## Progress
 
@@ -514,7 +538,7 @@ not started, needs the user.
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
 | blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
-| 5: resource pages | in progress | #312, #313, #314, #315 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's function page (`@function`: report tabs, Logs with runs and a run panel, calls opening tabs); S3 done, at the user's ask, in one pull request (#313): the browser (`#/s3/browse`, `ui/pages.ts`, `ui/s3/`) with folders a page at a time over `/api/s3/folder`, search, sort, type chips and Lucide icons in the page, a virtualised list; previews drawn in the page from `/api/s3/object` (ranges; CSV, JSON Lines, gzip, Parquet by hyparquet, JSON, text, pictures, video, PDFs), the notebook's report kept as *As in a notebook*; the folder panel (treemap, changes since the last visit in localStorage); picks downloaded, one file or a streamed .zip (`/api/s3/zip`); Lambda's page and errors as data (`lambda_pages.py`) and the Errors tab drawn from them with Recharts (#315); next: Lambda's list page (the three-step read), "Wired to" links, components for Lambda's blocks (`_Causes`, `_Fates`, `_Wiring`); then grid, Vega-Lite, ELK.js |
+| 5: resource pages | in progress | #312, #313, #314, #315 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's function page (`@function`: report tabs, Logs with runs and a run panel, calls opening tabs); S3 done, at the user's ask, in one pull request (#313): the browser (`#/s3/browse`, `ui/pages.ts`, `ui/s3/`) with folders a page at a time over `/api/s3/folder`, search, sort, type chips and Lucide icons in the page, a virtualised list; previews drawn in the page from `/api/s3/object` (ranges; CSV, JSON Lines, gzip, Parquet by hyparquet, JSON, text, pictures, video, PDFs), the notebook's report kept as *As in a notebook*; the folder panel (treemap, changes since the last visit in localStorage); picks downloaded, one file or a streamed .zip (`/api/s3/zip`); Lambda's page and errors as data (`lambda_pages.py`) and the Errors tab drawn from them with Recharts (#315); next: Lambda's Overview (findings as cards, "Wired to") and Performance with the what-if in Recharts, Lambda's list page (the three-step read); then grid, ELK.js |
 | 6: agent and chats | not started | | token streaming, live tool steps, ✦ Ask everywhere |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |
