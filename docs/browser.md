@@ -61,6 +61,8 @@ Using it
 -   [Can I look inside a file?](#s3-preview) <span class="how">pick it</span>
 -   [What takes the space in a folder?](#s3-folder) <span class="how">the folder's panel</span>
 -   [How do I download files?](#s3-download) <span class="how">tick them</span>
+-   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
+-   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
 -   [Is there a dark mode?](#tabs) <span class="how">Light, Dark or Auto</span>
 
 </div>
@@ -368,6 +370,28 @@ Tick the lines to download (the box at the top picks every line shown). The bar 
     A script can ask the same, with the page's token in the `X-AWS-Analyzer-Token` header: `GET /api/s3/folder?uri=s3://bucket/prefix/` (one page; `token=` the next, `deep=true` everything below), `GET /api/s3/open?path=...`, `GET /api/s3/lookup?uri=...&text=...`, `GET /api/s3/object?uri=...` (a `Range` header for part of it, `download=1` to save it), `POST /api/s3/zip-plan` (`{"uris": [...]}`) and `POST /api/s3/zip` (a form: `token`, `uri` once per pick, `name`).
 
 <p class="part">Reference</p>
+
+## Chat with a knowledge base { #chat }
+
+Bedrock chat's **Chat** page asks a knowledge base questions and writes each answer in as Bedrock streams it, then shows which passages it cites.
+{ .gist }
+
+![Bedrock chat's page: Knowledge base support-docs and Model Claude Haiku 4.5 at the top; the question How do refunds work? on the right, and its answer on the left with three cited spans marked [1] to [3], the note Nothing to look at: the answer is grounded in what its sources say, and a Sources table of refund-policy.pdf, warranty.pdf and digital-goods.pdf with each passage; the question box below holds the next question; beside it the Settings panel with Passages 5, Temperature 0.2 and Max answer tokens 2048, each with its help, and buttons to add Search type, Metadata filter, Reranker, Top P and Prompt template](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: Knowledge base support-docs and Model Claude Haiku 4.5 at the top; the question How do refunds work? on the right, and its answer on the left with three cited spans marked [1] to [3], the note Nothing to look at: the answer is grounded in what its sources say, and a Sources table of refund-policy.pdf, warranty.pdf and digital-goods.pdf with each passage; the question box below holds the next question; beside it the Settings panel with Passages 5, Temperature 0.2 and Max answer tokens 2048, each with its help, and buttons to add Search type, Metadata filter, Reranker, Top P and Prompt template](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+An answer with its citations and sources, and the settings it was sent with.
+{ .muted }
+
+Pick the knowledge base and the model at the top, type a question and press Enter. Once it's written, the answer shows its cited spans with `[1]` `[2]` after each, anything worth checking (an answer that isn't grounded, Bedrock's "unable to assist" reply) with what to try, and the passages it cites. Under it: the model, how much of it is grounded in its sources, the estimated cost and the time.
+
+A question follows up on the ones before it, in one Bedrock session, as `ask()` does in a notebook. **✚ New chat** starts over, and so does picking another knowledge base. **Search only** asks Retrieve instead: every passage the question finds, with no answer. **■ Stop** ends an answer while it's being written. The conversation comes back after a reload.
+
+### Settings { #chat-settings }
+
+The Settings beside the conversation are what every question is sent with. The common ones (passages, search type, metadata filter, reranker, temperature, top P, max answer tokens, prompt template) are a click away. The search box finds any of the others that this boto3 can send with RetrieveAndGenerate. Each setting says what it does and what it takes. A value that can't be sent is reported before anything is asked. Settings are kept in your browser, and **Reset** goes back to the ones a new chat starts with.
+
+!!! tip "Worth knowing"
+    Every question is a RetrieveAndGenerate call: the model's tokens are billed as for any Bedrock call. The cost under each answer is an estimate from its length, since Bedrock doesn't report tokens for it.
 
 ## A report's data, as JSON { #data }
 

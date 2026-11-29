@@ -100,7 +100,7 @@ notebook shape. Fix them in the shared code, keeping the notebook working until 
 | 4 | **The explorers' reads are private.** What makes a window fast (Lambda's list in three steps, `_log_runs`, `_run_around`, `overview_numbers`, Live's `activity()` per function; each explorer's `focus`) lives in analyzer methods with a leading underscore or in ipywidgets mixins. The server can only run public View commands. | Started with Lambda: the Logs tab reads `GET /api/lambda_functions/runs` (`server/runs.py`) over the public `log_runs()`, and a function's page, its errors and source lines are served as data (`server/lambda_pages.py`) from `describe()`, `errors()` and `code(file=)` with pure analysis (`cause_cases`, `chart_columns`, ...), dataclasses as JSON. Still open: the three-step function list and Live's `activity()` per function, for Lambda's list page and later services. Done for S3's browser too: `S3Navigator.page()` / `starting_with()` / `resolve()`, served by `server/s3_browse.py`. |
 | 5 | **The server runs Views, not the core.** `ReportRunner` swaps a View's `_show` to catch reports; a resource page wants the analyzer's data. | Started: `server/runs.py` and `server/lambda_pages.py` call the analyzer directly (`ReportRunner.core`). The report tabs of a thing's page still run View commands, which is fine while their reports are blocks; Lambda's tabs move to the page endpoints as their components come. S3's browser does too: `S3Browser` and `S3Files` on `ReportRunner.core('s3')`. |
 | 6 | **Notebook words in reports.** `next(1)`, `ui.data()`, `help()`, the "🐼 As data" fold, "⚙ Ran with", `_window_text`'s rewrites. | Mostly fixed: the page draws reports from blocks, its calls as actions (a click runs or copies), and leaves out `NOTEBOOK_ONLY` (the data fold, Ran with) and `_Next`'s hint. Still open: `help()` and `ui.` in a few services' own HTML blocks, which go as those blocks get components. |
-| 7 | **The chats are ipywidgets.** The agent's and `bedrock_chat`'s windows, with no token streaming. | Open: Phase 6. |
+| 7 | **The chats are ipywidgets.** The agent's and `bedrock_chat`'s windows, with no token streaming. | Started: `bedrock_chat`'s conversation and settings are a page, its answers streamed (`server/kb_chat.py`). Open: its Test and Runs tabs, and the agent's chat. |
 | 8 | **CSS-only interactivity** (`report.rules`, `--a<j>` sort variables, `:has()` filters, radio-button zoom). | Goes away by itself as components replace HTML blocks; nothing new may rely on it. |
 
 When the web app covers a service (its resource pages and what its explorer window does), its explorer window, the
@@ -467,6 +467,18 @@ How the first components are built (the pull request before Lambda's pages):
 
 Done when: everything `AgentView().chat()` and `chat()` do works in the tab, with streaming.
 
+How `bedrock_chat`'s conversation is built (the first pull request, #317):
+- `server/kb_chat.py`'s `KbChats` keeps each conversation (`Conversation`) on a BedrockChatView of its own beside the
+  main one (`ReportRunner.view_beside`: the same analyzer, so its caches are shared), its answers and Bedrock session on
+  that View as in a notebook; one question at a time per conversation (409 otherwise), forgotten after `CHAT_HOURS`.
+- A question is a job on the runner's board, so the page follows it with the jobs' stream and stops it with their
+  DELETE: `_TextSender` is the analyzer's `on_text` (RetrieveAndGenerateStream), sending the answer so far as `text`
+  events at most every `TEXT_EVERY` and raising `JobStopped` once Stop was pressed; then `turn` (`turn_json`: the
+  numbers under the answer and `turn_blocks` as a report).
+- Settings are `{key: text}` from the page, converted and checked by `normalize_settings` (`settings_of`) before the
+  job starts, so a bad one is a 400 that says every problem at once; the page keeps them in localStorage
+  (`aa-kb-chat-settings`), the conversation's ID, knowledge base and model as `aa-kb-chat`.
+
 ### Phase 7: a workspace, not just pages
 
 Tabs come in Phase 4; this phase adds the rest:
@@ -539,7 +551,7 @@ not started, needs the user.
 | 4: the frame and search | done | #307, #309 | tabs, theme, search one service at a time (`/api/resources`), the quick look (`facts`), per-service attention (`/api/attention`) and Home's "Checked so far" |
 | blockers 1-3 | done | | every block's fields as `data`, calls as `actions`, tables' `sort_values` / `sort_kinds` (see "What blocks a JavaScript-first page") |
 | 5: resource pages | in progress | #312, #313, #314, #315 | the command pages draw reports from blocks (shared blocks, tables, tabs; calls run or copy), long ones in parts beside a list; Lambda's function page (`@function`: report tabs, Logs with runs and a run panel, calls opening tabs); S3 done, at the user's ask, in one pull request (#313): the browser (`#/s3/browse`, `ui/pages.ts`, `ui/s3/`) with folders a page at a time over `/api/s3/folder`, search, sort, type chips and Lucide icons in the page, a virtualised list; previews drawn in the page from `/api/s3/object` (ranges; CSV, JSON Lines, gzip, Parquet by hyparquet, JSON, text, pictures, video, PDFs), the notebook's report kept as *As in a notebook*; the folder panel (treemap, changes since the last visit in localStorage); picks downloaded, one file or a streamed .zip (`/api/s3/zip`); Lambda's page and errors as data (`lambda_pages.py`) and the Errors tab drawn from them with Recharts (#315); next: Lambda's Overview (findings as cards, "Wired to") and Performance with the what-if in Recharts, Lambda's list page (the three-step read); then grid, ELK.js |
-| 6: agent and chats | not started | | token streaming, live tool steps, ✦ Ask everywhere |
+| 6: agent and chats | in progress | #317 | `bedrock_chat`'s Chat page (`#/bedrock_chat/chat`, `ui/chat/`, `server/kb_chat.py`): pick a knowledge base and model, the answer streamed as `text` events of a job then drawn as a `turn` (its `_Answer` as the server's HTML for now, findings and sources as components), follow-ups on a View of its own per conversation, Search only, Stop, kept across a reload; the Settings panel from `request_schema()` (`/api/bedrock_chat/settings`, checked by `settings_of` before a question starts); next: an `_Answer` component (markdown with offsets as JSON), the Request / Response / Code views, the Test tab's runs as a grid, sweeps as a heatmap; then the agent's chat |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |
 

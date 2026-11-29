@@ -297,6 +297,14 @@ class ReportRunner:
         held = self._service(key)
         return self._lane_view(key, held, held.lanes[0]).core
 
+    def view_beside(self, key: str) -> Any:
+        """
+        A View of the service's own, beside its main one on the same analyzer (whose caches it shares), for what keeps
+        state of its own across requests: a chat's conversation.
+        """
+        held = self._service(key)
+        return self._view_beside(self._lane_view(key, held, held.lanes[0]))
+
     def commands(self, key: str) -> list:
         """
         The commands the page offers for a service, from its View class (no View is made, nothing is read).
