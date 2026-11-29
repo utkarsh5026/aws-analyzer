@@ -7,6 +7,7 @@
 
 import { useState } from "preact/hooks";
 import { Prose } from "./actions";
+import { safeHref } from "./bedrockParts";
 import { HtmlCell } from "./Html";
 import { cellText, nextSort, type SortState, sortedRows, splitPath } from "./table";
 import type { Cell, TableBlock } from "./types";
@@ -62,6 +63,16 @@ function Head({ table, sort, onSort }: HeadProps) {
   );
 }
 
+function LinkCell({ text, url }: { text: string; url: string }) {
+  const href = safeHref(url);
+  if (!href) return <>{text}</>;
+  return (
+    <a class="aa-b-link" href={href} target="_blank" rel="noopener noreferrer" title="Open in a new tab">
+      {text}
+    </a>
+  );
+}
+
 function PathCell({ text }: { text: string }) {
   const { folder, name } = splitPath(text);
   return (
@@ -85,6 +96,7 @@ function CellContent({ table, cell, row, column }: CellProps) {
   if (cell !== null && typeof cell === "object" && "tone" in cell) {
     return <span class={`aa-pill aa-tone-${cell.tone}`}>{cell.text}</span>;
   }
+  if (cell !== null && typeof cell === "object" && "link" in cell) return <LinkCell text={cell.text} url={cell.link} />;
   if (cell !== null && typeof cell === "object" && "html" in cell) return <HtmlCell html={cell.html} />;
   const text = cellText(cell);
   if (table.path_cols.includes(column)) return <PathCell text={text} />;

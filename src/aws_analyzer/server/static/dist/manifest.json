@@ -1,6 +1,6 @@
 {
-  "_CartesianChart-sWbISNO2.js": {
-    "file": "assets/CartesianChart-sWbISNO2.js",
+  "_CartesianChart-N4-7ai6z.js": {
+    "file": "assets/CartesianChart-N4-7ai6z.js",
     "name": "CartesianChart",
     "imports": [
       "src/main.tsx"
@@ -13,27 +13,27 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-Ds08Jkz2.js",
+    "file": "assets/ErrorsChart-LPcCpmVD.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_CartesianChart-sWbISNO2.js"
+      "_CartesianChart-N4-7ai6z.js"
     ]
   },
   "src/charts/RunsChart.tsx": {
-    "file": "assets/RunsChart-BUs7m7Xm.js",
+    "file": "assets/RunsChart-DrdjoMu_.js",
     "name": "RunsChart",
     "src": "src/charts/RunsChart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_CartesianChart-sWbISNO2.js"
+      "_CartesianChart-N4-7ai6z.js"
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-B1sMCDOA.js",
+    "file": "assets/main-DFg_NZCD.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -43,7 +43,7 @@
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-MjcZMHv4.css"
+      "assets/main-DFWfUNRS.css"
     ]
   }
 }

@@ -17,7 +17,7 @@ from .._kit.text import _esc
 
 from .models import Citation
 from .files import FILE_LIST_LINKS, SavedFileList, _link_life
-from .markdown import _answer_lines, _markdown_html, _with_markers
+from .markdown import _answer_lines, _markdown_html, _markdown_tree, _with_markers
 
 
 @dataclass
@@ -111,6 +111,19 @@ def _json_block_html(block: _Json, report: _Report) -> str:
     return (f"<h4>{_prose(block.title)}</h4>" if block.title else "") + tree
 
 
+@_draws(_Json, "json")
+def _json_block_json(block: _Json, report: _Report) -> dict[str, Any]:
+    """
+    JSON for the web page to draw as a tree: the value (JSON types only), how many levels start open, and the paths
+    marked (with why: your settings) and noted, each path a list of keys and indexes.
+    """
+    marks = [{"path": list(path), "why": why} for path, why in block.marks.items()]
+    notes = [{"path": list(path), "note": note} for path, note in block.notes.items()]
+    return {"kind": "json", "title": block.title, "value": _plain_json(block.value), "open_depth": block.open_depth,
+            "collapsed": block.collapsed, "marks": _plain_json(marks), "notes": _plain_json(notes),
+            "label": block.title}
+
+
 @_draws(_Json, "text")
 def _json_block_lines(block: _Json, report: _Report) -> list[str]:
     head = ["", f"-- {block.title} --"] if block.title else []
@@ -128,6 +141,16 @@ def _answer_html(block: _Answer) -> str:
 @_draws(_Answer, "html")
 def _answer_block_html(block: _Answer, report: _Report) -> str:
     return f'<div class="ans">{_answer_html(block)}</div>'
+
+
+@_draws(_Answer, "json")
+def _answer_block_json(block: _Answer, report: _Report) -> dict[str, Any]:
+    """
+    The answer for the web page: its markdown as a tree of nodes (_markdown_tree), cited runs marked and each [n]
+    after its span, and the text as written, to copy.
+    """
+    return {"kind": "answer", "text": block.text, "blocks": _markdown_tree(block.text, block.citations, block.inline),
+            "label": "Answer"}
 
 
 @_draws(_Answer, "text")

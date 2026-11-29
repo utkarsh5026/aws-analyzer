@@ -11,8 +11,7 @@ import {
   type ChunkSummary,
   type FilePage,
   fileAddress,
-  type IndexStep,
-  type KbChunk,
+  type KbChunks,
   type KbFile,
   type KbMetadata,
   type KbPassage,
@@ -20,15 +19,15 @@ import {
   probeAddress,
 } from "../../api/kb";
 import { CopyButton } from "../../blocks/actions";
+import { ChunksView, StepsView } from "../../blocks/Bedrock";
 import { Findings } from "../../blocks/Shared";
 import { changedAgo } from "../../lib/ago";
-import { chunkBars, rankWords, splitOverlap } from "../../lib/kbPages";
+import { rankWords } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 
 const PERCENT = 100;
-const BAR_PIXELS = 40;
 
 interface PanelProps {
   kb: string;
@@ -91,56 +90,6 @@ function Facts({ file }: { file: KbFile }) {
   );
 }
 
-function Steps({ steps }: { steps: IndexStep[] }) {
-  return (
-    <section>
-      <h3>How it was indexed</h3>
-      <ol class="aa-kb-steps">
-        {steps.map((step) => (
-          <li key={step.step} class={`aa-kb-step aa-tone-${step.tone || "plain"}`}>
-            <span class="aa-kb-step-name">{step.step}</span>
-            <span class="aa-kb-step-says">{step.says}</span>
-            {step.detail ? <span class="aa-kb-step-detail">{step.detail}</span> : null}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function chunkTitle(chunk: KbChunk): string {
-  const parts = [`#${chunk.number}`];
-  if (chunk.page !== null) parts.push(`p.${chunk.page}`);
-  parts.push(`about ${chunk.tokens.toLocaleString()} tokens`);
-  if (chunk.overlap) parts.push(`repeats ${chunk.overlap.toLocaleString()} characters`);
-  return parts.join(" · ");
-}
-
-function openChunk(number: number): void {
-  const chunk = document.getElementById(`aa-kb-chunk-${number}`);
-  chunk?.setAttribute("open", "");
-  chunk?.scrollIntoView({ block: "nearest" });
-}
-
-function ChunkBars({ chunks }: { chunks: KbChunk[] }) {
-  const bars = chunkBars(chunks.map((chunk) => chunk.tokens));
-  return (
-    <fieldset class="aa-kb-bars" aria-label="Each chunk's size, in document order: click one to read it">
-      {chunks.map((chunk, index) => (
-        <button
-          key={chunk.number}
-          type="button"
-          class="aa-kb-bar"
-          style={{ height: `${Math.round((bars[index] ?? 0) * BAR_PIXELS)}px` }}
-          title={chunkTitle(chunk)}
-          aria-label={chunkTitle(chunk)}
-          onClick={() => openChunk(chunk.number)}
-        />
-      ))}
-    </fieldset>
-  );
-}
-
 function summaryLine(summary: ChunkSummary): string {
   const count = `${summary.count}${summary.truncated ? "+" : ""} ${summary.count === 1 ? "chunk" : "chunks"}`;
   const parts = [count, `about ${summary.median_tokens.toLocaleString()} tokens each`];
@@ -151,46 +100,19 @@ function summaryLine(summary: ChunkSummary): string {
   return parts.join(" · ");
 }
 
-function Chunks({ chunks, summary }: { chunks: KbChunk[]; summary: ChunkSummary }) {
-  if (!chunks.length) {
-    return (
-      <section>
-        <h3>Its chunks</h3>
-        <p class="aa-quiet">No chunks came back for it: nothing of it may be in the vector store.</p>
-      </section>
-    );
-  }
+function Chunks({ chunks, summary }: { chunks: KbChunks; summary: ChunkSummary }) {
+  const title = `Its chunks, in document order${summary.truncated ? ` (the first ${summary.asked})` : ""}`;
   return (
     <section>
-      <h3>{`Its chunks, in document order${summary.truncated ? ` (the first ${summary.asked})` : ""}`}</h3>
-      <p class="aa-quiet aa-kb-chunk-summary">{summaryLine(summary)}</p>
-      <ChunkBars chunks={chunks} />
+      <h3>{chunks.chunks.length ? title : "Its chunks"}</h3>
+      {chunks.chunks.length ? <p class="aa-quiet aa-kb-chunk-summary">{summaryLine(summary)}</p> : null}
       {summary.text_note ? <p class="aa-quiet">{`Ordered by page and overlap: ${summary.text_note}.`}</p> : null}
       {summary.outside ? (
         <p class="aa-status aa-bad">
           {`${summary.outside} passages of other files came back too: the vector store ignored the filter.`}
         </p>
       ) : null}
-      <ol class="aa-kb-chunks">
-        {chunks.map((chunk) => {
-          const [repeated, rest] = splitOverlap(chunk.text, chunk.overlap);
-          return (
-            <li key={chunk.number}>
-              <details id={`aa-kb-chunk-${chunk.number}`}>
-                <summary>{chunkTitle(chunk)}</summary>
-                <p class="aa-kb-chunk-text">
-                  {repeated ? (
-                    <mark class="aa-kb-repeat" title="What it repeats from the chunk before">
-                      {repeated}
-                    </mark>
-                  ) : null}
-                  {rest}
-                </p>
-              </details>
-            </li>
-          );
-        })}
-      </ol>
+      <ChunksView block={{ ...chunks, kind: "chunks", title: "" }} />
     </section>
   );
 }
@@ -347,7 +269,7 @@ function Body({
           <Probe kb={kb} uri={page.file.uri} question={question} />
         </>
       ) : null}
-      <Steps steps={page.steps} />
+      <StepsView block={{ title: "How it was indexed", items: page.steps }} />
       {page.chunks && page.chunk_summary ? <Chunks chunks={page.chunks} summary={page.chunk_summary} /> : null}
       {page.metadata ? <Metadata metadata={page.metadata} /> : null}
     </>

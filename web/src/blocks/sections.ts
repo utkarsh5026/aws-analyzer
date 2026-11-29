@@ -72,8 +72,12 @@ export function blockName(block: Block): string {
   return "";
 }
 
+/** Blocks that come in runs and read as one part: a search's passages, a transcript's exchanges. */
+const RUN_KINDS = new Set(["passage", "exchange"]);
+
 function sameKind(block: Block, section: Section): boolean {
   const first = section.blocks[0];
+  if (RUN_KINDS.has(block.kind)) return first?.kind === block.kind;
   return block.kind === "html" && first?.kind === "html" && first.block === block.block;
 }
 
