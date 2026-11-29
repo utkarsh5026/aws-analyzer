@@ -1555,6 +1555,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `_page_answer` says each problem in words: `PageProblem` (a file with no text, a secrets file) 404, a
   function that isn't there 404, `ValueError` 400, another AWS refusal 502. `tests/test_server_lambda_pages.py` runs
   them on `test_lambda_functions`' seeded moto functions.
+- `lambda_performance.py`: a function's runs as data for its Performance and Cost tabs (`GET
+  /api/lambda_functions/functions/<name>/performance?since=24h`, route in `app.py`, imported on first use):
+  `PerformancePage` from `performance(compare=True)` and the pure analysis its report draws (`run_stats`,
+  `performance_verdict`, `run_time_bins`, `cold_vs_warm`, `memory_by_container`, `memory_to_try`,
+  `performance_findings`), each run a `PageRun`, and `CostBasis` (the GB-second and request prices for its
+  architecture, how the window scales to a month, Lambda's memory sizes, `MEMORY_PER_VCPU`, the CLI options, whose
+  prices), from which the page works the what-if out itself. The function page also sends `cost_workings` and
+  `prices`.
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,
@@ -1628,8 +1636,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has Overview
   (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
   with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
-  (`wireTarget`), calls a day with deploys marked and the cost by part, all HTML, no chart library), the report tabs
-  (Performance, Code), each its command run through `useRuns(service, command, target)` under the command's
+  (`wireTarget`), calls a day with deploys marked and the cost by part, all HTML, no chart library), Performance
+  (`ui/lambda/PerformanceTab.tsx` on `server/lambda_performance.py`'s `.../performance?since=`: the verdict, cards,
+  every run as a dot in `charts/RunsChart.tsx` (Recharts, lazy-loaded; a drag read from the pointer over the chart's
+  box through `plotInset`, since a scatter reports no x, narrows `lib/performance.ts`'s `stretchStats`; a dot opens
+  its run in Logs), run-time bins, the memory meter, cold vs warm, containers, findings), Cost
+  (`ui/lambda/CostTab.tsx`: the function page's `cost_workings` as a table, then the memory what-if, `memoryWhatIf`,
+  pure, anchored on CloudWatch's Compute line and scaled by memory, and by `cpuSlowdown` for code that computes, from
+  the `CostBasis` the performance page sends; the size in the address, `memory=`), the report tab
+  (Code), its command run through `useRuns(service, command, target)` under the command's
   own address, so the command's page shares the report; Errors (`ui/ErrorsTab.tsx`, pure side `lib/errors.ts`, shapes
   in `api/errors.ts`, reads through `ui/useRead.ts`): `server/lambda_pages.py`'s `.../errors` as a verdict, a Recharts
   chart (`charts/ErrorsChart.tsx`, imported with `import()` when the tab opens, so the first load carries no

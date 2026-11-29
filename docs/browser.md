@@ -50,6 +50,8 @@ Using it
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">Lambda › Functions</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
+-   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
+-   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
 -   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
 -   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
@@ -216,7 +218,7 @@ Each Lambda function has a page of its own: its name and what the search knows a
 orders-etl's Logs tab, its failed run open.
 { .muted }
 
-**Performance** and **Code** are the reports `performance` and `code` draw, each read the first time its tab opens and kept, so coming back, or opening the same command's page, asks AWS nothing. **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
+**Code** is the report `code` draws, read the first time its tab opens and kept, so coming back, or opening the same command's page, asks AWS nothing. **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
 
 A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the window and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
 
@@ -237,6 +239,39 @@ orders-etl's Overview: a queue that clashes with its timeout is the red box.
 - **Calls a day** marks the failed part in red and each deploy with a dashed line; **Where its cost goes** splits the monthly estimate by part.
 
 *See it as a report* shows `function_info`, the same report a notebook cell draws.
+
+### How fast it runs: the Performance tab { #performance }
+
+The Performance tab shows every run of the last 24 hours, how long it took against the timeout, and what the memory says.
+{ .gist }
+
+![orders-etl's Performance tab: the verdict, typical run 4.81 s, 3 runs hung until the 60 s timeout, slower than the 24 hours before (median 3.76 s to 4.81 s); cards for 70 runs, 4.81 s typical, 8.02 s for 1 in 10, 8.66 s slowest, 3 timed out in red, 8 cold starts in amber; then every run as a dot by time and run time under the 60 s timeout line, the three timeouts in red on it, cold starts in orange, and under the chart the whole 24 hours' numbers, which a drag across the chart narrows](images/browser-performance-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Performance tab: the verdict, typical run 4.81 s, 3 runs hung until the 60 s timeout, slower than the 24 hours before (median 3.76 s to 4.81 s); cards for 70 runs, 4.81 s typical, 8.02 s for 1 in 10, 8.66 s slowest, 3 timed out in red, 8 cold starts in amber; then every run as a dot by time and run time under the 60 s timeout line, the three timeouts in red on it, cold starts in orange, and under the chart the whole 24 hours' numbers, which a drag across the chart narrows](images/browser-performance-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's runs: three hung until the timeout, in red on the dashed line.
+{ .muted }
+
+- **The verdict and cards** say how long a typical run takes, how close the slow ones come to the timeout, and how that compares with the same length of time before.
+- **Every run** is a dot by when it started and how long it took: grey warm, orange cold starts, red failed or timed out. **Drag across the chart** and the numbers under it cover only that stretch; **click a dot** to open that run's lines in Logs.
+- **How long runs take**, cold starts against warm runs, the memory used against what it has, and a container whose memory climbs run after run (a leak), then the findings.
+
+The window (6h, 24h, 3d, 7d) is in the address. It reads each run's REPORT line from CloudWatch Logs, and the same length of time before, to compare.
+
+### What it costs, and with other memory: the Cost tab { #cost }
+
+The Cost tab shows what the function costs a month, each part's sum written out, and what another memory size would mean.
+{ .gist }
+
+![orders-etl's Cost tab in the dark theme: compute $2.39, logs $15.43 and log storage $0.74 a month, each with what was measured, the price and the sum; then With more or less memory, its runs using at most 182 of 1,024 MB, the slider at 256 MB: compute $0.60 to $2.39 a month, a typical run 4.81 s to 19.22 s, 1 in 100 up to 34.64 s, memory fits, and the aws lambda update-function-configuration command that sets 256 MB](images/browser-cost-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Cost tab in the dark theme: compute $2.39, logs $15.43 and log storage $0.74 a month, each with what was measured, the price and the sum; then With more or less memory, its runs using at most 182 of 1,024 MB, the slider at 256 MB: compute $0.60 to $2.39 a month, a typical run 4.81 s to 19.22 s, 1 in 100 up to 34.64 s, memory fits, and the aws lambda update-function-configuration command that sets 256 MB](images/browser-cost-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl at 256 MB instead of 1,024: up to 75% less compute, if its runs don't slow down.
+{ .muted }
+
+Each part of the monthly estimate (requests, compute, logs, log storage) shows what CloudWatch measured, the price and the sum, so you can check it. The **memory slider** works out, in the page, what another size would cost a month and how long runs might take, and says whether the runs fit in it (red when a run used more). The command that sets it is ready to copy.
+
+!!! tip "Worth knowing"
+    Memory also sets the CPU: a full vCPU at 1,769 MB, in proportion below it. Code that waits on the network stays about as fast with less memory, and code that computes slows in proportion, so the cost and run times are a range between the two. Try a size, then check the Performance tab a day later.
 
 ### Why it's failing: the Errors tab { #errors }
 

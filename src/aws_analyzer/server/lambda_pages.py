@@ -31,11 +31,12 @@ from .._kit.blockjson import _prose_parts
 from .._kit.errors import _error_code
 from .._kit.fmt import _utcnow
 from .._kit.text import _clip
+from .._kit.view import _which_prices
 
 from ..lambda_functions.analysis.causes import (
     CauseCase, ChartColumns, Verdict, cause_cases, chart_columns, errors_verdict, failure_pattern,
 )
-from ..lambda_functions.analysis.cost import function_monthly_cost
+from ..lambda_functions.analysis.cost import CostWorking, cost_workings, function_monthly_cost
 from ..lambda_functions.analysis.errors import cause_search, error_findings, failing_frame, window_findings
 from ..lambda_functions.analysis.fates import fate_findings
 from ..lambda_functions.analysis.findings import function_findings
@@ -45,6 +46,7 @@ from ..lambda_functions.analysis.limits import connection_limits, limit_findings
 from ..lambda_functions.analysis.wiring import Wiring, function_wiring
 from ..lambda_functions.analysis.logs import line_level, readable_line
 from ..lambda_functions.analyzer import LambdaAnalyzer
+from ..lambda_functions.prices import LAMBDA_PRICES
 from ..lambda_functions.models import ErrorReport, Function, FunctionDetail, LogEvent
 from .page_parts import PageFinding, page_findings
 from .page_parts import page_json as page_json
@@ -81,8 +83,9 @@ class FunctionPage:
     A function's page: its configuration (environment values and the package link left out), where its runtime
     stands, what calls it and where its results go (`wiring`, a box each, a caller that clashes with its settings
     marked 'bad' with why and the fix), what its numbers say (`marks`: errors worth acting on, near the timeout, a
-    caller that gives up, public), how what's connected limits it, CloudWatch's numbers, what it
-    costs a month by part (USD, an estimate), its findings worst first, and the sections that couldn't be read.
+    caller that gives up, public), how what's connected limits it, CloudWatch's numbers, what it costs a month by
+    part (USD, an estimate) and how each part was worked out (`cost_workings`, at `prices`: whose they are), its
+    findings worst first, and the sections that couldn't be read.
     """
 
     function: dict[str, Any]
@@ -93,6 +96,8 @@ class FunctionPage:
     limits: list[dict[str, Any]]
     metrics: dict[str, Any] | None
     monthly_cost: dict[str, float]
+    cost_workings: list[CostWorking]
+    prices: str
     findings: list[PageFinding]
     days: int
     read_at: datetime
@@ -246,7 +251,9 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
         function=_function_json(fn), runtime=runtime, detail=_detail_json(detail),
         wiring=_wiring_json(function_wiring(detail, limits)), marks=health_marks(detail, limits, now),
         limits=[asdict(limit) for limit in limits], metrics=None if metrics is None else asdict(metrics),
-        monthly_cost=cost, findings=page_findings(found), days=days,
+        monthly_cost=cost,
+        cost_workings=cost_workings(fn, metrics, detail.provisioned, detail.log_group, prices=core.prices),
+        prices=_which_prices(core.prices, LAMBDA_PRICES), findings=page_findings(found), days=days,
         read_at=now, errors=dict(detail.errors),
     )
 

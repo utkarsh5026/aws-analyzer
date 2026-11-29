@@ -219,6 +219,15 @@ def _lambda_list() -> ModuleType:
     return lambda_list
 
 
+def _lambda_performance() -> ModuleType:
+    """
+    lambda_performance, imported the first time a function's Performance or Cost tab is asked for.
+    """
+    from . import lambda_performance
+
+    return lambda_performance
+
+
 def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
     """
     A function's page as the API answers it: 404 for a function or file that isn't there, 400 for what can't be
@@ -247,7 +256,8 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
     Lambda's function list (lambda_list.py): GET /api/lambda_functions/functions?region=&step=list|numbers|extras,
     the region's functions read in three steps, each answering the whole list as far as it's read (&refresh=true reads
     again). A Lambda function's page as data (lambda_pages.py): GET /api/lambda_functions/functions/<name> (its settings,
-    wiring, numbers, cost and findings; ?days=30), .../errors (each cause, the chart's columns and what happened to
+    wiring, numbers, cost and how it's worked out, and findings; ?days=30), .../performance (every run's time and
+    memory, the verdict and what the memory what-if works from; ?since=24h), .../errors (each cause, the chart's columns and what happened to
     the failed events; ?since=24h&until=) and .../source?file=&line= (the lines of its package around one;
     ?around=8). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
     """
@@ -276,6 +286,11 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
     @app.get(f"{base}/errors", dependencies=[Depends(check_token)])
     def errors(name: str, region: str | None = None, since: str = "24h", until: str | None = None) -> dict[str, Any]:
         return _page_answer(lambda: _lambda_pages().errors_page(core(), ref(name, region), since=since, until=until),
+                            name)
+
+    @app.get(f"{base}/performance", dependencies=[Depends(check_token)])
+    def performance(name: str, region: str | None = None, since: str = "24h") -> dict[str, Any]:
+        return _page_answer(lambda: _lambda_performance().performance_page(core(), ref(name, region), since=since),
                             name)
 
     @app.get(f"{base}/source", dependencies=[Depends(check_token)])

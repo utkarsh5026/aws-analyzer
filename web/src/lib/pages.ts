@@ -13,12 +13,14 @@ export const LAMBDA = "lambda_functions";
 export const FUNCTION_KIND = "function";
 export const FIRST_TAB = "overview";
 export const LOGS_TAB = "logs";
+export const PERFORMANCE_TAB = "performance";
+export const COST_TAB = "cost";
 
 /** One tab of a function's page: what the address calls it, what it says, and the command that draws it. */
 export interface PageTab {
   key: string;
   label: string;
-  /** '' for a tab the page draws itself (Logs). */
+  /** The command whose calls open this tab ('' for none: Logs and Cost, which the page draws itself). */
   command: string;
 }
 
@@ -26,7 +28,8 @@ export const FUNCTION_TABS: PageTab[] = [
   { key: FIRST_TAB, label: "Overview", command: "function_info" },
   { key: "errors", label: "Errors", command: "errors" },
   { key: LOGS_TAB, label: "Logs", command: "" },
-  { key: "performance", label: "Performance", command: "performance" },
+  { key: PERFORMANCE_TAB, label: "Performance", command: "performance" },
+  { key: COST_TAB, label: "Cost", command: "" },
   { key: "code", label: "Code", command: "code" },
 ];
 
