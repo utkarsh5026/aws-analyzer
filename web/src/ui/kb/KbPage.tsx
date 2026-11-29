@@ -1,0 +1,108 @@
+/**
+ * A Bedrock knowledge base's own page (`#/bedrock_kb/@kb/support-docs`): its name and what the search already knows
+ * about it, then its tabs. Files (FilesTab: every file next to Bedrock's record of it, one open beside the list with
+ * its chunks) is the page's own; Overview and Syncs are its commands' reports (kb_info, syncs), each run once when its
+ * tab opens. A call in a report about this knowledge base opens its place here: file(...) opens that file.
+ */
+
+import type { Resource, Service } from "../../api/types";
+import { copyText } from "../../blocks/actions";
+import {
+  BEDROCK_KB,
+  KB_TABS,
+  type KbTab,
+  kbCommandArguments,
+  kbPage,
+  kbPageForAction,
+  kbTabOf,
+} from "../../lib/kbPages";
+import type { Route } from "../../lib/route";
+import { indexes } from "../../state";
+import { ServiceIcon } from "../bits";
+import { ReportTab } from "../ReportTab";
+import { FilesTab } from "./FilesTab";
+
+const MOST_FACTS = 4;
+
+function knownResource(name: string): Resource | undefined {
+  return indexes.value.get(BEDROCK_KB)?.resources.find((resource) => resource.name === name);
+}
+
+function Facts({ name }: { name: string }) {
+  const facts = knownResource(name)?.facts.slice(0, MOST_FACTS) ?? [];
+  if (!facts.length) return null;
+  return (
+    <dl class="aa-pagefacts">
+      {facts.map((fact) => (
+        <div key={fact.label}>
+          <dt>{fact.label}</dt>
+          <dd>{fact.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function TabBar({ name, picked }: { name: string; picked: KbTab }) {
+  return (
+    <nav class="aa-pagetabs" aria-label={`${name}'s tabs`}>
+      {KB_TABS.map((tab) => (
+        <a
+          key={tab.key}
+          href={kbPage(name, tab.key)}
+          class={tab.key === picked.key ? "aa-on" : ""}
+          aria-current={tab.key === picked.key ? "page" : undefined}
+        >
+          {tab.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function TabBody({ service, route, tab }: { service: Service; route: Route; tab: KbTab }) {
+  if (!tab.command) return <FilesTab key={route.name} service={service} name={route.name} args={route.args} />;
+  const command = service.commands.find((each) => each.name === tab.command);
+  if (!command) return <p class="aa-quiet">{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
+  return (
+    <ReportTab
+      key={`${tab.key}|${JSON.stringify(route.args)}`}
+      service={service}
+      command={command}
+      formTexts={kbCommandArguments(route.name, route.args)}
+      pageFor={(action) => kbPageForAction(route.name, action)}
+    />
+  );
+}
+
+export function KbPage({ service, route }: { service: Service; route: Route }) {
+  const name = route.name;
+  const tab = kbTabOf(route.args);
+  return (
+    <>
+      <div class="aa-head aa-pagehead">
+        <p class="aa-crumbs">
+          <a href="#/">Services</a>
+          {" › "}
+          <a href={`#/${service.key}`}>{service.title}</a>
+          {" › knowledge base"}
+        </p>
+        <h1 class="aa-pagetitle">
+          <ServiceIcon service={service} />
+          <code>{name}</code>
+          <button
+            class="aa-ghost"
+            type="button"
+            title="Copy the call that shows this knowledge base in a notebook cell"
+            onClick={() => copyText(`ui.kb_info('${name}')`)}
+          >
+            Copy as cell
+          </button>
+        </h1>
+        <Facts name={name} />
+      </div>
+      <TabBar name={name} picked={tab} />
+      <TabBody service={service} route={route} tab={tab} />
+    </>
+  );
+}

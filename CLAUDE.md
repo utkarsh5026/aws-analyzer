@@ -1551,6 +1551,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `_page_answer` says each problem in words: `PageProblem` (a file with no text, a secrets file) 404, a
   function that isn't there 404, `ValueError` 400, another AWS refusal 502. `tests/test_server_lambda_pages.py` runs
   them on `test_lambda_functions`' seeded moto functions.
+- `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
+  `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
+  (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,
+  `inventory_findings`, a `SyncStep` per data source `sync_needed` names; `?refresh=true`), `.../file?uri=`
+  (`FilePage`: `file_steps`, `document_chunks()` as `PageChunk`s with tokens, overlap and span, `metadata_file()`,
+  `file_findings`; an unchecked file looked up with `document_status()`) and `.../probe?uri=&question=` (`ProbePage`,
+  `probe_file()`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Overview and Syncs
+  are report tabs (`ui/ReportTab.tsx`, shared with Lambda's page); `kbPageForAction` sends `file()`, `files()`,
+  `search_file()`, `syncs()` and `kb_info()` calls to their place on the page. `page_parts.py` holds what the pages
+  share (`PageFinding`, `page_findings`, `page_json`). Knowledge bases are in the search (`resources.py`'s
+  `bedrock_kb_resources`, ListKnowledgeBases without describing each).
 - `jobs.py`: a command as a job (`POST /api/jobs`, from `ReportRunner.start_job` / `start_call_job`): `JobBoard` runs
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a

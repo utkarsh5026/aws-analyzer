@@ -28,6 +28,7 @@ from moto import mock_aws
 
 from aws_analyzer._kit.blocks import _Title
 from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
+from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.server.app import create_app
@@ -84,6 +85,8 @@ def _demo_views() -> dict:
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
     return {"s3": S3View(S3Analyzer(region="us-east-1"), mode="html", progress="off"),
+            "bedrock_kb": BedrockKBView(BedrockKBAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
+                                        progress="off"),
             "bedrock_chat": BedrockChatView(BedrockChatAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
                                             progress="off"),
             "lambda_functions": LambdaView(LambdaAnalyzer(region="us-east-1", **lambda_clients), mode="html",
@@ -431,6 +434,54 @@ def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     page.locator(".aa-pagetabs a", has_text="Errors").click()
     expect(page.locator(".aa-err-chart")).to_be_visible()
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl · errors")
+
+
+KB_FILES = "#/bedrock_kb/@kb/support-docs?tab=files"
+
+
+def test_a_knowledge_bases_page_opens_on_its_overview_with_its_tabs(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs")
+    _wait_for_report(page)
+    expect(page.locator(".aa-pagetitle code")).to_have_text("support-docs")
+    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs"])
+    expect(page.locator(".aa-report")).to_contain_text("Knowledge base support-docs")
+    page.locator(".aa-pagetabs a", has_text="Files").click()
+    expect(page.locator(".aa-kb-file").first).to_contain_text("Failed")
+
+
+def test_the_files_tab_lists_problems_first_and_narrows_with_chips_and_the_search(page, served):
+    _open(page, served, KB_FILES)
+    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-b-findings")).to_contain_text("failed to index")
+    page.locator(".aa-chip", has_text="Failed").click()
+    expect(page.locator(".aa-kb-file")).to_have_count(2)
+    assert "state=failed" in page.url
+    page.locator(".aa-chip", has_text="All").click()
+    expect(page.locator(".aa-kb-file")).to_have_count(44)
+    page.locator(".aa-runs-search").fill("faq/answer-0")
+    expect(page.locator(".aa-kb-file")).to_have_count(10)
+
+
+def test_a_file_opens_beside_the_list_with_its_steps_chunks_and_metadata(page, served):
+    _open(page, served, KB_FILES)
+    page.locator(".aa-kb-file", has_text="warranty.pdf").click()
+    panel = page.locator(".aa-kb-panel")
+    expect(panel.locator(".aa-kb-step").first).to_contain_text("Stored in S3")
+    expect(panel.locator(".aa-kb-bar")).to_have_count(5)
+    panel.locator(".aa-kb-bar").nth(1).click()
+    expect(panel.locator("#aa-kb-chunk-2 .aa-kb-repeat")).to_be_visible()
+    expect(panel.locator(".aa-kb-attributes")).to_contain_text("legal")
+    assert "file=policies%2Fwarranty.pdf" in page.url
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+
+
+def test_a_question_asked_of_a_file_says_where_it_ranks(page, served):
+    _open(page, served, f"{KB_FILES}&file=policies%2Fwarranty.pdf")
+    page.locator(".aa-kb-ask input").fill("How long does the warranty last?")
+    page.locator(".aa-kb-ask button").click()
+    expect(page.locator(".aa-kb-rank")).to_contain_text("across the knowledge base")
+    assert "ask=How" in page.url
 
 
 def _errors_tab(page: Page, served: str, options: str = "") -> None:
