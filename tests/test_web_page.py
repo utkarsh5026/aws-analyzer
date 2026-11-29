@@ -925,6 +925,34 @@ def test_the_folder_says_where_its_space_goes_and_what_changed_since_the_last_vi
     expect(page.locator(".aa-s3-row.aa-new")).to_contain_text("customers.csv")
 
 
+KB_QUESTION = "question=How+long+do+refunds+take%3F&kb=support-docs&run=1"
+
+
+def test_a_knowledge_bases_answer_is_drawn_by_the_page_with_its_citations(page, served):
+    _open(page, served, f"#/bedrock_kb/ask?{KB_QUESTION}")
+    answer = page.locator(".aa-bk-answer")
+    expect(answer).to_contain_text("Refunds are issued within 5-7 business days")
+    expect(answer.locator(".aa-md-mark")).to_have_text(["[1]", "[2]"])
+    expect(page.locator(".aa-b-table a.aa-b-link").first).to_have_text("refund-policy.pdf")
+    expect(page.locator(".aa-b-html")).to_have_count(0)
+
+
+def test_a_search_draws_its_passages_with_the_questions_words_marked(page, served):
+    _open(page, served, f"#/bedrock_kb/search?{KB_QUESTION}")
+    passage = page.locator(".aa-bk-passage").first
+    expect(passage.locator(".aa-bk-rank")).to_have_text("#1")
+    expect(passage.locator("mark").first).to_have_text(re.compile("refund", re.IGNORECASE))
+    expect(page.locator(".aa-b-html")).to_have_count(0)
+
+
+def test_chat_code_comes_in_colour_and_copies_as_written(page, served):
+    _open(page, served, "#/bedrock_chat/code?run=1")
+    code = page.locator(".aa-bk-code").first
+    expect(code.locator(".aa-tok-pf").first).to_be_visible()
+    expect(code.locator(".aa-copy")).to_be_visible()
+    expect(page.locator(".aa-b-html")).to_have_count(0)
+
+
 def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back_after_a_reload(page, served):
     _open(page, served, "#/bedrock_chat/chat")
     expect(page.get_by_label("Knowledge base")).to_have_value(re.compile(r"\w+"))
@@ -933,9 +961,11 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     box.fill("How do refunds work?")
     box.press("Enter")
     expect(page.locator(".aa-chat-writing button", has_text="Stop")).to_be_visible()
-    answer = page.locator(".aa-chat-answer .ans").first
+    answer = page.locator(".aa-chat-answer .aa-bk-answer").first
     expect(answer).to_contain_text("Refunds are issued")
-    expect(answer.locator("sup").first).to_be_visible()
+    expect(answer.locator(".aa-md-mark").first).to_have_text("[1]")
+    expect(answer.locator(".aa-md-cited").first).to_be_visible()
+    expect(page.locator(".aa-chat-answer .aa-b-html")).to_have_count(0)
     expect(page.locator(".aa-chat-facts").first).to_contain_text("grounded")
     expect(page.locator(".aa-chat-turn").first.get_by_text("Sources", exact=True)).to_be_visible()
     box.fill("And for gift cards?")

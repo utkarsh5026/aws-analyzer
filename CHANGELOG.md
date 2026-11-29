@@ -23,6 +23,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Search Bedrock knowledge bases on Home; each opens on its own page with Overview, Files and Syncs tabs.
   - Files lists every file next to Bedrock's record of it, problems first, with the command that syncs what needs it.
   - Click a file for how it was indexed, its chunks in order and its metadata, and ask it a question to see if it ranks.
+- 🧰 **Browser tab: Bedrock reports drawn by the page** ([#322](https://github.com/utkarsh5026/aws-analyzer/pull/322))
+  - Answers, passages, a file's chunks, code and test runs are the page's own, light and dark alike.
+  - An answer's cited spans are shaded with [n] after each; a source in a table opens in a new tab.
 
 ## [0.70.0] - 2026-11-29
 

@@ -9,6 +9,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { firstText, objectAddress, rangedFile, sizeOf } from "../../api/s3files";
 import type { BrowsedEntry } from "../../api/types";
+import { JsonTree } from "../../blocks/JsonTree";
 import {
   cellText,
   isGzipped,
@@ -22,7 +23,6 @@ import {
   separatorOf,
 } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
-import { JsonTree } from "./JsonTree";
 
 const READ_BYTES = 256 * 1024;
 const MOST_ROWS = 200;

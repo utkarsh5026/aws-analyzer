@@ -92,8 +92,18 @@ export interface TextBlock {
   collapsed: boolean;
 }
 
-/** A table cell: its value, a coloured status, or a cell the server draws as HTML (a link). */
-export type Cell = string | number | boolean | null | { text: string; tone: Tone } | { text: string; html: string };
+/**
+ * A table cell: its value, a coloured status, a link (its address '' when it doesn't open over http(s)), or a cell
+ * the server draws as HTML (one with no JSON drawing yet).
+ */
+export type Cell =
+  | string
+  | number
+  | boolean
+  | null
+  | { text: string; tone: Tone }
+  | { text: string; link: string }
+  | { text: string; html: string };
 
 /** How a column's first sort goes, as the server read its cells. */
 export type SortKind = "number" | "age" | "date" | "text";

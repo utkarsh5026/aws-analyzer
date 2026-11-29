@@ -8,6 +8,28 @@
 
 import { useState } from "preact/hooks";
 import type { Block, ReportBlocks } from "../api/types";
+import {
+  AnswerView,
+  ChunksView,
+  CodeView,
+  ExchangeBlockView,
+  JsonView,
+  LinkView,
+  PassageView,
+  ResultsView,
+  StepsView,
+} from "./Bedrock";
+import type {
+  AnswerBlock,
+  ChunksBlock,
+  CodeBlock,
+  ExchangeBlock,
+  JsonBlock,
+  LinkBlock,
+  PassageBlock,
+  ResultsBlock,
+  StepsBlock,
+} from "./bedrockTypes";
 import { HtmlBlock, useServiceStyle } from "./Html";
 import { Parts, reportViewMode, ViewSwitch } from "./Parts";
 import { Cards, Findings, Next, Note, Text, Title, Verdict } from "./Shared";
@@ -70,6 +92,32 @@ function BlockView({ block, boxClass }: { block: Block; boxClass: string }) {
       return <Next block={block as unknown as NextBlock} />;
     case "tabs":
       return <Tabs block={block as unknown as TabsBlock} boxClass={boxClass} />;
+    default:
+      return <BedrockView block={block} boxClass={boxClass} />;
+  }
+}
+
+/** The Bedrock blocks (bedrockTypes.ts), and the server's HTML for a block with no component yet. */
+function BedrockView({ block, boxClass }: { block: Block; boxClass: string }) {
+  switch (block.kind) {
+    case "answer":
+      return <AnswerView block={block as unknown as AnswerBlock} />;
+    case "passage":
+      return <PassageView block={block as unknown as PassageBlock} />;
+    case "link":
+      return <LinkView block={block as unknown as LinkBlock} />;
+    case "steps":
+      return <StepsView block={block as unknown as StepsBlock} />;
+    case "chunks":
+      return <ChunksView block={block as unknown as ChunksBlock} />;
+    case "code":
+      return <CodeView block={block as unknown as CodeBlock} />;
+    case "json":
+      return <JsonView block={block as unknown as JsonBlock} />;
+    case "exchange":
+      return <ExchangeBlockView block={block as unknown as ExchangeBlock} />;
+    case "results":
+      return <ResultsView block={block as unknown as ResultsBlock} />;
     default:
       return <HtmlBlock html={(block as unknown as HtmlBlockShape).html ?? ""} boxClass={boxClass} />;
   }
