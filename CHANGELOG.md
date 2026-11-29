@@ -9,6 +9,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-11-29
+
 ### Added
 
 - 🧰 **Browser tab: a Lambda function's Errors tab, drawn in the page** ([#315](https://github.com/utkarsh5026/aws-analyzer/pull/315))
@@ -1669,7 +1671,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.68.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.69.0...HEAD
+[0.69.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.67.1...v0.68.0
 [0.67.1]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.67.0...v0.67.1
 [0.67.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.66.0...v0.67.0
