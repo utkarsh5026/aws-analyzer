@@ -61,6 +61,7 @@ Using it
 -   [Can I look inside a file?](#s3-preview) <span class="how">pick it</span>
 -   [What takes the space in a folder?](#s3-folder) <span class="how">the folder's panel</span>
 -   [How do I download files?](#s3-download) <span class="how">tick them</span>
+-   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
 -   [Is there a dark mode?](#tabs) <span class="how">Light, Dark or Auto</span>
@@ -370,6 +371,24 @@ Tick the lines to download (the box at the top picks every line shown). The bar 
     A script can ask the same, with the page's token in the `X-AWS-Analyzer-Token` header: `GET /api/s3/folder?uri=s3://bucket/prefix/` (one page; `token=` the next, `deep=true` everything below), `GET /api/s3/open?path=...`, `GET /api/s3/lookup?uri=...&text=...`, `GET /api/s3/object?uri=...` (a `Range` header for part of it, `download=1` to save it), `POST /api/s3/zip-plan` (`{"uris": [...]}`) and `POST /api/s3/zip` (a form: `token`, `uri` once per pick, `name`).
 
 <p class="part">Reference</p>
+
+## A knowledge base's page { #kb }
+
+A knowledge base's page shows every file next to Bedrock's record of it, and opens one to show how it was indexed, chunk by chunk.
+{ .gist }
+
+![support-docs's Files tab in the browser: chips All 44, Failed 2, Changed since sync 1, Not synced yet 1, Skipped by the sync 1, Deleted from S3 1, Ignored 1 and Indexed 37 over the list of files, problems first, each with its state, path and size; warranty.pdf is open beside it: Indexed and searchable, its size, when it changed and was indexed, the note that no issues were found, a box to ask it a question, and How it was indexed: stored in S3, read by the parser, cut into 5 chunks of about 294 tokens from page 1 to 8, embedded](images/browser-kb-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Files tab in the browser: chips All 44, Failed 2, Changed since sync 1, Not synced yet 1, Skipped by the sync 1, Deleted from S3 1, Ignored 1 and Indexed 37 over the list of files, problems first, each with its state, path and size; warranty.pdf is open beside it: Indexed and searchable, its size, when it changed and was indexed, the note that no issues were found, a box to ask it a question, and How it was indexed: stored in S3, read by the parser, cut into 5 chunks of about 294 tokens from page 1 to 8, embedded](images/browser-kb-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's files, problems first, with warranty.pdf open beside them.
+{ .muted }
+
+Search Bedrock knowledge bases on Home and open one. **Overview** is `kb_info()`'s report and **Syncs** is `syncs()`'s. **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
+
+Click a file to open it beside the list, ‹ › to step through, Esc to close. You see what its state means, how it went from S3 into the vector store a step at a time, and its chunks in document order: a bar per chunk by size (click one to read it), each with its page and the text it repeats from the one before marked. Its metadata file is checked too. Type a question it should answer and press **Ask** to see its own best passages and where it ranks among the whole knowledge base's. The file and the question go in the address, so you can link to them.
+
+!!! tip "Worth knowing"
+    Opening a file reads its chunks with one Retrieve, and asking it a question costs two. The file list is kept for five minutes, so stepping through files reads only each file.
 
 ## Chat with a knowledge base { #chat }
 

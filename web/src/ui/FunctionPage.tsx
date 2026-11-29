@@ -7,10 +7,8 @@
  * its cause to its run stays on one page.
  */
 
-import { useEffect } from "preact/hooks";
-import type { Command, Resource, Service } from "../api/types";
+import type { Resource, Service } from "../api/types";
 import { copyText } from "../blocks/actions";
-import type { Action } from "../blocks/types";
 import {
   commandArguments,
   FUNCTION_TABS,
@@ -20,13 +18,12 @@ import {
   pageForAction,
   tabOf,
 } from "../lib/pages";
-import { type Route, routeFor } from "../lib/route";
+import type { Route } from "../lib/route";
 import { indexes } from "../state";
 import { ServiceIcon } from "./bits";
 import { ErrorsTab } from "./ErrorsTab";
-import { Result } from "./Result";
+import { ReportTab } from "./ReportTab";
 import { RunsTab } from "./RunsTab";
-import { useRuns } from "./useRuns";
 
 const MOST_FACTS = 5;
 const ERRORS_TAB = "errors";
@@ -67,30 +64,6 @@ function TabBar({ name, picked }: { name: string; picked: PageTab }) {
   );
 }
 
-interface ReportTabProps {
-  service: Service;
-  command: Command;
-  name: string;
-  args: Record<string, string>;
-}
-
-function ReportTab({ service, command, name, args }: ReportTabProps) {
-  const formTexts = commandArguments(name, args);
-  const target = routeFor(service.key, command.name, { ...formTexts, run: "1" });
-  const { shown, runForm, runCall, stop } = useRuns(service, command, target);
-
-  useEffect(() => {
-    runForm(false);
-  }, [target]);
-
-  const onAction = (action: Action) => {
-    const page = pageForAction(name, action);
-    if (page) location.hash = page;
-    else runCall(action.call);
-  };
-  return <Result shown={shown} service={service} onAgain={() => runForm(true)} onStop={stop} onAction={onAction} />;
-}
-
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: PageTab }) {
   if (tab.key === ERRORS_TAB) return <ErrorsTab key={route.name} name={route.name} args={route.args} />;
   if (!tab.command)
@@ -102,8 +75,8 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
       key={`${tab.key}|${JSON.stringify(route.args)}`}
       service={service}
       command={command}
-      name={route.name}
-      args={route.args}
+      formTexts={commandArguments(route.name, route.args)}
+      pageFor={(action) => pageForAction(route.name, action)}
     />
   );
 }

@@ -5,6 +5,7 @@
 
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
+import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
 import { catalog, currentRoute, finderOpen, hash, loadError } from "../state";
@@ -13,6 +14,7 @@ import { CommandPage } from "./CommandPage";
 import { Finder } from "./Finder";
 import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
+import { KbPage } from "./kb/KbPage";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
@@ -25,15 +27,17 @@ function Page({ loaded }: { loaded: Catalog }) {
   const command = service?.commands.find((each) => each.name === route.command);
   const page = service ? pageFor(service.key, route.command) : undefined;
   const isFunctionPage = service?.key === LAMBDA && isPage(route) && route.command === `@${FUNCTION_KIND}`;
+  const isKbPage = service?.key === BEDROCK_KB && isPage(route) && route.command === `@${KB_KIND}`;
 
   useEffect(() => {
-    if (isFunctionPage) document.title = `${route.name} · ${service?.title} · ${TITLE}`;
+    if (isFunctionPage || isKbPage) document.title = `${route.name} · ${service?.title} · ${TITLE}`;
     else if (page && service) document.title = `${page.title} · ${service.title} · ${TITLE}`;
     else if (command && service) document.title = `${command.name} · ${service.title} · ${TITLE}`;
     else document.title = service ? `${service.title} · ${TITLE}` : TITLE;
   }, [service, command, route.name, page]);
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
+  if (service && isKbPage) return <KbPage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;

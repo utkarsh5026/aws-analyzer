@@ -6,6 +6,7 @@
  */
 
 import type { Action } from "../blocks/types";
+import { BEDROCK_KB, kbPage } from "./kbPages";
 import { pageRoute, routeFor } from "./route";
 
 export const LAMBDA = "lambda_functions";
@@ -95,10 +96,15 @@ export function pageForAction(name: string, action: Action): string | null {
   return tab ? functionPage(name, tab, options) : null;
 }
 
-/** The page a command's address is about, when it has one: function_info's for a function -> its page. */
+/**
+ * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
+ * knowledge base -> its page.
+ */
 export function pageForCommand(service: string, command: string, args: Record<string, string>): string | null {
   const isFunctionInfo = service === LAMBDA && command === "function_info" && Boolean(args.name);
-  return isFunctionInfo ? functionPage(args.name as string) : null;
+  if (isFunctionInfo) return functionPage(args.name as string);
+  const isKbInfo = service === BEDROCK_KB && command === "kb_info" && Boolean(args.kb);
+  return isKbInfo ? kbPage(args.kb as string) : null;
 }
 
 /** Where a link to a thing goes: its own page when it has one, else its command's report, run when opened. */

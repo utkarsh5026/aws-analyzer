@@ -27,8 +27,7 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from .._kit.blockjson import _finding_json, _prose_parts
-from .._kit.datasets import json_value
+from .._kit.blockjson import _prose_parts
 from .._kit.errors import _error_code
 from .._kit.fmt import _utcnow
 from .._kit.text import _clip
@@ -45,6 +44,8 @@ from ..lambda_functions.analysis.limits import connection_limits, limit_findings
 from ..lambda_functions.analysis.logs import line_level, readable_line
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.models import ErrorReport, Function, FunctionDetail, LogEvent
+from .page_parts import PageFinding, page_findings
+from .page_parts import page_json as page_json
 
 EXAMPLE_CHARS = 4_000
 LINE_CHARS = 2_000
@@ -70,19 +71,6 @@ class PageProblem(LookupError):
     shows.
     The message says which, in words for the page.
     """
-
-
-@dataclass
-class PageFinding:
-    """
-    A finding as the page draws it: its level, its headline and points as parts, and the calls it names.
-    """
-
-    level: str
-    message: str
-    headline: list[dict[str, Any]]
-    points: list[list[dict[str, Any]]]
-    actions: list[dict[str, Any]]
 
 
 @dataclass
@@ -204,26 +192,11 @@ class SourcePage:
     total_lines: int
 
 
-def page_json(page: Any) -> dict[str, Any]:
-    """
-    A page as the API answers it: its dataclass as JSON, times ISO UTC.
-    """
-    return json_value(asdict(page))
-
-
 def _function_json(fn: Function) -> dict[str, Any]:
     shown = asdict(fn)
     for name in HIDDEN_FIELDS:
         shown.pop(name, None)
     return shown
-
-
-def _findings(pairs: list[tuple[str, str]]) -> list[PageFinding]:
-    """
-    Findings worst first, each as the page draws it.
-    """
-    ordered = sorted(pairs, key=lambda pair: pair[0] != "warn")
-    return [PageFinding(**_finding_json(level, message)) for level, message in ordered]
 
 
 def _detail_json(detail: FunctionDetail) -> dict[str, Any]:
@@ -253,7 +226,7 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
     return FunctionPage(
         function=_function_json(fn), runtime=runtime, detail=_detail_json(detail),
         limits=[asdict(limit) for limit in limits], metrics=None if metrics is None else asdict(metrics),
-        monthly_cost=cost, findings=_findings(found), days=days,
+        monthly_cost=cost, findings=page_findings(found), days=days,
         read_at=now, errors=dict(detail.errors),
     )
 
@@ -321,7 +294,7 @@ def errors_page(core: LambdaAnalyzer, ref: FunctionRef, *, since: Any = "24h", u
         function=_function_json(report.function), since=report.since, until=report.until,
         verdict=errors_verdict(report, [case.state for case in cases]), causes=[_page_cause(case) for case in cases],
         chart=chart, pattern=failure_pattern(chart), newest=[_page_line(event) for event in report.newest],
-        fates=[asdict(fate) for fate in report.fates], findings=_findings(_window_findings(report)), metrics=metrics,
+        fates=[asdict(fate) for fate in report.fates], findings=page_findings(_window_findings(report)), metrics=metrics,
         versions=versions, errors_found=report.errors_found, truncated=report.truncated,
         covered_from=report.covered_from, errors=errors, fate_errors=dict(report.fate_errors),
     )
