@@ -170,6 +170,20 @@ function lineClass(line: RunLine): string {
   return "aa-line";
 }
 
+/** A run's lines, oldest first, each with its time; the ones that report an error or matched a search marked. */
+export function RunLines({ lines }: { lines: RunLine[] }) {
+  return (
+    <ol class="aa-run-lines">
+      {lines.map((line, index) => (
+        <li key={index} class={line.matched ? `${lineClass(line)} aa-line-matched` : lineClass(line)}>
+          <span class="aa-line-time">{clock(line.time, true)}</span>
+          <span class="aa-line-text">{line.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 interface PanelProps {
   run: RunInfo;
   previous: RunInfo | null;
@@ -228,14 +242,7 @@ function RunPanel({ run, previous, next, onOpen }: PanelProps) {
         ) : null}
       </dl>
       {run.error ? <p class="aa-run-error">{run.error.summary}</p> : null}
-      <ol class="aa-run-lines">
-        {run.lines.map((line, index) => (
-          <li key={index} class={line.matched ? `${lineClass(line)} aa-line-matched` : lineClass(line)}>
-            <span class="aa-line-time">{clock(line.time, true)}</span>
-            <span class="aa-line-text">{line.text}</span>
-          </li>
-        ))}
-      </ol>
+      <RunLines lines={run.lines} />
     </aside>
   );
 }

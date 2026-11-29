@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🧰 **Browser tab: a Lambda function's Errors tab, drawn in the page** ([#315](https://github.com/utkarsh5026/aws-analyzer/pull/315))
+  - A chart of calls and failed calls with a lane of dots per cause under it and the deploys marked; drag across it to count each cause in that range.
+  - Pick a cause to see what it means, what to do, the line of code it fails at and the runs that hit it, beside the list.
+  - What happened to the failed events follows; *See it as a report* still opens the notebook's `errors` report.
+
 ## [0.68.0] - 2026-11-29
 
 ### Added

@@ -7,8 +7,9 @@ stops it: jobs.py), the live streams (GET /api/live/...: live.py), GET /api/data
 as JSON (for the services whose Views have data()), GET /api/resources/<service> one service's names for the page's
 search (resources.py), GET /api/attention/<service> what needs attention in one service (attention.py) and
 GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
-Logs tab (runs.py), GET /api/s3/... the S3 browser's folders (s3_browse.py) and files (s3_files.py), and for now
-GET /ping, a check of what the notebook's proxy passes (ping.py).
+Logs tab (runs.py), GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
+errors as data (lambda_pages.py), GET /api/s3/... the S3 browser's folders (s3_browse.py) and files (s3_files.py),
+and for now GET /ping, a check of what the notebook's proxy passes (ping.py).
 
 Every request but the page's own files needs the token the terminal printed: the page's address carries it once
 (?token=...), the server keeps it in a cookie for that address, and the page sends it back with each API call in a
@@ -26,6 +27,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -35,6 +37,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .. import __version__
+from .._kit.errors import _error_code
 from .assets import MissingBuild, PageAssets, page_assets
 from .catalog import SERVICES
 from .jobs import Job
@@ -162,6 +165,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     _add_job_routes(app, runner, check_token)
     _add_job_stream(app, runner, token)
     _add_attention_routes(app, runner, check_token)
+    _add_lambda_routes(app, runner, check_token)
     add_s3_routes(app, S3Browser(runner), check_token)
 
 
@@ -184,6 +188,74 @@ def _add_attention_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except CantList as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+LAMBDA = "lambda_functions"
+NOT_FOUND = "ResourceNotFoundException"
+
+
+def _lambda_pages() -> ModuleType:
+    """
+    lambda_pages, imported the first time a function's page is asked for, so the server loads no analyzer before.
+    """
+    from . import lambda_pages
+
+    return lambda_pages
+
+
+def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
+    """
+    A function's page as the API answers it: 404 for a function or file that isn't there, 400 for what can't be
+    read as asked (since='last tuesday', a file the package doesn't hold), 502 for any other refusal from AWS, the
+    reason in words each time.
+    """
+    pages = _lambda_pages()
+    try:
+        return pages.page_json(read())
+    except pages.PageProblem as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ClientError as exc:
+        code = _error_code(exc)
+        if code == NOT_FOUND:
+            raise HTTPException(status_code=404, detail=f"There's no function {name} in that region.") from exc
+        message = exc.response.get("Error", {}).get("Message", "")
+        raise HTTPException(status_code=502, detail=f"AWS refused it ({code}): {message}".rstrip(": ")) from exc
+    except BotoCoreError as exc:
+        raise HTTPException(status_code=502, detail=f"AWS couldn't be reached ({type(exc).__name__}).") from exc
+
+
+def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+    """
+    A Lambda function's page as data (lambda_pages.py): GET /api/lambda_functions/functions/<name> (its settings,
+    wiring, numbers, cost and findings; ?days=30), .../errors (each cause, the chart's columns and what happened to
+    the failed events; ?since=24h&until=) and .../source?file=&line= (the lines of its package around one;
+    ?around=8). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
+    """
+    base = f"/api/{LAMBDA}/functions/{{name}}"
+
+    def ref(name: str, region: str | None) -> Any:
+        return _lambda_pages().FunctionRef(name, region or None)
+
+    def core() -> Any:
+        return runner.core(LAMBDA)
+
+    @app.get(base, dependencies=[Depends(check_token)])
+    def function(name: str, region: str | None = None, days: int = 30) -> dict[str, Any]:
+        return _page_answer(lambda: _lambda_pages().function_page(core(), ref(name, region), days=days), name)
+
+    @app.get(f"{base}/errors", dependencies=[Depends(check_token)])
+    def errors(name: str, region: str | None = None, since: str = "24h", until: str | None = None) -> dict[str, Any]:
+        return _page_answer(lambda: _lambda_pages().errors_page(core(), ref(name, region), since=since, until=until),
+                            name)
+
+    @app.get(f"{base}/source", dependencies=[Depends(check_token)])
+    def source(name: str, file: str, line: int = 1, around: int | None = None,
+               region: str | None = None) -> dict[str, Any]:
+        lines_around = {} if around is None else {"around": around}
+        return _page_answer(lambda: _lambda_pages().source_page(core(), ref(name, region), file, line=line,
+                                                                **lines_around), name)
 
 
 def _add_style_route(app: FastAPI, check_token: Callable[..., None]) -> None:
