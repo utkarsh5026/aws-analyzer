@@ -1577,6 +1577,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   them through zipfile into `_Chunks`, which has no `tell()`, so the .zip streams as it's made). An `<img>`, a
   `<video>` and a download can't add a header, so these take the token as `?token=` or a form field too. Every
   library the page bundles is in `static/THIRD_PARTY.md` with its licence (a test checks it against `web/package.json`).
+- `kb_chat.py`: Bedrock chat's Chat page (`#/bedrock_chat/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
+  (knowledge bases and models), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
+  /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,
+  `turn_json`) and `GET /api/bedrock_chat/chats/<id>`. `KbChats` keeps each conversation on a View of its own
+  (`ReportRunner.view_beside`), one question at a time; settings are checked by `settings_of` before the job starts.
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in
   use from boto3's session, a warning when `--host` isn't loopback).
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and

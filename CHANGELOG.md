@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🧰 **Browser tab: chat with a knowledge base** ([#317](https://github.com/utkarsh5026/aws-analyzer/pull/317))
+  - Bedrock chat's Chat page writes each answer in as Bedrock streams it, then shows its citations and sources.
+  - Follow-up questions keep the conversation; Search only lists the passages; ■ Stop ends an answer.
+  - The Settings beside it (passages, search type, temperature, prompt, ...) go with every question.
+
 ## [0.68.0] - 2026-11-29
 
 ### Added

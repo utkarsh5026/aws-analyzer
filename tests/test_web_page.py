@@ -1,6 +1,6 @@
 """
 The web page (`aws-analyzer serve`, built from web/) in a real browser: Chromium through Playwright, on the real
-server running on uvicorn, over demo.py's S3 and Lambda data in moto. Each test does what someone using the page
+server running on uvicorn, over demo.py's S3 and Lambda data in moto (and its fake Bedrock for the chat). Each test does what someone using the page
 does (search a service, open what it finds in a tab, switch the theme, pick a command, fill its form, run it, go back,
 follow a next step, find a command or a name with Ctrl K) and checks what they'd see. Every test also fails on an error in the page's script or a Content-Security-Policy refusal.
 
@@ -27,6 +27,7 @@ import uvicorn
 from moto import mock_aws
 
 from aws_analyzer._kit.blocks import _Title
+from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.server.app import create_app
@@ -41,6 +42,7 @@ CHROMIUM = os.environ.get("AWS_ANALYZER_TEST_CHROMIUM")
 SERVER_START_SECONDS = 20
 WAIT_MS = 15_000
 FAILED_REQUEST = "Failed to load resource"
+DEMO_BUCKETS = 6
 
 pytestmark = pytest.mark.xdist_group("web_page")
 
@@ -74,12 +76,16 @@ def _free_port() -> int:
 
 def _demo_views() -> dict:
     """
-    Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running.
+    Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running, and on its fake Bedrock (whose
+    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three and theirs).
     """
     demo = _demo_module()
     demo.seed_s3()
     lambda_clients = demo.seed_lambda_functions() or {}
+    bedrock_clients = demo.seed_bedrock_kb() or {}
     return {"s3": S3View(S3Analyzer(region="us-east-1"), mode="html", progress="off"),
+            "bedrock_chat": BedrockChatView(BedrockChatAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
+                                            progress="off"),
             "lambda_functions": LambdaView(LambdaAnalyzer(region="us-east-1", **lambda_clients), mode="html",
                                            progress="off")}
 
@@ -657,7 +663,7 @@ def _browser_rows(page: Page):
 def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(page, served):
     _open(page, served, "#/s3")
     page.locator(".aa-page-card", has_text="Browse").click()
-    expect(page.locator(".aa-s3-line")).to_have_text("3 buckets")
+    expect(page.locator(".aa-s3-line")).to_have_text(f"{DEMO_BUCKETS} buckets")
     _browser_rows(page).filter(has_text="demo-lake").click()
     expect(page.locator(".aa-s3 h1")).to_have_text("demo-lake")
     _browser_rows(page).filter(has_text="curated/").click()
@@ -807,3 +813,36 @@ def test_the_folder_says_where_its_space_goes_and_what_changed_since_the_last_vi
     changed = page.locator(".aa-fp-changed")
     expect(changed).to_contain_text("Since 2 h ago: 1 new, 0 gone, 1 changed")
     expect(page.locator(".aa-s3-row.aa-new")).to_contain_text("customers.csv")
+
+
+def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back_after_a_reload(page, served):
+    _open(page, served, "#/bedrock_chat/chat")
+    expect(page.get_by_label("Knowledge base")).to_have_value(re.compile(r"\w+"))
+    expect(page.get_by_label("Model").locator("option:checked")).to_contain_text("Claude Haiku 4.5")
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    expect(page.locator(".aa-chat-writing button", has_text="Stop")).to_be_visible()
+    answer = page.locator(".aa-chat-answer .ans").first
+    expect(answer).to_contain_text("Refunds are issued")
+    expect(answer.locator("sup").first).to_be_visible()
+    expect(page.locator(".aa-chat-facts").first).to_contain_text("grounded")
+    expect(page.locator(".aa-chat-turn").first.get_by_text("Sources", exact=True)).to_be_visible()
+    box.fill("And for gift cards?")
+    page.get_by_role("button", name="Ask").click()
+    expect(page.locator(".aa-chat-facts")).to_have_count(2)
+    page.reload()
+    expect(page.locator(".aa-chat-question")).to_have_count(2)
+    expect(page.get_by_role("spinbutton", name="Passages")).to_have_value("5")
+    page.locator(".aa-setting-common .aa-chip", has_text="Temperature").click()
+    page.get_by_label("Find a setting").fill("latency")
+    page.get_by_label("Find a setting").press("Enter")
+    expect(page.locator(".aa-setting-head label")).to_have_text(["Passages", "Temperature", "Latency"])
+    page.reload()
+    expect(page.locator(".aa-setting-head label")).to_have_text(["Passages", "Temperature", "Latency"])
+    page.get_by_role("button", name="Stop sending Latency").click()
+    page.get_by_role("button", name="Reset").click()
+    expect(page.locator(".aa-setting-head label")).to_have_text(["Passages"])
+    page.get_by_role("button", name="New chat").click()
+    expect(page.locator(".aa-chat-question")).to_have_count(0)
+    expect(page.locator(".aa-chat-empty")).to_contain_text("Ask the knowledge base a question")

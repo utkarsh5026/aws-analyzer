@@ -114,3 +114,15 @@ export function ReportView({ report, service }: { report: ReportBlocks; service:
     </div>
   );
 }
+
+/** A report drawn top to bottom, never in parts: a short one inside something else (a chat's answer). */
+export function PlainReport({ report, service }: { report: ReportBlocks; service: string }) {
+  useServiceStyle(service);
+  const rules = report.rules.length ? <style>{report.rules.join("\n")}</style> : null;
+  return (
+    <div class="aa-b-report">
+      {rules}
+      <Blocks blocks={report.blocks} boxClass={report.box_class} />
+    </div>
+  );
+}

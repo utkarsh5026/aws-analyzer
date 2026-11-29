@@ -7,7 +7,8 @@ stops it: jobs.py), the live streams (GET /api/live/...: live.py), GET /api/data
 as JSON (for the services whose Views have data()), GET /api/resources/<service> one service's names for the page's
 search (resources.py), GET /api/attention/<service> what needs attention in one service (attention.py) and
 GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
-Logs tab (runs.py), GET /api/s3/... the S3 browser's folders (s3_browse.py) and files (s3_files.py), and for now
+Logs tab (runs.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers streamed
+(kb_chat.py), GET /api/s3/... the S3 browser's folders (s3_browse.py) and files (s3_files.py), and for now
 GET /ping, a check of what the notebook's proxy passes (ping.py).
 
 Every request but the page's own files needs the token the terminal printed: the page's address carries it once
@@ -38,6 +39,7 @@ from .. import __version__
 from .assets import MissingBuild, PageAssets, page_assets
 from .catalog import SERVICES
 from .jobs import Job
+from .kb_chat import KbChats, add_chat_routes
 from .live import LiveHub, add_live_routes
 from .ping import add_ping_routes
 from .attention import check_for
@@ -163,6 +165,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     _add_job_stream(app, runner, token)
     _add_attention_routes(app, runner, check_token)
     add_s3_routes(app, S3Browser(runner), check_token)
+    add_chat_routes(app, KbChats(runner), check_token)
 
 
 def _add_attention_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
