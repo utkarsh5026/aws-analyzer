@@ -923,7 +923,8 @@ def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("rows, 4 columns")
     expect(_panel(page).locator(".aa-pv-table tbody tr").first).to_contain_text("ORDER#000000")
 
-    page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/raw/events/2026/09/01/&file=s3://demo-lake/raw/events/2026/09/01/part-0000.json.gz'")
+    events_folder = f"s3://demo-lake/raw/events/{sys.modules['demo'].NOW:%Y/%m/%d}/"
+    page.evaluate(f"location.hash = '#/s3/browse?uri={events_folder}&file={events_folder}part-0000.json.gz'")
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("lines")
     expect(_panel(page).locator(".aa-pv-table th").nth(1)).to_have_text("event_id")
 
