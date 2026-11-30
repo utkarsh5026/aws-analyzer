@@ -8,7 +8,7 @@ import type { Catalog } from "../api/types";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
-import { catalog, currentRoute, finderOpen, hash, loadError } from "../state";
+import { catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
 import { Finder } from "./Finder";
@@ -83,7 +83,7 @@ export function App() {
   return (
     <>
       <Bar />
-      <div class={`aa-shell${isServicePage() ? "" : " aa-wide"}`}>
+      <div class={`aa-shell${isServicePage() ? "" : " aa-wide"}${sideFolded.value ? " aa-side-folded" : ""}`}>
         {isServicePage() ? <Side /> : null}
         <Main />
       </div>
