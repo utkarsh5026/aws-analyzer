@@ -28,14 +28,21 @@ function startsAWord(name: string, wanted: string): boolean {
   return name.split(/[-_.:/ ]/).some((word) => word.startsWith(wanted));
 }
 
+/** How well a name matches one lowercase word: exact, then its start, a word's start, inside it, in order; else 0. */
+export function nameScore(name: string, word: string): number {
+  const lower = name.toLowerCase();
+  if (lower === word) return EXACT;
+  if (lower.startsWith(word)) return STARTS;
+  if (startsAWord(lower, word)) return WORD_STARTS;
+  if (lower.includes(word)) return CONTAINS;
+  if (hasInOrder(lower, word)) return IN_ORDER;
+  return 0;
+}
+
 /** How well a resource matches one word: 0 when it doesn't. */
 function wordScore(resource: Resource, word: string): number {
-  const name = resource.name.toLowerCase();
-  if (name === word) return EXACT;
-  if (name.startsWith(word)) return STARTS;
-  if (startsAWord(name, word)) return WORD_STARTS;
-  if (name.includes(word)) return CONTAINS;
-  if (hasInOrder(name, word)) return IN_ORDER;
+  const score = nameScore(resource.name, word);
+  if (score) return score;
   return `${resource.kind} ${resource.detail}`.toLowerCase().includes(word) ? IN_DETAIL : 0;
 }
 

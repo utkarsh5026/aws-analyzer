@@ -17,6 +17,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 💬 **Browser tab: search the chat's knowledge bases and models** ([#332](https://github.com/utkarsh5026/aws-analyzer/issues/332))
+  - The pickers find one by its name or its ID, whole or in part, as you type, and show both on each line.
+  - The list stays short and scrolls; ↑ ↓, Enter and Esc work, and a click outside closes it.
+  - It says when it's reading, when there are none, when nothing matches and when they couldn't be read.
 - 💬 **Browser tab: the chat's sources read easily** ([#327](https://github.com/utkarsh5026/aws-analyzer/issues/327))
   - Each source is a line, its file, page and the start of the passage; a click opens the whole passage.
   - No more narrow Passage column, empty Page column or scrollbar inside the table.

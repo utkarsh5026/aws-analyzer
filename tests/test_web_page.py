@@ -1028,8 +1028,8 @@ def test_chat_code_comes_in_colour_and_copies_as_written(page, served):
 
 def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back_after_a_reload(page, served):
     _open(page, served, "#/bedrock_chat/chat")
-    expect(page.get_by_label("Knowledge base")).to_have_value(re.compile(r"\w+"))
-    expect(page.get_by_label("Model").locator("option:checked")).to_contain_text("Claude Haiku 4.5")
+    expect(page.get_by_role("button", name="Knowledge base")).to_contain_text("support-docs")
+    expect(page.get_by_role("button", name="Model")).to_contain_text("Claude Haiku 4.5")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
@@ -1064,6 +1064,41 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     page.get_by_role("button", name="New chat").click()
     expect(page.locator(".aa-chat-question")).to_have_count(0)
     expect(page.locator(".aa-chat-empty")).to_contain_text("Ask the knowledge base a question")
+
+
+def test_the_knowledge_base_picker_searches_by_name_or_id_and_works_from_the_keyboard(page, served):
+    _open(page, served, "#/bedrock_chat/chat")
+    field = page.get_by_role("button", name="Knowledge base")
+    expect(field).to_contain_text("K7QJ2M4XNA")
+    field.click()
+    search = page.get_by_label("Search knowledge bases by name or ID")
+    expect(search).to_be_focused()
+    options = page.get_by_role("option")
+    expect(options).to_have_count(4)
+    expect(page.locator(".aa-pick-line.aa-picked")).to_contain_text("support-docs")
+    expect(options.filter(has_text="legacy-faq")).to_contain_text("failed")
+    search.fill("hr8")
+    expect(options).to_have_count(1)
+    expect(options.first).to_contain_text("hr-policies")
+    search.fill("sales")
+    search.press("Enter")
+    expect(options).to_have_count(0)
+    expect(field).to_contain_text("sales-playbooks")
+    expect(field).to_be_focused()
+    field.press("ArrowDown")
+    search.fill("nothing like it")
+    expect(page.locator(".aa-pick-nothing")).to_contain_text("No knowledge base matches")
+    search.fill("")
+    search.press("ArrowDown")
+    search.press("Escape")
+    expect(options).to_have_count(0)
+    expect(field).to_contain_text("sales-playbooks")
+    field.click()
+    page.locator(".aa-chat-head h1").click()
+    expect(options).to_have_count(0)
+    field.click()
+    page.get_by_role("option", name=re.compile("support-docs")).click()
+    expect(field).to_contain_text("support-docs")
 
 
 def test_the_function_list_fills_in_step_by_step_sorts_filters_and_opens_a_function(page, served):
