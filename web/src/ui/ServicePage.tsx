@@ -9,6 +9,7 @@ import { byGroup } from "../lib/find";
 import { routeFor } from "../lib/route";
 import { NeedsAttention } from "./Attention";
 import { Crumbs } from "./bits";
+import { GroupName } from "./GroupName";
 import { LiveActivity } from "./LiveActivity";
 import { pagesOf } from "./pages";
 
@@ -40,7 +41,7 @@ export function ServicePage({ service }: { service: Service }) {
       {Live ? <Live /> : null}
       {[...byGroup(service.commands)].map(([group, commands]) => [
         <h2 key={`${group}-title`} class="aa-group">
-          {group}
+          <GroupName group={group} />
         </h2>,
         <div key={group} class="aa-cards">
           {commands.map((command) => (

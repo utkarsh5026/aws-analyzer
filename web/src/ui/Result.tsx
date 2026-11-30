@@ -4,12 +4,14 @@
  * and any other copies. While a job runs, the reports it has shown so far are drawn as they come.
  */
 
+import { RotateCw, Square } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Progress, Report, Service } from "../api/types";
 import { ActionsContext } from "../blocks/actions";
 import { ReportView } from "../blocks/Report";
 import type { Action } from "../blocks/types";
 import { duration, progressShare, progressText } from "../lib/progress";
+import { Icon } from "./Icon";
 import type { Shown, Status } from "./useRuns";
 
 const TICK_MS = 1000;
@@ -53,7 +55,14 @@ function RunningLine({ status, onStop }: { status: Running; onStop: () => void }
         {"Running "}
         <code>{status.call}</code> <Seconds started={status.started} />
         <button class="aa-ghost aa-stop" type="button" onClick={onStop} disabled={status.stopping}>
-          {status.stopping ? "Stopping…" : "■ Stop"}
+          {status.stopping ? (
+            "Stopping…"
+          ) : (
+            <>
+              <Icon of={Square} />
+              Stop
+            </>
+          )}
         </button>
       </div>
       {status.progress ? <ProgressBar progress={status.progress} /> : null}
@@ -79,7 +88,8 @@ function StatusLine({ status, onAgain, onStop }: LineProps) {
       <code>{status.call}</code>
       {said}
       <button class="aa-ghost" type="button" onClick={onAgain}>
-        ↻ Run again
+        <Icon of={RotateCw} />
+        Run again
       </button>
     </div>
   );

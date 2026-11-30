@@ -3,6 +3,7 @@
  * (Ctrl K), the theme switch and what the server reads.
  */
 
+import { Square } from "lucide-preact";
 import { VERSION } from "../api/client";
 import type { Catalog } from "../api/types";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
@@ -11,6 +12,7 @@ import { progressText } from "../lib/progress";
 import { isPage, parseRoute, type Route } from "../lib/route";
 import { THEME_CHOICES, type ThemeChoice } from "../lib/theme";
 import { catalog, chooseTheme, closeTabAt, finderOpen, tabs, themeChoice } from "../state";
+import { Icon } from "./Icon";
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb"];
 const MAIN_PAGES = new Set([
@@ -160,7 +162,14 @@ function RunningJob({ job }: { job: TrackedJob }) {
         onClick={() => stopJob(job.id)}
         aria-label={`Stop ${job.call}`}
       >
-        {job.stopping ? "Stopping…" : "■ Stop"}
+        {job.stopping ? (
+          "Stopping…"
+        ) : (
+          <>
+            <Icon of={Square} />
+            Stop
+          </>
+        )}
       </button>
     </li>
   );

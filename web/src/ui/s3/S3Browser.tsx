@@ -5,6 +5,7 @@
  * sorting and the type chips cost no AWS request; only opening a folder, listing more and reading a file do.
  */
 
+import { ArrowUp, Check, ExternalLink, RotateCw } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { BrowsedEntry, OpenedPath, Service } from "../../api/types";
@@ -27,6 +28,7 @@ import { typeOfName } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { Crumbs, MaybeLink } from "../bits";
+import { Icon } from "../Icon";
 import { FileIcon } from "./FileIcon";
 import { FileList, type ListProps, type Sorting } from "./FileList";
 import { FilePanel } from "./FilePanel";
@@ -151,13 +153,30 @@ function Actions({ uri, deep, listing, onRefresh }: ActionsProps) {
   const bucket = /^s3:\/\/([^/]+)\//.exec(uri)?.[1] ?? "";
   return (
     <div class="aa-s3-actions">
-      <MaybeLink href={uri ? browseRoute({ uri: parentUri(uri), deep }) : ""} label="↑ Up" title="The folder above" />
+      <MaybeLink
+        href={uri ? browseRoute({ uri: parentUri(uri), deep }) : ""}
+        label={
+          <>
+            <Icon of={ArrowUp} />
+            Up
+          </>
+        }
+        title="The folder above"
+      />
       <button type="button" class="aa-ghost" onClick={onRefresh} title="List this folder again">
-        ↻ Refresh
+        <Icon of={RotateCw} />
+        Refresh
       </button>
       {bucket ? (
         <a class={`aa-ghost${deep ? " aa-pressed" : ""}`} href={browseRoute({ uri, deep: !deep })}>
-          {deep ? "✓ Including subfolders" : "Include subfolders"}
+          {deep ? (
+            <>
+              <Icon of={Check} />
+              Including subfolders
+            </>
+          ) : (
+            "Include subfolders"
+          )}
         </a>
       ) : null}
       <span class="aa-s3-gap" />
@@ -165,7 +184,8 @@ function Actions({ uri, deep, listing, onRefresh }: ActionsProps) {
       {bucket ? <a href={routeFor("s3", "bucket_info", { bucket, run: "1" })}>Bucket settings</a> : null}
       {listing?.console ? (
         <a href={listing.console} target="_blank" rel="noreferrer noopener">
-          AWS console ↗
+          AWS console
+          <Icon of={ExternalLink} />
         </a>
       ) : null}
     </div>

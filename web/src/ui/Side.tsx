@@ -8,6 +8,7 @@ import { byGroup } from "../lib/find";
 import { routeFor } from "../lib/route";
 import { catalog, currentRoute, sideFolded, toggleSide } from "../state";
 import { ServiceIcon } from "./bits";
+import { GroupName } from "./GroupName";
 import { pagesOf } from "./pages";
 
 function CommandList({ service, current }: { service: Service; current: string }) {
@@ -24,7 +25,9 @@ function CommandList({ service, current }: { service: Service; current: string }
         </a>
       ))}
       {[...byGroup(service.commands)].map(([group, commands]) => [
-        <h4 key={group}>{group}</h4>,
+        <h4 key={group}>
+          <GroupName group={group} />
+        </h4>,
         ...commands.map((command) => (
           <a
             key={command.name}

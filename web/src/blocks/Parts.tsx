@@ -6,9 +6,11 @@
  */
 
 import { signal } from "@preact/signals";
+import { ArrowRight } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useRef, useState } from "preact/hooks";
 import type { Block } from "../api/types";
+import { Icon } from "../ui/Icon";
 import type { Section } from "./sections";
 
 const VIEW_KEY = "aa-report-view";
@@ -109,7 +111,8 @@ export function Parts({ sections, next, draw }: PartsProps) {
         </div>
         {following ? (
           <button type="button" class="aa-ghost aa-b-nextpart" onClick={() => pick(picked + 1)}>
-            {`Next part: ${following.label} →`}
+            {`Next part: ${following.label}`}
+            <Icon of={ArrowRight} />
           </button>
         ) : null}
         {draw(next)}

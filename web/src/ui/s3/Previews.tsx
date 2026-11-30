@@ -8,6 +8,7 @@
  * values wrap rather than scroll the page sideways. A file it can't read says so, with a download.
  */
 
+import { Download, Maximize2, Minimize2 } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { firstText, objectAddress, rangedFile, sizeOf } from "../../api/s3files";
@@ -27,6 +28,7 @@ import {
   separatorOf,
 } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
+import { Icon } from "../Icon";
 import { useEscape } from "../useEscape";
 
 const READ_BYTES = 256 * 1024;
@@ -206,7 +208,7 @@ type CopyState = "idle" | "copying" | "copied" | "failed";
 const COPY_WORDS: Record<CopyState, string> = {
   idle: "Copy",
   copying: "Copying…",
-  copied: "✓ Copied",
+  copied: "Copied",
   failed: "Couldn't copy",
 };
 
@@ -338,7 +340,8 @@ function PreviewFrame({ entry, said, source, children }: FrameProps) {
           onClick={() => setFull(!isFull)}
           title={isFull ? "Back to the panel (Esc)" : "Show it over the whole page"}
         >
-          {isFull ? "✕ Close full screen" : "⤢ Full screen"}
+          <Icon of={isFull ? Minimize2 : Maximize2} />
+          {isFull ? "Close full screen" : "Full screen"}
         </button>
       </div>
       {isFull ? <LeavesOnEscape leave={() => setFull(false)} /> : null}
@@ -386,7 +389,8 @@ export function NoPagePreview({ entry }: { entry: BrowsedEntry }) {
       <p>{`The page can't draw ${type} itself yet.`}</p>
       <p class="aa-quiet">Download it to open it in the app it's made for; its Details say how it's stored.</p>
       <a class="aa-ghost" href={objectAddress(entry.uri, true)} download={entry.name}>
-        ⬇ Download {entry.name}
+        <Icon of={Download} />
+        Download {entry.name}
       </a>
     </div>
   );

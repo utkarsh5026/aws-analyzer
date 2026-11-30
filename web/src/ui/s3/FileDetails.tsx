@@ -4,7 +4,7 @@
  * (Python, a download, a link to share) and its page in the AWS console, and, when something is coming, its
  * moments on a line from its last change to what comes (a restored copy's end, a lock's end, a lifecycle deletion), and the facts behind all of it: where it
  * is (from the listing, shown at once), what it is, how S3 keeps it, how it's protected, its metadata and tags. S3's
- * part is GET /api/s3/details, read when the tab first opens and kept; ↻ in the panel reads it again (`again`).
+ * part is GET /api/s3/details, read when the tab first opens and kept; Read again in the panel reads it afresh (`again`).
  */
 
 import type { LucideIcon } from "lucide-preact";

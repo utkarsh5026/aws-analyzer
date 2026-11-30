@@ -4,6 +4,7 @@
  * so far and says the others haven't been read. Every name a concern points at opens its report.
  */
 
+import { RotateCw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Attention, Checked, Concern, Service } from "../api/types";
@@ -13,6 +14,7 @@ import { openRoute } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { attentions, keepAttention, reports } from "../state";
 import { ServiceIcon } from "./bits";
+import { Icon } from "./Icon";
 
 const MOST_TARGETS = 6;
 const FIRST_SHOWN = 6;
@@ -137,7 +139,8 @@ function CheckedLine({ attention, onAgain }: { attention: Attention; onAgain: ()
       <span>{`From ${attention.call} · checked ${readAgo(attention.checked_at)} · ${source}`}</span>
       <a href={checkReportRoute(attention)}>See the whole report</a>
       <button type="button" class="aa-ghost" onClick={onAgain}>
-        ↻ Check again
+        <Icon of={RotateCw} />
+        Check again
       </button>
     </p>
   );

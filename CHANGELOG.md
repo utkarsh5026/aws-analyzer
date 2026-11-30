@@ -15,13 +15,23 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The « button above the services on the left folds them to a rail of icons; » opens it again.
   - The page remembers which, so it stays folded after a reload.
 
+### Changed
+
+- 🧰 **Browser tab: line icons instead of emojis**
+  - Buttons and links (Run, Stop, Read again, Download, Close, New tab...) show a line icon in place of ▶ ↻ ⬇ ✕ ↗.
+  - A function's tabs and the command groups on the left have their own icons too.
+
 ### Fixed
 
 - 🪣 **Browser tab: a file's preview reads easily** ([#330](https://github.com/utkarsh5026/aws-analyzer/issues/330))
   - Two tabs, Preview and Details; *As in a notebook* is gone, and a JSON file on one line folds as JSON, not as a table.
-  - Copy the whole file, open the preview full screen, and expand or collapse JSON at once; long values wrap.
-  - Details leads with size, class, monthly cost and encryption, says what's worth doing with the command, and has code to use it.
+  - Copy the whole file, open the preview full screen, and fold or unfold JSON at once; long values wrap.
+  - Details leads with size, class, monthly cost and encryption, then what's worth doing, with the command, and code to use it.
 
+- 💬 **Browser tab: search the chat's knowledge bases and models** ([#332](https://github.com/utkarsh5026/aws-analyzer/issues/332))
+  - The pickers find one by its name or its ID, whole or in part, as you type, and show both on each line.
+  - The list stays short and scrolls; ↑ ↓, Enter and Esc work, and a click outside closes it.
+  - It says when it's reading, when there are none, when nothing matches and when they couldn't be read.
 - 💬 **Browser tab: the chat's sources read easily** ([#327](https://github.com/utkarsh5026/aws-analyzer/issues/327))
   - Each source is a line, its file, page and the start of the passage; a click opens the whole passage.
   - No more narrow Passage column, empty Page column or scrollbar inside the table.

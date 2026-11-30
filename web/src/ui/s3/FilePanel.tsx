@@ -1,10 +1,11 @@
 /**
  * The file picked in the list, beside it, in two tabs: Preview, drawn in the page from its bytes (Previews.tsx: a
  * table's first rows, JSON as a tree, a picture, a video...; a file it can't draw says so, with a download), and
- * Details (FileDetails.tsx): what the listing says at once, then what S3 says about it, in plain words. ↻ reads the
- * tab again; ⬇ Download saves the file. An archived file isn't read: it says it needs a restore first.
+ * Details (FileDetails.tsx): what the listing says at once, then what S3 says about it, in plain words. Read again
+ * reads the tab afresh; Download saves the file. An archived file isn't read: it says it needs a restore first.
  */
 
+import { ChevronLeft, ChevronRight, Download, RotateCw, X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { objectAddress } from "../../api/s3files";
 import type { BrowsedEntry, Service } from "../../api/types";
@@ -12,6 +13,7 @@ import { changedAgo } from "../../lib/ago";
 import { kindOf } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { MaybeLink } from "../bits";
+import { Icon } from "../Icon";
 import { FileDetails } from "./FileDetails";
 import { FileIcon } from "./FileIcon";
 import { PagePreview } from "./Previews";
@@ -75,9 +77,9 @@ export function FilePanel({ entry, previous, next, close }: PanelProps) {
           <p class="aa-quiet">{facts.join(" · ")}</p>
         </div>
         <nav class="aa-s3-steps" aria-label="Other files">
-          <MaybeLink href={previous} label="‹" title="The file before" />
-          <MaybeLink href={next} label="›" title="The file after" />
-          <MaybeLink href={close} label="✕" title="Close" />
+          <MaybeLink href={previous} label=<Icon of={ChevronLeft} alone /> title="The file before" />
+          <MaybeLink href={next} label=<Icon of={ChevronRight} alone /> title="The file after" />
+          <MaybeLink href={close} label=<Icon of={X} alone /> title="Close" />
         </nav>
       </div>
       <div class="aa-s3-panel-bar">
@@ -94,11 +96,12 @@ export function FilePanel({ entry, previous, next, close }: PanelProps) {
             </button>
           ))}
         </fieldset>
-        <button type="button" class="aa-ghost" onClick={readAgain} title="Read it again">
-          ↻
+        <button type="button" class="aa-ghost" onClick={readAgain} title="Read it again" aria-label="Read it again">
+          <Icon of={RotateCw} alone />
         </button>
         <a class="aa-ghost" href={objectAddress(entry.uri, true)} download={entry.name}>
-          ⬇ Download
+          <Icon of={Download} />
+          Download
         </a>
       </div>
       <PanelPart look={look} entry={entry} again={again} showDetails={() => setLook("head")} />

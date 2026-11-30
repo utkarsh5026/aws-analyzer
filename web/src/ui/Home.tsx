@@ -6,6 +6,7 @@
  * the results, and "Checked so far" lists what each service's check found.
  */
 
+import { ExternalLink, RotateCw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Catalog, Resource, ResourceIndex, Service } from "../api/types";
@@ -14,6 +15,7 @@ import { rankResources, readPasted } from "../lib/search";
 import { chooseSearchService, indexes, keepIndex, openInNewTab, searchService } from "../state";
 import { CheckedSoFar } from "./Attention";
 import { ServiceIcon } from "./bits";
+import { Icon } from "./Icon";
 import { openTarget, QuickLook } from "./QuickLook";
 
 const FROM_MEMORY_EACH = 3;
@@ -48,7 +50,8 @@ function Hit({ service, resource, isPicked, onPick }: HitProps) {
       </a>
       <span class="aa-hit-what">{`${resource.kind} · ${resource.detail}`}</span>
       <button type="button" class="aa-ghost aa-hit-tab" onClick={() => openInNewTab(target)}>
-        ↗ New tab
+        <Icon of={ExternalLink} />
+        New tab
       </button>
     </div>
   );
@@ -136,7 +139,8 @@ function ResultsHead({ service, index, onAgain }: { service: Service; index: Res
       <span>{`${index.resources.length.toLocaleString()} ${kindsOf(index)} in ${service.title}`}</span>
       <span class="aa-quiet">{`read ${readAgo(index.read_at)} · ${source}`}</span>
       <button type="button" class="aa-ghost" onClick={onAgain}>
-        ↻ Read again
+        <Icon of={RotateCw} />
+        Read again
       </button>
     </div>
   );
