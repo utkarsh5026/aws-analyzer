@@ -17,6 +17,7 @@ import {
   LinkView,
   PassageView,
   ResultsView,
+  SourcesView,
   StepsView,
 } from "./Bedrock";
 import type {
@@ -28,6 +29,7 @@ import type {
   LinkBlock,
   PassageBlock,
   ResultsBlock,
+  SourcesBlock,
   StepsBlock,
 } from "./bedrockTypes";
 import { HtmlBlock, useServiceStyle } from "./Html";
@@ -116,6 +118,8 @@ function BedrockView({ block, boxClass }: { block: Block; boxClass: string }) {
       return <JsonView block={block as unknown as JsonBlock} />;
     case "exchange":
       return <ExchangeBlockView block={block as unknown as ExchangeBlock} />;
+    case "sources":
+      return <SourcesView block={block as unknown as SourcesBlock} />;
     case "results":
       return <ResultsView block={block as unknown as ResultsBlock} />;
     default:

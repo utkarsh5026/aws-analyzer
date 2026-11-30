@@ -15,6 +15,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The « button above the services on the left folds them to a rail of icons; » opens it again.
   - The page remembers which, so it stays folded after a reload.
 
+### Fixed
+
+- 💬 **Browser tab: the chat's sources read easily** ([#327](https://github.com/utkarsh5026/aws-analyzer/issues/327))
+  - Each source is a line, its file, page and the start of the passage; a click opens the whole passage.
+  - No more narrow Passage column, empty Page column or scrollbar inside the table.
+
 ## [0.71.0] - 2026-11-30
 
 ### Added

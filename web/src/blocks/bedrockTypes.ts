@@ -150,6 +150,13 @@ export interface ExchangeBlock extends Exchange {
   kind: "exchange";
 }
 
+/** The passages under an answer (the ones it cites) or a search (every one found, best first), on their own. */
+export interface SourcesBlock {
+  kind: "sources";
+  retrieve_only: boolean;
+  sources: Source[];
+}
+
 export interface ResultRow {
   number: number;
   question: string;

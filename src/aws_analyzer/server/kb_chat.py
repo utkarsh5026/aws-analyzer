@@ -35,7 +35,7 @@ from pydantic import BaseModel
 
 from .._kit.blockjson import _report_json
 from .._kit.datasets import json_value
-from .._kit.blocks import _Findings, _Note, _Table
+from .._kit.blocks import _Findings, _Note
 from .._kit.errors import _error_code, _Hint
 from .._kit.themes import _theme_name
 from .jobs import DONE, FAILED, STOPPED, Job, JobStopped
@@ -153,31 +153,18 @@ def _aws_words(exc: Exception, view: Any) -> str:
     return str(exc)
 
 
-def _sources_table(view: Any, answer: Any) -> _Table:
-    """
-    The passages an answer cites (or a search found), numbered as its [n] markers are, with file, page and the
-    passage itself.
-    """
-    from ..bedrock_chat import source_name
-
-    rows = [[str(number), source_name(passage.uri) or passage.uri or "-",
-             "-" if passage.page is None else str(passage.page), passage.text]
-            for number, passage in enumerate(answer.sources, 1)]
-    return _Table(["#", "File", "Page", "Passage"], rows, title="Sources", max_rows=0, sortable=False)
-
-
 def turn_blocks(view: Any, answer: Any) -> list[Any]:
     """
     What the page draws under a question: the answer with its cited spans and [n] markers (none for a search), what
     to look at (findings), and the sources.
     """
-    from ..bedrock_chat.blocks import _Answer
+    from ..bedrock_chat.blocks import _Answer, _Sources
 
     blocks: list[Any] = [] if answer.retrieve_only else [_Answer(answer.text, answer.citations)]
     blocks.append(_Findings(view._findings(answer), empty="Nothing to look at: the answer is grounded in what "
                                                          "its sources say."))
     if answer.sources:
-        blocks.append(_sources_table(view, answer))
+        blocks.append(_Sources(answer))
     blocks += [_Note(note) for note in answer.notes]
     return blocks
 

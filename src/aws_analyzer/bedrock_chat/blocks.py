@@ -40,6 +40,18 @@ class _Turn:
 
 
 @dataclass
+class _Sources:
+    """
+    The passages under an answer, numbered as its [n] markers are (or every passage a search found, best first): a
+    line each with where it's from and the start of its text, opening to all of it and its metadata. ranks maps a
+    search's ranks to the [n] the answer to the same question cites them as.
+    """
+
+    answer: Answer
+    ranks: dict[int, int] = field(default_factory=dict)
+
+
+@dataclass
 class _Code:
     """
     Code to copy, highlighted in HTML (one click selects all of it), as it is in text.
@@ -396,6 +408,26 @@ def _turn_block_lines(block: _Turn, report: _Report) -> list[str]:
     return out + ["  " + _MARKS.get(level, "[i] ") + message for level, message in _ordered(block.findings)]
 
 
+@_draws(_Sources, "html")
+def _sources_block_html(block: _Sources, report: _Report) -> str:
+    return _sources_html(block.answer)
+
+
+@_draws(_Sources, "text")
+def _sources_block_lines(block: _Sources, report: _Report) -> list[str]:
+    a = block.answer
+    if a.retrieve_only:
+        return ["", "-- Passages, best first --", *_passage_lines(a, block.ranks)]
+    terms = question_terms(a.question)
+    out = ["", "-- Sources --"]
+    for number, p in enumerate(a.sources, 1):
+        where = " · ".join(filter(None, [p.source, f"p.{p.page}" if p.page is not None else ""]))
+        out.append(f"  [{number}] {where}")
+        out += textwrap.wrap(f'"{best_snippet(p.text, terms, 200)}"', 100, initial_indent="      ",
+                             subsequent_indent="       ")
+    return out
+
+
 def _passage_lines(a: Answer, ranks: dict[int, int]) -> list[str]:
     """
     A retrieve-only search's passages as text: rank, score, source and the [n] the answer cites it as, over the
@@ -521,6 +553,18 @@ def _source_json(number: int, p: Passage, terms: list[str], *, top: float | None
             "no_own_metadata": _NO_OWN_METADATA if not p.metadata else ""}
 
 
+def _sources_json(a: Answer, ranks: dict[int, int]) -> list[dict[str, Any]]:
+    """
+    The passages under an answer, numbered as its [n] markers are, or every passage a search found by its rank, with
+    the [n] the answer to the same question cites it as.
+    """
+    terms = question_terms(a.question)
+    if not a.retrieve_only:
+        return [_source_json(number, p, terms) for number, p in enumerate(a.sources, 1)]
+    top = max((p.score for p in a.sources if p.score is not None and p.score > 0), default=None)
+    return [_source_json(p.rank, p, terms, top=top, cited_as=ranks.get(p.rank)) for p in a.sources]
+
+
 def _exchange_json(a: Answer, meta: str, findings: list[tuple[str, str]], ranks: dict[int, int]) -> dict[str, Any]:
     """
     A question and what came back, as the page draws it: who answered and the numbers beside it ('meta' split as the
@@ -528,13 +572,8 @@ def _exchange_json(a: Answer, meta: str, findings: list[tuple[str, str]], ranks:
     sources, or every passage a search found with the [n] the answer to the same question cites it as), and the
     request and response.
     """
-    terms = question_terms(a.question)
     model, _, numbers = meta.partition(" · ")
-    if a.retrieve_only:
-        top = max((p.score for p in a.sources if p.score is not None and p.score > 0), default=None)
-        sources = [_source_json(p.rank, p, terms, top=top, cited_as=ranks.get(p.rank)) for p in a.sources]
-    else:
-        sources = [_source_json(number, p, terms) for number, p in enumerate(a.sources, 1)]
+    sources = _sources_json(a, ranks)
     answer = None if a.retrieve_only else _markdown_tree(a.text, a.citations)
     return {"question": a.question, "retrieve_only": a.retrieve_only, "model": model, "numbers": numbers,
             "answer": answer, "findings": [_finding_json(level, message) for level, message in _ordered(findings)],
@@ -545,6 +584,13 @@ def _exchange_json(a: Answer, meta: str, findings: list[tuple[str, str]], ranks:
 def _turn_block_json(block: _Turn, report: _Report) -> dict[str, Any]:
     return {"kind": "exchange", **_exchange_json(block.answer, block.meta, block.findings, block.ranks),
             "label": _clip(block.answer.question, 60)}
+
+
+@_draws(_Sources, "json")
+def _sources_block_json(block: _Sources, report: _Report) -> dict[str, Any]:
+    a = block.answer
+    return {"kind": "sources", "retrieve_only": a.retrieve_only, "sources": _sources_json(a, block.ranks),
+            "label": "Passages" if a.retrieve_only else "Sources"}
 
 
 def _result_json(row: _ResultRow) -> dict[str, Any]:
