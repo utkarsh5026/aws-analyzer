@@ -268,14 +268,27 @@ def test_enter_opens_the_picked_result_and_new_tab_keeps_the_one_open(page, serv
 
 def test_the_theme_switch_is_kept(page, served):
     _open(page, served)
-    page.locator(".aa-seg button", has_text="Dark").click()
+    page.locator(".aa-appearance-button").click()
+    page.locator(".aa-mode button", has_text="Dark").click()
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     assert page.evaluate("document.body.dataset.jpThemeLight") == "false"
     page.reload()
     page.locator(".aa-home").wait_for()
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
-    page.locator(".aa-seg button", has_text="Light").click()
+    page.locator(".aa-appearance-button").click()
+    page.locator(".aa-mode button", has_text="Light").click()
     assert page.evaluate("document.documentElement.dataset.theme") == "light"
+
+
+def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, served):
+    _open(page, served)
+    page.locator(".aa-appearance-button").click()
+    expect(page.locator(".aa-scheme-choice")).to_have_count(7)
+    page.locator(".aa-scheme-choice", has_text="Deep teal").click()
+    assert page.evaluate("document.documentElement.dataset.scheme") == "teal"
+    expect(page.locator(".aa-appearance-button")).to_contain_text("Deep teal")
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-appearance-panel")).to_have_count(0)
 
 
 def test_ctrl_k_finds_names_already_read(page, served):

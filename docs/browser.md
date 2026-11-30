@@ -329,7 +329,7 @@ What you open stays open in a tab along the top, and the tabs come back when you
 
 Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home is always the first. Past twelve tabs, the oldest closes to make room.
 
-The Light, Dark and Auto switch in the top bar sets the page's colours, reports included; Auto follows your system. The Colours menu beside it picks the page's colour scheme, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss and Nordic steel. These choices are kept in your browser.
+The Appearance menu at the right of the top bar holds both looks. Its Light, Dark and Auto switch sets the page's colours, reports included; Auto follows your system. Below it, a preview card per colour scheme picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss and Nordic steel. These choices are kept in your browser.
 
 ## Run a command { #run }
 

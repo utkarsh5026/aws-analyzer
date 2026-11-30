@@ -1,6 +1,6 @@
 /**
  * The bar along the top: the name, the tabs, the commands running (each with its progress and a Stop), the search
- * (Ctrl K), the theme switch, the colour scheme and what the server reads.
+ * (Ctrl K), the Appearance menu (light or dark, and the colour scheme) and what the server reads.
  */
 
 import { Square } from "lucide-preact";
@@ -10,9 +10,8 @@ import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { progressText } from "../lib/progress";
 import { isPage, parseRoute, type Route } from "../lib/route";
-import { SCHEMES } from "../lib/scheme";
-import { THEME_CHOICES, type ThemeChoice } from "../lib/theme";
-import { catalog, chooseScheme, chooseTheme, closeTabAt, finderOpen, scheme, tabs, themeChoice } from "../state";
+import { catalog, closeTabAt, finderOpen, tabs } from "../state";
+import { AppearanceMenu } from "./Appearance";
 import { Icon } from "./Icon";
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb"];
@@ -32,7 +31,6 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   "s3/browse": (serviceTitle) => `${serviceTitle} · buckets`,
   "lambda_functions/list": (serviceTitle) => `${serviceTitle} · functions`,
 };
-const THEME_WORDS: Record<ThemeChoice, string> = { light: "Light", dark: "Dark", auto: "Auto" };
 
 interface TabFace {
   label: string;
@@ -123,43 +121,6 @@ function TabStrip() {
   );
 }
 
-function SchemeMenu() {
-  return (
-    <label class="aa-scheme" title="Colours">
-      <span class="aa-scheme-dot" aria-hidden="true" />
-      <select
-        aria-label="Colours"
-        value={scheme.value}
-        onChange={(event) => chooseScheme((event.target as HTMLSelectElement).value)}
-      >
-        {SCHEMES.map((choice) => (
-          <option key={choice.key} value={choice.key} title={choice.about}>
-            {choice.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function ThemeSwitch() {
-  return (
-    <fieldset class="aa-seg" aria-label="Theme">
-      {THEME_CHOICES.map((choice) => (
-        <button
-          key={choice}
-          type="button"
-          class={themeChoice.value === choice ? "aa-on" : ""}
-          aria-pressed={themeChoice.value === choice}
-          onClick={() => chooseTheme(choice)}
-        >
-          {THEME_WORDS[choice]}
-        </button>
-      ))}
-    </fieldset>
-  );
-}
-
 function whereText(): string {
   if (!catalog.value) return "";
   const { region, profile } = catalog.value;
@@ -230,8 +191,7 @@ export function Bar() {
         <span>Search</span>
         <kbd>Ctrl K</kbd>
       </button>
-      <SchemeMenu />
-      <ThemeSwitch />
+      <AppearanceMenu />
       <span class="aa-where" id="where">
         {whereText()}
       </span>
