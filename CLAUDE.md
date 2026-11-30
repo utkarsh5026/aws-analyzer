@@ -1620,8 +1620,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   its bytes by `lib/preview.ts`'s kind: delimited text, JSON Lines, gzip undone by `DecompressionStream`, Parquet by
   hyparquet a range at a time, lazy-loaded, `JsonTree`, text, and pictures, sound, video and PDFs from
   `api/s3files.ts`'s `objectAddress`, with Copy (the whole file, `COPY_MOST_BYTES`) and Full screen; a file it can't
-  draw says so, with a download, never the notebook's report; *Details* is `lib/fileDetails.ts`'s `fileFacts` from the
-  listing, then `head` through `/api/run`),
+  draw says so, with a download, never the notebook's report; *Details* (`ui/s3/FileDetails.tsx`) is `lib/fileDetails.ts`'s
+  `fileFacts` from the listing, then `GET /api/s3/details` (`server/s3_details.py`: `object_details`, pure, turns
+  `S3Analyzer.head()` into `DetailGroup`s of `DetailFact`s in words, `STORAGE_WORDS`, `ENCRYPTION_WORDS`, the
+  Restore and Expiration headers read by `header_pairs`; metadata and tags as `Pair`s), never a report),
   `FolderPanel` the folder when no file is (`lib/treemap.ts`'s squarified layout over `lib/folderLook.ts`'s space by
   subfolder or type, and the changes since the last visit, looks kept in localStorage per folder, `VISIT_GAP_MS`), and
   `Picks` the bar over the list while lines are ticked (`/api/s3/zip-plan`, then one file's address or `downloadZip`,

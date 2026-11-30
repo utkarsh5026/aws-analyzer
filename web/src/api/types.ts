@@ -301,6 +301,35 @@ export interface BrowsedEntry {
   types: string[];
 }
 
+/** One fact about a file in its Details (GET /api/s3/details): `time` is ISO UTC, written in the reader's zone. */
+export interface DetailFact {
+  label: string;
+  value: string;
+  hint: string;
+  time: string;
+  tone: "" | "warn" | "ok";
+  copies: boolean;
+}
+
+export interface DetailGroup {
+  title: string;
+  facts: DetailFact[];
+}
+
+export interface Pair {
+  key: string;
+  value: string;
+}
+
+/** What S3 says about a file: its facts in groups, its own metadata, and its tags (null when they can't be read). */
+export interface ObjectDetails {
+  uri: string;
+  groups: DetailGroup[];
+  metadata: Pair[];
+  tags: Pair[] | null;
+  tags_note: string;
+}
+
 /** One step of the path above the list. */
 export interface Crumb {
   label: string;

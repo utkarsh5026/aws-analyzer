@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BrowsedEntry } from "../api/types";
-import { bucketOf, fileFacts, modifiedWords, sizeWords, typeWords } from "./fileDetails";
+import { bucketOf, dateTimeWords, fileFacts, modifiedWords, sizeWords, typeWords } from "./fileDetails";
 
 const ENTRY: BrowsedEntry = {
   kind: "file",
@@ -33,21 +33,21 @@ describe("a file's details", () => {
     const now = Date.parse("2026-11-30T12:30:00Z");
     expect(modifiedWords(ENTRY.modified, now, "UTC")).toBe("30 Nov 2026, 09:00 UTC (3 h ago)");
     expect(modifiedWords(null, now)).toBe("Not known");
+    expect(dateTimeWords("2027-01-02T00:00:00+00:00", "UTC")).toBe("2 Jan 2027, 00:00 UTC");
+    expect(dateTimeWords("soon")).toBe("soon");
   });
 
   it("lists every fact in order, the places to copy marked", () => {
-    const facts = fileFacts({ ...ENTRY, storage_class: "GLACIER", archived: true }, Date.now(), "UTC");
+    const facts = fileFacts(ENTRY, Date.now(), "UTC");
     expect(facts.map((fact) => fact.label)).toEqual([
       "Name",
       "Type",
       "Size",
       "Last modified",
-      "Storage class",
       "Bucket",
       "Key",
       "S3 path",
     ]);
-    expect(facts[4]?.value).toBe("Glacier (needs a restore before it can be read)");
     expect(facts.filter((fact) => fact.copies).map((fact) => fact.value)).toEqual(["demo-lake", ENTRY.key, ENTRY.uri]);
   });
 });

@@ -35,12 +35,11 @@ export function sizeWords(size: number | null): string {
   return size < 1024 ? bytes : `${humanSize(size)} (${bytes})`;
 }
 
-/** '30 Nov 2026, 09:39 (3 h ago)', in the browser's time zone. */
-export function modifiedWords(iso: string | null, now = Date.now(), zone?: string): string {
-  if (!iso) return "Not known";
+/** '30 Nov 2026, 09:39 UTC', in the browser's time zone (or `zone`); the text as given when it isn't a time. */
+export function dateTimeWords(iso: string, zone?: string): string {
   const moment = new Date(iso);
   if (Number.isNaN(moment.getTime())) return iso;
-  const when = moment.toLocaleString("en-GB", {
+  return moment.toLocaleString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -49,25 +48,23 @@ export function modifiedWords(iso: string | null, now = Date.now(), zone?: strin
     timeZone: zone,
     timeZoneName: "short",
   });
+}
+
+/** '30 Nov 2026, 09:39 UTC (3 h ago)': when a file changed, with how long ago. */
+export function modifiedWords(iso: string | null, now = Date.now(), zone?: string): string {
+  if (!iso) return "Not known";
+  const when = dateTimeWords(iso, zone);
   const ago = changedAgo(iso, now);
-  return ago ? `${when} (${ago})` : when;
+  return ago && when !== iso ? `${when} (${ago})` : when;
 }
 
-/** 'Standard', 'Glacier ir' ...: S3's storage class in words, saying when it needs a restore. */
-function storageWords(entry: BrowsedEntry): string {
-  const words = (entry.storage_class || "STANDARD").replaceAll("_", " ").toLowerCase();
-  const said = words.charAt(0).toUpperCase() + words.slice(1);
-  return entry.archived ? `${said} (needs a restore before it can be read)` : said;
-}
-
-/** The facts the Details tab lists, in order. */
+/** The facts the Details tab lists from the listing, in order (how S3 keeps it comes from S3's own answer). */
 export function fileFacts(entry: BrowsedEntry, now = Date.now(), zone?: string): FileFact[] {
   return [
     { label: "Name", value: entry.name },
     { label: "Type", value: typeWords(entry) },
     { label: "Size", value: sizeWords(entry.size) },
     { label: "Last modified", value: modifiedWords(entry.modified, now, zone) },
-    { label: "Storage class", value: storageWords(entry) },
     { label: "Bucket", value: bucketOf(entry.uri), copies: true },
     { label: "Key", value: entry.key, copies: true },
     { label: "S3 path", value: entry.uri, copies: true },

@@ -446,7 +446,7 @@ Picking a file previews it beside the list, drawn by the page from the file's fi
 
 The line above a preview says how much it read, at most the first 256 KB, beside *Copy*, which copies the whole file as text (up to 8 MB), and *Full screen*, which lays the preview over the page until Esc. JSON has *Expand all* and *Collapse all*, and *Formatted* shows it as indented text. Long values wrap rather than scroll the page sideways. A file the page can't draw (Word, PowerPoint, Excel, Avro, NumPy) says so, with a download.
 
-*Details* lists the file's name, type, size, when it last changed, its storage class, bucket, key and S3 path, each place with a button that copies it, then what S3 says about it (`head()`: its headers, tags and encryption). ‹ › step through the files, and a file in Glacier says it needs a restore rather than being read.
+*Details* lists the file's name, type, size, when it last changed, bucket, key and S3 path, each place with a button that copies it. Then come S3's own answers in plain words: what the file is (content type, how it was uploaded, its ETag), how S3 keeps it (storage class and what it costs to read, a restore under way, a lifecycle rule that will delete it, versioning) and how it's protected (encryption, its KMS key, object lock), then its metadata and tags. ‹ › step through the files, and a file in Glacier says it needs a restore rather than being read.
 
 ### Where the space goes, and what changed { #s3-folder }
 
