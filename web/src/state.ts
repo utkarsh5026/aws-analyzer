@@ -2,7 +2,7 @@
  * What the whole page shares: the catalog once it's loaded, where the page is (the hash), the tabs, the theme,
  * whether the finder is open, the reports already run (by the hash that shows them, so back and forward don't run
  * them again) and the services' resources already read (so searching a service again, or Ctrl K, asks nothing).
- * The tabs, the theme and the service last searched are kept in the browser, so they come back on reload; what each
+ * The tabs, the theme, the service last searched and whether the side list is folded are kept in the browser, so they come back on reload; what each
  * service's check found is kept here and by the server, which hands it back after a reload.
  */
 
@@ -15,6 +15,7 @@ import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
 const TABS_KEY = "aa-tabs";
 const THEME_KEY = "aa-theme";
 const SEARCH_KEY = "aa-search-service";
+const SIDE_KEY = "aa-side";
 
 function kept(key: string): string | null {
   try {
@@ -39,6 +40,7 @@ export const finderOpen = signal(false);
 export const tabs = signal<Tabs>(afterNavigation(tabsFromText(kept(TABS_KEY)), hash.value));
 export const themeChoice = signal<ThemeChoice>(themeChoiceFrom(kept(THEME_KEY)));
 export const searchService = signal(kept(SEARCH_KEY) ?? "lambda_functions");
+export const sideFolded = signal(kept(SIDE_KEY) === "folded");
 
 /** The services' resources already read, by service key. */
 export const indexes = signal<Map<string, ResourceIndex>>(new Map());
@@ -87,6 +89,12 @@ export function chooseTheme(choice: ThemeChoice) {
   themeChoice.value = choice;
   keep(THEME_KEY, choice);
   applyTheme();
+}
+
+/** Folds the services' list to a rail of icons, or opens it again, and remembers which. */
+export function toggleSide() {
+  sideFolded.value = !sideFolded.value;
+  keep(SIDE_KEY, sideFolded.value ? "folded" : "open");
 }
 
 /** Remembers the service the search box is on. */

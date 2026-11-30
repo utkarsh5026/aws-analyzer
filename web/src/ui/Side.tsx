@@ -1,9 +1,12 @@
-/** The services down the side, and the commands of the one that's open, by group. */
+/**
+ * The services down the side, and the commands of the one that's open, by group. Its button folds it to a rail of the
+ * services' icons (each name its tooltip) and opens it again.
+ */
 
 import type { Service } from "../api/types";
 import { byGroup } from "../lib/find";
 import { routeFor } from "../lib/route";
-import { catalog, currentRoute } from "../state";
+import { catalog, currentRoute, sideFolded, toggleSide } from "../state";
 import { ServiceIcon } from "./bits";
 import { pagesOf } from "./pages";
 
@@ -40,16 +43,36 @@ function CommandList({ service, current }: { service: Service; current: string }
 export function Side() {
   const route = currentRoute();
   const services = catalog.value?.services ?? [];
+  const folded = sideFolded.value;
   return (
-    <nav class="aa-side" id="side" aria-label="Services">
+    <nav class={`aa-side${folded ? " aa-folded" : ""}`} id="side" aria-label="Services">
+      <button
+        type="button"
+        class="aa-side-fold"
+        onClick={toggleSide}
+        aria-expanded={!folded}
+        aria-controls="side"
+        title={folded ? "Show the services" : "Hide the services"}
+      >
+        <span aria-hidden="true">{folded ? "»" : "«"}</span>
+        <span class="aa-side-fold-text">{folded ? "Show" : "Hide"}</span>
+      </button>
       {services.map((service) => {
         const isOpen = service.key === route.service;
         return [
-          <a key={service.key} class={`aa-svc${isOpen ? " aa-on" : ""}`} href={`#/${service.key}`}>
+          <a
+            key={service.key}
+            class={`aa-svc${isOpen ? " aa-on" : ""}`}
+            href={`#/${service.key}`}
+            title={folded ? service.title : undefined}
+            aria-label={service.title}
+          >
             <ServiceIcon service={service} />
             <span>{service.title}</span>
           </a>,
-          isOpen ? <CommandList key={`${service.key}-commands`} service={service} current={route.command} /> : null,
+          isOpen && !folded ? (
+            <CommandList key={`${service.key}-commands`} service={service} current={route.command} />
+          ) : null,
         ];
       })}
     </nav>

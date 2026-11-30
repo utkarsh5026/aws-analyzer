@@ -301,6 +301,22 @@ def test_a_service_lists_its_commands_by_group_beside_and_on_its_page(page, serv
     assert page.title() == "S3 · aws-analyzer"
 
 
+def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served):
+    _open(page, served)
+    page.locator(".aa-browse a", has_text="S3").click()
+    side = page.locator(".aa-side")
+    expect(side.locator(".aa-cmds")).to_be_visible()
+    side.locator(".aa-side-fold").click()
+    expect(side).to_have_class(re.compile(r"\baa-folded\b"))
+    expect(side.locator(".aa-cmds")).to_have_count(0)
+    expect(side.locator(".aa-svc.aa-on img")).to_be_visible()
+    assert side.bounding_box()["width"] < 80
+    page.reload()
+    expect(page.locator(".aa-side")).to_have_class(re.compile(r"\baa-folded\b"))
+    page.locator(".aa-side-fold").click()
+    expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
+
+
 def test_the_form_writes_the_call_as_in_a_notebook(page, served):
     _open(page, served, "#/s3/ls")
     call = page.locator(".aa-callbox input")
