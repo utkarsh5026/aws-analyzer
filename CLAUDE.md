@@ -1619,7 +1619,12 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   ● when `useFolderChanges` finds it new), `FilePanel` shows the file picked (`Previews.tsx`, drawn in the page from
   its bytes by `lib/preview.ts`'s kind: delimited text, JSON Lines, gzip undone by `DecompressionStream`, Parquet by
   hyparquet a range at a time, lazy-loaded, `JsonTree`, text, and pictures, sound, video and PDFs from
-  `api/s3files.ts`'s `objectAddress`; *As in a notebook* and *Details* run `preview` / `head` through `/api/run`),
+  `api/s3files.ts`'s `objectAddress`, with Copy (the whole file, `COPY_MOST_BYTES`) and Full screen; a file it can't
+  draw says so, with a download, never the notebook's report; *Details* (`ui/s3/FileDetails.tsx`) is `lib/fileDetails.ts`'s
+  `fileFacts` from the listing, then `GET /api/s3/details` (`server/s3_details.py`: `object_details`, pure, turns
+  `S3Analyzer.head()` into `DetailGroup`s of `DetailFact`s in words, `STORAGE_WORDS`, `ENCRYPTION_WORDS`, the
+  Restore and Expiration headers read by `header_pairs`; metadata and tags as `Pair`s; `s3_advice.py`, pure: the
+  `Tile`s, `Advice` with its command, `Moment`s and `CodeSample`s, `file_snippet` for the Python), never a report),
   `FolderPanel` the folder when no file is (`lib/treemap.ts`'s squarified layout over `lib/folderLook.ts`'s space by
   subfolder or type, and the changes since the last visit, looks kept in localStorage per folder, `VISIT_GAP_MS`), and
   `Picks` the bar over the list while lines are ticked (`/api/s3/zip-plan`, then one file's address or `downloadZip`,
@@ -1697,7 +1702,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   a run of one kind of block kept as one; the next steps under the part; `Parts.tsx`: the list beside the part, ↑ ↓,
   *Show as one page*, kept as `aa-report-view`), and the command form folds into its call under a report (⚙ Options). A block with no
   component yet, and a chart, is the server's HTML in a box with its service's class (`Html.tsx`, the only
-  `innerHTML`; the stylesheet from `GET /api/style/<service>`, once); everything else is JSX. Ctrl K opens the finder (names already read, then commands). Every class is `aa-`-prefixed and every rule is scoped to the page's own elements, since
+  `innerHTML`; the stylesheet from `GET /api/style/<service>`, once); everything else is JSX. Ctrl K opens the finder (names already read, then commands). **Icons are line icons, never emojis or symbol characters** (▶ ↻ ⬇ ✕ ↗ ⚙ ⚠ ...): use Lucide (`lucide-preact`, already bundled) through `ui/Icon.tsx`'s `<Icon of={...} />` (`alone` for a button that's only its icon, which then needs an `aria-label`), and react-icons only for one Lucide hasn't got (through `preact/compat`, like Recharts, its icon packs imported one icon at a time, listed in `server/static/THIRD_PARTY.md`); a help() group's emoji is drawn as an icon by `ui/GroupName.tsx` (add a new group's mark to its `ICON_OF_MARK`), and AWS services keep their architecture icons from `static/icons/`. Every class is `aa-`-prefixed and every rule is scoped to the page's own elements, since
   report CSS shares the page (an unscoped `[hidden]` rule once hid the reports' Copy buttons); the reports'
   `_DARK_PAGES` rules read `body[data-jp-theme-light]`. `npm run check` is tsc, Biome and Vitest.
   `web/sources.ts` writes `dist/sources.sha256`, a hash of what the build is made from, which `tests/test_server.py`

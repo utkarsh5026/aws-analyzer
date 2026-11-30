@@ -6,6 +6,7 @@
  * The address holds the window and the search (and a request ID, which opens that run), so a run can be linked to.
  */
 
+import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { RunInfo, RunLine, RunsPage } from "../api/types";
@@ -22,6 +23,7 @@ import {
   stepRun,
   WINDOWS,
 } from "../lib/runs";
+import { Icon } from "./Icon";
 import { useEscape } from "./useEscape";
 
 const kept = new Map<string, RunsPage>();
@@ -123,7 +125,14 @@ function Controls({ name, since, search, reading, onReadAgain }: ControlsProps) 
         Search
       </button>
       <button class="aa-ghost" type="button" onClick={onReadAgain} disabled={reading}>
-        {reading ? "Reading…" : "↻ Read again"}
+        {reading ? (
+          "Reading…"
+        ) : (
+          <>
+            <Icon of={RotateCw} />
+            Read again
+          </>
+        )}
       </button>
     </form>
   );
@@ -201,14 +210,28 @@ function RunPanel({ run, previous, next, onOpen }: PanelProps) {
         <code title={run.request_id}>{run.request_id.slice(0, 8)}</code>
         <CopyButton text={run.request_id} label="Copy ID" />
         <span class="aa-run-panel-nav">
-          <button type="button" class="aa-ghost" disabled={!previous} onClick={() => onOpen(previous)} title="Newer">
-            ‹
+          <button
+            type="button"
+            class="aa-ghost"
+            disabled={!previous}
+            onClick={() => onOpen(previous)}
+            title="Newer"
+            aria-label="Newer"
+          >
+            <Icon of={ChevronLeft} alone />
           </button>
-          <button type="button" class="aa-ghost" disabled={!next} onClick={() => onOpen(next)} title="Older">
-            ›
+          <button
+            type="button"
+            class="aa-ghost"
+            disabled={!next}
+            onClick={() => onOpen(next)}
+            title="Older"
+            aria-label="Older"
+          >
+            <Icon of={ChevronRight} alone />
           </button>
-          <button type="button" class="aa-ghost" onClick={() => onOpen(null)} title="Close (Esc)">
-            ✕
+          <button type="button" class="aa-ghost" onClick={() => onOpen(null)} title="Close (Esc)" aria-label="Close">
+            <Icon of={X} alone />
           </button>
         </span>
       </div>

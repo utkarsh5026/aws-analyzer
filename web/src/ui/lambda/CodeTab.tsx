@@ -9,7 +9,7 @@
  * once by the server, so moving between files reads nothing new from AWS.
  */
 
-import { Lock } from "lucide-preact";
+import { ChevronDown, ChevronRight, Lock, X } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CodeMatch, CodePage, PageFile, SearchPage, SymbolPage } from "../../api/code";
 import { CopyButton } from "../../blocks/actions";
@@ -33,6 +33,7 @@ import { kindOfType } from "../../lib/fileKinds";
 import { CODE_TAB, functionPage, LAMBDA } from "../../lib/pages";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
+import { Icon } from "../Icon";
 import { FileIcon } from "../s3/FileIcon";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
@@ -139,7 +140,7 @@ function TreeLine({
       <li>
         <button type="button" class={`aa-code-row${dim}`} style={indent} aria-expanded={row.isOpen} onClick={onToggle}>
           <span class="aa-code-caret" aria-hidden="true">
-            {row.isOpen ? "▾" : "▸"}
+            <Icon of={row.isOpen ? ChevronDown : ChevronRight} alone size={13} />
           </span>
           <FileIcon kind="folder" size={15} />
           <span class="aa-code-rowname">{row.name}</span>
@@ -262,7 +263,10 @@ function SearchResults({ name, args }: { name: string; args: Record<string, stri
     <section class="aa-code-results" aria-label={`Lines that hold ${pattern}`}>
       <p class="aa-code-results-head">
         <span>{page ? searchSummary(page) : `Searching for “${pattern}”…`}</span>
-        <a href={codeRoute(name, args, { q: "", regex: "" })}>✕ Back to the files</a>
+        <a href={codeRoute(name, args, { q: "", regex: "" })}>
+          <Icon of={X} />
+          Back to the files
+        </a>
       </p>
       {read.error ? <p class="aa-status aa-bad">{read.error}</p> : null}
       {page?.note ? <p class="aa-b-note">{page.note}</p> : null}
@@ -412,7 +416,7 @@ function SymbolPanel({ name, args }: { name: string; args: Record<string, string
           Where <code>{symbol}</code> is defined and used
         </h3>
         <button type="button" class="aa-ghost" onClick={close} aria-label="Close">
-          ✕
+          <Icon of={X} alone />
         </button>
       </header>
       {read.reading && !page ? <p class="aa-quiet">Reading its Python files…</p> : null}

@@ -5,7 +5,9 @@
  * knowledge base page's file panel draws its steps and chunks with these too.
  */
 
+import { ArrowDown, ArrowUp } from "lucide-preact";
 import { useState } from "preact/hooks";
+import { Icon } from "../ui/Icon";
 import { CopyButton, Prose } from "./actions";
 import { safeHref, scoreText, shareWidth, treeMarks } from "./bedrockParts";
 import type {
@@ -329,7 +331,8 @@ function ResultLine({ row }: { row: ResultRow }) {
         <span class="aa-bk-result-question">{row.question}</span>
         {row.change ? (
           <span class={row.better ? "aa-bk-up" : "aa-bk-down"} title="Since the last run">
-            {`${row.better ? "↑" : "↓"} ${row.change}`}
+            <Icon of={row.better ? ArrowUp : ArrowDown} />
+            {row.change}
           </span>
         ) : null}
         <span class={`aa-pill aa-tone-${row.tone}`}>{row.verdict}</span>

@@ -6,7 +6,8 @@
  * conversation is kept by the server and its ID here, so a reload draws it again; the settings are kept here.
  */
 
-import { useEffect, useRef, useState } from "preact/hooks";
+import { Plus, Square } from "lucide-preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
   type AskOptions,
   askQuestion,
@@ -22,8 +23,11 @@ import { type Following, follow } from "../../api/events";
 import type { Service } from "../../api/types";
 import { PlainReport } from "../../blocks/Report";
 import { type ChatPlace, isSendKey, placeFromText, startingKb, startingModel, turnFacts } from "../../lib/chat";
+import { kbChoices, modelChoices } from "../../lib/choices";
 import { type SettingValues, startingValues, valuesFromText } from "../../lib/settings";
 import { Crumbs } from "../bits";
+import { Icon } from "../Icon";
+import { ChoicePicker, type PickerWords } from "./ChoicePicker";
 import { Settings } from "./Settings";
 
 const PLACE_KEY = "aa-kb-chat";
@@ -99,47 +103,52 @@ function useSettings(): {
   return { offered, values, setValues: change, reset, problem };
 }
 
+const KB_WORDS: PickerWords = {
+  label: "Knowledge base",
+  one: "knowledge base",
+  many: "knowledge bases",
+  none: "No knowledge bases in this region",
+};
+const MODEL_WORDS: PickerWords = {
+  label: "Model",
+  one: "model",
+  many: "models",
+  none: "No text models in this region",
+};
+
 function Pickers({
   choices,
+  problem,
   place,
   busy,
   onChange,
 }: {
-  choices: ChatChoices;
+  choices: ChatChoices | null;
+  problem: string;
   place: ChatPlace;
   busy: boolean;
   onChange: (place: ChatPlace) => void;
 }) {
+  const kbs = useMemo(() => (choices ? kbChoices(choices.kbs) : null), [choices]);
+  const models = useMemo(() => (choices ? modelChoices(choices.models) : null), [choices]);
   return (
     <div class="aa-chat-pickers">
-      <label>
-        Knowledge base
-        <select
-          value={place.kb}
-          disabled={busy}
-          onChange={(event) => onChange({ ...place, chat: "", kb: event.currentTarget.value })}
-        >
-          {choices.kbs.map((kb) => (
-            <option key={kb.id} value={kb.id} title={kb.description}>
-              {kb.status === "ACTIVE" ? kb.name : `${kb.name} (${kb.status.toLowerCase()})`}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Model
-        <select
-          value={place.model}
-          disabled={busy}
-          onChange={(event) => onChange({ ...place, model: event.currentTarget.value })}
-        >
-          {choices.models.map((model) => (
-            <option key={model.id} value={model.id}>
-              {model.name} · {model.provider}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoicePicker
+        words={KB_WORDS}
+        choices={kbs}
+        problem={problem}
+        value={place.kb}
+        disabled={busy}
+        onPick={(kb) => onChange({ ...place, chat: "", kb })}
+      />
+      <ChoicePicker
+        words={MODEL_WORDS}
+        choices={models}
+        problem={problem}
+        value={place.model}
+        disabled={busy}
+        onPick={(model) => onChange({ ...place, model })}
+      />
     </div>
   );
 }
@@ -178,7 +187,8 @@ function Writing({ answering, onStop }: { answering: Answering; onStop: () => vo
           {answering.text || <span class="aa-chat-waiting">{waiting}</span>}
         </p>
         <button class="aa-ghost" type="button" onClick={onStop}>
-          ■ Stop
+          <Icon of={Square} />
+          Stop
         </button>
       </div>
     </article>
@@ -355,22 +365,17 @@ export function ChatPage({ service }: { service: Service }) {
           disabled={busy || !turns.length}
           onClick={() => changePlace({ ...place, chat: "" })}
         >
-          ✚ New chat
+          <Icon of={Plus} />
+          New chat
         </button>
       </header>
       {problem ? <p class="aa-chat-problem">Couldn't read the knowledge bases and models: {problem}</p> : null}
-      {choices ? (
-        <>
-          {choices.problems.map((said) => (
-            <p class="aa-chat-problem" key={said}>
-              {said}
-            </p>
-          ))}
-          <Pickers choices={choices} place={place} busy={busy} onChange={changePlace} />
-        </>
-      ) : problem ? null : (
-        <p class="aa-loading">Reading the knowledge bases and models…</p>
-      )}
+      {choices?.problems.map((said) => (
+        <p class="aa-chat-problem" key={said}>
+          {said}
+        </p>
+      ))}
+      <Pickers choices={choices} problem={problem} place={place} busy={busy} onChange={changePlace} />
       <div class="aa-chat-body">
         <div class="aa-chat-main">
           <div class="aa-chat-log">

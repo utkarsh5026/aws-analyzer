@@ -4,10 +4,12 @@
  * Clear. What can't be zipped (too many files, too big, nothing in it) says so here, before any download starts.
  */
 
+import { Download as DownloadIcon, FileArchive } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { downloadZip, objectAddress, type ZipPlan, zipPlan } from "../../api/s3files";
 import type { BrowsedEntry } from "../../api/types";
 import { humanSize } from "../../lib/progress";
+import { Icon } from "../Icon";
 
 const PLAN_PAUSE_MS = 300;
 
@@ -52,7 +54,8 @@ function Download({ picks, planning }: { picks: BrowsedEntry[]; planning: Planni
   if (only && isOneFile(picks)) {
     return (
       <a class="aa-run aa-run-link" href={objectAddress(only.uri, true)} download={only.name}>
-        ⬇ Download
+        <Icon of={DownloadIcon} />
+        Download
       </a>
     );
   }
@@ -66,7 +69,8 @@ function Download({ picks, planning }: { picks: BrowsedEntry[]; planning: Planni
   };
   return (
     <button type="button" class="aa-run" disabled={!isReady} onClick={save}>
-      ⬇ Download .zip
+      <Icon of={FileArchive} />
+      Download .zip
     </button>
   );
 }

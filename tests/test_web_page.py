@@ -634,7 +634,7 @@ def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served)
     expect(page.locator(".aa-code-lines li.aa-on")).to_contain_text("DB_PASSWORD")
     expect(page.locator(".aa-code-lines li.aa-on .aa-code-found").first).to_have_text("environ")
     assert "q=environ" in _hash(page) and "line=19" in _hash(page)
-    page.get_by_role("link", name="✕ Back to the files").click()
+    page.get_by_role("link", name="Back to the files").click()
     expect(page.locator(".aa-code-tree")).to_be_visible()
 
 
@@ -857,7 +857,14 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("customers.csv")
     expect(panel.locator(".aa-pv-table")).to_contain_text("USER#0")
     panel.locator("button", has_text="Details").click()
-    expect(panel.locator(".aa-report")).to_contain_text("text/csv")
+    details = panel.locator(".aa-s3-details")
+    expect(details.locator(".aa-s3-tile", has_text="Size")).to_be_visible()
+    expect(details.locator(".aa-s3-dgroup", has_text="Where it is")).to_contain_text("CSV · Table")
+    expect(details.locator(".aa-s3-dgroup", has_text="Use it")).to_contain_text("pd.read_csv(f)")
+    expect(details).to_contain_text("s3://demo-lake/curated/customers.csv")
+    expect(details.locator(".aa-s3-dgroup", has_text="What it is")).to_contain_text("text/csv")
+    expect(details.locator(".aa-s3-dgroup", has_text="How S3 keeps it")).to_contain_text("Standard")
+    expect(details.locator(".aa-report")).to_have_count(0)
     panel.locator("a[title='The file before']").click()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
     panel.locator("a[title='Close']").click()
@@ -931,8 +938,7 @@ def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
     expect(table.locator("th").nth(1)).to_have_text("user_id")
     expect(table.locator("tbody tr").first).to_contain_text("USER#0")
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("The whole file")
-    _panel(page).locator("button", has_text="As in a notebook").click()
-    expect(_panel(page).locator(".aa-report")).to_contain_text("Preview of s3://demo-lake/curated/customers.csv")
+    expect(_panel(page).locator(".aa-seg button")).to_have_text(["Preview", "Details"])
 
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/curated/orders/&file=s3://demo-lake/curated/orders/part-00000.parquet'")
     _panel(page).get_by_role("button", name="Preview", exact=True).click()
@@ -956,6 +962,43 @@ def test_a_picture_is_shown_from_its_address_and_a_file_downloads(page, served):
         _panel(page).locator("a", has_text="Download").click()
     assert saved.value.suggested_filename == "dot.png"
     assert Path(saved.value.path()).read_bytes() == PNG_1X1
+
+
+def test_a_json_file_on_one_line_folds_copies_and_fills_the_screen(page, served):
+    import json
+
+    import boto3
+    claim = {"claim_id": "C-1042", "status": "open", "notes": "word " * 80, "parts": [{"sku": "A"}, {"sku": "B"}]}
+    boto3.client("s3", region_name="us-east-1").put_object(
+        Bucket="demo-scratch", Key="claims/claim_metadata.json", Body=json.dumps(claim).encode())
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/claims/&file=s3://demo-scratch/claims/claim_metadata.json")
+    tree = _panel(page).locator(".aa-js")
+    expect(tree).to_contain_text("claim_id:")
+    expect(_panel(page).locator(".aa-pv-table")).to_have_count(0)
+    assert tree.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    expect(tree.locator("details[open]")).to_have_count(2)
+    _panel(page).locator("button", has_text="Collapse all").click()
+    expect(tree.locator("details[open]")).to_have_count(0)
+    _panel(page).locator("button", has_text="Expand all").click()
+    expect(tree.locator("details[open]")).to_have_count(4)
+    _panel(page).locator(".aa-seg button", has_text="Formatted").click()
+    expect(_panel(page).locator("pre.aa-pv-text")).to_contain_text('"claim_id": "C-1042"')
+    _panel(page).locator("button", has_text="Copy").click()
+    expect(_panel(page).locator("button", has_text="Copied")).to_be_visible()
+    assert json.loads(page.evaluate("navigator.clipboard.readText()")) == claim
+    _panel(page).locator("button", has_text="Full screen").click()
+    expect(page.locator(".aa-pv-full")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-pv-full")).to_have_count(0)
+
+
+def test_a_file_the_page_cant_draw_offers_a_download(page, served):
+    import boto3
+    boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="docs/notes.docx", Body=b"PK")
+    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/docs/&file=s3://demo-scratch/docs/notes.docx")
+    expect(_panel(page).locator(".aa-pv-none")).to_contain_text("can't draw a .docx file itself")
+    expect(_panel(page).locator(".aa-report")).to_have_count(0)
 
 
 def test_picked_lines_download_as_one_zip(page, served):
@@ -1028,8 +1071,8 @@ def test_chat_code_comes_in_colour_and_copies_as_written(page, served):
 
 def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back_after_a_reload(page, served):
     _open(page, served, "#/bedrock_chat/chat")
-    expect(page.get_by_label("Knowledge base")).to_have_value(re.compile(r"\w+"))
-    expect(page.get_by_label("Model").locator("option:checked")).to_contain_text("Claude Haiku 4.5")
+    expect(page.get_by_role("button", name="Knowledge base")).to_contain_text("support-docs")
+    expect(page.get_by_role("button", name="Model")).to_contain_text("Claude Haiku 4.5")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
@@ -1064,6 +1107,41 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     page.get_by_role("button", name="New chat").click()
     expect(page.locator(".aa-chat-question")).to_have_count(0)
     expect(page.locator(".aa-chat-empty")).to_contain_text("Ask the knowledge base a question")
+
+
+def test_the_knowledge_base_picker_searches_by_name_or_id_and_works_from_the_keyboard(page, served):
+    _open(page, served, "#/bedrock_chat/chat")
+    field = page.get_by_role("button", name="Knowledge base")
+    expect(field).to_contain_text("K7QJ2M4XNA")
+    field.click()
+    search = page.get_by_label("Search knowledge bases by name or ID")
+    expect(search).to_be_focused()
+    options = page.get_by_role("listbox", name="Knowledge base", exact=True).get_by_role("option")
+    expect(options).to_have_count(4)
+    expect(page.locator(".aa-pick-line.aa-picked")).to_contain_text("support-docs")
+    expect(options.filter(has_text="legacy-faq")).to_contain_text("failed")
+    search.fill("hr8")
+    expect(options).to_have_count(1)
+    expect(options.first).to_contain_text("hr-policies")
+    search.fill("sales")
+    search.press("Enter")
+    expect(options).to_have_count(0)
+    expect(field).to_contain_text("sales-playbooks")
+    expect(field).to_be_focused()
+    field.press("ArrowDown")
+    search.fill("nothing like it")
+    expect(page.locator(".aa-pick-nothing")).to_contain_text("No knowledge base matches")
+    search.fill("")
+    search.press("ArrowDown")
+    search.press("Escape")
+    expect(options).to_have_count(0)
+    expect(field).to_contain_text("sales-playbooks")
+    field.click()
+    page.locator(".aa-chat-head h1").click()
+    expect(options).to_have_count(0)
+    field.click()
+    page.get_by_role("option", name=re.compile("support-docs")).click()
+    expect(field).to_contain_text("support-docs")
 
 
 def test_the_function_list_fills_in_step_by_step_sorts_filters_and_opens_a_function(page, served):
@@ -1113,7 +1191,7 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
     page.mouse.move(box["x"] + box["width"] * 0.7, box["y"] + box["height"] / 2, steps=8)
     page.mouse.up()
     expect(stretch).to_contain_text("From ")
-    stretch.get_by_role("button", name="✕ Whole window").click()
+    stretch.get_by_role("button", name="Whole window").click()
     expect(stretch).to_contain_text("The whole 24 hours")
     page.locator(".aa-runs-warm path, .aa-runs-warm .recharts-symbols").first.click(force=True)
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
