@@ -1646,3 +1646,8 @@ a.aa-code-n:hover { color: var(--accent); }
   .aa-code { grid-template-columns: minmax(0, 1fr); }
   .aa-code-side { position: static; max-height: 320px; }
 }
+
+/* Lucide icons beside a button's or link's words (ui/Icon.tsx), in the text's colour. */
+.aa-icon { display: inline-block; flex: none; vertical-align: -0.2em; margin-inline-end: .35em; }
+.aa-icon-alone { margin-inline-end: 0; }
+.aa-s3-actions a .aa-icon:last-child, .aa-b-nextpart .aa-icon:last-child, .aa-bk-up .aa-icon, .aa-bk-down .aa-icon { margin-inline: .3em; }

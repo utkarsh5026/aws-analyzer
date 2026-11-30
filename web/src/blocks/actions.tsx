@@ -5,8 +5,10 @@
  * money stressed: text only, never HTML.
  */
 
+import { Check, Copy } from "lucide-preact";
 import { type ComponentChildren, createContext } from "preact";
 import { useContext, useEffect, useState } from "preact/hooks";
+import { Icon } from "../ui/Icon";
 import type { Action, Part } from "./types";
 
 const COPIED_MS = 1500;
@@ -53,7 +55,17 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
   const [copied, copy] = useCopied();
   return (
     <button class="aa-copy" type="button" title={`Copy ${text}`} onClick={() => copy(text)}>
-      {copied ? "✓ Copied" : label}
+      {copied ? (
+        <>
+          <Icon of={Check} />
+          Copied
+        </>
+      ) : (
+        <>
+          <Icon of={Copy} />
+          {label}
+        </>
+      )}
     </button>
   );
 }
@@ -100,7 +112,12 @@ export function CallChip({ action }: { action: Action }) {
   return (
     <PressableCode label={`Copy ${what}`} className="aa-call" onPress={() => copy(action.call)}>
       {action.call}
-      {copied ? <span class="aa-call-copied"> ✓</span> : null}
+      {copied ? (
+        <span class="aa-call-copied">
+          {" "}
+          <Icon of={Check} alone />
+        </span>
+      ) : null}
     </PressableCode>
   );
 }

@@ -8,6 +8,8 @@
  * its cause to its run stays on one page.
  */
 
+import type { LucideIcon } from "lucide-preact";
+import { CircleDollarSign, Code, Gauge, LayoutDashboard, ScrollText, TriangleAlert } from "lucide-preact";
 import type { Resource, Service } from "../api/types";
 import { copyText } from "../blocks/actions";
 import {
@@ -18,6 +20,7 @@ import {
   FUNCTION_TABS,
   functionPage,
   LAMBDA,
+  LOGS_TAB,
   type PageTab,
   PERFORMANCE_TAB,
   pageForAction,
@@ -27,6 +30,7 @@ import type { Route } from "../lib/route";
 import { indexes } from "../state";
 import { ServiceIcon } from "./bits";
 import { ErrorsTab } from "./ErrorsTab";
+import { Icon } from "./Icon";
 import { CodeTab } from "./lambda/CodeTab";
 import { CostTab } from "./lambda/CostTab";
 import { OverviewTab } from "./lambda/OverviewTab";
@@ -36,6 +40,16 @@ import { RunsTab } from "./RunsTab";
 
 const MOST_FACTS = 5;
 const ERRORS_TAB = "errors";
+
+/** Each tab's line drawing, beside its name. */
+const TAB_ICONS: Record<string, LucideIcon> = {
+  [FIRST_TAB]: LayoutDashboard,
+  [ERRORS_TAB]: TriangleAlert,
+  [LOGS_TAB]: ScrollText,
+  [PERFORMANCE_TAB]: Gauge,
+  [COST_TAB]: CircleDollarSign,
+  [CODE_TAB]: Code,
+};
 
 function knownResource(name: string): Resource | undefined {
   return indexes.value.get(LAMBDA)?.resources.find((resource) => resource.name === name);
@@ -66,6 +80,7 @@ function TabBar({ name, picked }: { name: string; picked: PageTab }) {
           class={tab.key === picked.key ? "aa-on" : ""}
           aria-current={tab.key === picked.key ? "page" : undefined}
         >
+          <Icon of={TAB_ICONS[tab.key] ?? LayoutDashboard} />
           {tab.label}
         </a>
       ))}

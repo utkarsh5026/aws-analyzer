@@ -6,6 +6,7 @@
  * conversation is kept by the server and its ID here, so a reload draws it again; the settings are kept here.
  */
 
+import { Plus, Square } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
   type AskOptions,
@@ -24,6 +25,7 @@ import { PlainReport } from "../../blocks/Report";
 import { type ChatPlace, isSendKey, placeFromText, startingKb, startingModel, turnFacts } from "../../lib/chat";
 import { type SettingValues, startingValues, valuesFromText } from "../../lib/settings";
 import { Crumbs } from "../bits";
+import { Icon } from "../Icon";
 import { Settings } from "./Settings";
 
 const PLACE_KEY = "aa-kb-chat";
@@ -178,7 +180,8 @@ function Writing({ answering, onStop }: { answering: Answering; onStop: () => vo
           {answering.text || <span class="aa-chat-waiting">{waiting}</span>}
         </p>
         <button class="aa-ghost" type="button" onClick={onStop}>
-          ■ Stop
+          <Icon of={Square} />
+          Stop
         </button>
       </div>
     </article>
@@ -355,7 +358,8 @@ export function ChatPage({ service }: { service: Service }) {
           disabled={busy || !turns.length}
           onClick={() => changePlace({ ...place, chat: "" })}
         >
-          ✚ New chat
+          <Icon of={Plus} />
+          New chat
         </button>
       </header>
       {problem ? <p class="aa-chat-problem">Couldn't read the knowledge bases and models: {problem}</p> : null}

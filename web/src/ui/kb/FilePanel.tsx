@@ -6,6 +6,7 @@
  * the knowledge base is drawn as text.
  */
 
+import { ChevronLeft, ChevronRight, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import {
   type ChunkSummary,
@@ -24,6 +25,7 @@ import { Findings } from "../../blocks/Shared";
 import { changedAgo } from "../../lib/ago";
 import { rankWords } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
+import { Icon } from "../Icon";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 
@@ -56,14 +58,28 @@ function Head({
       </code>
       <CopyButton text={file.uri} label="Copy path" />
       <span class="aa-run-panel-nav">
-        <button type="button" class="aa-ghost" disabled={!previous} onClick={() => onOpen(previous)} title="Previous">
-          ‹
+        <button
+          type="button"
+          class="aa-ghost"
+          disabled={!previous}
+          onClick={() => onOpen(previous)}
+          title="Previous"
+          aria-label="Previous"
+        >
+          <Icon of={ChevronLeft} alone />
         </button>
-        <button type="button" class="aa-ghost" disabled={!next} onClick={() => onOpen(next)} title="Next">
-          ›
+        <button
+          type="button"
+          class="aa-ghost"
+          disabled={!next}
+          onClick={() => onOpen(next)}
+          title="Next"
+          aria-label="Next"
+        >
+          <Icon of={ChevronRight} alone />
         </button>
-        <button type="button" class="aa-ghost" onClick={() => onOpen(null)} title="Close (Esc)">
-          ✕
+        <button type="button" class="aa-ghost" onClick={() => onOpen(null)} title="Close (Esc)" aria-label="Close">
+          <Icon of={X} alone />
         </button>
       </span>
     </div>

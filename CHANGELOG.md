@@ -15,6 +15,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The « button above the services on the left folds them to a rail of icons; » opens it again.
   - The page remembers which, so it stays folded after a reload.
 
+### Changed
+
+- 🧰 **Browser tab: line icons instead of emojis**
+  - Buttons and links (Run, Stop, Read again, Download, Close, New tab...) show a line icon in place of ▶ ↻ ⬇ ✕ ↗.
+  - A function's tabs and the command groups on the left have their own icons too.
+
 ### Fixed
 
 - 💬 **Browser tab: the chat's sources read easily** ([#327](https://github.com/utkarsh5026/aws-analyzer/issues/327))

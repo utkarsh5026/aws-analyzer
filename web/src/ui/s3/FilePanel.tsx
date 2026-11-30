@@ -6,6 +6,7 @@
  * isn't read: it says it needs a restore first.
  */
 
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import { objectAddress } from "../../api/s3files";
@@ -18,6 +19,7 @@ import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { runs } from "../../state";
 import { MaybeLink } from "../bits";
+import { Icon } from "../Icon";
 import { ReportBox } from "../Result";
 import { FileIcon } from "./FileIcon";
 import { hasPagePreview, PagePreview } from "./Previews";
@@ -145,9 +147,9 @@ export function FilePanel({ entry, service, previous, next, close }: PanelProps)
           <p class="aa-quiet">{facts.join(" · ")}</p>
         </div>
         <nav class="aa-s3-steps" aria-label="Other files">
-          <MaybeLink href={previous} label="‹" title="The file before" />
-          <MaybeLink href={next} label="›" title="The file after" />
-          <MaybeLink href={close} label="✕" title="Close" />
+          <MaybeLink href={previous} label=<Icon of={ChevronLeft} alone /> title="The file before" />
+          <MaybeLink href={next} label=<Icon of={ChevronRight} alone /> title="The file after" />
+          <MaybeLink href={close} label=<Icon of={X} alone /> title="Close" />
         </nav>
       </div>
       <div class="aa-s3-panel-bar">
@@ -168,7 +170,8 @@ export function FilePanel({ entry, service, previous, next, close }: PanelProps)
           ↻
         </button>
         <a class="aa-ghost" href={objectAddress(entry.uri, true)} download={entry.name}>
-          ⬇ Download
+          <Icon of={Download} />
+          Download
         </a>
         <a class="aa-ghost" href={routeFor("s3", look === "page" ? "preview" : look, { uri: entry.uri, run: "1" })}>
           Open as page

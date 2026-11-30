@@ -6,6 +6,7 @@
  * the order and the file open, so any of them can be linked to.
  */
 
+import { RotateCw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import { type FilesPage, filesAddress, type KbFile, type StateCount, type SyncStep } from "../../api/kb";
@@ -24,6 +25,7 @@ import {
   stepFile,
 } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
+import { Icon } from "../Icon";
 import { FilePanel } from "./FilePanel";
 
 const kept = new Map<string, FilesPage>();
@@ -161,7 +163,14 @@ function Controls({ place, reading, onSearch, onSort, onReadAgain }: ControlsPro
         </select>
       </label>
       <button class="aa-ghost" type="button" onClick={onReadAgain} disabled={reading}>
-        {reading ? "Reading…" : "↻ Read again"}
+        {reading ? (
+          "Reading…"
+        ) : (
+          <>
+            <Icon of={RotateCw} />
+            Read again
+          </>
+        )}
       </button>
     </div>
   );

@@ -5,6 +5,7 @@
  * before anything is sent.
  */
 
+import { X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { SettingField } from "../../api/chat";
 import {
@@ -17,6 +18,7 @@ import {
   takesText,
   withValue,
 } from "../../lib/settings";
+import { Icon } from "../Icon";
 
 const LONG_ROWS = 6;
 const SHORT_ROWS = 3;
@@ -143,7 +145,7 @@ function Row({
           title="Stop sending it"
           onClick={onRemove}
         >
-          ✕
+          <Icon of={X} alone />
         </button>
       </div>
       <Box field={field} value={value} busy={busy} onValue={onValue} />

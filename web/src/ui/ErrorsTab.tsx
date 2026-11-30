@@ -6,6 +6,7 @@
  * range in the page, with no new read. The window (since=) is kept in the address; the notebook's report is a link.
  */
 
+import { RotateCw } from "lucide-preact";
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { ErrorsPage, EventFate, PageCause, SourcePage } from "../api/errors";
@@ -33,6 +34,7 @@ import {
 } from "../lib/errors";
 import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB } from "../lib/pages";
 import { routeFor } from "../lib/route";
+import { Icon } from "./Icon";
 import { RunLines } from "./RunsTab";
 import { useRead } from "./useRead";
 
@@ -398,7 +400,8 @@ export function ErrorsTab({ name, args }: { name: string; args: Record<string, s
       <div class="aa-err-controls">
         <WindowPicker name={name} since={since} />
         <button type="button" class="aa-ghost" disabled={read.reading} onClick={read.readAgain}>
-          ↻ Read again
+          <Icon of={RotateCw} />
+          Read again
         </button>
         <a class="aa-err-report" href={report}>
           See it as a report

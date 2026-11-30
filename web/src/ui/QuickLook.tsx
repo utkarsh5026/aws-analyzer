@@ -4,6 +4,7 @@
  * not checked yet says so, and opening its page is the click that checks it.
  */
 
+import { ExternalLink } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { Resource, Service } from "../api/types";
 import { concernsAbout } from "../lib/attention";
@@ -13,6 +14,7 @@ import { openRoute } from "../lib/pages";
 import { attentions, openInNewTab, reports } from "../state";
 import { ConcernLine } from "./Attention";
 import { ServiceIcon } from "./bits";
+import { Icon } from "./Icon";
 
 const COPIED_SHOWN_MS = 1600;
 const MOST_CONCERNS = 3;
@@ -119,7 +121,8 @@ export function QuickLook({ service, resource }: { service: Service; resource: R
           </a>
         ) : null}
         <button type="button" class="aa-ghost" onClick={() => openInNewTab(target)}>
-          ↗ New tab
+          <Icon of={ExternalLink} />
+          New tab
         </button>
         <CopyCell text={cellFor(service, resource)} />
       </div>
