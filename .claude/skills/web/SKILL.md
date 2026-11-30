@@ -132,6 +132,9 @@ These come on top of CLAUDE.md's product goal and hard constraints, which still 
   Phase 2).
 - **A size budget.** The first page load stays under about 300 KB gzipped. Heavy libraries (charts, graph layout,
   DuckDB-WASM, PDF.js, an editor) load with a dynamic `import()` when the page that needs them opens.
+- **Line icons, not emojis.** Buttons, tabs, links and group titles carry Lucide icons (`lucide-preact`, through
+  `ui/Icon.tsx`), or react-icons for one Lucide hasn't got; never an emoji or a symbol character standing in for an
+  icon. AWS services keep their architecture icons.
 - **It works for everyone.** Keyboard first (every action reachable without a mouse), visible focus, ARIA roles on
   custom widgets, `prefers-reduced-motion` honoured, light and dark from `prefers-color-scheme`, and the guides' calm
   look (warm paper, terracotta accent; see CLAUDE.md's docs section).
