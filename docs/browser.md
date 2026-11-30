@@ -21,7 +21,7 @@ Start one command in JupyterLab's terminal and open the link it prints. Search o
   <li>Every service, the same reports</li>
   <li>Next steps run with a click</li>
   <li>Read-only</li>
-  <li>Light, dark or your system's</li>
+  <li>Light, dark or your system's, in seven colour schemes</li>
 </ul>
 
 ![The aws-analyzer page's search: tabs along the top for Home, the bucket demo-lake and Lambda; the search box set to Lambda with orders typed; chips to search each service, a dot on S3 and Lambda, which have been read; the function orders-etl found, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, last changed 25 Nov 2026, its description, and what Lambda's check found about it, first that it started failing after a change; on the right, Checked so far: Lambda, 7 warnings and 5 notes, just now, and 10 other services not checked](images/browser-light.webp#only-light){ width="984" height="615" loading=lazy }
@@ -69,7 +69,7 @@ Using it
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
--   [Is there a dark mode?](#tabs) <span class="how">Light, Dark or Auto</span>
+-   [Is there a dark mode, or other colours?](#tabs) <span class="how">Light, Dark or Auto, and Colours</span>
 
 </div>
 
@@ -329,7 +329,7 @@ What you open stays open in a tab along the top, and the tabs come back when you
 
 Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home is always the first. Past twelve tabs, the oldest closes to make room.
 
-The Light, Dark and Auto switch in the top bar sets the page's colours, reports included; Auto follows your system. Both choices are kept in your browser.
+The Light, Dark and Auto switch in the top bar sets the page's colours, reports included; Auto follows your system. The Colours menu beside it picks the page's colour scheme, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss and Nordic steel. These choices are kept in your browser.
 
 ## Run a command { #run }
 

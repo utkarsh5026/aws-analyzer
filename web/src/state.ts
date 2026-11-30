@@ -1,19 +1,21 @@
 /**
- * What the whole page shares: the catalog once it's loaded, where the page is (the hash), the tabs, the theme,
+ * What the whole page shares: the catalog once it's loaded, where the page is (the hash), the tabs, the theme and colour scheme,
  * whether the finder is open, the reports already run (by the hash that shows them, so back and forward don't run
  * them again) and the services' resources already read (so searching a service again, or Ctrl K, asks nothing).
- * The tabs, the theme, the service last searched and whether the side list is folded are kept in the browser, so they come back on reload; what each
+ * The tabs, the theme and colour scheme, the service last searched and whether the side list is folded are kept in the browser, so they come back on reload; what each
  * service's check found is kept here and by the server, which hands it back after a reload.
  */
 
 import { signal } from "@preact/signals";
 import type { Attention, Catalog, Report, ResourceIndex } from "./api/types";
 import { parseRoute } from "./lib/route";
+import { schemeFrom } from "./lib/scheme";
 import { afterNavigation, closeTab, normalHash, type Tabs, tabsFromText } from "./lib/tabs";
 import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
 
 const TABS_KEY = "aa-tabs";
 const THEME_KEY = "aa-theme";
+const SCHEME_KEY = "aa-scheme";
 const SEARCH_KEY = "aa-search-service";
 const SIDE_KEY = "aa-side";
 
@@ -39,6 +41,7 @@ export const hash = signal(normalHash(location.hash));
 export const finderOpen = signal(false);
 export const tabs = signal<Tabs>(afterNavigation(tabsFromText(kept(TABS_KEY)), hash.value));
 export const themeChoice = signal<ThemeChoice>(themeChoiceFrom(kept(THEME_KEY)));
+export const scheme = signal(schemeFrom(kept(SCHEME_KEY)));
 export const searchService = signal(kept(SEARCH_KEY) ?? "lambda_functions");
 export const sideFolded = signal(kept(SIDE_KEY) === "folded");
 
@@ -91,6 +94,13 @@ export function chooseTheme(choice: ThemeChoice) {
   applyTheme();
 }
 
+/** Keeps the colour scheme chosen and puts it on the page. */
+export function chooseScheme(key: string) {
+  scheme.value = schemeFrom(key);
+  keep(SCHEME_KEY, scheme.value);
+  applyTheme();
+}
+
 /** Folds the services' list to a rail of icons, or opens it again, and remembers which. */
 export function toggleSide() {
   sideFolded.value = !sideFolded.value;
@@ -121,10 +131,14 @@ export function keepAttention(attention: Attention) {
 
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
-/** Puts the theme on <html> (the page's own colours) and on <body> the way JupyterLab does (the reports'). */
+/**
+ * Puts the theme and the colour scheme on <html> (the page's own colours) and the theme on <body> the way JupyterLab
+ * does (the reports').
+ */
 export function applyTheme() {
   const theme = resolveTheme(themeChoice.value, systemDark.matches);
   document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.scheme = scheme.value;
   document.body.dataset.jpThemeLight = theme === "dark" ? "false" : "true";
 }
 

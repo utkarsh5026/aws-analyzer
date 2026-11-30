@@ -1,6 +1,6 @@
 /**
  * The bar along the top: the name, the tabs, the commands running (each with its progress and a Stop), the search
- * (Ctrl K), the theme switch and what the server reads.
+ * (Ctrl K), the theme switch, the colour scheme and what the server reads.
  */
 
 import { Square } from "lucide-preact";
@@ -10,8 +10,9 @@ import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { progressText } from "../lib/progress";
 import { isPage, parseRoute, type Route } from "../lib/route";
+import { SCHEMES } from "../lib/scheme";
 import { THEME_CHOICES, type ThemeChoice } from "../lib/theme";
-import { catalog, chooseTheme, closeTabAt, finderOpen, tabs, themeChoice } from "../state";
+import { catalog, chooseScheme, chooseTheme, closeTabAt, finderOpen, scheme, tabs, themeChoice } from "../state";
 import { Icon } from "./Icon";
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb"];
@@ -122,6 +123,25 @@ function TabStrip() {
   );
 }
 
+function SchemeMenu() {
+  return (
+    <label class="aa-scheme" title="Colours">
+      <span class="aa-scheme-dot" aria-hidden="true" />
+      <select
+        aria-label="Colours"
+        value={scheme.value}
+        onChange={(event) => chooseScheme((event.target as HTMLSelectElement).value)}
+      >
+        {SCHEMES.map((choice) => (
+          <option key={choice.key} value={choice.key} title={choice.about}>
+            {choice.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function ThemeSwitch() {
   return (
     <fieldset class="aa-seg" aria-label="Theme">
@@ -210,6 +230,7 @@ export function Bar() {
         <span>Search</span>
         <kbd>Ctrl K</kbd>
       </button>
+      <SchemeMenu />
       <ThemeSwitch />
       <span class="aa-where" id="where">
         {whereText()}

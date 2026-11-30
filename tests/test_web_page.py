@@ -1116,7 +1116,7 @@ def test_the_knowledge_base_picker_searches_by_name_or_id_and_works_from_the_key
     field.click()
     search = page.get_by_label("Search knowledge bases by name or ID")
     expect(search).to_be_focused()
-    options = page.get_by_role("option")
+    options = page.get_by_role("listbox", name="Knowledge base", exact=True).get_by_role("option")
     expect(options).to_have_count(4)
     expect(page.locator(".aa-pick-line.aa-picked")).to_contain_text("support-docs")
     expect(options.filter(has_text="legacy-faq")).to_contain_text("failed")
