@@ -1,97 +1,102 @@
 /**
- * The bar's Appearance menu: a button showing the colour scheme in use, which opens a panel with the light / dark /
- * system switch and a preview card per scheme. It closes on a pick outside it, on Esc and on a click elsewhere.
+ * The bar's Appearance menu: a palette button that opens a panel of pictures. The three modes are small windows in
+ * the scheme in use (light, dark, or half of each for the system's), and each colour scheme is a tiny app window in its
+ * own colours, light or dark with the page. It closes on Esc and on a click outside it.
  */
 
-import { Check, ChevronDown, type LucideIcon, Monitor, Moon, Sun } from "lucide-preact";
+import { Check, Palette } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { SCHEMES, type Scheme } from "../lib/scheme";
+import { SCHEMES, type Scheme, type SwatchColours } from "../lib/scheme";
 import { THEME_CHOICES, type ThemeChoice } from "../lib/theme";
 import { chooseScheme, chooseTheme, scheme, themeChoice } from "../state";
 import { Icon } from "./Icon";
 import { useEscape } from "./useEscape";
 
-const THEME_FACES: Record<ThemeChoice, { words: string; icon: LucideIcon }> = {
-  light: { words: "Light", icon: Sun },
-  dark: { words: "Dark", icon: Moon },
-  auto: { words: "Auto", icon: Monitor },
+type Half = "light" | "dark";
+
+const MODE_FACES: Record<ThemeChoice, { words: string; halves: [Half, Half] }> = {
+  light: { words: "Light", halves: ["light", "light"] },
+  dark: { words: "Dark", halves: ["dark", "dark"] },
+  auto: { words: "Match system", halves: ["light", "dark"] },
 };
 
-/** A scheme's colours as custom properties, which the stylesheet picks light or dark from with the page's theme. */
-function swatchStyle(choice: Scheme): Record<string, string> {
-  const { light, dark } = choice.swatch;
+function colourProperties(colours: SwatchColours, suffix: string): Record<string, string> {
   return {
-    "--sw-page-l": light.page,
-    "--sw-surface-l": light.surface,
-    "--sw-accent-l": light.accent,
-    "--sw-ink-l": light.ink,
-    "--sw-page-d": dark.page,
-    "--sw-surface-d": dark.surface,
-    "--sw-accent-d": dark.accent,
-    "--sw-ink-d": dark.ink,
+    [`--sw-page${suffix}`]: colours.page,
+    [`--sw-surface${suffix}`]: colours.surface,
+    [`--sw-accent${suffix}`]: colours.accent,
+    [`--sw-ink${suffix}`]: colours.ink,
+    [`--sw-paper2${suffix}`]: colours.paper2,
+    [`--sw-line${suffix}`]: colours.line,
   };
 }
 
-/** A small picture of a page in the scheme: its paper, a card, a line of text and the accent. */
-function Swatch({ of: choice }: { of: Scheme }) {
-  return (
-    <span class="aa-swatch" style={swatchStyle(choice)} aria-hidden="true">
-      <span class="aa-swatch-card">
-        <span class="aa-swatch-line" />
-        <span class="aa-swatch-line aa-swatch-short" />
-      </span>
-      <span class="aa-swatch-accent" />
-    </span>
-  );
+/** A scheme's colours as custom properties, which the stylesheet reads light or dark with the page's theme. */
+function swatchStyle(choice: Scheme): Record<string, string> {
+  return { ...colourProperties(choice.swatch.light, "-l"), ...colourProperties(choice.swatch.dark, "-d") };
 }
 
-function ThemeSwitch() {
-  return (
-    <fieldset class="aa-seg aa-mode" aria-label="Theme">
-      {THEME_CHOICES.map((choice) => {
-        const face = THEME_FACES[choice];
-        const isOn = themeChoice.value === choice;
-        return (
-          <button
-            key={choice}
-            type="button"
-            class={isOn ? "aa-on" : ""}
-            aria-pressed={isOn}
-            onClick={() => chooseTheme(choice)}
-          >
-            <Icon of={face.icon} size={14} />
-            {face.words}
-          </button>
-        );
-      })}
-    </fieldset>
-  );
+function currentScheme(): Scheme {
+  return SCHEMES.find((choice) => choice.key === scheme.value) ?? (SCHEMES[0] as Scheme);
 }
 
-function SchemeChoices() {
+/** One mode as a window split in two: each half the scheme in use, in that half's light or dark colours. */
+function ModeCard({ choice }: { choice: ThemeChoice }) {
+  const face = MODE_FACES[choice];
+  const isOn = themeChoice.value === choice;
+  const current = currentScheme();
   return (
-    <fieldset class="aa-schemes" aria-label="Colours">
-      {SCHEMES.map((choice) => {
-        const isOn = scheme.value === choice.key;
-        return (
-          <button
-            key={choice.key}
-            type="button"
-            aria-pressed={isOn}
-            class={`aa-scheme-choice${isOn ? " aa-on" : ""}`}
-            title={choice.about}
-            onClick={() => chooseScheme(choice.key)}
+    <button
+      type="button"
+      class={`aa-ap-choice${isOn ? " aa-on" : ""}`}
+      aria-pressed={isOn}
+      onClick={() => chooseTheme(choice)}
+    >
+      <span class="aa-ap-pic aa-mode-pic" aria-hidden="true">
+        {face.halves.map((half, index) => (
+          <span
+            key={`${half}-${index === 0 ? "left" : "right"}`}
+            class={`aa-mode-half aa-mode-${index === 0 ? "left" : "right"}`}
+            style={colourProperties(current.swatch[half], "")}
           >
-            <Swatch of={choice} />
-            <span class="aa-scheme-words">
-              <span class="aa-scheme-name">{choice.label}</span>
-              <span class="aa-scheme-about">{choice.about}</span>
+            <span class="aa-mode-card">
+              <span class="aa-tile-line" />
+              {index === 0 ? <span class="aa-mode-button" /> : null}
             </span>
-            {isOn ? <Icon of={Check} alone size={14} /> : null}
-          </button>
-        );
-      })}
-    </fieldset>
+          </span>
+        ))}
+      </span>
+      <span class="aa-ap-name">{face.words}</span>
+    </button>
+  );
+}
+
+/** One scheme as a tiny app window: its top bar, side, a card with a line of text and an accent button. */
+function SchemeTile({ choice }: { choice: Scheme }) {
+  const isOn = scheme.value === choice.key;
+  return (
+    <button
+      type="button"
+      class={`aa-ap-choice${isOn ? " aa-on" : ""}`}
+      aria-pressed={isOn}
+      title={choice.about}
+      onClick={() => chooseScheme(choice.key)}
+    >
+      <span class="aa-ap-pic aa-tile" style={swatchStyle(choice)} aria-hidden="true">
+        <span class="aa-tile-bar" />
+        <span class="aa-tile-side" />
+        <span class="aa-tile-card">
+          <span class="aa-tile-line" />
+          <span class="aa-tile-button" />
+        </span>
+        {isOn ? (
+          <span class="aa-ap-check">
+            <Check size={10} strokeWidth={3.5} />
+          </span>
+        ) : null}
+      </span>
+      <span class="aa-ap-name">{choice.label}</span>
+    </button>
   );
 }
 
@@ -99,10 +104,22 @@ function AppearancePanel({ onClose }: { onClose: () => void }) {
   useEscape(onClose);
   return (
     <div class="aa-appearance-panel" role="dialog" aria-label="Appearance">
-      <p class="aa-appearance-head">Mode</p>
-      <ThemeSwitch />
-      <p class="aa-appearance-head">Colours</p>
-      <SchemeChoices />
+      <div class="aa-appearance-top">
+        <span class="aa-appearance-title">Appearance</span>
+        <span class="aa-appearance-kept">Kept in this browser</span>
+      </div>
+      <fieldset class="aa-ap-group aa-modes" aria-label="Theme">
+        {THEME_CHOICES.map((choice) => (
+          <ModeCard key={choice} choice={choice} />
+        ))}
+      </fieldset>
+      <p class="aa-appearance-head">Colour scheme</p>
+      <fieldset class="aa-ap-group aa-tiles" aria-label="Colours">
+        {SCHEMES.map((choice) => (
+          <SchemeTile key={choice.key} choice={choice} />
+        ))}
+      </fieldset>
+      <p class="aa-appearance-about">{currentScheme().about}</p>
     </div>
   );
 }
@@ -110,7 +127,6 @@ function AppearancePanel({ onClose }: { onClose: () => void }) {
 export function AppearanceMenu() {
   const [isOpen, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const current = SCHEMES.find((choice) => choice.key === scheme.value) ?? (SCHEMES[0] as Scheme);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -128,13 +144,11 @@ export function AppearanceMenu() {
         class={`aa-appearance-button${isOpen ? " aa-on" : ""}`}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        title="Appearance: mode and colours"
+        aria-label="Appearance"
+        title={`Appearance: ${currentScheme().label}, ${MODE_FACES[themeChoice.value].words.toLowerCase()}`}
         onClick={() => setOpen(!isOpen)}
       >
-        <Swatch of={current} />
-        <span>{current.label}</span>
-        <Icon of={THEME_FACES[themeChoice.value].icon} alone size={14} />
-        <Icon of={ChevronDown} alone size={14} />
+        <Icon of={Palette} alone size={16} />
       </button>
       {isOpen ? <AppearancePanel onClose={() => setOpen(false)} /> : null}
     </div>

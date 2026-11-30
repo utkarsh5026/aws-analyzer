@@ -32,6 +32,8 @@ describe("scheme", () => {
         expect(css).toContain(`--accent: ${colours.accent};`);
         expect(css).toContain(`--page: ${colours.page};`);
         expect(css).toContain(`--ink: ${colours.ink};`);
+        expect(css).toContain(`--paper-2: ${colours.paper2};`);
+        expect(css).toContain(`--line-2: ${colours.line};`);
       }
     }
   });

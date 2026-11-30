@@ -83,8 +83,8 @@ commands that read them. What was decided, in order of how much it shapes the co
   quiet pills with a fine border; tabular numbers, numbers right-aligned in tables; monospace for every identifier,
   ligatures off; a visible focus ring; short hover transitions, none under reduced motion. **Dark mode**: warm charcoal
   (`#24201c` page, `#2d2823` cards), never black, an apricot accent (`#e3a56c`); a Light / Dark / Auto switch in the
-  top bar's Appearance menu (`ui/Appearance.tsx`), Auto (the system's) by default, kept in localStorage. **Colour
-  schemes**: a swatch card per scheme in the same menu (`lib/scheme.ts`, `styles/schemes.css`, `<html data-scheme>`, kept as `aa-scheme`) swaps the page's colour variables
+  top bar's Appearance menu (`ui/Appearance.tsx`, a palette button), Auto (the system's) by default, kept in
+  localStorage. **Colour schemes**: a tile per scheme in the same menu, a tiny app window in its colours (`lib/scheme.ts`, `styles/schemes.css`, `<html data-scheme>`, kept as `aa-scheme`) swaps the page's colour variables
   for Graphite, Deep teal, Indigo night, Mono, Moss or Nordic steel, each with its dark half; Terracotta is the default.
   The reports' own colours stay the notebook's.
 - **The notebook stays one click away:** every page has "Copy as cell", and the command pages (the form and the

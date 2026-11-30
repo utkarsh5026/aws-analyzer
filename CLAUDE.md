@@ -1688,8 +1688,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`ui/Attention.tsx`, checked when it opens, kept in `state.attentions`, its report put in `reports` so "See the
   whole report" doesn't run it again); every address
   opens in a tab (`lib/tabs.ts`: leaving Home or "↗ New tab" adds one, moving inside a tab replaces it, kept in
-  localStorage as `aa-tabs`); the Appearance menu (`ui/Appearance.tsx`: the Light / Dark / Auto switch and a swatch card per scheme, drawn from
-  `lib/scheme.ts`'s `swatch` colours; `styles/schemes.css`, `aa-scheme`) sets
+  localStorage as `aa-tabs`); the Appearance menu (`ui/Appearance.tsx`, behind a palette button: Light / Dark / Match system as pictures of the page,
+  and a tile per scheme, a tiny app window drawn from `lib/scheme.ts`'s `swatch` colours, `aa-ap-*` classes; `styles/schemes.css`, `aa-scheme`) sets
   `<html data-scheme>`, which swaps the page's colour variables, and the Light / Dark / Auto switch (`lib/theme.ts`,
   `aa-theme`) sets `<html data-theme>`,
   which the page's colours read, and `body[data-jp-theme-light]`, which the reports' do. A report is drawn
