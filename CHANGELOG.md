@@ -14,6 +14,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🧰 **Browser tab: fold the services list**
   - The « button above the services on the left folds them to a rail of icons; » opens it again.
   - The page remembers which, so it stays folded after a reload.
+- 🧰 **Browser tab: colour schemes**
+  - A Colours menu beside Light / Dark / Auto: Terracotta, Graphite, Deep teal, Indigo night, Mono, Moss and Nordic steel.
+  - Each has a light and a dark half, and the page remembers your pick.
 
 ### Fixed
 

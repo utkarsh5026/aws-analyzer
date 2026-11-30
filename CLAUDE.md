@@ -1683,7 +1683,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`ui/Attention.tsx`, checked when it opens, kept in `state.attentions`, its report put in `reports` so "See the
   whole report" doesn't run it again); every address
   opens in a tab (`lib/tabs.ts`: leaving Home or "↗ New tab" adds one, moving inside a tab replaces it, kept in
-  localStorage as `aa-tabs`); the Light / Dark / Auto switch (`lib/theme.ts`, `aa-theme`) sets `<html data-theme>`,
+  localStorage as `aa-tabs`); the Colours menu (`lib/scheme.ts`, `styles/schemes.css`, `aa-scheme`) sets
+  `<html data-scheme>`, which swaps the page's colour variables, and the Light / Dark / Auto switch (`lib/theme.ts`,
+  `aa-theme`) sets `<html data-theme>`,
   which the page's colours read, and `body[data-jp-theme-light]`, which the reports' do. A report is drawn
   from its blocks (`Report.reports`, `_kit/blockjson.py`) by `web/src/blocks/`: `Report.tsx` picks a component per kind
   (`Shared.tsx`: title, cards, verdict, note, findings, text, next; `Table.tsx`, sorting by `sort_values` with the pure

@@ -1,0 +1,99 @@
+/* The colour schemes the top bar's Colours menu picks (lib/scheme.ts): <html data-scheme> names one, beside
+   data-theme. Terracotta is app.css's own colours, so it sets nothing. Each other scheme sets the same colours
+   app.css does, for light and then for dark; a dark rule names both attributes, so it wins over the light one. */
+
+:root[data-scheme] {
+  --ft-bucket: var(--accent);
+  --ft-folder: var(--accent);
+  --code-keyword: var(--accent-deep);
+}
+
+/* Graphite: cool greys, one hot accent. */
+:root[data-scheme="graphite"] {
+  --ink: #1b1f27; --muted: #5a6270; --accent: #c2410c; --accent-deep: #9a3412; --accent-soft: #fdeee4;
+  --page: #f3f4f6; --paper: #f8f9fa; --paper-2: #e8eaee; --surface: #ffffff; --line: #dfe2e7; --line-2: #d3d7de;
+  --bad: #b42318; --bad-soft: #fdecea; --warn: #a15c07; --ok: #127a5b; --focus: #c2410c;
+  --shadow: 0 1px 2px rgba(27, 31, 39, .05);
+}
+:root[data-scheme="graphite"][data-theme="dark"] {
+  --ink: #e7eaee; --muted: #9aa3b1; --accent: #ff8a3d; --accent-deep: #ffad75; --accent-soft: #3a2416;
+  --page: #121418; --paper: #171a1f; --paper-2: #22262e; --surface: #1c2027; --line: #2b3039; --line-2: #343a45;
+  --bad: #ff8a80; --bad-soft: #3a1d1b; --warn: #f5b453; --ok: #4fd1a5; --focus: #ff8a3d; --shadow: none;
+}
+
+/* Deep teal: calm and technical. */
+:root[data-scheme="teal"] {
+  --ink: #14272a; --muted: #4f6366; --accent: #0e6b66; --accent-deep: #0a524e; --accent-soft: #e1f0ef;
+  --page: #f2f6f6; --paper: #f8fbfb; --paper-2: #e4eded; --surface: #ffffff; --line: #d8e3e3; --line-2: #c9d7d7;
+  --bad: #b3261e; --bad-soft: #fbebe9; --warn: #9a5b00; --ok: #2e7d32; --focus: #0e6b66;
+  --shadow: 0 1px 2px rgba(20, 39, 42, .05);
+}
+:root[data-scheme="teal"][data-theme="dark"] {
+  --ink: #e2eeee; --muted: #93a9ab; --accent: #46d1c4; --accent-deep: #7ae0d6; --accent-soft: #143533;
+  --page: #0d1718; --paper: #111e20; --paper-2: #1b2d30; --surface: #152427; --line: #23383b; --line-2: #2c4447;
+  --bad: #ff8f85; --bad-soft: #3a1c1a; --warn: #f2b75b; --ok: #7fd48a; --focus: #46d1c4; --shadow: none;
+}
+
+/* Indigo night: a modern developer tool. */
+:root[data-scheme="indigo"] {
+  --ink: #1c1b2e; --muted: #5c5b73; --accent: #4f46e5; --accent-deep: #3730a3; --accent-soft: #ecebfd;
+  --page: #f5f5fa; --paper: #fafafd; --paper-2: #e9e9f4; --surface: #ffffff; --line: #e1e0ee; --line-2: #d4d3e6;
+  --bad: #be123c; --bad-soft: #fdeaef; --warn: #a35200; --ok: #047857; --focus: #4f46e5;
+  --shadow: 0 1px 2px rgba(28, 27, 46, .05);
+}
+:root[data-scheme="indigo"][data-theme="dark"] {
+  --ink: #e8e8f5; --muted: #a09fbf; --accent: #a5a1ff; --accent-deep: #c4c1ff; --accent-soft: #25234a;
+  --page: #0f0f1c; --paper: #141426; --paper-2: #1f1f38; --surface: #19192e; --line: #2a2945; --line-2: #353452;
+  --bad: #ff8fa6; --bad-soft: #3a1824; --warn: #fbbf6a; --ok: #5ee0b0; --focus: #a5a1ff; --shadow: none;
+}
+
+/* Mono: greys only, so colour always means bad, warning or OK. */
+:root[data-scheme="mono"] {
+  --ink: #161616; --muted: #5e5e5e; --accent: #161616; --accent-deep: #000000; --accent-soft: #ececec;
+  --page: #fafafa; --paper: #fdfdfd; --paper-2: #efefef; --surface: #ffffff; --line: #e4e4e4; --line-2: #d6d6d6;
+  --bad: #c0261b; --bad-soft: #fdecea; --warn: #a85f00; --ok: #1d7a4d; --focus: #a85f00;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .05);
+}
+:root[data-scheme="mono"][data-theme="dark"] {
+  --ink: #f1f1f1; --muted: #a3a3a3; --accent: #f1f1f1; --accent-deep: #ffffff; --accent-soft: #2a2a2a;
+  --page: #0e0e0e; --paper: #141414; --paper-2: #222222; --surface: #1a1a1a; --line: #2c2c2c; --line-2: #383838;
+  --bad: #ff8a80; --bad-soft: #3a1c1a; --warn: #fbbf24; --ok: #6ee7a8; --focus: #fbbf24; --shadow: none;
+}
+
+/* Moss: still warm, less orange. */
+:root[data-scheme="moss"] {
+  --ink: #23261f; --muted: #61655a; --accent: #4d6b35; --accent-deep: #3a5228; --accent-soft: #e9efdf;
+  --page: #f4f3ee; --paper: #f9f9f5; --paper-2: #e8e7de; --surface: #fdfdf9; --line: #dfddd2; --line-2: #d2d0c3;
+  --bad: #a8321f; --bad-soft: #f9ebe7; --warn: #8f6200; --ok: #2f6f5e; --focus: #4d6b35;
+  --shadow: 0 1px 2px rgba(35, 38, 31, .05);
+}
+:root[data-scheme="moss"][data-theme="dark"] {
+  --ink: #e9eadf; --muted: #a8ab9c; --accent: #a9c98a; --accent-deep: #c3dca9; --accent-soft: #2b3522;
+  --page: #181a15; --paper: #1d2019; --paper-2: #2a2e25; --surface: #22251e; --line: #33372d; --line-2: #3d4236;
+  --bad: #f0a090; --bad-soft: #3a221c; --warn: #e3c06a; --ok: #7cc7b2; --focus: #a9c98a; --shadow: none;
+}
+
+/* Nordic steel: a muted steel blue on cool paper. */
+:root[data-scheme="nordic"] {
+  --ink: #1a2433; --muted: #566275; --accent: #2f5d8a; --accent-deep: #234a70; --accent-soft: #e5edf6;
+  --page: #f3f5f8; --paper: #f9fafc; --paper-2: #e5eaf0; --surface: #ffffff; --line: #dce2ea; --line-2: #cdd5e0;
+  --bad: #b3261e; --bad-soft: #fbebe9; --warn: #9a5b00; --ok: #2c7a5a; --focus: #2f5d8a;
+  --shadow: 0 1px 2px rgba(26, 36, 51, .05);
+}
+:root[data-scheme="nordic"][data-theme="dark"] {
+  --ink: #e3e9f1; --muted: #98a6b8; --accent: #8cb8e8; --accent-deep: #aecdf0; --accent-soft: #1c2c40;
+  --page: #0f141b; --paper: #131a23; --paper-2: #1f2935; --surface: #18202b; --line: #263243; --line-2: #2f3d50;
+  --bad: #ff9189; --bad-soft: #3a1c1a; --warn: #f2b75b; --ok: #7fd0a8; --focus: #8cb8e8; --shadow: none;
+}
+
+/* The Colours menu in the bar, a dot of the scheme's accent beside it. */
+.aa-scheme {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 2px 4px 2px 9px;
+  border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: .8rem;
+}
+.aa-scheme-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
+.aa-scheme select {
+  padding: 1px 2px; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer;
+}
+.aa-scheme:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.aa-scheme select:focus-visible { outline: none; }
