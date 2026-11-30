@@ -211,7 +211,7 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     expect(page.locator(".aa-notread")).to_contain_text("S3")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
-    expect(page.locator("#where")).to_have_text("Region: us-east-1 · read-only")
+    expect(page.locator("#where")).to_have_text("Region: N. Virginia us-east-1 · read-only")
     expect(page.locator(".aa-ver")).not_to_be_empty()
     assert page.title() == "aws-analyzer"
 
@@ -1178,6 +1178,27 @@ def test_the_function_list_fills_in_step_by_step_sorts_filters_and_opens_a_funct
     expect(panel).to_have_count(0)
     rows.first.locator(".aa-fl-name a").click()
     assert _hash(page) == f"#/lambda_functions/@function/{first}"
+
+
+def test_the_region_picker_finds_a_region_by_city_and_by_a_pasted_arn(page, served):
+    _open(page, served, "#/lambda_functions/list")
+    field = page.locator("#aa-fl-region")
+    expect(field).to_contain_text("N. Virginia")
+    field.click()
+    search = page.get_by_label("Search regions by city, country or code")
+    search.fill("tokyo")
+    expect(page.locator(".aa-rp-line.aa-marked")).to_contain_text("ap-northeast-1")
+    search.press("Enter")
+    assert _hash(page) == "#/lambda_functions/list?region=ap-northeast-1"
+    expect(field).to_contain_text("Tokyo")
+    field.click()
+    search.fill("arn:aws:lambda:eu-west-1:123456789012:function:etl")
+    expect(page.locator(".aa-rp-said")).to_contain_text("eu-west-1")
+    search.press("Enter")
+    assert _hash(page) == "#/lambda_functions/list?region=eu-west-1"
+    field.click()
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-rp-pop")).to_have_count(0)
 
 
 def test_a_functions_overview_shows_its_cards_findings_and_wiring(page, served):

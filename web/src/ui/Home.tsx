@@ -17,6 +17,7 @@ import { CheckedSoFar } from "./Attention";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { openTarget, QuickLook } from "./QuickLook";
+import { RegionTag } from "./RegionPicker";
 
 const FROM_MEMORY_EACH = 3;
 const FROM_MEMORY_MOST = 6;
@@ -276,7 +277,9 @@ export function Home({ loaded }: { loaded: Catalog }) {
   return (
     <div class="aa-home">
       <div class="aa-home-main">
-        <p class="aa-label">{`Read-only · ${loaded.region || "boto3's default region"}`}</p>
+        <p class="aa-label">
+          Read-only · {loaded.region ? <RegionTag code={loaded.region} /> : "boto3's default region"}
+        </p>
         <h1 class="aa-home-title">Find anything in your account</h1>
         <div class="aa-searchbox">
           <select

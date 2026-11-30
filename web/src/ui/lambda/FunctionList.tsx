@@ -21,6 +21,7 @@ import {
   errorShare,
   FIRST_SORT,
   FUNCTION_CHIPS,
+  functionCounts,
   lastCalled,
   listAddress,
   listPage,
@@ -36,8 +37,11 @@ import {
   trendPeak,
 } from "../../lib/functionList";
 import { functionPage } from "../../lib/pages";
+import { regionWords } from "../../lib/regions";
+import { catalog } from "../../state";
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
+import { RegionPicker, RegionTag } from "../RegionPicker";
 import { useEscape } from "../useEscape";
 
 const kept = new Map<string, Listing>();
@@ -110,29 +114,22 @@ function useFunctionList(region: string, refreshed: number): Reading {
 
 function RegionPick({ region, listing }: { region: string; listing: Listing | null }) {
   const choices = listing?.region_choices ?? [];
-  const here = choices[0] ?? "";
-  const asked = region || here;
-  const isListed = choices.includes(asked) || asked === EVERY_REGION || !asked;
+  const yours = choices[0] ?? catalog.value?.region ?? "";
+  const counts = functionCounts(kept.values());
   return (
-    <label class="aa-fl-region">
-      <span>Region</span>
-      <select
-        value={asked}
-        onChange={(event) => {
-          const picked = event.currentTarget.value;
-          location.hash = listPage(picked === here ? "" : picked);
-        }}
-      >
-        {here ? <option value={here}>{`${here} (yours)`}</option> : null}
-        <option value={EVERY_REGION}>every region</option>
-        {isListed ? null : <option value={asked}>{asked}</option>}
-        {choices.slice(1).map((choice) => (
-          <option key={choice} value={choice}>
-            {choice}
-          </option>
-        ))}
-      </select>
-    </label>
+    <RegionPicker
+      label="Region"
+      id="aa-fl-region"
+      value={region}
+      yours={yours}
+      choices={choices.length ? choices : undefined}
+      allowAll
+      counts={counts}
+      countWord="function"
+      onPick={(picked) => {
+        location.hash = listPage(picked);
+      }}
+    />
   );
 }
 
@@ -322,7 +319,7 @@ function Row({ fn, isMulti, days, isOpen, onOpen }: RowProps) {
         <span class="aa-fl-name">
           <a href={functionPage(pageName(fn, isMulti))}>{fn.name}</a>
           <span class={`aa-fl-rt aa-tone-${fn.runtime_tone}`}>{fn.runtime_label}</span>
-          {isMulti ? <span class="aa-fl-rg">{fn.region}</span> : null}
+          {isMulti ? <RegionTag code={fn.region} codeOnly /> : null}
         </span>
         <span class={`aa-fl-about${fn.headline ? ` aa-fl-hl aa-tone-${fn.tone}` : ""}`}>{about}</span>
       </span>
@@ -357,7 +354,7 @@ function FunctionPanel({ fn, isMulti, place, total, onStep, onClose }: PanelProp
     `${fn.timeout_s} s timeout`,
     fn.architecture,
     fn.package_type === "Image" ? "container image" : "",
-    fn.region,
+    regionWords(fn.region),
   ].filter(Boolean);
   return (
     <aside class="aa-fl-panel" aria-label={`${fn.name} in short`}>

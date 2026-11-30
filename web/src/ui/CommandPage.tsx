@@ -5,10 +5,15 @@ import { useEffect, useState } from "preact/hooks";
 import type { Command, Parameter, Service } from "../api/types";
 import { callText } from "../lib/call";
 import { type Route, routeFor } from "../lib/route";
+import { catalog } from "../state";
 import { Crumbs } from "./bits";
 import { Icon } from "./Icon";
+import { RegionPicker } from "./RegionPicker";
 import { Result } from "./Result";
 import { useRuns } from "./useRuns";
+
+/** A command's option that takes one region gets the region picker instead of a text box. */
+const REGION_OPTION = "region";
 
 type Texts = Record<string, string>;
 type Flags = Record<string, boolean>;
@@ -62,6 +67,19 @@ function Field({ parameter, text, checked, onText, onFlag }: FieldProps) {
           />
           <span>{parameter.name}</span>
         </label>
+      </div>
+    );
+  }
+  if (parameter.name === REGION_OPTION) {
+    return (
+      <div class="aa-field aa-field-region">
+        <RegionPicker
+          label={parameter.required ? "region (needed)" : "region"}
+          id={`f-${parameter.name}`}
+          value={text}
+          yours={catalog.value?.region ?? ""}
+          onPick={onText}
+        />
       </div>
     );
   }

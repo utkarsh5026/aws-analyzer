@@ -4,6 +4,7 @@ import {
   chipCounts,
   errorShare,
   FIRST_SORT,
+  functionCounts,
   lastCalled,
   listAddress,
   listPage,
@@ -130,5 +131,32 @@ describe("the function list", () => {
         [9, 0],
       ]),
     ).toBe(9);
+  });
+});
+
+function listing(region: string, regions: string[], listed: ListedFunction[]): FunctionList {
+  return {
+    region,
+    regions,
+    region_choices: [],
+    steps: ["list"],
+    days: 14,
+    functions: listed,
+    notes: [],
+    metrics_read: 0,
+    read_cost: 0,
+    read_at: "2026-11-30T10:00:00Z",
+    from_memory: false,
+    skipped: [],
+  };
+}
+
+describe("counting functions per region", () => {
+  it("counts a region's list, and every region's list by each function's region", () => {
+    const tokyo = fn("jp-catalog", { region: "ap-northeast-1" });
+    const everywhere = listing("all", ["us-east-1", "eu-west-1", "ap-northeast-1"], [failing, fn("api"), tokyo]);
+    const later = listing("", ["us-east-1"], [failing]);
+    expect(functionCounts([everywhere])).toEqual({ "us-east-1": 2, "eu-west-1": 0, "ap-northeast-1": 1 });
+    expect(functionCounts([everywhere, later])["us-east-1"]).toBe(1);
   });
 });

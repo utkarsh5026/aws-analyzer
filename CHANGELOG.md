@@ -19,6 +19,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
     (Terracotta, Graphite, Deep teal, Indigo night, Mono, Moss and Nordic steel).
   - Each has a light and a dark half, and the page remembers your pick.
 
+- 🧰 **Browser tab: a region picker with flags**
+  - Wherever the page asks for a region (a command's `region` box, Lambda's function list), pick it from a list:
+    flag, city and code on each line, searched by any of them, the regions you picked lately first.
+  - Paste an ARN, a console link or an endpoint and it finds the region; a code it doesn't know can still be used.
+  - The function list's picker shows how many functions each region holds once read.
+
 ### Changed
 
 - 🧰 **Browser tab: line icons instead of emojis**
