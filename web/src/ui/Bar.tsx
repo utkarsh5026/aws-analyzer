@@ -13,6 +13,7 @@ import { isPage, parseRoute, type Route } from "../lib/route";
 import { catalog, closeTabAt, finderOpen, tabs } from "../state";
 import { AppearanceMenu } from "./Appearance";
 import { Icon } from "./Icon";
+import { RegionTag } from "./RegionPicker";
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb"];
 const MAIN_PAGES = new Set([
@@ -121,10 +122,16 @@ function TabStrip() {
   );
 }
 
-function whereText(): string {
-  if (!catalog.value) return "";
+/** Where the page reads: the server's region with its flag and place, its profile, and that it's read-only. */
+function Where() {
+  if (!catalog.value) return null;
   const { region, profile } = catalog.value;
-  return `Region: ${region || "boto3's default"}${profile ? ` · profile ${profile}` : ""} · read-only`;
+  return (
+    <>
+      Region: {region ? <RegionTag code={region} /> : "boto3's default"}
+      {profile ? ` · profile ${profile}` : ""} · read-only
+    </>
+  );
 }
 
 function RunningJob({ job }: { job: TrackedJob }) {
@@ -193,7 +200,7 @@ export function Bar() {
       </button>
       <AppearanceMenu />
       <span class="aa-where" id="where">
-        {whereText()}
+        <Where />
       </span>
     </header>
   );

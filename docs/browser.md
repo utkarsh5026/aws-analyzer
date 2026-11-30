@@ -206,7 +206,7 @@ It reads in three steps, so the names show at once: first the functions, then Cl
 - **The search** keeps the functions with every word you type in their name, description, runtime or triggers.
 - **A click on a column** sorts by it, the largest first; again, the other way. The list starts problems first.
 - **A click on a line** opens its findings beside the list, each with what to do; ‹ › go to the lines either side, Esc closes it. Its name opens [its page](#function).
-- **The region menu** reads another region, or every region at once.
+- **The region picker** reads another region, or every region at once. Each line has the region's flag, city and code, and how many functions it holds once read; type a city, a country or a code to find one, or paste an ARN or a console link and it finds the region in it. Every command's `region` option is picked the same way.
 
 ## A function's page { #function }
 

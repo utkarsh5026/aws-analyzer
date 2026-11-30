@@ -5,11 +5,12 @@
  */
 
 import type { FunctionList, ListedFunction, ListStep } from "../api/functions";
+import { EVERY_REGION } from "./regions";
 import { routeFor } from "./route";
 
 export const LAMBDA = "lambda_functions";
 export const LIST_PAGE = "list";
-export const EVERY_REGION = "all";
+export { EVERY_REGION };
 export const STEPS: ListStep[] = ["list", "numbers", "extras"];
 
 /** A chip over the list: what it says, and which functions it keeps. */
@@ -198,4 +199,23 @@ export function listPage(region = ""): string {
 /** The tallest bar of a trend, so every day's bar is drawn against it. */
 export function trendPeak(trend: [number, number][]): number {
   return Math.max(0, ...trend.map(([calls]) => calls));
+}
+
+/**
+ * How many functions each region holds, from the lists already read: a list of one region counts it (none too), and
+ * a list of every region counts each region its functions are in. A later list replaces an earlier one's count.
+ */
+export function functionCounts(listings: Iterable<FunctionList>): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const listing of listings) {
+    if (listing.region !== EVERY_REGION) {
+      const read = listing.regions[0];
+      if (read) counts[read] = listing.functions.length;
+      continue;
+    }
+    const inEach: Record<string, number> = {};
+    for (const fn of listing.functions) inEach[fn.region] = (inEach[fn.region] ?? 0) + 1;
+    for (const region of listing.regions) counts[region] = inEach[region] ?? 0;
+  }
+  return counts;
 }
