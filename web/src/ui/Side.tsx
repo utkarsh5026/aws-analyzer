@@ -65,7 +65,7 @@ export function Side() {
             class={`aa-svc${isOpen ? " aa-on" : ""}`}
             href={`#/${service.key}`}
             title={folded ? service.title : undefined}
-            aria-label={service.title}
+            aria-label={folded ? service.title : undefined}
           >
             <ServiceIcon service={service} />
             <span>{service.title}</span>
