@@ -22,4 +22,19 @@ describe("scheme", () => {
       expect(css).toContain(`:root[data-scheme="${key}"][data-theme="dark"] {`);
     }
   });
+
+  it("previews each scheme in the colours schemes.css and app.css give it", () => {
+    const css = ["../styles/schemes.css", "../styles/app.css"]
+      .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+      .join("\n");
+    for (const { swatch } of SCHEMES) {
+      for (const colours of [swatch.light, swatch.dark]) {
+        expect(css).toContain(`--accent: ${colours.accent};`);
+        expect(css).toContain(`--page: ${colours.page};`);
+        expect(css).toContain(`--ink: ${colours.ink};`);
+        expect(css).toContain(`--paper-2: ${colours.paper2};`);
+        expect(css).toContain(`--line-2: ${colours.line};`);
+      }
+    }
+  });
 });

@@ -15,7 +15,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The « button above the services on the left folds them to a rail of icons; » opens it again.
   - The page remembers which, so it stays folded after a reload.
 - 🧰 **Browser tab: colour schemes**
-  - A Colours menu beside Light / Dark / Auto: Terracotta, Graphite, Deep teal, Indigo night, Mono, Moss and Nordic steel.
+  - The palette button in the top bar: Light, Dark or Match system, and a tile per scheme drawn in its own colours
+    (Terracotta, Graphite, Deep teal, Indigo night, Mono, Moss and Nordic steel).
   - Each has a light and a dark half, and the page remembers your pick.
 
 ### Changed
