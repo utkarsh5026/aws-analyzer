@@ -2,18 +2,22 @@
  * A file previewed in the page itself, from its bytes (GET /api/s3/object), no report: the first rows of a CSV, TSV or
  * JSON Lines file (gzip undone by the browser), a Parquet file's first rows read a range at a time by hyparquet
  * (loaded when the first one opens), JSON as a tree, text and logs as they are, and pictures, sound, video and PDFs
- * shown by the browser from the file's address. What it reads is said under it ("the first 256 KB of 4.1 MB").
- * Anything it can't read says so, and the panel's "As in a notebook" shows the notebook's preview instead.
+ * shown by the browser from the file's address. What it reads is said above it ("the first 256 KB of 4.1 MB"), beside
+ * its tools: Copy (the whole file as text, read again whole when the preview read only its start), Full screen (the
+ * preview over the page, Esc to leave), and for JSON a tree that unfolds or folds at once, or the text indented. Long
+ * values wrap rather than scroll the page sideways. A file it can't read says so, with a download.
  */
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { firstText, objectAddress, rangedFile, sizeOf } from "../../api/s3files";
 import type { BrowsedEntry } from "../../api/types";
+import { copyText } from "../../blocks/actions";
 import { JsonTree } from "../../blocks/JsonTree";
 import {
   cellText,
   isGzipped,
-  isJsonLines,
+  jsonReading,
   type PreviewKind,
   parseDelimited,
   parseJsonLines,
@@ -23,16 +27,27 @@ import {
   separatorOf,
 } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
+import { useEscape } from "../useEscape";
 
 const READ_BYTES = 256 * 1024;
 const MOST_ROWS = 200;
 const PARQUET_ROWS = 100;
 const PARQUET_MOST_GROUP_BYTES = 48 * 1024 * 1024;
+const COPY_MOST_BYTES = 8 * 1024 * 1024;
+const COPIED_MS = 1600;
+const ALL_LEVELS = 1000;
+const FIRST_LEVELS = 2;
+
+/** The text a preview was read from, for Copy: `isCut` when it's only the file's start. */
+interface Source {
+  text: string;
+  isCut: boolean;
+}
 
 type Shown =
-  | { kind: "rows"; rows: Rows; said: string }
-  | { kind: "json"; value: unknown; said: string }
-  | { kind: "text"; text: string; said: string };
+  | { kind: "rows"; rows: Rows; said: string; source?: Source | undefined }
+  | { kind: "json"; value: unknown; said: string; source: Source }
+  | { kind: "text"; text: string; said: string; source: Source };
 
 type Reading = { state: "reading" } | { state: "read"; shown: Shown } | { state: "failed"; message: string };
 
@@ -58,12 +73,14 @@ async function readTable(entry: BrowsedEntry): Promise<Shown> {
     kind: "rows",
     rows,
     said: `${rows.rows.length.toLocaleString("en-US")} rows. ${readWords(isCut, entry)}`,
+    source: { text, isCut },
   };
 }
 
 function jsonLinesShown(text: string, isCut: boolean, entry: BrowsedEntry): Shown {
   const rows = rowsOfObjects(parseJsonLines(text, MOST_ROWS, isCut));
-  return { kind: "rows", rows, said: `${rows.rows.length.toLocaleString("en-US")} lines. ${readWords(isCut, entry)}` };
+  const said = `${rows.rows.length.toLocaleString("en-US")} lines. ${readWords(isCut, entry)}`;
+  return { kind: "rows", rows, said, source: { text, isCut } };
 }
 
 async function readJsonLines(entry: BrowsedEntry): Promise<Shown> {
@@ -73,18 +90,17 @@ async function readJsonLines(entry: BrowsedEntry): Promise<Shown> {
 
 async function readJson(entry: BrowsedEntry): Promise<Shown> {
   const { text, isCut } = await firstText(entry.uri, READ_BYTES, isGzipped(entry.name));
-  if (isJsonLines(text, isCut)) return jsonLinesShown(text, isCut, entry);
-  if (isCut) return { kind: "text", text, said: `Too long to fold as JSON here. ${readWords(isCut, entry)}` };
-  try {
-    return { kind: "json", value: JSON.parse(text), said: readWords(false, entry) };
-  } catch {
-    return { kind: "text", text, said: "It isn't valid JSON, so here it is as text." };
-  }
+  const source = { text, isCut };
+  const reading = jsonReading(text, isCut);
+  if (reading.kind === "value") return { kind: "json", value: reading.value, said: readWords(false, entry), source };
+  if (reading.kind === "lines") return jsonLinesShown(text, isCut, entry);
+  if (isCut) return { kind: "text", text, said: `Too long to fold as JSON here. ${readWords(isCut, entry)}`, source };
+  return { kind: "text", text, said: "It isn't valid JSON, so here it is as text.", source };
 }
 
 async function readText(entry: BrowsedEntry): Promise<Shown> {
   const { text, isCut } = await firstText(entry.uri, READ_BYTES, isGzipped(entry.name));
-  return { kind: "text", text, said: readWords(isCut, entry) };
+  return { kind: "text", text, said: readWords(isCut, entry), source: { text, isCut } };
 }
 
 function groupBytes(metadata: { row_groups: { columns: { meta_data?: { total_compressed_size: bigint } }[] }[] }) {
@@ -99,7 +115,7 @@ async function readParquet(entry: BrowsedEntry): Promise<Shown> {
   const file = cachedAsyncBuffer(rangedFile(entry.uri, size));
   const metadata = await parquetMetadataAsync(file);
   if (groupBytes(metadata) > PARQUET_MOST_GROUP_BYTES) {
-    throw new Error("Its first row group is too big to read for a preview here: see it as in a notebook.");
+    throw new Error("Its first row group is too big to read for a preview here: download it to open it.");
   }
   const rows = await parquetReadObjects({ file, metadata, rowEnd: PARQUET_ROWS });
   const columns = metadata.schema.slice(1).map((field) => field.name);
@@ -119,11 +135,6 @@ const READERS: Partial<Record<PreviewKind, (entry: BrowsedEntry) => Promise<Show
   text: readText,
   parquet: readParquet,
 };
-
-/** Whether the page previews this file itself. */
-export function hasPagePreview(entry: BrowsedEntry): boolean {
-  return previewKind(entry.type, entry.name) !== "report";
-}
 
 function useShown(entry: BrowsedEntry, kind: PreviewKind, again: number): Reading {
   const [reading, setReading] = useState<Reading>({ state: "reading" });
@@ -179,10 +190,161 @@ function RowsTable({ rows }: { rows: Rows }) {
   );
 }
 
+/**
+ * The whole file as text for Copy: what the preview read when that was all of it, else the file read again, up to
+ * COPY_MOST_BYTES (a gzip file undone), or an Error saying it's too big to copy.
+ */
+async function wholeText(entry: BrowsedEntry, source: Source): Promise<string> {
+  if (!source.isCut) return source.text;
+  const whole = await firstText(entry.uri, COPY_MOST_BYTES, isGzipped(entry.name));
+  if (whole.isCut) throw new Error(`It's over ${humanSize(COPY_MOST_BYTES)}: download it instead.`);
+  return whole.text;
+}
+
+type CopyState = "idle" | "copying" | "copied" | "failed";
+
+const COPY_WORDS: Record<CopyState, string> = {
+  idle: "Copy",
+  copying: "Copying…",
+  copied: "✓ Copied",
+  failed: "Couldn't copy",
+};
+
+function CopyFile({ entry, source }: { entry: BrowsedEntry; source: Source }) {
+  const [state, setState] = useState<CopyState>("idle");
+  const [why, setWhy] = useState("");
+  useEffect(() => {
+    if (state !== "copied" && state !== "failed") return;
+    const timer = setTimeout(() => setState("idle"), COPIED_MS * (state === "failed" ? 2 : 1));
+    return () => clearTimeout(timer);
+  }, [state]);
+  const copy = async () => {
+    setState("copying");
+    try {
+      const text = await wholeText(entry, source);
+      const isCopied = await copyText(text);
+      setWhy(isCopied ? "" : "The browser didn't allow it.");
+      setState(isCopied ? "copied" : "failed");
+    } catch (error) {
+      setWhy(String((error as Error)?.message ?? error));
+      setState("failed");
+    }
+  };
+  return (
+    <button
+      type="button"
+      class="aa-ghost"
+      onClick={copy}
+      disabled={state === "copying"}
+      title={why || `Copy the whole of ${entry.name} as text`}
+    >
+      {COPY_WORDS[state]}
+    </button>
+  );
+}
+
+type JsonLook = "tree" | "text";
+
+interface JsonViewProps {
+  value: unknown;
+  source: Source;
+}
+
+/** JSON as a tree to fold, or as indented text; Expand all and Collapse all unfold or fold every level at once. */
+function JsonView({ value, source }: JsonViewProps) {
+  const [look, setLook] = useState<JsonLook>("tree");
+  const [levels, setLevels] = useState(FIRST_LEVELS);
+  const [drawn, setDrawn] = useState(0);
+  const unfold = (to: number) => {
+    setLevels(to);
+    setDrawn(drawn + 1);
+  };
+  return (
+    <div class="aa-pv-json">
+      <div class="aa-pv-json-bar">
+        <fieldset class="aa-seg" aria-label="Show the JSON as">
+          <button
+            type="button"
+            class={look === "tree" ? "aa-on" : ""}
+            aria-pressed={look === "tree"}
+            onClick={() => setLook("tree")}
+          >
+            Tree
+          </button>
+          <button
+            type="button"
+            class={look === "text" ? "aa-on" : ""}
+            aria-pressed={look === "text"}
+            onClick={() => setLook("text")}
+          >
+            Formatted
+          </button>
+        </fieldset>
+        {look === "tree" ? (
+          <>
+            <button type="button" class="aa-ghost" onClick={() => unfold(ALL_LEVELS)}>
+              Expand all
+            </button>
+            <button type="button" class="aa-ghost" onClick={() => unfold(0)}>
+              Collapse all
+            </button>
+          </>
+        ) : null}
+      </div>
+      {look === "tree" ? (
+        <JsonTree key={drawn} value={value} openLevels={levels} />
+      ) : (
+        <pre class="aa-pv-text">{source.isCut ? source.text : JSON.stringify(value, null, 2)}</pre>
+      )}
+    </div>
+  );
+}
+
 function ShownPart({ shown }: { shown: Shown }) {
   if (shown.kind === "rows") return <RowsTable rows={shown.rows} />;
-  if (shown.kind === "json") return <JsonTree value={shown.value} />;
+  if (shown.kind === "json") return <JsonView value={shown.value} source={shown.source} />;
   return <pre class="aa-pv-text">{shown.text}</pre>;
+}
+
+/** Drawn only while the preview fills the screen, so Esc leaves it then and does nothing otherwise. */
+function LeavesOnEscape({ leave }: { leave: () => void }) {
+  useEscape(leave);
+  return null;
+}
+
+interface FrameProps {
+  entry: BrowsedEntry;
+  said?: string | undefined;
+  source?: Source | undefined;
+  children: ComponentChildren;
+}
+
+/**
+ * A preview with its tools above it: what was read, Copy, and Full screen, which lays the preview over the whole
+ * page (its own scrolling, no height limit) until Esc or the button again.
+ */
+function PreviewFrame({ entry, said, source, children }: FrameProps) {
+  const [isFull, setFull] = useState(false);
+  return (
+    <section class={isFull ? "aa-pv aa-pv-full" : "aa-pv"} aria-label={`Preview of ${entry.name}`}>
+      <div class="aa-pv-bar">
+        {isFull ? <p class="aa-pv-name">{entry.name}</p> : null}
+        <p class="aa-pv-said">{said ?? ""}</p>
+        {source ? <CopyFile entry={entry} source={source} /> : null}
+        <button
+          type="button"
+          class="aa-ghost"
+          aria-pressed={isFull}
+          onClick={() => setFull(!isFull)}
+          title={isFull ? "Back to the panel (Esc)" : "Show it over the whole page"}
+        >
+          {isFull ? "✕ Close full screen" : "⤢ Full screen"}
+        </button>
+      </div>
+      {isFull ? <LeavesOnEscape leave={() => setFull(false)} /> : null}
+      {children}
+    </section>
+  );
 }
 
 function ReadPreview({ entry, kind, again }: { entry: BrowsedEntry; kind: PreviewKind; again: number }) {
@@ -198,11 +360,11 @@ function ReadPreview({ entry, kind, again }: { entry: BrowsedEntry; kind: Previe
   if (reading.state === "failed") {
     return <p class="aa-status aa-bad">{`Couldn't preview ${entry.name} here: ${reading.message}`}</p>;
   }
+  const { shown } = reading;
   return (
-    <div class="aa-pv">
-      <p class="aa-pv-said">{reading.shown.said}</p>
-      <ShownPart shown={reading.shown} />
-    </div>
+    <PreviewFrame entry={entry} said={shown.said} source={shown.source}>
+      <ShownPart shown={shown} />
+    </PreviewFrame>
   );
 }
 
@@ -216,9 +378,28 @@ function BrowserShown({ entry, kind }: { entry: BrowsedEntry; kind: PreviewKind 
   return <iframe class="aa-pv-pdf" src={address} title={entry.name} />;
 }
 
+/** A file the page can't draw itself: what it is, and a download. */
+export function NoPagePreview({ entry }: { entry: BrowsedEntry }) {
+  const type = entry.type ? `a .${entry.type} file` : "this kind of file";
+  return (
+    <div class="aa-pv-none">
+      <p>{`The page can't draw ${type} itself yet.`}</p>
+      <p class="aa-quiet">Download it to open it in the app it's made for; its Details say how it's stored.</p>
+      <a class="aa-ghost" href={objectAddress(entry.uri, true)} download={entry.name}>
+        ⬇ Download {entry.name}
+      </a>
+    </div>
+  );
+}
+
 /** The file's preview drawn in the page (`again` reads it afresh). */
 export function PagePreview({ entry, again }: { entry: BrowsedEntry; again: number }) {
   const kind = previewKind(entry.type, entry.name);
   if (READERS[kind]) return <ReadPreview entry={entry} kind={kind} again={again} />;
-  return <BrowserShown entry={entry} kind={kind} />;
+  if (kind === "report") return <NoPagePreview entry={entry} />;
+  return (
+    <PreviewFrame entry={entry}>
+      <BrowserShown entry={entry} kind={kind} />
+    </PreviewFrame>
+  );
 }

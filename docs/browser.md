@@ -444,7 +444,9 @@ Past what's listed, *Ask S3 for names starting with ...* looks a name up. ↑ �
 
 Picking a file previews it beside the list, drawn by the page from the file's first bytes. A table shows its first rows (CSV, TSV, JSON Lines, gzipped or not), and a Parquet file its first 100 rows, reading only the parts of the file they're in. JSON is a tree to fold, text and logs show as they are, and pictures, sound, video and PDFs are shown by the browser.
 
-The line under a preview says how much it read, at most the first 256 KB. *As in a notebook* shows the notebook's `preview()` report instead, which also covers Word, PowerPoint, Excel, Avro and NumPy files. *Details* is `head()`. ‹ › step through the files, and a file in Glacier says it needs a restore rather than being read.
+The line above a preview says how much it read, at most the first 256 KB, beside *Copy*, which copies the whole file as text (up to 8 MB), and *Full screen*, which lays the preview over the page until Esc. JSON has *Expand all* and *Collapse all*, and *Formatted* shows it as indented text. Long values wrap rather than scroll the page sideways. A file the page can't draw (Word, PowerPoint, Excel, Avro, NumPy) says so, with a download.
+
+*Details* lists the file's name, type, size, when it last changed, its storage class, bucket, key and S3 path, each place with a button that copies it, then what S3 says about it (`head()`: its headers, tags and encryption). ‹ › step through the files, and a file in Glacier says it needs a restore rather than being read.
 
 ### Where the space goes, and what changed { #s3-folder }
 

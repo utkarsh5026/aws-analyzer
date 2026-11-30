@@ -857,6 +857,8 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("customers.csv")
     expect(panel.locator(".aa-pv-table")).to_contain_text("USER#0")
     panel.locator("button", has_text="Details").click()
+    expect(panel.locator(".aa-s3-facts")).to_contain_text("CSV · Table")
+    expect(panel.locator(".aa-s3-facts")).to_contain_text("s3://demo-lake/curated/customers.csv")
     expect(panel.locator(".aa-report")).to_contain_text("text/csv")
     panel.locator("a[title='The file before']").click()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
@@ -931,8 +933,7 @@ def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
     expect(table.locator("th").nth(1)).to_have_text("user_id")
     expect(table.locator("tbody tr").first).to_contain_text("USER#0")
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("The whole file")
-    _panel(page).locator("button", has_text="As in a notebook").click()
-    expect(_panel(page).locator(".aa-report")).to_contain_text("Preview of s3://demo-lake/curated/customers.csv")
+    expect(_panel(page).locator(".aa-seg button")).to_have_text(["Preview", "Details"])
 
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/curated/orders/&file=s3://demo-lake/curated/orders/part-00000.parquet'")
     _panel(page).get_by_role("button", name="Preview", exact=True).click()
@@ -956,6 +957,43 @@ def test_a_picture_is_shown_from_its_address_and_a_file_downloads(page, served):
         _panel(page).locator("a", has_text="Download").click()
     assert saved.value.suggested_filename == "dot.png"
     assert Path(saved.value.path()).read_bytes() == PNG_1X1
+
+
+def test_a_json_file_on_one_line_folds_copies_and_fills_the_screen(page, served):
+    import json
+
+    import boto3
+    claim = {"claim_id": "C-1042", "status": "open", "notes": "word " * 80, "parts": [{"sku": "A"}, {"sku": "B"}]}
+    boto3.client("s3", region_name="us-east-1").put_object(
+        Bucket="demo-scratch", Key="claims/claim_metadata.json", Body=json.dumps(claim).encode())
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/claims/&file=s3://demo-scratch/claims/claim_metadata.json")
+    tree = _panel(page).locator(".aa-js")
+    expect(tree).to_contain_text("claim_id:")
+    expect(_panel(page).locator(".aa-pv-table")).to_have_count(0)
+    assert tree.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    expect(tree.locator("details[open]")).to_have_count(2)
+    _panel(page).locator("button", has_text="Collapse all").click()
+    expect(tree.locator("details[open]")).to_have_count(0)
+    _panel(page).locator("button", has_text="Expand all").click()
+    expect(tree.locator("details[open]")).to_have_count(4)
+    _panel(page).locator(".aa-seg button", has_text="Formatted").click()
+    expect(_panel(page).locator("pre.aa-pv-text")).to_contain_text('"claim_id": "C-1042"')
+    _panel(page).locator("button", has_text="Copy").click()
+    expect(_panel(page).locator("button", has_text="Copied")).to_be_visible()
+    assert json.loads(page.evaluate("navigator.clipboard.readText()")) == claim
+    _panel(page).locator("button", has_text="Full screen").click()
+    expect(page.locator(".aa-pv-full")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-pv-full")).to_have_count(0)
+
+
+def test_a_file_the_page_cant_draw_offers_a_download(page, served):
+    import boto3
+    boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="docs/notes.docx", Body=b"PK")
+    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/docs/&file=s3://demo-scratch/docs/notes.docx")
+    expect(_panel(page).locator(".aa-pv-none")).to_contain_text("can't draw a .docx file itself")
+    expect(_panel(page).locator(".aa-report")).to_have_count(0)
 
 
 def test_picked_lines_download_as_one_zip(page, served):

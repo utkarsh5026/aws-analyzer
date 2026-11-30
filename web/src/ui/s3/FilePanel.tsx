@@ -1,18 +1,21 @@
 /**
- * The file picked in the list, beside it: its preview drawn in the page (Previews.tsx: a table's first rows, JSON as a
- * tree, a picture, a video...), the notebook's preview() report ("As in a notebook", the preview itself for a file
- * the page can't read), or its details (head(): its headers, tags and how it's stored), each read when it's first
- * shown and kept, so ‹ › stepping back through the files shows them at once; ⬇ Download saves it. An archived file
- * isn't read: it says it needs a restore first.
+ * The file picked in the list, beside it, in two tabs: Preview, drawn in the page from its bytes (Previews.tsx: a
+ * table's first rows, JSON as a tree, a picture, a video...; a file it can't draw says so, with a download), and
+ * Details: its name, type, size, when it changed and where it is, from the listing at once (lib/fileDetails.ts), then
+ * what S3 says about it (head(): its headers, tags and how it's stored), read when first shown and kept, so ‹ ›
+ * stepping back through the files shows it at once. ⬇ Download saves it. An archived file isn't read: it says it
+ * needs a restore first.
  */
 
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import { objectAddress } from "../../api/s3files";
 import type { BrowsedEntry, Report, Service } from "../../api/types";
+import { CopyButton } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
 import { startJob } from "../../jobs";
 import { changedAgo } from "../../lib/ago";
+import { fileFacts } from "../../lib/fileDetails";
 import { kindOf } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
@@ -20,17 +23,14 @@ import { runs } from "../../state";
 import { MaybeLink } from "../bits";
 import { ReportBox } from "../Result";
 import { FileIcon } from "./FileIcon";
-import { hasPagePreview, PagePreview } from "./Previews";
+import { PagePreview } from "./Previews";
 
-export type Look = "page" | "preview" | "head";
+export type Look = "page" | "head";
 
 const LOOKS: { look: Look; label: string }[] = [
   { look: "page", label: "Preview" },
-  { look: "preview", label: "As in a notebook" },
   { look: "head", label: "Details" },
 ];
-const READ_BY_PAGE: Look[] = ["page", "preview", "head"];
-const READ_BY_REPORT: Look[] = ["page", "head"];
 
 const PANEL_ICON_SIZE = 24;
 
@@ -42,7 +42,7 @@ function keyOf(look: Look, uri: string): string {
   return `${look} ${uri}`;
 }
 
-async function readLook(look: Look, uri: string): Promise<Report> {
+async function readLook(look: "head", uri: string): Promise<Report> {
   const key = keyOf(look, uri);
   const known = kept.get(key);
   if (known) return known;
@@ -58,7 +58,7 @@ async function runStep(action: Action) {
   location.hash = job.target;
 }
 
-function useReading(look: Look, uri: string, again: number): Reading {
+function useReading(look: "head", uri: string, again: number): Reading {
   const [reading, setReading] = useState<Reading>({ state: "reading" });
   useEffect(() => {
     let isCurrent = true;
@@ -97,22 +97,48 @@ function Archived({ entry }: { entry: BrowsedEntry }) {
   );
 }
 
-interface ReportPartProps {
-  look: Look;
+function Facts({ entry }: { entry: BrowsedEntry }) {
+  return (
+    <dl class="aa-s3-facts">
+      {fileFacts(entry).map((fact) => (
+        <div key={fact.label}>
+          <dt>{fact.label}</dt>
+          <dd>
+            {fact.copies ? <code>{fact.value}</code> : fact.value}
+            {fact.copies && fact.value ? <CopyButton text={fact.value} /> : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+interface DetailsProps {
   entry: BrowsedEntry;
   service: Service;
   again: number;
 }
 
-function ReportPart({ look, entry, service, again }: ReportPartProps) {
-  const reading = useReading(look, entry.uri, again);
-  return <Reported reading={reading} service={service} name={entry.name} />;
+/** The file's facts from the listing, then S3's own report on it: headers, tags, encryption and how it's stored. */
+function Details({ entry, service, again }: DetailsProps) {
+  const reading = useReading("head", entry.uri, again);
+  return (
+    <div class="aa-s3-details">
+      <Facts entry={entry} />
+      <h3 class="aa-s3-details-head">What S3 says about it</h3>
+      <Reported reading={reading} service={service} name={entry.name} />
+    </div>
+  );
 }
 
-function PanelReport({ look, entry, service, again }: ReportPartProps) {
-  if (look !== "page") return <ReportPart look={look} entry={entry} service={service} again={again} />;
-  if (hasPagePreview(entry)) return <PagePreview entry={entry} again={again} />;
-  return <ReportPart look="preview" entry={entry} service={service} again={again} />;
+interface PartProps extends DetailsProps {
+  look: Look;
+}
+
+function PanelPart({ look, entry, service, again }: PartProps) {
+  if (look === "head") return <Details entry={entry} service={service} again={again} />;
+  if (entry.archived) return <Archived entry={entry} />;
+  return <PagePreview entry={entry} again={again} />;
 }
 
 interface PanelProps {
@@ -124,15 +150,11 @@ interface PanelProps {
 }
 
 export function FilePanel({ entry, service, previous, next, close }: PanelProps) {
-  const [chosen, setLook] = useState<Look>("page");
+  const [look, setLook] = useState<Look>("page");
   const [again, setAgain] = useState(0);
-  const offered = hasPagePreview(entry) ? READ_BY_PAGE : READ_BY_REPORT;
-  const looks = LOOKS.filter((each) => offered.includes(each.look));
-  const look = offered.includes(chosen) ? chosen : "page";
-  const isReadable = !entry.archived || look === "head";
   const facts = [entry.size === null ? "" : humanSize(entry.size), changedAgo(entry.modified)].filter(Boolean);
   const readAgain = () => {
-    kept.delete(keyOf(look === "page" ? "preview" : look, entry.uri));
+    kept.delete(keyOf("head", entry.uri));
     setAgain(again + 1);
   };
 
@@ -152,7 +174,7 @@ export function FilePanel({ entry, service, previous, next, close }: PanelProps)
       </div>
       <div class="aa-s3-panel-bar">
         <fieldset class="aa-seg" aria-label="What to show">
-          {looks.map((each) => (
+          {LOOKS.map((each) => (
             <button
               key={each.look}
               type="button"
@@ -170,15 +192,8 @@ export function FilePanel({ entry, service, previous, next, close }: PanelProps)
         <a class="aa-ghost" href={objectAddress(entry.uri, true)} download={entry.name}>
           ⬇ Download
         </a>
-        <a class="aa-ghost" href={routeFor("s3", look === "page" ? "preview" : look, { uri: entry.uri, run: "1" })}>
-          Open as page
-        </a>
       </div>
-      {isReadable ? (
-        <PanelReport look={look} entry={entry} service={service} again={again} />
-      ) : (
-        <Archived entry={entry} />
-      )}
+      <PanelPart look={look} entry={entry} service={service} again={again} />
     </aside>
   );
 }
