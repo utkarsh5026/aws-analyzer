@@ -4,7 +4,9 @@
  * runs with a click or copies.
  */
 
+import { Play } from "lucide-preact";
 import { useContext } from "preact/hooks";
+import { Icon } from "../ui/Icon";
 import { ActionsContext, CopyButton, isRunnable, Prose } from "./actions";
 import type {
   CardsBlock,
@@ -163,7 +165,8 @@ function Step({ step }: { step: NextStep }) {
       <span class="aa-b-step-do">
         {isRunnable(step.action, offered) ? (
           <button class="aa-step-run" type="button" title={`Run ${step.call} here`} onClick={() => run(step.action)}>
-            ▶ Run
+            <Icon of={Play} />
+            Run
           </button>
         ) : null}
         <CopyButton text={step.call} />

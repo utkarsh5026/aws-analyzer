@@ -1,10 +1,12 @@
 /** A command: its form, the call the form makes (which can be edited instead), and its report. */
 
+import { Play, Settings2 } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Command, Parameter, Service } from "../api/types";
 import { callText } from "../lib/call";
 import { type Route, routeFor } from "../lib/route";
 import { Crumbs } from "./bits";
+import { Icon } from "./Icon";
 import { Result } from "./Result";
 import { useRuns } from "./useRuns";
 
@@ -155,7 +157,8 @@ export function CommandPage({ service, command, route }: PageProps) {
         ) : null}
         <div class="aa-actions">
           <button class="aa-run" type="submit">
-            ▶ Run
+            <Icon of={Play} />
+            Run
           </button>
           {hasReport && command.parameters.length ? (
             <button
@@ -164,7 +167,14 @@ export function CommandPage({ service, command, route }: PageProps) {
               aria-expanded={editing}
               onClick={() => setEditing(!editing)}
             >
-              {editing ? "Hide options" : "⚙ Options"}
+              {editing ? (
+                "Hide options"
+              ) : (
+                <>
+                  <Icon of={Settings2} />
+                  Options
+                </>
+              )}
             </button>
           ) : null}
           <div class="aa-callbox">

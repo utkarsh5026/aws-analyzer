@@ -7,6 +7,7 @@
  * address; the memory worth trying opens the Cost tab's what-if.
  */
 
+import { RotateCw, X } from "lucide-preact";
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { PerformancePage } from "../../api/performance";
@@ -19,6 +20,7 @@ import { overviewActionRoute } from "../../lib/overview";
 import { COST_TAB, functionPage, LAMBDA, LOGS_TAB, PERFORMANCE_TAB } from "../../lib/pages";
 import { runsBetween, runTime, stretchStats, tallestBin } from "../../lib/performance";
 import { routeFor } from "../../lib/route";
+import { Icon } from "../Icon";
 import { useRead } from "../useRead";
 
 export const PERFORMANCE_WINDOWS = ["6h", "24h", "3d", "7d"];
@@ -102,7 +104,8 @@ function Stretch({ page, range, onClear }: { page: PerformancePage; range: TimeR
       {stats.cold ? ` · ${count(stats.cold, "cold start")}` : ""}
       {range ? (
         <button type="button" class="aa-ghost" onClick={onClear}>
-          ✕ Whole window
+          <Icon of={X} />
+          Whole window
         </button>
       ) : (
         <span class="aa-quiet"> · drag across the chart to narrow these</span>
@@ -299,7 +302,14 @@ export function PerformanceTab({
         <div class="aa-err-controls">
           <WindowPicker name={name} since={since} />
           <button type="button" class="aa-ghost" disabled={read.reading} onClick={read.readAgain}>
-            {read.reading ? "Reading…" : "↻ Read again"}
+            {read.reading ? (
+              "Reading…"
+            ) : (
+              <>
+                <Icon of={RotateCw} />
+                Read again
+              </>
+            )}
           </button>
           <a class="aa-ghost" href={report}>
             See it as a report

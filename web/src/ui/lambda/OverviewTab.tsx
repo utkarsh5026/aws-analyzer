@@ -7,6 +7,7 @@
  * one click away (See it as a report).
  */
 
+import { RotateCw } from "lucide-preact";
 import type { FunctionPage, WireNode } from "../../api/function";
 import type { Service } from "../../api/types";
 import { ActionsContext, Prose } from "../../blocks/actions";
@@ -28,6 +29,7 @@ import {
 } from "../../lib/overview";
 import { LAMBDA, pageForAction } from "../../lib/pages";
 import { routeFor } from "../../lib/route";
+import { Icon } from "../Icon";
 import { useRead } from "../useRead";
 
 const PERCENT = 100;
@@ -273,7 +275,14 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
       <div class="aa-ov">
         <div class="aa-ov-controls">
           <button type="button" class="aa-ghost" disabled={read.reading} onClick={read.readAgain}>
-            {read.reading ? "Reading…" : "↻ Read again"}
+            {read.reading ? (
+              "Reading…"
+            ) : (
+              <>
+                <Icon of={RotateCw} />
+                Read again
+              </>
+            )}
           </button>
           <a class="aa-ghost" href={report}>
             See it as a report

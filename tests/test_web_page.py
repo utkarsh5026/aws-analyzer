@@ -634,7 +634,7 @@ def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served)
     expect(page.locator(".aa-code-lines li.aa-on")).to_contain_text("DB_PASSWORD")
     expect(page.locator(".aa-code-lines li.aa-on .aa-code-found").first).to_have_text("environ")
     assert "q=environ" in _hash(page) and "line=19" in _hash(page)
-    page.get_by_role("link", name="✕ Back to the files").click()
+    page.get_by_role("link", name="Back to the files").click()
     expect(page.locator(".aa-code-tree")).to_be_visible()
 
 
@@ -1148,7 +1148,7 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
     page.mouse.move(box["x"] + box["width"] * 0.7, box["y"] + box["height"] / 2, steps=8)
     page.mouse.up()
     expect(stretch).to_contain_text("From ")
-    stretch.get_by_role("button", name="✕ Whole window").click()
+    stretch.get_by_role("button", name="Whole window").click()
     expect(stretch).to_contain_text("The whole 24 hours")
     page.locator(".aa-runs-warm path, .aa-runs-warm .recharts-symbols").first.click(force=True)
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")

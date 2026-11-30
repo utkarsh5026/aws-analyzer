@@ -7,6 +7,7 @@
  * asking again. A click opens the function's findings in a panel beside the list (‹ › and Esc), and its name its page.
  */
 
+import { ChevronLeft, ChevronRight, RotateCw, TriangleAlert, X } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { ListedFunction, FunctionList as Listing, ListStep } from "../../api/functions";
@@ -36,6 +37,7 @@ import {
 } from "../../lib/functionList";
 import { functionPage } from "../../lib/pages";
 import { Crumbs } from "../bits";
+import { Icon } from "../Icon";
 import { useEscape } from "../useEscape";
 
 const kept = new Map<string, Listing>();
@@ -276,7 +278,7 @@ function Header({ sorting, onSort }: HeaderProps) {
         );
       })}
       <span class="aa-fl-col aa-fl-c-warn" title="Warnings">
-        ⚠
+        <Icon of={TriangleAlert} alone />
       </span>
     </div>
   );
@@ -360,8 +362,15 @@ function FunctionPanel({ fn, isMulti, place, total, onStep, onClose }: PanelProp
   return (
     <aside class="aa-fl-panel" aria-label={`${fn.name} in short`}>
       <div class="aa-fl-panel-bar">
-        <button type="button" class="aa-ghost" disabled={place <= 0} onClick={() => onStep(-1)} title="The one above">
-          ‹
+        <button
+          type="button"
+          class="aa-ghost"
+          disabled={place <= 0}
+          onClick={() => onStep(-1)}
+          title="The one above"
+          aria-label="The one above"
+        >
+          <Icon of={ChevronLeft} alone />
         </button>
         <span class="aa-quiet">{`${place + 1} of ${total}`}</span>
         <button
@@ -370,12 +379,13 @@ function FunctionPanel({ fn, isMulti, place, total, onStep, onClose }: PanelProp
           disabled={place >= total - 1}
           onClick={() => onStep(1)}
           title="The one below"
+          aria-label="The one below"
         >
-          ›
+          <Icon of={ChevronRight} alone />
         </button>
         <span class="aa-s3-gap" />
-        <button type="button" class="aa-ghost" onClick={onClose} title="Close (Esc)">
-          ✕
+        <button type="button" class="aa-ghost" onClick={onClose} title="Close (Esc)" aria-label="Close">
+          <Icon of={X} alone />
         </button>
       </div>
       <h2>{fn.name}</h2>
@@ -449,7 +459,14 @@ export function FunctionList({ service, args }: { service: Service; args: Record
           disabled={Boolean(reading.step)}
           onClick={() => setRefreshed(refreshed + 1)}
         >
-          {reading.step ? "Reading…" : "↻ Read again"}
+          {reading.step ? (
+            "Reading…"
+          ) : (
+            <>
+              <Icon of={RotateCw} />
+              Read again
+            </>
+          )}
         </button>
       </div>
       <StatusLine reading={reading} />

@@ -2,6 +2,7 @@
 
 import type { ComponentChildren } from "preact";
 import type { Service } from "../api/types";
+import { groupTitle } from "../lib/groupTitle";
 
 const ICON_SIZE = 22;
 
@@ -19,7 +20,7 @@ export function Crumbs({ service, group }: { service?: Service; group?: string }
       {" › "}
       {group ? <a href={`#/${service.key}`}>{service.title}</a> : service.title}
       {group ? " › " : null}
-      {group ?? null}
+      {group ? groupTitle(group).words : null}
     </p>
   );
 }
