@@ -112,11 +112,13 @@ def test_an_answer_streams_then_comes_as_a_turn_with_its_citations_and_sources(c
     assert turn["kb"]["name"] == "support-docs" and turn["model"] == "Claude Haiku 4.5"
     assert 0 < turn["grounded"] <= 1 and turn["cited"] == 3
     blocks = turn["report"]["blocks"]
-    assert [block["kind"] for block in blocks] == ["answer", "findings", "table"]
+    assert [block["kind"] for block in blocks] == ["answer", "findings", "sources"]
     assert "html" not in blocks[0]
     inline = [node for paragraph in blocks[0]["blocks"] for node in paragraph.get("children", [])]
     assert any(node["t"] == "mark" for node in inline) and any(node.get("cited") for node in inline)
-    assert blocks[2]["title"] == "Sources"
+    sources = blocks[2]["sources"]
+    assert not blocks[2]["retrieve_only"] and [source["number"] for source in sources] == [1, 2, 3]
+    assert all(source["name"] and source["parts"] and source["snippet"] for source in sources)
     assert view.answers == []
 
 
@@ -151,7 +153,8 @@ def test_search_only_comes_as_passages_without_an_answer(client):
     assert "text" not in [kind for kind, _ in events]
     turn = events[-2][1]["turn"]
     assert turn["retrieve_only"] and turn["grounded"] is None and turn["sources"] > 0
-    assert [block["kind"] for block in turn["report"]["blocks"]][-1] == "table"
+    passages = turn["report"]["blocks"][-1]
+    assert passages["kind"] == "sources" and passages["retrieve_only"] and len(passages["sources"]) == turn["sources"]
     assert "html" not in [block["kind"] for block in turn["report"]["blocks"]]
 
 

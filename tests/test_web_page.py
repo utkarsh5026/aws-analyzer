@@ -1041,6 +1041,11 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     expect(page.locator(".aa-chat-answer .aa-b-html")).to_have_count(0)
     expect(page.locator(".aa-chat-facts").first).to_contain_text("grounded")
     expect(page.locator(".aa-chat-turn").first.get_by_text("Sources", exact=True)).to_be_visible()
+    source = page.locator(".aa-chat-answer .aa-bk-source").first
+    expect(source.locator(".aa-bk-source-name")).to_contain_text(".pdf")
+    expect(page.locator(".aa-chat-answer table")).to_have_count(0)
+    source.locator("summary").click()
+    expect(source.locator(".aa-bk-text")).to_be_visible()
     box.fill("And for gift cards?")
     page.get_by_role("button", name="Ask").click()
     expect(page.locator(".aa-chat-facts")).to_have_count(2)

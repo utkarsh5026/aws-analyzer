@@ -21,6 +21,7 @@ import type {
   ResultRow,
   ResultsBlock,
   Source,
+  SourcesBlock,
   StepsBlock,
 } from "./bedrockTypes";
 import { JsonTree } from "./JsonTree";
@@ -268,20 +269,24 @@ function SourceView({ source, isSearch }: { source: Source; isSearch: boolean })
   );
 }
 
-function Sources({ exchange }: { exchange: Exchange }) {
-  if (!exchange.sources.length) {
-    return exchange.retrieve_only ? <p class="aa-quiet">No passages found.</p> : null;
+function Sources({ sources, isSearch }: { sources: Source[]; isSearch: boolean }) {
+  if (!sources.length) {
+    return isSearch ? <p class="aa-quiet">No passages found.</p> : null;
   }
-  const count = exchange.sources.length;
-  const heading = exchange.retrieve_only ? `${count} ${count === 1 ? "passage" : "passages"}, best first` : "Sources";
+  const count = sources.length;
+  const heading = isSearch ? `${count} ${count === 1 ? "passage" : "passages"}, best first` : "Sources";
   return (
     <section class="aa-bk-sources" aria-label={heading}>
       <h4>{heading}</h4>
-      {exchange.sources.map((source) => (
-        <SourceView key={`${source.number}|${source.uri}`} source={source} isSearch={exchange.retrieve_only} />
+      {sources.map((source) => (
+        <SourceView key={`${source.number}|${source.uri}`} source={source} isSearch={isSearch} />
       ))}
     </section>
   );
+}
+
+export function SourcesView({ block }: { block: SourcesBlock }) {
+  return <Sources sources={block.sources} isSearch={block.retrieve_only} />;
 }
 
 /** A question and what came back: who answered, the answer (or the passages a search found), findings, sources. */
@@ -299,7 +304,7 @@ export function ExchangeView({ exchange, withQuestion = true }: { exchange: Exch
         </div>
       ) : null}
       <Findings block={{ kind: "findings", items: exchange.findings, empty: "" }} />
-      <Sources exchange={exchange} />
+      <Sources sources={exchange.sources} isSearch={exchange.retrieve_only} />
       <details class="aa-bk-raw">
         <summary>Request and response JSON</summary>
         <h5>Request</h5>
