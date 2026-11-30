@@ -4,6 +4,7 @@ import {
   isGzipped,
   isJsonLines,
   isShownByBrowser,
+  jsonReading,
   parseDelimited,
   parseJsonLines,
   previewKind,
@@ -87,6 +88,16 @@ describe("reading the first bytes", () => {
     expect(isJsonLines('{"a":1}\n{"a"', true)).toBe(true);
     expect(isJsonLines("hello\nworld")).toBe(false);
     expect(isJsonLines("")).toBe(false);
+  });
+
+  it("reads an object on one line as JSON, not as JSON Lines of one row", () => {
+    expect(jsonReading('{"claim":"C-1","notes":"long"}')).toEqual({
+      kind: "value",
+      value: { claim: "C-1", notes: "long" },
+    });
+    expect(jsonReading('{"a":1}\n{"a":2}\n')).toEqual({ kind: "lines" });
+    expect(jsonReading('{"a":1}\n{"a"', true)).toEqual({ kind: "lines" });
+    expect(jsonReading("{not json")).toEqual({ kind: "text" });
   });
 
   it("writes cells readably", () => {

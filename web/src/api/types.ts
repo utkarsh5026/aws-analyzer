@@ -301,6 +301,75 @@ export interface BrowsedEntry {
   types: string[];
 }
 
+/** One fact about a file in its Details (GET /api/s3/details): `time` is ISO UTC, written in the reader's zone. */
+export interface DetailFact {
+  label: string;
+  value: string;
+  hint: string;
+  time: string;
+  tone: "" | "warn" | "ok";
+  copies: boolean;
+}
+
+export interface DetailGroup {
+  title: string;
+  facts: DetailFact[];
+}
+
+export interface Pair {
+  key: string;
+  value: string;
+}
+
+/** One of the four numbers Details leads with; `icon` is 'size', 'class', 'cost' or 'lock'. */
+export interface Tile {
+  icon: string;
+  label: string;
+  value: string;
+  sub: string;
+  tone: "" | "warn" | "ok";
+}
+
+/** Something worth doing about the file, with the command that does it (to copy; nothing runs it). */
+export interface Advice {
+  level: "warn" | "info";
+  headline: string;
+  detail: string;
+  command: string;
+}
+
+/** A time in the file's life, ISO UTC. */
+export interface Moment {
+  label: string;
+  time: string;
+  is_future: boolean;
+  tone: "" | "warn" | "ok";
+}
+
+/** Code that uses the file: Python, or a shell line for the AWS CLI. */
+export interface CodeSample {
+  label: string;
+  language: "python" | "shell";
+  code: string;
+  note: string;
+}
+
+/** What S3 says about a file (GET /api/s3/details): tiles, advice, moments, code, facts, metadata and tags. */
+export interface ObjectDetails {
+  uri: string;
+  groups: DetailGroup[];
+  metadata: Pair[];
+  /** null when the role can't read them; `tags_note` says why. */
+  tags: Pair[] | null;
+  tags_note: string;
+  summary: Tile[];
+  advice: Advice[];
+  moments: Moment[];
+  samples: CodeSample[];
+  console: string;
+  price_note: string;
+}
+
 /** One step of the path above the list. */
 export interface Crumb {
   label: string;

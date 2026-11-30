@@ -239,3 +239,22 @@ export function cellText(value: unknown): string {
     return String(value);
   }
 }
+
+/** What a '.json' file's text reads as: one JSON value, JSON Lines, or neither (text). */
+export type JsonReading = { kind: "value"; value: unknown } | { kind: "lines" } | { kind: "text" };
+
+/**
+ * How a '.json' file's text reads. One JSON value comes first, so an object written on a single line is that object,
+ * not JSON Lines of one row; text cut short can't be one value, so it's JSON Lines when its lines are objects.
+ */
+export function jsonReading(text: string, isCut = false): JsonReading {
+  if (!isCut) {
+    try {
+      return { kind: "value", value: JSON.parse(text) };
+    } catch {
+      if (isJsonLines(text)) return { kind: "lines" };
+      return { kind: "text" };
+    }
+  }
+  return isJsonLines(text, true) ? { kind: "lines" } : { kind: "text" };
+}

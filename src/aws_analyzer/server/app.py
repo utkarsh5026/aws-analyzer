@@ -11,7 +11,7 @@ Logs tab (runs.py), GET /api/lambda_functions/functions the function list in thr
 GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
 errors as data (lambda_pages.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
-asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py) and files (s3_files.py), and for now
+asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), files (s3_files.py) and a file's details (s3_details.py), and for now
 GET /ping, a check of what the notebook's proxy passes (ping.py).
 
 Every request but the page's own files needs the token the terminal printed: the page's address carries it once
@@ -51,6 +51,7 @@ from .ping import add_ping_routes
 from .attention import check_for
 from .resources import is_searchable
 from .s3_browse import S3Browser, add_s3_routes
+from .s3_details import S3Details, add_s3_details_route
 from .s3_files import S3Files, add_s3_file_routes
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
 from .runs import CantReadRuns, RunsAsked, read_runs
@@ -173,6 +174,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     _add_lambda_routes(app, runner, check_token)
     _add_code_routes(app, runner, check_token)
     add_s3_routes(app, S3Browser(runner), check_token)
+    add_s3_details_route(app, S3Details(runner), check_token)
     add_chat_routes(app, KbChats(runner), check_token)
     add_kb_routes(app, runner, check_token)
 

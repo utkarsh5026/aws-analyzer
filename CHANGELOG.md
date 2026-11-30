@@ -23,6 +23,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🪣 **Browser tab: a file's preview reads easily** ([#330](https://github.com/utkarsh5026/aws-analyzer/issues/330))
+  - Two tabs, Preview and Details; *As in a notebook* is gone, and a JSON file on one line folds as JSON, not as a table.
+  - Copy the whole file, open the preview full screen, and fold or unfold JSON at once; long values wrap.
+  - Details leads with size, class, monthly cost and encryption, then what's worth doing, with the command, and code to use it.
+
 - 💬 **Browser tab: search the chat's knowledge bases and models** ([#332](https://github.com/utkarsh5026/aws-analyzer/issues/332))
   - The pickers find one by its name or its ID, whole or in part, as you type, and show both on each line.
   - The list stays short and scrolls; ↑ ↓, Enter and Esc work, and a click outside closes it.
