@@ -1,8 +1,9 @@
 """
 What S3 says about one file, for the browser's Details tab: GET /api/s3/details?uri=... reads the s3 package's
-S3Analyzer.head() (HeadObject and GetObjectTagging) and answers it as facts in plain words, in three groups (what the
-file is, how S3 keeps it, how it's protected), with its own metadata and tags, never as a report. Reading it changes
-nothing. `object_details` is pure, so a test checks the words without S3.
+S3Analyzer.head() (HeadObject and GetObjectTagging) and answers it as data, never as a report: the tiles, advice,
+moments and code to copy from s3_advice.py, then facts in plain words in three groups (what the file is, how S3 keeps
+it, how it's protected), its own metadata and tags, and its page in the AWS console. Reading it changes nothing.
+`object_details` is pure, so a test checks the words without S3.
 """
 
 from __future__ import annotations
@@ -17,7 +18,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 from starlette.concurrency import run_in_threadpool
 
+from ..s3.explorer.navigator import console_url
+from ..s3.prices import S3_PRICES
 from .runner import ReportRunner
+from .s3_advice import Advice, CodeSample, Moment, Tile, code_samples, file_advice, file_moments, summary_tiles
 from .s3_files import refusal
 
 STORAGE_WORDS: dict[str, tuple[str, str]] = {
@@ -83,8 +87,9 @@ class Pair:
 @dataclass
 class ObjectDetails:
     """
-    What S3 says about a file: the groups of facts, its own metadata (`x-amz-meta-*`), its tags (None when the role
-    can't read them, with `tags_note` saying why).
+    What S3 says about a file: the tiles it leads with, advice, its moments, code to use it, the groups of facts, its
+    own metadata (`x-amz-meta-*`), its tags (None when the role can't read them, with `tags_note` saying why), its
+    console page, and which prices the cost was worked out at.
     """
 
     uri: str
@@ -92,6 +97,12 @@ class ObjectDetails:
     metadata: list[Pair] = field(default_factory=list)
     tags: list[Pair] | None = field(default_factory=list)
     tags_note: str = ""
+    summary: list[Tile] = field(default_factory=list)
+    advice: list[Advice] = field(default_factory=list)
+    moments: list[Moment] = field(default_factory=list)
+    samples: list[CodeSample] = field(default_factory=list)
+    console: str = ""
+    price_note: str = ""
 
 
 def header_pairs(header: str) -> dict[str, str]:
@@ -223,18 +234,42 @@ def _pairs(values: dict[str, str]) -> list[Pair]:
     return [Pair(key, value) for key, value in sorted(values.items())]
 
 
-def object_details(info: dict[str, Any]) -> ObjectDetails:
+LIST_PRICES_NOTE = "Estimated at us-east-1 list prices, storage only."
+OWN_PRICES_NOTE = "Estimated at the prices you gave, storage only."
+
+
+def _facts_by_label(groups: list[DetailGroup]) -> dict[str, DetailFact]:
+    found = {}
+    for group in groups:
+        for fact in group.facts:
+            found[fact.label] = fact
+    return found
+
+
+def object_details(info: dict[str, Any], prices: dict[str, float] | None = None, *,
+                   own_prices: bool = False) -> ObjectDetails:
     """
-    S3Analyzer.head()'s answer as the Details tab shows it.
+    S3Analyzer.head()'s answer as the Details tab shows it; `prices` are the analyzer's S3 prices ($ per GB-month by
+    class), and `own_prices` says they're the caller's rather than the list prices.
     """
+    uri = info.get("uri", "")
     tags = info.get("tags")
     tags_note = "" if tags is not None else "Your AWS role can't read its tags: that needs s3:GetObjectTagging."
+    groups = [_what_it_is(info), _how_its_kept(info), _protection(info)]
+    storage = info.get("storage_class") or "STANDARD"
+    class_name = STORAGE_WORDS.get(storage, (storage.replace("_", " ").title(), ""))[0]
     return ObjectDetails(
-        uri=info.get("uri", ""),
-        groups=[_what_it_is(info), _how_its_kept(info), _protection(info)],
+        uri=uri,
+        groups=groups,
         metadata=_pairs(info.get("metadata") or {}),
         tags=None if tags is None else _pairs(tags),
         tags_note=tags_note,
+        summary=summary_tiles(info, class_name, prices),
+        advice=file_advice(info, prices),
+        moments=file_moments(info, _facts_by_label(groups)),
+        samples=code_samples(uri),
+        console=console_url(uri) if uri else "",
+        price_note=OWN_PRICES_NOTE if own_prices else LIST_PRICES_NOTE,
     )
 
 
@@ -250,7 +285,8 @@ class S3Details:
         """
         What S3 says about the file `uri`.
         """
-        return object_details(self.runner.core("s3").head(uri))
+        core = self.runner.core("s3")
+        return object_details(core.head(uri), core.prices, own_prices=core.prices != S3_PRICES)
 
 
 def add_s3_details_route(app: FastAPI, reader: S3Details, check_token: Callable[..., None]) -> None:

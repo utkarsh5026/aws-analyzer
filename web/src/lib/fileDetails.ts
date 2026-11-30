@@ -1,12 +1,11 @@
 /**
  * What the S3 browser's Details tab says about a file from its listing alone, with no request: its name, what kind of
- * file it is, its size, when it last changed, how it's stored and where it is. Pure, so Vitest checks it.
+ * file it is, when it last changed, how it's stored and where it is. Pure, so Vitest checks it.
  */
 
 import type { BrowsedEntry } from "../api/types";
 import { changedAgo } from "./ago";
 import { kindOf, kindWords } from "./fileKinds";
-import { humanSize } from "./progress";
 
 export interface FileFact {
   label: string;
@@ -26,13 +25,6 @@ export function bucketOf(uri: string): string {
 export function typeWords(entry: Pick<BrowsedEntry, "kind" | "type">): string {
   const kind = kindWords(kindOf(entry));
   return entry.type ? `${entry.type.toUpperCase()} · ${kind}` : kind;
-}
-
-/** '1.5 KB (1,536 bytes)'. */
-export function sizeWords(size: number | null): string {
-  if (size === null) return "Not known";
-  const bytes = `${size.toLocaleString("en-US")} byte${size === 1 ? "" : "s"}`;
-  return size < 1024 ? bytes : `${humanSize(size)} (${bytes})`;
 }
 
 /** '30 Nov 2026, 09:39 UTC', in the browser's time zone (or `zone`); the text as given when it isn't a time. */
@@ -58,12 +50,25 @@ export function modifiedWords(iso: string | null, now = Date.now(), zone?: strin
   return ago && when !== iso ? `${when} (${ago})` : when;
 }
 
+const DAY_MS = 24 * 3600 * 1000;
+const MONTH_DAYS = 30;
+const YEAR_DAYS = 365;
+
+/** 'in 5 d', 'in 3 mo', 'in 2 y' for a time to come; 'now' for one past or a time it can't read. */
+export function untilWords(iso: string, now = Date.now()): string {
+  const days = (Date.parse(iso) - now) / DAY_MS;
+  if (Number.isNaN(days) || days <= 0) return "now";
+  if (days < 1) return "today";
+  if (days < MONTH_DAYS) return `in ${Math.floor(days)} d`;
+  if (days < YEAR_DAYS) return `in ${Math.floor(days / MONTH_DAYS)} mo`;
+  return `in ${Math.floor(days / YEAR_DAYS)} y`;
+}
+
 /** The facts the Details tab lists from the listing, in order (how S3 keeps it comes from S3's own answer). */
 export function fileFacts(entry: BrowsedEntry, now = Date.now(), zone?: string): FileFact[] {
   return [
     { label: "Name", value: entry.name },
     { label: "Type", value: typeWords(entry) },
-    { label: "Size", value: sizeWords(entry.size) },
     { label: "Last modified", value: modifiedWords(entry.modified, now, zone) },
     { label: "Bucket", value: bucketOf(entry.uri), copies: true },
     { label: "Key", value: entry.key, copies: true },

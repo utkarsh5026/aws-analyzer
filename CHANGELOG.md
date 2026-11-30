@@ -20,7 +20,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🪣 **Browser tab: a file's preview reads easily** ([#330](https://github.com/utkarsh5026/aws-analyzer/issues/330))
   - Two tabs, Preview and Details; *As in a notebook* is gone, and a JSON file on one line folds as JSON, not as a table.
   - Copy the whole file, open the preview full screen, and expand or collapse JSON at once; long values wrap.
-  - Details says what the file is, how S3 keeps it and how it's protected, in plain words, with its metadata and tags.
+  - Details leads with size, class, monthly cost and encryption, says what's worth doing with the command, and has code to use it.
 
 - 💬 **Browser tab: the chat's sources read easily** ([#327](https://github.com/utkarsh5026/aws-analyzer/issues/327))
   - Each source is a line, its file, page and the start of the passage; a click opens the whole passage.

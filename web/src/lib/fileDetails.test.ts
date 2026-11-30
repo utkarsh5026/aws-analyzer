@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BrowsedEntry } from "../api/types";
-import { bucketOf, dateTimeWords, fileFacts, modifiedWords, sizeWords, typeWords } from "./fileDetails";
+import { bucketOf, dateTimeWords, fileFacts, modifiedWords, typeWords, untilWords } from "./fileDetails";
 
 const ENTRY: BrowsedEntry = {
   kind: "file",
@@ -21,12 +21,9 @@ describe("a file's details", () => {
     expect(bucketOf("nope")).toBe("");
   });
 
-  it("says its type and size in words", () => {
+  it("says its type in words", () => {
     expect(typeWords(ENTRY)).toBe("JSON · Data or settings");
     expect(typeWords({ kind: "file", type: "" })).toBe("File");
-    expect(sizeWords(4_200)).toBe("4.1 KB (4,200 bytes)");
-    expect(sizeWords(1)).toBe("1 byte");
-    expect(sizeWords(null)).toBe("Not known");
   });
 
   it("says when it changed, with how long ago", () => {
@@ -37,17 +34,18 @@ describe("a file's details", () => {
     expect(dateTimeWords("soon")).toBe("soon");
   });
 
+  it("says how long until a time to come", () => {
+    const now = Date.parse("2026-11-30T12:00:00Z");
+    expect(untilWords("2026-12-05T12:00:00Z", now)).toBe("in 5 d");
+    expect(untilWords("2027-03-30T12:00:00Z", now)).toBe("in 4 mo");
+    expect(untilWords("2029-01-01T00:00:00Z", now)).toBe("in 2 y");
+    expect(untilWords("2026-11-30T20:00:00Z", now)).toBe("today");
+    expect(untilWords("2020-01-01T00:00:00Z", now)).toBe("now");
+  });
+
   it("lists every fact in order, the places to copy marked", () => {
     const facts = fileFacts(ENTRY, Date.now(), "UTC");
-    expect(facts.map((fact) => fact.label)).toEqual([
-      "Name",
-      "Type",
-      "Size",
-      "Last modified",
-      "Bucket",
-      "Key",
-      "S3 path",
-    ]);
+    expect(facts.map((fact) => fact.label)).toEqual(["Name", "Type", "Last modified", "Bucket", "Key", "S3 path"]);
     expect(facts.filter((fact) => fact.copies).map((fact) => fact.value)).toEqual(["demo-lake", ENTRY.key, ENTRY.uri]);
   });
 });

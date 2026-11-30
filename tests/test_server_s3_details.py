@@ -107,3 +107,61 @@ def test_a_missing_file_or_a_missing_token_is_refused(client):
     assert missing.status_code == 404
     assert "no file at" in missing.json()["message"]
     assert client.get("/api/s3/details", params={"uri": f"s3://{BUCKET}/{KEY}"}).status_code in (401, 403)
+
+
+def _info(**fields: object) -> dict[str, object]:
+    base = {"uri": f"s3://{BUCKET}/{KEY}", "size": 22, "storage_class": "STANDARD", "content_type": "application/json",
+            "version_id": "v1", "encryption": "AES256", "metadata": {}, "tags": {},
+            "last_modified": datetime(2026, 11, 30, 9, 0, tzinfo=timezone.utc)}
+    return {**base, **fields}
+
+
+def test_the_tiles_lead_with_size_class_cost_and_encryption():
+    small_in_ia = object_details(_info(storage_class="STANDARD_IA"))
+    size, storage, cost, lock = small_in_ia.summary
+    assert (size.value, size.sub) == ("22 B", "22 bytes")
+    assert (storage.value, storage.sub) == ("Standard-IA", "Infrequent access")
+    assert cost.value == "<$0.01 / mo"
+    assert (cost.sub, cost.tone) == ("Billed as 128 KB", "warn")
+    assert (lock.value, lock.sub, lock.tone) == ("Encrypted", "SSE-S3", "ok")
+    assert small_in_ia.price_note.startswith("Estimated at us-east-1 list prices")
+
+
+def test_advice_names_the_command_that_fixes_it():
+    small_in_ia = object_details(_info(storage_class="STANDARD_IA", version_id="null", content_type="binary/octet-stream"))
+    headlines = [advice.headline for advice in small_in_ia.advice]
+    assert headlines == ["Billed as 128 KB, though it's 22 B", "Browsers won't open it in place",
+                         "A delete can't be undone"]
+    assert small_in_ia.advice[0].level == "warn"
+    assert "--storage-class STANDARD" in small_in_ia.advice[0].command
+    assert "--content-type application/json --metadata-directive REPLACE" in small_in_ia.advice[1].command
+    assert f"put-bucket-versioning --bucket {BUCKET}" in small_in_ia.advice[2].command
+    assert object_details(_info()).advice == []
+
+
+def test_an_archived_file_says_how_to_restore_it_and_a_restore_under_way_says_so():
+    archived = object_details(_info(storage_class="DEEP_ARCHIVE", size=10 * 1024 * 1024))
+    assert archived.advice[0].headline == "It can't be read until it's restored"
+    assert f"restore-object --bucket {BUCKET} --key {KEY}" in archived.advice[0].command
+    assert archived.summary[1].tone == "warn"
+    restoring = object_details(_info(storage_class="GLACIER", restore='ongoing-request="true"'))
+    assert restoring.advice[0].headline == "A restore is under way"
+    restored = object_details(_info(storage_class="GLACIER",
+                                    restore='ongoing-request="false", expiry-date="Fri, 23 Dec 2027 00:00:00 GMT"'))
+    assert not [advice for advice in restored.advice if "restore" in advice.headline.lower()]
+
+
+def test_the_moments_run_from_the_last_change_to_what_comes():
+    details = object_details(_info(lifecycle_expiration='expiry-date="Fri, 23 Dec 2027 00:00:00 GMT", rule-id="r"',
+                                   object_lock_mode="GOVERNANCE",
+                                   object_lock_retain_until=datetime(2027, 6, 1, tzinfo=timezone.utc)))
+    assert [(moment.label, moment.is_future) for moment in details.moments] == [
+        ("Last changed", False), ("Lock ends", True), ("Deleted by a lifecycle rule", True)]
+
+
+def test_the_code_to_use_it_reads_downloads_and_shares_it():
+    python, download, share = object_details(_info()).samples
+    assert "json.load(f)" in python.code
+    assert download.code == f"aws s3 cp s3://{BUCKET}/{KEY} ./claim_metadata.json"
+    assert share.code == f"aws s3 presign s3://{BUCKET}/{KEY} --expires-in 3600"
+    assert object_details(_info()).console.startswith("https://console.aws.amazon.com/s3/object/acme-claims")

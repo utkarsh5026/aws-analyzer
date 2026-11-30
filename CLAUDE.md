@@ -1623,7 +1623,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   draw says so, with a download, never the notebook's report; *Details* (`ui/s3/FileDetails.tsx`) is `lib/fileDetails.ts`'s
   `fileFacts` from the listing, then `GET /api/s3/details` (`server/s3_details.py`: `object_details`, pure, turns
   `S3Analyzer.head()` into `DetailGroup`s of `DetailFact`s in words, `STORAGE_WORDS`, `ENCRYPTION_WORDS`, the
-  Restore and Expiration headers read by `header_pairs`; metadata and tags as `Pair`s), never a report),
+  Restore and Expiration headers read by `header_pairs`; metadata and tags as `Pair`s; `s3_advice.py`, pure: the
+  `Tile`s, `Advice` with its command, `Moment`s and `CodeSample`s, `file_snippet` for the Python), never a report),
   `FolderPanel` the folder when no file is (`lib/treemap.ts`'s squarified layout over `lib/folderLook.ts`'s space by
   subfolder or type, and the changes since the last visit, looks kept in localStorage per folder, `VISIT_GAP_MS`), and
   `Picks` the bar over the list while lines are ticked (`/api/s3/zip-plan`, then one file's address or `downloadZip`,
