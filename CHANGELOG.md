@@ -9,18 +9,18 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-11-30
+
 ### Added
 
 - 🧰 **Browser tab: a function's Code tab, in colour** ([#325](https://github.com/utkarsh5026/aws-analyzer/pull/325))
   - Its package's files as a tree beside the file picked, highlighted, with line numbers you can link to.
   - Search its own files like `grep -rn`, and click a Python name to see where it's defined and used.
   - A secrets file is listed but its text never sent; the Errors tab's *Open in Code* opens the failing line.
-
 - 🧰 **Browser tab: a function's Performance and Cost tabs** ([#324](https://github.com/utkarsh5026/aws-analyzer/pull/324))
   - Performance draws every run under the timeout; drag across it to narrow the numbers, click a run to open its lines.
   - Cost writes out each part's sum, and a memory slider shows what another size would cost and how fast runs might be.
   - The size and its `aws lambda update-function-configuration` command are ready to copy; nothing is changed for you.
-
 - 🧰 **Browser tab: a function's Overview, drawn in the page** ([#323](https://github.com/utkarsh5026/aws-analyzer/pull/323))
   - Cards with a bar a day, and its findings as cards whose buttons open the Errors, Logs or Performance tab.
   - Wired to shows what calls it and where its failures and logs go; a caller that clashes with its settings is red, with the fix.
@@ -1708,7 +1708,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.70.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.71.0...HEAD
+[0.71.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.69.0...v0.70.0
 [0.69.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.68.0...v0.69.0
 [0.68.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.67.1...v0.68.0
