@@ -939,6 +939,7 @@ span.aa-s3-check { cursor: default; }
   position: fixed; inset: 0; z-index: 60; padding: 16px max(16px, 3vw) 20px; overflow: auto;
   background: var(--page); gap: 12px;
 }
+.aa-s3-panel:has(.aa-pv-full) { z-index: 60; }
 .aa-pv-full :is(.aa-js, .aa-pv-table, .aa-pv-text, .aa-pv-image, .aa-pv-media) { max-height: none; }
 .aa-pv-full .aa-pv-pdf { height: calc(100vh - 90px); }
 .aa-pv-full .aa-pv-table td { max-width: 520px; }

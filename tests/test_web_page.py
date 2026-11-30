@@ -965,6 +965,30 @@ def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
     expect(_panel(page).locator(".aa-pv-table th").nth(1)).to_have_text("event_id")
 
 
+def _is_on_top(page: Page, locator) -> bool:
+    """
+    Whether a click in the middle of what the locator finds would reach it, rather than something drawn over it.
+    """
+    return locator.evaluate(
+        "e => { const r = e.getBoundingClientRect();"
+        " return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }")
+
+
+def test_a_full_screen_preview_lies_over_the_top_bar_and_closes(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/&file=s3://demo-lake/curated/customers.csv")
+    _panel(page).locator(".aa-pv-table").wait_for()
+    _panel(page).get_by_role("button", name="Full screen").click()
+
+    close = page.get_by_role("button", name="Close full screen")
+    expect(close).to_be_visible()
+    assert _is_on_top(page, close)
+    assert _is_on_top(page, page.locator(".aa-pv-full .aa-pv-name"))
+
+    close.click()
+    expect(page.locator(".aa-pv-full")).to_have_count(0)
+    expect(_panel(page).get_by_role("button", name="Full screen")).to_be_visible()
+
+
 def test_a_picture_is_shown_from_its_address_and_a_file_downloads(page, served):
     import boto3
     boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="pics/dot.png", Body=PNG_1X1)
