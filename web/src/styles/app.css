@@ -1152,6 +1152,9 @@ audio.aa-pv-media { background: none; }
 .aa-pv-word .aa-docx-wrapper > section.aa-docx {
   flex: 0 0 auto; color: #1f1f1f; box-shadow: 0 1px 3px rgba(43, 38, 34, .18); margin-bottom: 20px;
 }
+/* Word breaks a word that can't fit its cell anywhere (a file name joined by underscores); a browser's table would
+   widen that column instead and squeeze the others to a letter a line. */
+.aa-pv-word .aa-docx td, .aa-pv-word .aa-docx td span { overflow-wrap: anywhere; }
 
 /* JSON as a tree. */
 .aa-js {

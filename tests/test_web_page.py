@@ -1077,18 +1077,12 @@ _WORD_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/mai
 _WORD_RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
 
-def _word_file() -> bytes:
+def _word_package(body: str) -> bytes:
     """
-    A small .docx: a heading, a paragraph, a page break and two links, one to a web page and one to javascript:.
+    A .docx holding `body` (WordprocessingML), with the links `_word_file` names.
     """
     import io
     import zipfile
-    link = '<w:hyperlink r:id="{rid}"><w:r><w:t>{text}</w:t></w:r></w:hyperlink>'
-    body = ('<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>Model card: churn</w:t></w:r></w:p>'
-            '<w:p><w:r><w:t>Trained on 12 months of orders. </w:t></w:r>'
-            + link.format(rid="rWeb", text="Read the runbook") + ' '
-            + link.format(rid="rBad", text="Not a link") + '</w:p>'
-            '<w:p><w:r><w:br w:type="page"/></w:r><w:r><w:t>Second page.</w:t></w:r></w:p>')
     parts = {
         "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
@@ -1109,6 +1103,34 @@ def _word_file() -> bytes:
     return buffer.getvalue()
 
 
+def _word_file() -> bytes:
+    """
+    A small .docx: a heading, a paragraph, a page break and two links, one to a web page and one to javascript:.
+    """
+    link = '<w:hyperlink r:id="{rid}"><w:r><w:t>{text}</w:t></w:r></w:hyperlink>'
+    body = ('<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>Model card: churn</w:t></w:r></w:p>'
+            '<w:p><w:r><w:t>Trained on 12 months of orders. </w:t></w:r>'
+            + link.format(rid="rWeb", text="Read the runbook") + ' '
+            + link.format(rid="rBad", text="Not a link") + '</w:p>'
+            '<w:p><w:r><w:br w:type="page"/></w:r><w:r><w:t>Second page.</w:t></w:r></w:p>')
+    return _word_package(body)
+
+
+def _word_table_file() -> bytes:
+    """
+    A .docx with a table whose second column holds a file name with no space in it and whose last holds a sentence,
+    the last column the widest in Word's grid.
+    """
+    widths = (600, 2800, 800, 1700, 3400)
+    sentence = "The certified copy of the judgment should be submitted once it is passed by the court. " * 3
+    cells = ("1", "Certified_Copy_Of_Judgment_If_Judgement_Is_Passed_26724.pdf", "20", "Additional Documents",
+             sentence)
+    grid = "".join(f'<w:gridCol w:w="{width}"/>' for width in widths)
+    row = "".join(f'<w:tc><w:tcPr><w:tcW w:w="{width}" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>{text}</w:t></w:r>'
+                  f'</w:p></w:tc>' for width, text in zip(widths, cells))
+    return _word_package(f"<w:tbl><w:tblGrid>{grid}</w:tblGrid><w:tr>{row}</w:tr></w:tbl><w:p/>")
+
+
 def test_a_word_file_is_laid_out_as_pages_like_a_pdf(page, served):
     import boto3
     boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="docs/model-card.docx",
@@ -1124,6 +1146,18 @@ def test_a_word_file_is_laid_out_as_pages_like_a_pdf(page, served):
     expect(web).to_have_attribute("rel", "noopener noreferrer")
     assert word.locator("a", has_text="Not a link").get_attribute("href") is None
     expect(_panel(page).locator(".aa-report")).to_have_count(0)
+
+
+def test_a_long_name_in_a_word_table_wraps_instead_of_squeezing_the_other_columns(page, served):
+    import boto3
+    boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="docs/filings.docx",
+                                                           Body=_word_table_file())
+    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/docs/&file=s3://demo-scratch/docs/filings.docx")
+    cells = _panel(page).locator(".aa-pv-word table td")
+    expect(cells).to_have_count(5)
+    name_width = cells.nth(1).bounding_box()["width"]
+    sentence_width = cells.nth(4).bounding_box()["width"]
+    assert sentence_width > name_width
 
 
 def test_picked_lines_download_as_one_zip(page, served):
