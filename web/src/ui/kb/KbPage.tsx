@@ -5,10 +5,14 @@
  * tab opens. A call in a report about this knowledge base opens its place here: file(...) opens that file.
  */
 
+import type { LucideIcon } from "lucide-preact";
+import { Files, LayoutDashboard, RefreshCw } from "lucide-preact";
 import type { Resource, Service } from "../../api/types";
 import { copyText } from "../../blocks/actions";
 import {
   BEDROCK_KB,
+  FILES_TAB,
+  KB_FIRST_TAB,
   KB_TABS,
   type KbTab,
   kbCommandArguments,
@@ -19,7 +23,9 @@ import {
 import type { Route } from "../../lib/route";
 import { indexes } from "../../state";
 import { ServiceIcon } from "../bits";
+import { Icon } from "../Icon";
 import { ReportTab } from "../ReportTab";
+import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FilesTab } from "./FilesTab";
 
 const MOST_FACTS = 4;
@@ -43,18 +49,46 @@ function Facts({ name }: { name: string }) {
   );
 }
 
+/** Each tab's line drawing, beside its name. */
+const TAB_ICONS: Record<string, LucideIcon> = {
+  [KB_FIRST_TAB]: LayoutDashboard,
+  [FILES_TAB]: Files,
+  syncs: RefreshCw,
+};
+
+function KbTabLink({ name, tab, isOn }: { name: string; tab: KbTab; isOn: boolean }) {
+  const drawing = TAB_ICONS[tab.key] ?? LayoutDashboard;
+  const card: TipCard = {
+    title: tab.label,
+    icon: drawing,
+    badge: isOn ? "Showing" : undefined,
+    about: tab.about,
+    shows: tab.shows,
+    reads: tab.reads,
+  };
+  return (
+    <WithTip card={card}>
+      {(target) => (
+        <a
+          {...pointerHandlers(target)}
+          aria-describedby={target.describedBy}
+          href={kbPage(name, tab.key)}
+          class={isOn ? "aa-on" : ""}
+          aria-current={isOn ? "page" : undefined}
+        >
+          <Icon of={drawing} />
+          {tab.label}
+        </a>
+      )}
+    </WithTip>
+  );
+}
+
 function TabBar({ name, picked }: { name: string; picked: KbTab }) {
   return (
     <nav class="aa-pagetabs" aria-label={`${name}'s tabs`}>
       {KB_TABS.map((tab) => (
-        <a
-          key={tab.key}
-          href={kbPage(name, tab.key)}
-          class={tab.key === picked.key ? "aa-on" : ""}
-          aria-current={tab.key === picked.key ? "page" : undefined}
-        >
-          {tab.label}
-        </a>
+        <KbTabLink key={tab.key} name={name} tab={tab} isOn={tab.key === picked.key} />
       ))}
     </nav>
   );
