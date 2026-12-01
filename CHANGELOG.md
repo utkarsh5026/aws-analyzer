@@ -17,6 +17,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - ⚡ **Browser tab: follow a function's logs live**
   - Live on a function's Logs tab adds its new runs as they happen, every 5 seconds, the new ones marked.
   - A run still going shows as running and fills in when it ends; it stops after 15 minutes, with Go on.
+- 🧰 **Browser tab: tabs say what they're for**
+  - Point at a tab (a function's Errors, a knowledge base's Files, S3's Details) for a card: what it answers, what's on it and what it reads.
+  - The open tabs along the top say what each one is and its options, so tabs cut short still tell apart.
 
 ## [0.72.0] - 2026-12-01
 
