@@ -14,6 +14,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🧰 **Browser tab: fold the services list**
   - The « button above the services on the left folds them to a rail of icons; » opens it again.
   - The page remembers which, so it stays folded after a reload.
+  - A click on a service's icon in the rail opens the list again on that service.
 - 🧰 **Browser tab: colour schemes**
   - The palette button in the top bar: Light, Dark or Match system, and a tile per scheme drawn in its own colours
     (Terracotta, Graphite, Deep teal, Indigo night, Mono, Moss and Nordic steel).
