@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.lambda_functions.analysis.causes import NEW, STOPPED, cause_cases
-from aws_analyzer.lambda_functions.models import ErrorGroup, ErrorReport, Function
+from aws_analyzer.lambda_functions.models import CodePackage, ErrorGroup, ErrorReport, Function
 from aws_analyzer.server import lambda_pages
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
@@ -105,14 +105,24 @@ def test_problems_come_back_in_words(client):
     missing = _get(client, "no-such-function")
     assert missing.status_code == 404 and "no function no-such-function" in missing.json()["message"]
     secret = _get(client, "etl-nightly/source", file=".env")
-    assert secret.status_code == 404 and "secrets file" in secret.json()["message"]
+    assert secret.status_code == 200 and secret.json()["lines"] == [] and "secrets file" in secret.json()["note"]
     assert "hunter2" not in secret.text
     wrong_file = _get(client, "etl-nightly/source", file="util.py")
     assert wrong_file.status_code == 400 and "utils.py" in wrong_file.json()["message"]
     bad_time = _get(client, "etl-nightly/errors", since="last tuesday")
     assert bad_time.status_code == 400 and "since=" in bad_time.json()["message"]
     too_many = _get(client, "etl-nightly/source", file="app.py", around=lambda_pages.MOST_SOURCE_AROUND + 1)
-    assert too_many.status_code == 404 and "around=" in too_many.json()["message"]
+    assert too_many.status_code == 400 and "around=" in too_many.json()["message"]
+
+
+def test_a_container_image_has_no_lines_and_says_why_without_a_404(client, core, monkeypatch):
+    image = Function(name="etl-image", arn="arn:aws:lambda:us-east-1:123456789012:function:etl-image",
+                     region=REGION, package_type="Image", image_uri="123.dkr.ecr/etl:1")
+    monkeypatch.setattr(core, "code", lambda *args, **kwargs: CodePackage(image, note="It's a container image."))
+    answer = _get(client, "etl-image/source", file="app.py", line=4)
+    page = answer.json()
+    assert answer.status_code == 200 and page["lines"] == [] and page["total_lines"] == 0
+    assert page["note"] == "It's a container image." and page["file"] == "app.py" and page["line"] == 4
 
 
 def test_the_pages_need_the_token(client):

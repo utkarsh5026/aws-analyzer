@@ -23,15 +23,71 @@ export interface PageTab {
   label: string;
   /** The command whose calls open this tab ('' for none: Logs and Cost, which the page draws itself). */
   command: string;
+  /** What the tab answers, in one sentence: its hover card's first line. */
+  about: string;
+  /** What's on it, a few words each. */
+  shows: string[];
+  /** Where it reads from. */
+  reads: string;
 }
 
 export const FUNCTION_TABS: PageTab[] = [
-  { key: FIRST_TAB, label: "Overview", command: "function_info" },
-  { key: "errors", label: "Errors", command: "errors" },
-  { key: LOGS_TAB, label: "Logs", command: "" },
-  { key: PERFORMANCE_TAB, label: "Performance", command: "performance" },
-  { key: COST_TAB, label: "Cost", command: "" },
-  { key: CODE_TAB, label: "Code", command: "code" },
+  {
+    key: FIRST_TAB,
+    label: "Overview",
+    command: "function_info",
+    about: "Is this function healthy, and how is it set up?",
+    shows: ["Calls, errors and run time at a glance", "What calls it and where its results go", "What to fix first"],
+    reads: "Lambda's settings and CloudWatch's numbers",
+  },
+  {
+    key: "errors",
+    label: "Errors",
+    command: "errors",
+    about: "Why did it fail, and is it still failing?",
+    shows: [
+      "Each cause with how often and since when",
+      "What to do about each one",
+      "What happened to the failed events",
+    ],
+    reads: "CloudWatch Logs and metrics",
+  },
+  {
+    key: LOGS_TAB,
+    label: "Logs",
+    command: "",
+    about: "What happened in each run, line by line?",
+    shows: [
+      "Its runs, newest first",
+      "Search by words or fields (duration > 5s)",
+      "A run's lines, errors as tracebacks",
+    ],
+    reads: "CloudWatch Logs",
+  },
+  {
+    key: PERFORMANCE_TAB,
+    label: "Performance",
+    command: "performance",
+    about: "How long do its runs take, and how close is it to its limits?",
+    shows: ["Every run's time against the timeout", "Cold starts against warm ones", "Memory used, and a size to try"],
+    reads: "CloudWatch Logs' REPORT lines",
+  },
+  {
+    key: COST_TAB,
+    label: "Cost",
+    command: "",
+    about: "What does it cost a month, and what would another memory size cost?",
+    shows: ["The cost part by part, with the prices used", "A memory what-if"],
+    reads: "CloudWatch's numbers and Lambda's list prices",
+  },
+  {
+    key: CODE_TAB,
+    label: "Code",
+    command: "code",
+    about: "What does its code do?",
+    shows: ["Its package's files as a tree", "Search like grep", "Where a Python name is defined and used"],
+    reads: "its deployment package, downloaded once",
+  },
 ];
 
 const TAB_OF_COMMAND = new Map(FUNCTION_TABS.filter((tab) => tab.command).map((tab) => [tab.command, tab.key]));

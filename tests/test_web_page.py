@@ -477,6 +477,21 @@ def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl · errors")
 
 
+def test_pointing_at_a_tab_shows_a_card_saying_what_its_for(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-cards")).to_be_visible()
+    page.locator(".aa-pagetabs a", has_text="Errors").hover()
+    card = page.locator(".aa-tip.aa-tip-on")
+    expect(card).to_be_visible()
+    expect(card).to_contain_text("Why did it fail, and is it still failing?")
+    expect(card).to_contain_text("Reads CloudWatch Logs and metrics")
+    page.keyboard.press("Escape")
+    expect(card).to_have_count(0)
+    page.locator(".aa-tab.aa-on").hover()
+    expect(page.locator(".aa-tip.aa-tip-on")).to_contain_text("Lambda function · Overview tab")
+    expect(page.locator(".aa-tip.aa-tip-on .aa-tip-badge")).to_have_text("Open now")
+
+
 KB_FILES = "#/bedrock_kb/@kb/support-docs?tab=files"
 
 
