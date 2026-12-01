@@ -120,7 +120,9 @@ function TileCard({ tile }: { tile: Tile }) {
         <Icon size={TILE_ICON_SIZE} aria-hidden="true" />
         {tile.label}
       </span>
-      <span class="aa-s3-tile-value">{tile.value}</span>
+      <span class="aa-s3-tile-value" title={tile.value}>
+        {tile.value}
+      </span>
       {tile.sub ? <span class="aa-s3-tile-sub">{tile.sub}</span> : null}
     </div>
   );
@@ -262,7 +264,6 @@ function Value({ fact }: { fact: Pick<DetailFact, "value" | "copies" | "time"> }
     <span class="aa-s3-dv">
       {fact.copies ? <code>{fact.value}</code> : <span>{fact.value}</span>}
       {time ? <span class="aa-s3-dtime">{time}</span> : null}
-      {fact.copies && fact.value ? <CopyButton text={fact.value} /> : null}
     </span>
   );
 }
@@ -273,8 +274,11 @@ function FactRow({ fact }: { fact: Pick<DetailFact, "label" | "value" | "copies"
     <div class={`aa-s3-drow${toneClass}`}>
       <dt>{fact.label}</dt>
       <dd>
-        <Value fact={fact} />
-        {fact.hint ? <span class="aa-s3-dhint">{fact.hint}</span> : null}
+        <span class="aa-s3-dtext">
+          <Value fact={fact} />
+          {fact.hint ? <span class="aa-s3-dhint">{fact.hint}</span> : null}
+        </span>
+        {fact.copies && fact.value ? <CopyButton text={fact.value} label="" /> : null}
       </dd>
     </div>
   );

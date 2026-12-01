@@ -107,6 +107,13 @@ export function toggleSide() {
   keep(SIDE_KEY, sideFolded.value ? "folded" : "open");
 }
 
+/** Opens the services' side if it's folded, as a click on a service's icon in the rail does. */
+export function openSide() {
+  if (!sideFolded.value) return;
+  sideFolded.value = false;
+  keep(SIDE_KEY, "open");
+}
+
 /** Remembers the service the search box is on. */
 export function chooseSearchService(key: string) {
   searchService.value = key;

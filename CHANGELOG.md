@@ -9,12 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
-## [0.72.0] - 2026-11-30
+## [0.72.0] - 2026-12-01
 
 ### Added
 
-- 🧰 **Browser tab: fold the services list** ([#328](https://github.com/utkarsh5026/aws-analyzer/pull/328))
+- 🧰 **Browser tab: fold the services list** ([#328](https://github.com/utkarsh5026/aws-analyzer/pull/328), [#339](https://github.com/utkarsh5026/aws-analyzer/pull/339))
   - « above the services folds them to a rail of icons; » opens it again, and the page remembers which.
+  - A click on a service's icon in the rail opens the list again on that service.
 - 🧰 **Browser tab: colour schemes** ([#335](https://github.com/utkarsh5026/aws-analyzer/pull/335), [#336](https://github.com/utkarsh5026/aws-analyzer/pull/336))
   - The Appearance button in the top bar: Light, Dark or Match system, and seven schemes drawn in their own colours.
   - Each has a light and a dark half, and the page remembers your pick.
@@ -26,10 +27,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 ### Changed
 
 - 🧰 **Browser tab: line icons instead of emojis** ([#334](https://github.com/utkarsh5026/aws-analyzer/pull/334))
+- 🪣 **Browser tab: more room for S3's files** ([#340](https://github.com/utkarsh5026/aws-analyzer/pull/340))
+  - The path, Up, Refresh and *Subfolders* share one line; ⋯ holds *What takes the space*, settings and the console.
+  - Search, type chips and counts share the next, and ticked lines turn the header into the download bar.
+  - The list starts about twice as high, and a name too long for its line shows whole as you point at it.
 
 ### Fixed
 
-- 🪣 **Browser tab: a file's preview reads easily** ([#331](https://github.com/utkarsh5026/aws-analyzer/pull/331))
+- 🪣 **Browser tab: a file's preview reads easily** ([#331](https://github.com/utkarsh5026/aws-analyzer/pull/331), [#338](https://github.com/utkarsh5026/aws-analyzer/pull/338))
   - Two tabs, Preview and Details; a JSON file on one line folds as JSON, not as a table.
   - Copy the whole file, open the preview full screen, fold or unfold JSON at once.
   - Details leads with size, class, monthly cost and encryption, then what's worth doing.
