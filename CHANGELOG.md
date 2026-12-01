@@ -15,6 +15,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A .docx opened in S3's browser is laid out as pages, with tables and pictures in place, the way a PDF is shown.
   - Pages shrink to fit the panel; Full screen shows them larger.
 
+### Changed
+
+- ⚡ **Browser tab: the function list opens faster**
+  - The functions, their triggers, the region's limits and the log groups are read at the same time, and so are CloudWatch's batches and regions.
+  - The last list of a region shows at once on your next visit while it's read again; a tracker says which step is being read and how long each took.
+
 ## [0.72.0] - 2026-12-01
 
 ### Added

@@ -7,7 +7,7 @@
  * asking again. A click opens the function's findings in a panel beside the list (‹ › and Esc), and its name its page.
  */
 
-import { ChevronLeft, ChevronRight, RotateCw, TriangleAlert, X } from "lucide-preact";
+import { Check, ChevronLeft, ChevronRight, CircleAlert, RotateCw, TriangleAlert, X } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { ListedFunction, FunctionList as Listing, ListStep } from "../../api/functions";
@@ -28,12 +28,17 @@ import {
   monthlyMoney,
   nextSorting,
   nextStep,
+  parseRemembered,
   READING_WORDS,
+  REMEMBER_MOST_CHARS,
+  rememberedKey,
   runTime,
   type SortColumn,
   type Sorting,
   shortCount,
   shownFunctions,
+  stepLines,
+  tookWords,
   trendPeak,
 } from "../../lib/functionList";
 import { functionPage } from "../../lib/pages";
@@ -73,34 +78,77 @@ interface Reading {
   /** The step being read, or null once every step is (or one failed). */
   step: ListStep | null;
   error: string;
+  /** Whether `listing` is the one kept from an earlier visit, shown while the region is read again. */
+  isRemembered: boolean;
+  /** How long each step read so far took, in ms, and when the one being read started. */
+  took: Partial<Record<ListStep, number>>;
+  startedAt: number;
 }
 
 function messageOf(problem: unknown): string {
   return problem instanceof Error ? problem.message : String(problem);
 }
 
-/** The region's list, read step by step: each answer replaces the one before, and is kept for the session. */
+/** The region's list from an earlier visit, kept in this browser; null when there's none (or storage is off). */
+function remembered(region: string): Listing | null {
+  try {
+    return parseRemembered(localStorage.getItem(rememberedKey(region)));
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps a list read whole for the next visit, unless it's too big to keep or storage is off. */
+function remember(region: string, listing: Listing): void {
+  try {
+    const text = JSON.stringify(listing);
+    if (text.length <= REMEMBER_MOST_CHARS) localStorage.setItem(rememberedKey(region), text);
+  } catch {
+    // A full or blocked storage only means the next visit reads from the start.
+  }
+}
+
+/**
+ * The region's list, read step by step: each answer replaces the one before, and is kept for the session. A region
+ * this session hasn't read yet starts from the list kept from the last visit, if there's one, shown until the first
+ * step comes back.
+ */
 function useFunctionList(region: string, refreshed: number): Reading {
-  const [reading, setReading] = useState<Reading>({ listing: kept.get(region) ?? null, step: "list", error: "" });
+  const [reading, setReading] = useState<Reading>(() => ({
+    listing: kept.get(region) ?? remembered(region),
+    step: "list",
+    error: "",
+    isRemembered: !kept.has(region),
+    took: {},
+    startedAt: Date.now(),
+  }));
 
   useEffect(() => {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      let listing = refresh ? null : (kept.get(region) ?? null);
-      let step: ListStep | null = listing ? nextStep(listing) : "list";
-      setReading({ listing, step, error: "" });
+      const inSession = refresh ? null : (kept.get(region) ?? null);
+      let listing = inSession ?? remembered(region);
+      let isRemembered = !inSession && listing !== null;
+      let step: ListStep | null = inSession ? nextStep(inSession) : "list";
+      const took: Partial<Record<ListStep, number>> = {};
+      let startedAt = Date.now();
+      setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       while (step && isCurrent) {
         try {
           listing = await api<Listing>(listAddress(region, step, refresh && step === "list"));
         } catch (problem) {
-          if (isCurrent) setReading({ listing, step: null, error: messageOf(problem) });
+          if (isCurrent) setReading({ listing, step, error: messageOf(problem), isRemembered, took, startedAt });
           return;
         }
         if (!isCurrent) return;
+        took[step] = Date.now() - startedAt;
+        startedAt = Date.now();
+        isRemembered = false;
         kept.set(region, listing);
         step = nextStep(listing);
-        setReading({ listing, step, error: "" });
+        if (!step) remember(region, listing);
+        setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       }
     };
     read();
@@ -110,6 +158,19 @@ function useFunctionList(region: string, refreshed: number): Reading {
   }, [region, refreshed]);
 
   return reading;
+}
+
+const TICK_MS = 200;
+
+/** Milliseconds since `since`, counted up while the component shows. */
+function useSeconds(since: number): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(timer);
+  }, [since]);
+  return Math.max(0, now - since);
 }
 
 function RegionPick({ region, listing }: { region: string; listing: Listing | null }) {
@@ -143,8 +204,39 @@ function readCost(dollars: number): string {
   return money.startsWith("<") ? `under ${money.slice(1)}` : `about ${money}`;
 }
 
+function StepMark({ state }: { state: string }) {
+  if (state === "done") return <Icon of={Check} />;
+  if (state === "failed") return <Icon of={CircleAlert} />;
+  if (state === "reading") return <span class="aa-spin" aria-hidden="true" />;
+  return <span class="aa-fl-step-dot" aria-hidden="true" />;
+}
+
+/** The three steps the list is read in, each read, being read (with its seconds) or still to come. */
+function Steps({ reading }: { reading: Reading }) {
+  const { listing, step, error, took, startedAt } = reading;
+  const done = reading.isRemembered ? [] : (listing?.steps ?? []);
+  const elapsed = useSeconds(startedAt);
+  return (
+    <ol class="aa-fl-steps" aria-label="Reading the list">
+      {stepLines(done, step, Boolean(error)).map((line) => {
+        const spent = took[line.step];
+        let time = "";
+        if (spent !== undefined) time = tookWords(spent);
+        else if (line.state === "reading") time = tookWords(elapsed);
+        return (
+          <li key={line.step} class={`aa-fl-step aa-fl-step-${line.state}`} title={READING_WORDS[line.step]}>
+            <StepMark state={line.state} />
+            <span>{line.label}</span>
+            {time ? <span class="aa-fl-step-time">{time}</span> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 function StatusLine({ reading }: { reading: Reading }) {
-  const { listing, step, error } = reading;
+  const { listing, step, error, isRemembered } = reading;
   if (error) {
     return (
       <p class="aa-fl-line aa-bad" role="alert">
@@ -153,11 +245,13 @@ function StatusLine({ reading }: { reading: Reading }) {
     );
   }
   if (step) {
+    const shown = listing ? count(listing.functions.length, "function") : "";
+    const since = isRemembered && listing ? `showing the list read ${readAgo(listing.read_at)} until it's in` : "";
     return (
-      <p class="aa-fl-line" role="status">
-        <span class="aa-spin" aria-hidden="true" />
-        {listing ? `${count(listing.functions.length, "function")} · ${READING_WORDS[step]}` : READING_WORDS[step]}
-      </p>
+      <div class="aa-fl-progress" role="status">
+        <Steps reading={reading} />
+        <span class="aa-fl-line">{[shown, since].filter(Boolean).join(" · ")}</span>
+      </div>
     );
   }
   if (!listing) return null;
@@ -172,6 +266,43 @@ function StatusLine({ reading }: { reading: Reading }) {
     <p class="aa-fl-line">
       {`${count(listing.functions.length, "function")}${said}${cost} · read ${readAgo(listing.read_at)}`}
     </p>
+  );
+}
+
+const SKELETON_ROWS = 8;
+
+/** Rows drawn while the first list is read, the shape of the table to come. */
+function SkeletonTable() {
+  return (
+    <div class="aa-fl-table aa-fl-skeleton" aria-hidden="true">
+      <div class="aa-fl-head">
+        <span />
+        {COLUMNS.map(({ column, label }) => (
+          <span key={column} class={`aa-fl-col aa-fl-c-${column}`}>
+            {label}
+          </span>
+        ))}
+        <span class="aa-fl-col aa-fl-c-warn" />
+      </div>
+      <ul class="aa-fl-rows">
+        {Array.from({ length: SKELETON_ROWS }, (_, row) => (
+          <li key={row} class="aa-fl-row" style={{ "--aa-row": row }}>
+            <span class="aa-fl-dot" />
+            <span class="aa-fl-who">
+              <span class="aa-skel" style={{ width: `${40 + ((row * 17) % 35)}%` }} />
+              <span class="aa-skel aa-skel-thin" style={{ width: `${55 + ((row * 23) % 30)}%` }} />
+            </span>
+            <span class="aa-skel aa-fl-c-problems" />
+            <span class="aa-skel aa-fl-c-calls" />
+            <span class="aa-skel aa-fl-c-errors" />
+            <span class="aa-skel aa-fl-c-duration" />
+            <span class="aa-skel aa-fl-c-cost" />
+            <span class="aa-skel aa-fl-c-called" />
+            <span />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -231,8 +362,8 @@ function SearchAndChips({ functions, chip, text, onChip, onText }: ChipsProps) {
 }
 
 function Trend({ fn }: { fn: ListedFunction }) {
-  if (!fn.trend.length)
-    return <span class="aa-fl-trend aa-fl-c-problems aa-quiet">{fn.calls === null ? "…" : "—"}</span>;
+  if (fn.calls === null) return <span class="aa-skel aa-fl-c-problems" />;
+  if (!fn.trend.length) return <span class="aa-fl-trend aa-fl-c-problems aa-quiet">—</span>;
   const peak = trendPeak(fn.trend);
   return (
     <span class="aa-fl-trend aa-fl-c-problems" aria-hidden="true">
@@ -324,13 +455,25 @@ function Row({ fn, isMulti, days, isOpen, onOpen }: RowProps) {
         <span class={`aa-fl-about${fn.headline ? ` aa-fl-hl aa-tone-${fn.tone}` : ""}`}>{about}</span>
       </span>
       <Trend fn={fn} />
-      <span class="aa-fl-num aa-fl-c-calls">{fn.calls === null ? "…" : shortCount(fn.calls)}</span>
-      <span class="aa-fl-num aa-fl-c-errors">
-        {tone ? <span class={`aa-pill aa-tone-${tone}`}>{share}</span> : share}
-      </span>
-      <span class="aa-fl-num aa-fl-c-duration">{fn.calls === null ? "" : runTime(fn.avg_ms)}</span>
-      <span class="aa-fl-num aa-fl-c-cost">{monthlyMoney(fn.monthly_cost)}</span>
-      <span class="aa-fl-num aa-fl-c-called">{lastCalled(fn, days)}</span>
+      {fn.calls === null ? (
+        <>
+          <span class="aa-skel aa-fl-c-calls" />
+          <span class="aa-skel aa-fl-c-errors" />
+          <span class="aa-skel aa-fl-c-duration" />
+          <span class="aa-skel aa-fl-c-cost" />
+          <span class="aa-skel aa-fl-c-called" />
+        </>
+      ) : (
+        <>
+          <span class="aa-fl-num aa-fl-c-calls">{shortCount(fn.calls)}</span>
+          <span class="aa-fl-num aa-fl-c-errors">
+            {tone ? <span class={`aa-pill aa-tone-${tone}`}>{share}</span> : share}
+          </span>
+          <span class="aa-fl-num aa-fl-c-duration">{runTime(fn.avg_ms)}</span>
+          <span class="aa-fl-num aa-fl-c-cost">{monthlyMoney(fn.monthly_cost)}</span>
+          <span class="aa-fl-num aa-fl-c-called">{lastCalled(fn, days)}</span>
+        </>
+      )}
       <span class="aa-fl-num aa-fl-c-warn">{fn.warnings ? <span class="aa-fl-warns">{fn.warnings}</span> : ""}</span>
     </li>
   );
@@ -435,6 +578,9 @@ export function FunctionList({ service, args }: { service: Service; args: Record
   const place = shown.findIndex((fn) => fn.arn === picked);
   const open = shown[place];
   const isMulti = region === EVERY_REGION;
+  const isReading = Boolean(reading.step) && !reading.error;
+  const isStale = reading.isRemembered && isReading;
+  const bodyClass = `aa-fl-body${open ? " aa-with-panel" : ""}${isStale ? " aa-fl-stale" : ""}`;
 
   useEffect(() => setPicked(""), [region]);
 
@@ -452,28 +598,23 @@ export function FunctionList({ service, args }: { service: Service; args: Record
         <RegionPick region={region} listing={listing} />
         <button
           type="button"
-          class="aa-ghost"
-          disabled={Boolean(reading.step)}
+          class={`aa-ghost aa-fl-again${isReading ? " aa-on" : ""}`}
+          disabled={isReading}
           onClick={() => setRefreshed(refreshed + 1)}
         >
-          {reading.step ? (
-            "Reading…"
-          ) : (
-            <>
-              <Icon of={RotateCw} />
-              Read again
-            </>
-          )}
+          <Icon of={RotateCw} />
+          {isReading ? "Reading" : "Read again"}
         </button>
       </div>
       <StatusLine reading={reading} />
+      {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
         <>
           <Notes listing={listing} />
           {listing.functions.length ? (
             <SearchAndChips functions={functions} chip={chip} text={text} onChip={setChip} onText={setText} />
           ) : null}
-          <div class={`aa-fl-body${open ? " aa-with-panel" : ""}`}>
+          <div class={bodyClass}>
             {shown.length ? (
               <div class="aa-fl-table">
                 <Header sorting={sorting} onSort={(column) => setSorting(nextSorting(sorting, column))} />
