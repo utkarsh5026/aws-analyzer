@@ -5,7 +5,8 @@
  * reads the tab afresh; Download saves the file. An archived file isn't read: it says it needs a restore first.
  */
 
-import { ChevronLeft, ChevronRight, Download, RotateCw, X } from "lucide-preact";
+import type { LucideIcon } from "lucide-preact";
+import { ChevronLeft, ChevronRight, Download, Eye, Info, RotateCw, X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { objectAddress } from "../../api/s3files";
 import type { BrowsedEntry, Service } from "../../api/types";
@@ -14,16 +15,72 @@ import { kindOf } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
+import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FileDetails } from "./FileDetails";
 import { FileIcon } from "./FileIcon";
 import { PagePreview } from "./Previews";
 
 export type Look = "page" | "head";
 
-const LOOKS: { look: Look; label: string }[] = [
-  { look: "page", label: "Preview" },
-  { look: "head", label: "Details" },
+interface LookTab {
+  look: Look;
+  label: string;
+  icon: LucideIcon;
+  about: string;
+  shows: string[];
+  reads: string;
+}
+
+const LOOKS: LookTab[] = [
+  {
+    look: "page",
+    label: "Preview",
+    icon: Eye,
+    about: "What's in the file, drawn here from its bytes.",
+    shows: [
+      "A table's first rows, JSON as a tree",
+      "Pictures, sound, video, PDFs and Word files",
+      "Copy and Full screen",
+    ],
+    reads: "the file from S3 (a Parquet file a part at a time)",
+  },
+  {
+    look: "head",
+    label: "Details",
+    icon: Info,
+    about: "What S3 knows about it, in plain words.",
+    shows: ["Storage class, encryption and versions", "Its metadata and tags", "Code to read it from Python"],
+    reads: "S3's headers for it, not its bytes",
+  },
 ];
+
+function LookButton({ each, isOn, pick }: { each: LookTab; isOn: boolean; pick: () => void }) {
+  const card: TipCard = {
+    title: each.label,
+    icon: each.icon,
+    badge: isOn ? "Showing" : undefined,
+    about: each.about,
+    shows: each.shows,
+    reads: each.reads,
+  };
+  return (
+    <WithTip card={card}>
+      {(target) => (
+        <button
+          {...pointerHandlers(target)}
+          aria-describedby={target.describedBy}
+          type="button"
+          role="tab"
+          class={isOn ? "aa-on" : ""}
+          aria-selected={isOn}
+          onClick={pick}
+        >
+          {each.label}
+        </button>
+      )}
+    </WithTip>
+  );
+}
 
 const PANEL_ICON_SIZE = 20;
 
@@ -85,16 +142,7 @@ export function FilePanel({ entry, previous, next, close }: PanelProps) {
       <div class="aa-s3-panel-bar">
         <div class="aa-s3-panel-tabs" role="tablist" aria-label="What to show">
           {LOOKS.map((each) => (
-            <button
-              key={each.look}
-              type="button"
-              role="tab"
-              class={each.look === look ? "aa-on" : ""}
-              aria-selected={each.look === look}
-              onClick={() => setLook(each.look)}
-            >
-              {each.label}
-            </button>
+            <LookButton key={each.look} each={each} isOn={each.look === look} pick={() => setLook(each.look)} />
           ))}
         </div>
         <button
