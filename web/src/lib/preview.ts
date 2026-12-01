@@ -1,8 +1,9 @@
 /**
  * How the S3 browser previews a file in the page: which preview it gets from its type and name, and the reading
  * that turns its first bytes into rows or a value (delimited text, JSON, JSON Lines). Pure, so Vitest checks it.
- * What the page can't read itself (Word, PowerPoint, Avro, NumPy, Excel, a Parquet file compressed in a way
- * hyparquet can't undo) gets the notebook's preview() report instead.
+ * A Word file (.docx) is laid out as pages by docx-preview, the way the browser shows a PDF. What the page can't read
+ * itself (an old .doc, PowerPoint, Avro, NumPy, Excel, a Parquet file compressed in a way hyparquet can't undo) says
+ * so, with a download.
  */
 
 export type PreviewKind =
@@ -15,6 +16,7 @@ export type PreviewKind =
   | "audio"
   | "video"
   | "pdf"
+  | "word"
   | "report";
 
 export interface Rows {
@@ -76,6 +78,8 @@ const MEDIA_OF_TYPE: Record<string, PreviewKind> = {
   mov: "video",
   pdf: "pdf",
 };
+const WORD_TYPES = new Set(["docx", "docm", "dotx", "dotm"]);
+const SAFE_LINK = /^(https?:|mailto:)/i;
 const COMPRESSED = /\.(gz|gzip)$/i;
 const OTHER_COMPRESSION = /\.(bz2|xz|zst|zstd|snappy|lz4|z)$/i;
 const JSON_LINES_CHECKED = 20;
@@ -109,12 +113,14 @@ function mediaKind(type: string, name: string): PreviewKind | undefined {
 
 /**
  * Which preview a file gets, from its type ('csv' for a.csv.gz) and name: a picture, sound, video or PDF the browser
- * shows; delimited text, Parquet, JSON, JSON Lines or text the page reads; anything else the notebook's report.
+ * shows; a Word file the page lays out as pages; delimited text, Parquet, JSON, JSON Lines or text the page reads;
+ * anything else a download.
  */
 export function previewKind(type: string, name: string): PreviewKind {
   if (OTHER_COMPRESSION.test(name)) return "report";
   const media = mediaKind(type, name);
   if (media) return media;
+  if (WORD_TYPES.has(type)) return COMPRESSED.test(name) ? "report" : "word";
   if (type in SEPARATORS) return "table";
   if (type === "parquet" || type === "pq") return "parquet";
   if (type === "json" || type === "ipynb") return "json";
@@ -127,6 +133,22 @@ export function previewKind(type: string, name: string): PreviewKind {
 /** Whether the browser shows the file itself from its address (a picture, sound, video, PDF). */
 export function isShownByBrowser(kind: PreviewKind): boolean {
   return SHOWN.has(kind);
+}
+
+/**
+ * Where a link in a Word file may go: http(s) and mailto as written, a '#bookmark' inside the document, and nothing
+ * else ('' for javascript:, file: or a relative path), since the file is someone else's text.
+ */
+export function safeLink(href: string): string {
+  const link = href.trim();
+  if (link.startsWith("#")) return link;
+  return SAFE_LINK.test(link) ? link : "";
+}
+
+/** What a Word preview says above its pages: '3 pages. The whole file, 48 KB.' */
+export function wordWords(pages: number, size: string): string {
+  const counted = pages === 1 ? "1 page" : `${pages.toLocaleString("en-US")} pages`;
+  return size ? `${counted}. The whole file, ${size}.` : `${counted}. The whole file.`;
 }
 
 /** The separator a delimited type uses: ',' for csv, a tab for tsv, '|' for psv. */

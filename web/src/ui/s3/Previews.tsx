@@ -1,9 +1,9 @@
 /**
  * A file previewed in the page itself, from its bytes (GET /api/s3/object), no report: the first rows of a CSV, TSV or
  * JSON Lines file (gzip undone by the browser), a Parquet file's first rows read a range at a time by hyparquet
- * (loaded when the first one opens), JSON as a tree, text and logs as they are, and pictures, sound, video and PDFs
- * shown by the browser from the file's address. What it reads is said above it ("the first 256 KB of 4.1 MB"), beside
- * its tools: Copy (the whole file as text, read again whole when the preview read only its start), Full screen (the
+ * (loaded when the first one opens), JSON as a tree, text and logs as they are, pictures, sound, video and PDFs
+ * shown by the browser from the file's address, and a Word file laid out as pages (WordPreview.tsx). What it reads
+ * is said above it ("the first 256 KB of 4.1 MB"), beside its tools: Copy (the whole file as text, read again whole when the preview read only its start), Full screen (the
  * preview over the page, Esc to leave), and for JSON a tree that unfolds or folds at once, or the text indented. Long
  * values wrap rather than scroll the page sideways. A file it can't read says so, with a download.
  */
@@ -30,6 +30,7 @@ import {
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { useEscape } from "../useEscape";
+import { WordPages } from "./WordPreview";
 
 const READ_BYTES = 256 * 1024;
 const MOST_ROWS = 200;
@@ -381,6 +382,15 @@ function BrowserShown({ entry, kind }: { entry: BrowsedEntry; kind: PreviewKind 
   return <iframe class="aa-pv-pdf" src={address} title={entry.name} />;
 }
 
+function WordPreview({ entry, again }: { entry: BrowsedEntry; again: number }) {
+  const [said, setSaid] = useState("");
+  return (
+    <PreviewFrame entry={entry} said={said}>
+      <WordPages entry={entry} again={again} said={setSaid} />
+    </PreviewFrame>
+  );
+}
+
 /** A file the page can't draw itself: what it is, and a download. */
 export function NoPagePreview({ entry }: { entry: BrowsedEntry }) {
   const type = entry.type ? `a .${entry.type} file` : "this kind of file";
@@ -400,6 +410,7 @@ export function NoPagePreview({ entry }: { entry: BrowsedEntry }) {
 export function PagePreview({ entry, again }: { entry: BrowsedEntry; again: number }) {
   const kind = previewKind(entry.type, entry.name);
   if (READERS[kind]) return <ReadPreview entry={entry} kind={kind} again={again} />;
+  if (kind === "word") return <WordPreview entry={entry} again={again} />;
   if (kind === "report") return <NoPagePreview entry={entry} />;
   return (
     <PreviewFrame entry={entry}>

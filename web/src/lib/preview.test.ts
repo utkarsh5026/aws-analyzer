@@ -9,8 +9,10 @@ import {
   parseJsonLines,
   previewKind,
   rowsOfObjects,
+  safeLink,
   separatorOf,
   typeOfName,
+  wordWords,
 } from "./preview";
 
 describe("which preview a file gets", () => {
@@ -32,8 +34,31 @@ describe("which preview a file gets", () => {
     expect(previewKind("png", "a.png.gz")).toBe("report");
   });
 
+  it("lays out Word files as pages, but not compressed or old binary ones", () => {
+    expect(previewKind("docx", "Report.docx")).toBe("word");
+    expect(previewKind("dotx", "letter.dotx")).toBe("word");
+    expect(previewKind("docx", "a.docx.zst")).toBe("report");
+    expect(previewKind("docx", "a.docx.gz")).toBe("report");
+    expect(isShownByBrowser("word")).toBe(false);
+  });
+
+  it("keeps only the links a Word file may open", () => {
+    expect(safeLink("https://example.com/a")).toBe("https://example.com/a");
+    expect(safeLink(" mailto:team@example.com")).toBe("mailto:team@example.com");
+    expect(safeLink("#_Toc123")).toBe("#_Toc123");
+    expect(safeLink("javascript:alert(1)")).toBe("");
+    expect(safeLink("file:///etc/passwd")).toBe("");
+    expect(safeLink("../other.docx")).toBe("");
+  });
+
+  it("says how many pages it laid out", () => {
+    expect(wordWords(1, "48 KB")).toBe("1 page. The whole file, 48 KB.");
+    expect(wordWords(1200, "")).toBe("1,200 pages. The whole file.");
+  });
+
   it("leaves the rest to the notebook's report", () => {
-    expect(previewKind("docx", "a.docx")).toBe("report");
+    expect(previewKind("doc", "a.doc")).toBe("report");
+    expect(previewKind("pptx", "a.pptx")).toBe("report");
     expect(previewKind("csv", "a.csv.zst")).toBe("report");
     expect(previewKind("npy", "a.npy")).toBe("report");
     expect(isGzipped("a.csv.GZ")).toBe(true);

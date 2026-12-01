@@ -987,6 +987,7 @@ span.aa-s3-check { cursor: default; }
 .aa-s3-panel:has(.aa-pv-full) { z-index: 60; }
 .aa-pv-full :is(.aa-js, .aa-pv-table, .aa-pv-text, .aa-pv-image, .aa-pv-media) { max-height: none; }
 .aa-pv-full .aa-pv-pdf { height: calc(100vh - 90px); }
+.aa-pv-full .aa-pv-word { max-height: calc(100vh - 90px); }
 .aa-pv-full .aa-pv-table td { max-width: 520px; }
 .aa-pv-none {
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px;
@@ -1142,6 +1143,15 @@ span.aa-s3-check { cursor: default; }
 .aa-pv-media { display: block; width: 100%; max-height: 62vh; border-radius: 9px; background: #000; }
 audio.aa-pv-media { background: none; }
 .aa-pv-pdf { display: block; width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+
+/* A Word file's pages (docx-preview draws them, its classes aa-docx-*): white paper on the page's own grey, like a
+   PDF viewer, scrolling in its box; the selectors carry .aa-pv-word so they win over the stylesheet it writes. */
+.aa-pv-word { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 9px; background: var(--paper-2); }
+.aa-pv-word-off { display: none; }
+.aa-pv-word .aa-docx-wrapper { background: transparent; padding: 20px 16px 0; align-items: center; }
+.aa-pv-word .aa-docx-wrapper > section.aa-docx {
+  flex: 0 0 auto; color: #1f1f1f; box-shadow: 0 1px 3px rgba(43, 38, 34, .18); margin-bottom: 20px;
+}
 
 /* JSON as a tree. */
 .aa-js {

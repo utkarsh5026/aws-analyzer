@@ -1066,9 +1066,63 @@ def test_a_json_file_on_one_line_folds_copies_and_fills_the_screen(page, served)
 
 def test_a_file_the_page_cant_draw_offers_a_download(page, served):
     import boto3
-    boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="docs/notes.docx", Body=b"PK")
-    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/docs/&file=s3://demo-scratch/docs/notes.docx")
-    expect(_panel(page).locator(".aa-pv-none")).to_contain_text("can't draw a .docx file itself")
+    boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="docs/deck.pptx", Body=b"PK")
+    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/docs/&file=s3://demo-scratch/docs/deck.pptx")
+    expect(_panel(page).locator(".aa-pv-none")).to_contain_text("can't draw a .pptx file itself")
+    expect(_panel(page).locator(".aa-report")).to_have_count(0)
+
+
+_WORD_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ' \
+           'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+_WORD_RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def _word_file() -> bytes:
+    """
+    A small .docx: a heading, a paragraph, a page break and two links, one to a web page and one to javascript:.
+    """
+    import io
+    import zipfile
+    link = '<w:hyperlink r:id="{rid}"><w:r><w:t>{text}</w:t></w:r></w:hyperlink>'
+    body = ('<w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>Model card: churn</w:t></w:r></w:p>'
+            '<w:p><w:r><w:t>Trained on 12 months of orders. </w:t></w:r>'
+            + link.format(rid="rWeb", text="Read the runbook") + ' '
+            + link.format(rid="rBad", text="Not a link") + '</w:p>'
+            '<w:p><w:r><w:br w:type="page"/></w:r><w:r><w:t>Second page.</w:t></w:r></w:p>')
+    parts = {
+        "[Content_Types].xml": '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+        "_rels/.rels": f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="rDoc" Type="{_WORD_RELS}/officeDocument" Target="word/document.xml"/></Relationships>',
+        "word/_rels/document.xml.rels": f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/'
+        f'relationships"><Relationship Id="rWeb" Type="{_WORD_RELS}/hyperlink" Target="https://example.com/runbook" '
+        f'TargetMode="External"/><Relationship Id="rBad" Type="{_WORD_RELS}/hyperlink" Target="javascript:alert(1)" '
+        f'TargetMode="External"/></Relationships>',
+        "word/document.xml": f"<w:document {_WORD_NS}><w:body>{body}</w:body></w:document>",
+    }
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, text in parts.items():
+            archive.writestr(name, text)
+    return buffer.getvalue()
+
+
+def test_a_word_file_is_laid_out_as_pages_like_a_pdf(page, served):
+    import boto3
+    boto3.client("s3", region_name="us-east-1").put_object(Bucket="demo-scratch", Key="docs/model-card.docx",
+                                                           Body=_word_file())
+    _open(page, served, "#/s3/browse?uri=s3://demo-scratch/docs/&file=s3://demo-scratch/docs/model-card.docx")
+    word = _panel(page).locator(".aa-pv-word")
+    expect(word.locator("section.aa-docx")).to_have_count(2)
+    expect(word).to_contain_text("Model card: churn")
+    expect(word).to_contain_text("Second page.")
+    expect(_panel(page).locator(".aa-pv-said")).to_contain_text("2 pages. The whole file")
+    web = word.locator("a", has_text="Read the runbook")
+    expect(web).to_have_attribute("href", "https://example.com/runbook")
+    expect(web).to_have_attribute("rel", "noopener noreferrer")
+    assert word.locator("a", has_text="Not a link").get_attribute("href") is None
     expect(_panel(page).locator(".aa-report")).to_have_count(0)
 
 
