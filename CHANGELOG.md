@@ -22,6 +22,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Point at a tab (a function's Errors, a knowledge base's Files, S3's Details) for a card: what it answers, what's on it and what it reads.
   - The open tabs along the top say what each one is and its options, so tabs cut short still tell apart.
 
+### Changed
+
+- ⚡ **Browser tab: the function list opens faster**
+  - The functions, their triggers, the region's limits and the log groups are read at the same time, and so are CloudWatch's batches and regions.
+  - The last list of a region shows at once on your next visit while it's read again; a tracker says which step is being read and how long each took.
+
 ### Fixed
 
 - ⚡ **Browser tab: no 404 on a Lambda function's Errors tab**

@@ -219,3 +219,64 @@ export function functionCounts(listings: Iterable<FunctionList>): Record<string,
   }
   return counts;
 }
+
+/** Where a step of the list stands: read, being read, not started, or stopped by an error. */
+export type StepState = "done" | "reading" | "waiting" | "failed";
+
+/** One step in the tracker over the list: what it reads, in a few words, and where it stands. */
+export interface StepLine {
+  step: ListStep;
+  label: string;
+  state: StepState;
+}
+
+export const STEP_LABELS: Record<ListStep, string> = {
+  list: "Functions",
+  numbers: "Calls, errors, run times",
+  extras: "Who may call each",
+};
+
+/** The tracker's three lines, from the steps read so far, the one being read, and whether it failed. */
+export function stepLines(done: ListStep[], reading: ListStep | null, failed: boolean): StepLine[] {
+  return STEPS.map((step) => {
+    let state: StepState = "waiting";
+    if (done.includes(step)) state = "done";
+    else if (step === reading) state = failed ? "failed" : "reading";
+    return { step, label: STEP_LABELS[step], state };
+  });
+}
+
+/** A time a step took, in a few characters: '0.4 s', '12 s', '1 min 5 s'. */
+export function tookWords(ms: number): string {
+  const seconds = ms / SECOND_MS;
+  if (seconds < 10) return `${seconds.toFixed(1)} s`;
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes} min ${Math.round(seconds % 60)} s`;
+}
+
+/** The localStorage key a region's last list is kept under ('' the server's own region). */
+export function rememberedKey(region: string): string {
+  return `aa-fl:${region || "default"}`;
+}
+
+/** The most characters of a list kept in localStorage: a bigger one is read again each visit instead. */
+export const REMEMBER_MOST_CHARS = 2_000_000;
+
+/** A list kept in localStorage, or null when there's none or it isn't one (an older page's, or cut short). */
+export function parseRemembered(text: string | null): FunctionList | null {
+  if (!text) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const listing = value as Partial<FunctionList> | null;
+  const isListing =
+    Boolean(listing) &&
+    Array.isArray(listing?.functions) &&
+    Array.isArray(listing?.steps) &&
+    typeof listing?.read_at === "string";
+  return isListing ? (listing as FunctionList) : null;
+}

@@ -78,6 +78,21 @@ _SEARCH_WINDOWS = 30  # ...and the whole runs around the newest this many of the
 
 _LOG_READERS = 4
 
+_METRICS_PER_CALL = 500
+
+
+def _read_section(call: Callable[[], Any]) -> tuple[Any, str]:
+    """
+    One of overview()'s reads about a region: (what it returned, '') or (None, the error code it failed with).
+    """
+    try:
+        return call(), ""
+    except ClientError as exc:
+        return None, _error_code(exc)
+    except BotoCoreError as exc:
+        return None, type(exc).__name__
+
+
 _FIRST_SLICE_MS = 60_000
 
 _SLICE_GROWTH = 4
@@ -488,21 +503,28 @@ class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads
         self, region: str | None, queries: list[dict[str, Any]], since: datetime, until: datetime
     ) -> dict[str, dict[datetime, float]]:
         """
-        GetMetricData for any number of queries (500 a call): query ID -> {period start: value}.
+        GetMetricData for any number of queries (500 a call, the calls sent side by side): query ID -> {period start:
+        value}.
         """
-        series: dict[str, dict[datetime, float]] = defaultdict(dict)
         client = self._service("cloudwatch", region)
-        for start in range(0, len(queries), 500):
-            params: dict[str, Any] = {"MetricDataQueries": queries[start : start + 500], "StartTime": since,
-                                      "EndTime": until}
+
+        def read_batch(batch: list[dict[str, Any]]) -> dict[str, dict[datetime, float]]:
+            found: dict[str, dict[datetime, float]] = defaultdict(dict)
+            params: dict[str, Any] = {"MetricDataQueries": batch, "StartTime": since, "EndTime": until}
             while True:
                 resp = client.get_metric_data(**params)
                 for result in resp.get("MetricDataResults") or []:
                     for moment, value in zip(result.get("Timestamps") or [], result.get("Values") or []):
-                        series[result["Id"]][moment.astimezone(timezone.utc)] = float(value)
+                        found[result["Id"]][moment.astimezone(timezone.utc)] = float(value)
                 if not resp.get("NextToken"):
-                    break
+                    return found
                 params["NextToken"] = resp["NextToken"]
+
+        batches = [queries[start : start + _METRICS_PER_CALL] for start in range(0, len(queries), _METRICS_PER_CALL)]
+        series: dict[str, dict[datetime, float]] = defaultdict(dict)
+        for found in self._map(read_batch, batches):
+            for query_id, values in found.items():
+                series[query_id].update(values)
         return series
 
     def peak_concurrency(self, region: str | None, *, since: datetime, until: datetime | None = None) -> float | None:
@@ -517,6 +539,55 @@ class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads
         return max(values.values()) if values else None
 
     # ------------------------------------------------------------------ overview
+
+    def _region_sections(self, region: str) -> dict[str, Callable[[], Any]]:
+        """
+        What overview() reads about a region beside its functions, by section: the event source mappings, the
+        region's limits and its functions' log groups.
+        """
+        return {
+            "triggers": lambda: self.event_sources(region),
+            "account": lambda: self.account(region),
+            "logs": lambda: self.log_groups(region),
+        }
+
+    def _scan_region(self, region: str, *, match: str | None, many: bool) -> dict[str, Any]:
+        """
+        One region for overview(): its functions, and each of _region_sections read at the same time as them, so the
+        list takes as long as its slowest read rather than all of them added up (with max_workers=1, as a Stubber
+        needs, they're read after the functions, and only when there are some). An opt-in region the account hasn't
+        turned on is 'skipped' when several regions were asked for; what can't be read is in 'errors' by section.
+        """
+        out: dict[str, Any] = {"functions": [], "errors": {}}
+        sections = self._region_sections(region)
+        is_parallel = self.max_workers > 1
+        pool = ThreadPoolExecutor(max_workers=len(sections), thread_name_prefix="lambda-region")
+        try:
+            pending = {name: pool.submit(_read_section, call) for name, call in sections.items()} if is_parallel else {}
+            try:
+                out["functions"] = self.list_functions(region, match=match)
+            except ClientError as exc:
+                code = _error_code(exc)
+                is_turned_off = code in _NOT_ENABLED and many
+                if is_turned_off:
+                    out["skipped"] = code
+                else:
+                    out["errors"] = {"list": code}
+                return out
+            except BotoCoreError as exc:
+                out["errors"] = {"list": type(exc).__name__}
+                return out
+            if not out["functions"]:
+                return out
+            for name, call in sections.items():
+                value, code = pending[name].result() if name in pending else _read_section(call)
+                if code:
+                    out["errors"][name] = code
+                else:
+                    out[name] = value
+            return out
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
 
     def overview(
         self,
@@ -545,33 +616,7 @@ class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads
         found: dict[str, list[Function]] = {}
 
         def scan(region: str) -> tuple[str, dict[str, Any]]:
-            out: dict[str, Any] = {"functions": [], "errors": {}}
-            try:
-                out["functions"] = self.list_functions(region, match=match)
-            except ClientError as exc:
-                code = _error_code(exc)
-                if code in _NOT_ENABLED and len(names) > 1:  # an opt-in region the account hasn't turned on
-                    out["skipped"] = code
-                else:
-                    out["errors"]["list"] = code
-                return region, out
-            except BotoCoreError as exc:
-                out["errors"] = {"list": type(exc).__name__}
-                return region, out
-            if not out["functions"]:
-                return region, out
-            for section, call in (
-                ("triggers", lambda: self.event_sources(region)),
-                ("account", lambda: self.account(region)),
-                ("logs", lambda: self.log_groups(region)),
-            ):
-                try:
-                    out[section] = call()
-                except ClientError as exc:
-                    out["errors"][section] = _error_code(exc)
-                except BotoCoreError as exc:
-                    out["errors"][section] = type(exc).__name__
-            return region, out
+            return region, self._scan_region(region, match=match, many=len(names) > 1)
 
         for done, (region, out) in enumerate(self._map(scan, names), 1):
             if progress and len(names) > 1:
@@ -645,26 +690,50 @@ class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads
         the most runs at once in each region of `limits`; and 'region:metrics' -> the error code of a region that
         couldn't be read.
         """
+        by_region: dict[str, list[Function]] = defaultdict(list)
+        for fn in functions:
+            by_region[fn.region or self.region].append(fn)
+
+        def read_region(region: str) -> tuple[str, Any]:
+            try:
+                return region, self._region_numbers(region, by_region[region], since=since, until=until,
+                                                    with_peak=region in (limits or ()))
+            except ClientError as exc:
+                return region, _error_code(exc)
+            except BotoCoreError as exc:
+                return region, type(exc).__name__
+
         found: dict[str, FunctionMetrics] = {}
         read = 0
         peaks: dict[str, float | None] = {}
         errors: dict[str, str] = {}
-        by_region: dict[str, list[Function]] = defaultdict(list)
-        for fn in functions:
-            by_region[fn.region or self.region].append(fn)
-        for region, group in by_region.items():
-            try:
-                numbers, count = self.metrics(group, since=since, until=until, concurrency=True)
-                found.update(numbers)
-                read += count
-                if region in (limits or ()):
-                    peaks[region] = self.peak_concurrency(region, since=since, until=until)
-                    read += 1
-            except ClientError as exc:
-                errors[f"{region}:metrics"] = _error_code(exc)
-            except BotoCoreError as exc:
-                errors[f"{region}:metrics"] = type(exc).__name__
+        for region, answer in self._map(read_region, list(by_region)):
+            if isinstance(answer, str):
+                errors[f"{region}:metrics"] = answer
+                continue
+            numbers, count, peak = answer
+            found.update(numbers)
+            read += count
+            if region in (limits or ()):
+                peaks[region] = peak
         return found, read, peaks, errors
+
+    def _region_numbers(
+        self, region: str, functions: list[Function], *, since: datetime, until: datetime, with_peak: bool
+    ) -> tuple[dict[str, FunctionMetrics], int, float | None]:
+        """
+        One region's part of overview_numbers(): its functions' numbers, how many metrics they took, and with
+        with_peak the most runs at once across the region, read at the same time as the functions' numbers.
+        """
+        if not with_peak:
+            numbers, count = self.metrics(functions, since=since, until=until, concurrency=True)
+            return numbers, count, None
+        reads = [
+            lambda: self.metrics(functions, since=since, until=until, concurrency=True),
+            lambda: self.peak_concurrency(region, since=since, until=until),
+        ]
+        (numbers, count), peak = self._map(lambda read: read(), reads)
+        return numbers, count + 1, peak
 
     # ------------------------------------------------------------------ one function
 

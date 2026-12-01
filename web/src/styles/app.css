@@ -1765,6 +1765,49 @@ input.aa-tp-type:focus { outline: none; border-color: var(--accent); }
   :is(.aa-fl-c-problems, .aa-fl-c-duration, .aa-fl-c-cost, .aa-fl-c-called) { display: none; }
 }
 
+.aa-fl-again svg { transition: transform .2s; }
+.aa-fl-again.aa-on svg { animation: spin 1s linear infinite; }
+.aa-fl-again:disabled { opacity: .75; cursor: default; }
+.aa-fl-steps {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none;
+  font-size: .78rem;
+}
+.aa-fl-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.aa-fl-step {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--surface); color: var(--muted); white-space: nowrap;
+}
+.aa-fl-step + .aa-fl-step::before {
+  content: ""; width: 10px; height: 1px; margin-left: -15px; margin-right: 1px; background: var(--line-2);
+}
+.aa-fl-step .aa-spin { width: 11px; height: 11px; }
+.aa-fl-step svg { width: 13px; height: 13px; }
+.aa-fl-step-dot { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--line-2); }
+.aa-fl-step-reading { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.aa-fl-step-done { color: var(--ink); }
+.aa-fl-step-done svg { color: var(--ok); }
+.aa-fl-step-failed { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
+.aa-fl-step-time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .72rem; }
+.aa-skel {
+  display: block; height: 10px; border-radius: 4px; justify-self: end; width: 70%;
+  background: linear-gradient(90deg, var(--paper-2) 0%, var(--line) 50%, var(--paper-2) 100%);
+  background-size: 200% 100%; animation: aa-shimmer 1.4s ease-in-out infinite;
+}
+.aa-skel.aa-fl-c-problems { justify-self: stretch; width: auto; height: 16px; }
+.aa-fl-who .aa-skel { justify-self: start; height: 11px; margin: 2px 0; }
+.aa-fl-who .aa-skel-thin { height: 8px; opacity: .7; }
+.aa-fl-skeleton .aa-fl-row { animation: aa-fade-in .3s ease both; animation-delay: calc(var(--aa-row) * 40ms); }
+.aa-fl-skeleton .aa-fl-col { cursor: default; }
+.aa-fl-stale { opacity: .72; transition: opacity .2s; }
+@keyframes aa-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes aa-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .aa-skel, .aa-fl-again.aa-on svg, .aa-fl-skeleton .aa-fl-row { animation: none; }
+}
+@media (max-width: 900px) {
+  .aa-fl-skeleton :is(.aa-fl-c-problems, .aa-fl-c-duration, .aa-fl-c-cost, .aa-fl-c-called) { display: none; }
+}
+
 /* A Bedrock knowledge base's page: its Files tab and the file open beside the list. */
 .aa-kb h2, .aa-kb-panel h3 { margin: 0 0 6px; font-size: .9rem; font-weight: 600; }
 .aa-kb-syncs { padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 10px; background: var(--surface); }
