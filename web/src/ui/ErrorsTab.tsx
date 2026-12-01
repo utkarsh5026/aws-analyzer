@@ -3,7 +3,7 @@
  * chart of calls and failed calls with a lane of dots per cause under it and the deploys marked, the causes as a
  * triage list, the one picked in a panel beside it (what it means, what to do, the line it fails at, the runs that
  * hit it), then what happened to the failed events. Dragging across the chart narrows the list's counts to that
- * range in the page, with no new read. The window (since=) is kept in the address; the notebook's report is a link.
+ * range in the page, with no new read. The time (since=, until=), picked with the TimePicker, is kept in the address; the notebook's report is a link.
  */
 
 import { RotateCw } from "lucide-preact";
@@ -21,8 +21,8 @@ import {
   type ColumnRange,
   causeRows,
   chartColumns,
+  deployDays,
   deployMarks,
-  ERROR_WINDOWS,
   errorsAddress,
   failedIn,
   laneDots,
@@ -34,8 +34,10 @@ import {
 } from "../lib/errors";
 import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB } from "../lib/pages";
 import { routeFor } from "../lib/route";
+import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
 import { RunLines } from "./RunsTab";
+import { TimePicker } from "./TimePicker";
 import { useRead } from "./useRead";
 
 const ERRORS_TAB = "errors";
@@ -49,23 +51,6 @@ function useChart(): ComponentType<ErrorsChartProps> | null {
     import("../charts/ErrorsChart").then((module) => setChart(() => module.default));
   }, []);
   return chart;
-}
-
-function WindowPicker({ name, since }: { name: string; since: string }) {
-  return (
-    <nav class="aa-err-windows" aria-label="How far back to read">
-      {ERROR_WINDOWS.map((window) => (
-        <a
-          key={window}
-          href={functionPage(name, ERRORS_TAB, { since: window })}
-          class={window === since ? "aa-chip aa-on" : "aa-chip"}
-          aria-current={window === since ? "true" : undefined}
-        >
-          {`last ${window}`}
-        </a>
-      ))}
-    </nav>
-  );
 }
 
 function VerdictLine({ page }: { page: ErrorsPage }) {
@@ -404,15 +389,24 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
   );
 }
 
-/** The Errors tab of `name`'s page, for the window its address asks (since=, last 24h by default). */
+/** The Errors tab of `name`'s page, for the time its address asks (since=, until=; the last 24h by default). */
 export function ErrorsTab({ name, args }: { name: string; args: Record<string, string> }) {
-  const since = windowOf(args.since);
-  const read = useRead<ErrorsPage>(errorsAddress(name, since));
-  const report = routeFor(LAMBDA, "errors", { name, since, run: "1" });
+  const now = new Date();
+  const window = windowOf(args, now);
+  const read = useRead<ErrorsPage>(errorsAddress(name, window, now));
+  const report = routeFor(LAMBDA, "errors", { name, since: windowArgs(window).since ?? "", run: "1" });
+  const pick = (picked: TimeWindow) => {
+    location.hash = functionPage(name, ERRORS_TAB, windowArgs(picked));
+  };
   return (
     <div class="aa-err">
       <div class="aa-err-controls">
-        <WindowPicker name={name} since={since} />
+        <TimePicker
+          id="aa-err-time"
+          value={window}
+          onPick={pick}
+          marks={read.data ? deployDays(read.data) : undefined}
+        />
         <button type="button" class="aa-ghost" disabled={read.reading} onClick={read.readAgain}>
           <Icon of={RotateCw} />
           Read again
@@ -423,7 +417,7 @@ export function ErrorsTab({ name, args }: { name: string; args: Record<string, s
       </div>
       {read.reading && !read.data ? <p class="aa-quiet">Reading the errors…</p> : null}
       {read.error ? <p class="aa-b-note aa-b-warn">{read.error}</p> : null}
-      {read.data ? <ErrorsBody key={since} name={name} page={read.data} /> : null}
+      {read.data ? <ErrorsBody key={windowKey(window)} name={name} page={read.data} /> : null}
     </div>
   );
 }

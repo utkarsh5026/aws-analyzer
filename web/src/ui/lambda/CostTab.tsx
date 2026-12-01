@@ -201,7 +201,8 @@ function WhatIfPart({ name, page, picked, measured }: WhatIfProps) {
 /** The Cost tab of `name`'s page; memory= in the address is the size the what-if starts on. */
 export function CostTab({ name, args }: { name: string; args: Record<string, string> }) {
   const functionRead = useRead<FunctionPage>(`api/${LAMBDA}/functions/${encodeURIComponent(name)}`);
-  const runsRead = useRead<PerformancePage>(performanceAddress(name, performanceWindow(args.since)));
+  const now = new Date();
+  const runsRead = useRead<PerformancePage>(performanceAddress(name, performanceWindow(args, now), now));
   const error = functionRead.error || runsRead.error;
   return (
     <div class="aa-ov">

@@ -5,8 +5,8 @@
  */
 
 import type { ErrorsPage, PageCause } from "../api/errors";
+import { dayOf, readArgs, type TimeWindow, windowFromArgs } from "./timeWindow";
 
-export const ERROR_WINDOWS = ["6h", "24h", "3d", "7d"];
 export const DEFAULT_WINDOW = "24h";
 const HOUR_SECONDS = 3600;
 const MS_PER_SECOND = 1000;
@@ -134,9 +134,9 @@ export function stateTone(state: string): string {
   return "";
 }
 
-/** The window an address asks for, the default when it asks for none or one the tab doesn't offer. */
-export function windowOf(since: string | undefined): string {
-  return since && ERROR_WINDOWS.includes(since) ? since : DEFAULT_WINDOW;
+/** The window the address asks for (since=, until=), the last 24 hours when it asks for none it can read. */
+export function windowOf(args: Record<string, string>, now: Date): TimeWindow {
+  return windowFromArgs(args, now, DEFAULT_WINDOW, { allowDays: false });
 }
 
 /** The picked cause's place in the list, from the address's text, kept inside the list. */
@@ -146,8 +146,22 @@ export function pickedCause(text: string | undefined, count: number): number {
 }
 
 /** Where the tab reads a function's errors. */
-export function errorsAddress(name: string, since: string): string {
-  return `/api/lambda_functions/functions/${encodeURIComponent(name)}/errors?since=${encodeURIComponent(since)}`;
+export function errorsAddress(name: string, window: TimeWindow, now: Date): string {
+  const query = new URLSearchParams(readArgs(window, now));
+  return `/api/lambda_functions/functions/${encodeURIComponent(name)}/errors?${query}`;
+}
+
+/** The days the function was deployed (each version published, and its last change), for the time picker. */
+export function deployDays(page: ErrorsPage): { day: string; label: string }[] {
+  const labels = new Map<string, string[]>();
+  const add = (at: string | null | undefined, label: string) => {
+    if (!at) return;
+    const day = dayOf(Date.parse(at));
+    labels.set(day, [...(labels.get(day) ?? []), label]);
+  };
+  for (const version of page.versions) add(version.last_modified, `v${version.version}`);
+  add(page.function.last_modified, "changed");
+  return [...labels].map(([day, names]) => ({ day, label: `deployed ${names.join(", ")}` }));
 }
 
 /** Where the tab reads the lines around the line a cause fails at. */

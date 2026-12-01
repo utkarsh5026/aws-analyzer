@@ -593,8 +593,11 @@ def test_dragging_across_the_chart_counts_the_causes_in_that_range(page, served)
 
 def test_the_errors_tab_keeps_its_window_in_the_address_and_links_its_report(page, served):
     _errors_tab(page, served)
-    page.locator(".aa-err-windows a", has_text="last 7d").click()
-    expect(page.locator(".aa-err-windows a.aa-on")).to_have_text("last 7d")
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 24 hours")
+    page.locator(".aa-tp-field").click()
+    page.locator(".aa-tp-preset", has_text="Last 7 days").click()
+    expect(page.locator(".aa-tp-label")).to_have_text("Last 7 days")
+    expect(page.locator(".aa-tp-pop")).to_have_count(0)
     assert _hash(page) == "#/lambda_functions/@function/orders-etl?tab=errors&since=7d"
     page.locator(".aa-err-report").click()
     _wait_for_report(page)
@@ -626,6 +629,36 @@ def test_the_logs_tab_keeps_the_failed_runs_and_steps_through_them(page, served)
     expect(panel.locator("code")).not_to_have_text(first)
     page.keyboard.press("Escape")
     expect(panel).to_have_count(0)
+
+
+def test_the_time_picker_takes_a_range_of_days_and_what_is_typed(page, served):
+    _errors_tab(page, served)
+    page.locator(".aa-tp-field").click()
+    expect(page.locator(".aa-tp-modes")).to_have_count(0)
+    page.fill(".aa-tp-type", "yesterday to today")
+    expect(page.locator(".aa-tp-said")).to_contain_text("Understood")
+    expect(page.locator(".aa-tp-day.aa-tp-start")).to_have_count(1)
+    page.locator(".aa-tp-type").press("Enter")
+    assert re.search(r"tab=errors&since=\d{4}-\d\d-\d\d&until=\d{4}-\d\d-\d\d$", _hash(page))
+    page.locator(".aa-tp-field").click()
+    page.fill(".aa-tp-type", "last tuesday")
+    expect(page.locator(".aa-tp-said")).to_contain_text("Didn’t catch")
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-tp-pop")).to_have_count(0)
+
+
+def test_the_logs_tab_reads_separate_days(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    page.locator(".aa-tp-field").click()
+    page.get_by_role("button", name="Separate days").click()
+    expect(page.locator(".aa-tp-apply")).to_be_disabled()
+    page.locator(".aa-tp-day.aa-tp-today").click()
+    expect(page.locator(".aa-tp-token")).to_have_count(1)
+    page.locator(".aa-tp-apply").click()
+    assert re.search(r"tab=logs&days=\d{4}-\d\d-\d\d$", _hash(page))
+    expect(page.locator(".aa-runs-note")).to_contain_text(" on ")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
 
 
 def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
