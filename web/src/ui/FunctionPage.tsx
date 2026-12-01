@@ -37,6 +37,7 @@ import { OverviewTab } from "./lambda/OverviewTab";
 import { PerformanceTab } from "./lambda/PerformanceTab";
 import { ReportTab } from "./ReportTab";
 import { RunsTab } from "./RunsTab";
+import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
 
 const MOST_FACTS = 5;
 const ERRORS_TAB = "errors";
@@ -70,19 +71,39 @@ function Facts({ name }: { name: string }) {
   );
 }
 
+function PageTabLink({ name, tab, isOn }: { name: string; tab: PageTab; isOn: boolean }) {
+  const drawing = TAB_ICONS[tab.key] ?? LayoutDashboard;
+  const card: TipCard = {
+    title: tab.label,
+    icon: drawing,
+    badge: isOn ? "Showing" : undefined,
+    about: tab.about,
+    shows: tab.shows,
+    reads: tab.reads,
+  };
+  return (
+    <WithTip card={card}>
+      {(target) => (
+        <a
+          {...pointerHandlers(target)}
+          aria-describedby={target.describedBy}
+          href={functionPage(name, tab.key)}
+          class={isOn ? "aa-on" : ""}
+          aria-current={isOn ? "page" : undefined}
+        >
+          <Icon of={drawing} />
+          {tab.label}
+        </a>
+      )}
+    </WithTip>
+  );
+}
+
 function TabBar({ name, picked }: { name: string; picked: PageTab }) {
   return (
     <nav class="aa-pagetabs" aria-label={`${name}'s tabs`}>
       {FUNCTION_TABS.map((tab) => (
-        <a
-          key={tab.key}
-          href={functionPage(name, tab.key)}
-          class={tab.key === picked.key ? "aa-on" : ""}
-          aria-current={tab.key === picked.key ? "page" : undefined}
-        >
-          <Icon of={TAB_ICONS[tab.key] ?? LayoutDashboard} />
-          {tab.label}
-        </a>
+        <PageTabLink key={tab.key} name={name} tab={tab} isOn={tab.key === picked.key} />
       ))}
     </nav>
   );
