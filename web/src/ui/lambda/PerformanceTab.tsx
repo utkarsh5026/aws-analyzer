@@ -3,8 +3,8 @@
  * (GET /api/lambda_functions/functions/<name>/performance, server/lambda_performance.py): the verdict, the numbers its
  * runs come down to, every run as a dot under the timeout (lazy-loaded Recharts: a drag across it narrows the numbers
  * to that stretch, a click on a dot opens that run in the Logs tab), run times in bins, cold starts against warm runs,
- * the memory used against what it has, each container's memory, and the findings. The window (since=) is in the
- * address; the memory worth trying opens the Cost tab's what-if.
+ * the memory used against what it has, each container's memory, and the findings. The time (since=, until=), picked
+ * with the TimePicker, is in the address; the memory worth trying opens the Cost tab's what-if.
  */
 
 import { RotateCw, X } from "lucide-preact";
@@ -20,23 +20,25 @@ import { overviewActionRoute } from "../../lib/overview";
 import { COST_TAB, functionPage, LAMBDA, LOGS_TAB, PERFORMANCE_TAB } from "../../lib/pages";
 import { runsBetween, runTime, stretchStats, tallestBin } from "../../lib/performance";
 import { routeFor } from "../../lib/route";
+import { describeWindow, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../../lib/timeWindow";
 import { Icon } from "../Icon";
+import { TimePicker } from "../TimePicker";
 import { useRead } from "../useRead";
 
-export const PERFORMANCE_WINDOWS = ["6h", "24h", "3d", "7d"];
 const DEFAULT_WINDOW = "24h";
 const PERCENT = 100;
 const SMALLEST_BAR = 3;
 const COLD_SHARE_WORTH_A_TONE = 0.05;
 
-/** The window the address asks for, the default when it asks for none or one the tab doesn't offer. */
-export function performanceWindow(since: string | undefined): string {
-  return since && PERFORMANCE_WINDOWS.includes(since) ? since : DEFAULT_WINDOW;
+/** The time the address asks for (since=, until=), the last 24 hours when it asks for none it can read. */
+export function performanceWindow(args: Record<string, string>, now: Date): TimeWindow {
+  return windowFromArgs(args, now, DEFAULT_WINDOW, { allowDays: false });
 }
 
-/** GET /api/lambda_functions/functions/<name>/performance for a window. */
-export function performanceAddress(name: string, since: string): string {
-  return `api/${LAMBDA}/functions/${encodeURIComponent(name)}/performance?since=${encodeURIComponent(since)}`;
+/** GET /api/lambda_functions/functions/<name>/performance for a time. */
+export function performanceAddress(name: string, window: TimeWindow, now: Date): string {
+  const query = new URLSearchParams(readArgs(window, now));
+  return `api/${LAMBDA}/functions/${encodeURIComponent(name)}/performance?${query}`;
 }
 
 /** The chart, loaded with import() the first time the tab draws, so the page's first load carries no Recharts. */
@@ -68,23 +70,6 @@ function headlineCards(page: PerformancePage): Card[] {
     { label: "Timed out", value: `${stats.timeouts} (${share(stats.timeouts, stats.runs)})`, tone: timeoutTone },
     { label: "Cold starts", value: `${stats.cold_starts} (${share(stats.cold_starts, stats.runs)})`, tone: coldTone },
   ];
-}
-
-function WindowPicker({ name, since }: { name: string; since: string }) {
-  return (
-    <nav class="aa-err-windows" aria-label="How far back to read">
-      {PERFORMANCE_WINDOWS.map((window) => (
-        <a
-          key={window}
-          href={functionPage(name, PERFORMANCE_TAB, { since: window })}
-          class={window === since ? "aa-chip aa-on" : "aa-chip"}
-          aria-current={window === since ? "true" : undefined}
-        >
-          {window}
-        </a>
-      ))}
-    </nav>
-  );
 }
 
 function rangeWords(range: TimeRange): string {
@@ -276,7 +261,7 @@ function Body({ name, page }: { name: string; page: PerformancePage }) {
   );
 }
 
-/** The Performance tab of `name`'s page, for the window its address asks (since=, the last 24h by default). */
+/** The Performance tab of `name`'s page, for the time its address asks (since=, until=; the last 24h by default). */
 export function PerformanceTab({
   service,
   name,
@@ -286,8 +271,13 @@ export function PerformanceTab({
   name: string;
   args: Record<string, string>;
 }) {
-  const since = performanceWindow(args.since);
-  const read = useRead<PerformancePage>(performanceAddress(name, since));
+  const now = new Date();
+  const window = performanceWindow(args, now);
+  const read = useRead<PerformancePage>(performanceAddress(name, window, now));
+  const pick = (picked: TimeWindow) => {
+    location.hash = functionPage(name, PERFORMANCE_TAB, windowArgs(picked));
+  };
+  const reading = describeWindow(window, now).label.toLowerCase();
   const actions = {
     offered: new Set(service.commands.map((command) => command.name)),
     run: (action: Action) => {
@@ -295,12 +285,12 @@ export function PerformanceTab({
       if (route) location.hash = route;
     },
   };
-  const report = routeFor(LAMBDA, "performance", { name, since, run: "1" });
+  const report = routeFor(LAMBDA, "performance", { name, since: windowArgs(window).since ?? "", run: "1" });
   return (
     <ActionsContext.Provider value={actions}>
       <div class="aa-ov">
         <div class="aa-err-controls">
-          <WindowPicker name={name} since={since} />
+          <TimePicker id="aa-pf-time" value={window} onPick={pick} />
           <button type="button" class="aa-ghost" disabled={read.reading} onClick={read.readAgain}>
             {read.reading ? (
               "Reading…"
@@ -317,7 +307,7 @@ export function PerformanceTab({
         </div>
         {read.error ? <p class="aa-status aa-bad">{`Couldn't read its runs: ${read.error}`}</p> : null}
         {!read.data && read.reading ? (
-          <p class="aa-quiet">{`Reading every run's REPORT line from the last ${since}, and the ${since} before…`}</p>
+          <p class="aa-quiet">{`Reading every run's REPORT line from the ${reading}, and as long again before…`}</p>
         ) : null}
         {read.data ? <Body name={name} page={read.data} /> : null}
       </div>

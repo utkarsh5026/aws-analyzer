@@ -3,17 +3,20 @@
  * (Ctrl K), the Appearance menu (light or dark, and the colour scheme) and what the server reads.
  */
 
-import { Square } from "lucide-preact";
+import { House, Square } from "lucide-preact";
 import { VERSION } from "../api/client";
 import type { Catalog } from "../api/types";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
+import { KB_KIND, kbTabOf } from "../lib/kbPages";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { progressText } from "../lib/progress";
 import { isPage, parseRoute, type Route } from "../lib/route";
+import { openTabAbout } from "../lib/tabTips";
 import { catalog, closeTabAt, finderOpen, tabs } from "../state";
 import { AppearanceMenu } from "./Appearance";
 import { Icon } from "./Icon";
 import { RegionTag } from "./RegionPicker";
+import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb"];
 const MAIN_PAGES = new Set([
@@ -35,7 +38,8 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
 
 interface TabFace {
   label: string;
-  about: string;
+  /** The service's title ('Lambda'), '' for Home. */
+  service: string;
   icon: string | null;
 }
 
@@ -46,7 +50,7 @@ function shortName(value: string): string {
 
 /** 'orders-etl' on a function's main page, 'orders-etl · errors' on another of its commands, else the command. */
 function pageLabel(route: Route): string {
-  const tab = tabOf(route.args);
+  const tab = route.command === `@${KB_KIND}` ? kbTabOf(route.args) : tabOf(route.args);
   const name = shortName(route.name);
   return tab.key === FIRST_TAB ? name : `${name} · ${tab.label.toLowerCase()}`;
 }
@@ -60,19 +64,12 @@ function tabLabel(route: Route, serviceTitle: string): string {
   return MAIN_PAGES.has(route.command) ? name : `${name} · ${route.command}`;
 }
 
-function aboutText(route: Route, serviceTitle: string): string {
-  if (isPage(route)) return `${serviceTitle} · ${route.command.slice(1)} ${route.name}`;
-  return route.command ? `${serviceTitle} · ${route.command}()` : serviceTitle;
-}
-
 /** What a tab shows for its address: what it's about (a function's name, a bucket...) or the page's name. */
 function tabFace(target: string, loaded: Catalog | null): TabFace {
   const route = parseRoute(target);
   const service = loaded?.services.find((each) => each.key === route.service);
-  if (!service) return { label: route.service ? route.service : "Home", about: "", icon: null };
-  const label = tabLabel(route, service.title);
-  const about = aboutText(route, service.title);
-  return { label, about, icon: service.icon };
+  if (!service) return { label: route.service ? route.service : "Home", service: "", icon: null };
+  return { label: tabLabel(route, service.title), service: service.title, icon: service.icon };
 }
 
 function HomeMark() {
@@ -91,33 +88,52 @@ function HomeMark() {
   );
 }
 
+function OpenTab({ target, index, isOn, face }: { target: string; index: number; isOn: boolean; face: TabFace }) {
+  const isHome = index === 0;
+  const route = parseRoute(target);
+  const about = openTabAbout(route);
+  const withService = face.service && !isPage(route);
+  const card: TipCard = {
+    title: isHome ? "Home" : face.label,
+    picture: face.icon ? `static/icons/${face.icon}.svg` : undefined,
+    icon: face.icon ? undefined : House,
+    badge: isOn ? "Open now" : undefined,
+    kind: withService ? `${face.service} · ${about.kind}` : about.kind,
+    facts: about.facts,
+    hint: isHome ? "Always here; it can't be closed" : "Click to switch to it · × closes it",
+  };
+  return (
+    <WithTip card={card}>
+      {(tip) => (
+        <div class={`aa-tab${isOn ? " aa-on" : ""}`} {...pointerHandlers(tip)}>
+          <a role="tab" aria-selected={isOn} aria-describedby={tip.describedBy} href={target} class="aa-tab-link">
+            {face.icon ? <img src={`static/icons/${face.icon}.svg`} alt="" width={16} height={16} /> : <HomeMark />}
+            <span>{isHome ? "Home" : face.label}</span>
+          </a>
+          {isHome ? null : (
+            <button
+              type="button"
+              class="aa-tab-close"
+              aria-label={`Close ${face.label}`}
+              onClick={() => closeTabAt(index)}
+            >
+              ×
+            </button>
+          )}
+        </div>
+      )}
+    </WithTip>
+  );
+}
+
 function TabStrip() {
   const { hashes, active } = tabs.value;
   const loaded = catalog.value;
   return (
     <div class="aa-tabs" role="tablist" aria-label="Open tabs">
-      {hashes.map((target, index) => {
-        const face = tabFace(target, loaded);
-        const isOn = index === active;
-        return (
-          <div key={target} class={`aa-tab${isOn ? " aa-on" : ""}`} title={face.about || undefined}>
-            <a role="tab" aria-selected={isOn} href={target} class="aa-tab-link">
-              {face.icon ? <img src={`static/icons/${face.icon}.svg`} alt="" width={16} height={16} /> : <HomeMark />}
-              <span>{index === 0 ? "Home" : face.label}</span>
-            </a>
-            {index === 0 ? null : (
-              <button
-                type="button"
-                class="aa-tab-close"
-                aria-label={`Close ${face.label}`}
-                onClick={() => closeTabAt(index)}
-              >
-                ×
-              </button>
-            )}
-          </div>
-        );
-      })}
+      {hashes.map((target, index) => (
+        <OpenTab key={target} target={target} index={index} isOn={index === active} face={tabFace(target, loaded)} />
+      ))}
     </div>
   );
 }

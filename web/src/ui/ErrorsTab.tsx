@@ -3,7 +3,7 @@
  * chart of calls and failed calls with a lane of dots per cause under it and the deploys marked, the causes as a
  * triage list, the one picked in a panel beside it (what it means, what to do, the line it fails at, the runs that
  * hit it), then what happened to the failed events. Dragging across the chart narrows the list's counts to that
- * range in the page, with no new read. The window (since=) is kept in the address; the notebook's report is a link.
+ * range in the page, with no new read. The time (since=, until=), picked with the TimePicker, is kept in the address; the notebook's report is a link.
  */
 
 import { RotateCw } from "lucide-preact";
@@ -21,8 +21,8 @@ import {
   type ColumnRange,
   causeRows,
   chartColumns,
+  deployDays,
   deployMarks,
-  ERROR_WINDOWS,
   errorsAddress,
   failedIn,
   laneDots,
@@ -34,8 +34,10 @@ import {
 } from "../lib/errors";
 import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB } from "../lib/pages";
 import { routeFor } from "../lib/route";
+import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
 import { RunLines } from "./RunsTab";
+import { TimePicker } from "./TimePicker";
 import { useRead } from "./useRead";
 
 const ERRORS_TAB = "errors";
@@ -49,23 +51,6 @@ function useChart(): ComponentType<ErrorsChartProps> | null {
     import("../charts/ErrorsChart").then((module) => setChart(() => module.default));
   }, []);
   return chart;
-}
-
-function WindowPicker({ name, since }: { name: string; since: string }) {
-  return (
-    <nav class="aa-err-windows" aria-label="How far back to read">
-      {ERROR_WINDOWS.map((window) => (
-        <a
-          key={window}
-          href={functionPage(name, ERRORS_TAB, { since: window })}
-          class={window === since ? "aa-chip aa-on" : "aa-chip"}
-          aria-current={window === since ? "true" : undefined}
-        >
-          {`last ${window}`}
-        </a>
-      ))}
-    </nav>
-  );
 }
 
 function VerdictLine({ page }: { page: ErrorsPage }) {
@@ -157,19 +142,25 @@ function CauseList({ rows, picked, inRange, onPick }: CauseListProps) {
   );
 }
 
-function SourceLines({ name, cause }: { name: string; cause: PageCause }) {
+const IMAGE_NOTE =
+  "Its code is in a container image, which this page doesn't pull: docker pull it from ECR to look inside.";
+
+function SourceLines({ name, cause, isImage }: { name: string; cause: PageCause; isImage: boolean }) {
   const frame = cause.frame && !cause.frame.library ? cause.frame : null;
-  const source = useRead<SourcePage>(frame ? sourceAddress(name, frame.path, frame.line) : null);
+  const source = useRead<SourcePage>(frame && !isImage ? sourceAddress(name, frame.path, frame.line) : null);
   if (!frame) return null;
+  const note = isImage ? IMAGE_NOTE : source.error || source.data?.note || "";
   const heading = `Where it fails: ${frame.path}, line ${frame.line}${frame.function ? `, in ${frame.function}` : ""}`;
   return (
     <section class="aa-err-source" aria-label={heading}>
       <h3>
         {heading}{" "}
-        <a href={functionPage(name, CODE_TAB, { file: frame.path, line: String(frame.line) })}>Open in Code</a>
+        {isImage ? null : (
+          <a href={functionPage(name, CODE_TAB, { file: frame.path, line: String(frame.line) })}>Open in Code</a>
+        )}
       </h3>
-      {source.error ? <p class="aa-quiet">{source.error}</p> : null}
-      {source.data ? (
+      {note ? <p class="aa-quiet">{note}</p> : null}
+      {source.data?.lines.length ? (
         <ol class="aa-err-code">
           {source.data.lines.map((line) => (
             <li key={line.number} class={line.number === frame.line ? "aa-on" : ""}>
@@ -228,10 +219,11 @@ interface PanelProps {
   cause: PageCause;
   place: number;
   count: number;
+  isImage: boolean;
   onStep: (place: number) => void;
 }
 
-function CausePanel({ name, cause, place, count, onStep }: PanelProps) {
+function CausePanel({ name, cause, place, count, isImage, onStep }: PanelProps) {
   return (
     <aside class="aa-err-panel" aria-label={`Cause: ${cause.message}`}>
       <div class="aa-err-panel-head">
@@ -274,7 +266,7 @@ function CausePanel({ name, cause, place, count, onStep }: PanelProps) {
           ))}
         </ul>
       </section>
-      <SourceLines name={name} cause={cause} />
+      <SourceLines name={name} cause={cause} isImage={isImage} />
       <details class="aa-err-example">
         <summary>The full message</summary>
         <pre>{cause.example}</pre>
@@ -379,7 +371,14 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
       {cause ? (
         <div class="aa-err-body">
           <CauseList rows={causeRows(page, range)} picked={picked} inRange={range !== null} onPick={setPicked} />
-          <CausePanel name={name} cause={cause} place={picked} count={page.causes.length} onStep={setPicked} />
+          <CausePanel
+            name={name}
+            cause={cause}
+            place={picked}
+            count={page.causes.length}
+            isImage={page.function.package_type === "Image"}
+            onStep={setPicked}
+          />
         </div>
       ) : null}
       <Fates page={page} />
@@ -390,15 +389,24 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
   );
 }
 
-/** The Errors tab of `name`'s page, for the window its address asks (since=, last 24h by default). */
+/** The Errors tab of `name`'s page, for the time its address asks (since=, until=; the last 24h by default). */
 export function ErrorsTab({ name, args }: { name: string; args: Record<string, string> }) {
-  const since = windowOf(args.since);
-  const read = useRead<ErrorsPage>(errorsAddress(name, since));
-  const report = routeFor(LAMBDA, "errors", { name, since, run: "1" });
+  const now = new Date();
+  const window = windowOf(args, now);
+  const read = useRead<ErrorsPage>(errorsAddress(name, window, now));
+  const report = routeFor(LAMBDA, "errors", { name, since: windowArgs(window).since ?? "", run: "1" });
+  const pick = (picked: TimeWindow) => {
+    location.hash = functionPage(name, ERRORS_TAB, windowArgs(picked));
+  };
   return (
     <div class="aa-err">
       <div class="aa-err-controls">
-        <WindowPicker name={name} since={since} />
+        <TimePicker
+          id="aa-err-time"
+          value={window}
+          onPick={pick}
+          marks={read.data ? deployDays(read.data) : undefined}
+        />
         <button type="button" class="aa-ghost" disabled={read.reading} onClick={read.readAgain}>
           <Icon of={RotateCw} />
           Read again
@@ -409,7 +417,7 @@ export function ErrorsTab({ name, args }: { name: string; args: Record<string, s
       </div>
       {read.reading && !read.data ? <p class="aa-quiet">Reading the errors…</p> : null}
       {read.error ? <p class="aa-b-note aa-b-warn">{read.error}</p> : null}
-      {read.data ? <ErrorsBody key={since} name={name} page={read.data} /> : null}
+      {read.data ? <ErrorsBody key={windowKey(window)} name={name} page={read.data} /> : null}
     </div>
   );
 }

@@ -4,12 +4,14 @@ log_runs() reads (its log lines from `since`, grouped into a run per call, newes
 lines, each whole), with each run's status, run time, memory, cold start and what made it fail, and its lines as the
 explorer window shows them (readable_line: a REPORT line summed up, JSON as its message), the lines a search matched
 and the ones that report an error marked. A request ID searches the last day for that one run, as logs(request_id=)
-does. The analyzer is imported when a read is asked for, so importing the server loads no analyzer.
+does. Separate days (days=2026-11-09,2026-11-27) are read one UTC day at a time and their runs put together, newest
+first. The analyzer is imported when a read is asked for, so importing the server loads no analyzer.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, timedelta
 from typing import Any
 
 from .._kit.datasets import json_value
@@ -17,6 +19,7 @@ from .._kit.datasets import json_value
 RUNS_SINCE = "1h"
 RUN_SINCE = "24h"
 LINES_READ = 3_000
+MOST_DAYS = 14
 
 
 class CantReadRuns(LookupError):
@@ -71,28 +74,82 @@ def page_json(page: Any, *, search: str) -> dict[str, Any]:
 @dataclass(frozen=True)
 class RunsAsked:
     """
-    What the Logs tab asks for, as the address's texts: the function, the window ('' for the server's own), a search,
-    a request ID (which wins over the search) and a region ('' for the analyzer's).
+    What the Logs tab asks for, as the address's texts: the function, the window ('' for the server's own) and its end
+    ('' for now), or separate UTC days ('2026-11-09,2026-11-27', which win over the window), a search, a request ID
+    (which wins over the search) and a region ('' for the analyzer's).
     """
 
     name: str
     since: str = ""
+    until: str = ""
+    days: str = ""
     search: str = ""
     request_id: str = ""
     region: str = ""
 
 
+def asked_days(text: str) -> list[date]:
+    """
+    The separate days a days= text names, oldest first, once each. Raises CantReadRuns for one that isn't a day, or
+    for more than MOST_DAYS.
+    """
+    days: set[date] = set()
+    for part in text.split(","):
+        word = part.strip()
+        if not word:
+            continue
+        try:
+            days.add(date.fromisoformat(word))
+        except ValueError as exc:
+            raise CantReadRuns(f"{word!r} isn't a day: write days as 2026-11-09.") from exc
+    if len(days) > MOST_DAYS:
+        raise CantReadRuns(f"That's {len(days)} days: ask for at most {MOST_DAYS}, since each is a read of its own.")
+    return sorted(days)
+
+
+def _day_bounds(day: date) -> tuple[str, str]:
+    return f"{day.isoformat()}T00:00:00Z", f"{(day + timedelta(days=1)).isoformat()}T00:00:00Z"
+
+
+def _days_json(pages: list[Any], days: list[date], *, search: str) -> dict[str, Any]:
+    """
+    The pages read for separate days as one: the first day's start, the last one's end, every run newest first, and
+    what couldn't be read on any of them.
+    """
+    joined = page_json(pages[-1], search=search)
+    runs = [run for page in pages for run in page.runs if run.request_id]
+    runs.sort(key=lambda run: run.start, reverse=True)
+    errors: dict[str, str] = {}
+    for page in pages:
+        errors.update(page.errors)
+    joined.update(since=json_value(pages[0].since), errors=errors, days=[day.isoformat() for day in days],
+                  truncated=any(page.truncated for page in pages), covered_from=None,
+                  latest=next((json_value(page.latest) for page in reversed(pages) if page.latest), None),
+                  runs=[run_json(run) for run in runs])
+    return joined
+
+
 def read_runs(core: Any, asked: RunsAsked) -> dict[str, Any]:
     """
-    A function's runs from `since` (the last hour; the last day for a request ID), every one, or those a search or a
-    request ID finds, as page_json. Raises CantReadRuns when no function is named.
+    A function's runs from `since` to `until` (the last hour; the last day for a request ID), or on separate UTC days,
+    every one, or those a search or a request ID finds, as page_json. Raises CantReadRuns when no function is named,
+    or the days can't be read.
     """
     name = asked.name.strip()
     if not name:
         raise CantReadRuns("Name the function whose runs to read: ?name=orders-etl")
     request_id = asked.request_id.strip()
     wanted = request_id or asked.search.strip()
+    region = asked.region.strip() or None
+    days = asked_days(asked.days)
+    if days:
+        pages = []
+        for day in days:
+            since, until = _day_bounds(day)
+            pages.append(core.log_runs(name, since=since, until=until, search=wanted or None, limit=LINES_READ,
+                                       region=region))
+        return _days_json(pages, days, search=wanted)
     window = asked.since.strip() or (RUN_SINCE if request_id else RUNS_SINCE)
-    page = core.log_runs(name, since=window, search=wanted or None, limit=LINES_READ,
-                         region=asked.region.strip() or None)
+    page = core.log_runs(name, since=window, until=asked.until.strip() or None, search=wanted or None,
+                         limit=LINES_READ, region=region)
     return page_json(page, search=wanted)

@@ -11,13 +11,36 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🪣 **Browser tab: Word files shown as pages**
-  - A .docx opened in S3's browser is laid out as pages, with tables and pictures in place, the way a PDF is shown.
-  - Pages shrink to fit the panel; Full screen shows them larger.
 - 🧰 **Browser tab: Lambda's code in an editor**
   - The Code tab shows each file in a read-only code editor: fold blocks, Ctrl F to find, Ctrl G for a line, Wrap.
   - Each AWS call a line makes is marked beside it, and what's worth changing is said under the line.
   - Open in editor, or Ctrl P, shows the files full window: tabs, a second file beside the first, an outline, Go to.
+
+## [0.73.0] - 2026-12-01
+
+### Added
+
+- 🧰 **Browser tab: one time picker for every tab** ([#347](https://github.com/utkarsh5026/aws-analyzer/pull/347))
+  - Errors, Logs and Performance pick their time from quick picks, a calendar of whole days, or what you type (`7d`, `nov 3 to nov 9`).
+  - The Logs tab also reads separate days (`nov 9, nov 27`), up to 14, and nothing between them.
+  - What you picked stays in the address: `since=`, `until=` or `days=`.
+- 🪣 **Browser tab: Word files shown as pages** ([#342](https://github.com/utkarsh5026/aws-analyzer/pull/342))
+  - A .docx opened in S3's browser is laid out as pages, with tables and pictures in place, the way a PDF is shown.
+  - Pages shrink to fit the panel; Full screen shows them larger.
+- 🧰 **Browser tab: tabs say what they're for** ([#344](https://github.com/utkarsh5026/aws-analyzer/pull/344))
+  - Point at a tab (a function's Errors, a knowledge base's Files, S3's Details) for a card: what it answers, what's on it and what it reads.
+  - The open tabs along the top say what each one is and its options, so tabs cut short still tell apart.
+
+### Changed
+
+- ⚡ **Browser tab: the function list opens faster** ([#348](https://github.com/utkarsh5026/aws-analyzer/pull/348))
+  - The functions, their triggers, the region's limits and the log groups are read at the same time, and so are CloudWatch's batches and regions.
+  - The last list of a region shows at once on your next visit while it's read again; a tracker says which step is being read and how long each took.
+
+### Fixed
+
+- ⚡ **Browser tab: no 404 on a Lambda function's Errors tab** ([#346](https://github.com/utkarsh5026/aws-analyzer/pull/346))
+  - "Where it fails" says why it can't show the code (a container image, a binary or a secrets file) without a failed request.
 
 ## [0.72.0] - 2026-12-01
 
@@ -1752,7 +1775,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.72.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...HEAD
+[0.73.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.69.0...v0.70.0

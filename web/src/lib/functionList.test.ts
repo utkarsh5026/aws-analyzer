@@ -12,10 +12,14 @@ import {
   monthlyMoney,
   nextSorting,
   nextStep,
+  parseRemembered,
+  rememberedKey,
   runTime,
   shortCount,
   shownFunctions,
   sortFunctions,
+  stepLines,
+  tookWords,
   trendPeak,
 } from "./functionList";
 
@@ -158,5 +162,37 @@ describe("counting functions per region", () => {
     const later = listing("", ["us-east-1"], [failing]);
     expect(functionCounts([everywhere])).toEqual({ "us-east-1": 2, "eu-west-1": 0, "ap-northeast-1": 1 });
     expect(functionCounts([everywhere, later])["us-east-1"]).toBe(1);
+  });
+});
+
+describe("the loading tracker", () => {
+  it("marks the steps read, the one being read and the rest", () => {
+    const lines = stepLines(["list"], "numbers", false);
+    expect(lines.map((line) => line.state)).toEqual(["done", "reading", "waiting"]);
+  });
+
+  it("marks the step that failed", () => {
+    expect(stepLines([], "list", true).map((line) => line.state)).toEqual(["failed", "waiting", "waiting"]);
+  });
+
+  it("says how long a step took", () => {
+    expect(tookWords(420)).toBe("0.4 s");
+    expect(tookWords(12_300)).toBe("12 s");
+    expect(tookWords(65_000)).toBe("1 min 5 s");
+  });
+});
+
+describe("the list kept between visits", () => {
+  it("keeps one key per region", () => {
+    expect(rememberedKey("")).toBe("aa-fl:default");
+    expect(rememberedKey("ap-south-1")).toBe("aa-fl:ap-south-1");
+  });
+
+  it("reads back a list and refuses anything else", () => {
+    const listing = { functions: [fn("a")], steps: ["list"], read_at: "2026-11-28T10:00:00Z" };
+    expect(parseRemembered(JSON.stringify(listing))?.functions).toHaveLength(1);
+    expect(parseRemembered(null)).toBeNull();
+    expect(parseRemembered("{not json")).toBeNull();
+    expect(parseRemembered(JSON.stringify({ functions: [] }))).toBeNull();
   });
 });

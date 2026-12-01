@@ -242,15 +242,13 @@ def _lambda_code() -> ModuleType:
 
 def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
     """
-    A function's page as the API answers it: 404 for a function or file that isn't there, 400 for what can't be
-    read as asked (since='last tuesday', a file the package doesn't hold), 502 for any other refusal from AWS, the
+    A function's page as the API answers it: 404 for a function that isn't there, 400 for what can't be read as
+    asked (since='last tuesday', a file the package doesn't hold, around= past its limit), 502 for any other refusal from AWS, the
     reason in words each time.
     """
     pages = _lambda_pages()
     try:
         return pages.page_json(read())
-    except pages.PageProblem as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ClientError as exc:
@@ -303,7 +301,7 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
     the region's functions read in three steps, each answering the whole list as far as it's read (&refresh=true reads
     again). A Lambda function's page as data (lambda_pages.py): GET /api/lambda_functions/functions/<name> (its settings,
     wiring, numbers, cost and how it's worked out, and findings; ?days=30), .../performance (every run's time and
-    memory, the verdict and what the memory what-if works from; ?since=24h), .../errors (each cause, the chart's columns and what happened to
+    memory, the verdict and what the memory what-if works from; ?since=24h&until=), .../errors (each cause, the chart's columns and what happened to
     the failed events; ?since=24h&until=) and .../source?file=&line= (the lines of its package around one;
     ?around=8), and the Code tab's (_add_code_routes). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
     """
@@ -335,9 +333,10 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
                             name)
 
     @app.get(f"{base}/performance", dependencies=[Depends(check_token)])
-    def performance(name: str, region: str | None = None, since: str = "24h") -> dict[str, Any]:
-        return _page_answer(lambda: _lambda_performance().performance_page(core(), ref(name, region), since=since),
-                            name)
+    def performance(name: str, region: str | None = None, since: str = "24h",
+                    until: str | None = None) -> dict[str, Any]:
+        return _page_answer(
+            lambda: _lambda_performance().performance_page(core(), ref(name, region), since=since, until=until), name)
 
     @app.get(f"{base}/source", dependencies=[Depends(check_token)])
     def source(name: str, file: str, line: int = 1, around: int | None = None,
@@ -479,16 +478,17 @@ _AWS_REFUSED = 502
 
 def _add_runs_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    GET /api/lambda_functions/runs?name=...[&since=1h][&search=...][&request_id=...][&region=...]: a function's runs as
-    JSON for its page's Logs tab (runs.py). 400 when no function is named, 404 when there's none of that name, 502
+    GET /api/lambda_functions/runs?name=...[&since=1h][&until=...][&days=...][&search=...][&request_id=...][&region=...]:
+    a function's runs as JSON for its page's Logs tab (runs.py), from `since` to `until` or on separate UTC days. 400 when no function is named, 404 when there's none of that name, 502
     with AWS's words when AWS refused the read.
     """
 
     @app.get("/api/lambda_functions/runs", dependencies=[Depends(check_token)])
-    def runs(name: str = "", since: str = "", search: str = "", request_id: str = "",
-             region: str = "") -> dict[str, Any]:
+    def runs(name: str = "", since: str = "", until: str = "", days: str = "", search: str = "",  # noqa: PLR0913
+             request_id: str = "", region: str = "") -> dict[str, Any]:
         try:
-            asked = RunsAsked(name, since=since, search=search, request_id=request_id, region=region)
+            asked = RunsAsked(name, since=since, until=until, days=days, search=search, request_id=request_id,
+                              region=region)
             return read_runs(runner.core("lambda_functions"), asked)
         except (CantReadRuns, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

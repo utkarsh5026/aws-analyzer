@@ -160,12 +160,13 @@ def _memory_in_use(perf: Performance) -> int:
     return max((run.memory for run in perf.invocations if run.memory), default=perf.function.memory)
 
 
-def performance_page(core: LambdaAnalyzer, ref: FunctionRef, *, since: str = "24h") -> PerformancePage:
+def performance_page(core: LambdaAnalyzer, ref: FunctionRef, *, since: str = "24h",
+                     until: str | None = None) -> PerformancePage:
     """
-    A function's Performance page, from performance() with the window before read too, and the pure analysis its
-    report draws.
+    A function's Performance page from `since` to `until` (now when None), from performance() with the window before
+    read too, and the pure analysis its report draws.
     """
-    perf = core.performance(ref.name, since=since, region=ref.region, limit=RUNS_READ, compare=True)
+    perf = core.performance(ref.name, since=since, until=until, region=ref.region, limit=RUNS_READ, compare=True)
     fn, runs = perf.function, perf.invocations
     window = _window((perf.until - perf.since).total_seconds())
     before = perf.before

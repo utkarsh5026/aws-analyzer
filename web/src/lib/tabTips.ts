@@ -1,0 +1,57 @@
+/**
+ * What an open tab's hover card says about it: what kind of place it is (a function's page on its Errors tab, a
+ * report, the bucket browser) and the options its address holds, so a row of tabs cut short by their width still
+ * says which is which.
+ */
+
+import { KB_KIND, kbTabOf } from "./kbPages";
+import { FUNCTION_KIND, tabOf } from "./pages";
+import { isPage, type Route } from "./route";
+
+export interface TipFact {
+  label: string;
+  value: string;
+}
+
+export interface OpenTabAbout {
+  /** What kind of place it is, in a few words. */
+  kind: string;
+  /** The options its address holds, as a form would name them. */
+  facts: TipFact[];
+}
+
+const PAGE_KINDS: Record<string, string> = {
+  [FUNCTION_KIND]: "Lambda function",
+  [KB_KIND]: "Knowledge base",
+};
+
+const PLACES: Record<string, string> = {
+  "s3/browse": "Buckets and files to click through",
+  "lambda_functions/list": "Every function in a region",
+};
+
+/** What only the page reads, or what the kind already says. */
+const UNSAID = new Set(["run", "tab"]);
+
+function pageKind(route: Route): string {
+  const kind = route.command.slice(1);
+  const thing = PAGE_KINDS[kind] ?? `${kind[0]?.toUpperCase() ?? ""}${kind.slice(1)}`;
+  if (kind === FUNCTION_KIND) return `${thing} · ${tabOf(route.args).label} tab`;
+  if (kind === KB_KIND) return `${thing} · ${kbTabOf(route.args).label} tab`;
+  return `${thing} page`;
+}
+
+function kindOf(route: Route): string {
+  if (!route.service) return "Search every service";
+  if (isPage(route)) return pageKind(route);
+  if (!route.command) return "Service page: its commands and what needs attention";
+  return PLACES[`${route.service}/${route.command}`] ?? `Report: ${route.command}()`;
+}
+
+/** What an open tab is: its kind of place and the options its address holds. */
+export function openTabAbout(route: Route): OpenTabAbout {
+  const facts = Object.entries(route.args)
+    .filter(([label, value]) => !UNSAID.has(label) && value !== "")
+    .map(([label, value]) => ({ label, value }));
+  return { kind: kindOf(route), facts };
+}
