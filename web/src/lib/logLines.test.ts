@@ -112,6 +112,14 @@ describe("bodyRows", () => {
     expect(rows[1]).toEqual({ text: "    at handler (/var/task/index.js:12:5)", kind: "frame", hot: true });
   });
 
+  it("reads a Node.js ES module's file:// frames", () => {
+    const rows = bodyRows("TypeError: x\n    at buildReport (file:///var/task/index.mjs:42:31)", {
+      path: "index.mjs",
+      line: 42,
+    });
+    expect(rows[1]?.hot).toBe(true);
+  });
+
   it("leaves plain text as one row a line", () => {
     expect(bodyRows("one\ntwo", null)).toEqual([
       { text: "one", kind: "text", hot: false },

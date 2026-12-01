@@ -1,17 +1,17 @@
 /**
  * The Logs tab of a function's page: its runs, a line each (when, how it ended, run time, memory, cold start, what
  * failed), read from GET /api/lambda_functions/runs for the window picked, or the runs a search or a request ID finds,
- * each whole. Chips keep the failed, timed out or cold ones without reading again. A click opens the run's log in a
- * panel beside the list (lambda/RunLog: a failed run on the lines around its problem), with ‹ › to the runs either side
- * and Esc to close.
+ * each whole. Chips keep the failed, timed out or cold ones without reading again. A click opens the run in place
+ * under its row, the list's full width (its numbers and lambda/RunLog: a failed run on the lines around its problem);
+ * several can be open at once, and Fold closes them all.
  * The address holds the window and the search (and a request ID, which opens that run), so a run can be linked to.
  * Live follows the function's new lines as the explorer's Live tab does (GET /api/live/lambda_functions/lines, every
  * few seconds, at most the stream's minutes): the runs they belong to join the list, the new ones marked, while the
  * tab is open, the window runs up to now and no search narrows it.
  */
 
-import { ChevronLeft, ChevronRight, Pause, Radio, RotateCw, X } from "lucide-preact";
-import { useEffect, useState } from "preact/hooks";
+import { ChevronRight, Pause, Radio, RotateCw } from "lucide-preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
 import { follow } from "../api/events";
 import type { LinesSample, LiveStart, NoteEvent, RunInfo, RunningNow, RunsPage } from "../api/types";
@@ -28,13 +28,11 @@ import {
   runSummary,
   runsAddress,
   runTime,
-  stepRun,
 } from "../lib/runs";
 import { dayWords, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
 import { Icon } from "./Icon";
 import { RunLog } from "./lambda/RunLog";
 import { TimePicker } from "./TimePicker";
-import { useEscape } from "./useEscape";
 
 const kept = new Map<string, RunsPage>();
 const DEFAULT_WINDOW = "1h";
@@ -279,14 +277,67 @@ interface RunRowProps {
   run: RunInfo;
   isOpen: boolean;
   isNew: boolean;
-  onOpen: () => void;
+  /** It's the run the address asks for, scrolled to when it opens. */
+  isAsked: boolean;
+  onToggle: () => void;
 }
 
-function RunRow({ run, isOpen, isNew, onOpen }: RunRowProps) {
+function RunFacts({ run }: { run: RunInfo }) {
+  return (
+    <dl class="aa-run-facts">
+      <div>
+        <dt>Started</dt>
+        <dd>{clock(run.start, true)}</dd>
+      </div>
+      <div>
+        <dt>Ran for</dt>
+        <dd>{`${runTime(run.duration_ms)}${run.billed_ms !== null ? ` (billed ${runTime(run.billed_ms)})` : ""}`}</dd>
+      </div>
+      <div>
+        <dt>Memory</dt>
+        <dd>{memoryUsed(run) || "—"}</dd>
+      </div>
+      <div>
+        <dt>Start</dt>
+        <dd>{run.cold ? `cold${run.init_ms !== null ? `, ${runTime(run.init_ms)} to start` : ""}` : "warm"}</dd>
+      </div>
+      {run.version ? (
+        <div>
+          <dt>Version</dt>
+          <dd>{run.version}</dd>
+        </div>
+      ) : null}
+      <div class="aa-run-id">
+        <dt>Request ID</dt>
+        <dd>
+          <code>{run.request_id}</code> <CopyButton text={run.request_id} label="Copy ID" />
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+/** A run opened in place under its row, the list's full width: its numbers, what made it fail, and its log. */
+function RunDetails({ run, isAsked }: { run: RunInfo; isAsked: boolean }) {
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (isAsked) box.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [isAsked]);
+  return (
+    <section ref={box} class="aa-run-open" aria-label={`Run ${run.request_id}`}>
+      <RunFacts run={run} />
+      {run.error ? <p class="aa-run-error">{run.error.summary}</p> : null}
+      <RunLog key={run.key} run={run} />
+    </section>
+  );
+}
+
+function RunRow({ run, isOpen, isNew, isAsked, onToggle }: RunRowProps) {
   const classes = `aa-run-row${isOpen ? " aa-on" : ""}${isNew ? " aa-run-new" : ""}`;
   return (
-    <li>
-      <button type="button" class={classes} aria-expanded={isOpen} onClick={onOpen}>
+    <li class={isOpen ? "aa-run-item aa-open" : "aa-run-item"}>
+      <button type="button" class={classes} aria-expanded={isOpen} onClick={onToggle}>
+        <Icon of={ChevronRight} />
         <span class="aa-run-when">{clock(run.start)}</span>
         <StatusPill run={run} />
         <span class="aa-run-time">{runTime(run.duration_ms)}</span>
@@ -294,78 +345,8 @@ function RunRow({ run, isOpen, isNew, onOpen }: RunRowProps) {
         <span class="aa-run-cold">{run.cold ? "cold" : ""}</span>
         <span class="aa-run-summary">{runSummary(run)}</span>
       </button>
+      {isOpen ? <RunDetails run={run} isAsked={isAsked} /> : null}
     </li>
-  );
-}
-
-interface PanelProps {
-  run: RunInfo;
-  previous: RunInfo | null;
-  next: RunInfo | null;
-  onOpen: (run: RunInfo | null) => void;
-}
-
-function RunPanel({ run, previous, next, onOpen }: PanelProps) {
-  useEscape(() => onOpen(null));
-  return (
-    <aside class="aa-run-panel" aria-label={`Run ${run.request_id}`}>
-      <div class="aa-run-panel-head">
-        <StatusPill run={run} />
-        <code title={run.request_id}>{run.request_id.slice(0, 8)}</code>
-        <CopyButton text={run.request_id} label="Copy ID" />
-        <span class="aa-run-panel-nav">
-          <button
-            type="button"
-            class="aa-ghost"
-            disabled={!previous}
-            onClick={() => onOpen(previous)}
-            title="Newer"
-            aria-label="Newer"
-          >
-            <Icon of={ChevronLeft} alone />
-          </button>
-          <button
-            type="button"
-            class="aa-ghost"
-            disabled={!next}
-            onClick={() => onOpen(next)}
-            title="Older"
-            aria-label="Older"
-          >
-            <Icon of={ChevronRight} alone />
-          </button>
-          <button type="button" class="aa-ghost" onClick={() => onOpen(null)} title="Close (Esc)" aria-label="Close">
-            <Icon of={X} alone />
-          </button>
-        </span>
-      </div>
-      <dl class="aa-run-facts">
-        <div>
-          <dt>Started</dt>
-          <dd>{clock(run.start, true)}</dd>
-        </div>
-        <div>
-          <dt>Ran for</dt>
-          <dd>{`${runTime(run.duration_ms)}${run.billed_ms !== null ? ` (billed ${runTime(run.billed_ms)})` : ""}`}</dd>
-        </div>
-        <div>
-          <dt>Memory</dt>
-          <dd>{memoryUsed(run) || "—"}</dd>
-        </div>
-        <div>
-          <dt>Start</dt>
-          <dd>{run.cold ? `cold${run.init_ms !== null ? `, ${runTime(run.init_ms)} to start` : ""}` : "warm"}</dd>
-        </div>
-        {run.version ? (
-          <div>
-            <dt>Version</dt>
-            <dd>{run.version}</dd>
-          </div>
-        ) : null}
-      </dl>
-      {run.error ? <p class="aa-run-error">{run.error.summary}</p> : null}
-      <RunLog key={run.key} run={run} />
-    </aside>
   );
 }
 
@@ -393,7 +374,6 @@ function EmptyNote({ page }: { page: RunsPage }) {
   return <p class="aa-quiet">{`No runs ${what} ${readWhen(page)}.${latest}`}</p>;
 }
 
-/** The Logs tab: its controls, then the runs read and the one open. */
 /** Why Live can't follow here ('' when it can): a search narrows the runs, or the window ends before now. */
 function liveBlocked(window: TimeWindow, search: string): string {
   if (search) return NO_LIVE_WITH_SEARCH;
@@ -401,6 +381,14 @@ function liveBlocked(window: TimeWindow, search: string): string {
   return "";
 }
 
+function toggled(keys: Set<string>, key: string): Set<string> {
+  const next = new Set(keys);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return next;
+}
+
+/** The Logs tab: its controls, then the runs read, each opening in place under its row. */
 export function RunsTab({ name, args }: { name: string; args: Record<string, string> }) {
   const now = new Date();
   const window = windowFromArgs(args, now, DEFAULT_WINDOW);
@@ -411,7 +399,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   const address = runsAddress(name, { time, search, request });
   const { page, error, reading, readAgain } = useRunsPage(address);
   const [chip, setChip] = useState("all");
-  const [openKey, setOpenKey] = useState("");
+  const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
   const liveWhy = liveBlocked(window, request || search);
   const [liveRound, setLiveRound] = useState(0);
   const live = useLiveRuns(name, liveWhy ? 0 : liveRound);
@@ -419,15 +407,14 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
 
   useEffect(() => {
     const asked = page?.runs.find((run) => run.request_id === request);
-    if (asked) setOpenKey(asked.key);
+    if (asked) setOpenKeys((keys) => new Set([...keys, asked.key]));
   }, [page, request]);
 
   const read = page?.runs ?? [];
   const runs = isLive ? mergeRuns(read, live.runs) : read;
   const readKeys = new Set(read.map((run) => run.key));
   const shown = runs.filter(chipOf(chip).keeps);
-  const open = shown.find((run) => run.key === openKey) ?? null;
-  const openRun = (run: RunInfo | null) => setOpenKey(run?.key ?? "");
+  const openCount = shown.filter((run) => openKeys.has(run.key)).length;
   return (
     <section class="aa-runs" aria-label="Runs">
       <Controls
@@ -455,27 +442,23 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
           ) : (
             <EmptyNote page={page} />
           )}
-          <div class={`aa-runs-body${open ? " aa-with-panel" : ""}`}>
-            <ol class="aa-run-list">
-              {shown.map((run) => (
-                <RunRow
-                  key={run.key}
-                  run={run}
-                  isOpen={run.key === openKey}
-                  isNew={isLive && !readKeys.has(run.key)}
-                  onOpen={() => openRun(run.key === openKey ? null : run)}
-                />
-              ))}
-            </ol>
-            {open ? (
-              <RunPanel
-                run={open}
-                previous={stepRun(shown, open.key, -1)}
-                next={stepRun(shown, open.key, 1)}
-                onOpen={openRun}
+          {openCount ? (
+            <button type="button" class="aa-ghost aa-runs-fold" onClick={() => setOpenKeys(new Set())}>
+              {`Fold ${openCount === 1 ? "the open run" : `all ${openCount} open runs`}`}
+            </button>
+          ) : null}
+          <ol class="aa-run-list">
+            {shown.map((run) => (
+              <RunRow
+                key={run.key}
+                run={run}
+                isOpen={openKeys.has(run.key)}
+                isNew={isLive && !readKeys.has(run.key)}
+                isAsked={run.request_id === request}
+                onToggle={() => setOpenKeys(toggled(openKeys, run.key))}
               />
-            ) : null}
-          </div>
+            ))}
+          </ol>
         </>
       ) : null}
     </section>

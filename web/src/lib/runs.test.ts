@@ -1,16 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunInfo, RunLine } from "../api/types";
-import {
-  chipCounts,
-  chipOf,
-  liveAddress,
-  memoryUsed,
-  mergeRuns,
-  runSummary,
-  runsAddress,
-  runTime,
-  stepRun,
-} from "./runs";
+import { chipCounts, chipOf, liveAddress, memoryUsed, mergeRuns, runSummary, runsAddress, runTime } from "./runs";
 
 const LINE: RunLine = {
   time: "",
@@ -78,15 +68,6 @@ describe("a run in words", () => {
   it("says what made it fail, else its first line of its own", () => {
     expect(runSummary(runs[1] as RunInfo)).toBe("KeyError: 'customer_id'");
     expect(runSummary(runs[0] as RunInfo)).toBe("reading orders");
-  });
-});
-
-describe("stepping through the runs", () => {
-  it("finds the run before and after, none past either end", () => {
-    expect(stepRun(runs, "b", 1)?.key).toBe("c");
-    expect(stepRun(runs, "b", -1)?.key).toBe("a");
-    expect(stepRun(runs, "c", 1)).toBeNull();
-    expect(stepRun(runs, "zz", 1)).toBeNull();
   });
 });
 

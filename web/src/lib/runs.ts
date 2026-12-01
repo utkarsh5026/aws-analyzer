@@ -1,7 +1,7 @@
 /**
  * What the Logs tab of a function's page does with the runs it read, none of it asking AWS: the chips that keep some
- * of them (failed, timed out, cold starts) and how many each keeps, a run's numbers in words, its place among the
- * runs shown for ‹ ›, the address of the read itself, and the runs a live stream brings merged into them.
+ * of them (failed, timed out, cold starts) and how many each keeps, a run's numbers in words, the address of the
+ * read itself, and the runs a live stream brings merged into them.
  */
 
 import type { RunInfo } from "../api/types";
@@ -53,13 +53,6 @@ export function runSummary(run: RunInfo): string {
   if (run.error) return run.error.summary;
   const own = run.lines.find((line) => !/^(START|END|REPORT|INIT_START)\b/.test(line.text));
   return own?.text ?? "";
-}
-
-/** The run before or after the one open among the runs shown (`step` -1 or 1), or null at either end. */
-export function stepRun(runs: RunInfo[], key: string, step: number): RunInfo | null {
-  const index = runs.findIndex((run) => run.key === key);
-  if (index < 0) return null;
-  return runs[index + step] ?? null;
 }
 
 /**

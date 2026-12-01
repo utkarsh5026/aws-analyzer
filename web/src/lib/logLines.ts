@@ -83,7 +83,7 @@ export interface BodyRow {
 function frameAt(text: string): { path: string; line: number } | null {
   const found = PYTHON_FRAME.exec(text) ?? NODE_FRAME.exec(text);
   if (!found?.groups) return null;
-  const path = found.groups.path ?? "";
+  const path = (found.groups.path ?? "").replace(/^\/+/, "/");
   return { path: path.startsWith(TASK_ROOT) ? path.slice(TASK_ROOT.length) : path, line: Number(found.groups.line) };
 }
 
