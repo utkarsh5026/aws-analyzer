@@ -1333,9 +1333,12 @@ def test_reports_draw_executions_a_day(core, capsys):
     assert len(BARS.findall(page)) == 7 and page.count('class="dz jz"') == 1 and "UTC days" in page
 
 
+MONTH_NAME = re.compile(r"\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b")
+
+
 def test_explorer_shows_executions_a_day_over_the_range(fakes):
     x = explorer(fakes, "order-pipeline")
-    assert plain(x.days_view.value).count("Nov") == 7 and 'class="dz jz"' in x.days_view.value
+    assert len(MONTH_NAME.findall(plain(x.days_view.value))) == 7 and 'class="dz jz"' in x.days_view.value
     x.since_pick.value = "24h"
     assert x.days_view.value == ""
     x.since_pick.value = "30d"

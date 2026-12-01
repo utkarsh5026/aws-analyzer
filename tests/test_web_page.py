@@ -331,6 +331,17 @@ def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served):
     expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
 
 
+def test_a_service_icon_in_the_folded_side_opens_it(page, served):
+    _open(page, served, "#/s3/ls")
+    side = page.locator(".aa-side")
+    side.locator(".aa-side-fold").click()
+    expect(side).to_have_class(re.compile(r"\baa-folded\b"))
+    side.locator(".aa-svc", has_text="Lambda").click()
+    expect(side).not_to_have_class(re.compile(r"\baa-folded\b"))
+    expect(side.locator(".aa-svc.aa-on")).to_contain_text("Lambda")
+    expect(side.locator(".aa-cmds")).to_be_visible()
+
+
 def test_the_form_writes_the_call_as_in_a_notebook(page, served):
     _open(page, served, "#/s3/ls")
     call = page.locator(".aa-callbox input")
