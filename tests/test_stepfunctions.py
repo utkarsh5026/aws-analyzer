@@ -1335,7 +1335,7 @@ def test_reports_draw_executions_a_day(core, capsys):
 
 def test_explorer_shows_executions_a_day_over_the_range(fakes):
     x = explorer(fakes, "order-pipeline")
-    assert plain(x.days_view.value).count("Nov") == 7 and 'class="dz jz"' in x.days_view.value
+    assert len(BARS.findall(x.days_view.value)) == 7 and 'class="dz jz"' in x.days_view.value
     x.since_pick.value = "24h"
     assert x.days_view.value == ""
     x.since_pick.value = "30d"
