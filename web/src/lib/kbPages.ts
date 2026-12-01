@@ -21,12 +21,43 @@ export interface KbTab {
   label: string;
   /** '' for a tab the page draws itself (Files). */
   command: string;
+  /** What the tab answers, in one sentence: its hover card's first line. */
+  about: string;
+  /** What's on it, a few words each. */
+  shows: string[];
+  /** Where it reads from. */
+  reads: string;
 }
 
 export const KB_TABS: KbTab[] = [
-  { key: KB_FIRST_TAB, label: "Overview", command: "kb_info" },
-  { key: FILES_TAB, label: "Files", command: "" },
-  { key: "syncs", label: "Syncs", command: "syncs" },
+  {
+    key: KB_FIRST_TAB,
+    label: "Overview",
+    command: "kb_info",
+    about: "How is this knowledge base set up, and is it healthy?",
+    shows: ["Its data sources, model and vector store", "What to fix first"],
+    reads: "Bedrock's settings for it",
+  },
+  {
+    key: FILES_TAB,
+    label: "Files",
+    command: "",
+    about: "Which files made it in, and which didn't?",
+    shows: [
+      "Every file beside Bedrock's record of it",
+      "Failed, changed, new and skipped files",
+      "A file's chunks, and a test question",
+    ],
+    reads: "Bedrock's document list and the bucket",
+  },
+  {
+    key: "syncs",
+    label: "Syncs",
+    command: "syncs",
+    about: "When did it last sync, and what did each sync do?",
+    shows: ["Each ingestion job, newest first", "Files added, changed, deleted and failed"],
+    reads: "Bedrock's ingestion jobs",
+  },
 ];
 
 const PAGE_ONLY = new Set(["tab", "file", "state", "search", "ask", "sort"]);
