@@ -24,6 +24,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🧰 **Browser tab: a cleaner home page**
+  - The search box picks its service inside it, and a tile per service under it says whether it's been read and how many names it holds.
+  - What you type is highlighted in each name found; names still loading show as placeholder rows.
+  - *Checked so far* and *Every command, by service* sit under the results instead of down the side.
 - ⚡ **Browser tab: the function list opens faster**
   - The functions, their triggers, the region's limits and the log groups are read at the same time, and so are CloudWatch's batches and regions.
   - The last list of a region shows at once on your next visit while it's read again; a tracker says which step is being read and how long each took.
