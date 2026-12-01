@@ -33,7 +33,7 @@ MACHINE_SECONDS = 5.0
 FUNCTIONS_KEPT = 300.0
 FIRST_LINES = 1_000
 NEW_LINES = 2_000
-LINES_OVERLAP = timedelta(seconds=2)
+LINES_OVERLAP = timedelta(seconds=30)
 LINES_SENT = 200
 RUNS_SENT = 100
 QUEUE_LOOKS_KEPT = 120
@@ -122,7 +122,9 @@ def _touched_runs(runs: list[Any], new: list[Any]) -> list[dict[str, Any]]:
 def _lambda_lines(core: Any, params: dict[str, str]) -> Reader:
     """
     One function's new log lines since the last read (its last LIVE_WINDOW_MINUTES minutes the first time), at most
-    LINES_SENT of them sent, the runs they belong to, and its runs going now.
+    LINES_SENT of them sent, the runs they belong to, and its runs going now. Each read starts LINES_OVERLAP before
+    the last one ended, since CloudWatch makes a line readable seconds after its time: the lines already held are left
+    out, so a line that arrived late is sent once, not lost.
     """
     from ..lambda_functions.analysis.live import LIVE_WINDOW_MINUTES, LiveFunction, running_for
 

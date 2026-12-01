@@ -468,6 +468,19 @@ def test_lambdas_live_lines_come_with_their_runs_whole_and_only_the_runs_touched
     assert lines()["runs"] == []
 
 
+def test_lambdas_live_lines_keep_a_line_cloudwatch_made_readable_late(demo_lambda):
+    lines = FEEDS[("lambda_functions", "lines")].make(demo_lambda, {"name": "orders-etl"})
+    lines()
+    logs = boto3.client("logs", region_name="us-east-1")
+    logs.create_log_stream(logGroupName="/aws/lambda/orders-etl", logStreamName="late")
+    ten_seconds_ago = int(time.time() * 1000) - 10_000
+    logs.put_log_events(logGroupName="/aws/lambda/orders-etl", logStreamName="late",
+                        logEvents=[{"timestamp": ten_seconds_ago, "message": "START RequestId: late-run Version: 1"}])
+    late = lines()
+    assert [run["request_id"] for run in late["runs"]] == ["late-run"]
+    assert late["running"][0]["request_id"] == "late-run"
+
+
 def test_a_live_feed_on_the_runner_uses_its_views_analyzer(demo_lambda):
     view = LambdaView(demo_lambda, mode="html", progress="off")
     runner = ReportRunner(Settings(region="us-east-1"), views={"lambda_functions": view})
