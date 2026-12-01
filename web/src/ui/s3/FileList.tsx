@@ -1,9 +1,11 @@
 /**
  * A folder's entries as a list that only draws the rows on screen, so a folder of 10,000 files scrolls as one of
  * ten: the name (with where it sits, when subfolders are listed too), the size, when it changed and its storage
- * class. A click on a header sorts by it (again: the other way). ↑ ↓ move through the rows (each a link, so Enter opens it).
+ * class. A click on a header sorts by it (again: the other way); while lines are picked, the headers make way for
+ * the picks' bar. ↑ ↓ move through the rows (each a link, so Enter opens it).
  */
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BrowsedEntry } from "../../api/types";
 import { changedAgo } from "../../lib/ago";
@@ -46,6 +48,8 @@ export interface ListProps {
   checked: Set<string>;
   onCheck: (entry: BrowsedEntry, isChecked: boolean) => void;
   onCheckAll: (isChecked: boolean) => void;
+  /** What stands in the column headers' place while lines are picked: how many, and what to do with them. */
+  bar?: ComponentChildren;
 }
 
 function checkedOf(entries: BrowsedEntry[], checked: Set<string>): "all" | "some" | "none" {
@@ -61,6 +65,7 @@ interface HeaderProps {
   checked: "all" | "some" | "none";
   onCheckAll: (isChecked: boolean) => void;
   canPick: boolean;
+  bar?: ComponentChildren;
 }
 
 function SortButton({
@@ -68,7 +73,7 @@ function SortButton({
   label,
   sorting,
   onSort,
-}: { column: SortColumn; label: string } & Omit<HeaderProps, "checked" | "onCheckAll" | "canPick">) {
+}: { column: SortColumn; label: string } & Omit<HeaderProps, "checked" | "onCheckAll" | "canPick" | "bar">) {
   const isSorted = sorting.column === column;
   const direction = sorting.descending ? "largest, newest or Z first" : "smallest, oldest or A first";
   return (
@@ -79,9 +84,9 @@ function SortButton({
   );
 }
 
-function Header({ sorting, onSort, checked, onCheckAll, canPick }: HeaderProps) {
+function Header({ sorting, onSort, checked, onCheckAll, canPick, bar }: HeaderProps) {
   return (
-    <div class="aa-s3-row aa-s3-header">
+    <div class={`aa-s3-row aa-s3-header${bar ? " aa-picking" : ""}`}>
       {canPick ? (
         <input
           class="aa-s3-check"
@@ -94,13 +99,17 @@ function Header({ sorting, onSort, checked, onCheckAll, canPick }: HeaderProps) 
       ) : (
         <span class="aa-s3-check" />
       )}
-      <div class="aa-s3-open">
-        {COLUMNS.map(({ column, label }) => (
-          <span key={label}>
-            {column ? <SortButton column={column} label={label} sorting={sorting} onSort={onSort} /> : label}
-          </span>
-        ))}
-      </div>
+      {bar ? (
+        bar
+      ) : (
+        <div class="aa-s3-open">
+          {COLUMNS.map(({ column, label }) => (
+            <span key={label}>
+              {column ? <SortButton column={column} label={label} sorting={sorting} onSort={onSort} /> : label}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -208,7 +217,7 @@ function keepInView(element: HTMLElement, index: number) {
 }
 
 export function FileList(props: ListProps) {
-  const { entries, prefix, deep, picked, sorting, onSort, hrefOf, fresh, checked, onCheck, onCheckAll } = props;
+  const { entries, prefix, deep, picked, sorting, onSort, hrefOf, fresh, checked, onCheck, onCheckAll, bar } = props;
   const box = useRef<HTMLElement>(null);
   const view = useViewport(box);
   const [active, setActive] = useState(-1);
@@ -252,6 +261,7 @@ export function FileList(props: ListProps) {
         checked={checkedOf(entries, checked)}
         onCheckAll={onCheckAll}
         canPick={entries.some((entry) => entry.kind !== "bucket")}
+        bar={bar}
       />
       <section
         ref={box}

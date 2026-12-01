@@ -1,5 +1,5 @@
 /**
- * The bar over the list while lines are picked: how many and what they hold (the server's plan of the .zip, folders
+ * The bar in the list's header row while lines are picked: how many and what they hold (the server's plan of the .zip, folders
  * counted file by file), Download (one file as itself, more as one .zip, streamed by the server as it's made) and
  * Clear. What can't be zipped (too many files, too big, nothing in it) says so here, before any download starts.
  */
@@ -82,10 +82,9 @@ export function Picks({ picks, onClear }: { picks: BrowsedEntry[]; onClear: () =
   return (
     <section class={`aa-s3-picks${planning.state === "refused" ? " aa-bad" : ""}`} aria-label="Picked">
       <strong>{`${count(picks.length, "line")} picked`}</strong>
-      <span class="aa-s3-picks-said" role="status">
+      <span class="aa-s3-picks-said" role="status" title={said}>
         {said}
       </span>
-      <span class="aa-s3-gap" />
       <Download picks={picks} planning={planning} />
       <button type="button" class="aa-ghost" onClick={onClear}>
         Clear

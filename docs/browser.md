@@ -418,24 +418,24 @@ Ctrl K with *orders* typed: the function the search read earlier comes first, th
 S3's page opens a browser: click from a bucket into its folders, search them, look inside a file, see where the space goes, and download what you pick.
 { .gist }
 
-![S3's browser in the page: the folder s3://demo-lake/curated/orders/ with its path box, the trail All buckets / demo-lake / curated / orders, Up, Refresh and Include subfolders, a search box with All, Folders and Files and a .parquet chip; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, Preview, As in a notebook, Details, Download and Open as page, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
-![S3's browser in the page: the folder s3://demo-lake/curated/orders/ with its path box, the trail All buckets / demo-lake / curated / orders, Up, Refresh and Include subfolders, a search box with All, Folders and Files and a .parquet chip; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, Preview, As in a notebook, Details, Download and Open as page, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with Preview, Details, Read again, Download and ‹ › ✕ on the same line, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with Preview, Details, Read again, Download and ‹ › ✕ on the same line, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A Parquet file's first rows, read by the page a range at a time.
 { .muted }
 
 Each line's icon says what kind of file it is (a table, a model, an archive, a picture, ...), in that kind's colour, so a folder of mixed files reads at a glance.
 
-Paste an `s3://` path, a bucket's name, a console link or an object URL in the box at the top to go there: a file's path opens its folder with the file beside it. The trail under the box goes back up. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
+The path at the top goes back up a click at a time. Click its empty end (or the pencil) and it becomes a box: paste an `s3://` path, a bucket's name, a console link or an object URL to go there, and a file's path opens its folder with the file beside it. Beside the path, *Subfolders* lists everything below the folder, and the ⋯ menu has *What takes the space*, *Bucket settings* and the AWS console. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
 
 ### Search a folder { #s3-search }
 
 The list is read 1,000 names at a time, and the rest of the folder keeps coming in the background, up to 10,000 (*List more* goes on). Searching, sorting and the type chips then ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does.
 
-![Everything in demo-lake with Include subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Everything in demo-lake with Include subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Everything in demo-lake with Subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Everything in demo-lake with Subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-*Include subfolders* lists everything below the folder, each name after its folder; here only the .csv files, newest first.
+*Subfolders* lists everything below the folder, each name after its folder; here only the .csv files, newest first.
 { .muted }
 
 Past what's listed, *Ask S3 for names starting with ...* looks a name up. ↑ ↓ move through the list, and Enter opens a line.
@@ -452,17 +452,17 @@ The line above a preview says how much it read, at most the first 256 KB, beside
 
 With no file picked, the panel beside the list is the folder's: where its space goes, what changed since your last visit, and when its files last changed.
 
-![demo-lake with Include subfolders on and two lines picked, archive/ and curated/: the bar over the list says 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-light.webp#only-light){ width="984" height="615" loading=lazy }
-![demo-lake with Include subfolders on and two lines picked, archive/ and curated/: the bar over the list says 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![demo-lake with Subfolders on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-light.webp#only-light){ width="984" height="615" loading=lazy }
+![demo-lake with Subfolders on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The whole bucket, two folders picked for a download.
 { .muted }
 
-The treemap shows each subfolder's share once *Include subfolders* lists everything below; one level only shows its file types. A tile opens its folder. Your browser keeps each file's size and date from your last visit to a folder (the last 20 folders). The next visit says what's new, gone or changed, and puts a ● on the new lines.
+The treemap shows each subfolder's share once *Subfolders* lists everything below; one level only shows its file types. A tile opens its folder. Your browser keeps each file's size and date from your last visit to a folder (the last 20 folders). The next visit says what's new, gone or changed, and puts a ● on the new lines.
 
 ### Download { #s3-download }
 
-Tick the lines to download (the box at the top picks every line shown). The bar over the list says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. *⬇ Download* in a file's panel saves that file.
+Tick the lines to download (the box at the top picks every line shown). While lines are ticked, the list's header row says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. The download button beside a file's name saves that file.
 
 ??? more "What it reads, and how it stays safe"
 

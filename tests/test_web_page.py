@@ -856,6 +856,16 @@ def _browser_rows(page: Page):
     return page.locator(".aa-s3-rows .aa-s3-row")
 
 
+def _type_path(page, path: str) -> None:
+    """
+    Opens the address bar as a box, types a path into it and presses Enter.
+    """
+    page.locator(".aa-s3-address-end").click()
+    page.fill("#aa-s3-path", path)
+    page.locator("#aa-s3-path").press("Enter")
+    expect(page.locator("#aa-s3-path")).to_have_count(0)
+
+
 def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(page, served):
     _open(page, served, "#/s3")
     page.locator(".aa-page-card", has_text="Browse").click()
@@ -890,9 +900,9 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
 
 def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
-    page.locator(".aa-s3-actions a", has_text="Include subfolders").click()
+    page.locator(".aa-s3-actions .aa-s3-deep").click()
     expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
-    expect(page.locator(".aa-s3-actions a", has_text="Including subfolders")).to_be_visible()
+    expect(page.locator(".aa-s3-actions .aa-s3-deep")).to_have_class(re.compile("aa-pressed"))
     page.locator(".aa-s3-search .aa-chip", has_text=".parquet").click()
     expect(page.locator("#aa-s3-find")).to_have_value(".parquet")
     expect(_browser_rows(page)).to_have_count(5)
@@ -916,15 +926,12 @@ def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, se
 
 def test_a_pasted_path_opens_its_folder_with_the_file_beside_it(page, served):
     _open(page, served, "#/s3/browse")
-    page.fill("#aa-s3-path", "https://s3.console.aws.amazon.com/s3/object/demo-lake?prefix=curated/customers.csv")
-    page.locator("#aa-s3-path").press("Enter")
+    _type_path(page, "https://s3.console.aws.amazon.com/s3/object/demo-lake?prefix=curated/customers.csv")
     expect(page.locator(".aa-s3 h1")).to_have_text("curated")
     expect(page.locator(".aa-s3-row.aa-on")).to_contain_text("customers.csv")
-    page.fill("#aa-s3-path", "s3://demo-lake/curated/nope")
-    page.locator("#aa-s3-path").press("Enter")
+    _type_path(page, "s3://demo-lake/curated/nope")
     expect(page.locator(".aa-s3-notice")).to_contain_text("no file or folder named 'nope'")
-    page.fill("#aa-s3-path", "s3://ghost-bucket/")
-    page.locator("#aa-s3-path").press("Enter")
+    _type_path(page, "s3://ghost-bucket/")
     expect(page.locator(".aa-s3-problem")).to_contain_text("There's no bucket named 'ghost-bucket'")
 
 
@@ -997,7 +1004,7 @@ def test_a_picture_is_shown_from_its_address_and_a_file_downloads(page, served):
     expect(picture).to_be_visible()
     page.wait_for_function("document.querySelector('img.aa-pv-image').naturalWidth === 1")
     with page.expect_download() as saved:
-        _panel(page).locator("a", has_text="Download").click()
+        _panel(page).get_by_role("link", name="Download", exact=True).click()
     assert saved.value.suggested_filename == "dot.png"
     assert Path(saved.value.path()).read_bytes() == PNG_1X1
 
