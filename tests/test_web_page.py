@@ -924,6 +924,21 @@ def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, se
     expect(page.locator(".aa-s3-panel")).to_contain_text("restored")
 
 
+def test_a_name_cut_short_shows_whole_while_pointed_at(page, served):
+    page.set_viewport_size({"width": 1280, "height": 800})
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
+    expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
+    row = _browser_rows(page).filter(has_text="events.json.gz").first
+    expect(row.locator(".aa-s3-full")).to_have_count(0)
+    row.locator(".aa-s3-open").hover()
+    expect(row.locator(".aa-s3-full")).to_have_text("archive/2021/events.json.gz")
+    page.mouse.move(0, 0)
+    expect(row.locator(".aa-s3-full")).to_have_count(0)
+    short = _browser_rows(page).filter(has_text="archive/").first
+    short.locator(".aa-s3-open").hover()
+    expect(short.locator(".aa-s3-full")).to_have_count(0)
+
+
 def test_a_pasted_path_opens_its_folder_with_the_file_beside_it(page, served):
     _open(page, served, "#/s3/browse")
     _type_path(page, "https://s3.console.aws.amazon.com/s3/object/demo-lake?prefix=curated/customers.csv")
@@ -959,10 +974,10 @@ def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
     expect(table.locator("th").nth(1)).to_have_text("user_id")
     expect(table.locator("tbody tr").first).to_contain_text("USER#0")
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("The whole file")
-    expect(_panel(page).locator(".aa-seg button")).to_have_text(["Preview", "Details"])
+    expect(_panel(page).locator(".aa-s3-panel-tabs button")).to_have_text(["Preview", "Details"])
 
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/curated/orders/&file=s3://demo-lake/curated/orders/part-00000.parquet'")
-    _panel(page).get_by_role("button", name="Preview", exact=True).click()
+    _panel(page).get_by_role("tab", name="Preview", exact=True).click()
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("rows, 4 columns")
     expect(_panel(page).locator(".aa-pv-table tbody tr").first).to_contain_text("ORDER#000000")
 

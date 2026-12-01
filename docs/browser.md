@@ -418,8 +418,8 @@ Ctrl K with *orders* typed: the function the search read earlier comes first, th
 S3's page opens a browser: click from a bucket into its folders, search them, look inside a file, see where the space goes, and download what you pick.
 { .gist }
 
-![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with Preview, Details, Read again, Download and ‹ › ✕ on the same line, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
-![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with Preview, Details, Read again, Download and ‹ › ✕ on the same line, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A Parquet file's first rows, read by the page a range at a time.
 { .muted }
@@ -438,7 +438,7 @@ The list is read 1,000 names at a time, and the rest of the folder keeps coming 
 *Subfolders* lists everything below the folder, each name after its folder; here only the .csv files, newest first.
 { .muted }
 
-Past what's listed, *Ask S3 for names starting with ...* looks a name up. ↑ ↓ move through the list, and Enter opens a line.
+A name too long for its line shows whole while it's pointed at. Past what's listed, *Ask S3 for names starting with ...* looks a name up. ↑ ↓ move through the list, and Enter opens a line.
 
 ### Look inside a file { #s3-preview }
 
@@ -462,7 +462,7 @@ The treemap shows each subfolder's share once *Subfolders* lists everything belo
 
 ### Download { #s3-download }
 
-Tick the lines to download (the box at the top picks every line shown). While lines are ticked, the list's header row says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. The download button beside a file's name saves that file.
+Tick the lines to download (the box at the top picks every line shown). While lines are ticked, the list's header row says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. The download button beside a file's tabs saves that file.
 
 ??? more "What it reads, and how it stays safe"
 

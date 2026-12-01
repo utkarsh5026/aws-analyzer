@@ -1,7 +1,7 @@
 /**
  * A folder's entries as a list that only draws the rows on screen, so a folder of 10,000 files scrolls as one of
  * ten: the name (with where it sits, when subfolders are listed too), the size, when it changed and its storage
- * class. A click on a header sorts by it (again: the other way); while lines are picked, the headers make way for
+ * class. A name cut short shows whole over its row while it's pointed at or focused. A click on a header sorts by it (again: the other way); while lines are picked, the headers make way for
  * the picks' bar. ↑ ↓ move through the rows (each a link, so Enter opens it).
  */
 
@@ -24,6 +24,8 @@ const COLUMNS: { column: SortColumn | null; label: string }[] = [
   { column: "modified", label: "Changed" },
   { column: null, label: "Storage" },
 ];
+const FULL_NAME_MARGIN = 10;
+const MIN_FULL_NAME_WIDTH = 160;
 const KEY_STEPS: Record<string, number> = { ArrowDown: 1, ArrowUp: -1, PageDown: PAGE_ROWS, PageUp: -PAGE_ROWS };
 
 export interface Sorting {
@@ -138,9 +140,35 @@ function rowClasses({ isPicked, isActive, isNew, isChecked, entry }: RowProps): 
   return classes.filter(Boolean).join(" ");
 }
 
+function isCut(element: Element | null): boolean {
+  return Boolean(element && element.scrollWidth > element.clientWidth + 1);
+}
+
+/** How wide the whole name may be drawn over the row: to the list's right edge, when the name is cut short there. */
+function fullNameWidth(name: HTMLElement): number | null {
+  const isNameCut = isCut(name.querySelector(".aa-s3-label")) || isCut(name.querySelector(".aa-s3-where"));
+  if (!isNameCut) return null;
+  const list = name.closest(".aa-s3-rows");
+  const right = list ? list.getBoundingClientRect().right : window.innerWidth;
+  return Math.max(right - name.getBoundingClientRect().left - FULL_NAME_MARGIN, MIN_FULL_NAME_WIDTH);
+}
+
+function FullName({ where, label, width }: { where: string; label: string; width: number }) {
+  return (
+    <span class="aa-s3-full" aria-hidden="true" style={{ maxWidth: `${width}px` }}>
+      {where ? <span class="aa-s3-full-where">{where}</span> : null}
+      {label}
+    </span>
+  );
+}
+
 function Row(props: RowProps) {
   const { entry, index, where, href, isPicked, isNew, isChecked, onCheck } = props;
   const label = entry.kind === "file" ? entry.name : `${entry.name}/`;
+  const name = useRef<HTMLSpanElement>(null);
+  const [fullWidth, setFullWidth] = useState<number | null>(null);
+  const showFull = () => setFullWidth(name.current ? fullNameWidth(name.current) : null);
+  const hideFull = () => setFullWidth(null);
   return (
     <div class={rowClasses(props)} style={{ top: `${index * ROW_HEIGHT}px` }}>
       {entry.kind === "bucket" ? (
@@ -155,8 +183,19 @@ function Row(props: RowProps) {
           onChange={(event) => onCheck(entry, event.currentTarget.checked)}
         />
       )}
-      <a class="aa-s3-open" href={href} tabindex={-1} data-index={index} aria-current={isPicked ? "true" : undefined}>
-        <span class="aa-s3-name">
+      <a
+        class="aa-s3-open"
+        href={href}
+        tabindex={-1}
+        data-index={index}
+        aria-current={isPicked ? "true" : undefined}
+        aria-label={where ? `${where}${label}` : undefined}
+        onMouseEnter={showFull}
+        onMouseLeave={hideFull}
+        onFocus={showFull}
+        onBlur={hideFull}
+      >
+        <span class="aa-s3-name" ref={name}>
           <FileIcon kind={kindOf(entry)} />
           {where ? (
             <span class="aa-s3-where">
@@ -169,6 +208,7 @@ function Row(props: RowProps) {
               ●
             </span>
           ) : null}
+          {fullWidth ? <FullName where={where} label={label} width={fullWidth} /> : null}
         </span>
         <span class="aa-s3-size">{entry.size === null || entry.kind !== "file" ? "" : humanSize(entry.size)}</span>
         <span class="aa-s3-age" title={entry.modified ?? ""}>

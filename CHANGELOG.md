@@ -32,7 +32,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
     ⋯ menu holds *What takes the space*, *Bucket settings* and the AWS console.
   - Search, the type chips (extra ones behind *+N*) and the folder's counts share the next line, and ticked lines
     turn the list's header into the download bar, so the list starts about twice as high.
-  - A file's name, Preview / Details and its buttons sit on one line.
+  - A file's panel: its name above Preview / Details tabs, and Details' facts lined up in one column, each Copy
+    at the row's end.
+  - A name too long for its line shows whole while you point at it.
 - 🧰 **Browser tab: line icons instead of emojis**
   - Buttons and links (Run, Stop, Read again, Download, Close, New tab...) show a line icon in place of ▶ ↻ ⬇ ✕ ↗.
   - A function's tabs and the command groups on the left have their own icons too.
