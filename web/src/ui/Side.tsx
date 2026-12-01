@@ -1,12 +1,12 @@
 /**
  * The services down the side, and the commands of the one that's open, by group. Its button folds it to a rail of the
- * services' icons (each name its tooltip) and opens it again.
+ * services' icons (each name its tooltip) and opens it again, as does a click on a service's icon in the rail.
  */
 
 import type { Service } from "../api/types";
 import { byGroup } from "../lib/find";
 import { routeFor } from "../lib/route";
-import { catalog, currentRoute, sideFolded, toggleSide } from "../state";
+import { catalog, currentRoute, openSide, sideFolded, toggleSide } from "../state";
 import { ServiceIcon } from "./bits";
 import { GroupName } from "./GroupName";
 import { pagesOf } from "./pages";
@@ -69,6 +69,7 @@ export function Side() {
             href={`#/${service.key}`}
             title={folded ? service.title : undefined}
             aria-label={folded ? service.title : undefined}
+            onClick={folded ? openSide : undefined}
           >
             <ServiceIcon service={service} />
             <span>{service.title}</span>
