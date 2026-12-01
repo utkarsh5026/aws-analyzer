@@ -5,8 +5,19 @@
  * sorting and the type chips cost no AWS request; only opening a folder, listing more and reading a file do.
  */
 
-import { ArrowUp, Check, ExternalLink, RotateCw } from "lucide-preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import {
+  ArrowUp,
+  ChartPie,
+  Check,
+  CornerDownRight,
+  Ellipsis,
+  ExternalLink,
+  Pencil,
+  RotateCw,
+  Settings,
+} from "lucide-preact";
+import type { ComponentChildren } from "preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { BrowsedEntry, OpenedPath, Service } from "../../api/types";
 import { kindOfType } from "../../lib/fileKinds";
@@ -27,7 +38,7 @@ import {
 import { typeOfName } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
-import { Crumbs, MaybeLink } from "../bits";
+import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
 import { FileIcon } from "./FileIcon";
 import { FileList, type ListProps, type Sorting } from "./FileList";
@@ -37,7 +48,7 @@ import { Picks } from "./Picks";
 import { LIST_LIMIT, type Listing, useFolder } from "./useFolder";
 import { useFolderChanges } from "./useFolderChanges";
 
-const TYPE_CHIPS = 8;
+const FIRST_CHIPS = 4;
 const CHIP_ICON_SIZE = 14;
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: "all", label: "All" },
@@ -73,25 +84,55 @@ function fileFromUri(uri: string): BrowsedEntry {
   };
 }
 
-function PathBox({ uri }: { uri: string }) {
-  const [text, setText] = useState(uri);
-  const [notice, setNotice] = useState("");
-  useEffect(() => setText(uri), [uri]);
+function useClickAway(box: { current: HTMLElement | null }, isOpen: boolean, close: () => void) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const away = (event: Event) => {
+      if (box.current && !box.current.contains(event.target as Node)) close();
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isOpen]);
+}
+
+interface PathFormProps {
+  uri: string;
+  onNotice: (notice: string) => void;
+  onDone: () => void;
+}
+
+function PathForm({ uri, onNotice, onDone }: PathFormProps) {
+  const [text, setText] = useState(uri || "s3://");
+  const box = useRef<HTMLFormElement>(null);
+  useClickAway(box, true, onDone);
+  useEffect(() => {
+    const input = box.current?.querySelector("input");
+    input?.focus();
+    input?.select();
+  }, []);
 
   const go = async (event: Event) => {
     event.preventDefault();
-    setNotice("");
+    onNotice("");
     try {
       const opened = await api<OpenedPath>(`api/s3/open?${new URLSearchParams({ path: text })}`);
-      setNotice(opened.notice);
+      onNotice(opened.notice);
       location.hash = browseRoute({ uri: opened.folder, file: opened.file });
+      onDone();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      onNotice(error instanceof Error ? error.message : String(error));
     }
   };
 
   return (
-    <form class="aa-s3-path" onSubmit={go}>
+    <form class="aa-s3-path" ref={box} onSubmit={go}>
       <label class="aa-sr" for="aa-s3-path">
         Go to an S3 path
       </label>
@@ -106,21 +147,16 @@ function PathBox({ uri }: { uri: string }) {
       <button type="submit" class="aa-run">
         Go
       </button>
-      {notice ? (
-        <p class="aa-s3-notice" role="status">
-          {notice}
-        </p>
-      ) : null}
     </form>
   );
 }
 
-function Trail({ listing }: { listing: Listing | null }) {
-  if (!listing) return null;
+function Trail({ listing, uri, deep }: { listing: Listing | null; uri: string; deep: boolean }) {
+  const crumbs = listing?.crumbs ?? [{ label: titleOf(uri), uri }];
   return (
     <nav class="aa-s3-trail" aria-label="Where this folder is">
-      {listing.crumbs.map((crumb, index) => {
-        const isLast = index === listing.crumbs.length - 1;
+      {crumbs.map((crumb, index) => {
+        const isLast = index === crumbs.length - 1;
         return [
           index ? (
             <span key={`${crumb.uri}-sep`} aria-hidden="true">
@@ -132,7 +168,7 @@ function Trail({ listing }: { listing: Listing | null }) {
               {crumb.label}
             </span>
           ) : (
-            <a key={crumb.uri} href={browseRoute({ uri: crumb.uri, deep: listing.deep })}>
+            <a key={crumb.uri} href={browseRoute({ uri: crumb.uri, deep })}>
               {crumb.label}
             </a>
           ),
@@ -142,53 +178,129 @@ function Trail({ listing }: { listing: Listing | null }) {
   );
 }
 
-interface ActionsProps {
+function MoreMenu({ uri, listing }: { uri: string; listing: Listing | null }) {
+  const [isOpen, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useClickAway(box, isOpen, () => setOpen(false));
+  const bucket = /^s3:\/\/([^/]+)\//.exec(uri)?.[1] ?? "";
+  if (!bucket && !listing?.console) return null;
+  return (
+    <div class="aa-s3-more" ref={box}>
+      <button
+        type="button"
+        class="aa-ghost aa-s3-icon"
+        aria-expanded={isOpen}
+        aria-label="More about this folder"
+        title="What takes the space, bucket settings, the AWS console"
+        onClick={() => setOpen(!isOpen)}
+      >
+        <Icon of={Ellipsis} alone />
+      </button>
+      {isOpen ? (
+        <ul class="aa-s3-menu">
+          {bucket ? (
+            <li>
+              <a href={routeFor("s3", "summary", { uri, run: "1" })} onClick={() => setOpen(false)}>
+                <Icon of={ChartPie} />
+                What takes the space
+              </a>
+            </li>
+          ) : null}
+          {bucket ? (
+            <li>
+              <a href={routeFor("s3", "bucket_info", { bucket, run: "1" })} onClick={() => setOpen(false)}>
+                <Icon of={Settings} />
+                Bucket settings
+              </a>
+            </li>
+          ) : null}
+          {listing?.console ? (
+            <li>
+              <a href={listing.console} target="_blank" rel="noreferrer noopener" onClick={() => setOpen(false)}>
+                <Icon of={ExternalLink} />
+                AWS console
+              </a>
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+interface AddressProps {
   uri: string;
   deep: boolean;
   listing: Listing | null;
   onRefresh: () => void;
 }
 
-function Actions({ uri, deep, listing, onRefresh }: ActionsProps) {
+/**
+ * One line for where you are and what you can do about it: up, refresh, the path as links (a click on its empty end,
+ * or the pencil, turns it into a box to type or paste a path), subfolders on or off, and a menu for the rest.
+ */
+function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
+  const [isEditing, setEditing] = useState(false);
+  const [notice, setNotice] = useState("");
   const bucket = /^s3:\/\/([^/]+)\//.exec(uri)?.[1] ?? "";
+  useEffect(() => setEditing(false), [uri]);
+  const edit = () => setEditing(true);
+
   return (
-    <div class="aa-s3-actions">
-      <MaybeLink
-        href={uri ? browseRoute({ uri: parentUri(uri), deep }) : ""}
-        label={
-          <>
-            <Icon of={ArrowUp} />
-            Up
-          </>
-        }
-        title="The folder above"
-      />
-      <button type="button" class="aa-ghost" onClick={onRefresh} title="List this folder again">
-        <Icon of={RotateCw} />
-        Refresh
-      </button>
-      {bucket ? (
-        <a class={`aa-ghost${deep ? " aa-pressed" : ""}`} href={browseRoute({ uri, deep: !deep })}>
-          {deep ? (
-            <>
-              <Icon of={Check} />
-              Including subfolders
-            </>
-          ) : (
-            "Include subfolders"
-          )}
-        </a>
+    <>
+      <div class="aa-s3-actions">
+        <MaybeLink
+          href={uri ? browseRoute({ uri: parentUri(uri), deep }) : ""}
+          label=<Icon of={ArrowUp} alone />
+          title="The folder above"
+        />
+        <button
+          type="button"
+          class="aa-ghost aa-s3-icon"
+          onClick={onRefresh}
+          title="List this folder again"
+          aria-label="Refresh"
+        >
+          <Icon of={RotateCw} alone />
+        </button>
+        {isEditing ? (
+          <PathForm uri={uri} onNotice={setNotice} onDone={() => setEditing(false)} />
+        ) : (
+          <div class="aa-s3-address">
+            <Trail listing={listing} uri={uri} deep={deep} />
+            <button
+              type="button"
+              class="aa-s3-address-end"
+              onClick={edit}
+              title="Type or paste a path"
+              aria-label="Type or paste a path"
+            >
+              <Icon of={Pencil} alone />
+            </button>
+          </div>
+        )}
+        {bucket ? (
+          <a
+            class={`aa-ghost aa-s3-deep${deep ? " aa-pressed" : ""}`}
+            href={browseRoute({ uri, deep: !deep })}
+            title={
+              deep
+                ? "Listing everything below this folder: click to list one level"
+                : "List everything below this folder too"
+            }
+          >
+            <Icon of={deep ? Check : CornerDownRight} />
+            Subfolders
+          </a>
+        ) : null}
+        <MoreMenu uri={uri} listing={listing} />
+      </div>
+      {notice ? (
+        <p class="aa-s3-notice" role="status">
+          {notice}
+        </p>
       ) : null}
-      <span class="aa-s3-gap" />
-      {bucket ? <a href={routeFor("s3", "summary", { uri, run: "1" })}>What takes the space</a> : null}
-      {bucket ? <a href={routeFor("s3", "bucket_info", { bucket, run: "1" })}>Bucket settings</a> : null}
-      {listing?.console ? (
-        <a href={listing.console} target="_blank" rel="noreferrer noopener">
-          AWS console
-          <Icon of={ExternalLink} />
-        </a>
-      ) : null}
-    </div>
+    </>
   );
 }
 
@@ -198,10 +310,19 @@ interface SearchProps {
   entries: BrowsedEntry[];
   onText: (text: string) => void;
   onKind: (kind: Kind) => void;
+  children?: ComponentChildren;
 }
 
-function Search({ text, kind, entries, onText, onKind }: SearchProps) {
-  const types = countTypes(entries).slice(0, TYPE_CHIPS);
+function shownTypes(entries: BrowsedEntry[], text: string, isWide: boolean) {
+  const types = countTypes(entries);
+  if (isWide) return { types, hidden: 0 };
+  const shown = types.filter((type, index) => index < FIRST_CHIPS || isTypeAsked(text, type.type));
+  return { types: shown, hidden: types.length - shown.length };
+}
+
+function Search({ text, kind, entries, onText, onKind, children }: SearchProps) {
+  const [isWide, setWide] = useState(false);
+  const { types, hidden } = shownTypes(entries, text, isWide);
   return (
     <div class="aa-s3-search">
       <label class="aa-sr" for="aa-s3-find">
@@ -244,6 +365,19 @@ function Search({ text, kind, entries, onText, onKind }: SearchProps) {
           </button>
         );
       })}
+      {hidden || isWide ? (
+        <button
+          type="button"
+          class="aa-chip aa-s3-more-types"
+          aria-expanded={isWide}
+          title={isWide ? "Show fewer types" : `${count(hidden, "more type")} of file`}
+          onClick={() => setWide(!isWide)}
+        >
+          {isWide ? "Fewer" : `+${hidden}`}
+        </button>
+      ) : null}
+      <span class="aa-s3-gap" />
+      {children}
     </div>
   );
 }
@@ -397,22 +531,17 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
 
   return (
     <div class="aa-s3">
-      <div class="aa-head">
-        <Crumbs service={service} group="Browse" />
-        <h1>{titleOf(place.uri)}</h1>
-        <PathBox uri={place.uri} />
-        <Trail listing={listing} />
-      </div>
-      <Actions uri={place.uri} deep={place.deep} listing={listing} onRefresh={() => setRefreshed(refreshed + 1)} />
+      <h1 class="aa-sr">{titleOf(place.uri)}</h1>
+      <AddressBar uri={place.uri} deep={place.deep} listing={listing} onRefresh={() => setRefreshed(refreshed + 1)} />
       {listing ? (
         <>
           <Problem listing={listing} />
           {listing.error ? null : (
             <>
-              <Search text={text} kind={kind} entries={entries} onText={setText} onKind={setKind} />
-              <ListingLine listing={listing} onMore={listMore} />
+              <Search text={text} kind={kind} entries={entries} onText={setText} onKind={setKind}>
+                <ListingLine listing={listing} onMore={listMore} />
+              </Search>
               <LookUp text={text} listing={listing} onLookUp={lookUp} />
-              {checked.size ? <Picks picks={[...checked.values()]} onClear={() => setChecked(new Map())} /> : null}
             </>
           )}
         </>
@@ -439,6 +568,7 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
               checked: new Set(checked.keys()),
               onCheck: check,
               onCheckAll: checkAll,
+              bar: checked.size ? <Picks picks={[...checked.values()]} onClear={() => setChecked(new Map())} /> : null,
             }}
           />
         ) : null}
