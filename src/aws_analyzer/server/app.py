@@ -242,15 +242,13 @@ def _lambda_code() -> ModuleType:
 
 def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
     """
-    A function's page as the API answers it: 404 for a function or file that isn't there, 400 for what can't be
-    read as asked (since='last tuesday', a file the package doesn't hold), 502 for any other refusal from AWS, the
+    A function's page as the API answers it: 404 for a function that isn't there, 400 for what can't be read as
+    asked (since='last tuesday', a file the package doesn't hold, around= past its limit), 502 for any other refusal from AWS, the
     reason in words each time.
     """
     pages = _lambda_pages()
     try:
         return pages.page_json(read())
-    except pages.PageProblem as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except ClientError as exc:
