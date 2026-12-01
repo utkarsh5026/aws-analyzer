@@ -432,13 +432,23 @@ def readable_line(message: str) -> str:
     return _LINE_PREFIX_RE.sub(r"\g<level>", text, count=1)[:2000]
 
 
-def _line_parts(message: str) -> tuple[str, str]:
+@dataclass(frozen=True)
+class LineParts:
     """
-    A log line as the window shows it: (its text, without what Lambda writes before it (the time, request ID and
-    level, which the window shows in its own columns), and its other fields as indented JSON when it's a JSON line).
-    An error Lambda's runtime logged reads as its type, message and stack, and a logger's traceback (Powertools'
-    `exception`) follows the message. A text line loses Lambda's '[INFO]\t<time>\t<request ID>\t' (or
-    '<time>\t<request ID>\t') and then its level: '[ERROR] ' (Python), 'INFO\t' (Node.js).
+    A log line split as a window or page shows it: its text, and the other fields of a JSON line by name.
+    """
+
+    text: str
+    fields: dict[str, Any] = field(default_factory=dict)
+
+
+def split_line(message: str) -> LineParts:
+    """
+    A log line without what Lambda writes before it (the time, request ID and level, which a window shows in its own
+    columns), and its other fields when it's a JSON line. An error Lambda's runtime logged reads as its type, message
+    and stack, and a logger's traceback (Powertools' `exception`) follows the message. A text line loses Lambda's
+    '[INFO]\t<time>\t<request ID>\t' (or '<time>\t<request ID>\t') and then its level: '[ERROR] ' (Python),
+    'INFO\t' (Node.js).
     """
     text = message.rstrip()
     if text.startswith("{"):
@@ -449,7 +459,7 @@ def _line_parts(message: str) -> tuple[str, str]:
         if isinstance(doc, dict):
             if str(doc.get("type", "")).startswith("platform."):
                 record = doc.get("record")
-                return f"{doc['type']} {json.dumps(record, default=str)}" if record else str(doc["type"]), ""
+                return LineParts(f"{doc['type']} {json.dumps(record, default=str)}" if record else str(doc["type"]))
             inner = doc.get("message", doc.get("msg"))
             rest = {k: v for k, v in doc.items() if k not in ("message", "msg", "level", "timestamp", "time",
                                                                 "requestId", "AWSRequestId")}
@@ -459,7 +469,7 @@ def _line_parts(message: str) -> tuple[str, str]:
                                                                          "stackTrace", "trace")})
             elif inner is None:
                 if not (doc.get("errorType") or doc.get("errorMessage")):
-                    return text, ""
+                    return LineParts(text)
                 body = _error_text_of(doc)
                 rest = {k: v for k, v in rest.items() if k not in ("errorType", "errorMessage", "stack",
                                                                    "stackTrace", "trace")}
@@ -468,9 +478,19 @@ def _line_parts(message: str) -> tuple[str, str]:
             for key in ("exception", "stack_trace", "stackTrace"):
                 if isinstance(rest.get(key), str) and rest[key].strip():
                     body = f"{body}\n{rest.pop(key).rstrip()}"
-            return body, json.dumps(rest, indent=2, default=str, ensure_ascii=False) if rest else ""
+            return LineParts(body, rest)
     text = _LINE_PREFIX_RE.sub("", text, count=1)
-    return _LEVEL_PREFIX_RE.sub("", text, count=1), ""
+    return LineParts(_LEVEL_PREFIX_RE.sub("", text, count=1))
+
+
+def _line_parts(message: str) -> tuple[str, str]:
+    """
+    A log line as the explorer window shows it: split_line's text, and its fields as indented JSON ('' for none).
+    """
+    parts = split_line(message)
+    if not parts.fields:
+        return parts.text, ""
+    return parts.text, json.dumps(parts.fields, indent=2, default=str, ensure_ascii=False)
 
 
 _LEVEL_PREFIX_RE = re.compile(r"^(?:\[(?:ERROR|CRITICAL|FATAL|WARNING|WARN|INFO|DEBUG|TRACE)\]\s*|"

@@ -547,6 +547,14 @@ def test_request_ids_and_report_lines():
     assert parse_report("hello") is None and parse_report('{"type": "platform.start"}') is None
 
 
+def test_a_line_splits_into_its_text_and_its_json_fields():
+    assert lfmod.split_line('{"level": "INFO", "message": "parsed rows", "rows": 1612, "timestamp": "x"}') == (
+        lfmod.LineParts("parsed rows", {"rows": 1612}))
+    assert lfmod.split_line(f"[ERROR]\t2026-10-05T12:00:00.123Z\t{RID}\tKeyError: 'x'") == lfmod.LineParts("KeyError: 'x'")
+    error = lfmod.split_line('{"errorType": "TypeError", "errorMessage": "bad", "stack": ["at a (/var/task/i.js:1:2)"]}')
+    assert error.text == "TypeError: bad\nat a (/var/task/i.js:1:2)" and error.fields == {}
+
+
 def test_log_lines_drop_what_the_columns_show():
     assert lfmod.readable_line(f"2026-10-05T23:28:28.000Z {RID} Task timed out after 60.00 seconds") == (
         "Task timed out after 60.00 seconds")

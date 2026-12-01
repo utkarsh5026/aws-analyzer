@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RunInfo } from "../api/types";
+import type { RunInfo, RunLine } from "../api/types";
 import {
   chipCounts,
   chipOf,
@@ -11,6 +11,19 @@ import {
   runTime,
   stepRun,
 } from "./runs";
+
+const LINE: RunLine = {
+  time: "",
+  text: "",
+  matched: false,
+  error: false,
+  report: false,
+  level: "",
+  body: "",
+  fields: [],
+  numbers: null,
+  failing: null,
+};
 
 function run(key: string, overrides: Partial<RunInfo> = {}): RunInfo {
   return {
@@ -29,8 +42,8 @@ function run(key: string, overrides: Partial<RunInfo> = {}): RunInfo {
     init_ms: null,
     error: null,
     lines: [
-      { time: "", text: "START RequestId: x", matched: false, error: false, report: false },
-      { time: "", text: "reading orders", matched: false, error: false, report: false },
+      { ...LINE, text: "START RequestId: x", level: "platform", body: "START RequestId: x" },
+      { ...LINE, text: "reading orders", level: "info", body: "reading orders" },
     ],
     ...overrides,
   };

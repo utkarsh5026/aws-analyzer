@@ -10,6 +10,7 @@ first. The analyzer is imported when a read is asked for, so importing the serve
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -19,6 +20,8 @@ from .._kit.datasets import json_value
 RUNS_SINCE = "1h"
 RUN_SINCE = "24h"
 LINES_READ = 3_000
+FIELDS_SENT = 24
+FIELD_CHARS = 400
 MOST_DAYS = 14
 
 
@@ -28,12 +31,27 @@ class CantReadRuns(LookupError):
     """
 
 
-def _line_json(event: Any) -> dict[str, Any]:
-    from ..lambda_functions.analysis.errors import classify_error
-    from ..lambda_functions.analysis.logs import parse_report, readable_line
+def _field_text(value: Any) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, default=str, ensure_ascii=False)
+    return text if len(text) <= FIELD_CHARS else f"{text[:FIELD_CHARS]}…"
 
-    return {"time": json_value(event.time), "text": readable_line(event.message), "matched": event.matched,
-            "error": bool(classify_error(event.message)), "report": parse_report(event.message) is not None}
+
+def _fields_json(fields: dict[str, Any]) -> list[dict[str, str]]:
+    """
+    A JSON line's other fields as the panel draws them, {key, value} in the line's order, the first FIELDS_SENT,
+    each value as text (a string as it is, anything else as compact JSON), cut at FIELD_CHARS.
+    """
+    pairs = list(fields.items())[:FIELDS_SENT]
+    return [{"key": str(key), "value": _field_text(value)} for key, value in pairs]
+
+
+def _failing_json(message: str) -> dict[str, Any] | None:
+    from ..lambda_functions.analysis.errors import failing_frame
+
+    frame = failing_frame(message)
+    if frame is None:
+        return None
+    return {"path": frame.path, "line": frame.line, "function": frame.function}
 
 
 def _invocation_json(report: Any) -> dict[str, Any]:
@@ -41,6 +59,26 @@ def _invocation_json(report: Any) -> dict[str, Any]:
         return {"duration_ms": None, "billed_ms": None, "memory_mb": None, "max_memory_mb": None, "init_ms": None}
     return {"duration_ms": report.duration, "billed_ms": report.billed, "memory_mb": report.memory,
             "max_memory_mb": report.max_memory, "init_ms": report.init}
+
+
+def _line_json(event: Any) -> dict[str, Any]:
+    """
+    One line of a run: when, its text as a table shows it (readable_line), and as the run panel reads it: its level
+    (line_level: 'error', 'warn', 'info', 'debug', 'platform', 'report' or ''), its body without what Lambda writes
+    before it and its JSON fields (split_line), the REPORT line's numbers, and where its traceback says the function's
+    own code failed.
+    """
+    from ..lambda_functions.analysis.errors import classify_error
+    from ..lambda_functions.analysis.logs import line_level, parse_report, readable_line, split_line
+
+    is_error = bool(classify_error(event.message))
+    report = parse_report(event.message)
+    parts = split_line(event.message)
+    return {"time": json_value(event.time), "text": readable_line(event.message), "matched": event.matched,
+            "error": is_error, "report": report is not None, "level": line_level(event.message),
+            "body": parts.text, "fields": _fields_json(parts.fields),
+            "numbers": _invocation_json(report) if report is not None else None,
+            "failing": _failing_json(event.message) if is_error else None}
 
 
 def run_json(run: Any) -> dict[str, Any]:

@@ -1,8 +1,9 @@
 /**
  * The Logs tab of a function's page: its runs, a line each (when, how it ended, run time, memory, cold start, what
  * failed), read from GET /api/lambda_functions/runs for the window picked, or the runs a search or a request ID finds,
- * each whole. Chips keep the failed, timed out or cold ones without reading again. A click opens the run's lines in
- * a panel beside the list, the matched and failing ones marked, with ‹ › to the runs either side and Esc to close.
+ * each whole. Chips keep the failed, timed out or cold ones without reading again. A click opens the run's log in a
+ * panel beside the list (lambda/RunLog: a failed run on the lines around its problem), with ‹ › to the runs either side
+ * and Esc to close.
  * The address holds the window and the search (and a request ID, which opens that run), so a run can be linked to.
  * Live follows the function's new lines as the explorer's Live tab does (GET /api/live/lambda_functions/lines, every
  * few seconds, at most the stream's minutes): the runs they belong to join the list, the new ones marked, while the
@@ -13,7 +14,7 @@ import { ChevronLeft, ChevronRight, Pause, Radio, RotateCw, X } from "lucide-pre
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import { follow } from "../api/events";
-import type { LinesSample, LiveStart, NoteEvent, RunInfo, RunLine, RunningNow, RunsPage } from "../api/types";
+import type { LinesSample, LiveStart, NoteEvent, RunInfo, RunningNow, RunsPage } from "../api/types";
 import { CopyButton } from "../blocks/actions";
 import { agoText } from "../lib/live";
 import { functionPage, LOGS_TAB } from "../lib/pages";
@@ -31,6 +32,7 @@ import {
 } from "../lib/runs";
 import { dayWords, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
 import { Icon } from "./Icon";
+import { RunLog } from "./lambda/RunLog";
 import { TimePicker } from "./TimePicker";
 import { useEscape } from "./useEscape";
 
@@ -296,26 +298,6 @@ function RunRow({ run, isOpen, isNew, onOpen }: RunRowProps) {
   );
 }
 
-function lineClass(line: RunLine): string {
-  if (line.error) return "aa-line aa-line-error";
-  if (line.report) return "aa-line aa-line-report";
-  return "aa-line";
-}
-
-/** A run's lines, oldest first, each with its time; the ones that report an error or matched a search marked. */
-export function RunLines({ lines }: { lines: RunLine[] }) {
-  return (
-    <ol class="aa-run-lines">
-      {lines.map((line, index) => (
-        <li key={index} class={line.matched ? `${lineClass(line)} aa-line-matched` : lineClass(line)}>
-          <span class="aa-line-time">{clock(line.time, true)}</span>
-          <span class="aa-line-text">{line.text}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 interface PanelProps {
   run: RunInfo;
   previous: RunInfo | null;
@@ -382,7 +364,7 @@ function RunPanel({ run, previous, next, onOpen }: PanelProps) {
         ) : null}
       </dl>
       {run.error ? <p class="aa-run-error">{run.error.summary}</p> : null}
-      <RunLines lines={run.lines} />
+      <RunLog key={run.key} run={run} />
     </aside>
   );
 }

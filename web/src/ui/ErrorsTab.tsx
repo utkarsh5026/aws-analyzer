@@ -36,7 +36,7 @@ import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
-import { RunLines } from "./RunsTab";
+import { RunLog } from "./lambda/RunLog";
 import { TimePicker } from "./TimePicker";
 import { useRead } from "./useRead";
 
@@ -202,7 +202,7 @@ function CauseRuns({ name, cause }: { name: string; cause: PageCause }) {
       </div>
       {read.reading ? <p class="aa-quiet">Reading the run…</p> : null}
       {read.error ? <p class="aa-quiet">{read.error}</p> : null}
-      {run ? <RunLines lines={run.lines} /> : null}
+      {run ? <RunLog key={run.key} run={run} /> : null}
       {read.data && !run && !read.reading ? (
         <p class="aa-quiet">The run's lines aren't in the last day's logs.</p>
       ) : null}

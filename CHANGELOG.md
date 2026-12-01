@@ -18,6 +18,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🪣 **Browser tab: Word files shown as pages**
   - A .docx opened in S3's browser is laid out as pages, with tables and pictures in place, the way a PDF is shown.
   - Pages shrink to fit the panel; Full screen shows them larger.
+- ⚡ **Browser tab: a run's log you can read**
+  - A run's lines show their level, their time from the run's start, JSON fields as chips and the REPORT line's numbers.
+  - A traceback marks the function's own failing line; a failed run opens on the lines around its error.
+  - Switch between every line, the function's own lines, or only errors and warnings; wrap and copy them.
 - ⚡ **Browser tab: follow a function's logs live**
   - Live on a function's Logs tab adds its new runs as they happen, every 5 seconds, the new ones marked.
   - A run still going shows as running and fills in when it ends; it stops after 15 minutes, with Go on.

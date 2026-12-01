@@ -556,7 +556,7 @@ def test_the_errors_tab_draws_the_chart_a_lane_per_cause_and_the_cause_picked(pa
     expect(panel.locator(".aa-err-panel-title")).to_have_text("KeyError: 'customer_id'")
     expect(panel.locator(".aa-err-advice")).to_contain_text("didn't have ('customer_id')")
     expect(panel.locator(".aa-err-code li.aa-on")).to_contain_text('row["customer_id"]')
-    expect(panel.locator(".aa-err-runs .aa-line-error").first).to_contain_text("KeyError")
+    expect(panel.locator(".aa-err-runs .aa-log-lv-error").first).to_contain_text("KeyError")
     expect(page.locator(".aa-err-fate", has_text="lost")).to_contain_text("acme-uploads")
 
 
@@ -606,7 +606,7 @@ def test_the_errors_tab_keeps_its_window_in_the_address_and_links_its_report(pag
 
 def test_a_causes_run_opens_in_the_logs_tab(page, served):
     _errors_tab(page, served)
-    page.locator(".aa-err-runs .aa-line").first.wait_for()
+    page.locator(".aa-err-runs .aa-log-line").first.wait_for()
     page.locator(".aa-err-links a", has_text="Open this run in Logs").click()
     panel = page.locator(".aa-run-panel")
     expect(panel).to_contain_text("KeyError: 'customer_id'")
@@ -683,6 +683,26 @@ def test_the_logs_tab_reads_separate_days(page, served):
     assert re.search(r"tab=logs&days=\d{4}-\d\d-\d\d$", _hash(page))
     expect(page.locator(".aa-runs-note")).to_contain_text(" on ")
     expect(page.locator(".aa-run-row").first).to_be_visible()
+
+
+def test_a_runs_log_marks_its_failing_line_and_keeps_the_lines_asked_for(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    page.locator(".aa-runs-chips button", has_text="Failed").click()
+    page.locator(".aa-run-row", has_text="KeyError").first.click()
+    log = page.locator(".aa-run-panel .aa-log-box")
+    expect(log.locator(".aa-log-lv-error").first).to_contain_text("KeyError")
+    expect(log.locator(".aa-log-badge").first).to_be_visible()
+    expect(log.locator(".aa-log-hot.aa-log-frame").first).to_contain_text("etl.py")
+    expect(log.locator(".aa-log-hot.aa-log-code").first).to_contain_text("customer_id")
+    expect(log.locator(".aa-log-lv-report .aa-log-chip").first).to_contain_text("ran")
+    expect(log.locator(".aa-log-count")).to_contain_text(" of ")
+    log.get_by_role("button", name="Errors and warnings").click()
+    assert all(badge in ("ERROR", "WARN") for badge in log.locator(".aa-log-badge").all_inner_texts())
+    log.get_by_role("button", name="Its own").click()
+    expect(log.locator(".aa-log-lv-report")).to_have_count(0)
+    log.get_by_role("button", name="Wrap on").click()
+    expect(log.locator(".aa-log.aa-log-nowrap")).to_have_count(1)
 
 
 def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
