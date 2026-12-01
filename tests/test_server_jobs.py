@@ -12,6 +12,7 @@ import json
 import sys
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import boto3
@@ -516,6 +517,38 @@ def test_a_request_id_finds_its_one_run_in_the_last_day(demo_lambda):
     page = client.get(f"/api/lambda_functions/runs?name=orders-etl&request_id={wanted}", headers=HEADERS).json()
     assert page["search"] == wanted and [run["request_id"] for run in page["runs"]] == [wanted]
     assert any(line["matched"] for line in page["runs"][0]["lines"])
+
+
+def test_runs_on_separate_days_come_together_newest_first(demo_lambda):
+    client = _runs_client(demo_lambda)
+    today = datetime.now(timezone.utc).date()
+    days = [today - timedelta(days=1), today]
+    asked = ",".join(day.isoformat() for day in reversed(days))
+    page = client.get(f"/api/lambda_functions/runs?name=orders-etl&days={asked}", headers=HEADERS).json()
+    assert page["days"] == [day.isoformat() for day in days]
+    starts = [run["start"] for run in page["runs"]]
+    assert starts and starts == sorted(starts, reverse=True)
+    assert {start[:10] for start in starts} <= {day.isoformat() for day in days}
+    stretch = client.get(f"/api/lambda_functions/runs?name=orders-etl&since={days[0].isoformat()}", headers=HEADERS)
+    assert {run["key"] for run in page["runs"]} == {run["key"] for run in stretch.json()["runs"]}
+
+
+def test_runs_end_where_the_window_asks(demo_lambda):
+    client = _runs_client(demo_lambda)
+    every = client.get("/api/lambda_functions/runs?name=orders-etl&since=24h", headers=HEADERS).json()["runs"]
+    middle = sorted(run["start"] for run in every)[len(every) // 2]
+    page = client.get(f"/api/lambda_functions/runs?name=orders-etl&since=24h&until={middle}", headers=HEADERS).json()
+    assert page["runs"] and all(run["start"] <= middle for run in page["runs"])
+    assert len(page["runs"]) < len(every)
+
+
+def test_runs_say_what_was_wrong_with_the_days(demo_lambda):
+    client = _runs_client(demo_lambda)
+    wrong = client.get("/api/lambda_functions/runs?name=orders-etl&days=2026-11-31", headers=HEADERS)
+    assert wrong.status_code == 400 and "isn't a day" in wrong.json()["message"]
+    many = ",".join(f"2026-10-{day:02d}" for day in range(1, 17))
+    too_many = client.get(f"/api/lambda_functions/runs?name=orders-etl&days={many}", headers=HEADERS)
+    assert too_many.status_code == 400 and "at most 14" in too_many.json()["message"]
 
 
 def test_runs_say_what_was_wrong_with_the_question(demo_lambda):

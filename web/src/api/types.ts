@@ -275,6 +275,8 @@ export interface RunsPage {
   latest: string | null;
   errors: Record<string, string>;
   runs: RunInfo[];
+  /** The separate UTC days read ('2026-11-09'), when the tab asked for days rather than one stretch. */
+  days?: string[];
 }
 
 /** A run going now, as the live lines stream sees it: a START line without a REPORT line yet. */

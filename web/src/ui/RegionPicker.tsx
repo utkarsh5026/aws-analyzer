@@ -175,7 +175,7 @@ function Line({ id, line, isMarked, isPicked, yours, count, onPick, onPoint }: L
 }
 
 /** Closes the list on a press anywhere outside `box` while it's open. */
-function useOutsideClick(box: { current: HTMLElement | null }, isOpen: boolean, onOutside: () => void): void {
+export function useOutsideClick(box: { current: HTMLElement | null }, isOpen: boolean, onOutside: () => void): void {
   const latest = useRef(onOutside);
   latest.current = onOutside;
   useEffect(() => {

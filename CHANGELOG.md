@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser tab: one time picker for every tab**
+  - Errors, Logs and Performance pick their time from quick picks, a calendar of whole days, or what you type (`7d`, `nov 3 to nov 9`).
+  - The Logs tab also reads separate days (`nov 9, nov 27`), up to 14, and nothing between them.
+  - What you picked stays in the address: `since=`, `until=` or `days=`.
 - 🪣 **Browser tab: Word files shown as pages**
   - A .docx opened in S3's browser is laid out as pages, with tables and pictures in place, the way a PDF is shown.
   - Pages shrink to fit the panel; Full screen shows them larger.

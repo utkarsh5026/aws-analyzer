@@ -213,15 +213,27 @@ It reads in three steps, so the names show at once: first the functions, then Cl
 Each Lambda function has a page of its own: its name and what the search knows about it, then a tab for each question about it.
 { .gist }
 
-![orders-etl's page in the browser: its name, runtime python3.9, handler etl.handler, 1,024 MB, a 60 s timeout and x86_64 under it, then the tabs Overview, Errors, Logs, Performance and Code, Logs picked: from the last 24h, a search box, the chips All 70, Failed 13, Timed out 3, Logged an error 0 and Cold starts 8, a line per run with its time, status, run time and what it logged, and beside them the failed run opened: KeyError: 'customer_id' in red, its start, run time, memory, version, and its log lines with the traceback](images/browser-function-light.webp#only-light){ width="984" height="615" loading=lazy }
-![orders-etl's page in the browser: its name, runtime python3.9, handler etl.handler, 1,024 MB, a 60 s timeout and x86_64 under it, then the tabs Overview, Errors, Logs, Performance and Code, Logs picked: from the last 24h, a search box, the chips All 70, Failed 13, Timed out 3, Logged an error 0 and Cold starts 8, a line per run with its time, status, run time and what it logged, and beside them the failed run opened: KeyError: 'customer_id' in red, its start, run time, memory, version, and its log lines with the traceback](images/browser-function-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![orders-etl's page in the browser: its name, runtime python3.9, handler etl.handler, 1,024 MB, a 60 s timeout and x86_64 under it, then the tabs Overview, Errors, Logs, Performance and Code, Logs picked: the time picker set to Last 24 hours, a search box, the chips All 70, Failed 13, Timed out 3, Logged an error 0 and Cold starts 8, a line per run with its time, status, run time and what it logged, and beside them the failed run opened: KeyError: 'customer_id' in red, its start, run time, memory, version, and its log lines with the traceback](images/browser-function-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's page in the browser: its name, runtime python3.9, handler etl.handler, 1,024 MB, a 60 s timeout and x86_64 under it, then the tabs Overview, Errors, Logs, Performance and Code, Logs picked: the time picker set to Last 24 hours, a search box, the chips All 70, Failed 13, Timed out 3, Logged an error 0 and Cold starts 8, a line per run with its time, status, run time and what it logged, and beside them the failed run opened: KeyError: 'customer_id' in red, its start, run time, memory, version, and its log lines with the traceback](images/browser-function-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 orders-etl's Logs tab, its failed run open.
 { .muted }
 
 **Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it. **Live** follows the function's new lines every 5 seconds, as the notebook explorer's Live tab does: their runs join the list (the new ones marked green on the left), a run still going fills in when it ends, and it stops after 15 minutes or when you leave the tab. It's off while a search narrows the list.
 
-A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the window and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
+A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the time and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
+
+### Pick the time to read { #time }
+
+One button on the Errors, Logs and Performance tabs says what's read, "Last 24 hours" over its exact times in UTC, and a click opens the time picker.
+{ .gist }
+
+- **Quick picks** read at once: the last 15 minutes, hour, 6 or 24 hours, today, yesterday, the last 3, 7, 14 or 30 days, or last month.
+- **The calendar** takes a range of whole days: click its first day, then its last, and Apply. Days a version was deployed are underlined on the Errors tab.
+- **Separate days**, on the Logs tab, reads only the days you tick (up to 14), each a whole UTC day, and nothing between them: the runs of each deploy day, say.
+- **Type it** if that's quicker: `7d`, `90m`, `yesterday`, `nov 3 to nov 9`, or `nov 9, nov 27` for separate days. The picker says what it understood, and Enter reads it.
+
+The address keeps what you picked (`since=7d`, `since=2026-11-03&until=2026-11-09`, `days=2026-11-09,2026-11-27`), so back, reload and bookmarks read the same time again.
 
 ### What it is and what's wrong: the Overview tab { #overview }
 
@@ -256,7 +268,7 @@ orders-etl's runs: three hung until the timeout, in red on the dashed line.
 - **Every run** is a dot by when it started and how long it took: grey warm, orange cold starts, red failed or timed out. **Drag across the chart** and the numbers under it cover only that stretch; **click a dot** to open that run's lines in Logs.
 - **How long runs take**, cold starts against warm runs, the memory used against what it has, and a container whose memory climbs run after run (a leak), then the findings.
 
-The window (6h, 24h, 3d, 7d) is in the address. It reads each run's REPORT line from CloudWatch Logs, and the same length of time before, to compare.
+The time to read is picked with the [time picker](#time) and kept in the address. It reads each run's REPORT line from CloudWatch Logs, and the same length of time before, to compare.
 
 ### What it costs, and with other memory: the Cost tab { #cost }
 
@@ -302,8 +314,8 @@ orders-etl's code, searched for `environ`: the second line found is open in etl.
 The Errors tab answers "what's breaking, since when, and where in the code" on one screen, and a drag across its chart narrows it to the hours you care about.
 { .gist }
 
-![orders-etl's Errors tab in the browser: the window chips last 6h, last 24h (picked), last 3d and last 7d, then the verdict "8 events were lost, 2 causes are still failing and 1 stopped" with 62 of 2,096 calls failing, a chart of calls and failed calls an hour on their own scales with version 1's deploy marked as a dashed line, a lane of dots under it for each cause (KeyError, Timeout, ClientError), and the causes as a list, KeyError: 'customer_id' picked and opened beside it](images/browser-errors-light.webp#only-light){ width="984" height="615" loading=lazy }
-![orders-etl's Errors tab in the browser: the window chips last 6h, last 24h (picked), last 3d and last 7d, then the verdict "8 events were lost, 2 causes are still failing and 1 stopped" with 62 of 2,096 calls failing, a chart of calls and failed calls an hour on their own scales with version 1's deploy marked as a dashed line, a lane of dots under it for each cause (KeyError, Timeout, ClientError), and the causes as a list, KeyError: 'customer_id' picked and opened beside it](images/browser-errors-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![orders-etl's Errors tab in the browser: the time picker set to Last 24 hours, Nov 30 13:50 to now in UTC, then the verdict "8 events were lost, 2 causes are still failing and 1 stopped" with 52 of 1,745 calls failing, a chart of calls and failed calls an hour on their own scales with version 1's deploy marked as a dashed line, a lane of dots under it for each cause (KeyError, Timeout, ClientError), and the causes as a list, KeyError: 'customer_id' picked and opened beside it](images/browser-errors-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Errors tab in the browser: the time picker set to Last 24 hours, Nov 30 13:50 to now in UTC, then the verdict "8 events were lost, 2 causes are still failing and 1 stopped" with 52 of 1,745 calls failing, a chart of calls and failed calls an hour on their own scales with version 1's deploy marked as a dashed line, a lane of dots under it for each cause (KeyError, Timeout, ClientError), and the causes as a list, KeyError: 'customer_id' picked and opened beside it](images/browser-errors-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 orders-etl's Errors tab, its first cause open.
 { .muted }
@@ -316,11 +328,11 @@ The causes are listed still failing first, each with how many lines, the version
 -   the line of the function's own code it fails at, with the lines around it (*Open in Code* opens the whole file on that line);
 -   the runs that hit it, each run's lines a click away (*Open this run in Logs* opens it there, and *Find every run it failed in* searches the Logs tab for the cause).
 
-Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The chips pick the window (the last 6 hours to 7 days), which the address keeps. *See it as a report* opens the `errors` report as a notebook draws it.
+Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The [time picker](#time) picks the window, which the address keeps. *See it as a report* opens the `errors` report as a notebook draws it.
 
 ??? more "What it reads"
 
-    `GET /api/lambda_functions/functions/<name>/errors?since=24h`: the same reads as `errors()` (CloudWatch Logs' error lines, CloudWatch's numbers and what calls the function), plus the function's published versions for the deploys. The failing line comes from `.../source?file=&line=`, which reads the deployment package once, as `code()` does, and a run's lines from the Logs tab's read. The chart is drawn with [Recharts](https://recharts.org), loaded only when the tab opens.
+    `GET /api/lambda_functions/functions/<name>/errors?since=24h` (or `since=` and `until=` moments): the same reads as `errors()` (CloudWatch Logs' error lines, CloudWatch's numbers and what calls the function), plus the function's published versions for the deploys. The failing line comes from `.../source?file=&line=`, which reads the deployment package once, as `code()` does, and a run's lines from the Logs tab's read. The chart is drawn with [Recharts](https://recharts.org), loaded only when the tab opens.
 
 ## Tabs, and light or dark { #tabs }
 

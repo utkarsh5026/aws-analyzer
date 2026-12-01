@@ -6,7 +6,7 @@
  * The address holds the window and the search (and a request ID, which opens that run), so a run can be linked to.
  * Live follows the function's new lines as the explorer's Live tab does (GET /api/live/lambda_functions/lines, every
  * few seconds, at most the stream's minutes): the runs they belong to join the list, the new ones marked, while the
- * tab is open and no search narrows it.
+ * tab is open, the window runs up to now and no search narrows it.
  */
 
 import { ChevronLeft, ChevronRight, Pause, Radio, RotateCw, X } from "lucide-preact";
@@ -28,12 +28,14 @@ import {
   runsAddress,
   runTime,
   stepRun,
-  WINDOWS,
 } from "../lib/runs";
+import { dayWords, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
 import { Icon } from "./Icon";
+import { TimePicker } from "./TimePicker";
 import { useEscape } from "./useEscape";
 
 const kept = new Map<string, RunsPage>();
+const DEFAULT_WINDOW = "1h";
 const STATUS_WORDS: Record<string, string> = {
   ok: "ok",
   failed: "failed",
@@ -92,6 +94,7 @@ function useRunsPage(address: string) {
 
 const TICK_MS = 1000;
 const NO_LIVE_WITH_SEARCH = "Live follows every new line: clear the search to follow it.";
+const NO_LIVE_IN_THE_PAST = "Live follows new lines: pick a window that runs up to now (the last hour, the last day…).";
 
 interface LiveRuns {
   start: LiveStart | null;
@@ -177,22 +180,30 @@ function LiveLine({ live, onGoOn }: LiveLineProps) {
 
 interface ControlsProps {
   name: string;
-  since: string;
+  window: TimeWindow;
   search: string;
   reading: boolean;
   onReadAgain: () => void;
   isLive: boolean;
+  liveWhy: string;
   onLive: () => void;
 }
 
-function LiveButton({ isLive, canFollow, onLive }: { isLive: boolean; canFollow: boolean; onLive: () => void }) {
+interface LiveButtonProps {
+  isLive: boolean;
+  why: string;
+  onLive: () => void;
+}
+
+/** Live, or why it can't follow here ('' when it can). */
+function LiveButton({ isLive, why, onLive }: LiveButtonProps) {
   return (
     <button
       class={`aa-ghost aa-runs-live-button${isLive ? " aa-on" : ""}`}
       type="button"
       aria-pressed={isLive}
-      disabled={!canFollow}
-      title={canFollow ? "Follow its new lines as they arrive" : NO_LIVE_WITH_SEARCH}
+      disabled={Boolean(why)}
+      title={why || "Follow its new lines as they arrive"}
       onClick={onLive}
     >
       <Icon of={isLive ? Pause : Radio} />
@@ -201,28 +212,20 @@ function LiveButton({ isLive, canFollow, onLive }: { isLive: boolean; canFollow:
   );
 }
 
-function Controls({ name, since, search, reading, onReadAgain, isLive, onLive }: ControlsProps) {
+function Controls({ name, window, search, reading, onReadAgain, isLive, liveWhy, onLive }: ControlsProps) {
   const [typed, setTyped] = useState(search);
-  const go = (window: string, words: string) => {
-    location.hash = functionPage(name, LOGS_TAB, { since: window, search: words.trim() });
+  const go = (picked: TimeWindow, words: string) => {
+    location.hash = functionPage(name, LOGS_TAB, { ...windowArgs(picked), search: words.trim() });
   };
   return (
     <form
       class="aa-runs-controls"
       onSubmit={(event) => {
         event.preventDefault();
-        go(since, typed);
+        go(window, typed);
       }}
     >
-      <label class="aa-runs-window">
-        <span>From</span>
-        <select value={since} onChange={(event) => go(event.currentTarget.value, search)}>
-          <option value="">the last hour</option>
-          {WINDOWS.map((window) => (
-            <option key={window} value={window}>{`the last ${window}`}</option>
-          ))}
-        </select>
-      </label>
+      <TimePicker id="aa-runs-time" value={window} onPick={(picked) => go(picked, search)} allowDays />
       <input
         type="search"
         class="aa-runs-search"
@@ -244,7 +247,7 @@ function Controls({ name, since, search, reading, onReadAgain, isLive, onLive }:
           </>
         )}
       </button>
-      <LiveButton isLive={isLive} canFollow={!search} onLive={onLive} />
+      <LiveButton isLive={isLive} why={liveWhy} onLive={onLive} />
     </form>
   );
 }
@@ -384,9 +387,18 @@ function RunPanel({ run, previous, next, onOpen }: PanelProps) {
   );
 }
 
+const STILL_NOW_MS = 120_000;
+
+/** When the runs were read from: 'since 14:20', 'since 3 Nov 00:00:00 to 10 Nov 00:00:00', or 'on Nov 9, Nov 27'. */
+function readWhen(page: RunsPage): string {
+  if (page.days?.length) return `on ${page.days.map((day) => dayWords(day, new Date())).join(", ")}`;
+  const endsEarlier = Date.now() - Date.parse(page.until) > STILL_NOW_MS;
+  return `since ${clock(page.since)}${endsEarlier ? ` to ${clock(page.until)}` : ""}`;
+}
+
 function readNote(page: RunsPage, count: number, shown: number): string {
   const words = page.search ? ` holding ${page.search}` : "";
-  const base = `${count} ${count === 1 ? "run" : "runs"}${words} since ${clock(page.since)}`;
+  const base = `${count} ${count === 1 ? "run" : "runs"}${words} ${readWhen(page)}`;
   const kept = shown === count ? "" : `, ${shown} shown`;
   if (page.truncated && page.covered_from)
     return `${base}${kept}. The read stopped at its limit: lines back to ${clock(page.covered_from)}.`;
@@ -394,24 +406,34 @@ function readNote(page: RunsPage, count: number, shown: number): string {
 }
 
 function EmptyNote({ page }: { page: RunsPage }) {
-  const latest = page.latest ? ` Its newest line was at ${clock(page.latest)}: pick a longer window above.` : "";
+  const latest = page.latest ? ` Its newest line was at ${clock(page.latest)}: pick a longer time above.` : "";
   const what = page.search ? `holding ${page.search}` : "";
-  return <p class="aa-quiet">{`No runs ${what} since ${clock(page.since)}.${latest}`}</p>;
+  return <p class="aa-quiet">{`No runs ${what} ${readWhen(page)}.${latest}`}</p>;
 }
 
 /** The Logs tab: its controls, then the runs read and the one open. */
+/** Why Live can't follow here ('' when it can): a search narrows the runs, or the window ends before now. */
+function liveBlocked(window: TimeWindow, search: string): string {
+  if (search) return NO_LIVE_WITH_SEARCH;
+  if (window.kind !== "recent") return NO_LIVE_IN_THE_PAST;
+  return "";
+}
+
 export function RunsTab({ name, args }: { name: string; args: Record<string, string> }) {
-  const since = args.since ?? "";
+  const now = new Date();
+  const window = windowFromArgs(args, now, DEFAULT_WINDOW);
   const request = args.request ?? "";
   const search = args.search ?? "";
-  const address = runsAddress(name, { since, search, request });
+  const asksTime = Boolean(args.since || args.days);
+  const time = request && !asksTime ? {} : readArgs(window, now);
+  const address = runsAddress(name, { time, search, request });
   const { page, error, reading, readAgain } = useRunsPage(address);
   const [chip, setChip] = useState("all");
   const [openKey, setOpenKey] = useState("");
-  const canFollow = !(request || search);
+  const liveWhy = liveBlocked(window, request || search);
   const [liveRound, setLiveRound] = useState(0);
-  const live = useLiveRuns(name, canFollow ? liveRound : 0);
-  const isLive = canFollow && liveRound > 0;
+  const live = useLiveRuns(name, liveWhy ? 0 : liveRound);
+  const isLive = !liveWhy && liveRound > 0;
 
   useEffect(() => {
     const asked = page?.runs.find((run) => run.request_id === request);
@@ -429,11 +451,12 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
       <Controls
         key={address}
         name={name}
-        since={since}
+        window={window}
         search={request || search}
         reading={reading}
         onReadAgain={readAgain}
         isLive={isLive}
+        liveWhy={liveWhy}
         onLive={() => setLiveRound(isLive ? 0 : liveRound + 1)}
       />
       {isLive ? <LiveLine live={live} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
