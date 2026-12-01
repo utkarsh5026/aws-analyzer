@@ -9,42 +9,34 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-11-30
+
 ### Added
 
-- 🧰 **Browser tab: fold the services list**
-  - The « button above the services on the left folds them to a rail of icons; » opens it again.
-  - The page remembers which, so it stays folded after a reload.
-- 🧰 **Browser tab: colour schemes**
-  - The palette button in the top bar: Light, Dark or Match system, and a tile per scheme drawn in its own colours
-    (Terracotta, Graphite, Deep teal, Indigo night, Mono, Moss and Nordic steel).
+- 🧰 **Browser tab: fold the services list** ([#328](https://github.com/utkarsh5026/aws-analyzer/pull/328))
+  - « above the services folds them to a rail of icons; » opens it again, and the page remembers which.
+- 🧰 **Browser tab: colour schemes** ([#335](https://github.com/utkarsh5026/aws-analyzer/pull/335), [#336](https://github.com/utkarsh5026/aws-analyzer/pull/336))
+  - The Appearance button in the top bar: Light, Dark or Match system, and seven schemes drawn in their own colours.
   - Each has a light and a dark half, and the page remembers your pick.
-
-- 🧰 **Browser tab: a region picker with flags**
-  - Wherever the page asks for a region (a command's `region` box, Lambda's function list), pick it from a list:
-    flag, city and code on each line, searched by any of them, the regions you picked lately first.
-  - Paste an ARN, a console link or an endpoint and it finds the region; a code it doesn't know can still be used.
-  - The function list's picker shows how many functions each region holds once read.
+- 🧰 **Browser tab: a region picker with flags** ([#337](https://github.com/utkarsh5026/aws-analyzer/pull/337))
+  - Wherever the page asks for a region, pick it by flag, city or code, the regions you picked lately first.
+  - Paste an ARN, a console link or an endpoint and it finds the region.
+  - Lambda's function list shows how many functions each region holds once read.
 
 ### Changed
 
-- 🧰 **Browser tab: line icons instead of emojis**
-  - Buttons and links (Run, Stop, Read again, Download, Close, New tab...) show a line icon in place of ▶ ↻ ⬇ ✕ ↗.
-  - A function's tabs and the command groups on the left have their own icons too.
+- 🧰 **Browser tab: line icons instead of emojis** ([#334](https://github.com/utkarsh5026/aws-analyzer/pull/334))
 
 ### Fixed
 
-- 🪣 **Browser tab: a file's preview reads easily** ([#330](https://github.com/utkarsh5026/aws-analyzer/issues/330))
-  - Two tabs, Preview and Details; *As in a notebook* is gone, and a JSON file on one line folds as JSON, not as a table.
-  - Copy the whole file, open the preview full screen, and fold or unfold JSON at once; long values wrap.
-  - Details leads with size, class, monthly cost and encryption, then what's worth doing, with the command, and code to use it.
-
-- 💬 **Browser tab: search the chat's knowledge bases and models** ([#332](https://github.com/utkarsh5026/aws-analyzer/issues/332))
-  - The pickers find one by its name or its ID, whole or in part, as you type, and show both on each line.
-  - The list stays short and scrolls; ↑ ↓, Enter and Esc work, and a click outside closes it.
-  - It says when it's reading, when there are none, when nothing matches and when they couldn't be read.
-- 💬 **Browser tab: the chat's sources read easily** ([#327](https://github.com/utkarsh5026/aws-analyzer/issues/327))
+- 🪣 **Browser tab: a file's preview reads easily** ([#331](https://github.com/utkarsh5026/aws-analyzer/pull/331))
+  - Two tabs, Preview and Details; a JSON file on one line folds as JSON, not as a table.
+  - Copy the whole file, open the preview full screen, fold or unfold JSON at once.
+  - Details leads with size, class, monthly cost and encryption, then what's worth doing.
+- 💬 **Browser tab: search the chat's knowledge bases and models** ([#333](https://github.com/utkarsh5026/aws-analyzer/pull/333))
+  - The pickers find one by name or ID as you type; ↑ ↓, Enter and Esc work.
+- 💬 **Browser tab: the chat's sources read easily** ([#329](https://github.com/utkarsh5026/aws-analyzer/pull/329))
   - Each source is a line, its file, page and the start of the passage; a click opens the whole passage.
-  - No more narrow Passage column, empty Page column or scrollbar inside the table.
 
 ## [0.71.0] - 2026-11-30
 
@@ -1745,7 +1737,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.71.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.72.0...HEAD
+[0.72.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.70.0...v0.71.0
 [0.70.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.69.0...v0.70.0
 [0.69.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.68.0...v0.69.0
