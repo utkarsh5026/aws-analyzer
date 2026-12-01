@@ -55,6 +55,7 @@ Using it
 -   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
 -   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
 -   [What's in its code, and where is something used?](#code) <span class="how">its Code tab</span>
+-   [Read several of its files side by side?](#code-editor) <span class="how">Open in editor, or Ctrl P</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
@@ -276,26 +277,43 @@ Each part of the monthly estimate (requests, compute, logs, log storage) shows w
 
 ### What's in its code: the Code tab { #code }
 
-The Code tab shows what's in the function's deployment package: its files, each in colour, a search across them, and where a Python name is defined and used.
+The Code tab shows what's in the function's deployment package in a read-only code editor: its files, each in colour, the AWS calls each line makes, what's worth changing under the line it's about, a search across them, and where a Python name is defined and used.
 { .gist }
 
-![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, of the 3 of its own files read, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in colour with line numbers, environ marked wherever it appears and line 19, the second match, picked](images/browser-code-light.webp#only-light){ width="984" height="615" loading=lazy }
-![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, of the 3 of its own files read, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in colour with line numbers, environ marked wherever it appears and line 19, the second match, picked](images/browser-code-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in the editor with line numbers and fold arrows, environ marked wherever it appears, line 19 picked, a mark beside lines 17 and 22 for their AWS calls, and under line 22 a note that DynamoDB PutItem runs once per item where batch_writer() would send 25 at a time](images/browser-code-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in the editor with line numbers and fold arrows, environ marked wherever it appears, line 19 picked, a mark beside lines 17 and 22 for their AWS calls, and under line 22 a note that DynamoDB PutItem runs once per item where batch_writer() would send 25 at a time](images/browser-code-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-orders-etl's code, searched for `environ`: the second line found is open in etl.py.
+orders-etl's code, searched for `environ`: the second line found is open in etl.py, its AWS calls marked.
 { .muted }
 
 - **The cards and findings** say how big the package is, which file holds the handler, and what's wrong: a secrets file packed in it, a handler no file matches, size close to Lambda's limit, libraries the runtime already has.
-- **The files** are a tree, the function's own folders open and the libraries packed with it folded. Type in the filter to find a file by name. A secrets file (`.env`, keys) is listed with a lock, and its text is never sent to the page.
-- **The file** is shown in colour with line numbers (Python, JavaScript, TypeScript, JSON and YAML). A click on a line number puts that line in the address, so you can send a link to it.
+- **The files** are a tree, the function's own folders open and the libraries packed with it folded. Type in the filter to find a file by name. A dot beside a file says a line in it is worth a look. A secrets file (`.env`, keys) is listed with a lock, and its text is never sent to the page.
+- **The file** is in a code editor you can read but not change (Python, JavaScript, TypeScript, JSON and YAML in colour): fold a block with the arrow beside its line, **Ctrl F** to find in it, **Ctrl G** to go to a line, and **Wrap** for long lines. A click on a line number puts that line in the address, so you can send a link to it.
+- **Marks beside the lines** of a Python function: a square for each AWS call (point at it for the operation), and under a line, what's worth changing there and why: errors dropped, an HTTP request with no timeout, a list call that reads only its first page, one request per item where a batch call would do. The line under the file counts them.
 - **Search its code** lists every line of its own files that holds the text, like `grep -rn`, with the lines around it, and marks the text in the file. Tick `.*` to search with a regular expression.
-- In a Python file, **click a name**, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
+- In a Python file, **Ctrl click a name** (Cmd click on a Mac), press **F12** on it, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
 
 *Open in Code* on the Errors tab opens the failing line here. The file, line, search and name are in the address, so back, reload and bookmarks bring you back to the same view. *See it as a report* opens the `code` report as a notebook draws it.
 
+#### The editor, full window { #code-editor }
+
+**Open in editor**, or **Ctrl P** anywhere on the tab, shows the same files over the whole page, for reading more than one at a time.
+{ .gist }
+
+![orders-etl's code full window: on the left the lines worth a look in etl.py (S3 GetObject on line 17, DynamoDB PutItem and one request per item on line 22); etl.py and db.py open as tabs, etl.py on line 22 with its note under it, and db.py open beside it; a status line at the bottom with the cursor, 26 lines, read-only and 2 AWS calls](images/browser-code-editor-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's code full window: on the left the lines worth a look in etl.py (S3 GetObject on line 17, DynamoDB PutItem and one request per item on line 22); etl.py and db.py open as tabs, etl.py on line 22 with its note under it, and db.py open beside it; a status line at the bottom with the cursor, 26 lines, read-only and 2 AWS calls](images/browser-code-editor-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+etl.py on line 22, with db.py beside it and the lines worth a look on the left.
+{ .muted }
+
+- **Go to** (Ctrl P) finds a file by part of its name: `pars` finds `parse.py`, `parse.py:12` opens it on line 12, and `:40` goes to line 40 of the file shown. Enter opens it; Ctrl Enter opens it beside.
+- **Each file you open is a tab.** The split icon on a tab opens that file beside the first, to read a caller and what it calls together.
+- **The rail on the left** switches between the files, the file's outline (its functions, classes and methods, a click on one going to its line) and its lines worth a look.
+- **Esc** closes Go to, then a name's panel, then the editor. The editor and the file beside are in the address too (`editor=1`, `beside=`).
+
 ??? more "What it reads"
 
-    `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=` and `.../code/symbol?symbol=`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file or searching reads nothing new from AWS. Nothing in it is run: Python names are found by reading the code with Python's `ast`. The colours come from [Lezer](https://lezer.codemirror.net), CodeMirror's parsers, loaded only when a file in that language is shown.
+    `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=`, `.../code/symbol?symbol=` and `.../code/marks`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file, searching or marking reads nothing new from AWS. Nothing in it is run: Python names and the lines worth marking are found by reading the code with Python's `ast`, as `how_it_works()` does. The editor is [CodeMirror](https://codemirror.net), read-only, loaded only when a file is first shown, with each language's support loaded when a file in it is.
 
 ### Why it's failing: the Errors tab { #errors }
 

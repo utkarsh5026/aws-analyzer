@@ -205,3 +205,9 @@ def test_the_code_symbol_says_where_a_name_is_defined_and_used(client):
     assert [(each["file"], each["line"], each["kind"]) for each in page["definitions"]] == [("app.py", 1, "function")]
     assert page["files_read"] == 2
     assert _get(client, "etl-nightly/code/symbol", symbol=" ").status_code == 400
+
+
+def test_the_code_marks_say_which_lines_are_worth_a_look(client):
+    page = _get(client, "etl-nightly/code/marks").json()
+    assert page["note"] is None and page["marks"] == []
+    assert _get(client, "nothing-here/code/marks").status_code == 404
