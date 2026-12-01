@@ -69,14 +69,6 @@ class FunctionRef:
     region: str | None = None
 
 
-class PageProblem(LookupError):
-    """
-    A page that can't be drawn from what was asked: a file with no text to show, or more lines around one than it
-    shows.
-    The message says which, in words for the page.
-    """
-
-
 @dataclass
 class FunctionPage:
     """
@@ -190,7 +182,8 @@ class SourceLine:
 class SourcePage:
     """
     The lines of a package's file from `start` to `end` around `line`, how many lines the file has, and the file
-    Lambda loads the handler from.
+    Lambda loads the handler from. A file with no text to show (a container image, a binary or a secrets file) has no
+    lines and a `note` saying why.
     """
 
     function: str
@@ -201,6 +194,7 @@ class SourcePage:
     lines: list[SourceLine]
     handler_file: str | None
     total_lines: int
+    note: str = ""
 
 
 def _function_json(fn: Function) -> dict[str, Any]:
@@ -342,13 +336,16 @@ def source_page(core: LambdaAnalyzer, ref: FunctionRef, file: str, *, line: int 
                 around: int = SOURCE_AROUND) -> SourcePage:
     """
     A few lines of a function's package around one of them, from code(file=): the package is read once and kept.
-    A file with no text to show (a container image, a binary or a secrets file) is a PageProblem saying why.
+    A file with no text to show (a container image, a binary or a secrets file) is a page with no lines and a note
+    saying why: the function is there, so it isn't a missing page.
     """
     if not 0 <= around <= MOST_SOURCE_AROUND:
-        raise PageProblem(f"around= takes 0 to {MOST_SOURCE_AROUND} lines; got {around}.")
+        raise ValueError(f"around= takes 0 to {MOST_SOURCE_AROUND} lines; got {around}.")
     package = core.code(ref.name, file=file, region=ref.region)
     if package.source is None:
-        raise PageProblem(package.note or f"{file} has no text to show.")
+        note = package.note or f"{file} has no text to show."
+        return SourcePage(package.function.name, package.shown_file or file, line, 0, 0, [], package.handler_file, 0,
+                          note=note)
     start, end, shown = _window(package.source, line, around)
     total = len(package.source.splitlines())
     return SourcePage(package.function.name, package.shown_file or file, line, start, end, shown,

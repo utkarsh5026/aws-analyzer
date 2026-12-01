@@ -100,7 +100,14 @@ export interface WindowMetrics {
 
 /** A function's errors from `since` to `until`. */
 export interface ErrorsPage {
-  function: { name: string; region: string; timeout: number; last_modified: string | null };
+  function: {
+    name: string;
+    region: string;
+    timeout: number;
+    last_modified: string | null;
+    /** 'Zip', or 'Image' for a container image, whose code the server can't read. */
+    package_type: string;
+  };
   since: string;
   until: string;
   verdict: ErrorsVerdict;
@@ -137,4 +144,6 @@ export interface SourcePage {
   lines: SourceLine[];
   handler_file: string | null;
   total_lines: number;
+  /** Why there are no lines: a container image, a binary or a secrets file. Empty when there are. */
+  note: string;
 }

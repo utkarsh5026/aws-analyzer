@@ -18,6 +18,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Point at a tab (a function's Errors, a knowledge base's Files, S3's Details) for a card: what it answers, what's on it and what it reads.
   - The open tabs along the top say what each one is and its options, so tabs cut short still tell apart.
 
+### Fixed
+
+- ⚡ **Browser tab: no 404 on a Lambda function's Errors tab**
+  - "Where it fails" says why it can't show the code (a container image, a binary or a secrets file) without a failed request.
+
 ## [0.72.0] - 2026-12-01
 
 ### Added
