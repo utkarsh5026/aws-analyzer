@@ -69,12 +69,15 @@ describe("stepping through the runs", () => {
 
 describe("the read", () => {
   it("names the function, the window and the search, or the request ID", () => {
-    expect(runsAddress("etl", { since: "", search: "", request: "" })).toBe("api/lambda_functions/runs?name=etl");
-    expect(runsAddress("etl", { since: "24h", search: "KeyError", request: "" })).toBe(
+    expect(runsAddress("etl", { time: {}, search: "", request: "" })).toBe("api/lambda_functions/runs?name=etl");
+    expect(runsAddress("etl", { time: { since: "24h" }, search: "KeyError", request: "" })).toBe(
       "api/lambda_functions/runs?name=etl&since=24h&search=KeyError",
     );
-    expect(runsAddress("etl", { since: "", search: "x", request: "r1" })).toBe(
+    expect(runsAddress("etl", { time: {}, search: "x", request: "r1" })).toBe(
       "api/lambda_functions/runs?name=etl&request_id=r1",
+    );
+    expect(runsAddress("etl", { time: { days: "2026-11-09,2026-11-27" }, search: "", request: "" })).toBe(
+      "api/lambda_functions/runs?name=etl&days=2026-11-09%2C2026-11-27",
     );
   });
 });

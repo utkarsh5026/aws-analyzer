@@ -12,21 +12,14 @@ import { api } from "../api/client";
 import type { RunInfo, RunLine, RunsPage } from "../api/types";
 import { CopyButton } from "../blocks/actions";
 import { functionPage, LOGS_TAB } from "../lib/pages";
-import {
-  chipCounts,
-  chipOf,
-  memoryUsed,
-  RUN_CHIPS,
-  runSummary,
-  runsAddress,
-  runTime,
-  stepRun,
-  WINDOWS,
-} from "../lib/runs";
+import { chipCounts, chipOf, memoryUsed, RUN_CHIPS, runSummary, runsAddress, runTime, stepRun } from "../lib/runs";
+import { dayWords, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
 import { Icon } from "./Icon";
+import { TimePicker } from "./TimePicker";
 import { useEscape } from "./useEscape";
 
 const kept = new Map<string, RunsPage>();
+const DEFAULT_WINDOW = "1h";
 const STATUS_WORDS: Record<string, string> = {
   ok: "ok",
   failed: "failed",
@@ -85,34 +78,26 @@ function useRunsPage(address: string) {
 
 interface ControlsProps {
   name: string;
-  since: string;
+  window: TimeWindow;
   search: string;
   reading: boolean;
   onReadAgain: () => void;
 }
 
-function Controls({ name, since, search, reading, onReadAgain }: ControlsProps) {
+function Controls({ name, window, search, reading, onReadAgain }: ControlsProps) {
   const [typed, setTyped] = useState(search);
-  const go = (window: string, words: string) => {
-    location.hash = functionPage(name, LOGS_TAB, { since: window, search: words.trim() });
+  const go = (picked: TimeWindow, words: string) => {
+    location.hash = functionPage(name, LOGS_TAB, { ...windowArgs(picked), search: words.trim() });
   };
   return (
     <form
       class="aa-runs-controls"
       onSubmit={(event) => {
         event.preventDefault();
-        go(since, typed);
+        go(window, typed);
       }}
     >
-      <label class="aa-runs-window">
-        <span>From</span>
-        <select value={since} onChange={(event) => go(event.currentTarget.value, search)}>
-          <option value="">the last hour</option>
-          {WINDOWS.map((window) => (
-            <option key={window} value={window}>{`the last ${window}`}</option>
-          ))}
-        </select>
-      </label>
+      <TimePicker id="aa-runs-time" value={window} onPick={(picked) => go(picked, search)} allowDays />
       <input
         type="search"
         class="aa-runs-search"
@@ -265,10 +250,19 @@ function RunPanel({ run, previous, next, onOpen }: PanelProps) {
   );
 }
 
+const STILL_NOW_MS = 120_000;
+
+/** When the runs were read from: 'since 14:20', 'since 3 Nov 00:00:00 to 10 Nov 00:00:00', or 'on Nov 9, Nov 27'. */
+function readWhen(page: RunsPage): string {
+  if (page.days?.length) return `on ${page.days.map((day) => dayWords(day, new Date())).join(", ")}`;
+  const endsEarlier = Date.now() - Date.parse(page.until) > STILL_NOW_MS;
+  return `since ${clock(page.since)}${endsEarlier ? ` to ${clock(page.until)}` : ""}`;
+}
+
 function readNote(page: RunsPage, shown: number): string {
   const words = page.search ? ` holding ${page.search}` : "";
   const count = page.runs.length;
-  const base = `${count} ${count === 1 ? "run" : "runs"}${words} since ${clock(page.since)}`;
+  const base = `${count} ${count === 1 ? "run" : "runs"}${words} ${readWhen(page)}`;
   const kept = shown === page.runs.length ? "" : `, ${shown} shown`;
   if (page.truncated && page.covered_from)
     return `${base}${kept}. The read stopped at its limit: lines back to ${clock(page.covered_from)}.`;
@@ -276,17 +270,20 @@ function readNote(page: RunsPage, shown: number): string {
 }
 
 function EmptyNote({ page }: { page: RunsPage }) {
-  const latest = page.latest ? ` Its newest line was at ${clock(page.latest)}: pick a longer window above.` : "";
+  const latest = page.latest ? ` Its newest line was at ${clock(page.latest)}: pick a longer time above.` : "";
   const what = page.search ? `holding ${page.search}` : "";
-  return <p class="aa-quiet">{`No runs ${what} since ${clock(page.since)}.${latest}`}</p>;
+  return <p class="aa-quiet">{`No runs ${what} ${readWhen(page)}.${latest}`}</p>;
 }
 
 /** The Logs tab: its controls, then the runs read and the one open. */
 export function RunsTab({ name, args }: { name: string; args: Record<string, string> }) {
-  const since = args.since ?? "";
+  const now = new Date();
+  const window = windowFromArgs(args, now, DEFAULT_WINDOW);
   const request = args.request ?? "";
   const search = args.search ?? "";
-  const address = runsAddress(name, { since, search, request });
+  const asksTime = Boolean(args.since || args.days);
+  const time = request && !asksTime ? {} : readArgs(window, now);
+  const address = runsAddress(name, { time, search, request });
   const { page, error, reading, readAgain } = useRunsPage(address);
   const [chip, setChip] = useState("all");
   const [openKey, setOpenKey] = useState("");
@@ -304,7 +301,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
       <Controls
         key={address}
         name={name}
-        since={since}
+        window={window}
         search={request || search}
         reading={reading}
         onReadAgain={readAgain}
