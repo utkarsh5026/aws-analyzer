@@ -6,9 +6,6 @@
 
 import type { RunInfo } from "../api/types";
 
-/** The windows the tab offers, newest first: '' is the server's own (the last hour, a day for a request ID). */
-export const WINDOWS = ["15m", "1h", "6h", "24h", "3d", "7d"];
-
 /** A chip over the runs: what it says, and which runs it keeps. */
 export interface RunChip {
   key: string;
@@ -65,10 +62,16 @@ export function stepRun(runs: RunInfo[], key: string, step: number): RunInfo | n
   return runs[index + step] ?? null;
 }
 
-/** The read the tab asks for: GET /api/lambda_functions/runs with the function, the window and the search. */
-export function runsAddress(name: string, options: { since: string; search: string; request: string }): string {
-  const query = new URLSearchParams({ name });
-  if (options.since) query.set("since", options.since);
+/**
+ * The read the tab asks for: GET /api/lambda_functions/runs with the function, the time (`time`, the TimePicker's
+ * readArgs: since=, until= or days=; none for the server's own, the last hour or a day for a request ID) and the
+ * search.
+ */
+export function runsAddress(
+  name: string,
+  options: { time: Record<string, string>; search: string; request: string },
+): string {
+  const query = new URLSearchParams({ name, ...options.time });
   if (options.request) query.set("request_id", options.request);
   else if (options.search) query.set("search", options.search);
   return `api/lambda_functions/runs?${query.toString()}`;

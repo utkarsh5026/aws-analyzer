@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -151,6 +151,14 @@ def test_the_performance_page_holds_every_run_and_what_the_what_if_works_from(cl
     assert basis["cli"] == "--function-name etl-nightly --region us-east-1"
     assert basis["prices"] == "us-east-1 list prices" and 128 in basis["memory_steps"]
     assert "raw" not in page["function"]
+
+
+def test_the_performance_page_ends_where_it_is_asked(client):
+    every = _get(client, "etl-nightly/performance", since="7d").json()
+    first = min(datetime.fromisoformat(run["time"]) for run in every["runs"])
+    before_it = (first - timedelta(minutes=1)).isoformat()
+    page = _get(client, "etl-nightly/performance", since="7d", until=before_it).json()
+    assert datetime.fromisoformat(page["until"]) < first and page["runs"] == []
 
 
 def test_the_performance_page_says_a_window_it_cant_read_in_words(client):

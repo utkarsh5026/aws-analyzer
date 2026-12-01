@@ -131,10 +131,16 @@ describe("a range dragged across the chart", () => {
 });
 
 describe("the address and what it reads", () => {
-  it("takes a window it offers, else the default", () => {
-    expect(windowOf("7d")).toBe("7d");
-    expect(windowOf("90d")).toBe("24h");
-    expect(windowOf(undefined)).toBe("24h");
+  it("takes any window it can read, one stretch only, else the default", () => {
+    const now = new Date("2026-12-01T12:00:00Z");
+    expect(windowOf({ since: "90d" }, now)).toEqual({ kind: "recent", since: "90d" });
+    expect(windowOf({ since: "2026-11-03", until: "2026-11-09" }, now)).toEqual({
+      kind: "span",
+      from: "2026-11-03",
+      to: "2026-11-09",
+    });
+    expect(windowOf({ days: "2026-11-09" }, now)).toEqual({ kind: "recent", since: "24h" });
+    expect(windowOf({}, now)).toEqual({ kind: "recent", since: "24h" });
   });
 
   it("keeps the picked cause inside the list", () => {
@@ -148,7 +154,13 @@ describe("the address and what it reads", () => {
   });
 
   it("names the reads with the function and its options escaped", () => {
-    expect(errorsAddress("orders etl", "7d")).toBe("/api/lambda_functions/functions/orders%20etl/errors?since=7d");
+    const now = new Date("2026-12-01T12:00:00Z");
+    expect(errorsAddress("orders etl", { kind: "recent", since: "7d" }, now)).toBe(
+      "/api/lambda_functions/functions/orders%20etl/errors?since=7d",
+    );
+    expect(errorsAddress("etl", { kind: "span", from: "2026-11-03", to: "2026-11-09" }, now)).toBe(
+      "/api/lambda_functions/functions/etl/errors?since=2026-11-03T00%3A00%3A00Z&until=2026-11-10T00%3A00%3A00Z",
+    );
     expect(sourceAddress("etl", "lib/app.py", 88)).toBe(
       "/api/lambda_functions/functions/etl/source?file=lib%2Fapp.py&line=88",
     );

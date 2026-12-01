@@ -275,6 +275,8 @@ export interface RunsPage {
   latest: string | null;
   errors: Record<string, string>;
   runs: RunInfo[];
+  /** The separate UTC days read ('2026-11-09'), when the tab asked for days rather than one stretch. */
+  days?: string[];
 }
 
 /** A check and the report it was read from (GET /api/attention/<service>). */
