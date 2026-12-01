@@ -1619,7 +1619,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   ● when `useFolderChanges` finds it new), `FilePanel` shows the file picked (`Previews.tsx`, drawn in the page from
   its bytes by `lib/preview.ts`'s kind: delimited text, JSON Lines, gzip undone by `DecompressionStream`, Parquet by
   hyparquet a range at a time, lazy-loaded, `JsonTree`, text, and pictures, sound, video and PDFs from
-  `api/s3files.ts`'s `objectAddress`, with Copy (the whole file, `COPY_MOST_BYTES`) and Full screen; a file it can't
+  `api/s3files.ts`'s `objectAddress`, a Word file laid out as pages by docx-preview, lazy-loaded (`ui/s3/WordPreview.tsx`: the whole file up to 40 MB, pictures as data: URLs, no embedded fonts, links kept only by `safeLink`, pages scaled to the box's width), with Copy (the whole file, `COPY_MOST_BYTES`) and Full screen; a file it can't
   draw says so, with a download, never the notebook's report; *Details* (`ui/s3/FileDetails.tsx`) is `lib/fileDetails.ts`'s
   `fileFacts` from the listing, then `GET /api/s3/details` (`server/s3_details.py`: `object_details`, pure, turns
   `S3Analyzer.head()` into `DetailGroup`s of `DetailFact`s in words, `STORAGE_WORDS`, `ENCRYPTION_WORDS`, the

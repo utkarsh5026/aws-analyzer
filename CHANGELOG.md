@@ -9,6 +9,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🪣 **Browser tab: Word files shown as pages**
+  - A .docx opened in S3's browser is laid out as pages, with tables and pictures in place, the way a PDF is shown.
+  - Pages shrink to fit the panel; Full screen shows them larger.
+
 ## [0.72.0] - 2026-12-01
 
 ### Added
