@@ -1,5 +1,5 @@
 /**
- * A run's log as the Logs tab's panel reads it, on a dark ground like a terminal: each line with its time from the
+ * A run's log as the Logs tab shows it under a run's row, in the page's own colours, so it follows the theme: each line with its time from the
  * run's start (the clock time on hover), its level as a badge, its body (a traceback's frames marked and the function's
  * own failing line picked out, a JSON line's fields as key=value chips, a REPORT line's numbers as chips), and the
  * lines a search matched marked. RunLog adds the toolbar (every line, its own, errors and warnings; wrap; copy) and

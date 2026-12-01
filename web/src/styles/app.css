@@ -565,13 +565,13 @@ kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 5px; bac
 .aa-run-facts dd { margin: 0; }
 .aa-run-error { margin: 0; padding: 6px 10px; border-left: 3px solid var(--bad); background: var(--bad-soft); color: var(--bad); font-size: .86rem; }
 
-/* A run's log (ui/lambda/RunLog.tsx): dark like a terminal in both themes, since it reads as one. */
+/* A run's log (ui/lambda/RunLog.tsx): its colours made of the page's, so it follows the theme and scheme. */
 .aa-log-box {
-  --log-ground: #1d1b18; --log-bar: #24211d; --log-rule: #34302b; --log-ink: #e8e4dc; --log-dim: #a39d93;
-  --log-info: #9cc3ec; --log-warn: #f0b45a; --log-bad: #ff9c92; --log-bad-ground: #2b1a18; --log-ok: #9fd4b6;
-  --log-key: #8ec5ff; --log-mark: #3a3020;
+  --log-ground: var(--paper); --log-bar: var(--paper-2); --log-rule: var(--line); --log-ink: var(--ink);
+  --log-dim: var(--muted); --log-info: var(--accent-deep); --log-warn: var(--warn); --log-bad: var(--bad);
+  --log-bad-ground: var(--bad-soft); --log-ok: var(--ok); --log-key: var(--accent-deep); --log-mark: var(--accent-soft);
   flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
-  border-radius: 8px; background: var(--log-ground); color: var(--log-ink);
+  border: 1px solid var(--line); border-radius: 8px; background: var(--log-ground); color: var(--log-ink);
 }
 .aa-log-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--log-rule); background: var(--log-bar); }
 .aa-log-modes { display: inline-flex; gap: 2px; margin: 0; padding: 2px; border: 1px solid var(--log-rule); border-radius: 7px; }
@@ -598,8 +598,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 5px; bac
 .aa-log-row { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 .aa-log-nowrap .aa-log-row { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 .aa-log-frame { color: var(--log-dim); }
-.aa-log-code { color: #cfc9bf; }
-.aa-log-hot { color: #ffd7d2; font-weight: 600; background: #4a221d; border-radius: 3px; }
+.aa-log-code { color: var(--log-ink); }
+.aa-log-hot { color: var(--log-bad); font-weight: 600; background: color-mix(in srgb, var(--log-bad) 14%, transparent); border-radius: 3px; }
 .aa-log-chips { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 2px; }
 .aa-log-chip { padding: 0 6px; border: 1px solid var(--log-rule); border-radius: 4px; font-size: .72rem; }
 .aa-log-key { color: var(--log-key); }
