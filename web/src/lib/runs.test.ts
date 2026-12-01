@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { RunInfo } from "../api/types";
-import { chipCounts, chipOf, memoryUsed, runSummary, runsAddress, runTime, stepRun } from "./runs";
+import {
+  chipCounts,
+  chipOf,
+  liveAddress,
+  memoryUsed,
+  mergeRuns,
+  runSummary,
+  runsAddress,
+  runTime,
+  stepRun,
+} from "./runs";
 
 function run(key: string, overrides: Partial<RunInfo> = {}): RunInfo {
   return {
@@ -76,5 +86,33 @@ describe("the read", () => {
     expect(runsAddress("etl", { since: "", search: "x", request: "r1" })).toBe(
       "api/lambda_functions/runs?name=etl&request_id=r1",
     );
+  });
+});
+
+describe("mergeRuns", () => {
+  const older = run("a", { start: "2026-11-28T10:00:00Z" });
+  const going = run("b", { start: "2026-11-28T10:05:00Z", status: "running", duration_ms: null });
+
+  it("adds a new run and keeps the newest first", () => {
+    const newest = run("c", { start: "2026-11-28T10:09:00Z" });
+    expect(mergeRuns([going, older], [newest]).map((each) => each.key)).toEqual(["c", "b", "a"]);
+  });
+
+  it("replaces a run that came again with its new lines", () => {
+    const ended = run("b", { start: "2026-11-28T10:05:00Z", status: "ok", duration_ms: 1200 });
+    const merged = mergeRuns([going, older], [ended]);
+    expect(merged).toHaveLength(2);
+    expect(merged[0]?.status).toBe("ok");
+  });
+
+  it("leaves the runs as they were when nothing came", () => {
+    const shown = [going, older];
+    expect(mergeRuns(shown, [])).toBe(shown);
+  });
+});
+
+describe("liveAddress", () => {
+  it("names the function in the live stream's address", () => {
+    expect(liveAddress("orders etl")).toBe("api/live/lambda_functions/lines?name=orders+etl");
   });
 });

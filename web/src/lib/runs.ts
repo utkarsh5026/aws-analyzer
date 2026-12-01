@@ -1,7 +1,7 @@
 /**
  * What the Logs tab of a function's page does with the runs it read, none of it asking AWS: the chips that keep some
  * of them (failed, timed out, cold starts) and how many each keeps, a run's numbers in words, its place among the
- * runs shown for ‹ ›, and the address of the read itself.
+ * runs shown for ‹ ›, the address of the read itself, and the runs a live stream brings merged into them.
  */
 
 import type { RunInfo } from "../api/types";
@@ -72,4 +72,24 @@ export function runsAddress(name: string, options: { since: string; search: stri
   if (options.request) query.set("request_id", options.request);
   else if (options.search) query.set("search", options.search);
   return `api/lambda_functions/runs?${query.toString()}`;
+}
+
+/** The live stream the Logs tab follows: GET /api/live/lambda_functions/lines for the function. */
+export function liveAddress(name: string): string {
+  return `api/live/lambda_functions/lines?${new URLSearchParams({ name }).toString()}`;
+}
+
+function newestFirst(left: RunInfo, right: RunInfo): number {
+  return Date.parse(right.start) - Date.parse(left.start);
+}
+
+/**
+ * The runs read with the runs a live sample brought: a run of the same key is replaced (it came again whole, with its
+ * new lines), a new one added, newest first.
+ */
+export function mergeRuns(runs: RunInfo[], fresh: RunInfo[]): RunInfo[] {
+  if (!fresh.length) return runs;
+  const byKey = new Map(runs.map((run) => [run.key, run]));
+  for (const run of fresh) byKey.set(run.key, run);
+  return [...byKey.values()].sort(newestFirst);
 }

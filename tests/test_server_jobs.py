@@ -458,6 +458,16 @@ def test_lambdas_live_feeds_read_activity_and_new_lines(demo_lambda):
     assert json.loads(json.dumps(first)) == first
 
 
+def test_lambdas_live_lines_come_with_their_runs_whole_and_only_the_runs_touched(demo_lambda):
+    lines = FEEDS[("lambda_functions", "lines")].make(demo_lambda, {"name": "orders-etl"})
+    first = lines()
+    runs = first["runs"]
+    assert runs and all(run["request_id"] and run["lines"] for run in runs)
+    assert [run["start"] for run in runs] == sorted((run["start"] for run in runs), reverse=True)
+    assert {"key", "status", "duration_ms", "error"} <= set(runs[0])
+    assert lines()["runs"] == []
+
+
 def test_a_live_feed_on_the_runner_uses_its_views_analyzer(demo_lambda):
     view = LambdaView(demo_lambda, mode="html", progress="off")
     runner = ReportRunner(Settings(region="us-east-1"), views={"lambda_functions": view})

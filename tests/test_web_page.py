@@ -613,6 +613,23 @@ def test_the_logs_tab_keeps_the_failed_runs_and_steps_through_them(page, served)
     expect(panel).to_have_count(0)
 
 
+def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    live_button = page.locator(".aa-runs-live-button")
+    live_button.click()
+    expect(live_button).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
+    expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    live_button.click()
+    expect(page.locator(".aa-runs-live")).to_have_count(0)
+
+
+def test_live_waits_for_the_search_to_be_cleared(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h&search=KeyError")
+    expect(page.locator(".aa-runs-live-button")).to_be_disabled()
+
+
 def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
     page.fill(".aa-runs-search", "KeyError")

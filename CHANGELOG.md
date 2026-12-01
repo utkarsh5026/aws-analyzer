@@ -14,6 +14,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🪣 **Browser tab: Word files shown as pages**
   - A .docx opened in S3's browser is laid out as pages, with tables and pictures in place, the way a PDF is shown.
   - Pages shrink to fit the panel; Full screen shows them larger.
+- ⚡ **Browser tab: follow a function's logs live**
+  - Live on a function's Logs tab adds its new runs as they happen, every 5 seconds, the new ones marked.
+  - A run still going shows as running and fills in when it ends; it stops after 15 minutes, with Go on.
 
 ## [0.72.0] - 2026-12-01
 

@@ -4,18 +4,25 @@
  * each whole. Chips keep the failed, timed out or cold ones without reading again. A click opens the run's lines in
  * a panel beside the list, the matched and failing ones marked, with ‹ › to the runs either side and Esc to close.
  * The address holds the window and the search (and a request ID, which opens that run), so a run can be linked to.
+ * Live follows the function's new lines as the explorer's Live tab does (GET /api/live/lambda_functions/lines, every
+ * few seconds, at most the stream's minutes): the runs they belong to join the list, the new ones marked, while the
+ * tab is open and no search narrows it.
  */
 
-import { ChevronLeft, ChevronRight, RotateCw, X } from "lucide-preact";
+import { ChevronLeft, ChevronRight, Pause, Radio, RotateCw, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
-import type { RunInfo, RunLine, RunsPage } from "../api/types";
+import { follow } from "../api/events";
+import type { LinesSample, LiveStart, NoteEvent, RunInfo, RunLine, RunningNow, RunsPage } from "../api/types";
 import { CopyButton } from "../blocks/actions";
+import { agoText } from "../lib/live";
 import { functionPage, LOGS_TAB } from "../lib/pages";
 import {
   chipCounts,
   chipOf,
+  liveAddress,
   memoryUsed,
+  mergeRuns,
   RUN_CHIPS,
   runSummary,
   runsAddress,
@@ -83,15 +90,118 @@ function useRunsPage(address: string) {
   return { page, error, reading, readAgain: () => read(true) };
 }
 
+const TICK_MS = 1000;
+const NO_LIVE_WITH_SEARCH = "Live follows every new line: clear the search to follow it.";
+
+interface LiveRuns {
+  start: LiveStart | null;
+  runs: RunInfo[];
+  running: RunningNow[];
+  note: string;
+  ended: string;
+  readAt: number;
+}
+
+const NOT_FOLLOWING: LiveRuns = { start: null, runs: [], running: [], note: "", ended: "", readAt: 0 };
+
+/** The function's live lines while `round` isn't 0, as runs merged as they come: a new round follows afresh. */
+function useLiveRuns(name: string, round: number): LiveRuns {
+  const [live, setLive] = useState<LiveRuns>(NOT_FOLLOWING);
+  useEffect(() => {
+    setLive(NOT_FOLLOWING);
+    if (!round) return;
+    const stream = follow(
+      liveAddress(name),
+      {
+        start: (data) => setLive((now) => ({ ...now, start: data as LiveStart })),
+        sample: (data) => {
+          const sample = data as LinesSample;
+          setLive((now) => ({
+            ...now,
+            runs: mergeRuns(now.runs, sample.runs),
+            running: sample.running,
+            note: "",
+            readAt: Date.now(),
+          }));
+        },
+        note: (data) => setLive((now) => ({ ...now, note: (data as NoteEvent).text })),
+        done: (data) => setLive((now) => ({ ...now, ended: (data as { reason: string }).reason })),
+      },
+      () => setLive((now) => ({ ...now, ended: "Lost the connection to the server." })),
+    );
+    return () => stream.close();
+  }, [name, round]);
+  return live;
+}
+
+function useNow(isTicking: boolean): number {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!isTicking) return;
+    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(timer);
+  }, [isTicking]);
+  return now;
+}
+
+function liveWords(live: LiveRuns, now: number): string {
+  if (!live.readAt) return "Reading its newest lines…";
+  const every = live.start ? `new lines every ${live.start.every} s` : "new lines every few seconds";
+  const going = live.running.length;
+  const running = going ? `, ${going} ${going === 1 ? "run" : "runs"} going now` : "";
+  return `Following ${every}, read ${agoText((now - live.readAt) / 1000)}${running}.`;
+}
+
+interface LiveLineProps {
+  live: LiveRuns;
+  onGoOn: () => void;
+}
+
+/** What Live is doing: when it last read and what's running, a read that failed, or why it stopped. */
+function LiveLine({ live, onGoOn }: LiveLineProps) {
+  const isFollowing = !live.ended;
+  const now = useNow(isFollowing);
+  return (
+    <p class="aa-runs-live" role="status">
+      <span class={`aa-live-dot${isFollowing ? " aa-on" : ""}`} aria-hidden="true" />
+      <span>{live.ended || liveWords(live, now)}</span>
+      {live.note ? <span class="aa-bad">{live.note}</span> : null}
+      {live.ended ? (
+        <button type="button" class="aa-ghost" onClick={onGoOn}>
+          Go on
+        </button>
+      ) : null}
+    </p>
+  );
+}
+
 interface ControlsProps {
   name: string;
   since: string;
   search: string;
   reading: boolean;
   onReadAgain: () => void;
+  isLive: boolean;
+  onLive: () => void;
 }
 
-function Controls({ name, since, search, reading, onReadAgain }: ControlsProps) {
+function LiveButton({ isLive, canFollow, onLive }: { isLive: boolean; canFollow: boolean; onLive: () => void }) {
+  return (
+    <button
+      class={`aa-ghost aa-runs-live-button${isLive ? " aa-on" : ""}`}
+      type="button"
+      aria-pressed={isLive}
+      disabled={!canFollow}
+      title={canFollow ? "Follow its new lines as they arrive" : NO_LIVE_WITH_SEARCH}
+      onClick={onLive}
+    >
+      <Icon of={isLive ? Pause : Radio} />
+      {isLive ? "Stop live" : "Live"}
+    </button>
+  );
+}
+
+function Controls({ name, since, search, reading, onReadAgain, isLive, onLive }: ControlsProps) {
   const [typed, setTyped] = useState(search);
   const go = (window: string, words: string) => {
     location.hash = functionPage(name, LOGS_TAB, { since: window, search: words.trim() });
@@ -134,6 +244,7 @@ function Controls({ name, since, search, reading, onReadAgain }: ControlsProps) 
           </>
         )}
       </button>
+      <LiveButton isLive={isLive} canFollow={!search} onLive={onLive} />
     </form>
   );
 }
@@ -159,10 +270,18 @@ function Chips({ runs, picked, onPick }: { runs: RunInfo[]; picked: string; onPi
   );
 }
 
-function RunRow({ run, isOpen, onOpen }: { run: RunInfo; isOpen: boolean; onOpen: () => void }) {
+interface RunRowProps {
+  run: RunInfo;
+  isOpen: boolean;
+  isNew: boolean;
+  onOpen: () => void;
+}
+
+function RunRow({ run, isOpen, isNew, onOpen }: RunRowProps) {
+  const classes = `aa-run-row${isOpen ? " aa-on" : ""}${isNew ? " aa-run-new" : ""}`;
   return (
     <li>
-      <button type="button" class={`aa-run-row${isOpen ? " aa-on" : ""}`} aria-expanded={isOpen} onClick={onOpen}>
+      <button type="button" class={classes} aria-expanded={isOpen} onClick={onOpen}>
         <span class="aa-run-when">{clock(run.start)}</span>
         <StatusPill run={run} />
         <span class="aa-run-time">{runTime(run.duration_ms)}</span>
@@ -265,11 +384,10 @@ function RunPanel({ run, previous, next, onOpen }: PanelProps) {
   );
 }
 
-function readNote(page: RunsPage, shown: number): string {
+function readNote(page: RunsPage, count: number, shown: number): string {
   const words = page.search ? ` holding ${page.search}` : "";
-  const count = page.runs.length;
   const base = `${count} ${count === 1 ? "run" : "runs"}${words} since ${clock(page.since)}`;
-  const kept = shown === page.runs.length ? "" : `, ${shown} shown`;
+  const kept = shown === count ? "" : `, ${shown} shown`;
   if (page.truncated && page.covered_from)
     return `${base}${kept}. The read stopped at its limit: lines back to ${clock(page.covered_from)}.`;
   return `${base}${kept}.`;
@@ -290,13 +408,20 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   const { page, error, reading, readAgain } = useRunsPage(address);
   const [chip, setChip] = useState("all");
   const [openKey, setOpenKey] = useState("");
+  const canFollow = !(request || search);
+  const [liveRound, setLiveRound] = useState(0);
+  const live = useLiveRuns(name, canFollow ? liveRound : 0);
+  const isLive = canFollow && liveRound > 0;
 
   useEffect(() => {
     const asked = page?.runs.find((run) => run.request_id === request);
     if (asked) setOpenKey(asked.key);
   }, [page, request]);
 
-  const shown = page ? page.runs.filter(chipOf(chip).keeps) : [];
+  const read = page?.runs ?? [];
+  const runs = isLive ? mergeRuns(read, live.runs) : read;
+  const readKeys = new Set(read.map((run) => run.key));
+  const shown = runs.filter(chipOf(chip).keeps);
   const open = shown.find((run) => run.key === openKey) ?? null;
   const openRun = (run: RunInfo | null) => setOpenKey(run?.key ?? "");
   return (
@@ -308,17 +433,20 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
         search={request || search}
         reading={reading}
         onReadAgain={readAgain}
+        isLive={isLive}
+        onLive={() => setLiveRound(isLive ? 0 : liveRound + 1)}
       />
+      {isLive ? <LiveLine live={live} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
       {error ? <p class="aa-status aa-bad">{`Couldn't read the runs: ${error}`}</p> : null}
       {!page && reading ? <p class="aa-quiet">Reading its log lines…</p> : null}
       {page ? (
         <>
-          <Chips runs={page.runs} picked={chip} onPick={setChip} />
+          <Chips runs={runs} picked={chip} onPick={setChip} />
           {Object.entries(page.errors).map(([part, code]) => (
             <p key={part} class="aa-status aa-bad">{`Couldn't read its ${part}: ${code}.`}</p>
           ))}
-          {page.runs.length ? (
-            <p class="aa-quiet aa-runs-note">{readNote(page, shown.length)}</p>
+          {runs.length ? (
+            <p class="aa-quiet aa-runs-note">{readNote(page, runs.length, shown.length)}</p>
           ) : (
             <EmptyNote page={page} />
           )}
@@ -329,6 +457,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
                   key={run.key}
                   run={run}
                   isOpen={run.key === openKey}
+                  isNew={isLive && !readKeys.has(run.key)}
                   onOpen={() => openRun(run.key === openKey ? null : run)}
                 />
               ))}

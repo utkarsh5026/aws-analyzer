@@ -277,6 +277,24 @@ export interface RunsPage {
   runs: RunInfo[];
 }
 
+/** A run going now, as the live lines stream sees it: a START line without a REPORT line yet. */
+export interface RunningNow {
+  request_id: string;
+  started: string;
+  seconds: number;
+}
+
+/** A sample of one function's live log lines (server/feeds.py's lambda_functions/lines). */
+export interface LinesSample {
+  read_at: string;
+  function: string;
+  timeout: number;
+  /** The runs holding a line read this time, whole, newest first: they replace the runs of the same key. */
+  runs: RunInfo[];
+  running: RunningNow[];
+  cut: number;
+}
+
 /** A check and the report it was read from (GET /api/attention/<service>). */
 export interface Checked {
   attention: Attention;

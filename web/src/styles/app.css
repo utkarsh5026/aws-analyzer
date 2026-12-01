@@ -486,6 +486,10 @@ kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 5px; bac
 .aa-runs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
 .aa-runs-chips .aa-chip:disabled { opacity: .45; cursor: default; }
 .aa-runs-note { margin: 0; }
+.aa-runs-live-button.aa-on { border-color: var(--ok); color: var(--ok); }
+.aa-runs-live { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; color: var(--muted); font-size: .85rem; }
+.aa-runs-live .aa-bad { color: var(--bad); }
+.aa-run-row.aa-run-new { box-shadow: inset 3px 0 0 var(--ok); }
 .aa-runs-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .aa-runs-body.aa-with-panel { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
 .aa-run-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
