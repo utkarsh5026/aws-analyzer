@@ -40,7 +40,7 @@ function cause(kind: string, state: string): PageCause {
 
 function page(overrides: Partial<ErrorsPage> = {}): ErrorsPage {
   return {
-    function: { name: "orders-etl", region: "us-east-1", timeout: 30, last_modified: null },
+    function: { name: "orders-etl", region: "us-east-1", timeout: 30, last_modified: null, package_type: "Zip" },
     since: "2026-11-28T00:00:00Z",
     until: "2026-11-28T04:00:00Z",
     verdict: { headline: "", detail: "", tone: "bad" },

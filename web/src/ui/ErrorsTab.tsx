@@ -157,19 +157,25 @@ function CauseList({ rows, picked, inRange, onPick }: CauseListProps) {
   );
 }
 
-function SourceLines({ name, cause }: { name: string; cause: PageCause }) {
+const IMAGE_NOTE =
+  "Its code is in a container image, which this page doesn't pull: docker pull it from ECR to look inside.";
+
+function SourceLines({ name, cause, isImage }: { name: string; cause: PageCause; isImage: boolean }) {
   const frame = cause.frame && !cause.frame.library ? cause.frame : null;
-  const source = useRead<SourcePage>(frame ? sourceAddress(name, frame.path, frame.line) : null);
+  const source = useRead<SourcePage>(frame && !isImage ? sourceAddress(name, frame.path, frame.line) : null);
   if (!frame) return null;
+  const note = isImage ? IMAGE_NOTE : source.error || source.data?.note || "";
   const heading = `Where it fails: ${frame.path}, line ${frame.line}${frame.function ? `, in ${frame.function}` : ""}`;
   return (
     <section class="aa-err-source" aria-label={heading}>
       <h3>
         {heading}{" "}
-        <a href={functionPage(name, CODE_TAB, { file: frame.path, line: String(frame.line) })}>Open in Code</a>
+        {isImage ? null : (
+          <a href={functionPage(name, CODE_TAB, { file: frame.path, line: String(frame.line) })}>Open in Code</a>
+        )}
       </h3>
-      {source.error ? <p class="aa-quiet">{source.error}</p> : null}
-      {source.data ? (
+      {note ? <p class="aa-quiet">{note}</p> : null}
+      {source.data?.lines.length ? (
         <ol class="aa-err-code">
           {source.data.lines.map((line) => (
             <li key={line.number} class={line.number === frame.line ? "aa-on" : ""}>
@@ -228,10 +234,11 @@ interface PanelProps {
   cause: PageCause;
   place: number;
   count: number;
+  isImage: boolean;
   onStep: (place: number) => void;
 }
 
-function CausePanel({ name, cause, place, count, onStep }: PanelProps) {
+function CausePanel({ name, cause, place, count, isImage, onStep }: PanelProps) {
   return (
     <aside class="aa-err-panel" aria-label={`Cause: ${cause.message}`}>
       <div class="aa-err-panel-head">
@@ -274,7 +281,7 @@ function CausePanel({ name, cause, place, count, onStep }: PanelProps) {
           ))}
         </ul>
       </section>
-      <SourceLines name={name} cause={cause} />
+      <SourceLines name={name} cause={cause} isImage={isImage} />
       <details class="aa-err-example">
         <summary>The full message</summary>
         <pre>{cause.example}</pre>
@@ -379,7 +386,14 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
       {cause ? (
         <div class="aa-err-body">
           <CauseList rows={causeRows(page, range)} picked={picked} inRange={range !== null} onPick={setPicked} />
-          <CausePanel name={name} cause={cause} place={picked} count={page.causes.length} onStep={setPicked} />
+          <CausePanel
+            name={name}
+            cause={cause}
+            place={picked}
+            count={page.causes.length}
+            isImage={page.function.package_type === "Image"}
+            onStep={setPicked}
+          />
         </div>
       ) : null}
       <Fates page={page} />
