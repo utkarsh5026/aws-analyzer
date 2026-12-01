@@ -1,5 +1,5 @@
 /**
- * The file picked in the list, beside it, in two tabs: Preview, drawn in the page from its bytes (Previews.tsx: a
+ * The file picked in the list, beside it: its name with ‹ › ✕, then a tab strip with Read again and Download, and two tabs: Preview, drawn in the page from its bytes (Previews.tsx: a
  * table's first rows, JSON as a tree, a picture, a video...; a file it can't draw says so, with a download), and
  * Details (FileDetails.tsx): what the listing says at once, then what S3 says about it, in plain words. Read again
  * reads the tab afresh; Download saves the file. An archived file isn't read: it says it needs a restore first.
@@ -25,7 +25,7 @@ const LOOKS: { look: Look; label: string }[] = [
   { look: "head", label: "Details" },
 ];
 
-const PANEL_ICON_SIZE = 24;
+const PANEL_ICON_SIZE = 20;
 
 function Archived({ entry, showDetails }: { entry: BrowsedEntry; showDetails: () => void }) {
   const storage = entry.storage_class.replaceAll("_", " ").toLowerCase();
@@ -73,7 +73,7 @@ export function FilePanel({ entry, previous, next, close }: PanelProps) {
       <div class="aa-s3-panel-head">
         <FileIcon kind={kindOf(entry)} size={PANEL_ICON_SIZE} />
         <div class="aa-s3-panel-name">
-          <p>{entry.name}</p>
+          <p title={entry.name}>{entry.name}</p>
           <p class="aa-quiet">{facts.join(" · ")}</p>
         </div>
         <nav class="aa-s3-steps" aria-label="Other files">
@@ -83,25 +83,37 @@ export function FilePanel({ entry, previous, next, close }: PanelProps) {
         </nav>
       </div>
       <div class="aa-s3-panel-bar">
-        <fieldset class="aa-seg" aria-label="What to show">
+        <div class="aa-s3-panel-tabs" role="tablist" aria-label="What to show">
           {LOOKS.map((each) => (
             <button
               key={each.look}
               type="button"
+              role="tab"
               class={each.look === look ? "aa-on" : ""}
-              aria-pressed={each.look === look}
+              aria-selected={each.look === look}
               onClick={() => setLook(each.look)}
             >
               {each.label}
             </button>
           ))}
-        </fieldset>
-        <button type="button" class="aa-ghost" onClick={readAgain} title="Read it again" aria-label="Read it again">
+        </div>
+        <button
+          type="button"
+          class="aa-ghost aa-s3-icon"
+          onClick={readAgain}
+          title="Read it again"
+          aria-label="Read it again"
+        >
           <Icon of={RotateCw} alone />
         </button>
-        <a class="aa-ghost" href={objectAddress(entry.uri, true)} download={entry.name}>
-          <Icon of={Download} />
-          Download
+        <a
+          class="aa-ghost aa-s3-icon"
+          href={objectAddress(entry.uri, true)}
+          download={entry.name}
+          title="Download"
+          aria-label="Download"
+        >
+          <Icon of={Download} alone />
         </a>
       </div>
       <PanelPart look={look} entry={entry} again={again} showDetails={() => setLook("head")} />
