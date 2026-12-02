@@ -509,10 +509,11 @@ kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 5px; bac
 .aa-pagefacts dd { margin: 0; font-size: .9rem; }
 .aa-pagetabs {
   position: sticky; top: 52px; z-index: 3; display: flex; gap: 2px; margin: 18px 0 0; border-bottom: 1px solid var(--line);
-  background: var(--page);
+  background: var(--page); overflow-x: auto; scrollbar-width: thin;
 }
 .aa-pagetabs a {
   padding: 8px 14px; border-bottom: 2px solid transparent; color: var(--muted); font-size: .92rem; text-decoration: none;
+  white-space: nowrap; flex: none;
 }
 .aa-pagetabs a:hover { color: var(--ink); }
 .aa-pagetabs a.aa-on { border-bottom-color: var(--accent); color: var(--ink); font-weight: 600; }
