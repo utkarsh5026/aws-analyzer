@@ -206,9 +206,9 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     _open(page, served)
     expect(page.locator(".aa-home-title")).to_have_text("Find anything in your account")
     expect(page.locator(".aa-results-head")).to_contain_text("functions in Lambda")
-    expect(page.locator(".aa-chip", has_text="Lambda").locator(".aa-read")).to_have_count(1)
-    expect(page.locator(".aa-chip", has_text="S3").locator(".aa-read")).to_have_count(0)
-    expect(page.locator(".aa-notread")).to_contain_text("S3")
+    expect(page.locator(".aa-home-tile", has_text="Lambda").locator(".aa-read")).to_have_count(1)
+    expect(page.locator(".aa-home-tile", has_text="S3").locator(".aa-read")).to_have_count(0)
+    expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
     expect(page.locator("#where")).to_have_text("Region: N. Virginia us-east-1 · read-only")
@@ -218,21 +218,21 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
 
 def test_a_service_read_once_shows_its_names_from_memory_in_another(page, served):
     _open(page, served)
-    page.locator(".aa-chip", has_text="S3").click()
+    page.locator(".aa-home-tile", has_text="S3").click()
     expect(page.locator(".aa-results-head")).to_contain_text("buckets in S3")
-    page.locator(".aa-chip", has_text="Lambda").click()
+    page.locator(".aa-home-tile", has_text="Lambda").click()
     page.fill("#search", "demo-lake")
     memory = page.locator(".aa-memory")
     expect(memory).to_contain_text("from memory · no new reads")
     expect(memory.locator("a", has_text="demo-lake")).to_be_visible()
-    expect(page.locator(".aa-chip", has_text="S3").locator(".aa-read")).to_have_count(1)
+    expect(page.locator(".aa-home-tile", has_text="S3").locator(".aa-read")).to_have_count(1)
 
 
 def test_pasting_an_address_picks_its_service(page, served):
     _open(page, served)
     expect(page.locator(".aa-results-head")).to_contain_text("in Lambda")
     page.fill("#search", "s3://demo-lake/raw/2026/")
-    expect(page.locator(".aa-chip.aa-on")).to_have_text("S3")
+    expect(page.locator(".aa-home-tile.aa-on .aa-home-tile-name")).to_have_text("S3")
     expect(page.locator("#search")).to_have_value("demo-lake")
     expect(page.locator(".aa-hit-name").first).to_have_text("demo-lake")
 
@@ -1113,7 +1113,7 @@ def test_a_pasted_path_opens_its_folder_with_the_file_beside_it(page, served):
 
 def test_a_bucket_found_by_the_search_can_be_browsed(page, served):
     _open(page, served)
-    page.locator(".aa-chip", has_text="S3").click()
+    page.locator(".aa-home-tile", has_text="S3").click()
     page.fill("#search", "demo-models")
     page.locator(".aa-look a", has_text="Browse its folders").click()
     expect(page.locator(".aa-s3 h1")).to_have_text("demo-models")

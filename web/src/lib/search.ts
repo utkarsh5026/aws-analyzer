@@ -39,6 +39,39 @@ export function nameScore(name: string, word: string): number {
   return 0;
 }
 
+/** A piece of a name, marked when it's one of the words typed. */
+export interface NamePart {
+  text: string;
+  isMatch: boolean;
+}
+
+/** The first place a word typed appears in the name, or -1. */
+function firstMatch(lower: string, words: string[], from: number): { at: number; length: number } {
+  let best = { at: -1, length: 0 };
+  for (const word of words) {
+    const at = lower.indexOf(word, from);
+    if (at >= 0 && (best.at < 0 || at < best.at)) best = { at, length: word.length };
+  }
+  return best;
+}
+
+/** A name cut where the words typed appear in it, so they can be highlighted: 'orders-etl', 'etl' -> orders-, [etl]. */
+export function nameParts(name: string, query: string): NamePart[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const lower = name.toLowerCase();
+  const parts: NamePart[] = [];
+  let from = 0;
+  while (from < name.length) {
+    const match = firstMatch(lower, words, from);
+    if (match.at < 0) break;
+    if (match.at > from) parts.push({ text: name.slice(from, match.at), isMatch: false });
+    parts.push({ text: name.slice(match.at, match.at + match.length), isMatch: true });
+    from = match.at + match.length;
+  }
+  if (from < name.length) parts.push({ text: name.slice(from), isMatch: false });
+  return parts;
+}
+
 /** How well a resource matches one word: 0 when it doesn't. */
 function wordScore(resource: Resource, word: string): number {
   const score = nameScore(resource.name, word);
