@@ -1407,6 +1407,72 @@ audio.aa-pv-media { background: none; }
 .aa-tm-name { overflow: hidden; font-family: var(--mono); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .aa-tm-size { color: var(--muted); white-space: nowrap; }
 
+/* S3's report blocks (blocks/S3.tsx): a picture, sound or video, a PDF's pages with a full-size view, a document laid
+   out, the treemap of a folder's space, and the overview's fixes and grid of checks. */
+.aa-s3-image { margin: 0; }
+.aa-s3-image img { max-width: 100%; max-height: 520px; border: 1px solid var(--line); border-radius: 8px; }
+.aa-s3-media { display: block; width: 100%; max-width: 760px; max-height: 480px; }
+.aa-s3-missing { margin: 0; padding: 6px 10px; border: 1px dashed var(--line-2); border-radius: 8px; color: var(--muted); font-size: .85rem; }
+.aa-s3-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.aa-s3-pages.aa-s3-one { grid-template-columns: minmax(0, 620px); }
+.aa-s3-pages figure { margin: 0; }
+.aa-s3-pages figcaption { margin-top: 4px; color: var(--muted); font-size: .8rem; text-align: center; }
+.aa-s3-page { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: zoom-in; }
+.aa-s3-page:hover { border-color: var(--accent); }
+.aa-s3-page img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.aa-s3-viewer { max-width: min(96vw, 1100px); max-height: 94vh; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.aa-s3-viewer::backdrop { background: rgb(0 0 0 / 55%); }
+.aa-s3-viewer figure { margin: 0; text-align: center; }
+.aa-s3-viewer img { max-width: 100%; max-height: 80vh; height: auto; background: #fff; }
+.aa-s3-viewer figcaption { margin-top: 6px; color: var(--muted); font-size: .82rem; }
+.aa-s3-viewer-bar { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+.aa-s3-flow { max-width: 46rem; padding: 18px 22px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); line-height: 1.6; }
+.aa-s3-flow > * + * { margin-top: 10px; }
+.aa-s3-flow p { margin: 0; white-space: pre-wrap; }
+.aa-s3-flow ul { margin: 0; padding-left: 1.4em; }
+.aa-s3-flow li.aa-s3-numbered { list-style: none; margin-left: -1.1em; }
+.aa-s3-flow-h { font-weight: 600; }
+.aa-s3-flow-h0 { font-size: 1.3rem; }
+.aa-s3-flow-h1 { font-size: 1.15rem; }
+.aa-s3-flow-h2 { font-size: 1.04rem; }
+.aa-s3-flow-page { padding-top: 6px; border-top: 1px dashed var(--line-2); color: var(--muted); font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; }
+.aa-s3-flow-table { overflow-x: auto; }
+.aa-s3-flow-table table { border-collapse: collapse; font-size: .88rem; }
+.aa-s3-flow-table th, .aa-s3-flow-table td { padding: 4px 8px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.aa-s3-flow-picture { margin: 0; }
+.aa-s3-flow-picture img { max-width: 100%; height: auto; }
+.aa-s3-treemap .aa-tm { max-width: 760px; }
+.aa-s3-fixes ol { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 10px; }
+.aa-s3-fix { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(140px, 220px); gap: 12px; padding: 10px 14px; border-top: 1px solid var(--line); border-left: 3px solid var(--warn); }
+.aa-s3-fix:first-child { border-top: 0; border-top-left-radius: 10px; }
+.aa-s3-fix:last-child { border-bottom-left-radius: 10px; }
+.aa-s3-fix.aa-tone-bad { border-left-color: var(--bad); }
+.aa-s3-fix-n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--paper-2); font-weight: 600; font-size: .82rem; }
+.aa-s3-fix-body p { margin: 0; }
+.aa-s3-fix-title { font-weight: 600; }
+.aa-s3-fix-why { margin-top: 2px; color: var(--muted); font-size: .9rem; }
+.aa-s3-fix-call { margin-top: 6px; }
+.aa-s3-fix-side { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: .8rem; }
+.aa-s3-fix-buckets { display: flex; flex-wrap: wrap; gap: 4px; }
+.aa-s3-fix-bucket { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font-family: var(--mono); font-size: .74rem; }
+.aa-s3-grid { display: grid; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; font-size: .85rem; }
+.aa-s3-grid > div { min-width: 0; padding: 7px 10px; border-top: 1px solid var(--line); }
+.aa-s3-grid-head { border-top: 0 !important; color: var(--muted); font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.aa-s3-grid-bucket { display: flex; flex-direction: column; }
+.aa-s3-grid-bucket b { overflow: hidden; font-family: var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.aa-s3-grid-bucket span { color: var(--muted); font-size: .76rem; }
+.aa-s3-grid-cell { text-align: center; }
+.aa-s3-state-bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 11%, var(--surface)); font-weight: 600; }
+.aa-s3-state-warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 11%, var(--surface)); }
+.aa-s3-state-ok { color: var(--ok); }
+.aa-s3-state-unknown { color: var(--muted); font-style: italic; }
+.aa-s3-grid-size { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: .8rem; }
+.aa-s3-grid-bar { display: block; height: 5px; border-radius: 3px; background: var(--paper-2); }
+.aa-s3-grid-bar b { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.aa-s3-passing { margin-top: 8px; }
+.aa-s3-passing summary { cursor: pointer; color: var(--muted); }
+.aa-s3-passing .aa-s3-grid { margin-top: 8px; }
+
 /* A function's Errors tab: the chart (Recharts, coloured here by class so it follows the theme), the cause lanes
    lined up under its columns, the triage list beside the picked cause, and what happened to the failed events. */
 .aa-pagetabs + .aa-err { margin-top: 18px; }

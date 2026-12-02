@@ -75,9 +75,13 @@ export function blockName(block: Block): string {
 /** Blocks that come in runs and read as one part: a search's passages, a transcript's exchanges. */
 const RUN_KINDS = new Set(["passage", "exchange"]);
 
+/** A document's text and its pages' pictures, which come in turns and read as one document. */
+const DOCUMENT_KINDS = new Set(["flow", "pages", "image"]);
+
 function sameKind(block: Block, section: Section): boolean {
   const first = section.blocks[0];
   if (RUN_KINDS.has(block.kind)) return first?.kind === block.kind;
+  if (DOCUMENT_KINDS.has(block.kind)) return DOCUMENT_KINDS.has(first?.kind ?? "");
   return block.kind === "html" && first?.kind === "html" && first.block === block.block;
 }
 

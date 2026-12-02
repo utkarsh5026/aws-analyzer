@@ -34,7 +34,17 @@ import type {
 } from "./bedrockTypes";
 import { HtmlBlock, useServiceStyle } from "./Html";
 import { Parts, reportViewMode, ViewSwitch } from "./Parts";
+import { CheckGridView, FixesView, FlowView, ImageView, MediaView, PagesView, TreemapView } from "./S3";
 import { Cards, Findings, Next, Note, Text, Title, Verdict } from "./Shared";
+import type {
+  CheckGridBlock,
+  FixesBlock,
+  FlowBlock,
+  ImageBlock,
+  MediaBlock,
+  PagesBlock,
+  TreemapBlock,
+} from "./s3Types";
 import { FEWEST_SECTIONS, isNotebookOnly, reportLayout } from "./sections";
 import { Table } from "./Table";
 import type {
@@ -99,7 +109,7 @@ function BlockView({ block, boxClass }: { block: Block; boxClass: string }) {
   }
 }
 
-/** The Bedrock blocks (bedrockTypes.ts), and the server's HTML for a block with no component yet. */
+/** The Bedrock blocks (bedrockTypes.ts), then the S3 ones. */
 function BedrockView({ block, boxClass }: { block: Block; boxClass: string }) {
   switch (block.kind) {
     case "answer":
@@ -122,6 +132,28 @@ function BedrockView({ block, boxClass }: { block: Block; boxClass: string }) {
       return <SourcesView block={block as unknown as SourcesBlock} />;
     case "results":
       return <ResultsView block={block as unknown as ResultsBlock} />;
+    default:
+      return <S3View block={block} boxClass={boxClass} />;
+  }
+}
+
+/** The S3 blocks (s3Types.ts), and the server's HTML for a block with no component yet. */
+function S3View({ block, boxClass }: { block: Block; boxClass: string }) {
+  switch (block.kind) {
+    case "image":
+      return <ImageView block={block as unknown as ImageBlock} />;
+    case "media":
+      return <MediaView block={block as unknown as MediaBlock} />;
+    case "pages":
+      return <PagesView block={block as unknown as PagesBlock} />;
+    case "flow":
+      return <FlowView block={block as unknown as FlowBlock} />;
+    case "treemap":
+      return <TreemapView block={block as unknown as TreemapBlock} />;
+    case "fixes":
+      return <FixesView block={block as unknown as FixesBlock} />;
+    case "check_grid":
+      return <CheckGridView block={block as unknown as CheckGridBlock} />;
     default:
       return <HtmlBlock html={(block as unknown as HtmlBlockShape).html ?? ""} boxClass={boxClass} />;
   }

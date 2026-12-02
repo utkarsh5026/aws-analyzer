@@ -380,7 +380,7 @@ def _finding_html(level: str, message: str) -> str:
     return f'<div class="fi {"warn" if level == "warn" else "info"}">{headline}{detail}</div>'
 
 
-def _call(name: str, *args: Any, **kwargs: Any) -> str:
+def _call(name: str, /, *args: Any, **kwargs: Any) -> str:
     """
     _call('tree', 's3://b/', depth=2) -> "tree('s3://b/', depth=2)": a next step, ready to copy.
     """

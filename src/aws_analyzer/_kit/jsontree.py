@@ -239,6 +239,8 @@ class _JsonTree:
 
 _JSON_END = "… the file goes on past what the preview read"
 
+_PAGE_OPEN_LEVELS = 2
+
 
 def _json_tree_html(tree: _JsonTree) -> str:
     """
@@ -336,6 +338,55 @@ def _json_tree_block_html(block: _JsonTree, report: _Report) -> str:
         return f'<details class="sec"><summary>{title}</summary>{_json_tree_html(block)}</details>'
     hint = '<span class="hint">click a line to fold or unfold it, hover over one for its path in Python</span>'
     return f"<h4>{_prose(block.title)}{hint}</h4>{_json_tree_html(block)}"
+
+
+def _node_value(node: _JNode) -> Any:
+    """
+    What a line of the tree holds, as JSON: an object's or array's shown children, a long string's text, a plain
+    value read back from its tokens (as its text when it isn't JSON, a date).
+    """
+    if node.kind == "object":
+        return {json.loads(child.key or '""'): _node_value(child) for child in node.children}
+    if node.kind == "array":
+        return [_node_value(child) for child in node.children]
+    if node.kind == "string":
+        return node.text
+    written = "".join(text for _, text in node.tokens)
+    try:
+        return json.loads(written)
+    except ValueError:
+        return written
+
+
+def _node_notes(node: _JNode, path: list[Any], notes: list[dict[str, Any]]) -> None:
+    """
+    The notes the page shows after a line, by its path: an object or array with more than it shows, one that the
+    file goes on past, and a string that held JSON.
+    """
+    said = []
+    if node.parsed:
+        said.append("JSON in a string")
+    if node.more:
+        said.append(_json_more(node))
+    if node.cut and not node.more:
+        said.append(_JSON_END)
+    if said:
+        notes.append({"path": path, "note": " · ".join(said)})
+    for child in node.children:
+        step = json.loads(child.key) if child.key is not None else child.index
+        _node_notes(child, [*path, step], notes)
+
+
+@_draws(_JsonTree, "json")
+def _json_tree_json(block: _JsonTree, report: _Report) -> dict[str, Any]:
+    """
+    The tree for the web page, in the shape of _bedrock's _Json: the value as far as the tree shows it, the levels
+    that start open, and notes where it holds more than it shows.
+    """
+    notes: list[dict[str, Any]] = []
+    _node_notes(block.root, [], notes)
+    return {"kind": "json", "title": block.title, "value": _node_value(block.root), "open_depth": _PAGE_OPEN_LEVELS,
+            "collapsed": block.collapsed, "marks": [], "notes": notes, "label": block.title or "JSON"}
 
 
 @_draws(_JsonTree, "text")
