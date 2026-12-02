@@ -20,6 +20,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - `errors()` reads CloudWatch's numbers and the failed events' fates while it reads the logs.
   - The browser tab's files come compressed and are kept by the browser between visits.
 
+### Fixed
+
+- ⚡ **Browser tab: code in each colour scheme's own colours** ([#359](https://github.com/utkarsh5026/aws-analyzer/pull/359))
+  - A Lambda function's Code tab colours function calls and operators too, not only keywords, strings and numbers.
+  - Its code colours follow the colour scheme picked in Appearance, in light and dark.
+
 ## [0.75.0] - 2026-12-02
 
 ### Added
