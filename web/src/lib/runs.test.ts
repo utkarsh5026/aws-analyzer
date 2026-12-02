@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { RunInfo } from "../api/types";
-import {
-  chipCounts,
-  chipOf,
-  liveAddress,
-  memoryUsed,
-  mergeRuns,
-  runSummary,
-  runsAddress,
-  runTime,
-  stepRun,
-} from "./runs";
+import type { RunInfo, RunLine } from "../api/types";
+import { chipCounts, chipOf, liveAddress, memoryUsed, mergeRuns, runSummary, runsAddress, runTime } from "./runs";
+
+const LINE: RunLine = {
+  time: "",
+  text: "",
+  matched: false,
+  error: false,
+  report: false,
+  level: "",
+  body: "",
+  fields: [],
+  numbers: null,
+  failing: null,
+};
 
 function run(key: string, overrides: Partial<RunInfo> = {}): RunInfo {
   return {
@@ -29,8 +32,8 @@ function run(key: string, overrides: Partial<RunInfo> = {}): RunInfo {
     init_ms: null,
     error: null,
     lines: [
-      { time: "", text: "START RequestId: x", matched: false, error: false, report: false },
-      { time: "", text: "reading orders", matched: false, error: false, report: false },
+      { ...LINE, text: "START RequestId: x", level: "platform", body: "START RequestId: x" },
+      { ...LINE, text: "reading orders", level: "info", body: "reading orders" },
     ],
     ...overrides,
   };
@@ -65,15 +68,6 @@ describe("a run in words", () => {
   it("says what made it fail, else its first line of its own", () => {
     expect(runSummary(runs[1] as RunInfo)).toBe("KeyError: 'customer_id'");
     expect(runSummary(runs[0] as RunInfo)).toBe("reading orders");
-  });
-});
-
-describe("stepping through the runs", () => {
-  it("finds the run before and after, none past either end", () => {
-    expect(stepRun(runs, "b", 1)?.key).toBe("c");
-    expect(stepRun(runs, "b", -1)?.key).toBe("a");
-    expect(stepRun(runs, "c", 1)).toBeNull();
-    expect(stepRun(runs, "zz", 1)).toBeNull();
   });
 });
 

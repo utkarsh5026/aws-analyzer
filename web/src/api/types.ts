@@ -223,6 +223,21 @@ export interface Attention {
   from_memory: boolean;
 }
 
+/** Where a traceback says the function's own code failed (server/runs.py's `failing`): its path in the package. */
+export interface Failing {
+  path: string;
+  line: number;
+}
+
+/** A REPORT line's numbers (server/runs.py's `numbers`). */
+export interface ReportNumbers {
+  duration_ms: number | null;
+  billed_ms: number | null;
+  memory_mb: number | null;
+  max_memory_mb: number | null;
+  init_ms: number | null;
+}
+
 /** One line a Lambda run logged, as the Logs tab shows it (server/runs.py). */
 export interface RunLine {
   time: string;
@@ -234,6 +249,16 @@ export interface RunLine {
   error: boolean;
   /** It's the REPORT line Lambda logs at the end of a run. */
   report: boolean;
+  /** 'error', 'warn', 'info', 'debug', 'platform' (Lambda's START, END...), 'report' or '' when it doesn't say. */
+  level: string;
+  /** The line without what Lambda writes before it; a JSON line's message, an error with its traceback. */
+  body: string;
+  /** A JSON line's other fields, in its order. */
+  fields: { key: string; value: string }[];
+  /** A REPORT line's numbers. */
+  numbers: ReportNumbers | null;
+  /** Where its traceback says the function's own code failed. */
+  failing: (Failing & { function: string }) | null;
 }
 
 /** What a run's status is: how it ended, or that it hasn't. */
