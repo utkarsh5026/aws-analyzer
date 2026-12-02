@@ -1,7 +1,8 @@
 /**
- * The services down the side, and the commands of the one that's open, by group; each command opens in a tab of its
- * own. Its button folds it to a rail of the
- * services' icons (each name its tooltip) and opens it again, as does a click on a service's icon in the rail.
+ * The side: a rail of the services' icons (each name its tooltip), and beside it the open service's pages and commands
+ * by group, each called by its plain title with the method name a notebook types beside it, each opening in a tab of
+ * its own. Its button folds the commands away, leaving the rail, and opens them again, as does a click on a service's
+ * icon in the folded rail.
  */
 
 import type { Service } from "../api/types";
@@ -23,10 +24,38 @@ function openAsTab(event: MouseEvent) {
   openInNewTab(event.currentTarget.getAttribute("href") ?? "#/");
 }
 
+function CommandLink({
+  service,
+  name,
+  title,
+  about,
+  current,
+}: {
+  service: Service;
+  name: string;
+  title: string;
+  about: string;
+  current: string;
+}) {
+  return (
+    <a
+      class={`aa-cmd${name === current ? " aa-on" : ""}`}
+      href={routeFor(service.key, name)}
+      title={about}
+      onClick={openAsTab}
+    >
+      <span class="aa-cmd-title">{title}</span>
+      {title === name ? null : <code>{name}</code>}
+    </a>
+  );
+}
+
 function CommandList({ service, current }: { service: Service; current: string }) {
+  const pages = pagesOf(service.key);
   return (
     <div class="aa-cmds">
-      {pagesOf(service.key).map((page) => (
+      {pages.length ? <p class="aa-cmds-label">Pages</p> : null}
+      {pages.map((page) => (
         <a
           key={page.name}
           class={`aa-cmd aa-page-link${page.name === current ? " aa-on" : ""}`}
@@ -34,7 +63,7 @@ function CommandList({ service, current }: { service: Service; current: string }
           title={page.about}
           onClick={openAsTab}
         >
-          {page.title}
+          <span class="aa-cmd-title">{page.title}</span>
         </a>
       ))}
       {[...byGroup(service.commands)].map(([group, commands]) => [
@@ -42,18 +71,33 @@ function CommandList({ service, current }: { service: Service; current: string }
           <GroupName group={group} />
         </h4>,
         ...commands.map((command) => (
-          <a
+          <CommandLink
             key={command.name}
-            class={`aa-cmd${command.name === current ? " aa-on" : ""}`}
-            href={routeFor(service.key, command.name)}
-            title={command.about}
-            onClick={openAsTab}
-          >
-            {command.name}
-          </a>
+            service={service}
+            name={command.name}
+            title={command.title || command.name}
+            about={command.about}
+            current={current}
+          />
         )),
       ])}
     </div>
+  );
+}
+
+function FoldButton({ folded }: { folded: boolean }) {
+  return (
+    <button
+      type="button"
+      class="aa-side-fold"
+      onClick={toggleSide}
+      aria-expanded={!folded}
+      aria-controls="side"
+      aria-label={folded ? "Show the commands" : "Hide the commands"}
+      title={folded ? "Show the commands" : "Hide the commands"}
+    >
+      <span aria-hidden="true">{folded ? "»" : "«"}</span>
+    </button>
   );
 }
 
@@ -61,38 +105,33 @@ export function Side() {
   const route = currentRoute();
   const services = catalog.value?.services ?? [];
   const folded = sideFolded.value;
+  const open = services.find((service) => service.key === route.service);
   return (
     <nav class={`aa-side${folded ? " aa-folded" : ""}`} id="side" aria-label="Services">
-      <button
-        type="button"
-        class="aa-side-fold"
-        onClick={toggleSide}
-        aria-expanded={!folded}
-        aria-controls="side"
-        title={folded ? "Show the services" : "Hide the services"}
-      >
-        <span aria-hidden="true">{folded ? "»" : "«"}</span>
-        <span class="aa-side-fold-text">{folded ? "Show" : "Hide"}</span>
-      </button>
-      {services.map((service) => {
-        const isOpen = service.key === route.service;
-        return [
+      <div class="aa-rail">
+        {folded ? <FoldButton folded /> : null}
+        {services.map((service) => (
           <a
             key={service.key}
-            class={`aa-svc${isOpen ? " aa-on" : ""}`}
+            class={`aa-svc${service.key === route.service ? " aa-on" : ""}`}
             href={`#/${service.key}`}
-            title={folded ? service.title : undefined}
-            aria-label={folded ? service.title : undefined}
+            title={service.title}
             onClick={folded ? openSide : undefined}
           >
             <ServiceIcon service={service} />
-            <span>{service.title}</span>
-          </a>,
-          isOpen && !folded ? (
-            <CommandList key={`${service.key}-commands`} service={service} current={route.command} />
-          ) : null,
-        ];
-      })}
+            <span class="aa-sr">{service.title}</span>
+          </a>
+        ))}
+      </div>
+      {open && !folded ? (
+        <div class="aa-panel">
+          <div class="aa-panel-head">
+            <a href={`#/${open.key}`}>{open.title}</a>
+            <FoldButton folded={false} />
+          </div>
+          <CommandList service={open} current={route.command} />
+        </div>
+      ) : null}
     </nav>
   );
 }

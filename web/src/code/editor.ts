@@ -39,10 +39,10 @@ import {
   lineNumbers,
   WidgetType,
 } from "@codemirror/view";
-import { classHighlighter } from "@lezer/highlight";
 import type { LineMark } from "../api/code";
 import { foundRanges } from "../lib/codeTree";
 import { type OutlineItem, outlineOf } from "./outline";
+import { CODE_HIGHLIGHTERS } from "./tokens";
 
 /** What the viewer shows and whom it tells: the file, the line to open on, a search's text to mark, the marks. */
 export interface ViewerLook {
@@ -321,7 +321,7 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
         highlightSelectionMatches(),
         search({ top: true }),
         keymap.of([...searchKeymap, ...foldKeymap, ...defaultKeymap]),
-        syntaxHighlighting(classHighlighter),
+        ...CODE_HIGHLIGHTERS.map((highlighter) => syntaxHighlighting(highlighter)),
         languageSlot.of(support ?? []),
         wrapSlot.of(look.wrap ? EditorView.lineWrapping : []),
         asksForName(handlers),

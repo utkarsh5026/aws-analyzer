@@ -1510,7 +1510,7 @@ pydantic at the top (`SERVER_TOP_LEVEL`; fastapi and uvicorn are dependencies, a
 them, so it still imports with only boto3), its terminal command prints, and it has no View, sections or layers.
 
 - `catalog.py` (pure): `SERVICES` (key, title, View / Analyzer prefix, icon) and what the page offers of each View,
-  read from the View itself: `served_names` is `_commands` without `_CHANGES` and `NOT_SERVED` (windows, `next`,
+  read from the View itself, each called by `titles.py`'s plain words (`TITLES`; a test fails on a command without one): `served_names` is `_commands` without `_CHANGES` and `NOT_SERVED` (windows, `next`,
   `data`, `help`), `view_commands` adds each one's signature, first paragraph, help() group and `Parameter`s, and
   `argument_value` turns a form box's text into the value (text stays text unless it plainly isn't: flags, numbers
   where the default is a number or None, Python literals). A new service needs a line in `SERVICES` and its icon in
@@ -1723,8 +1723,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   copying, and the notebook-only blocks (`NOTEBOOK_ONLY`: the data fold, Ran with) are left out. A report of
   `FEWEST_SECTIONS` parts or more is laid out in parts (`sections.ts`'s pure `reportLayout`: title, verdict, cards and
   early notes on top; a part per block that names itself, a table's or text's title, a block's `label`, the findings,
-  a run of one kind of block kept as one; the next steps under the part; `Parts.tsx`: the list beside the part, ↑ ↓,
-  *Show as one page*, kept as `aa-report-view`), and the command form folds into its call under a report (⚙ Options). A block with no
+  a run of one kind of block kept as one; the next steps under the part; `Parts.tsx`: tabs above the part, ← → ↑ ↓,
+  *Show as one page*, kept as `aa-report-view`; the parts are tabs above the part). A command page is one bar (`ui/CommandPage.tsx`, pure side `lib/commandBar.ts`): a switcher to the service's other commands, the parameters the call is about (`splitParameters`), Run and `</>` for the call; the options fold under the bar once a report shows. The side (`ui/Side.tsx`) is a rail of the services' icons beside the open service's pages and commands, each by its title with its name. A block with no
   component yet, and a chart, is the server's HTML in a box with its service's class (`Html.tsx`, the only
   `innerHTML`; the stylesheet from `GET /api/style/<service>`, once); everything else is JSX. Ctrl K opens the finder (names already read, then commands). **Icons are line icons, never emojis or symbol characters** (▶ ↻ ⬇ ✕ ↗ ⚙ ⚠ ...): use Lucide (`lucide-preact`, already bundled) through `ui/Icon.tsx`'s `<Icon of={...} />` (`alone` for a button that's only its icon, which then needs an `aria-label`), and react-icons only for one Lucide hasn't got (through `preact/compat`, like Recharts, its icon packs imported one icon at a time, listed in `server/static/THIRD_PARTY.md`); a help() group's emoji is drawn as an icon by `ui/GroupName.tsx` (add a new group's mark to its `ICON_OF_MARK`), and AWS services keep their architecture icons from `static/icons/`. **A region is picked with `ui/RegionPicker.tsx`, never a text box or a `<select>`**: flag, place and code per line (`lib/regions.ts`, pure: `REGIONS`, `rankRegions`, `regionIn` for a pasted ARN or link, `closeRegions`, `pickerLines`; a code it doesn't know shows as itself), flags from country-flag-icons' SVGs as data: URLs (`ui/Flag.tsx`, only the countries in `REGIONS`: a new country adds its import there), recent picks in localStorage (`aa-regions`); a command form's `region` option gets it, and a region shown read-only is a `RegionTag`. **A time to read is picked with `ui/TimePicker.tsx`, never chips or a `<select>`**: quick picks, a calendar of
   UTC days (a range, or with `allowDays` separate days, at most `MOST_DAYS`), and a box that understands typed text

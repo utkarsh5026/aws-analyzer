@@ -7,8 +7,9 @@
  */
 
 import type { Parser } from "@lezer/common";
-import { classHighlighter, highlightCode } from "@lezer/highlight";
+import { highlightCode } from "@lezer/highlight";
 import type { Piece } from "../lib/codeTree";
+import { CODE_HIGHLIGHTERS } from "./tokens";
 
 const PARSERS: Record<string, () => Promise<Parser>> = {
   python: () => import("@lezer/python").then((loaded) => loaded.parser),
@@ -41,7 +42,7 @@ export function highlightLines(text: string, parser: Parser | null): Piece[][] {
   highlightCode(
     text,
     parser.parse(text),
-    classHighlighter,
+    CODE_HIGHLIGHTERS,
     (piece, style) => {
       (lines[lines.length - 1] as Piece[]).push({ text: piece, style });
     },

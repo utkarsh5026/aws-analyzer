@@ -25,6 +25,8 @@ export interface Command {
   doc: string;
   group: string;
   parameters: Parameter[];
+  /** A few plain words for it ('Errors by cause'), its name when it has none (server/titles.py). */
+  title: string;
 }
 
 /** A service and the commands the page offers of its View. */

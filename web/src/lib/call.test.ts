@@ -8,6 +8,7 @@ function parameter(name: string, extra: Partial<Parameter> = {}): Parameter {
 
 const ls: Command = {
   name: "ls",
+  title: "ls",
   signature: "(uri, *, limit=500, details=False)",
   about: "",
   doc: "",

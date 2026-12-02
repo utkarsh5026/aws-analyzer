@@ -34,6 +34,7 @@ from aws_analyzer.server.catalog import (
     NOT_SERVED, SERVICES, Parameter, argument_value, served_names, view_commands,
 )
 from aws_analyzer.server.links import page_link, read_metadata
+from aws_analyzer.server.titles import TITLES
 from aws_analyzer.server import attention as attention_module
 from aws_analyzer.server import resources as resources_module
 from aws_analyzer.server import s3_browse
@@ -86,6 +87,18 @@ def test_every_service_offers_its_report_commands_and_none_that_change_anything(
         assert groups == sorted(groups, key=known.index), f"{service.key}'s commands aren't in help()'s order"
     assert "download" not in served_names(S3View) and "invoke" not in served_names(LambdaView)
     assert {"errors", "logs", "performance"} <= set(served_names(LambdaView))
+
+
+def test_every_command_the_page_offers_has_a_title_in_plain_words():
+    for service in SERVICES:
+        view_class = getattr(service.module(), service.view_name)
+        names = set(served_names(view_class))
+        titled = set(TITLES.get(service.key, {}))
+        assert names <= titled, f"{service.key} needs a title in server/titles.py for {sorted(names - titled)}"
+        assert titled <= names, f"server/titles.py names {sorted(titled - names)}, which {service.key} doesn't offer"
+    errors = next(command for command in view_commands(LambdaView, titles=TITLES["lambda_functions"])
+                  if command.name == "errors")
+    assert errors.title == "Errors by cause"
 
 
 def test_a_command_lists_its_parameters_as_the_form_shows_them():

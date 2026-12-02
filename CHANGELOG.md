@@ -18,6 +18,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🌐 **Browser tab: commands in one bar, the report gets the room** ([#360](https://github.com/utkarsh5026/aws-analyzer/pull/360))
+  - The side is a rail of service icons beside the open service's commands, each named in plain words (*Errors by cause* `errors`).
+  - A command is one bar: switch to another command from it, fill in what it's about, Run; options and the call fold away under a report.
+  - A long report's parts are tabs above it instead of a list beside it.
 - ⚡ **Browser tab: a simpler Lambda function list** ([#358](https://github.com/utkarsh5026/aws-analyzer/pull/358))
   - A line per function: its status in a word or two (Failing, Runtime ended, Not used, Worth a look, Healthy) and four numbers.
   - A click shows the function at a glance with nothing more read; **Analyze** reads it and lists what's worth fixing.
@@ -26,6 +30,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - `function_info()` and the browser's function page read their sections side by side, about three times faster.
   - `errors()` reads CloudWatch's numbers and the failed events' fates while it reads the logs.
   - The browser tab's files come compressed and are kept by the browser between visits.
+
+### Fixed
+
+- ⚡ **Browser tab: code in each colour scheme's own colours** ([#359](https://github.com/utkarsh5026/aws-analyzer/pull/359))
+  - A Lambda function's Code tab colours function calls and operators too, not only keywords, strings and numbers.
+  - Its code colours follow the colour scheme picked in Appearance, in light and dark.
 
 ## [0.75.0] - 2026-12-02
 
