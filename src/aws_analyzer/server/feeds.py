@@ -6,8 +6,10 @@ service's analyzer, the same reads the explorer windows' live tabs make:
 
     lambda_functions/activity  CloudWatch's last minutes for every function in the region (GetMetricData), the
                                ones that ran first, every ACTIVITY_SECONDS
-    lambda_functions/lines     one function's new log lines (FilterLogEvents) from where the last read ended, and
-                               the runs going now (a START line without a REPORT line), every LINES_SECONDS
+    lambda_functions/lines     one function's new log lines (FilterLogEvents) from where the last read ended, the
+                               runs those lines belong to (whole, as the Logs tab lists them, so the page merges
+                               them by key), and the runs going now (a START line without a REPORT line), every
+                               LINES_SECONDS
     messaging/queue            one SQS queue's counts (GetQueueAttributes; never ReceiveMessage) and which way its
                                backlog is going, every QUEUE_SECONDS
     sagemaker_env/machine      this machine's load, memory, disks and GPUs (local files only), every MACHINE_SECONDS
@@ -31,8 +33,9 @@ MACHINE_SECONDS = 5.0
 FUNCTIONS_KEPT = 300.0
 FIRST_LINES = 1_000
 NEW_LINES = 2_000
-LINES_OVERLAP = timedelta(seconds=2)
+LINES_OVERLAP = timedelta(seconds=30)
 LINES_SENT = 200
+RUNS_SENT = 100
 QUEUE_LOOKS_KEPT = 120
 
 Reader = Callable[[], dict[str, Any]]
@@ -100,10 +103,28 @@ def _activity_row(fn: Any, activity: Any) -> dict[str, Any]:
             "minutes_since_called": activity.minutes_since_called}
 
 
+def _line_key(event: Any) -> tuple:
+    return event.stream, event.time, event.message
+
+
+def _touched_runs(runs: list[Any], new: list[Any]) -> list[dict[str, Any]]:
+    """
+    The runs (newest first) holding a line read this time, at most RUNS_SENT, as the Logs tab's run_json: a run that
+    began in an earlier read comes again whole, with its new lines, so the page replaces it by its key.
+    """
+    from .runs import run_json
+
+    fresh = {_line_key(event) for event in new}
+    touched = [run for run in runs if any(_line_key(event) in fresh for event in run.events)]
+    return [run_json(run) for run in touched[:RUNS_SENT]]
+
+
 def _lambda_lines(core: Any, params: dict[str, str]) -> Reader:
     """
     One function's new log lines since the last read (its last LIVE_WINDOW_MINUTES minutes the first time), at most
-    LINES_SENT of them sent, and its runs going now.
+    LINES_SENT of them sent, the runs they belong to, and its runs going now. Each read starts LINES_OVERLAP before
+    the last one ended, since CloudWatch makes a line readable seconds after its time: the lines already held are left
+    out, so a line that arrived late is sent once, not lost.
     """
     from ..lambda_functions.analysis.live import LIVE_WINDOW_MINUTES, LiveFunction, running_for
 
@@ -117,15 +138,15 @@ def _lambda_lines(core: Any, params: dict[str, str]) -> Reader:
         start = end - timedelta(minutes=LIVE_WINDOW_MINUTES) if until is None else until - LINES_OVERLAP
         limit = FIRST_LINES if until is None else NEW_LINES
         events = core._filter(function.log_group, function.region, start, end, None, limit)[0]
-        held = {(event.stream, event.time, event.message) for event in followed.events}
-        new = [event for event in events if (event.stream, event.time, event.message) not in held]
+        held = {_line_key(event) for event in followed.events}
+        new = [event for event in events if _line_key(event) not in held]
         followed.add(events, now=end)
         read_until["end"] = end
         running = [{"request_id": run.request_id, "started": json_value(run.start),
                     "seconds": round(running_for(run, end), 1)} for run in followed.running(end)]
         lines = [json_value(asdict(event)) for event in new[-LINES_SENT:]]
         return {"read_at": _stamp(), "function": function.name, "timeout": function.timeout, "lines": lines,
-                "cut": max(0, len(new) - LINES_SENT), "running": running}
+                "cut": max(0, len(new) - LINES_SENT), "running": running, "runs": _touched_runs(followed.runs, new)}
 
     return read
 
@@ -167,7 +188,8 @@ FEEDS = {
     for feed in (
         Feed("lambda_functions", "activity", ACTIVITY_SECONDS, "every function's calls, errors and runs at once, a "
              "value a minute", _lambda_activity),
-        Feed("lambda_functions", "lines", LINES_SECONDS, "one function's new log lines and the runs going now",
+        Feed("lambda_functions", "lines", LINES_SECONDS, "one function's new log lines, their runs and the runs "
+             "going now",
              _lambda_lines, ("name",), 1),
         Feed("messaging", "queue", QUEUE_SECONDS, "one SQS queue's messages and which way its backlog is going",
              _queue, ("name",), 1),

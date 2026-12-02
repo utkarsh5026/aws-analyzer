@@ -20,6 +20,29 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🪣 **Browser tab: honest share links**
   - A file's Share link tab says how long a link really works when temporary credentials end first, and when it stops.
 
+## [0.74.0] - 2026-12-02
+
+### Added
+
+- ⚡ **Browser tab: a run's log you can read** ([#349](https://github.com/utkarsh5026/aws-analyzer/pull/349))
+  - Click a run on a function's Logs tab and its log opens under it, full width: levels, time from the start, JSON fields.
+  - A traceback marks the function's own failing line; a failed run opens on the lines around its error.
+  - Switch between every line, the function's own lines, or only errors and warnings; wrap and copy them.
+- ⚡ **Browser tab: follow a function's logs live** ([#345](https://github.com/utkarsh5026/aws-analyzer/pull/345))
+  - Live on a function's Logs tab adds its new runs as they happen, every 5 seconds, the new ones marked.
+  - A run still going shows as running and fills in when it ends; it stops after 15 minutes, with Go on.
+- ⚡ **Browser tab: Lambda's code in an editor** ([#351](https://github.com/utkarsh5026/aws-analyzer/pull/351))
+  - The Code tab shows each file in a read-only code editor: fold blocks, Ctrl F to find, Ctrl G for a line, Wrap.
+  - Each AWS call a line makes is marked beside it, and what's worth changing is said under the line.
+  - Open in editor, or Ctrl P, shows the files full window: tabs, a second file beside the first, an outline, Go to.
+
+### Changed
+
+- 🧰 **Browser tab: a cleaner home page** ([#352](https://github.com/utkarsh5026/aws-analyzer/pull/352))
+  - The service picker sits inside the search box; a tile per service says how many names it holds.
+  - What you type is highlighted in each name found; names still loading show as placeholder rows.
+  - *Checked so far* and *Every command, by service* sit under the results instead of down the side.
+
 ## [0.73.0] - 2026-12-01
 
 ### Added
@@ -1779,7 +1802,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.74.0...HEAD
+[0.74.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.70.0...v0.71.0

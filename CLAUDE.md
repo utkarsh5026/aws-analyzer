@@ -1568,11 +1568,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   /api/lambda_functions/functions/<name>/code?file=` (`CodePage`: every file with its kind, 'own', 'library', 'secret'
   or 'other', from `analysis/source.py`'s `file_kinds`; the handler's file; one file's text from `code(file=)`, a
   secrets file's never; `package_findings` and `package_marks`, what the cards are toned by, shared with the `code`
-  report), `.../code/search?q=&regex=&files=` (`SearchPage`, `search_code()`) and `.../code/symbol?symbol=`
-  (`SymbolPage`, `find_symbol()`). The package is downloaded once and kept by the analyzer. The page is
-  `web/src/ui/lambda/CodeTab.tsx` (pure side `lib/codeTree.ts`: the tree, `languageOf`, `markFound`), each file
-  highlighted by Lezer's parsers (`code/highlight.ts`, imported when a file is shown, each language's parser with its
-  own `import()`), its pieces drawn as JSX with Lezer's `tok-*` classes; file=, line=, q= and symbol= are in the address.
+  report), `.../code/search?q=&regex=&files=` (`SearchPage`, `search_code()`), `.../code/symbol?symbol=`
+  (`SymbolPage`, `find_symbol()`) and `.../code/marks` (`MarksPage`: `code_map()` through
+  `lambda_functions/analysis/codemap/marks.py`'s pure `line_marks`, a `LineMark` per AWS call and per line a finding is
+  about, in a sentence). The package is downloaded once and kept by the analyzer. The page is
+  `web/src/ui/lambda/CodeTab.tsx` (with `CodeFiles.tsx`, the tree and search, `CodeSymbol.tsx`, `CodeParts.tsx`, the
+  status line and wrap, and `codeLinks.ts`, the addresses; pure side `lib/codeTree.ts` and `lib/codeEditor.ts`: Go to's
+  `readGoTo` / `findFiles`, the tabs, the marks per file), each file in a read-only CodeMirror 6 (`CodeView.tsx` over
+  `code/editor.ts`, imported when a file is first shown, each language's support with its own `import()`; Lezer's
+  `tok-*` classes; the marks a gutter of their own and a note under a line, drawn with `textContent`; Ctrl or Cmd click
+  or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
+  tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
+  closing Go to, then the name, then the editor. file=, line=, q=, symbol=, editor= and beside= are in the address.
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,
@@ -1692,7 +1699,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   colours from CSS classes so the theme follows, and every package its chunk bundles listed in
   `server/static/THIRD_PARTY.md`; and Logs (`ui/RunsTab.tsx`, `lib/runs.ts`): `GET /api/lambda_functions/runs`
   (`server/runs.py`: `read_runs` over `LambdaAnalyzer.log_runs`, `run_json`, a request ID searching the last day)
-  as a list of runs with chips, the open one's lines in a panel beside it. A report's actions reach the page as
+  as a list of runs with chips, the open one's log in a panel beside it (`ui/lambda/RunLog.tsx`, also the Errors tab's:
+  each line's level, body and JSON fields from `split_line`, REPORT numbers and failing frame; pure side
+  `lib/logLines.ts`). A report's actions reach the page as
   `Action`s (`ActionsContext.run`), so a page decides where a call goes. Home (`ui/Home.tsx`) is the
   search, one service at a time (`/web`'s design: `lib/search.ts` ranks names and reads a pasted `s3://` path, ARN or
   console link; `state.indexes` keeps each service's names for Ctrl K and the "from memory" matches), with the quick

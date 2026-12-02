@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Resource } from "../api/types";
-import { matchScore, rankResources, readPasted } from "./search";
+import { matchScore, nameParts, rankResources, readPasted } from "./search";
 
 function fn(name: string, detail = "python3.12"): Resource {
   return { kind: "function", name, detail, command: "function_info", arguments: { name }, facts: [] };
@@ -29,6 +29,21 @@ describe("rankResources", () => {
     expect(rankResources(FUNCTIONS, " ")).toHaveLength(FUNCTIONS.length);
     expect(rankResources(FUNCTIONS, "", 2)).toHaveLength(2);
     expect(matchScore(fn("orders-etl"), "zzz")).toBe(0);
+  });
+});
+
+describe("nameParts", () => {
+  it("marks each word typed where it appears, ignoring case", () => {
+    expect(nameParts("Orders-ETL", "etl ord")).toEqual([
+      { text: "Ord", isMatch: true },
+      { text: "ers-", isMatch: false },
+      { text: "ETL", isMatch: true },
+    ]);
+  });
+
+  it("leaves the name whole when nothing typed is in it", () => {
+    expect(nameParts("orders-etl", "")).toEqual([{ text: "orders-etl", isMatch: false }]);
+    expect(nameParts("orders-etl", "oet")).toEqual([{ text: "orders-etl", isMatch: false }]);
   });
 });
 

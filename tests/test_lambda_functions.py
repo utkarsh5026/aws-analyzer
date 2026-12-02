@@ -29,6 +29,7 @@ from aws_analyzer.lambda_functions.analysis import fleet
 from aws_analyzer.lambda_functions.analysis.codemap import aws_model, reader
 from aws_analyzer.lambda_functions.analysis.codemap import findings as codemap_findings
 from aws_analyzer.lambda_functions.analysis.codemap import graph as codemap_graph
+from aws_analyzer.lambda_functions.analysis.codemap.marks import line_marks
 from aws_analyzer.lambda_functions.blocks import diff as diff_block, graph as graph_block, logs as logs_block, wiring as wiring_block
 from aws_analyzer.lambda_functions.blocks.walk import _Walk, _WalkHtml
 from aws_analyzer.lambda_functions.blocks.info import cost_split
@@ -545,6 +546,14 @@ def test_request_ids_and_report_lines():
     assert (record.duration, record.billed, record.max_memory, record.status) == (12.5, 13.0, 70, None)
     assert record.time == datetime(2026, 10, 5, 12, tzinfo=timezone.utc)
     assert parse_report("hello") is None and parse_report('{"type": "platform.start"}') is None
+
+
+def test_a_line_splits_into_its_text_and_its_json_fields():
+    assert lfmod.split_line('{"level": "INFO", "message": "parsed rows", "rows": 1612, "timestamp": "x"}') == (
+        lfmod.LineParts("parsed rows", {"rows": 1612}))
+    assert lfmod.split_line(f"[ERROR]\t2026-10-05T12:00:00.123Z\t{RID}\tKeyError: 'x'") == lfmod.LineParts("KeyError: 'x'")
+    error = lfmod.split_line('{"errorType": "TypeError", "errorMessage": "bad", "stack": ["at a (/var/task/i.js:1:2)"]}')
+    assert error.text == "TypeError: bad\nat a (/var/task/i.js:1:2)" and error.fields == {}
 
 
 def test_log_lines_drop_what_the_columns_show():
@@ -1152,6 +1161,26 @@ def test_code_map_findings():
     assert aws_model._sample_event(cmap.event) == {"Records": [{"s3": {"bucket": {"name": "..."},
                                                                     "object": {"key": "..."}}}],
                                                "detail": {"user": "..."}}
+
+
+def test_line_marks_put_each_aws_call_and_finding_on_its_line():
+    cmap = map_code(APP, "app.main.handler", names=APP_NAMES,
+                    function=fn(name="uploads", handler="app.main.handler", env_names=["TABLE"], timeout=30))
+    marks = line_marks(cmap)
+    assert marks == sorted(marks, key=lambda mark: (mark.file, mark.line))
+    at = {(mark.file, mark.line, mark.kind): mark for mark in marks}
+    listing = at[("app/main.py", 30, "aws")]
+    assert listing.label == "S3 ListObjectsV2" and listing.detail.startswith("Reads S3 ListObjectsV2; its role needs")
+    assert at[("app/main.py", 30, "warn")].label == "Reads only its first page"
+    assert at[("app/main.py", 33, "warn")].label == "Drops errors"
+    assert at[("app/main.py", 38, "warn")].label == "Writes outside /tmp"
+    assert at[("app/store.py", 10, "info")].label == "Client made per call"
+    assert at[("app/notify.py", 10, "info")].label == "Sleeps"
+    assert any(mark.label == "Secret in the code" for mark in marks)
+    batched = [mark for mark in marks if mark.label == "One request per item"]
+    assert batched and "batch_writer()" in batched[0].detail
+    assert not any("sk-live" in mark.detail for mark in marks)
+    assert {mark.kind for mark in marks} == {"aws", "warn", "info"}
 
 
 def test_map_code_handler_problems():

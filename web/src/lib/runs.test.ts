@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { RunInfo } from "../api/types";
-import { chipCounts, chipOf, memoryUsed, runSummary, runsAddress, runTime, stepRun } from "./runs";
+import type { RunInfo, RunLine } from "../api/types";
+import { chipCounts, chipOf, liveAddress, memoryUsed, mergeRuns, runSummary, runsAddress, runTime } from "./runs";
+
+const LINE: RunLine = {
+  time: "",
+  text: "",
+  matched: false,
+  error: false,
+  report: false,
+  level: "",
+  body: "",
+  fields: [],
+  numbers: null,
+  failing: null,
+};
 
 function run(key: string, overrides: Partial<RunInfo> = {}): RunInfo {
   return {
@@ -19,8 +32,8 @@ function run(key: string, overrides: Partial<RunInfo> = {}): RunInfo {
     init_ms: null,
     error: null,
     lines: [
-      { time: "", text: "START RequestId: x", matched: false, error: false, report: false },
-      { time: "", text: "reading orders", matched: false, error: false, report: false },
+      { ...LINE, text: "START RequestId: x", level: "platform", body: "START RequestId: x" },
+      { ...LINE, text: "reading orders", level: "info", body: "reading orders" },
     ],
     ...overrides,
   };
@@ -58,15 +71,6 @@ describe("a run in words", () => {
   });
 });
 
-describe("stepping through the runs", () => {
-  it("finds the run before and after, none past either end", () => {
-    expect(stepRun(runs, "b", 1)?.key).toBe("c");
-    expect(stepRun(runs, "b", -1)?.key).toBe("a");
-    expect(stepRun(runs, "c", 1)).toBeNull();
-    expect(stepRun(runs, "zz", 1)).toBeNull();
-  });
-});
-
 describe("the read", () => {
   it("names the function, the window and the search, or the request ID", () => {
     expect(runsAddress("etl", { time: {}, search: "", request: "" })).toBe("api/lambda_functions/runs?name=etl");
@@ -79,5 +83,33 @@ describe("the read", () => {
     expect(runsAddress("etl", { time: { days: "2026-11-09,2026-11-27" }, search: "", request: "" })).toBe(
       "api/lambda_functions/runs?name=etl&days=2026-11-09%2C2026-11-27",
     );
+  });
+});
+
+describe("mergeRuns", () => {
+  const older = run("a", { start: "2026-11-28T10:00:00Z" });
+  const going = run("b", { start: "2026-11-28T10:05:00Z", status: "running", duration_ms: null });
+
+  it("adds a new run and keeps the newest first", () => {
+    const newest = run("c", { start: "2026-11-28T10:09:00Z" });
+    expect(mergeRuns([going, older], [newest]).map((each) => each.key)).toEqual(["c", "b", "a"]);
+  });
+
+  it("replaces a run that came again with its new lines", () => {
+    const ended = run("b", { start: "2026-11-28T10:05:00Z", status: "ok", duration_ms: 1200 });
+    const merged = mergeRuns([going, older], [ended]);
+    expect(merged).toHaveLength(2);
+    expect(merged[0]?.status).toBe("ok");
+  });
+
+  it("leaves the runs as they were when nothing came", () => {
+    const shown = [going, older];
+    expect(mergeRuns(shown, [])).toBe(shown);
+  });
+});
+
+describe("liveAddress", () => {
+  it("names the function in the live stream's address", () => {
+    expect(liveAddress("orders etl")).toBe("api/live/lambda_functions/lines?name=orders+etl");
   });
 });
