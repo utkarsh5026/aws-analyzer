@@ -9,16 +9,18 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-03
+
 ### Added
 
-- 🧰 **Browser tab: tabs that work like a code editor's**
+- 🧰 **Browser tab: tabs that work like a code editor's** ([#362](https://github.com/utkarsh5026/aws-analyzer/pull/362))
   - Each command opens in its own tab, kept beside its service's other tabs behind a chip that folds them.
   - A tab shows its command running, and a dot plus a notice when it finished or failed while you were elsewhere.
   - Right-click a tab to close it, the others, a service's tabs or the finished ones; Alt+W closes, Alt+[ / ] move.
 
 ### Changed
 
-- 🌐 **Browser tab: commands in one bar, the report gets the room** ([#360](https://github.com/utkarsh5026/aws-analyzer/pull/360))
+- 🧰 **Browser tab: commands in one bar, the report gets the room** ([#360](https://github.com/utkarsh5026/aws-analyzer/pull/360))
   - The side is a rail of service icons beside the open service's commands, each named in plain words (*Errors by cause* `errors`).
   - A command is one bar: switch to another command from it, fill in what it's about, Run; options and the call fold away under a report.
   - A long report's parts are tabs above it instead of a list beside it.
@@ -1834,7 +1836,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.75.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.0...HEAD
+[0.76.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.72.0...v0.73.0
