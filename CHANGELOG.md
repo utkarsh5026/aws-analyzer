@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🌐 **Browser tab: commands in one bar, the report gets the room**
+- 🌐 **Browser tab: commands in one bar, the report gets the room** ([#360](https://github.com/utkarsh5026/aws-analyzer/pull/360))
   - The side is a rail of service icons beside the open service's commands, each named in plain words (*Errors by cause* `errors`).
   - A command is one bar: switch to another command from it, fill in what it's about, Run; options and the call fold away under a report.
   - A long report's parts are tabs above it instead of a list beside it.
