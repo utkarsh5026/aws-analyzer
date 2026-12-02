@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🌐 **Browser tab: commands in one bar, the report gets the room**
+  - The side is a rail of service icons beside the open service's commands, each named in plain words (*Errors by cause* `errors`).
+  - A command is one bar: switch to another command from it, fill in what it's about, Run; options and the call fold away under a report.
+  - A long report's parts are tabs above it instead of a list beside it.
+
 ## [0.75.0] - 2026-12-02
 
 ### Added

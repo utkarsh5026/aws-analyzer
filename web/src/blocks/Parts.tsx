@@ -1,8 +1,8 @@
 /**
- * A long report in parts: the list of its parts on the right, like a page's contents (the page's own sidebar is on
- * the left), each with its warnings counted; the part picked beside it, and under it the way to the next part and
- * the report's next steps, so nothing needs a long scroll. ↑ and ↓ move through the list. The reader can switch to
- * one long page instead, and the page remembers which.
+ * A long report in parts: its parts as tabs above it, each with its warnings counted, so the report keeps the page's
+ * whole width; the part picked under them, and under it the way to the next part and the report's next steps, so
+ * nothing needs a long scroll. ← → (and ↑ ↓) move through the tabs. The reader can switch to one long page instead,
+ * and the page remembers which.
  */
 
 import { signal } from "@preact/signals";
@@ -57,7 +57,7 @@ interface ListProps {
 function PartList({ sections, picked, onPick }: ListProps) {
   const list = useRef<HTMLDivElement>(null);
   const move = (event: KeyboardEvent) => {
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (step === undefined) return;
     event.preventDefault();
     const index = (picked + step + sections.length) % sections.length;
@@ -65,7 +65,7 @@ function PartList({ sections, picked, onPick }: ListProps) {
     list.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[index]?.focus();
   };
   return (
-    <div ref={list} class="aa-b-partlist" role="tablist" aria-orientation="vertical" onKeyDown={move}>
+    <div ref={list} class="aa-b-partlist" role="tablist" aria-orientation="horizontal" onKeyDown={move}>
       {sections.map((section, index) => (
         <button
           key={section.key}
@@ -90,7 +90,7 @@ interface PartsProps {
   draw: (blocks: Block[]) => ComponentChildren;
 }
 
-/** The report's parts, one shown at a time beside the list of them, with its next steps under the part. */
+/** The report's parts, one shown at a time under their tabs, with its next steps under the part. */
 export function Parts({ sections, next, draw }: PartsProps) {
   const [pickedKey, setPickedKey] = useState(sections[0]?.key ?? "");
   const found = sections.findIndex((section) => section.key === pickedKey);
@@ -101,7 +101,6 @@ export function Parts({ sections, next, draw }: PartsProps) {
   return (
     <div class="aa-b-parts">
       <nav class="aa-b-partnav" aria-label="Parts of this report">
-        <p class="aa-b-partcount">{`${sections.length} parts`}</p>
         <PartList sections={sections} picked={picked} onPick={pick} />
         <ViewSwitch mode="parts" />
       </nav>
