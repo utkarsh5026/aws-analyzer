@@ -11,6 +11,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🪣 **Browser tab: download the open folder as a .zip** (PR link to come)
+  - Download .zip at the top of a folder's or bucket's panel takes everything below it, up to 5,000 files and 5 GB.
 - 🪣 **Browser tab: a page for each bucket** ([#355](https://github.com/utkarsh5026/aws-analyzer/pull/355))
   - Health, Deleted files and Unfinished uploads as tabs, opened from the search or the browser's Bucket button.
   - Archive restore prices every retrieval speed in full and gives the restore commands, as one line or a script to save.

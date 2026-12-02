@@ -498,7 +498,7 @@ The treemap shows each subfolder's share once *Subfolders* lists everything belo
 
 ### Download { #s3-download }
 
-Tick the lines to download (the box at the top picks every line shown). While lines are ticked, the list's header row says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. The download button beside a file's tabs saves that file.
+Tick the lines to download (the box at the top picks every line shown). While lines are ticked, the list's header row says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. The download button beside a file's tabs saves that file. To take the folder you're in, or the whole bucket, click **Download .zip** at the top of its panel: it counts what's below it first, then downloads it, or says why it can't.
 
 ??? more "What it reads, and how it stays safe"
 

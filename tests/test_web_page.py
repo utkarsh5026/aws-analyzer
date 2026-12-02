@@ -1305,6 +1305,23 @@ def test_picked_lines_download_as_one_zip(page, served):
     expect(page.locator(".aa-s3-picks")).to_have_count(0)
 
 
+def test_the_open_folder_downloads_as_one_zip(page, served):
+    import io
+    import zipfile
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/")
+    folder = page.locator(".aa-fp")
+    with page.expect_download() as saved:
+        folder.locator("button", has_text="Download .zip").click()
+    assert saved.value.suggested_filename == "curated.zip"
+    names = zipfile.ZipFile(io.BytesIO(Path(saved.value.path()).read_bytes())).namelist()
+    assert "customers.csv" in names and "orders/part-00000.parquet" in names
+    expect(folder.locator(".aa-fz-said")).to_contain_text("as curated.zip")
+
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/nothing-here/")
+    page.locator(".aa-fp button", has_text="Download .zip").click()
+    expect(page.locator(".aa-fz.aa-bad")).to_contain_text("There are no files")
+
+
 def test_the_folder_says_where_its_space_goes_and_what_changed_since_the_last_visit(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
     folder = page.locator(".aa-fp")
