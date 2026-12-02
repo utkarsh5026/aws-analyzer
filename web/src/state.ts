@@ -43,7 +43,15 @@ export const tabs = signal<Tabs>(afterNavigation(tabsFromText(kept(TABS_KEY)), h
 export const themeChoice = signal<ThemeChoice>(themeChoiceFrom(kept(THEME_KEY)));
 export const scheme = signal(schemeFrom(kept(SCHEME_KEY)));
 export const searchService = signal(kept(SEARCH_KEY) ?? "lambda_functions");
-export const sideFolded = signal(kept(SIDE_KEY) === "folded");
+/** Where the services' side starts folded when nobody has chosen: a phone's width, where it would fill the screen. */
+const NARROW_SCREEN = "(max-width: 820px)";
+
+function startsFolded(choice: string | null): boolean {
+  if (choice) return choice === "folded";
+  return typeof matchMedia === "function" && matchMedia(NARROW_SCREEN).matches;
+}
+
+export const sideFolded = signal(startsFolded(kept(SIDE_KEY)));
 
 /** The services' resources already read, by service key. */
 export const indexes = signal<Map<string, ResourceIndex>>(new Map());
