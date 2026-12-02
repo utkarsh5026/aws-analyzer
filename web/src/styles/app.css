@@ -123,6 +123,115 @@ kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 5px; bac
   color: var(--muted); font-size: 1rem; line-height: 1.3; cursor: pointer;
 }
 .aa-tab-close:hover { background: var(--line); color: var(--ink); }
+.aa-tab-close { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; }
+.aa-tab { position: relative; }
+.aa-tab .aa-tab-spin { width: 14px; height: 14px; flex: none; }
+.aa-tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.aa-tab-dot.aa-bad { background: var(--bad); }
+:is(.aa-tab-ready, .aa-tab-failed) .aa-tab-link { color: var(--ink); font-weight: 600; }
+.aa-tab-bar {
+  position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; overflow: hidden;
+  border-radius: 2px; background: var(--line);
+}
+.aa-tab-bar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); transition: width .3s; }
+.aa-tab-bar.aa-unknown::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--accent);
+  animation: aa-slide 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .aa-tab-bar span { transition: none; }
+  .aa-tab-bar.aa-unknown::after { animation: none; width: 100%; left: 0; opacity: .4; }
+}
+
+/* A service's tabs kept together behind its chip: a click folds the group, a right-click closes it. */
+.aa-tgroup {
+  display: flex; align-items: flex-end; gap: 2px; flex: none; margin-left: 4px; padding-top: 3px;
+  border-top: 2px solid var(--line-2); border-radius: 8px 8px 0 0;
+}
+.aa-tgroup-chip {
+  display: flex; align-items: center; gap: 6px; flex: none; align-self: center; margin: 0 2px 2px 4px;
+  padding: 3px 9px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface);
+  color: var(--ink); font: 600 .78rem var(--sans); cursor: pointer; white-space: nowrap;
+}
+.aa-tgroup-chip:hover { border-color: var(--accent); }
+.aa-tgroup-chip img { border-radius: 3px; }
+.aa-tgroup-chip.aa-folded { background: var(--accent-soft); }
+.aa-tgroup-count { color: var(--muted); font-weight: 500; }
+.aa-tgroup-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.aa-tgroup-dot.aa-running { animation: aa-pulse 1s ease infinite; }
+@media (prefers-reduced-motion: reduce) { .aa-tgroup-dot.aa-running { animation: none; } }
+
+/* The menu a right-click on a tab or a group's chip opens. */
+.aa-menu {
+  position: fixed; z-index: 40; min-width: 240px; padding: 5px; border: 1px solid var(--line);
+  border-radius: 10px; background: var(--surface); box-shadow: 0 10px 28px rgba(43, 38, 34, .16); font-size: .85rem;
+}
+:root[data-theme="dark"] .aa-menu { box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+.aa-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.aa-menu button:is(:hover, :focus-visible):not(:disabled) { background: var(--paper-2); outline: none; }
+.aa-menu button:disabled { color: var(--muted); opacity: .6; cursor: default; }
+.aa-menu button.aa-bad { color: var(--bad); }
+.aa-menu kbd { margin-left: auto; color: var(--muted); font: .74rem var(--mono); }
+.aa-menu hr { margin: 4px 2px; border: 0; border-top: 1px solid var(--line); }
+
+/* Every open tab, by service, and the results waiting to be looked at. */
+.aa-opentabs summary .aa-icon, .aa-ready .aa-icon { margin: 0; }
+.aa-otabs { width: min(380px, 90vw); max-height: min(70vh, 560px); overflow-y: auto; }
+.aa-otab-close {
+  display: grid; place-items: center; width: 22px; height: 22px; margin-right: 4px; padding: 0; border: 0;
+  border-radius: 5px; background: none; color: var(--muted); cursor: pointer;
+}
+.aa-otab-close:hover { background: var(--line); color: var(--ink); }
+.aa-otabs section + section { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+.aa-otabs-head { display: flex; align-items: center; gap: 8px; margin: 4px 6px; font-size: .82rem; font-weight: 600; }
+.aa-otabs-head span { flex: 1; }
+.aa-otabs-head .aa-ghost { font-size: .75rem; font-weight: 400; padding: 1px 8px; }
+.aa-otabs ul { margin: 0; padding: 0; list-style: none; }
+.aa-otab { display: flex; align-items: center; border-radius: 7px; }
+.aa-otab:hover, .aa-otab.aa-on { background: var(--paper-2); }
+.aa-otab-link {
+  display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding: 5px 8px;
+  color: var(--ink); text-decoration: none; font-size: .84rem;
+}
+.aa-otab-link span:not(.aa-spin, .aa-tab-dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aa-otab-link .aa-spin { width: 14px; height: 14px; flex: none; }
+.aa-otabs-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding: 8px 6px 2px; border-top: 1px solid var(--line); }
+.aa-otabs-foot .aa-ghost { font-size: .78rem; }
+.aa-otabs-foot .aa-bad { color: var(--bad); }
+.aa-ready {
+  display: flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid var(--accent); border-radius: 7px;
+  background: var(--accent-soft); color: var(--ink); font-size: .82rem; text-decoration: none; white-space: nowrap;
+}
+.aa-ready .aa-icon { color: var(--accent); }
+.aa-ready.aa-bad { border-color: var(--bad); background: var(--bad-soft); }
+.aa-ready.aa-bad .aa-icon { color: var(--bad); }
+
+/* The notices in the corner: a command finished, or failed, on another tab. */
+.aa-notices {
+  position: fixed; right: 18px; bottom: 18px; z-index: 35; display: flex; flex-direction: column; gap: 8px;
+  width: min(360px, calc(100vw - 32px)); margin: 0; padding: 0; list-style: none; pointer-events: none;
+}
+.aa-notice {
+  display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; pointer-events: auto;
+  border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; background: var(--surface);
+  box-shadow: 0 10px 28px rgba(43, 38, 34, .14); animation: aa-notice-in .25s ease both;
+}
+:root[data-theme="dark"] .aa-notice { box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+.aa-notice.aa-bad { border-left-color: var(--bad); }
+.aa-notice img { flex: none; margin-top: 2px; border-radius: 4px; }
+.aa-notice-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; font-size: .82rem; }
+.aa-notice-text strong { font-size: .86rem; }
+.aa-notice.aa-bad .aa-notice-text strong { color: var(--bad); }
+.aa-notice-text code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: .78rem var(--mono); }
+.aa-notice-text > span { color: var(--muted); }
+.aa-notice-go { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--accent); font-weight: 600; text-decoration: none; }
+.aa-notice-go:hover { text-decoration: underline; }
+.aa-notice .aa-ghost { padding: 2px 4px; }
+@keyframes aa-notice-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .aa-notice { animation: none; } }
 
 /* A tab's hover card (ui/TabTip.tsx): a manual popover in the top layer, placed under its tab by the script. */
 .aa-tip {
@@ -838,12 +947,12 @@ kbd { padding: 1px 6px; border: 1px solid var(--line-2); border-radius: 5px; bac
 }
 
 /* The commands still running, in the bar. */
-.aa-jobs { position: relative; }
-.aa-jobs summary {
+.aa-jobs, .aa-opentabs { position: relative; }
+.aa-jobs summary, .aa-opentabs summary {
   display: flex; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--line-2); border-radius: 7px;
   background: var(--surface); color: var(--ink); font-size: .82rem; cursor: pointer; list-style: none; white-space: nowrap;
 }
-.aa-jobs summary::-webkit-details-marker { display: none; }
+.aa-jobs summary::-webkit-details-marker, .aa-opentabs summary::-webkit-details-marker { display: none; }
 .aa-jobs-list {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(520px, 90vw); margin: 0; padding: 6px;
   list-style: none; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);

@@ -1,16 +1,28 @@
 /**
  * The side: a rail of the services' icons (each name its tooltip), and beside it the open service's pages and commands
- * by group, each called by its plain title with the method name a notebook types beside it. Its button folds the
- * commands away, leaving the rail, and opens them again, as does a click on a service's icon in the folded rail.
+ * by group, each called by its plain title with the method name a notebook types beside it, each opening in a tab of
+ * its own. Its button folds the commands away, leaving the rail, and opens them again, as does a click on a service's
+ * icon in the folded rail.
  */
 
 import type { Service } from "../api/types";
 import { byGroup } from "../lib/find";
 import { routeFor } from "../lib/route";
-import { catalog, currentRoute, openSide, sideFolded, toggleSide } from "../state";
+import { catalog, currentRoute, openInNewTab, openSide, sideFolded, toggleSide } from "../state";
 import { ServiceIcon } from "./bits";
 import { GroupName } from "./GroupName";
 import { pagesOf } from "./pages";
+
+/**
+ * A plain click on a command opens it in a tab of its own, as a code editor opens a file: the tab that shows it
+ * already, else a new one beside its service's other tabs. Ctrl, Shift or a middle click keep the browser's own way.
+ */
+function openAsTab(event: MouseEvent) {
+  const isPlainClick = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+  if (!isPlainClick || !(event.currentTarget instanceof HTMLAnchorElement)) return;
+  event.preventDefault();
+  openInNewTab(event.currentTarget.getAttribute("href") ?? "#/");
+}
 
 function CommandLink({
   service,
@@ -26,7 +38,12 @@ function CommandLink({
   current: string;
 }) {
   return (
-    <a class={`aa-cmd${name === current ? " aa-on" : ""}`} href={routeFor(service.key, name)} title={about}>
+    <a
+      class={`aa-cmd${name === current ? " aa-on" : ""}`}
+      href={routeFor(service.key, name)}
+      title={about}
+      onClick={openAsTab}
+    >
       <span class="aa-cmd-title">{title}</span>
       {title === name ? null : <code>{name}</code>}
     </a>
@@ -44,6 +61,7 @@ function CommandList({ service, current }: { service: Service; current: string }
           class={`aa-cmd aa-page-link${page.name === current ? " aa-on" : ""}`}
           href={`#/${service.key}/${page.name}`}
           title={page.about}
+          onClick={openAsTab}
         >
           <span class="aa-cmd-title">{page.title}</span>
         </a>

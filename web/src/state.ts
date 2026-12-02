@@ -10,7 +10,7 @@ import { signal } from "@preact/signals";
 import type { Attention, Catalog, Report, ResourceIndex } from "./api/types";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
-import { afterNavigation, closeTab, normalHash, type Tabs, tabsFromText } from "./lib/tabs";
+import { afterNavigation, type IsKept, normalHash, type Tabs, tabsFromText } from "./lib/tabs";
 import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
 
 const TABS_KEY = "aa-tabs";
@@ -73,7 +73,16 @@ export const reports = new Map<string, Report>();
  */
 export const runs = { handedOver: { target: "", id: "" } };
 
+/** The services whose group of tabs is folded to its chip. */
+export const foldedGroups = signal<Set<string>>(new Set());
+
 let nextIsNewTab = false;
+let isTabKept: IsKept = () => false;
+
+/** Says which tabs must stay open when room is made for a new one (tabActivity.ts: running, or not looked at). */
+export function keepTabsWhen(isKept: IsKept) {
+  isTabKept = isKept;
+}
 
 function setTabs(next: Tabs) {
   tabs.value = next;
@@ -87,12 +96,19 @@ export function openInNewTab(target: string) {
   location.hash = target;
 }
 
-/** Closes the tab at `index`, showing the one beside it. */
-export function closeTabAt(index: number) {
-  const next = closeTab(tabs.value, index);
+/** Puts the tabs as `change` makes them (closing one, others, a service's...), showing the tab it leaves open. */
+export function changeTabs(change: (tabs: Tabs) => Tabs) {
+  const next = change(tabs.value);
   setTabs(next);
   const shown = next.hashes[next.active] ?? "#/";
   if (shown !== hash.value) location.hash = shown;
+}
+
+/** Folds a service's group of tabs to its chip, or opens it again. */
+export function toggleGroup(service: string) {
+  const next = new Set(foldedGroups.value);
+  if (!next.delete(service)) next.add(service);
+  foldedGroups.value = next;
 }
 
 /** Keeps the theme chosen and puts it on the page, where the reports' stylesheets read it too. */
@@ -159,8 +175,9 @@ export function applyTheme() {
 
 systemDark.addEventListener("change", applyTheme);
 
-addEventListener("hashchange", () => {
-  hash.value = normalHash(location.hash);
-  setTabs(afterNavigation(tabs.value, hash.value, nextIsNewTab));
+/** Each change of address is read from its own event, so two in quick succession each land in the right tab. */
+addEventListener("hashchange", (event) => {
+  hash.value = normalHash(new URL(event.newURL).hash);
+  setTabs(afterNavigation(tabs.value, hash.value, nextIsNewTab, isTabKept));
   nextIsNewTab = false;
 });
