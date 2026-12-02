@@ -105,8 +105,8 @@ from .analysis.causes import (
     chart_columns, column_counts, errors_verdict, failure_pattern, runs_verdict,
 )
 from .analysis.logs import (
-    LogPage, LogRun, TimeBucket, line_level, parse_report, readable_line, run_console_url, run_insights_query,
-    run_timeline, slow_cutoff, split_runs,
+    LineParts, LogPage, LogRun, TimeBucket, line_level, parse_report, readable_line, run_console_url,
+    run_insights_query, run_timeline, slow_cutoff, split_line, split_runs,
 )
 from .analysis.invoke import Invoked, call_cost, event_payload, invoke_findings, tail_events
 from .analysis.live import (
@@ -306,6 +306,8 @@ __all__ = [
     "human_ms",
     "human_size",
     "line_level",
+    "LineParts",
+    "split_line",
     "log_storage_monthly_cost",
     "map_code",
     "map_package",

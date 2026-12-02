@@ -1,5 +1,5 @@
 /**
- * The pages a service has besides its commands: S3's browser, at #/s3/browse, Lambda's function list, at
+ * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
  * #/lambda_functions/list, and Bedrock's chat, at #/bedrock_chat/chat. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
@@ -7,10 +7,12 @@
 
 import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
+import { WHY403_PAGE } from "../lib/bucketPages";
 import { LIST_PAGE } from "../lib/functionList";
 import { ChatPage } from "./chat/ChatPage";
 import { FunctionList } from "./lambda/FunctionList";
 import { S3Browser } from "./s3/S3Browser";
+import { Why403Page } from "./s3/Why403Page";
 
 export interface ServicePage {
   /** The address's command part: #/<service>/<name>. */
@@ -27,6 +29,12 @@ const PAGES: Record<string, ServicePage[]> = {
       title: "Browse",
       about: "Click through buckets and folders, search them, and look inside a file beside the list.",
       Page: S3Browser,
+    },
+    {
+      name: WHY403_PAGE,
+      title: "Why 403?",
+      about: "Find out why S3 says Access Denied: six read-only checks, and the change that fixes it.",
+      Page: Why403Page,
     },
   ],
   lambda_functions: [

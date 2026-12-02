@@ -75,6 +75,13 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
+def _simulated(facts, action: str, resource: str, *, policy: dict | None) -> tuple[str, list]:
+    """
+    IAM's policy simulator, which moto hasn't got: a role named etl is allowed nothing, anyone else everything.
+    """
+    return ("implicitDeny" if facts.principal.endswith("/etl") else "allowed"), []
+
+
 def _demo_views() -> dict:
     """
     Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running, and on its fake Bedrock (whose
@@ -84,7 +91,9 @@ def _demo_views() -> dict:
     demo.seed_s3()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
-    return {"s3": S3View(S3Analyzer(region="us-east-1"), mode="html", progress="off"),
+    s3_core = S3Analyzer(region="us-east-1")
+    s3_core._simulate = _simulated
+    return {"s3": S3View(s3_core, mode="html", progress="off"),
             "bedrock_kb": BedrockKBView(BedrockKBAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
                                         progress="off"),
             "bedrock_chat": BedrockChatView(BedrockChatAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
@@ -206,9 +215,9 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     _open(page, served)
     expect(page.locator(".aa-home-title")).to_have_text("Find anything in your account")
     expect(page.locator(".aa-results-head")).to_contain_text("functions in Lambda")
-    expect(page.locator(".aa-chip", has_text="Lambda").locator(".aa-read")).to_have_count(1)
-    expect(page.locator(".aa-chip", has_text="S3").locator(".aa-read")).to_have_count(0)
-    expect(page.locator(".aa-notread")).to_contain_text("S3")
+    expect(page.locator(".aa-home-tile", has_text="Lambda").locator(".aa-read")).to_have_count(1)
+    expect(page.locator(".aa-home-tile", has_text="S3").locator(".aa-read")).to_have_count(0)
+    expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
     expect(page.locator("#where")).to_have_text("Region: N. Virginia us-east-1 · read-only")
@@ -218,21 +227,21 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
 
 def test_a_service_read_once_shows_its_names_from_memory_in_another(page, served):
     _open(page, served)
-    page.locator(".aa-chip", has_text="S3").click()
+    page.locator(".aa-home-tile", has_text="S3").click()
     expect(page.locator(".aa-results-head")).to_contain_text("buckets in S3")
-    page.locator(".aa-chip", has_text="Lambda").click()
+    page.locator(".aa-home-tile", has_text="Lambda").click()
     page.fill("#search", "demo-lake")
     memory = page.locator(".aa-memory")
     expect(memory).to_contain_text("from memory · no new reads")
     expect(memory.locator("a", has_text="demo-lake")).to_be_visible()
-    expect(page.locator(".aa-chip", has_text="S3").locator(".aa-read")).to_have_count(1)
+    expect(page.locator(".aa-home-tile", has_text="S3").locator(".aa-read")).to_have_count(1)
 
 
 def test_pasting_an_address_picks_its_service(page, served):
     _open(page, served)
     expect(page.locator(".aa-results-head")).to_contain_text("in Lambda")
     page.fill("#search", "s3://demo-lake/raw/2026/")
-    expect(page.locator(".aa-chip.aa-on")).to_have_text("S3")
+    expect(page.locator(".aa-home-tile.aa-on .aa-home-tile-name")).to_have_text("S3")
     expect(page.locator("#search")).to_have_value("demo-lake")
     expect(page.locator(".aa-hit-name").first).to_have_text("demo-lake")
 
@@ -556,7 +565,7 @@ def test_the_errors_tab_draws_the_chart_a_lane_per_cause_and_the_cause_picked(pa
     expect(panel.locator(".aa-err-panel-title")).to_have_text("KeyError: 'customer_id'")
     expect(panel.locator(".aa-err-advice")).to_contain_text("didn't have ('customer_id')")
     expect(panel.locator(".aa-err-code li.aa-on")).to_contain_text('row["customer_id"]')
-    expect(panel.locator(".aa-err-runs .aa-line-error").first).to_contain_text("KeyError")
+    expect(panel.locator(".aa-err-runs .aa-log-lv-error").first).to_contain_text("KeyError")
     expect(page.locator(".aa-err-fate", has_text="lost")).to_contain_text("acme-uploads")
 
 
@@ -606,15 +615,16 @@ def test_the_errors_tab_keeps_its_window_in_the_address_and_links_its_report(pag
 
 def test_a_causes_run_opens_in_the_logs_tab(page, served):
     _errors_tab(page, served)
-    page.locator(".aa-err-runs .aa-line").first.wait_for()
+    page.locator(".aa-err-runs .aa-log-line").first.wait_for()
     page.locator(".aa-err-links a", has_text="Open this run in Logs").click()
-    panel = page.locator(".aa-run-panel")
-    expect(panel).to_contain_text("KeyError: 'customer_id'")
+    opened = page.locator(".aa-run-open")
+    expect(opened).to_have_count(1)
+    expect(opened).to_contain_text("KeyError: 'customer_id'")
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
     assert _hash(page).startswith("#/lambda_functions/@function/orders-etl?tab=logs&request=")
 
 
-def test_the_logs_tab_keeps_the_failed_runs_and_steps_through_them(page, served):
+def test_the_logs_tab_keeps_the_failed_runs_and_opens_them_in_place(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
     rows = page.locator(".aa-run-row")
     expect(rows.first).to_be_visible()
@@ -622,13 +632,40 @@ def test_the_logs_tab_keeps_the_failed_runs_and_steps_through_them(page, served)
     page.locator(".aa-runs-chips button", has_text="Failed").click()
     expect(rows).not_to_have_count(every)
     assert all(text in ("failed", "timed out") for text in rows.locator(".aa-pill").all_inner_texts())
-    rows.first.click()
-    panel = page.locator(".aa-run-panel")
-    first = panel.locator("code").inner_text()
-    panel.get_by_title("Older").click()
-    expect(panel.locator("code")).not_to_have_text(first)
-    page.keyboard.press("Escape")
-    expect(panel).to_have_count(0)
+    rows.nth(0).click()
+    rows.nth(1).click()
+    opened = page.locator(".aa-run-open")
+    expect(opened).to_have_count(2)
+    first_item = page.locator(".aa-run-item").nth(0)
+    expect(first_item.locator(".aa-run-open .aa-log-line").first).to_be_visible()
+    rows.nth(0).click()
+    expect(opened).to_have_count(1)
+    page.locator(".aa-runs-fold").click()
+    expect(opened).to_have_count(0)
+
+
+def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    live_button = page.locator(".aa-runs-live-button")
+    live_button.click()
+    expect(live_button).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
+    expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    live_button.click()
+    expect(page.locator(".aa-runs-live")).to_have_count(0)
+
+
+def test_live_waits_for_the_search_to_be_cleared(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h&search=KeyError")
+    expect(page.locator(".aa-runs-live-button")).to_be_disabled()
+
+
+def test_live_needs_a_window_that_runs_up_to_now(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&days=2026-11-20")
+    live_button = page.locator(".aa-runs-live-button")
+    expect(live_button).to_be_disabled()
+    expect(live_button).to_have_attribute("title", re.compile("runs up to now"))
 
 
 def test_the_time_picker_takes_a_range_of_days_and_what_is_typed(page, served):
@@ -661,6 +698,26 @@ def test_the_logs_tab_reads_separate_days(page, served):
     expect(page.locator(".aa-run-row").first).to_be_visible()
 
 
+def test_a_runs_log_marks_its_failing_line_and_keeps_the_lines_asked_for(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    page.locator(".aa-runs-chips button", has_text="Failed").click()
+    page.locator(".aa-run-row", has_text="KeyError").first.click()
+    log = page.locator(".aa-run-open .aa-log-box")
+    expect(log.locator(".aa-log-lv-error").first).to_contain_text("KeyError")
+    expect(log.locator(".aa-log-badge").first).to_be_visible()
+    expect(log.locator(".aa-log-hot.aa-log-frame").first).to_contain_text("etl.py")
+    expect(log.locator(".aa-log-hot.aa-log-code").first).to_contain_text("customer_id")
+    expect(log.locator(".aa-log-lv-report .aa-log-chip").first).to_contain_text("ran")
+    expect(log.locator(".aa-log-count")).to_contain_text(" of ")
+    log.get_by_role("button", name="Errors and warnings").click()
+    assert all(badge in ("ERROR", "WARN") for badge in log.locator(".aa-log-badge").all_inner_texts())
+    log.get_by_role("button", name="Its own").click()
+    expect(log.locator(".aa-log-lv-report")).to_have_count(0)
+    log.get_by_role("button", name="Wrap on").click()
+    expect(log.locator(".aa-log.aa-log-nowrap")).to_have_count(1)
+
+
 def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
     page.fill(".aa-runs-search", "KeyError")
@@ -679,7 +736,7 @@ def test_a_tab_and_its_commands_page_share_one_report(page, served):
 
 def _code_tab(page: Page, served: str, options: str = "") -> None:
     _open(page, served, f"#/lambda_functions/@function/orders-etl?tab=code{options}")
-    expect(page.locator(".aa-code-lines li").first).to_be_visible(timeout=20_000)
+    expect(page.locator(".aa-code-editbox .aa-cm .cm-line").first).to_be_visible(timeout=20_000)
 
 
 def test_the_code_tab_shows_the_handlers_file_in_colour_beside_its_files(page, served):
@@ -687,13 +744,14 @@ def test_the_code_tab_shows_the_handlers_file_in_colour_beside_its_files(page, s
     expect(page.locator(".aa-b-card", has_text="Handler file")).to_contain_text("etl.py")
     expect(page.locator(".aa-code-row.aa-on")).to_contain_text("etl.py")
     expect(page.locator(".aa-code-filehead code")).to_have_text("etl.py")
-    expect(page.locator(".aa-code-lines .tok-keyword").first).to_be_visible()
+    expect(page.locator(".aa-cm .tok-keyword").first).to_be_visible()
+    expect(page.locator(".aa-cm .cm-lineNumbers")).to_be_visible()
     page.locator(".aa-code-row", has_text="db.py").click()
     expect(page.locator(".aa-code-filehead code")).to_have_text("db.py")
     assert "file=db.py" in _hash(page)
     page.locator(".aa-code-row", has_text=".env").click()
     expect(page.locator(".aa-code-file .aa-b-note")).to_contain_text("secrets file")
-    expect(page.locator(".aa-code-lines")).to_have_count(0)
+    expect(page.locator(".aa-cm")).to_have_count(0)
     page.fill(".aa-code-filter", "endpoints")
     expect(page.locator(".aa-code-tree li")).to_have_count(3)
 
@@ -704,8 +762,8 @@ def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served)
     page.locator(".aa-code-search input[type='search']").press("Enter")
     expect(page.locator(".aa-code-results-head")).to_contain_text("2 lines in 1 file")
     page.locator(".aa-code-hit").nth(1).click()
-    expect(page.locator(".aa-code-lines li.aa-on")).to_contain_text("DB_PASSWORD")
-    expect(page.locator(".aa-code-lines li.aa-on .aa-code-found").first).to_have_text("environ")
+    expect(page.locator(".aa-cm .aa-cm-target")).to_contain_text("DB_PASSWORD")
+    expect(page.locator(".aa-cm .aa-cm-target .aa-code-found").first).to_have_text("environ")
     assert "q=environ" in _hash(page) and "line=19" in _hash(page)
     page.get_by_role("link", name="Back to the files").click()
     expect(page.locator(".aa-code-tree")).to_be_visible()
@@ -713,23 +771,76 @@ def test_a_search_of_the_code_lists_its_lines_and_opens_one_marked(page, served)
 
 def test_a_click_on_a_python_name_says_where_its_defined_and_used(page, served):
     _code_tab(page, served)
-    page.locator(".aa-code-lines [data-name='connect']").first.click()
+    page.locator(".aa-cm .cm-content span", has_text=re.compile("^connect$")).first.click(modifiers=["Control"])
     panel = page.locator(".aa-code-symbol")
     expect(panel.locator("h3")).to_contain_text("connect")
     expect(panel.locator(".aa-code-def")).to_contain_text("def connect(host, password)")
     expect(panel.locator(".aa-code-uses li")).to_have_count(2)
     panel.locator(".aa-code-def").click()
     expect(page.locator(".aa-code-filehead code")).to_have_text("db.py")
-    expect(page.locator(".aa-code-lines li.aa-on")).to_contain_text("def connect")
+    expect(page.locator(".aa-cm .aa-cm-target")).to_contain_text("def connect")
     page.keyboard.press("Escape")
     expect(panel).to_have_count(0)
     assert "symbol=" not in _hash(page)
 
 
+def test_the_code_tab_marks_each_aws_call_and_says_what_to_change_under_its_line(page, served):
+    _code_tab(page, served)
+    expect(page.locator(".aa-cm .aa-cm-mark-aws")).to_have_count(2)
+    expect(page.locator(".aa-cm .aa-cm-note")).to_contain_text("One request per item")
+    expect(page.locator(".aa-cm-status")).to_contain_text("2 AWS calls")
+    page.get_by_role("button", name="Wrap").click()
+    expect(page.locator(".aa-cm .cm-lineWrapping")).to_have_count(1)
+    page.get_by_role("button", name="Wrap").click()
+
+
+def test_open_in_editor_shows_the_files_full_window_with_tabs_and_an_outline(page, served):
+    _code_tab(page, served)
+    page.get_by_role("link", name="Open in editor").click()
+    editor = page.locator(".aa-code-editor")
+    expect(editor).to_be_visible()
+    assert "editor=1" in _hash(page)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("etl.py")
+    expect(editor.locator(".aa-cm .tok-keyword").first).to_be_visible()
+    editor.get_by_role("button", name="Outline").click()
+    expect(editor.locator(".aa-cm-outline")).to_contain_text("handler")
+    editor.get_by_role("button", name="Lines worth a look").click()
+    expect(editor.locator(".aa-cm-marklist li")).to_have_count(3)
+    editor.get_by_role("button", name="Files").click()
+    editor.locator(".aa-code-row", has_text="db.py").click()
+    expect(editor.locator(".aa-ce-tab")).to_have_count(2)
+    expect(editor.locator(".aa-ce-tab.aa-on")).to_contain_text("db.py")
+    editor.get_by_role("button", name="Open etl.py beside").click()
+    expect(editor.locator(".aa-ce-beside .aa-cm .cm-line").first).to_be_visible()
+    assert "beside=etl.py" in _hash(page)
+    page.keyboard.press("Escape")
+    expect(editor).to_have_count(0)
+    assert "editor=" not in _hash(page) and "beside=" not in _hash(page)
+
+
+def test_ctrl_p_finds_a_file_and_opens_it_on_a_line(page, served):
+    _code_tab(page, served)
+    page.keyboard.press("Control+p")
+    box = page.get_by_role("textbox", name="Go to a file, or file:line")
+    expect(box).to_be_focused()
+    box.fill("db:3")
+    expect(page.locator(".aa-goto-list li").first).to_contain_text("db.py")
+    box.press("Enter")
+    expect(page.locator(".aa-code-editor .aa-ce-tab.aa-on")).to_contain_text("db.py")
+    expect(page.locator(".aa-code-editor .aa-cm .aa-cm-target")).to_be_visible()
+    assert "file=db.py" in _hash(page) and "line=3" in _hash(page)
+    expect(page.locator(".aa-goto")).to_have_count(0)
+    page.keyboard.press("Control+p")
+    expect(page.locator(".aa-goto")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-goto")).to_have_count(0)
+    expect(page.locator(".aa-code-editor")).to_be_visible()
+
+
 def test_where_an_error_fails_opens_on_its_line_in_the_code_tab(page, served):
     _errors_tab(page, served)
     page.locator(".aa-err-source").get_by_role("link", name="Open in Code").click()
-    expect(page.locator(".aa-code-lines li.aa-on")).to_contain_text('row["customer_id"]')
+    expect(page.locator(".aa-cm .aa-cm-target")).to_contain_text('row["customer_id"]')
     assert "tab=code" in _hash(page) and "line=" in _hash(page)
 
 
@@ -1011,7 +1122,7 @@ def test_a_pasted_path_opens_its_folder_with_the_file_beside_it(page, served):
 
 def test_a_bucket_found_by_the_search_can_be_browsed(page, served):
     _open(page, served)
-    page.locator(".aa-chip", has_text="S3").click()
+    page.locator(".aa-home-tile", has_text="S3").click()
     page.fill("#search", "demo-models")
     page.locator(".aa-look a", has_text="Browse its folders").click()
     expect(page.locator(".aa-s3 h1")).to_have_text("demo-models")
@@ -1033,7 +1144,7 @@ def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
     expect(table.locator("th").nth(1)).to_have_text("user_id")
     expect(table.locator("tbody tr").first).to_contain_text("USER#0")
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("The whole file")
-    expect(_panel(page).locator(".aa-s3-panel-tabs button")).to_have_text(["Preview", "Details"])
+    expect(_panel(page).locator(".aa-s3-panel-tabs button")).to_have_text(["Preview", "Details", "Share link"])
 
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/curated/orders/&file=s3://demo-lake/curated/orders/part-00000.parquet'")
     _panel(page).get_by_role("tab", name="Preview", exact=True).click()
@@ -1192,6 +1303,23 @@ def test_picked_lines_download_as_one_zip(page, served):
     assert sorted(names) == ["customers.csv"] + [f"orders/part-0000{i}.parquet" for i in range(4)]
     picks.locator("button", has_text="Clear").click()
     expect(page.locator(".aa-s3-picks")).to_have_count(0)
+
+
+def test_the_open_folder_downloads_as_one_zip(page, served):
+    import io
+    import zipfile
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/")
+    folder = page.locator(".aa-fp")
+    with page.expect_download() as saved:
+        folder.locator("button", has_text="Download .zip").click()
+    assert saved.value.suggested_filename == "curated.zip"
+    names = zipfile.ZipFile(io.BytesIO(Path(saved.value.path()).read_bytes())).namelist()
+    assert "customers.csv" in names and "orders/part-00000.parquet" in names
+    expect(folder.locator(".aa-fz-said")).to_contain_text("as curated.zip")
+
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/nothing-here/")
+    page.locator(".aa-fp button", has_text="Download .zip").click()
+    expect(page.locator(".aa-fz.aa-bad")).to_contain_text("There are no files")
 
 
 def test_the_folder_says_where_its_space_goes_and_what_changed_since_the_last_visit(page, served):
@@ -1411,3 +1539,39 @@ def test_the_cost_tab_works_out_its_cost_and_another_memory_size(page, served):
     expect(page.locator(".aa-cost-slider output")).to_have_text("128 MB")
     expect(page.locator(".aa-cost-fit")).to_contain_text("Too small")
     assert "memory=128" in _hash(page)
+
+
+def test_a_buckets_page_has_its_tabs_and_plans_that_change_nothing(page, served):
+    _open(page, served, "#/s3/@bucket/demo-lake")
+    tabs = page.locator(".aa-pagetabs a")
+    expect(tabs).to_have_text(["Health", "Deleted files", "Unfinished uploads", "Archive restore", "Empty plan"])
+    _wait_for_report(page)
+
+    tabs.filter(has_text="Archive restore").click()
+    page.fill(".aa-plan-form input[type=text]", "archive/")
+    page.locator(".aa-plan-form button[type=submit]").click()
+    expect(page.locator(".aa-plan-tier")).to_have_count(3)
+    expect(page.locator(".aa-plan-tier.aa-on")).to_contain_text("Bulk")
+    page.locator(".aa-plan-tier", has_text="Expedited").click()
+    expect(page.locator(".aa-plan-card h3").first).to_have_text("What Expedited costs, in full")
+    assert "tier=Expedited" in _hash(page)
+
+    tabs.filter(has_text="Empty plan").click()
+    expect(page.locator(".aa-plan-way.aa-on h3")).to_contain_text("Delete everything now")
+    expect(page.locator(".aa-plan-way").nth(1)).to_contain_text("put-bucket-lifecycle-configuration")
+
+
+def test_why_403_names_the_check_that_failed(page, served):
+    uri = "s3://demo-lake/curated/customers.csv"
+    _open(page, served, f"#/s3/why403?uri={uri}&principal=arn:aws:iam::123456789012:role/etl&run=1")
+    expect(page.locator(".aa-why-verdict")).to_contain_text("Found it · check 4 of 6")
+    expect(page.locator(".aa-why-step")).to_have_count(6)
+    expect(page.locator(".aa-why-cause pre")).to_contain_text('"Resource": "arn:aws:s3:::demo-lake/*"')
+
+
+def test_a_share_link_says_how_long_it_really_works(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/&file=s3://demo-lake/curated/customers.csv")
+    _panel(page).get_by_role("tab", name="Share link").click()
+    expect(_panel(page).locator(".aa-share-link input")).to_have_value(re.compile(r"^https://demo-lake\.s3"))
+    _panel(page).locator(".aa-plan-chips button", has_text="7 days").click()
+    expect(_panel(page).locator(".aa-share pre")).to_contain_text("--expires-in 604800")

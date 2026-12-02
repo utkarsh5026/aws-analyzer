@@ -11,14 +11,52 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- ⚡ **Browser tab: a simpler Lambda function list**
+- ⚡ **Browser tab: a simpler Lambda function list** ([#358](https://github.com/utkarsh5026/aws-analyzer/pull/358))
   - A line per function: its status in a word or two (Failing, Runtime ended, Not used, Worth a look, Healthy) and four numbers.
   - A click shows the function at a glance with nothing more read; **Analyze** reads it and lists what's worth fixing.
   - On a phone the services' side starts folded, so the list shows first.
-- ⚡ **Lambda: function pages and errors() read faster**
+- ⚡ **Lambda: function pages and errors() read faster** ([#358](https://github.com/utkarsh5026/aws-analyzer/pull/358))
   - `function_info()` and the browser's function page read their sections side by side, about three times faster.
   - `errors()` reads CloudWatch's numbers and the failed events' fates while it reads the logs.
   - The browser tab's files come compressed and are kept by the browser between visits.
+
+## [0.75.0] - 2026-12-02
+
+### Added
+
+- 🪣 **Browser tab: download the open folder as a .zip** ([#356](https://github.com/utkarsh5026/aws-analyzer/pull/356))
+  - Download .zip at the top of a folder's or bucket's panel takes everything below it, up to 5,000 files and 5 GB.
+- 🪣 **Browser tab: a page for each bucket** ([#355](https://github.com/utkarsh5026/aws-analyzer/pull/355))
+  - Health, Deleted files and Unfinished uploads as tabs, opened from the search or the browser's Bucket button.
+  - Archive restore prices every retrieval speed in full and gives the restore commands, as one line or a script to save.
+  - Empty plan says how to empty a bucket safely (delete now, or a lifecycle rule for a big one) and what to check first.
+- 🪣 **Browser tab: Why 403?** ([#355](https://github.com/utkarsh5026/aws-analyzer/pull/355))
+  - Six read-only checks find why S3 says Access Denied, for you or a role you name, and give the change that fixes it.
+- 🪣 **Browser tab: honest share links** ([#355](https://github.com/utkarsh5026/aws-analyzer/pull/355))
+  - A file's Share link tab says how long a link really works when temporary credentials end first, and when it stops.
+
+## [0.74.0] - 2026-12-02
+
+### Added
+
+- ⚡ **Browser tab: a run's log you can read** ([#349](https://github.com/utkarsh5026/aws-analyzer/pull/349))
+  - Click a run on a function's Logs tab and its log opens under it, full width: levels, time from the start, JSON fields.
+  - A traceback marks the function's own failing line; a failed run opens on the lines around its error.
+  - Switch between every line, the function's own lines, or only errors and warnings; wrap and copy them.
+- ⚡ **Browser tab: follow a function's logs live** ([#345](https://github.com/utkarsh5026/aws-analyzer/pull/345))
+  - Live on a function's Logs tab adds its new runs as they happen, every 5 seconds, the new ones marked.
+  - A run still going shows as running and fills in when it ends; it stops after 15 minutes, with Go on.
+- ⚡ **Browser tab: Lambda's code in an editor** ([#351](https://github.com/utkarsh5026/aws-analyzer/pull/351))
+  - The Code tab shows each file in a read-only code editor: fold blocks, Ctrl F to find, Ctrl G for a line, Wrap.
+  - Each AWS call a line makes is marked beside it, and what's worth changing is said under the line.
+  - Open in editor, or Ctrl P, shows the files full window: tabs, a second file beside the first, an outline, Go to.
+
+### Changed
+
+- 🧰 **Browser tab: a cleaner home page** ([#352](https://github.com/utkarsh5026/aws-analyzer/pull/352))
+  - The service picker sits inside the search box; a tile per service says how many names it holds.
+  - What you type is highlighted in each name found; names still loading show as placeholder rows.
+  - *Checked so far* and *Every command, by service* sit under the results instead of down the side.
 
 ## [0.73.0] - 2026-12-01
 
@@ -1779,7 +1817,9 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.75.0...HEAD
+[0.75.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.74.0...v0.75.0
+[0.74.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.71.0...v0.72.0
 [0.71.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.70.0...v0.71.0

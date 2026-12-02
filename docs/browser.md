@@ -24,8 +24,8 @@ Start one command in JupyterLab's terminal and open the link it prints. Search o
   <li>Light, dark or your system's, in seven colour schemes</li>
 </ul>
 
-![The aws-analyzer page's search: tabs along the top for Home, the bucket demo-lake and Lambda; the search box set to Lambda with orders typed; chips to search each service, a dot on S3 and Lambda, which have been read; the function orders-etl found, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, last changed 25 Nov 2026, its description, and what Lambda's check found about it, first that it started failing after a change; on the right, Checked so far: Lambda, 7 warnings and 5 notes, just now, and 10 other services not checked](images/browser-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The aws-analyzer page's search: tabs along the top for Home, the bucket demo-lake and Lambda; the search box set to Lambda with orders typed; chips to search each service, a dot on S3 and Lambda, which have been read; the function orders-etl found, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, last changed 25 Nov 2026, its description, and what Lambda's check found about it, first that it started failing after a change; on the right, Checked so far: Lambda, 7 warnings and 5 notes, just now, and 10 other services not checked](images/browser-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The aws-analyzer page's search: tabs along the top for Home and Lambda; the search box set to Lambda with orders typed; under it a tile per service, S3 and Lambda with a dot and how many names they hold, the rest not read yet; the function orders-etl found with orders highlighted, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, its description, and what Lambda's check found about it, first that it started failing after a change](images/browser-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The aws-analyzer page's search: tabs along the top for Home and Lambda; the search box set to Lambda with orders typed; under it a tile per service, S3 and Lambda with a dot and how many names they hold, the rest not read yet; the function orders-etl found with orders highlighted, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, its description, and what Lambda's check found about it, first that it started failing after a change](images/browser-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The home page, searching Lambda: the function picked has a quick look beside the results, from what the search and Lambda's check already read.
 { .muted }
@@ -55,6 +55,7 @@ Using it
 -   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
 -   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
 -   [What's in its code, and where is something used?](#code) <span class="how">its Code tab</span>
+-   [Read several of its files side by side?](#code-editor) <span class="how">Open in editor, or Ctrl P</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
@@ -66,6 +67,11 @@ Using it
 -   [Can I look inside a file?](#s3-preview) <span class="how">pick it</span>
 -   [What takes the space in a folder?](#s3-folder) <span class="how">the folder's panel</span>
 -   [How do I download files?](#s3-download) <span class="how">tick them</span>
+-   [How long will a share link really work?](#s3-share) <span class="how">a file's Share link tab</span>
+-   [Is a bucket safe, and what's hiding in it?](#bucket) <span class="how">its Bucket page</span>
+-   [What will getting archived files back cost?](#bucket-restore) <span class="how">its Archive restore tab</span>
+-   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
+-   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
@@ -149,17 +155,18 @@ The `?token=...` on the end is a random key made each time the server starts. Th
 
 ## Search one service at a time { #search }
 
-The home page is a search box: pick a service, type part of a name, and open what it finds.
+The home page is a search box: pick a service in the box or from the tiles under it, type part of a name, and open what it finds.
 { .gist }
 
 Only the service you pick is read, with the one listing call its report would make anyway (Lambda's ListFunctions, S3's ListBuckets, DynamoDB's ListTables, ...). The server keeps the names for an hour, so searching again, from any tab, asks AWS nothing; ↻ Read again reads them afresh.
 
-- **Services already read** carry a green dot, and their matches show under the results as *from memory · no new reads*.
-- **Services not read yet** are buttons under the results: reading one is always a click you chose.
+- **Services already read** carry a green dot on their tile with how many names they hold, and their matches show under the results as *from memory · no new reads*.
+- **Services not read yet** say so on their tile: reading one is always a click you chose.
+- **What you typed** is highlighted in each name found.
 - **Pasting** an `s3://` path, an ARN or a console link picks its service and searches for its name.
 - **↑ ↓ and Enter** open a match from the keyboard, even when pressed before the names have arrived. A Lambda function opens its own page ([below](#function)); anything else, until it has a page of its own, opens its service's main report for it (`bucket_info`, `table_info`, ...).
 
-Search covers Lambda, S3, DynamoDB, Step Functions, API Gateway, and SQS queues and SNS topics. The other services' commands are under *Every command, by service* on the right.
+Search covers Lambda, S3, DynamoDB, Step Functions, API Gateway, and SQS queues and SNS topics. The other services' commands are under *Every command, by service*, at the bottom of the page.
 
 ## A quick look before you open it { #look }
 
@@ -220,7 +227,7 @@ Each Lambda function has a page of its own: its name and what the search knows a
 orders-etl's Logs tab, its failed run open.
 { .muted }
 
-**Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens a run's lines beside the list, the matching and failing ones marked; ‹ › go to the runs either side, Esc closes it.
+**Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens the run under its own row, the list's full width, in the page's colours (light or dark with the theme): each line with its level and its time from the run's start, a JSON line's fields as chips, the REPORT line's numbers, and a traceback with the function's own failing line picked out. A failed run opens on the lines around its error (*N lines before the problem* unfolds the rest), and *Every line*, *Its own* and *Errors and warnings* choose which lines show. Several runs can be open at once, and *Fold* closes them. **Live** follows the function's new lines every 5 seconds, as the notebook explorer's Live tab does: their runs join the list (the new ones marked green on the left), a run still going fills in when it ends, and it stops after 15 minutes or when you leave the tab. It's off while a search narrows the list.
 
 A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the time and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
 
@@ -289,26 +296,43 @@ Each part of the monthly estimate (requests, compute, logs, log storage) shows w
 
 ### What's in its code: the Code tab { #code }
 
-The Code tab shows what's in the function's deployment package: its files, each in colour, a search across them, and where a Python name is defined and used.
+The Code tab shows what's in the function's deployment package in a read-only code editor: its files, each in colour, the AWS calls each line makes, what's worth changing under the line it's about, a search across them, and where a Python name is defined and used.
 { .gist }
 
-![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, of the 3 of its own files read, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in colour with line numbers, environ marked wherever it appears and line 19, the second match, picked](images/browser-code-light.webp#only-light){ width="984" height="615" loading=lazy }
-![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, of the 3 of its own files read, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in colour with line numbers, environ marked wherever it appears and line 19, the second match, picked](images/browser-code-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in the editor with line numbers and fold arrows, environ marked wherever it appears, line 19 picked, a mark beside lines 17 and 22 for their AWS calls, and under line 22 a note that DynamoDB PutItem runs once per item where batch_writer() would send 25 at a time](images/browser-code-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in the editor with line numbers and fold arrows, environ marked wherever it appears, line 19 picked, a mark beside lines 17 and 22 for their AWS calls, and under line 22 a note that DynamoDB PutItem runs once per item where batch_writer() would send 25 at a time](images/browser-code-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-orders-etl's code, searched for `environ`: the second line found is open in etl.py.
+orders-etl's code, searched for `environ`: the second line found is open in etl.py, its AWS calls marked.
 { .muted }
 
 - **The cards and findings** say how big the package is, which file holds the handler, and what's wrong: a secrets file packed in it, a handler no file matches, size close to Lambda's limit, libraries the runtime already has.
-- **The files** are a tree, the function's own folders open and the libraries packed with it folded. Type in the filter to find a file by name. A secrets file (`.env`, keys) is listed with a lock, and its text is never sent to the page.
-- **The file** is shown in colour with line numbers (Python, JavaScript, TypeScript, JSON and YAML). A click on a line number puts that line in the address, so you can send a link to it.
+- **The files** are a tree, the function's own folders open and the libraries packed with it folded. Type in the filter to find a file by name. A dot beside a file says a line in it is worth a look. A secrets file (`.env`, keys) is listed with a lock, and its text is never sent to the page.
+- **The file** is in a code editor you can read but not change (Python, JavaScript, TypeScript, JSON and YAML in colour): fold a block with the arrow beside its line, **Ctrl F** to find in it, **Ctrl G** to go to a line, and **Wrap** for long lines. A click on a line number puts that line in the address, so you can send a link to it.
+- **Marks beside the lines** of a Python function: a square for each AWS call (point at it for the operation), and under a line, what's worth changing there and why: errors dropped, an HTTP request with no timeout, a list call that reads only its first page, one request per item where a batch call would do. The line under the file counts them.
 - **Search its code** lists every line of its own files that holds the text, like `grep -rn`, with the lines around it, and marks the text in the file. Tick `.*` to search with a regular expression.
-- In a Python file, **click a name**, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
+- In a Python file, **Ctrl click a name** (Cmd click on a Mac), press **F12** on it, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
 
 *Open in Code* on the Errors tab opens the failing line here. The file, line, search and name are in the address, so back, reload and bookmarks bring you back to the same view. *See it as a report* opens the `code` report as a notebook draws it.
 
+#### The editor, full window { #code-editor }
+
+**Open in editor**, or **Ctrl P** anywhere on the tab, shows the same files over the whole page, for reading more than one at a time.
+{ .gist }
+
+![orders-etl's code full window: on the left the lines worth a look in etl.py (S3 GetObject on line 17, DynamoDB PutItem and one request per item on line 22); etl.py and db.py open as tabs, etl.py on line 22 with its note under it, and db.py open beside it; a status line at the bottom with the cursor, 26 lines, read-only and 2 AWS calls](images/browser-code-editor-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's code full window: on the left the lines worth a look in etl.py (S3 GetObject on line 17, DynamoDB PutItem and one request per item on line 22); etl.py and db.py open as tabs, etl.py on line 22 with its note under it, and db.py open beside it; a status line at the bottom with the cursor, 26 lines, read-only and 2 AWS calls](images/browser-code-editor-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+etl.py on line 22, with db.py beside it and the lines worth a look on the left.
+{ .muted }
+
+- **Go to** (Ctrl P) finds a file by part of its name: `pars` finds `parse.py`, `parse.py:12` opens it on line 12, and `:40` goes to line 40 of the file shown. Enter opens it; Ctrl Enter opens it beside.
+- **Each file you open is a tab.** The split icon on a tab opens that file beside the first, to read a caller and what it calls together.
+- **The rail on the left** switches between the files, the file's outline (its functions, classes and methods, a click on one going to its line) and its lines worth a look.
+- **Esc** closes Go to, then a name's panel, then the editor. The editor and the file beside are in the address too (`editor=1`, `beside=`).
+
 ??? more "What it reads"
 
-    `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=` and `.../code/symbol?symbol=`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file or searching reads nothing new from AWS. Nothing in it is run: Python names are found by reading the code with Python's `ast`. The colours come from [Lezer](https://lezer.codemirror.net), CodeMirror's parsers, loaded only when a file in that language is shown.
+    `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=`, `.../code/symbol?symbol=` and `.../code/marks`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file, searching or marking reads nothing new from AWS. Nothing in it is run: Python names and the lines worth marking are found by reading the code with Python's `ast`, as `how_it_works()` does. The editor is [CodeMirror](https://codemirror.net), read-only, loaded only when a file is first shown, with each language's support loaded when a file in it is.
 
 ### Why it's failing: the Errors tab { #errors }
 
@@ -475,7 +499,7 @@ The treemap shows each subfolder's share once *Subfolders* lists everything belo
 
 ### Download { #s3-download }
 
-Tick the lines to download (the box at the top picks every line shown). While lines are ticked, the list's header row says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. The download button beside a file's tabs saves that file.
+Tick the lines to download (the box at the top picks every line shown). While lines are ticked, the list's header row says how many files and bytes they hold. One file downloads as itself; more, or a folder, as one .zip. The server builds the .zip as it's downloaded, up to 5,000 files and 5 GB, and says so before starting when the picks are more. The download button beside a file's tabs saves that file. To take the folder you're in, or the whole bucket, click **Download .zip** at the top of its panel: it counts what's below it first, then downloads it, or says why it can't.
 
 ??? more "What it reads, and how it stays safe"
 
@@ -484,6 +508,48 @@ Tick the lines to download (the box at the top picks every line shown). While li
     What's in a bucket is untrusted, so the page never runs it: a file is sent with a type chosen from its name, never the one S3 holds, only pictures, sound, video and PDFs are shown in place, and every file but a PDF comes with a sandboxing Content-Security-Policy, so an SVG or HTML file opened from its address runs nothing.
 
     A script can ask the same, with the page's token in the `X-AWS-Analyzer-Token` header: `GET /api/s3/folder?uri=s3://bucket/prefix/` (one page; `token=` the next, `deep=true` everything below), `GET /api/s3/open?path=...`, `GET /api/s3/lookup?uri=...&text=...`, `GET /api/s3/object?uri=...` (a `Range` header for part of it, `download=1` to save it), `POST /api/s3/zip-plan` (`{"uris": [...]}`) and `POST /api/s3/zip` (a form: `token`, `uri` once per pick, `name`).
+
+### Share a file { #s3-share }
+
+A file's *Share link* tab makes a link anyone can open, and says how long it really works.
+{ .gist }
+
+A link can't outlive the credentials that signed it. A role's, SSO's or a notebook's credentials last 1 to 12 hours, so a link asked for 7 days may work for 47 minutes, and nothing in AWS says so. The tab works it out: it stops the link a minute before the credentials end, says *This link works for 47 minutes, not 7 days*, gives the time it stops, and marks each length (15 min, 1 hour, 12 hours, 7 days) with what it would really get. A sent link can't be taken back; for a longer one, it gives the `aws s3 presign` line to run with a profile that has an IAM user's key. Signing happens in the server, with no request to S3.
+
+## A bucket's page { #bucket }
+
+A bucket's page gathers what's worth knowing about it, and plans for what you might do to it, each as a command to copy: the page never changes the bucket.
+{ .gist }
+
+Open a bucket from the search on Home, or with *Bucket* beside the path in Browse. **Health** is `bucket_info()`'s report: public access, the policy in words, encryption, size and cost. **Deleted files** is `deleted()`'s, the files a delete marker hides and the call that brings one back, and **Unfinished uploads** is `uploads()`'s, the parts S3 bills that no listing shows.
+
+### Archive restore { #bucket-restore }
+
+**Archive restore** prices getting a folder's archived files back (Glacier Flexible Retrieval and Deep Archive). Type a folder and how many days the readable copy should last; each speed shows its full price (the retrieval, the requests and the copy kept in Standard) and its wait, the cheapest picked first. Deep Archive has no Expedited, and says so. *Run this* shows the `aws s3api restore-object` line for one file, and *Save the script* saves a line for every archived file. Below, the first 100 files say whether they're still archived, restoring, or readable until when.
+
+### Empty plan { #bucket-empty }
+
+**Empty plan** says how to empty a bucket so it can be deleted. A versioned bucket can't be emptied with `aws s3 rm --recursive`, which only adds delete markers. Up to 100,000 files and versions (CloudWatch's daily count), it suggests deleting everything now, with the Python that does it; above that, a lifecycle rule that lets S3 do it over a few days, with the command and the rule as JSON. *Before you run it* says what would stop it or what it would cost you: a CloudTrail trail still writing there, Object Lock, the lifecycle rules the new one replaces, replication, and that a deleted bucket's name is free for anyone.
+
+??? more "What it reads"
+
+    Archive restore lists the folder (`ListObjectsV2`, at most 20,000 files) and reads the first 100 archived files' headers (`HeadObject`). Empty plan reads the bucket's settings, CloudWatch's daily numbers, one page of `ListMultipartUploads` and CloudTrail's trails (`cloudtrail:DescribeTrails`). Prices are us-east-1 list prices.
+
+## Why 403? { #why403 }
+
+*Why 403?* finds why S3 says Access Denied, and the change that fixes it.
+{ .gist }
+
+Open it from S3's page or a bucket's page. Type the file (or folder) that failed, what was being done (a download, a listing or an upload) and, if it wasn't you, the role or user that got the 403. Six checks run in the order that finds the cause soonest, and the first that fails is the answer:
+
+1. **Who is asking**: the role a session belongs to.
+2. **Is the file there?** Without `s3:ListBucket`, S3 answers 403 for a missing file too, so a typo looks like a permission problem.
+3. **Organization and public-access guards**: a service or resource control policy, when S3's answer names one.
+4. **IAM, bucket policy and network**: IAM's policy simulator, the classic mistake of naming the bucket where its objects are meant (`bucket` against `bucket/*`), and Deny statements that refuse plain HTTP or other networks.
+5. **Encryption**: whether the KMS key's policy lets the role decrypt, with the statement to add.
+6. **Owner and Requester Pays**: a file another account owns, or a bucket that makes the reader pay.
+
+As you, the request is tried once (one byte of the file, or one key of the folder), and an upload is never tried. Every check only reads: STS, the bucket's settings, IAM's simulator (`iam:SimulatePrincipalPolicy`) and the key's policy (`kms:GetKeyPolicy`). Session policies, permission boundaries and VPC endpoint policies can't be read from here, and the page says when one of them is all that's left.
 
 <p class="part">Reference</p>
 

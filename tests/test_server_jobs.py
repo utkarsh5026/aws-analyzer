@@ -459,6 +459,29 @@ def test_lambdas_live_feeds_read_activity_and_new_lines(demo_lambda):
     assert json.loads(json.dumps(first)) == first
 
 
+def test_lambdas_live_lines_come_with_their_runs_whole_and_only_the_runs_touched(demo_lambda):
+    lines = FEEDS[("lambda_functions", "lines")].make(demo_lambda, {"name": "orders-etl"})
+    first = lines()
+    runs = first["runs"]
+    assert runs and all(run["request_id"] and run["lines"] for run in runs)
+    assert [run["start"] for run in runs] == sorted((run["start"] for run in runs), reverse=True)
+    assert {"key", "status", "duration_ms", "error"} <= set(runs[0])
+    assert lines()["runs"] == []
+
+
+def test_lambdas_live_lines_keep_a_line_cloudwatch_made_readable_late(demo_lambda):
+    lines = FEEDS[("lambda_functions", "lines")].make(demo_lambda, {"name": "orders-etl"})
+    lines()
+    logs = boto3.client("logs", region_name="us-east-1")
+    logs.create_log_stream(logGroupName="/aws/lambda/orders-etl", logStreamName="late")
+    ten_seconds_ago = int(time.time() * 1000) - 10_000
+    logs.put_log_events(logGroupName="/aws/lambda/orders-etl", logStreamName="late",
+                        logEvents=[{"timestamp": ten_seconds_ago, "message": "START RequestId: late-run Version: 1"}])
+    late = lines()
+    assert [run["request_id"] for run in late["runs"]] == ["late-run"]
+    assert late["running"][0]["request_id"] == "late-run"
+
+
 def test_a_live_feed_on_the_runner_uses_its_views_analyzer(demo_lambda):
     view = LambdaView(demo_lambda, mode="html", progress="off")
     runner = ReportRunner(Settings(region="us-east-1"), views={"lambda_functions": view})
@@ -485,6 +508,21 @@ def test_a_functions_runs_come_as_json_newest_first_each_with_its_lines(demo_lam
     assert failed["duration_ms"] > 0 and failed["memory_mb"] == 1024
     assert {run["status"] for run in runs} >= {"ok", "failed", "timeout"}
     assert json.loads(json.dumps(page)) == page
+
+
+def test_each_line_comes_with_its_level_body_fields_numbers_and_failing_line(demo_lambda):
+    page = _runs_client(demo_lambda).get("/api/lambda_functions/runs?name=orders-etl&since=24h", headers=HEADERS).json()
+    failed = next(run for run in page["runs"] if run["status"] == "failed")
+    error = next(line for line in failed["lines"] if line["error"])
+    assert error["level"] == "error" and error["body"].startswith("KeyError: 'customer_id'")
+    assert error["failing"]["path"].endswith(".py") and error["failing"]["line"] > 0
+    report = failed["lines"][-1]
+    assert report["level"] == "report" and report["numbers"]["memory_mb"] == 1024
+    assert failed["lines"][0]["level"] == "platform" and failed["lines"][0]["numbers"] is None
+    json_page = _runs_client(demo_lambda).get("/api/lambda_functions/runs?name=report-api&since=24h",
+                                              headers=HEADERS).json()
+    fielded = [line for run in json_page["runs"] for line in run["lines"] if line["fields"]]
+    assert fielded and all(set(field) == {"key", "value"} for field in fielded[0]["fields"])
 
 
 def test_a_request_id_finds_its_one_run_in_the_last_day(demo_lambda):

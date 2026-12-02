@@ -38,7 +38,8 @@ def parse_pdf(
     laid: list[PdfPage] = []
     try:
         reader = pypdf.PdfReader(source)
-        if reader.is_encrypted and not reader.decrypt(password or ""):
+        is_locked = reader.is_encrypted and not reader.decrypt(password or "")  # read-only: pypdf, in memory
+        if is_locked:
             raise ValueError("The PDF is password-protected; pass password=")
         count = len(reader.pages)
         wanted = list(range(1, count + 1)) if pages is None else [int(n) for n in pages]

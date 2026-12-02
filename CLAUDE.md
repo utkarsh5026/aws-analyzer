@@ -1568,11 +1568,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   /api/lambda_functions/functions/<name>/code?file=` (`CodePage`: every file with its kind, 'own', 'library', 'secret'
   or 'other', from `analysis/source.py`'s `file_kinds`; the handler's file; one file's text from `code(file=)`, a
   secrets file's never; `package_findings` and `package_marks`, what the cards are toned by, shared with the `code`
-  report), `.../code/search?q=&regex=&files=` (`SearchPage`, `search_code()`) and `.../code/symbol?symbol=`
-  (`SymbolPage`, `find_symbol()`). The package is downloaded once and kept by the analyzer. The page is
-  `web/src/ui/lambda/CodeTab.tsx` (pure side `lib/codeTree.ts`: the tree, `languageOf`, `markFound`), each file
-  highlighted by Lezer's parsers (`code/highlight.ts`, imported when a file is shown, each language's parser with its
-  own `import()`), its pieces drawn as JSX with Lezer's `tok-*` classes; file=, line=, q= and symbol= are in the address.
+  report), `.../code/search?q=&regex=&files=` (`SearchPage`, `search_code()`), `.../code/symbol?symbol=`
+  (`SymbolPage`, `find_symbol()`) and `.../code/marks` (`MarksPage`: `code_map()` through
+  `lambda_functions/analysis/codemap/marks.py`'s pure `line_marks`, a `LineMark` per AWS call and per line a finding is
+  about, in a sentence). The package is downloaded once and kept by the analyzer. The page is
+  `web/src/ui/lambda/CodeTab.tsx` (with `CodeFiles.tsx`, the tree and search, `CodeSymbol.tsx`, `CodeParts.tsx`, the
+  status line and wrap, and `codeLinks.ts`, the addresses; pure side `lib/codeTree.ts` and `lib/codeEditor.ts`: Go to's
+  `readGoTo` / `findFiles`, the tabs, the marks per file), each file in a read-only CodeMirror 6 (`CodeView.tsx` over
+  `code/editor.ts`, imported when a file is first shown, each language's support with its own `import()`; Lezer's
+  `tok-*` classes; the marks a gutter of their own and a note under a line, drawn with `textContent`; Ctrl or Cmd click
+  or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
+  tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
+  closing Go to, then the name, then the editor. file=, line=, q=, symbol=, editor= and beside= are in the address.
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,
@@ -1637,6 +1644,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   them through zipfile into `_Chunks`, which has no `tell()`, so the .zip streams as it's made). An `<img>`, a
   `<video>` and a download can't add a header, so these take the token as `?token=` or a form field too. Every
   library the page bundles is in `static/THIRD_PARTY.md` with its licence (a test checks it against `web/package.json`).
+- `s3_plans.py`: S3's plans as data, every one read-only (what would change the bucket is a command to copy): `GET
+  /api/s3/share?uri=&seconds=` (`s3/analysis/sharing.py`'s `link_lifetime`: a link stops a minute before the temporary
+  credentials that signed it, read from the session by `S3Analyzer.credentials_end()`), `GET
+  /api/s3/buckets/<bucket>/restore?prefix=&days=` and `.../restore/script?tier=` (`s3/analysis/restore.py`: each
+  retrieval speed priced from `prices.py`'s `S3_RESTORE_PRICES`, `parse_restore_header` on the first 100 archived
+  files), `.../empty` (`s3/analysis/emptying.py`: delete now up to `DELETE_NOW_MOST`, else the lifecycle rules, and
+  `empty_checks`; the trails from `cloudtrail:DescribeTrails`) and `GET /api/s3/why403?uri=&action=&principal=`
+  (`s3/analysis/access.py`'s six checks over `AccessFacts`, read by `s3/analyzer/access.py`'s `why_denied`: as you, the
+  request is tried once, one byte or one key, never an upload; `iam:SimulatePrincipalPolicy` carries `# read-only:`;
+  moto has no simulator, so tests replace `core._simulate`). The page is `web/src/ui/s3/BucketPage.tsx`
+  (`#/s3/@bucket/<name>`, `lib/bucketPages.ts`: Health, Deleted files and Unfinished uploads are report tabs, Archive
+  restore and Empty plan `RestoreTab.tsx` and `EmptyTab.tsx`; `bucket_info` links open it), `Why403Page.tsx`
+  (`#/s3/why403`) and `ShareLink.tsx` (a file's Share link tab).
 - `kb_chat.py`: Bedrock chat's Chat page (`#/bedrock_chat/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
   (knowledge bases and models), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
   /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,
@@ -1679,7 +1699,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   colours from CSS classes so the theme follows, and every package its chunk bundles listed in
   `server/static/THIRD_PARTY.md`; and Logs (`ui/RunsTab.tsx`, `lib/runs.ts`): `GET /api/lambda_functions/runs`
   (`server/runs.py`: `read_runs` over `LambdaAnalyzer.log_runs`, `run_json`, a request ID searching the last day)
-  as a list of runs with chips, the open one's lines in a panel beside it. A report's actions reach the page as
+  as a list of runs with chips, the open one's log in a panel beside it (`ui/lambda/RunLog.tsx`, also the Errors tab's:
+  each line's level, body and JSON fields from `split_line`, REPORT numbers and failing frame; pure side
+  `lib/logLines.ts`). A report's actions reach the page as
   `Action`s (`ActionsContext.run`), so a page decides where a call goes. Home (`ui/Home.tsx`) is the
   search, one service at a time (`/web`'s design: `lib/search.ts` ranks names and reads a pasted `s3://` path, ARN or
   console link; `state.indexes` keeps each service's names for Ctrl K and the "from memory" matches), with the quick

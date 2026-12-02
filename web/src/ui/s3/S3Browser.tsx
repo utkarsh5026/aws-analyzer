@@ -12,6 +12,7 @@ import {
   CornerDownRight,
   Ellipsis,
   ExternalLink,
+  HeartPulse,
   Pencil,
   RotateCw,
   Settings,
@@ -20,6 +21,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { BrowsedEntry, OpenedPath, Service } from "../../api/types";
+import { bucketPage } from "../../lib/bucketPages";
 import { kindOfType } from "../../lib/fileKinds";
 import {
   browseRoute,
@@ -291,6 +293,12 @@ function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
           >
             <Icon of={deep ? Check : CornerDownRight} />
             Subfolders
+          </a>
+        ) : null}
+        {bucket ? (
+          <a class="aa-ghost" href={bucketPage(bucket)} title="This bucket's health, deleted files, uploads and plans">
+            <Icon of={HeartPulse} />
+            Bucket
           </a>
         ) : null}
         <MoreMenu uri={uri} listing={listing} />
