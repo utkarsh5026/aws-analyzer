@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🌐 **Browser tab: code in each colour scheme's own colours**
+- ⚡ **Browser tab: code in each colour scheme's own colours**
   - A Lambda function's Code tab colours function calls and operators too, not only keywords, strings and numbers.
   - Its code colours follow the colour scheme picked in Appearance, in light and dark.
 
