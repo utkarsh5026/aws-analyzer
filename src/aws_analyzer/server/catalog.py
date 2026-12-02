@@ -84,7 +84,8 @@ class Parameter:
 class Command:
     """
     A command the page can run: its name, its signature without type hints, what it shows (the docstring's first
-    paragraph, as help() says it), its whole docstring, the help() group it's in, and its parameters.
+    paragraph, as help() says it), its whole docstring, the help() group it's in, its parameters, and the few plain
+    words the page calls it by (titles.py's, else its name).
     """
 
     name: str
@@ -93,6 +94,7 @@ class Command:
     doc: str
     group: str
     parameters: tuple[Parameter, ...]
+    title: str = ""
 
 
 def _first_paragraph(doc: str) -> str:
@@ -131,10 +133,12 @@ def served_names(view_class: type) -> list[str]:
     return [name for name in _commands(view_class) if name not in held_back]
 
 
-def view_commands(view_class: type) -> list[Command]:
+def view_commands(view_class: type, *, titles: dict[str, str] | None = None) -> list[Command]:
     """
-    A View's commands the page offers, grouped as help() groups them, the groups in help()'s order.
+    A View's commands the page offers, grouped as help() groups them, the groups in help()'s order, each called by
+    its title in `titles` (else by its name).
     """
+    titles = titles or {}
     functions = _commands(view_class)
     group_of = _group_of(view_class)
     order = [*getattr(view_class, "_GROUPS", {}), OTHER_GROUP]
@@ -143,7 +147,8 @@ def view_commands(view_class: type) -> list[Command]:
         function = functions[name]
         doc = inspect.getdoc(function) or ""
         commands.append(Command(name, _signature(function), _first_paragraph(doc), doc,
-                                group_of.get(name, OTHER_GROUP), _form_parameters(function)))
+                                group_of.get(name, OTHER_GROUP), _form_parameters(function),
+                                titles.get(name, name)))
     return sorted(commands, key=lambda command: order.index(command.group))
 
 

@@ -318,7 +318,7 @@ def test_a_service_lists_its_commands_by_group_beside_and_on_its_page(page, serv
     page.locator(".aa-browse a", has_text="S3").click()
     expect(page.locator(".aa-head h1")).to_have_text("S3")
     expect(page.locator(".aa-svc.aa-on")).to_have_text("S3")
-    expect(page.locator(".aa-cmds .aa-cmd", has_text=re.compile(r"^ls$"))).to_be_visible()
+    expect(page.locator(".aa-cmds .aa-cmd", has_text="What's in a folder").locator("code")).to_have_text("ls")
     groups = page.locator(".aa-group").all_inner_texts()
     assert groups and groups == page.locator(".aa-cmds h4").all_inner_texts()
     assert page.title() == "S3 · aws-analyzer"
@@ -345,7 +345,7 @@ def test_a_service_icon_in_the_folded_side_opens_it(page, served):
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
-    side.locator(".aa-svc", has_text="Lambda").click()
+    side.locator(".aa-svc[title=Lambda]").click()
     expect(side).not_to_have_class(re.compile(r"\baa-folded\b"))
     expect(side.locator(".aa-svc.aa-on")).to_contain_text("Lambda")
     expect(side.locator(".aa-cmds")).to_be_visible()
@@ -417,7 +417,7 @@ def test_a_next_step_runs_with_a_click_and_moves_to_its_command(page, served):
     step = page.locator(".aa-step-run").first
     expect(step).to_have_attribute("title", f"Run summary('{BUCKET_FOLDER}') here")
     step.click()
-    expect(page.locator(".aa-head h1 code")).to_contain_text("summary(")
+    expect(page.locator(".aa-switch h1 code")).to_have_text("summary")
     _wait_for_report(page)
     assert _hash(page) == f"#/s3/summary?uri={BUCKET_FOLDER}&run=1"
     expect(_status(page)).not_to_contain_text("shown from earlier")
@@ -460,9 +460,37 @@ def test_a_call_in_a_finding_runs_with_a_click(page, served):
     call = page.locator(".aa-b-finding .aa-call-run", has_text="errors('orders-etl')").first
     expect(call).to_have_attribute("title", "Run errors('orders-etl') here")
     call.click()
-    expect(page.locator(".aa-head h1 code")).to_contain_text("errors(")
+    expect(page.locator(".aa-switch h1 code")).to_have_text("errors")
     _wait_for_report(page)
     assert _hash(page) == "#/lambda_functions/errors?name=orders-etl&run=1"
+
+
+def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
+    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _wait_for_report(page)
+    expect(page.locator(".aa-switch h1")).to_contain_text("Errors by cause")
+    page.locator(".aa-switch h1 button").click()
+    expect(page.locator(".aa-switch-list input")).to_be_focused()
+    page.keyboard.type("read logs")
+    found = page.locator(".aa-switch-items a").first
+    expect(found).to_contain_text("Read the logs")
+    found.click()
+    assert _hash(page) == "#/lambda_functions/logs"
+    expect(page.locator(".aa-switch h1")).to_contain_text("Read the logs")
+    page.locator(".aa-switch h1 button").click()
+    expect(page.locator(".aa-switch-list input")).to_be_focused()
+    page.keyboard.type("package")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-switch h1")).to_contain_text("The package")
+
+
+def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):
+    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _wait_for_report(page)
+    expect(page.locator(".aa-callbox")).to_be_hidden()
+    expect(page.locator(".aa-options")).to_have_text("3 options")
+    page.locator(".aa-callswitch").click()
+    expect(page.locator(".aa-callbox input")).to_have_value("errors('orders-etl')")
 
 
 def test_the_form_folds_away_under_a_report(page, served):
