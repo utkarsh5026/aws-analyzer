@@ -16,6 +16,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Each AWS call a line makes is marked beside it, and what's worth changing is said under the line.
   - Open in editor, or Ctrl P, shows the files full window: tabs, a second file beside the first, an outline, Go to.
 
+### Changed
+
+- 🧰 **Browser tab: a cleaner home page**
+  - The search box picks its service inside it, and a tile per service under it says whether it's been read and how many names it holds.
+  - What you type is highlighted in each name found; names still loading show as placeholder rows.
+  - *Checked so far* and *Every command, by service* sit under the results instead of down the side.
+
 ## [0.73.0] - 2026-12-01
 
 ### Added

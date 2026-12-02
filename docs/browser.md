@@ -24,8 +24,8 @@ Start one command in JupyterLab's terminal and open the link it prints. Search o
   <li>Light, dark or your system's, in seven colour schemes</li>
 </ul>
 
-![The aws-analyzer page's search: tabs along the top for Home, the bucket demo-lake and Lambda; the search box set to Lambda with orders typed; chips to search each service, a dot on S3 and Lambda, which have been read; the function orders-etl found, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, last changed 25 Nov 2026, its description, and what Lambda's check found about it, first that it started failing after a change; on the right, Checked so far: Lambda, 7 warnings and 5 notes, just now, and 10 other services not checked](images/browser-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The aws-analyzer page's search: tabs along the top for Home, the bucket demo-lake and Lambda; the search box set to Lambda with orders typed; chips to search each service, a dot on S3 and Lambda, which have been read; the function orders-etl found, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, last changed 25 Nov 2026, its description, and what Lambda's check found about it, first that it started failing after a change; on the right, Checked so far: Lambda, 7 warnings and 5 notes, just now, and 10 other services not checked](images/browser-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The aws-analyzer page's search: tabs along the top for Home and Lambda; the search box set to Lambda with orders typed; under it a tile per service, S3 and Lambda with a dot and how many names they hold, the rest not read yet; the function orders-etl found with orders highlighted, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, its description, and what Lambda's check found about it, first that it started failing after a change](images/browser-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The aws-analyzer page's search: tabs along the top for Home and Lambda; the search box set to Lambda with orders typed; under it a tile per service, S3 and Lambda with a dot and how many names they hold, the rest not read yet; the function orders-etl found with orders highlighted, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, its description, and what Lambda's check found about it, first that it started failing after a change](images/browser-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The home page, searching Lambda: the function picked has a quick look beside the results, from what the search and Lambda's check already read.
 { .muted }
@@ -150,17 +150,18 @@ The `?token=...` on the end is a random key made each time the server starts. Th
 
 ## Search one service at a time { #search }
 
-The home page is a search box: pick a service, type part of a name, and open what it finds.
+The home page is a search box: pick a service in the box or from the tiles under it, type part of a name, and open what it finds.
 { .gist }
 
 Only the service you pick is read, with the one listing call its report would make anyway (Lambda's ListFunctions, S3's ListBuckets, DynamoDB's ListTables, ...). The server keeps the names for an hour, so searching again, from any tab, asks AWS nothing; ↻ Read again reads them afresh.
 
-- **Services already read** carry a green dot, and their matches show under the results as *from memory · no new reads*.
-- **Services not read yet** are buttons under the results: reading one is always a click you chose.
+- **Services already read** carry a green dot on their tile with how many names they hold, and their matches show under the results as *from memory · no new reads*.
+- **Services not read yet** say so on their tile: reading one is always a click you chose.
+- **What you typed** is highlighted in each name found.
 - **Pasting** an `s3://` path, an ARN or a console link picks its service and searches for its name.
 - **↑ ↓ and Enter** open a match from the keyboard, even when pressed before the names have arrived. A Lambda function opens its own page ([below](#function)); anything else, until it has a page of its own, opens its service's main report for it (`bucket_info`, `table_info`, ...).
 
-Search covers Lambda, S3, DynamoDB, Step Functions, API Gateway, and SQS queues and SNS topics. The other services' commands are under *Every command, by service* on the right.
+Search covers Lambda, S3, DynamoDB, Step Functions, API Gateway, and SQS queues and SNS topics. The other services' commands are under *Every command, by service*, at the bottom of the page.
 
 ## A quick look before you open it { #look }
 
