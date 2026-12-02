@@ -6,6 +6,7 @@
 
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 import { sourceHash } from "./sources.ts";
 
@@ -44,5 +45,5 @@ export default defineConfig({
     assetsInlineLimit: 4096,
     rollupOptions: { input: "src/main.tsx" },
   },
-  plugins: [writeSourceHash()],
+  plugins: [tailwindcss(), writeSourceHash()],
 });

@@ -168,6 +168,54 @@ The Python code style in CLAUDE.md translates directly:
 One module per concern: `api/` (the client and the event streams), `blocks/` (a renderer per report block),
 `windows/<service>/`, `ui/` (shared widgets). Formatting and linting with Biome, checked in CI.
 
+### Styling: Tailwind (decided with the user, December 2026)
+
+The page is styled with Tailwind v4's utilities, written in the components. `web/src/styles/app.css` is what's left
+of the hand-written stylesheet, and it shrinks a section at a time (the table under "Progress"). Only the page in
+`web/` can use Tailwind: the notebook's reports and windows are CSS that Python writes, with no build, and the guide
+site is MkDocs Material's.
+
+How it's set up (`web/src/styles/index.css`, through `@tailwindcss/vite`):
+- **Prefixed `tw:`** (`tw:flex`, `tw:hover:border-accent`). The reports the server draws share the page and use short
+  class names (`.chip`, `.hd`, `.tb`, `.fi`), and Tailwind makes a rule for any word in `web/src` that looks like a
+  class, so unprefixed utilities would land on them.
+- **No Preflight.** Its reset would restyle the reports, which rely on the browser's margins, lists and headings. The
+  one part kept is in `@layer base`: a control whose class holds `tw:` inherits its font
+  (`:where(button, input, select, textarea)[class*="tw:"]`).
+- **Layers, weakest first:** `theme, base, legacy, components, utilities`. `app.css` and `schemes.css` are imported
+  into `legacy`, so a utility always beats a hand-written rule, however specific, while both exist. `reports.css`
+  stays unlayered: it's the page's few rules for the server's report HTML (the chat answer's `.kbc`), whose own
+  stylesheet is unlayered too.
+- **Only the page's colours.** `@theme inline` drops Tailwind's palette and maps `--color-*` to the page's variables
+  (`tw:text-muted`, `tw:bg-paper-2`, `tw:border-line-2`, `tw:text-accent-deep`, `tw:bg-bad-soft`, ...), so schemes
+  and the dark theme swap them and nothing reaches for a colour outside the guides' look; `font-sans` and
+  `font-mono` are `--sans` / `--mono`. A colour a component needs that isn't there goes in `app.css`'s `:root` (and
+  `schemes.css`) first, then in `@theme`.
+- **`dark:`** is `<html data-theme="dark">` (`@custom-variant`), which `state.ts` sets from the switch or the system.
+  Most components need none: the colours are variables already.
+
+Writing it:
+- **Write every class name out in full**, in the source as it will be in the page. Tailwind finds classes by reading
+  the files, so `` `${prefix}:flex` `` makes no rule. Whole names may be joined (`` `${TAG} tw:bg-paper-2` ``), and a
+  long list goes in a named constant beside the component (`const FIELD = [...].join(" ")`). `lib/classes.ts`'s
+  `classes(...)` joins parts and drops the false ones.
+- **Two utilities for one property on one element don't override each other** by their order in the attribute
+  (`tw:text-[.7rem] tw:text-[.72rem]`): pick one with a condition.
+- **`font:` shorthands.** `font: .8rem var(--mono)` also sets line-height, weight and style to normal. Tailwind's
+  `leading-normal` is 1.5, not `normal`: write `tw:font-mono tw:text-[.8rem] tw:leading-[normal] tw:font-normal`.
+- **Context and state as variants:** a rule that depended on a parent (`.aa-field-region .aa-rp`) is
+  `tw:in-[.aa-field-region]:flex`; ARIA state is `tw:aria-expanded:border-accent` or, on a child,
+  `tw:in-aria-expanded:rotate-180`; descendants the component doesn't draw are `tw:[&_code]:font-mono`. Phone
+  widths stay as they were (`tw:max-[680px]:...`), and nothing new is added for them.
+- **`aa-` names stay as hooks**, with no style, where something finds the element by them: the Playwright tests
+  (`tests/test_web_page.py`), a script (`querySelector`, `closest`) or a state another rule reads (`aa-open`,
+  `aa-marked`). Other `aa-` names go with their rules.
+- **Porting a section:** move its rules to utilities in the components it names, delete the section from `app.css`,
+  search `app.css` for the class names it used (a rule elsewhere may still reach them), and check the page didn't
+  change: screenshots of the routes and of the widget opened, before and after, compared pixel by pixel. A legacy
+  rule that used to beat the section by specificity (`.aa-fl button { font: inherit }` on the region picker) no
+  longer does; keep the difference only when it was an accident, and say so in the pull request.
+
 ## Phases
 
 Each phase lists what to build and what "done" means. One pull request per bullet group. Update the progress table in
@@ -554,6 +602,7 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
 | `invoke()` on the web | Leave it in the notebook | The only write; a deliberate product choice |
 | Bundle budget | 300 KB gzipped first load | Trades start-up speed against features on the first page |
 | Chart library | Decided: Recharts, lazy-loaded (123 KB gz; Vega-Lite measured 283 KB) | Settled with the user after a spike, November 2026 |
+| CSS | Decided: Tailwind v4, prefixed `tw:`, no Preflight, the hand-written CSS in a `legacy` layer until it's ported | The user's call, December 2026, knowing the port has bumps |
 
 ## Progress
 
@@ -572,6 +621,34 @@ not started, needs the user.
 | 6: agent and chats | in progress | #317, #322 | `bedrock_chat`'s Chat page (`#/bedrock_chat/chat`, `ui/chat/`, `server/kb_chat.py`): pick a knowledge base and model, the answer streamed as `text` events of a job then drawn as a `turn` (its answer, findings and sources as components), follow-ups on a View of its own per conversation, Search only, Stop, kept across a reload; the Settings panel from `request_schema()` (`/api/bedrock_chat/settings`, checked by `settings_of` before a question starts); the answer, sources, code, JSON and test results drawn by components (#322: Bedrock's blocks as JSON; the sources a line each, #327; the knowledge base and model pickers searched by name or ID, `ui/chat/ChoicePicker.tsx` on `lib/choices.ts`, #332); next: the Request / Response / Code views, the Test tab's runs as a grid, sweeps as a heatmap; then the agent's chat |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |
+
+### Tailwind port
+
+A row per part of `app.css`; "done" once its section is gone from the file and its components draw it with
+utilities. The foundation (`index.css`, the layers, the tokens, `classes()`, Biome's Tailwind parsing) is in.
+
+| Part of app.css | Components | Status |
+|---|---|---|
+| Region picker and region tag | `ui/RegionPicker.tsx`, `ui/Flag.tsx` | done |
+| Tokens, base and the shared `:where(...)` rules at the top | `styles/app.css` | not started |
+| The bar, tabs, tab groups, tab menu, open tabs, notices | `ui/App.tsx`, `ui/Tabs*.tsx` | not started |
+| Tab hover card | `ui/TabTip.tsx` | not started |
+| Appearance menu and colour schemes | `ui/Appearance.tsx`, `styles/schemes.css` | not started |
+| The side and the page on the right | `ui/Side.tsx`, `ui/App.tsx` | not started |
+| A service's home, the command bar, the report line | `ui/ServicePage.tsx`, `ui/CommandPage.tsx` | not started |
+| Report blocks and parts | `blocks/` | not started |
+| Home, the finder, jobs, Running now, attention, quick look | `ui/Home.tsx`, `ui/QuickLook.tsx`, `ui/Attention.tsx` | not started |
+| A function's page and its run log | `ui/FunctionPage.tsx`, `ui/RunsTab.tsx`, `ui/lambda/RunLog.tsx` | not started |
+| Lambda's function list | `ui/lambda/FunctionList.tsx` | not started |
+| Lambda's Errors, Overview, Performance, Cost | `ui/ErrorsTab.tsx`, `ui/lambda/*Tab.tsx`, `charts/` | not started |
+| Lambda's Code tab and full-window editor | `ui/lambda/Code*.tsx` | not started |
+| S3's browser, file icons, previews, picks, folder panel | `ui/s3/` | not started |
+| S3's Details | `ui/s3/FileDetails.tsx` | not started |
+| S3's plans | `ui/s3/BucketPage.tsx`, `RestoreTab.tsx`, `EmptyTab.tsx`, `ShareLink.tsx`, `Why403Page.tsx` | not started |
+| Time picker | `ui/TimePicker.tsx` | not started |
+| Bedrock chat and its settings | `ui/chat/` | not started |
+| A knowledge base's page and the Bedrock blocks | `ui/kb/`, `blocks/Bedrock.tsx`, `blocks/Markdown.tsx` | not started |
+| Icons, screen-reader text, the rest | `ui/Icon.tsx` | not started |
 
 Known issues to fix on the way:
 - In dark mode, the notebook's "🐼 This report as data" fold falls back to a light background

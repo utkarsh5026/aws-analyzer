@@ -1669,77 +1669,6 @@ audio.aa-pv-media { background: none; }
 }
 .aa-pick-nothing { padding: 14px; border-top: 0; font-size: .85rem; }
 
-/* The region picker (ui/RegionPicker.tsx) and a region's tag. */
-.aa-flag {
-  display: inline-block; flex: none; width: 18px; height: 12px; border-radius: 2px; vertical-align: -1px;
-  box-shadow: 0 0 0 1px rgba(43, 38, 34, .14); object-fit: cover;
-}
-.aa-flag-large { width: 22px; height: 15px; }
-.aa-flag-none { display: inline-grid; place-items: center; background: var(--paper-2); color: var(--muted); box-shadow: none; }
-.aa-region-tag { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; vertical-align: baseline; }
-.aa-region-tag code { font-family: var(--mono); font-size: .92em; color: var(--muted); }
-.aa-region-place { color: var(--ink); }
-.aa-rp { position: relative; display: inline-flex; flex-direction: column; gap: 3px; min-width: 0; }
-.aa-rp-label { color: var(--muted); font-size: .8rem; }
-.aa-field-region .aa-rp { display: flex; }
-.aa-field-region .aa-rp-label { font: .8rem var(--mono); }
-.aa-rp-field {
-  display: flex; align-items: center; gap: 8px; min-width: 240px; min-height: 36px; padding: 5px 10px;
-  border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink);
-  font: inherit; font-size: .9rem; text-align: left; cursor: pointer;
-}
-.aa-field-region .aa-rp-field { min-width: 0; background: var(--page); }
-.aa-rp-field:hover:not(:disabled), .aa-rp.aa-open .aa-rp-field { border-color: var(--accent); }
-.aa-rp-field:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.aa-rp-field:disabled { cursor: default; opacity: .7; }
-.aa-rp-field .aa-rp-place { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.aa-rp-code { font: .8rem var(--mono); color: var(--muted); white-space: nowrap; }
-.aa-rp-note { font-size: .72rem; color: var(--muted); border: 1px solid var(--line-2); border-radius: 999px; padding: 0 6px; }
-.aa-rp-caret { margin-left: auto; padding-left: 4px; color: var(--muted); font-size: .8rem; transition: transform .12s; }
-.aa-rp.aa-open .aa-rp-caret { transform: rotate(180deg); }
-.aa-rp-pop {
-  position: absolute; top: 100%; left: 0; z-index: 30; display: flex; flex-direction: column;
-  width: min(420px, calc(100vw - 32px)); max-height: min(480px, 70vh); margin-top: 6px; border: 1px solid var(--line-2);
-  border-radius: 10px; background: var(--surface); box-shadow: 0 10px 28px rgba(20, 16, 12, .16); overflow: hidden;
-}
-.aa-rp-pop input.aa-rp-search {
-  width: auto; margin: 8px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: 7px;
-  background: var(--page); color: var(--ink); font: 1rem var(--sans);
-}
-.aa-rp-pop input.aa-rp-search:focus, .aa-rp-pop input.aa-rp-search:focus-visible {
-  outline: none; border-color: var(--accent);
-}
-.aa-rp-said { margin: 0 8px 4px; padding: 7px 10px; border-radius: 7px; background: var(--accent-soft); font-size: .84rem; }
-.aa-rp-said code { font-family: var(--mono); }
-.aa-rp-list, .aa-rp-list ul { margin: 0; padding: 0; list-style: none; }
-.aa-rp-list { overflow-y: auto; padding: 0 6px 6px; flex: 1; }
-.aa-rp-head { display: block; padding: 8px 8px 3px; color: var(--muted); font-size: .74rem; font-weight: 500; }
-.aa-rp-line {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  padding: 6px 8px; border-radius: 7px; cursor: pointer;
-}
-.aa-rp-line.aa-marked { background: var(--paper-2); }
-.aa-rp-line.aa-picked .aa-rp-place { color: var(--accent-deep); font-weight: 600; }
-.aa-rp-names { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
-.aa-rp-names .aa-rp-place { font-size: .9rem; font-weight: 500; }
-.aa-rp-country { color: var(--muted); font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.aa-rp-tick { color: var(--accent); }
-.aa-rp-tags { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
-.aa-rp-tag {
-  font-size: .7rem; white-space: nowrap; color: var(--muted); border: 1px solid var(--line-2); border-radius: 999px;
-  padding: 0 6px;
-}
-.aa-rp-yours { border-color: transparent; background: var(--accent-soft); color: var(--accent-deep); }
-.aa-rp-count { border-color: transparent; background: var(--paper-2); color: var(--ink); }
-.aa-rp-about { margin: 0; padding: 7px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .78rem; }
-@media (max-width: 680px) {
-  .aa-rp-field { min-width: 0; width: 100%; }
-  .aa-rp-pop {
-    position: fixed; top: auto; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-    width: auto; max-height: 72vh;
-  }
-  .aa-rp-tag:not(.aa-rp-yours) { display: none; }
-}
 /* The time picker (ui/TimePicker.tsx): a button saying what a tab reads, and a panel of quick picks beside a
    calendar of UTC days. */
 .aa-tp { position: relative; display: inline-flex; min-width: 0; }
@@ -1898,12 +1827,6 @@ input.aa-tp-type:focus { outline: none; border-color: var(--accent); }
 .aa-chat-send { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
 .aa-chat-only { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
 .aa-chat-only input { accent-color: var(--accent); }
-/* The answer is the server's HTML in the chat window's look (a monospace terminal); on the page it reads as prose. */
-.aa-chat-answer .kbc { font-family: var(--sans); color: var(--ink); }
-.aa-chat-answer .kbc .ans { margin: 0 0 12px; max-width: none; font-size: .98rem; line-height: 1.65; }
-.aa-chat-answer .kbc .ans :is(code, pre) { font-family: var(--mono); }
-.aa-chat-answer .kbc .ans .cite { background: var(--accent-soft); }
-.aa-chat-answer .kbc .ans sup { color: var(--accent); }
 /* The Settings panel beside the conversation. */
 .aa-chat { max-width: 1320px; }
 .aa-chat-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }

@@ -1,0 +1,58 @@
+/* The page's stylesheet. Components are styled with Tailwind's utilities, prefixed tw: (tw:flex, tw:text-muted) so
+   they never meet the short class names of the reports the server draws (.chip, .hd, .tb ...). Tailwind's Preflight
+   reset is left out for the same reason: the reports rely on the browser's own margins, lists and headings.
+
+   The layers, weakest first: Tailwind's theme, the page's base, legacy (app.css and schemes.css, the hand-written
+   rules not yet turned into utilities), then the utilities, so a utility on an element always wins over a legacy
+   rule while the port goes on. reports.css stays unlayered, beside the reports' own unlayered stylesheets. */
+
+@layer theme, base, legacy, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
+
+@import "./app.css" layer(legacy);
+@import "./schemes.css" layer(legacy);
+@import "./reports.css";
+
+/* The one part of Tailwind's Preflight the page wants: a control styled with utilities starts from the words around
+   it, as every hand-written rule for one did with font: inherit. It's kept to those controls, so the reports' own
+   forms (their sort and filter controls) are left as the browser draws them. */
+@layer base {
+  :where(button, input, select, textarea)[class*="tw:"] {
+    font: inherit;
+    letter-spacing: inherit;
+  }
+}
+
+/* Dark is <html data-theme="dark">, which state.ts sets from the switch or, on Auto, from the system. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The page's colours and fonts, and only those: Tailwind's own palette is dropped, so a component can't reach for a
+   colour outside the guides' look. Each is the page's variable, so a scheme and the dark theme swap them. */
+@theme inline {
+  --color-*: initial;
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-soft: var(--accent-soft);
+  --color-page: var(--page);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
+  --color-focus: var(--focus);
+  --color-white: #fff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --font-*: initial;
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+  --shadow-page: var(--shadow);
+}

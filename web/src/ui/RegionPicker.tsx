@@ -8,6 +8,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { stepTo } from "../lib/choices";
+import { classes } from "../lib/classes";
 import {
   EVERY_REGION,
   type LineGroup,
@@ -25,6 +26,44 @@ const UP = "ArrowUp";
 const ENTER = "Enter";
 const ESCAPE = "Escape";
 const RECENT_KEY = "aa-regions";
+
+const CODE = "tw:font-mono tw:text-[.8rem] tw:leading-[normal] tw:font-normal tw:text-muted tw:whitespace-nowrap";
+const TAG = "tw:text-[.7rem] tw:whitespace-nowrap tw:border tw:rounded-full tw:px-1.5";
+const NOTE = "tw:text-[.72rem] tw:text-muted tw:border tw:border-line-2 tw:rounded-full tw:px-1.5";
+const PICKER = "tw:relative tw:inline-flex tw:flex-col tw:gap-[3px] tw:min-w-0 tw:in-[.aa-field-region]:flex";
+const PICKER_LABEL =
+  "tw:text-muted tw:text-[.8rem] tw:in-[.aa-field-region]:font-mono tw:in-[.aa-field-region]:leading-[normal]";
+const FIELD = [
+  "tw:flex tw:items-center tw:gap-2 tw:min-w-[240px] tw:min-h-9 tw:py-[5px] tw:px-2.5 tw:text-left tw:text-[.9rem]",
+  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:cursor-pointer",
+  "tw:enabled:hover:border-accent tw:aria-expanded:border-accent",
+  "tw:focus-visible:outline-2 tw:focus-visible:outline-focus tw:focus-visible:outline-offset-2",
+  "tw:disabled:cursor-default tw:disabled:opacity-70",
+  "tw:in-[.aa-field-region]:min-w-0 tw:in-[.aa-field-region]:bg-page tw:max-[680px]:min-w-0 tw:max-[680px]:w-full",
+].join(" ");
+const CARET = [
+  "tw:ml-auto tw:pl-1 tw:text-muted tw:text-[.8rem]",
+  "tw:transition-transform tw:duration-[.12s] tw:ease-[ease] tw:in-aria-expanded:rotate-180",
+].join(" ");
+const POPUP = [
+  "tw:absolute tw:top-full tw:left-0 tw:z-30 tw:flex tw:flex-col tw:mt-1.5 tw:overflow-hidden",
+  "tw:w-[min(420px,calc(100vw_-_32px))] tw:max-h-[min(480px,70vh)]",
+  "tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-surface tw:shadow-[0_10px_28px_rgba(20,16,12,.16)]",
+  "tw:max-[680px]:fixed tw:max-[680px]:top-auto tw:max-[680px]:left-2 tw:max-[680px]:right-2 tw:max-[680px]:w-auto",
+  "tw:max-[680px]:bottom-[calc(8px_+_env(safe-area-inset-bottom,0px))] tw:max-[680px]:max-h-[72vh]",
+].join(" ");
+const SEARCH = [
+  "tw:w-auto tw:m-2 tw:py-2 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-page tw:text-ink",
+  "tw:font-sans tw:text-[1rem] tw:leading-[normal] tw:font-normal",
+  "tw:focus:outline-none tw:focus:border-accent",
+].join(" ");
+const SAID =
+  "tw:mx-2 tw:mt-0 tw:mb-1 tw:py-[7px] tw:px-2.5 tw:rounded-[7px] tw:bg-accent-soft tw:text-[.84rem] tw:[&_code]:font-mono";
+const LIST = "tw:m-0 tw:pt-0 tw:px-1.5 tw:pb-1.5 tw:list-none tw:overflow-y-auto tw:flex-1";
+const LINE = [
+  "tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-2.5 tw:py-1.5 tw:px-2",
+  "tw:rounded-[7px] tw:cursor-pointer",
+].join(" ");
 
 function readRecent(): string[] {
   try {
@@ -69,11 +108,14 @@ export function RegionTag({ code, codeOnly = false }: { code: string; codeOnly?:
   const region = regionOf(code);
   const isNamed = region.place !== code;
   return (
-    <span class="aa-region-tag" title={isNamed ? `${region.awsName}, ${region.code}` : code}>
+    <span
+      class="tw:inline-flex tw:items-center tw:gap-[5px] tw:whitespace-nowrap tw:align-baseline"
+      title={isNamed ? `${region.awsName}, ${region.code}` : code}
+    >
       <Flag country={region.flag} />
-      {isNamed && !codeOnly ? <span class="aa-region-place">{region.place}</span> : null}
+      {isNamed && !codeOnly ? <span class="tw:text-ink">{region.place}</span> : null}
       {isNamed && !codeOnly ? " " : null}
-      <code>{code}</code>
+      <code class="tw:font-mono tw:text-[.92em] tw:text-muted">{code}</code>
     </span>
   );
 }
@@ -83,13 +125,15 @@ function countText(count: number | undefined, word: string): string {
   return `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : "s"}`;
 }
 
+const FACE_PLACE = "tw:font-medium tw:truncate";
+
 /** What the field shows: the region picked, the server's own when none is, or every region. */
 function Face({ value, yours }: { value: string; yours: string }) {
   if (value === EVERY_REGION) {
     return (
       <>
         <Flag country="" large />
-        <span class="aa-rp-place">Every region</span>
+        <span class={FACE_PLACE}>Every region</span>
       </>
     );
   }
@@ -98,7 +142,7 @@ function Face({ value, yours }: { value: string; yours: string }) {
     return (
       <>
         <Flag country="" large />
-        <span class="aa-rp-place">boto3's default</span>
+        <span class={FACE_PLACE}>boto3's default</span>
       </>
     );
   }
@@ -106,9 +150,9 @@ function Face({ value, yours }: { value: string; yours: string }) {
   return (
     <>
       <Flag country={region.flag} large />
-      {region.place === code ? null : <span class="aa-rp-place">{region.place}</span>}
-      <code class="aa-rp-code">{code}</code>
-      {value ? null : <span class="aa-rp-note">default</span>}
+      {region.place === code ? null : <span class={FACE_PLACE}>{region.place}</span>}
+      <code class={CODE}>{code}</code>
+      {value ? null : <span class={NOTE}>default</span>}
     </>
   );
 }
@@ -149,26 +193,32 @@ function Line({ id, line, isMarked, isPicked, yours, count, onPick, onPoint }: L
       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: an option of the picker's listbox
       role="option"
       aria-selected={isPicked}
-      class={`aa-rp-line${isMarked ? " aa-marked" : ""}${isPicked ? " aa-picked" : ""}`}
+      class={classes("aa-rp-line", LINE, isMarked && "aa-marked tw:bg-paper-2", isPicked && "aa-picked")}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPick}
       onMouseMove={onPoint}
     >
       <Flag country={region?.flag ?? ""} />
-      <span class="aa-rp-names">
-        <span class="aa-rp-place">
+      <span class="tw:flex tw:flex-col tw:min-w-0 tw:leading-[1.3]">
+        <span class={classes("tw:text-[.9rem]", isPicked ? "tw:text-accent-deep tw:font-semibold" : "tw:font-medium")}>
           {line.kind === "every" ? "Every region" : (region?.place ?? code)}
-          {isPicked ? <span class="aa-rp-tick"> ✓</span> : null}
+          {isPicked ? <span class="tw:text-accent"> ✓</span> : null}
         </span>
-        <span class="aa-rp-country">
+        <span class="tw:text-muted tw:text-[.76rem] tw:truncate">
           {line.kind === "every" ? "One after another" : line.kind === "typed" ? "Use as typed" : region?.country}
         </span>
       </span>
-      <span class="aa-rp-tags">
-        {code === yours ? <span class="aa-rp-tag aa-rp-yours">yours</span> : null}
-        {count ? <span class="aa-rp-tag aa-rp-count">{count}</span> : null}
-        {region?.optIn ? <span class="aa-rp-tag">opt-in</span> : null}
-        {line.kind === "region" ? <code class="aa-rp-code">{code}</code> : null}
+      <span class="tw:flex tw:items-center tw:justify-end tw:gap-1.5">
+        {code === yours ? (
+          <span class={`${TAG} tw:border-transparent tw:bg-accent-soft tw:text-accent-deep`}>yours</span>
+        ) : null}
+        {count ? (
+          <span class={`${TAG} tw:border-transparent tw:bg-paper-2 tw:text-ink tw:max-[680px]:hidden`}>{count}</span>
+        ) : null}
+        {region?.optIn ? (
+          <span class={`${TAG} tw:text-muted tw:border-line-2 tw:max-[680px]:hidden`}>opt-in</span>
+        ) : null}
+        {line.kind === "region" ? <code class={CODE}>{code}</code> : null}
       </span>
     </li>
   );
@@ -260,14 +310,14 @@ export function RegionPicker(props: RegionPickerProps) {
 
   let index = 0;
   return (
-    <div class={`aa-rp${isOpen ? " aa-open" : ""}`} ref={box}>
-      <span class="aa-rp-label" id={`${id}-label`}>
+    <div class={classes("aa-rp", PICKER, isOpen && "aa-open")} ref={box}>
+      <span class={PICKER_LABEL} id={`${id}-label`}>
         {label}
       </span>
       <button
         ref={field}
         id={id}
-        class="aa-rp-field"
+        class={classes("aa-rp-field", FIELD)}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -278,15 +328,15 @@ export function RegionPicker(props: RegionPickerProps) {
         onKeyDown={fieldKeyed}
       >
         <Face value={value} yours={yours} />
-        <span class="aa-rp-caret" aria-hidden="true">
+        <span class={CARET} aria-hidden="true">
           ▾
         </span>
       </button>
       {isOpen ? (
-        <div class="aa-rp-pop">
+        <div class={classes("aa-rp-pop", POPUP)}>
           <input
             ref={search}
-            class="aa-rp-search"
+            class={SEARCH}
             type="text"
             aria-label="Search regions by city, country or code"
             aria-controls={listId}
@@ -302,23 +352,26 @@ export function RegionPicker(props: RegionPickerProps) {
             onKeyDown={keyed}
           />
           {lines.pasted ? (
-            <p class="aa-rp-said">
+            <p class={classes("aa-rp-said", SAID)}>
               Found <code>{lines.pasted}</code> in what you pasted.
             </p>
           ) : null}
           {lines.missed ? (
-            <p class="aa-rp-said">
+            <p class={classes("aa-rp-said", SAID)}>
               No region called “{lines.missed}”. Try a city (Frankfurt), a country (Japan) or a code (eu-central-1).
             </p>
           ) : null}
           {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the picker's list */}
-          <ul class="aa-rp-list" id={listId} role="listbox" aria-label={label}>
+          <ul class={LIST} id={listId} role="listbox" aria-label={label}>
             {lines.groups.map((group) => (
-              <li key={group.title} class="aa-rp-group" role="presentation">
-                <span class="aa-rp-head" aria-hidden="true">
+              <li key={group.title} role="presentation">
+                <span
+                  class="tw:block tw:pt-2 tw:px-2 tw:pb-[3px] tw:text-muted tw:text-[.74rem] tw:font-medium"
+                  aria-hidden="true"
+                >
                   {group.title}
                 </span>
-                <ul role="presentation">
+                <ul class="tw:m-0 tw:p-0 tw:list-none" role="presentation">
                   {group.lines.map((line) => {
                     const place = index++;
                     const code = lineValue(line);
@@ -340,7 +393,9 @@ export function RegionPicker(props: RegionPickerProps) {
               </li>
             ))}
           </ul>
-          <p class="aa-rp-about">{aboutLine(flat[marked])}</p>
+          <p class="tw:m-0 tw:py-[7px] tw:px-3 tw:border-t tw:border-line tw:text-muted tw:text-[.78rem]">
+            {aboutLine(flat[marked])}
+          </p>
         </div>
       ) : null}
     </div>
