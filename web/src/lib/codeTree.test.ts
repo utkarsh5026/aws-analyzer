@@ -1,17 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PageFile } from "../api/code";
-import {
-  byFile,
-  foundRanges,
-  isName,
-  languageOf,
-  markFound,
-  openAtFirst,
-  openTo,
-  toggled,
-  treeRows,
-  withoutLastBreak,
-} from "./codeTree";
+import { byFile, foundRanges, languageOf, openAtFirst, openTo, toggled, treeRows } from "./codeTree";
 
 const files: PageFile[] = [
   { path: "app.py", size: 120, kind: "own" },
@@ -59,33 +48,12 @@ describe("the Code tab's file view", () => {
     expect(languageOf("Makefile")).toBe("");
   });
 
-  it("marks what a search found across pieces, case aside, keeping their colours", () => {
+  it("finds where a search's text falls, case aside", () => {
     expect(foundRanges("load_orders(Orders)", "orders")).toEqual([
       [5, 11],
       [12, 18],
     ]);
-    const marked = markFound(
-      [
-        { text: "load_", style: "tok-variableName" },
-        { text: "orders", style: "tok-variableName" },
-      ],
-      "d_ord",
-    );
-    expect(marked).toEqual([
-      { text: "loa", style: "tok-variableName", found: false },
-      { text: "d_", style: "tok-variableName", found: true },
-      { text: "ord", style: "tok-variableName", found: true },
-      { text: "ers", style: "tok-variableName", found: false },
-    ]);
-    const plain = [{ text: "x = 1", style: "" }];
-    expect(markFound(plain, "nothing")).toBe(plain);
-  });
-
-  it("looks up names, not keywords, and drops the line a final newline leaves", () => {
-    expect(isName({ text: "handler", style: "tok-variableName tok-definition" })).toBe(true);
-    expect(isName({ text: "def", style: "tok-keyword" })).toBe(false);
-    expect(withoutLastBreak([[{ text: "a", style: "" }], []])).toHaveLength(1);
-    expect(withoutLastBreak([[]])).toHaveLength(1);
+    expect(foundRanges("x = 1", "")).toEqual([]);
   });
 
   it("groups search matches by file in the order found", () => {
