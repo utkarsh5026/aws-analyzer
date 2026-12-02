@@ -42,7 +42,7 @@ const PAGES: Record<string, ServicePage[]> = {
       name: LIST_PAGE,
       title: "Functions",
       about:
-        "Every function in the region with its calls, errors, run time and cost, the ones that need attention first.",
+        "Every function in the region, the ones worth a look first. Pick one to see it at a glance; Analyze says what to fix.",
       Page: FunctionList,
     },
   ],

@@ -227,6 +227,15 @@ def test_every_answer_runs_only_the_servers_own_scripts(client):
     assert "script-src 'self';" in POLICY and "unsafe-eval" not in POLICY
 
 
+def test_the_built_page_comes_compressed_and_kept_while_answers_are_never_kept(client):
+    script = f"/static/dist/{page_assets().scripts[0]}"
+    answer = client.get(script, headers={"Accept-Encoding": "gzip"})
+    assert answer.headers["Content-Encoding"] == "gzip"
+    assert answer.headers["Cache-Control"] == "public, max-age=31536000, immutable"
+    catalog = client.get("/api/catalog", headers={"X-AWS-Analyzer-Token": TOKEN})
+    assert catalog.headers["Cache-Control"] == "no-store"
+
+
 def test_the_catalog_lists_every_service_with_its_commands(client):
     catalog = client.get("/api/catalog", headers={TOKEN_HEADER: TOKEN}).json()
     assert [service["key"] for service in catalog["services"]] == [service.key for service in SERVICES]
