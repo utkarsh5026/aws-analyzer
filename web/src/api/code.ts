@@ -78,3 +78,21 @@ export interface SymbolPage {
   skipped: string[];
   note: string | null;
 }
+
+/** What a line is marked for: an AWS call it makes, or a finding about it ('warn' or 'info'). */
+export type LineMarkKind = "aws" | "warn" | "info";
+
+/** A line worth marking in the editor, with a few words for its gutter and the sentence shown under it. */
+export interface LineMark {
+  file: string;
+  line: number;
+  kind: LineMarkKind;
+  label: string;
+  detail: string;
+}
+
+/** The lines of a function's code worth marking, and why there are none when its code couldn't be followed. */
+export interface MarksPage {
+  marks: LineMark[];
+  note: string | null;
+}

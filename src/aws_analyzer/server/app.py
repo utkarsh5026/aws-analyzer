@@ -265,7 +265,8 @@ def _add_code_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[.
     """
     A Lambda function's Code tab (lambda_code.py): GET /api/lambda_functions/functions/<name>/code?file= (its package's
     files and one file's text), .../code/search?q=&regex=&files= (the lines that hold some text) and
-    .../code/symbol?symbol= (where a Python name is defined and used), each with ?region= too.
+    .../code/symbol?symbol= (where a Python name is defined and used) and .../code/marks (the lines worth marking: each
+    AWS call and each line a finding is about), each with ?region= too.
     """
     base = f"/api/{LAMBDA}/functions/{{name}}"
 
@@ -288,6 +289,10 @@ def _add_code_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[.
     @app.get(f"{base}/code/symbol", dependencies=[Depends(check_token)])
     def code_symbol(name: str, symbol: str, region: str | None = None) -> dict[str, Any]:
         return _page_answer(lambda: _lambda_code().symbol_page(core(), ref(name, region), symbol), name)
+
+    @app.get(f"{base}/code/marks", dependencies=[Depends(check_token)])
+    def code_marks(name: str, region: str | None = None) -> dict[str, Any]:
+        return _page_answer(lambda: _lambda_code().marks_page(core(), ref(name, region)), name)
 
 
 def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:

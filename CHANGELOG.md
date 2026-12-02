@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🧰 **Browser tab: Lambda's code in an editor**
+  - The Code tab shows each file in a read-only code editor: fold blocks, Ctrl F to find, Ctrl G for a line, Wrap.
+  - Each AWS call a line makes is marked beside it, and what's worth changing is said under the line.
+  - Open in editor, or Ctrl P, shows the files full window: tabs, a second file beside the first, an outline, Go to.
+
 ## [0.73.0] - 2026-12-01
 
 ### Added

@@ -1,61 +1,118 @@
 {
-  "_CartesianChart-C9CtoVSd.js": {
-    "file": "assets/CartesianChart-C9CtoVSd.js",
+  "_CartesianChart-CWWOWCDH.js": {
+    "file": "assets/CartesianChart-CWWOWCDH.js",
     "name": "CartesianChart",
     "imports": [
       "_rolldown-runtime-BCiCTKAo.js",
       "src/main.tsx"
     ]
   },
-  "_dist-BQ_Kkyh9.js": {
-    "file": "assets/dist-BQ_Kkyh9.js",
+  "_dist-1VuR9P81.js": {
+    "file": "assets/dist-1VuR9P81.js",
     "name": "dist",
     "imports": [
-      "src/code/highlight.ts"
+      "_dist-BN1gbbqF.js"
+    ]
+  },
+  "_dist-BN1gbbqF.js": {
+    "file": "assets/dist-BN1gbbqF.js",
+    "name": "dist"
+  },
+  "_dist-DO2Ys125.js": {
+    "file": "assets/dist-DO2Ys125.js",
+    "name": "dist",
+    "imports": [
+      "src/code/editor.ts"
     ]
   },
   "_rolldown-runtime-BCiCTKAo.js": {
     "file": "assets/rolldown-runtime-BCiCTKAo.js",
     "name": "rolldown-runtime"
   },
+  "node_modules/@codemirror/lang-javascript/dist/index.js": {
+    "file": "assets/dist-B4u1bD_z.js",
+    "name": "dist",
+    "src": "node_modules/@codemirror/lang-javascript/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "node_modules/@lezer/javascript/dist/index.js",
+      "src/code/editor.ts",
+      "_dist-DO2Ys125.js",
+      "_dist-BN1gbbqF.js"
+    ]
+  },
+  "node_modules/@codemirror/lang-json/dist/index.js": {
+    "file": "assets/dist-CCSSBmTm.js",
+    "name": "dist",
+    "src": "node_modules/@codemirror/lang-json/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "node_modules/@lezer/json/dist/index.js",
+      "src/code/editor.ts"
+    ]
+  },
+  "node_modules/@codemirror/lang-python/dist/index.js": {
+    "file": "assets/dist-XCcEAL20.js",
+    "name": "dist",
+    "src": "node_modules/@codemirror/lang-python/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "node_modules/@lezer/python/dist/index.js",
+      "src/code/editor.ts",
+      "_dist-BN1gbbqF.js",
+      "_dist-DO2Ys125.js"
+    ]
+  },
+  "node_modules/@codemirror/lang-yaml/dist/index.js": {
+    "file": "assets/dist-BQqVU4pU.js",
+    "name": "dist",
+    "src": "node_modules/@codemirror/lang-yaml/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "node_modules/@lezer/yaml/dist/index.js",
+      "src/code/editor.ts",
+      "_dist-BN1gbbqF.js",
+      "_dist-1VuR9P81.js"
+    ]
+  },
   "node_modules/@lezer/javascript/dist/index.js": {
-    "file": "assets/dist-CMrUeI_X.js",
+    "file": "assets/dist-eMbq_GN9.js",
     "name": "dist",
     "src": "node_modules/@lezer/javascript/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_dist-BQ_Kkyh9.js",
-      "src/code/highlight.ts"
+      "_dist-1VuR9P81.js",
+      "_dist-BN1gbbqF.js"
     ]
   },
   "node_modules/@lezer/json/dist/index.js": {
-    "file": "assets/dist-vXoP5RjG.js",
+    "file": "assets/dist-Cd4ytTg6.js",
     "name": "dist",
     "src": "node_modules/@lezer/json/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_dist-BQ_Kkyh9.js",
-      "src/code/highlight.ts"
+      "_dist-1VuR9P81.js",
+      "_dist-BN1gbbqF.js"
     ]
   },
   "node_modules/@lezer/python/dist/index.js": {
-    "file": "assets/dist-BCnd8_yU.js",
+    "file": "assets/dist-CUA38tth.js",
     "name": "dist",
     "src": "node_modules/@lezer/python/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_dist-BQ_Kkyh9.js",
-      "src/code/highlight.ts"
+      "_dist-1VuR9P81.js",
+      "_dist-BN1gbbqF.js"
     ]
   },
   "node_modules/@lezer/yaml/dist/index.js": {
-    "file": "assets/dist-SWqzFlSe.js",
+    "file": "assets/dist-5oVp_pzv.js",
     "name": "dist",
     "src": "node_modules/@lezer/yaml/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_dist-BQ_Kkyh9.js",
-      "src/code/highlight.ts"
+      "_dist-1VuR9P81.js",
+      "_dist-BN1gbbqF.js"
     ]
   },
   "node_modules/docx-preview/dist/docx-preview.mjs": {
@@ -74,32 +131,49 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-Ccok67JL.js",
+    "file": "assets/ErrorsChart-B-75AxgU.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_CartesianChart-C9CtoVSd.js"
+      "_CartesianChart-CWWOWCDH.js"
     ]
   },
   "src/charts/RunsChart.tsx": {
-    "file": "assets/RunsChart-CBKZuCF-.js",
+    "file": "assets/RunsChart-BoaVU9iC.js",
     "name": "RunsChart",
     "src": "src/charts/RunsChart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_CartesianChart-C9CtoVSd.js"
+      "_CartesianChart-CWWOWCDH.js"
+    ]
+  },
+  "src/code/editor.ts": {
+    "file": "assets/editor-kAtsMui5.js",
+    "name": "editor",
+    "src": "src/code/editor.ts",
+    "isDynamicEntry": true,
+    "imports": [
+      "_rolldown-runtime-BCiCTKAo.js",
+      "_dist-BN1gbbqF.js",
+      "src/main.tsx"
+    ],
+    "dynamicImports": [
+      "node_modules/@codemirror/lang-python/dist/index.js",
+      "node_modules/@codemirror/lang-javascript/dist/index.js",
+      "node_modules/@codemirror/lang-json/dist/index.js",
+      "node_modules/@codemirror/lang-yaml/dist/index.js"
     ]
   },
   "src/code/highlight.ts": {
-    "file": "assets/highlight-DkoEDl2X.js",
+    "file": "assets/highlight-DFIb-d0_.js",
     "name": "highlight",
     "src": "src/code/highlight.ts",
     "isDynamicEntry": true,
     "imports": [
-      "_rolldown-runtime-BCiCTKAo.js",
+      "_dist-BN1gbbqF.js",
       "src/main.tsx"
     ],
     "dynamicImports": [
@@ -110,7 +184,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-B8SOcAwC.js",
+    "file": "assets/main-C73nzagl.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -119,13 +193,14 @@
     ],
     "dynamicImports": [
       "src/charts/ErrorsChart.tsx",
-      "src/code/highlight.ts",
+      "src/code/editor.ts",
       "src/charts/RunsChart.tsx",
+      "src/code/highlight.ts",
       "node_modules/docx-preview/dist/docx-preview.mjs",
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-LQwspjKQ.css"
+      "assets/main-pB-OXrsT.css"
     ]
   }
 }
