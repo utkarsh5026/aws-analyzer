@@ -14,6 +14,14 @@ describe("the Code tab's highlighter", () => {
     expect(lines[1]?.find((piece) => piece.text === "# the id")?.style).toBe("tok-comment");
   });
 
+  it("colours a function's name where it's called and defined", async () => {
+    const lines = highlightLines("def handler(e):\n    return json.loads(len(e))", await loadParser("python"));
+    expect(lines[0]?.find((piece) => piece.text === "handler")?.style).toContain("tok-function");
+    expect(lines[1]?.find((piece) => piece.text === "loads")?.style).toContain("tok-function");
+    expect(lines[1]?.find((piece) => piece.text === "len")?.style).toContain("tok-function");
+    expect(lines[1]?.find((piece) => piece.text === "json")?.style).not.toContain("tok-function");
+  });
+
   it("reads TypeScript, JSON and YAML, and leaves other text plain", async () => {
     expect(
       highlightLines("const n: number = 1;", await loadParser("typescript"))[0]?.some((piece) =>

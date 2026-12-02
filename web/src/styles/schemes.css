@@ -1,11 +1,11 @@
 /* The colour schemes the top bar's Colours menu picks (lib/scheme.ts): <html data-scheme> names one, beside
    data-theme. Terracotta is app.css's own colours, so it sets nothing. Each other scheme sets the same colours
-   app.css does, for light and then for dark; a dark rule names both attributes, so it wins over the light one. */
+   app.css does, for light and then for dark; a dark rule names both attributes, so it wins over the light one. Each
+   scheme also has its own colours for code (--code-*: the Code tab's editor), keywords in its accent. */
 
 :root[data-scheme] {
   --ft-bucket: var(--accent);
   --ft-folder: var(--accent);
-  --code-keyword: var(--accent-deep);
 }
 
 /* Graphite: cool greys, one hot accent. */
@@ -20,6 +20,16 @@
   --page: #121418; --paper: #171a1f; --paper-2: #22262e; --surface: #1c2027; --line: #2b3039; --line-2: #343a45;
   --bad: #ff8a80; --bad-soft: #3a1d1b; --warn: #f5b453; --ok: #4fd1a5; --focus: #ff8a3d; --shadow: none;
 }
+:root[data-scheme="graphite"] {
+  --code-keyword: #c2410c; --code-function: #1d5fa8; --code-string: #18794e; --code-number: #8a5300;
+  --code-comment: #7b8391; --code-type: #8b3d8b; --code-property: #4b5563; --code-meta: #b42357;
+  --code-operator: #6b7280;
+}
+:root[data-scheme="graphite"][data-theme="dark"] {
+  --code-keyword: #ff8a3d; --code-function: #7cb7ff; --code-string: #6fd6a3; --code-number: #f5c56b;
+  --code-comment: #7d8695; --code-type: #e0a3e0; --code-property: #aab4c3; --code-meta: #ff8fb1;
+  --code-operator: #9aa3b1; --code-found: #4a3a14;
+}
 
 /* Deep teal: calm and technical. */
 :root[data-scheme="teal"] {
@@ -32,6 +42,16 @@
   --ink: #e2eeee; --muted: #93a9ab; --accent: #46d1c4; --accent-deep: #7ae0d6; --accent-soft: #143533;
   --page: #0d1718; --paper: #111e20; --paper-2: #1b2d30; --surface: #152427; --line: #23383b; --line-2: #2c4447;
   --bad: #ff8f85; --bad-soft: #3a1c1a; --warn: #f2b75b; --ok: #7fd48a; --focus: #46d1c4; --shadow: none;
+}
+:root[data-scheme="teal"] {
+  --code-keyword: #0e6b66; --code-function: #2b5aa0; --code-string: #8a5300; --code-number: #a3384f;
+  --code-comment: #7a8c8e; --code-type: #7a3f7a; --code-property: #4f6366; --code-meta: #b3261e;
+  --code-operator: #5e7275;
+}
+:root[data-scheme="teal"][data-theme="dark"] {
+  --code-keyword: #46d1c4; --code-function: #8fb8ff; --code-string: #f2c27a; --code-number: #ff9eae;
+  --code-comment: #6f8789; --code-type: #d9a6e0; --code-property: #a8bec0; --code-meta: #ff8f85;
+  --code-operator: #93a9ab; --code-found: #4a3f1c;
 }
 
 /* Indigo night: a modern developer tool. */
@@ -46,8 +66,18 @@
   --page: #0f0f1c; --paper: #141426; --paper-2: #1f1f38; --surface: #19192e; --line: #2a2945; --line-2: #353452;
   --bad: #ff8fa6; --bad-soft: #3a1824; --warn: #fbbf6a; --ok: #5ee0b0; --focus: #a5a1ff; --shadow: none;
 }
+:root[data-scheme="indigo"] {
+  --code-keyword: #4f46e5; --code-function: #0f6e8c; --code-string: #047857; --code-number: #b45309;
+  --code-comment: #8584a0; --code-type: #be185d; --code-property: #5c5b73; --code-meta: #be123c;
+  --code-operator: #6b6a85;
+}
+:root[data-scheme="indigo"][data-theme="dark"] {
+  --code-keyword: #a5a1ff; --code-function: #7dd3fc; --code-string: #6ee7b7; --code-number: #fbbf6a;
+  --code-comment: #77769a; --code-type: #f9a8d4; --code-property: #b8b7d6; --code-meta: #ff8fa6;
+  --code-operator: #a09fbf; --code-found: #4a3d1a;
+}
 
-/* Mono: greys only, so colour always means bad, warning or OK. */
+/* Mono: greys only, so colour always means bad, warning or OK; code is greys too, keywords in bold. */
 :root[data-scheme="mono"] {
   --ink: #161616; --muted: #5e5e5e; --accent: #161616; --accent-deep: #000000; --accent-soft: #ececec;
   --page: #fafafa; --paper: #fdfdfd; --paper-2: #efefef; --surface: #ffffff; --line: #e4e4e4; --line-2: #d6d6d6;
@@ -59,6 +89,17 @@
   --page: #0e0e0e; --paper: #141414; --paper-2: #222222; --surface: #1a1a1a; --line: #2c2c2c; --line-2: #383838;
   --bad: #ff8a80; --bad-soft: #3a1c1a; --warn: #fbbf24; --ok: #6ee7a8; --focus: #fbbf24; --shadow: none;
 }
+:root[data-scheme="mono"] {
+  --code-keyword: #000000; --code-function: #333333; --code-string: #5e5e5e; --code-number: #444444;
+  --code-comment: #8a8a8a; --code-type: #161616; --code-property: #444444; --code-meta: #5e5e5e;
+  --code-operator: #6b6b6b;
+}
+:root[data-scheme="mono"][data-theme="dark"] {
+  --code-keyword: #ffffff; --code-function: #e0e0e0; --code-string: #b0b0b0; --code-number: #cfcfcf;
+  --code-comment: #7a7a7a; --code-type: #f1f1f1; --code-property: #c8c8c8; --code-meta: #b0b0b0;
+  --code-operator: #8f8f8f; --code-found: #4a4a4a;
+}
+:root[data-scheme="mono"] :is(.aa-cm, .aa-code-lines) .tok-keyword { font-weight: 600; }
 
 /* Moss: still warm, less orange. */
 :root[data-scheme="moss"] {
@@ -72,6 +113,16 @@
   --page: #181a15; --paper: #1d2019; --paper-2: #2a2e25; --surface: #22251e; --line: #33372d; --line-2: #3d4236;
   --bad: #f0a090; --bad-soft: #3a221c; --warn: #e3c06a; --ok: #7cc7b2; --focus: #a9c98a; --shadow: none;
 }
+:root[data-scheme="moss"] {
+  --code-keyword: #4d6b35; --code-function: #8a4b16; --code-string: #2f6f5e; --code-number: #8f6200;
+  --code-comment: #8a8d80; --code-type: #7a4d6e; --code-property: #61655a; --code-meta: #a8321f;
+  --code-operator: #6f7366;
+}
+:root[data-scheme="moss"][data-theme="dark"] {
+  --code-keyword: #a9c98a; --code-function: #e8b07a; --code-string: #7cc7b2; --code-number: #e3c06a;
+  --code-comment: #7f8374; --code-type: #d9a7c8; --code-property: #b8bbab; --code-meta: #f0a090;
+  --code-operator: #a8ab9c; --code-found: #4f4520;
+}
 
 /* Nordic steel: a muted steel blue on cool paper. */
 :root[data-scheme="nordic"] {
@@ -84,6 +135,16 @@
   --ink: #e3e9f1; --muted: #98a6b8; --accent: #8cb8e8; --accent-deep: #aecdf0; --accent-soft: #1c2c40;
   --page: #0f141b; --paper: #131a23; --paper-2: #1f2935; --surface: #18202b; --line: #263243; --line-2: #2f3d50;
   --bad: #ff9189; --bad-soft: #3a1c1a; --warn: #f2b75b; --ok: #7fd0a8; --focus: #8cb8e8; --shadow: none;
+}
+:root[data-scheme="nordic"] {
+  --code-keyword: #2f5d8a; --code-function: #9a4f1a; --code-string: #2c7a5a; --code-number: #a3384f;
+  --code-comment: #7d889a; --code-type: #6b4f8a; --code-property: #566275; --code-meta: #b3261e;
+  --code-operator: #687487;
+}
+:root[data-scheme="nordic"][data-theme="dark"] {
+  --code-keyword: #8cb8e8; --code-function: #f2b37a; --code-string: #7fd0a8; --code-number: #ff9fb0;
+  --code-comment: #6f7d90; --code-type: #c9b2ec; --code-property: #aebbcc; --code-meta: #ff9189;
+  --code-operator: #98a6b8; --code-found: #4a3f1c;
 }
 
 /* The Appearance menu in the bar: a palette button opening a panel of pictures. A mode card is two halves, each
