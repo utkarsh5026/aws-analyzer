@@ -141,6 +141,10 @@ These come on top of CLAUDE.md's product goal and hard constraints, which still 
 - **It works for everyone.** Keyboard first (every action reachable without a mouse), visible focus, ARIA roles on
   custom widgets, `prefers-reduced-motion` honoured, light and dark from `prefers-color-scheme`, and the guides' calm
   look (warm paper, terracotta accent; see CLAUDE.md's docs section).
+- **Desktop only, for now (the user's call, December 2026).** The page is used on a laptop or desktop screen beside
+  a notebook, so mobile and phone layouts are not a priority: don't design for narrow screens, add phone breakpoints,
+  touch-only gestures or "folded on a phone" behaviour, or test at phone widths. What's already there can stay; just
+  don't spend work on it, and don't let it hold back a desktop layout.
 - **Tested like the rest.** API endpoints with Starlette's `TestClient` on moto. Pure TypeScript with Vitest. Pages
   with Playwright on demo.py's data, in CI. A test checks the committed build is fresh.
 - **Documented like the rest.** `docs/browser.md` grows with each phase. A rebuilt window gets a section or its own
