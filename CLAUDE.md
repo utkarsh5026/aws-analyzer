@@ -1644,6 +1644,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   them through zipfile into `_Chunks`, which has no `tell()`, so the .zip streams as it's made). An `<img>`, a
   `<video>` and a download can't add a header, so these take the token as `?token=` or a form field too. Every
   library the page bundles is in `static/THIRD_PARTY.md` with its licence (a test checks it against `web/package.json`).
+- `s3_plans.py`: S3's plans as data, every one read-only (what would change the bucket is a command to copy): `GET
+  /api/s3/share?uri=&seconds=` (`s3/analysis/sharing.py`'s `link_lifetime`: a link stops a minute before the temporary
+  credentials that signed it, read from the session by `S3Analyzer.credentials_end()`), `GET
+  /api/s3/buckets/<bucket>/restore?prefix=&days=` and `.../restore/script?tier=` (`s3/analysis/restore.py`: each
+  retrieval speed priced from `prices.py`'s `S3_RESTORE_PRICES`, `parse_restore_header` on the first 100 archived
+  files), `.../empty` (`s3/analysis/emptying.py`: delete now up to `DELETE_NOW_MOST`, else the lifecycle rules, and
+  `empty_checks`; the trails from `cloudtrail:DescribeTrails`) and `GET /api/s3/why403?uri=&action=&principal=`
+  (`s3/analysis/access.py`'s six checks over `AccessFacts`, read by `s3/analyzer/access.py`'s `why_denied`: as you, the
+  request is tried once, one byte or one key, never an upload; `iam:SimulatePrincipalPolicy` carries `# read-only:`;
+  moto has no simulator, so tests replace `core._simulate`). The page is `web/src/ui/s3/BucketPage.tsx`
+  (`#/s3/@bucket/<name>`, `lib/bucketPages.ts`: Health, Deleted files and Unfinished uploads are report tabs, Archive
+  restore and Empty plan `RestoreTab.tsx` and `EmptyTab.tsx`; `bucket_info` links open it), `Why403Page.tsx`
+  (`#/s3/why403`) and `ShareLink.tsx` (a file's Share link tab).
 - `kb_chat.py`: Bedrock chat's Chat page (`#/bedrock_chat/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
   (knowledge bases and models), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
   /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,

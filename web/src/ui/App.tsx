@@ -5,6 +5,7 @@
 
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
+import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
@@ -18,6 +19,7 @@ import { KbPage } from "./kb/KbPage";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
+import { BucketPage } from "./s3/BucketPage";
 
 const TITLE = "aws-analyzer";
 
@@ -28,9 +30,11 @@ function Page({ loaded }: { loaded: Catalog }) {
   const page = service ? pageFor(service.key, route.command) : undefined;
   const isFunctionPage = service?.key === LAMBDA && isPage(route) && route.command === `@${FUNCTION_KIND}`;
   const isKbPage = service?.key === BEDROCK_KB && isPage(route) && route.command === `@${KB_KIND}`;
+  const isBucketPage = service?.key === S3 && isPage(route) && route.command === `@${BUCKET_KIND}`;
+  const isThingPage = isFunctionPage || isKbPage || isBucketPage;
 
   useEffect(() => {
-    if (isFunctionPage || isKbPage) document.title = `${route.name} · ${service?.title} · ${TITLE}`;
+    if (isThingPage) document.title = `${route.name} · ${service?.title} · ${TITLE}`;
     else if (page && service) document.title = `${page.title} · ${service.title} · ${TITLE}`;
     else if (command && service) document.title = `${command.name} · ${service.title} · ${TITLE}`;
     else document.title = service ? `${service.title} · ${TITLE}` : TITLE;
@@ -38,6 +42,7 @@ function Page({ loaded }: { loaded: Catalog }) {
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;
+  if (service && isBucketPage) return <BucketPage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;

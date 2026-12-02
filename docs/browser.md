@@ -67,6 +67,11 @@ Using it
 -   [Can I look inside a file?](#s3-preview) <span class="how">pick it</span>
 -   [What takes the space in a folder?](#s3-folder) <span class="how">the folder's panel</span>
 -   [How do I download files?](#s3-download) <span class="how">tick them</span>
+-   [How long will a share link really work?](#s3-share) <span class="how">a file's Share link tab</span>
+-   [Is a bucket safe, and what's hiding in it?](#bucket) <span class="how">its Bucket page</span>
+-   [What will getting archived files back cost?](#bucket-restore) <span class="how">its Archive restore tab</span>
+-   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
+-   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
@@ -502,6 +507,48 @@ Tick the lines to download (the box at the top picks every line shown). While li
     What's in a bucket is untrusted, so the page never runs it: a file is sent with a type chosen from its name, never the one S3 holds, only pictures, sound, video and PDFs are shown in place, and every file but a PDF comes with a sandboxing Content-Security-Policy, so an SVG or HTML file opened from its address runs nothing.
 
     A script can ask the same, with the page's token in the `X-AWS-Analyzer-Token` header: `GET /api/s3/folder?uri=s3://bucket/prefix/` (one page; `token=` the next, `deep=true` everything below), `GET /api/s3/open?path=...`, `GET /api/s3/lookup?uri=...&text=...`, `GET /api/s3/object?uri=...` (a `Range` header for part of it, `download=1` to save it), `POST /api/s3/zip-plan` (`{"uris": [...]}`) and `POST /api/s3/zip` (a form: `token`, `uri` once per pick, `name`).
+
+### Share a file { #s3-share }
+
+A file's *Share link* tab makes a link anyone can open, and says how long it really works.
+{ .gist }
+
+A link can't outlive the credentials that signed it. A role's, SSO's or a notebook's credentials last 1 to 12 hours, so a link asked for 7 days may work for 47 minutes, and nothing in AWS says so. The tab works it out: it stops the link a minute before the credentials end, says *This link works for 47 minutes, not 7 days*, gives the time it stops, and marks each length (15 min, 1 hour, 12 hours, 7 days) with what it would really get. A sent link can't be taken back; for a longer one, it gives the `aws s3 presign` line to run with a profile that has an IAM user's key. Signing happens in the server, with no request to S3.
+
+## A bucket's page { #bucket }
+
+A bucket's page gathers what's worth knowing about it, and plans for what you might do to it, each as a command to copy: the page never changes the bucket.
+{ .gist }
+
+Open a bucket from the search on Home, or with *Bucket* beside the path in Browse. **Health** is `bucket_info()`'s report: public access, the policy in words, encryption, size and cost. **Deleted files** is `deleted()`'s, the files a delete marker hides and the call that brings one back, and **Unfinished uploads** is `uploads()`'s, the parts S3 bills that no listing shows.
+
+### Archive restore { #bucket-restore }
+
+**Archive restore** prices getting a folder's archived files back (Glacier Flexible Retrieval and Deep Archive). Type a folder and how many days the readable copy should last; each speed shows its full price (the retrieval, the requests and the copy kept in Standard) and its wait, the cheapest picked first. Deep Archive has no Expedited, and says so. *Run this* shows the `aws s3api restore-object` line for one file, and *Save the script* saves a line for every archived file. Below, the first 100 files say whether they're still archived, restoring, or readable until when.
+
+### Empty plan { #bucket-empty }
+
+**Empty plan** says how to empty a bucket so it can be deleted. A versioned bucket can't be emptied with `aws s3 rm --recursive`, which only adds delete markers. Up to 100,000 files and versions (CloudWatch's daily count), it suggests deleting everything now, with the Python that does it; above that, a lifecycle rule that lets S3 do it over a few days, with the command and the rule as JSON. *Before you run it* says what would stop it or what it would cost you: a CloudTrail trail still writing there, Object Lock, the lifecycle rules the new one replaces, replication, and that a deleted bucket's name is free for anyone.
+
+??? more "What it reads"
+
+    Archive restore lists the folder (`ListObjectsV2`, at most 20,000 files) and reads the first 100 archived files' headers (`HeadObject`). Empty plan reads the bucket's settings, CloudWatch's daily numbers, one page of `ListMultipartUploads` and CloudTrail's trails (`cloudtrail:DescribeTrails`). Prices are us-east-1 list prices.
+
+## Why 403? { #why403 }
+
+*Why 403?* finds why S3 says Access Denied, and the change that fixes it.
+{ .gist }
+
+Open it from S3's page or a bucket's page. Type the file (or folder) that failed, what was being done (a download, a listing or an upload) and, if it wasn't you, the role or user that got the 403. Six checks run in the order that finds the cause soonest, and the first that fails is the answer:
+
+1. **Who is asking**: the role a session belongs to.
+2. **Is the file there?** Without `s3:ListBucket`, S3 answers 403 for a missing file too, so a typo looks like a permission problem.
+3. **Organization and public-access guards**: a service or resource control policy, when S3's answer names one.
+4. **IAM, bucket policy and network**: IAM's policy simulator, the classic mistake of naming the bucket where its objects are meant (`bucket` against `bucket/*`), and Deny statements that refuse plain HTTP or other networks.
+5. **Encryption**: whether the KMS key's policy lets the role decrypt, with the statement to add.
+6. **Owner and Requester Pays**: a file another account owns, or a bucket that makes the reader pay.
+
+As you, the request is tried once (one byte of the file, or one key of the folder), and an upload is never tried. Every check only reads: STS, the bucket's settings, IAM's simulator (`iam:SimulatePrincipalPolicy`) and the key's policy (`kms:GetKeyPolicy`). Session policies, permission boundaries and VPC endpoint policies can't be read from here, and the page says when one of them is all that's left.
 
 <p class="part">Reference</p>
 
