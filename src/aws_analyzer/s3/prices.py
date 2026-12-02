@@ -5,6 +5,8 @@ us-east-1 list prices; pass S3Analyzer(prices={...}) for your own.
 
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from .helpers import KB
 
 
@@ -71,4 +73,29 @@ TRANSITION_ORDER = {
     "GLACIER_IR": 4,
     "GLACIER": 5,
     "DEEP_ARCHIVE": 6,
+}
+
+
+class RestorePrice(NamedTuple):
+    """
+    What one retrieval speed costs for one archive class, and how long it takes.
+    """
+
+    per_gb: float
+    per_thousand_requests: float
+    wait: str
+
+
+RESTORE_PRICES_READ = "2026-12-01"
+
+S3_RESTORE_PRICES: dict[str, dict[str, RestorePrice]] = {
+    "GLACIER": {
+        "Expedited": RestorePrice(0.03, 10.0, "1–5 minutes"),
+        "Standard": RestorePrice(0.01, 0.05, "3–5 hours"),
+        "Bulk": RestorePrice(0.0, 0.0, "5–12 hours"),
+    },
+    "DEEP_ARCHIVE": {
+        "Standard": RestorePrice(0.02, 0.10, "within 12 hours"),
+        "Bulk": RestorePrice(0.0025, 0.025, "within 48 hours"),
+    },
 }

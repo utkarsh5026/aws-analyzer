@@ -75,6 +75,13 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
+def _simulated(facts, action: str, resource: str, *, policy: dict | None) -> tuple[str, list]:
+    """
+    IAM's policy simulator, which moto hasn't got: a role named etl is allowed nothing, anyone else everything.
+    """
+    return ("implicitDeny" if facts.principal.endswith("/etl") else "allowed"), []
+
+
 def _demo_views() -> dict:
     """
     Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running, and on its fake Bedrock (whose
@@ -84,7 +91,9 @@ def _demo_views() -> dict:
     demo.seed_s3()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
-    return {"s3": S3View(S3Analyzer(region="us-east-1"), mode="html", progress="off"),
+    s3_core = S3Analyzer(region="us-east-1")
+    s3_core._simulate = _simulated
+    return {"s3": S3View(s3_core, mode="html", progress="off"),
             "bedrock_kb": BedrockKBView(BedrockKBAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
                                         progress="off"),
             "bedrock_chat": BedrockChatView(BedrockChatAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
@@ -1033,7 +1042,7 @@ def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
     expect(table.locator("th").nth(1)).to_have_text("user_id")
     expect(table.locator("tbody tr").first).to_contain_text("USER#0")
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("The whole file")
-    expect(_panel(page).locator(".aa-s3-panel-tabs button")).to_have_text(["Preview", "Details"])
+    expect(_panel(page).locator(".aa-s3-panel-tabs button")).to_have_text(["Preview", "Details", "Share link"])
 
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/curated/orders/&file=s3://demo-lake/curated/orders/part-00000.parquet'")
     _panel(page).get_by_role("tab", name="Preview", exact=True).click()
@@ -1404,3 +1413,39 @@ def test_the_cost_tab_works_out_its_cost_and_another_memory_size(page, served):
     expect(page.locator(".aa-cost-slider output")).to_have_text("128 MB")
     expect(page.locator(".aa-cost-fit")).to_contain_text("Too small")
     assert "memory=128" in _hash(page)
+
+
+def test_a_buckets_page_has_its_tabs_and_plans_that_change_nothing(page, served):
+    _open(page, served, "#/s3/@bucket/demo-lake")
+    tabs = page.locator(".aa-pagetabs a")
+    expect(tabs).to_have_text(["Health", "Deleted files", "Unfinished uploads", "Archive restore", "Empty plan"])
+    _wait_for_report(page)
+
+    tabs.filter(has_text="Archive restore").click()
+    page.fill(".aa-plan-form input[type=text]", "archive/")
+    page.locator(".aa-plan-form button[type=submit]").click()
+    expect(page.locator(".aa-plan-tier")).to_have_count(3)
+    expect(page.locator(".aa-plan-tier.aa-on")).to_contain_text("Bulk")
+    page.locator(".aa-plan-tier", has_text="Expedited").click()
+    expect(page.locator(".aa-plan-card h3").first).to_have_text("What Expedited costs, in full")
+    assert "tier=Expedited" in _hash(page)
+
+    tabs.filter(has_text="Empty plan").click()
+    expect(page.locator(".aa-plan-way.aa-on h3")).to_contain_text("Delete everything now")
+    expect(page.locator(".aa-plan-way").nth(1)).to_contain_text("put-bucket-lifecycle-configuration")
+
+
+def test_why_403_names_the_check_that_failed(page, served):
+    uri = "s3://demo-lake/curated/customers.csv"
+    _open(page, served, f"#/s3/why403?uri={uri}&principal=arn:aws:iam::123456789012:role/etl&run=1")
+    expect(page.locator(".aa-why-verdict")).to_contain_text("Found it · check 4 of 6")
+    expect(page.locator(".aa-why-step")).to_have_count(6)
+    expect(page.locator(".aa-why-cause pre")).to_contain_text('"Resource": "arn:aws:s3:::demo-lake/*"')
+
+
+def test_a_share_link_says_how_long_it_really_works(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/&file=s3://demo-lake/curated/customers.csv")
+    _panel(page).get_by_role("tab", name="Share link").click()
+    expect(_panel(page).locator(".aa-share-link input")).to_have_value(re.compile(r"^https://demo-lake\.s3"))
+    _panel(page).locator(".aa-plan-chips button", has_text="7 days").click()
+    expect(_panel(page).locator(".aa-share pre")).to_contain_text("--expires-in 604800")

@@ -53,6 +53,7 @@ from .resources import is_searchable
 from .s3_browse import S3Browser, add_s3_routes
 from .s3_details import S3Details, add_s3_details_route
 from .s3_files import S3Files, add_s3_file_routes
+from .s3_plans import S3Plans, add_s3_plan_routes
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
 from .runs import CantReadRuns, RunsAsked, read_runs
 from .streams import HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, last_seen, sse_message
@@ -175,6 +176,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     _add_code_routes(app, runner, check_token)
     add_s3_routes(app, S3Browser(runner), check_token)
     add_s3_details_route(app, S3Details(runner), check_token)
+    add_s3_plan_routes(app, S3Plans(runner), check_token)
     add_chat_routes(app, KbChats(runner), check_token)
     add_kb_routes(app, runner, check_token)
 

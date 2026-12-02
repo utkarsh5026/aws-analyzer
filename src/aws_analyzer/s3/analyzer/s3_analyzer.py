@@ -20,9 +20,14 @@ from .versions import _VersionReads
 from .files import _FileReads
 from .preview import _PreviewReads
 from .downloads import _DownloadReads
+from .plans import _PlanReads
+from .access import _AccessReads
 
 
-class S3Analyzer(_BucketReads, _ListingReads, _VersionReads, _FileReads, _PreviewReads, _DownloadReads, _BaseAnalyzer):
+class S3Analyzer(
+    _BucketReads, _ListingReads, _VersionReads, _FileReads, _PreviewReads, _DownloadReads, _PlanReads, _AccessReads,
+    _BaseAnalyzer
+):
     """
     Pure-logic S3 analysis: every method returns data, nothing is printed.
 

@@ -2180,3 +2180,102 @@ a.aa-code-n:hover { color: var(--accent); }
 .aa-icon { display: inline-block; flex: none; vertical-align: -0.2em; margin-inline-end: .35em; }
 .aa-icon-alone { margin-inline-end: 0; }
 .aa-s3-actions a .aa-icon:last-child, .aa-b-nextpart .aa-icon:last-child, .aa-bk-up .aa-icon, .aa-bk-down .aa-icon { margin-inline: .3em; }
+
+/* S3's plans (ui/s3/BucketPage, RestoreTab, EmptyTab, ShareLink, Why403Page): forms, priced choices, the ways to
+   do something with the one suggested, and the six checks of Why 403. Nothing on them changes AWS: actions are code. */
+.aa-plan { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.aa-plan h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }
+.aa-plan-title { margin: 4px 0 0; font-size: 1.2rem; font-weight: 600; line-height: 1.4; }
+.aa-plan-note { margin: 0; color: var(--muted); font-size: .9rem; }
+.aa-plan-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 10px 0 0; font-size: .92rem; }
+.aa-plan-links a { color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; }
+.aa-plan-links a:hover { text-decoration: underline; }
+.aa-plan-readonly {
+  padding: 2px 10px; border-radius: 999px; background: var(--paper-2); color: var(--muted); font-size: .8rem;
+}
+.aa-plan-form {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px 16px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.aa-plan-form label { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; min-width: 0; font-size: .8rem; color: var(--muted); }
+.aa-plan-form label.aa-plan-narrow { flex: 0 1 200px; }
+.aa-plan-form :is(input, select) {
+  padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--page); color: var(--ink);
+  font: .9rem var(--mono); min-width: 0;
+}
+.aa-plan-tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.aa-plan-tier {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--line-2);
+  border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none;
+}
+a.aa-plan-tier:hover { border-color: var(--accent); }
+.aa-plan-tier.aa-on { border: 2px solid var(--accent); padding: 13px 15px; background: var(--accent-soft); }
+.aa-plan-tier.aa-plan-off { color: var(--muted); background: var(--paper); }
+.aa-plan-big { font-size: 1.6rem; font-weight: 600; }
+.aa-plan-why { font-size: .85rem; }
+.aa-plan-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.aa-plan-card {
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+}
+.aa-plan-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.aa-plan-table :is(th, td) { padding: 7px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+.aa-plan-table td:last-child { text-align: right; white-space: nowrap; }
+.aa-plan-table th { color: var(--muted); padding-right: 12px; }
+.aa-plan-total :is(th, td) { border-bottom: 0; font-weight: 600; color: var(--ink); }
+.aa-plan-states { list-style: none; margin: 0; padding: 0; font-size: .88rem; max-height: 320px; overflow: auto; }
+.aa-plan-states li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.aa-plan-states code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.aa-plan-states .aa-plan-restored span { color: var(--ok); font-weight: 600; }
+.aa-plan-states .aa-plan-restoring span { color: var(--warn); }
+.aa-plan-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0; }
+.aa-plan-cards div { padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.aa-plan-cards dt { color: var(--muted); font-size: .78rem; }
+.aa-plan-cards dd { margin: 2px 0 0; font-size: 1.15rem; font-weight: 600; }
+.aa-plan-ways { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.aa-plan-way {
+  padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface);
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+.aa-plan-way.aa-on { border: 2px solid var(--accent); padding: 13px 15px; }
+.aa-plan-way p { margin: 0; font-size: .9rem; }
+.aa-plan-badge {
+  margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--surface);
+  font-size: .72rem; font-weight: 600; vertical-align: 2px;
+}
+.aa-plan-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.aa-plan-chips legend { width: 100%; margin-bottom: 6px; padding: 0; color: var(--muted); font-size: .8rem; }
+.aa-plan-chips .aa-plan-cut:not(.aa-on) { border-style: dashed; color: var(--muted); }
+.aa-share { padding: 4px 2px; }
+.aa-share-link { display: flex; gap: 8px; align-items: center; }
+.aa-share-link input {
+  flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--line-2); border-radius: 8px;
+  background: var(--paper); color: var(--ink); font: .8rem var(--mono);
+}
+.aa-why-verdict { padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.aa-why-verdict h2 { margin: 4px 0 6px; font-size: 1.2rem; font-weight: 600; line-height: 1.4; }
+.aa-why-label { font-size: .75rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.aa-why-found { border-color: var(--bad); background: var(--bad-soft); }
+.aa-why-found .aa-why-label { color: var(--bad); }
+.aa-why-ok .aa-why-label { color: var(--ok); }
+.aa-why-steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.aa-why-step {
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; padding: 12px 16px;
+  border-bottom: 1px solid var(--line); align-items: start;
+}
+.aa-why-step:last-child { border-bottom: 0; }
+.aa-why-step p { margin: 2px 0 0; font-size: .9rem; color: var(--muted); }
+.aa-why-step .aa-why-fix { color: var(--ink); }
+.aa-why-step .aa-b-pre { margin-top: 8px; }
+.aa-why-dot {
+  width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; font-weight: 600; background: var(--paper-2); color: var(--muted);
+}
+.aa-why-passed .aa-why-dot { color: var(--ok); }
+.aa-why-failed .aa-why-dot { background: var(--bad); color: var(--surface); }
+.aa-why-cause { background: var(--bad-soft); }
+.aa-why-state { font-size: .82rem; color: var(--muted); white-space: nowrap; }
+.aa-why-passed .aa-why-state { color: var(--ok); }
+.aa-why-failed .aa-why-state { color: var(--bad); font-weight: 600; }
+.aa-why-unknown .aa-why-state { color: var(--warn); }
+.aa-plan-card > .aa-ghost { align-self: flex-start; }
