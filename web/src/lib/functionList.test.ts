@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { FunctionList, ListedFunction } from "../api/functions";
 import {
+  analyzeAddress,
   chipCounts,
   errorShare,
   FIRST_SORT,
   functionCounts,
+  functionStatus,
+  glanceFacts,
   lastCalled,
   listAddress,
   listPage,
@@ -20,7 +23,6 @@ import {
   sortFunctions,
   stepLines,
   tookWords,
-  trendPeak,
 } from "./functionList";
 
 function fn(name: string, overrides: Partial<ListedFunction> = {}): ListedFunction {
@@ -73,12 +75,35 @@ const unread = fn("image-resize", { calls: null, errors: null, error_rate: null,
 const functions = [idle, failing, unread, fn("api")];
 
 describe("the function list", () => {
-  it("counts what each chip keeps", () => {
-    const counts = chipCounts(functions);
-    expect(counts.all).toBe(4);
-    expect(counts.attention).toBe(1);
-    expect(counts.errors).toBe(1);
-    expect(counts.idle).toBe(1);
+  it("counts what each view keeps: a function not read yet is neither worth a look nor healthy", () => {
+    expect(chipCounts(functions)).toEqual({ all: 4, attention: 2, healthy: 1 });
+  });
+
+  it("says each function's status in a word or two, the worst first", () => {
+    expect(functionStatus(failing)).toEqual({ label: "Failing", tone: "bad" });
+    expect(functionStatus(idle)).toEqual({ label: "Not used", tone: "idle" });
+    expect(functionStatus(fn("old", { runtime_state: "deprecated", warnings: 1, tone: "warn" })).label).toBe(
+      "Runtime ended",
+    );
+    expect(functionStatus(fn("soon", { runtime_state: "ending" })).label).toBe("Runtime ending");
+    expect(functionStatus(fn("costly", { warnings: 1 })).label).toBe("Worth a look");
+    expect(functionStatus(unread)).toEqual({ label: "Reading", tone: "" });
+    expect(functionStatus(fn("api"))).toEqual({ label: "Healthy", tone: "ok" });
+  });
+
+  it("shows six facts at a glance from the list alone", () => {
+    const now = Date.parse("2026-12-02T09:00:00Z");
+    const facts = glanceFacts(fn("api", { last_modified: "2026-11-28T09:00:00Z" }), 30, now);
+    expect(facts.map((each) => `${each.label}: ${each.value}`)).toEqual([
+      "Memory: 128 MB",
+      "Timeout: 3 s",
+      "Last deploy: 4 d ago",
+      "Calls, 30d: 100",
+      "Avg run: 120 ms",
+      "Cost / month: $1.50",
+    ]);
+    expect(glanceFacts(unread, 30, now)[3]?.value).toBe("—");
+    expect(analyzeAddress("a b")).toBe("api/lambda_functions/functions/a%20b");
   });
 
   it("searches every word in the name, runtime and triggers", () => {
@@ -100,9 +125,12 @@ describe("the function list", () => {
     expect(nextSorting({ column: "cost", descending: true }, "cost").descending).toBe(false);
   });
 
-  it("filters by chip and search together", () => {
-    const shown = shownFunctions(functions, { chip: "errors", text: "orders", sorting: FIRST_SORT });
+  it("filters by view and search together", () => {
+    const shown = shownFunctions(functions, { chip: "attention", text: "orders", sorting: FIRST_SORT });
     expect(shown.map((each) => each.name)).toEqual(["orders-etl"]);
+    expect(
+      shownFunctions(functions, { chip: "healthy", text: "", sorting: FIRST_SORT }).map((each) => each.name),
+    ).toEqual(["api"]);
   });
 
   it("says the numbers in words", () => {
@@ -129,12 +157,6 @@ describe("the function list", () => {
     expect(listAddress("", "numbers")).toBe("api/lambda_functions/functions?step=numbers");
     expect(listAddress("all", "list", true)).toBe("api/lambda_functions/functions?step=list&region=all&refresh=true");
     expect(listPage("eu-west-1")).toBe("#/lambda_functions/list?region=eu-west-1");
-    expect(
-      trendPeak([
-        [3, 1],
-        [9, 0],
-      ]),
-    ).toBe(9);
   });
 });
 

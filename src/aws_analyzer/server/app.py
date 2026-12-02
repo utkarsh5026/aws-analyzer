@@ -37,6 +37,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 from .. import __version__
@@ -65,6 +66,9 @@ POLICY = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inlin
           "base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
 SECURITY_HEADERS = {"Content-Security-Policy": POLICY, "X-Content-Type-Options": "nosniff",
                     "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+BUILT_FILES = "/static/dist/assets/"
+KEPT_FOREVER = "public, max-age=31536000, immutable"
+SMALLEST_COMPRESSED = 1024
 UNBUILT_PAGE = ("<!doctype html><title>aws-analyzer</title><p>This copy of aws-analyzer has no build of its page. "
                 "In a checkout, run <code>make web</code>; an installed copy needs installing again. The terminal "
                 "running <code>aws-analyzer serve</code> says more.</p>")
@@ -545,6 +549,8 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
     @app.middleware("http")
     async def secured(request: Request, call_next: Any) -> Response:
         response = await call_next(request)
+        if request.url.path.startswith(BUILT_FILES) and response.status_code == 200:
+            response.headers["Cache-Control"] = KEPT_FOREVER
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         return response
@@ -558,5 +564,5 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
                     header=TOKEN_HEADER)
     add_s3_file_routes(app, S3Files(runner), lambda request, given: _check_stream_token(request, given, token))
     add_ping_routes(app, token=token, cookie=cookie, is_token=lambda given: _is_token(given, token), header=TOKEN_HEADER)
-    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/static", GZipMiddleware(StaticFiles(directory=STATIC), minimum_size=SMALLEST_COMPRESSED), name="static")
     return app
