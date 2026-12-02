@@ -15,6 +15,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The side is a rail of service icons beside the open service's commands, each named in plain words (*Errors by cause* `errors`).
   - A command is one bar: switch to another command from it, fill in what it's about, Run; options and the call fold away under a report.
   - A long report's parts are tabs above it instead of a list beside it.
+- ⚡ **Browser tab: a simpler Lambda function list** ([#358](https://github.com/utkarsh5026/aws-analyzer/pull/358))
+  - A line per function: its status in a word or two (Failing, Runtime ended, Not used, Worth a look, Healthy) and four numbers.
+  - A click shows the function at a glance with nothing more read; **Analyze** reads it and lists what's worth fixing.
+  - On a phone the services' side starts folded, so the list shows first.
+- ⚡ **Lambda: function pages and errors() read faster** ([#358](https://github.com/utkarsh5026/aws-analyzer/pull/358))
+  - `function_info()` and the browser's function page read their sections side by side, about three times faster.
+  - `errors()` reads CloudWatch's numbers and the failed events' fates while it reads the logs.
+  - The browser tab's files come compressed and are kept by the browser between visits.
 
 ## [0.75.0] - 2026-12-02
 

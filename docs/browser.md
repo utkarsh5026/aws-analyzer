@@ -196,23 +196,24 @@ Home's *Checked so far* lists the services checked and what each found, and says
 
 ## Every function, at a glance { #functions }
 
-Lambda's *Functions* page lists every function in the region, the ones that need you first.
+Lambda's *Functions* page lists every function in the region, the ones worth a look first, and shows more only when you ask.
 { .gist }
 
-![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 needing attention, 36 CloudWatch metrics read for under $0.01; a search box and the chips All 5, Needs attention 4, With errors 2, Old runtime 3, Public 1 and Not called 1; a line per function, problems first, each with a dot for its health, its name and runtime, what's wrong with it, a bar a day for 14 days, calls, the share that failed and its warnings: orders-etl first, red, 224 of 35,130 calls failed; beside the list orders-etl's panel, its settings, Open its page, Errors and Logs, and its first warning, python3.9 reached end of support](images/browser-functions-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 needing attention, 36 CloudWatch metrics read for under $0.01; a search box and the chips All 5, Needs attention 4, With errors 2, Old runtime 3, Public 1 and Not called 1; a line per function, problems first, each with a dot for its health, its name and runtime, what's wrong with it, a bar a day for 14 days, calls, the share that failed and its warnings: orders-etl first, red, 224 of 35,130 calls failed; beside the list orders-etl's panel, its settings, Open its page, Errors and Logs, and its first warning, python3.9 reached end of support](images/browser-functions-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 worth a look, read just now; a search box and the views All 5, Worth a look 4 and Healthy 1; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, feature-backfill Runtime ended, support-agent-actions Healthy; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 worth a look, read just now; a search box and the views All 5, Worth a look 4 and Healthy 1; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, feature-backfill Runtime ended, support-agent-actions Healthy; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-The function list, orders-etl's panel open beside it.
+The function list, orders-etl picked and analyzed beside it.
 { .muted }
 
-It's the explorer window's Functions tab in a tab of its own. A line per function: a dot for its health (red failing, amber a warning, green fine, a ring for not called), its name and runtime, what's wrong with it (else its description), a bar a day for the last 14 days with the failed part in red, then its calls, the share that failed, its average run time, what it costs a month and when it was last called, over the last 30 days.
+A line per function, kept short: its name and runtime, its status in a word or two (Failing, Not used, Runtime ended, Worth a look or Healthy), then its calls, the share that failed, its average run time and what it costs a month, over the last 30 days.
 
-It reads in three steps, so the names show at once: first the functions, then CloudWatch's numbers, then who each one's resource policy lets call it. The line under the menu says which step it's on, and when it's done, how many CloudWatch metrics it read and what that cost. The server keeps what it read for 5 minutes, so another tab reads nothing; ↻ Read again reads it afresh.
+It reads in three steps, so the names show at once: first the functions, then CloudWatch's numbers, then who each one's resource policy lets call it. The line under the title says which step it's on; when it's done, pointing at it says how many CloudWatch metrics it read and what that cost. The server keeps what it read for 5 minutes, so another tab reads nothing; ↻ Read again reads it afresh.
 
-- **The chips** keep the functions that need attention, have failed calls, run on an old runtime, can be called by anyone, or weren't called at all.
+- **The views** show all the functions, only the ones worth a look, or only the healthy ones.
 - **The search** keeps the functions with every word you type in their name, description, runtime or triggers.
 - **A click on a column** sorts by it, the largest first; again, the other way. The list starts problems first.
-- **A click on a line** opens its findings beside the list, each with what to do; ‹ › go to the lines either side, Esc closes it. Its name opens [its page](#function).
+- **A click on a line** shows the function at a glance beside the list, from what the list already read: what's wrong in a sentence, its memory, timeout, last deploy, calls, average run and cost, and what calls it. ‹ › go to the lines either side, Esc closes it. Its name opens [its page](#function).
+- **Analyze** reads the function's settings, triggers and 30 days of numbers (about as long as opening its page), then lists what's worth fixing, a line each that opens the tab about it. Nothing more is read until you press it.
 - **The region picker** reads another region, or every region at once. Each line has the region's flag, city and code, and how many functions it holds once read; type a city, a country or a code to find one, or paste an ARN or a console link and it finds the region in it. Every command's `region` option is picked the same way.
 
 ## A function's page { #function }

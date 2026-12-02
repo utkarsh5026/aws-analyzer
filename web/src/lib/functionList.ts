@@ -1,10 +1,12 @@
 /**
- * What Lambda's function list does with the functions it read, none of it asking AWS: the chips that keep some of
- * them and how many each keeps, the search (every word in the name, description, runtime or triggers), the order a
- * click on a column sorts by, the numbers in words, and the address of each step's read and of the page itself.
+ * What Lambda's function list does with the functions it read, none of it asking AWS: each one's status in a word or
+ * two, the views that keep some of them (all, worth a look, healthy) and how many each keeps, the search (every word
+ * in the name, description, runtime or triggers), the order a click on a column sorts by, the numbers in words, the
+ * facts shown at a glance, and the address of each step's read, of Analyze's read and of the page itself.
  */
 
 import type { FunctionList, ListedFunction, ListStep } from "../api/functions";
+import { changedAgo } from "./ago";
 import { EVERY_REGION } from "./regions";
 import { routeFor } from "./route";
 
@@ -13,7 +15,7 @@ export const LIST_PAGE = "list";
 export { EVERY_REGION };
 export const STEPS: ListStep[] = ["list", "numbers", "extras"];
 
-/** A chip over the list: what it says, and which functions it keeps. */
+/** A view of the list: what it says, and which functions it keeps. */
 export interface FunctionChip {
   key: string;
   label: string;
@@ -21,23 +23,51 @@ export interface FunctionChip {
   keeps: (fn: ListedFunction) => boolean;
 }
 
-const OLD_RUNTIMES = new Set(["deprecated", "blocked", "ending"]);
+const ENDED_RUNTIMES = new Set(["deprecated", "blocked"]);
+const ENDING_RUNTIMES = new Set(["ending"]);
+
+/** Whether a function needs nothing: its numbers are read, CloudWatch says it's fine and nothing is warned about. */
+export function isHealthy(fn: ListedFunction): boolean {
+  return fn.calls !== null && fn.tone === "ok" && fn.warnings === 0;
+}
+
+/** Whether a function is worth a look: its numbers are read and it isn't healthy. */
+export function isWorthALook(fn: ListedFunction): boolean {
+  return fn.calls !== null && !isHealthy(fn);
+}
 
 export const FUNCTION_CHIPS: FunctionChip[] = [
   { key: "all", label: "All", tone: "", keeps: () => true },
-  { key: "attention", label: "Needs attention", tone: "warn", keeps: (fn) => fn.warnings > 0 },
-  { key: "errors", label: "With errors", tone: "bad", keeps: (fn) => (fn.errors ?? 0) >= 1 },
-  { key: "runtime", label: "Old runtime", tone: "warn", keeps: (fn) => OLD_RUNTIMES.has(fn.runtime_state) },
-  { key: "public", label: "Public", tone: "warn", keeps: (fn) => fn.is_public },
-  { key: "idle", label: "Not called", tone: "", keeps: (fn) => fn.calls === 0 },
+  { key: "attention", label: "Worth a look", tone: "warn", keeps: isWorthALook },
+  { key: "healthy", label: "Healthy", tone: "ok", keeps: isHealthy },
 ];
 
-/** The chip a key names, All for one there isn't. */
+/** A function's status in a word or two, and the tone of its pill: 'bad', 'warn', 'ok', 'idle' or '' (not read). */
+export interface FunctionStatus {
+  label: string;
+  tone: string;
+}
+
+/**
+ * What a line says about a function, the worst first: failing, not called at all, its runtime ended or ending, a
+ * warning, else healthy. Before CloudWatch's numbers are in, only an ended runtime can be told.
+ */
+export function functionStatus(fn: ListedFunction): FunctionStatus {
+  if (fn.tone === "bad") return { label: "Failing", tone: "bad" };
+  if (fn.tone === "idle") return { label: "Not used", tone: "idle" };
+  if (ENDED_RUNTIMES.has(fn.runtime_state)) return { label: "Runtime ended", tone: "warn" };
+  if (fn.calls === null) return { label: "Reading", tone: "" };
+  if (ENDING_RUNTIMES.has(fn.runtime_state)) return { label: "Runtime ending", tone: "warn" };
+  if (fn.tone === "warn" || fn.warnings > 0) return { label: "Worth a look", tone: "warn" };
+  return { label: "Healthy", tone: "ok" };
+}
+
+/** The view a key names, All for one there isn't. */
 export function chipOf(key: string): FunctionChip {
   return FUNCTION_CHIPS.find((chip) => chip.key === key) ?? (FUNCTION_CHIPS[0] as FunctionChip);
 }
 
-/** How many functions each chip keeps, by its key. */
+/** How many functions each view keeps, by its key. */
 export function chipCounts(functions: ListedFunction[]): Record<string, number> {
   return Object.fromEntries(FUNCTION_CHIPS.map((chip) => [chip.key, functions.filter(chip.keeps).length]));
 }
@@ -113,7 +143,7 @@ export function nextSorting(sorting: Sorting, column: SortColumn): Sorting {
   return { column, descending: column !== "name" };
 }
 
-/** The functions the chip and the search keep, in the order asked. */
+/** The functions the view and the search keep, in the order asked. */
 export function shownFunctions(
   functions: ListedFunction[],
   options: { chip: string; text: string; sorting: Sorting },
@@ -171,6 +201,32 @@ export function lastCalled(fn: ListedFunction, days: number, now = Date.now()): 
   return back === 1 ? "yesterday" : `${back}d ago`;
 }
 
+/** One fact about a function, shown at a glance beside the list. */
+export interface GlanceFact {
+  label: string;
+  value: string;
+}
+
+/**
+ * The six facts a picked function shows before anything more is read, all from the list: its memory, timeout, when it
+ * was last deployed, and over the list's days its calls, average run and cost a month.
+ */
+export function glanceFacts(fn: ListedFunction, days: number, now = Date.now()): GlanceFact[] {
+  return [
+    { label: "Memory", value: `${fn.memory_mb.toLocaleString("en-US")} MB` },
+    { label: "Timeout", value: `${fn.timeout_s} s` },
+    { label: "Last deploy", value: changedAgo(fn.last_modified, now) || "—" },
+    { label: `Calls, ${days}d`, value: shortCount(fn.calls) },
+    { label: "Avg run", value: runTime(fn.avg_ms) },
+    { label: "Cost / month", value: monthlyMoney(fn.monthly_cost) },
+  ];
+}
+
+/** GET of a function's page, what Analyze reads: its settings, triggers, numbers and findings. */
+export function analyzeAddress(name: string): string {
+  return `api/${LAMBDA}/functions/${encodeURIComponent(name)}`;
+}
+
 /** The step to read after the ones done, or null once every step is. */
 export function nextStep(listing: FunctionList): ListStep | null {
   return STEPS.find((step) => !listing.steps.includes(step)) ?? null;
@@ -194,11 +250,6 @@ export function listAddress(region: string, step: ListStep, refresh = false): st
 /** The list page's address, for a region ('' the server's own). */
 export function listPage(region = ""): string {
   return routeFor(LAMBDA, LIST_PAGE, region ? { region } : {});
-}
-
-/** The tallest bar of a trend, so every day's bar is drawn against it. */
-export function trendPeak(trend: [number, number][]): number {
-  return Math.max(0, ...trend.map(([calls]) => calls));
 }
 
 /**
