@@ -11,13 +11,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🪣 **Browser tab: a page for each bucket**
+- 🪣 **Browser tab: a page for each bucket** ([#355](https://github.com/utkarsh5026/aws-analyzer/pull/355))
   - Health, Deleted files and Unfinished uploads as tabs, opened from the search or the browser's Bucket button.
   - Archive restore prices every retrieval speed in full and gives the restore commands, as one line or a script to save.
   - Empty plan says how to empty a bucket safely (delete now, or a lifecycle rule for a big one) and what to check first.
-- 🪣 **Browser tab: Why 403?**
+- 🪣 **Browser tab: Why 403?** ([#355](https://github.com/utkarsh5026/aws-analyzer/pull/355))
   - Six read-only checks find why S3 says Access Denied, for you or a role you name, and give the change that fixes it.
-- 🪣 **Browser tab: honest share links**
+- 🪣 **Browser tab: honest share links** ([#355](https://github.com/utkarsh5026/aws-analyzer/pull/355))
   - A file's Share link tab says how long a link really works when temporary credentials end first, and when it stops.
 
 ## [0.74.0] - 2026-12-02
