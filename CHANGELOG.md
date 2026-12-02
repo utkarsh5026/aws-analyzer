@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🧰 **Browser tab: tabs that work like a code editor's**
+  - Each command opens in its own tab, kept beside its service's other tabs behind a chip that folds them.
+  - A tab shows its command running, and a dot plus a notice when it finished or failed while you were elsewhere.
+  - Right-click a tab to close it, the others, a service's tabs or the finished ones; Alt+W closes, Alt+[ / ] move.
+
 ## [0.75.0] - 2026-12-02
 
 ### Added

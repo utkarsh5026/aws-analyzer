@@ -975,6 +975,63 @@ def test_a_job_goes_on_while_you_look_elsewhere_and_after_a_reload(page, served,
     assert sum(job["state"] == "running" for job in jobs["jobs"]) == 0
 
 
+def _command_link(page: Page, name: str):
+    return page.locator(".aa-cmds .aa-cmd", has_text=re.compile(rf"^{name}$"))
+
+
+def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere(page, served, held_summary):
+    _open(page, served, HELD_PAGE)
+    expect(page.locator(".aa-tab.aa-on .aa-tab-spin")).to_be_visible()
+    expect(page.locator(".aa-tab.aa-on .aa-tab-bar")).to_be_visible()
+    _command_link(page, "ls").click()
+    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
+    expect(page.locator(".aa-tgroup-chip")).to_contain_text("S3")
+    expect(page.locator(".aa-tgroup-chip .aa-tgroup-count")).to_have_text("2")
+    held = page.locator(".aa-tab", has_text="summary")
+    expect(held.locator(".aa-tab-spin")).to_be_visible()
+    held_summary.set()
+    expect(held.locator(".aa-tab-dot")).to_be_visible()
+    expect(page.locator(".aa-ready")).to_have_text("1 ready")
+    notice = page.locator(".aa-notice")
+    expect(notice).to_contain_text("Ready to look at")
+    expect(notice.locator("code")).to_have_text("summary('s3://demo-lake/')")
+    expect(page).to_have_title(re.compile(r"^\(1\) "))
+    notice.locator(".aa-notice-go").click()
+    _wait_for_report(page)
+    expect(page.locator(".aa-report")).to_contain_text("Held summary of s3://demo-lake/")
+    expect(held.locator(".aa-tab-dot")).to_have_count(0)
+    expect(page.locator(".aa-ready")).to_have_count(0)
+    expect(page.locator(".aa-notice")).to_have_count(0)
+    expect(page).not_to_have_title(re.compile(r"^\("))
+
+
+def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page, served):
+    _open(page, served, "#/s3/ls")
+    _command_link(page, "summary").click()
+    expect(page.locator(".aa-tab")).to_have_count(3)
+    _command_link(page, "ls").click()
+    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
+    page.locator(".aa-tab", has_text="Home").click()
+    page.evaluate("location.hash = '#/lambda_functions'")
+    _command_link(page, "errors").click()
+    expect(page.locator(".aa-tab")).to_have_count(5)
+    page.locator(".aa-opentabs summary").click()
+    expect(page.locator(".aa-otabs section")).to_have_count(2)
+    page.locator(".aa-opentabs summary").click()
+    page.locator(".aa-tab", has_text="summary").locator(".aa-tab-link").click(button="right")
+    menu = page.locator(".aa-menu")
+    expect(menu).to_contain_text("Close all S3 tabs (2)")
+    menu.locator("button", has_text="Close all S3 tabs").click()
+    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(".aa-tab", has_text="summary")).to_have_count(0)
+    page.locator(".aa-tab.aa-on .aa-tab-link").click(button="middle")
+    expect(page.locator(".aa-tab")).to_have_count(2)
+    page.keyboard.press("Alt+KeyW")
+    expect(page.locator(".aa-tab")).to_have_count(1)
+
+
 def test_lambdas_page_shows_whats_running_now_pushed_by_the_server(page, served):
     _open(page, served, "#/lambda_functions")
     live = page.locator(".aa-live")

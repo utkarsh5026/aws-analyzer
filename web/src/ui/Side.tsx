@@ -1,15 +1,27 @@
 /**
- * The services down the side, and the commands of the one that's open, by group. Its button folds it to a rail of the
+ * The services down the side, and the commands of the one that's open, by group; each command opens in a tab of its
+ * own. Its button folds it to a rail of the
  * services' icons (each name its tooltip) and opens it again, as does a click on a service's icon in the rail.
  */
 
 import type { Service } from "../api/types";
 import { byGroup } from "../lib/find";
 import { routeFor } from "../lib/route";
-import { catalog, currentRoute, openSide, sideFolded, toggleSide } from "../state";
+import { catalog, currentRoute, openInNewTab, openSide, sideFolded, toggleSide } from "../state";
 import { ServiceIcon } from "./bits";
 import { GroupName } from "./GroupName";
 import { pagesOf } from "./pages";
+
+/**
+ * A plain click on a command opens it in a tab of its own, as a code editor opens a file: the tab that shows it
+ * already, else a new one beside its service's other tabs. Ctrl, Shift or a middle click keep the browser's own way.
+ */
+function openAsTab(event: MouseEvent) {
+  const isPlainClick = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+  if (!isPlainClick || !(event.currentTarget instanceof HTMLAnchorElement)) return;
+  event.preventDefault();
+  openInNewTab(event.currentTarget.getAttribute("href") ?? "#/");
+}
 
 function CommandList({ service, current }: { service: Service; current: string }) {
   return (
@@ -20,6 +32,7 @@ function CommandList({ service, current }: { service: Service; current: string }
           class={`aa-cmd aa-page-link${page.name === current ? " aa-on" : ""}`}
           href={`#/${service.key}/${page.name}`}
           title={page.about}
+          onClick={openAsTab}
         >
           {page.title}
         </a>
@@ -34,6 +47,7 @@ function CommandList({ service, current }: { service: Service; current: string }
             class={`aa-cmd${command.name === current ? " aa-on" : ""}`}
             href={routeFor(service.key, command.name)}
             title={command.about}
+            onClick={openAsTab}
           >
             {command.name}
           </a>

@@ -60,9 +60,14 @@ commands that read them. What was decided, in order of how much it shapes the co
   not read yet are buttons, so reading one is a deliberate click. Pasting an `s3://` path, an ARN or a console link
   picks the service by itself. **Nothing reads every service at once**: no global feed, no global search (the user's
   rule, for speed and cost).
-- **Tabs.** What you open stays open as a tab across the top, like a browser's (Home pinned on the left, ✕ on the
-  rest, + for a new one), kept in the browser (localStorage) so they come back on reload. Navigating inside a tab
-  replaces it; opening from Home, or "↗ New tab", adds one.
+- **Tabs.** What you open stays open as a tab across the top, kept as a code editor keeps them (Home pinned on the
+  left, ✕ on the rest), in the browser (localStorage) so they come back on reload. Navigating inside a tab replaces
+  it; opening from Home, "↗ New tab", a command in the side list or a report's next step adds one, beside its
+  service's other tabs behind a chip (a click folds the group), or switches to the tab already showing it. A tab
+  shows its command running (spinner and bar), and a dot when it finished or failed while you were elsewhere, with a
+  notice and "N ready" in the bar (`tabActivity.ts`, pure side `lib/tabStatus.ts`). A right-click closes it, the
+  others, those to its right, its service's or the finished ones; "N tabs" lists them all by service. Past
+  `MOST_TABS` (20) a tab you've looked at makes room, never one running or waiting.
 - **Picking a result: a quick look, then a tab.** A click (or ↑ ↓) shows a preview beside the results from what the
   search already read; Enter or Open opens it in a tab.
 - **Needs attention is per service.** Each service's page opens with "Needs attention in <service>", checked when the

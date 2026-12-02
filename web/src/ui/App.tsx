@@ -1,6 +1,6 @@
 /**
  * The page: the bar with its tabs, the page the address names (the search home, or a service's commands down the side
- * beside the page), and the finder over it all.
+ * beside the page), the finder over it all, and the notices of commands that finished on another tab.
  */
 
 import { useEffect } from "preact/hooks";
@@ -9,13 +9,16 @@ import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
+import { titleCount } from "../lib/tabStatus";
 import { catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
+import { unseen } from "../tabActivity";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
 import { Finder } from "./Finder";
 import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
 import { KbPage } from "./kb/KbPage";
+import { Notices } from "./Notices";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
@@ -33,12 +36,14 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isBucketPage = service?.key === S3 && isPage(route) && route.command === `@${BUCKET_KIND}`;
   const isThingPage = isFunctionPage || isKbPage || isBucketPage;
 
+  const waiting = unseen.value.size;
   useEffect(() => {
-    if (isThingPage) document.title = `${route.name} · ${service?.title} · ${TITLE}`;
-    else if (page && service) document.title = `${page.title} · ${service.title} · ${TITLE}`;
-    else if (command && service) document.title = `${command.name} · ${service.title} · ${TITLE}`;
-    else document.title = service ? `${service.title} · ${TITLE}` : TITLE;
-  }, [service, command, route.name, page]);
+    const count = titleCount(waiting);
+    if (isThingPage) document.title = `${count}${route.name} · ${service?.title} · ${TITLE}`;
+    else if (page && service) document.title = `${count}${page.title} · ${service.title} · ${TITLE}`;
+    else if (command && service) document.title = `${count}${command.name} · ${service.title} · ${TITLE}`;
+    else document.title = `${count}${service ? `${service.title} · ${TITLE}` : TITLE}`;
+  }, [service, command, route.name, page, waiting]);
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;
@@ -93,6 +98,7 @@ export function App() {
         <Main />
       </div>
       <Finder />
+      <Notices />
     </>
   );
 }
