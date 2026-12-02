@@ -12,6 +12,7 @@ import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { foldParts, squarify, type Tile } from "../../lib/treemap";
 import { FileIcon } from "./FileIcon";
+import { FolderZip } from "./FolderZip";
 import type { Listing } from "./useFolder";
 
 const MOST_TILES = 12;
@@ -168,6 +169,7 @@ export function FolderPanel({ listing, bucket, prefix, changes }: PanelProps) {
           <p class="aa-quiet">{listing.deep ? "Everything below it" : "This level"}</p>
         </div>
       </div>
+      <FolderZip uri={`s3://${bucket}/${prefix}`} name={name ?? bucket} />
       <Space listing={listing} bucket={bucket} prefix={prefix} />
       <SinceLastVisit changes={changes} listing={listing} />
       <Dates listing={listing} />
