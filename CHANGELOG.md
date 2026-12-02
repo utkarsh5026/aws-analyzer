@@ -9,9 +9,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-02
+
 ### Added
 
-- 🪣 **Browser tab: download the open folder as a .zip** (PR link to come)
+- 🪣 **Browser tab: download the open folder as a .zip** ([#356](https://github.com/utkarsh5026/aws-analyzer/pull/356))
   - Download .zip at the top of a folder's or bucket's panel takes everything below it, up to 5,000 files and 5 GB.
 - 🪣 **Browser tab: a page for each bucket** ([#355](https://github.com/utkarsh5026/aws-analyzer/pull/355))
   - Health, Deleted files and Unfinished uploads as tabs, opened from the search or the browser's Bucket button.
@@ -1804,7 +1806,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.74.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.75.0...HEAD
+[0.75.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...v0.74.0
 [0.73.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.72.0...v0.73.0
 [0.72.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.71.0...v0.72.0
