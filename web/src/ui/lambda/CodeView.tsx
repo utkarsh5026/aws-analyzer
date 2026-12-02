@@ -1,0 +1,73 @@
+/**
+ * A file shown in the read-only CodeMirror editor (code/editor.ts, loaded with import() the first time a file is
+ * shown): the file's text as plain lines until it's in, then the editor, kept and told each new look rather than made
+ * again, so moving to another line or file keeps the reader's place in the page. The handlers are read through a ref,
+ * so a new function each render doesn't rebuild anything.
+ */
+
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Viewer, ViewerHandlers, ViewerLook } from "../../code/editor";
+
+type EditorModule = typeof import("../../code/editor");
+
+let editorLoading: Promise<EditorModule> | null = null;
+
+function loadEditor(): Promise<EditorModule> {
+  editorLoading ??= import("../../code/editor");
+  return editorLoading;
+}
+
+interface CodeViewProps extends ViewerHandlers {
+  look: ViewerLook;
+  onViewer?: (viewer: Viewer | null) => void;
+}
+
+/** `look.text` in the editor, with `look`'s line, marks and search shown, telling the handlers what the reader does. */
+export function CodeView({ look, onLine, onName, onCursor, onViewer }: CodeViewProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const viewer = useRef<Viewer | null>(null);
+  const handlers = useRef<ViewerHandlers & { onViewer?: CodeViewProps["onViewer"] }>({ onLine, onName, onCursor });
+  handlers.current = { onLine, onName, onCursor, onViewer };
+  const latestLook = useRef(look);
+  latestLook.current = look;
+  const [isReady, setReady] = useState(false);
+
+  useEffect(() => {
+    let isCurrent = true;
+    loadEditor().then(async (editor) => {
+      const parent = box.current;
+      if (!isCurrent || !parent) return;
+      const made = await editor.createViewer(parent, latestLook.current, {
+        onLine: (line) => handlers.current.onLine(line),
+        onName: (name) => handlers.current.onName(name),
+        onCursor: (line, column) => handlers.current.onCursor(line, column),
+      });
+      if (!isCurrent) {
+        made.destroy();
+        return;
+      }
+      viewer.current = made;
+      setReady(true);
+      handlers.current.onViewer?.(made);
+    });
+    return () => {
+      isCurrent = false;
+      viewer.current?.destroy();
+      viewer.current = null;
+      handlers.current.onViewer?.(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    const shown = viewer.current;
+    if (!shown) return;
+    shown.show(look).then(() => handlers.current.onViewer?.(shown));
+  }, [look.text, look.language, look.label, look.line, look.needle, look.marks, look.wrap, isReady]);
+
+  return (
+    <div class="aa-cm-box">
+      {isReady ? null : <pre class="aa-cm-plain">{look.text}</pre>}
+      <div class="aa-cm-host" ref={box} />
+    </div>
+  );
+}

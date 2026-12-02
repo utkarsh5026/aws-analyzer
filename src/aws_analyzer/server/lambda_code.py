@@ -4,7 +4,8 @@ deployment package (GET /api/lambda_functions/functions/<name>/code: every file 
 handler's file, the text of one file, and package_findings), the lines of it that hold some text (.../code/search, like
 grep -rn) and where a Python name is defined and used (.../code/symbol, like go to definition). The package is
 downloaded once and kept by the analyzer, so opening another file or searching reads nothing new from AWS; the page
-draws the tree, highlights the code and moves between files itself. A secrets file is listed but its text never sent,
+draws the tree, highlights the code and moves between files itself, and marks the lines .../code/marks names (each AWS
+call, and each line a finding is about). A secrets file is listed but its text never sent,
 and nothing in the package is run.
 """
 
@@ -13,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..lambda_functions.analysis.codemap.marks import LineMark, line_marks
 from ..lambda_functions.analysis.package import _SOURCE_LIMIT, package_findings, package_marks
 from ..lambda_functions.analysis.source import file_kinds
 from ..lambda_functions.analyzer import LambdaAnalyzer
@@ -96,6 +98,17 @@ class SymbolPage:
     note: str | None
 
 
+@dataclass
+class MarksPage:
+    """
+    The lines of a function's code worth marking in the editor (each AWS call and each line a finding is about, see
+    line_marks()), and `note` when its code couldn't be followed (not Python, a container image, no handler file).
+    """
+
+    marks: list[LineMark]
+    note: str | None
+
+
 def code_page(core: LambdaAnalyzer, ref: FunctionRef, *, file: str | None = None) -> CodePage:
     """
     A function's package and the text of `file` (a path, a name or a glob), or of the handler's file without one,
@@ -140,3 +153,12 @@ def symbol_page(core: LambdaAnalyzer, ref: FunctionRef, name: str) -> SymbolPage
     report = core.find_symbol(ref.name, name.strip(), limit=MOST_USES, region=ref.region)
     return SymbolPage(report.name, report.definitions, report.uses, report.total_uses, report.files_read,
                       report.skipped, report.note)
+
+
+def marks_page(core: LambdaAnalyzer, ref: FunctionRef) -> MarksPage:
+    """
+    The lines of a function's code worth marking, from code_map(): the package downloaded once and kept, its .py
+    files read with ast, nothing run.
+    """
+    cmap = core.code_map(ref.name, region=ref.region)
+    return MarksPage(line_marks(cmap), cmap.note)

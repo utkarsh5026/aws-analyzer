@@ -1,7 +1,7 @@
 /**
  * What a Lambda function's Code tab works out from its package's files, none of it asking the server: the files as a
  * tree of folders (the function's own open at first, the libraries packed with it folded), the lines of it a filter
- * leaves, the language a file is highlighted as, and where a search's text falls in a line. Pure, so Vitest checks it.
+ * leaves, the language a file is highlighted as, and where a search's text falls in a file. Pure, so Vitest checks it.
  */
 
 import type { PackageFileKind, PageFile } from "../api/code";
@@ -158,11 +158,10 @@ export function languageOf(path: string): string {
   return LANGUAGE_OF_EXTENSION[extension] ?? "";
 }
 
-/** A piece of a highlighted line: its text, the colour classes it's drawn with, and whether a search found it. */
+/** A piece of a highlighted line: its text and the colour classes it's drawn with. */
 export interface Piece {
   text: string;
   style: string;
-  found?: boolean;
 }
 
 /** Where `needle` falls in `text`, case aside, as [start, end) ranges that don't overlap. */
@@ -179,39 +178,6 @@ export function foundRanges(text: string, needle: string): [number, number][] {
   return ranges;
 }
 
-function cutPiece(piece: Piece, start: number, ranges: [number, number][]): Piece[] {
-  const end = start + piece.text.length;
-  const cuts = new Set<number>([0, piece.text.length]);
-  for (const [from, to] of ranges) {
-    if (to <= start || from >= end) continue;
-    cuts.add(Math.max(from, start) - start);
-    cuts.add(Math.min(to, end) - start);
-  }
-  const points = [...cuts].sort((one, other) => one - other);
-  const out: Piece[] = [];
-  for (let index = 0; index + 1 < points.length; index++) {
-    const from = points[index] as number;
-    const to = points[index + 1] as number;
-    const middle = start + from;
-    const isFound = ranges.some(([rangeFrom, rangeTo]) => middle >= rangeFrom && middle < rangeTo);
-    out.push({ text: piece.text.slice(from, to), style: piece.style, found: isFound });
-  }
-  return out;
-}
-
-/** A line's pieces with what a search found split out and marked, the colours kept. */
-export function markFound(pieces: Piece[], needle: string): Piece[] {
-  const ranges = foundRanges(pieces.map((piece) => piece.text).join(""), needle);
-  if (!ranges.length) return pieces;
-  const out: Piece[] = [];
-  let start = 0;
-  for (const piece of pieces) {
-    out.push(...cutPiece(piece, start, ranges));
-    start += piece.text.length;
-  }
-  return out;
-}
-
 /** The text as plain lines, one piece each: what's drawn until the highlighter has loaded, and for other languages. */
 export function plainLines(text: string): Piece[][] {
   return text.split("\n").map((line) => [{ text: line, style: "" }]);
@@ -226,18 +192,4 @@ export function byFile<T extends { file: string }>(matches: T[]): [string, T[]][
     groups.set(match.file, group);
   }
   return [...groups.entries()];
-}
-
-const NAME_STYLE = /\btok-(variableName|propertyName|className|typeName)\b/;
-
-/** Whether a piece is a name worth looking up (a variable, a property or a definition), from its colour classes. */
-export function isName(piece: Piece): boolean {
-  return NAME_STYLE.test(piece.style);
-}
-
-/** A file's lines without the empty one a final newline leaves. */
-export function withoutLastBreak(lines: Piece[][]): Piece[][] {
-  const last = lines[lines.length - 1];
-  const isEmpty = last?.every((piece) => !piece.text) ?? false;
-  return isEmpty && lines.length > 1 ? lines.slice(0, -1) : lines;
 }
