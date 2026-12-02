@@ -1686,7 +1686,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   colours from CSS classes so the theme follows, and every package its chunk bundles listed in
   `server/static/THIRD_PARTY.md`; and Logs (`ui/RunsTab.tsx`, `lib/runs.ts`): `GET /api/lambda_functions/runs`
   (`server/runs.py`: `read_runs` over `LambdaAnalyzer.log_runs`, `run_json`, a request ID searching the last day)
-  as a list of runs with chips, the open one's lines in a panel beside it. A report's actions reach the page as
+  as a list of runs with chips, the open one's log in a panel beside it (`ui/lambda/RunLog.tsx`, also the Errors tab's:
+  each line's level, body and JSON fields from `split_line`, REPORT numbers and failing frame; pure side
+  `lib/logLines.ts`). A report's actions reach the page as
   `Action`s (`ActionsContext.run`), so a page decides where a call goes. Home (`ui/Home.tsx`) is the
   search, one service at a time (`/web`'s design: `lib/search.ts` ranks names and reads a pasted `s3://` path, ARN or
   console link; `state.indexes` keeps each service's names for Ctrl K and the "from memory" matches), with the quick

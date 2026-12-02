@@ -11,6 +11,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser tab: a run's log you can read** ([#349](https://github.com/utkarsh5026/aws-analyzer/pull/349))
+  - Click a run on a function's Logs tab and its log opens under it, full width: levels, time from the start, JSON fields.
+  - A traceback marks the function's own failing line; a failed run opens on the lines around its error.
+  - Switch between every line, the function's own lines, or only errors and warnings; wrap and copy them.
+- ⚡ **Browser tab: follow a function's logs live** ([#345](https://github.com/utkarsh5026/aws-analyzer/pull/345))
+  - Live on a function's Logs tab adds its new runs as they happen, every 5 seconds, the new ones marked.
+  - A run still going shows as running and fills in when it ends; it stops after 15 minutes, with Go on.
 - 🧰 **Browser tab: Lambda's code in an editor**
   - The Code tab shows each file in a read-only code editor: fold blocks, Ctrl F to find, Ctrl G for a line, Wrap.
   - Each AWS call a line makes is marked beside it, and what's worth changing is said under the line.
