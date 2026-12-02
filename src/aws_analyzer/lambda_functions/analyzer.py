@@ -33,18 +33,18 @@ from .activity import _ActivityReads
 from .invoke import _InvokeRuns
 from .fate_reads import _FateReads
 from .caller_reads import _CallerReads
+from .detail_reads import _DetailReads
 from .performance_reads import _PerformanceReads
 from .helpers import MB, _midnight, _pages, parse_function_ref, parse_qualifier, runtime_family
 from .models import (
-    AccountLimits, Alias, CodePackage, CodeSearch, DailyUsage, ErrorReport, Function, FunctionDetail,
-    FunctionMetrics, FunctionUrl, LogEvent, LogGroup, PackageDownload, PackageSources, ProvisionedConcurrency,
+    AccountLimits, CodePackage, CodeSearch, DailyUsage, ErrorReport, Function, FunctionDetail,
+    FunctionMetrics, LogEvent, LogGroup, PackageDownload, PackageSources, ProvisionedConcurrency,
     SavedPage, SymbolReport, Trigger, Version, VersionDiff,
 )
 from .analysis.functions import (
     _unqualified, parse_event_source_mapping, parse_function, parse_policy, parse_version,
 )
 from .analysis.overview import Overview
-from .analysis.fates import parse_async_config
 from .analysis.errors import _filter_pattern, classify_error, group_errors, request_id_of
 from .analysis.logs import LogPage, LogRun, split_runs
 from .analysis.runs import RunTable, run_table
@@ -191,7 +191,9 @@ def _qualifier(arn: str | None) -> str:
     return parts[7] if len(parts) > 7 else "$LATEST"
 
 
-class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads, _InvokeRuns, _BaseAnalyzer):
+class LambdaAnalyzer(
+    _ActivityReads, _CallerReads, _DetailReads, _FateReads, _PerformanceReads, _InvokeRuns, _BaseAnalyzer
+):
     """
     Pure-logic Lambda analysis: every method returns data and nothing is printed. Every method only reads, but
     invoke(), which runs a function when you ask it to.
@@ -758,78 +760,43 @@ class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads
         name, qualifier, where = self.locate(ref, region)
         fn = self.function(ref, region=where)  # a missing function raises ResourceNotFoundException here
         detail = FunctionDetail(fn)
-        client = self._service("lambda", where)
-        qualified = {"Qualifier": qualifier} if qualifier else {}
         steps = 12 + (fn.package_type == "Zip") + bool(metrics)  # GetFunction, then one read per section
         done = [1]
 
-        def read(section: str, call: Callable[[], Any], missing: Any = None) -> Any:
-            try:
-                return call()
-            except ClientError as exc:
-                if _error_code(exc) == "ResourceNotFoundException":
-                    return missing
-                detail.errors[section] = _error_code(exc)
-            except BotoCoreError as exc:
-                detail.errors[section] = type(exc).__name__
-            finally:
+        def run(section: tuple[str, Callable[[], Any], Any]) -> tuple[Any, str]:
+            value, code = _read_section(section[1])
+            if code == "ResourceNotFoundException":
+                return section[2], ""
+            return value, code
+
+        def read_all(sections: list[tuple[str, Callable[[], Any], Any]]) -> dict[str, Any]:
+            found = {}
+            for (section, _, _), (value, error) in zip(sections, self._map(run, sections)):
+                if error:
+                    detail.errors[section] = error
+                found[section] = value
                 done[0] += 1
                 if progress:
                     progress(done[0], steps)
-            return None
+            return found
 
-        detail.policy = read("policy", lambda: self.policy(name, where, qualifier=qualifier))
-        policy_triggers = parse_policy(detail.policy)
-        sources = read("triggers", lambda: self.event_sources(where, function=name)) or {}
-        detail.triggers = [t for found in sources.values() for t in found]
-        url = read("url", lambda: client.get_function_url_config(FunctionName=name, **qualified))
-        if url:
-            detail.url = FunctionUrl(
-                url.get("FunctionUrl", ""),
-                url.get("AuthType", ""),
-                list((url.get("Cors") or {}).get("AllowOrigins") or []),
-                url.get("InvokeMode"),
-            )
-        if "url" not in detail.errors:  # keep the policy's URL statements only when there is a URL to call
-            public = any(t.public for t in policy_triggers if t.kind == "Function URL")
-            policy_triggers = [t for t in policy_triggers if t.kind != "Function URL"]
-            if detail.url is not None:
-                if detail.url.auth_type != "NONE":
-                    how = "callers sign their requests with IAM (auth type AWS_IAM)"
-                elif public:
-                    how = "no sign-in (auth type NONE)"
-                elif "policy" in detail.errors:
-                    how = "auth type NONE (couldn't read the resource policy to see who may call it)"
-                else:
-                    how = "auth type NONE, but no policy statement lets the public call it, so calls are refused"
-                policy_triggers.append(Trigger("Function URL", detail.url.url, via="function URL",
-                                               public=detail.url.auth_type == "NONE" and public, detail=how))
-        detail.triggers += policy_triggers
-        config = read("async", lambda: client.get_function_event_invoke_config(FunctionName=name, **qualified),
-                      missing={})
-        detail.async_config = parse_async_config(config)
-        detail.versions = read("versions", lambda: self.versions(name, where)) or []
-        aliases = read("aliases", lambda: _pages(client, "list_aliases", "Aliases", FunctionName=name))
-        detail.aliases = [
-            Alias(a.get("Name", ""), a.get("FunctionVersion", ""),
-                  dict((a.get("RoutingConfig") or {}).get("AdditionalVersionWeights") or {}), a.get("Description") or "")
-            for a in aliases or []
+        found = read_all(self._detail_sections(fn, name, qualifier, where))
+        self._fill_settings(detail, found)
+        later: list[tuple[str, Callable[[], Any], Any]] = [
+            ("queues", lambda: self._trigger_queues(detail.triggers), None),
+            ("load_balancers", lambda: self._trigger_load_balancers(detail.triggers), None),
+            ("apis", lambda: self._trigger_apis(fn.name, detail.triggers), None),
         ]
-        detail.provisioned = read("provisioned", lambda: self.provisioned(name, where)) or []
-        if fn.package_type == "Zip":
-            runtime = read("runtime_updates", lambda: client.get_runtime_management_config(FunctionName=name,
-                                                                                         **qualified))
-            if runtime:
-                detail.runtime_updates = runtime.get("UpdateRuntimeOn")
-                detail.runtime_version = runtime.get("RuntimeVersionArn")
-        detail.log_group = read("log_group", lambda: self.log_group(fn.log_group, where))
-        detail.queues = read("queues", lambda: self._trigger_queues(detail.triggers)) or {}
-        detail.load_balancers = read("load_balancers", lambda: self._trigger_load_balancers(detail.triggers)) or {}
-        detail.api_waits = read("apis", lambda: self._trigger_apis(fn.name, detail.triggers)) or {}
         if metrics:
             until = _utcnow()
             since = _midnight(until) - timedelta(days=days - 1)
-            numbers = read("metrics", lambda: self.metrics([fn], since=since, until=until, concurrency=True))
+            later.append(("metrics", lambda: self.metrics([fn], since=since, until=until, concurrency=True), None))
+        found = read_all(later)
+        detail.queues = found["queues"] or {}
+        detail.load_balancers = found["load_balancers"] or {}
+        detail.api_waits = found["apis"] or {}
+        if metrics:
+            numbers = found["metrics"]
             detail.metrics = numbers[0].get(fn.arn) if numbers else None
         return detail
 
@@ -1233,33 +1200,59 @@ class LambdaAnalyzer(_ActivityReads, _CallerReads, _FateReads, _PerformanceReads
         fates: bool = True,
     ) -> ErrorReport:
         """
-        errors() for a function already read (no GetFunction).
+        errors() for a function already read (no GetFunction). CloudWatch's numbers and the failed events' fates don't
+        depend on the log lines, so they're read while the logs are (with max_workers=1, after them, in order).
         """
         report = ErrorReport(fn, fn.log_group, start, end)
-        events: list[LogEvent] = []
+        side_reads: dict[str, Callable[[], Any]] = {
+            "metrics": lambda: _read_section(lambda: self.metrics([fn], since=start, until=end, logs=False)[0].get(fn.arn))
+        }
+        if fates:
+            side_reads["fates"] = lambda: self._fates(fn, start, end)
+        is_parallel = self.max_workers > 1
+        with ThreadPoolExecutor(max_workers=len(side_reads), thread_name_prefix="lambda-errors") as pool:
+            pending = {name: pool.submit(call) for name, call in side_reads.items()} if is_parallel else {}
+            events = self._error_lines(fn, report, start, end, limit, progress)
+            side = {name: pending[name].result() if name in pending else call() for name, call in side_reads.items()}
+        failures = [e for e in events if classify_error(e.message)]
+        report.errors_found = len(failures)
+        report.groups = group_errors(failures)
+        report.newest = sorted(failures, key=lambda e: e.time, reverse=True)[:10]
+        metrics, code = side["metrics"]
+        if code:
+            report.errors["metrics"] = code
+        report.metrics = metrics
+        if fates:
+            report.fates, report.fate_errors = side["fates"]
+        return report
+
+    def _error_lines(
+        self,
+        fn: Function,
+        report: ErrorReport,
+        start: datetime,
+        end: datetime,
+        limit: int | None,
+        progress: Callable[..., None] | None,
+    ) -> list[LogEvent]:
+        """
+        The window's error lines, the newest that don't say which run they're from (Python's tracebacks) given the
+        request ID of the run they're in, looked up side by side; a log read that fails is named in report.errors.
+        """
         try:
             events, report.truncated, report.covered_from = self._filter(
                 fn.log_group, fn.region, start, end, _ERROR_PATTERN, limit, progress=progress)
         except ClientError as exc:
             report.errors["logs"] = _error_code(exc)
+            return []
         except BotoCoreError as exc:
             report.errors["logs"] = type(exc).__name__
+            return []
         failures = [e for e in events if classify_error(e.message)]
-        unnamed = [e for e in sorted(failures, key=lambda e: e.time, reverse=True) if not e.request_id]
-        for event in unnamed[:10]:  # the newest lines that don't say which run they're from (Python's tracebacks)
-            event.request_id = self._run_of(fn, event)
-        report.errors_found = len(failures)
-        report.groups = group_errors(failures)
-        report.newest = sorted(failures, key=lambda e: e.time, reverse=True)[:10]
-        try:
-            report.metrics = self.metrics([fn], since=start, until=end, logs=False)[0].get(fn.arn)
-        except ClientError as exc:
-            report.errors["metrics"] = _error_code(exc)
-        except BotoCoreError as exc:
-            report.errors["metrics"] = type(exc).__name__
-        if fates:
-            report.fates, report.fate_errors = self._fates(fn, start, end)
-        return report
+        unnamed = [e for e in sorted(failures, key=lambda e: e.time, reverse=True) if not e.request_id][:10]
+        for event, request_id in zip(unnamed, self._map(lambda event: self._run_of(fn, event), unnamed)):
+            event.request_id = request_id
+        return events
 
     # ------------------------------------------------------------------ code
 

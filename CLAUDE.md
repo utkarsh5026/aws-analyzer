@@ -43,7 +43,8 @@ changing a service that the table shows as started.
 The reports in a browser tab, growing from the served reports of Phase 1 into a JavaScript-first app: the browser does
 the drawing, sorting, searching, graph layout and live updates, and Python keeps the AWS calls and the analysis. The
 vision, the rules the web layer keeps, the phases, the open decisions and the progress table are in
-`.claude/skills/web/SKILL.md` (`/web`). Read it before changing anything in `src/aws_analyzer/server/`, and update its
+`.claude/skills/web/SKILL.md` (`/web`). The web page is desktop only for now: mobile and phone layouts are not a
+priority, so don't spend work on narrow screens (see `/web`'s "Desktop only"). Read it before changing anything in `src/aws_analyzer/server/`, and update its
 progress table in the same pull request. The web app is to replace the notebook UI: the notebook front ends (reports in
 cells, explorer and chat windows) are frozen, getting fixes but no new features, and go service by service once the
 web app covers them; the core stays a library. `/web`'s "What blocks a JavaScript-first page" lists what in the shared
