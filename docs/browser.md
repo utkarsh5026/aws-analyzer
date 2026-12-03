@@ -625,6 +625,7 @@ GET    /api/live/lambda_functions/activity?token=...
 GET    /api/live/lambda_functions/lines?name=orders-etl&token=...
 GET    /api/live/messaging/queue?name=orders&token=...
 GET    /api/live/sagemaker_env/machine?token=...
+GET    /api/live/lambda_functions/lines/poll?name=orders-etl&after=3   the same as JSON, for a proxy that holds streams back
 ```
 
 A job's events are numbered, so a stream opened late, or again, gets what it missed (`Last-Event-ID`, or `?after=`), and ends with `done`. A live stream sends `sample` every few seconds (`note` when a read fails, and it goes on) and `done` after 15 minutes. A report also comes as blocks of JSON (`reports` in `POST /api/run`'s answer and in a job's `report` events), drawn with `GET /api/style/<service>`'s CSS.
@@ -632,6 +633,8 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 ??? more "Why Server-Sent Events"
 
     The notebook's proxy (jupyter-server-proxy) streams an answer only when it's asked for as `text/event-stream`, which is what a browser's EventSource asks for; anything else arrives in one piece when it ends. An EventSource also reconnects by itself and says what it got last. An EventSource can't add a header, so a stream takes the token as `?token=`.
+
+    An older proxy, or one in front of it, may hold a stream back until it ends, so Live would show nothing for 15 minutes. When a live stream's first message hasn't come in 6 seconds, the page asks for the same messages as plain JSON instead (`.../poll?after=<n>`, which waits up to 10 seconds for a new one), so Live works either way.
 
 ## Permissions and what it reads { #permissions }
 

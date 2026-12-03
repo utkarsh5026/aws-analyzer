@@ -9,6 +9,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Fixed
+
+- 🧰 **Browser tab: Live works on SageMaker**
+  - Lambda's Logs tab Live and Running now no longer wait forever where the notebook's proxy holds streams back.
+  - When the stream's first update doesn't arrive in 6 seconds, the page asks for new lines every few seconds instead.
+
 ### Changed
 
 - 🧰 **Browser tab: findings you can act on** ([#373](https://github.com/utkarsh5026/aws-analyzer/pull/373))

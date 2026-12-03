@@ -684,6 +684,18 @@ def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
     expect(page.locator(".aa-runs-live")).to_have_count(0)
 
 
+def test_live_polls_when_a_proxy_holds_the_stream_back(page, served):
+    polls: list[str] = []
+    page.route(re.compile(r".*/api/live/lambda_functions/lines\?.*"), lambda route: route.abort())
+    page.on("request", lambda request: polls.append(request.url) if "/lines/poll?" in request.url else None)
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    page.locator(".aa-runs-live-button").click()
+    expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
+    expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    assert polls and "name=orders-etl" in polls[0]
+
+
 def test_live_waits_for_the_search_to_be_cleared(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h&search=KeyError")
     expect(page.locator(".aa-runs-live-button")).to_be_disabled()

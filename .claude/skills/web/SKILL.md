@@ -611,7 +611,7 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
 |---|---|---|
 | Framework | Preact + signals + TypeScript + Vite | It shapes every later phase |
 | Ship the build | Commit `server/static/dist/`, with a freshness test | The alternative, a hatch build hook running Node at release, keeps the repo smaller but makes releases need Node |
-| Push transport | Server-Sent Events, built in Phase 3 (see its notes); revisit if Phase 0 finds SageMaker's proxy holds them back | Depends on real SageMaker |
+| Push transport | Server-Sent Events, built in Phase 3 (see its notes); live streams fall back to a JSON long poll (`.../poll?after=`) when the first message doesn't arrive, for a SageMaker proxy that holds them back (job streams don't yet) | Depends on real SageMaker |
 | `invoke()` on the web | Leave it in the notebook | The only write; a deliberate product choice |
 | Bundle budget | 300 KB gzipped first load | Trades start-up speed against features on the first page |
 | Chart library | Decided: Recharts, lazy-loaded (123 KB gz; Vega-Lite measured 283 KB) | Settled with the user after a spike, November 2026 |

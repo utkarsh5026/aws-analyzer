@@ -1611,7 +1611,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `text/event-stream`, a stream ends with a `done` message, and takes the token as `?token=` (an EventSource can't
   add a header). `live.py`'s `LiveHub` (`GET /api/live/<service>/<feed>`) reads each of `feeds.py`'s `FEEDS` (Lambda
   `activity` and `lines`, messaging `queue`, sagemaker_env `machine`, each a reader on `ReportRunner.core`) once
-  however many pages follow it, and a page's stream ends after `LIVE_MINUTES`.
+  however many pages follow it, and a page's stream ends after `LIVE_MINUTES`. A proxy that holds streams back gets the same
+  messages as JSON: `GET .../poll?after=<n>` (`LiveHub.poll`, a long poll of `POLL_WAIT_SECONDS`, keeping the stream read
+  for `POLL_LEASE_SECONDS`), which `api/events.ts`'s `followLive` turns to when no message came in `FIRST_MESSAGE_MS`.
 - `ping.py` (temporary, Phase 0 of `/web`): `GET /ping`, a page (`static/ping.js`, `ping.css`) that checks whether
   the notebook's proxy streams `/api/ping-stream` (Server-Sent Events) and passes `/api/ping-socket` (a WebSocket);
   the terminal prints its link on SageMaker. It goes once the transport is chosen.

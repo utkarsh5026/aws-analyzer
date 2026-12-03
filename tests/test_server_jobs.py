@@ -420,6 +420,51 @@ def test_a_live_stream_from_the_page_starts_says_what_it_is_and_ends(client, mon
                                                                    ("messaging", "queue")}
 
 
+def test_a_live_stream_can_be_polled_as_json_for_a_proxy_that_holds_streams_back(runner):
+    reads: list[int] = []
+    hub = LiveHub(runner)
+    feed = _counting_feed(reads)
+
+    async def poll() -> tuple[list, list, list]:
+        first = await hub.poll(feed, {"name": "a"}, 0, wait=WAIT_SECONDS)
+        later = await hub.poll(feed, {"name": "a"}, first[-1].number, wait=WAIT_SECONDS)
+        stream, queue = hub.follow(feed, {"name": "a"})
+        shared = await hub.poll(feed, {"name": "a"}, 0, wait=WAIT_SECONDS)
+        hub.leave(stream, queue)
+        await hub.close()
+        return first, later, shared
+
+    first, later, shared = asyncio.run(poll())
+    assert [message.kind for message in first] == ["sample"] and first[0].data["n"] == 1
+    assert later and all(message.number > first[-1].number for message in later)
+    assert [message.data["n"] for message in shared] == sorted(message.data["n"] for message in shared)
+
+
+def test_a_polled_stream_stops_once_nobody_polls_it(runner, monkeypatch):
+    reads: list[int] = []
+    hub = LiveHub(runner)
+    monkeypatch.setattr(live_module, "POLL_LEASE_SECONDS", 0.05)
+
+    async def poll_once() -> None:
+        await hub.poll(_counting_feed(reads), {"name": "a"}, 0, wait=WAIT_SECONDS)
+        stream = next(iter(hub._streams.values()))
+        await asyncio.wait_for(stream.task, WAIT_SECONDS)
+
+    asyncio.run(poll_once())
+    assert hub._streams == {}
+
+
+def test_the_poll_route_answers_the_start_and_the_messages_after_the_one_asked(client, monkeypatch):
+    reads: list[int] = []
+    monkeypatch.setitem(FEEDS, ("s3", "count"), _counting_feed(reads))
+    answer = client.get("/api/live/s3/count/poll?name=x&after=0", headers=HEADERS).json()
+    assert answer["start"]["params"] == {"name": "x"} and answer["start"]["minutes"] == live_module.LIVE_MINUTES
+    assert answer["messages"][0]["kind"] == "sample" and answer["messages"][0]["data"]["name"] == "x"
+    assert client.get("/api/live/s3/count/poll?name=x").status_code == 403
+    assert client.get(f"/api/live/s3/nothing/poll?token={TOKEN}").status_code == 404
+    assert client.get(f"/api/live/lambda_functions/lines/poll?token={TOKEN}").status_code == 400
+
+
 def test_a_live_stream_needs_its_token_a_feed_there_is_and_what_it_needs(client):
     assert client.get("/api/live/lambda_functions/activity").status_code == 403
     assert client.get(f"/api/live/s3/nothing?token={TOKEN}").status_code == 404

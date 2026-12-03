@@ -5,7 +5,8 @@
  * here, since a closed connection alone would only make the browser open it again.
  */
 
-import { streamAddress } from "./client";
+import { pollAddress } from "../lib/poll";
+import { streamAddress, tokenHeaders } from "./client";
 
 /** What to do with each kind of message, given its data. */
 export type Handlers = Record<string, (data: unknown) => void>;
@@ -42,4 +43,115 @@ export function follow(path: string, handlers: Handlers, onLost?: () => void): F
     if (source.readyState === EventSource.CLOSED) onLost?.();
   };
   return { close: () => source.close() };
+}
+
+/** How long a live stream's first message may take before the page decides the proxy holds it back and polls. */
+export const FIRST_MESSAGE_MS = 6000;
+const POLL_RETRIES = 3;
+const POLL_RETRY_MS = 3000;
+const START = "start";
+
+interface PollMessage {
+  number: number;
+  kind: string;
+  data: unknown;
+}
+
+interface PollAnswer {
+  start: { minutes: number };
+  messages: PollMessage[];
+}
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
+/**
+ * Asks for a live stream's messages as JSON, again as soon as each answer comes (the server waits for one), passing
+ * each to its kind's handler, the start once, and 'done' itself once the stream's minutes are up, as the stream would.
+ */
+function poll(path: string, handlers: Handlers, onLost: (() => void) | undefined, signal: AbortSignal): void {
+  const go = async () => {
+    let after = 0;
+    let ends = 0;
+    let failures = 0;
+    while (!signal.aborted) {
+      let answer: PollAnswer;
+      try {
+        const response = await fetch(pollAddress(path, after), { headers: tokenHeaders(), signal });
+        if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+        answer = (await response.json()) as PollAnswer;
+        failures = 0;
+      } catch {
+        if (signal.aborted) return;
+        failures += 1;
+        if (failures > POLL_RETRIES) {
+          onLost?.();
+          return;
+        }
+        await pause(POLL_RETRY_MS, signal);
+        continue;
+      }
+      if (signal.aborted) return;
+      if (!ends) {
+        ends = Date.now() + answer.start.minutes * 60_000;
+        handlers[START]?.(answer.start);
+      }
+      for (const message of answer.messages) {
+        after = Math.max(after, message.number);
+        if (message.kind !== START) handlers[message.kind]?.(message.data);
+      }
+      if (Date.now() >= ends) {
+        const minutes = answer.start.minutes;
+        handlers[END]?.({ reason: `Stopped after ${minutes} minutes, so it doesn't read AWS all day.`, minutes });
+        return;
+      }
+    }
+  };
+  void go();
+}
+
+/**
+ * Follows a live stream (api/live/...): as Server-Sent Events while they come through, else, when the first message
+ * hasn't arrived in FIRST_MESSAGE_MS (a proxy holding the stream back until it ends, as SageMaker's can), by asking
+ * the server for its messages as JSON, which no proxy holds back. The handlers hear the same either way.
+ */
+export function followLive(path: string, handlers: Handlers, onLost?: () => void): Following {
+  const stop = new AbortController();
+  let heard = false;
+  let stream: Following | null = null;
+  const pollInstead = () => {
+    clearTimeout(timer);
+    if (heard || stop.signal.aborted || !stream) return;
+    stream.close();
+    stream = null;
+    poll(path, handlers, onLost, stop.signal);
+  };
+  const streamed: Handlers = {};
+  for (const kind of new Set([...Object.keys(handlers), START, END])) {
+    streamed[kind] = (data) => {
+      heard = true;
+      handlers[kind]?.(data);
+    };
+  }
+  const lost = () => (heard ? onLost?.() : pollInstead());
+  const timer = setTimeout(pollInstead, FIRST_MESSAGE_MS);
+  stream = follow(path, streamed, lost);
+  return {
+    close: () => {
+      clearTimeout(timer);
+      stop.abort();
+      stream?.close();
+    },
+  };
 }
