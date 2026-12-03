@@ -44,6 +44,28 @@ import { foundRanges } from "../lib/codeTree";
 import { type OutlineItem, outlineOf } from "./outline";
 import { CODE_HIGHLIGHTERS } from "./tokens";
 
+const CM_NOTE = [
+  "aa-cm-note tw:max-w-[72ch] tw:py-1.5 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper",
+  "tw:[font:.8rem/1.5_var(--sans)] tw:whitespace-normal tw:text-ink",
+  "tw:[:where(&).aa-cm-note-warn]:[background:color-mix(in_srgb,var(--warn)_10%,var(--surface))]",
+  "tw:[:where(&).aa-cm-note-warn]:[border-color:color-mix(in_srgb,var(--warn)_35%,var(--surface))]",
+].join(" ");
+const CM_DOT = [
+  "aa-cm-dot tw:[.aa-cm-note_&]:inline-block tw:[.aa-cm-note_&]:w-[7px] tw:[.aa-cm-note_&]:h-[7px]",
+  "tw:[.aa-cm-note_&]:mr-[7px] tw:[.aa-cm-note_&]:rounded-[50%] tw:[.aa-cm-note_&]:bg-muted",
+  "tw:[.aa-cm-note_&]:[vertical-align:.1em] tw:[.aa-cm-note-warn_&]:bg-warn",
+].join(" ");
+const CM_GUTTER_MARK = [
+  "aa-cm-gutter-mark tw:inline-block tw:flex-none tw:w-2 tw:h-2 tw:rounded-xs",
+  "tw:[:where(&).aa-cm-mark-aws]:bg-accent tw:[:where(&).aa-cm-mark-warn]:bg-warn",
+  "tw:[:where(&).aa-cm-mark-warn]:rounded-[50%] tw:[:where(&).aa-cm-mark-info]:bg-muted",
+  "tw:[:where(&).aa-cm-mark-info]:rounded-[50%]",
+].join(" ");
+const CM_MARKS = [
+  "aa-cm-marks tw:[.aa-cm_&]:w-3.5 tw:[.aa-cm_&_.cm-gutterElement]:flex",
+  "tw:[.aa-cm_&_.cm-gutterElement]:items-center tw:[.aa-cm_&_.cm-gutterElement]:justify-center",
+].join(" ");
+
 /** What the viewer shows and whom it tells: the file, the line to open on, a search's text to mark, the marks. */
 export interface ViewerLook {
   text: string;
@@ -125,12 +147,12 @@ class NotesWidget extends WidgetType {
 
   toDOM(): HTMLElement {
     const box = document.createElement("div");
-    box.className = "aa-cm-notes";
+    box.className = "aa-cm-notes tw:flex tw:flex-col tw:gap-1 tw:pt-1 tw:pr-4 tw:pb-1.5 tw:pl-1";
     for (const mark of this.marks) {
       const note = document.createElement("div");
-      note.className = `aa-cm-note aa-cm-note-${mark.kind}`;
+      note.className = `${CM_NOTE} aa-cm-note-${mark.kind}`;
       const dot = document.createElement("span");
-      dot.className = "aa-cm-dot";
+      dot.className = CM_DOT;
       dot.setAttribute("aria-hidden", "true");
       const label = document.createElement("strong");
       label.textContent = `${mark.label}. `;
@@ -156,7 +178,7 @@ class MarkDot extends GutterMarker {
     const kinds = new Set(this.marks.map((mark) => mark.kind));
     const kind = GUTTER_ORDER.find((each) => kinds.has(each)) ?? "info";
     const dot = document.createElement("span");
-    dot.className = `aa-cm-gutter-mark aa-cm-mark-${kind}`;
+    dot.className = `${CM_GUTTER_MARK} aa-cm-mark-${kind}`;
     dot.title = this.marks.map((mark) => mark.label).join(" · ");
     return dot;
   }
@@ -175,10 +197,14 @@ function lookDecorations(state: EditorState, look: Look): DecorationSet {
   const doc = state.doc;
   const ranges = [];
   if (look.line >= 1 && look.line <= doc.lines) {
-    ranges.push(Decoration.line({ class: "aa-cm-target" }).range(doc.line(look.line).from));
+    ranges.push(
+      Decoration.line({ class: "aa-cm-target tw:[.aa-cm_&]:bg-accent-soft" }).range(doc.line(look.line).from),
+    );
   }
   for (const [from, to] of foundRanges(doc.toString(), look.needle)) {
-    ranges.push(Decoration.mark({ class: "aa-code-found" }).range(from, to));
+    ranges.push(
+      Decoration.mark({ class: "aa-code-found tw:[background:var(--code-found)] tw:rounded-xs" }).range(from, to),
+    );
   }
   for (const [line, marks] of marksByLine(look.marks, doc.lines)) {
     const notes = marks.filter((mark) => NOTE_KINDS.has(mark.kind));
@@ -209,7 +235,7 @@ const lookLayer = StateField.define<DecorationSet>({
 
 function markGutter(): Extension {
   return gutter({
-    class: "aa-cm-marks",
+    class: CM_MARKS,
     markers: (view) => {
       const doc = view.state.doc;
       const dots = [...marksByLine(view.state.field(looks).marks, doc.lines)].sort(([one], [other]) => one - other);

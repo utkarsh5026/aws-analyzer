@@ -14,6 +14,67 @@ import { folderBelow, type SortColumn } from "../../lib/folder";
 import { humanSize } from "../../lib/progress";
 import { FileIcon } from "./FileIcon";
 
+const S3_ROW = [
+  "aa-s3-row tw:flex tw:items-center tw:h-9 tw:pt-0 tw:pr-3.5 tw:pb-0 tw:pl-2 tw:text-ink",
+  "tw:text-[.88rem] tw:[.aa-s3-rows_&.aa-ticked]:bg-accent-soft tw:[.aa-s3-rows_&]:absolute",
+  "tw:[.aa-s3-rows_&]:left-0 tw:[.aa-s3-rows_&]:right-0 tw:[.aa-s3-rows_&]:border-t",
+  "tw:[.aa-s3-rows_&]:border-t-line tw:[.aa-s3-rows_&:is(html_*):hover]:bg-paper",
+  "tw:[.aa-s3-rows_&:is(html_*):is(html_*).aa-on]:bg-accent-soft",
+  "tw:[.aa-s3-rows_&.aa-active]:[box-shadow:inset_3px_0_0_var(--accent)] tw:[&.aa-cold]:text-muted",
+].join(" ");
+const S3_HEADER = [
+  "aa-s3-header tw:bg-paper tw:[&]:text-muted tw:[&]:text-[.74rem] tw:font-semibold",
+  "tw:[letter-spacing:.05em] tw:uppercase tw:[&.aa-picking]:h-auto tw:[&.aa-picking]:min-h-9",
+  "tw:[&.aa-picking]:bg-accent-soft tw:[&.aa-picking]:border-b tw:[&.aa-picking]:border-b-accent",
+  "tw:[&.aa-picking:has(.aa-bad)]:bg-bad-soft tw:[&.aa-picking:has(.aa-bad)]:border-b-bad",
+].join(" ");
+const S3_CHECK = [
+  "aa-s3-check tw:flex-none tw:w-[15px] tw:h-[15px] tw:mt-0 tw:mr-2.5 tw:mb-0 tw:ml-0.5",
+  "tw:accent-accent tw:cursor-pointer tw:[&:is(span)]:cursor-default tw:[.aa-s3-rows_&]:opacity-0",
+  "tw:[.aa-s3-rows_.aa-s3-row:hover_&]:opacity-100 tw:[&:is(html_*):checked]:opacity-100",
+  "tw:[&:is(html_*):focus-visible]:opacity-100",
+  "tw:[.aa-s3-table:has(.aa-s3-rows_.aa-s3-check:checked)_&]:opacity-100",
+].join(" ");
+const S3_OPEN = [
+  "aa-s3-open tw:flex-1 tw:min-w-0 tw:grid tw:grid-cols-[minmax(0,1fr)_84px_88px_92px] tw:items-center",
+  "tw:gap-2.5 tw:h-full tw:text-inherit tw:no-underline",
+  "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:-2px]",
+  "tw:[.aa-s3-header_&_button]:whitespace-nowrap tw:[.aa-s3-header_&_button]:p-0",
+  "tw:[.aa-s3-header_&_button]:border-0 tw:[.aa-s3-header_&_button]:[background:none]",
+  "tw:[.aa-s3-header_&_button]:text-inherit tw:[.aa-s3-header_&_button]:[font:inherit]",
+  "tw:[.aa-s3-header_&_button]:[letter-spacing:inherit]",
+  "tw:[.aa-s3-header_&_button]:[text-transform:inherit] tw:[.aa-s3-header_&_button]:cursor-pointer",
+  "tw:[.aa-s3-header_&_button:hover]:text-accent",
+  "tw:[.aa-s3-header_&_>_:is(:nth-child(2),:nth-child(3))]:text-right",
+  "tw:[.aa-with-file_&]:grid-cols-[minmax(0,1fr)_68px_72px] tw:[.aa-with-file_&_>_:nth-child(4)]:hidden",
+  "tw:[@media(max-width:640px)]:grid-cols-[minmax(0,1fr)_70px_70px]",
+  "tw:[@media(max-width:640px)]:[&_>_:nth-child(4)]:hidden",
+].join(" ");
+const S3_FULL = [
+  "aa-s3-full tw:absolute tw:-top-1 tw:left-4.5 tw:z-5 tw:w-max tw:pt-[3px] tw:pr-2 tw:pb-1 tw:pl-1.5",
+  "tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface tw:[box-shadow:var(--shadow)] tw:text-ink",
+  "tw:leading-[1.45] tw:whitespace-normal tw:[overflow-wrap:anywhere] tw:pointer-events-none",
+  "tw:[animation:aa-s3-full-in_.12s_ease-out] tw:motion-reduce:[animation:none]",
+].join(" ");
+const S3_NAME = [
+  "aa-s3-name tw:relative tw:flex tw:items-center tw:gap-[7px] tw:min-w-0 tw:font-mono tw:text-[.84rem]",
+  "tw:[font-feature-settings:'calt'_0,'liga'_0]",
+].join(" ");
+const S3_WHERE = [
+  "aa-s3-where tw:[flex:0_1_auto] tw:min-w-0 tw:overflow-hidden tw:text-muted tw:[direction:rtl]",
+  "tw:text-ellipsis tw:whitespace-nowrap",
+].join(" ");
+const S3_LABEL = [
+  "aa-s3-label tw:[flex:0_0_auto] tw:max-w-full tw:overflow-hidden tw:text-ellipsis",
+  "tw:whitespace-nowrap",
+].join(" ");
+const S3_CLASS = "aa-s3-class tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis";
+const S3_TABLE = [
+  "aa-s3-table tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)]",
+  "tw:overflow-hidden",
+].join(" ");
+const S3_ROWS = "aa-s3-rows tw:relative tw:h-[max(320px,calc(100vh_-_230px))] tw:overflow-y-auto tw:[outline:none]";
+
 const ROW_HEIGHT = 36;
 const DRAWN_BEYOND = 12;
 const FIRST_HEIGHT = 560;
@@ -88,10 +149,10 @@ function SortButton({
 
 function Header({ sorting, onSort, checked, onCheckAll, canPick, bar }: HeaderProps) {
   return (
-    <div class={`aa-s3-row aa-s3-header${bar ? " aa-picking" : ""}`}>
+    <div class={`${S3_ROW} ${S3_HEADER}${bar ? " aa-picking" : ""}`}>
       {canPick ? (
         <input
-          class="aa-s3-check"
+          class={S3_CHECK}
           type="checkbox"
           checked={checked === "all"}
           indeterminate={checked === "some"}
@@ -99,12 +160,12 @@ function Header({ sorting, onSort, checked, onCheckAll, canPick, bar }: HeaderPr
           onChange={(event) => onCheckAll(event.currentTarget.checked)}
         />
       ) : (
-        <span class="aa-s3-check" />
+        <span class={S3_CHECK} />
       )}
       {bar ? (
         bar
       ) : (
-        <div class="aa-s3-open">
+        <div class={S3_OPEN}>
           {COLUMNS.map(({ column, label }) => (
             <span key={label}>
               {column ? <SortButton column={column} label={label} sorting={sorting} onSort={onSort} /> : label}
@@ -134,7 +195,7 @@ interface RowProps {
 }
 
 function rowClasses({ isPicked, isActive, isNew, isChecked, entry }: RowProps): string {
-  const classes = ["aa-s3-row", isPicked ? "aa-on" : "", isActive ? "aa-active" : "", entry.archived ? "aa-cold" : ""];
+  const classes = [S3_ROW, isPicked ? "aa-on" : "", isActive ? "aa-active" : "", entry.archived ? "aa-cold" : ""];
   if (isNew) classes.push("aa-new");
   if (isChecked) classes.push("aa-ticked");
   return classes.filter(Boolean).join(" ");
@@ -155,8 +216,8 @@ function fullNameWidth(name: HTMLElement): number | null {
 
 function FullName({ where, label, width }: { where: string; label: string; width: number }) {
   return (
-    <span class="aa-s3-full" aria-hidden="true" style={{ maxWidth: `${width}px` }}>
-      {where ? <span class="aa-s3-full-where">{where}</span> : null}
+    <span class={S3_FULL} aria-hidden="true" style={{ maxWidth: `${width}px` }}>
+      {where ? <span class="aa-s3-full-where tw:text-muted">{where}</span> : null}
       {label}
     </span>
   );
@@ -172,10 +233,10 @@ function Row(props: RowProps) {
   return (
     <div class={rowClasses(props)} style={{ top: `${index * ROW_HEIGHT}px` }}>
       {entry.kind === "bucket" ? (
-        <span class="aa-s3-check" />
+        <span class={S3_CHECK} />
       ) : (
         <input
-          class="aa-s3-check"
+          class={S3_CHECK}
           type="checkbox"
           tabindex={-1}
           checked={isChecked}
@@ -184,7 +245,7 @@ function Row(props: RowProps) {
         />
       )}
       <a
-        class="aa-s3-open"
+        class={S3_OPEN}
         href={href}
         tabindex={-1}
         data-index={index}
@@ -195,26 +256,31 @@ function Row(props: RowProps) {
         onFocus={showFull}
         onBlur={hideFull}
       >
-        <span class="aa-s3-name" ref={name}>
+        <span class={S3_NAME} ref={name}>
           <FileIcon kind={kindOf(entry)} />
           {where ? (
-            <span class="aa-s3-where">
+            <span class={S3_WHERE}>
               <bdi>{where}</bdi>
             </span>
           ) : null}
-          <span class="aa-s3-label">{label}</span>
+          <span class={S3_LABEL}>{label}</span>
           {isNew ? (
-            <span class="aa-s3-dot" title="New since your last visit">
+            <span class="aa-s3-dot tw:flex-none tw:text-accent tw:text-[.6rem]" title="New since your last visit">
               ●
             </span>
           ) : null}
           {fullWidth ? <FullName where={where} label={label} width={fullWidth} /> : null}
         </span>
-        <span class="aa-s3-size">{entry.size === null || entry.kind !== "file" ? "" : humanSize(entry.size)}</span>
-        <span class="aa-s3-age" title={entry.modified ?? ""}>
+        <span class="aa-s3-size tw:text-right tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap">
+          {entry.size === null || entry.kind !== "file" ? "" : humanSize(entry.size)}
+        </span>
+        <span
+          class="aa-s3-age tw:text-right tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap"
+          title={entry.modified ?? ""}
+        >
           {changedAgo(entry.modified)}
         </span>
-        <span class="aa-s3-class">{storageText(entry)}</span>
+        <span class={S3_CLASS}>{storageText(entry)}</span>
       </a>
     </div>
   );
@@ -294,7 +360,7 @@ export function FileList(props: ListProps) {
   };
 
   return (
-    <div class="aa-s3-table">
+    <div class={S3_TABLE}>
       <Header
         sorting={sorting}
         onSort={onSort}
@@ -305,12 +371,12 @@ export function FileList(props: ListProps) {
       />
       <section
         ref={box}
-        class="aa-s3-rows"
+        class={S3_ROWS}
         tabindex={0}
         aria-label="What is in this folder: ↑ ↓ move through it, Enter opens"
         onKeyDown={keys}
       >
-        <div class="aa-s3-space" style={{ height: `${entries.length * ROW_HEIGHT}px` }}>
+        <div class="aa-s3-space tw:relative" style={{ height: `${entries.length * ROW_HEIGHT}px` }}>
           {entries.slice(first, last).map((entry, offset) => (
             <Row
               key={entry.key || entry.uri}

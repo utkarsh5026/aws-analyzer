@@ -42,6 +42,7 @@ import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
+import { CHIP, GHOST, QUIET, RUN, SEG, SPIN, SR } from "../look";
 import { FileIcon } from "./FileIcon";
 import { FileList, type ListProps, type Sorting } from "./FileList";
 import { FilePanel } from "./FilePanel";
@@ -49,6 +50,87 @@ import { FolderPanel } from "./FolderPanel";
 import { Picks } from "./Picks";
 import { LIST_LIMIT, type Listing, useFolder } from "./useFolder";
 import { useFolderChanges } from "./useFolderChanges";
+
+const S3_PATH = [
+  "aa-s3-path tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:box-border tw:border",
+  "tw:rounded-lg tw:bg-surface tw:pt-0 tw:pr-[3px] tw:pb-0 tw:pl-0 tw:border-accent",
+  "tw:[outline:2px_solid_var(--accent-soft)] tw:[&_input]:flex-1 tw:[&_input]:min-w-0",
+  "tw:[&_input]:h-full tw:[&_input]:py-0 tw:[&_input]:px-2.5 tw:[&_input]:border-0",
+  "tw:[&_input]:[background:none] tw:[&_input]:text-ink tw:[&_input]:[font:.86rem_var(--mono)]",
+  "tw:[&_input]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&_input]:[outline:none]",
+].join(" ");
+const S3_TRAIL = [
+  "aa-s3-trail tw:[flex:0_1_auto] tw:min-w-0 tw:flex tw:gap-[2px_6px] tw:overflow-hidden tw:text-muted",
+  "tw:[font:.84rem_var(--mono)] tw:whitespace-nowrap tw:[&_a]:text-accent tw:[&_a]:no-underline",
+  "tw:[&_a:hover]:underline tw:[&_[aria-current]]:text-ink tw:[&_[aria-current]]:font-semibold",
+  "tw:[&_[aria-current]]:overflow-hidden tw:[&_[aria-current]]:text-ellipsis",
+].join(" ");
+const S3_ICON = [
+  "aa-s3-icon tw:justify-center tw:w-8 tw:[&:is(html_*)]:[&]:p-0 tw:[.aa-s3-panel-bar_&]:w-7",
+  "tw:[.aa-s3-panel-bar_&]:h-7 tw:[.aa-s3-panel-bar_&]:p-0 tw:[.aa-s3-panel-bar_&]:inline-flex",
+  "tw:[.aa-s3-panel-bar_&]:items-center tw:[.aa-s3-panel-bar_&]:justify-center",
+  "tw:[.aa-s3-panel-bar_&:is(html_*)]:border-transparent tw:[.aa-s3-panel-bar_&]:[background:none]",
+  "tw:[.aa-s3-panel-bar_&:hover]:border-line-2",
+].join(" ");
+const S3_MENU = [
+  "aa-s3-menu tw:absolute tw:right-0 tw:top-[calc(100%_+_6px)] tw:z-30 tw:min-w-[220px] tw:m-0 tw:p-1.5",
+  "tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)]",
+  "tw:[&_a]:flex tw:[&_a]:items-center tw:[&_a]:gap-2 tw:[&_a]:py-[7px] tw:[&_a]:px-2.5",
+  "tw:[&_a]:rounded-[7px] tw:[&_a]:text-ink tw:[&_a]:no-underline tw:[&_a:hover]:bg-accent-soft",
+  "tw:[&_a:hover]:text-accent tw:[&_a:focus-visible]:bg-accent-soft tw:[&_a:focus-visible]:text-accent",
+].join(" ");
+const S3_ACTIONS = [
+  "aa-s3-actions tw:flex tw:items-center tw:gap-1.5 tw:mt-1 tw:mx-0 tw:mb-2.5 tw:text-[.84rem]",
+  "tw:[&_.aa-pressed]:border-accent tw:[&_.aa-pressed]:text-accent tw:[&_.aa-pressed]:bg-accent-soft",
+].join(" ");
+const S3_ADDRESS = [
+  "aa-s3-address tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:box-border tw:border",
+  "tw:border-line-2 tw:rounded-lg tw:bg-surface tw:pt-0 tw:pr-0.5 tw:pb-0 tw:pl-2.5",
+  "tw:hover:border-accent",
+].join(" ");
+const S3_ADDRESS_END = [
+  "aa-s3-address-end tw:flex-1 tw:[align-self:stretch] tw:flex tw:items-center tw:justify-end",
+  "tw:min-w-8 tw:py-0 tw:px-2 tw:border-0 tw:[background:none] tw:text-muted tw:[cursor:text]",
+].join(" ");
+const S3_SEARCH = [
+  "aa-s3-search tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mb-2.5",
+  "tw:[&_input[type=search]]:[flex:1_1_150px] tw:[&_input[type=search]]:max-w-[280px]",
+  "tw:[&_input[type=search]]:min-w-[120px] tw:[&_input[type=search]]:py-[5px]",
+  "tw:[&_input[type=search]]:px-2.5 tw:[&_input[type=search]]:border",
+  "tw:[&_input[type=search]]:border-line-2 tw:[&:is(html_*)_input[type=search]]:rounded-lg",
+  "tw:[&_input[type=search]]:bg-surface tw:[&_input[type=search]]:text-ink",
+  "tw:[&_input[type=search]]:[font:.86rem_var(--mono)]",
+  "tw:[&_input[type=search]]:[font-feature-settings:'calt'_0,'liga'_0]",
+  "tw:[&:is(html_*)_input:focus]:[outline:2px_solid_var(--accent-soft)]",
+  "tw:[&:is(html_*)_input:focus]:border-accent",
+].join(" ");
+const S3_LINE = [
+  "aa-s3-line tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mt-1 tw:mx-0 tw:mb-2 tw:text-muted",
+  "tw:text-[.84rem] tw:[.aa-s3-search_&]:mt-0 tw:[.aa-s3-search_&]:mr-0 tw:[.aa-s3-search_&]:mb-0",
+  "tw:[.aa-s3-search_&]:ml-auto tw:[.aa-s3-search_&]:text-[.8rem]",
+].join(" ");
+const S3_PROBLEM = [
+  "aa-s3-problem tw:mt-2 tw:mx-0 tw:mb-3.5 tw:py-3 tw:px-4 tw:border tw:border-line tw:border-l-3",
+  "tw:border-l-bad tw:rounded-[10px] tw:bg-surface tw:[&_p]:my-1 tw:[&_p]:mx-0",
+].join(" ");
+const S3_PROBLEM_HEAD = "aa-s3-problem-head tw:font-semibold";
+const S3_EMPTY = [
+  "aa-s3-empty tw:p-7 tw:border tw:border-dashed tw:border-line-2 tw:rounded-[10px] tw:text-muted",
+  "tw:text-center",
+].join(" ");
+const S3_CLASS = [
+  "aa-s3 tw:[:where(&):is(html_*)_:is(button,input)]:[font:inherit]",
+  "tw:[:where(&)_:is(button,input)]:text-inherit",
+  "tw:[&_:is(a,button,input,section):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(a,button,input,section):focus-visible]:[outline-offset:2px]",
+  "tw:[&_:is(a,button,input,section):focus-visible]:rounded-md tw:[&_code]:font-mono",
+  "tw:[&_code]:text-[.88em]",
+].join(" ");
+const S3_BODY = [
+  "aa-s3-body tw:grid tw:grid-cols-[minmax(0,1fr)] tw:gap-4 tw:[align-items:start]",
+  "tw:[&.aa-with-file]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]",
+  "tw:[@media(max-width:1100px)]:[&:is(html_*).aa-with-file]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
 
 const FIRST_CHIPS = 4;
 const CHIP_ICON_SIZE = 14;
@@ -134,8 +216,8 @@ function PathForm({ uri, onNotice, onDone }: PathFormProps) {
   };
 
   return (
-    <form class="aa-s3-path" ref={box} onSubmit={go}>
-      <label class="aa-sr" for="aa-s3-path">
+    <form class={S3_PATH} ref={box} onSubmit={go}>
+      <label class={SR} for="aa-s3-path">
         Go to an S3 path
       </label>
       <input
@@ -146,7 +228,7 @@ function PathForm({ uri, onNotice, onDone }: PathFormProps) {
         placeholder="s3://bucket/folder/, a bucket's name or a console link"
         onInput={(event) => setText(event.currentTarget.value)}
       />
-      <button type="submit" class="aa-run">
+      <button type="submit" class={RUN}>
         Go
       </button>
     </form>
@@ -156,7 +238,7 @@ function PathForm({ uri, onNotice, onDone }: PathFormProps) {
 function Trail({ listing, uri, deep }: { listing: Listing | null; uri: string; deep: boolean }) {
   const crumbs = listing?.crumbs ?? [{ label: titleOf(uri), uri }];
   return (
-    <nav class="aa-s3-trail" aria-label="Where this folder is">
+    <nav class={S3_TRAIL} aria-label="Where this folder is">
       {crumbs.map((crumb, index) => {
         const isLast = index === crumbs.length - 1;
         return [
@@ -187,10 +269,10 @@ function MoreMenu({ uri, listing }: { uri: string; listing: Listing | null }) {
   const bucket = /^s3:\/\/([^/]+)\//.exec(uri)?.[1] ?? "";
   if (!bucket && !listing?.console) return null;
   return (
-    <div class="aa-s3-more" ref={box}>
+    <div class="aa-s3-more tw:relative" ref={box}>
       <button
         type="button"
-        class="aa-ghost aa-s3-icon"
+        class={`${GHOST} ${S3_ICON}`}
         aria-expanded={isOpen}
         aria-label="More about this folder"
         title="What takes the space, bucket settings, the AWS console"
@@ -199,7 +281,7 @@ function MoreMenu({ uri, listing }: { uri: string; listing: Listing | null }) {
         <Icon of={Ellipsis} alone />
       </button>
       {isOpen ? (
-        <ul class="aa-s3-menu">
+        <ul class={S3_MENU}>
           {bucket ? (
             <li>
               <a href={routeFor("s3", "summary", { uri, run: "1" })} onClick={() => setOpen(false)}>
@@ -250,7 +332,7 @@ function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
 
   return (
     <>
-      <div class="aa-s3-actions">
+      <div class={S3_ACTIONS}>
         <MaybeLink
           href={uri ? browseRoute({ uri: parentUri(uri), deep }) : ""}
           label=<Icon of={ArrowUp} alone />
@@ -258,7 +340,7 @@ function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
         />
         <button
           type="button"
-          class="aa-ghost aa-s3-icon"
+          class={`${GHOST} ${S3_ICON}`}
           onClick={onRefresh}
           title="List this folder again"
           aria-label="Refresh"
@@ -268,11 +350,11 @@ function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
         {isEditing ? (
           <PathForm uri={uri} onNotice={setNotice} onDone={() => setEditing(false)} />
         ) : (
-          <div class="aa-s3-address">
+          <div class={S3_ADDRESS}>
             <Trail listing={listing} uri={uri} deep={deep} />
             <button
               type="button"
-              class="aa-s3-address-end"
+              class={S3_ADDRESS_END}
               onClick={edit}
               title="Type or paste a path"
               aria-label="Type or paste a path"
@@ -283,7 +365,7 @@ function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
         )}
         {bucket ? (
           <a
-            class={`aa-ghost aa-s3-deep${deep ? " aa-pressed" : ""}`}
+            class={`${GHOST} aa-s3-deep${deep ? " aa-pressed" : ""}`}
             href={browseRoute({ uri, deep: !deep })}
             title={
               deep
@@ -296,7 +378,7 @@ function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
           </a>
         ) : null}
         {bucket ? (
-          <a class="aa-ghost" href={bucketPage(bucket)} title="This bucket's health, deleted files, uploads and plans">
+          <a class={GHOST} href={bucketPage(bucket)} title="This bucket's health, deleted files, uploads and plans">
             <Icon of={HeartPulse} />
             Bucket
           </a>
@@ -304,7 +386,7 @@ function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
         <MoreMenu uri={uri} listing={listing} />
       </div>
       {notice ? (
-        <p class="aa-s3-notice" role="status">
+        <p class="aa-s3-notice tw:-mt-1 tw:mx-0 tw:mb-2.5 tw:text-warn tw:text-[.86rem]" role="status">
           {notice}
         </p>
       ) : null}
@@ -332,8 +414,8 @@ function Search({ text, kind, entries, onText, onKind, children }: SearchProps) 
   const [isWide, setWide] = useState(false);
   const { types, hidden } = shownTypes(entries, text, isWide);
   return (
-    <div class="aa-s3-search">
-      <label class="aa-sr" for="aa-s3-find">
+    <div class={S3_SEARCH}>
+      <label class={SR} for="aa-s3-find">
         Search this folder
       </label>
       <input
@@ -344,7 +426,7 @@ function Search({ text, kind, entries, onText, onKind, children }: SearchProps) 
         placeholder="Search names: words, .csv, part-0*"
         onInput={(event) => onText(event.currentTarget.value)}
       />
-      <fieldset class="aa-seg" aria-label="Show">
+      <fieldset class={SEG} aria-label="Show">
         {KINDS.map((each) => (
           <button
             key={each.kind}
@@ -363,7 +445,7 @@ function Search({ text, kind, entries, onText, onKind, children }: SearchProps) 
           <button
             key={type.type}
             type="button"
-            class={`aa-chip${isOn ? " aa-on" : ""}`}
+            class={`${CHIP}${isOn ? " aa-on" : ""}`}
             aria-pressed={isOn}
             title={`${count(type.files, "file")}, ${humanSize(type.bytes)}`}
             onClick={() => onText(toggleType(text, type.type))}
@@ -376,7 +458,7 @@ function Search({ text, kind, entries, onText, onKind, children }: SearchProps) 
       {hidden || isWide ? (
         <button
           type="button"
-          class="aa-chip aa-s3-more-types"
+          class={`${CHIP} aa-s3-more-types tw:[.aa-s3-search_&]:text-accent`}
           aria-expanded={isWide}
           title={isWide ? "Show fewer types" : `${count(hidden, "more type")} of file`}
           onClick={() => setWide(!isWide)}
@@ -384,7 +466,7 @@ function Search({ text, kind, entries, onText, onKind, children }: SearchProps) 
           {isWide ? "Fewer" : `+${hidden}`}
         </button>
       ) : null}
-      <span class="aa-s3-gap" />
+      <span class="aa-s3-gap tw:flex-1 tw:[.aa-s3-search_&]:hidden" />
       {children}
     </div>
   );
@@ -402,8 +484,8 @@ function listedWords(listing: Listing): string {
 function ListingLine({ listing, onMore }: { listing: Listing; onMore: () => void }) {
   if (listing.listing) {
     return (
-      <p class="aa-s3-line" role="status">
-        <span class="aa-spin" aria-hidden="true" />
+      <p class={S3_LINE} role="status">
+        <span class={SPIN} aria-hidden="true" />
         {`${listedWords(listing)} so far · listing the rest…`}
       </p>
     );
@@ -413,15 +495,15 @@ function ListingLine({ listing, onMore }: { listing: Listing; onMore: () => void
       ? `Stopped: ${listing.failure}`
       : `Listed the first ${LIST_LIMIT.toLocaleString("en-US")} or so`;
     return (
-      <p class="aa-s3-line" role="status">
+      <p class={S3_LINE} role="status">
         {`${listedWords(listing)} · ${why}. The search, the counts and the sort cover only these. `}
-        <button type="button" class="aa-ghost" onClick={onMore}>
+        <button type="button" class={GHOST} onClick={onMore}>
           List more
         </button>
       </p>
     );
   }
-  return <p class="aa-s3-line">{listedWords(listing)}</p>;
+  return <p class={S3_LINE}>{listedWords(listing)}</p>;
 }
 
 interface LookUpProps {
@@ -441,10 +523,10 @@ function LookUp({ text, listing, onLookUp }: LookUpProps) {
     setSaid(`S3 has ${count(found, "name")} starting with '${word}'.`);
   };
   return (
-    <p class="aa-s3-line">
+    <p class={S3_LINE}>
       {said || "Not everything here is listed. "}
       {said ? null : (
-        <button type="button" class="aa-ghost" onClick={ask}>
+        <button type="button" class={GHOST} onClick={ask}>
           {`Ask S3 for names starting with '${word}'`}
         </button>
       )}
@@ -455,10 +537,10 @@ function LookUp({ text, listing, onLookUp }: LookUpProps) {
 function Problem({ listing }: { listing: Listing }) {
   if (listing.error) {
     return (
-      <div class="aa-s3-problem" role="alert">
-        <p class="aa-s3-problem-head">{`Couldn't list ${listing.uri || "the buckets"}`}</p>
+      <div class={S3_PROBLEM} role="alert">
+        <p class={S3_PROBLEM_HEAD}>{`Couldn't list ${listing.uri || "the buckets"}`}</p>
         <p>{listing.explanation}</p>
-        <p class="aa-quiet">
+        <p class={QUIET}>
           <code>{listing.error}</code>
         </p>
       </div>
@@ -466,8 +548,8 @@ function Problem({ listing }: { listing: Listing }) {
   }
   if (listing.failure && !listing.entries.length) {
     return (
-      <div class="aa-s3-problem" role="alert">
-        <p class="aa-s3-problem-head">Couldn't reach the server</p>
+      <div class={S3_PROBLEM} role="alert">
+        <p class={S3_PROBLEM_HEAD}>Couldn't reach the server</p>
         <p>{listing.failure}</p>
       </div>
     );
@@ -486,7 +568,7 @@ function emptyWords(listing: Listing, text: string): string {
 }
 
 function ListPart({ listing, text, list }: { listing: Listing; text: string; list: ListProps }) {
-  if (!list.entries.length) return <p class="aa-s3-empty">{emptyWords(listing, text)}</p>;
+  if (!list.entries.length) return <p class={S3_EMPTY}>{emptyWords(listing, text)}</p>;
   return <FileList {...list} />;
 }
 
@@ -538,8 +620,8 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
   const hasFolderPanel = Boolean(bucket && listing && !listing.error && !place.file);
 
   return (
-    <div class="aa-s3">
-      <h1 class="aa-sr">{titleOf(place.uri)}</h1>
+    <div class={S3_CLASS}>
+      <h1 class={SR}>{titleOf(place.uri)}</h1>
       <AddressBar uri={place.uri} deep={place.deep} listing={listing} onRefresh={() => setRefreshed(refreshed + 1)} />
       {listing ? (
         <>
@@ -554,12 +636,12 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
           )}
         </>
       ) : (
-        <p class="aa-s3-line" role="status">
-          <span class="aa-spin" aria-hidden="true" />
+        <p class={S3_LINE} role="status">
+          <span class={SPIN} aria-hidden="true" />
           {place.uri ? `Listing ${place.uri}…` : "Listing the buckets…"}
         </p>
       )}
-      <div class={`aa-s3-body${place.file || hasFolderPanel ? " aa-with-file" : ""}`}>
+      <div class={`${S3_BODY}${place.file || hasFolderPanel ? " aa-with-file" : ""}`}>
         {listing && !listing.error ? (
           <ListPart
             listing={listing}

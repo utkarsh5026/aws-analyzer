@@ -12,7 +12,29 @@ import { ReportView } from "../blocks/Report";
 import type { Action } from "../blocks/types";
 import { duration, progressShare, progressText } from "../lib/progress";
 import { Icon } from "./Icon";
+import { GHOST, SPIN, STATUS } from "./look";
 import type { Shown, Status } from "./useRuns";
+
+const PROGRESS_TRACK = [
+  "aa-progress-track tw:relative tw:[flex:0_1_280px] tw:h-1.5 tw:overflow-hidden tw:rounded-[99px]",
+  "tw:bg-paper-2 tw:[&_span]:absolute tw:[&_span]:inset-[0_auto_0_0] tw:[&_span]:rounded-[99px]",
+  "tw:[&_span]:bg-accent tw:[&_span]:[transition:width_.25s_ease] tw:[&.aa-unknown_span]:w-[30%]",
+  "tw:[&.aa-unknown_span]:[animation:aa-slide_1.4s_ease-in-out_infinite]",
+  "tw:motion-reduce:[&_span]:[transition:none] tw:motion-reduce:[&.aa-unknown_span]:[animation:none]",
+  "tw:motion-reduce:[&.aa-unknown_span]:w-full tw:motion-reduce:[&.aa-unknown_span]:opacity-35",
+].join(" ");
+const REPORT = [
+  "aa-report tw:pt-1 tw:px-5.5 tw:pb-4.5 tw:border tw:border-line tw:border-l-3 tw:border-l-accent",
+  "tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)] tw:[overflow-x:clip]",
+  "tw:[&.aa-waiting]:opacity-45 tw:[&_:is(button,code,pre)]:[font-family:inherit]",
+  "tw:[&_:is(code,pre,.aa-call,.aa-b-path)]:font-mono",
+  "tw:[&_:is(code,pre,.aa-call,.aa-b-path)]:text-[.86em]",
+  "tw:[&_:is(code,pre,.aa-call,.aa-b-path)]:[font-feature-settings:'calt'_0,'liga'_0]",
+  "tw:[&_:is(button,a,summary,[tabindex]):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(button,a,summary,[tabindex]):focus-visible]:[outline-offset:2px]",
+  "tw:[&_:is(button,a,summary,[tabindex]):focus-visible]:rounded-[5px] tw:[container-type:inline-size]",
+  "tw:[.aa-s3-panel_&]:pt-0.5 tw:[.aa-s3-panel_&]:px-3.5 tw:[.aa-s3-panel_&]:pb-3",
+].join(" ");
 
 const TICK_MS = 1000;
 
@@ -31,9 +53,9 @@ function ProgressBar({ progress }: { progress: Progress }) {
   const share = progressShare(progress);
   const label = progressText(progress);
   return (
-    <div class="aa-progress">
+    <div class="aa-progress tw:flex tw:flex-wrap tw:items-center tw:gap-[4px_12px] tw:mt-2">
       <div
-        class={`aa-progress-track${share === null ? " aa-unknown" : ""}`}
+        class={`${PROGRESS_TRACK}${share === null ? " aa-unknown" : ""}`}
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
@@ -42,19 +64,24 @@ function ProgressBar({ progress }: { progress: Progress }) {
       >
         <span style={share === null ? undefined : { width: `${share * 100}%` }} />
       </div>
-      <span class="aa-progress-text">{label}</span>
+      <span class="aa-progress-text tw:text-muted tw:text-[.82rem]">{label}</span>
     </div>
   );
 }
 
 function RunningLine({ status, onStop }: { status: Running; onStop: () => void }) {
   return (
-    <div class="aa-status aa-running" role="status">
-      <div class="aa-status-row">
-        <span class="aa-spin" aria-hidden="true" />
+    <div class={`${STATUS} aa-running`} role="status">
+      <div class="aa-status-row tw:flex tw:flex-wrap tw:items-center tw:gap-2.5">
+        <span class={SPIN} aria-hidden="true" />
         {"Running "}
         <code>{status.call}</code> <Seconds started={status.started} />
-        <button class="aa-ghost aa-stop" type="button" onClick={onStop} disabled={status.stopping}>
+        <button
+          class={`${GHOST} aa-stop tw:ml-auto tw:disabled:opacity-60 tw:disabled:cursor-default`}
+          type="button"
+          onClick={onStop}
+          disabled={status.stopping}
+        >
           {status.stopping ? (
             "Stopping…"
           ) : (
@@ -66,7 +93,7 @@ function RunningLine({ status, onStop }: { status: Running; onStop: () => void }
         </button>
       </div>
       {status.progress ? <ProgressBar progress={status.progress} /> : null}
-      {status.note ? <p class="aa-status-note">{status.note}</p> : null}
+      {status.note ? <p class="aa-status-note tw:mt-1.5 tw:mx-0 tw:mb-0 tw:text-muted">{status.note}</p> : null}
     </div>
   );
 }
@@ -80,14 +107,14 @@ interface LineProps {
 function StatusLine({ status, onAgain, onStop }: LineProps) {
   if (status.kind === "running") return <RunningLine status={status} onStop={onStop} />;
   if (status.kind === "failed") {
-    return <div class="aa-status aa-bad">{`Couldn't run ${status.call}: ${status.message}`}</div>;
+    return <div class={`${STATUS} aa-bad`}>{`Couldn't run ${status.call}: ${status.message}`}</div>;
   }
   const said = status.kind === "stopped" ? ` · stopped after ${duration(status.seconds)} · ` : ` · ${status.when} · `;
   return (
-    <div class="aa-status">
+    <div class={STATUS}>
       <code>{status.call}</code>
       {said}
-      <button class="aa-ghost" type="button" onClick={onAgain}>
+      <button class={GHOST} type="button" onClick={onAgain}>
         <Icon of={RotateCw} />
         Run again
       </button>
@@ -105,7 +132,7 @@ export interface ReportProps {
 export function ReportBox({ report, waiting, service, onAction }: ReportProps) {
   const actions = { offered: new Set(service.commands.map((command) => command.name)), run: onAction };
   return (
-    <div class={`aa-report${waiting ? " aa-waiting" : ""}`}>
+    <div class={`${REPORT}${waiting ? " aa-waiting" : ""}`}>
       <ActionsContext.Provider value={actions}>
         {report.reports.map((shown, index) => (
           <ReportView key={index} report={shown} service={report.service} />
@@ -125,7 +152,7 @@ interface ResultProps {
 
 export function Result({ shown, service, onAgain, onStop, onAction }: ResultProps) {
   return (
-    <div class="aa-result">
+    <div class="aa-result tw:mt-4 tw:[.aa-pagehead_+_.aa-pagetabs_+_&]:mt-4.5">
       {shown.status ? <StatusLine status={shown.status} onAgain={onAgain} onStop={onStop} /> : null}
       {shown.report ? (
         <ReportBox

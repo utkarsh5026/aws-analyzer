@@ -35,7 +35,12 @@ export function HtmlBlock({ html, boxClass }: { html: string; boxClass: string }
   useLayoutEffect(() => {
     if (box.current) box.current.innerHTML = html;
   }, [html]);
-  return <div ref={box} class={`aa-b-html ${boxClass}`} />;
+  return (
+    <div
+      ref={box}
+      class={`aa-b-html tw:[.aa-b-report_>_&]:overflow-x-auto tw:[.aa-b-head_>_&]:overflow-x-auto ${boxClass}`}
+    />
+  );
 }
 
 /** A table cell of a type the server draws as HTML (a knowledge base file's link). */

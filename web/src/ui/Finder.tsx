@@ -12,6 +12,36 @@ import { rankResources } from "../lib/search";
 import { catalog, finderOpen, indexes } from "../state";
 import { ServiceIcon } from "./bits";
 
+const T = [
+  "aa-t tw:[.aa-palette_li_&_code]:font-semibold tw:[.aa-palette_li_&_span]:text-muted",
+  "tw:[.aa-palette_li_&_span]:text-[.85rem]",
+].join(" ");
+const PALETTE = [
+  "aa-palette tw:[:where(&)_code]:[font-feature-settings:'calt'_0,'liga'_0]",
+  "tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
+  "tw:[:where(&)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit tw:[&[hidden]]:hidden",
+  "tw:[&_input::-webkit-search-cancel-button]:[filter:grayscale(1)]",
+  "tw:[&_input::-webkit-search-cancel-button]:opacity-50 tw:fixed tw:inset-0 tw:z-20 tw:flex",
+  "tw:justify-center tw:items-start tw:pt-[12vh] tw:[background:rgba(43,38,34,.32)] tw:[&_input]:w-full",
+  "tw:[&_input]:py-3.5 tw:[&_input]:px-4.5 tw:[&_input]:border-0 tw:[&_input]:border-b",
+  "tw:[&_input]:border-b-line tw:[&_input]:[background:none] tw:[&_input]:text-ink",
+  "tw:[&_input]:text-[1rem] tw:[&_input]:[outline:none] tw:[&_ul]:max-h-[52vh] tw:[&_ul]:m-0",
+  "tw:[&_ul]:p-1.5 tw:[&_ul]:overflow-y-auto tw:[&_ul]:list-none tw:[&_li]:grid",
+  "tw:[&_li]:grid-cols-[22px_minmax(0,1fr)] tw:[&_li]:gap-[2px_10px] tw:[&_li]:py-[7px]",
+  "tw:[&_li]:px-2.5 tw:[&_li]:rounded-lg tw:[&_li]:cursor-pointer tw:[&_li_img]:w-5 tw:[&_li_img]:h-5",
+  "tw:[&_li_img]:[grid-row:span_2] tw:[&_li_img]:mt-0.5 tw:[&_li_img]:rounded-sm tw:[&_li_p]:m-0",
+  "tw:[&_li_p]:text-muted tw:[&_li_p]:text-[.82rem] tw:[&_li_p]:whitespace-nowrap",
+  "tw:[&_li_p]:overflow-hidden tw:[&_li_p]:text-ellipsis tw:[&_li.aa-on]:bg-accent-soft",
+].join(" ");
+const PALETTE_BOX = [
+  "aa-palette-box tw:w-[min(640px,92vw)] tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface",
+  "tw:[box-shadow:0_20px_60px_rgba(0,0,0,.25)] tw:overflow-hidden",
+].join(" ");
+const PALETTE_HINT = [
+  "aa-palette-hint tw:m-0 tw:py-[7px] tw:px-4.5 tw:border-t tw:border-t-line tw:text-muted",
+  "tw:text-[.75rem]",
+].join(" ");
+
 const RESOURCES_EACH = 3;
 const RESOURCES_MOST = 6;
 
@@ -68,7 +98,7 @@ function HitLine({ id, hit, isPicked, onPick }: HitProps) {
     // biome-ignore lint/a11y/useKeyWithClickEvents: the search box's ↑ ↓ and Enter pick it from the keyboard
     <li ref={line} id={id} class={isPicked ? "aa-on" : ""} role="option" aria-selected={isPicked} onClick={onPick}>
       <ServiceIcon service={hit.service} />
-      <div class="aa-t">
+      <div class={T}>
         <code>{name}</code>
         <span>{` · ${what}`}</span>
       </div>
@@ -128,8 +158,8 @@ export function Finder() {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a click on the backdrop closes it, as Esc does
     // biome-ignore lint/a11y/useKeyWithClickEvents: Esc is the keyboard's way to close it
-    <div class="aa-palette" id="palette" hidden={!isOpen} onClick={outside}>
-      <div class="aa-palette-box" role="dialog" aria-modal="true" aria-label="Search">
+    <div class={PALETTE} id="palette" hidden={!isOpen} onClick={outside}>
+      <div class={PALETTE_BOX} role="dialog" aria-modal="true" aria-label="Search">
         <input
           ref={input}
           id="palette-input"
@@ -160,7 +190,7 @@ export function Finder() {
               ))
             : null}
         </ul>
-        <p class="aa-palette-hint">↑ ↓ to move · Enter to open · Esc to close · names already read, no AWS calls</p>
+        <p class={PALETTE_HINT}>↑ ↓ to move · Enter to open · Esc to close · names already read, no AWS calls</p>
       </div>
     </div>
   );

@@ -10,6 +10,38 @@ import { CopyButton } from "./actions";
 import { safeHref } from "./bedrockParts";
 import type { InlineNode, MarkdownNode } from "./bedrockTypes";
 
+const MD_CITED = [
+  "aa-md-cited tw:bg-accent-soft tw:rounded-[3px] tw:[box-decoration-break:clone]",
+  "tw:[-webkit-box-decoration-break:clone]",
+].join(" ");
+const MD_TABLE = [
+  "aa-md-table tw:mt-0 tw:mx-0 tw:mb-[.7em] tw:overflow-auto tw:[&_table]:[border-collapse:collapse]",
+  "tw:[&_table]:text-[.88rem] tw:[&_:is(th,td)]:py-1 tw:[&_:is(th,td)]:px-2.5 tw:[&_:is(th,td)]:border",
+  "tw:[&_:is(th,td)]:border-line tw:[&_:is(th,td)]:text-left tw:[&_th]:bg-paper tw:[&_th]:font-semibold",
+  "tw:[&_.aa-md-center]:text-center tw:[&_.aa-md-right]:text-right",
+  "tw:[&_.aa-md-right]:[font-variant-numeric:tabular-nums]",
+].join(" ");
+const MD_CODE = [
+  "aa-md-code tw:relative tw:mt-0 tw:mx-0 tw:mb-[.7em] tw:[&_pre]:m-0 tw:[&_pre]:py-2.5 tw:[&_pre]:px-3",
+  "tw:[&_pre]:border tw:[&_pre]:border-line tw:[&_pre]:rounded-lg tw:[&_pre]:bg-paper",
+  "tw:[&_pre]:overflow-auto tw:[&_pre_code]:p-0 tw:[&_pre_code]:[background:none]",
+  "tw:[&_pre_code]:text-[.8rem]",
+].join(" ");
+const MD = [
+  "aa-md tw:leading-[1.65] tw:[overflow-wrap:anywhere] tw:[&_>_:first-child]:mt-0",
+  "tw:[&_>_:last-child]:mb-0 tw:[&_p]:mt-0 tw:[&_p]:mx-0 tw:[&_p]:mb-[.7em] tw:[&_ul]:mt-0",
+  "tw:[&_ul]:mx-0 tw:[&_ul]:mb-[.7em] tw:[&_ol]:mt-0 tw:[&_ol]:mx-0 tw:[&_ol]:mb-[.7em]",
+  "tw:[&_blockquote]:mt-0 tw:[&_blockquote]:mx-0 tw:[&_blockquote]:mb-[.7em] tw:[&_ul]:pl-[1.4em]",
+  "tw:[&_ol]:pl-[1.4em] tw:[&_h3]:mt-[.9em] tw:[&_h3]:mx-0 tw:[&_h3]:mb-[.4em] tw:[&_h3]:font-semibold",
+  "tw:[&_h4]:mt-[.9em] tw:[&_h4]:mx-0 tw:[&_h4]:mb-[.4em] tw:[&_h4]:text-[1rem] tw:[&_h4]:font-semibold",
+  "tw:[&_h5]:mt-[.9em] tw:[&_h5]:mx-0 tw:[&_h5]:mb-[.4em] tw:[&_h5]:text-[1rem] tw:[&_h5]:font-semibold",
+  "tw:[&_h3]:text-[1.08rem] tw:[&_hr]:border-0 tw:[&_hr]:border-t tw:[&_hr]:border-t-line",
+  "tw:[&_hr]:my-[1em] tw:[&_hr]:mx-0 tw:[&_blockquote]:pl-[.9em] tw:[&_blockquote]:border-l-3",
+  "tw:[&_blockquote]:border-l-line-2 tw:[&_blockquote]:text-muted tw:[&_code]:py-[1px] tw:[&_code]:px-1",
+  "tw:[&_code]:rounded-sm tw:[&_code]:bg-paper tw:[&_code]:[font:.86em_var(--mono)]",
+  "tw:[&_a]:text-accent",
+].join(" ");
+
 function Wrapped({ node, children }: { node: InlineNode; children: ComponentChildren }) {
   switch (node.t) {
     case "em":
@@ -32,8 +64,9 @@ function Wrapped({ node, children }: { node: InlineNode; children: ComponentChil
 }
 
 function Inline({ node }: { node: InlineNode }) {
-  if (node.t === "text") return node.cited ? <span class="aa-md-cited">{node.text}</span> : <>{node.text}</>;
-  if (node.t === "mark") return <sup class="aa-md-mark">{node.text}</sup>;
+  if (node.t === "text") return node.cited ? <span class={MD_CITED}>{node.text}</span> : <>{node.text}</>;
+  if (node.t === "mark")
+    return <sup class="aa-md-mark tw:ml-[1px] tw:text-accent-deep tw:text-[.7em] tw:font-semibold">{node.text}</sup>;
   if (node.t === "br") return <br />;
   const children = <Inlines nodes={node.children} />;
   if (node.t !== "a") return <Wrapped node={node}>{children}</Wrapped>;
@@ -66,7 +99,7 @@ function Heading({ level, children }: { level: number; children: ComponentChildr
 function Table({ node }: { node: Extract<MarkdownNode, { t: "table" }> }) {
   const align = (column: number) => (node.aligns[column] ? `aa-md-${node.aligns[column]}` : undefined);
   return (
-    <div class="aa-md-table">
+    <div class={MD_TABLE}>
       <table>
         <thead>
           <tr>
@@ -104,8 +137,12 @@ function List({ node }: { node: Extract<MarkdownNode, { t: "list" }> }) {
 
 function CodeBlock({ node }: { node: Extract<MarkdownNode, { t: "code" }> }) {
   return (
-    <div class="aa-md-code">
-      {node.lang ? <span class="aa-md-lang">{node.lang}</span> : null}
+    <div class={MD_CODE}>
+      {node.lang ? (
+        <span class="aa-md-lang tw:absolute tw:top-1.5 tw:left-2.5 tw:text-muted tw:[font:.7rem_var(--mono)]">
+          {node.lang}
+        </span>
+      ) : null}
       <CopyButton text={node.text} />
       <pre>
         <code>
@@ -157,7 +194,7 @@ export function MarkdownBlocks({ nodes, tight = false }: { nodes: MarkdownNode[]
 /** An answer, laid out from its markdown. */
 export function Markdown({ nodes }: { nodes: MarkdownNode[] }) {
   return (
-    <div class="aa-md">
+    <div class={MD}>
       <MarkdownBlocks nodes={nodes} />
     </div>
   );

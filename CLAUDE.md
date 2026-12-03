@@ -1673,7 +1673,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
 - `web/` (repo root, not in the wheel): the page in TypeScript and Preact, with `@preact/signals` for state, built
   without Babel (Vite's JSX transform). `src/main.tsx` mounts `ui/App`; `api/` is the client (the token in its header)
   and the server's shapes, `lib/` the pure logic (`route`, `call`, `find`, tested with Vitest beside it), `ui/` the
-  components, `state.ts` the signals and the reports already run, `styles/app.css` the stylesheet. Routes are the hash
+  components, `state.ts` the signals and the reports already run, `styles/index.css` the stylesheet: Tailwind v4's utilities
+  prefixed `tw:` in the components (a part's `aa-` name first, as its hook; a part three or more files draw is a
+  constant in `ui/look.ts`, a long class list a constant at the top of its file), no Preflight, the page's colours only
+  (`@theme inline` over its variables), and `styles/base.css` beneath them: the variables, the body's type, the
+  animations and CodeMirror's `.tok-*` colours (`/web`'s "Styling: Tailwind" says how utilities win where they should). Routes are the hash
   (`#/<service>/<command>?<name>=<text>&run=1`, and `#/<service>/@<kind>/<name>?tab=...` for a thing's own page,
   `lib/route.ts`'s `pageRoute` / `isPage`), so back, forward, reload and bookmarks work. A Lambda function's page
   (`ui/FunctionPage.tsx`; `lib/pages.ts`, pure: `FUNCTION_TABS`, `pageForAction` turns a report's call about this
@@ -1730,8 +1734,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   UTC days (a range, or with `allowDays` separate days, at most `MOST_DAYS`), and a box that understands typed text
   (`lib/timeWindow.ts`, pure: `TimeWindow` is `recent` / `span` / `days`; `windowFromArgs` / `windowArgs` for the
   address's since=, until= and days=, `readArgs` for the server's, `understand`, `monthCells`); `marks` underline days
-  (the Errors tab's deploys). The Logs read takes days= (`server/runs.py`'s `asked_days`, a read per UTC day). Every class is `aa-`-prefixed and every rule is scoped to the page's own elements, since
-  report CSS shares the page (an unscoped `[hidden]` rule once hid the reports' Copy buttons); the reports'
+  (the Errors tab's deploys). The Logs read takes days= (`server/runs.py`'s `asked_days`, a read per UTC day). Every class is `tw:`-prefixed (a utility) or `aa-`-prefixed (a part's name, a hook) and every rule
+  is scoped to the page's own elements, since report CSS shares the page (an unscoped `[hidden]` rule once hid the
+  reports' Copy buttons; Tailwind's Preflight is left out for the same reason); the reports'
   `_DARK_PAGES` rules read `body[data-jp-theme-light]`. `npm run check` is tsc, Biome and Vitest.
   `web/sources.ts` writes `dist/sources.sha256`, a hash of what the build is made from, which `tests/test_server.py`
   recomputes, so a change to `web/` without `make web` fails the tests; CI's "Web page" job also builds it and fails

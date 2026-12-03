@@ -3,6 +3,7 @@
 import type { ComponentChildren } from "preact";
 import type { Service } from "../api/types";
 import { groupTitle } from "../lib/groupTitle";
+import { CRUMBS, GHOST } from "./look";
 
 const ICON_SIZE = 22;
 
@@ -15,7 +16,7 @@ export function ServiceIcon({ service }: { service: Service }) {
 export function Crumbs({ service, group }: { service?: Service; group?: string }) {
   if (!service) return null;
   return (
-    <p class="aa-crumbs">
+    <p class={CRUMBS}>
       <a href="#/">Services</a>
       {" › "}
       {group ? <a href={`#/${service.key}`}>{service.title}</a> : service.title}
@@ -29,13 +30,13 @@ export function Crumbs({ service, group }: { service?: Service; group?: string }
 export function MaybeLink({ href, label, title }: { href: string; label: ComponentChildren; title?: string }) {
   if (!href) {
     return (
-      <span class="aa-ghost aa-off" aria-disabled="true" title={title}>
+      <span class={`${GHOST} aa-off`} aria-disabled="true" title={title}>
         {label}
       </span>
     );
   }
   return (
-    <a class="aa-ghost" href={href} title={title}>
+    <a class={GHOST} href={href} title={title}>
       {label}
     </a>
   );

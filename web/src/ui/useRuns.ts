@@ -10,7 +10,7 @@ import type { Command, Progress, Report, Service } from "../api/types";
 import { jobFor, reportOf, startJob, stopJob, type TrackedJob, trackedJobs } from "../jobs";
 import { callText } from "../lib/call";
 import { parseRoute } from "../lib/route";
-import { reports, runs } from "../state";
+import { openInNewTab, reports, runs } from "../state";
 
 const FAILED_JOB = "it stopped with an error. The terminal running aws-analyzer serve has the details.";
 
@@ -131,7 +131,7 @@ export function useRuns(service: Service, command: Command, target?: string): Ru
       return;
     }
     runs.handedOver = { target: started.target, id: started.id };
-    location.hash = started.target;
+    openInNewTab(started.target);
   };
 
   const stop = () => {

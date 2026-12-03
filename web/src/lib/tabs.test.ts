@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { afterNavigation, closeTab, HOME, MOST_TABS, startingTabs, tabsFromText } from "./tabs";
+import {
+  afterNavigation,
+  closeOthers,
+  closeService,
+  closeTab,
+  closeToTheRight,
+  closeWhere,
+  HOME,
+  MOST_TABS,
+  startingTabs,
+  tabGroups,
+  tabsFromText,
+} from "./tabs";
 
 const FUNCTION = "#/lambda_functions/function_info?name=orders-etl&run=1";
 const ERRORS = "#/lambda_functions/errors?name=orders-etl";
 const BUCKET = "#/s3/bucket_info?bucket=acme&run=1";
+const SUMMARY = "#/s3/summary";
+const TABLE = "#/dynamodb/table_info?table=orders&run=1";
 
 describe("afterNavigation", () => {
   it("opens a new tab when leaving Home", () => {
@@ -32,6 +46,63 @@ describe("afterNavigation", () => {
   });
 });
 
+describe("afterNavigation keeps a service's tabs together", () => {
+  it("opens a new tab beside its service's other tabs, not at the end", () => {
+    const tabs = { hashes: [HOME, FUNCTION, BUCKET, TABLE], active: 3 };
+    expect(afterNavigation(tabs, ERRORS, true)).toEqual({ hashes: [HOME, FUNCTION, ERRORS, BUCKET, TABLE], active: 2 });
+    expect(afterNavigation(tabs, SUMMARY, true).hashes).toEqual([HOME, FUNCTION, BUCKET, SUMMARY, TABLE]);
+  });
+
+  it("never closes a running or unseen tab, nor the one shown, to make room", () => {
+    let tabs = startingTabs();
+    for (let index = 1; index < MOST_TABS; index++) tabs = afterNavigation(tabs, `#/s3/ls?uri=${index}`, true);
+    const busy = new Set(["#/s3/ls?uri=1", "#/s3/ls?uri=2"]);
+    const next = afterNavigation(tabs, SUMMARY, true, (hash) => busy.has(hash));
+    expect(next.hashes).toHaveLength(MOST_TABS);
+    expect(next.hashes).toContain("#/s3/ls?uri=1");
+    expect(next.hashes).toContain("#/s3/ls?uri=2");
+    expect(next.hashes).not.toContain("#/s3/ls?uri=3");
+  });
+
+  it("goes past the limit rather than close a tab that's kept", () => {
+    let tabs = startingTabs();
+    for (let index = 1; index < MOST_TABS; index++) tabs = afterNavigation(tabs, `#/s3/ls?uri=${index}`, true);
+    expect(afterNavigation(tabs, SUMMARY, true, () => true).hashes).toHaveLength(MOST_TABS + 1);
+  });
+});
+
+describe("closing tabs together", () => {
+  const five = { hashes: [HOME, FUNCTION, ERRORS, BUCKET, TABLE], active: 3 };
+
+  it("closes the others, or those to the right, and shows the tab it was asked about", () => {
+    expect(closeOthers(five, 2)).toEqual({ hashes: [HOME, ERRORS], active: 1 });
+    expect(closeToTheRight(five, 2)).toEqual({ hashes: [HOME, FUNCTION, ERRORS], active: 2 });
+  });
+
+  it("closes a service's tabs, keeping the one shown when it isn't one of them", () => {
+    expect(closeService(five, "lambda_functions")).toEqual({ hashes: [HOME, BUCKET, TABLE], active: 1 });
+  });
+
+  it("shows the next tab left open when the shown one closes", () => {
+    expect(closeService(five, "s3")).toEqual({ hashes: [HOME, FUNCTION, ERRORS, TABLE], active: 3 });
+    expect(closeWhere(five, (hash) => hash !== FUNCTION)).toEqual({ hashes: [HOME, FUNCTION], active: 1 });
+  });
+
+  it("falls back to Home when every tab closes, and never closes Home", () => {
+    expect(closeWhere(five, () => true)).toEqual(startingTabs());
+  });
+});
+
+describe("tabGroups", () => {
+  it("lists each run of a service's tabs, Home left out", () => {
+    expect(tabGroups([HOME, FUNCTION, ERRORS, BUCKET])).toEqual([
+      { service: "lambda_functions", first: 1, count: 2 },
+      { service: "s3", first: 3, count: 1 },
+    ]);
+    expect(tabGroups([HOME])).toEqual([]);
+  });
+});
+
 describe("closeTab", () => {
   const three = { hashes: [HOME, FUNCTION, BUCKET], active: 1 };
 
@@ -47,6 +118,11 @@ describe("closeTab", () => {
 });
 
 describe("tabsFromText", () => {
+  it("puts kept tabs back together by service", () => {
+    const kept = JSON.stringify([FUNCTION, BUCKET, ERRORS]);
+    expect(tabsFromText(kept).hashes).toEqual([HOME, FUNCTION, ERRORS, BUCKET]);
+  });
+
   it("reads kept tabs back, Home first, without repeats or strangers", () => {
     const kept = JSON.stringify([FUNCTION, HOME, FUNCTION, 42, "javascript:alert(1)", BUCKET]);
     expect(tabsFromText(kept)).toEqual({ hashes: [HOME, FUNCTION, BUCKET], active: 0 });

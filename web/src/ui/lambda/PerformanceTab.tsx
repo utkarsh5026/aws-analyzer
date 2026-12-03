@@ -22,8 +22,53 @@ import { runsBetween, runTime, stretchStats, tallestBin } from "../../lib/perfor
 import { routeFor } from "../../lib/route";
 import { describeWindow, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../../lib/timeWindow";
 import { Icon } from "../Icon";
+import { B_NOTE, GHOST, OV, OV_H, QUIET, STATUS } from "../look";
 import { TimePicker } from "../TimePicker";
 import { useRead } from "../useRead";
+
+const PF_STRETCH = [
+  "aa-pf-stretch tw:flex tw:flex-wrap tw:items-center tw:gap-[4px_8px] tw:mt-2 tw:mx-0 tw:mb-0",
+  "tw:text-[.86rem] tw:[font-variant-numeric:tabular-nums]",
+].join(" ");
+const OV_LEGEND = [
+  "aa-ov-legend tw:mt-1.5 tw:mx-0 tw:mb-0 tw:text-[.78rem] tw:flex tw:flex-wrap tw:items-center",
+  "tw:gap-1",
+].join(" ");
+const OV_KEY = [
+  "aa-ov-key tw:inline-block tw:w-2.5 tw:h-2.5 tw:rounded-xs tw:align-middle",
+  "tw:[:where(&).aa-ov-part-0]:bg-accent",
+  "tw:[:where(&).aa-ov-part-1]:[background:color-mix(in_srgb,var(--accent)_55%,var(--line-2))]",
+  "tw:[:where(&).aa-ov-part-2]:[background:color-mix(in_srgb,var(--accent)_30%,var(--line-2))]",
+  "tw:[:where(&).aa-ov-part-3]:bg-line-2 tw:[:where(&).aa-ov-part-4]:bg-line-2",
+  "tw:[:where(&).aa-ov-part-5]:bg-line-2",
+].join(" ");
+const PF_KEY_WARM =
+  "aa-pf-key-warm tw:[background:color-mix(in_srgb,var(--muted)_55%,transparent)] tw:[&]:rounded-[50%]";
+const PF_BINS = [
+  "aa-pf-bins tw:flex tw:flex-col tw:gap-[3px] tw:m-0 tw:p-0 tw:list-none tw:text-[.8rem]",
+  "tw:[&_li]:grid tw:[&_li]:grid-cols-[9.5em_minmax(0,1fr)_3.5em] tw:[&_li]:gap-2",
+  "tw:[&_li]:items-center",
+].join(" ");
+const PF_BIN_BAR = [
+  "aa-pf-bin-bar tw:h-3 tw:rounded-[3px] tw:bg-paper tw:overflow-hidden tw:[&_span]:block",
+  "tw:[&_span]:h-full tw:[&_span]:bg-line-2",
+].join(" ");
+const PF_METER = [
+  "aa-pf-meter tw:relative tw:h-3.5 tw:rounded-[7px] tw:bg-paper tw:border tw:border-line",
+  "tw:overflow-hidden tw:my-1.5 tw:mx-0",
+].join(" ");
+const PF_METER_USED = [
+  "aa-pf-meter-used tw:absolute tw:inset-[0_auto_0_0] tw:bg-accent tw:opacity-75",
+  "tw:[.aa-pf-meter.aa-tone-bad_&]:bg-bad",
+].join(" ");
+const PF_METER_MARK = [
+  "aa-pf-meter-mark tw:absolute tw:-top-0.5 tw:-bottom-0.5 tw:border-l-2 tw:[border-left-style:dashed]",
+  "tw:border-l-ink",
+].join(" ");
+const OV_PAIR = [
+  "aa-ov-pair tw:grid tw:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] tw:gap-6 tw:[align-items:start]",
+  "tw:[@media(max-width:900px)]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
 
 const DEFAULT_WINDOW = "24h";
 const PERCENT = 100;
@@ -82,18 +127,18 @@ function Stretch({ page, range, onClear }: { page: PerformancePage; range: TimeR
   const stats = stretchStats(runs);
   const where = range ? `From ${rangeWords(range)}` : `The whole ${page.window}`;
   return (
-    <p class="aa-pf-stretch" role="status">
+    <p class={PF_STRETCH} role="status">
       <strong>{where}:</strong>
       {` ${count(stats.runs, "run")} · typical ${runTime(stats.medianMs)} · 1 in 10 ${runTime(stats.p90Ms)} · slowest ${runTime(stats.longestMs)}`}
-      {stats.timeouts ? <span class="aa-pf-bad">{` · ${count(stats.timeouts, "timeout")}`}</span> : null}
+      {stats.timeouts ? <span class="aa-pf-bad tw:text-bad">{` · ${count(stats.timeouts, "timeout")}`}</span> : null}
       {stats.cold ? ` · ${count(stats.cold, "cold start")}` : ""}
       {range ? (
-        <button type="button" class="aa-ghost" onClick={onClear}>
+        <button type="button" class={GHOST} onClick={onClear}>
           <Icon of={X} />
           Whole window
         </button>
       ) : (
-        <span class="aa-quiet"> · drag across the chart to narrow these</span>
+        <span class={QUIET}> · drag across the chart to narrow these</span>
       )}
     </p>
   );
@@ -107,7 +152,7 @@ function RunsPart({ name, page }: { name: string; page: PerformancePage }) {
   };
   return (
     <section aria-label="Every run">
-      <h2 class="aa-ov-h">Every run</h2>
+      <h2 class={OV_H}>Every run</h2>
       {Chart ? (
         <Chart
           runs={page.runs}
@@ -119,11 +164,12 @@ function RunsPart({ name, page }: { name: string; page: PerformancePage }) {
           onRun={openRun}
         />
       ) : (
-        <p class="aa-quiet">Drawing the chart…</p>
+        <p class={QUIET}>Drawing the chart…</p>
       )}
-      <p class="aa-ov-legend">
-        <span class="aa-ov-key aa-pf-key-warm" /> warm <span class="aa-ov-key aa-pf-key-cold" /> cold start
-        <span class="aa-ov-key aa-pf-key-failed" /> failed or timed out
+      <p class={OV_LEGEND}>
+        <span class={`${OV_KEY} ${PF_KEY_WARM}`} /> warm{" "}
+        <span class={`${OV_KEY} aa-pf-key-cold tw:bg-accent tw:[&]:rounded-[50%]`} /> cold start
+        <span class={`${OV_KEY} aa-pf-key-failed tw:bg-bad tw:[&]:rounded-[50%]`} /> failed or timed out
       </p>
       <Stretch page={page} range={range} onClear={() => setRange(null)} />
     </section>
@@ -135,23 +181,27 @@ function Histogram({ page }: { page: PerformancePage }) {
   const tallest = tallestBin(page.bins);
   return (
     <section aria-label="Run times">
-      <h2 class="aa-ov-h">How long runs take</h2>
-      <ul class="aa-pf-bins">
+      <h2 class={OV_H}>How long runs take</h2>
+      <ul class={PF_BINS}>
         {page.bins.map((bin) => {
           const width = tallest ? Math.max((bin.runs / tallest) * PERCENT, bin.runs ? SMALLEST_BAR : 0) : 0;
           return (
             <li key={bin.low}>
-              <span class="aa-pf-bin-label">{`${runTime(bin.low)}–${runTime(bin.high)}`}</span>
-              <span class="aa-pf-bin-bar">
+              <span class="aa-pf-bin-label tw:text-muted tw:[font-variant-numeric:tabular-nums] tw:whitespace-nowrap">{`${runTime(bin.low)}–${runTime(bin.high)}`}</span>
+              <span class={PF_BIN_BAR}>
                 <span style={{ width: `${width}%` }} />
               </span>
-              <span class="aa-pf-bin-count">{bin.runs.toLocaleString("en-US")}</span>
+              <span class="aa-pf-bin-count tw:text-right tw:[font-variant-numeric:tabular-nums]">
+                {bin.runs.toLocaleString("en-US")}
+              </span>
             </li>
           );
         })}
       </ul>
       {page.stats.timeouts ? (
-        <p class="aa-quiet">{`Not counted: ${count(page.stats.timeouts, "run")} that hit the ${page.timeout_s} s timeout.`}</p>
+        <p
+          class={QUIET}
+        >{`Not counted: ${count(page.stats.timeouts, "run")} that hit the ${page.timeout_s} s timeout.`}</p>
       ) : null}
     </section>
   );
@@ -162,7 +212,7 @@ function ColdWarmPart({ page }: { page: PerformancePage }) {
   if (!split) return null;
   return (
     <section aria-label="Cold starts">
-      <h2 class="aa-ov-h">Cold starts against warm runs</h2>
+      <h2 class={OV_H}>Cold starts against warm runs</h2>
       <p>
         {`${count(split.cold, "cold start")} and ${count(split.warm, "warm run")}. A cold start spent ${runTime(split.start_up_median_ms)} starting up (typically), then ran in ${runTime(split.cold_median_ms)}; a warm run took ${runTime(split.warm_median_ms)}. Starting up was ${share(split.start_up_share, 1)} of all the time runs took.`}
       </p>
@@ -179,11 +229,11 @@ function MemoryPart({ name, page }: { name: string; page: PerformancePage }) {
   const climbing = page.containers.filter((box) => box.climbing);
   return (
     <section aria-label="Memory">
-      <h2 class="aa-ov-h">Memory</h2>
+      <h2 class={OV_H}>Memory</h2>
       <p>{`The most a run used: ${peak.toLocaleString("en-US")} of the ${memory.toLocaleString("en-US")} MB it has (${share(peak, memory)}).`}</p>
-      <div class={`aa-pf-meter${tone}`} role="img" aria-label={`${peak} of ${memory} MB used at most`}>
-        <span class="aa-pf-meter-used" style={{ width: `${usedShare}%` }} />
-        {markShare !== null ? <span class="aa-pf-meter-mark" style={{ left: `${markShare}%` }} /> : null}
+      <div class={`${PF_METER}${tone}`} role="img" aria-label={`${peak} of ${memory} MB used at most`}>
+        <span class={PF_METER_USED} style={{ width: `${usedShare}%` }} />
+        {markShare !== null ? <span class={PF_METER_MARK} style={{ left: `${markShare}%` }} /> : null}
       </div>
       {toTry ? (
         <p>
@@ -194,7 +244,7 @@ function MemoryPart({ name, page }: { name: string; page: PerformancePage }) {
         </p>
       ) : null}
       {climbing.length ? (
-        <p class="aa-pf-warn">
+        <p class="aa-pf-warn tw:text-warn">
           {`Memory climbs run after run in ${count(climbing.length, "container")}: `}
           {climbing.map((box) => `${box.stream} ${box.first_mb}→${box.last_mb} MB over ${box.runs} runs`).join("; ")}
           {". Something keeps growing between runs (a list or cache at module level)."}
@@ -215,7 +265,7 @@ function Notes({ page }: { page: PerformancePage }) {
   return (
     <>
       {notes.map((note) => (
-        <p key={note} class="aa-b-note aa-b-warn">
+        <p key={note} class={`${B_NOTE} aa-b-warn`}>
           {note}
         </p>
       ))}
@@ -226,7 +276,7 @@ function Notes({ page }: { page: PerformancePage }) {
 function Body({ name, page }: { name: string; page: PerformancePage }) {
   if (!page.runs.length) {
     return (
-      <p class="aa-b-note">{`No runs in the last ${page.window}: nothing logged a REPORT line. Try a longer window.`}</p>
+      <p class={B_NOTE}>{`No runs in the last ${page.window}: nothing logged a REPORT line. Try a longer window.`}</p>
     );
   }
   const verdict = page.verdict;
@@ -247,7 +297,7 @@ function Body({ name, page }: { name: string; page: PerformancePage }) {
       <Cards block={{ kind: "cards", items: headlineCards(page) }} />
       <Notes page={page} />
       <RunsPart name={name} page={page} />
-      <div class="aa-ov-pair">
+      <div class={OV_PAIR}>
         <Histogram page={page} />
         <div>
           <MemoryPart name={name} page={page} />
@@ -288,10 +338,10 @@ export function PerformanceTab({
   const report = routeFor(LAMBDA, "performance", { name, since: windowArgs(window).since ?? "", run: "1" });
   return (
     <ActionsContext.Provider value={actions}>
-      <div class="aa-ov">
-        <div class="aa-err-controls">
+      <div class={OV}>
+        <div class="aa-err-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
           <TimePicker id="aa-pf-time" value={window} onPick={pick} />
-          <button type="button" class="aa-ghost" disabled={read.reading} onClick={read.readAgain}>
+          <button type="button" class={GHOST} disabled={read.reading} onClick={read.readAgain}>
             {read.reading ? (
               "Reading…"
             ) : (
@@ -301,13 +351,13 @@ export function PerformanceTab({
               </>
             )}
           </button>
-          <a class="aa-ghost" href={report}>
+          <a class={GHOST} href={report}>
             See it as a report
           </a>
         </div>
-        {read.error ? <p class="aa-status aa-bad">{`Couldn't read its runs: ${read.error}`}</p> : null}
+        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read its runs: ${read.error}`}</p> : null}
         {!read.data && read.reading ? (
-          <p class="aa-quiet">{`Reading every run's REPORT line from the ${reading}, and as long again before…`}</p>
+          <p class={QUIET}>{`Reading every run's REPORT line from the ${reading}, and as long again before…`}</p>
         ) : null}
         {read.data ? <Body name={name} page={read.data} /> : null}
       </div>

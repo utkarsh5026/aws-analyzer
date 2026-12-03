@@ -27,8 +27,59 @@ import { kbChoices, modelChoices } from "../../lib/choices";
 import { type SettingValues, startingValues, valuesFromText } from "../../lib/settings";
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
+import { GHOST, RUN } from "../look";
 import { ChoicePicker, type PickerWords } from "./ChoicePicker";
 import { Settings } from "./Settings";
+
+const CHAT_QUESTION = [
+  "aa-chat-question tw:[align-self:flex-end] tw:max-w-[78%] tw:[&_p]:m-0 tw:[&_p]:py-[9px]",
+  "tw:[&_p]:px-3.5 tw:[&_p]:[border-radius:14px_14px_4px_14px] tw:[&_p]:bg-accent-soft",
+  "tw:[&_p]:text-ink tw:[&_p]:whitespace-pre-wrap tw:[&_p]:[overflow-wrap:anywhere]",
+].join(" ");
+const CHAT_TURN = "aa-chat-turn tw:flex tw:flex-col tw:gap-2";
+const CHAT_ANSWER = [
+  "aa-chat-answer tw:py-3 tw:px-4 tw:border tw:border-line tw:[border-radius:4px_14px_14px_14px]",
+  "tw:bg-surface tw:[box-shadow:var(--shadow)] tw:min-w-0",
+].join(" ");
+const CHAT_FACTS = [
+  "aa-chat-facts tw:flex tw:flex-wrap tw:gap-[4px_14px] tw:mt-2.5 tw:mx-0 tw:mb-0 tw:text-muted",
+  "tw:text-[.8rem] tw:[font-variant-numeric:tabular-nums]",
+].join(" ");
+const CHAT_STREAMED = "aa-chat-streamed tw:m-0 tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere] tw:leading-[1.6]";
+const CHAT_EMPTY = [
+  "aa-chat-empty tw:m-0 tw:p-5.5 tw:border tw:border-dashed tw:border-line-2 tw:rounded-[10px]",
+  "tw:text-muted",
+].join(" ");
+const CHAT_COMPOSER = [
+  "aa-chat-composer tw:sticky tw:bottom-0 tw:z-3 tw:flex tw:flex-col tw:gap-2 tw:py-2.5 tw:px-3",
+  "tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface tw:[box-shadow:var(--shadow)]",
+  "tw:[&_textarea]:[resize:vertical] tw:[&_textarea]:min-h-11 tw:[&_textarea]:border-0",
+  "tw:[&_textarea]:[background:none] tw:[&:is(html_*):is(html_*)_textarea]:text-ink",
+  "tw:[&:is(html_*)_textarea]:leading-[1.5] tw:[&:is(html_*)_textarea:focus-visible]:[outline:none]",
+  "tw:focus-within:border-accent",
+].join(" ");
+const CHAT_ONLY = [
+  "aa-chat-only tw:flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.85rem]",
+  "tw:[&_input]:accent-accent",
+].join(" ");
+const CHAT = [
+  "aa-chat tw:flex tw:flex-col tw:gap-3 tw:[&_:is(button,select,textarea,input)]:[font:inherit]",
+  "tw:[&:is(html_*)_:is(button,select,textarea,input)]:text-inherit",
+  "tw:[&_:is(button,select,textarea,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(button,select,textarea,input):focus-visible]:[outline-offset:2px] tw:max-w-[1320px]",
+].join(" ");
+const CHAT_HEAD = [
+  "aa-chat-head tw:flex tw:items-center tw:gap-3 tw:[&_h1]:m-0 tw:[&:is(html_*)_h1]:text-[1.4rem]",
+  "tw:[&:is(html_*)_h1]:font-semibold",
+].join(" ");
+const CHAT_PROBLEM = [
+  "aa-chat-problem tw:m-0 tw:py-2 tw:px-3 tw:border-l-3 tw:border-l-warn tw:bg-paper tw:text-ink",
+  "tw:text-[.88rem]",
+].join(" ");
+const CHAT_BODY = [
+  "aa-chat-body tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5.5 tw:[align-items:start]",
+  "tw:[@media(max-width:1100px)]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
 
 const PLACE_KEY = "aa-kb-chat";
 const SETTINGS_KEY = "aa-kb-chat-settings";
@@ -132,7 +183,7 @@ function Pickers({
   const kbs = useMemo(() => (choices ? kbChoices(choices.kbs) : null), [choices]);
   const models = useMemo(() => (choices ? modelChoices(choices.models) : null), [choices]);
   return (
-    <div class="aa-chat-pickers">
+    <div class="aa-chat-pickers tw:flex tw:flex-wrap tw:gap-[10px_18px]">
       <ChoicePicker
         words={KB_WORDS}
         choices={kbs}
@@ -155,7 +206,7 @@ function Pickers({
 
 function Question({ text }: { text: string }) {
   return (
-    <div class="aa-chat-question">
+    <div class={CHAT_QUESTION}>
       <p>{text}</p>
     </div>
   );
@@ -163,11 +214,11 @@ function Question({ text }: { text: string }) {
 
 function Turn({ turn }: { turn: ChatTurn }) {
   return (
-    <article class="aa-chat-turn">
+    <article class={CHAT_TURN}>
       <Question text={turn.question} />
-      <div class="aa-chat-answer">
+      <div class={CHAT_ANSWER}>
         <PlainReport report={turn.report} service="bedrock_chat" />
-        <p class="aa-chat-facts">
+        <p class={CHAT_FACTS}>
           {turnFacts(turn).map((fact) => (
             <span key={fact}>{fact}</span>
           ))}
@@ -180,13 +231,13 @@ function Turn({ turn }: { turn: ChatTurn }) {
 function Writing({ answering, onStop }: { answering: Answering; onStop: () => void }) {
   const waiting = answering.retrieveOnly ? "Searching…" : "Reading the knowledge base…";
   return (
-    <article class="aa-chat-turn" aria-busy="true">
+    <article class={CHAT_TURN} aria-busy="true">
       <Question text={answering.question} />
-      <div class="aa-chat-answer aa-chat-writing">
-        <p class="aa-chat-streamed" aria-live="polite">
-          {answering.text || <span class="aa-chat-waiting">{waiting}</span>}
+      <div class={`${CHAT_ANSWER} aa-chat-writing tw:flex tw:flex-col tw:items-start tw:gap-2.5`}>
+        <p class={CHAT_STREAMED} aria-live="polite">
+          {answering.text || <span class="aa-chat-waiting tw:text-muted">{waiting}</span>}
         </p>
-        <button class="aa-ghost" type="button" onClick={onStop}>
+        <button class={GHOST} type="button" onClick={onStop}>
           <Icon of={Square} />
           Stop
         </button>
@@ -198,14 +249,14 @@ function Writing({ answering, onStop }: { answering: Answering; onStop: () => vo
 function Empty({ choices }: { choices: ChatChoices }) {
   if (!choices.kbs.length) {
     return (
-      <p class="aa-chat-empty">
+      <p class={CHAT_EMPTY}>
         There are no knowledge bases in {choices.region || "this region"}. They're regional: start aws-analyzer serve
         with --region to look in another.
       </p>
     );
   }
   return (
-    <p class="aa-chat-empty">
+    <p class={CHAT_EMPTY}>
       Ask the knowledge base a question. Its answer cites the passages it used; follow-up questions keep the
       conversation, and Search only shows the passages a question finds, without an answer.
     </p>
@@ -222,7 +273,7 @@ function Composer({ busy, onSend }: { busy: boolean; onSend: (text: string, retr
   };
   return (
     <form
-      class="aa-chat-composer"
+      class={CHAT_COMPOSER}
       onSubmit={(event) => {
         event.preventDefault();
         send();
@@ -240,8 +291,8 @@ function Composer({ busy, onSend }: { busy: boolean; onSend: (text: string, retr
           send();
         }}
       />
-      <div class="aa-chat-send">
-        <label class="aa-chat-only">
+      <div class="aa-chat-send tw:flex tw:items-center tw:justify-end tw:gap-3.5">
+        <label class={CHAT_ONLY}>
           <input
             type="checkbox"
             checked={retrieveOnly}
@@ -249,7 +300,7 @@ function Composer({ busy, onSend }: { busy: boolean; onSend: (text: string, retr
           />
           Search only
         </label>
-        <button class="aa-run" type="submit" disabled={busy || !text.trim()}>
+        <button class={RUN} type="submit" disabled={busy || !text.trim()}>
           {retrieveOnly ? "Search" : "Ask"}
         </button>
       </div>
@@ -355,12 +406,12 @@ export function ChatPage({ service }: { service: Service }) {
 
   const busy = answering !== null;
   return (
-    <section class="aa-chat">
+    <section class={CHAT}>
       <Crumbs service={service} group="Chat" />
-      <header class="aa-chat-head">
+      <header class={CHAT_HEAD}>
         <h1>Chat with a knowledge base</h1>
         <button
-          class="aa-ghost"
+          class={GHOST}
           type="button"
           disabled={busy || !turns.length}
           onClick={() => changePlace({ ...place, chat: "" })}
@@ -369,23 +420,23 @@ export function ChatPage({ service }: { service: Service }) {
           New chat
         </button>
       </header>
-      {problem ? <p class="aa-chat-problem">Couldn't read the knowledge bases and models: {problem}</p> : null}
+      {problem ? <p class={CHAT_PROBLEM}>Couldn't read the knowledge bases and models: {problem}</p> : null}
       {choices?.problems.map((said) => (
-        <p class="aa-chat-problem" key={said}>
+        <p class={CHAT_PROBLEM} key={said}>
           {said}
         </p>
       ))}
       <Pickers choices={choices} problem={problem} place={place} busy={busy} onChange={changePlace} />
-      <div class="aa-chat-body">
-        <div class="aa-chat-main">
-          <div class="aa-chat-log">
+      <div class={CHAT_BODY}>
+        <div class="aa-chat-main tw:flex tw:flex-col tw:gap-3 tw:min-w-0">
+          <div class="aa-chat-log tw:flex tw:flex-col tw:gap-4.5 tw:min-h-[120px]">
             {choices && !turns.length && !answering ? <Empty choices={choices} /> : null}
             {turns.map((turn) => (
               <Turn key={turn.number} turn={turn} />
             ))}
             {answering ? <Writing answering={answering} onStop={stop} /> : null}
             {notes.map((note) => (
-              <p class="aa-chat-problem" key={note}>
+              <p class={CHAT_PROBLEM} key={note}>
                 {note}
               </p>
             ))}
@@ -402,7 +453,7 @@ export function ChatPage({ service }: { service: Service }) {
             onReset={settings.reset}
           />
         ) : (
-          <p class="aa-chat-problem">
+          <p class={CHAT_PROBLEM}>
             {settings.problem ? `Couldn't read the settings: ${settings.problem}` : "Reading the settings…"}
           </p>
         )}

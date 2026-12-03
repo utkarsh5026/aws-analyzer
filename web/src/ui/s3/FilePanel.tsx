@@ -16,11 +16,49 @@ import { kindOf } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
+import { GHOST, QUIET } from "../look";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FileDetails } from "./FileDetails";
 import { FileIcon } from "./FileIcon";
 import { PagePreview } from "./Previews";
 import { ShareLink } from "./ShareLink";
+
+const S3_COLD_NOTE = [
+  "aa-s3-cold-note tw:m-0 tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:rounded-[9px] tw:bg-surface",
+  "tw:text-[.88rem] tw:[&_a]:text-accent tw:[&_button]:p-0 tw:[&_button]:border-0",
+  "tw:[&_button]:[background:none] tw:[&_button]:text-accent tw:[&_button]:[font:inherit]",
+  "tw:[&_button]:cursor-pointer tw:[&_button]:underline",
+].join(" ");
+const S3_PANEL = [
+  "aa-s3-panel tw:[container:aa-s3-panel_/_inline-size] tw:sticky tw:top-17.5 tw:flex tw:flex-col",
+  "tw:gap-2.5 tw:min-w-0 tw:max-h-[calc(100vh_-_90px)] tw:py-3.5 tw:px-4 tw:overflow-auto tw:border",
+  "tw:border-line tw:rounded-xl tw:bg-paper tw:[box-shadow:var(--shadow)]",
+  "tw:[@media(max-width:1100px)]:static tw:[@media(max-width:1100px)]:max-h-none",
+  "tw:[&:has(.aa-pv-full)]:z-60",
+].join(" ");
+const S3_PANEL_NAME = [
+  "aa-s3-panel-name tw:flex-1 tw:min-w-0 tw:[&_p]:m-0 tw:[&_p]:overflow-hidden tw:[&_p]:text-ellipsis",
+  "tw:[&_p]:whitespace-nowrap tw:[&_p:first-child]:[font:600_.95rem_var(--mono)]",
+].join(" ");
+const S3_PANEL_BAR = [
+  "aa-s3-panel-bar tw:flex tw:items-center tw:gap-1 tw:my-0 tw:-mx-4 tw:py-0 tw:px-4 tw:border-b",
+  "tw:border-b-line",
+].join(" ");
+const S3_PANEL_TABS = [
+  "aa-s3-panel-tabs tw:flex tw:flex-1 tw:gap-4.5 tw:[align-self:stretch] tw:[&_button]:-mb-[1px]",
+  "tw:[&_button]:pt-1.5 tw:[&_button]:px-0 tw:[&_button]:pb-2 tw:[&_button]:border-0",
+  "tw:[&_button]:border-b-2 tw:[&_button]:border-b-transparent tw:[&_button]:[background:none]",
+  "tw:[&_button]:text-muted tw:[&_button]:text-[.86rem] tw:[&_button]:cursor-pointer",
+  "tw:[&_button:hover]:text-ink tw:[&_button.aa-on]:border-b-accent tw:[&_button.aa-on]:text-ink",
+  "tw:[&_button.aa-on]:font-semibold",
+].join(" ");
+const S3_ICON = [
+  "aa-s3-icon tw:justify-center tw:w-8 tw:[&:is(html_*)]:[&]:p-0 tw:[.aa-s3-panel-bar_&]:w-7",
+  "tw:[.aa-s3-panel-bar_&]:h-7 tw:[.aa-s3-panel-bar_&]:p-0 tw:[.aa-s3-panel-bar_&]:inline-flex",
+  "tw:[.aa-s3-panel-bar_&]:items-center tw:[.aa-s3-panel-bar_&]:justify-center",
+  "tw:[.aa-s3-panel-bar_&:is(html_*)]:border-transparent tw:[.aa-s3-panel-bar_&]:[background:none]",
+  "tw:[.aa-s3-panel-bar_&:hover]:border-line-2",
+].join(" ");
 
 export type Look = "page" | "head" | "share";
 
@@ -101,7 +139,7 @@ const PANEL_ICON_SIZE = 20;
 function Archived({ entry, showDetails }: { entry: BrowsedEntry; showDetails: () => void }) {
   const storage = entry.storage_class.replaceAll("_", " ").toLowerCase();
   return (
-    <p class="aa-s3-cold-note">
+    <p class={S3_COLD_NOTE}>
       {`${entry.name} is in ${storage}, so S3 can't read it until it's restored (it stays read-only here). `}
       <button type="button" class="aa-link" onClick={showDetails}>
         Its details
@@ -141,28 +179,28 @@ export function FilePanel({ entry, previous, next, close }: PanelProps) {
   const readAgain = () => setAgain(again + 1);
 
   return (
-    <aside class="aa-s3-panel" aria-label={`The file ${entry.name}`}>
-      <div class="aa-s3-panel-head">
+    <aside class={S3_PANEL} aria-label={`The file ${entry.name}`}>
+      <div class="aa-s3-panel-head tw:flex tw:items-center tw:gap-2.5">
         <FileIcon kind={kindOf(entry)} size={PANEL_ICON_SIZE} />
-        <div class="aa-s3-panel-name">
+        <div class={S3_PANEL_NAME}>
           <p title={entry.name}>{entry.name}</p>
-          <p class="aa-quiet">{facts.join(" · ")}</p>
+          <p class={QUIET}>{facts.join(" · ")}</p>
         </div>
-        <nav class="aa-s3-steps" aria-label="Other files">
+        <nav class="aa-s3-steps tw:flex tw:flex-none tw:gap-1" aria-label="Other files">
           <MaybeLink href={previous} label=<Icon of={ChevronLeft} alone /> title="The file before" />
           <MaybeLink href={next} label=<Icon of={ChevronRight} alone /> title="The file after" />
           <MaybeLink href={close} label=<Icon of={X} alone /> title="Close" />
         </nav>
       </div>
-      <div class="aa-s3-panel-bar">
-        <div class="aa-s3-panel-tabs" role="tablist" aria-label="What to show">
+      <div class={S3_PANEL_BAR}>
+        <div class={S3_PANEL_TABS} role="tablist" aria-label="What to show">
           {LOOKS.map((each) => (
             <LookButton key={each.look} each={each} isOn={each.look === look} pick={() => setLook(each.look)} />
           ))}
         </div>
         <button
           type="button"
-          class="aa-ghost aa-s3-icon"
+          class={`${GHOST} ${S3_ICON}`}
           onClick={readAgain}
           title="Read it again"
           aria-label="Read it again"
@@ -170,7 +208,7 @@ export function FilePanel({ entry, previous, next, close }: PanelProps) {
           <Icon of={RotateCw} alone />
         </button>
         <a
-          class="aa-ghost aa-s3-icon"
+          class={`${GHOST} ${S3_ICON}`}
           href={objectAddress(entry.uri, true)}
           download={entry.name}
           title="Download"

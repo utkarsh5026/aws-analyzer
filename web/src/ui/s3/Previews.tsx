@@ -29,8 +29,50 @@ import {
 } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
+import { GHOST, QUIET, S3_READING, SEG, SPIN, STATUS } from "../look";
 import { useEscape } from "../useEscape";
 import { WordPages } from "./WordPreview";
+
+const PV_TABLE = [
+  "aa-pv-table tw:[.aa-pv-full_&]:max-h-none tw:[.aa-pv-full_&_td]:max-w-[520px] tw:max-h-[62vh]",
+  "tw:overflow-auto tw:border tw:border-line tw:rounded-[9px] tw:bg-surface",
+  "tw:[&_table]:[border-collapse:collapse] tw:[&_table]:[font:.78rem/1.45_var(--mono)]",
+  "tw:[&_table]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&_th]:sticky tw:[&_th]:top-0",
+  "tw:[&_th]:z-1 tw:[&_th]:py-1.5 tw:[&_th]:px-2.5 tw:[&_th]:border-b tw:[&_th]:border-b-line-2",
+  "tw:[&_th]:bg-paper-2 tw:[&_th]:text-ink tw:[&_th]:font-semibold tw:[&_th]:text-left",
+  "tw:[&_th]:whitespace-nowrap tw:[&_td]:min-w-[6ch] tw:[&_td]:max-w-[320px] tw:[&_td]:py-1",
+  "tw:[&_td]:px-2.5 tw:[&_td]:border-b tw:[&_td]:border-b-line tw:[&_td]:whitespace-pre-wrap",
+  "tw:[&_td]:[overflow-wrap:anywhere] tw:[&_td]:[vertical-align:top] tw:[&_tr:hover_td]:bg-paper",
+  "tw:[&_th:first-child]:text-muted tw:[&_th:first-child]:text-right",
+].join(" ");
+const PV_TEXT = [
+  "aa-pv-text tw:[.aa-pv-full_&]:max-h-none tw:max-h-[62vh] tw:m-0 tw:py-2.5 tw:px-3 tw:overflow-auto",
+  "tw:border tw:border-line tw:rounded-[9px] tw:bg-surface tw:text-ink tw:[font:.78rem/1.5_var(--mono)]",
+  "tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere] tw:[font-feature-settings:'calt'_0,'liga'_0]",
+].join(" ");
+const PV = "aa-pv tw:flex tw:flex-col tw:gap-2 tw:min-w-0";
+const PV_FULL = [
+  "aa-pv-full tw:fixed tw:inset-0 tw:z-60 tw:pt-4 tw:px-[max(16px,3vw)] tw:pb-5 tw:overflow-auto",
+  "tw:bg-page tw:[&]:gap-3",
+].join(" ");
+const PV_NAME = "aa-pv-name tw:[flex:0_1_auto] tw:m-0 tw:[font:600_.95rem_var(--mono)] tw:[overflow-wrap:anywhere]";
+const PV_IMAGE = [
+  "aa-pv-image tw:[.aa-pv-full_&]:max-h-none tw:block tw:max-w-full tw:max-h-[62vh] tw:my-0 tw:mx-auto",
+  "tw:border tw:border-line tw:rounded-[9px]",
+  "tw:[background:repeating-conic-gradient(var(--paper-2)_0_25%,var(--surface)_0_50%)_0_0_/_16px_16px]",
+].join(" ");
+const PV_MEDIA = [
+  "aa-pv-media tw:[.aa-pv-full_&]:max-h-none tw:block tw:w-full tw:max-h-[62vh] tw:rounded-[9px]",
+  "tw:[background:#000] tw:[&:is(audio)]:[background:none]",
+].join(" ");
+const PV_PDF = [
+  "aa-pv-pdf tw:[.aa-pv-full_&]:h-[calc(100vh_-_90px)] tw:block tw:w-full tw:h-[70vh] tw:border",
+  "tw:border-line tw:rounded-[9px] tw:bg-surface",
+].join(" ");
+const PV_NONE = [
+  "aa-pv-none tw:flex tw:flex-col tw:items-start tw:gap-2 tw:py-3.5 tw:px-4 tw:border tw:border-line",
+  "tw:rounded-[9px] tw:bg-surface tw:text-[.88rem] tw:[&_p]:m-0",
+].join(" ");
 
 const READ_BYTES = 256 * 1024;
 const MOST_ROWS = 200;
@@ -166,7 +208,7 @@ function useShown(entry: BrowsedEntry, kind: PreviewKind, again: number): Readin
 
 function RowsTable({ rows }: { rows: Rows }) {
   return (
-    <div class="aa-pv-table">
+    <div class={PV_TABLE}>
       <table>
         <thead>
           <tr>
@@ -179,7 +221,7 @@ function RowsTable({ rows }: { rows: Rows }) {
         <tbody>
           {rows.rows.map((row, index) => (
             <tr key={index}>
-              <td class="aa-pv-index">{index}</td>
+              <td class="aa-pv-index tw:[.aa-pv-table_&]:text-muted tw:[.aa-pv-table_&]:text-right">{index}</td>
               {row.map((cell, column) => (
                 <td key={column} title={cell.length > 40 ? cell : undefined}>
                   {cell}
@@ -236,7 +278,7 @@ function CopyFile({ entry, source }: { entry: BrowsedEntry; source: Source }) {
   return (
     <button
       type="button"
-      class="aa-ghost"
+      class={GHOST}
       onClick={copy}
       disabled={state === "copying"}
       title={why || `Copy the whole of ${entry.name} as text`}
@@ -263,9 +305,9 @@ function JsonView({ value, source }: JsonViewProps) {
     setDrawn(drawn + 1);
   };
   return (
-    <div class="aa-pv-json">
-      <div class="aa-pv-json-bar">
-        <fieldset class="aa-seg" aria-label="Show the JSON as">
+    <div class="aa-pv-json tw:flex tw:flex-col tw:gap-2 tw:min-w-0">
+      <div class="aa-pv-json-bar tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <fieldset class={SEG} aria-label="Show the JSON as">
           <button
             type="button"
             class={look === "tree" ? "aa-on" : ""}
@@ -285,10 +327,10 @@ function JsonView({ value, source }: JsonViewProps) {
         </fieldset>
         {look === "tree" ? (
           <>
-            <button type="button" class="aa-ghost" onClick={() => unfold(ALL_LEVELS)}>
+            <button type="button" class={GHOST} onClick={() => unfold(ALL_LEVELS)}>
               Expand all
             </button>
-            <button type="button" class="aa-ghost" onClick={() => unfold(0)}>
+            <button type="button" class={GHOST} onClick={() => unfold(0)}>
               Collapse all
             </button>
           </>
@@ -297,7 +339,7 @@ function JsonView({ value, source }: JsonViewProps) {
       {look === "tree" ? (
         <JsonTree key={drawn} value={value} openLevels={levels} />
       ) : (
-        <pre class="aa-pv-text">{source.isCut ? source.text : JSON.stringify(value, null, 2)}</pre>
+        <pre class={PV_TEXT}>{source.isCut ? source.text : JSON.stringify(value, null, 2)}</pre>
       )}
     </div>
   );
@@ -306,7 +348,7 @@ function JsonView({ value, source }: JsonViewProps) {
 function ShownPart({ shown }: { shown: Shown }) {
   if (shown.kind === "rows") return <RowsTable rows={shown.rows} />;
   if (shown.kind === "json") return <JsonView value={shown.value} source={shown.source} />;
-  return <pre class="aa-pv-text">{shown.text}</pre>;
+  return <pre class={PV_TEXT}>{shown.text}</pre>;
 }
 
 /** Drawn only while the preview fills the screen, so Esc leaves it then and does nothing otherwise. */
@@ -329,14 +371,14 @@ interface FrameProps {
 function PreviewFrame({ entry, said, source, children }: FrameProps) {
   const [isFull, setFull] = useState(false);
   return (
-    <section class={isFull ? "aa-pv aa-pv-full" : "aa-pv"} aria-label={`Preview of ${entry.name}`}>
-      <div class="aa-pv-bar">
-        {isFull ? <p class="aa-pv-name">{entry.name}</p> : null}
-        <p class="aa-pv-said">{said ?? ""}</p>
+    <section class={isFull ? `${PV} ${PV_FULL}` : PV} aria-label={`Preview of ${entry.name}`}>
+      <div class="aa-pv-bar tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        {isFull ? <p class={PV_NAME}>{entry.name}</p> : null}
+        <p class="aa-pv-said tw:[flex:1_1_14em] tw:m-0 tw:text-muted tw:text-[.8rem]">{said ?? ""}</p>
         {source ? <CopyFile entry={entry} source={source} /> : null}
         <button
           type="button"
-          class="aa-ghost"
+          class={GHOST}
           aria-pressed={isFull}
           onClick={() => setFull(!isFull)}
           title={isFull ? "Back to the panel (Esc)" : "Show it over the whole page"}
@@ -355,14 +397,14 @@ function ReadPreview({ entry, kind, again }: { entry: BrowsedEntry; kind: Previe
   const reading = useShown(entry, kind, again);
   if (reading.state === "reading") {
     return (
-      <p class="aa-s3-reading" role="status">
-        <span class="aa-spin" aria-hidden="true" />
+      <p class={S3_READING} role="status">
+        <span class={SPIN} aria-hidden="true" />
         {`Reading ${entry.name}…`}
       </p>
     );
   }
   if (reading.state === "failed") {
-    return <p class="aa-status aa-bad">{`Couldn't preview ${entry.name} here: ${reading.message}`}</p>;
+    return <p class={`${STATUS} aa-bad`}>{`Couldn't preview ${entry.name} here: ${reading.message}`}</p>;
   }
   const { shown } = reading;
   return (
@@ -374,12 +416,12 @@ function ReadPreview({ entry, kind, again }: { entry: BrowsedEntry; kind: Previe
 
 function BrowserShown({ entry, kind }: { entry: BrowsedEntry; kind: PreviewKind }) {
   const address = objectAddress(entry.uri);
-  if (kind === "image") return <img class="aa-pv-image" src={address} alt={entry.name} />;
+  if (kind === "image") return <img class={PV_IMAGE} src={address} alt={entry.name} />;
   // biome-ignore lint/a11y/useMediaCaption: a file in S3 comes with no captions to offer
-  if (kind === "audio") return <audio class="aa-pv-media" src={address} controls preload="metadata" />;
+  if (kind === "audio") return <audio class={PV_MEDIA} src={address} controls preload="metadata" />;
   // biome-ignore lint/a11y/useMediaCaption: a file in S3 comes with no captions to offer
-  if (kind === "video") return <video class="aa-pv-media" src={address} controls preload="metadata" />;
-  return <iframe class="aa-pv-pdf" src={address} title={entry.name} />;
+  if (kind === "video") return <video class={PV_MEDIA} src={address} controls preload="metadata" />;
+  return <iframe class={PV_PDF} src={address} title={entry.name} />;
 }
 
 function WordPreview({ entry, again }: { entry: BrowsedEntry; again: number }) {
@@ -395,10 +437,10 @@ function WordPreview({ entry, again }: { entry: BrowsedEntry; again: number }) {
 export function NoPagePreview({ entry }: { entry: BrowsedEntry }) {
   const type = entry.type ? `a .${entry.type} file` : "this kind of file";
   return (
-    <div class="aa-pv-none">
+    <div class={PV_NONE}>
       <p>{`The page can't draw ${type} itself yet.`}</p>
-      <p class="aa-quiet">Download it to open it in the app it's made for; its Details say how it's stored.</p>
-      <a class="aa-ghost" href={objectAddress(entry.uri, true)} download={entry.name}>
+      <p class={QUIET}>Download it to open it in the app it's made for; its Details say how it's stored.</p>
+      <a class={GHOST} href={objectAddress(entry.uri, true)} download={entry.name}>
         <Icon of={Download} />
         Download {entry.name}
       </a>

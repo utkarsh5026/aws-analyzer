@@ -1,0 +1,196 @@
+/* What the whole page shares, beneath every utility: the colours as variables (light, then dark under
+   <html data-theme="dark">, which a scheme in schemes.css replaces), the body's type, <kbd>, and the animations the
+   utilities name. The brand mark's picture is a variable here so Vite still finds the file. */
+
+:root {
+  color-scheme: light;
+  --ink: #2b2622;
+  --muted: #6e655c;
+  --accent: #a85a26;
+  --accent-deep: #8a4a1f;
+  --accent-soft: #f6ece0;
+  --page: #f6f1e9;
+  --paper: #fbf7f0;
+  --paper-2: #efe7db;
+  --surface: #fffdf9;
+  --line: #e8dfd2;
+  --line-2: #e1d6c6;
+  --bad: #a3241a;
+  --bad-soft: #fcefed;
+  --warn: #94620f;
+  --ok: #2f8f7f;
+  --focus: #a85a26;
+  --shadow: 0 1px 2px rgba(43, 38, 34, .04);
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  --side: 300px;
+  --rail: 56px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #ece4d9;
+  --muted: #b3a89b;
+  --accent: #e3a56c;
+  --accent-deep: #f0bf8f;
+  --accent-soft: #3a2e23;
+  --page: #24201c;
+  --paper: #2a2520;
+  --paper-2: #36302a;
+  --surface: #2d2823;
+  --line: #433b33;
+  --line-2: #4a4239;
+  --bad: #f4b0a6;
+  --bad-soft: #3d2724;
+  --warn: #e6bf72;
+  --ok: #6cc0ad;
+  --focus: #e3a56c;
+  --shadow: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.6 var(--sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes aa-notice-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+
+@keyframes aa-tip-in { from { opacity: 0; translate: 0 -3px; } to { opacity: 1; translate: 0 0; } }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@keyframes aa-slide { from { left: -30%; } to { left: 100%; } }
+
+@keyframes aa-shimmer { 50% { opacity: .45; } }
+
+@keyframes aa-pulse { 50% { opacity: .35; } }
+
+@keyframes aa-s3-full-in { from { opacity: 0; } to { opacity: 1; } }
+
+:root {
+  --ft-bucket: #a85a26;
+  --ft-folder: #a85a26;
+  --ft-table: #2b7a70;
+  --ft-sheet: #4d7a35;
+  --ft-data: #94620f;
+  --ft-image: #8a4f7d;
+  --ft-media: #a5475b;
+  --ft-archive: #7a5a3a;
+  --ft-model: #b0622a;
+  --ft-array: #5a6a8a;
+  --ft-pdf: #a3241a;
+  --ft-document: #4f6478;
+  --ft-slides: #b0622a;
+  --ft-code: #4f6478;
+  --ft-text: #6e655c;
+}
+
+:root[data-theme="dark"] {
+  --ft-bucket: #e3a56c;
+  --ft-folder: #e3a56c;
+  --ft-table: #6cc0ad;
+  --ft-sheet: #9cc77f;
+  --ft-data: #e6bf72;
+  --ft-image: #d6a0c9;
+  --ft-media: #ee9aa9;
+  --ft-archive: #c9a681;
+  --ft-model: #f0a46a;
+  --ft-array: #a9b6d6;
+  --ft-pdf: #f4a196;
+  --ft-document: #a9bccf;
+  --ft-slides: #f0a46a;
+  --ft-code: #a9bccf;
+  --ft-text: #b3a89b;
+}
+
+@keyframes aa-fl-slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+@keyframes aa-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+@keyframes aa-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+:root {
+  --code-keyword: #a34a17;
+  --code-function: #2d5f8b;
+  --code-string: #2b7a5e;
+  --code-number: #8c5a0a;
+  --code-comment: #8a8075;
+  --code-type: #8a4f7d;
+  --code-property: #5a6b7a;
+  --code-meta: #a5475b;
+  --code-operator: #7d7166;
+  --code-found: #f6dc9b;
+}
+
+:root[data-theme="dark"] {
+  --code-keyword: #f0a868;
+  --code-function: #8ec1ea;
+  --code-string: #6cc0ad;
+  --code-number: #e6bf72;
+  --code-comment: #948a7f;
+  --code-type: #d9a6cc;
+  --code-property: #b4c2cf;
+  --code-meta: #ee9aa9;
+  --code-operator: #a99e92;
+  --code-found: #6b5523;
+}
+
+.aa-cm :is(.tok-keyword, .tok-bool, .tok-atom), .aa-code-lines :is(.tok-keyword, .tok-bool, .tok-atom) {
+  color: var(--code-keyword);
+}
+
+.aa-cm :is(.tok-string, .tok-string2, .tok-url), .aa-code-lines :is(.tok-string, .tok-string2, .tok-url) {
+  color: var(--code-string);
+}
+
+.aa-cm .tok-number, .aa-code-lines .tok-number {
+  color: var(--code-number);
+}
+
+.aa-cm .tok-comment, .aa-code-lines .tok-comment {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.aa-cm .tok-propertyName, .aa-code-lines .tok-propertyName {
+  color: var(--code-property);
+}
+
+.aa-cm .tok-function, .aa-code-lines .tok-function {
+  color: var(--code-function);
+}
+
+.aa-cm .tok-definition, .aa-code-lines .tok-definition {
+  font-weight: 600;
+}
+
+.aa-cm .tok-operator, .aa-code-lines .tok-operator {
+  color: var(--code-operator);
+}
+
+.aa-cm :is(.tok-typeName, .tok-className, .tok-namespace), .aa-code-lines :is(.tok-typeName, .tok-className, .tok-namespace) {
+  color: var(--code-type);
+}
+
+.aa-cm :is(.tok-meta, .tok-macroName), .aa-code-lines :is(.tok-meta, .tok-macroName) {
+  color: var(--code-meta);
+}
+
+.aa-cm .tok-invalid, .aa-code-lines .tok-invalid {
+  text-decoration: underline wavy var(--bad);
+}
+
+:root {
+  --brand-mark: url("../../../src/aws_analyzer/server/static/icons/favicon.svg");
+  --char-25b8: "▸";
+  --char-25be: "▾";
+  --char-b7: "·";
+}

@@ -35,9 +35,17 @@ import { CodeTab } from "./lambda/CodeTab";
 import { CostTab } from "./lambda/CostTab";
 import { OverviewTab } from "./lambda/OverviewTab";
 import { PerformanceTab } from "./lambda/PerformanceTab";
+import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "./look";
 import { ReportTab } from "./ReportTab";
 import { RunsTab } from "./RunsTab";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
+
+const PAGEFACTS = [
+  "aa-pagefacts tw:flex tw:flex-wrap tw:gap-[6px_22px] tw:mt-2 tw:mx-0 tw:mb-0 tw:[&_div]:flex",
+  "tw:[&_div]:gap-1.5 tw:[&_div]:items-baseline tw:[&_dt]:text-muted tw:[&_dt]:text-[.76rem]",
+  "tw:[&_dt]:font-semibold tw:[&_dt]:[letter-spacing:.04em] tw:[&_dt]:uppercase tw:[&_dd]:m-0",
+  "tw:[&_dd]:text-[.9rem]",
+].join(" ");
 
 const MOST_FACTS = 5;
 const ERRORS_TAB = "errors";
@@ -60,7 +68,7 @@ function Facts({ name }: { name: string }) {
   const facts = knownResource(name)?.facts.slice(0, MOST_FACTS) ?? [];
   if (!facts.length) return null;
   return (
-    <dl class="aa-pagefacts">
+    <dl class={PAGEFACTS}>
       {facts.map((fact) => (
         <div key={fact.label}>
           <dt>{fact.label}</dt>
@@ -101,7 +109,7 @@ function PageTabLink({ name, tab, isOn }: { name: string; tab: PageTab; isOn: bo
 
 function TabBar({ name, picked }: { name: string; picked: PageTab }) {
   return (
-    <nav class="aa-pagetabs" aria-label={`${name}'s tabs`}>
+    <nav class={PAGETABS} aria-label={`${name}'s tabs`}>
       {FUNCTION_TABS.map((tab) => (
         <PageTabLink key={tab.key} name={name} tab={tab} isOn={tab.key === picked.key} />
       ))}
@@ -119,7 +127,7 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
   if (!tab.command)
     return <RunsTab key={`${route.name}|${JSON.stringify(route.args)}`} name={route.name} args={route.args} />;
   const command = service.commands.find((each) => each.name === tab.command);
-  if (!command) return <p class="aa-quiet">{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
+  if (!command) return <p class={QUIET}>{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
   return (
     <ReportTab
       key={`${tab.key}|${JSON.stringify(route.args)}`}
@@ -136,18 +144,18 @@ export function FunctionPage({ service, route }: { service: Service; route: Rout
   const tab = tabOf(route.args);
   return (
     <>
-      <div class="aa-head aa-pagehead">
-        <p class="aa-crumbs">
+      <div class={`${HEAD} aa-pagehead`}>
+        <p class={CRUMBS}>
           <a href="#/">Services</a>
           {" › "}
           <a href={`#/${service.key}`}>{service.title}</a>
           {" › function"}
         </p>
-        <h1 class="aa-pagetitle">
+        <h1 class={PAGETITLE}>
           <ServiceIcon service={service} />
           <code>{name}</code>
           <button
-            class="aa-ghost"
+            class={GHOST}
             type="button"
             title="Copy the call that shows this function in a notebook cell"
             onClick={() => copyText(`ui.function_info('${name}')`)}

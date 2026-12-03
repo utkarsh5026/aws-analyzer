@@ -1,16 +1,31 @@
 /**
- * The tabs along the top, as plain data: each tab is the address it shows, Home is always the first and can't be
- * closed. Moving inside a tab replaces its address; leaving Home, or asking for a new tab, adds one; an address
+ * The tabs along the top, as plain data, kept the way a code editor keeps them: each tab is the address it shows, Home
+ * is always the first and can't be closed. Moving inside a tab replaces its address; leaving Home, or asking for a new
+ * tab, adds one, next to the other tabs of its service, so a service's tabs stay together as a group; an address
  * another tab already shows switches to it.
  */
 
+import { parseRoute } from "./route";
+
 export const HOME = "#/";
-export const MOST_TABS = 12;
+export const MOST_TABS = 20;
 
 export interface Tabs {
   hashes: string[];
   active: number;
 }
+
+/** A run of tabs of one service, side by side in the strip: where it starts and how many it holds. */
+export interface TabGroup {
+  service: string;
+  first: number;
+  count: number;
+}
+
+/** Whether a tab must stay open when room is made: one still running, or one whose result hasn't been seen. */
+export type IsKept = (hash: string) => boolean;
+
+const NOTHING_KEPT: IsKept = () => false;
 
 /** The address as the tabs keep it: '', '#' and '#/' are all Home. */
 export function normalHash(hash: string): string {
@@ -22,42 +37,117 @@ export function startingTabs(): Tabs {
   return { hashes: [HOME], active: 0 };
 }
 
-function withNewTab(tabs: Tabs, hash: string): Tabs {
-  const kept = tabs.hashes.length >= MOST_TABS ? [HOME, ...tabs.hashes.slice(2)] : tabs.hashes;
-  return { hashes: [...kept, hash], active: kept.length };
+/** The service a tab's address is about, '' for Home. */
+export function serviceOf(hash: string): string {
+  return parseRoute(hash).service;
+}
+
+/** Where a new tab of `service` goes: after the last tab of that service, else at the end. */
+function placeFor(hashes: string[], service: string): number {
+  for (let index = hashes.length - 1; index > 0; index--) {
+    if (serviceOf(hashes[index] ?? "") === service) return index + 1;
+  }
+  return hashes.length;
+}
+
+/**
+ * The tabs without the one at `index` (Home stays): the one after it is shown, else the one before. With
+ * `shouldClose`, every tab it picks closes together, and the shown tab, if it closes, gives way the same way.
+ */
+export function closeWhere(tabs: Tabs, shouldClose: (hash: string, index: number) => boolean): Tabs {
+  const closing = tabs.hashes.map((hash, index) => index > 0 && shouldClose(hash, index));
+  if (!closing.some(Boolean)) return tabs;
+  const hashes = tabs.hashes.filter((_, index) => !closing[index]);
+  const shown = tabs.hashes[tabs.active] ?? HOME;
+  if (!closing[tabs.active]) return { hashes, active: hashes.indexOf(shown) };
+  const after = tabs.hashes.find((_, index) => index > tabs.active && !closing[index]);
+  const before = tabs.hashes.findLast((_, index) => index < tabs.active && !closing[index]);
+  return { hashes, active: hashes.indexOf(after ?? before ?? HOME) };
+}
+
+/** The tabs without the one at `index` (Home stays). */
+export function closeTab(tabs: Tabs, index: number): Tabs {
+  return closeWhere(tabs, (_, each) => each === index);
+}
+
+/** Every tab but Home and the one at `index`, which is then shown. */
+export function closeOthers(tabs: Tabs, index: number): Tabs {
+  return closeWhere({ ...tabs, active: index }, (_, each) => each !== index);
+}
+
+/** The tabs right of the one at `index`, which is then shown. */
+export function closeToTheRight(tabs: Tabs, index: number): Tabs {
+  return closeWhere({ ...tabs, active: index }, (_, each) => each > index);
+}
+
+/** Every tab of one service. */
+export function closeService(tabs: Tabs, service: string): Tabs {
+  return closeWhere(tabs, (hash) => serviceOf(hash) === service);
+}
+
+/**
+ * The tabs with room for one more: past MOST_TABS, the first tab from the left that isn't Home, isn't shown and isn't
+ * kept closes. When every tab is kept, none closes and the strip goes past MOST_TABS rather than lose a result.
+ */
+function withRoom(tabs: Tabs, isKept: IsKept): Tabs {
+  if (tabs.hashes.length < MOST_TABS) return tabs;
+  const spare = tabs.hashes.findIndex((hash, index) => index > 0 && index !== tabs.active && !isKept(hash));
+  return spare > 0 ? closeTab(tabs, spare) : tabs;
+}
+
+function withNewTab(tabs: Tabs, hash: string, isKept: IsKept): Tabs {
+  const roomy = withRoom(tabs, isKept);
+  const place = placeFor(roomy.hashes, serviceOf(hash));
+  const hashes = [...roomy.hashes.slice(0, place), hash, ...roomy.hashes.slice(place)];
+  return { hashes, active: place };
 }
 
 /**
  * The tabs once the address became `hash`: the tab that shows it already, else a new tab (from Home, or when
- * `asNewTab`), else the active tab now showing it. Past MOST_TABS, the oldest tab after Home makes room.
+ * `asNewTab`), else the active tab now showing it. A new tab goes beside its service's other tabs; past MOST_TABS, a
+ * tab that `isKept` doesn't hold makes room.
  */
-export function afterNavigation(tabs: Tabs, hash: string, asNewTab = false): Tabs {
+export function afterNavigation(tabs: Tabs, hash: string, asNewTab = false, isKept: IsKept = NOTHING_KEPT): Tabs {
   const target = normalHash(hash);
   const already = tabs.hashes.indexOf(target);
   if (already >= 0) return { hashes: tabs.hashes, active: already };
   if (target === HOME) return { hashes: tabs.hashes, active: 0 };
-  if (asNewTab || tabs.active === 0) return withNewTab(tabs, target);
+  if (asNewTab || tabs.active === 0) return withNewTab(tabs, target, isKept);
   const hashes = tabs.hashes.map((each, index) => (index === tabs.active ? target : each));
   return { hashes, active: tabs.active };
 }
 
-/** The tabs without the one at `index` (Home stays): the one after it is shown, else the one before. */
-export function closeTab(tabs: Tabs, index: number): Tabs {
-  if (index <= 0 || index >= tabs.hashes.length) return tabs;
-  const hashes = tabs.hashes.filter((_, each) => each !== index);
-  if (index < tabs.active) return { hashes, active: tabs.active - 1 };
-  if (index > tabs.active) return { hashes, active: tabs.active };
-  return { hashes, active: Math.min(index, hashes.length - 1) };
+/** The runs of tabs of one service, left to right, Home left out. */
+export function tabGroups(hashes: string[]): TabGroup[] {
+  const groups: TabGroup[] = [];
+  hashes.forEach((hash, index) => {
+    if (index === 0) return;
+    const service = serviceOf(hash);
+    const last = groups.at(-1);
+    if (last && last.service === service) last.count += 1;
+    else groups.push({ service, first: index, count: 1 });
+  });
+  return groups;
 }
 
-/** Tabs read back from storage, or just Home when what's there isn't tabs. */
+/** The addresses with each service's tabs together, in the order the services first come. */
+function grouped(hashes: string[]): string[] {
+  const order: string[] = [];
+  for (const hash of hashes) {
+    const service = serviceOf(hash);
+    if (!order.includes(service)) order.push(service);
+  }
+  return order.flatMap((service) => hashes.filter((hash) => serviceOf(hash) === service));
+}
+
+/** Tabs read back from storage, grouped by service, or just Home when what's there isn't tabs. */
 export function tabsFromText(text: string | null): Tabs {
   try {
     const kept: unknown = JSON.parse(text ?? "");
     if (!Array.isArray(kept)) return startingTabs();
     const hashes = kept.filter((each): each is string => typeof each === "string" && each.startsWith("#/"));
     const rest = hashes.filter((each) => each !== HOME).slice(0, MOST_TABS - 1);
-    return { hashes: [HOME, ...new Set(rest)], active: 0 };
+    return { hashes: [HOME, ...grouped([...new Set(rest)])], active: 0 };
   } catch {
     return startingTabs();
   }
