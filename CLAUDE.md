@@ -1658,6 +1658,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`#/s3/@bucket/<name>`, `lib/bucketPages.ts`: Health, Deleted files and Unfinished uploads are report tabs, Archive
   restore and Empty plan `RestoreTab.tsx` and `EmptyTab.tsx`; `bucket_info` links open it), `Why403Page.tsx`
   (`#/s3/why403`) and `ShareLink.tsx` (a file's Share link tab).
+- `s3_ranked.py`: S3's largest, newest and oldest files as data (`GET /api/s3/ranked?uri=&ranking=&n=`): one listing
+  through `S3Analyzer.rank_files()` (a `Ranking`: the top files and what the scan read), then the pure
+  `s3/analysis/ranking.py` (`ranking_verdict`, `ranking_findings`, `leading_folder`, `stale_in_standard`,
+  `looks_unfinished`) into a `RankedPage` with `next_steps`. The command page draws it itself instead of the report
+  (`lib/ranked.ts`'s `isRankingCommand`, `ui/s3/RankedFiles.tsx`; Run on the same address reads it again).
 - `kb_chat.py`: Bedrock chat's Chat page (`#/bedrock_chat/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
   (knowledge bases and models), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
   /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,

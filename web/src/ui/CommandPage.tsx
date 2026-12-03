@@ -10,6 +10,7 @@ import type { Command, Parameter, Service } from "../api/types";
 import { callText } from "../lib/call";
 import { matchingCommands, optionsLabel, splitParameters } from "../lib/commandBar";
 import { byGroup } from "../lib/find";
+import { isRankingCommand } from "../lib/ranked";
 import { type Route, routeFor } from "../lib/route";
 import { catalog } from "../state";
 import { Crumbs } from "./bits";
@@ -18,6 +19,7 @@ import { Icon } from "./Icon";
 import { GHOST, HEAD, RUN } from "./look";
 import { RegionPicker } from "./RegionPicker";
 import { Result } from "./Result";
+import { RankedFiles } from "./s3/RankedFiles";
 import { useEscape } from "./useEscape";
 import { useRuns } from "./useRuns";
 
@@ -329,8 +331,11 @@ export function CommandPage({ service, command, route }: PageProps) {
   const values = formValues(command, texts, flags);
   const call = typedCall ?? callText(command, values);
 
+  const drawsItself = isRankingCommand(service.key, command.name) && Boolean(route.args.run);
+  const [askedAgain, setAskedAgain] = useState(0);
+
   useEffect(() => {
-    if (route.args.run) runForm(false);
+    if (route.args.run && !drawsItself) runForm(false);
   }, []);
 
   const submit = (event: Event) => {
@@ -340,8 +345,9 @@ export function CommandPage({ service, command, route }: PageProps) {
       return;
     }
     const target = routeFor(service.key, command.name, { ...values, run: "1" });
-    if (target === location.hash) runForm(true);
-    else location.hash = target;
+    if (target !== location.hash) location.hash = target;
+    else if (drawsItself) setAskedAgain(askedAgain + 1);
+    else runForm(true);
   };
 
   const field = (parameter: Parameter) => (
@@ -417,13 +423,23 @@ export function CommandPage({ service, command, route }: PageProps) {
         </p>
         <Description command={command} clamped={hasReport} />
       </div>
-      <Result
-        shown={shown}
-        service={service}
-        onAgain={() => runForm(true)}
-        onStop={stop}
-        onAction={(action) => runCall(action.call)}
-      />
+      {drawsItself && isRankingCommand(service.key, command.name) ? (
+        <RankedFiles
+          service={service}
+          ranking={command.name}
+          args={route.args}
+          again={askedAgain}
+          onAction={(action) => runCall(action.call)}
+        />
+      ) : (
+        <Result
+          shown={shown}
+          service={service}
+          onAgain={() => runForm(true)}
+          onStop={stop}
+          onAction={(action) => runCall(action.call)}
+        />
+      )}
     </>
   );
 }
