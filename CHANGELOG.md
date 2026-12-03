@@ -32,6 +32,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A busy tab keeps its service's icon, circled by a turning ring; "Reading…" lines shimmer, skeleton rows share one passing light, and the rows rise in as they arrive.
   - Home's search box and Ctrl K's finder type out what they take. Everything stays still under reduced motion.
 
+### Fixed
+
+- 🧰 **Browser tab: the tabs list closes when you click away**
+  - The *N tabs* list and the *running* list in the bar now close on a click anywhere outside them, or on Esc.
+
+
 ## [0.77.0] - 2026-12-03
 
 ### Changed

@@ -16,6 +16,7 @@ import { OpenTabs, ReadyTabs } from "./OpenTabs";
 import { RegionTag } from "./RegionPicker";
 import { TabMenu } from "./TabMenu";
 import { TabStrip } from "./TabStrip";
+import { useDetailsMenu } from "./useDetailsMenu";
 
 const JOB = [
   "aa-job tw:grid tw:grid-cols-[minmax(0,1fr)_auto]",
@@ -116,10 +117,11 @@ function RunningJob({ job }: { job: TrackedJob }) {
 
 /** The commands still running, wherever they were started: a count in the bar that opens to the list. */
 function RunningJobs() {
+  const menu = useDetailsMenu();
   const running = runningJobs();
   if (!running.length) return null;
   return (
-    <details class={JOBS}>
+    <details class={JOBS} ref={menu}>
       <summary title="Commands still running">
         <span class={SPIN} aria-hidden="true" />
         {`${running.length} running`}
