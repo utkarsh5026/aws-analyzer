@@ -40,6 +40,8 @@ export interface Service {
   searchable: boolean;
   /** Whether its page checks what needs attention in it (GET /api/attention). */
   checkable: boolean;
+  /** The command whose report is about all its resources (its attention check's), '' when none. */
+  overview: string;
   commands: Command[];
 }
 

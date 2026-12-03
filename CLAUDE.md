@@ -1726,7 +1726,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `aa-theme`) sets `<html data-theme>`,
   which the page's colours read, and `body[data-jp-theme-light]`, which the reports' do. A report is drawn
   from its blocks (`Report.reports`, `_kit/blockjson.py`) by `web/src/blocks/`: `Report.tsx` picks a component per kind
-  (`Shared.tsx`: title, cards, verdict, note, findings, text, next; `Table.tsx`, sorting by `sort_values` with the pure
+  (`Shared.tsx`: title, cards, verdict, note, findings, text, next; `Findings.tsx`, pure side `findingParts.ts`: a report's findings as callouts, each CLI command whole with Copy and each command the page offers a button, and an overview's (the catalog's `overview`, its attention check's command, `OverviewContext`) as lines that open; `Table.tsx`, sorting by `sort_values` with the pure
   `table.ts`; tabs), the tool's sentences come as parts (`_prose_parts`: text, money, and calls with their `action`) that
   `actions.tsx`'s `Prose` draws, a call to an offered command running with a click (`ActionsContext`) and any other
   copying, and the notebook-only blocks (`NOTEBOOK_ONLY`: the data fold, Ran with) are left out. A report of

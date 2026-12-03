@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🧰 **Browser tab: findings you can act on** ([#373](https://github.com/utkarsh5026/aws-analyzer/pull/373))
+  - A report's findings are callouts: amber for a warning, plain for a note, what it costs on the right.
+  - Each AWS CLI command a finding gives is shown whole with Copy, and each command the page can run is a button.
+  - An overview's findings are a line each, warnings first, opening in place, with a switch for warnings or notes.
+
 - 🧰 **Browser tab: waiting looks alive** ([#369](https://github.com/utkarsh5026/aws-analyzer/pull/369))
   - A running command's call types itself out in a card whose border a light runs round; its bar fills with a sheen, or two strokes chase when the total isn't known.
   - A busy tab keeps its service's icon, circled by a turning ring; "Reading…" lines shimmer, skeleton rows share one passing light, and the rows rise in as they arrive.

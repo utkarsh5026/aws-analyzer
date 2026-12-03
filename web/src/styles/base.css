@@ -26,6 +26,8 @@
   --mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
   --side: 300px;
   --rail: 56px;
+  --warn-soft: color-mix(in srgb, var(--warn) 8%, var(--surface));
+  --warn-ring: color-mix(in srgb, var(--warn) 26%, var(--surface));
 }
 
 :root[data-theme="dark"] {
