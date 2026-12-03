@@ -10,7 +10,8 @@ GET /api/attention the checks already made, GET /api/lambda_functions/runs a fun
 Logs tab (runs.py), GET /api/lambda_functions/functions the function list in three steps (lambda_list.py),
 GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
 errors as data (lambda_pages.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
-streamed (kb_chat.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
+streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with every way to call each
+(bedrock_models.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
 GET /ping, a check of what the notebook's proxy passes (ping.py).
 
@@ -45,6 +46,7 @@ from .._kit.errors import _error_code
 from .assets import MissingBuild, PageAssets, page_assets
 from .catalog import SERVICES
 from .jobs import Job
+from .bedrock_models import BedrockModels, add_models_route
 from .kb_chat import KbChats, add_chat_routes
 from .kb_routes import add_kb_routes
 from .live import LiveHub, add_live_routes
@@ -194,6 +196,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     add_s3_plan_routes(app, S3Plans(runner), check_token)
     add_s3_ranked_route(app, S3Ranked(runner), check_token)
     add_chat_routes(app, KbChats(runner), check_token)
+    add_models_route(app, BedrockModels(runner), check_token)
     add_kb_routes(app, runner, check_token)
 
 

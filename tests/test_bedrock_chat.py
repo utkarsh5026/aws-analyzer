@@ -3343,3 +3343,83 @@ def test_answer_to_df():
     assert list(df["n"]) == [1, 2] and df.loc[0, "source"] == "refund-policy.pdf" and df.loc[1, "page"] == 4
     df = Answer("q", "", sources=parse_retrieve(RETRIEVED), retrieve_only=True).to_df()
     assert list(df["score"]) == [0.81, 0.62, 0.4]
+
+
+def _model(model_id, name, provider, *, via="on-demand", invoke_id="", price=None, status="ACTIVE"):
+    return chatmod.ModelInfo(id=model_id, name=name, provider=provider, invoke_id=invoke_id or model_id, via=via,
+                             price_in=price, price_out=price * 5 if price else None, status=status)
+
+
+def _profile(profile_id, model_id, *, geography, price, regions=(), yours=False, name=""):
+    return chatmod.InferenceProfile(id=profile_id, name=name or profile_id, invoke_id=profile_id, is_yours=yours,
+                                    geography=geography, models=[model_id], regions=list(regions),
+                                    price_in=price, price_out=price * 5)
+
+
+HAIKU_ID = "anthropic.claude-haiku-4-5-20251001-v1:0"
+HAIKU_PROFILES = [
+    _profile(f"global.{HAIKU_ID}", HAIKU_ID, geography="Global", price=1.0),
+    _profile(f"apac.{HAIKU_ID}", HAIKU_ID, geography="Asia Pacific", price=1.1,
+             regions=["ap-south-1", "ap-northeast-1"]),
+    _profile("arn:aws:bedrock:ap-south-1:1:application-inference-profile/x", HAIKU_ID, geography="", price=1.1,
+             yours=True, name="support-bot"),
+]
+
+
+def test_model_routes_list_every_way_to_call_a_model_this_regions_geography_first():
+    haiku = _model(HAIKU_ID, "Claude Haiku 4.5", "Anthropic", via="inference profile", invoke_id=f"apac.{HAIKU_ID}",
+                   price=1.1)
+
+    routes = chatmod.model_routes(haiku, HAIKU_PROFILES, region="ap-south-1", in_use=(f"global.{HAIKU_ID}",))
+
+    assert [(r.kind, r.label) for r in routes] == [
+        ("cross-region", "Asia Pacific"), ("cross-region", "Global"), ("yours", "support-bot")]
+    assert [r.is_default for r in routes] == [True, False, False]
+    assert [r.in_use for r in routes] == [False, True, False]
+    assert routes[0].sends_to == "ap-south-1, ap-northeast-1" and routes[1].sends_to == "any region"
+    assert (routes[1].price_in, routes[1].price_out) == (1.0, 5.0)
+
+
+def test_model_routes_put_on_demand_in_this_region_first():
+    nova = _model("amazon.nova-pro-v1:0", "Nova Pro", "Amazon", price=0.8)
+    apac = _profile("apac.amazon.nova-pro-v1:0", "amazon.nova-pro-v1:0", geography="Asia Pacific", price=0.8)
+
+    routes = chatmod.model_routes(nova, [apac], region="ap-south-1")
+
+    assert [(r.kind, r.label, r.sends_to, r.is_default) for r in routes] == [
+        ("on demand", "This region", "ap-south-1", True), ("cross-region", "Asia Pacific", "-", False)]
+
+
+def test_models_by_provider_groups_by_company_newest_of_each_family_first():
+    models = [
+        _model("amazon.nova-lite-v1:0", "Nova Lite", "Amazon", price=0.06),
+        _model("anthropic.claude-opus-4-7", "Claude Opus 4.7", "Anthropic", via="inference profile",
+               invoke_id="global.anthropic.claude-opus-4-7"),
+        _model("anthropic.claude-opus-4-8", "Claude Opus 4.8", "Anthropic", via="inference profile",
+               invoke_id="global.anthropic.claude-opus-4-8"),
+        _model(HAIKU_ID, "Claude Haiku 4.5", "Anthropic", via="inference profile", invoke_id=f"apac.{HAIKU_ID}"),
+        _model("anthropic.claude-old", "Claude Old", "Anthropic", via="provisioned only"),
+        _model("arn:aws:bedrock:ap-south-1:1:application-inference-profile/x", "support-bot",
+               "your inference profile", via="inference profile"),
+    ]
+    profiles = HAIKU_PROFILES + [
+        _profile("global.anthropic.claude-opus-4-7", "anthropic.claude-opus-4-7", geography="Global", price=5.0),
+        _profile("global.anthropic.claude-opus-4-8", "anthropic.claude-opus-4-8", geography="Global", price=5.0),
+    ]
+
+    groups = chatmod.models_by_provider(models, profiles, region="ap-south-1", in_use=(f"apac.{HAIKU_ID}",))
+
+    assert [g.provider for g in groups] == ["Anthropic", "Amazon"]
+    assert [m.name for m in groups[0].models] == ["Claude Haiku 4.5", "Claude Opus 4.8", "Claude Opus 4.7"]
+    assert groups[0].models[0].in_use and not groups[0].models[1].in_use
+    assert "support-bot" in [r.label for r in groups[0].models[0].routes]
+
+
+def test_models_by_provider_keeps_a_profile_of_yours_whose_model_isnt_listed():
+    yours = _model("arn:aws:bedrock:us-east-1:1:application-inference-profile/y", "batch-bot",
+                   "your inference profile", via="inference profile", price=3.0)
+
+    groups = chatmod.models_by_provider([yours], [], region="us-east-1")
+
+    assert [(g.provider, [m.name for m in g.models]) for g in groups] == [("Your inference profiles", ["batch-bot"])]
+    assert groups[0].models[0].routes[0].kind == "yours"

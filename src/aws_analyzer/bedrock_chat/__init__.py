@@ -125,6 +125,7 @@ from .analysis.sweeps import (
 )
 from .analysis.ranking import Sweep, rank_runs, ranking_findings, run_score, shared_questions, sweep_estimate
 from .analysis.records import read_runs, run_from_record, run_record
+from .analysis.model_routes import ModelEntry, ModelRoute, ProviderModels, model_routes, models_by_provider
 from .analysis.code import cli_command, config_json, config_of, python_call, python_script
 from .analyzer import BedrockChatAnalyzer
 from .view.chat_view import BedrockChatView, chat
@@ -161,8 +162,11 @@ __all__ = [
     "KBDocument",
     "KnowledgeBase",
     "InferenceProfile",
+    "ModelEntry",
     "ModelInfo",
+    "ModelRoute",
     "Passage",
+    "ProviderModels",
     "RunScore",
     "SavedFileList",
     "Schema",
@@ -209,6 +213,8 @@ __all__ = [
     "match_files",
     "match_kbs",
     "model_price",
+    "model_routes",
+    "models_by_provider",
     "normalize_settings",
     "parse_document",
     "parse_kb_ref",
