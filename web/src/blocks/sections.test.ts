@@ -76,6 +76,14 @@ describe("reportLayout", () => {
     expect(layout.sections.map((section) => section.label)).toEqual(["Findings", "Document", "The newest error lines"]);
   });
 
+  it("keeps each page's text with the pages, as one part", () => {
+    const first: Block = { kind: "pages", title: "Page 1", label: "Page 1", pictures: [] };
+    const itsText: Block = { kind: "text", title: "Text of page 1", text: "" };
+    const second: Block = { kind: "pages", title: "Page 2", label: "Page 2", pictures: [] };
+    const layout = reportLayout([title, findings, first, itsText, second, itsText, lines]);
+    expect(layout.sections.map((section) => section.label)).toEqual(["Findings", "Page 1", "The newest error lines"]);
+  });
+
   it("gives parts of the same name keys of their own", () => {
     const layout = reportLayout([title, lines, findings, lines]);
     expect(layout.sections.map((section) => section.key)).toEqual([

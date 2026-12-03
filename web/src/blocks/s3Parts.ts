@@ -4,7 +4,7 @@
  * PDF page's neighbours for the full-size view.
  */
 
-import type { FlowItem, Picture } from "./s3Types";
+import type { FlowItem, PagesBlock, Picture } from "./s3Types";
 
 const IMAGE_TYPE = /^image\/[\w.+-]+$/;
 const PERCENT = 100;
@@ -61,4 +61,21 @@ export function isHeading(role: string): boolean {
 /** The page shown after a step of ‹ (-1) or › (+1) from `at`, kept within the `count` pages. */
 export function stepPage(at: number, step: number, count: number): number {
   return Math.min(Math.max(at + step, 0), Math.max(count - 1, 0));
+}
+
+/** Each amount's share of their total (0 to 1); all 0 when the total is 0. */
+export function sharesOf(amounts: number[]): number[] {
+  const total = amounts.reduce((sum, amount) => sum + Math.max(amount, 0), 0);
+  return amounts.map((amount) => (total > 0 ? Math.max(amount, 0) / total : 0));
+}
+
+/** A share as people read it: '62%', '<1%' for a sliver, '0%' for none. */
+export function percentText(share: number): string {
+  if (!(share > 0)) return "0%";
+  return share < 0.01 ? "<1%" : `${Math.round(share * PERCENT)}%`;
+}
+
+/** Every page picture a report's blocks hold, in order: what the full-size viewer steps through. */
+export function reportPictures(blocks: { kind: string }[]): Picture[] {
+  return blocks.flatMap((block) => (block.kind === "pages" ? (block as unknown as PagesBlock).pictures : []));
 }

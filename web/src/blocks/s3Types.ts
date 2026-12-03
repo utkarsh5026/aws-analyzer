@@ -74,6 +74,10 @@ export interface Fix {
   call_parts: Part[];
   /** 'clears 3 warnings in 3 buckets'. */
   clears: string;
+  /** How many warnings it clears. */
+  warnings: number;
+  /** How many buckets it covers (buckets lists the first few). */
+  bucket_count: number;
   /** The first few bucket names, then '+N more'. */
   buckets: string[];
 }

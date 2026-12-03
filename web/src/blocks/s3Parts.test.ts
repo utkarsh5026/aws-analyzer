@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { barWidth, groupFlow, headingLevel, isHeading, pictureSource, stepPage } from "./s3Parts";
-import type { FlowItem } from "./s3Types";
+import {
+  barWidth,
+  groupFlow,
+  headingLevel,
+  isHeading,
+  percentText,
+  pictureSource,
+  reportPictures,
+  sharesOf,
+  stepPage,
+} from "./s3Parts";
+import type { FlowItem, Picture } from "./s3Types";
 
 describe("pictureSource", () => {
   it("makes a data: address for an image type", () => {
@@ -49,5 +59,30 @@ describe("the rest", () => {
     expect(stepPage(0, -1, 3)).toBe(0);
     expect(stepPage(1, 1, 3)).toBe(2);
     expect(stepPage(2, 1, 3)).toBe(2);
+  });
+});
+
+describe("shares", () => {
+  it("splits a total into shares", () => {
+    expect(sharesOf([3, 1])).toEqual([0.75, 0.25]);
+    expect(sharesOf([0, 0])).toEqual([0, 0]);
+  });
+
+  it("says a share in words", () => {
+    expect(percentText(0.624)).toBe("62%");
+    expect(percentText(0.004)).toBe("<1%");
+    expect(percentText(0)).toBe("0%");
+  });
+});
+
+describe("reportPictures", () => {
+  it("lists every page of every pages block in order, and nothing else", () => {
+    const page = (label: string) => ({ label, alt: "", mime: "image/png", data: "", size: "1 KB" }) as Picture;
+    const blocks = [
+      { kind: "pages", pictures: [page("Page 1")] },
+      { kind: "text", title: "Text of page 1" },
+      { kind: "pages", pictures: [page("Page 2"), page("Page 3")] },
+    ];
+    expect(reportPictures(blocks).map((picture) => picture.label)).toEqual(["Page 1", "Page 2", "Page 3"]);
   });
 });

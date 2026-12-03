@@ -34,8 +34,9 @@ import type {
 } from "./bedrockTypes";
 import { HtmlBlock, useServiceStyle } from "./Html";
 import { Parts, reportViewMode, ViewSwitch } from "./Parts";
-import { CheckGridView, FixesView, FlowView, ImageView, MediaView, PagesView, TreemapView } from "./S3";
+import { CheckGridView, FixesView, FlowView, ImageView, MediaView, PagesView, ReportPictures, TreemapView } from "./S3";
 import { Cards, Findings, Next, Note, Text, Title, Verdict } from "./Shared";
+import { reportPictures } from "./s3Parts";
 import type {
   CheckGridBlock,
   FixesBlock,
@@ -194,21 +195,26 @@ export function ReportView({ report, service }: { report: ReportBlocks; service:
   const hasParts = layout.sections.length >= FEWEST_SECTIONS;
   const draw = (blocks: Block[]) => <Blocks blocks={blocks} boxClass={report.box_class} />;
   const rules = report.rules.length ? <style>{report.rules.join("\n")}</style> : null;
+  const pictures = reportPictures(report.blocks);
   if (!hasParts || reportViewMode.value === "page") {
     return (
-      <div class={B_REPORT}>
-        {rules}
-        {hasParts ? <ViewSwitch mode="page" /> : null}
-        {draw(report.blocks)}
-      </div>
+      <ReportPictures.Provider value={pictures}>
+        <div class={B_REPORT}>
+          {rules}
+          {hasParts ? <ViewSwitch mode="page" /> : null}
+          {draw(report.blocks)}
+        </div>
+      </ReportPictures.Provider>
     );
   }
   return (
-    <div class={B_REPORT}>
-      {rules}
-      <div class="aa-b-head tw:[&:is(html_*):is(html_*)_>_*_+_*]:mt-3.5">{draw(layout.head)}</div>
-      <Parts sections={layout.sections} next={layout.next} draw={draw} />
-    </div>
+    <ReportPictures.Provider value={pictures}>
+      <div class={B_REPORT}>
+        {rules}
+        <div class="aa-b-head tw:[&:is(html_*):is(html_*)_>_*_+_*]:mt-3.5">{draw(layout.head)}</div>
+        <Parts sections={layout.sections} next={layout.next} draw={draw} />
+      </div>
+    </ReportPictures.Provider>
   );
 }
 
@@ -217,9 +223,11 @@ export function PlainReport({ report, service }: { report: ReportBlocks; service
   useServiceStyle(service);
   const rules = report.rules.length ? <style>{report.rules.join("\n")}</style> : null;
   return (
-    <div class={B_REPORT}>
-      {rules}
-      <Blocks blocks={report.blocks} boxClass={report.box_class} />
-    </div>
+    <ReportPictures.Provider value={reportPictures(report.blocks)}>
+      <div class={B_REPORT}>
+        {rules}
+        <Blocks blocks={report.blocks} boxClass={report.box_class} />
+      </div>
+    </ReportPictures.Provider>
   );
 }

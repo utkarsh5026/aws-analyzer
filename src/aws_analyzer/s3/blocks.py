@@ -527,6 +527,7 @@ def _flow_json(block: _Flow, report: _Report) -> dict[str, Any]:
 def _fix_json(number: int, fix: Fix) -> dict[str, Any]:
     return {"number": number, "key": fix.key, "title": fix.title, "severity": fix.severity,
             "why_parts": _prose_parts(fix.why), "call_parts": _prose_parts(fix.call), "clears": _clears(fix),
+            "warnings": fix.clears, "bucket_count": len(fix.buckets),
             "buckets": _bucket_list(fix.buckets)}
 
 
