@@ -1,6 +1,7 @@
 """
 The render blocks only S3's reports draw (frames, pictures, links, media, PDF pages, Word documents, and the
-overview's fixes and grid of checks), each with its HTML and text drawings.
+overview's fixes and grid of checks), each with its HTML and text drawings, and its JSON for the web page, which
+draws every one with its own components (no HTML from here).
 """
 
 from __future__ import annotations
@@ -11,8 +12,10 @@ import textwrap
 from dataclasses import dataclass
 from typing import Any
 
+from .._kit.blockjson import _block_json, _prose_parts
 from .._kit.blocks import _TEXT, _Report, _Table, _draws
 from .._kit.deps import _require
+from .._kit.datasets import json_value
 from .._kit.fmt import human_size
 from .._kit.render import _prose
 from .._kit.text import _esc
@@ -423,3 +426,128 @@ def _check_grid_lines(block: _CheckGrid, report: _Report) -> list[str]:
     if block.passing:
         lines.append(f"✓ {_passing_line(block.passing)}")
     return lines
+
+
+_FRAME_COLUMNS = 40
+
+_FRAME_CELL_CHARS = 120
+
+_PLAIN_CELLS = (bool, int, float, str)
+
+
+def _frame_cell(value: Any) -> Any:
+    """
+    A DataFrame's cell as a table cell on the page: a number, text or flag as it is (a missing value as null),
+    anything else (a time, a list, a nested record) as the text pandas would show, cut to _FRAME_CELL_CHARS.
+    """
+    if hasattr(value, "item"):
+        try:
+            value = value.item()
+        except (TypeError, ValueError):
+            pass
+    if value is None or isinstance(value, _PLAIN_CELLS):
+        return json_value(value)
+    text = str(value)
+    return text if len(text) <= _FRAME_CELL_CHARS else text[:_FRAME_CELL_CHARS - 1] + "…"
+
+
+def _frame_table(block: _Frame, report: _Report) -> _Table:
+    """
+    A _Frame as the table the page draws: its first _FRAME_COLUMNS columns and the rows the report shows.
+    """
+    frame = block.df.iloc[:, :_FRAME_COLUMNS]
+    if report.max_rows:
+        frame = frame.head(report.max_rows)
+    headers = [str(column) for column in frame.columns]
+    rows = [[_frame_cell(value) for value in row] for row in frame.itertuples(index=False, name=None)]
+    return _Table(headers, rows, title=block.title, max_rows=0)
+
+
+@_draws(_Frame, "json")
+def _frame_json(block: _Frame, report: _Report) -> dict[str, Any]:
+    return {**_block_json(_frame_table(block, report), report), "label": block.title}
+
+
+def _picture_json(picture: Picture) -> dict[str, Any]:
+    """
+    A picture as the page draws it: its bytes in base64, its type ('' when a browser can't show it), its label and
+    description, and its size in pixels when it could be read (0 otherwise), so its place is kept while it loads.
+    """
+    info = _image_info(picture.data) or {}
+    return {"label": picture.label, "alt": picture.alt, "mime": picture.mime,
+            "data": base64.b64encode(picture.data).decode("ascii") if picture.mime else "",
+            "size": human_size(len(picture.data)), "width": info.get("width") or 0, "height": info.get("height") or 0}
+
+
+@_draws(_Image, "json")
+def _image_json(block: _Image, report: _Report) -> dict[str, Any]:
+    return {"kind": "image", "mime": block.mime, "data": base64.b64encode(block.data).decode("ascii"),
+            "size": human_size(len(block.data)), "label": "Picture"}
+
+
+@_draws(_Link, "json")
+def _link_json(block: _Link, report: _Report) -> dict[str, Any]:
+    return {"kind": "link", "url": block.url, "text": block.label, "label": block.label}
+
+
+@_draws(_Media, "json")
+def _media_json(block: _Media, report: _Report) -> dict[str, Any]:
+    return {"kind": "media", "media": block.kind, "url": block.url, "mime": block.mime,
+            "label": "Video" if block.kind == "video" else "Sound"}
+
+
+@_draws(_Pages, "json")
+def _pages_json(block: _Pages, report: _Report) -> dict[str, Any]:
+    return {"kind": "pages", "title": block.title, "pictures": [_picture_json(each) for each in block.pictures],
+            "label": block.title}
+
+
+def _flow_item_json(role: str, value: Any) -> dict[str, Any]:
+    """
+    One _Flow item as the page draws it: {role, text} for a heading, paragraph, list item, page start or a line about
+    what isn't shown (a list item that starts with its own number says so, numbered), {role: 'table', rows} and
+    {role: 'picture', picture}.
+    """
+    if role == "table":
+        return {"role": role, "rows": [[str(cell) for cell in row] for row in value]}
+    if role == "picture":
+        return {"role": role, "picture": _picture_json(value)}
+    item = {"role": role, "text": str(value)}
+    if role == "li":
+        item["numbered"] = bool(_LIST_NUMBER.match(str(value)))
+    return item
+
+
+@_draws(_Flow, "json")
+def _flow_json(block: _Flow, report: _Report) -> dict[str, Any]:
+    return {"kind": "flow", "title": block.title, "items": [_flow_item_json(role, value) for role, value in block.items],
+            "label": block.title or "Document"}
+
+
+def _fix_json(number: int, fix: Fix) -> dict[str, Any]:
+    return {"number": number, "key": fix.key, "title": fix.title, "severity": fix.severity,
+            "why_parts": _prose_parts(fix.why), "call_parts": _prose_parts(fix.call), "clears": _clears(fix),
+            "warnings": fix.clears, "bucket_count": len(fix.buckets),
+            "buckets": _bucket_list(fix.buckets)}
+
+
+@_draws(_Fixes, "json")
+def _fixes_json(block: _Fixes, report: _Report) -> dict[str, Any]:
+    return {"kind": "fixes", "title": block.title, "title_parts": _prose_parts(block.title),
+            "items": [_fix_json(number, fix) for number, fix in enumerate(block.fixes, 1)], "label": block.title}
+
+
+def _grid_row_json(row: _GridRow) -> dict[str, Any]:
+    checks = [{"column": check.column, "state": check.state, "word": check.word, "reason": check.reason}
+              for check in row.checks]
+    return {"bucket": row.bucket, "region": row.region, "checks": checks, "size": row.size, "cost": row.cost,
+            "share": row.share}
+
+
+@_draws(_CheckGrid, "json")
+def _check_grid_json(block: _CheckGrid, report: _Report) -> dict[str, Any]:
+    passing = [_grid_row_json(row) for row in block.passing]
+    return {"kind": "check_grid", "title": block.title, "title_parts": _prose_parts(block.title),
+            "columns": list(block.columns), "rows": [_grid_row_json(row) for row in block.rows],
+            "passing": passing, "passing_line": _passing_line(block.passing) if block.passing else "",
+            "more": block.more, "label": block.title}
