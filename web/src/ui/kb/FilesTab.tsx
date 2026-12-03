@@ -26,7 +26,57 @@ import {
 } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
+import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "../look";
 import { FilePanel } from "./FilePanel";
+
+const KB_SYNCS = [
+  "aa-kb-syncs tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:border-l-3 tw:border-l-warn",
+  "tw:rounded-[10px] tw:bg-surface tw:[&_p]:mt-0 tw:[&_p]:mx-0 tw:[&_p]:mb-2 tw:[&_ul]:flex",
+  "tw:[&_ul]:flex-col tw:[&_ul]:gap-1.5 tw:[&_ul]:m-0 tw:[&_ul]:p-0 tw:[&_ul]:list-none tw:[&_li]:flex",
+  "tw:[&_li]:flex-wrap tw:[&_li]:items-center tw:[&_li]:gap-2 tw:[&_code]:[flex:1_1_360px]",
+  "tw:[&_code]:min-w-0 tw:[&_code]:py-1 tw:[&_code]:px-2 tw:[&_code]:rounded-md tw:[&_code]:bg-paper",
+  "tw:[&_code]:[font:.78rem_var(--mono)] tw:[&_code]:[overflow-wrap:anywhere]",
+].join(" ");
+const RUNS_SEARCH = [
+  "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface",
+  "tw:[flex:1_1_320px] tw:min-w-0",
+].join(" ");
+const RUNS_WINDOW = [
+  "aa-runs-window tw:flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.85rem]",
+  "tw:[&_select]:py-[5px] tw:[&_select]:px-2.5 tw:[&_select]:border tw:[&_select]:border-line-2",
+  "tw:[&:is(html_*)_select]:rounded-[7px] tw:[&_select]:bg-surface",
+].join(" ");
+const KB_FILE = [
+  "aa-kb-file tw:grid tw:grid-cols-[10.5em_minmax(0,2fr)_5.5em_5.5em_minmax(0,3fr)] tw:gap-2.5",
+  "tw:items-center tw:w-full tw:py-[7px] tw:px-3 tw:border-0 tw:[background:none] tw:text-left",
+  "tw:cursor-pointer tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
+  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)]",
+  "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:-2px]",
+  "tw:[.aa-with-panel_&]:grid-cols-[10.5em_minmax(0,1fr)_5.5em]",
+].join(" ");
+const KB_FILE_NAME = [
+  "aa-kb-file-name tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap",
+  "tw:[font:.84rem_var(--mono)]",
+].join(" ");
+const KB_FILE_NOTE = [
+  "aa-kb-file-note tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:text-muted",
+  "tw:text-[.8rem] tw:[.aa-with-panel_&]:hidden",
+].join(" ");
+const RUNS = [
+  "aa-runs tw:[.aa-pagetabs_+_&]:mt-4.5 tw:flex tw:flex-col tw:gap-3",
+  "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:font-mono",
+  "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:[font-feature-settings:'calt'_0,'liga'_0]",
+  "tw:[&_button]:[font:inherit] tw:[&_button]:text-inherit tw:[&_select]:[font:inherit]",
+  "tw:[&_select]:text-inherit tw:[&_input]:[font:inherit] tw:[&_input]:text-inherit",
+  "tw:[&_:is(button,select,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(button,select,input):focus-visible]:[outline-offset:2px]",
+  "tw:[&_:is(button,select,input):focus-visible]:rounded-md",
+].join(" ");
+const KB = "aa-kb tw:[&_h2]:mt-0 tw:[&_h2]:mx-0 tw:[&_h2]:mb-1.5 tw:[&_h2]:text-[.9rem] tw:[&_h2]:font-semibold";
+const RUN_LIST = [
+  "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "tw:[&_>_li_+_li]:border-t tw:[&_>_li_+_li]:border-t-line",
+].join(" ");
 
 const kept = new Map<string, FilesPage>();
 const REFRESH = "?refresh=true";
@@ -87,15 +137,15 @@ function go(name: string, place: Place, replace = false): void {
 function Syncs({ syncs }: { syncs: SyncStep[] }) {
   if (!syncs.length) return null;
   return (
-    <section class="aa-kb-syncs" aria-label="To sync">
+    <section class={KB_SYNCS} aria-label="To sync">
       <h2>To sync</h2>
-      <p class="aa-quiet">
+      <p class={QUIET}>
         This page never starts a sync: a sync changes the index. Run the command for each data source that needs one.
       </p>
       <ul>
         {syncs.map((sync) => (
           <li key={sync.data_source_id}>
-            <span class="aa-kb-sync-name">{sync.data_source}</span>
+            <span class="aa-kb-sync-name tw:min-w-[8em] tw:font-semibold tw:text-[.86rem]">{sync.data_source}</span>
             <code>{sync.command}</code>
             <CopyButton text={sync.command} />
           </li>
@@ -115,13 +165,13 @@ function Chips({ page, place, onPick }: ChipsProps) {
   const counts = chipCounts(page.files, page.counts, place.search);
   const chips: StateCount[] = [{ state: ALL_STATES, label: "All", tone: "", count: page.files.length }, ...page.counts];
   return (
-    <fieldset class="aa-runs-chips">
-      <legend class="aa-sr">Keep only</legend>
+    <fieldset class="aa-runs-chips tw:flex tw:flex-wrap tw:gap-1.5 tw:m-0 tw:p-0 tw:border-0">
+      <legend class={SR}>Keep only</legend>
       {chips.map((chip) => (
         <button
           key={chip.state}
           type="button"
-          class={`aa-chip aa-kb-chip-${chip.tone || "plain"}${chip.state === place.state ? " aa-on" : ""}`}
+          class={`${CHIP} aa-kb-chip-${chip.tone || "plain"}${chip.state === place.state ? " aa-on" : ""}`}
           aria-pressed={chip.state === place.state}
           disabled={chip.state !== ALL_STATES && !counts[chip.state]}
           onClick={() => onPick(chip.state === place.state ? ALL_STATES : chip.state)}
@@ -143,16 +193,16 @@ interface ControlsProps {
 
 function Controls({ place, reading, onSearch, onSort, onReadAgain }: ControlsProps) {
   return (
-    <div class="aa-runs-controls">
+    <div class="aa-runs-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
       <input
         type="search"
-        class="aa-runs-search"
+        class={RUNS_SEARCH}
         aria-label="Search the files"
         placeholder="Search names, folders and reasons… (.pdf keeps PDFs)"
         value={place.search}
         onInput={(event) => onSearch(event.currentTarget.value)}
       />
-      <label class="aa-runs-window">
+      <label class={RUNS_WINDOW}>
         <span>Order</span>
         <select value={place.sort} onChange={(event) => onSort(event.currentTarget.value)}>
           {FILE_SORTS.map((sort) => (
@@ -162,7 +212,7 @@ function Controls({ place, reading, onSearch, onSort, onReadAgain }: ControlsPro
           ))}
         </select>
       </label>
-      <button class="aa-ghost" type="button" onClick={onReadAgain} disabled={reading}>
+      <button class={GHOST} type="button" onClick={onReadAgain} disabled={reading}>
         {reading ? (
           "Reading…"
         ) : (
@@ -181,19 +231,23 @@ function FileRow({ file, isOpen, onOpen }: { file: KbFile; isOpen: boolean; onOp
     <li>
       <button
         type="button"
-        class={`aa-kb-file${isOpen ? " aa-on" : ""}`}
+        class={`${KB_FILE}${isOpen ? " aa-on" : ""}`}
         aria-expanded={isOpen}
         onClick={onOpen}
         title={file.uri}
       >
-        <span class={`aa-pill aa-tone-${file.tone}`}>{file.state_label}</span>
-        <span class="aa-kb-file-name">
-          <span class="aa-kb-file-folder">{file.folder}</span>
+        <span class={`${PILL} aa-tone-${file.tone}`}>{file.state_label}</span>
+        <span class={KB_FILE_NAME}>
+          <span class="aa-kb-file-folder tw:text-muted">{file.folder}</span>
           {file.name}
         </span>
-        <span class="aa-kb-file-size">{file.size === null ? "—" : humanSize(file.size)}</span>
-        <span class="aa-kb-file-age">{changedAgo(file.modified) || "—"}</span>
-        <span class="aa-kb-file-note">{file.note}</span>
+        <span class="aa-kb-file-size tw:text-right tw:[font-variant-numeric:tabular-nums] tw:text-[.82rem]">
+          {file.size === null ? "—" : humanSize(file.size)}
+        </span>
+        <span class="aa-kb-file-age tw:text-muted tw:text-[.8rem] tw:[.aa-with-panel_&]:hidden">
+          {changedAgo(file.modified) || "—"}
+        </span>
+        <span class={KB_FILE_NOTE}>{file.note}</span>
       </button>
     </li>
   );
@@ -220,7 +274,7 @@ function Problems({ page }: { page: FilesPage }) {
   return (
     <>
       {lines.map((line) => (
-        <p key={line} class="aa-status aa-bad">
+        <p key={line} class={`${STATUS} aa-bad`}>
           {line}
         </p>
       ))}
@@ -254,9 +308,9 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
 
   return (
     <ActionsContext.Provider value={actions}>
-      <section class="aa-runs aa-kb" aria-label="Files">
-        {error ? <p class="aa-status aa-bad">{`Couldn't read the files: ${error}`}</p> : null}
-        {!page && reading ? <p class="aa-quiet">Listing its files in S3 and in Bedrock's document list…</p> : null}
+      <section class={`${RUNS} ${KB}`} aria-label="Files">
+        {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read the files: ${error}`}</p> : null}
+        {!page && reading ? <p class={QUIET}>Listing its files in S3 and in Bedrock's document list…</p> : null}
         {page ? (
           <>
             <Findings
@@ -272,10 +326,10 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
               onReadAgain={readAgain}
             />
             <Chips page={page} place={place} onPick={(state) => move({ state })} />
-            <p class="aa-quiet aa-runs-note">{readNote(page, shown.length)}</p>
+            <p class={`${QUIET} aa-runs-note tw:m-0`}>{readNote(page, shown.length)}</p>
             <div class={`aa-runs-body${open ? " aa-with-panel" : ""}`}>
               {shown.length ? (
-                <ol class="aa-run-list aa-kb-files">
+                <ol class={`${RUN_LIST} aa-kb-files`}>
                   {shown.map((file) => (
                     <FileRow
                       key={file.uri}
@@ -286,7 +340,7 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
                   ))}
                 </ol>
               ) : (
-                <p class="aa-quiet">No file matches: pick another chip or change the search.</p>
+                <p class={QUIET}>No file matches: pick another chip or change the search.</p>
               )}
               {open ? (
                 <FilePanel

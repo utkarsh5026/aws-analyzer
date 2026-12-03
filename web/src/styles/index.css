@@ -1,0 +1,60 @@
+/* The page's stylesheet. Components are styled with Tailwind's utilities, prefixed tw: (tw:flex, tw:text-muted) so
+   they never meet the short class names of the reports the server draws (.chip, .hd, .tb ...). Tailwind's Preflight
+   reset is left out for the same reason: the reports rely on the browser's own margins, lists and headings.
+
+   The layers, weakest first: Tailwind's theme, the page's base (base.css: the colour variables, the body's type,
+   <kbd>, the animations; schemes.css: the colour schemes), then the utilities. reports.css stays unlayered, beside the
+   reports' own unlayered stylesheets. */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
+
+@import "./base.css" layer(base);
+@import "./schemes.css" layer(base);
+@import "./reports.css";
+
+/* Dark is <html data-theme="dark">, which state.ts sets from the switch or, on Auto, from the system. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The page's colours and fonts, and only those: Tailwind's own palette is dropped, so a component can't reach for a
+   colour outside the guides' look. Each is the page's variable, so a scheme and the dark theme swap them. */
+@theme inline {
+  --color-*: initial;
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-soft: var(--accent-soft);
+  --color-page: var(--page);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-ok: var(--ok);
+  --color-focus: var(--focus);
+  --color-white: #fff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --font-*: initial;
+  --font-sans: var(--sans);
+  --font-mono: var(--mono);
+  --shadow-page: var(--shadow);
+}
+
+/* <kbd> anywhere on the page, the reports' own too. It sits in the utilities layer, after them, so a part's own
+   rule for its keys wins only by being more specific, as it did before. */
+@layer utilities {
+  kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--line-2);
+    border-radius: 5px;
+    background: var(--paper);
+    font-size: .78em;
+  }
+}

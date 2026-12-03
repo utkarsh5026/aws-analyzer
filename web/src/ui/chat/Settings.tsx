@@ -19,6 +19,65 @@ import {
   withValue,
 } from "../../lib/settings";
 import { Icon } from "../Icon";
+import { CHIP, GHOST } from "../look";
+
+const SETTING = [
+  "aa-setting tw:flex tw:flex-col tw:gap-[5px] tw:pt-2.5 tw:px-0 tw:pb-0 tw:border-t tw:border-t-line",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:w-full",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:box-border",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:py-[5px]",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:px-2",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:border",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:border-line-2",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:rounded-md",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:bg-page",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:text-ink",
+  "tw:[&_:is(input[type=text],input[type=number],select,textarea)]:text-[.86rem]",
+  "tw:[&_textarea]:[resize:vertical] tw:[&_textarea]:[font:.8rem/1.5_var(--mono)]",
+  "tw:[:where(&).aa-setting-boolean_input]:[align-self:flex-start]",
+  "tw:[:where(&).aa-setting-boolean_input]:accent-accent",
+].join(" ");
+const SETTING_HEAD = [
+  "aa-setting-head tw:relative tw:flex tw:flex-wrap tw:items-baseline tw:gap-[2px_8px] tw:pr-5.5",
+  "tw:[&_label]:whitespace-nowrap tw:[&:is(html_*)_label]:font-semibold",
+  "tw:[&:is(html_*)_label]:text-[.86rem] tw:[&:is(html_*):is(html_*)_label]:text-ink",
+].join(" ");
+const SETTING_X = [
+  "aa-setting-x tw:absolute tw:top-0 tw:right-0 tw:py-0 tw:px-1 tw:border-0 tw:[background:none]",
+  "tw:text-muted tw:cursor-pointer tw:hover:text-bad",
+].join(" ");
+const SETTING_DOC = [
+  "aa-setting-doc tw:m-0 tw:text-muted tw:text-[.76rem] tw:leading-[1.45]",
+  "tw:[.aa-setting_&]:[display:-webkit-box] tw:[.aa-setting_&]:[-webkit-line-clamp:3]",
+  "tw:[.aa-setting_&]:[-webkit-box-orient:vertical] tw:[.aa-setting_&]:overflow-hidden",
+  "tw:[.aa-setting-found_&]:[grid-column:1_/_-1] tw:[.aa-setting-found_&]:[display:-webkit-box]",
+  "tw:[.aa-setting-found_&]:[-webkit-line-clamp:2]",
+  "tw:[.aa-setting-found_&]:[-webkit-box-orient:vertical] tw:[.aa-setting-found_&]:overflow-hidden",
+].join(" ");
+const SETTING_ADD = [
+  "aa-setting-add tw:[&_input[type=search]]:w-full tw:[&_input[type=search]]:box-border",
+  "tw:[&_input[type=search]]:py-[5px] tw:[&_input[type=search]]:px-2 tw:[&_input[type=search]]:border",
+  "tw:[&_input[type=search]]:border-line-2 tw:[&_input[type=search]]:rounded-md",
+  "tw:[&_input[type=search]]:bg-page tw:[&_input[type=search]]:text-ink",
+  "tw:[&_input[type=search]]:text-[.86rem] tw:flex tw:flex-col tw:gap-2 tw:pt-2.5 tw:border-t",
+  "tw:border-t-line",
+].join(" ");
+const SETTING_FOUND = [
+  "aa-setting-found tw:flex tw:flex-col tw:gap-1 tw:m-0 tw:p-0 tw:list-none tw:[&_button]:grid",
+  "tw:[&_button]:grid-cols-[1fr_auto] tw:[&_button]:gap-[2px_8px] tw:[&_button]:w-full",
+  "tw:[&_button]:py-1.5 tw:[&_button]:px-2 tw:[&_button]:border tw:[&_button]:border-line",
+  "tw:[&_button]:rounded-md tw:[&_button]:bg-paper tw:[&_button]:text-left tw:[&_button]:cursor-pointer",
+  "tw:[&_button:hover]:border-accent",
+].join(" ");
+const SETTING_GROUP = "aa-setting-group tw:[.aa-setting-found_&]:text-muted tw:[.aa-setting-found_&]:text-[.72rem]";
+const CHAT_SETTINGS = [
+  "aa-chat-settings tw:sticky tw:top-3 tw:flex tw:flex-col tw:gap-2.5 tw:max-h-[calc(100vh_-_140px)]",
+  "tw:overflow-auto tw:p-3.5 tw:border tw:border-line tw:rounded-xl tw:bg-surface",
+].join(" ");
+const CHAT_SETTINGS_HEAD = [
+  "aa-chat-settings-head tw:flex tw:items-center tw:justify-between tw:[&_h2]:m-0",
+  "tw:[&:is(html_*)_h2]:text-[1rem] tw:[&:is(html_*)_h2]:font-semibold",
+].join(" ");
 
 const LONG_ROWS = 6;
 const SHORT_ROWS = 3;
@@ -130,15 +189,17 @@ function Row({
 }) {
   const takes = takesText(field);
   return (
-    <div class={`aa-setting aa-setting-${field.kind}`}>
-      <div class="aa-setting-head">
+    <div class={`${SETTING} aa-setting-${field.kind}`}>
+      <div class={SETTING_HEAD}>
         <label for={`aa-setting-${field.key}`} title={field.where}>
           {field.label}
         </label>
-        {isShortName(field.key) ? <code class="aa-setting-key">{field.key}</code> : null}
-        {takes ? <span class="aa-setting-takes">{takes}</span> : null}
+        {isShortName(field.key) ? (
+          <code class="aa-setting-key tw:text-muted tw:[font:.74rem_var(--mono)]">{field.key}</code>
+        ) : null}
+        {takes ? <span class="aa-setting-takes tw:text-muted tw:text-[.74rem]">{takes}</span> : null}
         <button
-          class="aa-setting-x"
+          class={SETTING_X}
           type="button"
           disabled={busy}
           aria-label={`Stop sending ${field.label}`}
@@ -149,7 +210,7 @@ function Row({
         </button>
       </div>
       <Box field={field} value={value} busy={busy} onValue={onValue} />
-      {field.doc ? <p class="aa-setting-doc">{field.doc}</p> : null}
+      {field.doc ? <p class={SETTING_DOC}>{field.doc}</p> : null}
     </div>
   );
 }
@@ -173,13 +234,13 @@ function Adding({
     setText("");
   };
   return (
-    <div class="aa-setting-add">
+    <div class={SETTING_ADD}>
       {common.length ? (
-        <div class="aa-setting-common">
+        <div class="aa-setting-common tw:flex tw:flex-wrap tw:gap-1.5">
           {common.map((field) => (
             <button
               key={field.key}
-              class="aa-chip"
+              class={CHIP}
               type="button"
               disabled={busy}
               title={field.doc}
@@ -203,15 +264,15 @@ function Adding({
           add(found[0]);
         }}
       />
-      {text.trim() && !found.length ? <p class="aa-setting-doc">No setting holds those words.</p> : null}
+      {text.trim() && !found.length ? <p class={SETTING_DOC}>No setting holds those words.</p> : null}
       {found.length ? (
-        <ul class="aa-setting-found">
+        <ul class={SETTING_FOUND}>
           {found.map((field) => (
             <li key={field.key}>
               <button type="button" disabled={busy} onClick={() => add(field)}>
-                <span class="aa-setting-name">{field.label}</span>
-                <span class="aa-setting-group">{field.group}</span>
-                <span class="aa-setting-doc">{field.doc}</span>
+                <span class="aa-setting-name tw:[.aa-setting-found_&]:[font:600_.8rem_var(--mono)]">{field.label}</span>
+                <span class={SETTING_GROUP}>{field.group}</span>
+                <span class={SETTING_DOC}>{field.doc}</span>
               </button>
             </li>
           ))}
@@ -225,15 +286,15 @@ function Adding({
 export function Settings({ fields, values, busy, onChange, onReset }: SettingsProps) {
   const inUse = fieldsInUse(fields, values);
   return (
-    <aside class="aa-chat-settings" aria-label="Settings">
-      <div class="aa-chat-settings-head">
+    <aside class={CHAT_SETTINGS} aria-label="Settings">
+      <div class={CHAT_SETTINGS_HEAD}>
         <h2>Settings</h2>
-        <button class="aa-ghost" type="button" disabled={busy} onClick={onReset}>
+        <button class={GHOST} type="button" disabled={busy} onClick={onReset}>
           Reset
         </button>
       </div>
-      <p class="aa-setting-doc">Sent with every question. Change one and ask again to see what it does.</p>
-      {inUse.length ? null : <p class="aa-setting-doc">None: Bedrock's own defaults are used.</p>}
+      <p class={SETTING_DOC}>Sent with every question. Change one and ask again to see what it does.</p>
+      {inUse.length ? null : <p class={SETTING_DOC}>None: Bedrock's own defaults are used.</p>}
       {inUse.map((field) => (
         <Row
           key={field.key}

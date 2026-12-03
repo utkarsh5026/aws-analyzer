@@ -20,7 +20,28 @@ import {
   YAxis,
 } from "recharts";
 import { type Column, type ColumnRange, columnLabel, type DeployMark, orderedRange } from "../lib/errors";
+import { CHART } from "../ui/look";
 import { CHART_MARGIN, LEFT_AXIS_WIDTH, RIGHT_AXIS_WIDTH } from "./layout";
+
+const CHART_TIP = [
+  "aa-chart-tip tw:flex tw:flex-col tw:gap-0.5 tw:py-1.5 tw:px-2.5 tw:border tw:border-line-2",
+  "tw:rounded-lg tw:bg-surface tw:[box-shadow:var(--shadow)] tw:text-[.8rem]",
+].join(" ");
+const CHART_AXIS = [
+  "aa-chart-axis tw:[&_text]:fill-muted tw:[&_text]:[font:.72rem_var(--mono)] tw:[&_line]:stroke-line-2",
+  "tw:[&_path]:stroke-line-2",
+].join(" ");
+const CHART_DEPLOY = [
+  "aa-chart-deploy tw:[&_line]:stroke-accent tw:[&_line]:[stroke-width:1.5]",
+  "tw:[&_line]:[stroke-dasharray:4_3]",
+].join(" ");
+const CHART_RANGE = [
+  "aa-chart-range tw:[&_:is(rect,path)]:fill-accent tw:[&_:is(rect,path)]:[fill-opacity:.14]",
+  "tw:[&_:is(rect,path)]:stroke-accent tw:[&_:is(rect,path)]:[stroke-opacity:.45]",
+  "tw:[&:is(rect)]:fill-accent tw:[&:is(rect)]:[fill-opacity:.14] tw:[&:is(rect)]:stroke-accent",
+  "tw:[&:is(rect)]:[stroke-opacity:.45] tw:[&:is(path)]:fill-accent tw:[&:is(path)]:[fill-opacity:.14]",
+  "tw:[&:is(path)]:stroke-accent tw:[&:is(path)]:[stroke-opacity:.45]",
+].join(" ");
 
 const CHART_HEIGHT = 190;
 const CALLS_AXIS = "calls";
@@ -78,10 +99,10 @@ function ColumnTip({
   const column = columns[Number(label)];
   if (!active || !payload?.length || !column) return null;
   return (
-    <div class="aa-chart-tip">
+    <div class={CHART_TIP}>
       <strong>{columnLabel(column.start, period)}</strong>
       <span>{`${column.calls.toLocaleString()} calls`}</span>
-      <span class="aa-chart-tip-bad">{`${column.failed.toLocaleString()} failed`}</span>
+      <span class="aa-chart-tip-bad tw:text-bad">{`${column.failed.toLocaleString()} failed`}</span>
     </div>
   );
 }
@@ -95,7 +116,7 @@ export default function ErrorsChart({ columns, period, deploys, range, onRange, 
   };
   return (
     <div
-      class="aa-chart"
+      class={CHART}
       role="img"
       aria-label="Calls and failed calls in each period; drag across it to narrow the causes below"
     >
@@ -117,34 +138,46 @@ export default function ErrorsChart({ columns, period, deploys, range, onRange, 
         >
           {/* biome-ignore lint/complexity/noUselessFragments: preact/compat types a chart's children as one child */}
           <>
-            <CartesianGrid vertical={false} className="aa-chart-grid" />
-            <XAxis dataKey="index" tickFormatter={tick} minTickGap={24} className="aa-chart-axis" />
-            <YAxis yAxisId={CALLS_AXIS} width={LEFT_AXIS_WIDTH} className="aa-chart-axis" allowDecimals={false} />
+            <CartesianGrid vertical={false} className="aa-chart-grid tw:[&_line]:stroke-line" />
+            <XAxis dataKey="index" tickFormatter={tick} minTickGap={24} className={CHART_AXIS} />
+            <YAxis yAxisId={CALLS_AXIS} width={LEFT_AXIS_WIDTH} className={CHART_AXIS} allowDecimals={false} />
             <YAxis
               yAxisId={FAILED_AXIS}
               orientation="right"
               width={RIGHT_AXIS_WIDTH}
-              className="aa-chart-axis aa-chart-axis-bad"
+              className={`${CHART_AXIS} aa-chart-axis-bad tw:[&:is(html_*)_text]:fill-bad`}
               allowDecimals={false}
             />
             <Tooltip
-              cursor={{ className: "aa-chart-cursor" }}
+              cursor={{ className: "aa-chart-cursor tw:fill-accent-soft" }}
               content={(props) => <ColumnTip {...props} period={period} columns={columns} />}
             />
-            <Bar yAxisId={CALLS_AXIS} dataKey="calls" className="aa-chart-calls" isAnimationActive={false} />
-            <Bar yAxisId={FAILED_AXIS} dataKey="failed" className="aa-chart-failed" isAnimationActive={false} />
+            <Bar
+              yAxisId={CALLS_AXIS}
+              dataKey="calls"
+              className="aa-chart-calls tw:[&_path]:fill-line-2"
+              isAnimationActive={false}
+            />
+            <Bar
+              yAxisId={FAILED_AXIS}
+              dataKey="failed"
+              className="aa-chart-failed tw:[&_path]:fill-bad"
+              isAnimationActive={false}
+            />
             {deploys.map((deploy) => (
               <ReferenceLine
                 key={`${deploy.label}-${deploy.index}`}
                 yAxisId={CALLS_AXIS}
                 x={deploy.index}
-                className="aa-chart-deploy"
-                label={{ value: deploy.label, position: "insideTopLeft", className: "aa-chart-deploy-label" }}
+                className={CHART_DEPLOY}
+                label={{
+                  value: deploy.label,
+                  position: "insideTopLeft",
+                  className: "aa-chart-deploy-label tw:fill-accent-deep tw:[font:600_.72rem_var(--mono)]",
+                }}
               />
             ))}
-            {area ? (
-              <ReferenceArea yAxisId={CALLS_AXIS} x1={area.from} x2={area.to} className="aa-chart-range" />
-            ) : null}
+            {area ? <ReferenceArea yAxisId={CALLS_AXIS} x1={area.from} x2={area.to} className={CHART_RANGE} /> : null}
           </>
         </ComposedChart>
       </ResponsiveContainer>

@@ -168,6 +168,67 @@ The Python code style in CLAUDE.md translates directly:
 One module per concern: `api/` (the client and the event streams), `blocks/` (a renderer per report block),
 `windows/<service>/`, `ui/` (shared widgets). Formatting and linting with Biome, checked in CI.
 
+### Styling: Tailwind (decided with the user, December 2026)
+
+The page is styled with Tailwind v4's utilities, written in the components; there is no hand-written stylesheet of
+parts any more. Only the page in `web/` uses Tailwind: the notebook's reports and windows are CSS that Python writes,
+with no build, and the guide site is MkDocs Material's.
+
+How it's set up (`web/src/styles/index.css`, through `@tailwindcss/vite`):
+- **Prefixed `tw:`** (`tw:flex`, `tw:hover:border-accent`). The reports the server draws share the page and use short
+  class names (`.chip`, `.hd`, `.tb`, `.fi`), and Tailwind makes a rule for any word in `web/src` that looks like a
+  class, so unprefixed utilities would land on them.
+- **No Preflight.** Its reset would restyle the reports, which rely on the browser's margins, lists and headings. A
+  control styled with utilities says `tw:[font:inherit]` itself where it wants its surroundings' font.
+- **Layers, weakest first:** `theme, base, components, utilities`. `base.css` (layer base) is what the whole page
+  shares: the colour variables, light and dark, the body's type, the animations utilities name (`aa-notice-in`, ...),
+  CodeMirror's `.tok-*` colours (spans the editor makes, which no component can put a class on) and the brand mark's
+  and fold markers' values (`--brand-mark`, `--char-*`: Tailwind's scanner skips a `url()` with a path and non-ASCII
+  characters in a class). `schemes.css` (layer base) swaps the variables per scheme. `<kbd>` is in the utilities layer,
+  after the utilities, as it came after the rules it beat. `reports.css` stays unlayered: it's the page's few rules
+  for the server's report HTML (the chat answer's `.kbc`), whose own stylesheet is unlayered too.
+- **Only the page's colours.** `@theme inline` drops Tailwind's palette and maps `--color-*` to the page's variables
+  (`tw:text-muted`, `tw:bg-paper-2`, `tw:border-line-2`, `tw:text-accent-deep`, `tw:bg-bad-soft`, ...), so schemes
+  and the dark theme swap them and nothing reaches for a colour outside the guides' look; `font-sans` and
+  `font-mono` are `--sans` / `--mono`. A colour a component needs that isn't there goes in `base.css`'s `:root` (and
+  `schemes.css`) first, then in `@theme`.
+- **`dark:`** is `<html data-theme="dark">` (`@custom-variant`), which `state.ts` sets from the switch or the system.
+  Most components need none: the colours are variables already.
+
+Where the classes live:
+- **A part's `aa-` name stays first in its class list**, as the hook the Playwright tests (`tests/test_web_page.py`),
+  scripts (`querySelector`, `closest`) and other parts' variants (`tw:[.aa-tp_&]:...`) find it by; state names
+  (`aa-on`, `aa-open`, `aa-bad`, `aa-tone-warn`) stay plain names that variants read (`tw:[&.aa-on]:bg-ink`).
+- **A part drawn in three or more files** is a constant in `ui/look.ts` (`GHOST`, `CHIP`, `QUIET`, `STATUS`, ...):
+  `class={GHOST}`, `` class={`${GHOST} aa-fl-again`} ``. A long class list used in one file is a constant at the top
+  of that file, named after its part (`const NOTICE = [...].join(" ")`); a short one used once is written inline.
+- **Write every class name out in full**, in the source as it will be in the page. Tailwind finds classes by reading
+  the files, so `` `${prefix}:flex` `` makes no rule, and a class that runs straight into `${` (`tw:text-ok${x}`)
+  isn't found either: leave a space. Whole names may be joined (`` `${TAG} tw:bg-paper-2` ``).
+
+Writing utilities that win where they should:
+- **Tailwind sorts utilities, it doesn't keep their order in the attribute.** Two utilities for one property in the
+  same state on one element (`tw:text-[.7rem] tw:text-[.72rem]`) don't override each other by order: pick one. Named
+  shorthands sort before named longhands (`tw:border tw:border-l-3`, `tw:p-2 tw:pt-1` work as written), but an arbitrary
+  property sorts after every named one (`tw:[font:inherit] tw:text-[.8rem]` keeps `inherit`): split it into longhands
+  (`tw:font-mono tw:text-[.8rem] tw:leading-[normal] tw:font-normal`). `leading-normal` is 1.5, not CSS's `normal`.
+  To check an order, ask Tailwind: `__unstable__loadDesignSystem(...).getClassOrder([...])` (`@tailwindcss/node`).
+- **Variants are drawn after plain utilities**, whatever their specificity is. When a rule on a parent
+  (`tw:[&>*+*]:mt-3.5`) and an element's own utility (`tw:mt-[18px]`) are equally specific, the parent's wins; make the
+  one that should win more specific, by the smallest step: `tw:[&:is(html_*)]:mt-[18px]` adds (0,0,1).
+  `[&]:` moves a plain utility after the plain ones without changing its specificity. A rule meant to lose to anything
+  is `tw:[:where(&)]:...`.
+- **Context and state as variants:** a rule that depends on a parent is `tw:in-[.aa-field-region]:flex` or
+  `tw:[.aa-tp_&]:...`; ARIA state is `tw:aria-expanded:border-accent`, or `tw:in-aria-expanded:rotate-180` on a child;
+  children the component doesn't draw are `tw:[&_code]:font-mono`; a side's border style is
+  `tw:[border-left-style:dashed]` (`tw:border-dashed` sets all four sides, and an unset side then shows a 3px border).
+
+How the port was checked (December 2026): every route the page tests open and about forty states opened by a click
+(pickers, menus, the finder, a run's log, a cause, picks, previews, the editor), light and dark, had each element's
+computed styles compared with the hand-written stylesheet's, element by element, until only differences no one can see
+were left (`rounded-full` is `calc(infinity * 1px)` instead of 999px, a zero-width border's style), plus timing noise.
+Do the same for a large restyle: dump `getComputedStyle` per element on the old and new build and diff them.
+
 ## Phases
 
 Each phase lists what to build and what "done" means. One pull request per bullet group. Update the progress table in
@@ -554,6 +615,7 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
 | `invoke()` on the web | Leave it in the notebook | The only write; a deliberate product choice |
 | Bundle budget | 300 KB gzipped first load | Trades start-up speed against features on the first page |
 | Chart library | Decided: Recharts, lazy-loaded (123 KB gz; Vega-Lite measured 283 KB) | Settled with the user after a spike, November 2026 |
+| CSS | Decided and done: Tailwind v4, prefixed `tw:`, no Preflight, the whole page ported | The user's call, December 2026 |
 
 ## Progress
 
@@ -572,6 +634,13 @@ not started, needs the user.
 | 6: agent and chats | in progress | #317, #322 | `bedrock_chat`'s Chat page (`#/bedrock_chat/chat`, `ui/chat/`, `server/kb_chat.py`): pick a knowledge base and model, the answer streamed as `text` events of a job then drawn as a `turn` (its answer, findings and sources as components), follow-ups on a View of its own per conversation, Search only, Stop, kept across a reload; the Settings panel from `request_schema()` (`/api/bedrock_chat/settings`, checked by `settings_of` before a question starts); the answer, sources, code, JSON and test results drawn by components (#322: Bedrock's blocks as JSON; the sources a line each, #327; the knowledge base and model pickers searched by name or ID, `ui/chat/ChoicePicker.tsx` on `lib/choices.ts`, #332); next: the Request / Response / Code views, the Test tab's runs as a grid, sweeps as a heatmap; then the agent's chat |
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |
+
+### Tailwind port
+
+Done (December 2026): every part of the old `app.css` is utilities in its components, `ui/look.ts` holds the shared
+parts, and `base.css` what the whole page shares (see "Styling: Tailwind"). One visible change came with it: the command
+form's yes / no fields were also matched by the region flag's `.aa-flag` rule and drawn 18px wide; the flag picture is
+`aa-flag-pic` now, and those fields have their full width.
 
 Known issues to fix on the way:
 - In dark mode, the notebook's "🐼 This report as data" fold falls back to a light background

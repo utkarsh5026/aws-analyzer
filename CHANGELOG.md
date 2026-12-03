@@ -35,6 +35,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🌐 **Browser tab: yes / no options at their full width** ([#364](https://github.com/utkarsh5026/aws-analyzer/pull/364))
+  - A command's yes / no options (`deep`, `compare`, ...) were drawn as narrow as a flag picture; they show their label beside the box again.
 - ⚡ **Browser tab: code in each colour scheme's own colours** ([#359](https://github.com/utkarsh5026/aws-analyzer/pull/359))
   - A Lambda function's Code tab colours function calls and operators too, not only keywords, strings and numbers.
   - Its code colours follow the colour scheme picked in Appearance, in light and dark.

@@ -12,6 +12,54 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hook
 import type { TipFact } from "../lib/tabTips";
 import { Icon } from "./Icon";
 
+const TIP_HEAD = [
+  "aa-tip-head tw:flex tw:items-center tw:gap-2 tw:[&:is(html_*)_img]:rounded-sm tw:[&_img]:flex-none",
+  "tw:[&_strong]:text-[.95rem] tw:[&_strong]:font-semibold",
+].join(" ");
+const TIP_BADGE = [
+  "aa-tip-badge tw:ml-auto tw:py-[1px] tw:px-2 tw:rounded-full tw:bg-accent-soft tw:text-accent-deep",
+  "tw:text-[.7rem] tw:font-semibold tw:[letter-spacing:.03em] tw:uppercase tw:whitespace-nowrap",
+].join(" ");
+const TIP_SHOWS = [
+  "aa-tip-shows tw:mt-[7px] tw:mx-0 tw:mb-0 tw:p-0 tw:list-none tw:[&_li]:relative tw:[&_li]:pl-3.5",
+  "tw:[&_li]:text-ink tw:[&_li::before]:[content:''] tw:[&_li::before]:absolute",
+  "tw:[&_li::before]:left-0.5 tw:[&_li::before]:top-[.62em] tw:[&_li::before]:w-[5px]",
+  "tw:[&_li::before]:h-[5px] tw:[&_li::before]:rounded-[50%] tw:[&_li::before]:bg-accent",
+].join(" ");
+const TIP_FACTS = [
+  "aa-tip-facts tw:grid tw:grid-cols-[auto_1fr] tw:gap-[2px_10px] tw:mt-2 tw:mx-0 tw:mb-0",
+  "tw:[&_div]:contents tw:[&_dt]:text-muted tw:[&_dt]:[font:.76rem_var(--mono)] tw:[&_dd]:m-0",
+  "tw:[&_dd]:[font:.78rem_var(--mono)] tw:[&_dd]:[overflow-wrap:anywhere]",
+].join(" ");
+const TIP_READS = [
+  "aa-tip-reads tw:[.aa-tip_&]:flex tw:[.aa-tip_&]:items-start tw:[.aa-tip_&]:gap-1.5",
+  "tw:[.aa-tip_&]:mt-[9px] tw:[.aa-tip_&]:pt-2 tw:[.aa-tip_&]:border-t tw:[.aa-tip_&]:border-t-line",
+  "tw:[.aa-tip_&]:text-muted tw:[.aa-tip_&]:text-[.77rem]",
+].join(" ");
+const TIP_HINT = [
+  "aa-tip-hint tw:[.aa-tip_&]:flex tw:[.aa-tip_&]:items-start tw:[.aa-tip_&]:gap-1.5",
+  "tw:[.aa-tip_&]:mt-[9px] tw:[.aa-tip_&]:pt-2 tw:[.aa-tip_&]:border-t tw:[.aa-tip_&]:border-t-line",
+  "tw:[.aa-tip_&]:text-muted tw:[.aa-tip_&]:text-[.77rem] tw:[.aa-tip_.aa-tip-reads_+_&]:mt-1",
+  "tw:[.aa-tip_.aa-tip-reads_+_&]:pt-0 tw:[.aa-tip_.aa-tip-reads_+_&]:border-t-0",
+].join(" ");
+const TIP = [
+  "aa-tip tw:[--aa-tip-arrow:50%] tw:fixed tw:inset-auto tw:m-0 tw:z-50 tw:w-max",
+  "tw:max-w-[min(320px,calc(100vw_-_24px))] tw:pt-3 tw:px-3.5 tw:pb-[11px] tw:border tw:border-line-2",
+  "tw:rounded-xl tw:bg-surface tw:text-ink",
+  "tw:[box-shadow:0_10px_28px_rgba(43,38,34,.14),0_2px_6px_rgba(43,38,34,.06)]",
+  "tw:[font:400_.84rem/1.5_var(--sans)] tw:text-left tw:pointer-events-none tw:overflow-visible",
+  "tw:[&:not(.aa-tip-on)]:hidden tw:[&.aa-tip-on]:[animation:aa-tip-in_.14s_ease-out]",
+  "tw:[&::before]:[content:''] tw:[&::before]:absolute tw:[&::before]:-top-1.5",
+  "tw:[&::before]:left-[var(--aa-tip-arrow)] tw:[&::before]:w-2.5 tw:[&::before]:h-2.5",
+  "tw:[&::before]:bg-surface tw:[&::before]:border tw:[&::before]:border-line-2",
+  "tw:[&::before]:border-r-0 tw:[&::before]:border-b-0",
+  "tw:[&::before]:[transform:translateX(-50%)_rotate(45deg)] tw:[&.aa-tip-above::before]:top-auto",
+  "tw:[&.aa-tip-above::before]:-bottom-1.5",
+  "tw:[&.aa-tip-above::before]:[transform:translateX(-50%)_rotate(225deg)] tw:[&_p]:m-0",
+  "tw:[:root[data-theme='dark']_&]:[box-shadow:0_10px_28px_rgba(0,0,0,.45)]",
+  "tw:motion-reduce:[&:is(html_*).aa-tip-on]:[animation:none]",
+].join(" ");
+
 const SHOW_AFTER_MS = 350;
 const GAP_PX = 9;
 const EDGE_PX = 12;
@@ -77,23 +125,27 @@ function hide(card: HTMLElement) {
 function CardBody({ card }: { card: TipCard }) {
   return (
     <>
-      <div class="aa-tip-head">
+      <div class={TIP_HEAD}>
         {card.picture ? <img src={card.picture} alt="" width={18} height={18} /> : null}
         {card.icon ? <Icon of={card.icon} size={16} /> : null}
         <strong>{card.title}</strong>
-        {card.badge ? <span class="aa-tip-badge">{card.badge}</span> : null}
+        {card.badge ? <span class={TIP_BADGE}>{card.badge}</span> : null}
       </div>
-      {card.kind ? <p class="aa-tip-kind">{card.kind}</p> : null}
-      {card.about ? <p class="aa-tip-about">{card.about}</p> : null}
+      {card.kind ? (
+        <p class="aa-tip-kind tw:[.aa-tip_&]:mt-[3px] tw:[.aa-tip_&]:text-muted tw:[.aa-tip_&]:text-[.78rem]">
+          {card.kind}
+        </p>
+      ) : null}
+      {card.about ? <p class="aa-tip-about tw:[.aa-tip_&]:mt-[7px]">{card.about}</p> : null}
       {card.shows?.length ? (
-        <ul class="aa-tip-shows">
+        <ul class={TIP_SHOWS}>
           {card.shows.map((each) => (
             <li key={each}>{each}</li>
           ))}
         </ul>
       ) : null}
       {card.facts?.length ? (
-        <dl class="aa-tip-facts">
+        <dl class={TIP_FACTS}>
           {card.facts.map((fact) => (
             <div key={fact.label}>
               <dt>{fact.label}</dt>
@@ -103,13 +155,13 @@ function CardBody({ card }: { card: TipCard }) {
         </dl>
       ) : null}
       {card.reads ? (
-        <p class="aa-tip-reads">
+        <p class={TIP_READS}>
           <Icon of={Database} size={13} />
           <span>Reads {card.reads}</span>
         </p>
       ) : null}
       {card.hint ? (
-        <p class="aa-tip-hint">
+        <p class={TIP_HINT}>
           <Icon of={MousePointerClick} size={13} />
           <span>{card.hint}</span>
         </p>
@@ -181,7 +233,7 @@ export function WithTip({ card, children }: { card: TipCard; children: (target: 
   return (
     <>
       {children(target)}
-      <div ref={box} id={id} class="aa-tip" role="tooltip" popover="manual">
+      <div ref={box} id={id} class={TIP} role="tooltip" popover="manual">
         <CardBody card={card} />
       </div>
     </>

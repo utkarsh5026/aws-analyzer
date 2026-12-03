@@ -16,12 +16,110 @@ import type { OutlineItem } from "../../code/outline";
 import { filesWarned, findFiles, marksIn, readGoTo, withoutTab, withTab } from "../../lib/codeEditor";
 import { languageOf } from "../../lib/codeTree";
 import { Icon } from "../Icon";
+import { B_NOTE, PILL, QUIET, STATUS } from "../look";
 import { useRead } from "../useRead";
 import { FileTree } from "./CodeFiles";
 import { type Cursor, MarkList, StatusLine, useWrap } from "./CodeParts";
 import { SymbolPanel } from "./CodeSymbol";
 import { CodeView } from "./CodeView";
 import { codeAddress, codeRoute, go } from "./codeLinks";
+
+const GOTO = [
+  "aa-goto tw:absolute tw:top-14 tw:left-[50%] tw:z-2 tw:w-[min(600px,calc(100%_-_32px))]",
+  "tw:[transform:translateX(-50%)] tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface",
+  "tw:[box-shadow:0_18px_50px_rgb(0_0_0_/_18%)] tw:overflow-hidden",
+].join(" ");
+const GOTO_BOX = [
+  "aa-goto-box tw:flex tw:items-center tw:gap-2 tw:py-2.5 tw:px-3 tw:border-b tw:border-b-line",
+  "tw:text-muted tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:border-0",
+  "tw:[&_input]:[outline:none] tw:[&_input]:[background:none] tw:[&_input]:text-ink",
+  "tw:[&_input]:[font:.9rem_var(--mono)]",
+].join(" ");
+const GOTO_LIST = [
+  "aa-goto-list tw:max-h-[50vh] tw:m-0 tw:p-1.5 tw:overflow-auto tw:list-none tw:[&_button]:flex",
+  "tw:[&_button]:w-full tw:[&_button]:items-center tw:[&_button]:gap-2 tw:[&_button]:py-[7px]",
+  "tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:rounded-lg tw:[&_button]:[background:none]",
+  "tw:[&_button]:text-ink tw:[&_button]:[font:.84rem_var(--sans)] tw:[&_button]:text-left",
+  "tw:[&_button]:cursor-pointer tw:[&_li.aa-on_button]:bg-accent-soft",
+  "tw:[&_button:hover]:bg-accent-soft",
+].join(" ");
+const CM_OUTLINE = [
+  "aa-cm-outline tw:m-0 tw:p-0 tw:list-none tw:text-[.82rem] tw:[&_button]:flex tw:[&_button]:w-full",
+  "tw:[&_button]:items-center tw:[&_button]:gap-2 tw:[&_button]:py-[5px] tw:[&_button]:px-2",
+  "tw:[&_button]:border-0 tw:[&_button]:rounded-md tw:[&_button]:[background:none]",
+  "tw:[&_button]:text-ink tw:[&_button]:[font:inherit] tw:[&_button]:text-left",
+  "tw:[&_button]:cursor-pointer tw:[&_button:hover]:bg-paper-2",
+].join(" ");
+const CM_OUTLINE_KIND = [
+  "aa-cm-outline-kind tw:flex-none tw:min-w-[5.6em] tw:text-muted tw:text-[.68rem] tw:uppercase",
+  "tw:[letter-spacing:.04em] tw:[:where(&).aa-cm-outline-class]:[color:var(--code-type)]",
+].join(" ");
+const CM_OUTLINE_NAME =
+  "aa-cm-outline-name tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:font-mono";
+const CODE_EDITOR = [
+  "aa-code-editor tw:fixed tw:inset-0 tw:z-60 tw:grid tw:grid-rows-[auto_minmax(0,1fr)_auto] tw:bg-page",
+  "tw:text-ink tw:[outline:none] tw:[&_kbd]:py-0 tw:[&_kbd]:px-[5px] tw:[&_kbd]:border",
+  "tw:[&_kbd]:border-line-2 tw:[&:is(html_*)_kbd]:rounded-sm tw:[&_kbd]:text-muted",
+  "tw:[&_kbd]:[font:.7rem_var(--mono)] tw:motion-reduce:[&_.cm-scroller]:[scroll-behavior:auto]",
+].join(" ");
+const CE_HEAD = [
+  "aa-ce-head tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_12px] tw:py-2 tw:px-3.5 tw:border-b",
+  "tw:border-b-line tw:bg-paper tw:[&_kbd]:py-0 tw:[&_kbd]:px-[5px] tw:[&_kbd]:border",
+  "tw:[&_kbd]:border-line-2 tw:[&:is(html_*)_kbd]:rounded-sm tw:[&_kbd]:text-muted",
+  "tw:[&_kbd]:[font:.7rem_var(--mono)]",
+].join(" ");
+const CE_GOTO = [
+  "aa-ce-goto tw:inline-flex tw:items-center tw:gap-2 tw:min-w-[min(320px,100%)]",
+  "tw:[margin-inline:auto] tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
+  "tw:text-muted tw:[font:.82rem_var(--sans)] tw:cursor-pointer tw:[&_kbd]:ml-auto",
+].join(" ");
+const CE_TOOLS = [
+  "aa-ce-tools tw:inline-flex tw:flex-wrap tw:gap-1.5 tw:[&_>_button]:inline-flex",
+  "tw:[&_>_button]:items-center tw:[&_>_button]:gap-1 tw:[&_>_button]:py-1 tw:[&_>_button]:px-2.5",
+  "tw:[&_>_button]:border tw:[&_>_button]:border-line-2 tw:[&:is(html_*)_>_button]:rounded-lg",
+  "tw:[&_>_button]:bg-surface tw:[&_>_button]:text-ink tw:[&_>_button]:[font:.8rem_var(--sans)]",
+  "tw:[&_>_button]:cursor-pointer tw:[&_>_button[aria-pressed='true']]:bg-accent-soft",
+  "tw:[&_>_button[aria-pressed='true']]:border-accent",
+  "tw:[&_>_button[aria-pressed='true']]:text-accent-deep",
+].join(" ");
+const CE_BODY = [
+  "aa-ce-body tw:grid tw:grid-cols-[48px_minmax(200px,280px)_minmax(0,1fr)] tw:min-h-0",
+  "tw:[@media(max-width:860px)]:grid-cols-[44px_minmax(0,1fr)]",
+  "tw:[@media(max-width:860px)]:grid-rows-[minmax(0,200px)_minmax(0,1fr)]",
+].join(" ");
+const CE_RAIL = [
+  "aa-ce-rail tw:flex tw:flex-col tw:items-center tw:gap-1 tw:py-2 tw:px-0 tw:border-r tw:border-r-line",
+  "tw:bg-paper tw:[&_button]:flex tw:[&_button]:items-center tw:[&_button]:justify-center",
+  "tw:[&_button]:w-9 tw:[&_button]:h-9 tw:[&_button]:border-0 tw:[&:is(html_*)_button]:rounded-lg",
+  "tw:[&_button]:[background:none] tw:[&_button]:text-muted tw:[&_button]:cursor-pointer",
+  "tw:[&_button:hover]:bg-paper-2 tw:[&_button:hover]:text-ink",
+  "tw:[&:is(html_*)_button[aria-pressed='true']]:bg-accent-soft",
+  "tw:[&:is(html_*)_button[aria-pressed='true']]:text-accent-deep",
+  "tw:[@media(max-width:860px)]:[grid-row:1_/_3]",
+].join(" ");
+const CE_SIDE = [
+  "aa-ce-side tw:flex tw:flex-col tw:gap-2 tw:min-h-0 tw:py-2.5 tw:px-2 tw:overflow-auto tw:border-r",
+  "tw:border-r-line tw:bg-paper tw:[@media(max-width:860px)]:border-r-0",
+  "tw:[@media(max-width:860px)]:border-b tw:[@media(max-width:860px)]:border-b-line",
+].join(" ");
+const CE_PANE = "aa-ce-pane tw:grid tw:grid-rows-[auto_minmax(0,1fr)] tw:[flex:1_1_0] tw:min-w-0 tw:bg-surface";
+const CE_TABS = "aa-ce-tabs tw:flex tw:overflow-x-auto tw:border-b tw:border-b-line tw:bg-paper";
+const CE_TAB = [
+  "aa-ce-tab tw:inline-flex tw:flex-none tw:items-center tw:gap-0.5 tw:pr-1 tw:border-r",
+  "tw:border-r-line tw:[&_a]:inline-flex tw:[&_a]:items-center tw:[&_a]:gap-1.5 tw:[&_a]:pt-2",
+  "tw:[&_a]:pr-1.5 tw:[&_a]:pb-2 tw:[&_a]:pl-3 tw:[&_a]:text-muted tw:[&_a]:[font:.8rem_var(--mono)]",
+  "tw:[&_a]:no-underline tw:[&.aa-on]:bg-surface tw:[&.aa-on]:[box-shadow:inset_0_2px_0_var(--accent)]",
+  "tw:[&.aa-on_a]:text-ink tw:[&.aa-on_a]:font-semibold",
+].join(" ");
+const CE_TABTOOL = [
+  "aa-ce-tabtool tw:inline-flex tw:items-center tw:justify-center tw:w-5.5 tw:h-5.5 tw:border-0",
+  "tw:rounded-[5px] tw:[background:none] tw:text-muted tw:cursor-pointer tw:hover:bg-paper-2",
+  "tw:hover:text-ink",
+].join(" ");
+const CE_BESIDE = [
+  "aa-ce-beside tw:border-l tw:border-l-line tw:[@media(max-width:860px)]:border-l-0",
+  "tw:[@media(max-width:860px)]:border-t tw:[@media(max-width:860px)]:border-t-line",
+].join(" ");
 
 const ESCAPE = "Escape";
 const GO_TO_KEY = "p";
@@ -86,8 +184,8 @@ function GoToBox({ files, onOpen, onClose }: GoToProps) {
     if (picked !== undefined) open(picked, event.ctrlKey || event.metaKey);
   };
   return (
-    <div class="aa-goto" role="dialog" aria-label="Go to a file or line">
-      <label class="aa-goto-box">
+    <div class={GOTO} role="dialog" aria-label="Go to a file or line">
+      <label class={GOTO_BOX}>
         <Icon of={Search} />
         <input
           ref={input}
@@ -106,7 +204,7 @@ function GoToBox({ files, onOpen, onClose }: GoToProps) {
           }}
         />
       </label>
-      <ul class="aa-goto-list" aria-label="Files found">
+      <ul class={GOTO_LIST} aria-label="Files found">
         {isLineOnly ? (
           <li class="aa-on">
             <button type="button" onClick={() => open("", false)}>{`Line ${wanted.line} of the file shown`}</button>
@@ -122,29 +220,33 @@ function GoToBox({ files, onOpen, onClose }: GoToProps) {
                   onClick={(event) => open(file.path, event.ctrlKey || event.metaKey)}
                 >
                   <Icon of={FileText} />
-                  <span class="aa-goto-name">{baseName(file.path)}</span>
-                  <span class="aa-quiet">{file.path.includes("/") ? file.path : ""}</span>
-                  {file.kind === "library" ? <span class="aa-quiet aa-goto-kind">library</span> : null}
+                  <span class="aa-goto-name tw:font-mono">{baseName(file.path)}</span>
+                  <span class={QUIET}>{file.path.includes("/") ? file.path : ""}</span>
+                  {file.kind === "library" ? <span class={`${QUIET} aa-goto-kind tw:ml-auto`}>library</span> : null}
                 </button>
               </li>
             ))}
-        {!isLineOnly && !found.length ? <li class="aa-quiet aa-goto-none">No file's name holds that.</li> : null}
+        {!isLineOnly && !found.length ? (
+          <li class={`${QUIET} aa-goto-none tw:py-2 tw:px-2.5`}>No file's name holds that.</li>
+        ) : null}
       </ul>
-      <p class="aa-goto-help aa-quiet">Enter opens · Ctrl Enter opens beside · ↑ ↓ move · Esc closes</p>
+      <p class={`aa-goto-help tw:m-0 tw:pt-1.5 tw:px-3.5 tw:pb-2.5 tw:[&]:text-[.74rem] ${QUIET}`}>
+        Enter opens · Ctrl Enter opens beside · ↑ ↓ move · Esc closes
+      </p>
     </div>
   );
 }
 
 function OutlineList({ items, onLine }: { items: OutlineItem[]; onLine: (line: number) => void }) {
-  if (!items.length) return <p class="aa-quiet">No functions or classes defined in this file.</p>;
+  if (!items.length) return <p class={QUIET}>No functions or classes defined in this file.</p>;
   return (
-    <ul class="aa-cm-outline" aria-label="What this file defines">
+    <ul class={CM_OUTLINE} aria-label="What this file defines">
       {items.map((item) => (
         <li key={`${item.line}:${item.name}`}>
           <button type="button" style={{ paddingLeft: `${0.5 + item.depth}em` }} onClick={() => onLine(item.line)}>
-            <span class={`aa-cm-outline-kind aa-cm-outline-${item.kind}`}>{item.kind}</span>
-            <span class="aa-cm-outline-name">{item.name}</span>
-            <span class="aa-quiet">{item.line}</span>
+            <span class={`${CM_OUTLINE_KIND} aa-cm-outline-${item.kind}`}>{item.kind}</span>
+            <span class={CM_OUTLINE_NAME}>{item.name}</span>
+            <span class={QUIET}>{item.line}</span>
           </button>
         </li>
       ))}
@@ -167,9 +269,9 @@ interface PaneProps {
 
 /** One file of the editor: its text in CodeMirror, or why there's none. */
 function FilePane({ page, file, error, line, marks, wrap, onLine, onName, onCursor, onViewer }: PaneProps) {
-  if (error) return <p class="aa-status aa-bad">{error}</p>;
-  if (!page || page.file !== file) return <p class="aa-quiet aa-cm-wait">{`Reading ${file}…`}</p>;
-  if (page.source === null) return <p class="aa-b-note">{page.note ?? `${file} has no text to show.`}</p>;
+  if (error) return <p class={`${STATUS} aa-bad`}>{error}</p>;
+  if (!page || page.file !== file) return <p class={`${QUIET} aa-cm-wait tw:p-4`}>{`Reading ${file}…`}</p>;
+  if (page.source === null) return <p class={B_NOTE}>{page.note ?? `${file} has no text to show.`}</p>;
   const look = { text: page.source, language: languageOf(file), label: file, line, needle: "", marks, wrap };
   return (
     <CodeView
@@ -273,18 +375,18 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
   }, []);
 
   return (
-    <div class="aa-code-editor" role="dialog" aria-modal="true" aria-label={`${name}'s code`} tabIndex={-1} ref={frame}>
-      <header class="aa-ce-head">
+    <div class={CODE_EDITOR} role="dialog" aria-modal="true" aria-label={`${name}'s code`} tabIndex={-1} ref={frame}>
+      <header class={CE_HEAD}>
         <Icon of={Code2} />
         <strong>{name}</strong>
-        <span class="aa-quiet">{page.function.runtime ?? page.function.package_type}</span>
-        <span class="aa-pill">Read-only</span>
-        <button type="button" class="aa-ce-goto" onClick={() => setAsking(true)}>
+        <span class={QUIET}>{page.function.runtime ?? page.function.package_type}</span>
+        <span class={PILL}>Read-only</span>
+        <button type="button" class={CE_GOTO} onClick={() => setAsking(true)}>
           <Icon of={Search} />
           Go to file or line
           <kbd>Ctrl P</kbd>
         </button>
-        <span class="aa-ce-tools">
+        <span class={CE_TOOLS}>
           <button type="button" onClick={() => viewer.current?.find()}>
             <Icon of={Search} />
             Find
@@ -300,8 +402,8 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
           </button>
         </span>
       </header>
-      <div class="aa-ce-body">
-        <nav class="aa-ce-rail" aria-label="Side panels">
+      <div class={CE_BODY}>
+        <nav class={CE_RAIL} aria-label="Side panels">
           {PANELS.map((each) => (
             <button
               key={each.key}
@@ -318,7 +420,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
             </button>
           ))}
         </nav>
-        <aside class="aa-ce-side" aria-label={args.symbol ? "Where a name is defined" : panel}>
+        <aside class={CE_SIDE} aria-label={args.symbol ? "Where a name is defined" : panel}>
           {args.symbol ? (
             <SymbolPanel name={name} args={args} closesOnEscape={false} />
           ) : panel === "files" ? (
@@ -329,11 +431,11 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
             <MarkList marks={shownMarks} onLine={toLine} />
           )}
         </aside>
-        <main class="aa-ce-panes">
-          <section class="aa-ce-pane" aria-label={file}>
-            <div class="aa-ce-tabs" role="tablist" aria-label="Open files">
+        <main class="aa-ce-panes tw:flex tw:min-w-0 tw:min-h-0 tw:[@media(max-width:860px)]:flex-col">
+          <section class={CE_PANE} aria-label={file}>
+            <div class={CE_TABS} role="tablist" aria-label="Open files">
               {tabs.map((tab) => (
-                <span key={tab} class={`aa-ce-tab${tab === file ? " aa-on" : ""}`}>
+                <span key={tab} class={`${CE_TAB}${tab === file ? " aa-on" : ""}`}>
                   <a
                     role="tab"
                     aria-selected={tab === file}
@@ -341,12 +443,14 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                     title={tab}
                   >
                     {baseName(tab)}
-                    {warned.has(tab) ? <span class="aa-code-warned" /> : null}
+                    {warned.has(tab) ? (
+                      <span class="aa-code-warned tw:flex-none tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-warn" />
+                    ) : null}
                   </a>
                   {tab === beside ? null : (
                     <button
                       type="button"
-                      class="aa-ce-tabtool"
+                      class={CE_TABTOOL}
                       aria-label={`Open ${baseName(tab)} beside`}
                       title="Open beside"
                       onClick={() => go(codeRoute(name, args, { beside: tab }))}
@@ -356,7 +460,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                   )}
                   <button
                     type="button"
-                    class="aa-ce-tabtool"
+                    class={CE_TABTOOL}
                     aria-label={`Close ${baseName(tab)}`}
                     onClick={() => closeTab(tab)}
                   >
@@ -379,9 +483,9 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
             />
           </section>
           {beside ? (
-            <section class="aa-ce-pane aa-ce-beside" aria-label={`${beside}, beside`}>
-              <div class="aa-ce-tabs">
-                <span class="aa-ce-tab aa-on">
+            <section class={`${CE_PANE} ${CE_BESIDE}`} aria-label={`${beside}, beside`}>
+              <div class={CE_TABS}>
+                <span class={`${CE_TAB} aa-on`}>
                   <a
                     href={codeRoute(name, args, { file: beside, beside: "", line: "" })}
                     title={`Open ${beside} on the left`}
@@ -390,7 +494,7 @@ export function CodeEditor({ name, args, page, marks }: CodeEditorProps) {
                   </a>
                   <button
                     type="button"
-                    class="aa-ce-tabtool"
+                    class={CE_TABTOOL}
                     aria-label={`Close ${baseName(beside)} beside`}
                     onClick={() => go(codeRoute(name, args, { beside: "" }))}
                   >

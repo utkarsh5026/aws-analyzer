@@ -11,9 +11,54 @@ import { byFile, openAtFirst, openTo, type TreeRow, toggled, treeRows } from "..
 import { kindOfType } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
+import { B_NOTE, QUIET, STATUS } from "../look";
 import { FileIcon } from "../s3/FileIcon";
 import { useRead } from "../useRead";
 import { codeRoute, go, REGEX_ON, searchAddress } from "./codeLinks";
+
+const CODE_LIBRARY = "aa-code-library tw:text-muted";
+const CODE_ROW = [
+  "aa-code-row tw:flex tw:w-full tw:items-center tw:gap-1.5 tw:py-[3px] tw:px-2 tw:border-0",
+  "tw:rounded-md tw:[background:none] tw:text-ink tw:[font:inherit] tw:text-left tw:no-underline",
+  "tw:cursor-pointer tw:hover:bg-paper-2 tw:[&:is(html_*).aa-on]:bg-accent-soft",
+  "tw:[&.aa-on]:text-accent-deep tw:[&.aa-on]:font-semibold",
+].join(" ");
+const CODE_CARET = "aa-code-caret tw:w-[.8em] tw:flex-none tw:text-muted tw:text-[.7rem]";
+const CODE_ROWNAME = "aa-code-rowname tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap";
+const CODE_FILTER = [
+  "aa-code-filter tw:flex-1 tw:min-w-0 tw:py-1.5 tw:px-[9px] tw:border tw:border-line-2 tw:rounded-lg",
+  "tw:bg-surface tw:text-ink tw:[font:.84rem_var(--sans)] tw:[.aa-ce-side_>_&]:flex-none",
+].join(" ");
+const CODE_SEARCH = [
+  "aa-code-search tw:flex tw:gap-1.5 tw:items-center tw:[&_input[type='search']]:flex-1",
+  "tw:[&_input[type='search']]:min-w-0 tw:[&_input[type='search']]:py-1.5",
+  "tw:[&_input[type='search']]:px-[9px] tw:[&_input[type='search']]:border",
+  "tw:[&_input[type='search']]:border-line-2 tw:[&_input[type='search']]:rounded-lg",
+  "tw:[&_input[type='search']]:bg-surface tw:[&_input[type='search']]:text-ink",
+  "tw:[&_input[type='search']]:[font:.84rem_var(--sans)] tw:[&_label]:inline-flex",
+  "tw:[&_label]:gap-[3px] tw:[&_label]:items-center tw:[&_label]:[font:.78rem_var(--mono)]",
+  "tw:[&_label]:whitespace-nowrap tw:[&_button]:py-[5px] tw:[&_button]:px-[11px] tw:[&_button]:border",
+  "tw:[&_button]:border-line-2 tw:[&:is(html_*)_button]:rounded-lg tw:[&_button]:bg-paper",
+  "tw:[&_button]:text-ink tw:[&_button]:[font:.82rem_var(--sans)] tw:[&_button]:cursor-pointer",
+].join(" ");
+const CODE_CONTEXT = [
+  "aa-code-context tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-lg tw:bg-surface",
+  "tw:[font-style:normal] tw:[font-variant:normal] tw:font-normal tw:leading-[1.6] tw:font-mono",
+  "tw:[&_li]:grid tw:[&_li]:grid-cols-[4em_minmax(0,1fr)] tw:[&_li.aa-on]:bg-accent-soft",
+  "tw:[.aa-code-hit:hover_&]:border-accent tw:text-[.74rem] tw:overflow-hidden",
+].join(" ");
+const CODE_N = [
+  "aa-code-n tw:pr-2.5 tw:border-r tw:border-r-line tw:text-muted tw:text-right tw:no-underline",
+  "tw:select-none",
+].join(" ");
+const CODE_TEXT = [
+  "aa-code-text tw:pl-3 tw:whitespace-pre tw:[.aa-code-context_&]:overflow-hidden",
+  "tw:[.aa-code-context_&]:text-ellipsis",
+].join(" ");
+const CODE_HITS = [
+  "aa-code-hits tw:[&_h3]:mt-0 tw:[&_h3]:mx-0 tw:[&_h3]:mb-1 tw:[&_h3]:[font:600_.82rem_var(--mono)]",
+  "tw:[&_h3]:[overflow-wrap:anywhere]",
+].join(" ");
 
 const MOST_ROWS = 400;
 const INDENT_EM = 1.1;
@@ -42,16 +87,16 @@ interface TreeLineProps {
 
 function FolderLine({ row, onToggle }: { row: TreeRow; onToggle: () => void }) {
   const indent = { paddingLeft: `${0.5 + row.depth * INDENT_EM}em` };
-  const dim = row.kind === "library" ? " aa-code-library" : "";
+  const dim = row.kind === "library" ? ` ${CODE_LIBRARY}` : "";
   return (
     <li>
-      <button type="button" class={`aa-code-row${dim}`} style={indent} aria-expanded={row.isOpen} onClick={onToggle}>
-        <span class="aa-code-caret" aria-hidden="true">
+      <button type="button" class={`${CODE_ROW}${dim}`} style={indent} aria-expanded={row.isOpen} onClick={onToggle}>
+        <span class={CODE_CARET} aria-hidden="true">
           <Icon of={row.isOpen ? ChevronDown : ChevronRight} alone size={13} />
         </span>
         <FileIcon kind="folder" size={15} />
-        <span class="aa-code-rowname">{row.name}</span>
-        <span class="aa-quiet">{row.files.toLocaleString("en-US")}</span>
+        <span class={CODE_ROWNAME}>{row.name}</span>
+        <span class={QUIET}>{row.files.toLocaleString("en-US")}</span>
       </button>
     </li>
   );
@@ -60,27 +105,32 @@ function FolderLine({ row, onToggle }: { row: TreeRow; onToggle: () => void }) {
 function TreeLine({ name, args, row, shown, isWarned, onToggle }: TreeLineProps) {
   if (row.isFolder) return <FolderLine row={row} onToggle={onToggle} />;
   const indent = { paddingLeft: `${0.5 + row.depth * INDENT_EM}em` };
-  const dim = row.kind === "library" ? " aa-code-library" : "";
+  const dim = row.kind === "library" ? ` ${CODE_LIBRARY}` : "";
   const isShown = row.path === shown;
   const isSecret = row.kind === "secret";
   return (
     <li>
       <a
-        class={`aa-code-row${dim}${isShown ? " aa-on" : ""}${isSecret ? " aa-code-secret" : ""}`}
+        class={`${CODE_ROW}${dim}${isShown ? " aa-on" : ""}${isSecret ? " aa-code-secret tw:[&]:text-warn" : ""}`}
         style={indent}
         href={codeRoute(name, args, { file: row.path, line: "", symbol: "" })}
         aria-current={isShown ? "true" : undefined}
         title={isSecret ? `${row.path}: looks like a secrets file, so its text isn't shown` : row.path}
       >
-        <span class="aa-code-caret" aria-hidden="true" />
+        <span class={CODE_CARET} aria-hidden="true" />
         {isSecret ? (
           <Lock size={15} strokeWidth={1.75} aria-hidden="true" />
         ) : (
           <FileIcon kind={fileIconKind(row.path)} size={15} />
         )}
-        <span class="aa-code-rowname">{row.name}</span>
-        {isWarned ? <span class="aa-code-warned" title="A line here is worth a look" /> : null}
-        <span class="aa-quiet">{humanSize(row.size)}</span>
+        <span class={CODE_ROWNAME}>{row.name}</span>
+        {isWarned ? (
+          <span
+            class="aa-code-warned tw:flex-none tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-warn"
+            title="A line here is worth a look"
+          />
+        ) : null}
+        <span class={QUIET}>{humanSize(row.size)}</span>
       </a>
     </li>
   );
@@ -98,15 +148,15 @@ export function FileTree({ name, args, page, shown, warned }: TreeProps) {
   return (
     <>
       <input
-        class="aa-code-filter"
+        class={CODE_FILTER}
         type="search"
         placeholder="Filter files by name"
         aria-label="Filter files by name"
         value={filter}
         onInput={(event) => setFilter(event.currentTarget.value)}
       />
-      {rows.length ? null : <p class="aa-quiet">{`No file's path holds “${filter}”.`}</p>}
-      <ul class="aa-code-tree" aria-label="Files in the package">
+      {rows.length ? null : <p class={QUIET}>{`No file's path holds “${filter}”.`}</p>}
+      <ul class="aa-code-tree tw:m-0 tw:p-0 tw:list-none tw:text-[.84rem]" aria-label="Files in the package">
         {drawn.map((row) => (
           <TreeLine
             key={row.path}
@@ -120,7 +170,9 @@ export function FileTree({ name, args, page, shown, warned }: TreeProps) {
         ))}
       </ul>
       {rows.length > drawn.length ? (
-        <p class="aa-quiet">{`${(rows.length - drawn.length).toLocaleString("en-US")} more lines: filter to find a file.`}</p>
+        <p
+          class={QUIET}
+        >{`${(rows.length - drawn.length).toLocaleString("en-US")} more lines: filter to find a file.`}</p>
       ) : null}
     </>
   );
@@ -136,7 +188,7 @@ export function SearchBox({ name, args }: { name: string; args: Record<string, s
     go(codeRoute(name, args, { q: text.trim(), regex: regex ? REGEX_ON : "", line: "" }));
   };
   return (
-    <form class="aa-code-search" onSubmit={submit}>
+    <form class={CODE_SEARCH} onSubmit={submit}>
       <input
         type="search"
         placeholder="Search its code"
@@ -144,7 +196,7 @@ export function SearchBox({ name, args }: { name: string; args: Record<string, s
         value={text}
         onInput={(event) => setText(event.currentTarget.value)}
       />
-      <label class="aa-quiet" title="Read the search as a Python regular expression ((?i) first ignores case)">
+      <label class={QUIET} title="Read the search as a Python regular expression ((?i) first ignores case)">
         <input type="checkbox" checked={regex} onChange={(event) => setRegex(event.currentTarget.checked)} /> .*
       </label>
       <button type="submit">Search</button>
@@ -154,11 +206,11 @@ export function SearchBox({ name, args }: { name: string; args: Record<string, s
 
 function MatchLines({ match }: { match: CodeMatch }) {
   return (
-    <ol class="aa-code-context">
+    <ol class={CODE_CONTEXT}>
       {match.context.map(([number, text]) => (
         <li key={number} class={number === match.line ? "aa-on" : ""}>
-          <span class="aa-code-n">{number}</span>
-          <span class="aa-code-text">{text}</span>
+          <span class={CODE_N}>{number}</span>
+          <span class={CODE_TEXT}>{text}</span>
         </li>
       ))}
     </ol>
@@ -177,28 +229,31 @@ export function SearchResults({ name, args }: { name: string; args: Record<strin
   const read = useRead<SearchPage>(searchAddress(name, pattern, args.regex === REGEX_ON));
   const page = read.data;
   return (
-    <section class="aa-code-results" aria-label={`Lines that hold ${pattern}`}>
-      <p class="aa-code-results-head">
+    <section
+      class="aa-code-results tw:flex tw:flex-col tw:gap-2.5 tw:text-[.84rem]"
+      aria-label={`Lines that hold ${pattern}`}
+    >
+      <p class="aa-code-results-head tw:flex tw:flex-wrap tw:justify-between tw:gap-1.5 tw:m-0">
         <span>{page ? searchSummary(page) : `Searching for “${pattern}”…`}</span>
         <a href={codeRoute(name, args, { q: "", regex: "" })}>
           <Icon of={X} />
           Back to the files
         </a>
       </p>
-      {read.error ? <p class="aa-status aa-bad">{read.error}</p> : null}
-      {page?.note ? <p class="aa-b-note">{page.note}</p> : null}
+      {read.error ? <p class={`${STATUS} aa-bad`}>{read.error}</p> : null}
+      {page?.note ? <p class={B_NOTE}>{page.note}</p> : null}
       {page && page.total > page.matches.length ? (
-        <p class="aa-quiet">{`Showing the first ${page.matches.length}: search for something longer to narrow it.`}</p>
+        <p class={QUIET}>{`Showing the first ${page.matches.length}: search for something longer to narrow it.`}</p>
       ) : null}
-      {page?.skipped.length ? <p class="aa-quiet">{`Not read: ${page.skipped.join("; ")}.`}</p> : null}
+      {page?.skipped.length ? <p class={QUIET}>{`Not read: ${page.skipped.join("; ")}.`}</p> : null}
       {page
         ? byFile(page.matches).map(([file, matches]) => (
-            <div key={file} class="aa-code-hits">
+            <div key={file} class={CODE_HITS}>
               <h3>{file}</h3>
               {matches.map((match) => (
                 <a
                   key={`${match.file}:${match.line}`}
-                  class="aa-code-hit"
+                  class="aa-code-hit tw:block tw:mb-1.5 tw:text-inherit tw:no-underline"
                   href={codeRoute(name, args, { file: match.file, line: String(match.line), symbol: "" })}
                 >
                   <MatchLines match={match} />

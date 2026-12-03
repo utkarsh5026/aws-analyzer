@@ -7,6 +7,28 @@
 import { useState } from "preact/hooks";
 import type { LineMark } from "../../api/code";
 import { markCounts } from "../../lib/codeEditor";
+import { QUIET } from "../look";
+
+const CM_STATUS = [
+  "aa-cm-status tw:flex tw:flex-wrap tw:gap-[4px_16px] tw:m-0 tw:py-0 tw:px-1 tw:text-muted",
+  "tw:text-[.76rem] tw:[.aa-code-editor_>_&]:py-1 tw:[.aa-code-editor_>_&]:px-3.5",
+  "tw:[.aa-code-editor_>_&]:border-t tw:[.aa-code-editor_>_&]:border-t-line",
+  "tw:[.aa-code-editor_>_&]:bg-paper",
+].join(" ");
+const CM_MARKLIST = [
+  "aa-cm-marklist tw:m-0 tw:p-0 tw:list-none tw:text-[.82rem] tw:[&_button]:flex tw:[&_button]:w-full",
+  "tw:[&_button]:items-center tw:[&_button]:gap-2 tw:[&_button]:py-[5px] tw:[&_button]:px-2",
+  "tw:[&_button]:border-0 tw:[&_button]:rounded-md tw:[&_button]:[background:none]",
+  "tw:[&_button]:text-ink tw:[&_button]:[font:inherit] tw:[&_button]:text-left",
+  "tw:[&_button]:cursor-pointer tw:[&_button:hover]:bg-paper-2 tw:[&_button]:flex-wrap",
+  "tw:[&_button]:gap-y-0",
+].join(" ");
+const CM_GUTTER_MARK = [
+  "aa-cm-gutter-mark tw:inline-block tw:flex-none tw:w-2 tw:h-2 tw:rounded-xs",
+  "tw:[:where(&).aa-cm-mark-aws]:bg-accent tw:[:where(&).aa-cm-mark-warn]:bg-warn",
+  "tw:[:where(&).aa-cm-mark-warn]:rounded-[50%] tw:[:where(&).aa-cm-mark-info]:bg-muted",
+  "tw:[:where(&).aa-cm-mark-info]:rounded-[50%]",
+].join(" ");
 
 const WRAP_KEY = "aa-code-wrap";
 const WRAP_ON = "1";
@@ -81,28 +103,30 @@ interface StatusProps {
 export function StatusLine({ language, cursor, lines, marks, more }: StatusProps) {
   const summary = marksSummary(marks);
   return (
-    <p class="aa-cm-status">
+    <p class={CM_STATUS}>
       <span>{languageName(language)}</span>
       <span>{`Ln ${cursor.line}, Col ${cursor.column}`}</span>
       <span>{`${lines.toLocaleString("en-US")} line${lines === 1 ? "" : "s"}`}</span>
       <span>Read-only</span>
       {summary ? <span class="aa-cm-status-marks">{summary}</span> : null}
-      {more ? <span class="aa-cm-status-more">{more}</span> : null}
+      {more ? <span class="aa-cm-status-more tw:ml-auto">{more}</span> : null}
     </p>
   );
 }
 
 /** The lines worth a look in the file shown, each a button that moves the editor to it. */
 export function MarkList({ marks, onLine }: { marks: LineMark[]; onLine: (line: number) => void }) {
-  if (!marks.length) return <p class="aa-quiet">Nothing marked in this file: no AWS calls or findings on its lines.</p>;
+  if (!marks.length) return <p class={QUIET}>Nothing marked in this file: no AWS calls or findings on its lines.</p>;
   return (
-    <ul class="aa-cm-marklist" aria-label="Lines worth a look">
+    <ul class={CM_MARKLIST} aria-label="Lines worth a look">
       {marks.map((mark) => (
         <li key={`${mark.line}:${mark.kind}:${mark.label}`}>
           <button type="button" onClick={() => onLine(mark.line)} title={mark.detail}>
-            <span class={`aa-cm-gutter-mark aa-cm-mark-${mark.kind}`} aria-hidden="true" />
-            <span class="aa-cm-marklabel">{mark.label}</span>
-            <span class="aa-quiet">{`${KIND_WORDS[mark.kind]} · line ${mark.line}`}</span>
+            <span class={`${CM_GUTTER_MARK} aa-cm-mark-${mark.kind}`} aria-hidden="true" />
+            <span class="aa-cm-marklabel tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">
+              {mark.label}
+            </span>
+            <span class={QUIET}>{`${KIND_WORDS[mark.kind]} · line ${mark.line}`}</span>
           </button>
         </li>
       ))}

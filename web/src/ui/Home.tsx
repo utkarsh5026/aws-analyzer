@@ -16,8 +16,154 @@ import { chooseSearchService, indexes, keepIndex, openInNewTab, searchService } 
 import { CheckedSoFar } from "./Attention";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
+import { GHOST, LABEL, LOADING, QUIET, SPIN } from "./look";
 import { openTarget, QuickLook } from "./QuickLook";
 import { RegionTag } from "./RegionPicker";
+
+const HIT = [
+  "aa-hit tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
+  "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:grid",
+  "tw:grid-cols-[24px_minmax(0,max-content)_minmax(0,1fr)_auto] tw:items-center tw:gap-3 tw:min-h-12",
+  "tw:box-border tw:py-2 tw:px-4.5 tw:border-t tw:border-t-line tw:cursor-default",
+  "tw:[.aa-results-head_+_&]:border-t-0 tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
+  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)] tw:[&_img]:w-6 tw:[&_img]:h-6",
+  "tw:[&:is(html_*)_img]:rounded-[5px] tw:[@media(max-width:820px)]:grid-cols-[24px_minmax(0,1fr)]",
+].join(" ");
+const HIT_NAME = [
+  "aa-hit-name tw:text-ink tw:[font:500_.92rem_var(--mono)] tw:no-underline tw:overflow-hidden",
+  "tw:text-ellipsis tw:whitespace-nowrap tw:hover:text-accent",
+  "tw:[:where(&)_mark]:[background:var(--code-found)] tw:[:where(&)_mark]:text-inherit",
+  "tw:[:where(&)_mark]:rounded-[3px]",
+].join(" ");
+const HIT_WHAT = [
+  "aa-hit-what tw:text-muted tw:text-[.82rem] tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap",
+  "tw:[@media(max-width:820px)]:hidden",
+].join(" ");
+const HIT_TAB = [
+  "aa-hit-tab tw:invisible tw:inline-flex tw:items-center tw:gap-1.5",
+  "tw:[.aa-hit:hover_&]:[visibility:visible] tw:[.aa-hit.aa-on_&]:[visibility:visible]",
+  "tw:focus-visible:[visibility:visible] tw:[@media(max-width:820px)]:hidden",
+].join(" ");
+const MEMORY = [
+  "aa-memory tw:[:where(&_code)_mark]:[background:var(--code-found)]",
+  "tw:[:where(&_code)_mark]:text-inherit tw:[:where(&_code)_mark]:rounded-[3px] tw:flex tw:flex-col",
+  "tw:gap-1 tw:py-3 tw:px-4.5 tw:border tw:border-dashed tw:border-line-2 tw:rounded-2xl tw:[&_a]:flex",
+  "tw:[&_a]:items-center tw:[&_a]:gap-2.5 tw:[&_a]:text-ink tw:[&_a]:no-underline",
+  "tw:[&_a]:text-[.88rem] tw:[&_a]:py-[3px] tw:[&_a]:px-0 tw:[&_a:hover_code]:text-accent",
+  "tw:[&_img]:w-4.5 tw:[&_img]:h-4.5 tw:[&_img]:rounded-sm tw:[&_span]:text-muted",
+].join(" ");
+const CACHED = [
+  "aa-cached tw:ml-1.5 tw:py-[1px] tw:px-2 tw:border tw:border-dashed tw:border-line-2 tw:rounded-full",
+  "tw:[letter-spacing:0] tw:[text-transform:none] tw:font-medium",
+].join(" ");
+const HOME_TILES = [
+  "aa-home-tiles tw:m-0 tw:p-0 tw:border-0 tw:min-w-0 tw:grid",
+  "tw:grid-cols-[repeat(auto-fit,minmax(142px,1fr))] tw:gap-2.5",
+].join(" ");
+const HOME_TILE = [
+  "aa-home-tile tw:flex tw:flex-col tw:items-start tw:gap-1.5 tw:pt-3 tw:px-3 tw:pb-[11px] tw:border",
+  "tw:border-line tw:rounded-xl tw:bg-surface tw:text-left tw:cursor-pointer",
+  "tw:[transition:border-color_.12s_ease,box-shadow_.12s_ease,background-color_.12s_ease]",
+  "tw:hover:border-line-2 tw:hover:bg-paper tw:[&:is(html_*).aa-on]:border-accent",
+  "tw:[&.aa-on]:[box-shadow:0_0_0_3px_var(--accent-soft)] tw:[&_img]:w-7 tw:[&_img]:h-7",
+  "tw:[&_img]:rounded-md tw:[&_img]:mb-0.5 tw:motion-reduce:[transition:none]",
+].join(" ");
+const HOME_TILE_STATE = [
+  "aa-home-tile-state tw:flex tw:items-center tw:gap-1.5 tw:min-w-0 tw:text-muted tw:text-[.76rem]",
+  "tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap",
+].join(" ");
+const UNREAD = [
+  "aa-unread tw:flex-none tw:w-[7px] tw:h-[7px] tw:box-border tw:rounded-[50%]",
+  "tw:[border:1.5px_solid_var(--line-2)]",
+].join(" ");
+const RESULTS_HEAD = [
+  "aa-results-head tw:flex tw:flex-wrap tw:items-center tw:gap-[6px_14px] tw:py-3 tw:px-4.5 tw:border-b",
+  "tw:border-b-line tw:text-[.88rem]",
+].join(" ");
+const RESULTS = [
+  "aa-results tw:border tw:border-line tw:rounded-2xl tw:bg-surface tw:[box-shadow:var(--shadow)]",
+  "tw:overflow-hidden",
+].join(" ");
+const RESULTS_NOTE = [
+  "aa-results-note tw:flex tw:items-center tw:gap-2 tw:m-0 tw:py-3.5 tw:px-4.5 tw:text-muted",
+  "tw:[&.aa-bad]:text-bad",
+].join(" ");
+const HIT_GHOST = [
+  "aa-hit-ghost tw:[&]:grid-cols-[24px_180px_minmax(0,260px)] tw:[&_span]:h-3 tw:[&_span]:rounded-md",
+  "tw:[&_span]:bg-paper-2 tw:[&_span]:[animation:aa-shimmer_1.4s_ease-in-out_infinite]",
+  "tw:[&_span:first-child]:h-6 tw:motion-reduce:[&_span]:[animation:none]",
+].join(" ");
+const HOME_CARD = "aa-home-card tw:py-4.5 tw:px-4 tw:border tw:border-line tw:rounded-2xl tw:bg-surface";
+const BROWSE = [
+  "aa-browse tw:[&_a]:flex tw:[&_a]:items-center tw:[&_a]:gap-2.5 tw:[&_a]:py-1.5 tw:[&_a]:px-2",
+  "tw:[&:is(html_*)_a]:rounded-lg tw:[&_a]:text-ink tw:[&_a]:no-underline tw:[&_a]:text-[.9rem]",
+  "tw:[&_a:hover]:bg-paper-2 tw:[&_img]:w-5 tw:[&_img]:h-5 tw:[&:is(html_*)_img]:rounded-sm",
+].join(" ");
+const SEARCHBOX = [
+  "aa-searchbox tw:flex tw:items-center tw:gap-3 tw:min-h-16 tw:pt-2 tw:pr-3.5 tw:pb-2 tw:pl-2",
+  "tw:border tw:border-line-2 tw:rounded-[18px] tw:bg-surface",
+  "tw:[box-shadow:0_1px_2px_rgba(43,38,34,.05),0_14px_36px_-20px_rgba(80,50,20,.35),0_0_0_6px_var(--accent-soft)]",
+  "tw:[transition:border-color_.15s_ease,box-shadow_.15s_ease] tw:focus-within:border-accent",
+  "tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:py-2.5 tw:[&_input]:px-0 tw:[&_input]:border-0",
+  "tw:[&_input]:[background:none] tw:[&_input]:text-ink tw:[&_input]:[font:1.15rem_var(--sans)]",
+  "tw:[&:is(html_*)_input]:[outline:none] tw:[&_input::placeholder]:text-muted",
+  "tw:[&_input::placeholder]:opacity-85 tw:[&_:focus-visible]:[outline:none]",
+  "tw:[&_input::-webkit-search-cancel-button]:[filter:grayscale(1)]",
+  "tw:[&_input::-webkit-search-cancel-button]:opacity-50 tw:motion-reduce:[transition:none]",
+].join(" ");
+const PICKER = [
+  "aa-picker tw:relative tw:flex-none tw:flex tw:items-center tw:gap-2 tw:h-11.5 tw:pt-0 tw:pr-2.5",
+  "tw:pb-0 tw:pl-3 tw:rounded-xl tw:bg-paper-2 tw:text-ink tw:font-semibold tw:text-[.95rem]",
+  "tw:cursor-pointer tw:hover:bg-accent-soft tw:[&_img]:w-5.5 tw:[&_img]:h-5.5",
+  "tw:[&:is(html_*)_img]:rounded-[5px] tw:[&_select]:absolute tw:[&_select]:inset-0",
+  "tw:[&_select]:w-full tw:[&_select]:h-full tw:[&_select]:opacity-0 tw:[&_select]:border-0",
+  "tw:[&_select]:cursor-pointer tw:[&_select]:[font:inherit]",
+  "tw:[&:has(select:focus-visible)]:[outline:2px_solid_var(--focus)]",
+  "tw:[&:has(select:focus-visible)]:[outline-offset:2px]",
+].join(" ");
+const SEARCH_KEYS = [
+  "aa-search-keys tw:flex-none tw:flex tw:items-center tw:gap-[5px] tw:text-muted tw:text-[.78rem]",
+  "tw:whitespace-nowrap tw:[&_kbd]:py-[1px] tw:[&_kbd]:px-1.5 tw:[&_kbd]:[border-top-width:1px]",
+  "tw:[&_kbd]:[border-top-style:solid] tw:[&_kbd]:border-t-line-2 tw:[&_kbd]:[border-right-width:1px]",
+  "tw:[&_kbd]:[border-right-style:solid] tw:[&_kbd]:border-r-line-2",
+  "tw:[&_kbd]:[border-bottom-style:solid] tw:[&_kbd]:border-b-line-2 tw:[&_kbd]:[border-left-width:1px]",
+  "tw:[&_kbd]:[border-left-style:solid] tw:[&_kbd]:border-l-line-2 tw:[&_kbd]:[border-bottom-width:2px]",
+  "tw:[&:is(html_*)_kbd]:rounded-[5px] tw:[&_kbd]:bg-surface tw:[&_kbd]:text-muted",
+  "tw:[&_kbd]:[font:.74rem_var(--mono)] tw:[@media(max-width:820px)]:hidden",
+].join(" ");
+const HERO_PILL = [
+  "aa-hero-pill tw:inline-flex tw:items-center tw:gap-1.5 tw:h-7 tw:py-0 tw:px-[11px] tw:border",
+  "tw:border-line-2 tw:rounded-full tw:bg-surface tw:text-muted tw:text-[.8rem]",
+].join(" ");
+const HOME_TITLE = [
+  "aa-home-title tw:mt-1.5 tw:mx-0 tw:mb-0 tw:text-[length:clamp(1.9rem,4vw,2.75rem)] tw:font-semibold",
+  "tw:[letter-spacing:-.025em] tw:leading-[1.1]",
+].join(" ");
+const HERO_LEDE = [
+  "aa-hero-lede tw:max-w-[38rem] tw:m-0 tw:text-muted tw:text-[1rem] tw:leading-[1.6]",
+  "tw:[&_code]:py-[1px] tw:[&_code]:px-[5px] tw:[&:is(html_*)_code]:rounded-[5px]",
+  "tw:[&_code]:bg-paper-2 tw:[&_code]:text-ink tw:[&_code]:[font:.88em_var(--mono)]",
+].join(" ");
+const HOME = [
+  "aa-home tw:[:where(&)_code]:[font-feature-settings:'calt'_0,'liga'_0]",
+  "tw:[:where(&)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit tw:flex tw:flex-col",
+  "tw:gap-4.5 tw:max-w-[1120px] tw:my-0 tw:mx-auto tw:pt-11 tw:px-0 tw:pb-14 tw:[&_kbd]:py-[1px]",
+  "tw:[&_kbd]:px-1.5 tw:[&_kbd]:[border-top-width:1px] tw:[&_kbd]:[border-top-style:solid]",
+  "tw:[&_kbd]:border-t-line-2 tw:[&_kbd]:[border-right-width:1px] tw:[&_kbd]:[border-right-style:solid]",
+  "tw:[&_kbd]:border-r-line-2 tw:[&_kbd]:[border-bottom-style:solid] tw:[&_kbd]:border-b-line-2",
+  "tw:[&_kbd]:[border-left-width:1px] tw:[&_kbd]:[border-left-style:solid] tw:[&_kbd]:border-l-line-2",
+  "tw:[&_kbd]:[border-bottom-width:2px] tw:[&:is(html_*)_kbd]:rounded-[5px] tw:[&_kbd]:bg-surface",
+  "tw:[&_kbd]:text-muted tw:[&_kbd]:[font:.74rem_var(--mono)] tw:[@media(max-width:820px)]:pt-5",
+].join(" ");
+const FOUND = [
+  "aa-found tw:grid tw:grid-cols-[minmax(0,1fr)] tw:gap-3.5 tw:[align-items:start]",
+  "tw:[&.aa-with-look]:grid-cols-[minmax(0,1fr)_minmax(0,340px)]",
+  "tw:[@media(max-width:1100px)]:[&:is(html_*).aa-with-look]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
+const HOME_MORE = [
+  "aa-home-more tw:grid tw:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] tw:gap-4.5 tw:[align-items:start]",
+  "tw:mt-4.5 tw:[@media(max-width:900px)]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
 
 const FROM_MEMORY_EACH = 3;
 const FROM_MEMORY_MOST = 6;
@@ -63,13 +209,13 @@ function Hit({ service, resource, query, isPicked, onPick }: HitProps) {
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the search box's ↑ ↓ and Enter pick it from the keyboard
     // biome-ignore lint/a11y/noStaticElementInteractions: pointing picks the line; its link and button do the rest
-    <div class={`aa-hit${isPicked ? " aa-on" : ""}`} onClick={onPick}>
+    <div class={`${HIT}${isPicked ? " aa-on" : ""}`} onClick={onPick}>
       <ServiceIcon service={service} />
-      <a class="aa-hit-name" href={target}>
+      <a class={HIT_NAME} href={target}>
         <Name name={resource.name} query={query} />
       </a>
-      <span class="aa-hit-what">{`${resource.kind} · ${resource.detail}`}</span>
-      <button type="button" class="aa-ghost aa-hit-tab" onClick={() => openInNewTab(target)}>
+      <span class={HIT_WHAT}>{`${resource.kind} · ${resource.detail}`}</span>
+      <button type="button" class={`${GHOST} ${HIT_TAB}`} onClick={() => openInNewTab(target)}>
         <Icon of={ExternalLink} />
         New tab
       </button>
@@ -99,9 +245,9 @@ function fromMemory(services: Service[], current: string, query: string): Memory
 function MemoryHits({ hits, query }: { hits: MemoryHit[]; query: string }) {
   if (!hits.length) return null;
   return (
-    <section class="aa-memory" aria-label="Matches in services read earlier">
-      <p class="aa-label">
-        Also matching, in services read earlier <span class="aa-cached">from memory · no new reads</span>
+    <section class={MEMORY} aria-label="Matches in services read earlier">
+      <p class={LABEL}>
+        Also matching, in services read earlier <span class={CACHED}>from memory · no new reads</span>
       </p>
       {hits.map((hit) => (
         <a
@@ -136,7 +282,7 @@ function ServiceTiles({
   reading: Reading | null;
 }) {
   return (
-    <fieldset class="aa-home-tiles" aria-label="Search in">
+    <fieldset class={HOME_TILES} aria-label="Search in">
       {services.map((service) => {
         const isRead = indexes.value.has(service.key);
         const isCurrent = service.key === current;
@@ -144,15 +290,18 @@ function ServiceTiles({
           <button
             key={service.key}
             type="button"
-            class={`aa-home-tile${isCurrent ? " aa-on" : ""}`}
+            class={`${HOME_TILE}${isCurrent ? " aa-on" : ""}`}
             aria-pressed={isCurrent}
             title={isRead ? "Already read: searching it asks AWS nothing" : "A click reads its names, once"}
             onClick={() => chooseSearchService(service.key)}
           >
             <ServiceIcon service={service} />
-            <span class="aa-home-tile-name">{service.title}</span>
-            <span class="aa-home-tile-state">
-              <span class={isRead ? "aa-read" : "aa-unread"} aria-hidden="true" />
+            <span class="aa-home-tile-name tw:font-semibold tw:text-[.88rem] tw:leading-[1.3]">{service.title}</span>
+            <span class={HOME_TILE_STATE}>
+              <span
+                class={isRead ? "aa-read tw:flex-none tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-ok" : UNREAD}
+                aria-hidden="true"
+              />
               {tileState(service, reading)}
             </span>
           </button>
@@ -165,10 +314,10 @@ function ServiceTiles({
 function ResultsHead({ service, index, onAgain }: { service: Service; index: ResourceIndex; onAgain: () => void }) {
   const source = index.from_memory ? "kept by the server" : `${index.seconds} s from AWS`;
   return (
-    <div class="aa-results-head">
-      <span class="aa-results-count">{`${index.resources.length.toLocaleString()} ${kindsOf(index)} in ${service.title}`}</span>
-      <span class="aa-quiet">{`read ${readAgo(index.read_at)} · ${source}`}</span>
-      <button type="button" class="aa-ghost" onClick={onAgain}>
+    <div class={RESULTS_HEAD}>
+      <span class="aa-results-count tw:font-semibold">{`${index.resources.length.toLocaleString()} ${kindsOf(index)} in ${service.title}`}</span>
+      <span class={QUIET}>{`read ${readAgo(index.read_at)} · ${source}`}</span>
+      <button type="button" class={GHOST} onClick={onAgain}>
         <Icon of={RotateCw} />
         Read again
       </button>
@@ -189,13 +338,13 @@ interface ResultsProps {
 
 function Skeleton({ service }: { service: Service }) {
   return (
-    <section class="aa-results" aria-busy="true" aria-label={`Reading ${service.title}`}>
-      <p class="aa-results-note">
-        <span class="aa-spin" aria-hidden="true" />
+    <section class={RESULTS} aria-busy="true" aria-label={`Reading ${service.title}`}>
+      <p class={RESULTS_NOTE}>
+        <span class={SPIN} aria-hidden="true" />
         {`Reading ${service.title}'s names… only ${service.title} is read.`}
       </p>
       {[1, 2, 3, 4].map((line) => (
-        <div key={line} class="aa-hit aa-hit-ghost" aria-hidden="true">
+        <div key={line} class={`${HIT} ${HIT_GHOST}`} aria-hidden="true">
           <span />
           <span />
           <span />
@@ -207,11 +356,11 @@ function Skeleton({ service }: { service: Service }) {
 
 function Results({ service, index, reading, hits, picked, query, onPick, onAgain }: ResultsProps) {
   if (reading?.key === service.key && reading.error) {
-    return <p class="aa-results aa-results-note aa-bad">{reading.error}</p>;
+    return <p class={`${RESULTS} ${RESULTS_NOTE} aa-bad`}>{reading.error}</p>;
   }
   if (!index) return <Skeleton service={service} />;
   return (
-    <section class="aa-results" aria-label={`Results in ${service.title}`}>
+    <section class={RESULTS} aria-label={`Results in ${service.title}`}>
       <ResultsHead service={service} index={index} onAgain={onAgain} />
       {hits.map((resource, position) => (
         <Hit
@@ -224,7 +373,7 @@ function Results({ service, index, reading, hits, picked, query, onPick, onAgain
         />
       ))}
       {hits.length ? null : (
-        <p class="aa-results-note">{query ? `Nothing in ${service.title} matches “${query}”.` : "Nothing here."}</p>
+        <p class={RESULTS_NOTE}>{query ? `Nothing in ${service.title} matches “${query}”.` : "Nothing here."}</p>
       )}
     </section>
   );
@@ -232,9 +381,9 @@ function Results({ service, index, reading, hits, picked, query, onPick, onAgain
 
 function Commands({ services }: { services: Service[] }) {
   return (
-    <section class="aa-home-card aa-browse" aria-label="Every command, by service">
-      <p class="aa-label">Every command, by service</p>
-      <div class="aa-browse-grid">
+    <section class={`${HOME_CARD} ${BROWSE}`} aria-label="Every command, by service">
+      <p class={LABEL}>Every command, by service</p>
+      <div class="aa-browse-grid tw:grid tw:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] tw:gap-[2px_8px]">
         {services.map((service) => (
           <a key={service.key} href={`#/${service.key}`}>
             <ServiceIcon service={service} />
@@ -278,10 +427,10 @@ function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) 
   const index = indexes.value.get(service.key);
   const what = index ? `${plainKinds(index)}` : service.title;
   return (
-    <div class="aa-searchbox">
-      <label class="aa-picker" title="The service to search">
+    <div class={SEARCHBOX}>
+      <label class={PICKER} title="The service to search">
         <ServiceIcon service={service} />
-        <span class="aa-picker-name">{service.title}</span>
+        <span class="aa-picker-name tw:[@media(max-width:820px)]:hidden">{service.title}</span>
         <Icon of={ChevronDown} size={PICKER_ICON} />
         <select
           aria-label="Service to search"
@@ -307,7 +456,7 @@ function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) 
         onInput={(event) => onType(event.currentTarget.value)}
         onKeyDown={onKey}
       />
-      <span class="aa-search-keys" aria-hidden="true">
+      <span class={SEARCH_KEYS} aria-hidden="true">
         <kbd>↑</kbd>
         <kbd>↓</kbd> pick <kbd>Enter</kbd> open
       </span>
@@ -317,16 +466,16 @@ function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) 
 
 function Hero({ region }: { region: string }) {
   return (
-    <header class="aa-hero">
-      <p class="aa-hero-pills">
-        <span class="aa-hero-pill">
+    <header class="aa-hero tw:flex tw:flex-col tw:items-center tw:gap-2.5 tw:text-center tw:mb-2">
+      <p class="aa-hero-pills tw:flex tw:flex-wrap tw:justify-center tw:gap-2 tw:m-0">
+        <span class={HERO_PILL}>
           <Icon of={ShieldCheck} />
           Read-only
         </span>
-        <span class="aa-hero-pill">{region ? <RegionTag code={region} /> : "boto3's default region"}</span>
+        <span class={HERO_PILL}>{region ? <RegionTag code={region} /> : "boto3's default region"}</span>
       </p>
-      <h1 class="aa-home-title">Find anything in your account</h1>
-      <p class="aa-hero-lede">
+      <h1 class={HOME_TITLE}>Find anything in your account</h1>
+      <p class={HERO_LEDE}>
         Search one service at a time: only the one you pick is read. Paste an <code>s3://</code> path, an ARN or a
         console link and it picks the service for you.
       </p>
@@ -351,7 +500,7 @@ export function Home({ loaded }: { loaded: Catalog }) {
     if (hits[0]) location.hash = openTarget(key, hits[0]);
   }, [enterWaiting, index]);
 
-  if (!service) return <p class="aa-loading">No service can be searched yet.</p>;
+  if (!service) return <p class={LOADING}>No service can be searched yet.</p>;
 
   const typed = (text: string) => {
     const pasted = readPasted(text);
@@ -377,11 +526,11 @@ export function Home({ loaded }: { loaded: Catalog }) {
   };
 
   return (
-    <div class="aa-home">
+    <div class={HOME}>
       <Hero region={loaded.region} />
       <SearchBox services={searchable} service={service} query={query} onType={typed} onKey={keys} />
       <ServiceTiles services={searchable} current={key} reading={reading} />
-      <div class={`aa-found${index && hits[picked] ? " aa-with-look" : ""}`}>
+      <div class={`${FOUND}${index && hits[picked] ? " aa-with-look" : ""}`}>
         <Results
           service={service}
           index={index}
@@ -395,8 +544,8 @@ export function Home({ loaded }: { loaded: Catalog }) {
         <QuickLook service={service} resource={index ? hits[picked] : undefined} />
       </div>
       <MemoryHits hits={fromMemory(searchable, key, query)} query={query} />
-      <div class="aa-home-more">
-        <section class="aa-home-card">
+      <div class={HOME_MORE}>
+        <section class={HOME_CARD}>
           <CheckedSoFar services={loaded.services} />
         </section>
         <Commands services={loaded.services} />

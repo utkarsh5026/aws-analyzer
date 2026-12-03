@@ -28,10 +28,19 @@ import {
 import type { Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
+import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { EmptyTab } from "./EmptyTab";
 import { RestoreTab } from "./RestoreTab";
+
+const PLAN_LINKS = [
+  "aa-plan-links tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_18px] tw:mt-2.5 tw:mx-0 tw:mb-0",
+  "tw:text-[.92rem] tw:[&_a]:text-accent tw:[&_a]:no-underline tw:[&_a]:inline-flex",
+  "tw:[&_a]:items-center tw:[&_a:hover]:underline",
+].join(" ");
+const PLAN_READONLY =
+  "aa-plan-readonly tw:py-0.5 tw:px-2.5 tw:rounded-full tw:bg-paper-2 tw:text-muted tw:text-[.8rem]";
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [HEALTH_TAB]: HeartPulse,
@@ -73,7 +82,7 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
   if (tab.key === RESTORE_TAB) return <RestoreTab key={route.name} bucket={route.name} args={route.args} />;
   if (tab.key === EMPTY_TAB) return <EmptyTab key={route.name} bucket={route.name} />;
   const command = service.commands.find((each) => each.name === tab.command);
-  if (!command) return <p class="aa-quiet">{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
+  if (!command) return <p class={QUIET}>{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
   return (
     <ReportTab
       key={`${tab.key}|${JSON.stringify(route.args)}`}
@@ -90,18 +99,18 @@ export function BucketPage({ service, route }: { service: Service; route: Route 
   const tab = bucketTabOf(route.args);
   return (
     <>
-      <div class="aa-head aa-pagehead">
-        <p class="aa-crumbs">
+      <div class={`${HEAD} aa-pagehead`}>
+        <p class={CRUMBS}>
           <a href="#/">Services</a>
           {" › "}
           <a href={`#/${service.key}`}>{service.title}</a>
           {" › bucket"}
         </p>
-        <h1 class="aa-pagetitle">
+        <h1 class={PAGETITLE}>
           <ServiceIcon service={service} />
           <code>{name}</code>
           <button
-            class="aa-ghost"
+            class={GHOST}
             type="button"
             title="Copy the call that shows this bucket in a notebook cell"
             onClick={() => copyText(`ui.bucket_info('${name}')`)}
@@ -109,7 +118,7 @@ export function BucketPage({ service, route }: { service: Service; route: Route 
             Copy as cell
           </button>
         </h1>
-        <p class="aa-plan-links">
+        <p class={PLAN_LINKS}>
           <a href={browsePage(name)}>
             <Icon of={FolderOpen} />
             Browse its files
@@ -118,10 +127,10 @@ export function BucketPage({ service, route }: { service: Service; route: Route 
             <Icon of={ShieldQuestion} />
             Why 403?
           </a>
-          <span class="aa-plan-readonly">Read-only: nothing here changes the bucket</span>
+          <span class={PLAN_READONLY}>Read-only: nothing here changes the bucket</span>
         </p>
       </div>
-      <nav class="aa-pagetabs" aria-label={`${name}'s tabs`}>
+      <nav class={PAGETABS} aria-label={`${name}'s tabs`}>
         {BUCKET_TABS.map((each) => (
           <TabLink key={each.key} name={name} tab={each} isOn={each.key === tab.key} />
         ))}

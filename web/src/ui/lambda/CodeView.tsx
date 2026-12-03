@@ -8,6 +8,11 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Viewer, ViewerHandlers, ViewerLook } from "../../code/editor";
 
+const CM_PLAIN = [
+  "aa-cm-plain tw:m-0 tw:h-full tw:overflow-auto tw:pt-1.5 tw:pr-3 tw:pb-1.5 tw:pl-14",
+  "tw:[font:.8rem/1.6_var(--mono)] tw:text-ink",
+].join(" ");
+
 type EditorModule = typeof import("../../code/editor");
 
 let editorLoading: Promise<EditorModule> | null = null;
@@ -65,9 +70,9 @@ export function CodeView({ look, onLine, onName, onCursor, onViewer }: CodeViewP
   }, [look.text, look.language, look.label, look.line, look.needle, look.marks, look.wrap, isReady]);
 
   return (
-    <div class="aa-cm-box">
-      {isReady ? null : <pre class="aa-cm-plain">{look.text}</pre>}
-      <div class="aa-cm-host" ref={box} />
+    <div class="aa-cm-box tw:h-full">
+      {isReady ? null : <pre class={CM_PLAIN}>{look.text}</pre>}
+      <div class="aa-cm-host tw:h-full" ref={box} />
     </div>
   );
 }

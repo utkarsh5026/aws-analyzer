@@ -50,12 +50,25 @@ import type {
   VerdictBlock,
 } from "./types";
 
+const B_TABBAR = [
+  "aa-b-tabbar tw:flex tw:flex-wrap tw:gap-0.5 tw:border-b tw:border-b-line tw:mb-3",
+  "tw:[&_button]:py-[5px] tw:[&_button]:px-3 tw:[&_button]:border-0 tw:[&_button]:border-b-2",
+  "tw:[&_button]:border-b-transparent tw:[&_button]:[background:none] tw:[&_button]:text-muted",
+  "tw:[&_button]:text-[.88rem] tw:[&_button]:cursor-pointer tw:[&_button.aa-on]:border-b-accent",
+  "tw:[&_button.aa-on]:text-ink tw:[&_button.aa-on]:font-semibold",
+  "tw:motion-safe:[:where(&_button)]:[transition:border-color_.12s_ease,color_.12s_ease]",
+].join(" ");
+const B_REPORT = [
+  "aa-b-report tw:[.aa-b-report_+_&]:mt-4.5 tw:[.aa-b-report_+_&]:pt-3.5 tw:[.aa-b-report_+_&]:border-t",
+  "tw:[.aa-b-report_+_&]:border-t-line tw:[&_>_*_+_*]:mt-3.5",
+].join(" ");
+
 function Tabs({ block, boxClass }: { block: TabsBlock; boxClass: string }) {
   const [picked, setPicked] = useState(0);
   const shown = block.tabs[picked] ?? block.tabs[0];
   return (
-    <section class="aa-b-tabs">
-      <div class="aa-b-tabbar" role="tablist">
+    <section class="aa-b-tabs tw:[&_[role='tabpanel']_>_*_+_*]:mt-3.5">
+      <div class={B_TABBAR} role="tablist">
         {block.tabs.map((tab, index) => (
           <button
             key={tab.name}
@@ -151,7 +164,7 @@ export function ReportView({ report, service }: { report: ReportBlocks; service:
   const rules = report.rules.length ? <style>{report.rules.join("\n")}</style> : null;
   if (!hasParts || reportViewMode.value === "page") {
     return (
-      <div class="aa-b-report">
+      <div class={B_REPORT}>
         {rules}
         {hasParts ? <ViewSwitch mode="page" /> : null}
         {draw(report.blocks)}
@@ -159,9 +172,9 @@ export function ReportView({ report, service }: { report: ReportBlocks; service:
     );
   }
   return (
-    <div class="aa-b-report">
+    <div class={B_REPORT}>
       {rules}
-      <div class="aa-b-head">{draw(layout.head)}</div>
+      <div class="aa-b-head tw:[&:is(html_*):is(html_*)_>_*_+_*]:mt-3.5">{draw(layout.head)}</div>
       <Parts sections={layout.sections} next={layout.next} draw={draw} />
     </div>
   );
@@ -172,7 +185,7 @@ export function PlainReport({ report, service }: { report: ReportBlocks; service
   useServiceStyle(service);
   const rules = report.rules.length ? <style>{report.rules.join("\n")}</style> : null;
   return (
-    <div class="aa-b-report">
+    <div class={B_REPORT}>
       {rules}
       <Blocks blocks={report.blocks} boxClass={report.box_class} />
     </div>

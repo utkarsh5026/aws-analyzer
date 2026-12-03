@@ -1,0 +1,9 @@
+/* The page's rules for the server's own report HTML, which brings its stylesheet unlayered (GET /api/style/<service>):
+   these stay unlayered too, so they still win over it. Nothing else belongs here. */
+
+/* The answer is the server's HTML in the chat window's look (a monospace terminal); on the page it reads as prose. */
+.aa-chat-answer .kbc { font-family: var(--sans); color: var(--ink); }
+.aa-chat-answer .kbc .ans { margin: 0 0 12px; max-width: none; font-size: .98rem; line-height: 1.65; }
+.aa-chat-answer .kbc .ans :is(code, pre) { font-family: var(--mono); }
+.aa-chat-answer .kbc .ans .cite { background: var(--accent-soft); }
+.aa-chat-answer .kbc .ans sup { color: var(--accent); }
