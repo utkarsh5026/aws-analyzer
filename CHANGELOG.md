@@ -9,14 +9,22 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Fixed
+
+- 🧰 **Browser tab: updates arrive as they happen on SageMaker** ([#379](https://github.com/utkarsh5026/aws-analyzer/pull/379))
+  - A running report's progress, Bedrock chat's answer and Lambda's Live and Running now come over a WebSocket, which a notebook instance's proxy passes as they're sent.
+  - Where a WebSocket can't open, reports and chat use the stream they used before, and Live asks for new lines every few seconds.
+
+## [0.78.0] - 2026-12-03
+
 ### Added
 
-- 💬 **Browser tab: models by company, with every way to call each**
+- 💬 **Browser tab: models by company, with every way to call each** ([#376](https://github.com/utkarsh5026/aws-analyzer/pull/376))
   - Bedrock chat's Models page groups the models by company, each with its logo, its model count and its lowest price.
   - Open a model to see every way to call it (on demand, each inference profile, yours): the ID to copy, where it sends requests and its price.
   - The one in use and the cheapest are marked; search and a chip per company narrow the list.
 
-- 🧰 **Browser tab: duplicate a tab**
+- 🧰 **Browser tab: duplicate a tab** ([#374](https://github.com/utkarsh5026/aws-analyzer/pull/374))
   - Right-click a tab and pick *Duplicate*: a second tab on the same page opens beside it, so you can explore from one and keep the other.
   - Each copy is picked on its own, and copies come back after a reload.
 
@@ -39,13 +47,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🧰 **Browser tab: updates arrive as they happen on SageMaker** ([#379](https://github.com/utkarsh5026/aws-analyzer/pull/379))
-  - A running report's progress, Bedrock chat's answer and Lambda's Live and Running now come over a WebSocket, which a notebook instance's proxy passes as they're sent.
-  - Where a WebSocket can't open, reports and chat use the stream they used before, and Live asks for new lines every few seconds.
-
-- 🧰 **Browser tab: the tabs list closes when you click away**
+- 🧰 **Browser tab: the tabs list closes when you click away** ([#375](https://github.com/utkarsh5026/aws-analyzer/pull/375))
   - The *N tabs* list and the *running* list in the bar now close on a click anywhere outside them, or on Esc.
-
 
 ## [0.77.0] - 2026-12-03
 
@@ -1892,7 +1895,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.77.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.78.0...HEAD
+[0.78.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.74.0...v0.75.0
