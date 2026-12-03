@@ -1,7 +1,16 @@
 {
-  "_CartesianChart-CUcO_nFw.js": {
-    "file": "assets/CartesianChart-CUcO_nFw.js",
+  "_CartesianChart-DRSszI0b.js": {
+    "file": "assets/CartesianChart-DRSszI0b.js",
     "name": "CartesianChart",
+    "imports": [
+      "_rolldown-runtime-BCiCTKAo.js",
+      "src/main.tsx",
+      "_compat-DsRZy1Kd.js"
+    ]
+  },
+  "_compat-DsRZy1Kd.js": {
+    "file": "assets/compat-DsRZy1Kd.js",
+    "name": "compat",
     "imports": [
       "_rolldown-runtime-BCiCTKAo.js",
       "src/main.tsx"
@@ -14,8 +23,8 @@
       "_tokens-BzM5W1PY.js"
     ]
   },
-  "_dist-DHehTVgz.js": {
-    "file": "assets/dist-DHehTVgz.js",
+  "_dist-DjiaOSzc.js": {
+    "file": "assets/dist-DjiaOSzc.js",
     "name": "dist",
     "imports": [
       "src/code/editor.ts"
@@ -30,19 +39,19 @@
     "name": "tokens"
   },
   "node_modules/@codemirror/lang-javascript/dist/index.js": {
-    "file": "assets/dist-BWoM_X8Y.js",
+    "file": "assets/dist-D3BiQQnw.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-javascript/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
       "node_modules/@lezer/javascript/dist/index.js",
       "src/code/editor.ts",
-      "_dist-DHehTVgz.js",
+      "_dist-DjiaOSzc.js",
       "_tokens-BzM5W1PY.js"
     ]
   },
   "node_modules/@codemirror/lang-json/dist/index.js": {
-    "file": "assets/dist-DLD933Ow.js",
+    "file": "assets/dist-D-h5tBr6.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-json/dist/index.js",
     "isDynamicEntry": true,
@@ -52,7 +61,7 @@
     ]
   },
   "node_modules/@codemirror/lang-python/dist/index.js": {
-    "file": "assets/dist-CGT4D8qH.js",
+    "file": "assets/dist-CHOXTzPG.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-python/dist/index.js",
     "isDynamicEntry": true,
@@ -60,11 +69,11 @@
       "node_modules/@lezer/python/dist/index.js",
       "src/code/editor.ts",
       "_tokens-BzM5W1PY.js",
-      "_dist-DHehTVgz.js"
+      "_dist-DjiaOSzc.js"
     ]
   },
   "node_modules/@codemirror/lang-yaml/dist/index.js": {
-    "file": "assets/dist-s3UJ-R-w.js",
+    "file": "assets/dist-CToeNlP_.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-yaml/dist/index.js",
     "isDynamicEntry": true,
@@ -131,27 +140,29 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-BgmGVyGS.js",
+    "file": "assets/ErrorsChart-_AEKlVhq.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_CartesianChart-CUcO_nFw.js"
+      "_compat-DsRZy1Kd.js",
+      "_CartesianChart-DRSszI0b.js"
     ]
   },
   "src/charts/RunsChart.tsx": {
-    "file": "assets/RunsChart-2CnLwoht.js",
+    "file": "assets/RunsChart-B-IjTp2G.js",
     "name": "RunsChart",
     "src": "src/charts/RunsChart.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_CartesianChart-CUcO_nFw.js"
+      "_CartesianChart-DRSszI0b.js",
+      "_compat-DsRZy1Kd.js"
     ]
   },
   "src/code/editor.ts": {
-    "file": "assets/editor-CVLOsdHl.js",
+    "file": "assets/editor-CELZYYDi.js",
     "name": "editor",
     "src": "src/code/editor.ts",
     "isDynamicEntry": true,
@@ -168,7 +179,7 @@
     ]
   },
   "src/code/highlight.ts": {
-    "file": "assets/highlight-6c40STAN.js",
+    "file": "assets/highlight-B-PNUz59.js",
     "name": "highlight",
     "src": "src/code/highlight.ts",
     "isDynamicEntry": true,
@@ -184,7 +195,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-jBVEDpOk.js",
+    "file": "assets/main-GA3PnmZ2.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -192,6 +203,7 @@
       "_rolldown-runtime-BCiCTKAo.js"
     ],
     "dynamicImports": [
+      "src/ui/chat/ModelList.tsx",
       "src/charts/ErrorsChart.tsx",
       "src/code/editor.ts",
       "src/charts/RunsChart.tsx",
@@ -200,7 +212,17 @@
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-QFAAeR-C.css"
+      "assets/main-DmJvGSul.css"
+    ]
+  },
+  "src/ui/chat/ModelList.tsx": {
+    "file": "assets/ModelList-BMK800ZQ.js",
+    "name": "ModelList",
+    "src": "src/ui/chat/ModelList.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx",
+      "_compat-DsRZy1Kd.js"
     ]
   }
 }

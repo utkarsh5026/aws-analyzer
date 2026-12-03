@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 💬 **Browser tab: models by company, with every way to call each**
+  - Bedrock chat's Models page groups the models by company, each with its logo, its model count and its lowest price.
+  - Open a model to see every way to call it (on demand, each inference profile, yours): the ID to copy, where it sends requests and its price.
+  - The one in use and the cheapest are marked; search and a chip per company narrow the list.
+
 - 🧰 **Browser tab: duplicate a tab**
   - Right-click a tab and pick *Duplicate*: a second tab on the same page opens beside it, so you can explore from one and keep the other.
   - Each copy is picked on its own, and copies come back after a reload.
@@ -31,6 +36,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A running command's call types itself out in a card whose border a light runs round; its bar fills with a sheen, or two strokes chase when the total isn't known.
   - A busy tab keeps its service's icon, circled by a turning ring; "Reading…" lines shimmer, skeleton rows share one passing light, and the rows rise in as they arrive.
   - Home's search box and Ctrl K's finder type out what they take. Everything stays still under reduced motion.
+
+### Fixed
+
+- 🧰 **Browser tab: the tabs list closes when you click away**
+  - The *N tabs* list and the *running* list in the bar now close on a click anywhere outside them, or on Esc.
+
 
 ## [0.77.0] - 2026-12-03
 

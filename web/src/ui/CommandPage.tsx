@@ -10,13 +10,14 @@ import type { Command, Parameter, Service } from "../api/types";
 import { callText } from "../lib/call";
 import { matchingCommands, optionsLabel, splitParameters } from "../lib/commandBar";
 import { byGroup } from "../lib/find";
+import { isModelsCommand } from "../lib/models";
 import { isRankingCommand } from "../lib/ranked";
 import { type Route, routeFor } from "../lib/route";
 import { catalog } from "../state";
 import { Crumbs } from "./bits";
 import { GroupName } from "./GroupName";
 import { Icon } from "./Icon";
-import { GHOST, HEAD, RUN } from "./look";
+import { GHOST, HEAD, RUN, STATUS } from "./look";
 import { RegionPicker } from "./RegionPicker";
 import { Result } from "./Result";
 import { RankedFiles } from "./s3/RankedFiles";
@@ -310,6 +311,24 @@ function Switcher({ service, command }: { service: Service; command: Command }) 
   );
 }
 
+/** Whether the page draws a command's answer itself, from data, rather than the notebook's report. */
+function drawnByPage(service: string, command: string): boolean {
+  return isRankingCommand(service, command) || isModelsCommand(service, command);
+}
+
+type ModelListModule = typeof import("./chat/ModelList");
+
+/** Bedrock chat's models, loaded with import() the first time they're shown, so the first load has no react-icons. */
+function ModelsInPlace({ args, again }: { args: Record<string, string>; again: number }) {
+  const [list, setList] = useState<ModelListModule["default"] | null>(null);
+  useEffect(() => {
+    import("./chat/ModelList").then((module) => setList(() => module.default));
+  }, []);
+  if (!list) return <p class={STATUS}>Loading…</p>;
+  const ModelList = list;
+  return <ModelList args={args} again={again} />;
+}
+
 interface PageProps {
   service: Service;
   command: Command;
@@ -331,7 +350,7 @@ export function CommandPage({ service, command, route }: PageProps) {
   const values = formValues(command, texts, flags);
   const call = typedCall ?? callText(command, values);
 
-  const drawsItself = isRankingCommand(service.key, command.name) && Boolean(route.args.run);
+  const drawsItself = drawnByPage(service.key, command.name) && Boolean(route.args.run);
   const [askedAgain, setAskedAgain] = useState(0);
 
   useEffect(() => {
@@ -423,7 +442,9 @@ export function CommandPage({ service, command, route }: PageProps) {
         </p>
         <Description command={command} clamped={hasReport} />
       </div>
-      {drawsItself && isRankingCommand(service.key, command.name) ? (
+      {drawsItself && isModelsCommand(service.key, command.name) ? (
+        <ModelsInPlace args={route.args} again={askedAgain} />
+      ) : drawsItself && isRankingCommand(service.key, command.name) ? (
         <RankedFiles
           service={service}
           ranking={command.name}

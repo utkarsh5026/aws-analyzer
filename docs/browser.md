@@ -75,6 +75,7 @@ Using it
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
+-   [Which models can I use, and what's the cheapest way to call each?](#chat-models) <span class="how">Bedrock chat › Models</span>
 -   [Is there a dark mode, or other colours?](#tabs) <span class="how">Light, Dark or Auto, and Colours</span>
 
 </div>
@@ -592,6 +593,13 @@ The Settings beside the conversation are what every question is sent with. The c
 
 !!! tip "Worth knowing"
     Every question is a RetrieveAndGenerate call: the model's tokens are billed as for any Bedrock call. The cost under each answer is an estimate from its length, since Bedrock doesn't report tokens for it.
+
+### Which model, and how it's called { #chat-models }
+
+Bedrock chat's **Models** command lists the models you can use in the region by company, each with every way to call it and what each costs.
+{ .gist }
+
+Each company comes with its logo, how many models it has and its lowest price, and then its models, the newest of each family first. Beside each model is a tag for each way to call it: **This region** (on demand), a cross-region inference profile (**US**, **Asia Pacific**, **Global**, ...) or one your account made. The one `models()` uses has a stronger border. Click a model to see each way's ID to pass as `model=` with Copy, where it sends requests and its price per 1M tokens in and out. The one in use and the cheapest are marked, and a line says which to pick. A Global profile is often cheaper but can send requests to any region. The search box and the company chips narrow the list without asking AWS again; **List again** reads it afresh.
 
 ## A report's data, as JSON { #data }
 

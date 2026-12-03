@@ -59,6 +59,7 @@ follows in full.
 | @marijn/find-cluster-break | 1.0.4 | MIT | https://code.haverbeke.berlin/marijn/find-cluster-break |
 | country-flag-icons | 1.6.20 | MIT | https://gitlab.com/catamphetamine/country-flag-icons |
 | docx-preview | 0.4.1 | Apache-2.0 | https://github.com/VolodymyrBaydalka/docxjs |
+| react-icons | 5.7.0 | MIT (icons: CC0-1.0, CC-BY-4.0, Apache-2.0) | https://react-icons.github.io/react-icons |
 | jszip | 3.10.2 | MIT OR GPL-3.0-or-later | https://stuk.github.io/jszip/ |
 | pako | 1.0.11 | MIT AND Zlib | https://github.com/nodeca/pako |
 | lie | 3.3.0 | MIT | https://github.com/calvinmetcalf/lie |
@@ -1504,6 +1505,24 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
+## react-icons 5.7.0
+
+The models page's company logos. The page bundles only the icons it imports: Anthropic, Meta, Mistral AI, DeepSeek,
+Qwen, MiniMax, Moonshot AI, NVIDIA and Google from Simple Icons (https://simpleicons.org/, CC0 1.0 Universal), Amazon
+from Font Awesome 5 Free (https://fontawesome.com/, CC BY 4.0: https://creativecommons.org/licenses/by/4.0/), and
+OpenAI and Zhipu AI from Remix Icon (https://github.com/Remix-Design/RemixIcon, Apache License 2.0). The logos are
+their companies' trademarks, shown only to say whose models a list holds.
+
+```text
+Copyright 2018 kamijin_fanta <kamijin@live.jp>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
 ## docx-preview 0.4.1
