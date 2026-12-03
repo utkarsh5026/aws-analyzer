@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🧰 **Browser tab: findings you can act on**
+- 🧰 **Browser tab: findings you can act on** ([#373](https://github.com/utkarsh5026/aws-analyzer/pull/373))
   - A report's findings are callouts: amber for a warning, plain for a note, what it costs on the right.
   - Each AWS CLI command a finding gives is shown whole with Copy, and each command the page can run is a button.
   - An overview's findings are a line each, warnings first, opening in place, with a switch for warnings or notes.
