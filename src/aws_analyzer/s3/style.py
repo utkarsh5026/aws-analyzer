@@ -79,7 +79,53 @@ _EXTRA_CSS = """\
 .s3a .cg .cgs .bar b{display:block;height:100%;border-radius:3px;background:#e8890c}
 .s3a .cgp{margin:2px 0 10px;max-width:980px}
 .s3a .cgp>summary{cursor:pointer;padding:7px 10px;border:1px dashed rgba(127,127,127,.45);border-radius:6px;font-size:12.5px}
-.s3a .cgp[open]>summary{margin-bottom:6px}"""  # the rules for S3's own blocks: pictures, PDF pages, documents, and the JSON tree's (_kit's)
+.s3a .cgp[open]>summary{margin-bottom:6px}
+.s3a .pol{display:flex;flex-direction:column;gap:12px;margin:4px 0 12px;max-width:1040px}
+.s3a .pol-s{padding:14px 16px;border:1px solid rgba(127,127,127,.3);border-radius:10px}
+.s3a .pol-s.warn{border-left:3px solid var(--warn,#d97706)}
+.s3a .pol-s.bad{border-left:3px solid #dc2626}
+.s3a .pol-h{display:flex;gap:10px;align-items:center;font-size:12px;opacity:.85}
+.s3a .pol-e{padding:1px 9px;border-radius:999px;font-weight:600;background:rgba(127,127,127,.14)}
+.s3a .pol-e.deny{background:color-mix(in srgb,#dc2626 18%,transparent)}
+.s3a .pol-say{margin:8px 0 12px;font-size:15px;line-height:1.5;max-width:780px}
+.s3a .pol-cols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:18px}
+.s3a .pol-cols h5{margin:0 0 6px;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.6}
+.s3a .pol-g{margin:0 0 6px;padding:6px 10px;border-radius:7px;background:rgba(127,127,127,.07);font-size:12.5px}
+.s3a .pol-g.warn{background:color-mix(in srgb,var(--warn,#d97706) 12%,transparent)}
+.s3a .pol-g.bad{background:color-mix(in srgb,#dc2626 14%,transparent)}
+.s3a .pol-g>summary,.s3a div.pol-g{display:flex;gap:8px;align-items:baseline}
+.s3a .pol-g>summary{cursor:pointer}
+.s3a .pol-g code{font-size:11.5px;opacity:.8}
+.s3a .pol-tag{margin-left:auto;padding:0 7px;border-radius:999px;background:rgba(127,127,127,.14);font-size:10.5px;font-style:normal;white-space:nowrap}
+.s3a .pol-g.warn .pol-tag{background:color-mix(in srgb,var(--warn,#d97706) 26%,transparent)}
+.s3a .pol-names{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-family:var(--mono,ui-monospace,monospace);font-size:12px;overflow-wrap:anywhere}
+.s3a .pol-can{margin:0 0 6px;padding:6px 10px;border-radius:7px;background:rgba(127,127,127,.07);font-size:12.5px;line-height:1.45}
+.s3a .pol-can.chg{background:color-mix(in srgb,var(--warn,#d97706) 12%,transparent)}
+.s3a .pol-can small{display:block;font-size:11px;opacity:.7}
+.s3a .pol-on{margin:0;padding:0;list-style:none;font-size:12.5px;line-height:1.6;overflow-wrap:anywhere}
+.s3a .pol-q{margin:4px 0 0;font-size:11.5px;opacity:.7}
+.s3a details.pol-q>summary{cursor:pointer}
+.s3a details.pol-q ul{margin:4px 0 0;padding-left:16px;overflow-wrap:anywhere}
+.s3a .acc{display:grid;align-items:stretch;margin:4px 0 6px;max-width:1040px;border:1px solid rgba(127,127,127,.3);border-radius:10px;font-size:12.5px;overflow-x:auto}
+.s3a .acc>span{display:flex;align-items:center;padding:6px 10px;border-top:1px solid rgba(127,127,127,.14);min-width:0}
+.s3a .acc .acc-h{justify-content:center;border-top:0;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.6;text-align:center}
+.s3a .acc .acc-h.acc-l{justify-content:flex-start;text-align:left}
+.s3a .acc .acc-g{grid-column:1/-1;display:flex;gap:8px;align-items:baseline;background:rgba(127,127,127,.07)}
+.s3a .acc .acc-g .pol-tag{margin-left:0}
+.s3a .acc .acc-g small{margin-left:auto;opacity:.7}
+.s3a .acc .acc-n{display:block;align-content:center;font-family:var(--mono,ui-monospace,monospace);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s3a .acc .acc-n.warn{color:var(--warn-fg,#b45309)}
+.s3a .acc .acc-n.bad{color:var(--bad-fg,#b91c1c);font-weight:600}
+.s3a .acc .acc-c{justify-content:center}
+.s3a .acc .acc-w{opacity:.75;overflow-wrap:anywhere}
+.s3a .acd{display:inline-block;width:11px;height:11px;border-radius:50%;background:currentColor;opacity:.7}
+.s3a .acd.chg{background:#e8890c;opacity:1}
+.s3a .acd.if{background:transparent;border:2px solid currentColor;width:7px;height:7px}
+.s3a .acd.deny{background:#dc2626;opacity:1;border-radius:2px}
+.s3a .acd.no{background:transparent;border:1px solid rgba(127,127,127,.4);opacity:1}
+.s3a .acc-key{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 10px;font-size:11.5px;opacity:.75}
+.s3a .acc-key span{display:flex;gap:6px;align-items:center}
+@media (max-width:760px){.s3a .pol-cols{grid-template-columns:minmax(0,1fr)}}"""  # the rules for S3's own blocks: pictures, PDF pages, documents, and the JSON tree's (_kit's)
 
 _CSS = _base_css(_ROOT, _EXTRA_CSS + "\n" + _json_tree_css(_ROOT))
 

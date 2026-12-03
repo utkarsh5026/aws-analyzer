@@ -35,15 +35,18 @@ import type {
 import { HtmlBlock, useServiceStyle } from "./Html";
 import { Parts, reportViewMode, ViewSwitch } from "./Parts";
 import { CheckGridView, FixesView, FlowView, ImageView, MediaView, PagesView, ReportPictures, TreemapView } from "./S3";
+import { AccessGridView, PolicyStatementsView } from "./S3Policy";
 import { Cards, Findings, Next, Note, Text, Title, Verdict } from "./Shared";
 import { reportPictures } from "./s3Parts";
 import type {
+  AccessGridBlock,
   CheckGridBlock,
   FixesBlock,
   FlowBlock,
   ImageBlock,
   MediaBlock,
   PagesBlock,
+  PolicyStatementsBlock,
   TreemapBlock,
 } from "./s3Types";
 import { FEWEST_SECTIONS, isNotebookOnly, reportLayout } from "./sections";
@@ -168,6 +171,10 @@ function S3View({ block, boxClass }: { block: Block; boxClass: string }) {
       return <FixesView block={block as unknown as FixesBlock} />;
     case "check_grid":
       return <CheckGridView block={block as unknown as CheckGridBlock} />;
+    case "policy_statements":
+      return <PolicyStatementsView block={block as unknown as PolicyStatementsBlock} />;
+    case "access_grid":
+      return <AccessGridView block={block as unknown as AccessGridBlock} />;
     default:
       return <HtmlBlock html={(block as unknown as HtmlBlockShape).html ?? ""} boxClass={boxClass} />;
   }

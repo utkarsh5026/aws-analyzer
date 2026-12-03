@@ -20,8 +20,9 @@ from .._kit.fmt import human_size
 from .._kit.render import _prose
 from .._kit.text import _esc
 
-from .models import Check, Fix, Picture
+from .models import AccessGrid, AccessRow, Check, Fix, Picture, StatementSummary, WhoGroup
 from .readers.media import _image_info
+from .analysis.access_map import EVERYONE, KIND_TITLES, READING_KINDS, kinds_text, where_summary
 from .analysis.documents import _LIST_NUMBER
 
 
@@ -551,3 +552,246 @@ def _check_grid_json(block: _CheckGrid, report: _Report) -> dict[str, Any]:
             "columns": list(block.columns), "rows": [_grid_row_json(row) for row in block.rows],
             "passing": passing, "passing_line": _passing_line(block.passing) if block.passing else "",
             "more": block.more, "label": block.title}
+
+
+
+
+@dataclass
+class _PolicyStatements:
+    """
+    A bucket policy's statements, each as its sentence, then who (grouped by account), what it lets them read and
+    change, and where (see summarize_statements).
+    """
+
+    statements: list[StatementSummary]
+    title: str = ""
+
+
+@dataclass
+class _AccessGrid:
+    """
+    Every statement merged into one grid: a row per principal under its account, a dot per kind of action it may
+    use, and where (see access_grid).
+    """
+
+    grid: AccessGrid
+    title: str = ""
+
+
+_OPEN_GROUP_NAMES = 8
+
+_CELL_WORDS = {"allow": "allowed", "if": "allowed only when its conditions hold", "deny": "denied", "": "not allowed"}
+
+_CELL_TEXT = {"allow": "yes", "if": "if", "deny": "DENY", "": ""}
+
+_POLICY_TEXT_WIDTH = 100
+
+
+def _group_head(group: WhoGroup) -> str:
+    """
+    'another account 999988887777 · 6 roles'.
+    """
+    account = f" {group.account}" if group.account else ""
+    counted = f" · {group.counted}" if group.counted else ""
+    return f"{group.label}{account}{counted}"
+
+
+def _group_html(group: WhoGroup) -> str:
+    if group.label == EVERYONE:
+        names = _esc(", ".join(group.names))
+        return f'<div class="pol-g {group.tone}"><b>{names}</b><i class="pol-tag">{_esc(group.label)}</i></div>'
+    is_open = " open" if len(group.names) <= _OPEN_GROUP_NAMES or group.tone else ""
+    account = f"<code>{_esc(group.account)}</code>" if group.account else ""
+    names = "".join(f"<span>{_esc(name)}</span>" for name in group.names)
+    return (f'<details class="pol-g {group.tone}"{is_open}><summary><b>{_esc(group.counted)}</b>{account}'
+            f'<i class="pol-tag">{_esc(group.label)}</i></summary><div class="pol-names">{names}</div></details>')
+
+
+def _can_labels(summary: StatementSummary) -> tuple[str, str]:
+    """
+    What the two lists of actions are called: what a Deny takes away, or what an Allow lets read and change.
+    """
+    if summary.effect == "Deny":
+        return "Can't read", "Can't change"
+    return "Read", "Change"
+
+
+def _can_html(summary: StatementSummary) -> str:
+    reading, changing = _can_labels(summary)
+    parts = []
+    if summary.reads:
+        parts.append(f'<div class="pol-can"><small>{reading}</small>{_esc(", ".join(summary.reads))}</div>')
+    if summary.changes:
+        parts.append(f'<div class="pol-can chg"><small>{changing}</small>{_esc(", ".join(summary.changes))}</div>')
+    if summary.covered_actions:
+        parts.append(f'<p class="pol-q">Also listed, already covered: {_esc(", ".join(summary.covered_actions))}</p>')
+    return "".join(parts)
+
+
+def _where_html(summary: StatementSummary) -> str:
+    places = "".join(f"<li>{_esc(place)}</li>" for place in summary.where)
+    covered = ""
+    if summary.covered_resources:
+        listed = "".join(f"<li>{_esc(place)}</li>" for place in summary.covered_resources)
+        count = len(summary.covered_resources)
+        covered = (f'<details class="pol-q"><summary>{count:,} more already covered, so they change nothing'
+                   f"</summary><ul>{listed}</ul></details>")
+    return f'<ul class="pol-on">{places}</ul>{covered}'
+
+
+def _statement_html(summary: StatementSummary) -> str:
+    effect = summary.effect.lower()
+    when = "only when " + "; ".join(summary.conditions) if summary.conditions else "no conditions"
+    groups = "".join(_group_html(group) for group in summary.groups)
+    return (f'<section class="pol-s {summary.tone}"><div class="pol-h"><span class="pol-e {effect}">'
+            f'{_esc(summary.effect)}</span><span>Statement {_esc(summary.sid)} · {_esc(when)}</span></div>'
+            f'<p class="pol-say">{_esc(summary.sentence)}</p><div class="pol-cols">'
+            f"<div><h5>Who</h5>{groups}</div><div><h5>Can</h5>{_can_html(summary)}</div>"
+            f"<div><h5>On</h5>{_where_html(summary)}</div></div></section>")
+
+
+@_draws(_PolicyStatements, "html")
+def _policy_statements_html(block: _PolicyStatements, report: _Report) -> str:
+    title = f"<h4>{_prose(block.title)}</h4>" if block.title else ""
+    return f'{title}<div class="pol">{"".join(_statement_html(each) for each in block.statements)}</div>'
+
+
+def _wrapped(label: str, text: str) -> list[str]:
+    """
+    '  Who:  a, b, c ...' wrapped under its label, so a long list stays readable in a terminal.
+    """
+    lead = f"  {label:<14}"
+    wrapped = textwrap.wrap(text, _POLICY_TEXT_WIDTH, initial_indent=lead, subsequent_indent=" " * len(lead),
+                            break_on_hyphens=False)
+    return wrapped or [lead]
+
+
+def _statement_lines(summary: StatementSummary) -> list[str]:
+    mark = _TEXT_MARKS.get(summary.tone, "")
+    lines = ["", f"Statement {summary.sid} · {summary.effect}{mark}"]
+    lines += textwrap.wrap(summary.sentence, _POLICY_TEXT_WIDTH, initial_indent="  ", subsequent_indent="  ",
+                           break_on_hyphens=False)
+    for number, group in enumerate(summary.groups):
+        warned = _TEXT_MARKS.get(group.tone, "")
+        lines += _wrapped("Who:" if number == 0 else "", f"{_group_head(group)}{warned}: {', '.join(group.names)}")
+    reading, changing = _can_labels(summary)
+    if summary.reads:
+        lines += _wrapped(f"{reading}:", ", ".join(summary.reads))
+    if summary.changes:
+        lines += _wrapped(f"{changing}:", ", ".join(summary.changes))
+    lines += _wrapped("On:", ", ".join(summary.where))
+    if summary.conditions:
+        lines += _wrapped("Only when:", "; ".join(summary.conditions))
+    covered = summary.covered_actions + summary.covered_resources
+    if covered:
+        lines += _wrapped("Also listed:", f"{', '.join(covered)} (already covered by another entry)")
+    return lines
+
+
+@_draws(_PolicyStatements, "text")
+def _policy_statements_lines(block: _PolicyStatements, report: _Report) -> list[str]:
+    lines = ["", f"-- {block.title} --"] if block.title else []
+    for summary in block.statements:
+        lines += _statement_lines(summary)
+    return lines
+
+
+def _summary_json(summary: StatementSummary) -> dict[str, Any]:
+    groups = [{"label": group.label, "account": group.account, "names": group.names, "tone": group.tone,
+               "counted": group.counted} for group in summary.groups]
+    return {"sid": summary.sid, "effect": summary.effect, "sentence": summary.sentence, "groups": groups,
+            "reads": summary.reads, "changes": summary.changes, "where": summary.where,
+            "conditions": summary.conditions, "covered_actions": summary.covered_actions,
+            "covered_resources": summary.covered_resources, "tone": summary.tone}
+
+
+@_draws(_PolicyStatements, "json")
+def _policy_statements_json(block: _PolicyStatements, report: _Report) -> dict[str, Any]:
+    return {"kind": "policy_statements", "title": block.title, "title_parts": _prose_parts(block.title),
+            "statements": [_summary_json(summary) for summary in block.statements],
+            "label": block.title or "Bucket policy"}
+
+
+def _grid_groups(grid: AccessGrid) -> list[tuple[str, str, list[AccessRow]]]:
+    """
+    The grid's rows in runs that share a group and account: (group, account, rows).
+    """
+    runs: list[tuple[str, str, list[AccessRow]]] = []
+    for row in grid.rows:
+        if runs and runs[-1][0] == row.group and runs[-1][1] == row.account:
+            runs[-1][2].append(row)
+        else:
+            runs.append((row.group, row.account, [row]))
+    return runs
+
+
+def _access_dot_html(cell: str, column: str, row: AccessRow) -> str:
+    changes = " chg" if column not in READING_KINDS and cell == "allow" else ""
+    words = f"{KIND_TITLES.get(column, column)}: {_CELL_WORDS[cell]} ({', '.join(row.sids)})" if cell else ""
+    title = f' title="{_esc(words)}"' if words else ""
+    return f'<span class="acc-c"><i class="acd {cell or "no"}{changes}"{title}></i></span>'
+
+
+def _access_row_html(grid: AccessGrid, row: AccessRow) -> str:
+    dots = "".join(_access_dot_html(cell, column, row) for cell, column in zip(row.cells, grid.columns))
+    return (f'<span class="acc-n {row.tone}" title="{_esc(row.text)}">{_esc(row.name)}</span>{dots}'
+            f'<span class="acc-w">{_esc(where_summary(row.where))}</span>')
+
+
+def _access_group_html(grid: AccessGrid, group: str, account: str, rows: list[AccessRow]) -> str:
+    code = f"<code>{_esc(account)}</code>" if account else ""
+    counted = kinds_text([row.kind for row in rows])
+    count = f"<small>{_esc(counted)}</small>" if group != EVERYONE else ""
+    head = f'<span class="acc-g">{code}<i class="pol-tag">{_esc(group)}</i>{count}</span>'
+    return head + "".join(_access_row_html(grid, row) for row in rows)
+
+
+_LEGEND_HTML = ('<div class="acc-key"><span><i class="acd allow"></i>allowed</span>'
+                '<span><i class="acd allow chg"></i>allowed, changes data</span>'
+                '<span><i class="acd if"></i>only under a condition</span><span><i class="acd deny"></i>denied</span>'
+                '<span><i class="acd no"></i>not allowed</span></div>')
+
+
+@_draws(_AccessGrid, "html")
+def _access_grid_html(block: _AccessGrid, report: _Report) -> str:
+    grid = block.grid
+    title = f"<h4>{_prose(block.title)}</h4>" if block.title else ""
+    template = f"minmax(170px,1.5fr) repeat({len(grid.columns)},minmax(52px,64px)) minmax(140px,1.2fr)"
+    heads = ["Who", *[KIND_TITLES.get(column, column) for column in grid.columns], "Where"]
+    head = "".join(f'<span class="acc-h{" acc-l" if name in ("Who", "Where") else ""}">{_esc(name)}</span>'
+                   for name in heads)
+    body = "".join(_access_group_html(grid, *run) for run in _grid_groups(grid))
+    notes = "".join(f'<p class="pol-q">{_prose(note)}</p>' for note in grid.notes)
+    return (f'{title}<div class="acc" style="grid-template-columns:{template}">{head}{body}</div>'
+            f"{_LEGEND_HTML}{notes}")
+
+
+@_draws(_AccessGrid, "text")
+def _access_grid_lines(block: _AccessGrid, report: _Report) -> list[str]:
+    grid = block.grid
+    headers = ["Who", "Account", *[KIND_TITLES.get(column, column) for column in grid.columns], "Where"]
+    rows = []
+    for row in grid.rows:
+        cells = [_CELL_TEXT[cell] for cell in row.cells]
+        rows.append([f"{row.name}{_TEXT_MARKS.get(row.tone, '')}", row.account or row.group, *cells,
+                     where_summary(row.where)])
+    table = _Table(headers, rows, title=block.title, max_rows=0, sortable=False)
+    return _TEXT[_Table](table, report) + grid.notes
+
+
+def _access_row_json(row: AccessRow) -> dict[str, Any]:
+    return {"group": row.group, "account": row.account, "name": row.name, "text": row.text, "kind": row.kind,
+            "cells": row.cells, "where": row.where, "where_text": where_summary(row.where), "sids": row.sids,
+            "tone": row.tone}
+
+
+@_draws(_AccessGrid, "json")
+def _access_grid_json(block: _AccessGrid, report: _Report) -> dict[str, Any]:
+    columns = [{"key": column, "title": KIND_TITLES.get(column, column), "changes": column not in READING_KINDS}
+               for column in block.grid.columns]
+    groups = [{"group": group, "account": account,
+               "counted": "" if group == EVERYONE else kinds_text([row.kind for row in rows]),
+               "rows": [_access_row_json(row) for row in rows]} for group, account, rows in _grid_groups(block.grid)]
+    return {"kind": "access_grid", "title": block.title, "title_parts": _prose_parts(block.title),
+            "columns": columns, "groups": groups, "notes": [_prose_parts(note) for note in block.grid.notes],
+            "label": block.title or "Access by principal"}

@@ -17,7 +17,7 @@ from ..._kit.render import _call
 from ..._kit.view import _friendly_errors
 
 from ..helpers import parse_s3_uri, s3_uri
-from ..blocks import _CheckGrid, _Fixes, _GridRow
+from ..blocks import _AccessGrid, _CheckGrid, _Fixes, _GridRow, _PolicyStatements
 from ..models import BucketChecks, BucketConfig, BucketReport, Fix, PolicyStatement
 from ..analysis.cost import cloudwatch_cost
 from ..analysis.datasets import BucketLine, buckets_data, overview_data
@@ -25,26 +25,20 @@ from ..analysis.bucket import block_label, bucket_findings, encryption_label, pu
 from ..analysis.overview import (
     BAD, CHECK_COLUMNS, OK, UNKNOWN, bucket_checks, overview_fixes, overview_verdict, state_rank,
 )
+from ..analysis.access_map import access_grid, covered_findings, summarize_statements
 from ..analysis.policy import explain_policy, policy_findings
 
 
-def _policy_table(statements: list[PolicyStatement], title: str = "") -> _Table:
-    return _Table(
-        ["Statement", "Effect", "Who", "Can", "On", "When"],
-        [
-            [
-                st.sid,
-                st.effect,
-                "\n".join(st.who),
-                "\n".join(st.actions),
-                "\n".join(st.resources),
-                "\n".join(st.conditions) or "always",
-            ]
-            for st in statements
-        ],
-        title=title,
-        max_rows=0,
-    )
+def _policy_blocks(statements: list[PolicyStatement], account: str | None, title: str) -> list[Any]:
+    """
+    A bucket policy drawn two ways: each statement as a sentence with its parts, then every statement merged into
+    who can do what (left out when no statement names anyone).
+    """
+    blocks: list[Any] = [_PolicyStatements(summarize_statements(statements, account), title=title)]
+    grid = access_grid(statements, account)
+    if grid.rows:
+        blocks.append(_AccessGrid(grid, title="Access by principal (every statement merged)"))
+    return blocks
 
 
 def _public_access_label(cfg: BucketConfig) -> str:
@@ -264,24 +258,21 @@ class _BucketCommands:
                         ],
                         bar_label="% of size",
                     )
-        statements = explain_policy(cfg.policy, self.core.account_id())
+        account = self.core.account_id()
+        statements = explain_policy(cfg.policy, account)
         blocks.append(_Cards(cards))
         blocks.append(
             _Findings(
-                bucket_findings(cfg, account_block) + policy_findings(statements),
+                bucket_findings(cfg, account_block) + policy_findings(statements)
+                + covered_findings(summarize_statements(statements, account)),
                 empty="No issues found by these checks.",
             )
         )
         if storage_table:
             blocks.append(storage_table)
         if statements:
-            blocks.append(
-                _policy_table(
-                    statements,
-                    f"Bucket policy ({_plural(len(statements), 'statement')}; "
-                    "policy() shows the JSON)",
-                )
-            )
+            title = f"Bucket policy ({_plural(len(statements), 'statement')}; {_call('policy', cfg.name)} shows the JSON)"
+            blocks += _policy_blocks(statements, account, title)
         if cfg.lifecycle_rules:
             blocks.append(
                 _Table(
@@ -519,7 +510,8 @@ class _BucketCommands:
                 )
             )
             return self._show(blocks)
-        statements = explain_policy(document, self.core.account_id())
+        account = self.core.account_id()
+        statements = explain_policy(document, account)
         blocks.append(
             _Cards(
                 [
@@ -538,8 +530,8 @@ class _BucketCommands:
             )
         )
         blocks += [
-            _Findings(policy_findings(statements)),
-            _policy_table(statements),
+            _Findings(policy_findings(statements) + covered_findings(summarize_statements(statements, account))),
+            *_policy_blocks(statements, account, "What each statement allows"),
             _Text(json.dumps(document, indent=2), title="Policy JSON", collapsed=True),
             _Next(
                 [(_call("bucket_info", name), "the bucket's other settings and risks")]

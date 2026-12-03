@@ -141,3 +141,15 @@ def test_the_space_by_folder_comes_as_parts(runner):
     assert space["total_text"] == "3.9 MB"
     assert space["parts"][0]["label"] == "logs/"
     assert "html" not in space
+
+
+def test_a_bucket_policy_comes_as_sentences_and_a_grid(runner):
+    blocks = {block["kind"]: block for block in _blocks(runner, "policy('demo-lake')")}
+    statements, grid = blocks["policy_statements"], blocks["access_grid"]
+    first = statements["statements"][0]
+    assert first["sentence"].endswith(".") and first["groups"]
+    assert {"reads", "changes", "where", "covered_resources"} <= set(first)
+    assert [column["key"] for column in grid["columns"]][:3] == ["Read", "List", "Write"]
+    assert all(len(row["cells"]) == len(grid["columns"]) for group in grid["groups"] for row in group["rows"])
+    assert grid["label"] == "Access by principal (every statement merged)"
+    assert "policy_statements" in _kinds(runner, "bucket_info('demo-lake')")

@@ -6,8 +6,10 @@ a refused model list as an error the page can show. On demo.py's fake Bedrock.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from botocore.exceptions import ClientError
@@ -19,6 +21,7 @@ from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
 from test_server_chat import _demo_module
 
+SRC = Path(__file__).resolve().parents[1] / "src"
 TOKEN = "t0ken-for-tests"
 HEADERS = {TOKEN_HEADER: TOKEN}
 HAIKU_US = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
@@ -109,5 +112,6 @@ def test_the_models_need_the_token(client):
 
 def test_the_app_alone_loads_no_bedrock_chat():
     code = "import sys, aws_analyzer.server.app; print('aws_analyzer.bedrock_chat' in sys.modules)"
-    loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    environment = {**os.environ, "PYTHONPATH": str(SRC)}
+    loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True, env=environment)
     assert loaded.stdout.strip() == "False"

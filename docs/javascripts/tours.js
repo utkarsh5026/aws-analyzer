@@ -107,7 +107,7 @@ window.AA_TOURS = {
      {
       "img": "bucket-info",
       "w": 1476,
-      "h": 2543,
+      "h": 3591,
       "panMax": 700
      }
     ],
