@@ -24,9 +24,17 @@ import type { Route } from "../../lib/route";
 import { indexes } from "../../state";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
+import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FilesTab } from "./FilesTab";
+
+const PAGEFACTS = [
+  "aa-pagefacts tw:flex tw:flex-wrap tw:gap-[6px_22px] tw:mt-2 tw:mx-0 tw:mb-0 tw:[&_div]:flex",
+  "tw:[&_div]:gap-1.5 tw:[&_div]:items-baseline tw:[&_dt]:text-muted tw:[&_dt]:text-[.76rem]",
+  "tw:[&_dt]:font-semibold tw:[&_dt]:[letter-spacing:.04em] tw:[&_dt]:uppercase tw:[&_dd]:m-0",
+  "tw:[&_dd]:text-[.9rem]",
+].join(" ");
 
 const MOST_FACTS = 4;
 
@@ -38,7 +46,7 @@ function Facts({ name }: { name: string }) {
   const facts = knownResource(name)?.facts.slice(0, MOST_FACTS) ?? [];
   if (!facts.length) return null;
   return (
-    <dl class="aa-pagefacts">
+    <dl class={PAGEFACTS}>
       {facts.map((fact) => (
         <div key={fact.label}>
           <dt>{fact.label}</dt>
@@ -86,7 +94,7 @@ function KbTabLink({ name, tab, isOn }: { name: string; tab: KbTab; isOn: boolea
 
 function TabBar({ name, picked }: { name: string; picked: KbTab }) {
   return (
-    <nav class="aa-pagetabs" aria-label={`${name}'s tabs`}>
+    <nav class={PAGETABS} aria-label={`${name}'s tabs`}>
       {KB_TABS.map((tab) => (
         <KbTabLink key={tab.key} name={name} tab={tab} isOn={tab.key === picked.key} />
       ))}
@@ -97,7 +105,7 @@ function TabBar({ name, picked }: { name: string; picked: KbTab }) {
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: KbTab }) {
   if (!tab.command) return <FilesTab key={route.name} service={service} name={route.name} args={route.args} />;
   const command = service.commands.find((each) => each.name === tab.command);
-  if (!command) return <p class="aa-quiet">{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
+  if (!command) return <p class={QUIET}>{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
   return (
     <ReportTab
       key={`${tab.key}|${JSON.stringify(route.args)}`}
@@ -114,18 +122,18 @@ export function KbPage({ service, route }: { service: Service; route: Route }) {
   const tab = kbTabOf(route.args);
   return (
     <>
-      <div class="aa-head aa-pagehead">
-        <p class="aa-crumbs">
+      <div class={`${HEAD} aa-pagehead`}>
+        <p class={CRUMBS}>
           <a href="#/">Services</a>
           {" › "}
           <a href={`#/${service.key}`}>{service.title}</a>
           {" › knowledge base"}
         </p>
-        <h1 class="aa-pagetitle">
+        <h1 class={PAGETITLE}>
           <ServiceIcon service={service} />
           <code>{name}</code>
           <button
-            class="aa-ghost"
+            class={GHOST}
             type="button"
             title="Copy the call that shows this knowledge base in a notebook cell"
             onClick={() => copyText(`ui.kb_info('${name}')`)}

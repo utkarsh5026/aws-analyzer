@@ -11,7 +11,34 @@ import { NeedsAttention } from "./Attention";
 import { Crumbs } from "./bits";
 import { GroupName } from "./GroupName";
 import { LiveActivity } from "./LiveActivity";
+import { HEAD } from "./look";
 import { pagesOf } from "./pages";
+
+const LEDE = [
+  "aa-lede tw:max-w-[46rem] tw:mt-0 tw:mx-0 tw:mb-4.5 tw:text-muted tw:[.aa-about_&]:m-0",
+  "tw:[.aa-about_&]:text-[.9rem] tw:[.aa-about.aa-clamped_&]:flex-1 tw:[.aa-about.aa-clamped_&]:min-w-0",
+  "tw:[.aa-about.aa-clamped_&]:overflow-hidden tw:[.aa-about.aa-clamped_&]:text-ellipsis",
+  "tw:[.aa-about.aa-clamped_&]:whitespace-nowrap",
+].join(" ");
+const CARDS = [
+  "aa-cards tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
+  "tw:grid tw:grid-cols-[repeat(auto-fill,minmax(250px,1fr))] tw:gap-3",
+].join(" ");
+const CARD = [
+  "aa-card",
+  "tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
+  "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:block tw:py-3.5 tw:px-4 tw:border",
+  "tw:border-line tw:rounded-[10px] tw:bg-surface tw:text-ink tw:no-underline",
+  "tw:[box-shadow:var(--shadow)] tw:hover:border-accent tw:[&_code]:text-accent-deep",
+  "tw:[&_code]:font-semibold tw:[&_p]:mt-1 tw:[&_p]:mx-0 tw:[&_p]:mb-0 tw:[&_p]:text-muted",
+  "tw:[&_p]:text-[.86rem] tw:[&_p]:leading-[1.5] tw:[&_img]:w-9 tw:[&_img]:h-9 tw:[&_img]:rounded-md",
+  "tw:[&_img]:[float:right] tw:[&_img]:ml-2.5",
+].join(" ");
+const GROUP = [
+  "aa-group tw:mt-6.5 tw:mx-0 tw:mb-2 tw:text-muted tw:text-[.75rem] tw:font-semibold",
+  "tw:[letter-spacing:.06em] tw:uppercase tw:[.aa-live-head_&]:m-0 tw:[.aa-live-head_&]:flex",
+  "tw:[.aa-live-head_&]:items-center tw:[.aa-live-head_&]:gap-2",
+].join(" ");
 
 const LIVE_PANELS: Record<string, ComponentType> = { lambda_functions: LiveActivity };
 
@@ -20,17 +47,21 @@ export function ServicePage({ service }: { service: Service }) {
   const Live = LIVE_PANELS[service.key];
   return (
     <>
-      <div class="aa-head">
+      <div class={HEAD}>
         <Crumbs service={service} />
         <h1>{service.title}</h1>
-        <p class="aa-lede">
+        <p class={LEDE}>
           {`${service.commands.length} commands, the same as ${viewName} has in a notebook. Each one only reads.`}
         </p>
       </div>
       {pagesOf(service.key).length ? (
-        <div class="aa-cards aa-page-cards">
+        <div class={`${CARDS} aa-page-cards tw:mt-0 tw:mx-0 tw:mb-5.5`}>
           {pagesOf(service.key).map((page) => (
-            <a key={page.name} class="aa-card aa-page-card" href={`#/${service.key}/${page.name}`}>
+            <a
+              key={page.name}
+              class={`${CARD} aa-page-card tw:[&]:border-l-3 tw:[&]:border-l-accent tw:[&_strong]:text-accent-deep`}
+              href={`#/${service.key}/${page.name}`}
+            >
               <strong>{page.title}</strong>
               <p>{page.about}</p>
             </a>
@@ -40,12 +71,12 @@ export function ServicePage({ service }: { service: Service }) {
       <NeedsAttention service={service} />
       {Live ? <Live /> : null}
       {[...byGroup(service.commands)].map(([group, commands]) => [
-        <h2 key={`${group}-title`} class="aa-group">
+        <h2 key={`${group}-title`} class={GROUP}>
           <GroupName group={group} />
         </h2>,
-        <div key={group} class="aa-cards">
+        <div key={group} class={CARDS}>
           {commands.map((command) => (
-            <a key={command.name} class="aa-card" href={routeFor(service.key, command.name)}>
+            <a key={command.name} class={CARD} href={routeFor(service.key, command.name)}>
               <code>{`${command.name}()`}</code>
               <p>{command.about}</p>
             </a>

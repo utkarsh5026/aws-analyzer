@@ -24,6 +24,7 @@ import { LAMBDA } from "../../lib/pages";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
+import { B_NOTE, PILL, QUIET, STATUS } from "../look";
 import { useRead } from "../useRead";
 import { askWhenOpened, CodeEditor } from "./CodeEditor";
 import { FileTree, SearchBox, SearchResults } from "./CodeFiles";
@@ -31,6 +32,35 @@ import { type Cursor, StatusLine, useWrap } from "./CodeParts";
 import { SymbolBox, SymbolPanel } from "./CodeSymbol";
 import { CodeView } from "./CodeView";
 import { codeAddress, codeRoute, EDITOR_ON, go, marksAddress, REGEX_ON } from "./codeLinks";
+
+const CODE_FILEHEAD = [
+  "aa-code-filehead tw:flex tw:flex-wrap tw:items-center tw:gap-2",
+  "tw:[&_>_code]:[font:600_.9rem_var(--mono)] tw:[&_>_code]:[overflow-wrap:anywhere]",
+].join(" ");
+const CODE_TOOL = [
+  "aa-code-tool tw:inline-flex tw:items-center tw:py-1 tw:px-2.5 tw:border tw:border-line-2",
+  "tw:rounded-lg tw:bg-paper tw:text-ink tw:[font:.8rem_var(--sans)] tw:no-underline tw:cursor-pointer",
+  "tw:[&[aria-pressed='true']]:bg-accent-soft tw:[&[aria-pressed='true']]:border-accent",
+  "tw:[&[aria-pressed='true']]:text-accent-deep",
+].join(" ");
+const CODE_OPEN = [
+  "aa-code-open tw:inline-flex tw:items-center tw:py-1 tw:px-2.5 tw:border tw:border-line-2",
+  "tw:rounded-lg tw:bg-paper tw:text-ink tw:[font:.8rem_var(--sans)] tw:no-underline tw:cursor-pointer",
+  "tw:[:where(.aa-code-tab)_&:is(a)]:bg-accent tw:[:where(.aa-code-tab)_&:is(a)]:border-accent",
+  "tw:[:where(.aa-code-tab)_&:is(a)]:text-surface tw:[&:hover:is(a)]:bg-accent-deep",
+].join(" ");
+const CODE_EDITBOX = [
+  "aa-code-editbox tw:h-[min(calc(100vh_-_230px),760px)] tw:min-h-[320px] tw:border tw:border-line",
+  "tw:rounded-[10px] tw:overflow-hidden tw:bg-surface",
+].join(" ");
+const CODE = [
+  "aa-code tw:grid tw:grid-cols-[minmax(220px,300px)_minmax(0,1fr)] tw:gap-4.5 tw:[align-items:start]",
+  "tw:[@media(max-width:860px)]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
+const CODE_SIDE = [
+  "aa-code-side tw:flex tw:flex-col tw:gap-2 tw:sticky tw:top-3 tw:max-h-[calc(100vh_-_140px)]",
+  "tw:overflow-auto tw:[@media(max-width:860px)]:static tw:[@media(max-width:860px)]:max-h-[320px]",
+].join(" ");
 
 const PYTHON = "python";
 const GO_TO_KEY = "p";
@@ -79,19 +109,19 @@ function FileView({ name, args, page, marks }: FileViewProps) {
     wrap,
   };
   return (
-    <section class="aa-code-file" aria-label={file}>
-      <header class="aa-code-filehead">
+    <section class="aa-code-file tw:flex tw:flex-col tw:gap-2 tw:min-w-0" aria-label={file}>
+      <header class={CODE_FILEHEAD}>
         <code>{file}</code>
-        {isHandler ? <span class="aa-pill">handler</span> : null}
-        {size === undefined ? null : <span class="aa-quiet">{humanSize(size)}</span>}
-        <span class="aa-code-tools">
+        {isHandler ? <span class={PILL}>handler</span> : null}
+        {size === undefined ? null : <span class={QUIET}>{humanSize(size)}</span>}
+        <span class="aa-code-tools tw:inline-flex tw:gap-1.5 tw:ml-auto">
           {page.source !== null ? (
             <>
-              <button type="button" class="aa-code-tool" onClick={() => viewer.current?.find()}>
+              <button type="button" class={CODE_TOOL} onClick={() => viewer.current?.find()}>
                 <Icon of={Search} />
                 Find
               </button>
-              <button type="button" class="aa-code-tool" aria-pressed={wrap} onClick={flipWrap}>
+              <button type="button" class={CODE_TOOL} aria-pressed={wrap} onClick={flipWrap}>
                 <Icon of={WrapText} />
                 Wrap
               </button>
@@ -99,19 +129,19 @@ function FileView({ name, args, page, marks }: FileViewProps) {
             </>
           ) : null}
           <CopyButton text={cell} label="Copy as cell" />
-          <a class="aa-code-open" href={codeRoute(name, args, { editor: EDITOR_ON })}>
+          <a class={CODE_OPEN} href={codeRoute(name, args, { editor: EDITOR_ON })}>
             <Icon of={Maximize2} />
             Open in editor
           </a>
         </span>
       </header>
-      {page.note ? <p class="aa-b-note">{page.note}</p> : null}
+      {page.note ? <p class={B_NOTE}>{page.note}</p> : null}
       {page.truncated ? (
-        <p class="aa-quiet">{`Only the first ${humanSize(page.source_limit)} of ${file} is shown.`}</p>
+        <p class={QUIET}>{`Only the first ${humanSize(page.source_limit)} of ${file} is shown.`}</p>
       ) : null}
       {page.source !== null ? (
         <>
-          <div class="aa-code-editbox">
+          <div class={CODE_EDITBOX}>
             <CodeView
               look={look}
               onLine={(line) => go(codeRoute(name, args, { line: String(line) }))}
@@ -162,15 +192,15 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
   useGoToKey(name, args);
   if (!page) {
     return read.error ? (
-      <p class="aa-status aa-bad">{`Couldn't read ${name}'s code: ${read.error}`}</p>
+      <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}'s code: ${read.error}`}</p>
     ) : (
-      <p class="aa-quiet">Downloading its package from the link Lambda gives…</p>
+      <p class={QUIET}>Downloading its package from the link Lambda gives…</p>
     );
   }
   const isEditing = args.editor === EDITOR_ON && page.files.length > 0;
   const report = routeFor(LAMBDA, "code", { name, file: args.file ?? "", run: "1" });
   return (
-    <div class="aa-code-tab">
+    <div class="aa-code-tab tw:flex tw:flex-col tw:gap-4 tw:mt-4.5 tw:[:where(&)_a]:text-accent">
       <Cards block={{ kind: "cards", items: packageCards(page) }} />
       <Findings
         block={{
@@ -181,8 +211,8 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
         }}
       />
       {page.files.length ? (
-        <div class="aa-code">
-          <aside class="aa-code-side" aria-label="Its files">
+        <div class={CODE}>
+          <aside class={CODE_SIDE} aria-label="Its files">
             <SearchBox name={name} args={args} />
             {args.q ? (
               <SearchResults name={name} args={args} />
@@ -190,19 +220,19 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
               <FileTree name={name} args={args} page={page} shown={read.data?.file ?? null} warned={warned} />
             )}
           </aside>
-          <div class="aa-code-main">
+          <div class="aa-code-main tw:flex tw:flex-col tw:gap-2.5 tw:min-w-0">
             {isPython ? <SymbolBox name={name} args={args} /> : null}
             {args.symbol && !isEditing ? <SymbolPanel name={name} args={args} /> : null}
-            {read.error ? <p class="aa-status aa-bad">{read.error}</p> : null}
+            {read.error ? <p class={`${STATUS} aa-bad`}>{read.error}</p> : null}
             {read.data && !isEditing ? <FileView name={name} args={args} page={read.data} marks={marks} /> : null}
-            {read.reading && !read.data ? <p class="aa-quiet">Reading the file…</p> : null}
-            {marks.note ? <p class="aa-quiet">{`No lines marked: ${marks.note}`}</p> : null}
+            {read.reading && !read.data ? <p class={QUIET}>Reading the file…</p> : null}
+            {marks.note ? <p class={QUIET}>{`No lines marked: ${marks.note}`}</p> : null}
           </div>
         </div>
       ) : (
-        <p class="aa-b-note">{page.note ?? "The package holds no files."}</p>
+        <p class={B_NOTE}>{page.note ?? "The package holds no files."}</p>
       )}
-      <p class="aa-quiet">
+      <p class={QUIET}>
         Nothing in the package is run, and a secrets file's text is never sent. <a href={report}>See it as a report</a>
       </p>
       {isEditing ? <CodeEditor name={name} args={args} page={page} marks={marks.marks} /> : null}

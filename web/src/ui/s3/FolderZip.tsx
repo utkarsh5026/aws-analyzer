@@ -10,6 +10,12 @@ import { useEffect, useState } from "preact/hooks";
 import { downloadZip, zipPlan } from "../../api/s3files";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
+import { RUN } from "../look";
+
+const FZ_SAID = [
+  "aa-fz-said tw:[flex:1_1_12rem] tw:min-w-0 tw:m-0 tw:text-muted tw:text-[.82rem]",
+  "tw:[overflow-wrap:anywhere] tw:[.aa-fz.aa-bad_&]:text-bad",
+].join(" ");
 
 type Zipping =
   | { state: "idle" }
@@ -46,10 +52,12 @@ export function FolderZip({ uri, name }: { uri: string; name: string }) {
   const isCounting = zipping.state === "counting";
   const said = saidOf(zipping);
   return (
-    <div class={`aa-fz${zipping.state === "refused" ? " aa-bad" : ""}`}>
+    <div
+      class={`aa-fz tw:flex tw:flex-wrap tw:items-center tw:gap-[6px_10px] ${zipping.state === "refused" ? " aa-bad" : ""}`}
+    >
       <button
         type="button"
-        class="aa-run"
+        class={RUN}
         disabled={isCounting}
         onClick={save}
         title="Everything below this folder as one .zip, at most 5,000 files and 5 GB"
@@ -58,7 +66,7 @@ export function FolderZip({ uri, name }: { uri: string; name: string }) {
         Download .zip
       </button>
       {said ? (
-        <p class="aa-fz-said" role="status">
+        <p class={FZ_SAID} role="status">
           {said}
         </p>
       ) : null}

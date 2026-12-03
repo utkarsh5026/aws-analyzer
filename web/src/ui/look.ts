@@ -1,0 +1,207 @@
+/**
+ * The look of the page's parts that many components draw (buttons, chips, the status line ...): each is the part's
+ * aa- name, which tests and other rules find it by, then its Tailwind utilities.
+ */
+
+export const CHIP = [
+  "aa-chip",
+  "tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
+  "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:[.aa-runs-chips_&:disabled]:opacity-45",
+  "tw:[.aa-runs-chips_&:disabled]:cursor-default tw:inline-flex tw:items-center tw:gap-[7px] tw:py-1",
+  "tw:px-3 tw:border tw:border-line-2 tw:rounded-full tw:bg-surface tw:text-[.85rem] tw:cursor-pointer",
+  "tw:[&_img]:w-4 tw:[&_img]:h-4 tw:[&_img]:rounded-[3px] tw:hover:border-accent tw:[&.aa-on]:bg-ink",
+  "tw:[&:is(html_*).aa-on]:border-ink tw:[&.aa-on]:text-page tw:[.aa-s3-search_&]:py-[3px]",
+  "tw:[.aa-s3-search_&]:px-2.5 tw:[.aa-s3-search_&]:[font:.78rem_var(--mono)]",
+  "tw:[.aa-setting-common_&]:[font:.76rem_var(--mono)]",
+  "tw:[:where(&):is(html_*).aa-kb-chip-bad:not(.aa-on)]:border-bad",
+  "tw:[:where(&).aa-kb-chip-bad:not(.aa-on)]:text-bad",
+  "tw:[:where(&):is(html_*).aa-kb-chip-warn:not(.aa-on)]:border-warn",
+  "tw:[:where(&).aa-kb-chip-warn:not(.aa-on)]:text-warn",
+].join(" ");
+
+export const GHOST = [
+  "aa-ghost",
+  "tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
+  "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:[.aa-otabs-head_&]:text-[.75rem]",
+  "tw:[.aa-otabs-head_&]:font-normal tw:[.aa-otabs-head_&]:py-[1px] tw:[.aa-otabs-head_&]:px-2",
+  "tw:[.aa-otabs-foot_&]:text-[.78rem] tw:[.aa-notice_&]:py-0.5 tw:[.aa-notice_&]:px-1 tw:[&]:py-[3px]",
+  "tw:[&]:px-2.5 tw:border tw:border-line-2 tw:rounded-md tw:bg-surface tw:text-muted",
+  "tw:[&]:text-[.8rem] tw:cursor-pointer tw:hover:border-accent tw:[&:is(html_*):hover]:text-accent",
+  "tw:[.aa-pagetitle_&]:ml-auto tw:[.aa-pagetitle_&]:text-[.8rem] tw:[.aa-pagetitle_&]:font-normal",
+  "tw:[.aa-log-actions_&:is(html_*)]:[border-color:var(--log-rule)]",
+  "tw:[.aa-log-actions_&]:[background:transparent]",
+  "tw:[.aa-log-actions_&:is(html_*):is(html_*)]:[color:var(--log-ink)] tw:[.aa-results-head_&]:ml-auto",
+  "tw:[.aa-results-head_&]:inline-flex tw:[.aa-results-head_&]:items-center",
+  "tw:[.aa-results-head_&]:gap-1.5 tw:[.aa-job_&]:[grid-area:stop] tw:[.aa-live-head_&]:ml-auto",
+  "tw:[.aa-attention-meta_&]:ml-auto tw:[&.aa-off]:opacity-45 tw:[&.aa-off]:cursor-default",
+  "tw:[&.aa-off]:pointer-events-none tw:[&:is(a)]:inline-block tw:[&:is(a)]:no-underline",
+  "tw:[.aa-s3-actions_&]:inline-flex tw:[.aa-s3-actions_&]:items-center tw:[.aa-s3-actions_&]:gap-1.5",
+  "tw:[.aa-s3-actions_&]:h-8 tw:[.aa-s3-actions_&]:py-0 tw:[.aa-s3-actions_&]:px-2.5",
+  "tw:[.aa-s3-actions_&]:no-underline",
+  "tw:[.aa-s3-actions_&:has(>_.aa-icon-alone:only-child)]:justify-center",
+  "tw:[.aa-s3-actions_&:has(>_.aa-icon-alone:only-child)]:w-8",
+  "tw:[.aa-s3-actions_&:has(>_.aa-icon-alone:only-child)]:p-0 tw:[.aa-s3-steps_&]:inline-flex",
+  "tw:[.aa-s3-steps_&]:items-center tw:[.aa-s3-steps_&]:justify-center tw:[.aa-s3-steps_&]:w-7",
+  "tw:[.aa-s3-steps_&]:h-7 tw:[.aa-s3-steps_&]:p-0 tw:[.aa-s3-picks_&]:py-[3px]",
+  "tw:[.aa-s3-picks_&]:px-2.5 tw:[.aa-chat-head_&]:ml-auto tw:[.aa-chat-head_&:disabled]:opacity-50",
+  "tw:[.aa-chat-head_&:disabled]:cursor-default tw:[.aa-pf-stretch_&]:py-0.5 tw:[.aa-pf-stretch_&]:px-2",
+  "tw:[.aa-pf-stretch_&]:text-[.78rem] tw:[.aa-plan-card_>_&]:[align-self:flex-start]",
+].join(" ");
+
+export const SEG = [
+  "aa-seg",
+  "tw:[:where(&_button)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
+  "tw:motion-reduce:[:where(&_button):is(html_*)]:[transition:none] tw:inline-flex tw:flex-none tw:m-0",
+  "tw:p-0 tw:border tw:border-line-2 tw:rounded-lg tw:overflow-hidden tw:bg-surface",
+  "tw:[&_button]:py-[3px] tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:[background:none]",
+  "tw:[&_button]:text-muted tw:[&_button]:text-[.8rem] tw:[&_button]:cursor-pointer",
+  "tw:[&_button.aa-on]:bg-ink tw:[&_button.aa-on]:text-page",
+].join(" ");
+
+export const HEAD = [
+  "aa-head tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
+  "tw:[:where(&)_a]:text-accent tw:[&_h1]:mt-0 tw:[&_h1]:mx-0 tw:[&_h1]:mb-1.5 tw:[&_h1]:text-[1.55rem]",
+  "tw:[&_h1]:font-semibold tw:[&_h1]:[letter-spacing:-.01em] tw:[&_h1_code]:text-[.92em]",
+  "tw:[.aa-fl-top_&]:m-0",
+].join(" ");
+
+export const STATUS = [
+  "aa-status tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
+  "tw:[:where(&):is(html_*)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit tw:flex",
+  "tw:flex-wrap tw:items-center tw:gap-2.5 tw:mb-2.5 tw:text-muted tw:text-[.85rem]",
+  "tw:[&_code]:text-ink tw:[&.aa-bad]:text-bad tw:[&.aa-running]:block",
+].join(" ");
+
+export const SPIN = [
+  "aa-spin tw:[.aa-otab-link_&]:w-3.5 tw:[.aa-otab-link_&]:h-3.5 tw:[.aa-otab-link_&]:flex-none",
+  "tw:w-3.5 tw:h-3.5 tw:border-2 tw:border-line-2 tw:border-t-accent tw:rounded-[50%]",
+  "tw:[animation:spin_.8s_linear_infinite] tw:motion-reduce:[animation:none]",
+  "tw:[.aa-fl-step_&]:w-[11px] tw:[.aa-fl-step_&]:h-[11px]",
+].join(" ");
+
+export const LOADING = "aa-loading tw:text-muted tw:p-6";
+
+export const CRUMBS = [
+  "aa-crumbs tw:mt-0 tw:mx-0 tw:mb-1.5 tw:text-muted tw:text-[.85rem] tw:[&_a]:text-muted",
+  "tw:[&_a]:no-underline tw:[&_a:hover]:text-accent",
+].join(" ");
+
+export const RUN = [
+  "aa-run tw:inline-flex tw:items-center tw:gap-1.5 tw:py-[7px] tw:px-4.5 tw:border-0 tw:rounded-lg",
+  "tw:bg-accent tw:text-surface tw:font-semibold tw:cursor-pointer tw:hover:bg-accent-deep",
+  "tw:disabled:opacity-60 tw:disabled:cursor-default tw:[.aa-s3-path_&]:py-[3px]",
+  "tw:[.aa-s3-path_&]:px-3.5 tw:[.aa-s3-path_&]:text-[.82rem] tw:[.aa-s3-picks_&]:py-[3px]",
+  "tw:[.aa-s3-picks_&]:px-3 tw:[.aa-s3-picks_&]:text-[.82rem] tw:[.aa-fz_&]:py-[3px] tw:[.aa-fz_&]:px-3",
+  "tw:[.aa-fz_&]:text-[.82rem]",
+].join(" ");
+
+export const B_H = [
+  "aa-b-h tw:[&:is(html_*)]:mt-0 tw:[&:is(html_*)]:mx-0 tw:[&:is(html_*)]:mb-1.5 tw:text-[.95rem]",
+  "tw:font-semibold",
+].join(" ");
+
+export const B_NOTE = [
+  "aa-b-note tw:m-0 tw:py-[7px] tw:px-3 tw:border-l-3 tw:border-l-line-2 tw:bg-paper",
+  "tw:[border-radius:0_8px_8px_0] tw:[&.aa-b-warn]:border-l-warn tw:[&.aa-b-ok]:border-l-ok",
+].join(" ");
+
+export const LEVEL = [
+  "aa-level tw:[.aa-b-finding_&]:mt-0.5 tw:[:where(&).aa-level-info]:text-muted tw:[justify-self:start]",
+  "tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-full tw:text-[.74rem] tw:leading-[1.7]",
+  "tw:text-muted tw:[:where(&).aa-level-bad]:text-bad tw:[:where(&).aa-level-bad]:border-bad",
+  "tw:[:where(&).aa-level-warn]:text-warn tw:[:where(&).aa-level-warn]:border-warn",
+  "tw:[.aa-ov-finding_&]:[align-self:flex-start]",
+].join(" ");
+
+export const B_PRE = [
+  "aa-b-pre tw:relative tw:[&_pre]:m-0 tw:[&_pre]:py-2.5 tw:[&_pre]:px-3 tw:[&_pre]:overflow-x-auto",
+  "tw:[&_pre]:border tw:[&_pre]:border-line tw:[&:is(html_*)_pre]:rounded-lg tw:[&_pre]:bg-paper",
+  "tw:[&_pre]:leading-[1.5] tw:[.aa-why-step_&]:mt-2",
+].join(" ");
+
+export const B_WRAP = [
+  "aa-b-wrap tw:[.aa-b-pre_&:is(pre)]:whitespace-pre-wrap",
+  "tw:[.aa-b-pre_&:is(pre)]:[overflow-wrap:anywhere]",
+].join(" ");
+
+export const B_FOLD = [
+  "aa-b-fold tw:border tw:border-line tw:rounded-[9px] tw:py-1.5 tw:px-3",
+  "tw:[&_>_summary]:cursor-pointer tw:[&_>_summary]:font-semibold tw:[&_>_summary]:text-[.92rem]",
+  "tw:[&[open]_>_summary]:mb-2",
+].join(" ");
+
+export const PILL = [
+  "aa-pill tw:inline-block tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-full tw:text-[.78rem]",
+  "tw:leading-[1.6] tw:whitespace-nowrap tw:[&.aa-tone-warn]:text-warn tw:[&.aa-tone-warn]:border-warn",
+  "tw:[&.aa-tone-bad]:text-bad tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-ok]:text-ok",
+  "tw:[&.aa-tone-ok]:border-ok tw:[.aa-run-row_&]:[justify-self:start]",
+  "tw:[.aa-err-cause_&]:[grid-area:state] tw:[.aa-err-fate_&]:[align-self:flex-start]",
+  "tw:[.aa-err-fate.aa-tone-bad_&]:text-bad tw:[.aa-err-fate.aa-tone-bad_&]:border-bad",
+  "tw:[.aa-err-fate.aa-tone-warn_&]:text-warn tw:[.aa-err-fate.aa-tone-warn_&]:border-warn",
+  "tw:[.aa-kb-file_&]:[justify-self:start] tw:[.aa-kb-file_&]:whitespace-nowrap",
+].join(" ");
+
+export const SR = [
+  "aa-sr tw:absolute tw:w-[1px] tw:h-[1px] tw:overflow-hidden tw:[clip-path:inset(50%)]",
+  "tw:whitespace-nowrap",
+].join(" ");
+
+export const PAGETITLE = [
+  "aa-pagetitle tw:flex tw:items-center tw:gap-3 tw:flex-wrap tw:[&_img]:w-7.5 tw:[&_img]:h-7.5",
+  "tw:[&_img]:rounded-md",
+].join(" ");
+
+export const PAGETABS = [
+  "aa-pagetabs tw:sticky tw:top-13 tw:z-3 tw:flex tw:gap-0.5 tw:mt-4.5 tw:mx-0 tw:mb-0 tw:border-b",
+  "tw:border-b-line tw:bg-page tw:overflow-x-auto tw:[scrollbar-width:thin] tw:[&_a]:py-2",
+  "tw:[&_a]:px-3.5 tw:[&_a]:border-b-2 tw:[&_a]:border-b-transparent tw:[&_a]:text-muted",
+  "tw:[&_a]:text-[.92rem] tw:[&_a]:no-underline tw:[&_a]:whitespace-nowrap tw:[&_a]:flex-none",
+  "tw:[&_a:hover]:text-ink tw:[&_a.aa-on]:border-b-accent tw:[&_a.aa-on]:text-ink",
+  "tw:[&_a.aa-on]:font-semibold tw:[&_a:focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_a:focus-visible]:[outline-offset:-2px] tw:[&_a:focus-visible]:[border-radius:6px_6px_0_0]",
+].join(" ");
+
+export const LABEL = [
+  "aa-label tw:m-0 tw:text-muted tw:text-[.72rem] tw:font-semibold tw:[letter-spacing:.07em]",
+  "tw:uppercase tw:[.aa-browse_&]:pt-0 tw:[.aa-browse_&]:px-2 tw:[.aa-browse_&]:pb-2",
+  "tw:[.aa-checked_&]:pt-0 tw:[.aa-checked_&]:px-2 tw:[.aa-checked_&]:pb-1.5 tw:[.aa-look-check_&]:mb-1",
+].join(" ");
+
+export const QUIET = [
+  "aa-quiet tw:text-muted tw:text-[.85rem] tw:[.aa-err-chart_>_&]:mt-0 tw:[.aa-err-chart_>_&]:mx-0",
+  "tw:[.aa-err-chart_>_&]:mb-1.5 tw:[.aa-err-panel_>_&]:m-0 tw:[.aa-code-row_&]:ml-auto",
+  "tw:[.aa-code-row_&]:text-[.74rem] tw:[.aa-code-row_&]:whitespace-nowrap",
+  "tw:[.aa-cm-marklist_&]:text-[.74rem] tw:[.aa-cm-marklist_&]:whitespace-nowrap",
+  "tw:[.aa-cm-outline_&]:ml-auto tw:[.aa-cm-outline_&]:text-[.74rem]",
+  "tw:[.aa-cm-outline_&]:whitespace-nowrap tw:[.aa-cm-marklist_&]:[flex-basis:100%]",
+  "tw:[.aa-cm-marklist_&]:ml-0 tw:[.aa-cm-marklist_&]:pl-4 tw:[.aa-goto-list_&]:min-w-0",
+  "tw:[.aa-goto-list_&]:overflow-hidden tw:[.aa-goto-list_&]:text-ellipsis",
+  "tw:[.aa-goto-list_&]:whitespace-nowrap",
+].join(" ");
+
+export const S3_READING = "aa-s3-reading tw:flex tw:items-center tw:gap-2 tw:text-muted tw:text-[.86rem]";
+
+export const CHART = [
+  "aa-chart tw:w-full tw:h-[190px] tw:[&.aa-skeleton]:rounded-lg tw:[&.aa-skeleton]:bg-paper",
+  "tw:[&_.recharts-surface:focus]:[outline:none] tw:[&.aa-runs-chart]:h-[240px]",
+  "tw:[&.aa-runs-chart]:[cursor:crosshair] tw:[&.aa-runs-chart]:select-none",
+  "tw:[&.aa-runs-chart]:[touch-action:none]",
+].join(" ");
+
+export const OV = [
+  "aa-ov tw:flex tw:flex-col tw:gap-4.5 tw:mt-4.5",
+  "tw:[&_:is(a,button):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(a,button):focus-visible]:[outline-offset:2px]",
+  "tw:[&_:is(a,button):focus-visible]:rounded-md",
+  "tw:[&_a:not(.aa-ghost,.aa-run,.aa-chip,.aa-ov-node-name)]:text-accent",
+  "tw:[&_a:not(.aa-ghost,.aa-run,.aa-chip,.aa-ov-node-name):hover]:text-accent-deep",
+].join(" ");
+
+export const OV_H = "aa-ov-h tw:mt-0 tw:mx-0 tw:mb-2 tw:text-[.95rem] tw:font-semibold";
+
+export const PLAN = [
+  "aa-plan tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:[&:is(html_*)_h3]:mt-0 tw:[&:is(html_*)_h3]:mx-0",
+  "tw:[&:is(html_*)_h3]:mb-2 tw:[&_h3]:text-[1rem] tw:[&_h3]:font-semibold",
+].join(" ");
+
+export const PLAN_NOTE = "aa-plan-note tw:m-0 tw:text-muted tw:text-[.9rem]";

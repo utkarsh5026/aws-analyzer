@@ -23,8 +23,8 @@ describe("scheme", () => {
     }
   });
 
-  it("previews each scheme in the colours schemes.css and app.css give it", () => {
-    const css = ["../styles/schemes.css", "../styles/app.css"]
+  it("previews each scheme in the colours schemes.css and base.css give it", () => {
+    const css = ["../styles/schemes.css", "../styles/base.css"]
       .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
       .join("\n");
     for (const { swatch } of SCHEMES) {

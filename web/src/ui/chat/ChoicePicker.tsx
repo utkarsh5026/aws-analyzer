@@ -7,6 +7,55 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Choice, rankChoices, stepTo } from "../../lib/choices";
 
+const PICK_LINE = [
+  "aa-pick-line tw:flex tw:items-start tw:gap-2 tw:py-[7px] tw:px-2 tw:rounded-[7px] tw:cursor-pointer",
+  "tw:[&.aa-marked]:bg-paper-2",
+].join(" ");
+const PICK_TEXT = "aa-pick-text tw:flex tw:flex-col tw:gap-[1px] tw:min-w-0 tw:flex-1";
+const PICK_NAME = [
+  "aa-pick-name tw:flex tw:items-center tw:gap-1.5 tw:min-w-0 tw:text-[.9rem] tw:font-medium",
+  "tw:overflow-hidden tw:whitespace-nowrap tw:text-ellipsis",
+  "tw:[.aa-pick-line.aa-picked_&]:text-accent-deep tw:[.aa-pick-line.aa-picked_&]:font-semibold",
+].join(" ");
+const PICK_NOTE = [
+  "aa-pick-note tw:flex-none tw:py-0 tw:px-1.5 tw:rounded-[9px] tw:bg-bad-soft tw:text-bad",
+  "tw:text-[.7rem] tw:font-medium",
+].join(" ");
+const PICK_ID = [
+  "aa-pick-id tw:overflow-hidden tw:whitespace-nowrap tw:text-ellipsis tw:block tw:text-muted",
+  "tw:text-[.76rem] tw:[&:is(html_*)_code]:font-mono tw:[&:is(html_*)_code]:text-[.74rem]",
+].join(" ");
+const PICK_EMPTY = "aa-pick-empty tw:flex-1 tw:text-muted tw:text-[.88rem]";
+const PICK_FIELD = [
+  "aa-pick-field tw:flex tw:items-center tw:gap-2.5 tw:w-full tw:min-h-12 tw:pt-1.5 tw:pr-2.5 tw:pb-1.5",
+  "tw:pl-3 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:text-left",
+  "tw:cursor-pointer tw:[box-shadow:var(--shadow)] tw:[&:hover:not(:disabled)]:border-accent",
+  "tw:[.aa-pick.aa-open_&]:border-accent tw:disabled:cursor-default tw:disabled:opacity-75",
+].join(" ");
+const PICK_CARET = [
+  "aa-pick-caret tw:ml-auto tw:text-muted tw:text-[.8rem] tw:[transition:transform_.12s]",
+  "tw:[.aa-pick.aa-open_&]:[transform:rotate(180deg)]",
+].join(" ");
+const PICK_POP = [
+  "aa-pick-pop tw:absolute tw:top-[100%] tw:left-0 tw:z-30 tw:flex tw:flex-col tw:w-[max(100%,380px)]",
+  "tw:max-w-[calc(100vw_-_32px)] tw:mt-1.5 tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-surface",
+  "tw:[box-shadow:0_10px_28px_rgba(20,16,12,.16)] tw:overflow-hidden",
+].join(" ");
+const PICK_SEARCH = [
+  "aa-pick-search tw:m-2 tw:py-[7px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-paper",
+  "tw:text-ink tw:text-[.88rem] tw:[.aa-chat_&:focus-visible]:[outline:none]",
+  "tw:[.aa-chat_&:focus-visible]:border-accent",
+].join(" ");
+const PICK_LIST = [
+  "aa-pick-list tw:max-h-[288px] tw:m-0 tw:pt-0 tw:px-1.5 tw:pb-1.5 tw:overflow-y-auto",
+  "tw:[overscroll-behavior:contain] tw:list-none tw:[scrollbar-width:thin]",
+  "tw:[scrollbar-color:var(--line-2)_transparent]",
+].join(" ");
+const PICK_COUNT = [
+  "aa-pick-count tw:m-0 tw:pt-1.5 tw:px-3.5 tw:pb-2 tw:border-t tw:border-t-line tw:text-muted",
+  "tw:text-[.76rem]",
+].join(" ");
+
 const DOWN = "ArrowDown";
 const UP = "ArrowUp";
 const ENTER = "Enter";
@@ -72,21 +121,24 @@ function ChoiceLine({
       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: an option of the picker's listbox
       role="option"
       aria-selected={isPicked}
-      class={`aa-pick-line${isMarked ? " aa-marked" : ""}${isPicked ? " aa-picked" : ""}`}
+      class={`${PICK_LINE}${isMarked ? " aa-marked" : ""}${isPicked ? " aa-picked" : ""}`}
       title={fullText(choice)}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPick}
       onMouseMove={onPoint}
     >
-      <span class="aa-pick-tick" aria-hidden="true">
+      <span
+        class="aa-pick-tick tw:flex-none tw:w-[1em] tw:text-accent tw:text-[.85rem] tw:leading-[1.35]"
+        aria-hidden="true"
+      >
         {isPicked ? "✓" : ""}
       </span>
-      <span class="aa-pick-text">
-        <span class="aa-pick-name">
+      <span class={PICK_TEXT}>
+        <span class={PICK_NAME}>
           {choice.name}
-          {choice.note ? <span class="aa-pick-note">{choice.note}</span> : null}
+          {choice.note ? <span class={PICK_NOTE}>{choice.note}</span> : null}
         </span>
-        <span class="aa-pick-id">
+        <span class={PICK_ID}>
           <code>{choice.id}</code>
           {choice.about ? <span> · {choice.about}</span> : null}
         </span>
@@ -107,17 +159,17 @@ function FaceText({
   problem: string;
   picked: Choice | undefined;
 }) {
-  if (problem) return <span class="aa-pick-empty">Couldn't read the {words.many}</span>;
-  if (!choices) return <span class="aa-pick-empty">Reading the {words.many}…</span>;
-  if (!choices.length) return <span class="aa-pick-empty">{words.none}</span>;
-  if (!picked) return <span class="aa-pick-empty">Pick a {words.one}</span>;
+  if (problem) return <span class={PICK_EMPTY}>Couldn't read the {words.many}</span>;
+  if (!choices) return <span class={PICK_EMPTY}>Reading the {words.many}…</span>;
+  if (!choices.length) return <span class={PICK_EMPTY}>{words.none}</span>;
+  if (!picked) return <span class={PICK_EMPTY}>Pick a {words.one}</span>;
   return (
-    <span class="aa-pick-text">
-      <span class="aa-pick-name">
+    <span class={PICK_TEXT}>
+      <span class={PICK_NAME}>
         {picked.name}
-        {picked.note ? <span class="aa-pick-note">{picked.note}</span> : null}
+        {picked.note ? <span class={PICK_NOTE}>{picked.note}</span> : null}
       </span>
-      <span class="aa-pick-id">
+      <span class={PICK_ID}>
         <code>{picked.id}</code>
         {picked.about ? <span> · {picked.about}</span> : null}
       </span>
@@ -207,13 +259,16 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
   };
 
   return (
-    <div class={`aa-pick${isOpen ? " aa-open" : ""}`} ref={box}>
-      <span class="aa-pick-label" id={`${listId}-label`}>
+    <div
+      class={`aa-pick tw:relative tw:flex tw:flex-col tw:gap-1 tw:w-[min(100%,380px)] ${isOpen ? " aa-open" : ""}`}
+      ref={box}
+    >
+      <span class="aa-pick-label tw:text-muted tw:text-[.8rem]" id={`${listId}-label`}>
         {words.label}
       </span>
       <button
         ref={field}
-        class="aa-pick-field"
+        class={PICK_FIELD}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -225,15 +280,15 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
         onKeyDown={fieldKeyed}
       >
         <FaceText words={words} choices={choices} problem={problem} picked={picked} />
-        <span class="aa-pick-caret" aria-hidden="true">
+        <span class={PICK_CARET} aria-hidden="true">
           ▾
         </span>
       </button>
       {isOpen ? (
-        <div class="aa-pick-pop">
+        <div class={PICK_POP}>
           <input
             ref={search}
-            class="aa-pick-search"
+            class={PICK_SEARCH}
             type="text"
             aria-label={`Search ${words.many} by name or ID`}
             aria-controls={listId}
@@ -244,7 +299,7 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
             onKeyDown={keyed}
           />
           {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the picker's list */}
-          <ul class="aa-pick-list" id={listId} role="listbox" aria-label={words.label}>
+          <ul class={PICK_LIST} id={listId} role="listbox" aria-label={words.label}>
             {shown.map((choice, index) => (
               <ChoiceLine
                 key={choice.id}
@@ -258,12 +313,12 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
             ))}
           </ul>
           {shown.length ? (
-            <p class="aa-pick-count">
+            <p class={PICK_COUNT}>
               {query.trim() ? `${shown.length} of ${all.length}` : `${all.length}`}{" "}
               {all.length === 1 ? words.one : words.many}
             </p>
           ) : (
-            <p class="aa-pick-nothing">
+            <p class="aa-pick-nothing tw:m-0 tw:text-muted tw:p-3.5 tw:border-t-0 tw:text-[.85rem]">
               No {words.one} matches “{query.trim()}”. Try part of its name or its ID.
             </p>
           )}

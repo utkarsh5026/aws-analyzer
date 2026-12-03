@@ -28,8 +28,62 @@ import { openTabAbout } from "../lib/tabTips";
 import { catalog, changeTabs, foldedGroups, tabs, toggleGroup } from "../state";
 import { unseen } from "../tabActivity";
 import { Icon } from "./Icon";
+import { SPIN } from "./look";
 import { type MenuItem, openMenu } from "./TabMenu";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
+
+const TAB_DOT = "aa-tab-dot tw:w-2 tw:h-2 tw:rounded-[50%] tw:bg-accent tw:flex-none tw:[&.aa-bad]:bg-bad";
+const TAB_BAR = [
+  "aa-tab-bar tw:absolute tw:left-2.5 tw:right-2.5 tw:bottom-0.5 tw:h-0.5 tw:overflow-hidden",
+  "tw:rounded-xs tw:bg-line tw:[&_span]:absolute tw:[&_span]:left-0 tw:[&_span]:top-0",
+  "tw:[&_span]:bottom-0 tw:[&_span]:bg-accent tw:[&_span]:[transition:width_.3s]",
+  "tw:[&.aa-unknown::after]:[content:''] tw:[&.aa-unknown::after]:absolute",
+  "tw:[&.aa-unknown::after]:top-0 tw:[&.aa-unknown::after]:bottom-0 tw:[&.aa-unknown::after]:w-[30%]",
+  "tw:[&.aa-unknown::after]:bg-accent",
+  "tw:[&.aa-unknown::after]:[animation:aa-slide_1.4s_ease-in-out_infinite]",
+  "tw:motion-reduce:[&_span]:[transition:none] tw:motion-reduce:[&.aa-unknown::after]:[animation:none]",
+  "tw:motion-reduce:[&.aa-unknown::after]:w-full tw:motion-reduce:[&.aa-unknown::after]:left-0",
+  "tw:motion-reduce:[&.aa-unknown::after]:opacity-40",
+].join(" ");
+const TAB = [
+  "aa-tab tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
+  "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:flex tw:items-center tw:flex-none",
+  "tw:max-w-[230px] tw:border tw:border-transparent tw:border-b-0 tw:[border-radius:9px_9px_0_0]",
+  "tw:hover:bg-paper-2 tw:[&:is(html_*).aa-on]:bg-page tw:[&.aa-on]:border-line tw:relative",
+].join(" ");
+const TAB_LINK = [
+  "aa-tab-link tw:flex tw:items-center tw:gap-[7px] tw:min-w-0 tw:pt-[7px] tw:pr-1 tw:pb-2 tw:pl-[11px]",
+  "tw:text-muted tw:no-underline tw:text-[.85rem] tw:[.aa-tab.aa-on_&]:text-ink",
+  "tw:[.aa-tab.aa-on_&]:font-semibold tw:[&_span]:overflow-hidden tw:[&_span]:text-ellipsis",
+  "tw:[&_span]:whitespace-nowrap tw:[&:is(html_*)_img]:rounded-[3px] tw:[&_img]:flex-none",
+  "tw:[.aa-tab:not(:has(.aa-tab-close))_&]:pr-3 tw:[.aa-tab-ready_&]:text-ink",
+  "tw:[.aa-tab-ready_&]:font-semibold tw:[.aa-tab-failed_&]:text-ink",
+  "tw:[.aa-tab-failed_&]:font-semibold",
+].join(" ");
+const TAB_CLOSE = [
+  "aa-tab-close tw:mr-1.5 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-muted",
+  "tw:text-[1rem] tw:leading-[1.3] tw:cursor-pointer tw:hover:bg-line tw:hover:text-ink tw:grid",
+  "tw:[place-items:center] tw:w-5 tw:h-5 tw:p-0",
+].join(" ");
+const TGROUP_CHIP = [
+  "aa-tgroup-chip tw:flex tw:items-center tw:gap-1.5 tw:flex-none tw:[align-self:center] tw:mt-0",
+  "tw:mr-0.5 tw:mb-0.5 tw:ml-1 tw:py-[3px] tw:px-[9px] tw:border tw:border-line-2 tw:rounded-full",
+  "tw:bg-surface tw:text-ink tw:[font:600_.78rem_var(--sans)] tw:cursor-pointer tw:whitespace-nowrap",
+  "tw:hover:border-accent tw:[&:is(html_*)_img]:rounded-[3px] tw:[&.aa-folded]:bg-accent-soft",
+].join(" ");
+const TGROUP_DOT = [
+  "aa-tgroup-dot tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-accent",
+  "tw:[&.aa-running]:[animation:aa-pulse_1s_ease_infinite]",
+  "tw:motion-reduce:[&.aa-running]:[animation:none]",
+].join(" ");
+const TABS = [
+  "aa-tabs tw:[flex:1_1_auto] tw:min-w-0 tw:[align-self:flex-end] tw:flex tw:items-end tw:gap-0.5",
+  "tw:overflow-x-auto tw:[scrollbar-width:none] tw:-mb-[1px]",
+].join(" ");
+const TGROUP = [
+  "aa-tgroup tw:flex tw:items-end tw:gap-0.5 tw:flex-none tw:ml-1 tw:pt-[3px] tw:border-t-2",
+  "tw:border-t-line-2 tw:[border-radius:8px_8px_0_0]",
+].join(" ");
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb"];
 const MAIN_PAGES = new Set([
@@ -120,21 +174,27 @@ function HomeMark() {
 
 /** The mark before a tab's name: a spinner while it runs, else the service's icon (Home's house). */
 export function TabMark({ face, status }: { face: TabFace; status: TabStatus }) {
-  if (status.kind === "running") return <span class="aa-spin aa-tab-spin" aria-hidden="true" />;
+  if (status.kind === "running")
+    return (
+      <span
+        class={`${SPIN} aa-tab-spin tw:[.aa-tab_&]:w-3.5 tw:[.aa-tab_&]:h-3.5 tw:[.aa-tab_&]:flex-none`}
+        aria-hidden="true"
+      />
+    );
   return face.icon ? <img src={`static/icons/${face.icon}.svg`} alt="" width={16} height={16} /> : <HomeMark />;
 }
 
 /** The dot after a tab's name when its result, or its failure, hasn't been looked at. */
 export function TabDot({ status }: { status: TabStatus }) {
-  if (status.kind === "ready") return <span class="aa-tab-dot" title="Finished: not looked at yet" />;
-  if (status.kind === "failed") return <span class="aa-tab-dot aa-bad" title="Failed: not looked at yet" />;
+  if (status.kind === "ready") return <span class={TAB_DOT} title="Finished: not looked at yet" />;
+  if (status.kind === "failed") return <span class={`${TAB_DOT} aa-bad`} title="Failed: not looked at yet" />;
   return null;
 }
 
 function RunBar({ share }: { share: number | null }) {
-  if (share === null) return <span class="aa-tab-bar aa-unknown" aria-hidden="true" />;
+  if (share === null) return <span class={`${TAB_BAR} aa-unknown`} aria-hidden="true" />;
   return (
-    <span class="aa-tab-bar" aria-hidden="true">
+    <span class={TAB_BAR} aria-hidden="true">
       <span style={{ width: `${Math.round(share * 100)}%` }} />
     </span>
   );
@@ -225,7 +285,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
     event.preventDefault();
     openMenu(menuSpot(event), tabMenuItems(index), `Tab ${face.label}`);
   };
-  const classes = ["aa-tab", isOn ? "aa-on" : "", status.kind !== "quiet" ? `aa-tab-${status.kind}` : ""];
+  const classes = [TAB, isOn ? "aa-on" : "", status.kind !== "quiet" ? `aa-tab-${status.kind}` : ""];
   return (
     <WithTip card={card}>
       {(tip) => (
@@ -235,7 +295,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
             aria-selected={isOn}
             aria-describedby={tip.describedBy}
             href={target}
-            class="aa-tab-link"
+            class={TAB_LINK}
             onMouseDown={onMouseDown}
             onAuxClick={onAuxClick}
             onContextMenu={onContextMenu}
@@ -245,7 +305,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
             <TabDot status={status} />
           </a>
           {isHome ? null : (
-            <button type="button" class="aa-tab-close" aria-label={`Close ${face.label}`} onClick={close}>
+            <button type="button" class={TAB_CLOSE} aria-label={`Close ${face.label}`} onClick={close}>
               <Icon of={X} alone size={13} />
             </button>
           )}
@@ -271,7 +331,7 @@ function GroupChip({ group }: { group: TabGroup }) {
   return (
     <button
       type="button"
-      class={`aa-tgroup-chip${isFolded ? " aa-folded" : ""}`}
+      class={`${TGROUP_CHIP}${isFolded ? " aa-folded" : ""}`}
       aria-expanded={!isFolded}
       title={`${isFolded ? "Show" : "Fold"} the ${title} tabs · right-click to close them`}
       onClick={() => toggleGroup(group.service)}
@@ -279,9 +339,9 @@ function GroupChip({ group }: { group: TabGroup }) {
     >
       {service ? <img src={`static/icons/${service.icon}.svg`} alt="" width={14} height={14} /> : null}
       <span>{title}</span>
-      <span class="aa-tgroup-count">{group.count}</span>
-      {isRunning ? <span class="aa-tgroup-dot aa-running" title="A command is running" /> : null}
-      {!isRunning && isWaiting ? <span class="aa-tgroup-dot" title="A result is waiting to be looked at" /> : null}
+      <span class="aa-tgroup-count tw:text-muted tw:font-medium">{group.count}</span>
+      {isRunning ? <span class={`${TGROUP_DOT} aa-running`} title="A command is running" /> : null}
+      {!isRunning && isWaiting ? <span class={TGROUP_DOT} title="A result is waiting to be looked at" /> : null}
     </button>
   );
 }
@@ -332,7 +392,7 @@ export function TabStrip() {
     );
   };
   return (
-    <div class="aa-tabs" role="tablist" aria-label="Open tabs">
+    <div class={TABS} role="tablist" aria-label="Open tabs">
       <OpenTab key={home} target={home} index={0} isOn={active === 0} face={tabFace(home, loaded)} />
       {tabGroups(hashes).map((group) => {
         const indexes = Array.from({ length: group.count }, (_, offset) => group.first + offset);
@@ -340,7 +400,7 @@ export function TabStrip() {
         const isFolded = foldedGroups.value.has(group.service);
         const shown = isFolded ? indexes.filter((index) => index === active) : indexes;
         return (
-          <div key={`group-${group.service}`} class="aa-tgroup">
+          <div key={`group-${group.service}`} class={TGROUP}>
             <GroupChip group={group} />
             {shown.map(drawTab)}
           </div>

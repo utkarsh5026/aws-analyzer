@@ -2,28 +2,18 @@
    they never meet the short class names of the reports the server draws (.chip, .hd, .tb ...). Tailwind's Preflight
    reset is left out for the same reason: the reports rely on the browser's own margins, lists and headings.
 
-   The layers, weakest first: Tailwind's theme, the page's base, legacy (app.css and schemes.css, the hand-written
-   rules not yet turned into utilities), then the utilities, so a utility on an element always wins over a legacy
-   rule while the port goes on. reports.css stays unlayered, beside the reports' own unlayered stylesheets. */
+   The layers, weakest first: Tailwind's theme, the page's base (base.css: the colour variables, the body's type,
+   <kbd>, the animations; schemes.css: the colour schemes), then the utilities. reports.css stays unlayered, beside the
+   reports' own unlayered stylesheets. */
 
-@layer theme, base, legacy, components, utilities;
+@layer theme, base, components, utilities;
 
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
 
-@import "./app.css" layer(legacy);
-@import "./schemes.css" layer(legacy);
+@import "./base.css" layer(base);
+@import "./schemes.css" layer(base);
 @import "./reports.css";
-
-/* The one part of Tailwind's Preflight the page wants: a control styled with utilities starts from the words around
-   it, as every hand-written rule for one did with font: inherit. It's kept to those controls, so the reports' own
-   forms (their sort and filter controls) are left as the browser draws them. */
-@layer base {
-  :where(button, input, select, textarea)[class*="tw:"] {
-    font: inherit;
-    letter-spacing: inherit;
-  }
-}
 
 /* Dark is <html data-theme="dark">, which state.ts sets from the switch or, on Auto, from the system. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -55,4 +45,16 @@
   --font-sans: var(--sans);
   --font-mono: var(--mono);
   --shadow-page: var(--shadow);
+}
+
+/* <kbd> anywhere on the page, the reports' own too. It sits in the utilities layer, after them, so a part's own
+   rule for its keys wins only by being more specific, as it did before. */
+@layer utilities {
+  kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--line-2);
+    border-radius: 5px;
+    background: var(--paper);
+    font-size: .78em;
+  }
 }

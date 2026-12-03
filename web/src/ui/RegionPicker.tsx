@@ -8,7 +8,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { stepTo } from "../lib/choices";
-import { classes } from "../lib/classes";
 import {
   EVERY_REGION,
   type LineGroup,
@@ -21,49 +20,84 @@ import {
 } from "../lib/regions";
 import { Flag } from "./Flag";
 
+const REGION_TAG = [
+  "aa-region-tag tw:inline-flex tw:items-center tw:gap-[5px] tw:whitespace-nowrap",
+  "tw:[vertical-align:baseline] tw:[&_code]:font-mono tw:[&_code]:text-[.92em] tw:[&_code]:text-muted",
+].join(" ");
+const RP_PLACE = [
+  "aa-rp-place tw:[.aa-rp-field_&]:font-medium tw:[.aa-rp-field_&]:whitespace-nowrap",
+  "tw:[.aa-rp-field_&]:overflow-hidden tw:[.aa-rp-field_&]:text-ellipsis",
+  "tw:[.aa-rp-line.aa-picked_&]:text-accent-deep tw:[.aa-rp-line.aa-picked_&]:font-semibold",
+  "tw:[.aa-rp-names_&]:text-[.9rem] tw:[.aa-rp-names_&]:font-medium",
+].join(" ");
+const RP_CODE = "aa-rp-code tw:[font:.8rem_var(--mono)] tw:text-muted tw:whitespace-nowrap";
+const RP_NOTE = [
+  "aa-rp-note tw:text-[.72rem] tw:text-muted tw:border tw:border-line-2 tw:rounded-full tw:py-0",
+  "tw:px-1.5",
+].join(" ");
+const RP_LINE = [
+  "aa-rp-line tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-2.5 tw:py-1.5",
+  "tw:px-2 tw:rounded-[7px] tw:cursor-pointer tw:[&.aa-marked]:bg-paper-2",
+].join(" ");
+const RP_COUNTRY = [
+  "aa-rp-country tw:text-muted tw:text-[.76rem] tw:overflow-hidden tw:text-ellipsis",
+  "tw:whitespace-nowrap",
+].join(" ");
+const RP_TAG = [
+  "aa-rp-tag tw:text-[.7rem] tw:whitespace-nowrap tw:text-muted tw:border tw:border-line-2",
+  "tw:rounded-full tw:py-0 tw:px-1.5 tw:[@media(max-width:680px)]:[&:not(.aa-rp-yours)]:hidden",
+].join(" ");
+const RP = "aa-rp tw:relative tw:inline-flex tw:flex-col tw:gap-[3px] tw:min-w-0 tw:[.aa-field-region_&]:flex";
+const RP_FIELD = [
+  "aa-rp-field tw:flex tw:items-center tw:gap-2 tw:min-w-[240px] tw:min-h-9 tw:py-[5px] tw:px-2.5",
+  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:[font-style:inherit]",
+  "tw:[font-variant:inherit] tw:[font-weight:inherit] tw:leading-[inherit] tw:[font-family:inherit]",
+  "tw:text-[.9rem] tw:text-left tw:cursor-pointer tw:[.aa-field-region_&]:min-w-0",
+  "tw:[.aa-field-region_&]:bg-page tw:[&:hover:not(:disabled)]:border-accent",
+  "tw:[.aa-rp.aa-open_&]:border-accent tw:focus-visible:[outline:2px_solid_var(--focus)]",
+  "tw:focus-visible:[outline-offset:2px] tw:disabled:cursor-default tw:disabled:opacity-70",
+  "tw:[@media(max-width:680px)]:min-w-0 tw:[@media(max-width:680px)]:w-full",
+].join(" ");
+const RP_CARET = [
+  "aa-rp-caret tw:ml-auto tw:pl-1 tw:text-muted tw:text-[.8rem] tw:[transition:transform_.12s]",
+  "tw:[.aa-rp.aa-open_&]:[transform:rotate(180deg)]",
+].join(" ");
+const RP_POP = [
+  "aa-rp-pop tw:absolute tw:top-[100%] tw:left-0 tw:z-30 tw:flex tw:flex-col",
+  "tw:w-[min(420px,calc(100vw_-_32px))] tw:max-h-[min(480px,70vh)] tw:mt-1.5 tw:border tw:border-line-2",
+  "tw:rounded-[10px] tw:bg-surface tw:[box-shadow:0_10px_28px_rgba(20,16,12,.16)] tw:overflow-hidden",
+  "tw:[@media(max-width:680px)]:fixed tw:[@media(max-width:680px)]:top-auto",
+  "tw:[@media(max-width:680px)]:left-2 tw:[@media(max-width:680px)]:right-2",
+  "tw:[@media(max-width:680px)]:bottom-[calc(8px_+_env(safe-area-inset-bottom,0px))]",
+  "tw:[@media(max-width:680px)]:w-auto tw:[@media(max-width:680px)]:max-h-[72vh]",
+].join(" ");
+const RP_SEARCH = [
+  "aa-rp-search tw:[.aa-rp-pop_&:is(html_*):is(input)]:w-auto tw:[.aa-rp-pop_&:is(input)]:m-2",
+  "tw:[.aa-rp-pop_&:is(html_*):is(input)]:py-2 tw:[.aa-rp-pop_&:is(html_*):is(input)]:px-2.5",
+  "tw:[.aa-rp-pop_&:is(input)]:border tw:[.aa-rp-pop_&:is(input)]:border-line-2",
+  "tw:[.aa-rp-pop_&:is(input)]:rounded-[7px] tw:[.aa-rp-pop_&:is(input)]:bg-page",
+  "tw:[.aa-rp-pop_&:is(input)]:text-ink tw:[.aa-rp-pop_&:is(html_*):is(input)]:[font:1rem_var(--sans)]",
+  "tw:[.aa-rp-pop_&:is(html_*):is(html_*):focus:is(input)]:[outline:none]",
+  "tw:[.aa-rp-pop_&:focus:is(input)]:border-accent",
+  "tw:[.aa-rp-pop_&:is(html_*):is(html_*):focus-visible:is(input)]:[outline:none]",
+  "tw:[.aa-rp-pop_&:focus-visible:is(input)]:border-accent",
+].join(" ");
+const RP_SAID = [
+  "aa-rp-said tw:mt-0 tw:mx-2 tw:mb-1 tw:py-[7px] tw:px-2.5 tw:rounded-[7px] tw:bg-accent-soft",
+  "tw:text-[.84rem] tw:[&_code]:font-mono",
+].join(" ");
+const RP_LIST = [
+  "aa-rp-list tw:m-0 tw:list-none tw:[&_ul]:m-0 tw:[&_ul]:p-0 tw:[&_ul]:list-none tw:overflow-y-auto",
+  "tw:pt-0 tw:px-1.5 tw:pb-1.5 tw:flex-1",
+].join(" ");
+const RP_HEAD = "aa-rp-head tw:block tw:pt-2 tw:px-2 tw:pb-[3px] tw:text-muted tw:text-[.74rem] tw:font-medium";
+const RP_ABOUT = "aa-rp-about tw:m-0 tw:py-[7px] tw:px-3 tw:border-t tw:border-t-line tw:text-muted tw:text-[.78rem]";
+
 const DOWN = "ArrowDown";
 const UP = "ArrowUp";
 const ENTER = "Enter";
 const ESCAPE = "Escape";
 const RECENT_KEY = "aa-regions";
-
-const CODE = "tw:font-mono tw:text-[.8rem] tw:leading-[normal] tw:font-normal tw:text-muted tw:whitespace-nowrap";
-const TAG = "tw:text-[.7rem] tw:whitespace-nowrap tw:border tw:rounded-full tw:px-1.5";
-const NOTE = "tw:text-[.72rem] tw:text-muted tw:border tw:border-line-2 tw:rounded-full tw:px-1.5";
-const PICKER = "tw:relative tw:inline-flex tw:flex-col tw:gap-[3px] tw:min-w-0 tw:in-[.aa-field-region]:flex";
-const PICKER_LABEL =
-  "tw:text-muted tw:text-[.8rem] tw:in-[.aa-field-region]:font-mono tw:in-[.aa-field-region]:leading-[normal]";
-const FIELD = [
-  "tw:flex tw:items-center tw:gap-2 tw:min-w-[240px] tw:min-h-9 tw:py-[5px] tw:px-2.5 tw:text-left tw:text-[.9rem]",
-  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:cursor-pointer",
-  "tw:enabled:hover:border-accent tw:aria-expanded:border-accent",
-  "tw:focus-visible:outline-2 tw:focus-visible:outline-focus tw:focus-visible:outline-offset-2",
-  "tw:disabled:cursor-default tw:disabled:opacity-70",
-  "tw:in-[.aa-field-region]:min-w-0 tw:in-[.aa-field-region]:bg-page tw:max-[680px]:min-w-0 tw:max-[680px]:w-full",
-].join(" ");
-const CARET = [
-  "tw:ml-auto tw:pl-1 tw:text-muted tw:text-[.8rem]",
-  "tw:transition-transform tw:duration-[.12s] tw:ease-[ease] tw:in-aria-expanded:rotate-180",
-].join(" ");
-const POPUP = [
-  "tw:absolute tw:top-full tw:left-0 tw:z-30 tw:flex tw:flex-col tw:mt-1.5 tw:overflow-hidden",
-  "tw:w-[min(420px,calc(100vw_-_32px))] tw:max-h-[min(480px,70vh)]",
-  "tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-surface tw:shadow-[0_10px_28px_rgba(20,16,12,.16)]",
-  "tw:max-[680px]:fixed tw:max-[680px]:top-auto tw:max-[680px]:left-2 tw:max-[680px]:right-2 tw:max-[680px]:w-auto",
-  "tw:max-[680px]:bottom-[calc(8px_+_env(safe-area-inset-bottom,0px))] tw:max-[680px]:max-h-[72vh]",
-].join(" ");
-const SEARCH = [
-  "tw:w-auto tw:m-2 tw:py-2 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-page tw:text-ink",
-  "tw:font-sans tw:text-[1rem] tw:leading-[normal] tw:font-normal",
-  "tw:focus:outline-none tw:focus:border-accent",
-].join(" ");
-const SAID =
-  "tw:mx-2 tw:mt-0 tw:mb-1 tw:py-[7px] tw:px-2.5 tw:rounded-[7px] tw:bg-accent-soft tw:text-[.84rem] tw:[&_code]:font-mono";
-const LIST = "tw:m-0 tw:pt-0 tw:px-1.5 tw:pb-1.5 tw:list-none tw:overflow-y-auto tw:flex-1";
-const LINE = [
-  "tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-2.5 tw:py-1.5 tw:px-2",
-  "tw:rounded-[7px] tw:cursor-pointer",
-].join(" ");
 
 function readRecent(): string[] {
   try {
@@ -108,14 +142,11 @@ export function RegionTag({ code, codeOnly = false }: { code: string; codeOnly?:
   const region = regionOf(code);
   const isNamed = region.place !== code;
   return (
-    <span
-      class="tw:inline-flex tw:items-center tw:gap-[5px] tw:whitespace-nowrap tw:align-baseline"
-      title={isNamed ? `${region.awsName}, ${region.code}` : code}
-    >
+    <span class={REGION_TAG} title={isNamed ? `${region.awsName}, ${region.code}` : code}>
       <Flag country={region.flag} />
-      {isNamed && !codeOnly ? <span class="tw:text-ink">{region.place}</span> : null}
+      {isNamed && !codeOnly ? <span class="aa-region-place tw:text-ink">{region.place}</span> : null}
       {isNamed && !codeOnly ? " " : null}
-      <code class="tw:font-mono tw:text-[.92em] tw:text-muted">{code}</code>
+      <code>{code}</code>
     </span>
   );
 }
@@ -125,15 +156,13 @@ function countText(count: number | undefined, word: string): string {
   return `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : "s"}`;
 }
 
-const FACE_PLACE = "tw:font-medium tw:truncate";
-
 /** What the field shows: the region picked, the server's own when none is, or every region. */
 function Face({ value, yours }: { value: string; yours: string }) {
   if (value === EVERY_REGION) {
     return (
       <>
         <Flag country="" large />
-        <span class={FACE_PLACE}>Every region</span>
+        <span class={RP_PLACE}>Every region</span>
       </>
     );
   }
@@ -142,7 +171,7 @@ function Face({ value, yours }: { value: string; yours: string }) {
     return (
       <>
         <Flag country="" large />
-        <span class={FACE_PLACE}>boto3's default</span>
+        <span class={RP_PLACE}>boto3's default</span>
       </>
     );
   }
@@ -150,9 +179,9 @@ function Face({ value, yours }: { value: string; yours: string }) {
   return (
     <>
       <Flag country={region.flag} large />
-      {region.place === code ? null : <span class={FACE_PLACE}>{region.place}</span>}
-      <code class={CODE}>{code}</code>
-      {value ? null : <span class={NOTE}>default</span>}
+      {region.place === code ? null : <span class={RP_PLACE}>{region.place}</span>}
+      <code class={RP_CODE}>{code}</code>
+      {value ? null : <span class={RP_NOTE}>default</span>}
     </>
   );
 }
@@ -193,32 +222,32 @@ function Line({ id, line, isMarked, isPicked, yours, count, onPick, onPoint }: L
       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: an option of the picker's listbox
       role="option"
       aria-selected={isPicked}
-      class={classes("aa-rp-line", LINE, isMarked && "aa-marked tw:bg-paper-2", isPicked && "aa-picked")}
+      class={`${RP_LINE}${isMarked ? " aa-marked" : ""}${isPicked ? " aa-picked" : ""}`}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onPick}
       onMouseMove={onPoint}
     >
       <Flag country={region?.flag ?? ""} />
-      <span class="tw:flex tw:flex-col tw:min-w-0 tw:leading-[1.3]">
-        <span class={classes("tw:text-[.9rem]", isPicked ? "tw:text-accent-deep tw:font-semibold" : "tw:font-medium")}>
+      <span class="aa-rp-names tw:flex tw:flex-col tw:min-w-0 tw:leading-[1.3]">
+        <span class={RP_PLACE}>
           {line.kind === "every" ? "Every region" : (region?.place ?? code)}
-          {isPicked ? <span class="tw:text-accent"> ✓</span> : null}
+          {isPicked ? <span class="aa-rp-tick tw:text-accent"> ✓</span> : null}
         </span>
-        <span class="tw:text-muted tw:text-[.76rem] tw:truncate">
+        <span class={RP_COUNTRY}>
           {line.kind === "every" ? "One after another" : line.kind === "typed" ? "Use as typed" : region?.country}
         </span>
       </span>
-      <span class="tw:flex tw:items-center tw:justify-end tw:gap-1.5">
+      <span class="aa-rp-tags tw:flex tw:items-center tw:justify-end tw:gap-1.5">
         {code === yours ? (
-          <span class={`${TAG} tw:border-transparent tw:bg-accent-soft tw:text-accent-deep`}>yours</span>
+          <span class={`${RP_TAG} aa-rp-yours tw:[&]:border-transparent tw:bg-accent-soft tw:[&]:text-accent-deep`}>
+            yours
+          </span>
         ) : null}
         {count ? (
-          <span class={`${TAG} tw:border-transparent tw:bg-paper-2 tw:text-ink tw:max-[680px]:hidden`}>{count}</span>
+          <span class={`${RP_TAG} aa-rp-count tw:[&]:border-transparent tw:bg-paper-2 tw:[&]:text-ink`}>{count}</span>
         ) : null}
-        {region?.optIn ? (
-          <span class={`${TAG} tw:text-muted tw:border-line-2 tw:max-[680px]:hidden`}>opt-in</span>
-        ) : null}
-        {line.kind === "region" ? <code class={CODE}>{code}</code> : null}
+        {region?.optIn ? <span class={RP_TAG}>opt-in</span> : null}
+        {line.kind === "region" ? <code class={RP_CODE}>{code}</code> : null}
       </span>
     </li>
   );
@@ -310,14 +339,17 @@ export function RegionPicker(props: RegionPickerProps) {
 
   let index = 0;
   return (
-    <div class={classes("aa-rp", PICKER, isOpen && "aa-open")} ref={box}>
-      <span class={PICKER_LABEL} id={`${id}-label`}>
+    <div class={`${RP}${isOpen ? " aa-open" : ""}`} ref={box}>
+      <span
+        class="aa-rp-label tw:text-muted tw:text-[.8rem] tw:[.aa-field-region_&]:[font:.8rem_var(--mono)]"
+        id={`${id}-label`}
+      >
         {label}
       </span>
       <button
         ref={field}
         id={id}
-        class={classes("aa-rp-field", FIELD)}
+        class={RP_FIELD}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -328,15 +360,15 @@ export function RegionPicker(props: RegionPickerProps) {
         onKeyDown={fieldKeyed}
       >
         <Face value={value} yours={yours} />
-        <span class={CARET} aria-hidden="true">
+        <span class={RP_CARET} aria-hidden="true">
           ▾
         </span>
       </button>
       {isOpen ? (
-        <div class={classes("aa-rp-pop", POPUP)}>
+        <div class={RP_POP}>
           <input
             ref={search}
-            class={SEARCH}
+            class={RP_SEARCH}
             type="text"
             aria-label="Search regions by city, country or code"
             aria-controls={listId}
@@ -352,26 +384,23 @@ export function RegionPicker(props: RegionPickerProps) {
             onKeyDown={keyed}
           />
           {lines.pasted ? (
-            <p class={classes("aa-rp-said", SAID)}>
+            <p class={RP_SAID}>
               Found <code>{lines.pasted}</code> in what you pasted.
             </p>
           ) : null}
           {lines.missed ? (
-            <p class={classes("aa-rp-said", SAID)}>
+            <p class={RP_SAID}>
               No region called “{lines.missed}”. Try a city (Frankfurt), a country (Japan) or a code (eu-central-1).
             </p>
           ) : null}
           {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the picker's list */}
-          <ul class={LIST} id={listId} role="listbox" aria-label={label}>
+          <ul class={RP_LIST} id={listId} role="listbox" aria-label={label}>
             {lines.groups.map((group) => (
-              <li key={group.title} role="presentation">
-                <span
-                  class="tw:block tw:pt-2 tw:px-2 tw:pb-[3px] tw:text-muted tw:text-[.74rem] tw:font-medium"
-                  aria-hidden="true"
-                >
+              <li key={group.title} class="aa-rp-group" role="presentation">
+                <span class={RP_HEAD} aria-hidden="true">
                   {group.title}
                 </span>
-                <ul class="tw:m-0 tw:p-0 tw:list-none" role="presentation">
+                <ul role="presentation">
                   {group.lines.map((line) => {
                     const place = index++;
                     const code = lineValue(line);
@@ -393,9 +422,7 @@ export function RegionPicker(props: RegionPickerProps) {
               </li>
             ))}
           </ul>
-          <p class="tw:m-0 tw:py-[7px] tw:px-3 tw:border-t tw:border-line tw:text-muted tw:text-[.78rem]">
-            {aboutLine(flat[marked])}
-          </p>
+          <p class={RP_ABOUT}>{aboutLine(flat[marked])}</p>
         </div>
       ) : null}
     </div>

@@ -26,8 +26,56 @@ import { changedAgo } from "../../lib/ago";
 import { rankWords } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
+import { GHOST, PILL, QUIET, STATUS } from "../look";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
+
+const RUN_FACTS = [
+  "aa-run-facts tw:flex tw:flex-wrap tw:gap-[4px_18px] tw:m-0 tw:text-[.82rem] tw:[&_div]:flex",
+  "tw:[&_div]:gap-1.5 tw:[&_dt]:text-muted tw:[&_dd]:m-0",
+].join(" ");
+const KB_ATTRIBUTES = [
+  "aa-kb-attributes tw:w-full tw:[border-collapse:collapse] tw:text-[.82rem] tw:[&_th]:text-left",
+  "tw:[&_th]:text-muted tw:[&_th]:text-[.7rem] tw:[&_th]:font-semibold tw:[&_th]:[letter-spacing:.05em]",
+  "tw:[&_th]:uppercase tw:[&_:is(th,td)]:py-1 tw:[&_:is(th,td)]:px-2 tw:[&_:is(th,td)]:border-b",
+  "tw:[&_:is(th,td)]:border-b-line",
+].join(" ");
+const KB_RAW = [
+  "aa-kb-raw tw:[&_summary]:cursor-pointer tw:[&_summary]:text-[.8rem] tw:[&_summary]:text-muted",
+  "tw:[&_pre]:mt-1.5 tw:[&_pre]:mx-0 tw:[&_pre]:mb-0 tw:[&_pre]:p-2 tw:[&_pre]:rounded-md",
+  "tw:[&_pre]:bg-paper tw:[&_pre]:[font:.76rem_var(--mono)] tw:[&_pre]:whitespace-pre-wrap",
+  "tw:[&_pre]:[overflow-wrap:anywhere]",
+].join(" ");
+const KB_PASSAGES = [
+  "aa-kb-passages tw:[&_summary]:cursor-pointer tw:[&_summary]:text-[.8rem] tw:[&_summary]:text-muted",
+  "tw:[&_ol]:flex tw:[&_ol]:flex-col tw:[&_ol]:gap-1.5 tw:[&_ol]:mt-1.5 tw:[&_ol]:mx-0 tw:[&_ol]:mb-0",
+  "tw:[&_ol]:p-0 tw:[&_ol]:list-none tw:[&_li]:flex tw:[&_li]:flex-col tw:[&_li]:gap-0.5",
+  "tw:[&_li]:py-1.5 tw:[&_li]:px-2 tw:[&_li]:rounded-md tw:[&_li]:bg-surface tw:[&_li]:text-[.8rem]",
+  "tw:[&_li.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)]",
+].join(" ");
+const KB_PASSAGE_TEXT = [
+  "aa-kb-passage-text tw:[display:-webkit-box] tw:[-webkit-line-clamp:4]",
+  "tw:[-webkit-box-orient:vertical] tw:overflow-hidden",
+].join(" ");
+const KB_ASK = [
+  "aa-kb-ask tw:flex tw:gap-2 tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:py-[7px]",
+  "tw:[&_input]:px-2.5 tw:[&_input]:border tw:[&_input]:border-line-2 tw:[&_input]:rounded-lg",
+  "tw:[&_input]:bg-surface tw:[&_input]:text-ink tw:[&_input]:[font:inherit]",
+  "tw:[&_input:focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_input:focus-visible]:[outline-offset:1px]",
+].join(" ");
+const KB_PANEL = [
+  "aa-kb-panel tw:[&_h3]:mt-0 tw:[&_h3]:mx-0 tw:[&_h3]:mb-1.5 tw:[&_h3]:text-[.9rem]",
+  "tw:[&_h3]:font-semibold tw:overflow-auto",
+].join(" ");
+const RUN_ERROR = [
+  "aa-run-error tw:m-0 tw:py-1.5 tw:px-2.5 tw:border-l-3 tw:border-l-bad tw:bg-bad-soft tw:text-bad",
+  "tw:text-[.86rem]",
+].join(" ");
+const KB_PANEL_BODY = [
+  "aa-kb-panel-body tw:flex tw:flex-col tw:gap-3.5 tw:[&_section]:flex tw:[&_section]:flex-col",
+  "tw:[&_section]:gap-1.5",
+].join(" ");
 
 const PERCENT = 100;
 
@@ -52,15 +100,18 @@ function Head({
 }) {
   return (
     <div class="aa-run-panel-head">
-      <span class={`aa-pill aa-tone-${file.tone}`}>{file.state_label}</span>
-      <code class="aa-kb-panel-name" title={file.uri}>
+      <span class={`${PILL} aa-tone-${file.tone}`}>{file.state_label}</span>
+      <code
+        class="aa-kb-panel-name tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:font-semibold"
+        title={file.uri}
+      >
         {file.name}
       </code>
       <CopyButton text={file.uri} label="Copy path" />
       <span class="aa-run-panel-nav">
         <button
           type="button"
-          class="aa-ghost"
+          class={GHOST}
           disabled={!previous}
           onClick={() => onOpen(previous)}
           title="Previous"
@@ -70,7 +121,7 @@ function Head({
         </button>
         <button
           type="button"
-          class="aa-ghost"
+          class={GHOST}
           disabled={!next}
           onClick={() => onOpen(next)}
           title="Next"
@@ -78,7 +129,7 @@ function Head({
         >
           <Icon of={ChevronRight} alone />
         </button>
-        <button type="button" class="aa-ghost" onClick={() => onOpen(null)} title="Close (Esc)" aria-label="Close">
+        <button type="button" class={GHOST} onClick={() => onOpen(null)} title="Close (Esc)" aria-label="Close">
           <Icon of={X} alone />
         </button>
       </span>
@@ -95,7 +146,7 @@ function Facts({ file }: { file: KbFile }) {
     ["Bedrock's status", file.status || "no record"],
   ];
   return (
-    <dl class="aa-run-facts">
+    <dl class={RUN_FACTS}>
       {facts.map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
@@ -121,10 +172,10 @@ function Chunks({ chunks, summary }: { chunks: KbChunks; summary: ChunkSummary }
   return (
     <section>
       <h3>{chunks.chunks.length ? title : "Its chunks"}</h3>
-      {chunks.chunks.length ? <p class="aa-quiet aa-kb-chunk-summary">{summaryLine(summary)}</p> : null}
-      {summary.text_note ? <p class="aa-quiet">{`Ordered by page and overlap: ${summary.text_note}.`}</p> : null}
+      {chunks.chunks.length ? <p class={`${QUIET} aa-kb-chunk-summary tw:m-0`}>{summaryLine(summary)}</p> : null}
+      {summary.text_note ? <p class={QUIET}>{`Ordered by page and overlap: ${summary.text_note}.`}</p> : null}
       {summary.outside ? (
-        <p class="aa-status aa-bad">
+        <p class={`${STATUS} aa-bad`}>
           {`${summary.outside} passages of other files came back too: the vector store ignored the filter.`}
         </p>
       ) : null}
@@ -138,12 +189,14 @@ function valueText(value: unknown): string {
 }
 
 function Metadata({ metadata }: { metadata: KbMetadata }) {
-  if (metadata.error) return <p class="aa-status aa-bad">{`Couldn't read its metadata file: ${metadata.error}.`}</p>;
+  if (metadata.error) return <p class={`${STATUS} aa-bad`}>{`Couldn't read its metadata file: ${metadata.error}.`}</p>;
   if (!metadata.found) {
     return (
       <section>
         <h3>Its metadata file</h3>
-        <p class="aa-quiet">{`It has none (${metadata.uri.split("/").pop()}), so filters on attributes never match it.`}</p>
+        <p
+          class={QUIET}
+        >{`It has none (${metadata.uri.split("/").pop()}), so filters on attributes never match it.`}</p>
       </section>
     );
   }
@@ -152,14 +205,14 @@ function Metadata({ metadata }: { metadata: KbMetadata }) {
     <section>
       <h3>Its metadata file</h3>
       {metadata.problems.length ? (
-        <ul class="aa-kb-problems">
+        <ul class="aa-kb-problems tw:m-0 tw:pl-4.5 tw:text-warn tw:text-[.84rem]">
           {metadata.problems.map((problem) => (
             <li key={problem}>{problem}</li>
           ))}
         </ul>
       ) : null}
       {names.length ? (
-        <table class="aa-kb-attributes">
+        <table class={KB_ATTRIBUTES}>
           <thead>
             <tr>
               <th scope="col">Attribute</th>
@@ -172,18 +225,18 @@ function Metadata({ metadata }: { metadata: KbMetadata }) {
               <tr key={attribute}>
                 <td>
                   <code>{attribute}</code>
-                  {metadata.embedded.includes(attribute) ? <span class="aa-quiet"> · embedded</span> : null}
+                  {metadata.embedded.includes(attribute) ? <span class={QUIET}> · embedded</span> : null}
                 </td>
                 <td>{valueText(metadata.attributes[attribute])}</td>
-                <td class="aa-quiet">{metadata.types[attribute] ?? ""}</td>
+                <td class={QUIET}>{metadata.types[attribute] ?? ""}</td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : (
-        <p class="aa-quiet">It holds no attributes.</p>
+        <p class={QUIET}>It holds no attributes.</p>
       )}
-      <details class="aa-kb-raw">
+      <details class={KB_RAW}>
         <summary>As written</summary>
         <pre>{metadata.text}</pre>
       </details>
@@ -194,16 +247,16 @@ function Metadata({ metadata }: { metadata: KbMetadata }) {
 function Passages({ passages, title }: { passages: KbPassage[]; title: string }) {
   if (!passages.length) return null;
   return (
-    <details class="aa-kb-passages" open={title.startsWith("Its")}>
+    <details class={KB_PASSAGES} open={title.startsWith("Its")}>
       <summary>{title}</summary>
       <ol>
         {passages.map((passage) => (
           <li key={`${passage.rank}|${passage.uri}`} class={passage.is_this_file ? "aa-on" : ""}>
-            <span class="aa-kb-passage-head">
+            <span class="aa-kb-passage-head tw:text-muted tw:text-[.74rem]">
               {`#${passage.rank} · ${passage.name}${passage.page !== null ? ` p.${passage.page}` : ""}`}
               {passage.score !== null ? ` · score ${passage.score.toFixed(2)}` : ""}
             </span>
-            <span class="aa-kb-passage-text">{passage.text}</span>
+            <span class={KB_PASSAGE_TEXT}>{passage.text}</span>
           </li>
         ))}
       </ol>
@@ -213,14 +266,14 @@ function Passages({ passages, title }: { passages: KbPassage[]; title: string })
 
 function Probe({ kb, uri, question }: { kb: string; uri: string; question: string }) {
   const { data, error, reading } = useRead<ProbePage>(question ? probeAddress(kb, uri, question) : null);
-  if (reading) return <p class="aa-quiet">Searching the file, and the whole knowledge base, for it…</p>;
-  if (error) return <p class="aa-status aa-bad">{`Couldn't ask it: ${error}`}</p>;
+  if (reading) return <p class={QUIET}>Searching the file, and the whole knowledge base, for it…</p>;
+  if (error) return <p class={`${STATUS} aa-bad`}>{`Couldn't ask it: ${error}`}</p>;
   if (!data) return null;
   return (
-    <section class="aa-kb-probe" aria-label="What the question found">
-      <p class="aa-kb-rank">
+    <section class="aa-kb-probe tw:py-2.5 tw:px-3 tw:rounded-lg tw:bg-paper" aria-label="What the question found">
+      <p class="aa-kb-rank tw:m-0 tw:font-semibold tw:text-[.88rem]">
         {`Its best passage ranks ${rankWords(data.rank, data.across.length)} across the knowledge base`}
-        <span class="aa-quiet">{` · ${data.inside.length} of its own passages · ${data.seconds.toFixed(1)}s`}</span>
+        <span class={QUIET}>{` · ${data.inside.length} of its own passages · ${data.seconds.toFixed(1)}s`}</span>
       </p>
       <Findings block={{ kind: "findings", items: data.findings, empty: "" }} />
       <Passages passages={data.inside} title="Its own passages for the question" />
@@ -234,7 +287,7 @@ function AskBox({ question, onAsk }: { question: string; onAsk: (question: strin
   useEffect(() => setTyped(question), [question]);
   return (
     <form
-      class="aa-kb-ask"
+      class={KB_ASK}
       onSubmit={(event) => {
         event.preventDefault();
         onAsk(typed.trim());
@@ -247,7 +300,7 @@ function AskBox({ question, onAsk }: { question: string; onAsk: (question: strin
         value={typed}
         onInput={(event) => setTyped(event.currentTarget.value)}
       />
-      <button class="aa-ghost" type="submit" disabled={!typed.trim()}>
+      <button class={GHOST} type="submit" disabled={!typed.trim()}>
         Ask
       </button>
     </form>
@@ -268,7 +321,7 @@ function Body({
   return (
     <>
       {page.notes.map((note) => (
-        <p key={note} class="aa-status aa-bad">
+        <p key={note} class={`${STATUS} aa-bad`}>
           {note}
         </p>
       ))}
@@ -300,14 +353,14 @@ export function FilePanel({ kb, listed, question, previous, next, onOpen, onAsk 
 
   const file = data?.file ?? listed;
   return (
-    <aside class="aa-run-panel aa-kb-panel" aria-label={file.name}>
+    <aside class={`aa-run-panel ${KB_PANEL}`} aria-label={file.name}>
       <Head file={file} previous={previous} next={next} onOpen={onOpen} />
-      <p class="aa-kb-panel-note">{file.note}</p>
-      {file.reason ? <p class="aa-run-error">{file.reason}</p> : null}
+      <p class="aa-kb-panel-note tw:m-0 tw:text-[.86rem]">{file.note}</p>
+      {file.reason ? <p class={RUN_ERROR}>{file.reason}</p> : null}
       <Facts file={file} />
-      <div class="aa-kb-panel-body">
-        {error ? <p class="aa-status aa-bad">{`Couldn't read it: ${error}`}</p> : null}
-        {reading && !data ? <p class="aa-quiet">Reading its chunks and its metadata file…</p> : null}
+      <div class={KB_PANEL_BODY}>
+        {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read it: ${error}`}</p> : null}
+        {reading && !data ? <p class={QUIET}>Reading its chunks and its metadata file…</p> : null}
         {data ? <Body page={data} question={question} onAsk={onAsk} kb={kb} /> : null}
       </div>
     </aside>

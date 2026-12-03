@@ -12,6 +12,17 @@ import { firstPart } from "../../api/s3files";
 import type { BrowsedEntry } from "../../api/types";
 import { safeLink, wordWords } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
+import { S3_READING, SPIN, STATUS } from "../look";
+
+const PV_WORD = [
+  "aa-pv-word tw:[.aa-pv-full_&]:max-h-[calc(100vh_-_90px)] tw:max-h-[70vh] tw:overflow-auto tw:border",
+  "tw:border-line tw:rounded-[9px] tw:bg-paper-2 tw:[&_.aa-docx-wrapper]:[background:transparent]",
+  "tw:[&_.aa-docx-wrapper]:pt-5 tw:[&_.aa-docx-wrapper]:px-4 tw:[&_.aa-docx-wrapper]:pb-0",
+  "tw:[&_.aa-docx-wrapper]:items-center tw:[&_.aa-docx-wrapper_>_section.aa-docx]:[flex:0_0_auto]",
+  "tw:[&_.aa-docx-wrapper_>_section.aa-docx]:[color:#1f1f1f]",
+  "tw:[&_.aa-docx-wrapper_>_section.aa-docx]:[box-shadow:0_1px_3px_rgba(43,38,34,.18)]",
+  "tw:[&_.aa-docx-wrapper_>_section.aa-docx]:mb-5",
+].join(" ");
 
 const WORD_MOST_BYTES = 40 * 1024 * 1024;
 const PAGE_CLASS = "aa-docx";
@@ -121,15 +132,15 @@ export function WordPages({
   return (
     <>
       {drawing.state === "reading" ? (
-        <p class="aa-s3-reading" role="status">
-          <span class="aa-spin" aria-hidden="true" />
+        <p class={S3_READING} role="status">
+          <span class={SPIN} aria-hidden="true" />
           {`Laying out ${entry.name}…`}
         </p>
       ) : null}
       {drawing.state === "failed" ? (
-        <p class="aa-status aa-bad">{`Couldn't lay out ${entry.name} here: ${drawing.message}`}</p>
+        <p class={`${STATUS} aa-bad`}>{`Couldn't lay out ${entry.name} here: ${drawing.message}`}</p>
       ) : null}
-      <div ref={box} class={drawing.state === "drawn" ? "aa-pv-word" : "aa-pv-word aa-pv-word-off"} />
+      <div ref={box} class={drawing.state === "drawn" ? PV_WORD : `${PV_WORD} aa-pv-word-off tw:hidden`} />
     </>
   );
 }

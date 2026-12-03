@@ -7,6 +7,21 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
+const MENU = [
+  "aa-menu tw:fixed tw:z-40 tw:min-w-[240px] tw:p-[5px] tw:border tw:border-line tw:rounded-[10px]",
+  "tw:bg-surface tw:[box-shadow:0_10px_28px_rgba(43,38,34,.16)] tw:text-[.85rem]",
+  "tw:[:root[data-theme='dark']_&]:[box-shadow:0_10px_28px_rgba(0,0,0,.45)] tw:[&_button]:flex",
+  "tw:[&_button]:items-center tw:[&_button]:gap-2.5 tw:[&_button]:w-full tw:[&_button]:py-1.5",
+  "tw:[&_button]:px-2.5 tw:[&_button]:border-0 tw:[&_button]:rounded-md tw:[&_button]:[background:none]",
+  "tw:[&_button]:text-ink tw:[&_button]:[font:inherit] tw:[&_button]:text-left",
+  "tw:[&_button]:cursor-pointer tw:[&_button:is(:hover,:focus-visible):not(:disabled)]:bg-paper-2",
+  "tw:[&_button:is(:hover,:focus-visible):not(:disabled)]:[outline:none]",
+  "tw:[&_button:disabled]:text-muted tw:[&_button:disabled]:opacity-60",
+  "tw:[&_button:disabled]:cursor-default tw:[&_button.aa-bad]:text-bad tw:[&_kbd]:ml-auto",
+  "tw:[&_kbd]:text-muted tw:[&_kbd]:[font:.74rem_var(--mono)] tw:[&_hr]:my-1 tw:[&_hr]:mx-0.5",
+  "tw:[&_hr]:border-0 tw:[&_hr]:border-t tw:[&_hr]:border-t-line",
+].join(" ");
+
 const EDGE = 8;
 
 export type MenuItem =
@@ -81,7 +96,7 @@ export function TabMenu() {
 
   if (!open) return null;
   return (
-    <div ref={box} class="aa-menu" role="menu" aria-label={open.label}>
+    <div ref={box} class={MENU} role="menu" aria-label={open.label}>
       {open.items.map((item, index) =>
         item.divider ? (
           <hr key={`divider-${index}`} />

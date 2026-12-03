@@ -8,9 +8,36 @@ import { X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { SymbolPage } from "../../api/code";
 import { Icon } from "../Icon";
+import { B_NOTE, GHOST, QUIET, STATUS } from "../look";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 import { codeRoute, go, symbolAddress } from "./codeLinks";
+
+const CODE_SYMBOLBOX = [
+  "aa-code-symbolbox tw:flex tw:gap-1.5 tw:items-center tw:[&_input]:flex-1 tw:[&_input]:min-w-0",
+  "tw:[&_input]:py-1.5 tw:[&_input]:px-[9px] tw:[&_input]:border tw:[&_input]:border-line-2",
+  "tw:[&:is(html_*)_input]:rounded-lg tw:[&_input]:bg-surface tw:[&_input]:text-ink",
+  "tw:[&_input]:[font:.84rem_var(--sans)] tw:[&_button]:py-[5px] tw:[&_button]:px-[11px]",
+  "tw:[&_button]:border tw:[&_button]:border-line-2 tw:[&:is(html_*)_button]:rounded-lg",
+  "tw:[&_button]:bg-paper tw:[&_button]:text-ink tw:[&_button]:[font:.82rem_var(--sans)]",
+  "tw:[&_button]:cursor-pointer",
+].join(" ");
+const CODE_SYMBOL = [
+  "aa-code-symbol tw:flex tw:flex-col tw:gap-1.5 tw:py-2.5 tw:px-3 tw:border tw:border-line-2",
+  "tw:rounded-[10px] tw:bg-paper tw:[&_header]:flex tw:[&_header]:justify-between",
+  "tw:[&_header]:items-center tw:[&_h3]:m-0 tw:[&_h3]:text-[.9rem] tw:[&_h4]:m-0 tw:[&_h4]:text-[.9rem]",
+].join(" ");
+const CODE_DEF = [
+  "aa-code-def tw:flex tw:flex-col tw:gap-0.5 tw:py-1 tw:px-1.5 tw:rounded-md tw:text-inherit",
+  "tw:no-underline tw:text-[.8rem] tw:hover:bg-paper-2 tw:[&_code]:[font:.78rem_var(--mono)]",
+  "tw:[&_code]:whitespace-pre-wrap tw:[&_code]:[overflow-wrap:anywhere]",
+].join(" ");
+const CODE_USES = [
+  "aa-code-uses tw:[&_a]:flex tw:[&_a]:flex-col tw:[&_a]:gap-0.5 tw:[&_a]:py-1 tw:[&_a]:px-1.5",
+  "tw:[&_a]:rounded-md tw:[&_a]:text-inherit tw:[&_a]:no-underline tw:[&_a]:text-[.8rem]",
+  "tw:[&_a:hover]:bg-paper-2 tw:[&_code]:[font:.78rem_var(--mono)] tw:[&_code]:whitespace-pre-wrap",
+  "tw:[&_code]:[overflow-wrap:anywhere] tw:m-0 tw:p-0 tw:list-none tw:max-h-[260px] tw:overflow-auto",
+].join(" ");
 
 /** A box to type a Python name in; Enter opens where it's defined and used. */
 export function SymbolBox({ name, args }: { name: string; args: Record<string, string> }) {
@@ -21,7 +48,7 @@ export function SymbolBox({ name, args }: { name: string; args: Record<string, s
     go(codeRoute(name, args, { symbol: text.trim() }));
   };
   return (
-    <form class="aa-code-symbolbox" onSubmit={submit}>
+    <form class={CODE_SYMBOLBOX} onSubmit={submit}>
       <input
         type="search"
         placeholder="Find a Python name: load_orders, Orders.save"
@@ -51,28 +78,24 @@ export function SymbolPanel({ name, args, closesOnEscape = true }: SymbolPanelPr
   const page = read.data;
   const at = (file: string, line: number) => codeRoute(name, args, { file, line: String(line) });
   return (
-    <section class="aa-code-symbol" aria-label={`Where ${symbol} is defined and used`}>
+    <section class={CODE_SYMBOL} aria-label={`Where ${symbol} is defined and used`}>
       <header>
         <h3>
           Where <code>{symbol}</code> is defined and used
         </h3>
-        <button type="button" class="aa-ghost" onClick={close} aria-label="Close">
+        <button type="button" class={GHOST} onClick={close} aria-label="Close">
           <Icon of={X} alone />
         </button>
       </header>
-      {read.reading && !page ? <p class="aa-quiet">Reading its Python files…</p> : null}
-      {read.error ? <p class="aa-status aa-bad">{read.error}</p> : null}
-      {page?.note ? <p class="aa-b-note">{page.note}</p> : null}
+      {read.reading && !page ? <p class={QUIET}>Reading its Python files…</p> : null}
+      {read.error ? <p class={`${STATUS} aa-bad`}>{read.error}</p> : null}
+      {page?.note ? <p class={B_NOTE}>{page.note}</p> : null}
       {page && !page.note && !page.definitions.length ? (
-        <p class="aa-quiet">{`Not defined in its own code: it comes from a library or Python itself.`}</p>
+        <p class={QUIET}>{`Not defined in its own code: it comes from a library or Python itself.`}</p>
       ) : null}
       {page?.definitions.map((definition) => (
-        <a
-          key={`${definition.file}:${definition.line}`}
-          class="aa-code-def"
-          href={at(definition.file, definition.line)}
-        >
-          <span class="aa-quiet">{`${definition.kind} · ${definition.file}:${definition.line}`}</span>
+        <a key={`${definition.file}:${definition.line}`} class={CODE_DEF} href={at(definition.file, definition.line)}>
+          <span class={QUIET}>{`${definition.kind} · ${definition.file}:${definition.line}`}</span>
           <code>{definition.signature}</code>
           {definition.doc ? <span>{definition.doc}</span> : null}
         </a>
@@ -80,11 +103,11 @@ export function SymbolPanel({ name, args, closesOnEscape = true }: SymbolPanelPr
       {page?.uses.length ? (
         <>
           <h4>{`Used ${page.total_uses.toLocaleString("en-US")} time${page.total_uses === 1 ? "" : "s"}`}</h4>
-          <ul class="aa-code-uses">
+          <ul class={CODE_USES}>
             {page.uses.map((use) => (
               <li key={`${use.file}:${use.line}:${use.kind}`}>
                 <a href={at(use.file, use.line)}>
-                  <span class="aa-quiet">{`${use.file}:${use.line} · ${use.kind} in ${use.within}`}</span>
+                  <span class={QUIET}>{`${use.file}:${use.line} · ${use.kind} in ${use.within}`}</span>
                   <code>{use.text.trim()}</code>
                 </a>
               </li>

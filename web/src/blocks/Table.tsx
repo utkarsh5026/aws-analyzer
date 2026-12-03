@@ -6,11 +6,32 @@
  */
 
 import { useState } from "preact/hooks";
+import { B_FOLD, B_H, GHOST, PILL } from "../ui/look";
 import { Prose } from "./actions";
 import { safeHref } from "./bedrockParts";
 import { HtmlCell } from "./Html";
 import { cellText, nextSort, type SortState, sortedRows, splitPath } from "./table";
 import type { Cell, TableBlock } from "./types";
+
+const B_NUM = "aa-b-num tw:[.aa-b-table_&]:text-right tw:[.aa-b-table_&]:whitespace-nowrap";
+const B_SORT = [
+  "aa-b-sort tw:p-0 tw:border-0 tw:[background:none] tw:text-inherit tw:[font:inherit]",
+  "tw:[letter-spacing:inherit] tw:[text-transform:inherit] tw:cursor-pointer tw:hover:text-accent",
+  "tw:motion-safe:[:where(&)]:[transition:border-color_.12s_ease,color_.12s_ease]",
+].join(" ");
+const B_BAR = [
+  "aa-b-bar tw:block tw:h-[7px] tw:[&:is(html_*)]:mt-[7px] tw:rounded-[99px] tw:bg-paper-2",
+  "tw:overflow-hidden tw:[&_span]:block tw:[&_span]:h-full tw:[&_span]:bg-accent",
+].join(" ");
+const B_TABLE = [
+  "aa-b-table tw:w-full tw:[border-collapse:collapse] tw:text-[.88rem] tw:[&_th]:sticky tw:[&_th]:top-0",
+  "tw:[&_th]:z-1 tw:[&_th]:py-1.5 tw:[&_th]:px-2.5 tw:[&_th]:border-b tw:[&_th]:border-b-line-2",
+  "tw:[&_th]:bg-paper tw:[&_th]:text-muted tw:[&_th]:text-[.72rem] tw:[&_th]:font-semibold",
+  "tw:[&_th]:[letter-spacing:.05em] tw:[&_th]:text-left tw:[&_th]:uppercase tw:[&_th]:whitespace-nowrap",
+  "tw:[&_td]:py-[5px] tw:[&_td]:px-2.5 tw:[&_td]:border-t tw:[&_td]:border-t-line",
+  "tw:[&_td]:[vertical-align:top] tw:[&_tbody_tr:first-child_td]:border-t-0",
+  "tw:[&_tbody_tr:hover_td]:bg-paper",
+].join(" ");
 
 const FEWEST_TO_SORT = 3;
 const PERCENT = 100;
@@ -44,13 +65,13 @@ function Head({ table, sort, onSort }: HeadProps) {
           <th
             key={header}
             scope="col"
-            class={table.sort_kinds[column] === "number" ? "aa-b-num" : undefined}
+            class={table.sort_kinds[column] === "number" ? B_NUM : undefined}
             aria-sort={sortable ? ariaSort(sort, column) : undefined}
           >
             {sortable ? (
-              <button type="button" class="aa-b-sort" onClick={() => onSort(column)} title={`Sort by ${header}`}>
+              <button type="button" class={B_SORT} onClick={() => onSort(column)} title={`Sort by ${header}`}>
                 {header}
-                <span class="aa-b-sort-mark">{sortMark(sort, column)}</span>
+                <span class="aa-b-sort-mark tw:text-accent">{sortMark(sort, column)}</span>
               </button>
             ) : (
               header
@@ -67,7 +88,7 @@ function LinkCell({ text, url }: { text: string; url: string }) {
   const href = safeHref(url);
   if (!href) return <>{text}</>;
   return (
-    <a class="aa-b-link" href={href} target="_blank" rel="noopener noreferrer" title="Open in a new tab">
+    <a class="aa-b-link tw:text-accent" href={href} target="_blank" rel="noopener noreferrer" title="Open in a new tab">
       {text}
     </a>
   );
@@ -76,8 +97,8 @@ function LinkCell({ text, url }: { text: string; url: string }) {
 function PathCell({ text }: { text: string }) {
   const { folder, name } = splitPath(text);
   return (
-    <span class="aa-b-path" title={text}>
-      {folder ? <span class="aa-b-folder">{folder}</span> : null}
+    <span class="aa-b-path tw:whitespace-nowrap" title={text}>
+      {folder ? <span class="aa-b-folder tw:text-muted">{folder}</span> : null}
       {name}
     </span>
   );
@@ -94,7 +115,7 @@ function CellContent({ table, cell, row, column }: CellProps) {
   const prose = table.prose[String(column)]?.[row];
   if (prose) return <Prose parts={prose} />;
   if (cell !== null && typeof cell === "object" && "tone" in cell) {
-    return <span class={`aa-pill aa-tone-${cell.tone}`}>{cell.text}</span>;
+    return <span class={`${PILL} aa-tone-${cell.tone}`}>{cell.text}</span>;
   }
   if (cell !== null && typeof cell === "object" && "link" in cell) return <LinkCell text={cell.text} url={cell.link} />;
   if (cell !== null && typeof cell === "object" && "html" in cell) return <HtmlCell html={cell.html} />;
@@ -107,14 +128,14 @@ function CellContent({ table, cell, row, column }: CellProps) {
 function cellClass(table: TableBlock, row: number, column: number): string {
   const isNumber = table.sort_kinds[column] === "number" && typeof table.sort_values[row]?.[column] === "number";
   const isTreeLabel = table.tree && column === 0;
-  return [isNumber ? "aa-b-num" : "", isTreeLabel ? "aa-b-tree" : ""].filter(Boolean).join(" ");
+  return [isNumber ? B_NUM : "", isTreeLabel ? "aa-b-tree tw:whitespace-pre" : ""].filter(Boolean).join(" ");
 }
 
 function Bar({ share }: { share: number }) {
   const width = Math.max(0, Math.min(1, share)) * PERCENT;
   return (
-    <td class="aa-b-barcell">
-      <span class="aa-b-bar" role="img" aria-label={`${Math.round(width)}%`}>
+    <td class="aa-b-barcell tw:w-[120px]">
+      <span class={B_BAR} role="img" aria-label={`${Math.round(width)}%`}>
         <span style={{ width: `${width}%` }} />
       </span>
     </td>
@@ -147,14 +168,14 @@ function TableBody({ table }: { table: TableBlock }) {
   const onSort = (column: number) => setSort(nextSort(sort, column, table.sort_kinds[column]));
   return (
     <>
-      <div class="aa-b-scroll">
-        <table class="aa-b-table">
+      <div class="aa-b-scroll tw:max-h-[640px] tw:overflow-auto tw:border tw:border-line tw:rounded-[9px]">
+        <table class={B_TABLE}>
           <Head table={table} sort={sort} onSort={onSort} />
           <Rows table={table} order={shown} />
         </table>
       </div>
       {isCut ? (
-        <button type="button" class="aa-ghost aa-b-more" onClick={() => setShowAll(true)}>
+        <button type="button" class={`${GHOST} aa-b-more tw:mt-2`} onClick={() => setShowAll(true)}>
           {`Show all ${order.length.toLocaleString()} rows`}
         </button>
       ) : null}
@@ -167,7 +188,7 @@ export function Table({ block }: { block: TableBlock }) {
   const title = block.title_parts.length ? <Prose parts={block.title_parts} /> : null;
   if (block.collapsed) {
     return (
-      <details class="aa-b-fold">
+      <details class={B_FOLD}>
         <summary>{title ?? "Table"}</summary>
         <TableBody table={block} />
       </details>
@@ -175,7 +196,7 @@ export function Table({ block }: { block: TableBlock }) {
   }
   return (
     <section class="aa-b-tablebox">
-      {title ? <h3 class="aa-b-h">{title}</h3> : null}
+      {title ? <h3 class={B_H}>{title}</h3> : null}
       <TableBody table={block} />
     </section>
   );

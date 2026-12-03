@@ -44,7 +44,131 @@ import { CopyButton } from "../../blocks/actions";
 import { changedAgo } from "../../lib/ago";
 import { type Piece, plainLines } from "../../lib/codeTree";
 import { dateTimeWords, fileFacts, untilWords } from "../../lib/fileDetails";
+import { S3_READING, SPIN, STATUS } from "../look";
 import { useRead } from "../useRead";
+
+const CODE_LINES = [
+  "aa-code-lines tw:[.aa-s3-code_&]:max-h-[260px] tw:[.aa-s3-code_&]:pt-2 tw:[.aa-s3-code_&]:pr-16",
+  "tw:[.aa-s3-code_&]:pb-2 tw:[.aa-s3-code_&]:pl-3 tw:[.aa-s3-code_&]:rounded-lg",
+  "tw:[.aa-s3-code_&]:bg-paper tw:[.aa-s3-code_&]:text-[.76rem] tw:[.aa-s3-code_&]:whitespace-pre-wrap",
+  "tw:[.aa-s3-code_&]:[overflow-wrap:anywhere]",
+  "tw:[.aa-s3-code_&]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&:is(pre)]:m-0",
+  "tw:[&:is(pre)]:list-none tw:[&:is(pre)]:border tw:[&:is(pre)]:border-line tw:[&:is(pre)]:rounded-lg",
+  "tw:[&:is(pre)]:bg-surface tw:[&:is(pre)]:[font:.8rem/1.6_var(--mono)] tw:[&:is(pre)]:relative",
+  "tw:[&:is(pre)]:max-h-[calc(100vh_-_220px)] tw:[&:is(pre)]:overflow-auto tw:[&:is(pre)]:py-1.5",
+  "tw:[&:is(pre)]:px-0",
+].join(" ");
+const S3_TILE = [
+  "aa-s3-tile tw:flex tw:flex-col tw:gap-0.5 tw:min-w-0 tw:py-2.5 tw:px-3 tw:border tw:border-line",
+  "tw:rounded-[10px] tw:bg-surface",
+  "tw:[:where(&).aa-s3-tile-warn]:[border-color:color-mix(in_srgb,var(--warn)_45%,var(--line))]",
+].join(" ");
+const S3_TILE_LABEL = [
+  "aa-s3-tile-label tw:flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.74rem]",
+  "tw:[&_svg]:flex-none tw:[&_svg]:text-accent tw:[.aa-s3-tile-warn_&_svg]:text-warn",
+  "tw:[.aa-s3-tile-ok_&_svg]:text-ok",
+].join(" ");
+const S3_TILE_VALUE = [
+  "aa-s3-tile-value tw:overflow-hidden tw:text-ink tw:text-[1rem] tw:font-semibold tw:leading-[1.35]",
+  "tw:text-ellipsis tw:whitespace-nowrap",
+].join(" ");
+const S3_TILE_SUB = "aa-s3-tile-sub tw:text-muted tw:text-[.74rem] tw:leading-[1.35] tw:[.aa-s3-tile-warn_&]:text-warn";
+const S3_TILES = [
+  "aa-s3-tiles tw:grid tw:grid-cols-[repeat(2,minmax(0,1fr))] tw:gap-2",
+  "tw:[@container_aa-s3-panel_(min-width:620px)]:grid-cols-[repeat(4,minmax(0,1fr))]",
+].join(" ");
+const S3_DGROUP = [
+  "aa-s3-dgroup tw:min-w-0 tw:overflow-hidden tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "tw:[&_>_header]:flex tw:[&_>_header]:items-center tw:[&_>_header]:justify-between",
+  "tw:[&_>_header]:gap-2 tw:[&_>_header]:py-[7px] tw:[&_>_header]:px-3.5 tw:[&_>_header]:border-b",
+  "tw:[&_>_header]:border-b-line tw:[&_>_header]:bg-paper tw:[&_h3]:flex tw:[&_h3]:items-center",
+  "tw:[&_h3]:gap-[7px] tw:[&_h3]:m-0 tw:[&_h3]:text-muted tw:[&_h3]:text-[.7rem]",
+  "tw:[&_h3]:font-semibold tw:[&_h3]:[letter-spacing:.07em] tw:[&_h3]:uppercase",
+  "tw:[&_h3_svg]:text-accent",
+].join(" ");
+const S3_ADVICE = [
+  "aa-s3-advice tw:flex tw:gap-2.5 tw:py-2.5 tw:px-3.5 tw:border-t tw:border-t-line tw:first:border-t-0",
+  "tw:[:where(&).aa-s3-advice-warn]:[background:color-mix(in_srgb,var(--warn)_6%,var(--surface))]",
+].join(" ");
+const S3_ADVICE_ICON = "aa-s3-advice-icon tw:flex-none tw:mt-0.5 tw:text-accent tw:[.aa-s3-advice-warn_&]:text-warn";
+const S3_ADVICE_FIX = [
+  "aa-s3-advice-fix tw:[&_>_summary]:w-fit tw:[&_>_summary]:text-accent tw:[&_>_summary]:text-[.78rem]",
+  "tw:[&_>_summary]:cursor-pointer tw:[&[open]_>_summary]:mb-1",
+].join(" ");
+const S3_COUNT = [
+  "aa-s3-count tw:min-w-[1.6em] tw:py-0 tw:px-1.5 tw:rounded-[99px] tw:bg-paper-2 tw:text-muted",
+  "tw:text-[.72rem] tw:text-center",
+].join(" ");
+const S3_CONSOLE = [
+  "aa-s3-console tw:inline-flex tw:items-center tw:gap-1 tw:text-accent tw:text-[.78rem]",
+  "tw:no-underline tw:hover:underline",
+].join(" ");
+const S3_USE_TABS = [
+  "aa-s3-use-tabs tw:flex tw:flex-wrap tw:gap-1 tw:[&_button]:py-0.5 tw:[&_button]:px-2.5",
+  "tw:[&_button]:border tw:[&_button]:border-line-2 tw:[&_button]:rounded-[99px]",
+  "tw:[&_button]:[background:none] tw:[&_button]:text-muted tw:[&_button]:text-[.78rem]",
+  "tw:[&_button]:cursor-pointer tw:[&_button.aa-on]:border-ink tw:[&_button.aa-on]:bg-ink",
+  "tw:[&_button.aa-on]:text-page",
+].join(" ");
+const S3_WHEN = [
+  "aa-s3-when tw:relative tw:flex tw:flex-wrap tw:items-baseline tw:gap-[2px_10px] tw:py-[5px] tw:px-0",
+  "tw:text-[.84rem] tw:[&::before]:[content:''] tw:[&::before]:absolute tw:[&::before]:top-[11px]",
+  "tw:[&::before]:-left-[19px] tw:[&::before]:w-2.5 tw:[&::before]:h-2.5 tw:[&::before]:rounded-[50%]",
+  "tw:[&::before]:border-2 tw:[&::before]:border-surface tw:[&::before]:bg-muted",
+  "tw:[&::before]:[box-shadow:0_0_0_1px_var(--line-2)]",
+  "tw:[:where(&).aa-s3-when-warn::before]:[box-shadow:0_0_0_2px_var(--warn)]",
+  "tw:[:where(&).aa-s3-when-ok::before]:[box-shadow:0_0_0_2px_var(--ok)]",
+].join(" ");
+const S3_WHEN_NEXT = [
+  "aa-s3-when-next tw:[&:is(html_*)::before]:bg-surface",
+  "tw:[&:is(html_*)::before]:[box-shadow:0_0_0_2px_var(--muted)]",
+].join(" ");
+const S3_WHEN_LABEL = "aa-s3-when-label tw:[.aa-s3-when-now_&]:text-accent tw:text-ink tw:font-semibold";
+const S3_LIFE = [
+  "aa-s3-life tw:relative tw:m-0 tw:pt-2.5 tw:pr-3.5 tw:pb-2.5 tw:pl-8.5 tw:list-none",
+  "tw:[&::before]:[content:''] tw:[&::before]:absolute tw:[&::before]:top-4.5 tw:[&::before]:bottom-4.5",
+  "tw:[&::before]:left-[19px] tw:[&::before]:border-l-2 tw:[&::before]:border-l-line-2",
+].join(" ");
+const S3_WHEN_NOW = [
+  "aa-s3-when-now tw:[&:is(html_*)::before]:bg-accent",
+  "tw:[&:is(html_*)::before]:[box-shadow:0_0_0_3px_var(--accent-soft)]",
+].join(" ");
+const S3_DV = [
+  "aa-s3-dv tw:flex tw:flex-wrap tw:items-baseline tw:gap-[0_10px] tw:text-ink tw:text-[.84rem]",
+  "tw:leading-[22px] tw:[overflow-wrap:anywhere] tw:[&_code]:[font:.8rem/22px_var(--mono)]",
+  "tw:[&_code]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&_code]:[word-break:break-all]",
+  "tw:[.aa-s3-d-warn_&::before]:[content:''] tw:[.aa-s3-d-warn_&::before]:flex-none",
+  "tw:[.aa-s3-d-warn_&::before]:[align-self:center] tw:[.aa-s3-d-warn_&::before]:-mr-1",
+  "tw:[.aa-s3-d-warn_&::before]:w-[7px] tw:[.aa-s3-d-warn_&::before]:h-[7px]",
+  "tw:[.aa-s3-d-warn_&::before]:rounded-[50%] tw:[.aa-s3-d-ok_&::before]:[content:'']",
+  "tw:[.aa-s3-d-ok_&::before]:flex-none tw:[.aa-s3-d-ok_&::before]:[align-self:center]",
+  "tw:[.aa-s3-d-ok_&::before]:-mr-1 tw:[.aa-s3-d-ok_&::before]:w-[7px]",
+  "tw:[.aa-s3-d-ok_&::before]:h-[7px] tw:[.aa-s3-d-ok_&::before]:rounded-[50%]",
+  "tw:[.aa-s3-d-ok_&::before]:bg-ok tw:[.aa-s3-d-warn_&::before]:bg-warn",
+].join(" ");
+const S3_DROW = [
+  "aa-s3-drow tw:contents tw:[&_>_dt]:m-0 tw:[&_>_dt]:py-2 tw:[&_>_dt]:px-3.5 tw:[&_>_dt]:border-t",
+  "tw:[&_>_dt]:border-t-line tw:[&_>_dd]:m-0 tw:[&_>_dd]:py-2 tw:[&_>_dd]:px-3.5 tw:[&_>_dd]:border-t",
+  "tw:[&_>_dd]:border-t-line tw:[&:first-child_>_:is(dt,dd)]:border-t-0 tw:[&_>_dt]:text-muted",
+  "tw:[&_>_dt]:text-[.84rem] tw:[&_>_dt]:leading-[22px] tw:[&_>_dd]:flex tw:[&_>_dd]:items-start",
+  "tw:[&_>_dd]:gap-2 tw:[&_>_dd]:min-w-0 tw:[@media(max-width:520px)]:[&_>_dd]:pt-0",
+  "tw:[@media(max-width:520px)]:[&_>_dd]:border-t-0",
+].join(" ");
+const S3_DLIST = [
+  "aa-s3-dlist tw:grid tw:grid-cols-[8.5rem_minmax(0,1fr)] tw:m-0",
+  "tw:[@media(max-width:520px)]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
+const S3_DNOTE = "aa-s3-dnote tw:m-0 tw:py-[9px] tw:px-3.5 tw:text-muted tw:text-[.84rem]";
+const S3_PAIRS = [
+  "aa-s3-pairs tw:flex tw:flex-wrap tw:gap-1.5 tw:m-0 tw:py-2.5 tw:px-3.5 tw:list-none",
+  "tw:[&_li]:inline-flex tw:[&_li]:max-w-full tw:[&_li]:overflow-hidden tw:[&_li]:border",
+  "tw:[&_li]:border-line-2 tw:[&_li]:rounded-md tw:[&_li]:[font:.76rem/1.5_var(--mono)]",
+  "tw:[&_li]:[font-feature-settings:'calt'_0,'liga'_0]",
+].join(" ");
+const S3_PK = [
+  "aa-s3-pk tw:[flex:0_0_auto] tw:max-w-[18em] tw:py-0.5 tw:px-2 tw:bg-paper-2 tw:text-muted",
+  "tw:[overflow-wrap:anywhere]",
+].join(" ");
 
 const ICON_SIZE = 15;
 const TILE_ICON_SIZE = 17;
@@ -91,11 +215,13 @@ function useCodeLines(code: string, language: string): Piece[][] {
 function CodeBlock({ code, language }: { code: string; language: string }) {
   const lines = useCodeLines(code, language);
   return (
-    <div class="aa-s3-code">
-      <pre class="aa-code-lines">
+    <div class="aa-s3-code tw:relative tw:mt-0.5">
+      <pre class={CODE_LINES}>
         {lines.map((pieces, index) => (
           <span class="aa-s3-code-line" key={index}>
-            {language === "shell" && index === 0 ? <span class="aa-s3-prompt">$ </span> : null}
+            {language === "shell" && index === 0 ? (
+              <span class="aa-s3-prompt tw:text-muted tw:select-none">$ </span>
+            ) : null}
             {pieces.map((piece, at) => (
               <span key={at} class={piece.style}>
                 {piece.text}
@@ -115,22 +241,22 @@ function TileCard({ tile }: { tile: Tile }) {
   const Icon = isUnprotected ? ShieldAlert : (TILE_ICONS[tile.icon] ?? Info);
   const toneClass = tile.tone ? ` aa-s3-tile-${tile.tone}` : "";
   return (
-    <div class={`aa-s3-tile${toneClass}`}>
-      <span class="aa-s3-tile-label">
+    <div class={`${S3_TILE}${toneClass}`}>
+      <span class={S3_TILE_LABEL}>
         <Icon size={TILE_ICON_SIZE} aria-hidden="true" />
         {tile.label}
       </span>
-      <span class="aa-s3-tile-value" title={tile.value}>
+      <span class={S3_TILE_VALUE} title={tile.value}>
         {tile.value}
       </span>
-      {tile.sub ? <span class="aa-s3-tile-sub">{tile.sub}</span> : null}
+      {tile.sub ? <span class={S3_TILE_SUB}>{tile.sub}</span> : null}
     </div>
   );
 }
 
 function Tiles({ tiles }: { tiles: Tile[] }) {
   return (
-    <div class="aa-s3-tiles">
+    <div class={S3_TILES}>
       {tiles.map((tile) => (
         <TileCard key={tile.icon} tile={tile} />
       ))}
@@ -147,7 +273,7 @@ interface CardProps {
 
 function Card({ title, icon: Icon, aside, children }: CardProps) {
   return (
-    <section class="aa-s3-dgroup" aria-label={title}>
+    <section class={S3_DGROUP} aria-label={title}>
       <header>
         <h3>
           <Icon size={ICON_SIZE} aria-hidden="true" />
@@ -163,13 +289,13 @@ function Card({ title, icon: Icon, aside, children }: CardProps) {
 function AdviceRow({ advice }: { advice: Advice }) {
   const Icon = advice.level === "warn" ? TriangleAlert : Info;
   return (
-    <li class={`aa-s3-advice aa-s3-advice-${advice.level}`}>
-      <Icon size={ICON_SIZE + 1} aria-hidden="true" class="aa-s3-advice-icon" />
-      <div class="aa-s3-advice-body">
-        <p class="aa-s3-advice-head">{advice.headline}</p>
-        <p class="aa-s3-advice-detail">{advice.detail}</p>
+    <li class={`${S3_ADVICE} aa-s3-advice-${advice.level}`}>
+      <Icon size={ICON_SIZE + 1} aria-hidden="true" class={S3_ADVICE_ICON} />
+      <div class="aa-s3-advice-body tw:flex tw:flex-1 tw:flex-col tw:gap-[3px] tw:min-w-0">
+        <p class="aa-s3-advice-head tw:m-0 tw:text-ink tw:text-[.86rem] tw:font-semibold">{advice.headline}</p>
+        <p class="aa-s3-advice-detail tw:m-0 tw:text-muted tw:text-[.8rem] tw:leading-[1.5]">{advice.detail}</p>
         {advice.command ? (
-          <details class="aa-s3-advice-fix" open={advice.level === "warn"}>
+          <details class={S3_ADVICE_FIX} open={advice.level === "warn"}>
             <summary>The command that does it</summary>
             <CodeBlock code={advice.command} language="shell" />
           </details>
@@ -181,10 +307,10 @@ function AdviceRow({ advice }: { advice: Advice }) {
 
 function WorthDoing({ advice }: { advice: Advice[] }) {
   if (!advice.length) return null;
-  const count = <span class="aa-s3-count">{advice.length}</span>;
+  const count = <span class={S3_COUNT}>{advice.length}</span>;
   return (
     <Card title="Worth doing" icon={Lightbulb} aside={count}>
-      <ul class="aa-s3-advice-list">
+      <ul class="aa-s3-advice-list tw:m-0 tw:p-0 tw:list-none">
         {advice.map((each) => (
           <AdviceRow key={each.headline} advice={each} />
         ))}
@@ -198,14 +324,14 @@ function UseIt({ samples, console }: { samples: CodeSample[]; console: string })
   const sample = samples[picked] ?? samples[0];
   if (!sample) return null;
   const consoleLink = console ? (
-    <a class="aa-s3-console" href={console} target="_blank" rel="noopener noreferrer">
+    <a class={S3_CONSOLE} href={console} target="_blank" rel="noopener noreferrer">
       AWS console <ExternalLink size={13} aria-hidden="true" />
     </a>
   ) : null;
   return (
     <Card title="Use it" icon={Code} aside={consoleLink}>
-      <div class="aa-s3-use">
-        <div class="aa-s3-use-tabs" role="tablist" aria-label="Code to use it">
+      <div class="aa-s3-use tw:flex tw:flex-col tw:gap-2 tw:pt-2.5 tw:px-3.5 tw:pb-3">
+        <div class={S3_USE_TABS} role="tablist" aria-label="Code to use it">
           {samples.map((each, index) => (
             <button
               key={each.label}
@@ -220,7 +346,9 @@ function UseIt({ samples, console }: { samples: CodeSample[]; console: string })
           ))}
         </div>
         <CodeBlock code={sample.code} language={sample.language} />
-        {sample.note ? <p class="aa-s3-use-note">{sample.note}</p> : null}
+        {sample.note ? (
+          <p class="aa-s3-use-note tw:m-0 tw:text-muted tw:text-[.78rem] tw:leading-[1.45]">{sample.note}</p>
+        ) : null}
       </div>
     </Card>
   );
@@ -230,10 +358,14 @@ function MomentLine({ moment }: { moment: Moment }) {
   const relative = moment.is_future ? untilWords(moment.time) : changedAgo(moment.time);
   const toneClass = moment.tone ? ` aa-s3-when-${moment.tone}` : "";
   return (
-    <li class={`aa-s3-when${moment.is_future ? " aa-s3-when-next" : ""}${toneClass}`}>
-      <span class="aa-s3-when-label">{moment.label}</span>
-      <span class="aa-s3-when-time">{dateTimeWords(moment.time)}</span>
-      {relative ? <span class="aa-s3-when-rel">{relative}</span> : null}
+    <li class={`${S3_WHEN}${moment.is_future ? ` ${S3_WHEN_NEXT}` : ""}${toneClass}`}>
+      <span class={S3_WHEN_LABEL}>{moment.label}</span>
+      <span class="aa-s3-when-time tw:text-ink tw:[font-variant-numeric:tabular-nums]">
+        {dateTimeWords(moment.time)}
+      </span>
+      {relative ? (
+        <span class="aa-s3-when-rel tw:text-muted tw:text-[.78rem] tw:[.aa-s3-when-warn_&]:text-warn">{relative}</span>
+      ) : null}
     </li>
   );
 }
@@ -243,12 +375,12 @@ function Moments({ moments }: { moments: Moment[] }) {
   const coming = moments.filter((moment) => moment.is_future);
   return (
     <Card title="Its life" icon={History}>
-      <ol class="aa-s3-life">
+      <ol class={S3_LIFE}>
         {past.map((moment) => (
           <MomentLine key={moment.label} moment={moment} />
         ))}
-        <li class="aa-s3-when aa-s3-when-now">
-          <span class="aa-s3-when-label">Now</span>
+        <li class={`${S3_WHEN} ${S3_WHEN_NOW}`}>
+          <span class={S3_WHEN_LABEL}>Now</span>
         </li>
         {coming.map((moment) => (
           <MomentLine key={moment.label} moment={moment} />
@@ -261,9 +393,9 @@ function Moments({ moments }: { moments: Moment[] }) {
 function Value({ fact }: { fact: Pick<DetailFact, "value" | "copies" | "time"> }) {
   const time = fact.time ? dateTimeWords(fact.time) : "";
   return (
-    <span class="aa-s3-dv">
+    <span class={S3_DV}>
       {fact.copies ? <code>{fact.value}</code> : <span>{fact.value}</span>}
-      {time ? <span class="aa-s3-dtime">{time}</span> : null}
+      {time ? <span class="aa-s3-dtime tw:text-ink tw:[font-variant-numeric:tabular-nums]">{time}</span> : null}
     </span>
   );
 }
@@ -271,12 +403,14 @@ function Value({ fact }: { fact: Pick<DetailFact, "value" | "copies" | "time"> }
 function FactRow({ fact }: { fact: Pick<DetailFact, "label" | "value" | "copies" | "time" | "hint" | "tone"> }) {
   const toneClass = fact.tone ? ` aa-s3-d-${fact.tone}` : "";
   return (
-    <div class={`aa-s3-drow${toneClass}`}>
+    <div class={`${S3_DROW}${toneClass}`}>
       <dt>{fact.label}</dt>
       <dd>
-        <span class="aa-s3-dtext">
+        <span class="aa-s3-dtext tw:flex tw:flex-1 tw:flex-col tw:gap-0.5 tw:min-w-0">
           <Value fact={fact} />
-          {fact.hint ? <span class="aa-s3-dhint">{fact.hint}</span> : null}
+          {fact.hint ? (
+            <span class="aa-s3-dhint tw:text-muted tw:text-[.78rem] tw:leading-[1.45]">{fact.hint}</span>
+          ) : null}
         </span>
         {fact.copies && fact.value ? <CopyButton text={fact.value} label="" /> : null}
       </dd>
@@ -287,7 +421,7 @@ function FactRow({ fact }: { fact: Pick<DetailFact, "label" | "value" | "copies"
 function ListedFacts({ entry }: { entry: BrowsedEntry }) {
   return (
     <Card title="Where it is" icon={Fingerprint}>
-      <dl class="aa-s3-dlist">
+      <dl class={S3_DLIST}>
         {fileFacts(entry).map((fact) => (
           <FactRow key={fact.label} fact={{ ...fact, copies: fact.copies ?? false, time: "", hint: "", tone: "" }} />
         ))}
@@ -299,7 +433,7 @@ function ListedFacts({ entry }: { entry: BrowsedEntry }) {
 function FactGroup({ group }: { group: DetailGroup }) {
   return (
     <Card title={group.title} icon={GROUP_ICONS[group.title] ?? Info}>
-      <dl class="aa-s3-dlist">
+      <dl class={S3_DLIST}>
         {group.facts.map((fact) => (
           <FactRow key={fact.label} fact={fact} />
         ))}
@@ -317,17 +451,19 @@ interface PairsProps {
 }
 
 function Pairs({ title, icon, pairs, empty, note = "" }: PairsProps) {
-  const count = pairs?.length ? <span class="aa-s3-count">{pairs.length}</span> : null;
+  const count = pairs?.length ? <span class={S3_COUNT}>{pairs.length}</span> : null;
   return (
     <Card title={title} icon={icon} aside={count}>
-      {pairs === null ? <p class="aa-s3-dnote">{note}</p> : null}
-      {pairs !== null && !pairs.length ? <p class="aa-s3-dnote">{empty}</p> : null}
+      {pairs === null ? <p class={S3_DNOTE}>{note}</p> : null}
+      {pairs !== null && !pairs.length ? <p class={S3_DNOTE}>{empty}</p> : null}
       {pairs?.length ? (
-        <ul class="aa-s3-pairs">
+        <ul class={S3_PAIRS}>
           {pairs.map((pair) => (
             <li key={pair.key}>
-              <span class="aa-s3-pk">{pair.key}</span>
-              <span class="aa-s3-pv">{pair.value}</span>
+              <span class={S3_PK}>{pair.key}</span>
+              <span class="aa-s3-pv tw:min-w-0 tw:py-0.5 tw:px-2 tw:text-ink tw:[overflow-wrap:anywhere]">
+                {pair.value}
+              </span>
             </li>
           ))}
         </ul>
@@ -342,7 +478,7 @@ function S3Says({ details }: { details: ObjectDetails }) {
       {details.groups.map((group) => (
         <FactGroup key={group.title} group={group} />
       ))}
-      <div class="aa-s3-pairs-row">
+      <div class="aa-s3-pairs-row tw:grid tw:grid-cols-[repeat(auto-fit,minmax(240px,1fr))] tw:gap-3">
         <Pairs
           title="Metadata"
           icon={Braces}
@@ -351,7 +487,7 @@ function S3Says({ details }: { details: ObjectDetails }) {
         />
         <Pairs title="Tags" icon={Tags} pairs={details.tags} empty="No tags." note={details.tags_note} />
       </div>
-      <p class="aa-s3-price-note">{details.price_note}</p>
+      <p class="aa-s3-price-note tw:-mt-1 tw:mx-0.5 tw:mb-0 tw:text-muted tw:text-[.74rem]">{details.price_note}</p>
     </>
   );
 }
@@ -372,8 +508,8 @@ function useReadAgain(again: number, readAgain: () => void) {
 
 function Reading({ name }: { name: string }) {
   return (
-    <p class="aa-s3-reading" role="status">
-      <span class="aa-spin" aria-hidden="true" />
+    <p class={S3_READING} role="status">
+      <span class={SPIN} aria-hidden="true" />
       {`Asking S3 about ${name}…`}
     </p>
   );
@@ -390,12 +526,14 @@ export function FileDetails({ entry, again }: DetailsProps) {
   useReadAgain(again, read.readAgain);
   const details = read.data;
   return (
-    <div class="aa-s3-details">
+    <div class="aa-s3-details tw:flex tw:flex-col tw:gap-3 tw:min-w-0">
       {details ? <Tiles tiles={details.summary} /> : null}
       {details ? <WorthDoing advice={details.advice} /> : null}
       {details ? <UseIt samples={details.samples} console={details.console} /> : null}
       {read.reading && !details ? <Reading name={entry.name} /> : null}
-      {read.error ? <p class="aa-status aa-bad">{`S3 couldn't say more about ${entry.name}: ${read.error}`}</p> : null}
+      {read.error ? (
+        <p class={`${STATUS} aa-bad`}>{`S3 couldn't say more about ${entry.name}: ${read.error}`}</p>
+      ) : null}
       <ListedFacts entry={entry} />
       {details?.moments.some((moment) => moment.is_future) ? <Moments moments={details.moments} /> : null}
       {details ? <S3Says details={details} /> : null}

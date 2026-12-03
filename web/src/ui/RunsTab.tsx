@@ -32,7 +32,57 @@ import {
 import { dayWords, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
 import { Icon } from "./Icon";
 import { RunLog } from "./lambda/RunLog";
+import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
 import { TimePicker } from "./TimePicker";
+
+const RUNS_LIVE = [
+  "aa-runs-live tw:flex tw:flex-wrap tw:items-center tw:gap-[6px_10px] tw:m-0 tw:text-muted",
+  "tw:text-[.85rem] tw:[&_.aa-bad]:text-bad",
+].join(" ");
+const LIVE_DOT = [
+  "aa-live-dot tw:w-2 tw:h-2 tw:rounded-[50%] tw:bg-line-2 tw:[&.aa-on]:bg-ok",
+  "tw:[&.aa-on]:[animation:aa-pulse_2s_ease-in-out_infinite]",
+  "tw:motion-reduce:[&:is(html_*).aa-on]:[animation:none]",
+].join(" ");
+const RUNS_SEARCH = [
+  "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface",
+  "tw:[flex:1_1_320px] tw:min-w-0",
+].join(" ");
+const RUN_FACTS = [
+  "aa-run-facts tw:flex tw:flex-wrap tw:gap-[4px_18px] tw:m-0 tw:text-[.82rem] tw:[&_div]:flex",
+  "tw:[&_div]:gap-1.5 tw:[&_dt]:text-muted tw:[&_dd]:m-0",
+].join(" ");
+const RUN_OPEN = [
+  "aa-run-open tw:flex tw:flex-col tw:gap-2.5 tw:pt-1 tw:pr-3.5 tw:pb-3.5 tw:pl-9",
+  "tw:[scroll-margin-top:120px] tw:[@media(max-width:700px)]:pl-3",
+].join(" ");
+const RUN_ERROR = [
+  "aa-run-error tw:m-0 tw:py-1.5 tw:px-2.5 tw:border-l-3 tw:border-l-bad tw:bg-bad-soft tw:text-bad",
+  "tw:text-[.86rem]",
+].join(" ");
+const RUN_ROW = [
+  "aa-run-row tw:[&.aa-run-new]:[box-shadow:inset_3px_0_0_var(--ok)] tw:grid",
+  "tw:grid-cols-[1em_7.2em_7.5em_5.2em_9.5em_3em_minmax(0,1fr)] tw:gap-2.5 tw:items-center tw:w-full",
+  "tw:py-[7px] tw:px-3 tw:border-0 tw:[background:none] tw:text-[.82rem] tw:text-left tw:cursor-pointer",
+  "tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
+  "tw:[@media(max-width:700px)]:grid-cols-[1em_6em_7em_minmax(0,1fr)]",
+].join(" ");
+const RUN_ITEM = "aa-run-item tw:[&.aa-open]:bg-paper";
+const RUN_COLD = "aa-run-cold tw:text-accent-deep tw:text-[.75rem] tw:[@media(max-width:700px)]:[.aa-run-row_&]:hidden";
+const RUNS = [
+  "aa-runs tw:[.aa-pagetabs_+_&]:mt-4.5 tw:flex tw:flex-col tw:gap-3",
+  "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:font-mono",
+  "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:[font-feature-settings:'calt'_0,'liga'_0]",
+  "tw:[&_button]:[font:inherit] tw:[&_button]:text-inherit tw:[&_select]:[font:inherit]",
+  "tw:[&_select]:text-inherit tw:[&_input]:[font:inherit] tw:[&_input]:text-inherit",
+  "tw:[&_:is(button,select,input):focus-visible]:[outline:2px_solid_var(--focus)]",
+  "tw:[&_:is(button,select,input):focus-visible]:[outline-offset:2px]",
+  "tw:[&_:is(button,select,input):focus-visible]:rounded-md",
+].join(" ");
+const RUN_LIST = [
+  "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "tw:[&_>_li_+_li]:border-t tw:[&_>_li_+_li]:border-t-line",
+].join(" ");
 
 const kept = new Map<string, RunsPage>();
 const DEFAULT_WINDOW = "1h";
@@ -57,7 +107,7 @@ function clock(iso: string, withMs = false): string {
 
 function StatusPill({ run }: { run: RunInfo }) {
   return (
-    <span class={`aa-pill aa-tone-${STATUS_TONES[run.status] ?? ""}`}>{STATUS_WORDS[run.status] ?? run.status}</span>
+    <span class={`${PILL} aa-tone-${STATUS_TONES[run.status] ?? ""}`}>{STATUS_WORDS[run.status] ?? run.status}</span>
   );
 }
 
@@ -165,12 +215,12 @@ function LiveLine({ live, onGoOn }: LiveLineProps) {
   const isFollowing = !live.ended;
   const now = useNow(isFollowing);
   return (
-    <p class="aa-runs-live" role="status">
-      <span class={`aa-live-dot${isFollowing ? " aa-on" : ""}`} aria-hidden="true" />
+    <p class={RUNS_LIVE} role="status">
+      <span class={`${LIVE_DOT}${isFollowing ? " aa-on" : ""}`} aria-hidden="true" />
       <span>{live.ended || liveWords(live, now)}</span>
       {live.note ? <span class="aa-bad">{live.note}</span> : null}
       {live.ended ? (
-        <button type="button" class="aa-ghost" onClick={onGoOn}>
+        <button type="button" class={GHOST} onClick={onGoOn}>
           Go on
         </button>
       ) : null}
@@ -199,7 +249,7 @@ interface LiveButtonProps {
 function LiveButton({ isLive, why, onLive }: LiveButtonProps) {
   return (
     <button
-      class={`aa-ghost aa-runs-live-button${isLive ? " aa-on" : ""}`}
+      class={`${GHOST} aa-runs-live-button tw:[&:is(html_*).aa-on]:border-ok tw:[&:is(html_*).aa-on]:text-ok ${isLive ? " aa-on" : ""}`}
       type="button"
       aria-pressed={isLive}
       disabled={Boolean(why)}
@@ -219,7 +269,7 @@ function Controls({ name, window, search, reading, onReadAgain, isLive, liveWhy,
   };
   return (
     <form
-      class="aa-runs-controls"
+      class="aa-runs-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         go(window, typed);
@@ -228,16 +278,16 @@ function Controls({ name, window, search, reading, onReadAgain, isLive, liveWhy,
       <TimePicker id="aa-runs-time" value={window} onPick={(picked) => go(picked, search)} allowDays />
       <input
         type="search"
-        class="aa-runs-search"
+        class={RUNS_SEARCH}
         aria-label="Search the lines"
         placeholder="Search every line: KeyError, an order ID, a request ID… (AND, OR, NOT)"
         value={typed}
         onInput={(event) => setTyped(event.currentTarget.value)}
       />
-      <button class="aa-ghost" type="submit">
+      <button class={GHOST} type="submit">
         Search
       </button>
-      <button class="aa-ghost" type="button" onClick={onReadAgain} disabled={reading}>
+      <button class={GHOST} type="button" onClick={onReadAgain} disabled={reading}>
         {reading ? (
           "Reading…"
         ) : (
@@ -255,13 +305,13 @@ function Controls({ name, window, search, reading, onReadAgain, isLive, liveWhy,
 function Chips({ runs, picked, onPick }: { runs: RunInfo[]; picked: string; onPick: (key: string) => void }) {
   const counts = chipCounts(runs);
   return (
-    <fieldset class="aa-runs-chips">
-      <legend class="aa-sr">Keep only</legend>
+    <fieldset class="aa-runs-chips tw:flex tw:flex-wrap tw:gap-1.5 tw:m-0 tw:p-0 tw:border-0">
+      <legend class={SR}>Keep only</legend>
       {RUN_CHIPS.map((chip) => (
         <button
           key={chip.key}
           type="button"
-          class={`aa-chip${chip.key === picked ? " aa-on" : ""}`}
+          class={`${CHIP}${chip.key === picked ? " aa-on" : ""}`}
           aria-pressed={chip.key === picked}
           disabled={chip.key !== "all" && !counts[chip.key]}
           onClick={() => onPick(chip.key)}
@@ -284,7 +334,7 @@ interface RunRowProps {
 
 function RunFacts({ run }: { run: RunInfo }) {
   return (
-    <dl class="aa-run-facts">
+    <dl class={RUN_FACTS}>
       <div>
         <dt>Started</dt>
         <dd>{clock(run.start, true)}</dd>
@@ -307,7 +357,7 @@ function RunFacts({ run }: { run: RunInfo }) {
           <dd>{run.version}</dd>
         </div>
       ) : null}
-      <div class="aa-run-id">
+      <div class="aa-run-id tw:[&_code]:text-[.78rem]">
         <dt>Request ID</dt>
         <dd>
           <code>{run.request_id}</code> <CopyButton text={run.request_id} label="Copy ID" />
@@ -324,26 +374,28 @@ function RunDetails({ run, isAsked }: { run: RunInfo; isAsked: boolean }) {
     if (isAsked) box.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [isAsked]);
   return (
-    <section ref={box} class="aa-run-open" aria-label={`Run ${run.request_id}`}>
+    <section ref={box} class={RUN_OPEN} aria-label={`Run ${run.request_id}`}>
       <RunFacts run={run} />
-      {run.error ? <p class="aa-run-error">{run.error.summary}</p> : null}
+      {run.error ? <p class={RUN_ERROR}>{run.error.summary}</p> : null}
       <RunLog key={run.key} run={run} />
     </section>
   );
 }
 
 function RunRow({ run, isOpen, isNew, isAsked, onToggle }: RunRowProps) {
-  const classes = `aa-run-row${isOpen ? " aa-on" : ""}${isNew ? " aa-run-new" : ""}`;
+  const classes = `${RUN_ROW}${isOpen ? " aa-on" : ""}${isNew ? " aa-run-new" : ""}`;
   return (
-    <li class={isOpen ? "aa-run-item aa-open" : "aa-run-item"}>
+    <li class={isOpen ? `${RUN_ITEM} aa-open` : RUN_ITEM}>
       <button type="button" class={classes} aria-expanded={isOpen} onClick={onToggle}>
         <Icon of={ChevronRight} />
-        <span class="aa-run-when">{clock(run.start)}</span>
+        <span class="aa-run-when tw:text-muted">{clock(run.start)}</span>
         <StatusPill run={run} />
-        <span class="aa-run-time">{runTime(run.duration_ms)}</span>
-        <span class="aa-run-memory">{memoryUsed(run)}</span>
-        <span class="aa-run-cold">{run.cold ? "cold" : ""}</span>
-        <span class="aa-run-summary">{runSummary(run)}</span>
+        <span class="aa-run-time tw:text-right">{runTime(run.duration_ms)}</span>
+        <span class="aa-run-memory tw:text-muted tw:[@media(max-width:700px)]:[.aa-run-row_&]:hidden">
+          {memoryUsed(run)}
+        </span>
+        <span class={RUN_COLD}>{run.cold ? "cold" : ""}</span>
+        <span class="aa-run-summary tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{runSummary(run)}</span>
       </button>
       {isOpen ? <RunDetails run={run} isAsked={isAsked} /> : null}
     </li>
@@ -371,7 +423,7 @@ function readNote(page: RunsPage, count: number, shown: number): string {
 function EmptyNote({ page }: { page: RunsPage }) {
   const latest = page.latest ? ` Its newest line was at ${clock(page.latest)}: pick a longer time above.` : "";
   const what = page.search ? `holding ${page.search}` : "";
-  return <p class="aa-quiet">{`No runs ${what} ${readWhen(page)}.${latest}`}</p>;
+  return <p class={QUIET}>{`No runs ${what} ${readWhen(page)}.${latest}`}</p>;
 }
 
 /** Why Live can't follow here ('' when it can): a search narrows the runs, or the window ends before now. */
@@ -416,7 +468,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   const shown = runs.filter(chipOf(chip).keeps);
   const openCount = shown.filter((run) => openKeys.has(run.key)).length;
   return (
-    <section class="aa-runs" aria-label="Runs">
+    <section class={RUNS} aria-label="Runs">
       <Controls
         key={address}
         name={name}
@@ -429,25 +481,29 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
         onLive={() => setLiveRound(isLive ? 0 : liveRound + 1)}
       />
       {isLive ? <LiveLine live={live} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
-      {error ? <p class="aa-status aa-bad">{`Couldn't read the runs: ${error}`}</p> : null}
-      {!page && reading ? <p class="aa-quiet">Reading its log lines…</p> : null}
+      {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read the runs: ${error}`}</p> : null}
+      {!page && reading ? <p class={QUIET}>Reading its log lines…</p> : null}
       {page ? (
         <>
           <Chips runs={runs} picked={chip} onPick={setChip} />
           {Object.entries(page.errors).map(([part, code]) => (
-            <p key={part} class="aa-status aa-bad">{`Couldn't read its ${part}: ${code}.`}</p>
+            <p key={part} class={`${STATUS} aa-bad`}>{`Couldn't read its ${part}: ${code}.`}</p>
           ))}
           {runs.length ? (
-            <p class="aa-quiet aa-runs-note">{readNote(page, runs.length, shown.length)}</p>
+            <p class={`${QUIET} aa-runs-note tw:m-0`}>{readNote(page, runs.length, shown.length)}</p>
           ) : (
             <EmptyNote page={page} />
           )}
           {openCount ? (
-            <button type="button" class="aa-ghost aa-runs-fold" onClick={() => setOpenKeys(new Set())}>
+            <button
+              type="button"
+              class={`${GHOST} aa-runs-fold tw:[align-self:flex-start]`}
+              onClick={() => setOpenKeys(new Set())}
+            >
               {`Fold ${openCount === 1 ? "the open run" : `all ${openCount} open runs`}`}
             </button>
           ) : null}
-          <ol class="aa-run-list">
+          <ol class={RUN_LIST}>
             {shown.map((run) => (
               <RunRow
                 key={run.key}

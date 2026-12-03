@@ -35,6 +35,15 @@ import {
 } from "country-flag-icons/string/3x2";
 import { Globe } from "lucide-preact";
 
+const FLAG_PIC = [
+  "aa-flag-pic tw:inline-block tw:flex-none tw:w-4.5 tw:h-3 tw:rounded-xs tw:[vertical-align:-1px]",
+  "tw:[box-shadow:0_0_0_1px_rgba(43,38,34,.14)] tw:[object-fit:cover]",
+].join(" ");
+const FLAG_PIC_NONE = [
+  "aa-flag-pic-none tw:inline-grid tw:[place-items:center] tw:bg-paper-2 tw:text-muted",
+  "tw:[box-shadow:none]",
+].join(" ");
+
 const DRAWINGS: Record<string, string> = {
   AE,
   AU,
@@ -79,20 +88,16 @@ export function flagSource(country: string): string {
   return source;
 }
 
-const FLAG = "tw:flex-none tw:rounded-[2px] tw:align-[-1px] tw:object-cover";
-const FLAG_PICTURE = "tw:inline-block tw:shadow-[0_0_0_1px_rgba(43,38,34,.14)]";
-const NO_FLAG = "tw:inline-grid tw:place-items-center tw:bg-paper-2 tw:text-muted";
-
 /** The flag of `country` (an ISO code), or a globe; `large` for a field's face. */
 export function Flag({ country, large = false }: { country: string; large?: boolean }) {
   const source = flagSource(country);
-  const className = `${FLAG} ${large ? "tw:w-[22px] tw:h-[15px]" : "tw:w-[18px] tw:h-3"}`;
+  const className = large ? `${FLAG_PIC} aa-flag-pic-large tw:w-5.5 tw:h-[15px]` : FLAG_PIC;
   if (!source) {
     return (
-      <span class={`${className} ${NO_FLAG}`} aria-hidden="true">
+      <span class={`${className} ${FLAG_PIC_NONE}`} aria-hidden="true">
         <Globe size={large ? 13 : 11} strokeWidth={2} />
       </span>
     );
   }
-  return <img class={`${className} ${FLAG_PICTURE}`} src={source} alt="" aria-hidden="true" />;
+  return <img class={className} src={source} alt="" aria-hidden="true" />;
 }

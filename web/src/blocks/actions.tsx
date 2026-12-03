@@ -11,6 +11,32 @@ import { useContext, useEffect, useState } from "preact/hooks";
 import { Icon } from "../ui/Icon";
 import type { Action, Part } from "./types";
 
+const COPY = [
+  "aa-copy tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-[5px] tw:bg-surface tw:text-muted",
+  "tw:text-[.75rem] tw:leading-[1.6] tw:cursor-pointer tw:hover:border-accent tw:hover:text-accent",
+  "tw:[.aa-b-pre_&]:absolute tw:[.aa-b-pre_&]:top-1.5 tw:[.aa-b-pre_&]:right-1.5",
+  "tw:motion-safe:[:where(&)]:[transition:border-color_.12s_ease,color_.12s_ease]",
+  "tw:[.aa-log-actions_&:is(html_*)]:[border-color:var(--log-rule)]",
+  "tw:[.aa-log-actions_&]:[background:transparent]",
+  "tw:[.aa-log-actions_&:is(html_*)]:[color:var(--log-ink)] tw:[.aa-s3-code_&]:absolute",
+  "tw:[.aa-s3-code_&]:top-1.5 tw:[.aa-s3-code_&]:right-1.5 tw:[.aa-s3-drow_>_dd_>_&]:flex-none",
+  "tw:[.aa-s3-drow_>_dd_>_&]:inline-flex tw:[.aa-s3-drow_>_dd_>_&]:items-center",
+  "tw:[.aa-s3-drow_>_dd_>_&]:justify-center tw:[.aa-s3-drow_>_dd_>_&]:w-6",
+  "tw:[.aa-s3-drow_>_dd_>_&]:h-5.5 tw:[.aa-s3-drow_>_dd_>_&]:p-0",
+  "tw:[.aa-s3-drow_>_dd_>_&]:border-transparent tw:[.aa-s3-drow_>_dd_>_&]:[background:none]",
+  "tw:[.aa-s3-drow_>_dd_>_&]:opacity-70 tw:[.aa-s3-drow:hover_>_dd_>_&]:border-line-2",
+  "tw:[.aa-s3-drow:hover_>_dd_>_&]:opacity-100 tw:[.aa-s3-drow_>_dd_>_&:focus-visible]:border-line-2",
+  "tw:[.aa-s3-drow_>_dd_>_&:focus-visible]:opacity-100 tw:[.aa-md-code_&]:absolute",
+  "tw:[.aa-md-code_&]:top-1.5 tw:[.aa-md-code_&]:right-1.5 tw:[.aa-md-lang_+_&_+_pre]:pt-6",
+  "tw:[.aa-bk-pre_&]:absolute tw:[.aa-bk-pre_&]:top-1.5 tw:[.aa-bk-pre_&]:right-1.5",
+].join(" ");
+const CALL = [
+  "aa-call tw:py-[1px] tw:px-[5px] tw:border tw:border-line tw:rounded-[5px] tw:bg-paper",
+  "tw:text-accent-deep tw:leading-[1.7] tw:[overflow-wrap:anywhere] tw:[cursor:copy]",
+  "tw:[-webkit-box-decoration-break:clone] tw:[box-decoration-break:clone] tw:hover:border-accent",
+  "tw:motion-safe:[:where(&)]:[transition:border-color_.12s_ease,color_.12s_ease]",
+].join(" ");
+
 const COPIED_MS = 1500;
 
 /** The commands a report's calls can run here, and what running one does (open its tab, or its command's page). */
@@ -54,7 +80,7 @@ function useCopied(): [boolean, (text: string) => void] {
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [copied, copy] = useCopied();
   return (
-    <button class="aa-copy" type="button" title={`Copy ${text}`} onClick={() => copy(text)}>
+    <button class={COPY} type="button" title={`Copy ${text}`} onClick={() => copy(text)}>
       {copied ? (
         <>
           <Icon of={Check} />
@@ -103,17 +129,21 @@ export function CallChip({ action }: { action: Action }) {
   const [copied, copy] = useCopied();
   if (isRunnable(action, offered)) {
     return (
-      <PressableCode label={`Run ${action.call} here`} className="aa-call aa-call-run" onPress={() => run(action)}>
+      <PressableCode
+        label={`Run ${action.call} here`}
+        className={`${CALL} aa-call-run tw:[&]:cursor-pointer`}
+        onPress={() => run(action)}
+      >
         {action.call}
       </PressableCode>
     );
   }
   const what = action.cli ? "this AWS CLI command" : "this call, for a notebook cell";
   return (
-    <PressableCode label={`Copy ${what}`} className="aa-call" onPress={() => copy(action.call)}>
+    <PressableCode label={`Copy ${what}`} className={CALL} onPress={() => copy(action.call)}>
       {action.call}
       {copied ? (
-        <span class="aa-call-copied">
+        <span class="aa-call-copied tw:text-ok">
           {" "}
           <Icon of={Check} alone />
         </span>
@@ -124,7 +154,7 @@ export function CallChip({ action }: { action: Action }) {
 
 function PartView({ part }: { part: Part }) {
   if ("call" in part) return <CallChip action={part.action} />;
-  if ("money" in part) return <strong class="aa-money">{part.money}</strong>;
+  if ("money" in part) return <strong class="aa-money tw:text-ink tw:font-semibold">{part.money}</strong>;
   return <>{part.text}</>;
 }
 

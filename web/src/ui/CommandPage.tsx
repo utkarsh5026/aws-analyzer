@@ -15,10 +15,112 @@ import { catalog } from "../state";
 import { Crumbs } from "./bits";
 import { GroupName } from "./GroupName";
 import { Icon } from "./Icon";
+import { GHOST, HEAD, RUN } from "./look";
 import { RegionPicker } from "./RegionPicker";
 import { Result } from "./Result";
 import { useEscape } from "./useEscape";
 import { useRuns } from "./useRuns";
+
+const FIELD = [
+  "aa-field tw:[.aa-in-bar_&]:flex tw:[.aa-in-bar_&]:[flex:1_1_220px] tw:[.aa-in-bar_&]:items-center",
+  "tw:[.aa-in-bar_&]:gap-2 tw:[.aa-in-bar_&]:min-w-0 tw:[.aa-in-bar_&]:pt-0 tw:[.aa-in-bar_&]:pr-1",
+  "tw:[.aa-in-bar_&]:pb-0 tw:[.aa-in-bar_&]:pl-2.5 tw:[.aa-in-bar_&]:border",
+  "tw:[.aa-in-bar_&]:border-line-2 tw:[.aa-in-bar_&]:rounded-lg tw:[.aa-in-bar_&]:bg-page",
+  "tw:[.aa-in-bar_&:focus-within]:[outline:2px_solid_var(--accent-soft)]",
+  "tw:[.aa-in-bar_&:focus-within]:border-accent tw:[.aa-in-bar_&_label]:flex-none",
+  "tw:[.aa-in-bar_&_label]:m-0 tw:[.aa-in-bar_&_label]:text-[.74rem]",
+  "tw:[.aa-in-bar_&_input[type=text]]:flex-1 tw:[.aa-in-bar_&_input[type=text]]:min-w-0",
+  "tw:[.aa-in-bar_&_input[type=text]]:py-1.5 tw:[.aa-in-bar_&_input[type=text]]:px-0",
+  "tw:[.aa-in-bar_&_input[type=text]]:border-0 tw:[.aa-in-bar_&_input[type=text]]:[background:none]",
+  "tw:[.aa-in-bar_&_input[type=text]]:[outline:none] tw:[.aa-in-bar_&.aa-flag]:flex-none",
+  "tw:[.aa-in-bar_&.aa-flag]:pr-2.5 tw:[.aa-in-bar_&.aa-flag_label]:py-1.5",
+  "tw:[.aa-in-bar_&.aa-flag_label]:px-0 tw:[.aa-in-bar_&.aa-field-region]:p-0",
+  "tw:[.aa-in-bar_&.aa-field-region]:border-0 tw:[.aa-in-bar_&.aa-field-region]:[background:none]",
+  "tw:[&_label]:block tw:[&_label]:mb-[3px] tw:[&_label]:[font:.8rem_var(--mono)]",
+  "tw:[&_label]:text-muted tw:[&_label_b]:text-accent-deep tw:[&_label_b]:font-semibold",
+  "tw:[&_input[type=text]]:w-full tw:[&_input[type=text]]:py-[7px] tw:[&_input[type=text]]:px-2.5",
+  "tw:[&_input[type=text]]:border tw:[&_input[type=text]]:border-line-2",
+  "tw:[&_input[type=text]]:rounded-[7px] tw:[&_input[type=text]]:bg-page",
+  "tw:[&_input[type=text]]:text-ink tw:[&_input[type=text]]:[font:.88rem_var(--mono)]",
+  "tw:[&:is(html_*)_input[type=text]:focus]:[outline:2px_solid_var(--accent-soft)]",
+  "tw:[&:is(html_*)_input[type=text]:focus]:border-accent tw:[&.aa-flag_label]:flex",
+  "tw:[&.aa-flag_label]:items-center tw:[&.aa-flag_label]:gap-2 tw:[&.aa-flag_label]:pt-5.5",
+].join(" ");
+const DOC = [
+  "aa-doc tw:[.aa-about_&]:flex-none tw:[.aa-about_&[open]]:[flex-basis:100%]",
+  "tw:[&_summary]:text-accent tw:[&_summary]:cursor-pointer tw:[&_summary]:text-[.88rem]",
+  "tw:[&_pre]:max-w-[54rem] tw:[&_pre]:mt-2 tw:[&_pre]:mx-0 tw:[&_pre]:mb-0 tw:[&_pre]:py-3.5",
+  "tw:[&_pre]:px-4 tw:[&_pre]:overflow-x-auto tw:[&_pre]:whitespace-pre-wrap",
+  "tw:[&:is(html_*)_pre]:rounded-lg tw:[&_pre]:bg-paper tw:[&_pre]:text-[.82rem]",
+  "tw:[&_pre]:leading-[1.55]",
+].join(" ");
+const SWITCH_LIST = [
+  "aa-switch-list tw:absolute tw:z-30 tw:top-[calc(100%_+_6px)] tw:left-0 tw:flex tw:flex-col",
+  "tw:w-[min(380px,86vw)] tw:max-h-[min(70vh,520px)] tw:border tw:border-line-2 tw:rounded-[10px]",
+  "tw:bg-surface tw:[box-shadow:0_12px_32px_rgba(43,38,34,.16)] tw:[&_input]:m-2 tw:[&_input]:py-[7px]",
+  "tw:[&_input]:px-2.5 tw:[&_input]:border tw:[&_input]:border-line-2 tw:[&_input]:rounded-[7px]",
+  "tw:[&_input]:bg-page tw:[&_input]:text-ink tw:[&_input]:[font-style:inherit]",
+  "tw:[&_input]:[font-variant:inherit] tw:[&_input]:[font-weight:inherit]",
+  "tw:[&_input]:leading-[inherit] tw:[&_input]:[font-family:inherit] tw:[&_input]:text-[.88rem]",
+].join(" ");
+const SWITCH_ITEMS = [
+  "aa-switch-items tw:overflow-y-auto tw:pt-0 tw:px-1.5 tw:pb-2 tw:[&_a]:flex tw:[&_a]:items-baseline",
+  "tw:[&_a]:gap-2.5 tw:[&_a]:py-[5px] tw:[&_a]:px-2 tw:[&_a]:rounded-md tw:[&_a]:text-ink",
+  "tw:[&_a]:no-underline tw:[&_a]:text-[.88rem] tw:[&_a_span]:flex-1 tw:[&_a_span]:min-w-0",
+  "tw:[&_a_code]:text-muted tw:[&_a_code]:[font:.72rem_var(--mono)] tw:[&_a:hover]:bg-paper-2",
+  "tw:[&_a:focus-visible]:bg-paper-2 tw:[&_a.aa-on]:bg-accent-soft tw:[&_a.aa-on]:text-accent-deep",
+].join(" ");
+const SWITCH_GROUP = [
+  "aa-switch-group tw:mt-2.5 tw:mx-1.5 tw:mb-[3px] tw:text-muted tw:text-[.7rem] tw:font-semibold",
+  "tw:[letter-spacing:.06em] tw:uppercase",
+].join(" ");
+const SWITCH = [
+  "aa-switch tw:relative tw:flex-none tw:[&_h1]:m-0 tw:[&_h1]:text-[1rem] tw:[&_h1_button]:flex",
+  "tw:[&_h1_button]:items-center tw:[&_h1_button]:gap-2 tw:[&_h1_button]:py-1.5 tw:[&_h1_button]:px-2.5",
+  "tw:[&_h1_button]:border-0 tw:[&_h1_button]:rounded-lg tw:[&_h1_button]:bg-accent-soft",
+  "tw:[&_h1_button]:text-accent-deep tw:[&_h1_button]:[font-style:inherit]",
+  "tw:[&_h1_button]:[font-variant:inherit] tw:[&_h1_button]:text-[length:inherit]",
+  "tw:[&_h1_button]:leading-[inherit] tw:[&_h1_button]:[font-family:inherit]",
+  "tw:[&_h1_button]:font-semibold tw:[&_h1_button]:cursor-pointer tw:[&_h1_button:hover]:bg-paper-2",
+  "tw:[&_h1_code]:text-accent tw:[&_h1_code]:[font:400_.78rem_var(--mono)]",
+].join(" ");
+const FORM = [
+  "aa-form tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
+  "tw:[:where(&):is(html_*)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit tw:max-w-[72rem]",
+  "tw:p-1.5 tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface tw:[box-shadow:var(--shadow)]",
+].join(" ");
+const FIELDS = [
+  "aa-fields tw:[&[hidden]]:hidden tw:grid tw:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]",
+  "tw:gap-[10px_16px] tw:[&:is(html_*).aa-in-bar]:flex tw:[&.aa-in-bar]:[flex:1_1_300px]",
+  "tw:[&.aa-in-bar]:flex-wrap tw:[&.aa-in-bar]:gap-1.5 tw:[&.aa-in-bar]:min-w-0",
+].join(" ");
+const OPTIONS = [
+  "aa-options tw:inline-flex tw:items-center tw:gap-1.5 tw:max-w-[22rem] tw:overflow-hidden",
+  "tw:text-ellipsis tw:whitespace-nowrap tw:font-mono tw:text-[.76rem]",
+].join(" ");
+const CALLSWITCH = [
+  "aa-callswitch tw:[align-self:stretch] tw:py-0 tw:px-2.5 tw:[&[aria-pressed='true']]:border-accent",
+  "tw:[&[aria-pressed='true']]:text-accent",
+].join(" ");
+const OPTION_FIELDS =
+  "aa-option-fields tw:mt-1.5 tw:mx-1 tw:mb-1 tw:pt-2.5 tw:px-1.5 tw:pb-1 tw:border-t tw:border-t-line";
+const CALLBOX = [
+  "aa-callbox tw:[&[hidden]]:hidden tw:flex tw:items-center tw:gap-2 tw:min-w-0 tw:mt-1.5 tw:mx-0",
+  "tw:mb-0 tw:pt-[5px] tw:pr-1.5 tw:pb-[5px] tw:pl-2.5 tw:border tw:border-dashed tw:border-line-2",
+  "tw:rounded-[7px] tw:bg-page tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:border-0",
+  "tw:[&_input]:[background:none] tw:[&_input]:text-ink tw:[&_input]:[font:.85rem_var(--mono)]",
+  "tw:[&:is(html_*)_input]:[outline:none]",
+].join(" ");
+const ABOUT = [
+  "aa-about tw:flex tw:flex-wrap tw:items-baseline tw:gap-[4px_12px] tw:max-w-[60rem] tw:mt-2.5 tw:mx-0",
+  "tw:mb-0",
+].join(" ");
+const LEDE = [
+  "aa-lede tw:max-w-[46rem] tw:mt-0 tw:mx-0 tw:mb-4.5 tw:text-muted tw:[.aa-about_&]:m-0",
+  "tw:[.aa-about_&]:text-[.9rem] tw:[.aa-about.aa-clamped_&]:flex-1 tw:[.aa-about.aa-clamped_&]:min-w-0",
+  "tw:[.aa-about.aa-clamped_&]:overflow-hidden tw:[.aa-about.aa-clamped_&]:text-ellipsis",
+  "tw:[.aa-about.aa-clamped_&]:whitespace-nowrap",
+].join(" ");
 
 /** A command's option that takes one region gets the region picker instead of a text box. */
 const REGION_OPTION = "region";
@@ -65,7 +167,7 @@ interface FieldProps {
 function Field({ parameter, text, checked, onText, onFlag }: FieldProps) {
   if (parameter.kind === "flag") {
     return (
-      <div class="aa-field aa-flag">
+      <div class={`${FIELD} aa-flag`}>
         <label>
           <input
             type="checkbox"
@@ -80,7 +182,7 @@ function Field({ parameter, text, checked, onText, onFlag }: FieldProps) {
   }
   if (parameter.name === REGION_OPTION) {
     return (
-      <div class="aa-field aa-field-region">
+      <div class={`${FIELD} aa-field-region`}>
         <RegionPicker
           label={parameter.required ? "region (needed)" : "region"}
           id={`f-${parameter.name}`}
@@ -92,7 +194,7 @@ function Field({ parameter, text, checked, onText, onFlag }: FieldProps) {
     );
   }
   return (
-    <div class="aa-field">
+    <div class={FIELD}>
       <label for={`f-${parameter.name}`}>
         {parameter.required ? <b>{parameter.name}</b> : parameter.name}
         {parameter.required ? " (needed)" : ""}
@@ -115,7 +217,7 @@ function Field({ parameter, text, checked, onText, onFlag }: FieldProps) {
 function Description({ command, clamped }: { command: Command; clamped: boolean }) {
   if (!clamped && !command.doc.includes("\n\n")) return null;
   return (
-    <details class="aa-doc">
+    <details class={DOC}>
       <summary>More</summary>
       <pre>{command.doc}</pre>
     </details>
@@ -149,7 +251,7 @@ function SwitcherList({ service, command, onClose }: { service: Service; command
     onClose();
   };
   return (
-    <div class="aa-switch-list">
+    <div class={SWITCH_LIST}>
       <input
         type="search"
         aria-label={`Find a ${service.title} command`}
@@ -161,10 +263,12 @@ function SwitcherList({ service, command, onClose }: { service: Service; command
         onInput={(event) => setTyped(event.currentTarget.value)}
         onKeyDown={openFirst}
       />
-      <div class="aa-switch-items">
-        {found.length ? null : <p class="aa-switch-none">No command matches.</p>}
+      <div class={SWITCH_ITEMS}>
+        {found.length ? null : (
+          <p class="aa-switch-none tw:my-1.5 tw:mx-2 tw:text-muted tw:text-[.86rem]">No command matches.</p>
+        )}
         {[...byGroup(found)].map(([group, commands]) => [
-          <p key={group} class="aa-switch-group">
+          <p key={group} class={SWITCH_GROUP}>
             <GroupName group={group} />
           </p>,
           ...commands.map((each) => (
@@ -191,7 +295,7 @@ function Switcher({ service, command }: { service: Service; command: Command }) 
   const box = useRef<HTMLDivElement>(null);
   useClickOutside(box, () => setOpen(false));
   return (
-    <div class="aa-switch" ref={box}>
+    <div class={SWITCH} ref={box}>
       <h1>
         <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
           <span>{command.title || command.name}</span>
@@ -253,16 +357,16 @@ export function CommandPage({ service, command, route }: PageProps) {
 
   return (
     <>
-      <div class="aa-head">
+      <div class={HEAD}>
         <Crumbs service={service} group={command.group} />
       </div>
-      <form class="aa-form" autocomplete="off" onSubmit={submit}>
-        <div class="aa-bar-row">
+      <form class={FORM} autocomplete="off" onSubmit={submit}>
+        <div class="aa-bar-row tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
           <Switcher service={service} command={command} />
-          {inBar.length ? <div class="aa-fields aa-in-bar">{inBar.map(field)}</div> : null}
+          {inBar.length ? <div class={`${FIELDS} aa-in-bar`}>{inBar.map(field)}</div> : null}
           {options.length ? (
             <button
-              class="aa-ghost aa-options"
+              class={`${GHOST} ${OPTIONS}`}
               type="button"
               aria-expanded={showsOptions}
               aria-controls="options"
@@ -272,13 +376,13 @@ export function CommandPage({ service, command, route }: PageProps) {
               {showsOptions ? "Hide options" : optionsLabel(options, values)}
             </button>
           ) : null}
-          <span class="aa-bar-gap" />
-          <button class="aa-run" type="submit">
+          <span class="aa-bar-gap tw:[flex:1_0_0]" />
+          <button class={RUN} type="submit">
             <Icon of={Play} />
             Run
           </button>
           <button
-            class="aa-ghost aa-callswitch"
+            class={`${GHOST} ${CALLSWITCH}`}
             type="button"
             aria-pressed={showsCall}
             aria-label="The call, as you'd write it in a notebook"
@@ -289,11 +393,11 @@ export function CommandPage({ service, command, route }: PageProps) {
           </button>
         </div>
         {options.length ? (
-          <div class="aa-fields aa-option-fields" id="options" hidden={!showsOptions}>
+          <div class={`${FIELDS} ${OPTION_FIELDS}`} id="options" hidden={!showsOptions}>
             {options.map(field)}
           </div>
         ) : null}
-        <div class="aa-callbox" hidden={!showsCall}>
+        <div class={CALLBOX} hidden={!showsCall}>
           <input
             type="text"
             aria-label="The call, as you'd write it in a notebook"
@@ -302,13 +406,13 @@ export function CommandPage({ service, command, route }: PageProps) {
             value={call}
             onInput={(event) => setTypedCall(event.currentTarget.value)}
           />
-          <button class="aa-ghost" type="button" onClick={() => navigator.clipboard?.writeText(`ui.${call}`)}>
+          <button class={GHOST} type="button" onClick={() => navigator.clipboard?.writeText(`ui.${call}`)}>
             Copy
           </button>
         </div>
       </form>
-      <div class={hasReport ? "aa-about aa-clamped" : "aa-about"}>
-        <p class="aa-lede" title={hasReport ? command.about : undefined}>
+      <div class={hasReport ? `${ABOUT} aa-clamped` : ABOUT}>
+        <p class={LEDE} title={hasReport ? command.about : undefined}>
           {command.about}
         </p>
         <Description command={command} clamped={hasReport} />

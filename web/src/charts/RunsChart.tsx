@@ -23,7 +23,41 @@ import {
 } from "recharts";
 import type { PageRun } from "../api/performance";
 import { runTime } from "../lib/performance";
+import { CHART, QUIET } from "../ui/look";
 import { CHART_MARGIN, LEFT_AXIS_WIDTH, plotInset, RIGHT_AXIS_WIDTH } from "./layout";
+
+const CHART_TIP = [
+  "aa-chart-tip tw:flex tw:flex-col tw:gap-0.5 tw:py-1.5 tw:px-2.5 tw:border tw:border-line-2",
+  "tw:rounded-lg tw:bg-surface tw:[box-shadow:var(--shadow)] tw:text-[.8rem]",
+].join(" ");
+const CHART_AXIS = [
+  "aa-chart-axis tw:[&_text]:fill-muted tw:[&_text]:[font:.72rem_var(--mono)] tw:[&_line]:stroke-line-2",
+  "tw:[&_path]:stroke-line-2",
+].join(" ");
+const CHART_TIMEOUT = [
+  "aa-chart-timeout tw:[&_line]:stroke-bad tw:[&_line]:[stroke-width:1.5]",
+  "tw:[&_line]:[stroke-dasharray:6_4]",
+].join(" ");
+const RUNS_WARM = [
+  "aa-runs-warm",
+  "tw:[&_:is(path,circle,.recharts-symbols)]:[fill:color-mix(in_srgb,var(--muted)_55%,transparent)]",
+  "tw:[&_:is(path,circle)]:cursor-pointer",
+].join(" ");
+const RUNS_COLD = [
+  "aa-runs-cold tw:[&_:is(path,circle,.recharts-symbols)]:fill-accent",
+  "tw:[&_:is(path,circle)]:cursor-pointer",
+].join(" ");
+const RUNS_FAILED = [
+  "aa-runs-failed tw:[&_:is(path,circle,.recharts-symbols)]:fill-bad",
+  "tw:[&_:is(path,circle)]:cursor-pointer",
+].join(" ");
+const CHART_RANGE = [
+  "aa-chart-range tw:[&_:is(rect,path)]:fill-accent tw:[&_:is(rect,path)]:[fill-opacity:.14]",
+  "tw:[&_:is(rect,path)]:stroke-accent tw:[&_:is(rect,path)]:[stroke-opacity:.45]",
+  "tw:[&:is(rect)]:fill-accent tw:[&:is(rect)]:[fill-opacity:.14] tw:[&:is(rect)]:stroke-accent",
+  "tw:[&:is(rect)]:[stroke-opacity:.45] tw:[&:is(path)]:fill-accent tw:[&:is(path)]:[fill-opacity:.14]",
+  "tw:[&:is(path)]:stroke-accent tw:[&:is(path)]:[stroke-opacity:.45]",
+].join(" ");
 
 const CHART_HEIGHT = 240;
 const MS_PER_SECOND = 1000;
@@ -76,12 +110,12 @@ function RunTip({ active, payload }: TooltipContentProps) {
   const { run } = dot;
   const ended = run.status === "ok" ? "" : run.status === "timeout" ? " · timed out" : " · failed";
   return (
-    <div class="aa-chart-tip">
+    <div class={CHART_TIP}>
       <strong>{`${day(dot.at)} ${new Date(dot.at).toLocaleTimeString("en-GB")}`}</strong>
       <span>{`${runTime(run.duration_ms)}${ended}`}</span>
       <span>{`${run.used_mb.toLocaleString("en-US")} of ${run.memory_mb.toLocaleString("en-US")} MB`}</span>
       {run.cold ? <span>{`cold start, ${runTime(run.init_ms)} starting up`}</span> : null}
-      <span class="aa-quiet">Click to open its lines</span>
+      <span class={QUIET}>Click to open its lines</span>
     </div>
   );
 }
@@ -131,7 +165,7 @@ export default function RunsChart({ runs, since, until, timeoutMs, range, onRang
   };
   return (
     <div
-      class="aa-chart aa-runs-chart"
+      class={`${CHART} aa-runs-chart`}
       role="img"
       aria-label="Every run by when it started and how long it took, under the timeout; drag across it to narrow the numbers, click a run to open it"
       onPointerDown={(event) => drag.begin(event.currentTarget, event.clientX)}
@@ -143,13 +177,13 @@ export default function RunsChart({ runs, since, until, timeoutMs, range, onRang
         <ScatterChart margin={CHART_MARGIN}>
           {/* biome-ignore lint/complexity/noUselessFragments: preact/compat types a chart's children as one child */}
           <>
-            <CartesianGrid vertical={false} className="aa-chart-grid" />
+            <CartesianGrid vertical={false} className="aa-chart-grid tw:[&_line]:stroke-line" />
             <XAxis
               type="number"
               dataKey="at"
               domain={[since, until]}
               tickFormatter={(at: number) => (until - since > 86_400_000 * 1.5 ? day(at) : clock(at))}
-              className="aa-chart-axis"
+              className={CHART_AXIS}
               minTickGap={32}
             />
             <YAxis
@@ -159,24 +193,24 @@ export default function RunsChart({ runs, since, until, timeoutMs, range, onRang
               width={LEFT_AXIS_WIDTH}
               unit=" s"
               tickFormatter={(seconds: number) => (seconds < 10 ? seconds.toFixed(1) : String(Math.round(seconds)))}
-              className="aa-chart-axis"
+              className={CHART_AXIS}
             />
             <YAxis yAxisId="right" orientation="right" width={RIGHT_AXIS_WIDTH} tick={false} axisLine={false} />
             <ZAxis range={[DOT_SIZE, DOT_SIZE]} />
             <Tooltip cursor={false} content={(props) => <RunTip {...props} />} />
             <ReferenceLine
               y={timeoutSeconds}
-              className="aa-chart-timeout"
+              className={CHART_TIMEOUT}
               label={{
                 value: `timeout ${timeoutSeconds} s`,
                 position: "insideTopLeft",
-                className: "aa-chart-timeout-label",
+                className: "aa-chart-timeout-label tw:fill-bad tw:[font:600_.72rem_var(--mono)]",
               }}
             />
-            <Scatter data={warm} className="aa-runs-warm" isAnimationActive={false} onClick={open} />
-            <Scatter data={cold} className="aa-runs-cold" isAnimationActive={false} onClick={open} />
-            <Scatter data={failed} className="aa-runs-failed" isAnimationActive={false} onClick={open} />
-            {area ? <ReferenceArea x1={area.from} x2={area.to} className="aa-chart-range" /> : null}
+            <Scatter data={warm} className={RUNS_WARM} isAnimationActive={false} onClick={open} />
+            <Scatter data={cold} className={RUNS_COLD} isAnimationActive={false} onClick={open} />
+            <Scatter data={failed} className={RUNS_FAILED} isAnimationActive={false} onClick={open} />
+            {area ? <ReferenceArea x1={area.from} x2={area.to} className={CHART_RANGE} /> : null}
           </>
         </ScatterChart>
       </ResponsiveContainer>
