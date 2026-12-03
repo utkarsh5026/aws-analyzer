@@ -13,6 +13,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🪣 **Browser tab: every S3 report drawn by the page** ([#367](https://github.com/utkarsh5026/aws-analyzer/pull/367))
+  - `overview()` leads with cards for each fix and the warnings it clears (its command folded behind *Show the command*), and the buckets as a grid of coloured checks.
+  - `summary()` shows the space by folder as one bar with a ranked list; previews, JSON trees, pictures, sound, video and links are drawn in the page.
+  - A PDF's pages are thumbnails beside their text, opening full size with ‹ › to step through them; a Word file reads as a sheet of paper.
 - 🪣 **Browser tab: S3's largest, newest and oldest files, redrawn** ([#366](https://github.com/utkarsh5026/aws-analyzer/pull/366))
   - The answer first (the folder most of them are in, how recent the newest are, how many haven't changed in a year), then the numbers that matter.
   - The files with their type's icon, a bar of their size, storage class and cost; the newest grouped by day, the oldest by age; a click opens a file in the browser.
