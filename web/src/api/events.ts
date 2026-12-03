@@ -6,7 +6,8 @@
  */
 
 import { pollAddress } from "../lib/poll";
-import { streamAddress, tokenHeaders } from "./client";
+import { jobEventsPath, jobSocketPath, socketUrl } from "../lib/socket";
+import { pageToken, streamAddress, tokenHeaders } from "./client";
 
 /** What to do with each kind of message, given its data. */
 export type Handlers = Record<string, (data: unknown) => void>;
@@ -151,6 +152,80 @@ export function followLive(path: string, handlers: Handlers, onLost?: () => void
     close: () => {
       clearTimeout(timer);
       stop.abort();
+      stream?.close();
+    },
+  };
+}
+
+const SOCKET_RETRIES = 3;
+const SOCKET_RETRY_MS = 1000;
+const HEARTBEAT = "heartbeat";
+
+interface SocketMessage {
+  number?: number | null;
+  kind: string;
+  data?: unknown;
+}
+
+function messageOf(event: MessageEvent): SocketMessage | null {
+  try {
+    return JSON.parse(String(event.data)) as SocketMessage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Follows a job's events (api/jobs/<id>): over a WebSocket, which a SageMaker notebook instance's proxy passes as
+ * they come, while it holds Server-Sent Events back until they end. The token goes as the socket's first message; a
+ * socket that drops is opened again from the last event it got, a few times; and a socket that never opens (a
+ * server without a WebSocket library, a proxy that refuses them) falls back to the Server-Sent Events. The handlers
+ * hear the same either way, 'done' last.
+ */
+export function followJobEvents(job: string, handlers: Handlers, onLost?: () => void): Following {
+  let after = 0;
+  let retries = 0;
+  let isOver = false;
+  let socket: WebSocket | null = null;
+  let stream: Following | null = null;
+
+  const fallBack = () => {
+    stream = follow(jobEventsPath(job, after), handlers, onLost);
+  };
+  const open = () => {
+    let hasOpened = false;
+    socket = new WebSocket(socketUrl(jobSocketPath(job, after), window.location.href));
+    socket.onopen = () => {
+      hasOpened = true;
+      socket?.send(JSON.stringify({ token: pageToken() }));
+    };
+    socket.onmessage = (event) => {
+      const message = messageOf(event);
+      if (!message || message.kind === HEARTBEAT) return;
+      if (typeof message.number === "number") after = Math.max(after, message.number);
+      retries = 0;
+      handlers[message.kind]?.(message.data ?? null);
+      if (message.kind === END) {
+        isOver = true;
+        socket?.close();
+      }
+    };
+    socket.onclose = () => {
+      if (isOver) return;
+      if (!hasOpened) return fallBack();
+      retries += 1;
+      if (retries > SOCKET_RETRIES) return fallBack();
+      setTimeout(() => {
+        if (!isOver) open();
+      }, SOCKET_RETRY_MS);
+    };
+  };
+
+  open();
+  return {
+    close: () => {
+      isOver = true;
+      socket?.close();
       stream?.close();
     },
   };

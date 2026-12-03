@@ -11,9 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🧰 **Browser tab: Live works on SageMaker**
-  - Lambda's Logs tab Live and Running now no longer wait forever where the notebook's proxy holds streams back.
-  - When the stream's first update doesn't arrive in 6 seconds, the page asks for new lines every few seconds instead.
+- 🧰 **Browser tab: updates arrive as they happen on SageMaker**
+  - A running report's progress and Bedrock chat's answer now come over a WebSocket, which a notebook instance's proxy passes as they're sent.
+  - Lambda's Live and Running now ask for new lines every few seconds when the stream's first update doesn't arrive in 6 seconds.
+  - Where a WebSocket can't open, the page uses the stream it used before.
 
 ### Changed
 

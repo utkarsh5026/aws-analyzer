@@ -22,11 +22,11 @@ from importlib.metadata import PackageNotFoundError, version
 from fastapi import FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, StreamingResponse
 
+from .streams import WRONG_TOKEN, socket_token
+
 PINGS = 10
 PING_SECONDS = 1.0
-TOKEN_WAIT_SECONDS = 5.0
 LONGEST_ECHO = 200
-WRONG_TOKEN = 1008
 SOCKET_LIBRARIES = ("websockets", "wsproto")
 STREAM_HEADERS = {"X-Accel-Buffering": "no"}
 
@@ -123,18 +123,6 @@ async def ping_events() -> AsyncIterator[str]:
     yield "event: done\ndata: {}\n\n"
 
 
-async def _wait_for_token(socket: WebSocket, is_token: IsToken) -> bool:
-    try:
-        first = await asyncio.wait_for(socket.receive_text(), timeout=TOKEN_WAIT_SECONDS)
-    except TimeoutError:
-        return False
-    try:
-        given = json.loads(first).get("token")
-    except (ValueError, AttributeError):
-        return False
-    return isinstance(given, str) and is_token(given)
-
-
 async def _echo_until(socket: WebSocket, due: float) -> None:
     """
     Answers each message the page sends with a 'pong' until `due` (the loop's time), so the check sees messages go
@@ -155,7 +143,7 @@ async def ping_socket(socket: WebSocket, is_token: IsToken) -> None:
     messages PING_SECONDS apart, a 'pong' for every message the page sends meanwhile, and a normal close.
     """
     await socket.accept()
-    if not await _wait_for_token(socket, is_token):
+    if not await socket_token(socket, is_token):
         await socket.close(code=WRONG_TOKEN, reason="This needs the page's token")
         return
     await socket.send_json({"kind": "hello", "of": PINGS, "sent": _now_ms()})

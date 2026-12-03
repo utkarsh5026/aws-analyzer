@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { jobEventsPath, jobSocketPath, socketUrl } from "./socket";
+
+describe("socketUrl", () => {
+  it("puts the path beside the page, over wss: for an https: page", () => {
+    expect(socketUrl("api/jobs/a/socket?after=0", "https://x.notebook.aws/proxy/8766/#/s3/summary")).toBe(
+      "wss://x.notebook.aws/proxy/8766/api/jobs/a/socket?after=0",
+    );
+  });
+
+  it("uses ws: for an http: page", () => {
+    expect(socketUrl("api/jobs/a/socket", "http://127.0.0.1:8766/")).toBe("ws://127.0.0.1:8766/api/jobs/a/socket");
+  });
+});
+
+describe("job addresses", () => {
+  it("asks for the events after the one given", () => {
+    expect(jobSocketPath("j 1", 4)).toBe("api/jobs/j%201/socket?after=4");
+    expect(jobEventsPath("j1", 0)).toBe("api/jobs/j1/events");
+    expect(jobEventsPath("j1", 7)).toBe("api/jobs/j1/events?after=7");
+  });
+});

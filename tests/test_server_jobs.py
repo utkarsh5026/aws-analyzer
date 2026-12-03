@@ -17,6 +17,7 @@ from pathlib import Path
 
 import boto3
 import pytest
+from starlette.websockets import WebSocketDisconnect
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
@@ -247,6 +248,39 @@ def test_a_job_answers_at_once_then_streams_its_progress_reports_and_end(client,
     assert "Summary held back" in report["html"] and report["report"]["blocks"][0]["kind"] == "title"
     assert events[-1][1]["state"] == "done"
     assert "id: 1\n" in text
+
+
+def _socket_messages(client, path: str, token: str = TOKEN) -> list[dict]:
+    with client.websocket_connect(path) as socket:
+        socket.send_text(json.dumps({"token": token}))
+        messages = []
+        while not messages or messages[-1]["kind"] != "done":
+            messages.append(socket.receive_json())
+    return messages
+
+
+def test_a_jobs_events_come_over_a_websocket_too_for_a_proxy_that_holds_streams_back(client, gate):
+    job = client.post("/api/jobs", json={"service": "s3", "command": "summary", "arguments": {"uri": BUCKET}},
+                      headers=HEADERS).json()
+    gate.go.set()
+    messages = _socket_messages(client, f"/api/jobs/{job['id']}/socket")
+    events = [message for message in messages if message["kind"] != "heartbeat"]
+    assert [event["kind"] for event in events][-2:] == ["report", "done"]
+    assert [event["number"] for event in events] == list(range(1, len(events) + 1))
+    assert "Summary held back" in events[-2]["data"]["html"] and events[-1]["data"]["state"] == "done"
+    missed = _socket_messages(client, f"/api/jobs/{job['id']}/socket?after={len(events) - 1}")
+    assert [event["kind"] for event in missed] == ["done"]
+
+
+def test_a_job_socket_needs_the_token_and_says_when_there_is_no_such_job(client):
+    with client.websocket_connect("/api/jobs/nope/socket") as socket:
+        socket.send_text(json.dumps({"token": "wrong"}))
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+    assert closed.value.code == 1008
+    messages = _socket_messages(client, "/api/jobs/nope/socket")
+    assert [message["kind"] for message in messages] == ["note", "done"]
+    assert "no such job" in messages[0]["data"]["text"] and messages[1]["data"]["state"] == "failed"
 
 
 def test_stop_ends_a_job_at_its_next_tick_and_says_so(client, gate):

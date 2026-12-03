@@ -619,6 +619,7 @@ What the page uses is there for a script too, with the same token: commands as j
 ```text title="A command as a job, and the live streams"
 POST   /api/jobs                       {"service": "s3", "call": "summary('s3://demo-lake/')"}
 GET    /api/jobs/<id>/events?token=... its progress, each report and its end, as Server-Sent Events
+WS     /api/jobs/<id>/socket?after=0   the same as JSON messages; send {"token": "..."} first
 DELETE /api/jobs/<id>                  stop it at its next step
 GET    /api/live                       the live streams there are
 GET    /api/live/lambda_functions/activity?token=...
@@ -634,7 +635,9 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     The notebook's proxy (jupyter-server-proxy) streams an answer only when it's asked for as `text/event-stream`, which is what a browser's EventSource asks for; anything else arrives in one piece when it ends. An EventSource also reconnects by itself and says what it got last. An EventSource can't add a header, so a stream takes the token as `?token=`.
 
-    An older proxy, or one in front of it, may hold a stream back until it ends, so Live would show nothing for 15 minutes. When a live stream's first message hasn't come in 6 seconds, the page asks for the same messages as plain JSON instead (`.../poll?after=<n>`, which waits up to 10 seconds for a new one), so Live works either way.
+    A SageMaker notebook instance's proxy holds a stream back until it ends, though, and passes a WebSocket as it goes. So the page follows a job over its WebSocket (`/api/jobs/<id>/socket`: the token as the first message, then `{number, kind, data}` messages, `done` last), and uses the stream only when a socket can't open.
+
+    The live streams, which can run for 15 minutes, would show nothing until then. When a live stream's first message hasn't come in 6 seconds, the page asks for the same messages as plain JSON instead (`.../poll?after=<n>`, which waits up to 10 seconds for a new one), so Live works either way.
 
 ## Permissions and what it reads { #permissions }
 

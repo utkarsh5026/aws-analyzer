@@ -1604,7 +1604,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a
   BaseException) once `DELETE /api/jobs/<id>` set `job.stop`. `GET /api/jobs/<id>/events` streams them (`app.py`'s
-  `_job_events`). A service's Views are `_Lane`s: a command takes a free one, else a new one on the same analyzer
+  `_job_events`), and so does the WebSocket `/api/jobs/<id>/socket?after=n` (`_job_socket`: the token as its first
+  message, `streams.py`'s `socket_token`; `{number, kind, data}` messages, `done` last), which the page follows with
+  `api/events.ts`'s `followJobEvents`, falling back to the events when a socket can't open: a SageMaker notebook
+  instance's proxy holds Server-Sent Events back until they end and passes WebSockets. A service's Views are `_Lane`s: a command takes a free one, else a new one on the same analyzer
   (`_view_beside`, up to `VIEWS_PER_SERVICE`). Every report also comes as blocks of JSON (`Report.reports`,
   `_kit/blockjson.py`'s `_report_json`, drawn with `GET /api/style/<service>`).
 - `streams.py`: Server-Sent Events (`sse_message`, heartbeats, `last_seen`): the notebook's proxy streams only

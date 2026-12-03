@@ -24,9 +24,10 @@ the Views, which escape what AWS returns, and the policy is the second wall if a
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -34,7 +35,7 @@ from types import ModuleType
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
@@ -58,7 +59,8 @@ from .s3_plans import S3Plans, add_s3_plan_routes
 from .s3_ranked import S3Ranked, add_s3_ranked_route
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
 from .runs import CantReadRuns, RunsAsked, read_runs
-from .streams import HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, last_seen, sse_message
+from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, WRONG_TOKEN, Said, last_seen,
+                      socket_message, socket_token, sse_message)
 
 log = logging.getLogger("aws_analyzer.server")
 STATIC = Path(__file__).with_name("static")
@@ -385,11 +387,13 @@ def _started(start: Callable[[], Job]) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+NO_SUCH_JOB = "There's no such job: it ended a while ago, or the server was started again."
+
+
 def _job_named(runner: ReportRunner, job_id: str) -> Job:
     job = runner.jobs.get(job_id)
     if job is None:
-        raise HTTPException(status_code=404, detail="There's no such job: it ended a while ago, or the server was "
-                                                    "started again.")
+        raise HTTPException(status_code=404, detail=NO_SUCH_JOB)
     return job
 
 
@@ -422,12 +426,12 @@ def _add_job_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..
         return runner.jobs.stop(job_id).summary()
 
 
-async def _job_events(job: Job, after: int, request: Request) -> AsyncIterator[str]:
+async def _job_messages(job: Job, after: int, is_gone: Callable[[], Awaitable[bool]]) -> AsyncIterator[Said | None]:
     """
     A job's events after the `after`th, as they come, ending with 'done' (said again to a page that comes back after
-    it ended); a heartbeat while nothing happens; nothing more once the page has gone. Whether the job had ended is
-    read before its events are, so a report it added just before it ended is always sent before the 'done' this
-    stream says for it.
+    it ended); None for a heartbeat while nothing happens; nothing more once `is_gone` says the page has gone.
+    Whether the job had ended is read before its events are, so a report it added just before it ended is always sent
+    before the 'done' this says for it.
     """
     sent = after
     with job.listening() as woken:
@@ -436,24 +440,59 @@ async def _job_events(job: Job, after: int, request: Request) -> AsyncIterator[s
             had_ended = not job.is_running
             for event in job.events_after(sent):
                 sent = event.number
-                yield sse_message(event.kind, event.data, event.number)
+                yield Said(event.kind, event.data, event.number)
                 if event.kind == "done":
                     return
             if had_ended:
-                yield sse_message("done", {"state": job.state, "seconds": job.seconds})
+                yield Said("done", {"state": job.state, "seconds": job.seconds})
                 return
-            if await request.is_disconnected():
+            if await is_gone():
                 return
             try:
                 await asyncio.wait_for(woken.wait(), HEARTBEAT_SECONDS)
             except TimeoutError:
-                yield HEARTBEAT
+                yield None
+
+
+async def _job_events(job: Job, after: int, request: Request) -> AsyncIterator[str]:
+    """
+    A job's events as Server-Sent Events: each one numbered, a comment line for a heartbeat.
+    """
+    async for said in _job_messages(job, after, request.is_disconnected):
+        yield HEARTBEAT if said is None else sse_message(said.kind, said.data, said.number)
+
+
+async def _never_gone() -> bool:
+    return False
+
+
+async def _job_socket(socket: WebSocket, runner: ReportRunner, job_id: str, token: str) -> None:
+    """
+    A job's events over a WebSocket, for a proxy that holds Server-Sent Events back (a SageMaker notebook instance's
+    does): the token as the first message (else a close with WRONG_TOKEN), then each event as {number, kind, data},
+    a {kind: 'heartbeat'} while nothing happens, and 'done' last, since the proxy drops the close code. A page that
+    reconnects asks for what it missed with ?after=.
+    """
+    await socket.accept()
+    if not await socket_token(socket, lambda given: _is_token(given, token)):
+        await socket.close(code=WRONG_TOKEN, reason="This needs the page's token")
+        return
+    job = runner.jobs.get(job_id)
+    if job is None:
+        await socket.send_json(socket_message(Said("note", {"text": NO_SUCH_JOB, "level": "warn"})))
+        await socket.send_json(socket_message(Said("done", {"state": "failed", "seconds": 0})))
+        await socket.close()
+        return
+    after = last_seen(None, socket.query_params.get("after"))
+    async for said in _job_messages(job, after, _never_gone):
+        await socket.send_json(socket_message(said))
+    await socket.close()
 
 
 def _add_job_stream(app: FastAPI, runner: ReportRunner, token: str) -> None:
     """
     GET /api/jobs/<id>/events?token=...: the job's events as Server-Sent Events (streams.py), from the one after
-    Last-Event-ID (or ?after=) on.
+    Last-Event-ID (or ?after=) on. The WebSocket /api/jobs/<id>/socket?after=n: the same events as JSON messages.
     """
 
     @app.get("/api/jobs/{job_id}/events")
@@ -464,6 +503,11 @@ def _add_job_stream(app: FastAPI, runner: ReportRunner, token: str) -> None:
         job = _job_named(runner, job_id)
         stream = _job_events(job, last_seen(last_event_id, after), request)
         return StreamingResponse(stream, media_type=STREAM_TYPE, headers=STREAM_HEADERS)
+
+    @app.websocket("/api/jobs/{job_id}/socket")
+    async def socket_events(socket: WebSocket, job_id: str) -> None:
+        with contextlib.suppress(WebSocketDisconnect):
+            await _job_socket(socket, runner, job_id, token)
 
 
 def _check_stream_token(request: Request, given: str | None, token: str) -> None:

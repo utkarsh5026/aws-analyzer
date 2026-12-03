@@ -401,6 +401,44 @@ def test_an_address_with_run_runs_its_command_when_opened(page, served):
     expect(page.locator("#f-name")).to_have_value("orders-etl")
 
 
+def _without_job_streams(page) -> list[str]:
+    """
+    Refuses every job's Server-Sent Events, as a SageMaker notebook instance's proxy holds them back, and keeps the
+    job sockets the page opens.
+    """
+    sockets: list[str] = []
+    page.route(re.compile(r".*/api/jobs/[^/]+/events.*"), lambda route: route.abort())
+    page.on("websocket", lambda socket: sockets.append(socket.url))
+    return sockets
+
+
+def test_a_report_comes_over_the_jobs_websocket(page, served):
+    sockets = _without_job_streams(page)
+    _open(page, served, f"#/s3/summary?uri={BUCKET_FOLDER}&run=1")
+    _wait_for_report(page)
+    expect(_status(page)).to_contain_text(re.compile(r" · [\d.]+ s · "))
+    assert any("/api/jobs/" in url and "/socket?after=" in url for url in sockets)
+
+
+def test_the_chat_answers_over_the_jobs_websocket(page, served):
+    sockets = _without_job_streams(page)
+    _open(page, served, "#/bedrock_chat/chat")
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    expect(page.locator(".aa-chat-answer .aa-bk-answer").first).to_contain_text("Refunds are issued")
+    assert any("/socket?after=" in url for url in sockets)
+
+
+def test_a_report_falls_back_to_server_sent_events_when_a_socket_cant_open(page, served):
+    page.route_web_socket(re.compile(r".*/api/jobs/.*"), lambda socket: socket.close())
+    streams: list[str] = []
+    page.on("request", lambda request: streams.append(request.url) if "/events" in request.url else None)
+    _open(page, served, f"#/s3/summary?uri={BUCKET_FOLDER}&run=1")
+    _wait_for_report(page)
+    assert any("/api/jobs/" in url for url in streams)
+
+
 def test_run_again_runs_it_afresh(page, served):
     _open(page, served, f"#/s3/ls?uri={BUCKET_FOLDER}&run=1")
     _wait_for_report(page)

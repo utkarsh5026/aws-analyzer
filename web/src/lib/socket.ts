@@ -1,0 +1,20 @@
+/**
+ * The address of a WebSocket on this server, from a path the page uses ('api/jobs/x/socket?after=3') and the page's
+ * own address: the same place, wss: for an https: page and ws: for an http: one.
+ */
+export function socketUrl(path: string, pageHref: string): string {
+  const url = new URL(path, pageHref);
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+  return url.toString();
+}
+
+/** A job's events over its WebSocket, from the one after the `after`th. */
+export function jobSocketPath(job: string, after: number): string {
+  return `api/jobs/${encodeURIComponent(job)}/socket?after=${after}`;
+}
+
+/** A job's events as Server-Sent Events, from the one after the `after`th. */
+export function jobEventsPath(job: string, after: number): string {
+  const base = `api/jobs/${encodeURIComponent(job)}/events`;
+  return after ? `${base}?after=${after}` : base;
+}
