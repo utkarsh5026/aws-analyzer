@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.76.1] - 2026-12-03
+
+### Fixed
+
+- 🧰 **Browser tab: yes / no options at their full width** ([#364](https://github.com/utkarsh5026/aws-analyzer/pull/364))
+  - A command's yes / no options (`deep`, `compare`, ...) were drawn as narrow as a flag picture; they show their label beside the box again.
+
 ## [0.76.0] - 2026-12-03
 
 ### Added
@@ -35,8 +42,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🌐 **Browser tab: yes / no options at their full width** ([#364](https://github.com/utkarsh5026/aws-analyzer/pull/364))
-  - A command's yes / no options (`deep`, `compare`, ...) were drawn as narrow as a flag picture; they show their label beside the box again.
 - ⚡ **Browser tab: code in each colour scheme's own colours** ([#359](https://github.com/utkarsh5026/aws-analyzer/pull/359))
   - A Lambda function's Code tab colours function calls and operators too, not only keywords, strings and numbers.
   - Its code colours follow the colour scheme picked in Appearance, in light and dark.
@@ -1838,7 +1843,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.1...HEAD
+[0.76.1]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.0...v0.76.1
 [0.76.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...v0.74.0
