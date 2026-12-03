@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🧰 **Browser tab: waiting looks alive**
+  - A running command's call types itself out in a card whose border a light runs round; its bar fills with a sheen, or two strokes chase when the total isn't known.
+  - A busy tab keeps its service's icon, circled by a turning ring; "Reading…" lines shimmer, skeleton rows share one passing light, and the rows rise in as they arrive.
+  - Home's search box and Ctrl K's finder type out what they take. Everything stays still under reduced motion.
+
 - 🪣 **Browser tab: S3's largest, newest and oldest files, redrawn**
   - The answer first (the folder most of them are in, how recent the newest are, how many haven't changed in a year), then the numbers that matter.
   - The files with their type's icon, a bar of their size, storage class and cost; the newest grouped by day, the oldest by age; a click opens a file in the browser.

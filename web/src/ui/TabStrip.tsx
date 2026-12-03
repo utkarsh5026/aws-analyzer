@@ -28,7 +28,7 @@ import { openTabAbout } from "../lib/tabTips";
 import { catalog, changeTabs, foldedGroups, tabs, toggleGroup } from "../state";
 import { unseen } from "../tabActivity";
 import { Icon } from "./Icon";
-import { SPIN } from "./look";
+import { SPIN, STROKES } from "./look";
 import { type MenuItem, openMenu } from "./TabMenu";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
 
@@ -37,13 +37,16 @@ const TAB_BAR = [
   "aa-tab-bar tw:absolute tw:left-2.5 tw:right-2.5 tw:bottom-0.5 tw:h-0.5 tw:overflow-hidden",
   "tw:rounded-xs tw:bg-line tw:[&_span]:absolute tw:[&_span]:left-0 tw:[&_span]:top-0",
   "tw:[&_span]:bottom-0 tw:[&_span]:bg-accent tw:[&_span]:[transition:width_.3s]",
-  "tw:[&.aa-unknown::after]:[content:''] tw:[&.aa-unknown::after]:absolute",
-  "tw:[&.aa-unknown::after]:top-0 tw:[&.aa-unknown::after]:bottom-0 tw:[&.aa-unknown::after]:w-[30%]",
-  "tw:[&.aa-unknown::after]:bg-accent",
-  "tw:[&.aa-unknown::after]:[animation:aa-slide_1.4s_ease-in-out_infinite]",
-  "tw:motion-reduce:[&_span]:[transition:none] tw:motion-reduce:[&.aa-unknown::after]:[animation:none]",
-  "tw:motion-reduce:[&.aa-unknown::after]:w-full tw:motion-reduce:[&.aa-unknown::after]:left-0",
-  "tw:motion-reduce:[&.aa-unknown::after]:opacity-40",
+  "tw:motion-reduce:[&_span]:[transition:none]",
+].join(" ");
+const HALO = [
+  "aa-tab-halo tw:relative tw:grid tw:place-items-center tw:flex-none tw:w-4 tw:h-4",
+  "tw:[&:is(html_*):is(html_*)]:overflow-visible tw:[&_img]:block",
+].join(" ");
+const HALO_RING = [
+  "aa-tab-spin tw:absolute tw:[.aa-tab-halo>&.aa-tab-spin]:w-[22px] tw:[.aa-tab-halo>&.aa-tab-spin]:h-[22px]",
+  "tw:-left-[3px] tw:-top-[3px]",
+  "tw:[.aa-tab-halo>&.aa-tab-spin]:[mask:radial-gradient(farthest-side,transparent_calc(100%_-_2px),#000_calc(100%_-_1.5px))]",
 ].join(" ");
 const TAB = [
   "aa-tab tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
@@ -172,16 +175,19 @@ function HomeMark() {
   );
 }
 
-/** The mark before a tab's name: a spinner while it runs, else the service's icon (Home's house). */
-export function TabMark({ face, status }: { face: TabFace; status: TabStatus }) {
-  if (status.kind === "running")
-    return (
-      <span
-        class={`${SPIN} aa-tab-spin tw:[.aa-tab_&]:w-3.5 tw:[.aa-tab_&]:h-3.5 tw:[.aa-tab_&]:flex-none`}
-        aria-hidden="true"
-      />
-    );
+function FaceMark({ face }: { face: TabFace }) {
   return face.icon ? <img src={`static/icons/${face.icon}.svg`} alt="" width={16} height={16} /> : <HomeMark />;
+}
+
+/** The mark before a tab's name: the service's icon (Home's house), circled by a turning ring while it runs. */
+export function TabMark({ face, status }: { face: TabFace; status: TabStatus }) {
+  if (status.kind !== "running") return <FaceMark face={face} />;
+  return (
+    <span class={HALO}>
+      <FaceMark face={face} />
+      <span class={`${SPIN} ${HALO_RING}`} aria-hidden="true" />
+    </span>
+  );
 }
 
 /** The dot after a tab's name when its result, or its failure, hasn't been looked at. */
@@ -192,7 +198,7 @@ export function TabDot({ status }: { status: TabStatus }) {
 }
 
 function RunBar({ share }: { share: number | null }) {
-  if (share === null) return <span class={`${TAB_BAR} aa-unknown`} aria-hidden="true" />;
+  if (share === null) return <span class={`${TAB_BAR} aa-unknown ${STROKES}`} aria-hidden="true" />;
   return (
     <span class={TAB_BAR} aria-hidden="true">
       <span style={{ width: `${Math.round(share * 100)}%` }} />

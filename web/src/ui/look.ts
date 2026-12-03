@@ -72,14 +72,52 @@ export const STATUS = [
   "tw:[&_code]:text-ink tw:[&.aa-bad]:text-bad tw:[&.aa-running]:block",
 ].join(" ");
 
+/** A ring with a tail that surges and settles: something is being read. Still, an arc, under reduced motion. */
 export const SPIN = [
   "aa-spin tw:[.aa-otab-link_&]:w-3.5 tw:[.aa-otab-link_&]:h-3.5 tw:[.aa-otab-link_&]:flex-none",
-  "tw:w-3.5 tw:h-3.5 tw:border-2 tw:border-line-2 tw:border-t-accent tw:rounded-[50%]",
-  "tw:[animation:spin_.8s_linear_infinite] tw:motion-reduce:[animation:none]",
+  "tw:inline-block tw:w-3.5 tw:h-3.5 tw:rounded-[50%] tw:flex-none",
+  "tw:[background:conic-gradient(from_0deg,transparent_0_10%,color-mix(in_srgb,var(--accent)_25%,transparent)_40%,var(--accent))]",
+  "tw:[mask:radial-gradient(farthest-side,transparent_calc(100%_-_2px),#000_calc(100%_-_1.5px))]",
+  "tw:[animation:spin_.85s_cubic-bezier(.45,.15,.55,.85)_infinite] tw:motion-reduce:[animation:none]",
   "tw:[.aa-fl-step_&]:w-[11px] tw:[.aa-fl-step_&]:h-[11px]",
 ].join(" ");
 
-export const LOADING = "aa-loading tw:text-muted tw:p-6";
+/** Words that say what's being read, with a light sweeping through them; plain muted words under reduced motion. */
+export const SHINE = [
+  "aa-shine tw:text-transparent tw:[background-clip:text] tw:[-webkit-background-clip:text]",
+  "tw:[background-image:linear-gradient(90deg,var(--muted)_0_40%,var(--ink)_50%,var(--muted)_60%_100%)]",
+  "tw:[background-size:250%_100%] tw:[animation:aa-shine_2.2s_linear_infinite]",
+  "tw:motion-reduce:[animation:none] tw:motion-reduce:[background-image:none] tw:motion-reduce:text-muted",
+].join(" ");
+
+export const LOADING = `aa-loading tw:p-6 tw:w-fit ${SHINE}`;
+
+/** A bar's two strokes chasing each other while how much is left isn't known (on the track's ::before and ::after;
+ * the track is positioned and clips them). Under reduced motion, a faint full bar. */
+export const STROKES = [
+  "tw:before:[content:''] tw:before:absolute tw:before:top-0 tw:before:bottom-0 tw:before:rounded-[inherit]",
+  "tw:before:bg-accent tw:before:[animation:aa-stroke-long_2.1s_cubic-bezier(.65,.815,.735,.395)_infinite]",
+  "tw:after:[content:''] tw:after:absolute tw:after:top-0 tw:after:bottom-0 tw:after:rounded-[inherit]",
+  "tw:after:bg-accent tw:after:left-[-200%] tw:after:right-full",
+  "tw:after:[animation:aa-stroke-short_2.1s_cubic-bezier(.165,.84,.44,1)_1.15s_infinite]",
+  "tw:motion-reduce:before:[animation:none] tw:motion-reduce:before:left-0 tw:motion-reduce:before:right-0",
+  "tw:motion-reduce:before:opacity-40 tw:motion-reduce:after:hidden",
+].join(" ");
+
+/** A skeleton bar: one diagonal light passes over every bar on the page at once, fixed to the page, so the rows read as
+ * one block rather than many blinking bits. Still under reduced motion. */
+export const SHEEN = [
+  "aa-sheen",
+  "tw:[background:linear-gradient(100deg,var(--paper-2)_30%,var(--glint)_50%,var(--paper-2)_70%)_0_0/300%_100%_fixed_var(--paper-2)]",
+  "tw:[animation:aa-sweep_1.8s_ease-in-out_infinite] tw:motion-reduce:[animation:none]",
+].join(" ");
+
+/** A line that rises into place, one after another by its --aa-row (the first few only): rows taking a skeleton's
+ * place. */
+export const RISE = [
+  "tw:[animation:aa-rise_.4s_cubic-bezier(.2,.8,.2,1)_both]",
+  "tw:[animation-delay:calc(min(var(--aa-row,0),8)_*_45ms)] tw:motion-reduce:[animation:none]",
+].join(" ");
 
 export const CRUMBS = [
   "aa-crumbs tw:mt-0 tw:mx-0 tw:mb-1.5 tw:text-muted tw:text-[.85rem] tw:[&_a]:text-muted",

@@ -37,7 +37,7 @@ import { routeFor } from "../lib/route";
 import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
 import { RunLog } from "./lambda/RunLog";
-import { B_NOTE, CHART, CHIP, GHOST, PILL, QUIET } from "./look";
+import { B_NOTE, CHART, CHIP, GHOST, PILL, QUIET, SHEEN } from "./look";
 import { TimePicker } from "./TimePicker";
 import { useRead } from "./useRead";
 
@@ -471,7 +471,7 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
               onHover={setHovered}
             />
           ) : (
-            <div class={`${CHART} aa-skeleton`} />
+            <div class={`${CHART} aa-skeleton ${SHEEN}`} />
           )}
           <Lanes page={page} hovered={hovered} picked={picked} onPick={setPicked} />
           {range ? <RangeLine columns={columns} range={range} page={page} onClear={() => setRange(null)} /> : null}

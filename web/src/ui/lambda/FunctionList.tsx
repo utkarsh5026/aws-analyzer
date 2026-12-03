@@ -49,8 +49,9 @@ import { functionPage, pageForAction } from "../../lib/pages";
 import { catalog } from "../../state";
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
-import { B_NOTE, GHOST, HEAD, QUIET, SEG, SPIN, SR } from "../look";
+import { B_NOTE, GHOST, HEAD, QUIET, RISE, SEG, SHEEN, SHINE, SPIN, SR, STROKES } from "../look";
 import { RegionPicker, RegionTag } from "../RegionPicker";
+import { useArrival } from "../useArrival";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 
@@ -68,6 +69,8 @@ const FL_STEP = [
   "tw:[&_svg]:h-[13px] tw:[:where(&).aa-fl-step-reading]:text-ink",
   "tw:[:where(&).aa-fl-step-reading]:[border-color:color-mix(in_srgb,var(--accent)_55%,var(--line))]",
   "tw:[:where(&).aa-fl-step-done]:text-ink tw:[:where(&).aa-fl-step-done_svg]:text-ok",
+  "tw:[&.aa-fl-step-done_svg]:[animation:aa-pop_.35s_cubic-bezier(.2,1.6,.4,1)]",
+  "tw:motion-reduce:[&.aa-fl-step-done_svg]:[animation:none]",
   "tw:[:where(&).aa-fl-step-failed]:text-bad",
   "tw:[:where(&).aa-fl-step-failed]:[border-color:color-mix(in_srgb,var(--bad)_50%,var(--line))]",
 ].join(" ");
@@ -124,12 +127,10 @@ const SKEL = [
   "tw:[@media(max-width:900px)]:[:where(&).aa-fl-c-duration]:hidden",
   "tw:[@media(max-width:900px)]:[.aa-with-panel_:where(&).aa-fl-c-cost]:block tw:block tw:h-2.5",
   "tw:rounded-sm tw:[justify-self:end] tw:w-[70%]",
-  "tw:[background:linear-gradient(90deg,var(--paper-2)_0%,var(--line)_50%,var(--paper-2)_100%)]",
-  "tw:[&]:[background-size:200%_100%] tw:[animation:aa-shimmer_1.4s_ease-in-out_infinite]",
   "tw:[&.aa-fl-c-problems]:[justify-self:start] tw:[&.aa-fl-c-problems]:w-[6.5em]",
   "tw:[&.aa-fl-c-problems]:h-5 tw:[&.aa-fl-c-problems]:rounded-full",
   "tw:[.aa-fl-who_&]:[justify-self:start] tw:[.aa-fl-who_&]:h-[11px] tw:[.aa-fl-who_&]:my-0.5",
-  "tw:[.aa-fl-who_&]:mx-0 tw:motion-reduce:[animation:none]",
+  "tw:[.aa-fl-who_&]:mx-0",
 ].join(" ");
 const FL_SEARCH = [
   "aa-fl-search tw:flex tw:flex-wrap tw:items-center tw:gap-2.5 tw:[&_input]:[flex:1_1_320px]",
@@ -193,14 +194,7 @@ const FL_ANALYZE_GO = [
   "tw:[.aa-fl_&:hover]:opacity-88 tw:[.aa-fl_&:active]:[transform:translateY(1px)]",
 ].join(" ");
 const FL_ANALYZING = "aa-fl-analyzing tw:flex tw:flex-col tw:gap-2.5 tw:text-[.88rem]";
-const FL_BAR = [
-  "aa-fl-bar tw:relative tw:h-1 tw:rounded-xs tw:bg-paper-2 tw:overflow-hidden",
-  "tw:[&::after]:[content:''] tw:[&::after]:absolute tw:[&::after]:inset-[0_auto_0_0]",
-  "tw:[&::after]:w-[35%] tw:[&::after]:rounded-xs tw:[&::after]:bg-accent",
-  "tw:[&::after]:[animation:aa-fl-slide_1.1s_ease-in-out_infinite]",
-  "tw:motion-reduce:[&::after]:[animation:none] tw:motion-reduce:[&::after]:w-full",
-  "tw:motion-reduce:[&::after]:opacity-50",
-].join(" ");
+const FL_BAR = `aa-fl-bar tw:relative tw:h-1 tw:rounded-xs tw:bg-paper-2 tw:overflow-hidden ${STROKES}`;
 const FL_FIXES = [
   "aa-fl-fixes tw:flex tw:flex-col tw:gap-1 tw:[animation:aa-fade-in_.2s_ease_both] tw:[&_h3]:m-0",
   "tw:[&_h3]:text-[.95rem] tw:[&_h3]:font-semibold tw:[&_ul]:my-0 tw:[&_ul]:-mx-2.5 tw:[&_ul]:p-0",
@@ -434,7 +428,7 @@ function Steps({ reading }: { reading: Reading }) {
         return (
           <li key={line.step} class={`${FL_STEP} aa-fl-step-${line.state}`} title={READING_WORDS[line.step]}>
             <StepMark state={line.state} />
-            <span>{line.label}</span>
+            <span class={line.state === "reading" ? SHINE : undefined}>{line.label}</span>
             {time ? (
               <span class="aa-fl-step-time tw:text-muted tw:[font-variant-numeric:tabular-nums] tw:text-[.72rem]">
                 {time}
@@ -501,17 +495,17 @@ function SkeletonTable() {
         {Array.from({ length: SKELETON_ROWS }, (_, row) => (
           <li key={row} class={FL_ROW} style={{ "--aa-row": row }}>
             <span class={FL_WHO}>
-              <span class={SKEL} style={{ width: `${40 + ((row * 17) % 35)}%` }} />
+              <span class={`${SKEL} ${SHEEN}`} style={{ width: `${40 + ((row * 17) % 35)}%` }} />
               <span
-                class={`${SKEL} aa-skel-thin tw:[.aa-fl-who_&:is(html_*)]:h-2 tw:[.aa-fl-who_&]:opacity-70`}
+                class={`${SKEL} ${SHEEN} aa-skel-thin tw:[.aa-fl-who_&:is(html_*)]:h-2 tw:[.aa-fl-who_&]:opacity-70`}
                 style={{ width: `${25 + ((row * 23) % 20)}%` }}
               />
             </span>
-            <span class={`${SKEL} aa-fl-c-problems`} />
-            <span class={`${SKEL} aa-fl-c-calls`} />
-            <span class={`${SKEL} aa-fl-c-errors`} />
-            <span class={`${SKEL} aa-fl-c-duration`} />
-            <span class={`${SKEL} aa-fl-c-cost`} />
+            <span class={`${SKEL} ${SHEEN} aa-fl-c-problems`} />
+            <span class={`${SKEL} ${SHEEN} aa-fl-c-calls`} />
+            <span class={`${SKEL} ${SHEEN} aa-fl-c-errors`} />
+            <span class={`${SKEL} ${SHEEN} aa-fl-c-duration`} />
+            <span class={`${SKEL} ${SHEEN} aa-fl-c-cost`} />
           </li>
         ))}
       </ul>
@@ -628,14 +622,19 @@ interface RowProps {
   fn: ListedFunction;
   isMulti: boolean;
   isOpen: boolean;
+  /** Where it rises from among the rows taking the skeleton's place, or null when it's simply there. */
+  arrivingAt: number | null;
   onOpen: () => void;
 }
 
-function Row({ fn, isMulti, isOpen, onOpen }: RowProps) {
+function Row({ fn, isMulti, isOpen, arrivingAt, onOpen }: RowProps) {
   const share = errorShare(fn);
   const tone = errorTone(fn);
   return (
-    <li class={`${FL_ROW}${isOpen ? " aa-on" : ""}`}>
+    <li
+      class={`${FL_ROW}${isOpen ? " aa-on" : ""}${arrivingAt === null ? "" : ` ${RISE}`}`}
+      style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
+    >
       <button
         type="button"
         class={FL_OPEN}
@@ -655,10 +654,10 @@ function Row({ fn, isMulti, isOpen, onOpen }: RowProps) {
       </span>
       {fn.calls === null ? (
         <>
-          <span class={`${SKEL} aa-fl-c-calls`} />
-          <span class={`${SKEL} aa-fl-c-errors`} />
-          <span class={`${SKEL} aa-fl-c-duration`} />
-          <span class={`${SKEL} aa-fl-c-cost`} />
+          <span class={`${SKEL} ${SHEEN} aa-fl-c-calls`} />
+          <span class={`${SKEL} ${SHEEN} aa-fl-c-errors`} />
+          <span class={`${SKEL} ${SHEEN} aa-fl-c-duration`} />
+          <span class={`${SKEL} ${SHEEN} aa-fl-c-cost`} />
         </>
       ) : (
         <>
@@ -866,6 +865,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
   const [sorting, setSorting] = useState<Sorting>(FIRST_SORT);
   const [picked, setPicked] = useState("");
   const listing = reading.listing;
+  const isArriving = useArrival(Boolean(listing));
   const functions = listing?.functions ?? [];
   const shown = useMemo(() => shownFunctions(functions, { chip, text, sorting }), [functions, chip, text, sorting]);
   const place = shown.findIndex((fn) => fn.arn === picked);
@@ -910,12 +910,13 @@ export function FunctionList({ service, args }: { service: Service; args: Record
               <div class={FL_TABLE}>
                 <Header sorting={sorting} onSort={(column) => setSorting(nextSorting(sorting, column))} />
                 <ul class={FL_ROWS} aria-label="Functions">
-                  {shown.map((fn) => (
+                  {shown.map((fn, position) => (
                     <Row
                       key={fn.arn}
                       fn={fn}
                       isMulti={isMulti}
                       isOpen={fn.arn === picked}
+                      arrivingAt={isArriving ? position : null}
                       onOpen={() => setPicked(fn.arn === picked ? "" : fn.arn)}
                     />
                   ))}

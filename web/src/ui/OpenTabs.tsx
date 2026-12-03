@@ -16,9 +16,9 @@ import { statusOf, TabDot, TabMark, tabFace } from "./TabStrip";
 const OTAB = "aa-otab tw:flex tw:items-center tw:rounded-[7px] tw:hover:bg-paper-2 tw:[&.aa-on]:bg-paper-2";
 const OTAB_LINK = [
   "aa-otab-link tw:flex tw:flex-1 tw:items-center tw:gap-2 tw:min-w-0 tw:py-[5px] tw:px-2 tw:text-ink",
-  "tw:no-underline tw:text-[.84rem] tw:[&_span:not(.aa-spin,.aa-tab-dot)]:overflow-hidden",
-  "tw:[&_span:not(.aa-spin,.aa-tab-dot)]:text-ellipsis",
-  "tw:[&_span:not(.aa-spin,.aa-tab-dot)]:whitespace-nowrap",
+  "tw:no-underline tw:text-[.84rem] tw:[&_span:not(.aa-spin,.aa-tab-dot,.aa-tab-halo)]:overflow-hidden",
+  "tw:[&_span:not(.aa-spin,.aa-tab-dot,.aa-tab-halo)]:text-ellipsis",
+  "tw:[&_span:not(.aa-spin,.aa-tab-dot,.aa-tab-halo)]:whitespace-nowrap",
 ].join(" ");
 const OTAB_CLOSE = [
   "aa-otab-close tw:grid tw:[place-items:center] tw:w-5.5 tw:h-5.5 tw:mr-1 tw:p-0 tw:border-0",

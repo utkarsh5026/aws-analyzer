@@ -1,7 +1,8 @@
 /**
  * The line above a report (running with its progress and a Stop button, stopped, failed, or which call it was) and
  * the report, drawn from its blocks (blocks/): a call in it that names a command the page offers runs with a click,
- * and any other copies. While a job runs, the reports it has shown so far are drawn as they come.
+ * and any other copies. While a job runs, the reports it has shown so far are drawn as they come; the running line is
+ * a card whose border a light runs round, its call typed out once as the run starts.
  */
 
 import { RotateCw, Square } from "lucide-preact";
@@ -12,17 +13,30 @@ import { ReportView } from "../blocks/Report";
 import type { Action } from "../blocks/types";
 import { duration, progressShare, progressText } from "../lib/progress";
 import { Icon } from "./Icon";
-import { GHOST, SPIN, STATUS } from "./look";
+import { GHOST, SHEEN, SPIN, SR, STATUS, STROKES } from "./look";
+import { useTyped } from "./typing";
 import type { Shown, Status } from "./useRuns";
 
 const PROGRESS_TRACK = [
   "aa-progress-track tw:relative tw:[flex:0_1_280px] tw:h-1.5 tw:overflow-hidden tw:rounded-[99px]",
   "tw:bg-paper-2 tw:[&_span]:absolute tw:[&_span]:inset-[0_auto_0_0] tw:[&_span]:rounded-[99px]",
-  "tw:[&_span]:bg-accent tw:[&_span]:[transition:width_.25s_ease] tw:[&.aa-unknown_span]:w-[30%]",
-  "tw:[&.aa-unknown_span]:[animation:aa-slide_1.4s_ease-in-out_infinite]",
-  "tw:motion-reduce:[&_span]:[transition:none] tw:motion-reduce:[&.aa-unknown_span]:[animation:none]",
-  "tw:motion-reduce:[&.aa-unknown_span]:w-full tw:motion-reduce:[&.aa-unknown_span]:opacity-35",
+  "tw:[&_span]:bg-accent tw:[&_span]:overflow-hidden tw:[&_span]:[transition:width_.6s_cubic-bezier(.2,.8,.2,1)]",
+  "tw:[&_span::after]:[content:''] tw:[&_span::after]:absolute tw:[&_span::after]:inset-0",
+  "tw:[&_span::after]:[background:linear-gradient(90deg,transparent,var(--glint),transparent)_0_0/60%_100%_no-repeat]",
+  "tw:[&_span::after]:[animation:aa-sheen_1.5s_ease-in-out_infinite]",
+  "tw:motion-reduce:[&_span]:[transition:none] tw:motion-reduce:[&_span::after]:hidden",
 ].join(" ");
+const RUNNING_CARD = [
+  "aa-running-card tw:py-3 tw:px-4 tw:rounded-[10px] tw:border-[1.5px] tw:border-transparent",
+  "tw:[background:linear-gradient(var(--surface),var(--surface))_padding-box,conic-gradient(from_var(--aa-orbit),transparent_0_62%,color-mix(in_srgb,var(--accent)_40%,transparent)_80%,var(--accent)_92%,transparent_100%)_border-box,linear-gradient(var(--line),var(--line))_border-box]",
+  "tw:[animation:aa-orbit_2.6s_linear_infinite] tw:motion-reduce:[animation:none]",
+  "tw:motion-reduce:[background:var(--surface)] tw:motion-reduce:border-line",
+].join(" ");
+const CARET = [
+  "aa-caret tw:inline-block tw:w-[7px] tw:h-[1.05em] tw:align-[-.15em] tw:ml-px tw:bg-accent",
+  "tw:[animation:aa-caret_1s_steps(1)_infinite]",
+].join(" ");
+const COMING = "aa-coming tw:grid tw:gap-2.5 tw:mt-3.5 tw:[&_i]:block tw:[&_i]:h-2.5 tw:[&_i]:rounded-md";
 const REPORT = [
   "aa-report tw:pt-1 tw:px-5.5 tw:pb-4.5 tw:border tw:border-line tw:border-l-3 tw:border-l-accent",
   "tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)] tw:[overflow-x:clip]",
@@ -55,27 +69,52 @@ function ProgressBar({ progress }: { progress: Progress }) {
   return (
     <div class="aa-progress tw:flex tw:flex-wrap tw:items-center tw:gap-[4px_12px] tw:mt-2">
       <div
-        class={`${PROGRESS_TRACK}${share === null ? " aa-unknown" : ""}`}
+        class={share === null ? `${PROGRESS_TRACK} aa-unknown ${STROKES}` : PROGRESS_TRACK}
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={share === null ? undefined : Math.round(share * 100)}
       >
-        <span style={share === null ? undefined : { width: `${share * 100}%` }} />
+        {share === null ? null : <span style={{ width: `${share * 100}%` }} />}
       </div>
       <span class="aa-progress-text tw:text-muted tw:text-[.82rem]">{label}</span>
     </div>
   );
 }
 
-function RunningLine({ status, onStop }: { status: Running; onStop: () => void }) {
+/** The call being run, typed out once as the run starts (read whole by a screen reader), then a turning ring. */
+function RunningCall({ status }: { status: Running }) {
+  const { shown, isTyped } = useTyped(status.call, `${status.started}:${status.call}`);
   return (
-    <div class={`${STATUS} aa-running`} role="status">
+    <>
+      <span class={isTyped ? SPIN : `${SPIN} tw:opacity-0`} aria-hidden="true" />
+      {"Running "}
+      <span class={SR}>{status.call}</span>
+      <code aria-hidden="true">
+        {shown}
+        {isTyped ? null : <span class={CARET} />}
+      </code>
+    </>
+  );
+}
+
+/** Bars where the report will be, while the first one hasn't come. */
+function Coming() {
+  return (
+    <div class={COMING} aria-hidden="true">
+      <i class={`${SHEEN} tw:w-[38%] tw:h-3.5`} />
+      <i class={`${SHEEN} tw:w-[82%]`} />
+      <i class={`${SHEEN} tw:w-[64%]`} />
+    </div>
+  );
+}
+
+function RunningLine({ status, hasReport, onStop }: { status: Running; hasReport: boolean; onStop: () => void }) {
+  return (
+    <div class={`${STATUS} aa-running ${RUNNING_CARD}`} role="status">
       <div class="aa-status-row tw:flex tw:flex-wrap tw:items-center tw:gap-2.5">
-        <span class={SPIN} aria-hidden="true" />
-        {"Running "}
-        <code>{status.call}</code> <Seconds started={status.started} />
+        <RunningCall status={status} /> <Seconds started={status.started} />
         <button
           class={`${GHOST} aa-stop tw:ml-auto tw:disabled:opacity-60 tw:disabled:cursor-default`}
           type="button"
@@ -94,18 +133,20 @@ function RunningLine({ status, onStop }: { status: Running; onStop: () => void }
       </div>
       {status.progress ? <ProgressBar progress={status.progress} /> : null}
       {status.note ? <p class="aa-status-note tw:mt-1.5 tw:mx-0 tw:mb-0 tw:text-muted">{status.note}</p> : null}
+      {hasReport ? null : <Coming />}
     </div>
   );
 }
 
 interface LineProps {
   status: Status;
+  hasReport: boolean;
   onAgain: () => void;
   onStop: () => void;
 }
 
-function StatusLine({ status, onAgain, onStop }: LineProps) {
-  if (status.kind === "running") return <RunningLine status={status} onStop={onStop} />;
+function StatusLine({ status, hasReport, onAgain, onStop }: LineProps) {
+  if (status.kind === "running") return <RunningLine status={status} hasReport={hasReport} onStop={onStop} />;
   if (status.kind === "failed") {
     return <div class={`${STATUS} aa-bad`}>{`Couldn't run ${status.call}: ${status.message}`}</div>;
   }
@@ -153,7 +194,9 @@ interface ResultProps {
 export function Result({ shown, service, onAgain, onStop, onAction }: ResultProps) {
   return (
     <div class="aa-result tw:mt-4 tw:[.aa-pagehead_+_.aa-pagetabs_+_&]:mt-4.5">
-      {shown.status ? <StatusLine status={shown.status} onAgain={onAgain} onStop={onStop} /> : null}
+      {shown.status ? (
+        <StatusLine status={shown.status} hasReport={Boolean(shown.report)} onAgain={onAgain} onStop={onStop} />
+      ) : null}
       {shown.report ? (
         <ReportBox
           key={shown.report.call}

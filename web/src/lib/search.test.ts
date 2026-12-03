@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Resource } from "../api/types";
-import { matchScore, nameParts, rankResources, readPasted } from "./search";
+import { matchScore, nameParts, rankResources, readPasted, searchHints } from "./search";
 
 function fn(name: string, detail = "python3.12"): Resource {
   return { kind: "function", name, detail, command: "function_info", arguments: { name }, facts: [] };
@@ -71,5 +71,19 @@ describe("readPasted", () => {
     expect(readPasted(link)).toEqual({ service: "lambda_functions", name: "orders-etl" });
     expect(readPasted("https://example.com/lambda/")).toBeNull();
     expect(readPasted("orders")).toBeNull();
+  });
+});
+
+describe("searchHints", () => {
+  it("offers names, then an ARN and a console link", () => {
+    expect(searchHints("lambda_functions", "12 functions")).toEqual([
+      "Search 12 functions by name…",
+      "Paste an ARN…",
+      "Paste a console link…",
+    ]);
+  });
+
+  it("offers an s3:// path for S3", () => {
+    expect(searchHints("s3", "4 buckets")[1]).toBe("Paste an s3:// path…");
   });
 });
