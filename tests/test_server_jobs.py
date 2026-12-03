@@ -17,6 +17,7 @@ from pathlib import Path
 
 import boto3
 import pytest
+from starlette.websockets import WebSocketDisconnect
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
@@ -32,9 +33,9 @@ from aws_analyzer.server import live as live_module
 from aws_analyzer.server.app import TOKEN_HEADER, _job_events, create_app
 from aws_analyzer.server.feeds import FEEDS, Feed, FeedProblem, feed_params
 from aws_analyzer.server.jobs import Job, JobStopped
-from aws_analyzer.server.live import LiveHub
+from aws_analyzer.server.live import LiveHub, Sent
 from aws_analyzer.server.runner import VIEWS_PER_SERVICE, CantRun, ReportRunner, Settings, style_of
-from aws_analyzer.server.streams import last_seen, sse_message
+from aws_analyzer.server.streams import WRONG_TOKEN, last_seen, sse_message
 
 TOKEN = "t0ken-for-tests"
 BUCKET = "acme-lake"
@@ -249,6 +250,39 @@ def test_a_job_answers_at_once_then_streams_its_progress_reports_and_end(client,
     assert "id: 1\n" in text
 
 
+def _socket_messages(client, path: str, token: str = TOKEN) -> list[dict]:
+    with client.websocket_connect(path) as socket:
+        socket.send_text(json.dumps({"token": token}))
+        messages = []
+        while not messages or messages[-1]["kind"] != "done":
+            messages.append(socket.receive_json())
+    return messages
+
+
+def test_a_jobs_events_come_over_a_websocket_too_for_a_proxy_that_holds_streams_back(client, gate):
+    job = client.post("/api/jobs", json={"service": "s3", "command": "summary", "arguments": {"uri": BUCKET}},
+                      headers=HEADERS).json()
+    gate.go.set()
+    messages = _socket_messages(client, f"/api/jobs/{job['id']}/socket")
+    events = [message for message in messages if message["kind"] != "heartbeat"]
+    assert [event["kind"] for event in events][-2:] == ["report", "done"]
+    assert [event["number"] for event in events] == list(range(1, len(events) + 1))
+    assert "Summary held back" in events[-2]["data"]["html"] and events[-1]["data"]["state"] == "done"
+    missed = _socket_messages(client, f"/api/jobs/{job['id']}/socket?after={len(events) - 1}")
+    assert [event["kind"] for event in missed] == ["done"]
+
+
+def test_a_job_socket_needs_the_token_and_says_when_there_is_no_such_job(client):
+    with client.websocket_connect("/api/jobs/nope/socket") as socket:
+        socket.send_text(json.dumps({"token": "wrong"}))
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+    assert closed.value.code == 1008
+    messages = _socket_messages(client, "/api/jobs/nope/socket")
+    assert [message["kind"] for message in messages] == ["note", "done"]
+    assert "no such job" in messages[0]["data"]["text"] and messages[1]["data"]["state"] == "failed"
+
+
 def test_stop_ends_a_job_at_its_next_tick_and_says_so(client, gate):
     job = client.post("/api/jobs", json={"service": "s3", "call": f"summary('s3://{BUCKET}/')"},
                       headers=HEADERS).json()
@@ -374,14 +408,14 @@ def test_a_live_stream_is_read_once_for_every_page_and_stops_when_they_leave(run
 
     got, also = asyncio.run(follow_twice())
     assert got == also and len(reads) <= 5
-    assert [json.loads(message.split("data: ")[1])["n"] for message in got] == [1, 2, 3]
+    assert [message.data["n"] for message in got] == [1, 2, 3]
 
 
 def test_a_newcomer_gets_the_newest_sample_at_once(runner):
     reads: list[int] = []
     hub = LiveHub(runner)
 
-    async def late() -> str:
+    async def late() -> Sent:
         stream, first = hub.follow(_counting_feed(reads, every=5), {"name": "a"})
         await asyncio.wait_for(first.get(), WAIT_SECONDS)
         _same, second = hub.follow(stream.feed, {"name": "a"})
@@ -389,7 +423,7 @@ def test_a_newcomer_gets_the_newest_sample_at_once(runner):
         await hub.close()
         return newest
 
-    assert '"n":1' in asyncio.run(late()) and reads == [1]
+    assert asyncio.run(late()).data["n"] == 1 and reads == [1]
 
 
 def test_a_read_that_fails_is_a_note_and_the_stream_goes_on(runner):
@@ -398,13 +432,14 @@ def test_a_read_that_fails_is_a_note_and_the_stream_goes_on(runner):
 
     hub = LiveHub(runner)
 
-    async def follow() -> str:
+    async def follow() -> Sent:
         stream, queue = hub.follow(Feed("s3", "broken", 0.02, "", make), {})
         message = await asyncio.wait_for(queue.get(), WAIT_SECONDS)
         await hub.close()
         return message
 
-    assert asyncio.run(follow()).startswith("event: note\ndata: ") and "no queue called nope" in asyncio.run(follow())
+    message = asyncio.run(follow())
+    assert message.kind == "note" and "no queue called nope" in message.data["text"]
 
 
 def test_a_live_stream_from_the_page_starts_says_what_it_is_and_ends(client, monkeypatch):
@@ -420,6 +455,51 @@ def test_a_live_stream_from_the_page_starts_says_what_it_is_and_ends(client, mon
                                                                    ("messaging", "queue")}
 
 
+def test_a_live_stream_can_be_polled_as_json_for_a_proxy_that_holds_streams_back(runner):
+    reads: list[int] = []
+    hub = LiveHub(runner)
+    feed = _counting_feed(reads)
+
+    async def poll() -> tuple[list, list, list]:
+        first = await hub.poll(feed, {"name": "a"}, 0, wait=WAIT_SECONDS)
+        later = await hub.poll(feed, {"name": "a"}, first[-1].number, wait=WAIT_SECONDS)
+        stream, queue = hub.follow(feed, {"name": "a"})
+        shared = await hub.poll(feed, {"name": "a"}, 0, wait=WAIT_SECONDS)
+        hub.leave(stream, queue)
+        await hub.close()
+        return first, later, shared
+
+    first, later, shared = asyncio.run(poll())
+    assert [message.kind for message in first] == ["sample"] and first[0].data["n"] == 1
+    assert later and all(message.number > first[-1].number for message in later)
+    assert [message.data["n"] for message in shared] == sorted(message.data["n"] for message in shared)
+
+
+def test_a_polled_stream_stops_once_nobody_polls_it(runner, monkeypatch):
+    reads: list[int] = []
+    hub = LiveHub(runner)
+    monkeypatch.setattr(live_module, "POLL_LEASE_SECONDS", 0.05)
+
+    async def poll_once() -> None:
+        await hub.poll(_counting_feed(reads), {"name": "a"}, 0, wait=WAIT_SECONDS)
+        stream = next(iter(hub._streams.values()))
+        await asyncio.wait_for(stream.task, WAIT_SECONDS)
+
+    asyncio.run(poll_once())
+    assert hub._streams == {}
+
+
+def test_the_poll_route_answers_the_start_and_the_messages_after_the_one_asked(client, monkeypatch):
+    reads: list[int] = []
+    monkeypatch.setitem(FEEDS, ("s3", "count"), _counting_feed(reads))
+    answer = client.get("/api/live/s3/count/poll?name=x&after=0", headers=HEADERS).json()
+    assert answer["start"]["params"] == {"name": "x"} and answer["start"]["minutes"] == live_module.LIVE_MINUTES
+    assert answer["messages"][0]["kind"] == "sample" and answer["messages"][0]["data"]["name"] == "x"
+    assert client.get("/api/live/s3/count/poll?name=x").status_code == 403
+    assert client.get(f"/api/live/s3/nothing/poll?token={TOKEN}").status_code == 404
+    assert client.get(f"/api/live/lambda_functions/lines/poll?token={TOKEN}").status_code == 400
+
+
 def test_a_live_stream_needs_its_token_a_feed_there_is_and_what_it_needs(client):
     assert client.get("/api/live/lambda_functions/activity").status_code == 403
     assert client.get(f"/api/live/s3/nothing?token={TOKEN}").status_code == 404
@@ -427,6 +507,30 @@ def test_a_live_stream_needs_its_token_a_feed_there_is_and_what_it_needs(client)
     assert missing.status_code == 400 and "needs name" in missing.json()["message"]
     unknown = client.get(f"/api/live/lambda_functions/activity?region=x&token={TOKEN}")
     assert unknown.status_code == 400 and "takes no region" in unknown.json()["message"]
+
+
+def test_a_live_stream_comes_over_a_websocket_too_for_a_proxy_that_holds_streams_back(client, monkeypatch):
+    reads: list[int] = []
+    monkeypatch.setitem(FEEDS, ("s3", "count"), _counting_feed(reads))
+    monkeypatch.setattr(live_module, "LIVE_MINUTES", 0.002)
+    messages = [message for message in _socket_messages(client, "/api/live/s3/count/socket?name=x")
+                if message["kind"] != "heartbeat"]
+    kinds = [message["kind"] for message in messages]
+    assert kinds[0] == "start" and kinds[-1] == "done" and "sample" in kinds
+    assert messages[0]["data"]["params"] == {"name": "x"} and messages[1]["data"]["name"] == "x"
+    assert isinstance(messages[1]["number"], int)
+
+
+def test_a_live_socket_needs_the_token_and_says_what_it_cant_follow(client):
+    with client.websocket_connect("/api/live/lambda_functions/activity/socket") as socket:
+        socket.send_text(json.dumps({"token": "wrong"}))
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+    assert closed.value.code == WRONG_TOKEN
+    missing = _socket_messages(client, "/api/live/lambda_functions/lines/socket")
+    assert [message["kind"] for message in missing] == ["note", "done"] and "needs name" in missing[0]["data"]["text"]
+    nothing = _socket_messages(client, "/api/live/s3/nothing/socket")
+    assert "no live nothing" in nothing[0]["data"]["text"]
 
 
 def test_feed_parameters_are_checked_and_trimmed():

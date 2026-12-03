@@ -256,8 +256,15 @@ known:
 - **uvicorn needs a WebSocket library:** `websockets` comes only through langgraph-sdk and langsmith. Phase 3 should
   depend on it directly. The page names the library the server has, so a missing one isn't blamed on the proxy.
 
-Still to do: the user opens `/ping` on a notebook instance and in a Studio JupyterLab space and sends the results.
-SageMaker's proxy version may differ from 4.6.1.
+- **Found on a real notebook instance (ap-south-1, 2026-12-03, Edge 158, uvicorn 0.55.0, websockets 17.4):**
+  Server-Sent Events are **held back**: the EventSource and the streamed fetch (`Accept: text/event-stream`) both got
+  all ten lines at once at 9.1 s, when the stream ended. The **WebSocket streamed**: a line a second (1.4 s to
+  10.4 s), pongs in about 62 ms, close code 1005 as found locally. So on a notebook instance nothing streams over SSE:
+  jobs (a report's progress, Bedrock chat's text) and the live streams go over a WebSocket (`/api/jobs/<id>/socket`,
+  `/api/live/<service>/<feed>/socket`; `followSocket` in `api/events.ts`), jobs falling back to Server-Sent Events and
+  live streams to a JSON long poll (`.../poll?after=`) when a socket can't open.
+
+Still to do: the user opens `/ping` in a Studio JupyterLab space and sends the results.
 
 Done when: both machine kinds report results, and the push transport for Phase 3 is chosen from what worked
 (WebSocket if both work, since it carries cancel messages back too). Then remove `ping.py`, its static files, its tests
@@ -611,7 +618,7 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
 |---|---|---|
 | Framework | Preact + signals + TypeScript + Vite | It shapes every later phase |
 | Ship the build | Commit `server/static/dist/`, with a freshness test | The alternative, a hatch build hook running Node at release, keeps the repo smaller but makes releases need Node |
-| Push transport | Server-Sent Events, built in Phase 3 (see its notes); revisit if Phase 0 finds SageMaker's proxy holds them back | Depends on real SageMaker |
+| Push transport | Server-Sent Events, built in Phase 3 (see its notes); a notebook instance's proxy holds SSE back and passes WebSockets, so jobs, chat and the live streams go over a WebSocket (`/api/jobs/<id>/socket`, `/api/live/<service>/<feed>/socket`), jobs falling back to SSE and live streams to a JSON long poll (`.../poll?after=`) | Depends on real SageMaker |
 | `invoke()` on the web | Leave it in the notebook | The only write; a deliberate product choice |
 | Bundle budget | 300 KB gzipped first load | Trades start-up speed against features on the first page |
 | Chart library | Decided: Recharts, lazy-loaded (123 KB gz; Vega-Lite measured 283 KB) | Settled with the user after a spike, November 2026 |
@@ -624,7 +631,7 @@ not started, needs the user.
 
 | Phase | Status | PR | Notes |
 |---|---|---|---|
-| 0: proven on real SageMaker | needs the user | | link works on a notebook instance; `/ping` built and passes through jupyter-server-proxy 4.6.1 locally; waiting for results from a notebook instance and Studio |
+| 0: proven on real SageMaker | needs the user | | notebook instance: SSE held back until the stream ends, WebSocket streams (live streams poll meanwhile); waiting for Studio's results |
 | 1: served reports | done | #296, #298 | `aws-analyzer serve`, FastAPI, token + CSP, plain ES-module page |
 | 2: frontend foundation | done | #301 | `web/` (Preact, TypeScript), committed `dist/`, CI's Web page job, and Playwright page tests in CI's Page tests job |
 | 3: data, jobs, live | done | #306, #310 | reports as data (`/api/data`), blocks as JSON (`/api/run`'s `reports`, `/api/style`), jobs with progress and Stop (`/api/jobs`, Server-Sent Events), live streams (`/api/live`: Lambda activity and lines, an SQS queue, the SageMaker machine); the page runs commands as jobs and shows Lambda's Running now |

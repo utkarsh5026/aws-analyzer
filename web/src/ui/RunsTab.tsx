@@ -13,7 +13,7 @@
 import { ChevronRight, Pause, Radio, RotateCw } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
-import { follow } from "../api/events";
+import { followLive } from "../api/events";
 import type { LinesSample, LiveStart, NoteEvent, RunInfo, RunningNow, RunsPage } from "../api/types";
 import { CopyButton } from "../blocks/actions";
 import { agoText } from "../lib/live";
@@ -163,7 +163,7 @@ function useLiveRuns(name: string, round: number): LiveRuns {
   useEffect(() => {
     setLive(NOT_FOLLOWING);
     if (!round) return;
-    const stream = follow(
+    const stream = followLive(
       liveAddress(name),
       {
         start: (data) => setLive((now) => ({ ...now, start: data as LiveStart })),

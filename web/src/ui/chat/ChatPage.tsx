@@ -19,7 +19,7 @@ import {
   readSettings,
   stopQuestion,
 } from "../../api/chat";
-import { type Following, follow } from "../../api/events";
+import { type Following, followJobEvents } from "../../api/events";
 import type { Service } from "../../api/types";
 import { PlainReport } from "../../blocks/Report";
 import { type ChatPlace, isSendKey, placeFromText, startingKb, startingModel, turnFacts } from "../../lib/chat";
@@ -318,8 +318,8 @@ function followAnswer(
     onDone: () => void;
   },
 ): Following {
-  return follow(
-    `api/jobs/${encodeURIComponent(job)}/events`,
+  return followJobEvents(
+    job,
     {
       text: (data) => handlers.onText((data as TextEvent).text),
       turn: (data) => handlers.onTurn(data as TurnEvent),

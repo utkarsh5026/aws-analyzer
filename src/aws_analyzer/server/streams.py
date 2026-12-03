@@ -8,17 +8,62 @@ The notebook's proxy (jupyter-server-proxy) streams a response only when the req
 text/event-stream, which an EventSource sends by itself; anything else arrives in one piece when it ends. A stream
 ends with a message the page reads as the end ('done'), never only a closed connection, which an EventSource would
 open again. An EventSource can't send a header, so a stream takes the page's token as ?token= too.
+
+A SageMaker notebook instance's proxy holds Server-Sent Events back until they end but passes WebSockets as they
+come, so a job's events also go over a WebSocket (socket_message, socket_token): the token is its first message
+rather than in the address, and the end is a 'done' message, since that proxy drops the close code.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
+from dataclasses import dataclass
 from typing import Any
+
+from fastapi import WebSocket
 
 HEARTBEAT_SECONDS = 15.0
 STREAM_TYPE = "text/event-stream"
 STREAM_HEADERS = {"X-Accel-Buffering": "no", "Cache-Control": "no-store"}
 HEARTBEAT = ": still here\n\n"
+TOKEN_WAIT_SECONDS = 10.0
+WRONG_TOKEN = 1008
+
+
+@dataclass
+class Said:
+    """
+    One message to the page: its kind, its data and its number (None for a message that isn't one of a job's events).
+    """
+
+    kind: str
+    data: dict[str, Any]
+    number: int | None = None
+
+
+def socket_message(said: Said | None) -> dict[str, Any]:
+    """
+    A message as a WebSocket sends it: {number, kind, data}, or {kind: 'heartbeat'} for None.
+    """
+    if said is None:
+        return {"kind": "heartbeat"}
+    return {"number": said.number, "kind": said.kind, "data": said.data}
+
+
+async def socket_token(socket: WebSocket, is_token: Any) -> bool:
+    """
+    Whether a WebSocket's first message, {"token": ...}, carries the page's token, within TOKEN_WAIT_SECONDS.
+    """
+    try:
+        first = await asyncio.wait_for(socket.receive_text(), timeout=TOKEN_WAIT_SECONDS)
+    except TimeoutError:
+        return False
+    try:
+        given = json.loads(first).get("token")
+    except (ValueError, AttributeError):
+        return False
+    return isinstance(given, str) and bool(is_token(given))
 
 
 def sse_message(kind: str, data: dict[str, Any], number: int | None = None) -> str:

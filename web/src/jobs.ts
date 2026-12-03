@@ -6,7 +6,7 @@
 
 import { signal } from "@preact/signals";
 import { api, apiDelete } from "./api/client";
-import { follow } from "./api/events";
+import { followJobEvents } from "./api/events";
 import type { DoneEvent, JobState, JobSummary, NoteEvent, Progress, Report, ReportEvent } from "./api/types";
 import { isSameRoute, routeFor } from "./lib/route";
 import { reports } from "./state";
@@ -70,8 +70,8 @@ function finished(id: string, done: DoneEvent) {
 }
 
 function followJob(id: string) {
-  follow(
-    `api/jobs/${encodeURIComponent(id)}/events`,
+  followJobEvents(
+    id,
     {
       progress: (data) => change(id, (job) => ({ ...job, progress: data as Progress })),
       report: (data) => change(id, (job) => ({ ...job, shown: [...job.shown, data as ReportEvent] })),
