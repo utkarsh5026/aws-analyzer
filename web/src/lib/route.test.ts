@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPage, isSameRoute, pageRoute, parseRoute, routeFor } from "./route";
+import { commandArgs, isPage, isSameRoute, pageRoute, parseRoute, routeFor } from "./route";
 
 describe("the address", () => {
   it("names the service, the command and the form's texts", () => {
@@ -29,6 +29,11 @@ describe("the address", () => {
     expect(isSameRoute("#/s3/ls?uri=a&limit=5", "#/s3/ls?limit=5&uri=a")).toBe(true);
     expect(isSameRoute("#/s3/ls?uri=a", "#/s3/ls?uri=b")).toBe(false);
     expect(isSameRoute("#/s3/ls?uri=a", "#/s3/tree?uri=a")).toBe(false);
+  });
+
+  it("keeps a list's filter for the page: the same list however it's filtered, and never sent to the command", () => {
+    expect(isSameRoute("#/bedrock_chat/kbs?q=support", "#/bedrock_chat/kbs")).toBe(true);
+    expect(commandArgs({ uri: "s3://a/", run: "1", q: "csv" })).toEqual({ uri: "s3://a/" });
   });
 
   it("names a thing's page, its kind and its name, apart from a command", () => {

@@ -7,7 +7,17 @@ function parameter(name: string, extra: Partial<Parameter> = {}): Parameter {
 }
 
 function command(name: string, title: string, parameters: Parameter[] = []): Command {
-  return { name, title, signature: "()", about: `About ${name}`, doc: "", group: "g", parameters };
+  return {
+    name,
+    title,
+    signature: "()",
+    about: `About ${name}`,
+    doc: "",
+    group: "g",
+    parameters,
+    runs_on_open: false,
+    filter: "",
+  };
 }
 
 const errors = command("errors", "Errors by cause", [
@@ -18,6 +28,11 @@ const errors = command("errors", "Errors by cause", [
 ]);
 
 describe("splitParameters", () => {
+  it("leaves out the parameter a list's filter box stands in for", () => {
+    const kbs = { ...command("kbs", "Knowledge bases", [parameter("match", { positional: true })]), filter: "match" };
+    expect(splitParameters(kbs)).toEqual({ inBar: [], options: [] });
+  });
+
   it("puts what the call is about in the bar and folds the options", () => {
     const { inBar, options } = splitParameters(errors);
     expect(inBar.map((each) => each.name)).toEqual(["name"]);

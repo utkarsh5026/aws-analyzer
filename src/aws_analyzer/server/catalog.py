@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 from .._kit.render import _signature
 from .._kit.view import _commands
+from .opening import FILTER_PARAMETER
 
 NOT_SERVED = frozenset({"explore", "app", "next", "data", "help"})
 OTHER_GROUP = "Other"
@@ -84,8 +85,9 @@ class Parameter:
 class Command:
     """
     A command the page can run: its name, its signature without type hints, what it shows (the docstring's first
-    paragraph, as help() says it), its whole docstring, the help() group it's in, its parameters, and the few plain
-    words the page calls it by (titles.py's, else its name).
+    paragraph, as help() says it), its whole docstring, the help() group it's in, its parameters, the few plain
+    words the page calls it by (titles.py's, else its name), whether the page runs it as soon as it's opened
+    (opening.py) and the parameter the page's filter box stands in for on such a list ('match', else '').
     """
 
     name: str
@@ -95,6 +97,8 @@ class Command:
     group: str
     parameters: tuple[Parameter, ...]
     title: str = ""
+    runs_on_open: bool = False
+    filter: str = ""
 
 
 def _first_paragraph(doc: str) -> str:
@@ -133,10 +137,19 @@ def served_names(view_class: type) -> list[str]:
     return [name for name in _commands(view_class) if name not in held_back]
 
 
-def view_commands(view_class: type, *, titles: dict[str, str] | None = None) -> list[Command]:
+def _filter_of(parameters: tuple[Parameter, ...], opens: bool) -> str:
+    """
+    The parameter a list run on opening leaves to the page's filter box: its `match=`, when it has one.
+    """
+    names = {parameter.name for parameter in parameters}
+    return FILTER_PARAMETER if opens and FILTER_PARAMETER in names else ""
+
+
+def view_commands(view_class: type, *, titles: dict[str, str] | None = None,
+                  opening: frozenset[str] = frozenset()) -> list[Command]:
     """
     A View's commands the page offers, grouped as help() groups them, the groups in help()'s order, each called by
-    its title in `titles` (else by its name).
+    its title in `titles` (else by its name), the ones in `opening` marked to run as soon as they're opened.
     """
     titles = titles or {}
     functions = _commands(view_class)
@@ -146,9 +159,11 @@ def view_commands(view_class: type, *, titles: dict[str, str] | None = None) -> 
     for name in served_names(view_class):
         function = functions[name]
         doc = inspect.getdoc(function) or ""
+        parameters = _form_parameters(function)
+        opens = name in opening
         commands.append(Command(name, _signature(function), _first_paragraph(doc), doc,
-                                group_of.get(name, OTHER_GROUP), _form_parameters(function),
-                                titles.get(name, name)))
+                                group_of.get(name, OTHER_GROUP), parameters, titles.get(name, name),
+                                opens, _filter_of(parameters, opens)))
     return sorted(commands, key=lambda command: order.index(command.group))
 
 

@@ -365,8 +365,49 @@ def test_the_form_writes_the_call_as_in_a_notebook(page, served):
 
 def test_a_list_typed_in_a_box_keeps_its_commas_in_the_call(page, served):
     _open(page, served, "#/lambda_functions/functions")
+    _wait_for_report(page)
+    page.click(".aa-options")
+    page.click(".aa-callswitch")
     page.fill("#f-regions", "['us-east-1', 'eu-west-1']")
     expect(page.locator(".aa-callbox input")).to_have_value("functions(regions=['us-east-1', 'eu-west-1'])")
+
+
+def test_a_list_runs_as_soon_as_its_opened_with_a_filter_box_in_place_of_match(page, served):
+    _open(page, served, "#/bedrock_chat/inference_profiles")
+    _wait_for_report(page)
+    expect(page.locator("#f-match")).to_have_count(0)
+    rows = page.locator(".aa-report tbody tr")
+    count = page.locator(".aa-list-filter-count")
+    expect(count).to_have_text(re.compile(r"^\d+ rows$"))
+    total = rows.count()
+    page.keyboard.press("/")
+    page.keyboard.type("global claude")
+    expect(count).to_have_text(re.compile(rf"^\d+ of {total}$"))
+    for text in rows.all_inner_texts():
+        assert "global" in text.lower() and "claude" in text.lower()
+    assert "q=global+claude" in _hash(page) and "run=" not in _hash(page)
+    page.reload()
+    _wait_for_report(page)
+    expect(page.locator(".aa-list-filter input")).to_have_value("global claude")
+    expect(count).to_have_text(re.compile(rf"^\d+ of {total}$"))
+    page.fill(".aa-list-filter input", "nothing-is-called-this")
+    expect(page.locator(".aa-b-nomatch")).to_be_visible()
+
+
+def test_a_lists_match_from_a_link_fills_the_filter_and_the_whole_list_is_read(page, served):
+    _open(page, served, "#/bedrock_chat/kbs?match=support")
+    _wait_for_report(page)
+    expect(page.locator(".aa-list-filter input")).to_have_value("support")
+    expect(_status(page).locator("code")).to_have_text("kbs()")
+    expect(page.locator(".aa-report tbody tr")).to_have_count(1)
+    page.fill(".aa-list-filter input", "")
+    expect(page.locator(".aa-report tbody tr")).to_have_count(4)
+
+
+def test_a_command_that_needs_nothing_but_isnt_a_list_still_waits_for_run(page, served):
+    _open(page, served, "#/bedrock_chat/transcript")
+    expect(page.locator(".aa-bar-row button[type=submit]")).to_have_text("Run")
+    expect(page.locator(".aa-report")).to_have_count(0)
 
 
 def test_running_shows_the_report_and_puts_the_run_in_the_address(page, served):

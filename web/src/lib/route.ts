@@ -6,6 +6,17 @@
 
 const PAGE_MARK = "@";
 
+/** What a list's filter box holds, kept in the address so a reload keeps it; never sent to the command. */
+export const FILTER_ARG = "q";
+
+/** The arguments the page keeps for itself (run now, the filter), not the command's. */
+const PAGE_ARGS = new Set(["run", FILTER_ARG]);
+
+/** A route's arguments without the page's own (`run`, `q`): what the command is given. */
+export function commandArgs(args: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(args).filter(([name]) => !PAGE_ARGS.has(name)));
+}
+
 export interface Route {
   service: string;
   /** The command, or '@<kind>' for a thing's page ('@function'). */
@@ -44,7 +55,7 @@ export function pageRoute(service: string, kind: string, name: string, args: Rec
 }
 
 function withoutRun(args: Record<string, string>): string {
-  const kept = Object.entries(args).filter(([name, value]) => name !== "run" && value !== "");
+  const kept = Object.entries(commandArgs(args)).filter(([, value]) => value !== "");
   return JSON.stringify(kept.sort(([a], [b]) => a.localeCompare(b)));
 }
 
