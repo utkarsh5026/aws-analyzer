@@ -9,12 +9,19 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-03
+
 ### Changed
 
-- 🪣 **Browser tab: S3's largest, newest and oldest files, redrawn**
+- 🪣 **Browser tab: S3's largest, newest and oldest files, redrawn** ([#366](https://github.com/utkarsh5026/aws-analyzer/pull/366))
   - The answer first (the folder most of them are in, how recent the newest are, how many haven't changed in a year), then the numbers that matter.
   - The files with their type's icon, a bar of their size, storage class and cost; the newest grouped by day, the oldest by age; a click opens a file in the browser.
   - Old files still in Standard and files that look unfinished are flagged, with the `what_if` call to price a rule.
+
+### Fixed
+
+- 🧰 **Browser tab: yes / no options at their full width** ([#364](https://github.com/utkarsh5026/aws-analyzer/pull/364))
+  - A command's yes / no options (`deep`, `compare`, ...) were drawn as narrow as a flag picture; they show their label beside the box again.
 
 ## [0.76.0] - 2026-12-03
 
@@ -42,8 +49,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🌐 **Browser tab: yes / no options at their full width** ([#364](https://github.com/utkarsh5026/aws-analyzer/pull/364))
-  - A command's yes / no options (`deep`, `compare`, ...) were drawn as narrow as a flag picture; they show their label beside the box again.
 - ⚡ **Browser tab: code in each colour scheme's own colours** ([#359](https://github.com/utkarsh5026/aws-analyzer/pull/359))
   - A Lambda function's Code tab colours function calls and operators too, not only keywords, strings and numbers.
   - Its code colours follow the colour scheme picked in Appearance, in light and dark.
@@ -1845,7 +1850,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.77.0...HEAD
+[0.77.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.75.0...v0.76.0
 [0.75.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.74.0...v0.75.0
 [0.74.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.73.0...v0.74.0
