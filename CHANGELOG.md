@@ -9,13 +9,23 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- 🧰 **Browser tab: updates arrive as they happen on SageMaker** ([#379](https://github.com/utkarsh5026/aws-analyzer/pull/379))
-  - A running report's progress, Bedrock chat's answer and Lambda's Live and Running now come over a WebSocket, which a notebook instance's proxy passes as they're sent.
-  - Where a WebSocket can't open, reports and chat use the stream they used before, and Live asks for new lines every few seconds.
+- 💬 **Browser tab: models by company, with every way to call each**
+  - Bedrock chat's Models page groups the models by company, each with its logo, its model count and its lowest price.
+  - Open a model to see every way to call it (on demand, each inference profile, yours): the ID to copy, where it sends requests and its price.
+  - The one in use and the cheapest are marked; search and a chip per company narrow the list.
+
+- 🧰 **Browser tab: duplicate a tab**
+  - Right-click a tab and pick *Duplicate*: a second tab on the same page opens beside it, so you can explore from one and keep the other.
+  - Each copy is picked on its own, and copies come back after a reload.
 
 ### Changed
+
+- 🪣 **S3: a bucket policy you can read** ([#377](https://github.com/utkarsh5026/aws-analyzer/pull/377))
+  - `policy()` and `bucket_info()` say each statement in one sentence, with the roles grouped by account and the actions split into reading and changing.
+  - A new grid shows who can do what across every statement: a row per role, a dot per kind of action. On the web page you can filter it to other accounts or to who can change data.
+  - Entries another entry already covers are set aside, and a note says they change nothing.
 
 - 🧰 **Browser tab: findings you can act on** ([#373](https://github.com/utkarsh5026/aws-analyzer/pull/373))
   - A report's findings are callouts: amber for a warning, plain for a note, what it costs on the right.
@@ -26,6 +36,16 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A running command's call types itself out in a card whose border a light runs round; its bar fills with a sheen, or two strokes chase when the total isn't known.
   - A busy tab keeps its service's icon, circled by a turning ring; "Reading…" lines shimmer, skeleton rows share one passing light, and the rows rise in as they arrive.
   - Home's search box and Ctrl K's finder type out what they take. Everything stays still under reduced motion.
+
+### Fixed
+
+- 🧰 **Browser tab: updates arrive as they happen on SageMaker** ([#379](https://github.com/utkarsh5026/aws-analyzer/pull/379))
+  - A running report's progress, Bedrock chat's answer and Lambda's Live and Running now come over a WebSocket, which a notebook instance's proxy passes as they're sent.
+  - Where a WebSocket can't open, reports and chat use the stream they used before, and Live asks for new lines every few seconds.
+
+- 🧰 **Browser tab: the tabs list closes when you click away**
+  - The *N tabs* list and the *running* list in the bar now close on a click anywhere outside them, or on Esc.
+
 
 ## [0.77.0] - 2026-12-03
 

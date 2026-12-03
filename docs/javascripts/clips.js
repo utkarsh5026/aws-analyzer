@@ -42,7 +42,7 @@ window.AA_CLIPS = {
      {
       "img": "bucket-info",
       "w": 1476,
-      "h": 2543
+      "h": 3591
      }
     ],
     "captions": []
@@ -56,7 +56,7 @@ window.AA_CLIPS = {
   "scenes": [
    {
     "kind": "cell",
-    "dur": 9.4,
+    "dur": 14.9,
     "chapter": "Amazon S3",
     "label": "Amazon S3",
     "code": "ui.policy(\"acme-ml-data\")",
@@ -64,7 +64,7 @@ window.AA_CLIPS = {
      {
       "img": "policy",
       "w": 1476,
-      "h": 1226
+      "h": 2296
      }
     ],
     "captions": []

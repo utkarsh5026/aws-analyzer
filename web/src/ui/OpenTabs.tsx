@@ -5,13 +5,13 @@
  */
 
 import { BellDot, Layers, X } from "lucide-preact";
-import { useRef } from "preact/hooks";
 import { closeService, closeTab, closeWhere, serviceOf, tabGroups } from "../lib/tabs";
-import { catalog, changeTabs, tabs } from "../state";
+import { catalog, changeTabs, switchToTab, tabs } from "../state";
 import { unseen } from "../tabActivity";
 import { Icon } from "./Icon";
 import { GHOST } from "./look";
-import { statusOf, TabDot, TabMark, tabFace } from "./TabStrip";
+import { isPlainClick, statusOf, TabDot, TabMark, tabFace } from "./TabStrip";
+import { useDetailsMenu } from "./useDetailsMenu";
 
 const OTAB = "aa-otab tw:flex tw:items-center tw:rounded-[7px] tw:hover:bg-paper-2 tw:[&.aa-on]:bg-paper-2";
 const OTAB_LINK = [
@@ -63,7 +63,15 @@ function TabLine({ index }: { index: number }) {
   const status = statusOf(target);
   return (
     <li class={`${OTAB}${index === tabs.value.active ? " aa-on" : ""}`}>
-      <a href={target} class={OTAB_LINK}>
+      <a
+        href={target}
+        class={OTAB_LINK}
+        onClick={(event) => {
+          if (!isPlainClick(event)) return;
+          event.preventDefault();
+          switchToTab(index);
+        }}
+      >
         <TabMark face={face} status={status} />
         <span>{face.label}</span>
         <TabDot status={status} />
@@ -82,7 +90,7 @@ function TabLine({ index }: { index: number }) {
 
 /** Every open tab, by service, with what closes them. */
 export function OpenTabs() {
-  const list = useRef<HTMLDetailsElement>(null);
+  const list = useDetailsMenu();
   const { hashes } = tabs.value;
   const count = hashes.length - 1;
   if (count < 1) return null;
@@ -113,7 +121,7 @@ export function OpenTabs() {
               </h4>
               <ul>
                 {indexes.map((index) => (
-                  <TabLine key={hashes[index]} index={index} />
+                  <TabLine key={`${hashes[index]}~${index}`} index={index} />
                 ))}
               </ul>
             </section>

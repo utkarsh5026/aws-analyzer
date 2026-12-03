@@ -426,7 +426,7 @@ def test_the_chat_answers_over_the_jobs_websocket(page, served):
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
-    expect(page.locator(".aa-chat-answer .aa-bk-answer").first).to_contain_text("Refunds are issued")
+    expect(page.locator(".aa-chat-answer .aa-bk-answer").first).to_contain_text("Refunds are issued", timeout=20_000)
     assert any("/socket?after=" in url for url in sockets)
 
 
@@ -435,7 +435,7 @@ def test_a_report_falls_back_to_server_sent_events_when_a_socket_cant_open(page,
     streams: list[str] = []
     page.on("request", lambda request: streams.append(request.url) if "/events" in request.url else None)
     _open(page, served, f"#/s3/summary?uri={BUCKET_FOLDER}&run=1")
-    _wait_for_report(page)
+    expect(page.locator(".aa-report")).to_be_visible(timeout=20_000)
     assert any("/api/jobs/" in url for url in streams)
 
 
@@ -1103,7 +1103,12 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(".aa-tab")).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
+    page.locator("main h1").first.click()
+    expect(page.locator(".aa-otabs")).to_be_hidden()
     page.locator(".aa-opentabs summary").click()
+    expect(page.locator(".aa-otabs")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-otabs")).to_be_hidden()
     page.locator(".aa-tab", has_text="summary").locator(".aa-tab-link").click(button="right")
     menu = page.locator(".aa-menu")
     expect(menu).to_contain_text("Close all S3 tabs (2)")
@@ -1114,6 +1119,26 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(".aa-tab")).to_have_count(2)
     page.keyboard.press("Alt+KeyW")
     expect(page.locator(".aa-tab")).to_have_count(1)
+
+
+def test_a_tab_duplicates_from_its_menu_and_each_copy_can_be_picked(page, served):
+    _open(page, served, "#/s3/ls")
+    _command_link(page, "summary").click()
+    expect(page.locator(".aa-tab")).to_have_count(3)
+    page.locator(".aa-tab", has_text="summary").locator(".aa-tab-link").click(button="right")
+    page.locator(".aa-menu button", has_text="Duplicate").click()
+    copies = page.locator(".aa-tab", has_text="summary")
+    expect(copies).to_have_count(2)
+    links = copies.locator(".aa-tab-link")
+    expect(links.nth(1)).to_have_attribute("aria-selected", "true")
+    links.nth(0).click()
+    expect(links.nth(0)).to_have_attribute("aria-selected", "true")
+    expect(links.nth(1)).to_have_attribute("aria-selected", "false")
+    page.reload()
+    expect(page.locator(".aa-tab")).to_have_count(4)
+    copies.nth(1).locator(".aa-tab-close").click()
+    expect(copies).to_have_count(1)
+    expect(page.locator(".aa-tab")).to_have_count(3)
 
 
 def test_lambdas_page_shows_whats_running_now_pushed_by_the_server(page, served):

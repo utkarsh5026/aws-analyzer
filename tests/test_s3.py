@@ -86,7 +86,11 @@ from aws_analyzer.s3 import (
     downloads_findings,
     duplicate_findings,
     duplicate_folders,
+    access_grid,
+    action_kinds,
+    covered_findings,
     explain_policy,
+    summarize_statements,
     file_details_findings,
     file_extension,
     files_to_hash,
@@ -1778,6 +1782,90 @@ def test_policy_findings():
     )
     assert everyone.who == ["everyone except user bob (account 1)"] and everyone.public
     assert any("NotPrincipal" in m for _, m in policy_findings([everyone]))
+
+
+SHARED_POLICY = {
+    "Statement": [
+        {
+            "Effect": "Allow",
+            "Principal": {"AWS": [
+                "arn:aws:iam::123456789012:role/loader",
+                "arn:aws:iam::999988887777:role/service-role/partner-etl",
+                "arn:aws:iam::123456789012:role/reader",
+                "arn:aws:iam::999988887777:root",
+            ]},
+            "Action": ["s3:GetObject", "s3:Get*", "s3:List*", "s3:PutObject", "s3:PutObjectAcl"],
+            "Resource": ["arn:aws:s3:::b", "arn:aws:s3:::b/*", "arn:aws:s3:::b/raw/*", "arn:aws:s3:::b/curated/*"],
+        },
+        {
+            "Sid": "Auditor",
+            "Effect": "Allow",
+            "Principal": {"AWS": "arn:aws:iam::555566667777:role/auditor"},
+            "Action": "s3:GetObject",
+            "Resource": "arn:aws:s3:::b/reports/*",
+            "Condition": {"StringEquals": {"aws:SourceVpce": "vpce-1"}},
+        },
+        POLICY["Statement"][3],
+    ]
+}
+
+
+def test_action_kinds_sort_wildcards_by_what_they_match():
+    assert action_kinds("s3:GetObject") == {"Read"}
+    assert action_kinds("s3:Put*") == {"Write", "Permissions", "Tags", "Settings"}
+    assert action_kinds("s3:*") == action_kinds("*")
+    assert action_kinds("kms:Decrypt") == {"Other"}
+
+
+def test_summarize_statements_says_each_one_in_a_sentence():
+    shared, auditor, https = summarize_statements(
+        explain_policy(SHARED_POLICY, "123456789012"), "123456789012"
+    )
+    assert shared.sentence == (
+        "3 roles and 1 whole account in 2 accounts can read, list and write files and change permissions "
+        "(ACLs, the policy) in all of b."
+    )
+    own, other = shared.groups
+    assert (own.label, own.names, own.counted) == ("this account", ["loader", "reader"], "2 roles")
+    assert (other.label, other.names, other.tone) == ("another account", ["partner-etl", "the whole account"], "warn")
+    assert shared.reads == ["all read actions", "all list actions"]
+    assert shared.changes == ["upload / overwrite files", "change file ACLs"]
+    assert shared.covered_actions == ["read files"]
+    assert shared.where == ["bucket b", "all files in b"]
+    assert shared.covered_resources == ["s3://b/raw/*", "s3://b/curated/*"]
+    assert shared.tone == "warn"
+    assert auditor.sentence == (
+        "1 role in account 555566667777 can read files in s3://b/reports/*, only when VPC endpoint = vpce-1."
+    )
+    assert https.sentence == "No one can do anything in all of b when not over HTTPS."
+    [public] = summarize_statements(explain_policy({"Statement": [POLICY["Statement"][0]]}))
+    assert public.sentence == "Anyone on the internet can read files in s3://b/public/*."
+    assert public.tone == "bad" and public.groups[0].tone == "bad"
+
+
+def test_access_grid_merges_every_statement_by_principal():
+    grid = access_grid(explain_policy(SHARED_POLICY, "123456789012"), "123456789012")
+    assert grid.columns == ["Read", "List", "Write", "Delete", "Permissions", "Tags", "Settings"]
+    rows = {row.name: row for row in grid.rows}
+    assert [row.name for row in grid.rows] == ["loader", "reader", "auditor", "the whole account", "partner-etl"]
+    assert rows["loader"].cells == ["allow", "allow", "allow", "", "allow", "", ""]
+    assert rows["auditor"].cells == ["if", "", "", "", "", "", ""] and rows["auditor"].sids == ["Auditor"]
+    assert rows["partner-etl"].tone == "warn" and rows["loader"].tone == ""
+    assert rows["loader"].where == ["bucket b", "all files in b"]
+    assert grid.notes == ["Statement HttpsOnly: No one can do anything in all of b when not over HTTPS."]
+    denied = access_grid(explain_policy({"Statement": [
+        SHARED_POLICY["Statement"][1],
+        {"Effect": "Deny", "Principal": "*", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::b/*"},
+    ]}))
+    assert denied.rows[0].cells[0] == "deny"
+
+
+def test_covered_findings_name_what_changes_nothing():
+    summaries = summarize_statements(explain_policy(SHARED_POLICY))
+    [(level, message)] = covered_findings(summaries)
+    assert level == "info"
+    assert message.startswith("Statement #1 lists 3 entries that change nothing: another of its entries")
+    assert "s3://b/raw/*" in message
 
 
 def test_parse_notifications():
@@ -3895,6 +3983,9 @@ def test_ui_cost_policy_overview_what_if_deleted(ui, capsys, aws):
         and "Policy JSON" in out
         and "999988887777" in out
     )
+    assert "Anyone on the internet can read files in s3://" in out
+    assert "-- Access by principal (every statement merged) --" in out
+    assert "another account 999988887777 · 1 role (!): Loader" in out
     assert "PublicRead" in run(capsys, ui.bucket_info, BUCKET)
     overview = run(capsys, ui.overview)
     assert "All buckets (1)" in overview

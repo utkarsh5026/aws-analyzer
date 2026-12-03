@@ -6,9 +6,12 @@ import {
   closeTab,
   closeToTheRight,
   closeWhere,
+  duplicateTab,
   HOME,
   MOST_TABS,
+  showTab,
   startingTabs,
+  type Tabs,
   tabGroups,
   tabsFromText,
 } from "./tabs";
@@ -117,15 +120,46 @@ describe("closeTab", () => {
   });
 });
 
+describe("duplicateTab", () => {
+  const three: Tabs = { hashes: [HOME, FUNCTION, BUCKET], active: 2 };
+
+  it("puts a copy right after the tab and shows it", () => {
+    expect(duplicateTab(three, 1)).toEqual({ hashes: [HOME, FUNCTION, FUNCTION, BUCKET], active: 2 });
+  });
+
+  it("never duplicates Home or a tab that isn't there", () => {
+    expect(duplicateTab(three, 0)).toBe(three);
+    expect(duplicateTab(three, 9)).toBe(three);
+  });
+
+  it("makes room past the most tabs, never by closing the tab duplicated", () => {
+    const many = Array.from({ length: MOST_TABS - 1 }, (_, index) => `#/s3/ls?uri=${index}`);
+    const full: Tabs = { hashes: [HOME, ...many], active: 0 };
+    const last = full.hashes.length - 1;
+    const next = duplicateTab(full, last);
+    expect(next.hashes).toHaveLength(MOST_TABS);
+    expect(next.hashes.slice(-2)).toEqual([full.hashes[last], full.hashes[last]]);
+    expect(next.active).toBe(MOST_TABS - 1);
+  });
+
+  it("keeps the copy shown when its address comes back, and closes copies by place", () => {
+    const twice = duplicateTab(three, 1);
+    expect(afterNavigation(twice, FUNCTION)).toBe(twice);
+    expect(showTab(twice, 1).active).toBe(1);
+    expect(closeTab(twice, 2)).toEqual({ hashes: [HOME, FUNCTION, BUCKET], active: 2 });
+    expect(closeTab({ ...twice, active: 3 }, 1)).toEqual({ hashes: [HOME, FUNCTION, BUCKET], active: 2 });
+  });
+});
+
 describe("tabsFromText", () => {
   it("puts kept tabs back together by service", () => {
     const kept = JSON.stringify([FUNCTION, BUCKET, ERRORS]);
     expect(tabsFromText(kept).hashes).toEqual([HOME, FUNCTION, ERRORS, BUCKET]);
   });
 
-  it("reads kept tabs back, Home first, without repeats or strangers", () => {
+  it("reads kept tabs back, Home first, duplicates kept and strangers left out", () => {
     const kept = JSON.stringify([FUNCTION, HOME, FUNCTION, 42, "javascript:alert(1)", BUCKET]);
-    expect(tabsFromText(kept)).toEqual({ hashes: [HOME, FUNCTION, BUCKET], active: 0 });
+    expect(tabsFromText(kept)).toEqual({ hashes: [HOME, FUNCTION, FUNCTION, BUCKET], active: 0 });
   });
 
   it("starts with Home alone from nothing or from rubbish", () => {

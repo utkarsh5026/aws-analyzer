@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from ..helpers import s3_uri
-from ..models import PolicyStatement
+from ..models import PolicyPrincipal, PolicyStatement
 
 
 # ---- bucket policies in plain English
@@ -129,43 +129,43 @@ def _as_list(value: Any) -> list:
     return value if isinstance(value, list) else [value]
 
 
-def _describe_principal(kind: str, value: str) -> tuple[str, str | None]:
+def _aws_principal(value: str) -> PolicyPrincipal:
     """
-    One principal -> (plain text, its account id or None).
+    An "AWS" principal (an account, an ARN of a role, user or role session, or a CloudFront identity) in words.
+    """
+    if value == "*":
+        return PolicyPrincipal("anyone (public)", "anyone", "anyone")
+    if value.isdigit():
+        return PolicyPrincipal(f"account {value}", "account", value, value)
+    match = _PRINCIPAL_ARN_RE.match(value)
+    if not match:
+        return PolicyPrincipal(value, "other", value)
+    account, resource = match.groups()
+    if account == "cloudfront":
+        identity = resource.rsplit(" ", 1)[-1]
+        return PolicyPrincipal(f"CloudFront origin access identity {identity}", "cloudfront", identity)
+    if resource == "root":
+        return PolicyPrincipal(f"account {account}", "account", account, account)
+    kind, _, path = resource.partition("/")
+    name = path.split("/")[0] if kind == "assumed-role" else path.rsplit("/", 1)[-1]
+    label = {"assumed-role": "role session of"}.get(kind, kind.replace("-", " "))
+    short_kind = "role session" if kind == "assumed-role" else kind.replace("-", " ")
+    return PolicyPrincipal(f"{label} {name} (account {account})", short_kind, name, account)
+
+
+def _describe_principal(kind: str, value: str) -> PolicyPrincipal:
+    """
+    One principal of a statement in words, with its kind, short name and account.
     """
     if kind == "AWS":
-        if value == "*":
-            return "anyone (public)", None
-        if value.isdigit():
-            return f"account {value}", value
-        match = _PRINCIPAL_ARN_RE.match(value)
-        if match:
-            account, resource = match.groups()
-            if account == "cloudfront":
-                return (
-                    f"CloudFront origin access identity {resource.rsplit(' ', 1)[-1]}",
-                    None,
-                )
-            if resource == "root":
-                return f"account {account}", account
-            kind_, _, name = resource.partition("/")
-            name = (
-                name.split("/")[0]
-                if kind_ == "assumed-role"
-                else name.rsplit("/", 1)[-1]
-            )
-            label = {"assumed-role": "role session of"}.get(
-                kind_, kind_.replace("-", " ")
-            )
-            return f"{label} {name} (account {account})", account
-        return value, None
+        return _aws_principal(value)
     if kind == "Service":
-        return f"AWS service {value}", None
+        return PolicyPrincipal(f"AWS service {value}", "service", value)
     if kind == "CanonicalUser":
-        return f"canonical user {value[:12]}…", None
+        return PolicyPrincipal(f"canonical user {value[:12]}…", "canonical user", f"{value[:12]}…")
     if kind == "Federated":
-        return f"users signed in through {value}", None
-    return f"{kind} {value}", None
+        return PolicyPrincipal(f"users signed in through {value}", "federated", value)
+    return PolicyPrincipal(f"{kind} {value}", "other", value)
 
 
 def _describe_resource(arn: str) -> str:
@@ -228,14 +228,16 @@ def explain_policy(
                 for value in _as_list(values)
             ]
         )
-        for kind, value in entries:
-            text, account = _describe_principal(kind, value)
-            who.append(text)
-            anyone = anyone or (kind == "AWS" and value == "*")
+        principals = [_describe_principal(kind, value) for kind, value in entries]
+        for principal_found in principals:
+            who.append(principal_found.text)
+            anyone = anyone or principal_found.kind == "anyone"
+            account = principal_found.account
             if account and account != own_account and own_account is not None:
                 accounts.append(account)
         if principal_key == "NotPrincipal":
             who, anyone = ["everyone except " + ", ".join(who)], True
+            principals = [PolicyPrincipal(who[0], "anyone", who[0])]
 
         action_key = "NotAction" if "NotAction" in stmt else "Action"
         raw_actions = [str(a) for a in _as_list(stmt.get(action_key, []))]
@@ -248,9 +250,8 @@ def explain_policy(
             actions = ["everything except " + ", ".join(actions)]
 
         resource_key = "NotResource" if "NotResource" in stmt else "Resource"
-        resources = [
-            _describe_resource(str(r)) for r in _as_list(stmt.get(resource_key, []))
-        ]
+        resource_arns = [str(r) for r in _as_list(stmt.get(resource_key, []))]
+        resources = [_describe_resource(arn) for arn in resource_arns]
         if resource_key == "NotResource":
             resources = ["everything except " + ", ".join(resources)]
 
@@ -272,6 +273,11 @@ def explain_policy(
                 restricted=restricted,
                 writes=writes,
                 other_accounts=sorted(set(accounts)),
+                principals=principals,
+                action_names=raw_actions,
+                except_actions=action_key == "NotAction",
+                resource_arns=resource_arns,
+                except_resources=resource_key == "NotResource",
             )
         )
     return explained

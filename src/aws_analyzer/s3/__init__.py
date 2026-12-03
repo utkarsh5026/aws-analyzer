@@ -56,6 +56,7 @@ from .models import (
     DuplicateGroup, DuplicateReport, FileDetailsReport, Fix, FolderDownload, FolderTree, LifecycleImpact, Listing,
     LocalDownload, MultipartUpload, ObjectInfo, ObjectStream, ObjectVersion, OverviewVerdict, PdfLine, PdfPage, Picture,
     PolicyStatement, PrefixSummary, Preview, VersionStats, ZipDownload, objects_to_df,
+    AccessGrid, AccessRow, PolicyPrincipal, StatementSummary, WhoGroup,
 )
 from .readers.formats import detect_format, sniff_format
 from .readers.avro import parse_avro
@@ -90,6 +91,7 @@ from .analysis.downloads import DOWNLOADS, ZipPlan, downloads_findings, zip_chec
 from .analysis.lifecycle import simulate_lifecycle_objects
 from .analysis.overview import CHECK_COLUMNS, bucket_checks, overview_fixes, overview_verdict
 from .analysis.policy import explain_policy, policy_findings
+from .analysis.access_map import access_grid, action_kinds, covered_findings, summarize_statements
 from .analysis.notifications import EventNotification, parse_notifications
 from .analysis.documents import pdf_flow, pdf_furniture
 from .analysis.details import FileDetails, describe_file, file_details_findings
@@ -166,6 +168,11 @@ __all__ = [
     "PdfPage",
     "Picture",
     "PolicyStatement",
+    "WhoGroup",
+    "StatementSummary",
+    "PolicyPrincipal",
+    "AccessRow",
+    "AccessGrid",
     "PrefixSummary",
     "Preview",
     "S3Analyzer",
@@ -203,6 +210,10 @@ __all__ = [
     "duplicate_folders",
     "encryption_label",
     "explain_policy",
+    "summarize_statements",
+    "covered_findings",
+    "action_kinds",
+    "access_grid",
     "file_details_findings",
     "file_extension",
     "files_to_hash",
