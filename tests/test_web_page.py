@@ -1153,6 +1153,26 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
 
 
+def test_the_largest_newest_and_oldest_files_are_drawn_by_the_page(page, served):
+    _open(page, served, "#/s3/largest?uri=s3%3A%2F%2Fdemo-lake%2F&run=1")
+    ranked = page.locator(".aa-ranked")
+    expect(ranked.locator(".aa-b-verdict")).to_contain_text("of the 20 largest files are in logs/app/")
+    expect(ranked.locator(".aa-ranked-row")).to_have_count(20)
+    expect(ranked.locator(".aa-ranked-legend")).to_contain_text("Glacier Flexible")
+    expect(ranked.locator(".aa-ranked-next")).to_contain_text("summary('s3://demo-lake/logs/app/')")
+    expect(page.locator(".aa-report")).to_have_count(0)
+    page.locator(".aa-in-bar input").nth(1).fill("5")
+    page.locator("button", has_text="Run").click()
+    expect(ranked.locator(".aa-ranked-row")).to_have_count(5)
+    _open(page, served, "#/s3/newest?uri=s3%3A%2F%2Fdemo-lake%2F&run=1")
+    expect(page.locator(".aa-ranked-group").first).to_contain_text("Today")
+    expect(page.locator(".aa-ranked-row", has_text="tmp/empty.txt")).to_contain_text("unfinished?")
+    _open(page, served, "#/s3/oldest?uri=s3%3A%2F%2Fdemo-lake%2F&run=1")
+    expect(page.locator(".aa-ranked-group").first).to_contain_text("Over 3 years")
+    page.locator(".aa-ranked-row", has_text="2024-02.log.gz").locator("a").click()
+    expect(page.locator(".aa-s3-panel-name")).to_contain_text("2024-02.log.gz")
+
+
 def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
     page.locator(".aa-s3-actions .aa-s3-deep").click()

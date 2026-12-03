@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🪣 **Browser tab: S3's largest, newest and oldest files, redrawn**
+  - The answer first (the folder most of them are in, how recent the newest are, how many haven't changed in a year), then the numbers that matter.
+  - The files with their type's icon, a bar of their size, storage class and cost; the newest grouped by day, the oldest by age; a click opens a file in the browser.
+  - Old files still in Standard and files that look unfinished are flagged, with the `what_if` call to price a rule.
+
 ## [0.76.0] - 2026-12-03
 
 ### Added
