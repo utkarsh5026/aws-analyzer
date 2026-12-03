@@ -9,6 +9,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🧰 **Browser tab: duplicate a tab**
+  - Right-click a tab and pick *Duplicate*: a second tab on the same page opens beside it, so you can explore from one and keep the other.
+  - Each copy is picked on its own, and copies come back after a reload.
+
 ### Changed
 
 - 🧰 **Browser tab: findings you can act on** ([#373](https://github.com/utkarsh5026/aws-analyzer/pull/373))

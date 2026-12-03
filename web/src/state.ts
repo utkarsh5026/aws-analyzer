@@ -10,7 +10,7 @@ import { signal } from "@preact/signals";
 import type { Attention, Catalog, Report, ResourceIndex } from "./api/types";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
-import { afterNavigation, type IsKept, normalHash, type Tabs, tabsFromText } from "./lib/tabs";
+import { afterNavigation, duplicateTab, type IsKept, normalHash, showTab, type Tabs, tabsFromText } from "./lib/tabs";
 import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
 
 const TABS_KEY = "aa-tabs";
@@ -102,6 +102,16 @@ export function changeTabs(change: (tabs: Tabs) => Tabs) {
   setTabs(next);
   const shown = next.hashes[next.active] ?? "#/";
   if (shown !== hash.value) location.hash = shown;
+}
+
+/** Shows the tab at `index`, by its place, so of two tabs showing one address the one picked is shown. */
+export function switchToTab(index: number) {
+  changeTabs((now) => showTab(now, index));
+}
+
+/** Opens a second tab showing the address of the one at `index`, right after it. */
+export function duplicateTabAt(index: number) {
+  changeTabs((now) => duplicateTab(now, index, isTabKept));
 }
 
 /** Folds a service's group of tabs to its chip, or opens it again. */

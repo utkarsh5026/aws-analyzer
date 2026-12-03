@@ -2,7 +2,8 @@
  * The tabs along the top, kept as a code editor keeps them: Home first, then each service's tabs together behind a
  * chip naming the service (a click folds the group, a right-click closes it). A tab shows what its command is doing:
  * a spinner and a bar while it runs, a dot when it finished, or failed, while you were on another tab. A right-click
- * on a tab closes it, the others, those to its right, its service's or the finished ones; a middle click closes it;
+ * on a tab duplicates it or closes it, the others, those to its right, its service's or the finished ones; a middle
+ * click closes it; a tab is picked by its place, since a duplicate shows the same address as its original;
  * Alt+W closes the tab shown and Alt+[ / Alt+] move between tabs.
  */
 
@@ -25,7 +26,7 @@ import {
   tabGroups,
 } from "../lib/tabs";
 import { openTabAbout } from "../lib/tabTips";
-import { catalog, changeTabs, foldedGroups, tabs, toggleGroup } from "../state";
+import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
 import { unseen } from "../tabActivity";
 import { Icon } from "./Icon";
 import { SPIN, STROKES } from "./look";
@@ -215,6 +216,8 @@ function tabMenuItems(index: number): MenuItem[] {
   const sameService = hashes.filter((each) => serviceOf(each) === service).length;
   const finished = hashes.slice(1).filter(isFinished).length;
   return [
+    { label: "Duplicate", act: () => duplicateTabAt(index) },
+    { divider: true },
     { label: "Close", keys: "Alt W", act: () => changeTabs((now) => closeTab(now, index)) },
     { label: "Close others", disabled: hashes.length <= 2, act: () => changeTabs((now) => closeOthers(now, index)) },
     {
@@ -260,6 +263,11 @@ function menuSpot(event: MouseEvent): { x: number; y: number } {
   return { x: box.left, y: box.bottom };
 }
 
+/** A left click with no key held: Ctrl, Shift or Cmd keep the browser's own way of opening the link. */
+export function isPlainClick(event: MouseEvent): boolean {
+  return event.button === 0 && !event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey;
+}
+
 function OpenTab({ target, index, isOn, face }: { target: string; index: number; isOn: boolean; face: TabFace }) {
   const isHome = index === 0;
   const route = parseRoute(target);
@@ -286,6 +294,11 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
     event.preventDefault();
     close();
   };
+  const onClick = (event: MouseEvent) => {
+    if (!isPlainClick(event)) return;
+    event.preventDefault();
+    switchToTab(index);
+  };
   const onContextMenu = (event: MouseEvent) => {
     if (isHome) return;
     event.preventDefault();
@@ -302,6 +315,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
             aria-describedby={tip.describedBy}
             href={target}
             class={TAB_LINK}
+            onClick={onClick}
             onMouseDown={onMouseDown}
             onAuxClick={onAuxClick}
             onContextMenu={onContextMenu}
@@ -370,7 +384,7 @@ function useTabKeys() {
       } else if (event.code === "BracketLeft" || event.code === "BracketRight") {
         event.preventDefault();
         const step = event.code === "BracketLeft" ? -1 : 1;
-        location.hash = hashes[(active + step + hashes.length) % hashes.length] ?? "#/";
+        switchToTab((active + step + hashes.length) % hashes.length);
       }
     };
     document.addEventListener("keydown", onKey);
@@ -393,8 +407,15 @@ export function TabStrip() {
   const home = hashes[0] ?? "#/";
   const drawTab = (index: number) => {
     const target = hashes[index] ?? "";
+    const copiesBefore = hashes.slice(0, index).filter((each) => each === target).length;
     return (
-      <OpenTab key={target} target={target} index={index} isOn={index === active} face={tabFace(target, loaded)} />
+      <OpenTab
+        key={`${target}~${copiesBefore}`}
+        target={target}
+        index={index}
+        isOn={index === active}
+        face={tabFace(target, loaded)}
+      />
     );
   };
   return (
