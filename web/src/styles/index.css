@@ -39,6 +39,8 @@
   --color-bad: var(--bad);
   --color-bad-soft: var(--bad-soft);
   --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-ring: var(--warn-ring);
   --color-ok: var(--ok);
   --color-focus: var(--focus);
   --color-white: #fff;

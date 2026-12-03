@@ -7,19 +7,9 @@
 import { Play } from "lucide-preact";
 import { useContext } from "preact/hooks";
 import { Icon } from "../ui/Icon";
-import { B_FOLD, B_H, B_NOTE, B_PRE, B_WRAP, LEVEL } from "../ui/look";
+import { B_FOLD, B_H, B_NOTE, B_PRE, B_WRAP } from "../ui/look";
 import { ActionsContext, CopyButton, isRunnable, Prose } from "./actions";
-import type {
-  CardsBlock,
-  Finding,
-  FindingsBlock,
-  NextBlock,
-  NextStep,
-  NoteBlock,
-  TextBlock,
-  TitleBlock,
-  VerdictBlock,
-} from "./types";
+import type { CardsBlock, NextBlock, NextStep, NoteBlock, TextBlock, TitleBlock, VerdictBlock } from "./types";
 
 const B_TITLE = [
   "aa-b-title tw:mt-3.5 tw:[&_h2]:flex tw:[&_h2]:items-center tw:[&_h2]:gap-2.5",
@@ -51,19 +41,6 @@ const B_VERDICT = [
   "tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-warn]:border-warn tw:[&.aa-tone-ok]:border-ok",
   "tw:[&:is(html_*):is(html_*)_p]:m-0",
 ].join(" ");
-const B_FINDING = [
-  "aa-b-finding tw:grid tw:grid-cols-[auto_minmax(0,1fr)] tw:gap-[4px_12px] tw:[align-items:start]",
-  "tw:py-2.5 tw:px-3.5 tw:border-t tw:border-t-line tw:first:border-t-0 tw:[&:is(html_*)_p]:m-0",
-].join(" ");
-const B_POINTS = [
-  "aa-b-points tw:[&:is(html_*)]:mt-[3px] tw:[&:is(html_*)]:mx-0 tw:[&:is(html_*)]:mb-0 tw:pl-4.5",
-  "tw:text-muted tw:text-[.9rem] tw:leading-[1.55]",
-].join(" ");
-const B_FINDING_DETAIL = "aa-b-finding-detail tw:[&:is(html_*)]:mt-0.5 tw:text-muted tw:text-[.9rem] tw:leading-[1.55]";
-const B_FINDINGS = [
-  "aa-b-findings tw:[&:is(html_*)_>_ul]:m-0 tw:[&_>_ul]:p-0 tw:[&_>_ul]:list-none tw:[&_>_ul]:border",
-  "tw:[&_>_ul]:border-line tw:[&:is(html_*)_>_ul]:rounded-[10px]",
-].join(" ");
 const STEP_RUN = [
   "aa-step-run tw:mr-2 tw:whitespace-nowrap tw:opacity-100 tw:py-0 tw:px-2 tw:border tw:border-line-2",
   "tw:rounded-[5px] tw:bg-surface tw:text-accent tw:text-[.75rem] tw:leading-[1.6] tw:cursor-pointer",
@@ -74,8 +51,6 @@ const B_NEXT = [
   "tw:[.aa-b-part_>_&:is(html_*):is(html_*)]:mt-4.5 tw:[.aa-b-part_>_&]:pt-3.5",
   "tw:[.aa-b-part_>_&]:border-t tw:[.aa-b-part_>_&]:border-t-line",
 ].join(" ");
-
-const LEVEL_WORDS: Record<string, string> = { warn: "Warning", ok: "Good", info: "Note" };
 
 function levelClass(level: string): string {
   return level === "warn" || level === "ok" ? level : "info";
@@ -142,51 +117,7 @@ export function Note({ block }: { block: NoteBlock }) {
   );
 }
 
-function FindingItem({ finding }: { finding: Finding }) {
-  const level = levelClass(finding.level);
-  return (
-    <li class={`${B_FINDING} aa-b-${level}`}>
-      <span class={`${LEVEL} aa-level-${level === "info" ? "info" : "warn"}`}>{LEVEL_WORDS[level]}</span>
-      <div>
-        {finding.headline.length ? (
-          <p class="aa-b-finding-head tw:font-semibold tw:leading-[1.45]">
-            <Prose parts={finding.headline} />
-          </p>
-        ) : null}
-        {finding.points.length > 1 ? (
-          <ul class={B_POINTS}>
-            {finding.points.map((point, index) => (
-              <li key={index}>
-                <Prose parts={point} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {finding.points.length === 1 && finding.points[0] ? (
-          <p class={B_FINDING_DETAIL}>
-            <Prose parts={finding.points[0]} />
-          </p>
-        ) : null}
-      </div>
-    </li>
-  );
-}
-
-/** What the report's checks found, warnings first, each what's wrong over why it matters and what to do. */
-export function Findings({ block }: { block: FindingsBlock }) {
-  if (!block.items.length) {
-    return block.empty ? <p class={`${B_NOTE} aa-b-ok`}>{block.empty}</p> : null;
-  }
-  return (
-    <section class={B_FINDINGS} aria-label="Findings">
-      <ul>
-        {block.items.map((finding) => (
-          <FindingItem key={finding.message} finding={finding} />
-        ))}
-      </ul>
-    </section>
-  );
-}
+export { Findings } from "./Findings";
 
 /** Text shown as it is: a snippet to copy, or a secondary view folded under its title. */
 export function Text({ block }: { block: TextBlock }) {

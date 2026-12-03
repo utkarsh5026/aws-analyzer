@@ -112,12 +112,22 @@ def _unbuilt_page(problem: MissingBuild) -> HTMLResponse:
     return HTMLResponse(UNBUILT_PAGE, status_code=500)
 
 
+def _overview_command(service: str) -> str:
+    """
+    The command whose report is about every resource of the service, the one its attention check runs ('' when it
+    has none): the page lists its findings a line each.
+    """
+    check = check_for(service)
+    return check.command if check else ""
+
+
 def _catalog(runner: ReportRunner) -> dict[str, Any]:
     """
     Every service and the commands the page offers for it (read from the View classes: nothing from AWS).
     """
     services = [{"key": service.key, "title": service.title, "icon": service.icon, "data": gives_data(service.key),
                  "searchable": is_searchable(service.key), "checkable": check_for(service.key) is not None,
+                 "overview": _overview_command(service.key),
                  "commands": [asdict(command) for command in runner.commands(service.key)]} for service in SERVICES]
     settings = runner.settings
     return {"version": __version__, "region": settings.region or "", "profile": settings.profile or "",

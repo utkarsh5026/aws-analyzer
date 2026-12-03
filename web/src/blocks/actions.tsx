@@ -9,6 +9,7 @@ import { Check, Copy } from "lucide-preact";
 import { type ComponentChildren, createContext } from "preact";
 import { useContext, useEffect, useState } from "preact/hooks";
 import { Icon } from "../ui/Icon";
+import { shortCommand } from "./findingParts";
 import type { Action, Part } from "./types";
 
 const COPY = [
@@ -43,6 +44,8 @@ const COPIED_MS = 1500;
 export interface ReportActions {
   offered: Set<string>;
   run: (action: Action) => void;
+  /** Each offered command's few plain words ('Errors by cause'), for a button that runs it. */
+  titles?: Map<string, string>;
 }
 
 export const ActionsContext = createContext<ReportActions>({ offered: new Set(), run: () => undefined });
@@ -124,7 +127,7 @@ function PressableCode({ label, className, onPress, children }: PressableProps) 
 }
 
 /** A call in a sentence: runs with a click when the page offers its command, else copies with one. */
-export function CallChip({ action }: { action: Action }) {
+export function CallChip({ action, shown }: { action: Action; shown?: string | undefined }) {
   const { offered, run } = useContext(ActionsContext);
   const [copied, copy] = useCopied();
   if (isRunnable(action, offered)) {
@@ -141,7 +144,7 @@ export function CallChip({ action }: { action: Action }) {
   const what = action.cli ? "this AWS CLI command" : "this call, for a notebook cell";
   return (
     <PressableCode label={`Copy ${what}`} className={CALL} onPress={() => copy(action.call)}>
-      {action.call}
+      {shown ?? action.call}
       {copied ? (
         <span class="aa-call-copied tw:text-ok">
           {" "}
@@ -152,18 +155,24 @@ export function CallChip({ action }: { action: Action }) {
   );
 }
 
-function PartView({ part }: { part: Part }) {
-  if ("call" in part) return <CallChip action={part.action} />;
+function PartView({ part, shortCli }: { part: Part; shortCli: boolean }) {
+  if ("call" in part) {
+    const shown = shortCli && part.action.cli ? shortCommand(part.call) : undefined;
+    return <CallChip action={part.action} shown={shown} />;
+  }
   if ("money" in part) return <strong class="aa-money tw:text-ink tw:font-semibold">{part.money}</strong>;
   return <>{part.text}</>;
 }
 
-/** A sentence the tool wrote, from its parts. */
-export function Prose({ parts }: { parts: Part[] }) {
+/**
+ * A sentence the tool wrote, from its parts. `shortCli` shortens each AWS CLI command to its first words, for a
+ * sentence whose commands are drawn whole under it (a finding's); a click still copies the whole command.
+ */
+export function Prose({ parts, shortCli = false }: { parts: Part[]; shortCli?: boolean }) {
   return (
     <>
       {parts.map((part, index) => (
-        <PartView key={index} part={part} />
+        <PartView key={index} part={part} shortCli={shortCli} />
       ))}
     </>
   );

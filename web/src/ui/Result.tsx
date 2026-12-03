@@ -9,6 +9,8 @@ import { RotateCw, Square } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Progress, Report, Service } from "../api/types";
 import { ActionsContext } from "../blocks/actions";
+import { OverviewContext } from "../blocks/Findings";
+import { isOverviewCommand } from "../blocks/findingParts";
 import { ReportView } from "../blocks/Report";
 import type { Action } from "../blocks/types";
 import { duration, progressShare, progressText } from "../lib/progress";
@@ -171,13 +173,20 @@ export interface ReportProps {
 }
 
 export function ReportBox({ report, waiting, service, onAction }: ReportProps) {
-  const actions = { offered: new Set(service.commands.map((command) => command.name)), run: onAction };
+  const actions = {
+    offered: new Set(service.commands.map((command) => command.name)),
+    run: onAction,
+    titles: new Map(service.commands.map((command) => [command.name, command.title])),
+  };
+  const isOverview = isOverviewCommand(report.command, service.overview);
   return (
     <div class={`${REPORT}${waiting ? " aa-waiting" : ""}`}>
       <ActionsContext.Provider value={actions}>
-        {report.reports.map((shown, index) => (
-          <ReportView key={index} report={shown} service={report.service} />
-        ))}
+        <OverviewContext.Provider value={isOverview}>
+          {report.reports.map((shown, index) => (
+            <ReportView key={index} report={shown} service={report.service} />
+          ))}
+        </OverviewContext.Provider>
       </ActionsContext.Provider>
     </div>
   );

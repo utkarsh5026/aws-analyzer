@@ -617,6 +617,8 @@ def test_attention_from_the_page(client):
     assert client.get("/api/attention/s3").status_code == 403
     services = client.get("/api/catalog", headers=headers).json()["services"]
     assert all(service["checkable"] for service in services)
+    overviews = {service["key"]: service["overview"] for service in services}
+    assert overviews["s3"] == "overview" and overviews["lambda_functions"] == "functions"
 
 
 def test_the_pages_files_are_served_and_what_it_names_is_there(client):
