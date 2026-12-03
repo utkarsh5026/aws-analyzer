@@ -1060,6 +1060,26 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(".aa-tab")).to_have_count(1)
 
 
+def test_a_tab_duplicates_from_its_menu_and_each_copy_can_be_picked(page, served):
+    _open(page, served, "#/s3/ls")
+    _command_link(page, "summary").click()
+    expect(page.locator(".aa-tab")).to_have_count(3)
+    page.locator(".aa-tab", has_text="summary").locator(".aa-tab-link").click(button="right")
+    page.locator(".aa-menu button", has_text="Duplicate").click()
+    copies = page.locator(".aa-tab", has_text="summary")
+    expect(copies).to_have_count(2)
+    links = copies.locator(".aa-tab-link")
+    expect(links.nth(1)).to_have_attribute("aria-selected", "true")
+    links.nth(0).click()
+    expect(links.nth(0)).to_have_attribute("aria-selected", "true")
+    expect(links.nth(1)).to_have_attribute("aria-selected", "false")
+    page.reload()
+    expect(page.locator(".aa-tab")).to_have_count(4)
+    copies.nth(1).locator(".aa-tab-close").click()
+    expect(copies).to_have_count(1)
+    expect(page.locator(".aa-tab")).to_have_count(3)
+
+
 def test_lambdas_page_shows_whats_running_now_pushed_by_the_server(page, served):
     _open(page, served, "#/lambda_functions")
     live = page.locator(".aa-live")

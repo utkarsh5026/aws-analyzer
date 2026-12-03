@@ -1719,8 +1719,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `lib/attention.ts`) and "Checked so far"; a service's page leads with "Needs attention in <service>"
   (`ui/Attention.tsx`, checked when it opens, kept in `state.attentions`, its report put in `reports` so "See the
   whole report" doesn't run it again); every address
-  opens in a tab (`lib/tabs.ts`: leaving Home or "↗ New tab" adds one, moving inside a tab replaces it, kept in
-  localStorage as `aa-tabs`; pointing at a tab, an open one or a page's, shows `ui/TabTip.tsx`'s hover card, a manual popover in the top layer: a page's tabs say what they answer, show and read from their `about` / `shows` / `reads` in `FUNCTION_TABS` / `KB_TABS`, an open tab its kind and options from `lib/tabTips.ts`'s `openTabAbout`, so a new tab adds its words there); the Appearance menu (`ui/Appearance.tsx`, behind a palette button: Light / Dark / Match system as pictures of the page,
+  opens in a tab (`lib/tabs.ts`: leaving Home or "↗ New tab" adds one, moving inside a tab replaces it, a tab's
+  right-click Duplicate (`duplicateTab`) puts a second tab of its address beside it, so tabs are picked by place
+  (`showTab`, `state.ts`'s `switchToTab`), never looked up by address, kept in localStorage as `aa-tabs`; pointing at a tab, an open one or a page's, shows `ui/TabTip.tsx`'s hover card, a manual popover in the top layer: a page's tabs say what they answer, show and read from their `about` / `shows` / `reads` in `FUNCTION_TABS` / `KB_TABS`, an open tab its kind and options from `lib/tabTips.ts`'s `openTabAbout`, so a new tab adds its words there); the Appearance menu (`ui/Appearance.tsx`, behind a palette button: Light / Dark / Match system as pictures of the page,
   and a tile per scheme, a tiny app window drawn from `lib/scheme.ts`'s `swatch` colours, `aa-ap-*` classes; `styles/schemes.css`, `aa-scheme`) sets
   `<html data-scheme>`, which swaps the page's colour variables, and the Light / Dark / Auto switch (`lib/theme.ts`,
   `aa-theme`) sets `<html data-theme>`,
