@@ -3,7 +3,17 @@ import type { Command, Service } from "../api/types";
 import { byGroup, findCommands } from "./find";
 
 function command(name: string, about: string, group = "Look"): Command {
-  return { name, title: name, about, group, signature: "()", doc: about, parameters: [] };
+  return {
+    name,
+    title: name,
+    about,
+    group,
+    signature: "()",
+    doc: about,
+    parameters: [],
+    runs_on_open: false,
+    filter: "",
+  };
 }
 
 const lambda: Service = {

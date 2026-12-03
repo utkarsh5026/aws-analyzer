@@ -4,19 +4,22 @@
  * and the report under it all.
  */
 
-import { ChevronDown, Code, Play, Settings2 } from "lucide-preact";
+import { ChevronDown, Code, Play, RefreshCw, Settings2 } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Command, Parameter, Service } from "../api/types";
+import { RowFilterContext } from "../blocks/Table";
 import { callText } from "../lib/call";
 import { matchingCommands, optionsLabel, splitParameters } from "../lib/commandBar";
 import { byGroup } from "../lib/find";
 import { isModelsCommand } from "../lib/models";
 import { isRankingCommand } from "../lib/ranked";
-import { type Route, routeFor } from "../lib/route";
+import { commandArgs, FILTER_ARG, parseRoute, type Route, routeFor } from "../lib/route";
+import { countRows, filterWords } from "../lib/rowFilter";
 import { catalog } from "../state";
 import { Crumbs } from "./bits";
 import { GroupName } from "./GroupName";
 import { Icon } from "./Icon";
+import { ListFilter } from "./ListFilter";
 import { GHOST, HEAD, RUN, STATUS } from "./look";
 import { RegionPicker } from "./RegionPicker";
 import { Result } from "./Result";
@@ -124,6 +127,24 @@ const LEDE = [
   "tw:[.aa-about.aa-clamped_&]:overflow-hidden tw:[.aa-about.aa-clamped_&]:text-ellipsis",
   "tw:[.aa-about.aa-clamped_&]:whitespace-nowrap",
 ].join(" ");
+
+/** The address's texts for the command's boxes: the page's own arguments and the filter's parameter left out. */
+function startingTexts(command: Command, args: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(commandArgs(args)).filter(([name]) => name !== command.filter));
+}
+
+/** What a list's filter box starts with: the address's q=, else a match= a link carried (kbs('support')). */
+function startingFilter(command: Command, args: Record<string, string>): string {
+  return args[FILTER_ARG] ?? (command.filter ? (args[command.filter] ?? "") : "");
+}
+
+/** Keeps what the filter box holds in the address, without moving to it (no new run, no new tab). */
+function keepFilter(command: Command, text: string) {
+  const route = parseRoute(location.hash);
+  const args: Record<string, string> = { ...route.args, [FILTER_ARG]: text };
+  if (command.filter) delete args[command.filter];
+  history.replaceState(null, "", routeFor(route.service, route.command, args));
+}
 
 /** A command's option that takes one region gets the region picker instead of a text box. */
 const REGION_OPTION = "region";
@@ -318,15 +339,21 @@ function drawnByPage(service: string, command: string): boolean {
 
 type ModelListModule = typeof import("./chat/ModelList");
 
+interface ModelsProps {
+  args: Record<string, string>;
+  again: number;
+  query: string;
+}
+
 /** Bedrock chat's models, loaded with import() the first time they're shown, so the first load has no react-icons. */
-function ModelsInPlace({ args, again }: { args: Record<string, string>; again: number }) {
+function ModelsInPlace({ args, again, query }: ModelsProps) {
   const [list, setList] = useState<ModelListModule["default"] | null>(null);
   useEffect(() => {
     import("./chat/ModelList").then((module) => setList(() => module.default));
   }, []);
   if (!list) return <p class={STATUS}>Loading…</p>;
   const ModelList = list;
-  return <ModelList args={args} again={again} />;
+  return <ModelList args={args} again={again} query={query} />;
 }
 
 interface PageProps {
@@ -336,7 +363,8 @@ interface PageProps {
 }
 
 export function CommandPage({ service, command, route }: PageProps) {
-  const [texts, setTexts] = useState<Texts>(() => ({ ...route.args }));
+  const [texts, setTexts] = useState<Texts>(() => startingTexts(command, route.args));
+  const [filterText, setFilterText] = useState(() => startingFilter(command, route.args));
   const [flags, setFlags] = useState<Flags>(() => startingFlags(command, route.args));
   const [typedCall, setTypedCall] = useState<string | null>(null);
   const { shown, runForm, runCall, stop } = useRuns(service, command);
@@ -350,12 +378,21 @@ export function CommandPage({ service, command, route }: PageProps) {
   const values = formValues(command, texts, flags);
   const call = typedCall ?? callText(command, values);
 
-  const drawsItself = drawnByPage(service.key, command.name) && Boolean(route.args.run);
+  const runsNow = Boolean(route.args.run) || command.runs_on_open;
+  const drawsItself = drawnByPage(service.key, command.name) && runsNow;
   const [askedAgain, setAskedAgain] = useState(0);
+  const isList = command.runs_on_open && !drawsItself;
+  const words = isList ? filterWords(filterText) : [];
+  const listShown = command.runs_on_open && hasReport;
 
   useEffect(() => {
-    if (route.args.run && !drawsItself) runForm(false);
+    if (runsNow && !drawsItself) runForm(false);
   }, []);
+
+  const filter = (text: string) => {
+    setFilterText(text);
+    keepFilter(command, text);
+  };
 
   const submit = (event: Event) => {
     event.preventDefault();
@@ -363,7 +400,8 @@ export function CommandPage({ service, command, route }: PageProps) {
       runCall(typedCall);
       return;
     }
-    const target = routeFor(service.key, command.name, { ...values, run: "1" });
+    const pageArgs = command.runs_on_open ? { [FILTER_ARG]: filterText } : { run: "1" };
+    const target = routeFor(service.key, command.name, { ...values, ...pageArgs });
     if (target !== location.hash) location.hash = target;
     else if (drawsItself) setAskedAgain(askedAgain + 1);
     else runForm(true);
@@ -402,10 +440,12 @@ export function CommandPage({ service, command, route }: PageProps) {
             </button>
           ) : null}
           <span class="aa-bar-gap tw:[flex:1_0_0]" />
-          <button class={RUN} type="submit">
-            <Icon of={Play} />
-            Run
-          </button>
+          {listShown && !showsOptions ? null : (
+            <button class={RUN} type="submit">
+              <Icon of={listShown ? RefreshCw : Play} />
+              {listShown ? "Read again" : "Run"}
+            </button>
+          )}
           <button
             class={`${GHOST} ${CALLSWITCH}`}
             type="button"
@@ -443,7 +483,7 @@ export function CommandPage({ service, command, route }: PageProps) {
         <Description command={command} clamped={hasReport} />
       </div>
       {drawsItself && isModelsCommand(service.key, command.name) ? (
-        <ModelsInPlace args={route.args} again={askedAgain} />
+        <ModelsInPlace args={startingTexts(command, route.args)} again={askedAgain} query={filterText} />
       ) : drawsItself && isRankingCommand(service.key, command.name) ? (
         <RankedFiles
           service={service}
@@ -453,13 +493,25 @@ export function CommandPage({ service, command, route }: PageProps) {
           onAction={(action) => runCall(action.call)}
         />
       ) : (
-        <Result
-          shown={shown}
-          service={service}
-          onAgain={() => runForm(true)}
-          onStop={stop}
-          onAction={(action) => runCall(action.call)}
-        />
+        <>
+          {isList && shown.report ? (
+            <ListFilter
+              what={command.title || command.name}
+              text={filterText}
+              count={countRows(shown.report.reports, words)}
+              onText={filter}
+            />
+          ) : null}
+          <RowFilterContext.Provider value={words}>
+            <Result
+              shown={shown}
+              service={service}
+              onAgain={() => runForm(true)}
+              onStop={stop}
+              onAction={(action) => runCall(action.call)}
+            />
+          </RowFilterContext.Provider>
+        </>
       )}
     </>
   );

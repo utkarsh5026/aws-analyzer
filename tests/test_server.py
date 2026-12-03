@@ -34,6 +34,7 @@ from aws_analyzer.server.catalog import (
     NOT_SERVED, SERVICES, Parameter, argument_value, served_names, view_commands,
 )
 from aws_analyzer.server.links import page_link, read_metadata
+from aws_analyzer.server.opening import RUNS_ON_OPEN
 from aws_analyzer.server.titles import TITLES
 from aws_analyzer.server import attention as attention_module
 from aws_analyzer.server import resources as resources_module
@@ -99,6 +100,29 @@ def test_every_command_the_page_offers_has_a_title_in_plain_words():
     errors = next(command for command in view_commands(LambdaView, titles=TITLES["lambda_functions"])
                   if command.name == "errors")
     assert errors.title == "Errors by cause"
+
+
+def test_the_lists_run_on_opening_need_nothing_typed_and_change_nothing():
+    for key, names in RUNS_ON_OPEN.items():
+        service = next(each for each in SERVICES if each.key == key)
+        view_class = getattr(service.module(), service.view_name)
+        commands = {command.name: command for command in view_commands(view_class, opening=names)}
+        assert names <= set(commands), f"{key} doesn't offer {sorted(names - set(commands))}"
+        for name in names:
+            assert commands[name].runs_on_open
+            assert not any(parameter.required for parameter in commands[name].parameters), f"{key}.{name} needs one"
+        assert not names & set(getattr(view_class, "_CHANGES", ()))
+
+
+def test_a_list_run_on_opening_leaves_its_match_to_the_page_filter(client):
+    catalog = client.get("/api/catalog", headers={TOKEN_HEADER: TOKEN}).json()
+    chat = next(service for service in catalog["services"] if service["key"] == "bedrock_chat")
+    commands = {command["name"]: command for command in chat["commands"]}
+    assert commands["inference_profiles"]["runs_on_open"] and commands["inference_profiles"]["filter"] == "match"
+    assert commands["ask"]["runs_on_open"] is False and commands["ask"]["filter"] == ""
+    s3 = next(service for service in catalog["services"] if service["key"] == "s3")
+    buckets = next(command for command in s3["commands"] if command["name"] == "buckets")
+    assert buckets["runs_on_open"] and buckets["filter"] == ""
 
 
 def test_a_command_lists_its_parameters_as_the_form_shows_them():

@@ -17,11 +17,15 @@ function isMain(parameter: Parameter): boolean {
   return parameter.required || parameter.positional;
 }
 
-/** A command's parameters split into the bar's (the main ones, at most MOST_IN_BAR) and the options folded under it. */
+/**
+ * A command's parameters split into the bar's (the main ones, at most MOST_IN_BAR) and the options folded under it,
+ * leaving out the one a list's filter box stands in for (its match=).
+ */
 export function splitParameters(command: Command): { inBar: Parameter[]; options: Parameter[] } {
   const inBar: Parameter[] = [];
   const options: Parameter[] = [];
   for (const parameter of command.parameters) {
+    if (parameter.name === command.filter) continue;
     const fits = isMain(parameter) && inBar.length < MOST_IN_BAR;
     (fits ? inBar : options).push(parameter);
   }

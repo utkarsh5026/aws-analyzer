@@ -18,6 +18,8 @@ const ls: Command = {
     parameter("limit", { default: "500", required: false, positional: false }),
     parameter("details", { default: "False", required: false, kind: "flag", positional: false }),
   ],
+  runs_on_open: false,
+  filter: "",
 };
 
 describe("a box's text as Python", () => {

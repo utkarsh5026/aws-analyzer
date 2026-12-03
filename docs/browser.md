@@ -380,6 +380,18 @@ Values are read the way the notebook reads them: `7d`, `10MB`, `s3://bucket/pref
 
 Once a report shows, the form folds into its call so the report starts higher: ⚙ Options opens the boxes again.
 
+### Lists open by themselves, with a filter { #lists }
+
+A list (Bedrock chat's knowledge bases, models and inference profiles, S3's buckets, DynamoDB's tables, Athena's
+queries, ...) needs nothing typed, so it runs as soon as you open it, with no Run to press.
+{ .gist }
+
+A filter box sits over the list in place of its `match=` option: type and the rows narrow as you type, `global claude`
+keeping the rows that hold both words, and the line beside it says how many are left (`4 of 11`). Press `/` to jump to
+it. What you typed stays in the address, so a reload or a bookmark keeps it, and the list isn't read again for it:
+Run again on the status line reads it afresh. A link that carries `match=` (`kbs('support')`) opens the whole list with
+`support` already in the box.
+
 Commands that write files or change something (`download`, `invoke`, `new_env`, `to_excel`, ...) aren't on the page: run those in the notebook, where you see the code before it runs. Neither are the notebook windows (`explore()`, `chat()`), which are widgets.
 
 ## Long reports, in parts { #parts }

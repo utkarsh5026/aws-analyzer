@@ -27,6 +27,10 @@ export interface Command {
   parameters: Parameter[];
   /** A few plain words for it ('Errors by cause'), its name when it has none (server/titles.py). */
   title: string;
+  /** Whether the page runs it as soon as it's opened: a list that needs nothing typed (server/opening.py). */
+  runs_on_open: boolean;
+  /** The parameter the page's filter box stands in for on such a list ('match'), '' when none. */
+  filter: string;
 }
 
 /** A service and the commands the page offers of its View. */

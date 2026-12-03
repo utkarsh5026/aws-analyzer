@@ -38,6 +38,7 @@ from .._kit.view import _commands, _parse_call
 from .attention import ATTENTION_KEPT, Attention, cards_of, check_for, concerns_of, note_of, opened, verdict_of
 from .catalog import BY_KEY, Parameter, Service, argument_value, served_names, view_commands
 from .jobs import DONE, FAILED, STOPPED, Job, JobBoard, JobStopped, job_progress
+from .opening import runs_on_open
 from .resources import LISTERS, NAMES_KEPT, ResourceIndex, sorted_resources
 from .titles import TITLES
 
@@ -310,7 +311,7 @@ class ReportRunner:
         """
         The commands the page offers for a service, from its View class (no View is made, nothing is read).
         """
-        return view_commands(_view_class(key), titles=TITLES.get(key))
+        return view_commands(_view_class(key), titles=TITLES.get(key), opening=runs_on_open(key))
 
     def run(self, key: str, command: str, arguments: dict[str, str] | None = None) -> Report:
         """

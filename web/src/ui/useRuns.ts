@@ -9,7 +9,7 @@ import { useState } from "preact/hooks";
 import type { Command, Progress, Report, Service } from "../api/types";
 import { jobFor, reportOf, startJob, stopJob, type TrackedJob, trackedJobs } from "../jobs";
 import { callText } from "../lib/call";
-import { parseRoute } from "../lib/route";
+import { commandArgs, parseRoute } from "../lib/route";
 import { openInNewTab, reports, runs } from "../state";
 
 const FAILED_JOB = "it stopped with an error. The terminal running aws-analyzer serve has the details.";
@@ -41,8 +41,9 @@ interface Earlier {
   fromEarlier: boolean;
 }
 
-function formArguments(args: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(args).filter(([name]) => name !== "run"));
+/** What the command is given from its address: the page's own arguments and the one the filter box stands in for left out. */
+function formArguments(args: Record<string, string>, command: Command): Record<string, string> {
+  return Object.fromEntries(Object.entries(commandArgs(args)).filter(([name]) => name !== command.filter));
 }
 
 function lastNote(job: TrackedJob): string {
@@ -117,7 +118,7 @@ export function useRuns(service: Service, command: Command, target?: string): Ru
       setEarlier({ report: kept, fromEarlier: true });
       return;
     }
-    const values = formArguments(parseRoute(key).args);
+    const values = formArguments(parseRoute(key).args, command);
     const body = { service: service.key, command: command.name, arguments: values };
     const started = await start(body, callText(command, values), key);
     if (started) setJobId(started.id);

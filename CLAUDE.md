@@ -1514,7 +1514,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `data`, `help`), `view_commands` adds each one's signature, first paragraph, help() group and `Parameter`s, and
   `argument_value` turns a form box's text into the value (text stays text unless it plainly isn't: flags, numbers
   where the default is a number or None, Python literals). A new service needs a line in `SERVICES` and its icon in
-  `static/icons/`, copied unchanged from `docs/images/aws/`.
+  `static/icons/`, copied unchanged from `docs/images/aws/`. `opening.py`'s `RUNS_ON_OPEN` names each service's lists the page runs as soon
+  they're opened (nothing typed, cheap reads; never one about a thing or one that acts): the catalog sends `runs_on_open`
+  and `filter` (their `match=`), which the page leaves out of the form for a filter box over the report
+  (`ui/ListFilter.tsx`, `lib/rowFilter.ts`, the address's `q=`, never sent to the command).
 - `runner.py`: `ReportRunner` keeps one View per service (made from `Settings` on first use, or `views=` given, as
   the tests and demos do), and runs one command per service at a time under its lock. While a command runs, the
   View's `_show` is an instance attribute that keeps `_prepared(blocks)`; the reports are drawn with the View class's

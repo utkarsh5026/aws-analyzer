@@ -9,6 +9,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🧰 **Browser tab: lists open by themselves, with a filter**
+  - Lists that need nothing typed (Bedrock's knowledge bases, models and inference profiles, S3's buckets, DynamoDB's tables, ...) run as soon as they're opened.
+  - A filter box over the list takes the place of `match=`: the rows narrow as you type, and `/` jumps to it.
+
 ### Fixed
 
 - 🧰 **Browser tab: updates arrive as they happen on SageMaker** ([#379](https://github.com/utkarsh5026/aws-analyzer/pull/379))

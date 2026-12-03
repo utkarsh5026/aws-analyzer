@@ -103,6 +103,8 @@ interface ModelListProps {
   args: Record<string, string>;
   /** Grows by one each time the form asks for the models again, so they're listed afresh. */
   again: number;
+  /** What the search box starts with (the address's q=, or a link's match=). */
+  query: string;
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
@@ -298,8 +300,8 @@ function toggled(set: Set<string>, key: string): Set<string> {
   return next;
 }
 
-function ModelsBody({ page }: { page: ModelsPage }) {
-  const [query, setQuery] = useState("");
+function ModelsBody({ page, startQuery }: { page: ModelsPage; startQuery: string }) {
+  const [query, setQuery] = useState(startQuery);
   const [company, setCompany] = useState(ALL_COMPANIES);
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
   const [opened, setOpened] = useState<Set<string>>(() => startOpened(page));
@@ -359,7 +361,7 @@ function ModelsBody({ page }: { page: ModelsPage }) {
 }
 
 /** The models a command page shows in place of the notebook's report. */
-export default function ModelList({ args, again }: ModelListProps) {
+export default function ModelList({ args, again, query }: ModelListProps) {
   const [refreshing, setRefreshing] = useState(false);
   const { data, error, reading, readAgain } = useRead<ModelsPage>(modelsAddress(args.match, refreshing));
   const listAgain = () => (refreshing ? readAgain() : setRefreshing(true));
@@ -387,7 +389,7 @@ export default function ModelList({ args, again }: ModelListProps) {
         ) : null}
       </p>
       {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't list the models: ${error}`}</p> : null}
-      {data ? <ModelsBody key={data.read_at} page={data} /> : null}
+      {data ? <ModelsBody key={data.read_at} page={data} startQuery={query} /> : null}
     </div>
   );
 }

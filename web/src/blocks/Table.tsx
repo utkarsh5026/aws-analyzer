@@ -5,7 +5,9 @@
  * share as a bar, and a long table cut to its first rows until "Show all".
  */
 
-import { useState } from "preact/hooks";
+import { createContext } from "preact";
+import { useContext, useState } from "preact/hooks";
+import { rowMatches } from "../lib/rowFilter";
 import { B_FOLD, B_H, GHOST, PILL } from "../ui/look";
 import { Prose } from "./actions";
 import { safeHref } from "./bedrockParts";
@@ -32,6 +34,9 @@ const B_TABLE = [
   "tw:[&_td]:[vertical-align:top] tw:[&_tbody_tr:first-child_td]:border-t-0",
   "tw:[&_tbody_tr:hover_td]:bg-paper",
 ].join(" ");
+
+/** The words a list's filter box holds (lib/rowFilter.ts): a table shows only the rows that hold them all. */
+export const RowFilterContext = createContext<string[]>([]);
 
 const FEWEST_TO_SORT = 3;
 const PERCENT = 100;
@@ -159,10 +164,16 @@ function Rows({ table, order }: { table: TableBlock; order: number[] }) {
   );
 }
 
+function NoRowMatches({ words }: { words: string[] }) {
+  return <p class="aa-b-nomatch tw:my-2 tw:text-muted tw:text-[.86rem]">{`No row holds “${words.join(" ")}”.`}</p>;
+}
+
 function TableBody({ table }: { table: TableBlock }) {
   const [sort, setSort] = useState<SortState>(null);
   const [showAll, setShowAll] = useState(false);
-  const order = sortedRows(table, sort);
+  const words = useContext(RowFilterContext);
+  const order = sortedRows(table, sort).filter((row) => rowMatches(table, row, words));
+  if (words.length && !order.length && table.rows.length) return <NoRowMatches words={words} />;
   const isCut = table.max_rows > 0 && order.length > table.max_rows && !showAll;
   const shown = isCut ? order.slice(0, table.max_rows) : order;
   const onSort = (column: number) => setSort(nextSort(sort, column, table.sort_kinds[column]));
