@@ -68,6 +68,22 @@ describe("reportLayout", () => {
     expect(layout.sections.map((section) => section.label)).toEqual(["Calls a day", "The newest error lines"]);
   });
 
+  it("keeps a document's text and its pages' pictures as one part", () => {
+    const text: Block = { kind: "flow", title: "", label: "Document", items: [] };
+    const page: Block = { kind: "pages", title: "Page 1", label: "Page 1", pictures: [] };
+    const more: Block = { kind: "flow", title: "", label: "Document", items: [] };
+    const layout = reportLayout([title, findings, text, page, more, lines]);
+    expect(layout.sections.map((section) => section.label)).toEqual(["Findings", "Document", "The newest error lines"]);
+  });
+
+  it("keeps each page's text with the pages, as one part", () => {
+    const first: Block = { kind: "pages", title: "Page 1", label: "Page 1", pictures: [] };
+    const itsText: Block = { kind: "text", title: "Text of page 1", text: "" };
+    const second: Block = { kind: "pages", title: "Page 2", label: "Page 2", pictures: [] };
+    const layout = reportLayout([title, findings, first, itsText, second, itsText, lines]);
+    expect(layout.sections.map((section) => section.label)).toEqual(["Findings", "Page 1", "The newest error lines"]);
+  });
+
   it("gives parts of the same name keys of their own", () => {
     const layout = reportLayout([title, lines, findings, lines]);
     expect(layout.sections.map((section) => section.key)).toEqual([

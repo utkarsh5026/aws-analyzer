@@ -64,6 +64,7 @@ _TAG = re.compile(r"<[^>]+>")
 _DEEPEST = 12
 _CLI_PREFIX = "aws "
 _CHARTS = {_Meter: "meter", _Split: "split", _Bars: "bars", _Treemap: "treemap", _Dots: "dots"}
+_PAGE_CHARTS = (_Treemap,)
 
 
 def _action(call: str) -> dict[str, Any]:
@@ -301,11 +302,15 @@ def _label(block: Any, drawn: str) -> str:
 
 def _chart_json(block: Any, report: _Report) -> dict[str, Any]:
     """
-    A chart as its fields (parts, values, texts, limit...), for the page's own charts, and its HTML, which the
-    page draws until it has them, with its label.
+    A chart as its fields (parts, values, texts, limit...), for the page's own charts, with its label. A chart the
+    page draws itself (_PAGE_CHARTS: the treemap) comes without HTML; the others also send theirs, which the page
+    draws until it has them.
     """
+    fields_json = json_value(asdict(block))
+    if isinstance(block, _PAGE_CHARTS):
+        return {"kind": _CHARTS[type(block)], **fields_json, "label": block.title or "Treemap"}
     drawn = _block_html(block, report)
-    return {"kind": _CHARTS[type(block)], **json_value(asdict(block)), "html": drawn, "label": _label(block, drawn)}
+    return {"kind": _CHARTS[type(block)], **fields_json, "html": drawn, "label": _label(block, drawn)}
 
 
 for _chart in _CHARTS:
