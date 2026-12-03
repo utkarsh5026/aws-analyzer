@@ -165,3 +165,10 @@ export function readPasted(text: string): Pasted | null {
     return null;
   }
 }
+
+/** What the search box takes, a phrase each, for its placeholder to type in turn: names, then what can be pasted
+ * (an `s3://` path for S3, an ARN for the rest, a console link). */
+export function searchHints(serviceKey: string, what: string): string[] {
+  const pasted = serviceKey === "s3" ? "Paste an s3:// path…" : "Paste an ARN…";
+  return [`Search ${what} by name…`, pasted, "Paste a console link…"];
+}

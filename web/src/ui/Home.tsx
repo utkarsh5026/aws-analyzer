@@ -11,14 +11,16 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Catalog, Resource, ResourceIndex, Service } from "../api/types";
 import { readAgo } from "../lib/ago";
-import { nameParts, rankResources, readPasted } from "../lib/search";
+import { nameParts, rankResources, readPasted, searchHints } from "../lib/search";
 import { chooseSearchService, indexes, keepIndex, openInNewTab, searchService } from "../state";
 import { CheckedSoFar } from "./Attention";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
-import { GHOST, LABEL, LOADING, QUIET, SPIN } from "./look";
+import { GHOST, LABEL, QUIET, RISE, SHEEN, SHINE, SPIN } from "./look";
 import { openTarget, QuickLook } from "./QuickLook";
 import { RegionTag } from "./RegionPicker";
+import { useTypedPlaceholder } from "./typing";
+import { useArrival } from "./useArrival";
 
 const HIT = [
   "aa-hit tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
@@ -90,8 +92,7 @@ const RESULTS_NOTE = [
 ].join(" ");
 const HIT_GHOST = [
   "aa-hit-ghost tw:[&]:grid-cols-[24px_180px_minmax(0,260px)] tw:[&_span]:h-3 tw:[&_span]:rounded-md",
-  "tw:[&_span]:bg-paper-2 tw:[&_span]:[animation:aa-shimmer_1.4s_ease-in-out_infinite]",
-  "tw:[&_span:first-child]:h-6 tw:motion-reduce:[&_span]:[animation:none]",
+  "tw:[&_span:first-child]:h-6",
 ].join(" ");
 const HOME_CARD = "aa-home-card tw:py-4.5 tw:px-4 tw:border tw:border-line tw:rounded-2xl tw:bg-surface";
 const BROWSE = [
@@ -201,15 +202,21 @@ interface HitProps {
   resource: Resource;
   query: string;
   isPicked: boolean;
+  /** Where it rises from among the lines taking the skeleton's place, or null when it's simply there. */
+  arrivingAt: number | null;
   onPick: () => void;
 }
 
-function Hit({ service, resource, query, isPicked, onPick }: HitProps) {
+function Hit({ service, resource, query, isPicked, arrivingAt, onPick }: HitProps) {
   const target = openTarget(service.key, resource);
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the search box's ↑ ↓ and Enter pick it from the keyboard
     // biome-ignore lint/a11y/noStaticElementInteractions: pointing picks the line; its link and button do the rest
-    <div class={`${HIT}${isPicked ? " aa-on" : ""}`} onClick={onPick}>
+    <div
+      class={`${HIT}${isPicked ? " aa-on" : ""}${arrivingAt === null ? "" : ` ${RISE}`}`}
+      style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
+      onClick={onPick}
+    >
       <ServiceIcon service={service} />
       <a class={HIT_NAME} href={target}>
         <Name name={resource.name} query={query} />
@@ -341,13 +348,13 @@ function Skeleton({ service }: { service: Service }) {
     <section class={RESULTS} aria-busy="true" aria-label={`Reading ${service.title}`}>
       <p class={RESULTS_NOTE}>
         <span class={SPIN} aria-hidden="true" />
-        {`Reading ${service.title}'s names… only ${service.title} is read.`}
+        <span class={SHINE}>{`Reading ${service.title}'s names… only ${service.title} is read.`}</span>
       </p>
       {[1, 2, 3, 4].map((line) => (
         <div key={line} class={`${HIT} ${HIT_GHOST}`} aria-hidden="true">
-          <span />
-          <span />
-          <span />
+          <span class={SHEEN} />
+          <span class={SHEEN} />
+          <span class={SHEEN} />
         </div>
       ))}
     </section>
@@ -355,6 +362,7 @@ function Skeleton({ service }: { service: Service }) {
 }
 
 function Results({ service, index, reading, hits, picked, query, onPick, onAgain }: ResultsProps) {
+  const isArriving = useArrival(Boolean(index));
   if (reading?.key === service.key && reading.error) {
     return <p class={`${RESULTS} ${RESULTS_NOTE} aa-bad`}>{reading.error}</p>;
   }
@@ -369,6 +377,7 @@ function Results({ service, index, reading, hits, picked, query, onPick, onAgain
           resource={resource}
           query={query}
           isPicked={position === picked}
+          arrivingAt={isArriving ? position : null}
           onPick={() => onPick(position)}
         />
       ))}
@@ -426,6 +435,7 @@ interface SearchBoxProps {
 function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) {
   const index = indexes.value.get(service.key);
   const what = index ? `${plainKinds(index)}` : service.title;
+  const placeholder = useTypedPlaceholder(searchHints(service.key, what), query !== "");
   return (
     <div class={SEARCHBOX}>
       <label class={PICKER} title="The service to search">
@@ -449,7 +459,7 @@ function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) 
         id="search"
         type="search"
         aria-label={`Search ${service.title}`}
-        placeholder={`Search ${what} by name, or paste an ARN or link…`}
+        placeholder={placeholder}
         autocomplete="off"
         spellcheck={false}
         value={query}
@@ -500,7 +510,7 @@ export function Home({ loaded }: { loaded: Catalog }) {
     if (hits[0]) location.hash = openTarget(key, hits[0]);
   }, [enterWaiting, index]);
 
-  if (!service) return <p class={LOADING}>No service can be searched yet.</p>;
+  if (!service) return <p class="aa-loading tw:text-muted tw:p-6">No service can be searched yet.</p>;
 
   const typed = (text: string) => {
     const pasted = readPasted(text);

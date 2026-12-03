@@ -11,6 +11,13 @@ import { routeFor } from "../lib/route";
 import { rankResources } from "../lib/search";
 import { catalog, finderOpen, indexes } from "../state";
 import { ServiceIcon } from "./bits";
+import { useTypedPlaceholder } from "./typing";
+
+const FINDER_HINTS = [
+  "Something already read, or a command…",
+  "A name you've read: orders-etl…",
+  "A command: errors, largest files…",
+];
 
 const T = [
   "aa-t tw:[.aa-palette_li_&_code]:font-semibold tw:[.aa-palette_li_&_span]:text-muted",
@@ -118,6 +125,7 @@ function clamp(value: number, highest: number): number {
 export function Finder() {
   const isOpen = finderOpen.value;
   const [query, setQuery] = useState("");
+  const placeholder = useTypedPlaceholder(FINDER_HINTS, !isOpen || query !== "");
   const [picked, setPicked] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const services = catalog.value?.services ?? [];
@@ -166,7 +174,7 @@ export function Finder() {
           type="search"
           aria-controls="palette-list"
           aria-activedescendant={found.length ? hitId(shownPick) : undefined}
-          placeholder="Something already read, or a command: orders-etl, errors, largest files…"
+          placeholder={placeholder}
           autocomplete="off"
           spellcheck={false}
           value={query}

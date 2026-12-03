@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🧰 **Browser tab: waiting looks alive** ([#369](https://github.com/utkarsh5026/aws-analyzer/pull/369))
+  - A running command's call types itself out in a card whose border a light runs round; its bar fills with a sheen, or two strokes chase when the total isn't known.
+  - A busy tab keeps its service's icon, circled by a turning ring; "Reading…" lines shimmer, skeleton rows share one passing light, and the rows rise in as they arrive.
+  - Home's search box and Ctrl K's finder type out what they take. Everything stays still under reduced motion.
+
 ## [0.77.0] - 2026-12-03
 
 ### Changed

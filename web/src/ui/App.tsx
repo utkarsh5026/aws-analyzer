@@ -76,7 +76,7 @@ function Main() {
       {loaded ? (
         <Page loaded={loaded} />
       ) : (
-        <p class={LOADING}>
+        <p class={loadError.value ? "aa-loading tw:text-bad tw:p-6" : LOADING}>
           {loadError.value ? `Couldn't load the services: ${loadError.value}` : "Loading the services…"}
         </p>
       )}
