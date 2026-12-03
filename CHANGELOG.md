@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🧰 **Browser tab: updates arrive as they happen on SageMaker**
+- 🧰 **Browser tab: updates arrive as they happen on SageMaker** ([#379](https://github.com/utkarsh5026/aws-analyzer/pull/379))
   - A running report's progress, Bedrock chat's answer and Lambda's Live and Running now come over a WebSocket, which a notebook instance's proxy passes as they're sent.
   - Where a WebSocket can't open, reports and chat use the stream they used before, and Live asks for new lines every few seconds.
 
