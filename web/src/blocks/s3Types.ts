@@ -117,3 +117,75 @@ export interface CheckGridBlock {
   passing_line: string;
   more: number;
 }
+
+/** The principals of one statement that share an account (or are AWS services, or everyone). */
+export interface WhoGroup {
+  /** 'this account', 'another account', 'account', 'AWS services' or 'everyone'. */
+  label: string;
+  account: string;
+  names: string[];
+  /** 'warn' (another account that can change data), 'bad' (anyone on the internet) or ''. */
+  tone: string;
+  /** '6 roles', '' for everyone. */
+  counted: string;
+}
+
+/** One policy statement as a sentence and its parts. */
+export interface StatementSummary {
+  sid: string;
+  effect: string;
+  sentence: string;
+  groups: WhoGroup[];
+  reads: string[];
+  changes: string[];
+  where: string[];
+  conditions: string[];
+  /** What the statement lists that another of its entries already covers: it changes nothing. */
+  covered_actions: string[];
+  covered_resources: string[];
+  tone: string;
+}
+
+export interface PolicyStatementsBlock {
+  kind: "policy_statements";
+  title: string;
+  title_parts: Part[];
+  statements: StatementSummary[];
+}
+
+export interface AccessColumn {
+  key: string;
+  title: string;
+  /** Whether this kind of action changes data (drawn in the warning colour when allowed). */
+  changes: boolean;
+}
+
+/** One principal in the who-can-do-what grid, a cell per column: 'allow', 'if', 'deny' or ''. */
+export interface AccessRow {
+  group: string;
+  account: string;
+  name: string;
+  text: string;
+  kind: string;
+  cells: string[];
+  where: string[];
+  where_text: string;
+  sids: string[];
+  tone: string;
+}
+
+export interface AccessGroup {
+  group: string;
+  account: string;
+  counted: string;
+  rows: AccessRow[];
+}
+
+export interface AccessGridBlock {
+  kind: "access_grid";
+  title: string;
+  title_parts: Part[];
+  columns: AccessColumn[];
+  groups: AccessGroup[];
+  notes: Part[][];
+}

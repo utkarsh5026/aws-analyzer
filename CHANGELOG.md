@@ -17,6 +17,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🪣 **S3: a bucket policy you can read**
+  - `policy()` and `bucket_info()` say each statement in one sentence, with the roles grouped by account and the actions split into reading and changing.
+  - A new grid shows who can do what across every statement: a row per role, a dot per kind of action. On the web page you can filter it to other accounts or to who can change data.
+  - Entries another entry already covers are set aside, and a note says they change nothing.
+
 - 🧰 **Browser tab: findings you can act on** ([#373](https://github.com/utkarsh5026/aws-analyzer/pull/373))
   - A report's findings are callouts: amber for a warning, plain for a note, what it costs on the right.
   - Each AWS CLI command a finding gives is shown whole with Copy, and each command the page can run is a button.

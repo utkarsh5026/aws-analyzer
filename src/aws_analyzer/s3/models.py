@@ -487,9 +487,24 @@ class LifecycleImpact:
 
 
 @dataclass
+class PolicyPrincipal:
+    """
+    One principal a policy statement names: how it reads ('role Loader (account 999988887777)'), its kind ('role',
+    'user', 'role session', 'account', 'service', 'anyone', ...), its short name ('Loader') and its account, if any.
+    """
+
+    text: str
+    kind: str
+    name: str
+    account: str | None = None
+
+
+@dataclass
 class PolicyStatement:
     """
-    One bucket-policy statement in plain English (see explain_policy).
+    One bucket-policy statement in plain English (see explain_policy). action_names and resource_arns are the actions
+    and resources as written ('s3:Get*'); except_actions and except_resources mark NotAction and NotResource, every
+    action or resource but these.
     """
 
     sid: str
@@ -504,10 +519,88 @@ class PolicyStatement:
     other_accounts: list[str] = field(
         default_factory=list
     )  # account ids other than yours
+    principals: list[PolicyPrincipal] = field(default_factory=list)
+    action_names: list[str] = field(default_factory=list)
+    except_actions: bool = False
+    resource_arns: list[str] = field(default_factory=list)
+    except_resources: bool = False
 
     @property
     def public(self) -> bool:
         return self.effect == "Allow" and self.anyone and not self.restricted
+
+
+@dataclass
+class WhoGroup:
+    """
+    The principals of one statement that share an account (or are AWS services, or everyone), as the summary lists
+    them: what the group is ('this account', 'another account', 'AWS services', 'everyone'), the account, the names,
+    'warn' or 'bad' when it's the group a reader should look at, and how many of each kind it holds ('6 roles', '' for
+    everyone).
+    """
+
+    label: str
+    account: str
+    names: list[str]
+    tone: str = ""
+    counted: str = ""
+
+
+@dataclass
+class StatementSummary:
+    """
+    One policy statement as one sentence and its parts (see summarize_statements): who, grouped by account; what it
+    allows, split into reading and changing; where, with the entries another entry already covers left out (and
+    listed in covered_*, since they change nothing); and when. Its tone is 'bad' when anyone on the internet gets
+    it, 'warn' when other accounts can change data.
+    """
+
+    sid: str
+    effect: str
+    sentence: str
+    groups: list[WhoGroup]
+    reads: list[str]
+    changes: list[str]
+    where: list[str]
+    conditions: list[str]
+    covered_actions: list[str] = field(default_factory=list)
+    covered_resources: list[str] = field(default_factory=list)
+    tone: str = ""
+
+    @property
+    def principal_count(self) -> int:
+        return sum(len(group.names) for group in self.groups)
+
+
+@dataclass
+class AccessRow:
+    """
+    One principal in the who-can-do-what grid: its group and account, its name, one cell per grid column ('allow',
+    'if' (allowed only under a condition), 'deny' or ''), where it's allowed, and the statements that say so.
+    """
+
+    group: str
+    account: str
+    name: str
+    text: str
+    kind: str
+    cells: list[str]
+    where: list[str]
+    sids: list[str]
+    tone: str = ""
+
+
+@dataclass
+class AccessGrid:
+    """
+    Every statement of a bucket policy merged into one grid (see access_grid): a row per principal, a column per
+    kind of action ('Read', 'List', 'Write', ...), and notes about what the grid can't show (a Deny that applies only
+    under a condition).
+    """
+
+    columns: list[str]
+    rows: list[AccessRow]
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
