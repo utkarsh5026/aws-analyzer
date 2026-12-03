@@ -5,13 +5,13 @@
  */
 
 import { BellDot, Layers, X } from "lucide-preact";
-import { useRef } from "preact/hooks";
 import { closeService, closeTab, closeWhere, serviceOf, tabGroups } from "../lib/tabs";
 import { catalog, changeTabs, switchToTab, tabs } from "../state";
 import { unseen } from "../tabActivity";
 import { Icon } from "./Icon";
 import { GHOST } from "./look";
 import { isPlainClick, statusOf, TabDot, TabMark, tabFace } from "./TabStrip";
+import { useDetailsMenu } from "./useDetailsMenu";
 
 const OTAB = "aa-otab tw:flex tw:items-center tw:rounded-[7px] tw:hover:bg-paper-2 tw:[&.aa-on]:bg-paper-2";
 const OTAB_LINK = [
@@ -90,7 +90,7 @@ function TabLine({ index }: { index: number }) {
 
 /** Every open tab, by service, with what closes them. */
 export function OpenTabs() {
-  const list = useRef<HTMLDetailsElement>(null);
+  const list = useDetailsMenu();
   const { hashes } = tabs.value;
   const count = hashes.length - 1;
   if (count < 1) return null;
