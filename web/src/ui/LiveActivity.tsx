@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from "preact/hooks";
-import { follow } from "../api/events";
+import { followLive } from "../api/events";
 import type { ActivityRow, ActivitySample, LiveStart, NoteEvent } from "../api/types";
 import { agoText, lastCalledText, minuteBars, watchCost } from "../lib/live";
 import { functionPage } from "../lib/pages";
@@ -71,7 +71,7 @@ function useActivity(round: number): Watch {
   useEffect(() => {
     if (!round) return;
     setWatch(NOT_YET);
-    const stream = follow(
+    const stream = followLive(
       STREAM,
       {
         start: (data) => setWatch((now) => ({ ...now, start: data as LiveStart })),

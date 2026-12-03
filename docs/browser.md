@@ -627,12 +627,15 @@ What the page uses is there for a script too, with the same token: commands as j
 ```text title="A command as a job, and the live streams"
 POST   /api/jobs                       {"service": "s3", "call": "summary('s3://demo-lake/')"}
 GET    /api/jobs/<id>/events?token=... its progress, each report and its end, as Server-Sent Events
+WS     /api/jobs/<id>/socket?after=0   the same as JSON messages; send {"token": "..."} first
 DELETE /api/jobs/<id>                  stop it at its next step
 GET    /api/live                       the live streams there are
 GET    /api/live/lambda_functions/activity?token=...
 GET    /api/live/lambda_functions/lines?name=orders-etl&token=...
 GET    /api/live/messaging/queue?name=orders&token=...
 GET    /api/live/sagemaker_env/machine?token=...
+WS     /api/live/lambda_functions/lines/socket?name=orders-etl    the same over a WebSocket; send {"token": "..."} first
+GET    /api/live/lambda_functions/lines/poll?name=orders-etl&after=3   the same as JSON, for a proxy that refuses both
 ```
 
 A job's events are numbered, so a stream opened late, or again, gets what it missed (`Last-Event-ID`, or `?after=`), and ends with `done`. A live stream sends `sample` every few seconds (`note` when a read fails, and it goes on) and `done` after 15 minutes. A report also comes as blocks of JSON (`reports` in `POST /api/run`'s answer and in a job's `report` events), drawn with `GET /api/style/<service>`'s CSS.
@@ -640,6 +643,10 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 ??? more "Why Server-Sent Events"
 
     The notebook's proxy (jupyter-server-proxy) streams an answer only when it's asked for as `text/event-stream`, which is what a browser's EventSource asks for; anything else arrives in one piece when it ends. An EventSource also reconnects by itself and says what it got last. An EventSource can't add a header, so a stream takes the token as `?token=`.
+
+    A SageMaker notebook instance's proxy holds a stream back until it ends, though, and passes a WebSocket as it goes. So the page follows a job and a live stream over its WebSocket (`/api/jobs/<id>/socket`, `/api/live/<service>/<feed>/socket`: the token as the first message, then `{number, kind, data}` messages, `done` last).
+
+    Where a socket can't open, a job's events come as the stream, and a live stream, which can run for 15 minutes, as plain JSON the page asks for again and again (`.../poll?after=<n>`, which waits up to 10 seconds for a new message), also when a socket's first message hasn't come in 6 seconds. So Live works either way.
 
 ## Permissions and what it reads { #permissions }
 

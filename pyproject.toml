@@ -55,6 +55,7 @@ dependencies = [
     "mcp>=1.10",  # AgentView(mcp=...): the tools of the MCP servers you add
     "fastapi>=0.115",  # aws-analyzer serve: the reports in a browser tab (mcp already brings Starlette and pydantic)
     "uvicorn>=0.30",  # aws-analyzer serve's web server
+    "websockets>=12",  # aws-analyzer serve: jobs and chat over a WebSocket, which a SageMaker notebook's proxy passes
 ]
 
 # `aws-analyzer serve` in a terminal (or `python -m aws_analyzer serve`): the reports in a browser tab.

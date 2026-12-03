@@ -1,11 +1,14 @@
 /**
- * Following a stream this server pushes (a job's events, a live stream) as Server-Sent Events. An EventSource sends
- * `Accept: text/event-stream` by itself, which is what the notebook's proxy streams, and reconnects by itself after a
- * dropped connection, asking for what it missed (Last-Event-ID). A stream ends with a 'done' message, which closes it
- * here, since a closed connection alone would only make the browser open it again.
+ * Following a stream this server pushes (a job's events, a live stream). Each goes over a WebSocket first, which a
+ * SageMaker notebook instance's proxy passes as it comes, and falls back where a socket can't open: a job's events to
+ * Server-Sent Events (an EventSource reconnects by itself, asking for what it missed with Last-Event-ID), a live
+ * stream to asking for its messages as JSON. A stream ends with a 'done' message, which closes it here, since a closed
+ * connection alone would only make the browser open it again.
  */
 
-import { streamAddress } from "./client";
+import { pollAddress } from "../lib/poll";
+import { jobEventsPath, jobSocketPath, liveSocketPath, socketUrl } from "../lib/socket";
+import { pageToken, streamAddress, tokenHeaders } from "./client";
 
 /** What to do with each kind of message, given its data. */
 export type Handlers = Record<string, (data: unknown) => void>;
@@ -42,4 +45,205 @@ export function follow(path: string, handlers: Handlers, onLost?: () => void): F
     if (source.readyState === EventSource.CLOSED) onLost?.();
   };
   return { close: () => source.close() };
+}
+
+/** How long a live stream's first message may take before the page decides the proxy holds it back and polls. */
+export const FIRST_MESSAGE_MS = 6000;
+const POLL_RETRIES = 3;
+const POLL_RETRY_MS = 3000;
+const START = "start";
+
+interface PollMessage {
+  number: number;
+  kind: string;
+  data: unknown;
+}
+
+interface PollAnswer {
+  start: { minutes: number };
+  messages: PollMessage[];
+}
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true },
+    );
+  });
+}
+
+/**
+ * Asks for a live stream's messages as JSON, again as soon as each answer comes (the server waits for one), passing
+ * each to its kind's handler, the start once, and 'done' itself once the stream's minutes are up, as the stream would.
+ */
+function poll(path: string, handlers: Handlers, onLost: (() => void) | undefined, signal: AbortSignal): void {
+  const go = async () => {
+    let after = 0;
+    let ends = 0;
+    let failures = 0;
+    while (!signal.aborted) {
+      let answer: PollAnswer;
+      try {
+        const response = await fetch(pollAddress(path, after), { headers: tokenHeaders(), signal });
+        if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+        answer = (await response.json()) as PollAnswer;
+        failures = 0;
+      } catch {
+        if (signal.aborted) return;
+        failures += 1;
+        if (failures > POLL_RETRIES) {
+          onLost?.();
+          return;
+        }
+        await pause(POLL_RETRY_MS, signal);
+        continue;
+      }
+      if (signal.aborted) return;
+      if (!ends) {
+        ends = Date.now() + answer.start.minutes * 60_000;
+        handlers[START]?.(answer.start);
+      }
+      for (const message of answer.messages) {
+        after = Math.max(after, message.number);
+        if (message.kind !== START) handlers[message.kind]?.(message.data);
+      }
+      if (Date.now() >= ends) {
+        const minutes = answer.start.minutes;
+        handlers[END]?.({ reason: `Stopped after ${minutes} minutes, so it doesn't read AWS all day.`, minutes });
+        return;
+      }
+    }
+  };
+  void go();
+}
+
+const SOCKET_RETRIES = 3;
+const SOCKET_RETRY_MS = 1000;
+const HEARTBEAT = "heartbeat";
+
+interface SocketMessage {
+  number?: number | null;
+  kind: string;
+  data?: unknown;
+}
+
+function messageOf(event: MessageEvent): SocketMessage | null {
+  try {
+    return JSON.parse(String(event.data)) as SocketMessage;
+  } catch {
+    return null;
+  }
+}
+
+interface SocketPlan {
+  /** The socket's path, asked again at each reconnect with the number of the last message heard. */
+  path: (after: number) => string;
+  /** What follows instead when a socket can't open, or drops too often, given the last message's number. */
+  fallBack: (after: number) => Following;
+  /** How long the first message may take before the socket counts as held back; none to wait for ever. */
+  firstMessageMs?: number;
+}
+
+/**
+ * Follows a stream over a WebSocket, which a SageMaker notebook instance's proxy passes as it comes while it holds
+ * Server-Sent Events back until they end. The token goes as the socket's first message; a socket that drops is opened
+ * again from the last message it got, a few times; and a socket that never opens (a server without a WebSocket
+ * library, a proxy that refuses them) or says nothing in `firstMessageMs` gives way to the plan's fallback. The
+ * handlers hear the same either way, 'done' last.
+ */
+function followSocket(plan: SocketPlan, handlers: Handlers): Following {
+  let after = 0;
+  let retries = 0;
+  let heard = false;
+  let isOver = false;
+  let socket: WebSocket | null = null;
+  let instead: Following | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const fallBack = () => {
+    clearTimeout(timer);
+    if (isOver || instead) return;
+    isOver = true;
+    socket?.close();
+    instead = plan.fallBack(after);
+  };
+  const open = () => {
+    let hasOpened = false;
+    const current = new WebSocket(socketUrl(plan.path(after), window.location.href));
+    socket = current;
+    current.onopen = () => {
+      hasOpened = true;
+      current.send(JSON.stringify({ token: pageToken() }));
+    };
+    current.onmessage = (event) => {
+      const message = messageOf(event);
+      if (!message || isOver) return;
+      heard = true;
+      clearTimeout(timer);
+      if (message.kind === HEARTBEAT) return;
+      if (typeof message.number === "number") after = Math.max(after, message.number);
+      retries = 0;
+      handlers[message.kind]?.(message.data ?? null);
+      if (message.kind === END) {
+        isOver = true;
+        current.close();
+      }
+    };
+    current.onclose = () => {
+      if (isOver || socket !== current) return;
+      if (!hasOpened || !heard) return fallBack();
+      retries += 1;
+      if (retries > SOCKET_RETRIES) return fallBack();
+      setTimeout(() => {
+        if (!isOver) open();
+      }, SOCKET_RETRY_MS);
+    };
+  };
+
+  if (plan.firstMessageMs) timer = setTimeout(fallBack, plan.firstMessageMs);
+  open();
+  return {
+    close: () => {
+      clearTimeout(timer);
+      isOver = true;
+      socket?.close();
+      instead?.close();
+    },
+  };
+}
+
+/** Follows a job's events (api/jobs/<id>) over its WebSocket, else as Server-Sent Events from where it got to. */
+export function followJobEvents(job: string, handlers: Handlers, onLost?: () => void): Following {
+  return followSocket(
+    {
+      path: (after) => jobSocketPath(job, after),
+      fallBack: (after) => follow(jobEventsPath(job, after), handlers, onLost),
+    },
+    handlers,
+  );
+}
+
+/**
+ * Follows a live stream (api/live/...) over its WebSocket, else, when one can't open or says nothing in
+ * FIRST_MESSAGE_MS, by asking the server for its messages as JSON, which no proxy holds back.
+ */
+export function followLive(path: string, handlers: Handlers, onLost?: () => void): Following {
+  return followSocket(
+    {
+      path: () => liveSocketPath(path),
+      fallBack: () => {
+        const stop = new AbortController();
+        poll(path, handlers, onLost, stop.signal);
+        return { close: () => stop.abort() };
+      },
+      firstMessageMs: FIRST_MESSAGE_MS,
+    },
+    handlers,
+  );
 }
