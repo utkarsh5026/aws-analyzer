@@ -711,6 +711,11 @@ def test_the_logs_tab_keeps_the_failed_runs_and_opens_them_in_place(page, served
 
 
 def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
+    sockets: list[str] = []
+    polls: list[str] = []
+    page.route(re.compile(r".*/api/live/lambda_functions/lines\?.*"), lambda route: route.abort())
+    page.on("websocket", lambda socket: sockets.append(socket.url))
+    page.on("request", lambda request: polls.append(request.url) if "/lines/poll?" in request.url else None)
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
     expect(page.locator(".aa-run-row").first).to_be_visible()
     live_button = page.locator(".aa-runs-live-button")
@@ -718,13 +723,14 @@ def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
     expect(live_button).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
     expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    assert any("/api/live/lambda_functions/lines/socket?name=orders-etl" in url for url in sockets) and not polls
     live_button.click()
     expect(page.locator(".aa-runs-live")).to_have_count(0)
 
 
-def test_live_polls_when_a_proxy_holds_the_stream_back(page, served):
+def test_live_polls_when_a_socket_cant_open(page, served):
     polls: list[str] = []
-    page.route(re.compile(r".*/api/live/lambda_functions/lines\?.*"), lambda route: route.abort())
+    page.route_web_socket(re.compile(r".*/api/live/.*"), lambda socket: socket.close())
     page.on("request", lambda request: polls.append(request.url) if "/lines/poll?" in request.url else None)
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
     expect(page.locator(".aa-run-row").first).to_be_visible()

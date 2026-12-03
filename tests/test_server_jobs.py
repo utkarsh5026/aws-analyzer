@@ -33,9 +33,9 @@ from aws_analyzer.server import live as live_module
 from aws_analyzer.server.app import TOKEN_HEADER, _job_events, create_app
 from aws_analyzer.server.feeds import FEEDS, Feed, FeedProblem, feed_params
 from aws_analyzer.server.jobs import Job, JobStopped
-from aws_analyzer.server.live import LiveHub
+from aws_analyzer.server.live import LiveHub, Sent
 from aws_analyzer.server.runner import VIEWS_PER_SERVICE, CantRun, ReportRunner, Settings, style_of
-from aws_analyzer.server.streams import last_seen, sse_message
+from aws_analyzer.server.streams import WRONG_TOKEN, last_seen, sse_message
 
 TOKEN = "t0ken-for-tests"
 BUCKET = "acme-lake"
@@ -408,14 +408,14 @@ def test_a_live_stream_is_read_once_for_every_page_and_stops_when_they_leave(run
 
     got, also = asyncio.run(follow_twice())
     assert got == also and len(reads) <= 5
-    assert [json.loads(message.split("data: ")[1])["n"] for message in got] == [1, 2, 3]
+    assert [message.data["n"] for message in got] == [1, 2, 3]
 
 
 def test_a_newcomer_gets_the_newest_sample_at_once(runner):
     reads: list[int] = []
     hub = LiveHub(runner)
 
-    async def late() -> str:
+    async def late() -> Sent:
         stream, first = hub.follow(_counting_feed(reads, every=5), {"name": "a"})
         await asyncio.wait_for(first.get(), WAIT_SECONDS)
         _same, second = hub.follow(stream.feed, {"name": "a"})
@@ -423,7 +423,7 @@ def test_a_newcomer_gets_the_newest_sample_at_once(runner):
         await hub.close()
         return newest
 
-    assert '"n":1' in asyncio.run(late()) and reads == [1]
+    assert asyncio.run(late()).data["n"] == 1 and reads == [1]
 
 
 def test_a_read_that_fails_is_a_note_and_the_stream_goes_on(runner):
@@ -432,13 +432,14 @@ def test_a_read_that_fails_is_a_note_and_the_stream_goes_on(runner):
 
     hub = LiveHub(runner)
 
-    async def follow() -> str:
+    async def follow() -> Sent:
         stream, queue = hub.follow(Feed("s3", "broken", 0.02, "", make), {})
         message = await asyncio.wait_for(queue.get(), WAIT_SECONDS)
         await hub.close()
         return message
 
-    assert asyncio.run(follow()).startswith("event: note\ndata: ") and "no queue called nope" in asyncio.run(follow())
+    message = asyncio.run(follow())
+    assert message.kind == "note" and "no queue called nope" in message.data["text"]
 
 
 def test_a_live_stream_from_the_page_starts_says_what_it_is_and_ends(client, monkeypatch):
@@ -506,6 +507,30 @@ def test_a_live_stream_needs_its_token_a_feed_there_is_and_what_it_needs(client)
     assert missing.status_code == 400 and "needs name" in missing.json()["message"]
     unknown = client.get(f"/api/live/lambda_functions/activity?region=x&token={TOKEN}")
     assert unknown.status_code == 400 and "takes no region" in unknown.json()["message"]
+
+
+def test_a_live_stream_comes_over_a_websocket_too_for_a_proxy_that_holds_streams_back(client, monkeypatch):
+    reads: list[int] = []
+    monkeypatch.setitem(FEEDS, ("s3", "count"), _counting_feed(reads))
+    monkeypatch.setattr(live_module, "LIVE_MINUTES", 0.002)
+    messages = [message for message in _socket_messages(client, "/api/live/s3/count/socket?name=x")
+                if message["kind"] != "heartbeat"]
+    kinds = [message["kind"] for message in messages]
+    assert kinds[0] == "start" and kinds[-1] == "done" and "sample" in kinds
+    assert messages[0]["data"]["params"] == {"name": "x"} and messages[1]["data"]["name"] == "x"
+    assert isinstance(messages[1]["number"], int)
+
+
+def test_a_live_socket_needs_the_token_and_says_what_it_cant_follow(client):
+    with client.websocket_connect("/api/live/lambda_functions/activity/socket") as socket:
+        socket.send_text(json.dumps({"token": "wrong"}))
+        with pytest.raises(WebSocketDisconnect) as closed:
+            socket.receive_json()
+    assert closed.value.code == WRONG_TOKEN
+    missing = _socket_messages(client, "/api/live/lambda_functions/lines/socket")
+    assert [message["kind"] for message in missing] == ["note", "done"] and "needs name" in missing[0]["data"]["text"]
+    nothing = _socket_messages(client, "/api/live/s3/nothing/socket")
+    assert "no live nothing" in nothing[0]["data"]["text"]
 
 
 def test_feed_parameters_are_checked_and_trimmed():

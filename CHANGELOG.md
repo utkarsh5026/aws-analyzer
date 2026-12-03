@@ -12,9 +12,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 ### Fixed
 
 - 🧰 **Browser tab: updates arrive as they happen on SageMaker**
-  - A running report's progress and Bedrock chat's answer now come over a WebSocket, which a notebook instance's proxy passes as they're sent.
-  - Lambda's Live and Running now ask for new lines every few seconds when the stream's first update doesn't arrive in 6 seconds.
-  - Where a WebSocket can't open, the page uses the stream it used before.
+  - A running report's progress, Bedrock chat's answer and Lambda's Live and Running now come over a WebSocket, which a notebook instance's proxy passes as they're sent.
+  - Where a WebSocket can't open, reports and chat use the stream they used before, and Live asks for new lines every few seconds.
 
 ### Changed
 

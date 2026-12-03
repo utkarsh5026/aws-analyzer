@@ -18,3 +18,9 @@ export function jobEventsPath(job: string, after: number): string {
   const base = `api/jobs/${encodeURIComponent(job)}/events`;
   return after ? `${base}?after=${after}` : base;
 }
+
+/** A live stream's WebSocket: api/live/<service>/<feed>?name=x becomes api/live/<service>/<feed>/socket?name=x. */
+export function liveSocketPath(path: string): string {
+  const [where, query] = path.split("?");
+  return query ? `${where}/socket?${query}` : `${where}/socket`;
+}

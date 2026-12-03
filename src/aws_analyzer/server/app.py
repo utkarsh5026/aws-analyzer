@@ -624,6 +624,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
 
     _add_routes(app, runner, token, cookie)
     add_live_routes(app, hub, check=lambda request, given: _check_stream_token(request, given, token),
+                    is_token=lambda given: _is_token(given, token),
                     header=TOKEN_HEADER)
     add_s3_file_routes(app, S3Files(runner), lambda request, given: _check_stream_token(request, given, token))
     add_ping_routes(app, token=token, cookie=cookie, is_token=lambda given: _is_token(given, token), header=TOKEN_HEADER)

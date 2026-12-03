@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobEventsPath, jobSocketPath, socketUrl } from "./socket";
+import { jobEventsPath, jobSocketPath, liveSocketPath, socketUrl } from "./socket";
 
 describe("socketUrl", () => {
   it("puts the path beside the page, over wss: for an https: page", () => {
@@ -18,5 +18,14 @@ describe("job addresses", () => {
     expect(jobSocketPath("j 1", 4)).toBe("api/jobs/j%201/socket?after=4");
     expect(jobEventsPath("j1", 0)).toBe("api/jobs/j1/events");
     expect(jobEventsPath("j1", 7)).toBe("api/jobs/j1/events?after=7");
+  });
+});
+
+describe("liveSocketPath", () => {
+  it("puts /socket after the feed and keeps its parameters", () => {
+    expect(liveSocketPath("api/live/lambda_functions/lines?name=etl")).toBe(
+      "api/live/lambda_functions/lines/socket?name=etl",
+    );
+    expect(liveSocketPath("api/live/lambda_functions/activity")).toBe("api/live/lambda_functions/activity/socket");
   });
 });

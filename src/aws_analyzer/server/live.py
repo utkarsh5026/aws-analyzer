@@ -12,6 +12,11 @@ would show a page nothing until then, so the same samples can be asked for as pl
 /api/live/<service>/<feed>/poll?...&after=<n> answers the messages after the n-th, waiting up to POLL_WAIT_SECONDS for
 one (a long poll), and keeps the stream read while it's polled within POLL_LEASE_SECONDS. The page polls when a
 stream's first message hasn't come through in a few seconds.
+
+A SageMaker notebook instance's proxy holds Server-Sent Events back but passes WebSockets as they come, so a stream
+is also the WebSocket /api/live/<service>/<feed>/socket?...: the token as its first message (streams.py's
+socket_token), then the same messages as {number, kind, data}, a heartbeat while nothing comes, 'done' last. The page
+follows that first, polling when a socket can't open.
 """
 
 from __future__ import annotations
@@ -22,17 +27,18 @@ import logging
 import time
 import traceback
 from collections import deque
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 
 from .._kit.errors import _error_code, _Hint
 from .feeds import FEEDS, Feed, FeedProblem, Reader, feed_params
-from .streams import HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, sse_message
+from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, WRONG_TOKEN, Said, socket_message,
+                      socket_token, sse_message)
 
 log = logging.getLogger("aws_analyzer.server")
 LIVE_MINUTES = 15
@@ -64,7 +70,7 @@ class LiveStream:
     params: dict[str, str]
     reader: Reader | None = None
     followers: list[asyncio.Queue] = field(default_factory=list)
-    newest: str = ""
+    newest: Sent | None = None
     task: asyncio.Task | None = None
     sent: deque[Sent] = field(default_factory=lambda: deque(maxlen=WAITING_MESSAGES))
     polled_at: float = 0.0
@@ -76,10 +82,10 @@ class LiveStream:
         the pages that poll.
         """
         number = self.sent[-1].number + 1 if self.sent else 1
-        self.sent.append(Sent(number, kind, data))
+        message = Sent(number, kind, data)
+        self.sent.append(message)
         self.arrived.set()
         self.arrived = asyncio.Event()
-        message = sse_message(kind, data)
         self.newest = message
         for queue in self.followers:
             if queue.full():
@@ -138,7 +144,7 @@ class LiveHub:
         """
         stream = self._stream(feed, params)
         queue: asyncio.Queue = asyncio.Queue(maxsize=WAITING_MESSAGES)
-        if stream.newest:
+        if stream.newest is not None:
             queue.put_nowait(stream.newest)
         stream.followers.append(queue)
         return stream, queue
@@ -204,49 +210,109 @@ def _start_data(feed: Feed, params: dict[str, str]) -> dict[str, Any]:
             "minutes": LIVE_MINUTES, "about": feed.about}
 
 
-async def _messages(hub: LiveHub, feed: Feed, params: dict[str, str], request: Request) -> AsyncIterator[str]:
+def _stopped() -> dict[str, Any]:
+    return {"reason": f"Stopped after {LIVE_MINUTES} minutes, so it doesn't read AWS all day.", "minutes": LIVE_MINUTES}
+
+
+async def _followed(hub: LiveHub, feed: Feed, params: dict[str, str],
+                    is_gone: Callable[[], Awaitable[bool]]) -> AsyncIterator[Said | None]:
     """
-    A page's stream: the samples as they come, a heartbeat between them, and 'done' after LIVE_MINUTES.
+    What a page following a stream gets: 'start', the samples as they come, None for a heartbeat between them, and
+    'done' after LIVE_MINUTES, until `is_gone` says the page left.
     """
     stream, queue = hub.follow(feed, params)
     ends = time.monotonic() + LIVE_MINUTES * 60
     try:
-        yield sse_message("start", _start_data(feed, params))
+        yield Said("start", _start_data(feed, params))
         while time.monotonic() < ends:
             try:
-                yield await asyncio.wait_for(queue.get(), HEARTBEAT_SECONDS)
+                sent: Sent = await asyncio.wait_for(queue.get(), HEARTBEAT_SECONDS)
+                yield Said(sent.kind, sent.data, sent.number)
             except TimeoutError:
-                yield HEARTBEAT
-            if await request.is_disconnected():
+                yield None
+            if await is_gone():
                 return
-        yield sse_message("done", {"reason": f"Stopped after {LIVE_MINUTES} minutes, so it doesn't read AWS all day.",
-                                   "minutes": LIVE_MINUTES})
+        yield Said("done", _stopped())
     finally:
         hub.leave(stream, queue)
 
 
-def _asked_feed(service: str, name: str, request: Request, *,
-                also: tuple[str, ...] = ()) -> tuple[Feed, dict[str, str]]:
+async def _messages(hub: LiveHub, feed: Feed, params: dict[str, str], request: Request) -> AsyncIterator[str]:
     """
-    The feed a request names and its parameters (the query's but the token and `also`): 404 for a feed there isn't,
-    400 for parameters it doesn't take or needs.
+    A page's stream as Server-Sent Events: each message, a heartbeat comment between them.
+    """
+    async for said in _followed(hub, feed, params, request.is_disconnected):
+        yield HEARTBEAT if said is None else sse_message(said.kind, said.data)
+
+
+async def _until_gone(socket: WebSocket) -> None:
+    """
+    Returns once the page closes its socket (anything else it sends is ignored).
+    """
+    while (await socket.receive())["type"] != "websocket.disconnect":
+        continue
+
+
+async def _socket_messages(socket: WebSocket, hub: LiveHub, service: str, name: str,
+                           is_token: Callable[[str], bool]) -> None:
+    """
+    A stream over a WebSocket: the token first (else a close with WRONG_TOKEN), a feed there isn't or parameters it
+    can't take as a note and 'done', else the stream's messages as {number, kind, data} until 'done' or the page
+    leaves.
+    """
+    await socket.accept()
+    if not await socket_token(socket, is_token):
+        await socket.close(code=WRONG_TOKEN, reason="This needs the page's token")
+        return
+    try:
+        feed, params = _feed_and_params(service, name, dict(socket.query_params))
+    except HTTPException as exc:
+        await socket.send_json(socket_message(Said("note", {"text": str(exc.detail), "level": "warn"})))
+        await socket.send_json(socket_message(Said("done", {"reason": str(exc.detail), "minutes": 0})))
+        await socket.close()
+        return
+    gone = asyncio.create_task(_until_gone(socket))
+
+    async def is_gone() -> bool:
+        return gone.done()
+
+    try:
+        async for said in _followed(hub, feed, params, is_gone):
+            await socket.send_json(socket_message(said))
+        await socket.close()
+    finally:
+        gone.cancel()
+
+
+def _feed_and_params(service: str, name: str, asked: dict[str, str], *,
+                     also: tuple[str, ...] = ()) -> tuple[Feed, dict[str, str]]:
+    """
+    The feed named and its parameters (what's asked but the token and `also`): 404 for a feed there isn't, 400 for
+    parameters it doesn't take or needs.
     """
     feed = FEEDS.get((service, name))
     if feed is None:
         raise HTTPException(status_code=404, detail=f"There's no live {name} for {service}.")
     left_out = {"token", *also}
-    asked = {key: value for key, value in request.query_params.items() if key not in left_out}
+    wanted = {key: value for key, value in asked.items() if key not in left_out}
     try:
-        return feed, feed_params(feed, asked)
+        return feed, feed_params(feed, wanted)
     except FeedProblem as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-def add_live_routes(app: FastAPI, hub: LiveHub, *, check: Callable[[Request, str | None], None], header: str) -> None:
+def _asked_feed(service: str, name: str, request: Request, *,
+                also: tuple[str, ...] = ()) -> tuple[Feed, dict[str, str]]:
+    return _feed_and_params(service, name, dict(request.query_params), also=also)
+
+
+def add_live_routes(app: FastAPI, hub: LiveHub, *, check: Callable[[Request, str | None], None], header: str,
+                    is_token: Callable[[str], bool]) -> None:
     """
     GET /api/live: the feeds there are. GET /api/live/<service>/<feed>?...: one as Server-Sent Events, 404 for a
     feed there isn't, 400 for parameters it doesn't take or needs. GET /api/live/<service>/<feed>/poll?...&after=n:
-    the same messages as JSON, for a page whose proxy holds streams back.
+    the same messages as JSON, for a page whose proxy holds streams back. The WebSocket
+    /api/live/<service>/<feed>/socket?...: the same messages, for a proxy that passes WebSockets as they come.
     """
 
     @app.get("/api/live")
@@ -272,3 +338,8 @@ def add_live_routes(app: FastAPI, hub: LiveHub, *, check: Callable[[Request, str
         feed, params = _asked_feed(service, name, request)
         return StreamingResponse(_messages(hub, feed, params, request), media_type=STREAM_TYPE,
                                  headers=STREAM_HEADERS)
+
+    @app.websocket("/api/live/{service}/{name}/socket")
+    async def socket_live(socket: WebSocket, service: str, name: str) -> None:
+        with contextlib.suppress(WebSocketDisconnect):
+            await _socket_messages(socket, hub, service, name, is_token)
