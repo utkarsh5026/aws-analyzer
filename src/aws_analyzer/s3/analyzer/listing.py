@@ -22,7 +22,24 @@ from ..models import CompareResult, DuplicateReport, FolderTree, LifecycleImpact
 from ..analysis.summary import build_folder_tree, compare_objects, make_filter, summarize_objects
 from ..analysis.duplicates import DUPLICATE_METHODS, HASH_HEAD_BYTES, files_to_hash, group_duplicates
 from ..analysis.lifecycle import simulate_lifecycle_objects
+from ..analysis.ranking import NEWEST, OLDEST, RANKINGS, Ranking
 from .threads import _pool_size, _run_in_threads
+
+
+class _Tally:
+    """
+    Counts the files and bytes a listing passes on, while something else reads it.
+    """
+
+    def __init__(self) -> None:
+        self.files = 0
+        self.size = 0
+
+    def through(self, objects: Iterator[ObjectInfo]) -> Iterator[ObjectInfo]:
+        for obj in objects:
+            self.files += 1
+            self.size += obj.size
+            yield obj
 
 
 class _ContentHasher:
@@ -345,6 +362,25 @@ class _ListingReads:
         return heapq.nsmallest(
             n, self._files(uri, progress), key=lambda o: o.last_modified
         )
+
+    def rank_files(
+        self, uri: str, ranking: str, n: int = 20, *, progress: Callable[[int], None] | None = None
+    ) -> Ranking:
+        """
+        The n largest, newest or oldest files under `uri` (ranking is 'largest', 'newest' or 'oldest'), in order,
+        with how many files and bytes the one listing read, so a page can say what share they are.
+        """
+        if ranking not in RANKINGS:
+            raise ValueError(f"ranking must be one of {', '.join(RANKINGS)}, not {ranking!r}")
+        counted = _Tally()
+        files = counted.through(self._files(uri, progress))
+        if ranking == NEWEST:
+            top = heapq.nlargest(n, files, key=lambda o: o.last_modified)
+        elif ranking == OLDEST:
+            top = heapq.nsmallest(n, files, key=lambda o: o.last_modified)
+        else:
+            top = heapq.nlargest(n, files, key=lambda o: o.size)
+        return Ranking(uri, ranking, top, counted.files, counted.size)
 
     def _files(
         self, uri: str, progress: Callable[[int], None] | None
