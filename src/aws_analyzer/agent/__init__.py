@@ -34,6 +34,7 @@ Quick start
     agent.chat()                                         # a chat window: ask, and watch each tool call as it runs
     agent.ask("Which Lambda failed last night?")
     agent.ask("Why did orders-etl fail?")                # a follow-up: it remembers the conversation
+    agent.ask("/why-failing orders-etl")                 # a ready-made command: health, cost, slow, explain-code ...
     agent.ask("Were last night's uploads to acme-raw processed?")   # S3 and Lambda together
     agent.new_conversation()                             # forget it
     agent.tools()                                        # what it can call, its model and its budget
@@ -95,6 +96,8 @@ One concern per module, so a new service's tools or a new agent capability goes 
                      set-up; model_names.py suggests names from a model's words ('Haiku Hummingbird').
     chats.py         The saved chats (chats=True): every conversation kept with a title in a local SQLite file, its
                      answers as JSON and LangGraph's checkpoints, so a chat opened again carries on.
+    commands.py      Ready-made questions typed as /name (/health, /cost, /why-failing orders-etl): the catalog, read
+                     by service, and each expanded into the request the model is sent.
     runbooks/        Step-by-step guides for common problems (runbooks=): each a folder with a SKILL.md, the
                      built-in ones beside its __init__.py (which reads them), offered to the model by name and
                      description and read whole through toolkits/runbook_tools.py's read_runbook.
@@ -160,6 +163,7 @@ from .answers import (
     reply_findings,
 )
 from .budget import Budget
+from .commands import COMMANDS, AgentCommand, CommandAsked, expand_command, offered_commands, parse_command
 from .grounding import (
     Grounding,
     Recheck,
@@ -300,6 +304,12 @@ from .view import AgentView
 from .workspace import PythonRun, Workspace, WorkspaceFile, clean_path
 
 __all__ = [
+    "COMMANDS",
+    "AgentCommand",
+    "CommandAsked",
+    "expand_command",
+    "offered_commands",
+    "parse_command",
     "OTHER_SETUPS",
     "SETUPS",
     "ProviderSetup",

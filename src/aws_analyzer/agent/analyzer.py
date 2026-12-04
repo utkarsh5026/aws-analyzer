@@ -28,6 +28,7 @@ from . import harness
 from .answers import AgentAnswer, AgentStep, ToolCall, check_findings, choice_of
 from .budget import Budget, _Run
 from .grounding import Recheck, check_grounding, hedge_root_causes, recheck_request, recheck_said
+from .commands import AgentCommand, expand_command, offered_commands
 from .chats import (
     ChatStore,
     ChatSummary,
@@ -1188,6 +1189,8 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         progress: Callable[..., None] | None = None,
         on_step: Callable[[AgentStep], None] | None = None,
         now: datetime | None = None,
+        service: str = "",
+        target: str = "",
     ) -> AgentAnswer:
         """
         Answers a question: the model calls the tools until it can answer, within the budget. Follow-up questions
@@ -1200,7 +1203,9 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         with .waiting set and no text yet, and resume() goes on with your choice. focus= is what you're looking at in
         an explorer window (the window itself, x = LambdaView().explore(), or its x.focus): the model is told what it
         names (the function, tab, time range, run or file), so "why does this fail?" starts from there, and the
-        answer keeps it as .focus.
+        answer keeps it as .focus. A question that starts with / is a command (commands() lists them):
+        ask('/why-failing orders-etl') asks it the way commands.py words it; service= and target= are the toolkit and
+        the thing it's about when the command names none ('lambda', 'orders-etl'), as the web page passes them.
         """
         question = str(question or "").strip()
         if not question:
@@ -1212,16 +1217,20 @@ has it answer in plain text, as does a model that can't be made to call a tool.
             raise _Hint(f"The agent is waiting for your choice on {waiting.call}: resume('go'), resume('smaller') "
                         "or resume('skip') first, or ask(..., new=True) to drop that question.")
         shown = focus_of(focus)
+        command = expand_command(question, self._toolkit_names(), service=service, target=target)
+        if command is not None:
+            question = command.label
         graph = self._harness()
         moment = now or _utcnow()
         run = _Run(self.budget, stop=stop or threading.Event(), listener=on_step, ask_more=self.ask_more,
                    first_ref=self._next_ref(self.thread))
         answer = AgentAnswer(question=question, model=self.model, provider=self.provider, thread=self.thread,
-                             asked=moment, focus=shown)
+                             asked=moment, focus=shown, command=command.command.name if command else "")
         self._guard.reset()
         self._run = run
         try:
-            answer.text = harness.stream_turn(graph, self._message(question, moment, shown),
+            asked = command.prompt if command is not None else question
+            answer.text = harness.stream_turn(graph, self._message(asked, moment, shown),
                                               thread=self.thread, run=run, answer=answer, model_prices=self.prices,
                                               progress=progress, provider=self.provider)
             self._recheck(graph, run, answer, progress)
@@ -1229,6 +1238,16 @@ has it answer in plain text, as does a model that can't be made to call a tool.
             self._run = None
         self.history.append(answer)
         return self._finish(graph, run, answer)
+
+    def _toolkit_names(self) -> list[str]:
+        return [toolkit.name for toolkit in self.toolkits]
+
+    def commands(self, service: str = "") -> list[AgentCommand]:
+        """
+        The commands this agent can run (ask('/name ...')), on one service when `service` names its toolkit
+        ('lambda'): the shared ones first (health, explain, cost, security, unusual), then the service's own.
+        """
+        return offered_commands(self._toolkit_names(), service)
 
     def _message(self, question: str, moment: datetime, focus: Focus | None) -> str:
         """

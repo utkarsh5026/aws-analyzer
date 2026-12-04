@@ -5,16 +5,20 @@
  * now under a light running round the card, its plan ticking itself off and each tool call joining the timeline as it
  * starts. The question box stays under the conversation; while the agent works it's Stop. A question is a job on the
  * server (server/agent_chat.py): its steps come as 'step' events, the answer as a 'turn'. A page opened while a question
- * runs follows that question from its start.
+ * runs follows that question from its start. An address with a command (#/agent?command=slow&service=...&target=...,
+ * what a service's side opens) runs it on that thing, or puts it in the box when it needs a thing it wasn't given,
+ * then goes back to #/agent so a reload doesn't run it again; the scope stays for the commands typed after.
  */
 
 import { Plus } from "lucide-preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import {
+  type AgentCommandInfo,
   type AgentSetup,
   type AgentStep,
   type AgentTurn,
   askAgent,
+  type CommandScope,
   newConversation,
   readSetup,
   resumeAgent,
@@ -22,7 +26,18 @@ import {
 } from "../../api/agent";
 import { stopQuestion } from "../../api/chat";
 import { type Following, followJobEvents } from "../../api/events";
-import { applyStep, callsByRef, planProgress, seconds, startWork, type Work, workCalls } from "../../lib/agent";
+import {
+  AGENT_PAGE,
+  applyStep,
+  callsByRef,
+  planProgress,
+  seconds,
+  startWork,
+  type Work,
+  workCalls,
+} from "../../lib/agent";
+import { commandAsked, completed, isCommandText } from "../../lib/agentCommands";
+import { currentRoute, hash } from "../../state";
 import { GHOST, LOADING, SHINE } from "../look";
 import { Answered, QUESTION } from "./Answer";
 import { Composer } from "./Composer";
@@ -110,6 +125,13 @@ function Working({ work, startedAt, lit }: { work: Work; startedAt: number; lit:
   );
 }
 
+/** What the empty box says: what to ask (or to set a model up first), and that / lists the commands. */
+function placeholderFor(isReady: boolean, large: boolean): string {
+  if (!isReady) return "Set up a model first";
+  if (large) return "Which Lambda failed last night, and why? Or type / for a command";
+  return "Ask a follow-up, or / for a command…";
+}
+
 interface Asking {
   job: string;
   work: Work;
@@ -135,6 +157,7 @@ export function AgentPage() {
   const [lit, setLit] = useState(0);
   const [modelOpen, setModelOpen] = useState(false);
   const [seed, setSeed] = useState<{ text: string; times: number }>();
+  const [scope, setScope] = useState<CommandScope>();
   const following = useRef<Following | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const litTimer = useRef(0);
@@ -192,11 +215,11 @@ export function AgentPage() {
 
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
 
-  const ask = async (question: string) => {
+  const ask = async (question: string, on: CommandScope | undefined = scope) => {
     setNotes([]);
     setModelOpen(false);
     try {
-      const { job } = await askAgent(question);
+      const { job } = await askAgent(question, false, isCommandText(question) ? on : undefined);
       follow(job.id, startWork(question));
     } catch (error) {
       setNotes([(error as Error).message]);
@@ -235,6 +258,25 @@ export function AgentPage() {
     else setSeed({ text: suggestion.question, times: (seed?.times ?? 0) + 1 });
   };
 
+  const putInBox = (text: string) => setSeed((now) => ({ text, times: (now?.times ?? 0) + 1 }));
+
+  const runCommand = (command: AgentCommandInfo) => {
+    if (setup?.model.ready && command.target !== "required" && !asking) ask(`/${command.name}`);
+    else putInBox(completed(command));
+  };
+
+  const route = currentRoute();
+  useEffect(() => {
+    if (!setup) return;
+    const asked = commandAsked(route.args, setup.commands);
+    if (!asked) return;
+    const on = asked.scope.service ? asked.scope : undefined;
+    setScope(on);
+    if (asked.runNow && setup.model.ready && !asking) ask(asked.text, on);
+    else putInBox(`${asked.text} `);
+    location.replace(`#/${AGENT_PAGE}`);
+  }, [setup, hash.value]);
+
   if (problem) return <p class={NOTE}>Couldn't open the agent: {problem}</p>;
   if (!setup) return <p class={LOADING}>Waking the agent…</p>;
 
@@ -259,9 +301,10 @@ export function AgentPage() {
       busy={Boolean(asking)}
       disabled={!isReady}
       seed={seed}
-      placeholder={
-        isReady ? (large ? "Which Lambda failed last night, and why?" : "Ask a follow-up…") : "Set up a model first"
-      }
+      commands={setup.commands}
+      scope={scope}
+      onClearScope={() => setScope((now) => (now ? { ...now, target: "" } : now))}
+      placeholder={placeholderFor(isReady, large)}
       onSend={ask}
       onStop={stop}
     />
@@ -270,7 +313,7 @@ export function AgentPage() {
   if (!turns.length && !asking) {
     return (
       <div class={PAGE}>
-        <Hero setup={setup} composer={composer(true)} model={panel} onPick={pick} />
+        <Hero setup={setup} composer={composer(true)} model={panel} onPick={pick} onCommand={runCommand} />
         {notes.map((note) => (
           <p key={note} class={`${NOTE} ${COLUMN}`}>
             {note}

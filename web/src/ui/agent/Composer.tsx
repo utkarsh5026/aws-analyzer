@@ -1,11 +1,15 @@
 /**
  * Where a question is typed: a box that grows with what's typed, Enter sends (Shift+Enter starts a new line), and a
  * round button that sends, or stops the agent while it works. `large` is the hero's, front and centre on an empty
- * conversation; the other sits under the conversation.
+ * conversation; the other sits under the conversation. A / opens the list of the agent's commands: ↑ ↓ move through
+ * it, Enter or Tab puts the one picked in the box, Esc closes it; under the box, a command typed says what it does,
+ * how it's typed and, with a scope, the thing it runs on.
  */
 
-import { ArrowUp, Square } from "lucide-preact";
+import { ArrowUp, Sparkles, Square, X } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { AgentCommandInfo, CommandScope } from "../../api/agent";
+import { commandUsage, completed, namedCommand, slashMatches } from "../../lib/agentCommands";
 import { isSendKey } from "../../lib/chat";
 
 const BOX = [
@@ -33,6 +37,125 @@ const SEND = [
   "tw:[&.aa-stop]:bg-ink tw:motion-reduce:[transition:none]",
 ].join(" ");
 const LINE_HEIGHT_ROOM = 2;
+const MENU_ID = "aa-ag-commands";
+
+const MENU = [
+  "aa-ag-menu tw:absolute tw:left-0 tw:right-0 tw:bottom-[calc(100%_+_8px)] tw:z-10 tw:m-0 tw:p-1.5 tw:list-none",
+  "tw:max-h-[320px] tw:overflow-y-auto tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface",
+  "tw:[box-shadow:0_18px_40px_-18px_rgba(43,38,34,.4)]",
+].join(" ");
+const OPTION = [
+  "aa-ag-option tw:flex tw:items-baseline tw:gap-3 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:cursor-pointer",
+  "tw:[&[aria-selected='true']]:bg-accent-soft",
+].join(" ");
+const OPTION_NAME = "tw:flex-none tw:font-mono tw:text-[.85rem] tw:text-accent-deep";
+const OPTION_ABOUT = "tw:flex-1 tw:min-w-0 tw:text-muted tw:text-[.82rem] tw:truncate";
+const HINT = [
+  "aa-ag-hint tw:flex tw:items-center tw:flex-wrap tw:gap-x-2 tw:gap-y-1 tw:mt-2 tw:px-1 tw:text-muted",
+  "tw:text-[.8rem] tw:[&_code]:font-mono tw:[&_code]:text-ink",
+].join(" ");
+const SCOPE = [
+  "aa-ag-scope tw:inline-flex tw:items-center tw:gap-1 tw:py-[1px] tw:pl-2 tw:pr-1 tw:rounded-full",
+  "tw:border tw:border-line-2 tw:bg-paper-2 tw:text-ink",
+].join(" ");
+const SCOPE_CLEAR = [
+  "tw:grid tw:place-items-center tw:w-4 tw:h-4 tw:p-0 tw:border-0 tw:rounded-full tw:[background:none]",
+  "tw:text-muted tw:cursor-pointer tw:hover:text-ink",
+].join(" ");
+
+/** One line of the / list: how the command is typed, its title and what it gives. */
+function CommandOption({
+  command,
+  isPicked,
+  service,
+  onPick,
+}: {
+  command: AgentCommandInfo;
+  isPicked: boolean;
+  service: string;
+  onPick: (command: AgentCommandInfo) => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the box (aria-activedescendant)
+    <li
+      id={`${MENU_ID}-${command.name}`}
+      class={OPTION}
+      // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: an option of the commands' listbox
+      role="option"
+      aria-selected={isPicked}
+      onMouseDown={(event) => {
+        event.preventDefault();
+        onPick(command);
+      }}
+    >
+      <span class={OPTION_NAME}>{commandUsage(command, service)}</span>
+      <span class={OPTION_ABOUT}>
+        <strong class="tw:text-ink tw:font-medium">{command.title}</strong> · {command.about}
+      </span>
+    </li>
+  );
+}
+
+/** The / list: the commands for what's typed, the one picked marked. */
+function CommandMenu({
+  matches,
+  picked,
+  service,
+  onPick,
+}: {
+  matches: AgentCommandInfo[];
+  picked: number;
+  service: string;
+  onPick: (command: AgentCommandInfo) => void;
+}) {
+  return (
+    // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: the box's list of commands
+    <ul class={MENU} id={MENU_ID} role="listbox" aria-label="The agent's commands">
+      {matches.map((command, index) => (
+        <CommandOption
+          key={command.name}
+          command={command}
+          isPicked={index === picked}
+          service={service}
+          onPick={onPick}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** Under the box: what the command typed does, and the thing it runs on when the page gave one. */
+function CommandHint({
+  command,
+  scope,
+  onClearScope,
+}: {
+  command: AgentCommandInfo | undefined;
+  scope: CommandScope | undefined;
+  onClearScope: (() => void) | undefined;
+}) {
+  const target = command?.target ? scope?.target : "";
+  if (!command) return null;
+  return (
+    <p class={HINT}>
+      <Sparkles size={13} aria-hidden="true" class="tw:text-accent" />
+      <span>
+        <strong class="tw:text-ink tw:font-medium">{command.title}</strong> · {command.about}
+      </span>
+      <code>{commandUsage(command, scope?.service ?? "")}</code>
+      {target ? (
+        <span class={SCOPE}>
+          on <code>{target}</code>
+          {onClearScope ? (
+            <button type="button" class={SCOPE_CLEAR} aria-label={`Don't run it on ${target}`} onClick={onClearScope}>
+              <X size={11} aria-hidden="true" />
+            </button>
+          ) : null}
+        </span>
+      ) : null}
+    </p>
+  );
+}
 
 export function Composer({
   busy,
@@ -42,6 +165,9 @@ export function Composer({
   onSend,
   onStop,
   seed,
+  commands = [],
+  scope,
+  onClearScope,
 }: {
   busy: boolean;
   disabled?: boolean;
@@ -51,9 +177,19 @@ export function Composer({
   onStop: () => void;
   /** Words to put in the box (a suggestion clicked), with a counter so the same words twice still land. */
   seed?: { text: string; times: number } | undefined;
+  /** The agent's commands, for the / list. */
+  commands?: AgentCommandInfo[];
+  /** The service and thing a command runs on when it names none (the page it came from). */
+  scope?: CommandScope | undefined;
+  onClearScope?: () => void;
 }) {
   const [text, setText] = useState("");
+  const [picked, setPicked] = useState(0);
+  const [menuShut, setMenuShut] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  const matches = menuShut ? [] : slashMatches(text, commands, scope?.service ?? "");
+  const isMenuOpen = matches.length > 0;
+  const typed = namedCommand(text, commands);
 
   const fit = () => {
     const box = area.current;
@@ -79,7 +215,35 @@ export function Composer({
     setText("");
   };
 
-  return (
+  const pick = (command: AgentCommandInfo) => {
+    setText(completed(command));
+    setPicked(0);
+    area.current?.focus();
+  };
+
+  const isExactName = (command: AgentCommandInfo | undefined) => command && text.trim() === `/${command.name}`;
+
+  const moveInMenu = (event: KeyboardEvent): boolean => {
+    if (!isMenuOpen) return false;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step) {
+      setPicked((now) => (now + step + matches.length) % matches.length);
+      return true;
+    }
+    if (event.key === "Escape") {
+      setMenuShut(true);
+      return true;
+    }
+    const chosen = matches[Math.min(picked, matches.length - 1)];
+    const isPicking = event.key === "Tab" || (isSendKey(event) && !isExactName(chosen));
+    if (isPicking && chosen) {
+      pick(chosen);
+      return true;
+    }
+    return false;
+  };
+
+  const box = (
     <form
       class={`${BOX}${large ? " aa-large" : ""}`}
       onSubmit={(event) => {
@@ -91,13 +255,26 @@ export function Composer({
       <textarea
         ref={area}
         class={AREA}
-        aria-label="Your question"
+        aria-label="Your question, or / for a command"
+        aria-controls={isMenuOpen ? MENU_ID : undefined}
+        aria-autocomplete="list"
+        aria-activedescendant={isMenuOpen ? `${MENU_ID}-${matches[picked]?.name ?? ""}` : undefined}
         placeholder={placeholder}
         rows={1}
         value={text}
         disabled={disabled}
-        onInput={(event) => setText(event.currentTarget.value)}
+        onInput={(event) => {
+          setText(event.currentTarget.value);
+          setPicked(0);
+          setMenuShut(false);
+        }}
+        onBlur={() => setMenuShut(true)}
+        onFocus={() => setMenuShut(false)}
         onKeyDown={(event) => {
+          if (moveInMenu(event)) {
+            event.preventDefault();
+            return;
+          }
           if (!isSendKey(event)) return;
           event.preventDefault();
           send();
@@ -112,6 +289,15 @@ export function Composer({
           <ArrowUp size={large ? 20 : 17} strokeWidth={2.2} aria-hidden="true" />
         </button>
       )}
+      {isMenuOpen ? (
+        <CommandMenu matches={matches} picked={picked} service={scope?.service ?? ""} onPick={pick} />
+      ) : null}
     </form>
+  );
+  return (
+    <div class="aa-ag-ask tw:w-full">
+      {box}
+      <CommandHint command={typed} scope={scope} onClearScope={onClearScope} />
+    </div>
   );
 }

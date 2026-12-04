@@ -6,7 +6,7 @@
  * A question that paused before a big read shows the choice instead: Go, Smaller or Skip.
  */
 
-import { ArrowUpRight, ChevronRight, Hand, Info, TriangleAlert } from "lucide-preact";
+import { ArrowUpRight, ChevronRight, Hand, Info, Sparkles, TriangleAlert } from "lucide-preact";
 import { useMemo } from "preact/hooks";
 import type { AgentCall, AgentFinding, AgentTurn } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
@@ -16,6 +16,21 @@ import { openRoute } from "../../lib/pages";
 import { openInNewTab } from "../../state";
 import { AgentMark, ServiceBadges } from "./parts";
 import { LookCloser, Plan, Steps } from "./Work";
+
+const COMMAND_MARK = [
+  "aa-ag-command-mark tw:inline-flex tw:items-center tw:gap-1 tw:mr-2 tw:py-[1px] tw:px-1.5 tw:rounded-md",
+  "tw:bg-accent-soft tw:text-accent-deep tw:text-[.72rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.06em]",
+  "tw:[vertical-align:.1em]",
+].join(" ");
+
+/** The mark before a question that was a command: it was asked the way the command words it. */
+function CommandMark() {
+  return (
+    <span class={COMMAND_MARK} title="A ready-made command: asked the way it's written for the agent">
+      <Sparkles size={11} aria-hidden="true" /> Command
+    </span>
+  );
+}
 
 export const QUESTION = [
   "aa-ag-question tw:self-end tw:max-w-[min(78%,720px)] tw:m-0 tw:py-3 tw:px-4.5 tw:bg-ink tw:text-page",
@@ -260,7 +275,10 @@ export function Answered({
   const howFindings = turn.findings.filter((finding) => !finding.from_agent);
   return (
     <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-3.5">
-      <p class={`${QUESTION}${fresh ? "" : " tw:[animation:none]"}`}>{turn.question}</p>
+      <p class={`${QUESTION}${fresh ? "" : " tw:[animation:none]"}${turn.command ? " aa-ag-asked-command" : ""}`}>
+        {turn.command ? <CommandMark /> : null}
+        {turn.question}
+      </p>
       {waiting && !busy ? (
         <>
           <Plan plan={turn.plan} live={false} />
