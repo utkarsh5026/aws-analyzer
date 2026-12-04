@@ -1,0 +1,186 @@
+/**
+ * The Agent page's pure side: what it keeps of a question while the agent works (its words, its plan and each tool
+ * call, merged as the steps arrive), how each AWS service an agent's call reads is shown, the refs an answer's [n]
+ * markers name, and the numbers under an answer in words.
+ */
+
+import type { AgentCall, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
+
+/** A piece of the agent's work, in the order it happened: its words, or a tool call (kept up to date by its key). */
+export type WorkItem = { kind: "thinking"; text: string } | { kind: "call"; call: AgentCall };
+
+/** A question while the agent works on it. */
+export interface Work {
+  question: string;
+  items: WorkItem[];
+  plan: PlanStep[];
+}
+
+export function startWork(question: string): Work {
+  return { question, items: [], plan: [] };
+}
+
+/** The work with one more step taken in: a call's later steps replace its line, in place. */
+export function applyStep(work: Work, step: AgentStep): Work {
+  if (step.kind === "plan") return { ...work, plan: step.plan ?? [] };
+  if (step.kind === "thinking") {
+    if (!step.text) return work;
+    return { ...work, items: [...work.items, { kind: "thinking", text: step.text }] };
+  }
+  const call = step.call;
+  if (!call) return work;
+  const at = work.items.findIndex((item) => item.kind === "call" && item.call.key === call.key);
+  if (at < 0) return { ...work, items: [...work.items, { kind: "call", call }] };
+  const items = [...work.items];
+  items[at] = { kind: "call", call };
+  return { ...work, items };
+}
+
+/** The calls in a piece of work, in order. */
+export function workCalls(work: Work): AgentCall[] {
+  return work.items.flatMap((item) => (item.kind === "call" ? [item.call] : []));
+}
+
+/** How an AWS service shows: its name, and its architecture icon in static/icons/ ('' for a lettered badge). */
+export interface ServiceLook {
+  title: string;
+  icon: string;
+  letters: string;
+}
+
+const LOOKS: Record<string, ServiceLook> = {
+  lambda: { title: "AWS Lambda", icon: "lambda", letters: "λ" },
+  logs: { title: "CloudWatch Logs", icon: "", letters: "LG" },
+  cloudwatch: { title: "Amazon CloudWatch", icon: "", letters: "CW" },
+  s3: { title: "Amazon S3", icon: "s3", letters: "S3" },
+  bedrock: { title: "Amazon Bedrock", icon: "bedrock", letters: "BR" },
+  "bedrock-runtime": { title: "Amazon Bedrock", icon: "bedrock", letters: "BR" },
+  "bedrock-agent": { title: "Amazon Bedrock", icon: "bedrock", letters: "BR" },
+  "bedrock-agent-runtime": { title: "Amazon Bedrock", icon: "bedrock", letters: "BR" },
+  states: { title: "AWS Step Functions", icon: "stepfunctions", letters: "SF" },
+  apigateway: { title: "Amazon API Gateway", icon: "apigateway", letters: "AG" },
+  sqs: { title: "Amazon SQS", icon: "messaging", letters: "SQ" },
+  sns: { title: "Amazon SNS", icon: "messaging", letters: "SN" },
+  events: { title: "Amazon EventBridge", icon: "messaging", letters: "EB" },
+  dynamodb: { title: "Amazon DynamoDB", icon: "dynamodb", letters: "DB" },
+  es: { title: "Amazon OpenSearch", icon: "opensearch", letters: "OS" },
+  aoss: { title: "OpenSearch Serverless", icon: "opensearch", letters: "OS" },
+  sagemaker: { title: "Amazon SageMaker", icon: "sagemaker", letters: "SM" },
+  athena: { title: "Amazon Athena", icon: "athena", letters: "AT" },
+  glue: { title: "AWS Glue", icon: "athena", letters: "GL" },
+  mcp: { title: "An MCP server (not AWS)", icon: "", letters: "MCP" },
+};
+const LETTERS = 2;
+
+/** How a service an agent's call reads shows: a known one by its icon, any other by its name's first letters. */
+export function serviceLook(code: string): ServiceLook {
+  const known = LOOKS[code];
+  if (known) return known;
+  return { title: code, icon: "", letters: code.replace(/[^a-z0-9]/gi, "").slice(0, LETTERS).toUpperCase() };
+}
+
+/** Services, each once by how it shows: Bedrock's four clients are one Bedrock. */
+export function distinctServices(codes: string[]): string[] {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const code of codes) {
+    const look = serviceLook(code);
+    const key = look.icon || look.title;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(code);
+  }
+  return kept;
+}
+
+/** The refs a marker names: '[2]' -> [2], '[2, 5]' -> [2, 5], '[3][4]' -> [3, 4]. */
+export function markRefs(text: string): number[] {
+  return [...text.matchAll(/\d+/g)].map((match) => Number(match[0]));
+}
+
+/** Every call the conversation made, by its ref, so a marker in any answer finds the call it cites. */
+export function callsByRef(turns: AgentTurn[], extra: AgentCall[] = []): Map<number, AgentCall> {
+  const found = new Map<number, AgentCall>();
+  for (const call of [...turns.flatMap((turn) => turn.calls), ...extra]) {
+    if (call.ref) found.set(call.ref, call);
+  }
+  return found;
+}
+
+/** The id a call's line has on the page, which a citation scrolls to. */
+export function refAnchor(ref: number): string {
+  return `aa-ag-ref-${ref}`;
+}
+
+/** How far the plan has got: done of all, and the step being worked on ('' when none is). */
+export function planProgress(plan: PlanStep[]): { done: number; total: number; now: string } {
+  const done = plan.filter((step) => step.status === "completed").length;
+  const now = plan.find((step) => step.status === "in_progress")?.text ?? "";
+  return { done, total: plan.length, now };
+}
+
+function count(amount: number, word: string): string {
+  return `${amount.toLocaleString("en-US")} ${word}${amount === 1 ? "" : "s"}`;
+}
+
+const CENT = 0.01;
+const SECONDS_PER_MINUTE = 60;
+
+/** '$0.0042', '<$0.01' or '$1.20': an estimated amount. */
+export function money(amount: number): string {
+  if (amount === 0) return "$0";
+  if (amount < CENT / 10) return "<$0.001";
+  if (amount < 1) return `$${amount.toFixed(amount < CENT ? 4 : 3)}`;
+  return `$${amount.toFixed(2)}`;
+}
+
+/** '4.2s' or '1m 05s'. */
+export function seconds(amount: number): string {
+  if (amount < SECONDS_PER_MINUTE) return `${amount.toFixed(1)}s`;
+  const minutes = Math.floor(amount / SECONDS_PER_MINUTE);
+  return `${minutes}m ${String(Math.round(amount % SECONDS_PER_MINUTE)).padStart(2, "0")}s`;
+}
+
+/** The numbers under an answer, as label and value: tool calls, AWS reads, tokens, cost and time. */
+export function numberCards(numbers: AgentNumbers): { label: string; value: string; tone: "" | "warn" | "bad" }[] {
+  const cost = numbers.cost === null ? "unknown" : `≈ ${money(numbers.cost)}`;
+  return [
+    {
+      label: "Tool calls",
+      value: numbers.failed ? `${numbers.calls} (${numbers.failed} failed)` : String(numbers.calls),
+      tone: numbers.failed ? "warn" : "",
+    },
+    {
+      label: "AWS reads",
+      value: numbers.aws_reads.toLocaleString("en-US"),
+      tone: numbers.blocked ? "bad" : "",
+    },
+    { label: "Tokens", value: numbers.tokens.toLocaleString("en-US"), tone: "" },
+    { label: "Model cost", value: cost, tone: "" },
+    { label: "Time", value: seconds(numbers.seconds), tone: "" },
+  ];
+}
+
+/** The line a folded list of steps shows: '5 steps · Lambda, CloudWatch Logs · 4.2s'. */
+export function stepsLine(calls: AgentCall[], took: number): string {
+  const services = distinctServices(calls.flatMap((call) => call.services)).map((code) => serviceLook(code).title);
+  const named = services.length ? ` across ${services.join(", ")}` : "";
+  return `${count(calls.length, "step")}${named} · ${seconds(took)}`;
+}
+
+/** Whether a turn went wrong in a way the page should say first: the model or loop failed, or it stopped short. */
+export function troubleOf(turn: AgentTurn): string {
+  if (turn.error) return turn.error;
+  if (turn.stopped === "stopped") return "Stopped: it answered with what it had read by then.";
+  if (turn.stopped) return `It stopped at its budget (${turn.stopped.replace("_", " ")}): the answer leaves out what it didn't read.`;
+  return "";
+}
+
+/** 'Good morning', 'Good afternoon' or 'Good evening', for the hour given. */
+export function greeting(hour: number): string {
+  const NOON = 12;
+  const EVENING = 18;
+  if (hour < NOON) return "Good morning";
+  if (hour < EVENING) return "Good afternoon";
+  return "Good evening";
+}

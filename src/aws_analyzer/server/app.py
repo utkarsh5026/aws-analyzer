@@ -11,7 +11,8 @@ Logs tab (runs.py), GET /api/lambda_functions/functions the function list in thr
 GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
 errors as data (lambda_pages.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with every way to call each
-(bedrock_models.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
+(bedrock_models.py), GET and POST /api/agent/... the agent, its steps streamed as it works (agent_chat.py),
+GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
 GET /ping, a check of what the notebook's proxy passes (ping.py).
 
@@ -48,6 +49,7 @@ from .assets import MissingBuild, PageAssets, page_assets
 from .catalog import SERVICES
 from .jobs import Job
 from .bedrock_models import BedrockModels, add_models_route
+from .agent_chat import AgentChats, add_agent_routes
 from .kb_chat import KbChats, add_chat_routes
 from .kb_routes import add_kb_routes
 from .live import LiveHub, add_live_routes
@@ -155,7 +157,7 @@ def _page_response(request: Request, token: str, cookie: str) -> Response:
     return response
 
 
-def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> None:
+def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, agent: Any = None) -> None:
     def check_token(given: str | None = Header(default=None, alias=TOKEN_HEADER)) -> None:
         if not _is_token(given, token):
             raise HTTPException(status_code=403, detail="This needs the page's token: open the link the terminal "
@@ -200,6 +202,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str) -> 
     add_chat_routes(app, KbChats(runner), check_token)
     add_models_route(app, BedrockModels(runner), check_token)
     add_kb_routes(app, runner, check_token)
+    add_agent_routes(app, AgentChats(runner, agent), check_token)
 
 
 def _add_attention_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
@@ -596,10 +599,11 @@ def _add_data_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[.
         return _data_answer(lambda: runner.data(service, command, arguments))
 
 
-def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_token") -> FastAPI:
+def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_token", agent: Any = None) -> FastAPI:
     """
     The app for one server: its runner, the token its link carries, and the cookie that keeps it (named for the
-    port, so two servers on one machine don't take each other's).
+    port, so two servers on one machine don't take each other's), and the AgentView the Agent page asks (None: one
+    made from the runner's settings when the page first asks).
     """
     hub = LiveHub(runner)
 
@@ -625,7 +629,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
     async def said(request: Request, exc: HTTPException) -> JSONResponse:
         return JSONResponse({"message": exc.detail}, status_code=exc.status_code)
 
-    _add_routes(app, runner, token, cookie)
+    _add_routes(app, runner, token, cookie, agent)
     add_live_routes(app, hub, check=lambda request, given: _check_stream_token(request, given, token),
                     is_token=lambda given: _is_token(given, token),
                     header=TOKEN_HEADER)

@@ -5,7 +5,8 @@
  * and a link opens only http(s) and mailto addresses.
  */
 
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, createContext } from "preact";
+import { useContext } from "preact/hooks";
 import { CopyButton } from "./actions";
 import { safeHref } from "./bedrockParts";
 import type { InlineNode, MarkdownNode } from "./bedrockTypes";
@@ -42,6 +43,18 @@ const MD = [
   "tw:[&_a]:text-accent",
 ].join(" ");
 
+/**
+ * How an answer's [n] markers are drawn, where a page has something to link them to (the agent's page: the tool call
+ * each cites); null draws them as plain superscripts.
+ */
+export const MarkContext = createContext<((text: string) => ComponentChildren) | null>(null);
+
+function Mark({ text }: { text: string }) {
+  const drawMark = useContext(MarkContext);
+  if (drawMark) return <>{drawMark(text)}</>;
+  return <sup class="aa-md-mark tw:ml-[1px] tw:text-accent-deep tw:text-[.7em] tw:font-semibold">{text}</sup>;
+}
+
 function Wrapped({ node, children }: { node: InlineNode; children: ComponentChildren }) {
   switch (node.t) {
     case "em":
@@ -65,8 +78,7 @@ function Wrapped({ node, children }: { node: InlineNode; children: ComponentChil
 
 function Inline({ node }: { node: InlineNode }) {
   if (node.t === "text") return node.cited ? <span class={MD_CITED}>{node.text}</span> : <>{node.text}</>;
-  if (node.t === "mark")
-    return <sup class="aa-md-mark tw:ml-[1px] tw:text-accent-deep tw:text-[.7em] tw:font-semibold">{node.text}</sup>;
+  if (node.t === "mark") return <Mark text={node.text} />;
   if (node.t === "br") return <br />;
   const children = <Inlines nodes={node.children} />;
   if (node.t !== "a") return <Wrapped node={node}>{children}</Wrapped>;
