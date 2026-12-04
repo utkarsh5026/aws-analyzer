@@ -620,12 +620,40 @@ KB_FILES = "#/bedrock_kb/@kb/support-docs?tab=files"
 
 def test_a_knowledge_bases_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/bedrock_kb/@kb/support-docs")
-    _wait_for_report(page)
     expect(page.locator(".aa-pagetitle code")).to_have_text("support-docs")
     expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs"])
-    expect(page.locator(".aa-report")).to_contain_text("Knowledge base support-docs")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index", timeout=20_000)
     page.locator(".aa-pagetabs a", has_text="Files").click()
     expect(page.locator(".aa-kb-file").first).to_contain_text("Failed")
+
+
+def test_the_knowledge_base_overview_draws_every_file_as_a_square_that_opens_it(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs")
+    expect(page.locator(".aa-kbo-square")).to_have_count(44, timeout=20_000)
+    expect(page.locator(".aa-kbo-square.aa-sq-failed")).to_have_count(2)
+    expect(page.locator(".aa-ov-stat", has_text="Waiting for a sync")).to_contain_text("3")
+    expect(page.locator(".aa-kbo-dot").first).to_be_attached()
+    expect(page.locator(".aa-kbo-built")).to_contain_text("OpenSearch Serverless")
+    expect(page.locator(".aa-ov-fix").first).to_contain_text("failed to index")
+    page.locator(".aa-kbo-square.aa-sq-failed").first.click()
+    expect(page.locator(".aa-kb-panel")).to_be_visible()
+    assert "tab=files" in page.url and "file=" in page.url
+
+
+def test_the_overviews_verdict_opens_the_failed_files(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs")
+    page.locator(".aa-ov-verdict a", has_text="Failed files").click(timeout=20_000)
+    expect(page.locator(".aa-kb-file")).to_have_count(2)
+
+
+def test_a_knowledge_base_with_no_files_to_list_draws_its_syncs_instead(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/legacy-faq")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("FAILED", timeout=20_000)
+    expect(page.locator(".aa-kbo-squares")).to_have_count(0)
+    expect(page.locator(".aa-kbo-syncs")).to_contain_text("No sync in the last 30 days")
+    page.locator("a", has_text="See it as a report").click()
+    _wait_for_report(page)
+    expect(page.locator(".aa-report")).to_contain_text("Knowledge base legacy-faq")
 
 
 def test_the_files_tab_lists_problems_first_and_narrows_with_chips_and_the_search(page, served):

@@ -1,8 +1,9 @@
 /**
  * A Bedrock knowledge base's own page (`#/bedrock_kb/@kb/support-docs`): its name and what the search already knows
  * about it, then its tabs. Files (FilesTab: every file next to Bedrock's record of it, one open beside the list with
- * its chunks) is the page's own; Overview and Syncs are its commands' reports (kb_info, syncs), each run once when its
- * tab opens. A call in a report about this knowledge base opens its place here: file(...) opens that file.
+ * its chunks) and Overview (OverviewTab: the verdict, its files as squares, what to fix) are the page's own; Syncs is
+ * its command's report (syncs), run once when its tab opens. A call in a report about this knowledge base opens its
+ * place here: file(...) opens that file.
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -28,6 +29,7 @@ import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FilesTab } from "./FilesTab";
+import { OverviewTab } from "./OverviewTab";
 
 const PAGEFACTS = [
   "aa-pagefacts tw:flex tw:flex-wrap tw:gap-[6px_22px] tw:mt-2 tw:mx-0 tw:mb-0 tw:[&_div]:flex",
@@ -103,6 +105,7 @@ function TabBar({ name, picked }: { name: string; picked: KbTab }) {
 }
 
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: KbTab }) {
+  if (tab.key === KB_FIRST_TAB) return <OverviewTab key={route.name} service={service} name={route.name} />;
   if (!tab.command) return <FilesTab key={route.name} service={service} name={route.name} args={route.args} />;
   const command = service.commands.find((each) => each.name === tab.command);
   if (!command) return <p class={QUIET}>{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;

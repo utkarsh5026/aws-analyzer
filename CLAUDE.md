@@ -1608,8 +1608,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `inventory_findings`, a `SyncStep` per data source `sync_needed` names; `?refresh=true`), `.../file?uri=`
   (`FilePage`: `file_steps`, `document_chunks()` as `PageChunk`s with tokens, overlap and span, `metadata_file()`,
   `file_findings`; an unchecked file looked up with `document_status()`) and `.../probe?uri=&question=` (`ProbePage`,
-  `probe_file()`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Overview and Syncs
-  are report tabs (`ui/ReportTab.tsx`, shared with Lambda's page); `kbPageForAction` sends `file()`, `files()`,
+  `probe_file()`) and `.../overview` (`kb_overview.py`'s `OverviewPage`: `bedrock_kb/analysis/overview.py`'s
+  `overview_verdict`, `tally_files` and `passing_checks`, a `Square` per file up to `SQUARES_MOST`, the syncs of the
+  last `SYNC_DAYS`, how it's built and the cost; drawn by `ui/kb/OverviewTab.tsx` on the parts both Overviews share,
+  `ui/overview/Parts.tsx`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Syncs is a
+  report tab (`ui/ReportTab.tsx`, shared with Lambda's page); `kbPageForAction` sends `file()`, `files()`,
   `search_file()`, `syncs()` and `kb_info()` calls to their place on the page. `page_parts.py` holds what the pages
   share (`PageFinding`, `page_findings`, `page_json`). Knowledge bases are in the search (`resources.py`'s
   `bedrock_kb_resources`, ListKnowledgeBases without describing each).

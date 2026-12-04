@@ -87,6 +87,9 @@ from .analysis.files import (
 )
 from .analysis.actions import file_actions, files_verdict, other_findings, stage_problems
 from .analysis.metadata import parse_metadata_file
+from .analysis.overview import (
+    FileTally, OverviewVerdict, overview_verdict, passing_checks, recent_syncs, tally_files, unlisted_sources,
+)
 from .analysis.chunks import chunk_overlap, chunk_stats, order_chunks, place_chunks
 from .analyzer.kb_analyzer import BedrockKBAnalyzer
 from .view.kb_view import BedrockKBView
@@ -127,6 +130,7 @@ __all__ = [
     "FileChange",
     "FileInventory",
     "FileProbe",
+    "FileTally",
     "IngestionJob",
     "KBDocument",
     "KBExplorer",
@@ -134,6 +138,7 @@ __all__ = [
     "KnowledgeBaseInfo",
     "MetadataFile",
     "ModelInfo",
+    "OverviewVerdict",
     "Passage",
     "Retrieval",
     "SavedFileList",
@@ -182,6 +187,7 @@ __all__ = [
     "model_price",
     "order_chunks",
     "other_findings",
+    "overview_verdict",
     "parse_citation_markers",
     "parse_converse",
     "parse_data_source",
@@ -198,12 +204,14 @@ __all__ = [
     "parse_retrieve",
     "parse_time",
     "parse_where",
+    "passing_checks",
     "pick_files",
     "place_chunks",
     "presigned_url",
     "probe_findings",
     "query_cost",
     "question_terms",
+    "recent_syncs",
     "retrieval_findings",
     "retrieval_metrics",
     "search_rank",
@@ -220,6 +228,8 @@ __all__ = [
     "sync_command",
     "sync_findings",
     "sync_needed",
+    "tally_files",
+    "unlisted_sources",
     "vector_store_monthly_cost",
     "with_data_sources",
     "write_file_list",

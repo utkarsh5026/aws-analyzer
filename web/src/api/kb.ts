@@ -155,3 +155,107 @@ export function fileAddress(kb: string, uri: string): string {
 export function probeAddress(kb: string, uri: string, question: string): string {
   return `${kbBase(kb)}/probe?${new URLSearchParams({ uri, question })}`;
 }
+
+/** The Overview's first sentence, the numbers behind it, and its tone. */
+export interface KbVerdict {
+  headline: string;
+  detail: string;
+  tone: Tone;
+}
+
+/** A knowledge base's listed files added up by what they mean for searches. */
+export interface FileTally {
+  total: number;
+  /** Indexed as they are in S3. */
+  current: number;
+  failed: number;
+  /** Changed, added or deleted since the last sync. */
+  waiting: number;
+  /** Skipped or ignored: a type Bedrock doesn't read. */
+  unread: number;
+}
+
+/** One file as the Overview's square. */
+export interface FileSquare {
+  name: string;
+  uri: string;
+  data_source: string;
+  state: string;
+  label: string;
+  tone: Tone;
+}
+
+/** One sync of a data source. */
+export interface KbSync {
+  data_source: string;
+  started: string | null;
+  updated: string | null;
+  /** COMPLETE, FAILED, IN_PROGRESS, ... */
+  status: string;
+  scanned: number;
+  new: number;
+  modified: number;
+  deleted: number;
+  failed: number;
+  reasons: string[];
+}
+
+/** A data source as "how it's built" shows it. */
+export interface KbSource {
+  id: string;
+  name: string;
+  kind: string;
+  location: string;
+  chunking: string;
+  parsing: string;
+  keeps_chunks: boolean;
+  last_status: string;
+  last_started: string | null;
+  waiting: number;
+}
+
+/** What the knowledge base is. */
+export interface KbSetup {
+  kind: string;
+  vector_store: string;
+  store_detail: string;
+  embedding_model: string;
+  embedding_dims: number | null;
+}
+
+/** One part of what it costs: USD a month, or null when it's paid per use or by another service. */
+export interface KbCostPart {
+  label: string;
+  monthly: number | null;
+  how: string;
+  /** Paid per file indexed or per question, not a month. */
+  per_use: boolean;
+}
+
+/** A knowledge base's Overview (server/kb_overview.py). */
+export interface KbOverview {
+  kb: KbSummary;
+  setup: KbSetup;
+  verdict: KbVerdict;
+  tally: FileTally;
+  counts: StateCount[];
+  /** Problems first; every file when `all_squares`, else only those that need something. */
+  squares: FileSquare[];
+  all_squares: boolean;
+  /** Data sources Bedrock keeps no file list for (a web crawler, ...). */
+  unlisted: string[];
+  last_sync: KbSync | null;
+  newest_sync: KbSync | null;
+  /** The last `sync_days`, oldest first. */
+  syncs: KbSync[];
+  sync_days: number;
+  sources: KbSource[];
+  cost: KbCostPart[];
+  monthly: number | null;
+  findings: PageFinding[];
+  passing: string[];
+  sync_steps: SyncStep[];
+  errors: Record<string, string>;
+  read_at: string;
+  from_memory: boolean;
+}
