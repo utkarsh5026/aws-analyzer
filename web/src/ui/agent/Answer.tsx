@@ -1,6 +1,6 @@
 /**
  * A question and its answer, once the agent has answered: the question, then the answer in a card (its markdown,
- * each [n] a chip that opens the tool call it cites), the charts it drew, what it found that needs the user (each with
+ * each [n] a chip that opens the tool call it cites), the charts it drew, the pages it designed (PageFrame), what it found that needs the user (each with
  * the tool calls it comes from and a button opening the command that shows more), the numbers (tool calls, AWS reads,
  * tokens, cost, time), the commands worth running next, and the work behind it folded into one line under the plan.
  * A question that paused before a big read shows the choice instead: Go, Smaller or Skip.
@@ -14,6 +14,7 @@ import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { distinctServices, markRefs, money, numberCards, stepsLine, troubleOf } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
 import { openInNewTab } from "../../state";
+import { PageFrame } from "./PageFrame";
 import { AgentMark, ServiceBadges } from "./parts";
 import { LookCloser, Plan, Steps } from "./Work";
 
@@ -318,6 +319,13 @@ export function Answered({
                   <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
                   <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
                 </figure>
+              ))}
+            </div>
+          ) : null}
+          {turn.pages?.length ? (
+            <div class="aa-ag-pages tw:flex tw:flex-col tw:gap-3">
+              {turn.pages.map((page) => (
+                <PageFrame key={page.id} page={page} />
               ))}
             </div>
           ) : null}

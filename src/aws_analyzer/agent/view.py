@@ -408,6 +408,16 @@ def _mcp_tool_row(tool: McpTool, *, asks: bool) -> list[Any]:
     return [tool.qualified, says, "yes" if asks else "no", first_line]
 
 
+def _pages_note(answer: AgentAnswer) -> _Note:
+    """
+    What a notebook says of the pages an answer designed (show_page): their titles, and where they're shown, since a
+    page runs its own scripts, which a notebook's output drops.
+    """
+    titles = ", ".join(f"“{page.title}”" for page in answer.pages)
+    return _Note(f"This answer has {_plural(len(answer.pages), 'page')} the agent designed ({titles}): ask in "
+                 "aws-analyzer serve's agent page to see it, or read its HTML in the answer's .pages.", "info")
+
+
 class AgentView(_ModelCommands, _BaseView):
     """
     Notebook UI over AgentAnalyzer: ask questions about your AWS account in plain English. Each method renders a
@@ -617,6 +627,8 @@ class AgentView(_ModelCommands, _BaseView):
             blocks.append(_Answer(answer.text, inline=True))
         if answer.charts:
             blocks.append(_Charts(answer.charts))
+        if answer.pages:
+            blocks.append(_pages_note(answer))
         if not answer.text and not answer.error:
             blocks.append(_Note("The agent stopped before it wrote an answer: the table below shows what it read.",
                                 "warn"))
@@ -804,7 +816,7 @@ class AgentView(_ModelCommands, _BaseView):
         """
         The tools() report's subtitle: the toolkits, read-only, and the MCP servers whose tools it has besides.
         """
-        kits = [t.title for t in self.core.toolkits if t.name not in ("runbooks", "mcp", "investigators")]
+        kits = [t.title for t in self.core.toolkits if t.name not in ("runbooks", "mcp", "investigators", "pages")]
         line = f"{', '.join(kits)}, read-only"
         mcp = self.core.mcp_kit
         ready = [state for state in mcp.states if state.is_ready] if mcp is not None else []

@@ -33,6 +33,7 @@ from .._kit.text import _clip
 from .answers import AgentAnswer, AgentFinding, BigRead, PlanStep, ToolCall
 from .grounding import Recheck
 from .llm import Rates
+from .pages import AgentPage
 from .workspace.charts import Chart
 
 DEFAULT_CHATS = Path("~/.cache/aws-analyzer/agent/chats.sqlite")
@@ -151,6 +152,16 @@ def _picture(data: Any) -> bytes:
     return b""
 
 
+def _page(record: dict[str, Any]) -> AgentPage:
+    """
+    A saved page, keeping the id it was served by, so a link to it still works once the chat is opened again.
+    """
+    page = AgentPage(str(record.get("title") or "Page"), str(record.get("html") or ""))
+    if record.get("id"):
+        page.id = str(record["id"])
+    return page
+
+
 def _tool_call(record: dict[str, Any]) -> ToolCall:
     """
     A saved tool call, with its asks; fields a newer record has and this version doesn't know are left out.
@@ -199,6 +210,7 @@ def answer_from_record(text: str) -> AgentAnswer:
         calls=[_tool_call(dict(call)) for call in record.get("calls") or []],
         plan=[PlanStep(**step) for step in record.get("plan") or []],
         charts=[Chart(**{**chart, "data": _picture(chart.get("data"))}) for chart in record.get("charts") or []],
+        pages=[_page(page) for page in record.get("pages") or [] if isinstance(page, dict)],
         aws_calls=dict(record.get("aws_calls") or {}),
         blocked=list(record.get("blocked") or []),
         metrics_read=int(record.get("metrics_read") or 0),

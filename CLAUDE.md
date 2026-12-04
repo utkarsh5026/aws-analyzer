@@ -1192,6 +1192,16 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `AgentAnswer.runbooks` names the ones read, the answer's Runbook card shows them, and `AgentView.runbooks()` lists
   the shelf with `runbook_findings`. deepagents' `SkillsMiddleware` isn't used: it reads through a backend, needs
   YAML and can't say why a runbook didn't load.
+- **Pages** (`pages.py`, pure, with `toolkits/page_tools.py`): `show_page(title, html)` (`PageToolkit`, `"pages"`, not in
+  `TOOLKITS`: the analyzer adds it before runbooks unless `pages=False`) puts a page the model designs, any HTML, CSS
+  and JavaScript, on the `_Run` (`run.pages`, at most the budget's `pages`, the same title replacing it) and so on
+  `AgentAnswer.pages` (`AgentPage`: title, html, id), kept by saved chats. The model writes it from data anyone could
+  have written, so it never goes into the app's page: `server/agent_chat.py` serves it at `GET /api/agent/pages/<id>`
+  (the page's cookie only, never `?token=`, which its scripts could read) as `framed_html` (with `PAGE_SIZER`, which
+  posts its height) under `PAGE_POLICY` (`sandbox allow-scripts`, no same origin, popups or connections; scripts,
+  styles and fonts only from `PAGE_CDNS` and Google Fonts), and `web/src/ui/agent/PageFrame.tsx` draws it in a
+  sandboxed `<iframe>` sized by `pageHeight`, with Full window and Download, never in a tab of its own (it could go
+  elsewhere there). A notebook only names the pages (`view.py`'s `_pages_note`).
 - **Commands** (`commands.py`, pure): ready-made questions, `ask("/why-failing orders-etl")`. `COMMANDS` is
   `SHARED_COMMANDS` (health, explain, cost, security, unusual: worded per service by `SHARED_FOCUS[(name, toolkit)]`)
   then `SERVICE_COMMANDS`, each an `AgentCommand` (the toolkits it needs, `target` '' / 'optional' / 'required', a

@@ -560,6 +560,26 @@ The chart is made with [Altair](https://altair-viz.github.io), and the sandbox d
     `answer.charts` holds them: each `Chart` has its `.title`, the workspace file it came from (`.path`), the SVG's bytes (`.data`), its `.kind` and `.mime`, and its Vega-Lite spec (`.spec`). With Altair installed in the notebook, `alt.Chart.from_dict(answer.charts[0].spec)` shows a chart again, with tooltips; `save_charts()` writes the spec beside each SVG as `.vl.json`, which the [Vega editor](https://vega.github.io/editor/) opens too. A chart that reads data from a URL is refused: its data must be in the chart, as Altair puts it. `show_chart` also takes PNG, SVG, JPEG, GIF and WebP pictures of up to 3 MB, and shows every chart as a picture, so nothing in an SVG runs. A question gets at most 8 charts: `budget={"charts": 12}` raises it. Showing the same file again replaces the chart with the new one. To draw with matplotlib instead, `LocalSandbox(packages=["pandas", "matplotlib"])`: its charts get the same colours.
 
 
+### Pages it designs { #pages }
+
+Ask it to show you, explain or help you understand something, and the answer can come with a page the agent designs: any HTML, CSS and JavaScript it likes, drawn under the answer in the browser tab.
+{ .gist }
+
+```python
+agent.ask("Show me how an upload to acme-raw reaches orders-etl, and where it breaks")
+agent.ask("Explain where this month's Lambda cost goes, so I can show my team")
+```
+
+In `aws-analyzer serve`'s agent page, the page sits under the answer's text, as tall as it needs, in the page's light or dark theme. *Full window* opens it over the whole tab (Esc closes it), and *Download* saves its HTML. The agent leads with the answer in a sentence, then a picture (a flow of boxes and arrows, a timeline, a chart, a step-through), then the detail, and puts only what its tools returned in it. It can load libraries such as D3, Chart.js or Mermaid from public CDNs (jsDelivr, unpkg, cdnjs, esm.sh) and Google Fonts. A notebook can't run a page's scripts, so there the answer names the page and `answer.pages` holds its HTML.
+
+!!! tip "Worth knowing"
+    A page can hold anything the agent read, and what it read can include text someone else wrote (a log line, a file name), so it runs sandboxed. It can't see the app, its token or your cookies, can't call the server or AWS, can't send anything anywhere (no `fetch`, no pictures from the web, no forms, no new windows), and stays in its frame. A downloaded page loses that sandbox when you open it, so open downloads you trust.
+
+??? more "Pages as data, and their limits"
+
+    `answer.pages` holds them: each `AgentPage` has its `.title`, its `.html` as the agent wrote it, and the `.id` the server serves it by. An answer gets at most 3 pages (`budget={"pages": 5}` raises it), each up to 1 MB; showing a page again with the same title replaces it. Saved chats keep their pages. `AgentView(pages=False)` leaves the tool out.
+
+
 ## Notes it keeps between conversations { #memory }
 
 With `memory=True`, the agent remembers what it learned about your account, so the next conversation doesn't look it up again.
@@ -861,6 +881,7 @@ Past a limit, the tools stop and the model answers with what it has; the report 
 | `workspace_bytes` | 50 MB | With `python=`: a save that would go past it [asks you](#big-reads) to make room |
 | `save_files` | 500 | With `python=`: the most files one `save_s3_files` call copies, even when you say go |
 | `charts` | 8 | With `python=`: `show_chart` puts no more in the answer |
+| `pages` | 3 | `show_page` puts no more [pages](#pages) in the answer |
 | `kb_searches` | 10 | `search_kb`, `file_chunks` and `answer_kb` stop running |
 | `memory_bytes` | 8 KB | With `memory=True`: a note that would take its notes past it isn't kept |
 
@@ -959,6 +980,7 @@ core = AgentAnalyzer(
     plan=False,                                      # no plan; on by default, written first for every question
     runbooks="~/team-runbooks",                      # your runbooks beside the built-in ones; False for none
     subagents=True,                                  # an investigator per service for long searches; off by default
+    pages=False,                                     # no designed HTML pages under answers; on by default
     findings=False,                                  # answer in plain text, without findings; on by default
     verify=False,                                    # show the draft as it is; on by default: one more turn to
                                                      # correct what no tool returned

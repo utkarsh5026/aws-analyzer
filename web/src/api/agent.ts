@@ -97,6 +97,13 @@ export interface AgentNumbers {
   operations: Record<string, number>;
 }
 
+/** A page the agent designed: its id, title and size in bytes. */
+export interface AgentPageInfo {
+  id: string;
+  title: string;
+  size: number;
+}
+
 /** One question and its answer, as the page draws it. */
 export interface AgentTurn {
   number: number;
@@ -113,6 +120,8 @@ export interface AgentTurn {
   plan: PlanStep[];
   calls: AgentCall[];
   charts: { title: string; src: string }[];
+  /** Pages the agent designed for the answer (show_page), each served by its id from api/agent/pages/. */
+  pages: AgentPageInfo[];
   numbers: AgentNumbers;
   next: NextCall[];
   stopped: string | null;

@@ -54,6 +54,7 @@ Quick start
     agent = AgentView(python="local")                    # its own Python over files it saves, with Altair charts
     agent.ask("Chart the CSVs in s3://acme-raw/sales/ by month")   # the answer, with the charts it drew
     agent.save_charts()                                  # those charts as files, in agent-charts/
+    agent.ask("Show me how an upload reaches orders-etl")   # with a page it designs, in aws-analyzer serve
     agent.add_mcp("npx -y @modelcontextprotocol/server-memory")   # an MCP server's tools, beside the AWS ones
     agent.mcp()                                          # your MCP servers: connected or why not, their tools
     agent.go()                                           # it stopped to ask before a big read: read it all
@@ -294,6 +295,8 @@ from .toolkits.lambda_tools import (
 from .workspace.charts import CHART_THEME, CHARTS_FOLDER, Chart, chart_of, image_kind, read_spec
 from .workspace.sandboxes import PYODIDE_VERSION, LocalSandbox
 from .toolkits.python_tools import PythonToolkit, summarize_run, summarize_workspace
+from .pages import AgentPage
+from .toolkits.page_tools import PageToolkit
 from .toolkits.runbook_tools import RunbookToolkit, summarize_runbook
 from .toolkits.investigator_tools import InvestigatorToolkit, summarize_investigation
 from .toolkits.mcp_tools import McpToolkit, summarize_mcp_result
@@ -321,6 +324,7 @@ __all__ = [
     "AgentAnswer",
     "AgentStep",
     "AgentFinding",
+    "AgentPage",
     "REPLY_SCHEMA",
     "PlanStep",
     "ToolCall",
@@ -356,6 +360,7 @@ __all__ = [
     "Arrivals",
     "TriggerLink",
     "PythonToolkit",
+    "PageToolkit",
     "RunbookToolkit",
     "InvestigatorToolkit",
     "McpHub",

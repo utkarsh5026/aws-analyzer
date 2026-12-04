@@ -195,3 +195,25 @@ export function greeting(hour: number): string {
   if (hour < EVENING) return "Good afternoon";
   return "Good evening";
 }
+
+/** What a page the agent designed sends when its height changes (agent/pages.py's PAGE_SIZER). */
+export const PAGE_MESSAGE = "aws-analyzer-page-height";
+/** The shortest and tallest a page's frame grows to, in pixels; a taller page scrolls inside it. */
+export const PAGE_SHORTEST = 160;
+export const PAGE_TALLEST = 2400;
+
+/** The height a page's frame should take from a message it sent, or null when the message isn't one. */
+export function pageHeight(data: unknown): number | null {
+  if (typeof data !== "object" || data === null) return null;
+  const message = data as { kind?: unknown; height?: unknown };
+  if (message.kind !== PAGE_MESSAGE || typeof message.height !== "number" || !Number.isFinite(message.height)) {
+    return null;
+  }
+  return Math.min(PAGE_TALLEST, Math.max(PAGE_SHORTEST, Math.ceil(message.height)));
+}
+
+/** The address a page the agent designed is served from, or downloaded from. */
+export function pageAddress(id: string, download = false): string {
+  const address = `api/agent/pages/${encodeURIComponent(id)}`;
+  return download ? `${address}?download=1` : address;
+}

@@ -730,9 +730,9 @@ class Notes(Toolkit):
 def test_a_new_toolkit_plugs_in_beside_lambda(capsys):
     notes = Notes()
     core = AgentAnalyzer(region=REGION, toolkits=["lambda", notes])
-    assert [t.name for t in core.toolkits] == ["lambda", "notes", "mcp", "runbooks"] and core.toolkit("notes") is notes
+    assert [t.name for t in core.toolkits] == ["lambda", "notes", "mcp", "pages", "runbooks"] and core.toolkit("notes") is notes
     assert notes.agent is core and isinstance(core.toolkit("lambda"), LambdaToolkit)
-    assert [t.__name__ for t in core.tools()][-3:] == ["read_note", "list_notes", "read_runbook"]
+    assert [t.__name__ for t in core.tools()][-4:] == ["read_note", "list_notes", "show_page", "read_runbook"]
     assert core.reads["read_note"] == ("notes:GetNote",) and "function_health" in core.reads
 
     # The agent's runtime runs its tools: results made JSON-ready, errors turned into results.
@@ -746,7 +746,7 @@ def test_a_new_toolkit_plugs_in_beside_lambda(capsys):
     assert "You cover:\n- AWS Lambda: which functions exist" in text and "\n- the user's notes: what" in text
     assert text.index("\nAWS Lambda\n") < text.index("\nNotes\n- Read a note") < text.index("How to answer")
     out = run(capsys, AgentView(core, mode="text").tools)
-    assert "Lambda, Notes, read-only" in out and "notes:GetNote" in out and "Tools: 15" in out
+    assert "Lambda, Notes, read-only" in out and "notes:GetNote" in out and "Tools: 16" in out
     assert "secrets files (.env, keys) are never read. Notes marked private are never read." in out
     assert viewmod._look_closer([("NotesView().note('plan', region='eu-west-1')", "the note"),
                                  ("LambdaView().errors('etl')", "errors")]) == (
@@ -785,7 +785,7 @@ def test_toolkits_says_what_it_takes():
         AgentAnalyzer(region=REGION, toolkits=["lambda"]).toolkit("s3")
     assert [t.name for t in AgentAnalyzer(region=REGION).toolkits] == [
         "lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker", "dynamodb", "opensearch", "cloudwatch",
-        "mcp", "runbooks"]  # the default
+        "mcp", "pages", "runbooks"]  # the default
     notes = Notes()
     AgentAnalyzer(region=REGION, toolkits=[notes])
     with pytest.raises(ValueError, match="already belongs to another AgentAnalyzer"):
@@ -1543,7 +1543,7 @@ def test_the_kb_toolkit_tells_the_model_how_to_use_it(world, capsys):
     assert "file_info on a file's s3:// path" not in text
     assert "file_info on a file's s3:// path" in AgentAnalyzer(region=REGION, toolkits=["s3", "bedrock_kb"]).instructions()
     out = run(capsys, AgentView(core, mode="text").tools)
-    assert "Bedrock Knowledge Bases, read-only" in out and "Tools: 8" in out and "bedrock:Retrieve" in out
+    assert "Bedrock Knowledge Bases, read-only" in out and "Tools: 9" in out and "bedrock:Retrieve" in out
     assert "kb-answer-wrong: A Bedrock knowledge base" in text and "lambda-failing" not in text
     assert "bedrock:RetrieveAndGenerate" in out
     assert "KB searches" in out and "ask('Why does support-docs miss the refund policy?')" in out
@@ -3364,11 +3364,11 @@ def test_python_adds_its_toolkit_and_the_save_tools_that_feed_it(tmp_path):
     workspace = Folder(tmp_path)
     core = AgentAnalyzer(region=REGION, python=workspace)
     assert [t.name for t in core.toolkits] == ["lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker",
-                                               "dynamodb", "opensearch", "cloudwatch", "python", "mcp", "runbooks"]
+                                               "dynamodb", "opensearch", "cloudwatch", "python", "mcp", "pages", "runbooks"]
     assert core.workspace is workspace
     assert isinstance(core.toolkit("python"), PythonToolkit) and core.toolkit("python").workspace is workspace
     names = [fn.__name__ for fn in core.tools()]
-    assert names[-4:] == ["run_python", "workspace_files", "show_chart", "read_runbook"] and "save_function_code" in names
+    assert names[-5:] == ["run_python", "workspace_files", "show_chart", "show_page", "read_runbook"] and "save_function_code" in names
     assert core.reads["save_function_code"][0] == "lambda:GetFunction" and core.reads["run_python"] == ()
     prompt = core.instructions()
     assert "run_python runs code you write in a sandbox" in prompt and "save_function_code puts its files" in prompt
@@ -3376,9 +3376,9 @@ def test_python_adds_its_toolkit_and_the_save_tools_that_feed_it(tmp_path):
     assert "save_function_code" not in plain.instructions()
 
     alone = AgentAnalyzer(region=REGION, toolkits=["python"], python=Folder(tmp_path))
-    assert [t.name for t in alone.toolkits] == ["python", "mcp", "runbooks"] and alone.region == REGION
+    assert [t.name for t in alone.toolkits] == ["python", "mcp", "pages", "runbooks"] and alone.region == REGION
     assert [t.name for t in AgentAnalyzer(region=REGION, toolkits="lambda", python=workspace).toolkits] == [
-        "lambda", "python", "mcp", "runbooks"]
+        "lambda", "python", "mcp", "pages", "runbooks"]
     with pytest.raises(ValueError, match="needs a workspace"):
         AgentAnalyzer(region=REGION, toolkits=["lambda", "python"])
     with pytest.raises(TypeError, match="python= takes 'local'"):
@@ -4694,7 +4694,7 @@ def test_the_agent_is_offered_the_runbooks_its_toolkits_can_follow(seeded, tmp_p
     assert "\nRunbooks\n- Runbooks are step-by-step guides" in text
     assert "  - etl-retry: Retry an ETL run." in text and "  - lambda-failing: A Lambda function is failing" in text
     assert "s3-trigger-not-firing" not in text and "kb-answer-wrong" not in text
-    assert [t.name for t in core.toolkits] == ["lambda", "mcp", "runbooks"] and "read_runbook" in {f.__name__ for f in core.tools()}
+    assert [t.name for t in core.toolkits] == ["lambda", "mcp", "pages", "runbooks"] and "read_runbook" in {f.__name__ for f in core.tools()}
     read = tool(core, "read_runbook")
     guide = read("Etl Retry")
     assert guide["runbook"] == "etl-retry" and guide["text"] == "1. Do the thing." and guide["files"] == ["commands.md"]

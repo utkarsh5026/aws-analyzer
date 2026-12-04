@@ -100,7 +100,8 @@ from .saved_model import (
 )
 from .runbooks import runbook_sources
 from .runtime import as_tool
-from .toolkits import (DEFAULT_TOOLKITS, TOOLKITS, InvestigatorToolkit, PythonToolkit, RunbookToolkit, Toolkit,
+from .toolkits import (DEFAULT_TOOLKITS, TOOLKITS, InvestigatorToolkit, PageToolkit, PythonToolkit, RunbookToolkit,
+                       Toolkit,
                        make_toolkits)
 from .toolkits.mcp_tools import McpToolkit, mcp_toolkit
 from .workspace import Workspace, workspace_of
@@ -321,6 +322,12 @@ has it answer in plain text, as does a model that can't be made to call a tool.
     checked against. An investigator never asks before a big read (it stops at the budget's limits) and never saves
     into the workspace. Each investigation costs model calls of its own, which is why it's a choice.
 
+    Pages (pages=True, the default): the model gets show_page(title, html), which puts a page it designs (any HTML,
+    CSS and JavaScript) under its answer, for when a picture explains it better than markdown: a flow, a timeline,
+    where the cost goes. The web page (aws-analyzer serve) shows it in a sandboxed frame that can't reach the app,
+    your account or the network; answer.pages holds them (each page's .html is the document). pages=False leaves
+    the tool out.
+
     Big reads: before a read that would take a long time or cost money (an S3 listing past the budget's ask_keys, a
     log read longer than log_days, a save into the workspace past ask_bytes, or a save that finds more files than
     the model asked for) the agent pauses and asks: ask() returns the answer with .waiting set (each call's .waiting
@@ -381,6 +388,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         interrupt_on: bool | str | Iterable[str] | None = True,
         ask_more: bool | None = None,
         subagents: bool = False,
+        pages: bool = True,
         remember_model: bool | str | os.PathLike = True,
     ):
         super().__init__(session, region=region, profile=profile, prices=model_prices)
@@ -420,6 +428,8 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         mcp_kit = mcp_toolkit(mcp)
         if mcp_kit is not None:
             self.toolkits.append(mcp_kit.bind(self))
+        if pages:
+            self.toolkits.append(PageToolkit().bind(self))
         if runbooks is not False and runbooks is not None:
             self.toolkits.append(RunbookToolkit(runbook_sources(runbooks)).bind(self))
         self.interrupt_on = _interrupting(interrupt_on, self.toolkits)
@@ -1379,6 +1389,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         check_findings(answer.findings, self._view_commands())
         answer.plan = list(run.plan)
         answer.charts = list(run.charts)
+        answer.pages = list(run.pages)
         answer.aws_calls = dict(self._guard.counts)
         answer.blocked = list(self._guard.blocked)
         answer.metrics_read = run.metrics_read
