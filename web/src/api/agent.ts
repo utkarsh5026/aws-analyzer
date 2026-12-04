@@ -1,0 +1,202 @@
+/**
+ * The agent's endpoints (server/agent_chat.py): what it answers with and reads, a question asked as a job (its steps
+ * streamed as 'step' events while it works, then a 'turn'), the choice on a big read, a new conversation and another
+ * model.
+ */
+
+import type { MarkdownNode } from "../blocks/bedrockTypes";
+import type { Finding } from "../blocks/types";
+import { api } from "./client";
+import type { JobSummary } from "./types";
+
+/** A View command an answer names, as the page's own command it opens. */
+export interface CallLink {
+  service: string;
+  command: string;
+  args: Record<string, string>;
+  call: string;
+}
+
+/** A command worth running next: as written, what it shows, and where the page opens it (null when it can't). */
+export interface NextCall {
+  call: string;
+  shows: string;
+  link: CallLink | null;
+}
+
+/** A big read a call waits on: what it would read, what each choice does, and what Go costs. */
+export interface BigRead {
+  what: string;
+  go: string;
+  smaller: string;
+  cost: number | null;
+  limit: string;
+  choice: string | null;
+}
+
+/** How a tool call went: running, read, failed, not run, or waiting for a choice. */
+export type CallState = "run" | "ok" | "err" | "off" | "ask";
+
+/** One tool call the agent made. */
+export interface AgentCall {
+  key: string;
+  /** What an answer cites it as ([3]); 0 until it's numbered. */
+  ref: number;
+  /** The investigate call it ran inside, else 0. */
+  within: number;
+  name: string;
+  call: string;
+  code: string;
+  words: string;
+  services: string[];
+  reads: string[];
+  state: CallState;
+  seconds: number;
+  summary: string;
+  error: string | null;
+  refused: string | null;
+  covered: string;
+  next: NextCall[];
+  result: unknown;
+  result_cut: boolean;
+  waiting: BigRead | null;
+}
+
+export interface PlanStep {
+  text: string;
+  status: "pending" | "in_progress" | "completed";
+}
+
+/** Something the agent did while answering, as it did it. */
+export interface AgentStep {
+  kind: "thinking" | "tool" | "asking" | "tool_done" | "plan";
+  text?: string;
+  plan?: PlanStep[];
+  call?: AgentCall;
+}
+
+/** What it found: the agent's own findings (with the command that shows more), then how the answer was reached. */
+export interface AgentFinding extends Finding {
+  from_agent: boolean;
+  evidence: number[];
+  shows: string;
+  link: CallLink | null;
+  call: string;
+}
+
+export interface AgentNumbers {
+  calls: number;
+  failed: number;
+  aws_reads: number;
+  blocked: number;
+  tokens: number;
+  model_calls: number;
+  cost: number | null;
+  aws_cost: number;
+  seconds: number;
+  operations: Record<string, number>;
+}
+
+/** One question and its answer, as the page draws it. */
+export interface AgentTurn {
+  number: number;
+  question: string;
+  thread: string;
+  asked: string | null;
+  model: string;
+  provider: string;
+  text: string;
+  answer: MarkdownNode[];
+  findings: AgentFinding[];
+  plan: PlanStep[];
+  calls: AgentCall[];
+  charts: { title: string; src: string }[];
+  numbers: AgentNumbers;
+  next: NextCall[];
+  stopped: string | null;
+  error: string | null;
+  runbooks: string[];
+  investigated: string[];
+  rechecked: boolean;
+  waiting: AgentCall[];
+}
+
+export interface ProviderChoice {
+  name: string;
+  title: string;
+  default: string;
+  example: string;
+  key_env: string;
+}
+
+/** The model the agent answers with, or why there's none and how to give it one. */
+export interface AgentModel {
+  ready: boolean;
+  provider: string;
+  title: string;
+  model: string;
+  place: string;
+  price: string;
+  hint: string;
+  providers: ProviderChoice[];
+}
+
+export interface AgentToolkit {
+  name: string;
+  title: string;
+  tools: number;
+  services: string[];
+}
+
+export interface Suggestion {
+  question: string;
+  services: string[];
+}
+
+export interface AgentConversation {
+  thread: string;
+  turns: AgentTurn[];
+  waiting: boolean;
+}
+
+/** What the page opens with. */
+export interface AgentSetup extends AgentConversation {
+  model: AgentModel;
+  toolkits: AgentToolkit[];
+  suggestions: Suggestion[];
+  region: string;
+  busy: JobSummary | null;
+}
+
+export interface ModelAsked {
+  provider: string;
+  model: string;
+  endpoint: string;
+  api_key: string;
+  deployment: string;
+  api_version: string;
+}
+
+const BASE = "api/agent";
+
+export function readSetup(): Promise<AgentSetup> {
+  return api<AgentSetup>(`${BASE}/setup`);
+}
+
+/** Starts a question; its job's events stream the agent's steps, then the turn. */
+export function askAgent(question: string, isNew = false): Promise<{ job: JobSummary }> {
+  return api<{ job: JobSummary }>(`${BASE}/ask`, { question, new: isNew });
+}
+
+/** Goes on with the question that waits on a big read. */
+export function resumeAgent(choice: "go" | "smaller" | "skip"): Promise<{ job: JobSummary }> {
+  return api<{ job: JobSummary }>(`${BASE}/resume`, { choice });
+}
+
+export function newConversation(): Promise<AgentConversation> {
+  return api<AgentConversation>(`${BASE}/new`, {});
+}
+
+export function useModel(asked: ModelAsked): Promise<AgentSetup> {
+  return api<AgentSetup>(`${BASE}/model`, asked);
+}

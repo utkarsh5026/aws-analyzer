@@ -7,10 +7,11 @@
  * Alt+W closes the tab shown and Alt+[ / Alt+] move between tabs.
  */
 
-import { House, X } from "lucide-preact";
+import { House, Sparkles, X } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { trackedJobs } from "../jobs";
+import { AGENT_PAGE } from "../lib/agent";
 import { KB_KIND, kbTabOf } from "../lib/kbPages";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
@@ -119,6 +120,8 @@ export interface TabFace {
   /** The service's title ('Lambda'), '' for Home. */
   service: string;
   icon: string | null;
+  /** Whether it's the agent's page, marked with its spark. */
+  agent?: boolean;
 }
 
 function shortName(value: string): string {
@@ -145,6 +148,7 @@ function tabLabel(route: Route, serviceTitle: string): string {
 /** What a tab shows for its address: what it's about (a function's name, a bucket...) or the page's name. */
 export function tabFace(target: string, loaded: Catalog | null): TabFace {
   const route = parseRoute(target);
+  if (route.service === AGENT_PAGE) return { label: "Agent", service: "", icon: null, agent: true };
   const service = loaded?.services.find((each) => each.key === route.service);
   if (!service) return { label: route.service ? route.service : "Home", service: "", icon: null };
   return { label: tabLabel(route, service.title), service: service.title, icon: service.icon };
@@ -177,6 +181,7 @@ function HomeMark() {
 }
 
 function FaceMark({ face }: { face: TabFace }) {
+  if (face.agent) return <Sparkles class="tw:text-accent" size={15} strokeWidth={2} aria-hidden="true" />;
   return face.icon ? <img src={`static/icons/${face.icon}.svg`} alt="" width={16} height={16} /> : <HomeMark />;
 }
 
@@ -277,7 +282,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
   const card: TipCard = {
     title: isHome ? "Home" : face.label,
     picture: face.icon ? `static/icons/${face.icon}.svg` : undefined,
-    icon: face.icon ? undefined : House,
+    icon: face.icon ? undefined : face.agent ? Sparkles : House,
     badge: STATUS_BADGES[status.kind] ?? (isOn ? "Open now" : undefined),
     kind: withService ? `${face.service} · ${about.kind}` : about.kind,
     facts: about.facts,
