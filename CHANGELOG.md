@@ -34,7 +34,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🌐 **Web page: starts again on a fresh install** ([#386](https://github.com/utkarsh5026/aws-analyzer/pull/386))
+- 🌐 **Web page: starts again on a fresh install** ([#388](https://github.com/utkarsh5026/aws-analyzer/pull/388))
   - opentelemetry-api 1.46, which FastAPI brings, broke every request of `aws-analyzer serve`; it's held below 1.46
 
 ## [0.79.0] - 2026-12-04
