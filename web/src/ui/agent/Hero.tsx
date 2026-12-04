@@ -1,12 +1,13 @@
 /**
  * The Agent page before the first question: the agent's mark at the centre of the services it reads, circling slowly
- * (still under reduced motion), the question box front and centre, the questions worth starting with, and what it
- * promises: it only reads, it cites where each fact came from, and it checks its answer before showing it.
+ * (still under reduced motion), the question box front and centre, the shared commands (/health, /cost ...: a click
+ * runs one across every service it reads), the questions worth starting with, and what it promises: it only reads, it
+ * cites where each fact came from, and it checks its answer before showing it.
  */
 
-import { ArrowUpRight, BadgeCheck, Quote, ShieldCheck } from "lucide-preact";
+import { ArrowUpRight, BadgeCheck, Quote, ShieldCheck, Sparkles } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import type { AgentSetup, Suggestion } from "../../api/agent";
+import type { AgentCommandInfo, AgentSetup, Suggestion } from "../../api/agent";
 import { distinctServices, greeting, serviceLook } from "../../lib/agent";
 import { RegionTag } from "../RegionPicker";
 import { AgentMark, ServiceBadge, ServiceBadges } from "./parts";
@@ -51,6 +52,12 @@ const SUGGESTION = [
   "tw:hover:[box-shadow:0_12px_26px_-16px_rgba(43,38,34,.35)]",
   "tw:[&:is(html_*)]:[font:inherit] tw:[&:is(html_*)]:text-ink",
   "tw:[animation:aa-rise_.5s_ease_both] tw:motion-reduce:[animation:none]",
+].join(" ");
+const COMMAND = [
+  "aa-ag-command tw:inline-flex tw:items-center tw:gap-2 tw:py-1.5 tw:pl-2.5 tw:pr-3 tw:border tw:border-line",
+  "tw:rounded-full tw:bg-surface tw:cursor-pointer tw:text-[.86rem] tw:[&:is(html_*)]:[font:inherit]",
+  "tw:[&:is(html_*)]:text-ink tw:hover:border-accent tw:[transition:border-color_.15s_ease]",
+  "tw:motion-reduce:[transition:none] tw:[&_code]:font-mono tw:[&_code]:text-accent-deep tw:[&_code]:text-[.82rem]",
 ].join(" ");
 const PROMISE = [
   "aa-ag-promise tw:flex tw:items-start tw:gap-3 tw:m-0 tw:text-[.86rem] tw:text-muted tw:leading-[1.5]",
@@ -115,17 +122,48 @@ function names(titles: string[]): string {
   return `${titles.slice(0, -1).join(", ")} and ${titles.at(-1)}`;
 }
 
-/** The empty conversation: the orbit, the title, the box (`composer`) and what to ask. */
+/** The commands every service shares, each a button that runs it everywhere; a line on how to see the others. */
+function Commands({ commands, onCommand }: { commands: AgentCommandInfo[]; onCommand: (c: AgentCommandInfo) => void }) {
+  const shared = commands.filter((command) => command.shared);
+  if (!shared.length) return null;
+  return (
+    <div class="aa-ag-commands tw:flex tw:flex-col tw:items-center tw:gap-2.5 tw:w-full tw:max-w-[760px]">
+      <div class="tw:flex tw:flex-wrap tw:justify-center tw:gap-2">
+        {shared.map((command) => (
+          <button
+            key={command.name}
+            type="button"
+            class={COMMAND}
+            title={`${command.about} Across every service it reads.`}
+            onClick={() => onCommand(command)}
+          >
+            <Sparkles size={13} aria-hidden="true" class="tw:text-accent" />
+            <code>/{command.name}</code>
+            {command.title}
+          </button>
+        ))}
+      </div>
+      <p class="tw:m-0 tw:text-muted tw:text-[.8rem]">
+        Type <kbd>/</kbd> for all {commands.length} commands, or open one from a service's side for the thing you have
+        open.
+      </p>
+    </div>
+  );
+}
+
+/** The empty conversation: the orbit, the title, the box (`composer`), the commands and what to ask. */
 export function Hero({
   setup,
   composer,
   model,
   onPick,
+  onCommand,
 }: {
   setup: AgentSetup;
   composer: ComponentChildren;
   model: ComponentChildren;
   onPick: (suggestion: Suggestion) => void;
+  onCommand: (command: AgentCommandInfo) => void;
 }) {
   const services = setup.toolkits.flatMap((toolkit) => toolkit.services);
   const reads = setup.toolkits.filter((toolkit) => toolkit.services.length).map((toolkit) => toolkit.title);
@@ -143,6 +181,7 @@ export function Hero({
       </header>
       {model}
       <div class="tw:w-full tw:max-w-[760px]">{composer}</div>
+      <Commands commands={setup.commands} onCommand={onCommand} />
       {setup.suggestions.length ? (
         <div class="aa-ag-suggestions tw:w-full tw:max-w-[980px] tw:flex tw:flex-col tw:gap-3">
           <p class="tw:m-0 tw:text-center tw:text-muted tw:text-[.82rem]">Or start with one of these</p>

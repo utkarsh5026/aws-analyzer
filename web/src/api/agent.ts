@@ -105,6 +105,8 @@ export interface AgentTurn {
   asked: string | null;
   model: string;
   provider: string;
+  /** The command it was asked as ('why-failing'), its question the command as typed; '' for a question. */
+  command: string;
   text: string;
   answer: MarkdownNode[];
   findings: AgentFinding[];
@@ -153,6 +155,36 @@ export interface Suggestion {
   services: string[];
 }
 
+/** One of the agent's ready-made commands (/health, /why-failing ...: agent/commands.py). */
+export interface AgentCommandInfo {
+  name: string;
+  title: string;
+  about: string;
+  /** Whether it's about one thing: '' takes none, 'optional' or 'required'. */
+  target: "" | "optional" | "required";
+  /** One name for every service, worded for the service it's run on. */
+  shared: boolean;
+  runbook: string;
+  /** The catalog's services it runs on. */
+  services: string[];
+  /** How it's typed on each of those services ('/health [bucket]'). */
+  usage: Record<string, string>;
+  /** How it's typed with no service picked. */
+  everywhere: string;
+}
+
+/** The commands, and what a target is on each of the page's services ('function' on Lambda's). */
+export interface AgentCommands {
+  commands: AgentCommandInfo[];
+  kinds: Record<string, string>;
+}
+
+/** The service and thing a command runs on when it names none itself: the page's it was opened from. */
+export interface CommandScope {
+  service: string;
+  target: string;
+}
+
 export interface AgentConversation {
   thread: string;
   turns: AgentTurn[];
@@ -160,7 +192,7 @@ export interface AgentConversation {
 }
 
 /** What the page opens with. */
-export interface AgentSetup extends AgentConversation {
+export interface AgentSetup extends AgentConversation, AgentCommands {
   model: AgentModel;
   toolkits: AgentToolkit[];
   suggestions: Suggestion[];
@@ -183,9 +215,17 @@ export function readSetup(): Promise<AgentSetup> {
   return api<AgentSetup>(`${BASE}/setup`);
 }
 
-/** Starts a question; its job's events stream the agent's steps, then the turn. */
-export function askAgent(question: string, isNew = false): Promise<{ job: JobSummary }> {
-  return api<{ job: JobSummary }>(`${BASE}/ask`, { question, new: isNew });
+/**
+ * Starts a question (or a command, run on `scope` when it names no target); its job's events stream the agent's
+ * steps, then the turn.
+ */
+export function askAgent(question: string, isNew = false, scope?: CommandScope): Promise<{ job: JobSummary }> {
+  return api<{ job: JobSummary }>(`${BASE}/ask`, { question, new: isNew, ...(scope ?? {}) });
+}
+
+/** The commands the agent can run, for a service's side and the question box's / list. */
+export function readCommands(): Promise<AgentCommands> {
+  return api<AgentCommands>(`${BASE}/commands`);
 }
 
 /** Goes on with the question that waits on a big read. */

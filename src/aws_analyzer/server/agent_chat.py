@@ -6,11 +6,14 @@ ipywidgets, the page does with what this module serves:
 - GET /api/agent/setup: the model it answers with (or why there's none, and how to give it one), the services it
   has tools for, the questions worth starting with, the conversation so far and whether a question waits for a
   choice on a big read.
-- POST /api/agent/ask: a question, as a job (jobs.py) whose events are 'step' (what the agent does as it does it:
+- POST /api/agent/ask: a question (or a command, '/slow', with the page's service and the thing it has open as
+  `service` and `target`), as a job (jobs.py) whose events are 'step' (what the agent does as it does it:
   its words, its plan, each tool call as it starts, asks and ends), 'turn' (the answer as the page draws it:
   `turn_json`), 'note' and 'done'. DELETE /api/jobs/<id> stops it: the tools stop, and the model writes its answer
   from what it read.
 - POST /api/agent/resume: the user's choice on a big read ('go', 'smaller' or 'skip'), as a job of the same kind.
+- GET /api/agent/commands: the commands it can run (/health, /why-failing, ...: agent/commands.py), each with the
+  page's services it runs on, so a service's side offers its own and the question box lists them after a /.
 - POST /api/agent/new: a new conversation (follow-ups stop seeing the questions before it).
 - POST /api/agent/model: another model to answer with (provider, model and what it needs), made at once, so a
   missing key or package is said before any question is asked.
@@ -47,6 +50,19 @@ SUGGESTIONS_SHOWN = 6
 _CHOICES = ("go", "smaller", "skip")
 _CONFLICT = 409
 _VIEW_CALL_END = "()."
+
+
+TOOLKIT_OF: dict[str, str] = {
+    "lambda_functions": "lambda",
+    "s3": "s3",
+    "bedrock_kb": "bedrock_kb",
+    "bedrock_chat": "bedrock_kb",
+    "stepfunctions": "stepfunctions",
+    "apigateway": "apigateway",
+    "sagemaker_env": "sagemaker",
+    "dynamodb": "dynamodb",
+    "opensearch": "opensearch",
+}
 
 
 class CantAsk(LookupError):
@@ -211,7 +227,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     next_calls = [{"call": call, "shows": what, "link": call_link(call)} for call, what in answer_next(answer)]
     return {"number": number, "question": answer.question, "thread": answer.thread,
             "asked": answer.asked.isoformat() if answer.asked else None, "model": answer.model,
-            "provider": answer.provider, "text": answer.text,
+            "provider": answer.provider, "command": answer.command, "text": answer.text,
             "answer": answer_tree(answer.text) if answer.text else [],
             "findings": _turn_findings(view, answer), "plan": plan_json(answer.plan),
             "calls": [call_json(call) for call in answer.calls], "charts": _charts_json(answer),
@@ -219,6 +235,32 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
             "runbooks": answer.runbooks, "investigated": answer.investigated,
             "rechecked": answer.recheck is not None,
             "waiting": [call_json(call) for call in answer.waiting]}
+
+
+def command_json(command: Any, toolkits: list[str]) -> dict[str, Any]:
+    """
+    One of the agent's commands as the page offers it: its name, title and what it gives, whether it takes a target
+    ('', 'optional' or 'required'), whether it's shared by every service, and the page's services it runs on (catalog
+    keys), each with how it's typed there ('/health [bucket]').
+    """
+    from ..agent.commands import is_offered, usage
+
+    services = [key for key, toolkit in TOOLKIT_OF.items() if is_offered(command, toolkits, toolkit)]
+    return {"name": command.name, "title": command.title, "about": command.about, "target": command.target,
+            "shared": command.is_shared, "runbook": command.runbook, "services": services,
+            "usage": {key: usage(command, TOOLKIT_OF[key]) for key in services}, "everywhere": usage(command)}
+
+
+def commands_json(core: Any) -> dict[str, Any]:
+    """
+    Every command the agent can run, shared ones first, and what a target is on each of the page's services
+    ('function' on Lambda's).
+    """
+    from ..agent.commands import TARGET_KINDS
+
+    toolkits = [toolkit.name for toolkit in core.toolkits]
+    return {"commands": [command_json(command, toolkits) for command in core.commands()],
+            "kinds": {key: TARGET_KINDS[toolkit] for key, toolkit in TOOLKIT_OF.items()}}
 
 
 def _toolkit_json(toolkit: Any) -> dict[str, Any]:
@@ -299,7 +341,8 @@ class AgentChats:
         core = self.view.core
         return {"model": _model_json(core), "toolkits": [_toolkit_json(each) for each in core.toolkits
                                                           if each.reads],
-                "suggestions": _suggestions(core), "region": core.region, **self.conversation(),
+                "suggestions": _suggestions(core), "region": core.region, **commands_json(core),
+                **self.conversation(),
                 "busy": self.running.summary() if self.running is not None and self.running.is_running else None}
 
     def conversation(self) -> dict[str, Any]:
@@ -312,9 +355,35 @@ class AgentChats:
         turns = [turn_json(view, answer, number) for number, answer in enumerate(asked, 1)]
         return {"thread": core.thread, "turns": turns, "waiting": bool(core.waiting)}
 
-    def ask(self, question: str, *, new: bool = False) -> Job:
+    def commands(self) -> dict[str, Any]:
         """
-        Starts a question as a job and returns it at once; CantAsk first when it can't be asked.
+        The commands the agent can run, as the page offers them.
+        """
+        return commands_json(self.view.core)
+
+    def _checked_command(self, text: str, service: str, target: str) -> dict[str, str]:
+        """
+        What ask() passes for a command on a page's service and thing ({} for a plain question), checked before the
+        job starts: CantAsk for a command the agent can't run, or one that needs a target and has none.
+        """
+        from .._kit.errors import _Hint
+        from ..agent.commands import expand_command
+
+        toolkit = TOOLKIT_OF.get(service, "")
+        if service and not toolkit:
+            raise CantAsk(f"The agent has no commands for {service!r}.")
+        core = self.view.core
+        try:
+            asked = expand_command(text, [each.name for each in core.toolkits], service=toolkit, target=target)
+        except _Hint as hint:
+            raise CantAsk(str(hint)) from hint
+        return {"service": toolkit, "target": target.strip()} if asked is not None else {}
+
+    def ask(self, question: str, *, new: bool = False, service: str = "", target: str = "") -> Job:
+        """
+        Starts a question as a job and returns it at once; CantAsk first when it can't be asked. A command
+        ('/slow') runs on the page's `service` (a catalog key) and `target` (the thing it has open) when it names
+        none itself.
         """
         text = (question or "").strip()
         if not text:
@@ -324,8 +393,9 @@ class AgentChats:
         if self.view.core.waiting and not new:
             raise CantAsk("The agent is waiting for your choice on a big read: pick Go, Smaller or Skip first, or "
                           "start a new conversation.")
+        scope = self._checked_command(text, service, target)
         return self._start("ask", text, lambda job: self.view.core.ask(
-            text, new=new, stop=job.stop, on_step=self._teller(job)))
+            text, new=new, stop=job.stop, on_step=self._teller(job), **scope))
 
     def resume(self, choice: str) -> Job:
         """
@@ -424,11 +494,14 @@ class AgentChats:
 
 class AskRequest(BaseModel):
     """
-    POST /api/agent/ask's body: the question, and whether it starts a new conversation.
+    POST /api/agent/ask's body: the question, whether it starts a new conversation, and for a command the page's
+    service (a catalog key) and the thing it has open.
     """
 
     question: str
     new: bool = False
+    service: str = ""
+    target: str = ""
 
 
 class ResumeRequest(BaseModel):
@@ -469,7 +542,7 @@ def _or_refused(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
 
 def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None]) -> None:
     """
-    GET /api/agent/setup, GET /api/agent/conversation, POST /api/agent/ask, /api/agent/resume, /api/agent/new and
+    GET /api/agent/setup, GET /api/agent/conversation, GET /api/agent/commands, POST /api/agent/ask, /api/agent/resume, /api/agent/new and
     /api/agent/model (see the module's docstring). 400 for what can't be asked, 409 while it's answering.
     """
 
@@ -483,7 +556,12 @@ def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[...,
 
     @app.post("/api/agent/ask", dependencies=[Depends(check_token)])
     def ask(asked: AskRequest) -> dict[str, Any]:
-        return _or_refused(lambda: {"job": chats.ask(asked.question, new=asked.new).summary()})
+        return _or_refused(lambda: {"job": chats.ask(asked.question, new=asked.new, service=asked.service,
+                                                     target=asked.target).summary()})
+
+    @app.get("/api/agent/commands", dependencies=[Depends(check_token)])
+    def commands() -> dict[str, Any]:
+        return chats.commands()
 
     @app.post("/api/agent/resume", dependencies=[Depends(check_token)])
     def resume(asked: ResumeRequest) -> dict[str, Any]:

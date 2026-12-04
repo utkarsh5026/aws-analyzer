@@ -503,6 +503,8 @@ class AgentAnswer:
         investigated  the services it handed a task to an investigator for (investigate), each once, in order
         error         what went wrong with the model or the agent loop, when something did
         thread        the conversation it belongs to
+        command       the command it was asked as ('why-failing' for ask('/why-failing orders-etl'), whose
+                      `question` is the command as typed), or ''
         focus         what the user had open in an explorer when they asked (ask(focus=)), or None
         recheck       how its first draft was checked against what the tools returned and corrected before it was
                       shown (Recheck: what didn't check out, the draft, whether the answer now does), or None when
@@ -537,6 +539,7 @@ class AgentAnswer:
     error: str | None = None
     thread: str = ""
     asked: datetime | None = None
+    command: str = ""
     focus: Focus | None = None
     recheck: Recheck | None = None
     hedged: list[str] = field(default_factory=list)
