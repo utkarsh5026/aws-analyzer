@@ -22,6 +22,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🤖 **Agent: your own commands in markdown**
   - A `.md` file per command, as in a coding agent: `hot-keys.md` in `~/.cache/aws-analyzer/agent/commands/` is `/hot-keys`, its request below the front matter, `$TARGET` the thing typed after the name.
   - `AgentView(commands="~/team-commands")` reads another folder; `agent.commands()` lists yours beside the built-in ones and says why a file didn't load.
+  - The built-in commands are markdown files too (`agent/built_in_commands/`): copy one to start from it, or under its name to change it.
 
 ### Changed
 

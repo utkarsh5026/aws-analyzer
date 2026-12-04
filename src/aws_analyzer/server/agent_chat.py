@@ -249,7 +249,7 @@ def command_json(command: Any, toolkits: list[str]) -> dict[str, Any]:
     services = [key for key, toolkit in TOOLKIT_OF.items() if is_offered(command, toolkits, toolkit)]
     return {"name": command.name, "title": command.title, "about": command.about, "target": command.target,
             "shared": command.is_shared or command.is_general, "runbook": command.runbook, "services": services,
-            "source": command.source,
+            "source": "" if command.is_built_in else command.source,
             "usage": {key: usage(command, TOOLKIT_OF[key]) for key in services}, "everywhere": usage(command)}
 
 

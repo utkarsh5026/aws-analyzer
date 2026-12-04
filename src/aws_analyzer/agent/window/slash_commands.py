@@ -1,6 +1,6 @@
 """
 The AgentView command that lists the agent's /commands: the built-in ones and yours written in markdown
-(command_files.py), with how each is typed, what it gives, where it's from and why a file didn't load. _SlashCommands
+(command_files.py), every one a markdown file, with how each is typed, what it gives, where it's from and why a file didn't load. _SlashCommands
 is a mixin of AgentView, kept here because the View's own module is full; it draws with the View's blocks.
 """
 
@@ -34,7 +34,7 @@ def _command_row(command: AgentCommand) -> list[str]:
     A command's line in the report: how it's typed, what it gives, where it's from, and the toolkits it needs.
     """
     needs = " ".join(command.toolkits) or "any"
-    return [usage(command), command.about, command.source or "built-in", needs]
+    return [usage(command), command.about, command.source, needs]
 
 
 def _sources_table(shelf: CommandShelf) -> _Table:
@@ -64,7 +64,7 @@ class _SlashCommands:
         """
         shelf = self.core.command_shelf()
         offered = self.core.commands(service)
-        yours = [command for command in offered if command.source]
+        yours = [command for command in offered if not command.is_built_in]
         blocks: list[Any] = [
             _Title("Commands", f"{_plural(len(offered), 'command')} the agent can run, typed as ask('/name ...')"),
             _Cards([("Offered", f"{len(offered):,}"), ("Yours", f"{len(yours):,}"),

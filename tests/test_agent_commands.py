@@ -18,13 +18,11 @@ from aws_analyzer.agent import (
     offered_commands,
     parse_command,
 )
-from aws_analyzer.agent.command_files import command_sources
+from aws_analyzer.agent.command_files import BUILT_IN, BUILT_IN_SOURCE, command_sources, split_sections
 from aws_analyzer.agent.chats import answer_from_record, answer_record
 from aws_analyzer.agent.commands import (
     ANSWER_RULE,
     READ_ONLY_RULE,
-    SHARED_COMMANDS,
-    SHARED_FOCUS,
     TARGET_KINDS,
     find_command,
     usage,
@@ -43,12 +41,19 @@ def test_every_command_is_named_well_and_needs_only_known_toolkits():
     for command in COMMANDS:
         assert parse_command(f"/{command.name}") == (command.name, "")
         assert set(command.toolkits) <= set(TOOLKITS), command.name
-        assert command.title and command.about and (command.about_one or command.about_all), command.name
+        assert command.title and command.about and command.request(has_target=True), command.name
         assert command.target in ("", "optional", "required"), command.name
+        assert command.source == BUILT_IN_SOURCE and command.path.endswith(f"{command.name}.md"), command.name
         if command.needs_target:
-            assert "{target}" in command.about_one and not command.about_all, command.name
-        if command.about_all:
-            assert "{target}" not in command.about_all, command.name
+            assert "$TARGET" in command.request(has_target=True) and not command.body_all, command.name
+        assert "$TARGET" not in command.body_all, command.name
+        assert set(dict(command.focus)) <= set(command.services), command.name
+
+
+def test_every_built_in_command_is_a_markdown_file_that_loads():
+    files = sorted(path.stem for path in BUILT_IN.glob("*.md"))
+    assert files == sorted(command.name for command in COMMANDS)
+    assert len(files) == 25
 
 
 def test_every_tool_a_command_names_is_one_the_agent_has():
@@ -60,9 +65,9 @@ def test_every_tool_a_command_names_is_one_the_agent_has():
     tools = offered | (defined & {"preview_file", "s3_triggers"}) | {"read_runbook"}
     for command in COMMANDS:
         for service in TARGET_KINDS:
-            for text in (command.about_one, command.about_all, SHARED_FOCUS.get((command.name, service), "")):
+            for text in (command.body_one, command.body_all, command.body, command.focus_on(service)):
                 for word in text.replace("(", " ").replace(")", " ").replace(",", " ").split():
-                    if "_" in word and word.strip(".:;").islower() and "{" not in word:
+                    if "_" in word and word.strip(".:;").islower() and "$" not in word:
                         assert word.strip(".:;'") in tools, (command.name, word)
 
 
@@ -76,14 +81,14 @@ def test_every_runbook_a_command_follows_is_built_in():
 
 def test_an_agent_offers_the_shared_commands_and_its_services_own():
     lambda_only = [command.name for command in offered_commands(["lambda"])]
-    assert lambda_only[:4] == ["health", "explain", "cost", "security"]
+    assert lambda_only[:4] == ["cost", "explain", "health", "security"]
     assert "unusual" not in lambda_only
     assert {"why-failing", "slow", "explain-code"} <= set(lambda_only)
     assert "where-space-goes" not in lambda_only and "trigger-check" not in lambda_only
 
     on_s3 = [command.name for command in offered_commands(EVERY, "s3")]
-    assert on_s3 == ["health", "explain", "cost", "security", "unusual", "where-space-goes", "recent-uploads",
-                     "trigger-check"]
+    assert on_s3 == ["cost", "explain", "health", "security", "unusual", "recent-uploads", "trigger-check",
+                     "where-space-goes"]
     assert "trigger-check" not in [command.name for command in offered_commands(["s3"])]
     assert len(offered_commands(EVERY)) == len(COMMANDS)
 
@@ -115,13 +120,15 @@ def test_a_shared_command_is_worded_for_the_service_it_runs_on():
     on_bucket = expand_command("/health", EVERY, service="s3", target="acme-raw")
     assert on_bucket.label == "/health acme-raw" and on_bucket.service == "s3"
     assert "Check the health of the bucket `acme-raw`" in on_bucket.prompt
-    assert SHARED_FOCUS[("health", "s3")] in on_bucket.prompt
-    assert SHARED_FOCUS[("health", "lambda")] not in on_bucket.prompt
+    health = find_command("health")
+    assert health.focus_on("s3") in on_bucket.prompt
+    assert health.focus_on("lambda") not in on_bucket.prompt
 
     everywhere = expand_command("/cost", EVERY)
     assert "every service you have tools for" in everywhere.prompt
-    assert f"- Lambda functions: {SHARED_FOCUS[('cost', 'lambda')]}" in everywhere.prompt
-    assert f"- S3 buckets: {SHARED_FOCUS[('cost', 's3')]}" in everywhere.prompt
+    cost = find_command("cost")
+    assert f"- Lambda functions: {cost.focus_on('lambda')}" in everywhere.prompt
+    assert f"- S3 buckets: {cost.focus_on('s3')}" in everywhere.prompt
 
 
 def test_a_typed_target_wins_and_two_dashes_keep_the_pages():
@@ -158,7 +165,7 @@ def test_usage_says_how_to_type_it():
     assert usage(find_command("health"), "s3") == "/health [bucket]"
     assert usage(find_command("explain-code")) == "/explain-code function"
     assert usage(find_command("running-now")) == "/running-now"
-    assert all(isinstance(command, AgentCommand) for command in SHARED_COMMANDS)
+    assert all(isinstance(command, AgentCommand) for command in COMMANDS)
 
 
 def test_ask_sends_the_commands_request_and_keeps_it_as_typed(seeded):  # noqa: F811
@@ -169,7 +176,7 @@ def test_ask_sends_the_commands_request_and_keeps_it_as_typed(seeded):  # noqa: 
     sent = model.prompts[0][-1].content
     assert "Why is the function `etl-nightly` failing?" in sent and READ_ONLY_RULE in sent
     assert answer_from_record(answer_record(answer)).command == "why-failing"
-    assert [command.name for command in core.commands("lambda")][-1] == "throttles"
+    assert [command.name for command in core.commands("lambda")][-1] == "why-failing"
 
 
 def test_ask_takes_the_pages_service_and_target(seeded):  # noqa: F811
@@ -229,10 +236,56 @@ def test_the_body_decides_whether_a_target_is_taken_unless_front_matter_says():
     ("---\ntitle: t\n---\nx", "a", "no description"),
     ("---\ndescription: d\n---\n", "a", "no request"),
     (RECAP, "Hot_Keys", "can't be typed"),
+    ("---\ndescription: d\n---\nx\n## On lamda\ny", "a", "'lamda' isn't a service"),
 ])
 def test_a_command_file_that_isnt_right_says_what_to_fix(text, name, wrong):
     with pytest.raises(ValueError, match=wrong):
         command_from_text(text, name=name, source="s")
+
+
+TIDY = """---
+description: Leftovers worth deleting.
+---
+Find leftovers that cost money for nothing.
+
+## With a target
+
+Look only at the $KIND $TARGET.
+
+## Without one
+
+Look at every $KIND, biggest first.
+
+## On s3
+
+Unfinished multipart uploads and noncurrent versions.
+
+## On lambda
+
+Old versions and log groups kept forever.
+
+## Notes
+
+Rank by monthly cost.
+"""
+
+
+def test_a_body_splits_into_a_request_with_and_without_a_target_and_one_per_service():
+    command = command_from_text(TIDY, name="tidy", source="mine")
+    assert command.is_shared and command.services == ("s3", "lambda") and command.target == "optional"
+    assert command.focus_on("s3") == "Unfinished multipart uploads and noncurrent versions."
+    assert split_sections(TIDY.split("---\n", 2)[2]).lead == ["Find leftovers that cost money for nothing.", ""]
+
+    on_bucket = expand_command("/tidy acme-raw", ["s3", "lambda"], service="s3", added=[command])
+    assert "Find leftovers that cost money for nothing.\n\nLook only at the bucket `acme-raw`." in on_bucket.prompt
+    assert "noncurrent versions" in on_bucket.prompt and "Old versions" not in on_bucket.prompt
+    assert "Look at every" not in on_bucket.prompt
+
+    everywhere = expand_command("/tidy", ["s3", "lambda"], added=[command])
+    assert "Look at every resource, biggest first." in everywhere.prompt
+    assert "- S3 buckets: Unfinished" in everywhere.prompt and "- Lambda functions: Old versions" in everywhere.prompt
+    assert "## Notes\n\nRank by monthly cost." in command.focus_on("lambda")
+    assert [each.name for each in offered_commands(["dynamodb"], added=[command])].count("tidy") == 0
 
 
 def test_a_markdown_command_fills_in_its_words_and_keeps_the_rules():

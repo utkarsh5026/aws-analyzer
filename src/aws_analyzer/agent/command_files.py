@@ -1,7 +1,8 @@
 """
-Commands written in markdown: your own /name commands for the agent, one .md file each, the way a coding agent's
-slash commands are written (`.claude/commands/<name>.md`). The file's name is the command's name
-(`hot-keys.md` is /hot-keys), its front matter says what it's for, and its body is the request the model is sent:
+Commands written in markdown: the agent's /name commands, one .md file each, the way a coding agent's slash commands
+are written (`.claude/commands/<name>.md`). The built-in ones are files too, in BUILT_IN (`built_in_commands/` beside
+this module), and yours are read the same way. The file's name is the command's name (`hot-keys.md` is /hot-keys),
+its front matter says what it's for, and its body is the request the model is sent:
 
     ---
     description: Partition keys that take most of a table's traffic, and what to change.
@@ -15,9 +16,16 @@ Front matter keys, all but description optional: `description` (what you get, on
 words), `toolkits` (the toolkits it needs, 'dynamodb' or 's3 lambda': an agent without them doesn't offer it; none
 for any agent), `target` ('required', 'optional' or 'none': whether the first word typed after the name is the thing
 it's about; else 'optional' when the body says $TARGET, 'none' when it doesn't), `argument-hint` (what a target is,
-'table', for how it's typed: /hot-keys table) and `runbook` (one to read first). In the body, $TARGET is the target
-(or "every table" when none was typed), $ARGUMENTS every word typed after the name, $KIND what a target is and
-$SERVICE the service in words. The command keeps the rules every command keeps: it only reads, and answers first.
+'table', for how it's typed: /hot-keys table), `runbook` (one to read first) and `services` (a command one name runs on
+several services, worded for each: 'lambda s3'; `toolkits` then names only what it needs besides). In the body,
+$TARGET is the target (or "every table" when none was typed), $ARGUMENTS every word typed after the name, $KIND what a
+target is and $SERVICE the service in words. The command keeps the rules every command keeps: it only reads, and
+answers first.
+
+The body may be split by `##` headings this module reads (any other heading is part of the request): `## With a
+target` is the request when a target was typed and `## Without one` when none was, text above them coming first in
+both; `## On lambda` (one per service in `services`) says what to look at on that service, sent with the request on
+that service, or every one's when it runs on none.
 
 The files come from COMMANDS_FOLDER in aws-analyzer's cache folder (AWS_ANALYZER_COMMANDS's path, which 'off' turns
 off), or the folders or files commands= gives. A command of yours with a built-in one's name replaces it, and a later
@@ -34,9 +42,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
-from .commands import AgentCommand
 from .runbooks import MAX_DESCRIPTION_CHARACTERS, MAX_NAME_CHARACTERS, parse_front_matter
 
+BUILT_IN = Path(__file__).parent / "built_in_commands"
+BUILT_IN_SOURCE = "built-in"
 COMMANDS_FOLDER = Path("~/.cache/aws-analyzer/agent/commands")
 COMMANDS_ENV = "AWS_ANALYZER_COMMANDS"
 COMMAND_SUFFIX = ".md"
@@ -46,6 +55,94 @@ TARGET_CHOICES = {"required": "required", "optional": "optional", "none": "", ""
 _OFF_WORDS = frozenset({"off", "0", "false", "no", "none"})
 _NOT_COMMANDS = frozenset({"readme.md"})
 _LIST_SEPARATORS = re.compile(r"[\s,]+")
+_SECTION_HEADING = re.compile(r"^##\s+(.+?)\s*$")
+ONE_HEADING = "with a target"
+ALL_HEADING = "without one"
+ON_HEADING = "on "
+
+TARGET_KINDS: dict[str, str] = {
+    "lambda": "function",
+    "s3": "bucket",
+    "bedrock_kb": "knowledge base",
+    "stepfunctions": "state machine",
+    "apigateway": "API",
+    "sagemaker": "job or endpoint",
+    "dynamodb": "table",
+    "opensearch": "index",
+}
+SERVICE_WORDS: dict[str, str] = {
+    "lambda": "Lambda functions",
+    "s3": "S3 buckets",
+    "bedrock_kb": "Bedrock knowledge bases",
+    "stepfunctions": "Step Functions state machines",
+    "apigateway": "API Gateway APIs",
+    "sagemaker": "SageMaker (the notebook, training jobs, endpoints and pipelines)",
+    "dynamodb": "DynamoDB tables",
+    "opensearch": "OpenSearch vector indexes",
+}
+
+
+@dataclass(frozen=True)
+class AgentCommand:
+    """
+    One command: its `name` (typed as /name), `title` and `about` (what you get, one line), the toolkits it needs
+    (`toolkits`), whether it's about one thing (`target`: '' takes none; 'optional' or 'required', the kind named by
+    the service's TARGET_KINDS, or `kind`, its argument-hint), the runbook it follows, and its request: `body` (the
+    text above any section), `body_one` (## With a target) and `body_all` (## Without one). A command one name runs
+    on several services has them in `services`, with what to look at on each in `focus` (## On <service>). `source`
+    is where it came from (BUILT_IN_SOURCE for the built-in ones) and `path` its file.
+    """
+
+    name: str
+    title: str
+    about: str
+    toolkits: tuple[str, ...] = ()
+    target: str = ""
+    runbook: str = ""
+    body: str = field(default="", repr=False)
+    body_one: str = field(default="", repr=False)
+    body_all: str = field(default="", repr=False)
+    services: tuple[str, ...] = ()
+    focus: tuple[tuple[str, str], ...] = field(default=(), repr=False)
+    source: str = ""
+    path: str = ""
+    kind: str = ""
+
+    @property
+    def is_shared(self) -> bool:
+        """
+        Whether one name runs on several services (/health), worded for each.
+        """
+        return bool(self.services)
+
+    @property
+    def is_general(self) -> bool:
+        """
+        Whether it needs no service at all (a recap of the conversation), which every agent offers everywhere.
+        """
+        return not self.toolkits and not self.services
+
+    @property
+    def is_built_in(self) -> bool:
+        return self.source == BUILT_IN_SOURCE
+
+    @property
+    def needs_target(self) -> bool:
+        return self.target == "required"
+
+    def focus_on(self, service: str) -> str:
+        """
+        What the command looks at on `service` (its ## On section), '' when it says nothing.
+        """
+        return dict(self.focus).get(service, "")
+
+    def request(self, *, has_target: bool) -> str:
+        """
+        The request before its words are filled in: the text above the sections, then the section for a target or
+        for none (the other one when it has only one).
+        """
+        chosen = self.body_one if has_target and self.body_one else self.body_all or self.body_one
+        return "\n\n".join(part for part in (self.body, chosen) if part)
 
 
 @dataclass(frozen=True)
@@ -114,14 +211,73 @@ def _words_of(value: Any) -> tuple[str, ...]:
 def _target_of(meta: dict[str, Any], body: str) -> str:
     """
     Whether the command takes a target: front matter's target: ('required', 'optional', 'none'), else 'optional'
-    when the body says $TARGET. ValueError for another value.
+    when the body says $TARGET or has a ## With a target section. ValueError for another value.
     """
     if "target" not in meta:
-        return "optional" if TARGET_WORD in body else ""
+        takes_one = TARGET_WORD in body or bool(split_sections(body).one)
+        return "optional" if takes_one else ""
     said = str(meta.get("target") or "").strip().lower()
     if said not in TARGET_CHOICES:
         raise ValueError(f"its target: is {said!r}: write required, optional or none")
     return TARGET_CHOICES[said]
+
+
+@dataclass
+class _Sections:
+    """
+    A command body cut at the headings this module reads.
+    """
+
+    lead: list[str] = field(default_factory=list)
+    one: list[str] = field(default_factory=list)
+    all: list[str] = field(default_factory=list)
+    focus: dict[str, list[str]] = field(default_factory=dict)
+
+
+def _section_lines(sections: _Sections, heading: str) -> list[str] | None:
+    """
+    The list a `## heading` line starts, or None when it isn't one of the sections this module reads.
+    """
+    said = heading.lower()
+    if said == ONE_HEADING:
+        return sections.one
+    if said == ALL_HEADING:
+        return sections.all
+    if said.startswith(ON_HEADING):
+        return sections.focus.setdefault(said[len(ON_HEADING):].strip(), [])
+    return None
+
+
+def split_sections(body: str) -> _Sections:
+    """
+    A command's body cut at its ## With a target, ## Without one and ## On <service> headings.
+    """
+    sections = _Sections()
+    current = sections.lead
+    for line in body.splitlines():
+        heading = _SECTION_HEADING.match(line)
+        started = _section_lines(sections, heading.group(1)) if heading else None
+        if started is None:
+            current.append(line)
+        else:
+            current = started
+    return sections
+
+
+def _section_text(lines: list[str]) -> str:
+    return "\n".join(lines).strip()
+
+
+def _services_of(meta: dict[str, Any], sections: _Sections) -> tuple[str, ...]:
+    """
+    The services a command runs on: front matter's services:, else its ## On sections'. ValueError for a name that
+    isn't one.
+    """
+    services = _words_of(meta.get("services")) or tuple(sections.focus)
+    unknown = [each for each in (*services, *sections.focus) if each not in TARGET_KINDS]
+    if unknown:
+        raise ValueError(f"{unknown[0]!r} isn't a service it can run on: use {', '.join(TARGET_KINDS)}")
+    return services
 
 
 def check_command_name(name: str) -> str | None:
@@ -152,12 +308,16 @@ def command_from_text(text: str, *, name: str, source: str, path: str = "") -> A
     if len(description) > MAX_DESCRIPTION_CHARACTERS:
         raise ValueError(f"its description is {len(description):,} characters: keep it under "
                          f"{MAX_DESCRIPTION_CHARACTERS:,}")
-    if not body.strip():
+    sections = split_sections(body)
+    lead, one, every = _section_text(sections.lead), _section_text(sections.one), _section_text(sections.all)
+    if not (lead or one or every):
         raise ValueError("it has no request: write what the agent should do below the front matter")
     title = " ".join(str(meta.get("title") or "").split()) or name.replace("-", " ").capitalize()
+    focus = tuple((service, _section_text(lines)) for service, lines in sections.focus.items())
     return AgentCommand(name, title, description, toolkits=_words_of(meta.get("toolkits")),
                         target=_target_of(meta, body), runbook=str(meta.get("runbook") or "").strip(),
-                        body=body.strip(), source=source, path=path,
+                        body=lead, body_one=one, body_all=every, services=_services_of(meta, sections),
+                        focus=focus, source=source, path=path,
                         kind=" ".join(str(meta.get("argument-hint") or "").split()))
 
 
@@ -204,6 +364,39 @@ def load_commands(sources: Iterable[CommandSource]) -> CommandShelf:
     return shelf
 
 
+def _built_in_place(command: AgentCommand) -> tuple[int, str]:
+    """
+    Where a built-in command is listed: the shared ones first, then each service's in TARGET_KINDS' order, by name.
+    """
+    services = list(TARGET_KINDS)
+    home = "" if command.is_shared or not command.toolkits else command.toolkits[0]
+    return (services.index(home) + 1 if home in services else 0, command.name)
+
+
+def load_built_in() -> tuple[AgentCommand, ...]:
+    """
+    The built-in commands, read from BUILT_IN's files. ValueError naming the file when one can't be read: they ship
+    with the package, so it's a bug, which the tests catch.
+    """
+    shelf = load_commands([CommandSource(BUILT_IN_SOURCE, BUILT_IN)])
+    if shelf.problems:
+        problem = shelf.problems[0]
+        raise ValueError(f"The built-in command {problem.path} isn't one: {problem.message}")
+    return tuple(sorted(shelf.commands, key=_built_in_place))
+
+
+def _needs_text(command: AgentCommand) -> str:
+    """
+    What a command needs that an agent may not have, in words: 'the dynamodb toolkit'.
+    """
+    noun = "toolkit" if len(command.toolkits) == 1 else "toolkits"
+    needs = f"the {' and '.join(command.toolkits)} {noun}" if command.toolkits else ""
+    if not command.is_shared:
+        return needs
+    services = f"one of the {', '.join(command.services)} toolkits"
+    return f"{needs} and {services}" if needs else services
+
+
 def command_findings(shelf: CommandShelf, offered: Iterable[AgentCommand],
                      built_in: Iterable[AgentCommand]) -> list[tuple[str, str]]:
     """
@@ -217,8 +410,9 @@ def command_findings(shelf: CommandShelf, offered: Iterable[AgentCommand],
         if command.name in built_names:
             findings.append(("info", f"/{command.name} is yours: {command.path} replaces the built-in one."))
         if command.name not in offered_names:
-            needs = " and ".join(command.toolkits)
-            noun = "toolkit" if len(command.toolkits) == 1 else "toolkits"
-            findings.append(("info", f"/{command.name} isn't offered: it needs the {needs} {noun}, which this agent "
-                                     f"hasn't got (AgentView(toolkits=[...]) adds it)."))
+            findings.append(("info", f"/{command.name} isn't offered: it needs {_needs_text(command)}, which this "
+                                     f"agent hasn't got (AgentView(toolkits=[...]) adds it)."))
     return findings
+
+
+BUILT_IN_COMMANDS = load_built_in()

@@ -731,8 +731,37 @@ The file's name is the command's (`hot-keys.md` is `/hot-keys`). Only `descripti
 | `target` | `required`, `optional` or `none`: whether the first word after the name is the thing it's about. Else `optional` when the request says `$TARGET` |
 | `argument-hint` | What a target is (`table`), for how it's typed: `/hot-keys table` |
 | `runbook` | A [runbook](#runbooks) to read first |
+| `services` | For one name on several services (`lambda s3`), worded for each with `## On <service>` sections; `toolkits` then names only what it needs besides |
 
 In the request, `$TARGET` is the thing typed after the name (or "every table" when none was), `$ARGUMENTS` every word typed after the name, `$KIND` what a target is and `$SERVICE` the service in words. Words after `--` are added as what to look at closely, unless the request uses `$ARGUMENTS`.
+
+The built-in commands are files in this format too, in [`agent/built_in_commands/`](https://github.com/utkarsh5026/aws-analyzer/tree/main/src/aws_analyzer/agent/built_in_commands): copy one into your folder to start from it, or under the same name to change it. A request can be split by three headings, and any other heading is part of the request:
+
+```markdown title="~/.cache/aws-analyzer/agent/commands/tidy.md"
+---
+description: Leftovers that cost money for nothing, and how to clear them.
+services: s3 lambda
+---
+Find leftovers that cost money for nothing, ranked by monthly cost.
+
+## With a target
+
+Look only at the $KIND $TARGET.
+
+## Without one
+
+Look at every $KIND, biggest first.
+
+## On s3
+
+Unfinished multipart uploads, noncurrent versions, and old data still in Standard.
+
+## On lambda
+
+Old published versions and log groups kept forever.
+```
+
+`## With a target` is sent when something was typed after the name, `## Without one` when nothing was, and the text above them in both. Each `## On <service>` says what to look at on that service: `/tidy` on a bucket's page sends the S3 one, and `/tidy` on its own sends every one.
 
 ??? more "where they're read from"
     `commands=True`, the default, reads `~/.cache/aws-analyzer/agent/commands/` when it's there, or the folder `AWS_ANALYZER_COMMANDS` names (`off` reads none). `commands=` takes a folder, one `.md` file or a list of them instead, and `False` reads none. A later folder's command replaces an earlier one's, and one with a built-in name (`slow.md`) replaces the built-in one. The files are read at each question, so an edited one counts at once, and one that can't be read is listed by `commands()` with what to fix. A `README.md` in the folder is left alone. Your command keeps the rules every command keeps: it only reads, and answers first.

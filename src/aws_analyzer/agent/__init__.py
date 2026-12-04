@@ -165,8 +165,8 @@ from .answers import (
     reply_findings,
 )
 from .budget import Budget
-from .command_files import CommandProblem, CommandShelf, command_from_text, load_commands
-from .commands import COMMANDS, AgentCommand, CommandAsked, expand_command, offered_commands, parse_command
+from .command_files import AgentCommand, CommandProblem, CommandShelf, command_from_text, load_commands
+from .commands import COMMANDS, CommandAsked, expand_command, offered_commands, parse_command
 from .grounding import (
     Grounding,
     Recheck,
