@@ -8,7 +8,17 @@ from __future__ import annotations
 import pytest
 
 from aws_analyzer._kit.errors import _Hint
-from aws_analyzer.agent import COMMANDS, AgentCommand, expand_command, offered_commands, parse_command
+from aws_analyzer.agent import (
+    COMMANDS,
+    AgentCommand,
+    AgentView,
+    command_from_text,
+    expand_command,
+    load_commands,
+    offered_commands,
+    parse_command,
+)
+from aws_analyzer.agent.command_files import command_sources
 from aws_analyzer.agent.chats import answer_from_record, answer_record
 from aws_analyzer.agent.commands import (
     ANSWER_RULE,
@@ -18,6 +28,7 @@ from aws_analyzer.agent.commands import (
     TARGET_KINDS,
     find_command,
     usage,
+    with_added,
 )
 from aws_analyzer.agent.toolkits import DEFAULT_TOOLKITS, TOOLKITS
 
@@ -172,3 +183,133 @@ def test_ask_takes_the_pages_service_and_target(seeded):  # noqa: F811
 def test_a_plain_question_has_no_command(seeded):  # noqa: F811
     core = make(scripted(says("Fine.")))
     assert core.ask("Is etl-nightly ok?", now=NOW).command == ""
+
+
+HOT_KEYS = """---
+description: Partition keys that take most of a table's traffic.
+toolkits: dynamodb
+target: required
+argument-hint: table
+---
+Find the hot partition keys of the table $TARGET with table_details and table_shape.
+"""
+
+RECAP = """---
+description: A short recap of the conversation so far.
+---
+Recap what we found so far in five bullets. Focus on: $ARGUMENTS
+"""
+
+
+def write_commands(folder, **files):
+    folder.mkdir(exist_ok=True)
+    for name, text in files.items():
+        (folder / f"{name.replace('_', '-')}.md").write_text(text)
+    return folder
+
+
+def test_a_markdown_file_is_a_command_named_for_it():
+    command = command_from_text(HOT_KEYS, name="hot-keys", source="mine", path="/x/hot-keys.md")
+    assert (command.name, command.title, command.toolkits, command.target, command.kind) == (
+        "hot-keys", "Hot keys", ("dynamodb",), "required", "table")
+    assert command.about == "Partition keys that take most of a table's traffic." and command.source == "mine"
+    assert usage(command) == "/hot-keys table" and not command.is_shared and not command.is_general
+
+
+def test_the_body_decides_whether_a_target_is_taken_unless_front_matter_says():
+    says_target = "---\ndescription: d\n---\nLook at $TARGET."
+    assert command_from_text(says_target, name="a", source="s").target == "optional"
+    assert command_from_text(RECAP, name="recap", source="s").target == ""
+    with pytest.raises(ValueError, match="required, optional or none"):
+        command_from_text("---\ndescription: d\ntarget: maybe\n---\nx", name="a", source="s")
+
+
+@pytest.mark.parametrize("text, name, wrong", [
+    ("Just text, no front matter.", "a", "front matter"),
+    ("---\ntitle: t\n---\nx", "a", "no description"),
+    ("---\ndescription: d\n---\n", "a", "no request"),
+    (RECAP, "Hot_Keys", "can't be typed"),
+])
+def test_a_command_file_that_isnt_right_says_what_to_fix(text, name, wrong):
+    with pytest.raises(ValueError, match=wrong):
+        command_from_text(text, name=name, source="s")
+
+
+def test_a_markdown_command_fills_in_its_words_and_keeps_the_rules():
+    hot = command_from_text(HOT_KEYS, name="hot-keys", source="mine")
+    asked = expand_command("/hot-keys orders -- since Monday", [*EVERY], added=[hot])
+    assert asked.label == "/hot-keys orders -- since Monday" and asked.service == "dynamodb"
+    assert "hot partition keys of the table `orders`" in asked.prompt
+    assert "Look closely at this too: since Monday" in asked.prompt
+    assert READ_ONLY_RULE in asked.prompt and ANSWER_RULE in asked.prompt
+    with pytest.raises(_Hint, match="about one table: type /hot-keys table"):
+        expand_command("/hot-keys", EVERY, added=[hot])
+
+
+def test_arguments_take_every_word_and_a_command_needing_no_toolkit_runs_anywhere():
+    recap = command_from_text(RECAP, name="recap", source="mine")
+    asked = expand_command("/recap the timeouts", ["lambda"], service="lambda", added=[recap])
+    assert "Focus on: the timeouts" in asked.prompt and "Look closely" not in asked.prompt
+    assert recap in offered_commands(["s3"], "s3", added=[recap])
+
+
+def test_a_command_needing_a_toolkit_the_agent_lacks_isnt_offered():
+    hot = command_from_text(HOT_KEYS, name="hot-keys", source="mine")
+    assert hot not in offered_commands(["lambda"], added=[hot])
+    with pytest.raises(_Hint, match="no command /hot-keys"):
+        expand_command("/hot-keys orders", ["lambda"], added=[hot])
+
+
+def test_a_file_with_a_built_in_name_replaces_it_in_its_place():
+    mine = command_from_text("---\ndescription: Mine.\ntoolkits: lambda\n---\nMy own check.", name="slow",
+                             source="mine")
+    merged = with_added([mine])
+    assert len(merged) == len(COMMANDS) and merged[[c.name for c in COMMANDS].index("slow")] is mine
+    assert "My own check." in expand_command("/slow", EVERY, added=[mine]).prompt
+
+
+def test_load_commands_reads_a_folder_and_says_why_a_file_didnt_load(tmp_path):
+    folder = write_commands(tmp_path / "team", hot_keys=HOT_KEYS, recap=RECAP, broken="no front matter")
+    (folder / "README.md").write_text("About these commands.")
+    later = write_commands(tmp_path / "mine", recap=RECAP.replace("five", "three"))
+    shelf = load_commands(command_sources([folder, later / "recap.md", tmp_path / "gone"]))
+    assert [c.name for c in shelf.commands] == ["hot-keys", "recap"]
+    assert "three bullets" in shelf.commands[1].body and shelf.commands[1].source == "recap.md"
+    problems = {p.path.rsplit("/", 1)[-1]: p.message for p in shelf.problems}
+    assert set(problems) == {"broken.md", "gone"} and "front matter" in problems["broken.md"]
+
+
+def test_the_default_folder_is_read_only_when_its_there_and_off_turns_it_off(tmp_path, monkeypatch):
+    monkeypatch.setenv("AWS_ANALYZER_COMMANDS", "off")
+    assert command_sources(True) == []
+    monkeypatch.setenv("AWS_ANALYZER_COMMANDS", str(tmp_path / "nothing"))
+    assert [p.message for p in load_commands(command_sources(True)).problems] == [
+        "there's no folder or file there: check the path given to commands="]
+    monkeypatch.delenv("AWS_ANALYZER_COMMANDS")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    default = command_sources(True)
+    assert default[0].default and load_commands(default).problems == []
+    assert command_sources(False) == []
+
+
+def test_ask_runs_a_markdown_command_read_at_each_question(seeded, tmp_path):  # noqa: F811
+    folder = write_commands(tmp_path / "cmds", recap=RECAP)
+    model = scripted(says("Five bullets."), says("Three bullets."))
+    core = make(model, commands=folder)
+    answer = core.ask("/recap errors", now=NOW)
+    assert answer.command == "recap" and "Focus on: errors" in model.prompts[0][-1].content
+    (folder / "recap.md").write_text(RECAP.replace("five", "three"))
+    core.ask("/recap", now=NOW)
+    assert "three bullets" in model.prompts[1][-1].content
+    assert "recap" in [c.name for c in core.commands("s3")]
+
+
+def test_the_commands_report_lists_yours_and_what_didnt_load(seeded, tmp_path, capsys):  # noqa: F811
+    folder = write_commands(tmp_path / "cmds", recap=RECAP, hot_keys=HOT_KEYS, broken="nope")
+    view = AgentView(make(commands=folder, toolkits=["lambda"]), mode="text")
+    view.commands()
+    out = capsys.readouterr().out
+    assert "/recap" in out and "/why-failing" in out and "cmds" in out
+    assert "broken.md isn't a command" in out and "/hot-keys isn't offered: it needs the dynamodb" in out
+    view.commands("lambda")
+    assert "/where-space-goes" not in capsys.readouterr().out

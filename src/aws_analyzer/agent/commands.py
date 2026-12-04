@@ -17,6 +17,9 @@ target are told to the model as what to look at more closely: `/why-failing orde
 `-- words` gives only those words, keeping the page's target. Everything here is pure: COMMANDS is the catalog,
 `offered_commands` what an agent with given toolkits offers, `parse_command` reads typed text and `expand_command`
 turns it into the message the model is sent.
+
+Your own commands are markdown files (command_files.py reads them): each becomes an AgentCommand with its request in
+`body`, passed to these functions as `added`, where one with a built-in one's name takes its place.
 """
 
 from __future__ import annotations
@@ -68,7 +71,9 @@ class AgentCommand:
     (`toolkits`; empty for a SHARED one, which works on any service in SHARED_FOCUS), whether it's about one thing
     (`target`: '' takes none; 'optional' or 'required', the kind named by the service's TARGET_KINDS), the runbook it
     follows, and the request itself: `about_one` for one target, `about_all` with none. Both may use {target} (the
-    target as typed), {kind} (what a target is: 'function') and {service} (SERVICE_WORDS).
+    target as typed), {kind} (what a target is: 'function') and {service} (SERVICE_WORDS). A command written in
+    markdown (command_files.py) has its request in `body` instead, the `source` it came from, its file's `path` and
+    the `kind` of thing its target is (its argument-hint).
     """
 
     name: str
@@ -79,10 +84,21 @@ class AgentCommand:
     toolkits: tuple[str, ...] = ()
     target: str = ""
     runbook: str = ""
+    body: str = field(default="", repr=False)
+    source: str = ""
+    path: str = ""
+    kind: str = ""
 
     @property
     def is_shared(self) -> bool:
-        return not self.toolkits
+        return not self.toolkits and not self.source
+
+    @property
+    def is_general(self) -> bool:
+        """
+        Whether it's a command from a file that needs no toolkit, which every agent offers on every service.
+        """
+        return not self.toolkits and bool(self.source)
 
     @property
     def needs_target(self) -> bool:
@@ -334,14 +350,25 @@ SERVICE_COMMANDS = (
 )
 
 COMMANDS: tuple[AgentCommand, ...] = (*SHARED_COMMANDS, *SERVICE_COMMANDS)
+ARGUMENTS_WORD = "$ARGUMENTS"
 
 
-def find_command(name: str) -> AgentCommand | None:
+def with_added(added: Iterable[AgentCommand] = ()) -> list[AgentCommand]:
     """
-    The command called `name` (with or without its /), or None.
+    The built-in commands with the ones added (from files): one of the same name takes the built-in one's place,
+    the others follow.
+    """
+    yours = {command.name: command for command in added}
+    merged = [yours.pop(command.name, command) for command in COMMANDS]
+    return [*merged, *yours.values()]
+
+
+def find_command(name: str, added: Iterable[AgentCommand] = ()) -> AgentCommand | None:
+    """
+    The command called `name` (with or without its /), or None; `added` are commands from files.
     """
     wanted = name.strip().lstrip(COMMAND_MARK).lower()
-    return next((command for command in COMMANDS if command.name == wanted), None)
+    return next((command for command in with_added(added) if command.name == wanted), None)
 
 
 def _shared_services(command: AgentCommand, toolkits: Iterable[str]) -> list[str]:
@@ -361,6 +388,8 @@ def is_offered(command: AgentCommand, toolkits: Iterable[str], service: str = ""
     Whether an agent with these toolkits can run the command, on `service` when one is given (a toolkit's name).
     """
     names = set(toolkits)
+    if command.is_general:
+        return True
     if command.is_shared:
         services = _shared_services(command, names)
         return service in services if service else bool(services)
@@ -369,19 +398,21 @@ def is_offered(command: AgentCommand, toolkits: Iterable[str], service: str = ""
     return set(command.toolkits) <= names
 
 
-def offered_commands(toolkits: Iterable[str], service: str = "") -> list[AgentCommand]:
+def offered_commands(toolkits: Iterable[str], service: str = "",
+                     added: Iterable[AgentCommand] = ()) -> list[AgentCommand]:
     """
-    The commands an agent with these toolkits can run, on `service` when one is given: the shared ones first.
+    The commands an agent with these toolkits can run, on `service` when one is given: the shared ones first, then
+    the services' own, then the ones `added` from files that replace none.
     """
     names = list(toolkits)
-    return [command for command in COMMANDS if is_offered(command, names, service)]
+    return [command for command in with_added(added) if is_offered(command, names, service)]
 
 
 def usage(command: AgentCommand, service: str = "") -> str:
     """
     How the command is typed: '/slow [function]', '/explain-code function', '/running-now'.
     """
-    kind = TARGET_KINDS.get(service or (command.toolkits[0] if command.toolkits else ""), "name")
+    kind = command.kind or TARGET_KINDS.get(service or (command.toolkits[0] if command.toolkits else ""), "name")
     if command.needs_target:
         return f"/{command.name} {kind}"
     if command.target:
@@ -428,8 +459,10 @@ def _service_of(command: AgentCommand, service: str, toolkits: list[str]) -> str
     """
     The service a command runs on: a service command's own, else the one asked for.
     """
-    if not command.is_shared:
+    if command.toolkits:
         return command.toolkits[0]
+    if command.is_general:
+        return service
     if service and service not in _shared_services(command, toolkits):
         words = SERVICE_WORDS.get(service, service)
         raise _Hint(f"/{command.name} can't run on {words} with this agent's tools.")
@@ -446,7 +479,7 @@ def _focus_lines(command: AgentCommand, services: list[str]) -> list[str]:
     return [f"- {SERVICE_WORDS[each]}: {said}" for each, said in focus.items()]
 
 
-def _label(command: AgentCommand, target: str, extra: str) -> str:
+def _typed_label(command: AgentCommand, target: str, extra: str) -> str:
     """
     How the conversation shows a command run, typed so it would run the same again: '/slow orders-etl',
     '/health orders-etl -- look at prod', '/running-now idle ones'.
@@ -459,14 +492,28 @@ def _label(command: AgentCommand, target: str, extra: str) -> str:
     return " ".join(parts)
 
 
-def _request(command: AgentCommand, service: str, target: str, toolkits: list[str]) -> list[str]:
+def _filled_body(command: AgentCommand, *, target: str, typed: str, kind: str, service: str) -> str:
     """
-    What the command asks, its focus per service (a shared command), and the runbook to follow.
+    A markdown command's request with its words filled in: $TARGET the target (or 'every table' without one),
+    $ARGUMENTS every word typed after the name, $KIND what a target is, $SERVICE the service in words.
     """
-    kind = TARGET_KINDS.get(service, "resource")
+    shown_target = f"`{target}`" if target else f"every {kind}"
+    filled = command.body.replace(ARGUMENTS_WORD, typed).replace("$TARGET", shown_target)
+    return filled.replace("$KIND", kind).replace("$SERVICE", service)
+
+
+def _request(command: AgentCommand, service: str, target: str, toolkits: list[str], *, typed: str = "") -> list[str]:
+    """
+    What the command asks (a markdown command's body, `typed` being the words after its name), its focus per
+    service (a shared command), and the runbook to follow.
+    """
+    kind = command.kind or TARGET_KINDS.get(service, "resource")
     words = SERVICE_WORDS.get(service, "AWS resources (every service you have tools for)")
-    template = command.about_one if target and command.about_one else command.about_all or command.about_one
-    lines = [template.format(target=target, kind=kind, service=words)]
+    if command.body:
+        lines = [_filled_body(command, target=target, typed=typed, kind=kind, service=words)]
+    else:
+        template = command.about_one if target and command.about_one else command.about_all or command.about_one
+        lines = [template.format(target=target, kind=kind, service=words)]
     if command.is_shared:
         services = [service] if service else _shared_services(command, toolkits)
         lines.extend(_focus_lines(command, services))
@@ -475,12 +522,13 @@ def _request(command: AgentCommand, service: str, target: str, toolkits: list[st
     return lines
 
 
-def expand_command(text: str, toolkits: Iterable[str], *, service: str = "", target: str = "") -> CommandAsked | None:
+def expand_command(text: str, toolkits: Iterable[str], *, service: str = "", target: str = "",
+                   added: Iterable[AgentCommand] = ()) -> CommandAsked | None:
     """
     Typed text as the request the model is sent, when it's a command (None when it isn't): its request with the
     target filled in, its focus for the service, the runbook to follow, the user's extra words, and the rules every
     command keeps (read-only; the answer first). `service` is the toolkit the page is about ('lambda'), `target` the
-    thing it has open; a target typed after the name wins. _Hint for a command the agent doesn't have, or one that
+    thing it has open; a target typed after the name wins; `added` are the commands from files. _Hint for a command the agent doesn't have, or one that
     needs a target and got none, saying what to type.
     """
     parsed = parse_command(text)
@@ -488,20 +536,22 @@ def expand_command(text: str, toolkits: Iterable[str], *, service: str = "", tar
         return None
     name, words = parsed
     names = list(toolkits)
-    offered = offered_commands(names)
-    command = find_command(name)
-    if command is None or command not in offered:
+    offered = offered_commands(names, added=added)
+    command = next((each for each in offered if each.name == name), None)
+    if command is None:
         raise _Hint(f"There's no command /{name} for this agent. Try {_close_names(name, offered)}.")
     on = _service_of(command, service, names)
     picked_target, extra = _split_words(command, words, target.strip())
     if command.needs_target and not picked_target:
-        raise _Hint(f"/{command.name} is about one {TARGET_KINDS.get(on, 'resource')}: type "
-                    f"{usage(command, on)}, or run it from that {TARGET_KINDS.get(on, 'resource')}'s page.")
+        kind = command.kind or TARGET_KINDS.get(on, "resource")
+        raise _Hint(f"/{command.name} is about one {kind}: type {usage(command, on)}, or run it from that {kind}'s "
+                    "page.")
     if not command.target:
         picked_target = ""
-    label = _label(command, picked_target, extra)
-    lines = [f"Command: {label}", *_request(command, on, picked_target, names)]
-    if extra:
+    label = _typed_label(command, picked_target, extra)
+    lines = [f"Command: {label}", *_request(command, on, picked_target, names,
+                                                       typed=words.removeprefix(EXTRA_MARK).strip())]
+    if extra and ARGUMENTS_WORD not in command.body:
         lines.append(f"Look closely at this too: {extra}")
     lines.extend([READ_ONLY_RULE, ANSWER_RULE])
     return CommandAsked(command=command, service=on, target=picked_target, extra=extra, label=label,

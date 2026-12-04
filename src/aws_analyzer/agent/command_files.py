@@ -1,0 +1,224 @@
+"""
+Commands written in markdown: your own /name commands for the agent, one .md file each, the way a coding agent's
+slash commands are written (`.claude/commands/<name>.md`). The file's name is the command's name
+(`hot-keys.md` is /hot-keys), its front matter says what it's for, and its body is the request the model is sent:
+
+    ---
+    description: Partition keys that take most of a table's traffic, and what to change.
+    toolkits: dynamodb
+    target: required
+    argument-hint: table
+    ---
+    Find the hot partition keys of the table $TARGET with table_shape and table_details ...
+
+Front matter keys, all but description optional: `description` (what you get, one line), `title` (else the name in
+words), `toolkits` (the toolkits it needs, 'dynamodb' or 's3 lambda': an agent without them doesn't offer it; none
+for any agent), `target` ('required', 'optional' or 'none': whether the first word typed after the name is the thing
+it's about; else 'optional' when the body says $TARGET, 'none' when it doesn't), `argument-hint` (what a target is,
+'table', for how it's typed: /hot-keys table) and `runbook` (one to read first). In the body, $TARGET is the target
+(or "every table" when none was typed), $ARGUMENTS every word typed after the name, $KIND what a target is and
+$SERVICE the service in words. The command keeps the rules every command keeps: it only reads, and answers first.
+
+The files come from COMMANDS_FOLDER in aws-analyzer's cache folder (AWS_ANALYZER_COMMANDS's path, which 'off' turns
+off), or the folders or files commands= gives. A command of yours with a built-in one's name replaces it, and a later
+folder's replaces an earlier one's. They're read each time the agent is asked, so an edited file counts at once. A
+file that can't be read is a CommandProblem saying what to fix, never an exception. Everything here is pure but for
+the reads of the files (load_commands).
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable
+
+from .commands import AgentCommand
+from .runbooks import MAX_DESCRIPTION_CHARACTERS, MAX_NAME_CHARACTERS, parse_front_matter
+
+COMMANDS_FOLDER = Path("~/.cache/aws-analyzer/agent/commands")
+COMMANDS_ENV = "AWS_ANALYZER_COMMANDS"
+COMMAND_SUFFIX = ".md"
+MAX_COMMAND_BYTES = 64 * 1024
+TARGET_WORD = "$TARGET"
+TARGET_CHOICES = {"required": "required", "optional": "optional", "none": "", "": ""}
+_OFF_WORDS = frozenset({"off", "0", "false", "no", "none"})
+_NOT_COMMANDS = frozenset({"readme.md"})
+_LIST_SEPARATORS = re.compile(r"[\s,]+")
+
+
+@dataclass(frozen=True)
+class CommandSource:
+    """
+    Where commands are read from: `path`, a folder of .md files or one .md file, and `label`, how reports name it.
+    `default` is the cache folder, which isn't a problem when it isn't there.
+    """
+
+    label: str
+    path: Path
+    default: bool = False
+
+
+@dataclass(frozen=True)
+class CommandProblem:
+    """
+    Why a command file, or a folder of them, couldn't be read: where (`path`) and what to fix (`message`).
+    """
+
+    path: str
+    message: str
+
+
+@dataclass
+class CommandShelf:
+    """
+    What load_commands() found: the `commands` in the order they were read (a later one replacing an earlier one of
+    the same name), the `sources` read, and the `problems`.
+    """
+
+    commands: list[AgentCommand] = field(default_factory=list)
+    sources: list[CommandSource] = field(default_factory=list)
+    problems: list[CommandProblem] = field(default_factory=list)
+
+    def add(self, command: AgentCommand) -> None:
+        self.commands = [each for each in self.commands if each.name != command.name]
+        self.commands.append(command)
+
+
+def command_sources(commands: Any) -> list[CommandSource]:
+    """
+    The places commands= means: True for COMMANDS_FOLDER (or AWS_ANALYZER_COMMANDS's path; 'off' for none), False or
+    None for none, or a folder or .md file (or a list of them). '~' is the home folder.
+    """
+    if commands is False or commands is None:
+        return []
+    if commands is True:
+        chosen = os.environ.get(COMMANDS_ENV, "").strip()
+        if chosen.lower() in _OFF_WORDS:
+            return []
+        path = Path(chosen or COMMANDS_FOLDER).expanduser()
+        return [CommandSource(path.name or str(path), path, default=not chosen)]
+    given = [commands] if isinstance(commands, (str, os.PathLike)) else list(commands)
+    return [CommandSource(Path(each).expanduser().name or str(each), Path(each).expanduser()) for each in given]
+
+
+def _words_of(value: Any) -> tuple[str, ...]:
+    """
+    A list in front matter ('s3 lambda', 's3, lambda' or [s3, lambda]) as lowercase words.
+    """
+    items = value if isinstance(value, list) else _LIST_SEPARATORS.split(str(value or ""))
+    return tuple(item.strip().lower() for item in items if item.strip())
+
+
+def _target_of(meta: dict[str, Any], body: str) -> str:
+    """
+    Whether the command takes a target: front matter's target: ('required', 'optional', 'none'), else 'optional'
+    when the body says $TARGET. ValueError for another value.
+    """
+    if "target" not in meta:
+        return "optional" if TARGET_WORD in body else ""
+    said = str(meta.get("target") or "").strip().lower()
+    if said not in TARGET_CHOICES:
+        raise ValueError(f"its target: is {said!r}: write required, optional or none")
+    return TARGET_CHOICES[said]
+
+
+def check_command_name(name: str) -> str | None:
+    """
+    What's wrong with a command's name (its file's name without .md), or None when it's fine.
+    """
+    is_named_well = name[:1].isalpha() and all(each.isalnum() or each == "-" for each in name)
+    if len(name) > MAX_NAME_CHARACTERS or not is_named_well or name != name.lower():
+        return (f"its name {name!r} can't be typed as a command: name the file with lowercase letters, digits and "
+                f"hyphens, starting with a letter ('hot-keys.md')")
+    return None
+
+
+def command_from_text(text: str, *, name: str, source: str, path: str = "") -> AgentCommand:
+    """
+    An AgentCommand from a command file's text; ValueError saying what to fix when it isn't right.
+    """
+    wrong = check_command_name(name)
+    if wrong:
+        raise ValueError(wrong)
+    if not text.lstrip("\ufeff").startswith("---"):
+        raise ValueError("it doesn't start with front matter: a '---' line, then description: and one line saying "
+                         "what the command gives, then '---', then the request")
+    meta, body = parse_front_matter(text)
+    description = " ".join(str(meta.get("description") or "").split())
+    if not description:
+        raise ValueError("it has no description: add description: and one line saying what the command gives")
+    if len(description) > MAX_DESCRIPTION_CHARACTERS:
+        raise ValueError(f"its description is {len(description):,} characters: keep it under "
+                         f"{MAX_DESCRIPTION_CHARACTERS:,}")
+    if not body.strip():
+        raise ValueError("it has no request: write what the agent should do below the front matter")
+    title = " ".join(str(meta.get("title") or "").split()) or name.replace("-", " ").capitalize()
+    return AgentCommand(name, title, description, toolkits=_words_of(meta.get("toolkits")),
+                        target=_target_of(meta, body), runbook=str(meta.get("runbook") or "").strip(),
+                        body=body.strip(), source=source, path=path,
+                        kind=" ".join(str(meta.get("argument-hint") or "").split()))
+
+
+def _read_command(file: Path, source: CommandSource, shelf: CommandShelf) -> None:
+    """
+    Adds one command file to the shelf, or a problem saying why it couldn't be.
+    """
+    try:
+        if file.stat().st_size > MAX_COMMAND_BYTES:
+            raise ValueError(f"it's over {MAX_COMMAND_BYTES // 1024} KB: a command is a request, not a document")
+        text = file.read_text(encoding="utf-8")
+        shelf.add(command_from_text(text, name=file.stem, source=source.label, path=str(file)))
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        shelf.problems.append(CommandProblem(str(file), str(exc)))
+
+
+def _command_files(source: CommandSource) -> list[Path] | CommandProblem | None:
+    """
+    The .md files a source holds, by name; None for the default folder when it isn't there; a problem otherwise.
+    """
+    path = source.path
+    if path.is_file():
+        return [path] if path.suffix == COMMAND_SUFFIX else CommandProblem(
+            str(path), "it isn't a .md file: a command is a markdown file named for it ('hot-keys.md')")
+    if not path.is_dir():
+        return None if source.default else CommandProblem(
+            str(path), "there's no folder or file there: check the path given to commands=")
+    found = [each for each in path.glob(f"*{COMMAND_SUFFIX}") if each.is_file() and not each.is_symlink()]
+    return sorted(each for each in found if each.name.lower() not in _NOT_COMMANDS)
+
+
+def load_commands(sources: Iterable[CommandSource]) -> CommandShelf:
+    """
+    The commands the sources hold, a later one replacing an earlier one of the same name, and the problems.
+    """
+    shelf = CommandShelf(sources=list(sources))
+    for source in shelf.sources:
+        files = _command_files(source)
+        if isinstance(files, CommandProblem):
+            shelf.problems.append(files)
+            continue
+        for file in files or []:
+            _read_command(file, source, shelf)
+    return shelf
+
+
+def command_findings(shelf: CommandShelf, offered: Iterable[AgentCommand],
+                     built_in: Iterable[AgentCommand]) -> list[tuple[str, str]]:
+    """
+    What the commands() report says about the files: each that couldn't be read and why, built-in commands a file
+    replaces, and file commands this agent doesn't offer for want of a toolkit.
+    """
+    findings = [("warn", f"{problem.path} isn't a command: {problem.message}.") for problem in shelf.problems]
+    built_names = {command.name for command in built_in}
+    offered_names = {command.name for command in offered}
+    for command in shelf.commands:
+        if command.name in built_names:
+            findings.append(("info", f"/{command.name} is yours: {command.path} replaces the built-in one."))
+        if command.name not in offered_names:
+            needs = " and ".join(command.toolkits)
+            noun = "toolkit" if len(command.toolkits) == 1 else "toolkits"
+            findings.append(("info", f"/{command.name} isn't offered: it needs the {needs} {noun}, which this agent "
+                                     f"hasn't got (AgentView(toolkits=[...]) adds it)."))
+    return findings

@@ -19,6 +19,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - `agent.ask("/why-failing orders-etl")`: five shared commands (`/health`, `/explain`, `/cost`, `/security`, `/unusual`) and each service's own; `agent.commands()` lists them.
   - In the browser tab, `/` in the box lists them, and each service's side has an *Ask the agent* list that runs one on the page's function, bucket or knowledge base.
   - Every command only reads: a fix is shown as a command to run.
+- 🤖 **Agent: your own commands in markdown**
+  - A `.md` file per command, as in a coding agent: `hot-keys.md` in `~/.cache/aws-analyzer/agent/commands/` is `/hot-keys`, its request below the front matter, `$TARGET` the thing typed after the name.
+  - `AgentView(commands="~/team-commands")` reads another folder; `agent.commands()` lists yours beside the built-in ones and says why a file didn't load.
 
 ### Changed
 

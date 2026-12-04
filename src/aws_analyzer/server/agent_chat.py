@@ -240,14 +240,16 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
 def command_json(command: Any, toolkits: list[str]) -> dict[str, Any]:
     """
     One of the agent's commands as the page offers it: its name, title and what it gives, whether it takes a target
-    ('', 'optional' or 'required'), whether it's shared by every service, and the page's services it runs on (catalog
-    keys), each with how it's typed there ('/health [bucket]').
+    ('', 'optional' or 'required'), whether it's shared by every service, where it's from ('' for a built-in one, else
+    the folder of markdown files), and the page's services it runs on (catalog keys), each with how it's typed there
+    ('/health [bucket]').
     """
     from ..agent.commands import is_offered, usage
 
     services = [key for key, toolkit in TOOLKIT_OF.items() if is_offered(command, toolkits, toolkit)]
     return {"name": command.name, "title": command.title, "about": command.about, "target": command.target,
-            "shared": command.is_shared, "runbook": command.runbook, "services": services,
+            "shared": command.is_shared or command.is_general, "runbook": command.runbook, "services": services,
+            "source": command.source,
             "usage": {key: usage(command, TOOLKIT_OF[key]) for key in services}, "everywhere": usage(command)}
 
 
@@ -367,14 +369,13 @@ class AgentChats:
         job starts: CantAsk for a command the agent can't run, or one that needs a target and has none.
         """
         from .._kit.errors import _Hint
-        from ..agent.commands import expand_command
 
         toolkit = TOOLKIT_OF.get(service, "")
         if service and not toolkit:
             raise CantAsk(f"The agent has no commands for {service!r}.")
         core = self.view.core
         try:
-            asked = expand_command(text, [each.name for each in core.toolkits], service=toolkit, target=target)
+            asked = core.expand(text, service=toolkit, target=target)
         except _Hint as hint:
             raise CantAsk(str(hint)) from hint
         return {"service": toolkit, "target": target.strip()} if asked is not None else {}

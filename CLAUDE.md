@@ -1201,6 +1201,13 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   unknown name or a missing thing is a `_Hint`. `AgentAnalyzer.ask(service=, target=)` takes the page's thing,
   `AgentAnswer.command` names the command, and `commands()` lists them. A new command is a line in `SERVICE_COMMANDS`
   naming only tools its toolkits have (`tests/test_agent_commands.py` checks).
+  The user's own are markdown files (`command_files.py`, `commands=`, True by default: `COMMANDS_FOLDER` in the cache's
+  `agent/` folder or `AWS_ANALYZER_COMMANDS`'s path, which `tests/conftest.py` sets to off): `name.md`, front matter
+  (`description`, `toolkits`, `target`, `argument-hint`, `runbook`) then the request in `AgentCommand.body`, with
+  `$TARGET`, `$ARGUMENTS`, `$KIND`, `$SERVICE`; `load_commands` reads them at each question
+  (`AgentAnalyzer.command_shelf()` / `expand()`) into a `CommandShelf` (a file that can't be read is a
+  `CommandProblem`), passed to the functions above as `added=` (`with_added`: one with a built-in name takes its
+  place). `AgentView.commands()` (`window/slash_commands.py`'s `_SlashCommands`) lists them.
 - **Investigators** (`toolkits/investigator_tools.py`, `subagents=True`, off by default): subagents for context
   isolation. `InvestigatorToolkit` (`"investigators"`, not in `TOOLKITS`: the analyzer adds it after the service
   toolkits) has one tool, `investigate(service, task)`, which runs the task through a second loop of the agent's model

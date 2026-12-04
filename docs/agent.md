@@ -699,6 +699,44 @@ A name in brackets is optional: without it the command covers every one in the r
 !!! tip "Worth knowing"
     Every command only reads. The guard refuses anything but reads whatever the model asks, and each command's request says so too: a fix is shown as the command for you to run, never run.
 
+### Your own commands, in markdown { #own-commands }
+
+Write a command the way you write one for a coding agent: a markdown file, named for the command, with the request below its front matter.
+{ .gist }
+
+```markdown title="~/.cache/aws-analyzer/agent/commands/hot-keys.md"
+---
+description: Partition keys that take most of a table's traffic, and what to change.
+toolkits: dynamodb
+target: required
+argument-hint: table
+---
+Find the hot partition keys of the table $TARGET with table_details and table_shape.
+Name the hottest keys, the share of traffic each takes, and a key design that would spread it.
+```
+
+```python
+agent.ask("/hot-keys orders")                               # $TARGET becomes `orders`
+agent = AgentView(commands="~/team-commands")                # a folder of .md files (or one file, or a list)
+agent.commands()                                             # yours beside the built-in ones, and any that didn't load
+```
+
+The file's name is the command's (`hot-keys.md` is `/hot-keys`). Only `description:` is needed; the rest is optional:
+
+| Front matter | What it does |
+|---|---|
+| `description` | What you get, one line: `commands()` and the browser tab's `/` list show it |
+| `title` | Its name in words; else the file's name |
+| `toolkits` | The toolkits it needs (`dynamodb`, `s3 lambda`); an agent without them doesn't offer it. None: every agent, on every service |
+| `target` | `required`, `optional` or `none`: whether the first word after the name is the thing it's about. Else `optional` when the request says `$TARGET` |
+| `argument-hint` | What a target is (`table`), for how it's typed: `/hot-keys table` |
+| `runbook` | A [runbook](#runbooks) to read first |
+
+In the request, `$TARGET` is the thing typed after the name (or "every table" when none was), `$ARGUMENTS` every word typed after the name, `$KIND` what a target is and `$SERVICE` the service in words. Words after `--` are added as what to look at closely, unless the request uses `$ARGUMENTS`.
+
+??? more "where they're read from"
+    `commands=True`, the default, reads `~/.cache/aws-analyzer/agent/commands/` when it's there, or the folder `AWS_ANALYZER_COMMANDS` names (`off` reads none). `commands=` takes a folder, one `.md` file or a list of them instead, and `False` reads none. A later folder's command replaces an earlier one's, and one with a built-in name (`slow.md`) replaces the built-in one. The files are read at each question, so an edited one counts at once, and one that can't be read is listed by `commands()` with what to fix. A `README.md` in the folder is left alone. Your command keeps the rules every command keeps: it only reads, and answers first.
+
 ## Runbooks it follows { #runbooks }
 
 A runbook is your team's way of working through a kind of problem, and the agent reads one only when a question needs it.
@@ -958,6 +996,8 @@ core = AgentAnalyzer(
     read_files=True,                                 # adds preview_file; off by default
     plan=False,                                      # no plan; on by default, written first for every question
     runbooks="~/team-runbooks",                      # your runbooks beside the built-in ones; False for none
+    commands="~/team-commands",                      # your /commands as .md files; True (the default) reads
+                                                     # ~/.cache/aws-analyzer/agent/commands, False none
     subagents=True,                                  # an investigator per service for long searches; off by default
     findings=False,                                  # answer in plain text, without findings; on by default
     verify=False,                                    # show the draft as it is; on by default: one more turn to

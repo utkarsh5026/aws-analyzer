@@ -98,6 +98,8 @@ One concern per module, so a new service's tools or a new agent capability goes 
                      answers as JSON and LangGraph's checkpoints, so a chat opened again carries on.
     commands.py      Ready-made questions typed as /name (/health, /cost, /why-failing orders-etl): the catalog, read
                      by service, and each expanded into the request the model is sent.
+    command_files.py Your own /commands written in markdown (commands=): a .md file per command, its front matter
+                     and its request, read from a folder at each question.
     runbooks/        Step-by-step guides for common problems (runbooks=): each a folder with a SKILL.md, the
                      built-in ones beside its __init__.py (which reads them), offered to the model by name and
                      description and read whole through toolkits/runbook_tools.py's read_runbook.
@@ -163,6 +165,7 @@ from .answers import (
     reply_findings,
 )
 from .budget import Budget
+from .command_files import CommandProblem, CommandShelf, command_from_text, load_commands
 from .commands import COMMANDS, AgentCommand, CommandAsked, expand_command, offered_commands, parse_command
 from .grounding import (
     Grounding,
@@ -307,6 +310,10 @@ __all__ = [
     "COMMANDS",
     "AgentCommand",
     "CommandAsked",
+    "CommandProblem",
+    "CommandShelf",
+    "command_from_text",
+    "load_commands",
     "expand_command",
     "offered_commands",
     "parse_command",
