@@ -30,6 +30,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - One chart of the share of calls that failed, split at the last change, with deploys marked; fixes as a numbered list, warnings first, commands whole with Copy.
   - Beside it: run time against the timeout, what it's wired to, where the cost goes, and the checks it passed.
 
+### Fixed
+
+- 🧰 **Browser tab: every page failed with opentelemetry-api 1.46** ([#387](https://github.com/utkarsh5026/aws-analyzer/pull/387))
+  - Installing aws-analyzer now keeps opentelemetry-api below 1.46, which changed a call FastAPI makes on every request.
+
 ## [0.79.0] - 2026-12-04
 
 ### Changed

@@ -1818,7 +1818,8 @@ notebook cell and this page isn't opened from one.
   analyzers call (Bedrock's `ListKnowledgeBaseDocuments`; a call to a newer operation means raising it; otherwise
   keep it low, so installing doesn't upgrade the boto3 a SageMaker image ships with), and the agent's packages:
   deepagents, langchain-openai, langchain-aws, langgraph-checkpoint-sqlite and mcp, and the web page's fastapi and
-  uvicorn (`aws-analyzer serve`). Dependabot's
+  uvicorn (`aws-analyzer serve`), with opentelemetry-api capped below 1.46 (FastAPI's telemetry calls its `get_logger()`
+  as 1.45 takes it; lift the cap once FastAPI follows). Dependabot's
   `versioning-strategy: increase-if-necessary` bumps the `==` pins in requirements files but leaves `>=` floors alone.
 - Optional packages are extras: `data` (pandas, pyarrow), `files` (the S3 file readers), `notebook` (IPython,
   ipywidgets, tqdm), `sandbox` (deno, for the agent's `LocalSandbox`), and `all`; `agent` is empty, kept so

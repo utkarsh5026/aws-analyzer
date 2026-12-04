@@ -54,6 +54,7 @@ dependencies = [
     "langgraph-checkpoint-sqlite>=3.1",  # AgentView(memory=True, chats=True): its notes and saved chats, in SQLite
     "mcp>=1.10",  # AgentView(mcp=...): the tools of the MCP servers you add
     "fastapi>=0.115",  # aws-analyzer serve: the reports in a browser tab (mcp already brings Starlette and pydantic)
+    "opentelemetry-api<1.46",  # FastAPI's telemetry calls get_logger() as 1.45 takes it; with 1.46 every request fails
     "uvicorn>=0.30",  # aws-analyzer serve's web server
     "websockets>=12",  # aws-analyzer serve: jobs and chat over a WebSocket, which a SageMaker notebook's proxy passes
 ]
