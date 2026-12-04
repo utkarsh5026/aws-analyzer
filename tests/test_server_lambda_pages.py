@@ -76,6 +76,8 @@ def test_the_function_page_holds_its_settings_wiring_numbers_cost_and_findings(c
     assert finding["headline"] and all("text" in part or "call" in part or "money" in part
                                        for part in finding["headline"])
     assert page["read_at"].endswith("Z") and page["days"] == 30
+    assert page["verdict"]["headline"] and page["verdict"]["tone"] in ("bad", "warn", "ok", "")
+    assert isinstance(page["passing"], list) and "change" in page
 
 
 def test_the_errors_page_holds_each_cause_its_lane_and_where_it_fails(client):

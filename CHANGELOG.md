@@ -16,6 +16,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Each [n] in an answer opens the tool call it came from, with the data it returned; findings open the page that shows more.
   - Go, Smaller or Skip on a big read, New conversation, and the model picked from the page.
 
+### Changed
+
+- ⚡ **Browser tab: a new Overview for a Lambda function**
+  - It opens with one sentence saying whether it's broken and why ("Failing 7× more often since it was changed 3d ago"), with buttons to the next step.
+  - One chart of the share of calls that failed, split at the last change, with deploys marked; fixes as a numbered list, warnings first, commands whole with Copy.
+  - Beside it: run time against the timeout, what it's wired to, where the cost goes, and the checks it passed.
+
 ## [0.79.0] - 2026-12-04
 
 ### Changed

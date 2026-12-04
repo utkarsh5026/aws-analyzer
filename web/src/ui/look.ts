@@ -231,11 +231,26 @@ export const OV = [
   "tw:[&_:is(a,button):focus-visible]:[outline:2px_solid_var(--focus)]",
   "tw:[&_:is(a,button):focus-visible]:[outline-offset:2px]",
   "tw:[&_:is(a,button):focus-visible]:rounded-md",
-  "tw:[&_a:not(.aa-ghost,.aa-run,.aa-chip,.aa-ov-node-name)]:text-accent",
-  "tw:[&_a:not(.aa-ghost,.aa-run,.aa-chip,.aa-ov-node-name):hover]:text-accent-deep",
+  "tw:[&_a:not(.aa-ghost,.aa-run,.aa-chip,.aa-ov-node-name,.aa-ov-go)]:text-accent",
+  "tw:[&_a:not(.aa-ghost,.aa-run,.aa-chip,.aa-ov-node-name,.aa-ov-go):hover]:text-accent-deep",
 ].join(" ");
 
 export const OV_H = "aa-ov-h tw:mt-0 tw:mx-0 tw:mb-2 tw:text-[.95rem] tw:font-semibold";
+
+/** One of the Overview's panels: a surface with a hairline and soft corners, nothing louder. */
+export const OV_PANEL = "aa-ov-panel tw:bg-surface tw:border tw:border-line tw:rounded-xl tw:py-3.5 tw:px-4.5";
+
+/** A panel's head: its title, and a quiet note on the right. */
+export const OV_PANEL_HEAD = [
+  "aa-ov-panel-head tw:flex tw:items-baseline tw:justify-between tw:gap-3 tw:mb-1.5 tw:[&_h2]:m-0",
+  "tw:[&_h2]:text-[.92rem] tw:[&_h2]:font-semibold tw:[&_span]:text-muted tw:[&_span]:text-[.78rem]",
+].join(" ");
+
+/** A part of the Overview that rises into place when the page is drawn, after the parts before it (--aa-step). */
+export const OV_ENTER = [
+  "tw:motion-safe:[animation:aa-rise_.55s_cubic-bezier(.2,.7,.2,1)_both]",
+  "tw:[animation-delay:calc(var(--aa-step,0)_*_70ms)]",
+].join(" ");
 
 export const PLAN = [
   "aa-plan tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:[&:is(html_*)_h3]:mt-0 tw:[&:is(html_*)_h3]:mx-0",

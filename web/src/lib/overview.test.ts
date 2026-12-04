@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FunctionPage, WireNode } from "../api/function";
-import { busiestDay, chartDays, costParts, dayWords, monthlyTotal, overviewCards, wireTarget } from "./overview";
+import { chartDays, costParts, monthlyTotal, wireTarget } from "./overview";
 
 function page(overrides: Partial<FunctionPage> = {}): FunctionPage {
   return {
@@ -51,6 +51,9 @@ function page(overrides: Partial<FunctionPage> = {}): FunctionPage {
     findings: [],
     days: 3,
     read_at: "2026-11-28T10:00:00Z",
+    verdict: { headline: "Failing", detail: "", tone: "bad" },
+    change: null,
+    passing: [],
     errors: {},
     ...overrides,
   };
@@ -66,23 +69,6 @@ describe("the Overview tab", () => {
     expect(days.map((day) => day.day)).toEqual(["2026-11-26", "2026-11-27", "2026-11-28"]);
     expect(days[0]?.calls).toBe(0);
     expect(days[1]).toMatchObject({ calls: 600, failed: 30, deploys: ["changed"] });
-    expect(busiestDay(days)).toBe(600);
-    expect(dayWords(days[1] as (typeof days)[number])).toBe("27 Nov: 600 calls, 30 failed, deployed changed");
-  });
-
-  it("tones the cards only where the page's marks say so", () => {
-    const cards = Object.fromEntries(overviewCards(page()).map((card) => [card.label, card]));
-    expect(cards["Error rate"]).toMatchObject({ value: "4.0%", tone: "bad", series: [30, 10] });
-    expect(cards["Avg / longest run"]).toMatchObject({ value: "500 ms / 58.2 s", tone: "warn" });
-    expect(cards.Timeout?.tone).toBe("warn");
-    expect(cards.Triggers?.tone).toBe("");
-    expect(cards["Est. cost / month"]?.value).toBe("$17.89");
-    expect(cards.Runtime?.tone).toBe("bad");
-  });
-
-  it("has no numbers' cards when CloudWatch wasn't read", () => {
-    const labels = overviewCards(page({ metrics: null })).map((card) => card.label);
-    expect(labels).not.toContain("Error rate");
   });
 
   it("splits the cost largest first, leaving out what's free", () => {

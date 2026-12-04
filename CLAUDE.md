@@ -50,6 +50,15 @@ cells, explorer and chat windows) are frozen, getting fixes but no new features,
 web app covers them; the core stays a library. `/web`'s "What blocks a JavaScript-first page" lists what in the shared
 code still stops a page drawing data with JavaScript.
 
+## Restyling a web page (`/redesign`)
+
+A page that reads like a grid of equal cards is redesigned the way the Lambda function page's Overview was: a
+one-sentence verdict with its next step, one strip of numbers, one chart that tells the story, a numbered list of
+fixes, a side column at a glance, in the page's own colours, with motion that helps. The process (screenshot on demo
+data, name what looks generated, prototype inside the real page, check light, dark and a video, then build), the
+design rules and the pieces to reuse are in `.claude/skills/redesign/SKILL.md` (`/redesign`). Read it before
+restyling any page in `web/`.
+
 ## Product goal: help the user decide what to do
 
 The tool should be simple to use, and its output should help the user decide what to do next. It should not just

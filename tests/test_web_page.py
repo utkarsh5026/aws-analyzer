@@ -250,7 +250,7 @@ def test_a_result_opens_in_a_tab_that_comes_back_after_a_reload(page, served):
     _open(page, served)
     page.fill("#search", "orders-etl")
     page.locator(".aa-hit-name", has_text="orders-etl").click()
-    expect(page.locator(".aa-ov-cards")).to_be_visible()
+    expect(page.locator(".aa-ov-strip")).to_be_visible()
     assert _hash(page) == "#/lambda_functions/@function/orders-etl"
     tab = page.locator(".aa-tab.aa-on")
     expect(tab).to_contain_text("orders-etl")
@@ -582,7 +582,7 @@ def test_the_form_folds_away_under_a_report(page, served):
 
 def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    expect(page.locator(".aa-ov-cards")).to_be_visible()
+    expect(page.locator(".aa-ov-strip")).to_be_visible()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
     expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Errors", "Logs", "Performance", "Cost", "Code"])
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Overview")
@@ -595,7 +595,7 @@ def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
 
 def test_pointing_at_a_tab_shows_a_card_saying_what_its_for(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    expect(page.locator(".aa-ov-cards")).to_be_visible()
+    expect(page.locator(".aa-ov-strip")).to_be_visible()
     page.locator(".aa-pagetabs a", has_text="Errors").hover()
     card = page.locator(".aa-tip.aa-tip-on")
     expect(card).to_be_visible()
@@ -1722,15 +1722,18 @@ def test_the_region_picker_finds_a_region_by_city_and_by_a_pasted_arn(page, serv
     expect(page.locator(".aa-rp-pop")).to_have_count(0)
 
 
-def test_a_functions_overview_shows_its_cards_findings_and_wiring(page, served):
+def test_a_functions_overview_shows_its_verdict_fixes_and_wiring(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    expect(page.locator(".aa-ov-card", has_text="Error rate")).to_be_visible(timeout=20_000)
-    expect(page.locator(".aa-ov-finding").first).to_be_visible()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("since it was changed", timeout=20_000)
+    expect(page.locator(".aa-ov-stat", has_text="Failed")).to_be_visible()
+    expect(page.locator(".aa-ov-fix").first).to_be_visible()
     clash = page.locator(".aa-ov-node.aa-tone-bad")
     expect(clash).to_contain_text("orders-queue")
-    expect(clash.locator(".aa-call")).to_contain_text("aws sqs set-queue-attributes")
-    expect(page.locator(".aa-ov-day")).to_have_count(30)
-    page.locator(".aa-ov-finding a", has_text="Open Errors").first.click()
+    expect(page.locator(".aa-ov-bar")).to_have_count(30)
+    queue_fix = page.locator(".aa-ov-fix", has_text="Messages from orders-queue")
+    queue_fix.locator(".aa-ov-fix-face").click()
+    expect(queue_fix).to_contain_text("aws sqs set-queue-attributes")
+    page.locator(".aa-ov-verdict a", has_text="Errors by cause").click()
     assert _hash(page).startswith("#/lambda_functions/@function/orders-etl?tab=errors")
 
 
