@@ -27,7 +27,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - One chart of the share of calls that failed, split at the last change, with deploys marked; fixes as a numbered list, warnings first, commands whole with Copy.
   - Beside it: run time against the timeout, what it's wired to, where the cost goes, and the checks it passed.
 
-- 📚 **Browser tab: a new Overview for a knowledge base**
+- 📚 **Browser tab: a new Overview for a knowledge base** ([#386](https://github.com/utkarsh5026/aws-analyzer/pull/386))
   - It opens with one sentence saying whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), with buttons to the files to fix.
   - Every file as a square in its state's colour, a click opening it in the Files tab; then the fixes, numbered, warnings first.
   - Beside it: its syncs of the last 30 days, how it's built (data sources, embedding model, vector store) and what it costs.
