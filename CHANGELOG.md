@@ -20,6 +20,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - In the browser tab, `/` in the box lists them, and each service's side has an *Ask the agent* list that runs one on the page's function, bucket or knowledge base.
   - Every command only reads: a fix is shown as a command to run.
 
+### Changed
+
+- ⚡ **Browser tab: a new Overview for a Lambda function** ([#384](https://github.com/utkarsh5026/aws-analyzer/pull/384))
+  - It opens with one sentence saying whether it's broken and why ("Failing 7× more often since it was changed 3d ago"), with buttons to the next step.
+  - One chart of the share of calls that failed, split at the last change, with deploys marked; fixes as a numbered list, warnings first, commands whole with Copy.
+  - Beside it: run time against the timeout, what it's wired to, where the cost goes, and the checks it passed.
+
 ## [0.79.0] - 2026-12-04
 
 ### Changed

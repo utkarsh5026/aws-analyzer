@@ -39,15 +39,16 @@ from ..lambda_functions.analysis.causes import (
 from ..lambda_functions.analysis.cost import CostWorking, cost_workings, function_monthly_cost
 from ..lambda_functions.analysis.errors import cause_search, error_findings, failing_frame, window_findings
 from ..lambda_functions.analysis.fates import fate_findings
-from ..lambda_functions.analysis.findings import function_findings
+from ..lambda_functions.analysis.findings import change_effect, failing_since_change, function_findings
 from ..lambda_functions.analysis.functions import runtime_status
 from ..lambda_functions.analysis.health import HealthMarks, health_marks
 from ..lambda_functions.analysis.limits import connection_limits, limit_findings
+from ..lambda_functions.analysis.headline import overview_verdict, passing_checks
 from ..lambda_functions.analysis.wiring import Wiring, function_wiring
 from ..lambda_functions.analysis.logs import line_level, readable_line
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.prices import LAMBDA_PRICES
-from ..lambda_functions.models import ErrorReport, Function, FunctionDetail, LogEvent
+from ..lambda_functions.models import ChangeEffect, ErrorReport, Function, FunctionDetail, LogEvent
 from .page_parts import PageFinding, page_findings
 from .page_parts import page_json as page_json
 
@@ -77,7 +78,9 @@ class FunctionPage:
     marked 'bad' with why and the fix), what its numbers say (`marks`: errors worth acting on, near the timeout, a
     caller that gives up, public), how what's connected limits it, CloudWatch's numbers, what it costs a month by
     part (USD, an estimate) and how each part was worked out (`cost_workings`, at `prices`: whose they are), its
-    findings worst first, and the sections that couldn't be read.
+    findings worst first, and the sections that couldn't be read. The Overview leads with `verdict` (its sentence),
+    marks its last change on the chart with `change` (the share of calls failing in the days before and since, None
+    when there's nothing to compare) and ends with the checks it passed (`passing`).
     """
 
     function: dict[str, Any]
@@ -93,6 +96,9 @@ class FunctionPage:
     findings: list[PageFinding]
     days: int
     read_at: datetime
+    verdict: Verdict
+    change: dict[str, Any] | None
+    passing: list[str]
     errors: dict[str, str] = field(default_factory=dict)
 
 
@@ -241,15 +247,30 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
     status = runtime_status(fn.runtime, package_type=fn.package_type, today=now.date())
     cost = function_monthly_cost(fn, metrics, detail.provisioned, detail.log_group, prices=core.prices)
     runtime = {**asdict(status), "label": status.label}
+    marks = health_marks(detail, limits, now)
+    warnings = sum(1 for level, _message in found if level == "warn")
     return FunctionPage(
         function=_function_json(fn), runtime=runtime, detail=_detail_json(detail),
-        wiring=_wiring_json(function_wiring(detail, limits)), marks=health_marks(detail, limits, now),
+        wiring=_wiring_json(function_wiring(detail, limits)), marks=marks,
         limits=[asdict(limit) for limit in limits], metrics=None if metrics is None else asdict(metrics),
         monthly_cost=cost,
         cost_workings=cost_workings(fn, metrics, detail.provisioned, detail.log_group, prices=core.prices),
         prices=_which_prices(core.prices, LAMBDA_PRICES), findings=page_findings(found), days=days,
-        read_at=now, errors=dict(detail.errors),
+        read_at=now, verdict=overview_verdict(detail, marks, warnings, now, window=f"{days} days"),
+        change=_change_json(change_effect(metrics, fn.last_modified, now)),
+        passing=passing_checks(detail, marks, status, limits), errors=dict(detail.errors),
     )
+
+
+def _change_json(effect: ChangeEffect | None) -> dict[str, Any] | None:
+    """
+    The last change as the chart marks it: when, the share of calls that failed in the days before and since, and
+    whether calls began to fail with it (`worse`).
+    """
+    if effect is None:
+        return None
+    return {"changed": effect.changed, "rate_before": effect.rate_before, "rate_after": effect.rate_after,
+            "days_before": effect.days_before, "worse": failing_since_change(effect)}
 
 
 def _page_line(event: LogEvent) -> PageLine:

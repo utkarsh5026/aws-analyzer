@@ -197,6 +197,16 @@ def change_effect(metrics: FunctionMetrics | None, changed: datetime | None, now
                         sum(d.errors for d in after), (change_day - since).days)
 
 
+def failing_since_change(effect: ChangeEffect) -> bool:
+    """
+    Whether calls began to fail after the change: at least _CHANGE_ERRORS failed calls since, at least _CHANGE_RATE
+    of them, and _CHANGE_JUMP times the share before.
+    """
+    after, before = effect.rate_after, effect.rate_before
+    jumped = after >= _CHANGE_JUMP * before and after - before >= _CHANGE_RATE
+    return effect.errors_after >= _CHANGE_ERRORS and after >= _CHANGE_RATE and jumped
+
+
 def _change_findings(fn: Function, metrics: FunctionMetrics, detail: FunctionDetail, now: datetime
                      ) -> list[tuple[str, str]]:
     """
@@ -204,12 +214,9 @@ def _change_findings(fn: Function, metrics: FunctionMetrics, detail: FunctionDet
     since, at least _CHANGE_RATE of them, and _CHANGE_JUMP times the share before.
     """
     effect = change_effect(metrics, fn.last_modified, now)
-    if effect is None:
+    if effect is None or not failing_since_change(effect):
         return []
     after, before = effect.rate_after, effect.rate_before
-    jumped = after >= _CHANGE_JUMP * before and after - before >= _CHANGE_RATE
-    if effect.errors_after < _CHANGE_ERRORS or after < _CHANGE_RATE or not jumped:
-        return []
     name = fn.name
     look = (f"diff('{name}') shows what changed against the version before it"
             if detail.versions else f"code('{name}') shows the code it runs now")

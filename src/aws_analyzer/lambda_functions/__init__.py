@@ -84,7 +84,10 @@ from .analysis.cost import (
     provisioned_monthly_cost,
 )
 from .analysis.overview import Overview
-from .analysis.findings import RECENT_DAYS, account_findings, change_effect, function_findings, secret_like
+from .analysis.findings import (
+    RECENT_DAYS, account_findings, change_effect, failing_since_change, function_findings, secret_like,
+)
+from .analysis.headline import overview_verdict, passing_checks
 from .analysis.errors import (
     cause_search, classify_error, code_frames, error_findings, failing_frame, group_errors, request_id_of,
     time_slots, window_findings,
@@ -277,6 +280,9 @@ __all__ = [
     "explore",
     "function_findings",
     "change_effect",
+    "failing_since_change",
+    "overview_verdict",
+    "passing_checks",
     "function_changes",
     "function_look",
     "function_monthly_cost",

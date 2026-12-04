@@ -3926,6 +3926,33 @@ def test_errors_that_began_with_a_change_are_put_down_to_it():
     assert (today.calls_after, today.errors_after) == (500, 50)
 
 
+def test_the_overview_verdict_leads_with_what_matters_most():
+    from aws_analyzer.lambda_functions.analysis.headline import overview_verdict, passing_checks
+    from aws_analyzer.lambda_functions.analysis.health import health_marks
+    from aws_analyzer.lambda_functions.analysis.functions import runtime_status
+    from aws_analyzer.lambda_functions.models import FunctionDetail
+
+    def verdict_of(metrics, *, warnings=0, changed=None):
+        detail = FunctionDetail(fn(last_modified=changed), metrics=metrics)
+        return overview_verdict(detail, health_marks(detail, [], NOW), warnings, NOW)
+
+    changed = NOW.replace(hour=0, minute=0) - timedelta(days=2, hours=-9)
+    broken = verdict_of(daily_metrics([(1000, 1)] * 8 + [(1000, 60), (1000, 90), (1000, 80)]), changed=changed)
+    assert broken.headline.startswith("Failing") and "since it was changed 2d ago" in broken.headline
+    assert broken.tone == "bad" and "170 of 2,000" in broken.detail
+    assert verdict_of(daily_metrics([(1000, 30)] * 11)).tone == "bad"
+    idle = verdict_of(daily_metrics([(0, 0)] * 11))
+    assert idle.headline == "Not called in the last 30 days" and idle.tone == ""
+    warned = verdict_of(daily_metrics([(1000, 0)] * 11), warnings=2)
+    assert warned.headline == "Its calls work, with 2 warnings about its setup" and warned.tone == "warn"
+    healthy = verdict_of(daily_metrics([(1000, 0)] * 11))
+    assert (healthy.headline, healthy.tone) == ("Healthy", "ok")
+
+    detail = FunctionDetail(fn(runtime="python3.13"), metrics=daily_metrics([(1000, 0)] * 11))
+    passed = passing_checks(detail, health_marks(detail, [], NOW), runtime_status("python3.13"), [])
+    assert "No failed calls" in passed and "Runtime supported" in passed
+
+
 def test_columns_mark_the_day_a_function_changed():
     days = [(f"Oct {i}", float(i), 0.0, "") for i in range(1, 6)]
     block = wiring_block._Columns(days, title="Calls", mark=2, mark_label="changed Oct 3")

@@ -135,6 +135,19 @@ body {
 
 @keyframes aa-fade-in { from { opacity: 0; } to { opacity: 1; } }
 
+/* The Overview's charts (ui/lambda/Overview*.tsx): a line drawing itself (its path has pathLength="1"), bars growing up
+   from the axis, events moving along a wire, and the verdict's dot sending out a ring. All stop under reduced motion,
+   where the utilities that name them are motion-safe. */
+@keyframes aa-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+@keyframes aa-grow-up { from { scale: 1 0; } to { scale: 1 1; } }
+
+@keyframes aa-grow-right { from { scale: 0 1; } to { scale: 1 1; } }
+
+@keyframes aa-march { to { stroke-dashoffset: -12; } }
+
+@keyframes aa-ping { 0% { opacity: .5; scale: .4; } 80%, 100% { opacity: 0; scale: 1.6; } }
+
 /* The agent's page (ui/agent/): its mark breathing while it works, the services circling it, a citation's call
    flashing when it's pointed at, a running call's ring spreading out, the three dots of a thought, and an answer's
    paragraphs coming in one after another, each from a soft blur. All of it stops under reduced motion. */

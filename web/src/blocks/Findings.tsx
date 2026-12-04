@@ -115,7 +115,7 @@ const B_LINE_BODY = "aa-b-line-body tw:pt-0.5 tw:pr-4 tw:pb-4 tw:pl-[46px] tw:bg
 const B_LEVEL_WORD = "aa-b-level-word tw:sr-only";
 
 /** A button per command the page can run for the finding, its words the command's title. */
-function RunButtons({ actions }: { actions: Action[] }) {
+export function RunButtons({ actions }: { actions: Action[] }) {
   const { run, titles } = useContext(ActionsContext);
   if (!actions.length) return null;
   const commands = actions.map((action) => action.command ?? "");
@@ -144,7 +144,7 @@ function RunButtons({ actions }: { actions: Action[] }) {
 }
 
 /** Each AWS CLI command the finding gives, whole, to copy. */
-function Commands({ actions }: { actions: Action[] }) {
+export function Commands({ actions }: { actions: Action[] }) {
   return (
     <>
       {actions.map((action) => (

@@ -93,6 +93,22 @@ export interface CostWorking {
   cost: number;
 }
 
+/** The Overview's first sentence, the numbers behind it, and its tone ('bad', 'warn', 'ok' or ''). */
+export interface OverviewVerdict {
+  headline: string;
+  detail: string;
+  tone: string;
+}
+
+/** The last change, as the chart marks it: when, the share failing before and since (0 to 1), and if it got worse. */
+export interface LastChange {
+  changed: string;
+  rate_before: number;
+  rate_after: number;
+  days_before: number;
+  worse: boolean;
+}
+
 /** A function's page as the server answers it. */
 export interface FunctionPage {
   function: FunctionSettings;
@@ -109,5 +125,9 @@ export interface FunctionPage {
   findings: PageFinding[];
   days: number;
   read_at: string;
+  verdict: OverviewVerdict;
+  change: LastChange | null;
+  /** The checks it passed, a few words each. */
+  passing: string[];
   errors: Record<string, string>;
 }
