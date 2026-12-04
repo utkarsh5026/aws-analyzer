@@ -27,6 +27,7 @@ import uvicorn
 from moto import mock_aws
 
 from aws_analyzer._kit.blocks import _Title
+from aws_analyzer.agent import AgentView
 from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
@@ -82,6 +83,9 @@ def _simulated(facts, action: str, resource: str, *, policy: dict | None) -> tup
     return ("implicitDeny" if facts.principal.endswith("/etl") else "allowed"), []
 
 
+SERVED_AGENT: dict = {}
+
+
 def _demo_views() -> dict:
     """
     Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running, and on its fake Bedrock (whose
@@ -91,6 +95,8 @@ def _demo_views() -> dict:
     demo.seed_s3()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
+    SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
+                                     lambda_clients=lambda_clients.get("clients"), chat_model=demo._demo_model())
     s3_core = S3Analyzer(region="us-east-1")
     s3_core._simulate = _simulated
     return {"s3": S3View(s3_core, mode="html", progress="off"),
@@ -123,8 +129,8 @@ def served() -> Iterator[str]:
         SERVED_VIEWS.update(_demo_views())
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
-        config = uvicorn.Config(create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}"), host="127.0.0.1",
-                                port=port, log_level="warning")
+        app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
+        config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
         server = uvicorn.Server(config)
         thread = threading.Thread(target=server.run, daemon=True)
         thread.start()
@@ -133,6 +139,7 @@ def served() -> Iterator[str]:
         server.should_exit = True
         thread.join(timeout=SERVER_START_SECONDS)
         SERVED_VIEWS.clear()
+        SERVED_AGENT.clear()
 
 
 def _launch(playwright):
@@ -1805,3 +1812,32 @@ def test_a_share_link_says_how_long_it_really_works(page, served):
     expect(_panel(page).locator(".aa-share-link input")).to_have_value(re.compile(r"^https://demo-lake\.s3"))
     _panel(page).locator(".aa-plan-chips button", has_text="7 days").click()
     expect(_panel(page).locator(".aa-share pre")).to_contain_text("--expires-in 604800")
+
+
+def test_a_functions_side_runs_an_agent_command_on_it(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    side = page.locator(".aa-agent-cmds")
+    side.locator(".aa-agent-for").get_by_text("orders-etl").wait_for()
+
+    side.locator(".aa-agent-cmd", has_text="/why-failing").click()
+
+    question = page.locator(".aa-ag-asked-command").first
+    question.wait_for()
+    assert question.inner_text().endswith("/why-failing orders-etl")
+    assert _hash(page) == "#/agent"
+    page.locator(".aa-ag-turn .aa-ag-command-mark").first.wait_for()
+
+
+def test_a_slash_in_the_agents_box_lists_its_commands(page, served):
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    box = page.locator(".aa-ag-input")
+    box.fill("/slo")
+
+    menu = page.locator(".aa-ag-menu")
+    menu.wait_for()
+    assert menu.locator(".aa-ag-option").first.inner_text().startswith("/slow")
+    box.press("Enter")
+
+    assert box.input_value() == "/slow "
+    assert menu.count() == 0
+    page.locator(".aa-ag-hint", has_text="Why is it slow?").wait_for()

@@ -217,6 +217,7 @@ def answer_from_record(text: str) -> AgentAnswer:
         error=record.get("error"),
         thread=str(record.get("thread") or ""),
         asked=_time(record.get("asked")),
+        command=str(record.get("command") or ""),
         focus=_focus(record.get("focus")),
         recheck=_recheck(record.get("recheck")),
         hedged=[str(sentence) for sentence in record.get("hedged") or []],

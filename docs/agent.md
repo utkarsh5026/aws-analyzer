@@ -114,6 +114,7 @@ agent.transcript()                                             # every question 
 agent.memory()                                                 # with memory=True: what it remembers between conversations
 agent.chats()                                                  # with chats=True: your saved chats; open_chat(1) carries one on
 agent.runbooks()                                               # the step-by-step guides it follows when a question matches
+agent.ask("/why-failing orders-etl")                           # a ready-made command: type / in the window for all of them
 ```
 
 With a Python sandbox (`AgentView(python="local")`, [below](#run-python)), it can also read your files and answer with charts: `agent.ask("Chart the orders in s3://acme-raw/sales/ by month")`, then `agent.save_charts()` for the pictures.
@@ -666,6 +667,37 @@ In the chat window, **🗂 chats** opens a panel under the header with a line pe
 ??? more "What a chat keeps"
 
     Each answer as you saw it: the question, the answer, its findings, plan, charts and tool calls (with what each handed the model), the tokens and the cost, as JSON. Beside them, the conversation the model reads to carry on, as LangGraph's checkpoints (its `SqliteSaver`, from the `langgraph-checkpoint-sqlite` package). It's what the agent showed you: tool results had anything that looks like a key or password hidden before the model saw them, and environment variable values are never read. Only `delete_chat()` and the window's ✕ remove a chat, and `clean_up()` leaves the file alone. Saving chats is off by default.
+
+## Ready-made commands { #commands }
+
+A command is a question worked out for you: type `/why-failing orders-etl` and the agent gets the whole request, which tools to start with, the runbook to follow and the rules to keep.
+{ .gist }
+
+```python
+agent.ask("/why-failing orders-etl")                       # one function: the runbook, the cause, the line
+agent.ask("/why-failing")                                  # every function that failed, worst first
+agent.ask("/health acme-raw")                              # a shared command, worded for a bucket
+agent.ask("/slow orders-etl -- only since the 2pm deploy") # words after -- are what to look at closely
+agent.commands()                                           # the ones this agent can run
+```
+
+Five are shared, each worded for the service it runs on: `/health` (what's wrong first), `/explain` (what it is, what calls it and what it calls), `/cost` (where the money goes, and the cheaper setting), `/security` (public access, encryption, broad permissions) and `/unusual` (numbers off against yesterday and last week, with the CloudWatch toolkit). Each service adds its own:
+
+| Service | Commands |
+|---|---|
+| Lambda | `/why-failing`, `/slow`, `/explain-code function`, `/what-changed function`, `/throttles` |
+| S3 | `/where-space-goes`, `/recent-uploads bucket`, `/trigger-check` (with Lambda) |
+| Bedrock knowledge bases | `/sync-status`, `/why-wrong-answer kb` |
+| Step Functions | `/failed-runs`, `/compare-run machine` |
+| API Gateway | `/api-errors`, `/slow-routes api` |
+| SageMaker | `/running-now`, `/training-failed`, `/idle-endpoints` |
+| DynamoDB | `/table-review table`, `/capacity` |
+| OpenSearch | `/vector-check` |
+
+A name in brackets is optional: without it the command covers every one in the region, worst first. A command is a question like any other, so it's recorded, budgeted and followed up the same way; the answer shows it as typed, with a **Command** mark. In the [browser tab](browser.md#agent), a service's side lists its commands, and on a function's, bucket's or knowledge base's page they run on that one.
+
+!!! tip "Worth knowing"
+    Every command only reads. The guard refuses anything but reads whatever the model asks, and each command's request says so too: a fix is shown as the command for you to run, never run.
 
 ## Runbooks it follows { #runbooks }
 

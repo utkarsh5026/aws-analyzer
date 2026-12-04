@@ -175,3 +175,41 @@ def test_a_view_call_becomes_the_page_command_it_opens():
     assert link["args"]["since"] == "24h"
     assert "orders-etl" in link["args"].values()
     assert call_link("not a call at all") is None
+
+
+def test_setup_and_the_commands_route_list_what_it_can_run(client):
+    setup = client.get("/api/agent/setup", headers=HEADERS).json()
+    listed = client.get("/api/agent/commands", headers=HEADERS).json()
+
+    assert listed["commands"] == setup["commands"]
+    names = [command["name"] for command in listed["commands"]]
+    assert names[:4] == ["health", "explain", "cost", "security"]
+    assert "why-failing" in names and "where-space-goes" not in names
+    failing = next(command for command in listed["commands"] if command["name"] == "why-failing")
+    assert failing["services"] == ["lambda_functions"]
+    assert failing["usage"] == {"lambda_functions": "/why-failing [function]"}
+    assert listed["kinds"]["lambda_functions"] == "function" and listed["kinds"]["s3"] == "bucket"
+
+
+def test_a_command_runs_on_the_pages_service_and_thing(client):
+    answer = client.post("/api/agent/ask", headers=HEADERS,
+                         json={"question": "/why-failing", "service": "lambda_functions", "target": "orders-etl"})
+    assert answer.status_code == 200, answer.text
+
+    turn = _turn(_events(client, answer.json()["job"]["id"]))
+
+    assert turn["question"] == "/why-failing orders-etl"
+    assert turn["command"] == "why-failing"
+    assert turn["error"] is None and turn["answer"]
+
+
+@pytest.mark.parametrize(("body", "says"), [
+    ({"question": "/explain-code"}, "is about one function"),
+    ({"question": "/nope"}, "no command /nope"),
+    ({"question": "/health", "service": "athena"}, "no commands for 'athena'"),
+])
+def test_a_command_that_cant_run_says_why_before_it_starts(client, body, says):
+    answer = client.post("/api/agent/ask", headers=HEADERS, json=body)
+
+    assert answer.status_code == 400
+    assert says in answer.json()["message"]

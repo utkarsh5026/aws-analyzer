@@ -1192,6 +1192,15 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `AgentAnswer.runbooks` names the ones read, the answer's Runbook card shows them, and `AgentView.runbooks()` lists
   the shelf with `runbook_findings`. deepagents' `SkillsMiddleware` isn't used: it reads through a backend, needs
   YAML and can't say why a runbook didn't load.
+- **Commands** (`commands.py`, pure): ready-made questions, `ask("/why-failing orders-etl")`. `COMMANDS` is
+  `SHARED_COMMANDS` (health, explain, cost, security, unusual: worded per service by `SHARED_FOCUS[(name, toolkit)]`)
+  then `SERVICE_COMMANDS`, each an `AgentCommand` (the toolkits it needs, `target` '' / 'optional' / 'required', a
+  runbook); `offered_commands(toolkits, service)` is what an agent can run, and `expand_command(text, toolkits,
+  service=, target=)` turns `/name [thing] [-- words]` into a `CommandAsked`: the label kept as the question and the
+  prompt the model is sent (the request, which tools to start with, the runbook, `READ_ONLY_RULE`, `ANSWER_RULE`); an
+  unknown name or a missing thing is a `_Hint`. `AgentAnalyzer.ask(service=, target=)` takes the page's thing,
+  `AgentAnswer.command` names the command, and `commands()` lists them. A new command is a line in `SERVICE_COMMANDS`
+  naming only tools its toolkits have (`tests/test_agent_commands.py` checks).
 - **Investigators** (`toolkits/investigator_tools.py`, `subagents=True`, off by default): subagents for context
   isolation. `InvestigatorToolkit` (`"investigators"`, not in `TOOLKITS`: the analyzer adds it after the service
   toolkits) has one tool, `investigate(service, task)`, which runs the task through a second loop of the agent's model
@@ -1693,7 +1702,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   job: a `step` event per `AgentStep`, `step_json`, then a `turn`, `turn_json`: the answer's markdown through
   `agent.view.answer_tree`, its [n] markers drawn by `Markdown.tsx`'s `MarkContext` as chips that open the call they
   cite, each call's `call_json`, findings and next calls with `call_link`, the page's command each opens), `/resume`
-  (Go / Smaller / Skip), `/new` and `/model` (`use_model`). `AgentChats` keeps one `AgentView` (made from `Settings`
+  (Go / Smaller / Skip), `/new` and `/model` (`use_model`), and `GET /api/agent/commands` (`commands_json`, also in
+  the setup; `ask` takes `service` / `target`, `TOOLKIT_OF` mapping a catalog key to its toolkit). The page's `/` list and
+  each service's side's Ask the agent list (`ui/Side.tsx`, `state.openAgent`) are `lib/agentCommands.ts`. `AgentChats` keeps one `AgentView` (made from `Settings`
   on first use, or `create_app(agent=)`'s), one question at a time (409). The page: the hero (`Hero.tsx`), the live
   work (`AgentPage.tsx`'s `Working`, `Work.tsx`'s `Plan` and `Steps`), answers (`Answer.tsx`) and the model
   (`ModelPanel.tsx`); its animations are `aa-ag-*` keyframes in `styles/base.css`, off under reduced motion.

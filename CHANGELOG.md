@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Ask the agent* in the bar opens the agent in a tab: ask a question and watch its plan and each AWS read as they happen.
   - Each [n] in an answer opens the tool call it came from, with the data it returned; findings open the page that shows more.
   - Go, Smaller or Skip on a big read, New conversation, and the model picked from the page.
+- 🤖 **Agent: ready-made commands**
+  - `agent.ask("/why-failing orders-etl")`: five shared commands (`/health`, `/explain`, `/cost`, `/security`, `/unusual`) and each service's own; `agent.commands()` lists them.
+  - In the browser tab, `/` in the box lists them, and each service's side has an *Ask the agent* list that runs one on the page's function, bucket or knowledge base.
+  - Every command only reads: a fix is shown as a command to run.
 
 ### Changed
 
