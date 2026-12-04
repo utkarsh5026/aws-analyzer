@@ -34,9 +34,13 @@ export const KB_TABS: KbTab[] = [
     key: KB_FIRST_TAB,
     label: "Overview",
     command: "kb_info",
-    about: "How is this knowledge base set up, and is it healthy?",
-    shows: ["Its data sources, model and vector store", "What to fix first"],
-    reads: "Bedrock's settings for it",
+    about: "Can it answer from all its files, and what should I fix first?",
+    shows: [
+      "Every file as a square in its state's colour",
+      "Its syncs, how it's built and its cost",
+      "What to fix first",
+    ],
+    reads: "Bedrock's settings, syncs and document list, and the bucket",
   },
   {
     key: FILES_TAB,

@@ -10,48 +10,20 @@ import { monthlyMoney } from "../../lib/functionList";
 import { type ChartDay, costParts, wireTarget } from "../../lib/overview";
 import { costLead } from "../../lib/overviewCharts";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import {
+  CENTER,
+  COST_BAR,
+  COST_ROWS,
+  GROW_RIGHT,
+  NODE,
+  NODE_KIND,
+  NODE_NAME,
+  partColour,
+  Wire,
+} from "../overview/Parts";
 import { RunTimeChart } from "./OverviewCharts";
 
 const PERCENT = 100;
-const WIRE_HEIGHT = 26;
-
-const NODE = [
-  "aa-ov-node tw:flex tw:flex-col tw:min-w-0 tw:py-1.5 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg",
-  "tw:bg-paper tw:text-[.8rem] tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-bad]:bg-bad-soft",
-  "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:bg-warn-soft",
-].join(" ");
-const NODE_KIND = [
-  "aa-ov-node-kind tw:text-[.66rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.06em] tw:text-muted",
-  "tw:[.aa-tone-bad_&]:text-bad tw:[.aa-tone-warn_&]:text-warn",
-].join(" ");
-const NODE_NAME = [
-  "aa-ov-node-name tw:font-mono tw:text-[.78rem] tw:text-ink tw:overflow-hidden tw:text-ellipsis",
-  "tw:whitespace-nowrap tw:no-underline tw:[&:is(a):hover]:text-accent tw:[&:is(a):hover]:underline",
-].join(" ");
-const CENTER = [
-  "aa-ov-center tw:flex tw:flex-col tw:py-2 tw:px-3 tw:rounded-lg tw:text-[.8rem] tw:text-ink",
-  "tw:bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))] tw:border tw:border-accent",
-  "tw:[&_.aa-ov-node-kind]:text-accent",
-].join(" ");
-const COST_ROWS = [
-  "aa-ov-cost-rows tw:grid tw:grid-cols-[10px_1fr_auto] tw:gap-x-2.5 tw:gap-y-1 tw:items-center tw:m-0",
-  "tw:p-0 tw:text-[.84rem] tw:[&_i]:w-2 tw:[&_i]:h-2 tw:[&_i]:rounded-[2px] tw:[&_dd]:m-0 tw:[&_dd]:text-right",
-].join(" ");
-const COST_BAR = "aa-ov-cost-bar tw:flex tw:h-2.5 tw:gap-0.5 tw:my-2.5 tw:rounded-[5px] tw:overflow-hidden";
-const GROW_RIGHT = [
-  "tw:[transform-origin:left] tw:motion-safe:[animation:aa-grow-right_1s_cubic-bezier(.2,.7,.2,1)_both]",
-  "tw:[animation-delay:.5s]",
-].join(" ");
-const PART_COLOURS = [
-  "var(--accent)",
-  "color-mix(in srgb, var(--accent) 45%, var(--paper-2))",
-  "color-mix(in srgb, var(--accent) 22%, var(--paper-2))",
-  "var(--line-2)",
-];
-
-function partColour(index: number): string {
-  return PART_COLOURS[Math.min(index, PART_COLOURS.length - 1)] ?? "var(--line-2)";
-}
 
 function Node({ node, name }: { node: WireNode; name: string }) {
   const href = wireTarget(node, name);
@@ -71,27 +43,6 @@ function Node({ node, name }: { node: WireNode; name: string }) {
         <span class="aa-ov-node-why tw:text-[.74rem] tw:text-muted tw:[.aa-tone-bad_&]:text-bad">{why}</span>
       ) : null}
     </li>
-  );
-}
-
-/** A short wire between two rows of boxes, events moving along it: red and faster when what it joins clashes. */
-function Wire({ isBad }: { isBad: boolean }) {
-  const colour = isBad ? "var(--bad)" : "var(--accent)";
-  return (
-    <svg class="aa-ov-wire tw:block tw:mx-auto" width="12" height={WIRE_HEIGHT} aria-hidden="true">
-      <line x1="6" x2="6" y1="0" y2={WIRE_HEIGHT} stroke="var(--line-2)" stroke-width="1.5" />
-      <line
-        x1="6"
-        x2="6"
-        y1="0"
-        y2={WIRE_HEIGHT}
-        stroke={colour}
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-dasharray="2 10"
-        class={`aa-ov-flow ${isBad ? "aa-bad tw:motion-safe:[animation:aa-march_.7s_linear_infinite]" : "tw:motion-safe:[animation:aa-march_1.1s_linear_infinite]"}`}
-      />
-    </svg>
   );
 }
 

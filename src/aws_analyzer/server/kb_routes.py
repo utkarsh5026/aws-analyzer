@@ -1,5 +1,6 @@
 """
-The routes of a Bedrock knowledge base's page (kb_pages.py): GET /api/bedrock_kb/kbs/<kb>/files[?refresh=true],
+The routes of a Bedrock knowledge base's page (kb_pages.py): GET /api/bedrock_kb/kbs/<kb>/overview[?refresh=true]
+(kb_overview.py), .../files[?refresh=true],
 .../file?uri= and .../probe?uri=&question=, where <kb> is a knowledge base's name, ID or ARN. kb_pages, and the
 bedrock_kb analyzer with it, is imported the first time one is asked for, so `aws_analyzer.server.app` alone loads no
 analyzer.
@@ -26,6 +27,12 @@ def _kb_pages() -> ModuleType:
     from . import kb_pages
 
     return kb_pages
+
+
+def _kb_overview() -> ModuleType:
+    from . import kb_overview
+
+    return kb_overview
 
 
 class _LazyPages:
@@ -70,10 +77,14 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 
 def add_kb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    A knowledge base's files, one file and a question asked of it, as data (see the module's docstring).
+    A knowledge base's Overview, its files, one file and a question asked of it, as data (see the module's docstring).
     """
     pages = _LazyPages(runner)
     base = f"/api/{SERVICE}/kbs/{{kb}}"
+
+    @app.get(f"{base}/overview", dependencies=[Depends(check_token)])
+    def overview(kb: str, refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: _kb_overview().overview_page(pages.get(), kb, refresh=refresh))
 
     @app.get(f"{base}/files", dependencies=[Depends(check_token)])
     def files(kb: str, refresh: bool = False) -> dict[str, Any]:

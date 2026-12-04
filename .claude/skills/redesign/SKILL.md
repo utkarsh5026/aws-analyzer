@@ -10,7 +10,10 @@ Request: `$ARGUMENTS`. The model to copy is the Lambda function page's Overview
 (`web/src/ui/lambda/OverviewTab.tsx`, `OverviewCharts.tsx`, `OverviewSide.tsx`; pure side `web/src/lib/overview.ts`,
 `lib/overviewCharts.ts`; the verdict from `lambda_functions/analysis/headline.py`). Open it on demo data before you
 start (`#/lambda_functions/@function/orders-etl`, and `feature-backfill` for a function with nothing to show) and read
-those files: the rules below are what they do.
+those files: the rules below are what they do. The second page built this way is a Bedrock knowledge base's Overview
+(`web/src/ui/kb/OverviewTab.tsx`, `OverviewCharts.tsx`, `OverviewSide.tsx`; pure side `lib/kbOverview.ts`; the page as
+data from `server/kb_overview.py`, its verdict and checks from `bedrock_kb/analysis/overview.py`): open it on
+`#/bedrock_kb/@kb/support-docs`, and `legacy-faq` for one with no files to draw.
 
 Read `/web` first: its rules (desktop only, `tw:` utilities with an `aa-` name first, the page's colours only, Lucide
 icons, no emoji, every class scoped) still hold, and its progress table gets a line for the page you change.
@@ -96,13 +99,20 @@ Do it in this order, and show the user pictures at steps 2, 4 and 6: they judge 
   `runsOfDays` (break a line over missing days), `changeIndex`, `shortDate`, `fixGroups`, `costLead`.
 - `web/src/ui/lambda/OverviewCharts.tsx`: `Sparkline`, `RateChart` (the split-line chart with flags, levels and a
   tooltip), `RunTimeChart` (bars and a line under a limit); copy their structure for another service's chart.
-- `web/src/ui/lambda/OverviewSide.tsx`: the wiring boxes and `Wire`, and the cost bar.
+- `web/src/ui/overview/Parts.tsx`, what every Overview shares: `VerdictPanel` (with `VerdictLink`s), `STRIP` and
+  `Stat` with `Counted` and `METER`, `Fixes` (the numbered fixes, given where a call goes on the page, `pageFor`, and
+  what its link says, `labelFor`), the boxes (`NODE`, `CENTER`) joined by `Wire`, and `COST_ROWS` / `COST_BAR` with
+  `partColour`. Keep the `aa-ov-*` names: the page tests find parts by them.
+- `web/src/ui/kb/OverviewCharts.tsx`: a whole drawn as one square per thing in its state's colour, a click opening it
+  (`FilesPanel`; past a limit, the whole as one bar and only the things that need something as squares), and events
+  as dots on a lane per source, sized by what each did (`SyncLanes`).
 - `web/src/styles/base.css`: the keyframes `aa-rise`, `aa-draw`, `aa-grow-up`, `aa-grow-right`, `aa-march`,
   `aa-ping`.
 - `web/src/blocks/Findings.tsx`: `Commands` (commands whole, with Copy) and `RunButtons` (calls the page offers).
 
-When a second page uses one of the Lambda files' pieces, move it out of `ui/lambda/` into `ui/` (or `ui/charts/`)
-rather than importing across services.
+When a second page uses one of a service's pieces, move it into `ui/overview/` (or `ui/charts/`) rather than
+importing across services, as `Parts.tsx` was when the knowledge base's Overview came. A page whose main chart has
+nothing to draw (no files, no calls) puts the next most telling picture there instead, never an empty frame.
 
 ## Done means
 
