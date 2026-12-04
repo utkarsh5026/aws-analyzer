@@ -22,6 +22,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🤖 **Browser tab: a calmer agent page**
+  - The answer reads like a short memo: your question as a heading, the answer, then *What to do* as a numbered list.
+  - Its sources sit beside it, numbered as it cites them: click a number to see what that call read and returned.
+  - A plain start page and a new icon for the agent, an answer with a footnote mark.
+
 - ⚡ **Browser tab: a new Overview for a Lambda function** ([#384](https://github.com/utkarsh5026/aws-analyzer/pull/384))
   - It opens with one sentence saying whether it's broken and why ("Failing 7× more often since it was changed 3d ago"), with buttons to the next step.
   - One chart of the share of calls that failed, split at the last change, with deploys marked; fixes as a numbered list, warnings first, commands whole with Copy.
