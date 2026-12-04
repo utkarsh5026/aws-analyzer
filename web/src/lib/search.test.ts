@@ -63,7 +63,8 @@ describe("readPasted", () => {
     });
     expect(readPasted("arn:aws:dynamodb:us-east-1:123:table/orders")).toEqual({ service: "dynamodb", name: "orders" });
     expect(readPasted("arn:aws:sqs:us-east-1:123:orders-dlq")).toEqual({ service: "messaging", name: "orders-dlq" });
-    expect(readPasted("arn:aws:ec2:us-east-1:123:instance/i-1")).toBeNull();
+    expect(readPasted("arn:aws:ec2:us-east-1:123:instance/i-1")).toEqual({ service: "vpc", name: "i-1" });
+    expect(readPasted("arn:aws:kinesis:us-east-1:123:stream/clicks")).toBeNull();
   });
 
   it("reads console links, and leaves other text alone", () => {

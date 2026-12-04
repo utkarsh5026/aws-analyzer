@@ -102,9 +102,11 @@ const MAIN_PAGES = new Set([
   "ls",
   "browse",
 ]);
-const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
+const PAGE_LABELS: Record<string, (serviceTitle: string, args: Record<string, string>) => string> = {
   "s3/browse": (serviceTitle) => `${serviceTitle} · buckets`,
   "lambda_functions/list": (serviceTitle) => `${serviceTitle} · functions`,
+  "vpc/connect": (_serviceTitle, args) =>
+    args.source ? `${shortName(args.source)} · can it connect?` : "Can it connect?",
 };
 const MIDDLE_BUTTON = 1;
 const STATUS_BADGES: Record<TabStatus["kind"], string | undefined> = {
@@ -137,7 +139,9 @@ function tabLabel(route: Route, serviceTitle: string): string {
   if (isPage(route)) return pageLabel(route);
   const naming = NAMING_ARGUMENTS.map((name) => route.args[name]).find(Boolean);
   if (!naming)
-    return PAGE_LABELS[`${route.service}/${route.command}`]?.(serviceTitle) ?? (route.command || serviceTitle);
+    return (
+      PAGE_LABELS[`${route.service}/${route.command}`]?.(serviceTitle, route.args) ?? (route.command || serviceTitle)
+    );
   const name = shortName(naming);
   return MAIN_PAGES.has(route.command) ? name : `${name} · ${route.command}`;
 }

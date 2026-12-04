@@ -23,6 +23,7 @@ RUNS_ON_OPEN: dict[str, frozenset[str]] = {
     "athena": frozenset({"overview", "catalog", "crawlers", "queries", "failures", "expensive"}),
     "opensearch": frozenset({"overview"}),
     "sagemaker_env": frozenset({"instance", "disk", "envs", "running", "training_jobs", "endpoints", "pipelines"}),
+    "vpc": frozenset({"overview", "open_ports"}),
 }
 
 

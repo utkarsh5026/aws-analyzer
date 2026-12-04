@@ -15,7 +15,9 @@ and `apigateway/` (a package too) for API Gateway's REST, HTTP and WebSocket API
 stages' access logs record, also a companion of `lambda_functions` (for the Lambda run behind a call), and `athena/` (a
 package too) for Athena's past queries, what they cost and why they failed, and the Glue Data Catalog's tables and
 crawlers (see "Athena" under "Hard constraints"), and `messaging/` (a package too) for SQS queues, SNS topics and
-EventBridge rules read as one map (where did my message go?). The code they
+EventBridge rules read as one map (where did my message go?), and `vpc/` (a package too) for VPCs read as a network: can
+this function or notebook reach the internet or that AWS service, what stops it, and what NAT gateways and public
+addresses cost (see "VPC" under "Hard constraints"). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -343,6 +345,18 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   FAILED, DDL / UTILITY or a reused result); `query_shapes` groups runs by `normalize_sql`; `analysis/failures.py`
   sorts messages into kinds (`KNOWN_FAILURES`: meaning, fix); the tables a query reads come from its SQL
   (`tables_in_sql`), so a query through a view counts for the view.
+- `vpc/` reads EC2's network (VPCs, subnets, route tables, internet and NAT gateways, endpoints, security groups,
+  network ACLs, network interfaces, Elastic IPs, flow logs, prefix lists, instances: `VPCAnalyzer._sections`, Describe
+  calls side by side, a section it can't read in `Network.errors`), CloudWatch's NAT gateway traffic and, to start a
+  connection from one, a Lambda function's or notebook instance's subnets and security groups (a function's VPC is
+  read from its subnets: moto reports a made-up `VpcId`). `analysis/` is pure: `parsing`, `routing` (`route_for`, the
+  longest prefix, a prefix-list route first; `subnet_exit`), `firewall` (security groups and network ACLs, both ways
+  for an ACL: the answer comes back on ephemeral ports), `reach` (`reach_paths`: a `Path` of `Step`s out of each
+  subnet a `Source` uses to a `Destination`, `reach_summary` the sentence the View and the page share), `cost`,
+  `commands` (the `aws ec2 ...` fixes) and `findings`. Nothing sends a packet and it never calls Reachability
+  Analyzer (which creates resources): every answer is worked out from what EC2 describes, and says what it can't see
+  (endpoint and bucket policies, DNS, transit gateways, firewall appliances). `tests/fake_vpc.py`'s `seed()` makes
+  acme-prod in moto; the web page's *Can it connect?* is `server/vpc_pages.py` and `web/src/ui/vpc/`.
 - `messaging/` reads SQS, SNS, EventBridge, CloudWatch (`AWS/SQS`, `AWS/SNS`, `AWS/Events`) and Lambda (event source
   mappings, a function's timeout and resource policy) into one model, and never calls `ReceiveMessage`: receiving
   hides a message from its readers and counts as a try towards its dead-letter queue, so the reports use counts, ages
@@ -1043,7 +1057,8 @@ with `EMBEDDING_MODELS` for the Bedrock embedding models `search()` can call, an
 `APIGATEWAY_PRICES` (`apigateway/prices.py`), REST, HTTP and WebSocket requests, connection minutes and the hourly
 price of each REST cache size, `ATHENA_PRICES` (`athena/prices.py`), per TB scanned, the 10 MB minimum and S3 LIST
 requests, `MESSAGING_PRICES` (`messaging/prices.py`), SQS requests (standard and FIFO), SNS publishes and deliveries
-by protocol and EventBridge custom events;
+by protocol and EventBridge custom events, `VPC_PRICES` (`vpc/prices.py`), NAT gateway hours and GB processed, public
+IPv4 hours and interface endpoint hours and GB;
 us-east-1 list prices
 with the date they were read) that callers override with `prices={...}` (and
 `model_prices={...}`); the View shows whether list prices or the caller's prices were used. Check them against the
@@ -1871,6 +1886,9 @@ notebook cell and this page isn't opened from one.
   checked against the service model, `denied` to refuse an operation) over acme's workgroups, a week of queries whose
   times don't depend on the hour, tables in each state the findings know and four crawlers, and `seed_buckets` for the
   tables' folders in moto's S3. demo.py's `seed_athena()` uses the same.
+- VPC: moto covers EC2's network reads, CloudWatch and Lambda, so `tests/test_vpc.py` uses it through
+  `tests/fake_vpc.py`'s `seed()` (subnets filled with instances, not loose network interfaces, since moto leaves
+  those "available"; NAT gateways' and endpoints' own interfaces aren't leftovers). demo.py's `seed_vpc()` uses it.
 - SQS, SNS and EventBridge: moto covers all of it, CloudWatch's `AWS/SQS`, `AWS/SNS` and `AWS/Events` numbers
   included (put with PutMetricData), so `tests/fake_messaging.py`'s `seed(now)` makes acme's queues, topics, rules and
   functions there (a subscription waiting for confirmation is marked in moto's backend, which confirms them all).
@@ -1935,7 +1953,7 @@ notebook cell and this page isn't opened from one.
   they read (`.tr`), a card per service led by the questions it answers (`.svc`), how a report reads (`.anatomy`),
   what it never does (`.never`, a card each with its icon), time zones (`#timezone`) and a closing band (`.cta`); each
   section's label sits above its heading (`{ .kicker }`); each service has its own guide (`s3.md`, `dynamodb.md`, `bedrock_kb.md`, `bedrock_chat.md`,
-  `sagemaker_env.md`, `opensearch.md`, `lambda_functions.md`, `stepfunctions.md`, `apigateway.md`, `athena.md`, `messaging.md`), and so does each explorer window (`s3_explorer.md`, `lambda_explorer.md`, `stepfunctions_explorer.md`, `apigateway_explorer.md`, `opensearch_explorer.md`, `athena_explorer.md`, `messaging_explorer.md`, `dynamodb_explorer.md` and `bedrock_kb_explorer.md`, each after its service in `nav` and on the home page, with its service's icon, and its service guide's `#explorer` section a short pointer to it) and the agent (`agent.md`, with Lambda's icon, the service it covers). A new
+  `sagemaker_env.md`, `opensearch.md`, `lambda_functions.md`, `stepfunctions.md`, `apigateway.md`, `athena.md`, `messaging.md`, `vpc.md`), and so does each explorer window (`s3_explorer.md`, `lambda_explorer.md`, `stepfunctions_explorer.md`, `apigateway_explorer.md`, `opensearch_explorer.md`, `athena_explorer.md`, `messaging_explorer.md`, `dynamodb_explorer.md` and `bedrock_kb_explorer.md`, each after its service in `nav` and on the home page, with its service's icon, and its service guide's `#explorer` section a short pointer to it) and the agent (`agent.md`, with Lambda's icon, the service it covers). A new
   analyzer gets its own `docs/<service>.md`, a line in `index.md`'s `.svc` list, an entry in `mkdocs.yml`'s `nav`
   and a link in README. Each service shows its AWS Architecture icon (`docs/images/aws/<service>.svg`, the 64 px service icon from
   AWS's [icon package](https://aws.amazon.com/architecture/icons/), copied unchanged, never recoloured or

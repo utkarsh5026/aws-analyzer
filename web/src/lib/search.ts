@@ -118,6 +118,7 @@ const ARN_SERVICES: Record<string, string> = {
   "execute-api": "apigateway",
   sqs: "messaging",
   sns: "messaging",
+  ec2: "vpc",
 };
 
 const CONSOLE_SERVICES: [RegExp, string][] = [
@@ -128,6 +129,7 @@ const CONSOLE_SERVICES: [RegExp, string][] = [
   [/\/apigateway\//, "apigateway"],
   [/\/sqs\//, "messaging"],
   [/\/sns\//, "messaging"],
+  [/\/vpcconsole\//, "vpc"],
 ];
 
 function lastPart(text: string): string {
@@ -148,6 +150,8 @@ function fromConsole(text: string): Pasted | null {
   const found = CONSOLE_SERVICES.find(([pattern]) => pattern.test(url.pathname));
   if (!found) return null;
   const route = url.hash.replace(/^#/, "");
+  const vpcId = route.match(/\b(vpc-[0-9a-f]+)\b/);
+  if (found[1] === "vpc") return { service: "vpc", name: vpcId?.[1] ?? "" };
   const named = route.match(/(?:functions|tables|statemachines|queues|topics|buckets)\/([^/?#]+)/i);
   const fromQuery = url.searchParams.get("name") ?? url.searchParams.get("bucket") ?? "";
   return { service: found[1], name: decodeURIComponent(named?.[1] ?? fromQuery) };

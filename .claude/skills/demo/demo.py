@@ -2542,11 +2542,24 @@ def seed_messaging() -> dict:
     return {}
 
 
+def seed_vpc() -> dict:
+    """
+    acme-prod's network from tests/fake_vpc.py, in moto: public, private and data subnets, a working NAT gateway with
+    a week of traffic and an idle one, a DynamoDB gateway endpoint, a Secrets Manager interface endpoint, an SSH port
+    open to the world, an idle Elastic IP, and Lambda functions in it (orders-etl, report-api, scraper).
+    """
+    sys.path.insert(0, str(ROOT / "tests"))
+    from fake_vpc import seed
+
+    seed()
+    return {}
+
+
 SEEDERS = {"s3": seed_s3, "dynamodb": seed_dynamodb, "bedrock_kb": seed_bedrock_kb, "bedrock_chat": seed_bedrock_kb,
            "sagemaker_env": seed_sagemaker_env, "opensearch": seed_opensearch,
            "lambda_functions": seed_lambda_functions, "stepfunctions": seed_stepfunctions,
            "apigateway": seed_apigateway, "athena": seed_athena,
-           "messaging": seed_messaging, "agent": seed_agent}
+           "messaging": seed_messaging, "vpc": seed_vpc, "agent": seed_agent}
 
 
 # ----------------------------------------------------------------------------- run

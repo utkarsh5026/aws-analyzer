@@ -193,6 +193,16 @@ def bedrock_kb_resources(core: Any) -> list[Resource]:
             for kb in core.list_knowledge_bases(details=False)]
 
 
+def vpc_resources(core: Any) -> list[Resource]:
+    """
+    The region's VPCs (DescribeVpcs), each opening vpc_info().
+    """
+    return [Resource("vpc", vpc.name or vpc.id, f"VPC · {vpc.id}{' · default' if vpc.is_default else ''}", "vpc_info",
+                     {"vpc": vpc.id}, _facts(("ID", vpc.id), ("Range", ", ".join(vpc.cidrs)),
+                                             ("Default VPC", "yes" if vpc.is_default else "")))
+            for vpc in core.vpcs()]
+
+
 LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "lambda_functions": lambda_resources,
     "s3": s3_resources,
@@ -201,6 +211,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "apigateway": apigateway_resources,
     "messaging": messaging_resources,
     "bedrock_kb": bedrock_kb_resources,
+    "vpc": vpc_resources,
 }
 
 

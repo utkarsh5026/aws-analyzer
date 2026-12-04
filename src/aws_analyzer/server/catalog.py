@@ -62,6 +62,7 @@ SERVICES = (
     Service("bedrock_chat", "Bedrock chat", "BedrockChat", "bedrock"),
     Service("opensearch", "OpenSearch", "OpenSearch", "opensearch"),
     Service("sagemaker_env", "SageMaker", "SageMaker", "sagemaker"),
+    Service("vpc", "VPC", "VPC", "vpc"),
 )
 BY_KEY = {service.key: service for service in SERVICES}
 

@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🛰️ **VPC: can it connect?**
+  - `VPCView().reach("lambda:orders-etl", to="s3")` follows the way out of each subnet (security groups, network ACL, route, NAT or endpoint) and names the step that stops it, with the command that fixes it.
+  - `overview()`, `vpc_info()` and `open_ports()`: what NAT gateways and public IPs cost, idle ones, full subnets, and ports open to the world.
+  - In the browser tab: a *Can it connect?* page under VPC. Read-only: nothing sends a packet.
+
 ### Changed
 
 - 🧰 **Browser tab: lists open by themselves, with a filter**

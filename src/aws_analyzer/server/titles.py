@@ -158,6 +158,12 @@ TITLES: dict[str, dict[str, str]] = {
         "pipelines": "Pipelines",
         "pipeline_run": "One pipeline run",
     },
+    "vpc": {
+        "overview": "Every VPC",
+        "vpc_info": "One VPC",
+        "reach": "Can it connect?",
+        "open_ports": "Open to the internet",
+    },
 }
 
 
