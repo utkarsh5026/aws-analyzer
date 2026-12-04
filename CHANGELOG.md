@@ -32,6 +32,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Every file as a square in its state's colour, a click opening it in the Files tab; then the fixes, numbered, warnings first.
   - Beside it: its syncs of the last 30 days, how it's built (data sources, embedding model, vector store) and what it costs.
 
+### Fixed
+
+- 🌐 **Web page: starts again on a fresh install** ([#386](https://github.com/utkarsh5026/aws-analyzer/pull/386))
+  - opentelemetry-api 1.46, which FastAPI brings, broke every request of `aws-analyzer serve`; it's held below 1.46
+
 ## [0.79.0] - 2026-12-04
 
 ### Changed
