@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Agent: a passphrase lock for shared notebooks**
+  - `aws-analyzer agent-passphrase` (or `ui.set_passphrase()`) seals the saved model keys with a passphrase; they're never kept as typed again.
+  - A locked agent asks nothing until `ui.unlock()`, or the passphrase typed on the web page's Agent page, which unlocks that browser only.
+  - It locks itself after 30 minutes unused; `ui.lock()` and the page's **Lock** do it at once.
+
 - 🤖 **Browser tab: ask the agent**
   - *Ask the agent* in the bar opens the agent in a tab: ask a question and watch its plan and each AWS read as they happen.
   - Each [n] in an answer opens the tool call it came from, with the data it returned; findings open the page that shows more.

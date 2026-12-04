@@ -84,6 +84,7 @@ from .llm import (
     temperature_for,
 )
 from .prompt import asked_at, focus_of, looking_at, system_prompt
+from .model_lock import _ModelLock
 from .model_names import clean_model_name, suggest_names
 from .saved_model import (
     SavedModel,
@@ -223,7 +224,7 @@ def _checked_zone(timezone: str | tzinfo | None) -> str | tzinfo | None:
     return timezone
 
 
-class AgentAnalyzer(_BaseAnalyzer):
+class AgentAnalyzer(_ModelLock, _BaseAnalyzer):
     """
     Answers questions about your AWS account with an agent: a model (on Amazon Bedrock, OpenAI, Azure OpenAI or any
     provider LangChain supports) calling read-only tools built on the package's analyzers, in LangChain's deepagents
@@ -261,6 +262,13 @@ class AgentAnalyzer(_BaseAnalyzer):
     answers with the one used last, key and all; use_saved_model('work gpt') switches to another, rename_model()
     renames one, saved_models holds them all, and forget_model(name) forgets one (forget_model() every one).
     remember_model=False neither reads nor saves them.
+
+    On a machine several people open (a SageMaker notebook instance, where everyone is the same user),
+    set_passphrase('...') locks the agent: the saved keys are kept sealed with the passphrase, and ask() refuses until
+    unlock('...') opens them in memory, for unlock_minutes (30) since it was last used; lock() locks it again at once,
+    and remove_passphrase('...') takes the lock off. Amazon Bedrock needs no key (IAM decides who calls it), and anyone
+    with sudo can read an unlocked agent's memory: the lock keeps keys and the agent from people without the
+    passphrase, not the machine.
 
     What it reads: toolkits= picks the services it has tools for (names like 'lambda' and 's3', or Toolkit objects;
     the default is DEFAULT_TOOLKITS: Lambda, S3, Bedrock knowledge bases, Step Functions, API Gateway, SageMaker,
@@ -385,6 +393,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         super().__init__(session, region=region, profile=profile, prices=model_prices)
         self.given_chat_model: Any = None
         self.model_file = saved_model_path(remember_model)
+        self._start_lock()
         self._start_model(dict(provider=provider, model=model, deployment=deployment, endpoint=endpoint,
                                api_key=api_key, api_version=api_version, token_provider=azure_ad_token_provider,
                                chat_model=chat_model))
@@ -516,12 +525,14 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         """
         if self.model_file is None:
             return False
+        shelf = self._shelf_to_write(shelf)
         try:
             write_saved_models(self.model_file, shelf)
         except OSError as exc:
             self.saved_model_problem = f"The models couldn't be saved in {self.model_file}: {exc}"
             return False
         self.saved_models, self.saved_model_problem = shelf, ""
+        self._file_stamp = self._stamp()
         return True
 
     def _saved_shelf(self) -> SavedModels:
@@ -546,6 +557,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         Switches to a saved model by its name (any case: 'work gpt'), with its key, and starts a new conversation;
         returns the conversation's ID. ValueError naming the closest names when none has it.
         """
+        self._check_unlocked()
         saved = self._saved_shelf().find(name)
         thread = self.use_model(saved.provider, saved.model or None, endpoint=saved.endpoint or None,
                                 api_key=saved.api_key or None, deployment=saved.deployment or None,
@@ -574,6 +586,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         """
         if name is None:
             forgotten = self.saved_models.names() if forget_saved_models(self.model_file) else []
+            self._file_stamp, self._lock_key = None, None
             self.saved_models, self.saved_model_problem, self.model_from_saved = SavedModels(), "", False
             self.model_label = ""
             return forgotten
@@ -604,6 +617,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         (_Hint, ImportError) and the agent keeps the model it had. It's saved under name= ('work gpt'), or the name
         it's saved under already, or one made from its words (model_names()).
         """
+        self._check_unlocked()
         wanted_name = clean_model_name(name) if name is not None else ""
         before = {setting: getattr(self, setting) for setting in _MODEL_SETTINGS}
         self._set_model(provider, model, deployment=deployment, endpoint=endpoint, api_key=api_key,
@@ -1205,6 +1219,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         question = str(question or "").strip()
         if not question:
             raise ValueError("ask() needs a question, like ask('Which Lambda failed last night?')")
+        self._check_unlocked()
         if new:
             self.new_conversation()
         if self._paused is not None:
@@ -1254,6 +1269,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         model asked for them side by side), each resume() answers the next one, and the question goes on once all are
         answered. stop, progress and on_step are what ask() takes.
         """
+        self._check_unlocked()
         paused = self._paused
         if paused is None:
             raise _Hint("Nothing is waiting for your choice: resume() goes on after a question pauses before a big "

@@ -14,6 +14,13 @@ ipywidgets, the page does with what this module serves:
 - POST /api/agent/new: a new conversation (follow-ups stop seeing the questions before it).
 - POST /api/agent/model: another model to answer with (provider, model and what it needs), made at once, so a
   missing key or package is said before any question is asked.
+- POST /api/agent/unlock and /api/agent/lock: the passphrase lock (agent/model_lock.py). When the agent has a
+  passphrase, each browser unlocks it for itself: a right passphrase gives that browser an unlock of its own (a random
+  ID in an HttpOnly, SameSite=Strict cookie named after the page's, `<cookie>_agent`), which lasts while it's used
+  within the agent's unlock_minutes. Without one, every route but setup and unlock answers 423, setup says only that
+  it's locked (no conversation, no question running), and the agent's jobs are hidden from the jobs' routes
+  (`lets_see`). A wrong passphrase is 401, too many in a row 429 with Retry-After. When the last browser's unlock
+  ends, the agent locks itself again, its keys forgotten.
 
 There's one agent per server, its AgentView made from the server's region and profile the first time the page asks
 (or the one create_app was given), and one question at a time, as in a notebook. Everything the page draws is built
@@ -28,11 +35,13 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import secrets
 import threading
+import time
 import traceback
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from .catalog import SERVICES, served_names
@@ -46,6 +55,13 @@ STEP_TEXT_CHARACTERS = 1_200
 SUGGESTIONS_SHOWN = 6
 _CHOICES = ("go", "smaller", "skip")
 _CONFLICT = 409
+_LOCKED = 423
+_WRONG_PASSPHRASE = 401
+_TOO_MANY_TRIES = 429
+_UNLOCK_ID_BYTES = 32
+_SECONDS_PER_MINUTE = 60
+PASSPHRASE_MOST = 1_000
+LOCKED_TEXT = "The agent is locked: type its passphrase on the Agent page first."
 _VIEW_CALL_END = "()."
 
 
@@ -263,17 +279,37 @@ def _suggestions(core: Any) -> list[dict[str, Any]]:
     return [{"question": each.question, "services": list(each.services)} for each in usable][:SUGGESTIONS_SHOWN]
 
 
+class AgentLockedOut(CantAsk):
+    """
+    The agent has a passphrase and this browser hasn't unlocked it.
+    """
+
+
+class WrongPassphraseGiven(CantAsk):
+    """
+    The passphrase typed isn't the agent's; `wait` is how many seconds until the next one is heard (0: now).
+    """
+
+    def __init__(self, message: str, wait: int = 0):
+        super().__init__(message)
+        self.wait = wait
+
+
 class AgentChats:
     """
     The page's agent: one AgentView (made from the server's settings when first asked for, or the one given), its
-    questions run as jobs on the runner's board, one at a time.
+    questions run as jobs on the runner's board, one at a time. `cookie` names the cookie each browser's unlock is
+    kept in, when the agent has a passphrase.
     """
 
-    def __init__(self, runner: Any, view: Any = None):
+    def __init__(self, runner: Any, view: Any = None, *, cookie: str = "aws_analyzer_agent"):
         self.runner = runner
         self._view = view
         self._making = threading.Lock()
         self._asking = threading.Lock()
+        self._unlocking = threading.Lock()
+        self._unlocks: dict[str, float] = {}
+        self.cookie = cookie
         self.running: Job | None = None
 
     @property
@@ -291,15 +327,101 @@ class AgentChats:
                                        **{name: value for name, value in options.items() if value})
             return self._view
 
-    def setup(self) -> dict[str, Any]:
+    def opens(self, unlock_id: str | None) -> bool:
         """
-        What the page opens with: the model, the services it reads, the questions to start with, the region, the
-        conversation so far and whether it's busy.
+        Whether a browser may use the agent: it has no passphrase, or `unlock_id` (the browser's cookie) is an
+        unlock that hasn't ended. Unlocks that ended are dropped here, and when that leaves none the agent locks again.
         """
         core = self.view.core
-        return {"model": _model_json(core), "toolkits": [_toolkit_json(each) for each in core.toolkits
-                                                          if each.reads],
-                "suggestions": _suggestions(core), "region": core.region, **self.conversation(),
+        if not core.has_passphrase:
+            return True
+        now = time.monotonic()
+        with self._unlocking:
+            ongoing = {each: until for each, until in self._unlocks.items() if until > now}
+            some_ended = len(ongoing) < len(self._unlocks)
+            self._unlocks = ongoing
+            if not ongoing:
+                if some_ended:
+                    core.lock()
+                return False
+            known = next((each for each in self._unlocks if secrets.compare_digest(each, unlock_id or "")), None)
+            if known is None or core.is_locked:
+                return False
+            self._unlocks[known] = now + core.unlock_minutes * _SECONDS_PER_MINUTE
+            return True
+
+    def check_open(self, unlock_id: str | None) -> None:
+        """
+        AgentLockedOut unless this browser may use the agent.
+        """
+        if not self.opens(unlock_id):
+            raise AgentLockedOut(LOCKED_TEXT)
+
+    def lets_see(self, job: Job, cookies: Mapping[str, str]) -> bool:
+        """
+        Whether a browser with these cookies may see a job: any but the agent's, which only a browser that may use
+        the agent sees.
+        """
+        return job.service != SERVICE or self.opens(cookies.get(self.cookie))
+
+    def unlock(self, passphrase: str) -> str:
+        """
+        Unlocks the agent for one browser and returns the ID its cookie keeps; WrongPassphraseGiven when the
+        passphrase is wrong (or must wait after several wrong ones), CantAsk when there's no passphrase to unlock.
+        """
+        from ..agent.model_lock import TooManyTries
+        from ..agent.passphrase import WrongPassphrase
+
+        core = self.view.core
+        if not core.has_passphrase:
+            raise CantAsk("The agent has no passphrase, so there's nothing to unlock.")
+        if len(passphrase) > PASSPHRASE_MOST:
+            raise WrongPassphraseGiven("That isn't the agent's passphrase.")
+        try:
+            core.unlock(passphrase)
+        except TooManyTries as exc:
+            raise WrongPassphraseGiven(str(exc), wait=exc.seconds) from exc
+        except WrongPassphrase as exc:
+            wait = core.lock_state().wait_seconds
+            raise WrongPassphraseGiven(str(exc), wait=wait) from exc
+        unlock_id = secrets.token_urlsafe(_UNLOCK_ID_BYTES)
+        with self._unlocking:
+            self._unlocks[unlock_id] = time.monotonic() + core.unlock_minutes * _SECONDS_PER_MINUTE
+        return unlock_id
+
+    def lock(self, unlock_id: str | None) -> None:
+        """
+        Ends one browser's unlock; the agent locks again (its keys forgotten) when no other browser has one.
+        """
+        with self._unlocking:
+            was_unlocked = self._unlocks.pop(unlock_id or "", None) is not None
+            if was_unlocked and not self._unlocks:
+                self.view.core.lock()
+
+    def lock_json(self, unlock_id: str | None) -> dict[str, Any]:
+        """
+        Where the lock stands for this browser: whether the agent has a passphrase, whether this browser may use it,
+        how many minutes its unlock lasts unused, and how long until a passphrase is heard after wrong ones.
+        """
+        core = self.view.core
+        state = core.lock_state()
+        return {"has_passphrase": state.has_passphrase, "open": self.opens(unlock_id),
+                "minutes": core.unlock_minutes, "wait": state.wait_seconds}
+
+    def setup(self, unlock_id: str | None = None) -> dict[str, Any]:
+        """
+        What the page opens with: the model, the services it reads, the questions to start with, the region, the
+        conversation so far, whether it's busy, and the lock. A browser that hasn't unlocked a locked agent gets no
+        conversation and no question running.
+        """
+        core = self.view.core
+        lock = self.lock_json(unlock_id)
+        shared = {"model": _model_json(core), "toolkits": [_toolkit_json(each) for each in core.toolkits
+                                                            if each.reads],
+                  "suggestions": _suggestions(core), "region": core.region, "lock": lock}
+        if not lock["open"]:
+            return {**shared, "thread": "", "turns": [], "waiting": False, "busy": None}
+        return {**shared, **self.conversation(),
                 "busy": self.running.summary() if self.running is not None and self.running.is_running else None}
 
     def conversation(self) -> dict[str, Any]:
@@ -348,7 +470,7 @@ class AgentChats:
         self.view.core.new_conversation()
         return self.conversation()
 
-    def use_model(self, provider: str, model: str, **given: str) -> dict[str, Any]:
+    def use_model(self, provider: str, model: str, unlock_id: str | None = None, **given: str) -> dict[str, Any]:
         """
         Switches the model (made at once, so a missing key or package says so here) and starts a new conversation.
         """
@@ -361,7 +483,7 @@ class AgentChats:
             self.view.core.use_model(provider or None, model or None, **settings)
         except (_Hint, ImportError, ValueError) as exc:
             raise CantAsk(str(exc)) from exc
-        return self.setup()
+        return self.setup(unlock_id)
 
     @staticmethod
     def _teller(job: Job) -> Callable[[Any], None]:
@@ -453,7 +575,21 @@ class ModelRequest(BaseModel):
     api_version: str = ""
 
 
+class UnlockRequest(BaseModel):
+    """
+    POST /api/agent/unlock's body: the passphrase.
+    """
+
+    passphrase: str
+
+
 def _refused(exc: CantAsk) -> HTTPException:
+    if isinstance(exc, AgentLockedOut):
+        return HTTPException(status_code=_LOCKED, detail=str(exc))
+    if isinstance(exc, WrongPassphraseGiven):
+        status = _TOO_MANY_TRIES if exc.wait else _WRONG_PASSPHRASE
+        headers = {"Retry-After": str(exc.wait)} if exc.wait else None
+        return HTTPException(status_code=status, detail=str(exc), headers=headers)
     return HTTPException(status_code=_CONFLICT if isinstance(exc, AgentBusy) else 400, detail=str(exc))
 
 
@@ -467,34 +603,66 @@ def _or_refused(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         raise _refused(exc) from exc
 
 
-def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None]) -> None:
+def _add_lock_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None]) -> None:
     """
-    GET /api/agent/setup, GET /api/agent/conversation, POST /api/agent/ask, /api/agent/resume, /api/agent/new and
-    /api/agent/model (see the module's docstring). 400 for what can't be asked, 409 while it's answering.
+    GET /api/agent/setup (what every browser may see, locked or not), POST /api/agent/unlock (the passphrase: this
+    browser's unlock in a cookie) and POST /api/agent/lock (this browser's unlock ended).
     """
 
     @app.get("/api/agent/setup", dependencies=[Depends(check_token)])
-    def setup() -> dict[str, Any]:
-        return chats.setup()
+    def setup(request: Request) -> dict[str, Any]:
+        return chats.setup(request.cookies.get(chats.cookie))
 
-    @app.get("/api/agent/conversation", dependencies=[Depends(check_token)])
+    @app.post("/api/agent/unlock", dependencies=[Depends(check_token)])
+    def unlock(asked: UnlockRequest, response: Response) -> dict[str, Any]:
+        try:
+            unlock_id = chats.unlock(asked.passphrase)
+        except CantAsk as exc:
+            raise _refused(exc) from exc
+        response.set_cookie(chats.cookie, unlock_id, httponly=True, samesite="strict")
+        return chats.setup(unlock_id)
+
+    @app.post("/api/agent/lock", dependencies=[Depends(check_token)])
+    def lock(request: Request, response: Response) -> dict[str, Any]:
+        chats.lock(request.cookies.get(chats.cookie))
+        response.delete_cookie(chats.cookie, httponly=True, samesite="strict")
+        return chats.setup(None)
+
+
+def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None]) -> None:
+    """
+    GET /api/agent/setup, GET /api/agent/conversation, POST /api/agent/ask, /api/agent/resume, /api/agent/new,
+    /api/agent/model, /api/agent/unlock and /api/agent/lock (see the module's docstring). 400 for what can't be
+    asked, 409 while it's answering, 423 while it's locked for this browser.
+    """
+
+    def check_open(request: Request) -> None:
+        try:
+            chats.check_open(request.cookies.get(chats.cookie))
+        except CantAsk as exc:
+            raise _refused(exc) from exc
+
+    opened = [Depends(check_token), Depends(check_open)]
+    _add_lock_routes(app, chats, check_token)
+
+    @app.get("/api/agent/conversation", dependencies=opened)
     def conversation() -> dict[str, Any]:
         return chats.conversation()
 
-    @app.post("/api/agent/ask", dependencies=[Depends(check_token)])
+    @app.post("/api/agent/ask", dependencies=opened)
     def ask(asked: AskRequest) -> dict[str, Any]:
         return _or_refused(lambda: {"job": chats.ask(asked.question, new=asked.new).summary()})
 
-    @app.post("/api/agent/resume", dependencies=[Depends(check_token)])
+    @app.post("/api/agent/resume", dependencies=opened)
     def resume(asked: ResumeRequest) -> dict[str, Any]:
         return _or_refused(lambda: {"job": chats.resume(asked.choice).summary()})
 
-    @app.post("/api/agent/new", dependencies=[Depends(check_token)])
+    @app.post("/api/agent/new", dependencies=opened)
     def new() -> dict[str, Any]:
         return _or_refused(chats.new_conversation)
 
-    @app.post("/api/agent/model", dependencies=[Depends(check_token)])
-    def model(asked: ModelRequest) -> dict[str, Any]:
+    @app.post("/api/agent/model", dependencies=opened)
+    def model(asked: ModelRequest, request: Request) -> dict[str, Any]:
         return _or_refused(lambda: chats.use_model(
-            asked.provider, asked.model, endpoint=asked.endpoint, api_key=asked.api_key,
-            deployment=asked.deployment, api_version=asked.api_version))
+            asked.provider, asked.model, request.cookies.get(chats.cookie), endpoint=asked.endpoint,
+            api_key=asked.api_key, deployment=asked.deployment, api_version=asked.api_version))

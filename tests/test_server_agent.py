@@ -175,3 +175,64 @@ def test_a_view_call_becomes_the_page_command_it_opens():
     assert link["args"]["since"] == "24h"
     assert "orders-etl" in link["args"].values()
     assert call_link("not a call at all") is None
+
+
+PASSPHRASE = "orange kettle by the window"
+
+
+@pytest.fixture
+def locked_app(seeded, tmp_path, monkeypatch):
+    from aws_analyzer.agent import passphrase
+
+    monkeypatch.setattr(passphrase, "SCRYPT_N", 2**10)
+    locked = AgentView(mode="html", progress="off", toolkits=["lambda"], remember_model=tmp_path / "model.json",
+                       **seeded)
+    locked.core.set_passphrase(PASSPHRASE)
+    locked.core.lock()
+    return create_app(ReportRunner(Settings(region="us-east-1")), TOKEN, agent=locked)
+
+
+def test_a_locked_agent_shows_a_browser_only_that_its_locked(locked_app):
+    with TestClient(locked_app) as browser:
+        setup = browser.get("/api/agent/setup", headers=HEADERS).json()
+        assert setup["lock"] == {"has_passphrase": True, "open": False, "minutes": 30, "wait": 0}
+        assert setup["turns"] == [] and setup["busy"] is None
+
+        refused = browser.post("/api/agent/ask", headers=HEADERS, json={"question": QUESTION})
+        assert refused.status_code == 423
+        assert browser.get("/api/agent/conversation", headers=HEADERS).status_code == 423
+        assert browser.post("/api/agent/model", headers=HEADERS, json={"provider": "bedrock"}).status_code == 423
+
+
+def test_a_wrong_passphrase_is_401_then_429_with_retry_after(locked_app):
+    from aws_analyzer.agent.passphrase import FREE_TRIES
+
+    with TestClient(locked_app) as browser:
+        for _ in range(FREE_TRIES):
+            wrong = browser.post("/api/agent/unlock", headers=HEADERS, json={"passphrase": "not it at all"})
+            assert wrong.status_code == 401
+        waiting = browser.post("/api/agent/unlock", headers=HEADERS, json={"passphrase": "not it at all"})
+        assert waiting.status_code == 429
+        again = browser.post("/api/agent/unlock", headers=HEADERS, json={"passphrase": PASSPHRASE})
+        assert again.status_code == 429
+        assert int(again.headers["Retry-After"]) >= 1
+
+
+def test_each_browser_unlocks_for_itself_and_the_others_dont_see_its_questions(locked_app):
+    with TestClient(locked_app) as mine, TestClient(locked_app) as theirs:
+        opened = mine.post("/api/agent/unlock", headers=HEADERS, json={"passphrase": PASSPHRASE})
+        assert opened.status_code == 200 and opened.json()["lock"]["open"] is True
+        assert "httponly" in opened.headers["set-cookie"].lower()
+
+        job = _ask(mine)
+        assert theirs.post("/api/agent/ask", headers=HEADERS, json={"question": QUESTION}).status_code == 423
+        assert job["id"] not in [each["id"] for each in theirs.get("/api/jobs", headers=HEADERS).json()["jobs"]]
+        assert theirs.get(f"/api/jobs/{job['id']}", headers=HEADERS).status_code == 404
+        assert theirs.get(f"/api/jobs/{job['id']}/events?token={TOKEN}").status_code == 404
+
+        assert _turn(_events(mine, job["id"]))["answer"]
+        assert theirs.get("/api/agent/setup", headers=HEADERS).json()["turns"] == []
+
+        after = mine.post("/api/agent/lock", headers=HEADERS, json={}).json()
+        assert after["lock"]["open"] is False
+        assert mine.post("/api/agent/ask", headers=HEADERS, json={"question": QUESTION}).status_code == 423

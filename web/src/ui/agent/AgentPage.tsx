@@ -5,7 +5,9 @@
  * now under a light running round the card, its plan ticking itself off and each tool call joining the timeline as it
  * starts. The question box stays under the conversation; while the agent works it's Stop. A question is a job on the
  * server (server/agent_chat.py): its steps come as 'step' events, the answer as a 'turn'. A page opened while a question
- * runs follows that question from its start.
+ * runs follows that question from its start. When the agent has a passphrase, a browser that hasn't unlocked it sees
+ * only the lock card (Unlock.tsx), and once unlocked a Lock button beside the model; a question refused because the
+ * unlock ended brings the card back.
  */
 
 import { Plus } from "lucide-preact";
@@ -29,6 +31,7 @@ import { Composer } from "./Composer";
 import { Hero } from "./Hero";
 import { ModelPanel, ModelPill } from "./ModelPanel";
 import { AgentMark } from "./parts";
+import { LockButton, LockScreen } from "./Unlock";
 import { Plan, Steps } from "./Work";
 
 const LIGHT_MS = 2400;
@@ -173,18 +176,41 @@ export function AgentPage() {
     );
   }, []);
 
+  const opened = useCallback(
+    (loaded: AgentSetup) => {
+      setSetup(loaded);
+      setTurns(loaded.turns);
+      setModelOpen(!loaded.model.ready);
+      const busy = loaded.busy;
+      if (busy) follow(busy.id, startWork(busy.arguments.question ?? ""));
+    },
+    [follow],
+  );
+
+  const locked = useCallback((loaded: AgentSetup) => {
+    following.current?.close();
+    following.current = null;
+    setAsking(null);
+    setNotes([]);
+    setSetup(loaded);
+    setTurns([]);
+  }, []);
+
+  /** After a refusal: back to the lock card when this browser's unlock has ended. */
+  const recheckLock = useCallback(() => {
+    readSetup()
+      .then((now) => {
+        if (now.lock.has_passphrase && !now.lock.open) locked(now);
+      })
+      .catch(() => undefined);
+  }, [locked]);
+
   useEffect(() => {
     readSetup()
-      .then((loaded) => {
-        setSetup(loaded);
-        setTurns(loaded.turns);
-        setModelOpen(!loaded.model.ready);
-        const busy = loaded.busy;
-        if (busy) follow(busy.id, startWork(busy.arguments.question ?? ""));
-      })
+      .then(opened)
       .catch((error: Error) => setProblem(error.message));
     return () => following.current?.close();
-  }, [follow]);
+  }, [opened]);
 
   useEffect(() => {
     if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -200,6 +226,7 @@ export function AgentPage() {
       follow(job.id, startWork(question));
     } catch (error) {
       setNotes([(error as Error).message]);
+      recheckLock();
     }
   };
 
@@ -237,6 +264,13 @@ export function AgentPage() {
 
   if (problem) return <p class={NOTE}>Couldn't open the agent: {problem}</p>;
   if (!setup) return <p class={LOADING}>Waking the agent…</p>;
+  if (setup.lock.has_passphrase && !setup.lock.open) {
+    return (
+      <div class={PAGE}>
+        <LockScreen lock={setup.lock} onUnlocked={opened} />
+      </div>
+    );
+  }
 
   const isReady = setup.model.ready;
   const shownTurns = asking ? turns.filter((turn) => !turn.waiting.length) : turns;
@@ -251,7 +285,10 @@ export function AgentPage() {
       }}
     />
   ) : (
-    <ModelPill model={setup.model} onOpen={() => setModelOpen(true)} />
+    <span class="tw:inline-flex tw:items-center tw:gap-2">
+      <ModelPill model={setup.model} onOpen={() => setModelOpen(true)} />
+      <LockButton lock={setup.lock} onLocked={locked} />
+    </span>
   );
   const composer = (large: boolean) => (
     <Composer

@@ -10,7 +10,10 @@ words ('Haiku Hummingbird'); using the same model again keeps its name. SavedMod
 with_model(), without_model() and renamed() return a changed copy, so everything but reading and writing is pure.
 
 The keys are kept as they were typed, so the file is written readable by its owner only (to <name>.part first, then
-renamed over it), like the agent's mcp.json. A chat model passed in (chat_model=) or an Azure token provider can't be
+renamed over it), like the agent's mcp.json. On a shared machine (a SageMaker notebook everyone opens as the same user)
+that isn't enough, so the file can also hold a lock (LockSettings, see passphrase.py): then each key is kept sealed with
+a key made from a passphrase (SavedModel.sealed_key) and never as typed, and the agent asks nothing until it's
+unlocked. A chat model passed in (chat_model=) or an Azure token provider can't be
 written down, so they're never saved. forget_saved_models() deletes the file, and only that file.
 """
 
@@ -42,7 +45,8 @@ class SavedModel:
         deployment   Azure OpenAI's deployment ('' for other providers)
         endpoint     the endpoint or base URL given ('' for the provider's own)
         api_version  Azure OpenAI's API version ('' for its default)
-        api_key      the key given ('' when the environment gives it)
+        api_key      the key given ('' when the environment gives it, or while it's sealed and locked)
+        sealed_key   the key sealed with the passphrase, when the file has a lock ('' otherwise)
         saved_at     when it was last used, ISO UTC
         name         the label it's kept under: 'work gpt', 'Haiku Hummingbird'
     """
@@ -53,12 +57,13 @@ class SavedModel:
     endpoint: str = ""
     api_version: str = ""
     api_key: str = ""
+    sealed_key: str = ""
     saved_at: str = ""
     name: str = ""
 
     @property
     def has_key(self) -> bool:
-        return bool(self.api_key)
+        return bool(self.api_key or self.sealed_key)
 
     def same_model(self, other: SavedModel) -> bool:
         """
@@ -69,13 +74,33 @@ class SavedModel:
 
 
 @dataclass(frozen=True)
+class LockSettings:
+    """
+    The lock a saved models' file can hold: how a key is made from the passphrase (scrypt's salt and costs) and
+    `check`, a known text sealed with that key, which only the right passphrase opens. The passphrase itself is
+    never kept.
+    """
+
+    salt: str
+    check: str
+    n: int
+    r: int
+    p: int
+
+
+@dataclass(frozen=True)
 class SavedModels:
     """
-    What the file holds: the saved models, oldest first, and the name of the one in use.
+    What the file holds: the saved models, oldest first, the name of the one in use, and the lock, when it has one.
     """
 
     models: tuple[SavedModel, ...] = ()
     current: str = ""
+    lock: LockSettings | None = None
+
+    @property
+    def is_locked(self) -> bool:
+        return self.lock is not None
 
     def names(self) -> list[str]:
         return [saved.name for saved in self.models]
@@ -136,10 +161,10 @@ def with_model(shelf: SavedModels, settings: SavedModel, *, name: str = "") -> S
     chosen = name_for(shelf, settings, name)
     replaced = shelf.get(chosen) or shelf.matching(settings)
     if replaced is not None and not settings.api_key and replaced.same_model(settings):
-        settings = replace(settings, api_key=replaced.api_key)
+        settings = replace(settings, api_key=replaced.api_key, sealed_key=replaced.sealed_key)
     saved = replace(settings, name=chosen)
     kept = tuple(model for model in shelf.models if model is not replaced)
-    return SavedModels(kept + (saved,), current=chosen)
+    return SavedModels(kept + (saved,), current=chosen, lock=shelf.lock)
 
 
 def without_model(shelf: SavedModels, name: str) -> SavedModels:
@@ -150,7 +175,7 @@ def without_model(shelf: SavedModels, name: str) -> SavedModels:
     dropped = shelf.find(name)
     kept = tuple(saved for saved in shelf.models if saved is not dropped)
     current = "" if dropped.name == shelf.current else shelf.current
-    return SavedModels(kept, current=current)
+    return SavedModels(kept, current=current, lock=shelf.lock)
 
 
 def renamed(shelf: SavedModels, old: str, new: str) -> SavedModels:
@@ -164,7 +189,7 @@ def renamed(shelf: SavedModels, old: str, new: str) -> SavedModels:
         raise ValueError(f"Another saved model is already called {other.name!r}: pick another name.")
     models = tuple(replace(saved, name=name) if saved is model else saved for saved in shelf.models)
     current = name if shelf.current == model.name else shelf.current
-    return SavedModels(models, current=current)
+    return SavedModels(models, current=current, lock=shelf.lock)
 
 
 def in_use(shelf: SavedModels, name: str) -> SavedModels:
@@ -204,10 +229,26 @@ def _model_from(data: Any, name: str = "") -> SavedModel | None:
     return SavedModel(**values)
 
 
+def _lock_from(data: Any) -> LockSettings | None:
+    """
+    The lock a file's "lock" entry holds; None when it has none. One that can't be read is a ValueError, since
+    reading the file as unlocked would drop its sealed keys.
+    """
+    if data is None:
+        return None
+    try:
+        return LockSettings(salt=str(data["salt"]), check=str(data["check"]), n=int(data["n"]), r=int(data["r"]),
+                            p=int(data["p"]))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("its lock can't be read (the file was changed by hand?): it needs salt, check, n, r and "
+                         "p") from exc
+
+
 def shelf_from(data: Any) -> SavedModels:
     """
-    The SavedModels a file's JSON holds: {"current": name, "models": {name: settings}}, or one model's settings as
-    the first version of the file kept them (named then as suggest_names() names it).
+    The SavedModels a file's JSON holds: {"current": name, "models": {name: settings}, "lock": {...}}, or one
+    model's settings as the first version of the file kept them (named then as suggest_names() names it).
+    ValueError when its lock can't be read.
     """
     if not isinstance(data, dict):
         return SavedModels()
@@ -220,7 +261,7 @@ def shelf_from(data: Any) -> SavedModels:
         model = _model_from(entry, clean_model_name(name) if str(name).strip() else "")
         if model is not None and model.name:
             models.append(model)
-    return SavedModels(tuple(models), current=str(data.get("current") or ""))
+    return SavedModels(tuple(models), current=str(data.get("current") or ""), lock=_lock_from(data.get("lock")))
 
 
 def read_saved_models(path: Path | None) -> tuple[SavedModels, str]:
@@ -237,19 +278,27 @@ def read_saved_models(path: Path | None) -> tuple[SavedModels, str]:
     except json.JSONDecodeError as exc:
         return SavedModels(), (f"The saved models in {path} aren't JSON ({exc.msg} at line {exc.lineno}): "
                                "forget_model() deletes the file, and the next model you use is saved anew")
-    return shelf_from(data), ""
+    try:
+        return shelf_from(data), ""
+    except ValueError as exc:
+        return SavedModels(), f"The saved models in {path} can't be used: {exc}"
 
 
 def shelf_data(shelf: SavedModels) -> dict[str, Any]:
     """
-    What the file holds for a shelf: the model in use, and each model's settings by its name.
+    What the file holds for a shelf: the model in use, each model's settings by its name, and the lock when it has
+    one. A locked shelf's keys are written sealed only, never as typed, and an unlocked one's never sealed.
     """
     models = {}
     for saved in shelf.models:
         settings = asdict(saved)
         settings.pop("name")
+        settings.pop("api_key" if shelf.is_locked else "sealed_key")
         models[saved.name] = settings
-    return {"current": shelf.current, "models": models}
+    data: dict[str, Any] = {"current": shelf.current, "models": models}
+    if shelf.lock is not None:
+        data["lock"] = asdict(shelf.lock)
+    return data
 
 
 def write_saved_models(path: Path, shelf: SavedModels) -> None:
@@ -295,7 +344,12 @@ def saved_model_note(saved: SavedModel | None, path: Path | None, problem: str =
         return problem
     if saved is None or path is None:
         return ""
-    with_key = ", with its API key (the file is readable by you only)" if saved.has_key else ""
+    if not saved.has_key:
+        with_key = ""
+    elif saved.sealed_key:
+        with_key = ", with its API key sealed by your passphrase"
+    else:
+        with_key = ", with its API key (the file is readable by you only)"
     return (f"Saved as {saved.name!r} in {home_relative(path)}{with_key}: the next agent you start answers with it. "
             f"rename_model({saved.name!r}, 'new name') renames it, saved_models() lists every one, and "
             "forget_model() deletes them.")

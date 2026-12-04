@@ -130,6 +130,12 @@ click, Ctrl K to jump anywhere, and light or dark. It goes through JupyterLab's 
 sign-in, and stops with Ctrl+C. The [browser guide](https://utkarsh5026.github.io/aws-analyzer/browser.html) has the
 details.
 
+> [!NOTE]
+> On a SageMaker notebook instance everyone who opens it is the same Linux user, so an agent's saved API key could be
+> read by any of them. `aws-analyzer agent-passphrase` seals the saved keys with a passphrase: nobody asks through the
+> agent, in a cell or on the web page, without typing it. See the agent guide's
+> [Shared notebooks](https://utkarsh5026.github.io/aws-analyzer/agent.html#lock).
+
 Every report ends with **⚙ Ran with**: the options its command used, defaults included, and other ways to run it
 to copy (`ui.performance('etl', since='7d')`), so you learn a command's options without opening `help()`.
 

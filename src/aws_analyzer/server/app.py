@@ -29,7 +29,7 @@ import asyncio
 import contextlib
 import logging
 import secrets
-from collections.abc import AsyncIterator, Awaitable
+from collections.abc import AsyncIterator, Awaitable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -67,6 +67,7 @@ from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE,
                       socket_message, socket_token, sse_message)
 
 log = logging.getLogger("aws_analyzer.server")
+Sees = Callable[[Job, Mapping[str, str]], bool]
 STATIC = Path(__file__).with_name("static")
 TOKEN_HEADER = "X-AWS-Analyzer-Token"
 POLICY = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; "
@@ -190,8 +191,9 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     _add_data_routes(app, runner, check_token)
     _add_resource_routes(app, runner, check_token)
     _add_runs_route(app, runner, check_token)
-    _add_job_routes(app, runner, check_token)
-    _add_job_stream(app, runner, token)
+    chats = AgentChats(runner, agent, cookie=f"{cookie}_agent")
+    _add_job_routes(app, runner, check_token, chats.lets_see)
+    _add_job_stream(app, runner, token, chats.lets_see)
     _add_attention_routes(app, runner, check_token)
     _add_lambda_routes(app, runner, check_token)
     _add_code_routes(app, runner, check_token)
@@ -202,7 +204,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_chat_routes(app, KbChats(runner), check_token)
     add_models_route(app, BedrockModels(runner), check_token)
     add_kb_routes(app, runner, check_token)
-    add_agent_routes(app, AgentChats(runner, agent), check_token)
+    add_agent_routes(app, chats, check_token)
 
 
 def _add_attention_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
@@ -396,18 +398,23 @@ def _started(start: Callable[[], Job]) -> dict[str, Any]:
 NO_SUCH_JOB = "There's no such job: it ended a while ago, or the server was started again."
 
 
-def _job_named(runner: ReportRunner, job_id: str) -> Job:
+def _job_named(runner: ReportRunner, job_id: str, cookies: Mapping[str, str], sees: Sees) -> Job:
+    """
+    The job of that ID, if this browser may see it (`sees`: the agent's jobs only once it has unlocked the agent);
+    404 otherwise, so a hidden job reads as one that isn't there.
+    """
     job = runner.jobs.get(job_id)
-    if job is None:
+    if job is None or not sees(job, cookies):
         raise HTTPException(status_code=404, detail=NO_SUCH_JOB)
     return job
 
 
-def _add_job_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+def _add_job_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None], sees: Sees) -> None:
     """
     POST /api/jobs starts a command (what the form's boxes hold, or a call as written in a notebook) and answers at
     once with the job; GET /api/jobs lists them, GET /api/jobs/<id> is one with its events so far (?after=n: the
-    ones after the nth), DELETE /api/jobs/<id> stops it.
+    ones after the nth), DELETE /api/jobs/<id> stops it. A job `sees` hides from a browser isn't listed, and reads
+    as one that isn't there.
     """
 
     @app.post("/api/jobs", dependencies=[Depends(check_token)])
@@ -417,18 +424,18 @@ def _add_job_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..
         return _started(lambda: runner.start_job(asked.service, asked.command, asked.arguments))
 
     @app.get("/api/jobs", dependencies=[Depends(check_token)])
-    def jobs() -> dict[str, Any]:
-        return {"jobs": [job.summary() for job in runner.jobs.all()]}
+    def jobs(request: Request) -> dict[str, Any]:
+        return {"jobs": [job.summary() for job in runner.jobs.all() if sees(job, request.cookies)]}
 
     @app.get("/api/jobs/{job_id}", dependencies=[Depends(check_token)])
-    def job(job_id: str, after: int = 0) -> dict[str, Any]:
-        found = _job_named(runner, job_id)
+    def job(job_id: str, request: Request, after: int = 0) -> dict[str, Any]:
+        found = _job_named(runner, job_id, request.cookies, sees)
         events = [asdict(event) for event in found.events_after(after)]
         return {**found.summary(), "events_after": events}
 
     @app.delete("/api/jobs/{job_id}", dependencies=[Depends(check_token)])
-    def stop(job_id: str) -> dict[str, Any]:
-        _job_named(runner, job_id)
+    def stop(job_id: str, request: Request) -> dict[str, Any]:
+        _job_named(runner, job_id, request.cookies, sees)
         return runner.jobs.stop(job_id).summary()
 
 
@@ -472,7 +479,7 @@ async def _never_gone() -> bool:
     return False
 
 
-async def _job_socket(socket: WebSocket, runner: ReportRunner, job_id: str, token: str) -> None:
+async def _job_socket(socket: WebSocket, runner: ReportRunner, job_id: str, token: str, sees: Sees) -> None:
     """
     A job's events over a WebSocket, for a proxy that holds Server-Sent Events back (a SageMaker notebook instance's
     does): the token as the first message (else a close with WRONG_TOKEN), then each event as {number, kind, data},
@@ -484,7 +491,7 @@ async def _job_socket(socket: WebSocket, runner: ReportRunner, job_id: str, toke
         await socket.close(code=WRONG_TOKEN, reason="This needs the page's token")
         return
     job = runner.jobs.get(job_id)
-    if job is None:
+    if job is None or not sees(job, socket.cookies):
         await socket.send_json(socket_message(Said("note", {"text": NO_SUCH_JOB, "level": "warn"})))
         await socket.send_json(socket_message(Said("done", {"state": "failed", "seconds": 0})))
         await socket.close()
@@ -495,7 +502,7 @@ async def _job_socket(socket: WebSocket, runner: ReportRunner, job_id: str, toke
     await socket.close()
 
 
-def _add_job_stream(app: FastAPI, runner: ReportRunner, token: str) -> None:
+def _add_job_stream(app: FastAPI, runner: ReportRunner, token: str, sees: Sees) -> None:
     """
     GET /api/jobs/<id>/events?token=...: the job's events as Server-Sent Events (streams.py), from the one after
     Last-Event-ID (or ?after=) on. The WebSocket /api/jobs/<id>/socket?after=n: the same events as JSON messages.
@@ -506,14 +513,14 @@ def _add_job_stream(app: FastAPI, runner: ReportRunner, token: str) -> None:
                last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
                given: str | None = Header(default=None, alias=TOKEN_HEADER)) -> StreamingResponse:
         _check_stream_token(request, given, token)
-        job = _job_named(runner, job_id)
+        job = _job_named(runner, job_id, request.cookies, sees)
         stream = _job_events(job, last_seen(last_event_id, after), request)
         return StreamingResponse(stream, media_type=STREAM_TYPE, headers=STREAM_HEADERS)
 
     @app.websocket("/api/jobs/{job_id}/socket")
     async def socket_events(socket: WebSocket, job_id: str) -> None:
         with contextlib.suppress(WebSocketDisconnect):
-            await _job_socket(socket, runner, job_id, token)
+            await _job_socket(socket, runner, job_id, token, sees)
 
 
 def _check_stream_token(request: Request, given: str | None, token: str) -> None:
@@ -627,7 +634,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
 
     @app.exception_handler(HTTPException)
     async def said(request: Request, exc: HTTPException) -> JSONResponse:
-        return JSONResponse({"message": exc.detail}, status_code=exc.status_code)
+        return JSONResponse({"message": exc.detail}, status_code=exc.status_code, headers=exc.headers)
 
     _add_routes(app, runner, token, cookie, agent)
     add_live_routes(app, hub, check=lambda request, given: _check_stream_token(request, given, token),

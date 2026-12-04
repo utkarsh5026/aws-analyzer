@@ -62,7 +62,7 @@ PACKAGE = "aws_analyzer"
 ANALYZERS = ROOT / "src" / PACKAGE
 KIT = ANALYZERS / "_kit"  # the code the analyzers share: checked like them, but it has no sections or View
 ALLOWED_TOP_LEVEL = {"boto3", "botocore"}
-AGENT_TOP_LEVEL = {"deepagents", "langchain", "langchain_core", "langchain_openai", "langchain_aws", "langgraph", "mcp"}
+AGENT_TOP_LEVEL = {"deepagents", "langchain", "langchain_core", "langchain_openai", "langchain_aws", "langgraph", "mcp", "cryptography"}
 SERVER_TOP_LEVEL = {"fastapi", "starlette", "uvicorn", "pydantic"}
 NOT_ANALYZERS = {"__init__", "__main__"}
 # A companion builds on analyzers: it imports them (lazily, so it still imports alone), its UI class is a

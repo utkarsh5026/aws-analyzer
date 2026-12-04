@@ -159,13 +159,25 @@ export interface AgentConversation {
   waiting: boolean;
 }
 
-/** What the page opens with. */
+/**
+ * The passphrase lock: whether the agent has one, whether this browser has unlocked it (`open`), how many minutes an
+ * unlock lasts unused, and how many seconds until a passphrase is heard again after wrong ones.
+ */
+export interface AgentLock {
+  has_passphrase: boolean;
+  open: boolean;
+  minutes: number;
+  wait: number;
+}
+
+/** What the page opens with. A browser that hasn't unlocked a locked agent gets no conversation. */
 export interface AgentSetup extends AgentConversation {
   model: AgentModel;
   toolkits: AgentToolkit[];
   suggestions: Suggestion[];
   region: string;
   busy: JobSummary | null;
+  lock: AgentLock;
 }
 
 export interface ModelAsked {
@@ -199,4 +211,14 @@ export function newConversation(): Promise<AgentConversation> {
 
 export function useModel(asked: ModelAsked): Promise<AgentSetup> {
   return api<AgentSetup>(`${BASE}/model`, asked);
+}
+
+/** Unlocks the agent for this browser (the server keeps the unlock in a cookie); throws with the server's words. */
+export function unlockAgent(passphrase: string): Promise<AgentSetup> {
+  return api<AgentSetup>(`${BASE}/unlock`, { passphrase });
+}
+
+/** Ends this browser's unlock; the agent forgets its keys once no browser has one. */
+export function lockAgent(): Promise<AgentSetup> {
+  return api<AgentSetup>(`${BASE}/lock`, {});
 }

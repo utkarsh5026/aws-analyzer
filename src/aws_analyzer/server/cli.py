@@ -1,7 +1,8 @@
 """
 The terminal command: `aws-analyzer serve` (or `python -m aws_analyzer serve`) starts the web page's server and prints
 the address to open it at. It runs until Ctrl+C, and it's a process of its own, so a kernel that restarts or a
-notebook that's closed doesn't stop it.
+notebook that's closed doesn't stop it. `aws-analyzer agent-passphrase` locks the agent's saved model keys with a
+passphrase (lock_command.py).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from botocore.exceptions import BotoCoreError
 
 from .. import __version__
 from .app import create_app
+from .lock_command import add_command, agent_passphrase
 from .links import PageLink, notebook_instance_address, page_link
 from .runner import ReportRunner, Settings
 
@@ -30,7 +32,7 @@ LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aws-analyzer", description="aws-analyzer's reports, in a browser tab.")
-    commands = parser.add_subparsers(dest="command", metavar="serve")
+    commands = parser.add_subparsers(dest="command", metavar="serve | agent-passphrase")
     serve = commands.add_parser("serve", help="start the web page's server and print its address",
                                 description="Start the web page's server and print the address to open it at. "
                                             "Ctrl+C stops it.")
@@ -42,6 +44,7 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--region", help="the AWS region to read (default: boto3's, the notebook's own on SageMaker)")
     serve.add_argument("--profile", help="the AWS profile to read with (default: boto3's)")
     serve.add_argument("--max-rows", type=int, default=100, help="the most rows a table shows (default 100)")
+    add_command(commands)
     return parser
 
 
@@ -128,10 +131,13 @@ def serve(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """
-    `aws-analyzer serve [--port 8765] [--region ...] [--profile ...]`.
+    `aws-analyzer serve [--port 8765] [--region ...] [--profile ...]`, or `aws-analyzer agent-passphrase [set |
+    remove | status]`.
     """
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.command == "agent-passphrase":
+        return agent_passphrase(args)
     if args.command != "serve":
         parser.print_help()
         return 2

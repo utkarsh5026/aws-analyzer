@@ -152,7 +152,7 @@ The list holds Amazon Bedrock, OpenAI, Azure OpenAI, Anthropic, Google Gemini an
 ///
 
 !!! tip "Worth knowing"
-    Leave the key empty to use the provider's environment variable (`OPENAI_API_KEY`, ...). The model you use, and a key you type, are saved in `~/.cache/aws-analyzer/agent/model.json` (readable by you only, and never shown again), so the next `AgentView()` answers with it without asking. Each saved model has a name: type your own under **save as**, or click one of the names made from the model's words (`claude-haiku-4-5` offers *Haiku Hummingbird*, *Happy Haiku*, *Little Petal*). **saved** at the top of the panel switches back to one, key and all. `AgentView(remember_model=False)` neither reads nor saves them. Switching starts a new conversation: the one above stays on screen. If the model can't be made (a key or package missing), the panel says why and the agent keeps the one it had. From a cell, `agent.use_model("openai", "gpt-4.1")` does the same.
+    Leave the key empty to use the provider's environment variable (`OPENAI_API_KEY`, ...). The model you use, and a key you type, are saved in `~/.cache/aws-analyzer/agent/model.json` (readable by you only, and never shown again), so the next `AgentView()` answers with it without asking. On a notebook others open too, [lock them with a passphrase](#lock). Each saved model has a name: type your own under **save as**, or click one of the names made from the model's words (`claude-haiku-4-5` offers *Haiku Hummingbird*, *Happy Haiku*, *Little Petal*). **saved** at the top of the panel switches back to one, key and all. `AgentView(remember_model=False)` neither reads nor saves them. Switching starts a new conversation: the one above stays on screen. If the model can't be made (a key or package missing), the panel says why and the agent keeps the one it had. From a cell, `agent.use_model("openai", "gpt-4.1")` does the same.
 
 ??? more "Saved models from a cell"
     ```python
@@ -798,6 +798,38 @@ Once it ran: the calls, each with the 🔌 badge, and the answer citing them.
 
     The servers go in `~/.cache/aws-analyzer/agent/mcp.json`, in the shape VS Code, Claude Desktop, Cursor and Claude Code read, readable only by you. `AgentView(mcp=".vscode/mcp.json")` uses an editor's file as it is, `mcp=[...]` takes servers for this session only, and `mcp=False` turns MCP off. Write a key as `${env:NAME}`: it's read from the kernel when the server starts, and stays out of the file. A server run here gets PATH and HOME and the variables you give it, never the notebook's AWS credentials. What a tool returns goes to the model with anything that looks like a secret hidden; pictures are named, not sent. Signing in with OAuth isn't supported: give a remote server its key as a header.
 
+## Shared notebooks: lock it with a passphrase { #lock }
+
+On a notebook several people open, a passphrase keeps the agent's model keys, and the agent itself, to the people who know it.
+{ .gist }
+
+A SageMaker notebook instance has one Linux user, `ec2-user`, for everyone who opens it. So the API key the agent saves in `~/.cache/aws-analyzer/agent/model.json` can be read by any of them, and anyone can ask questions on your OpenAI or Azure account. Set a passphrase in JupyterLab's terminal:
+
+```bash title="In a terminal"
+aws-analyzer agent-passphrase            # asks for a new passphrase, twice; status / remove too
+```
+
+From then on the saved keys are kept sealed with it, never as typed, and a key you use later is saved sealed too. A locked agent answers nothing until someone unlocks it:
+
+```python
+agent = AgentView()
+agent.unlock()        # asks for the passphrase without showing it; it never lands in the notebook
+agent.ask("Which Lambda failed last night?")
+agent.lock()          # locks it again now (it locks itself after 30 minutes unused)
+```
+
+On the [web page](browser.md#agent), the Agent page shows only a passphrase box until it's typed, and each browser unlocks for itself: another browser sees no conversation and no question running. **Lock** beside the model locks yours at once.
+
+!!! tip "Worth knowing"
+    A forgotten passphrase can't be recovered. `forget_model()` deletes the saved models and their sealed keys, and you add the key again.
+
+??? more "What it protects, and what it doesn't"
+    The key is made from the passphrase with scrypt (about 0.1 s and 32 MB a try, so guessing offline is slow), and each saved key is sealed with Fernet (AES with an HMAC, from the `cryptography` package). The file holds no passphrase, only a salt and a check that opens with the right one. After three wrong passphrases, each try waits twice as long as the last, up to five minutes.
+
+    It doesn't wall off the machine. While the agent is unlocked its keys are in memory, which anyone with `sudo` can read. A key in an environment variable (`OPENAI_API_KEY`) is readable whatever the lock says, so keep it in the saved models instead. Amazon Bedrock needs no key at all: the notebook's IAM role decides who calls it. For a lock per person, use SageMaker Studio, where each user profile has its own home folder and its own role. Deleting the file also deletes the lock, along with the sealed keys.
+
+    `set_passphrase()` (asked for with getpass) changes it, and `remove_passphrase()` takes it off, the keys kept as typed again. An agent already running, such as the web page's, notices a passphrase set from the terminal and locks at once.
+
 ## Safe and bounded { #safety }
 
 It can't change your account, it says what it checked, and each question has a budget.
@@ -1073,6 +1105,10 @@ On the Azure side, an API key of the Azure OpenAI resource, or a Microsoft Entra
 | `model_names(provider=None, model=None)` | Names to save a model under, made from its words (*Haiku Hummingbird*) |
 | `rename_model(old, new)` | Gives a saved model a name of your own |
 | `forget_model(name=None)` | Forgets one saved model and its key; without a name, every one (the file is deleted) |
+| `set_passphrase()` | [Locks](#lock) the saved model keys with a passphrase (asked for with getpass), or changes it; in a terminal, `aws-analyzer agent-passphrase` |
+| `unlock(minutes=None)` | Unlocks a locked agent with its passphrase, until it's left unused for 30 minutes (or `minutes=`) |
+| `lock()` | Locks the agent now: the opened keys are forgotten until `unlock()` |
+| `remove_passphrase()` | Takes the lock off: the saved keys are kept as typed again, readable by you only |
 | `help(command=None)` | This list, grouped by task; `help("name")` shows one command in full |
 
 </div>

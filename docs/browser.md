@@ -594,6 +594,8 @@ Type a question, or pick one of the questions under the box. While it works, its
 
 A question follows up on the ones before it. **New conversation** starts over, and **Change** beside the model's name picks another (Amazon Bedrock keeps what it sends in AWS). Before a big read it asks first: **Go**, **Smaller** or **Skip**. It only reads, as in a notebook: the same guard refuses anything but Get, List and Describe.
 
+On a shared notebook, [lock the agent with a passphrase](agent.md#lock) (`aws-analyzer agent-passphrase` in a terminal). Then the page shows only a passphrase box until it's typed. Each browser unlocks for itself, so another one sees no conversation and can't follow a question running. **Lock** beside the model locks yours at once, and it locks itself after 30 minutes unused.
+
 ## Chat with a knowledge base { #chat }
 
 Bedrock chat's **Chat** page asks a knowledge base questions and writes each answer in as Bedrock streams it, then shows which passages it cites.
