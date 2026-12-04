@@ -9,9 +9,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-04
+
 ### Changed
 
-- 🧰 **Browser tab: lists open by themselves, with a filter**
+- 🧰 **Browser tab: lists open by themselves, with a filter** ([#380](https://github.com/utkarsh5026/aws-analyzer/pull/380))
   - Lists that need nothing typed (Bedrock's knowledge bases, models and inference profiles, S3's buckets, DynamoDB's tables, ...) run as soon as they're opened.
   - A filter box over the list takes the place of `match=`: the rows narrow as you type, and `/` jumps to it.
 
@@ -1901,7 +1903,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.78.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.79.0...HEAD
+[0.79.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.78.0...v0.79.0
 [0.78.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.0...v0.77.0
 [0.76.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.75.0...v0.76.0
