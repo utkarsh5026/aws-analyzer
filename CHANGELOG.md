@@ -33,8 +33,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🧰 **Browser tab: every page failed with opentelemetry-api 1.46** ([#387](https://github.com/utkarsh5026/aws-analyzer/pull/387))
-  - Installing aws-analyzer now keeps opentelemetry-api below 1.46, which changed a call FastAPI makes on every request.
+- 🌐 **Web page: starts again on a fresh install** ([#388](https://github.com/utkarsh5026/aws-analyzer/pull/388))
+  - opentelemetry-api 1.46, which FastAPI brings, broke every request of `aws-analyzer serve`; it's held below 1.46
 
 ## [0.79.0] - 2026-12-04
 
