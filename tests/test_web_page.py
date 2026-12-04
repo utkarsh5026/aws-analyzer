@@ -1151,7 +1151,7 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(".aa-tab")).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
-    page.locator("main h1").first.click()
+    page.mouse.click(5, 880)
     expect(page.locator(".aa-otabs")).to_be_hidden()
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs")).to_be_visible()
