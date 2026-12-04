@@ -1678,6 +1678,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,
   `turn_json`) and `GET /api/bedrock_chat/chats/<id>`. `KbChats` keeps each conversation on a View of its own
   (`ReportRunner.view_beside`), one question at a time; settings are checked by `settings_of` before the job starts.
+- `agent_chat.py`: the agent's page (`#/agent`, `web/src/ui/agent/`, pure side `lib/agent.ts`; not a catalog service, so
+  `App.tsx` routes it by `AGENT_PAGE`, and the bar's *Ask the agent* opens it): `GET /api/agent/setup` (the model,
+  the toolkits, `_SUGGESTIONS`, the conversation and the question running), `POST /api/agent/ask` (a question as a
+  job: a `step` event per `AgentStep`, `step_json`, then a `turn`, `turn_json`: the answer's markdown through
+  `agent.view.answer_tree`, its [n] markers drawn by `Markdown.tsx`'s `MarkContext` as chips that open the call they
+  cite, each call's `call_json`, findings and next calls with `call_link`, the page's command each opens), `/resume`
+  (Go / Smaller / Skip), `/new` and `/model` (`use_model`). `AgentChats` keeps one `AgentView` (made from `Settings`
+  on first use, or `create_app(agent=)`'s), one question at a time (409). The page: the hero (`Hero.tsx`), the live
+  work (`AgentPage.tsx`'s `Working`, `Work.tsx`'s `Plan` and `Steps`), answers (`Answer.tsx`) and the model
+  (`ModelPanel.tsx`); its animations are `aa-ag-*` keyframes in `styles/base.css`, off under reduced motion.
+  `tests/test_server_agent.py` runs it on demo.py's `seed_agent()`.
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in
   use from boto3's session, a warning when `--host` isn't loopback).
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and

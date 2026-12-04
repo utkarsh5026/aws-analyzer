@@ -23,7 +23,7 @@ export function ServiceBadge({ code, size = 18 }: { code: string; size?: number 
 }
 
 /** The services a call or a question reads, each once. */
-export function ServiceBadges({ codes, size }: { codes: string[]; size?: number }) {
+export function ServiceBadges({ codes, size = 18 }: { codes: string[]; size?: number }) {
   const shown = distinctServices(codes);
   if (!shown.length) return null;
   return (

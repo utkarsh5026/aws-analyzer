@@ -21,6 +21,7 @@ const BOX = [
 const AREA = [
   "aa-ag-input tw:flex-1 tw:min-w-0 tw:resize-none tw:border-0 tw:[background:none] tw:py-1.5 tw:px-0",
   "tw:[&:is(html_*)]:text-ink tw:[&:is(html_*)]:leading-[1.5] tw:[&:is(html_*):focus-visible]:[outline:none]",
+  "tw:[&:is(html_*)]:[font-family:var(--sans)] tw:[&:is(html_*)]:text-[.98rem]",
   "tw:[.aa-large_&]:text-[1.12rem] tw:[.aa-large_&]:min-h-14 tw:max-h-[40vh]",
   "tw:placeholder:text-muted tw:placeholder:opacity-80",
 ].join(" ");
@@ -49,7 +50,7 @@ export function Composer({
   onSend: (question: string) => void;
   onStop: () => void;
   /** Words to put in the box (a suggestion clicked), with a counter so the same words twice still land. */
-  seed?: { text: string; times: number };
+  seed?: { text: string; times: number } | undefined;
 }) {
   const [text, setText] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);

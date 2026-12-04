@@ -155,7 +155,7 @@ def step_json(step: Any) -> dict[str, Any]:
     return shown
 
 
-def _findings_json(view: Any, answer: Any) -> list[dict[str, Any]]:
+def _turn_findings(view: Any, answer: Any) -> list[dict[str, Any]]:
     """
     What the agent found that needs the user (its reply's findings, each with the command that shows more and the
     tool calls it comes from), then what to know about how the answer was reached (answer_findings), in parts.
@@ -205,15 +205,15 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     charts, the numbers, what's worth running next (each as the page's command) and, when it paused, the calls
     waiting for a choice.
     """
-    from .._bedrock.markdown import _markdown_tree
     from ..agent.answers import answer_next
+    from ..agent.view import answer_tree
 
     next_calls = [{"call": call, "shows": what, "link": call_link(call)} for call, what in answer_next(answer)]
     return {"number": number, "question": answer.question, "thread": answer.thread,
             "asked": answer.asked.isoformat() if answer.asked else None, "model": answer.model,
             "provider": answer.provider, "text": answer.text,
-            "answer": _markdown_tree(answer.text, (), True) if answer.text else [],
-            "findings": _findings_json(view, answer), "plan": plan_json(answer.plan),
+            "answer": answer_tree(answer.text) if answer.text else [],
+            "findings": _turn_findings(view, answer), "plan": plan_json(answer.plan),
             "calls": [call_json(call) for call in answer.calls], "charts": _charts_json(answer),
             "numbers": _numbers_json(answer), "next": next_calls, "stopped": answer.stopped, "error": answer.error,
             "runbooks": answer.runbooks, "investigated": answer.investigated,
@@ -457,6 +457,16 @@ def _refused(exc: CantAsk) -> HTTPException:
     return HTTPException(status_code=_CONFLICT if isinstance(exc, AgentBusy) else 400, detail=str(exc))
 
 
+def _or_refused(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+    """
+    What a route answers: the work's result, or the refusal its CantAsk says (400, or 409 while it's answering).
+    """
+    try:
+        return work()
+    except CantAsk as exc:
+        raise _refused(exc) from exc
+
+
 def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None]) -> None:
     """
     GET /api/agent/setup, GET /api/agent/conversation, POST /api/agent/ask, /api/agent/resume, /api/agent/new and
@@ -473,31 +483,18 @@ def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[...,
 
     @app.post("/api/agent/ask", dependencies=[Depends(check_token)])
     def ask(asked: AskRequest) -> dict[str, Any]:
-        try:
-            job = chats.ask(asked.question, new=asked.new)
-        except CantAsk as exc:
-            raise _refused(exc) from exc
-        return {"job": job.summary()}
+        return _or_refused(lambda: {"job": chats.ask(asked.question, new=asked.new).summary()})
 
     @app.post("/api/agent/resume", dependencies=[Depends(check_token)])
     def resume(asked: ResumeRequest) -> dict[str, Any]:
-        try:
-            job = chats.resume(asked.choice)
-        except CantAsk as exc:
-            raise _refused(exc) from exc
-        return {"job": job.summary()}
+        return _or_refused(lambda: {"job": chats.resume(asked.choice).summary()})
 
     @app.post("/api/agent/new", dependencies=[Depends(check_token)])
     def new() -> dict[str, Any]:
-        try:
-            return chats.new_conversation()
-        except CantAsk as exc:
-            raise _refused(exc) from exc
+        return _or_refused(chats.new_conversation)
 
     @app.post("/api/agent/model", dependencies=[Depends(check_token)])
     def model(asked: ModelRequest) -> dict[str, Any]:
-        try:
-            return chats.use_model(asked.provider, asked.model, endpoint=asked.endpoint, api_key=asked.api_key,
-                                   deployment=asked.deployment, api_version=asked.api_version)
-        except CantAsk as exc:
-            raise _refused(exc) from exc
+        return _or_refused(lambda: chats.use_model(
+            asked.provider, asked.model, endpoint=asked.endpoint, api_key=asked.api_key,
+            deployment=asked.deployment, api_version=asked.api_version))

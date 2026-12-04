@@ -76,6 +76,7 @@ Using it
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
 -   [Which models can I use, and what's the cheapest way to call each?](#chat-models) <span class="how">Bedrock chat › Models</span>
+-   [Can I ask the agent a question here?](#agent) <span class="how">Ask the agent, in the bar</span>
 -   [Is there a dark mode, or other colours?](#tabs) <span class="how">Light, Dark or Auto, and Colours</span>
 
 </div>
@@ -583,6 +584,15 @@ Click a file to open it beside the list, ‹ › to step through, Esc to close. 
 
 !!! tip "Worth knowing"
     Opening a file reads its chunks with one Retrieve, and asking it a question costs two. The file list is kept for five minutes, so stepping through files reads only each file.
+
+## Ask the agent { #agent }
+
+**Ask the agent**, in the bar, opens the [agent](agent.md) in a tab: ask a question in plain words, watch it read your account step by step, and get an answer that says where each fact came from.
+{ .gist }
+
+Type a question, or pick one of the questions under the box. While it works, its plan ticks itself off and each AWS read joins a timeline as it starts, with what it found once it ends; **■ Stop** makes it answer with what it has read so far. In the answer, each `[2]` opens the tool call it came from, with the data that call returned, and each finding has a button that opens the page showing more. Under it: how many calls and AWS reads it made, the tokens, the model's cost and the time.
+
+A question follows up on the ones before it. **New conversation** starts over, and **Change** beside the model's name picks another (Amazon Bedrock keeps what it sends in AWS). Before a big read it asks first: **Go**, **Smaller** or **Skip**. It only reads, as in a notebook: the same guard refuses anything but Get, List and Describe.
 
 ## Chat with a knowledge base { #chat }
 

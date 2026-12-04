@@ -6,6 +6,9 @@
 
 import type { AgentCall, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
 
+/** The agent page's place in the address, #/agent: not a catalog service, so the page names it itself. */
+export const AGENT_PAGE = "agent";
+
 /** A piece of the agent's work, in the order it happened: its words, or a tool call (kept up to date by its key). */
 export type WorkItem = { kind: "thinking"; text: string } | { kind: "call"; call: AgentCall };
 
@@ -76,7 +79,14 @@ const LETTERS = 2;
 export function serviceLook(code: string): ServiceLook {
   const known = LOOKS[code];
   if (known) return known;
-  return { title: code, icon: "", letters: code.replace(/[^a-z0-9]/gi, "").slice(0, LETTERS).toUpperCase() };
+  return {
+    title: code,
+    icon: "",
+    letters: code
+      .replace(/[^a-z0-9]/gi, "")
+      .slice(0, LETTERS)
+      .toUpperCase(),
+  };
 }
 
 /** Services, each once by how it shows: Bedrock's four clients are one Bedrock. */
@@ -172,7 +182,8 @@ export function stepsLine(calls: AgentCall[], took: number): string {
 export function troubleOf(turn: AgentTurn): string {
   if (turn.error) return turn.error;
   if (turn.stopped === "stopped") return "Stopped: it answered with what it had read by then.";
-  if (turn.stopped) return `It stopped at its budget (${turn.stopped.replace("_", " ")}): the answer leaves out what it didn't read.`;
+  if (turn.stopped)
+    return `It stopped at its budget (${turn.stopped.replace("_", " ")}): the answer leaves out what it didn't read.`;
   return "";
 }
 

@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🤖 **Browser tab: ask the agent**
+  - *Ask the agent* in the bar opens the agent in a tab: ask a question and watch its plan and each AWS read as they happen.
+  - Each [n] in an answer opens the tool call it came from, with the data it returned; findings open the page that shows more.
+  - Go, Smaller or Skip on a big read, New conversation, and the model picked from the page.
+
 ## [0.79.0] - 2026-12-04
 
 ### Changed

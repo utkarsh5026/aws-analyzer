@@ -4,8 +4,8 @@
  * model.
  */
 
-import type { Finding } from "../blocks/types";
 import type { MarkdownNode } from "../blocks/bedrockTypes";
+import type { Finding } from "../blocks/types";
 import { api } from "./client";
 import type { JobSummary } from "./types";
 

@@ -33,14 +33,16 @@ const UPRIGHT = "aa-ag-upright tw:[animation:aa-ag-turn_90s_linear_infinite_reve
 const HALO = [
   "aa-ag-halo tw:absolute tw:w-40 tw:h-40 tw:rounded-full tw:pointer-events-none",
   "tw:[background:radial-gradient(closest-side,color-mix(in_srgb,var(--accent)_22%,transparent),transparent)]",
-  "tw:[animation:aa-ag-breathe_5s_ease-in-out_infinite] tw:motion-reduce:[animation:none]",
+  "tw:[animation:aa-ag-glow_5s_ease-in-out_infinite] tw:motion-reduce:[animation:none]",
 ].join(" ");
-const KICKER = "aa-ag-kicker tw:m-0 tw:text-accent tw:text-[.8rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.14em]";
+const KICKER =
+  "aa-ag-kicker tw:m-0 tw:text-accent tw:text-[.8rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.14em]";
 const TITLE = [
   "aa-ag-title tw:m-0 tw:text-ink tw:text-[clamp(2rem,4vw,2.9rem)] tw:font-semibold tw:leading-[1.08]",
   "tw:[letter-spacing:-.025em] tw:[text-wrap:balance]",
 ].join(" ");
-const LEDE = "aa-ag-lede tw:m-0 tw:max-w-[40rem] tw:text-muted tw:text-[1.02rem] tw:leading-[1.6] tw:[text-wrap:pretty]";
+const LEDE =
+  "aa-ag-lede tw:m-0 tw:max-w-[40rem] tw:text-muted tw:text-[1.02rem] tw:leading-[1.6] tw:[text-wrap:pretty]";
 const SUGGESTION = [
   "aa-ag-suggestion tw:group tw:flex tw:flex-col tw:gap-3 tw:p-4 tw:text-left tw:border tw:border-line",
   "tw:rounded-2xl tw:bg-surface tw:cursor-pointer tw:[box-shadow:var(--shadow)]",
@@ -54,7 +56,8 @@ const PROMISE = [
   "aa-ag-promise tw:flex tw:items-start tw:gap-3 tw:m-0 tw:text-[.86rem] tw:text-muted tw:leading-[1.5]",
   "tw:[&_strong]:block tw:[&_strong]:text-ink tw:[&_strong]:font-semibold tw:[&_strong]:text-[.9rem]",
 ].join(" ");
-const PROMISE_ICON = "tw:flex-none tw:grid tw:place-items-center tw:w-8 tw:h-8 tw:rounded-[10px] tw:bg-accent-soft tw:text-accent";
+const PROMISE_ICON =
+  "tw:flex-none tw:grid tw:place-items-center tw:w-8 tw:h-8 tw:rounded-[10px] tw:bg-accent-soft tw:text-accent";
 
 /** The services the agent reads, placed round a ring that turns slowly, its mark at the centre. */
 function Orbit({ services }: { services: string[] }) {
@@ -70,7 +73,9 @@ function Orbit({ services }: { services: string[] }) {
           <span
             key={code}
             class={PLANET}
-            style={{ transform: `rotate(${index * step}deg) translateX(${ORBIT_RADIUS}px) rotate(${-index * step}deg)` }}
+            style={{
+              transform: `rotate(${index * step}deg) translateX(${ORBIT_RADIUS}px) rotate(${-index * step}deg)`,
+            }}
           >
             <span class={UPRIGHT}>
               <ServiceBadge code={code} size={22} />
@@ -78,12 +83,22 @@ function Orbit({ services }: { services: string[] }) {
           </span>
         ))}
       </div>
-      <AgentMark size={68} busy />
+      <span class="tw:[animation:aa-ag-float_6s_ease-in-out_infinite] tw:motion-reduce:[animation:none]">
+        <AgentMark size={68} busy />
+      </span>
     </div>
   );
 }
 
-function Promise({ icon, title, children }: { icon: ComponentChildren; title: string; children: ComponentChildren }) {
+function PromiseLine({
+  icon,
+  title,
+  children,
+}: {
+  icon: ComponentChildren;
+  title: string;
+  children: ComponentChildren;
+}) {
   return (
     <p class={PROMISE}>
       <span class={PROMISE_ICON}>{icon}</span>
@@ -156,16 +171,16 @@ export function Hero({
         </div>
       ) : null}
       <div class="aa-ag-promises tw:w-full tw:max-w-[980px] tw:grid tw:gap-5 tw:pt-5 tw:border-t tw:border-line tw:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
-        <Promise icon={<ShieldCheck size={16} aria-hidden="true" />} title="It only reads">
+        <PromiseLine icon={<ShieldCheck size={16} aria-hidden="true" />} title="It only reads">
           Every AWS call goes through a guard that refuses anything but Get, List and Describe.
-        </Promise>
-        <Promise icon={<Quote size={16} aria-hidden="true" />} title="Every fact is cited">
+        </PromiseLine>
+        <PromiseLine icon={<Quote size={16} aria-hidden="true" />} title="Every fact is cited">
           Click a number in an answer to see the tool call it came from, and the data that call returned.
-        </Promise>
-        <Promise icon={<BadgeCheck size={16} aria-hidden="true" />} title="Checked before it's shown">
-          Names, numbers and regions are checked against what the tools returned, and a draft that doesn't hold is
-          sent back.
-        </Promise>
+        </PromiseLine>
+        <PromiseLine icon={<BadgeCheck size={16} aria-hidden="true" />} title="Checked before it's shown">
+          Names, numbers and regions are checked against what the tools returned, and a draft that doesn't hold is sent
+          back.
+        </PromiseLine>
       </div>
     </section>
   );

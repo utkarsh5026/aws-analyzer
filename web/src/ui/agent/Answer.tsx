@@ -10,7 +10,7 @@ import { ArrowUpRight, ChevronRight, Hand, Info, TriangleAlert } from "lucide-pr
 import { useMemo } from "preact/hooks";
 import type { AgentCall, AgentFinding, AgentTurn } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
-import { Markdown, MarkContext } from "../../blocks/Markdown";
+import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { distinctServices, markRefs, money, numberCards, stepsLine, troubleOf } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
 import { openInNewTab } from "../../state";
@@ -49,7 +49,8 @@ const NUMBER = [
   "tw:[&_b]:text-[1rem] tw:[&_b]:font-semibold tw:[&_b]:[font-variant-numeric:tabular-nums]",
   "tw:[&.aa-warn_b]:text-warn tw:[&.aa-bad_b]:text-bad",
 ].join(" ");
-const TROUBLE = "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-xl tw:border-l-3 tw:border-l-warn tw:bg-warn-soft tw:text-[.9rem]";
+const TROUBLE =
+  "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-xl tw:border-l-3 tw:border-l-warn tw:bg-warn-soft tw:text-[.9rem]";
 const WORK = [
   "aa-ag-work tw:border tw:border-line tw:rounded-2xl tw:bg-paper",
   "tw:[&_>_summary]:list-none tw:[&_>_summary::-webkit-details-marker]:hidden",
@@ -126,7 +127,9 @@ function Finding({
                 onClick={() => openInNewTab(openRoute(link.service, link.command, link.args))}
               >
                 {link.command}
-                <span class="tw:[font-family:var(--sans)] tw:text-muted">{finding.shows ? `· ${finding.shows}` : ""}</span>
+                <span class="tw:[font-family:var(--sans)] tw:text-muted">
+                  {finding.shows ? `· ${finding.shows}` : ""}
+                </span>
                 <ArrowUpRight size={13} aria-hidden="true" />
               </button>
             ) : null}
@@ -152,7 +155,11 @@ function FoldedWork({ turn, lit }: { turn: AgentTurn; lit: number }) {
   return (
     <details class={WORK} open={hasTrouble}>
       <summary class="tw:flex tw:items-center tw:gap-2.5 tw:py-2.5 tw:px-4 tw:cursor-pointer tw:text-[.88rem] tw:text-muted">
-        <ChevronRight class="tw:[[open]_>_summary_&]:rotate-90 tw:[transition:transform_.15s]" size={15} aria-hidden="true" />
+        <ChevronRight
+          class="tw:[[open]_>_summary_&]:rotate-90 tw:[transition:transform_.15s]"
+          size={15}
+          aria-hidden="true"
+        />
         <span class="tw:text-ink tw:font-medium">How it worked it out</span>
         <span>{stepsLine(turn.calls, turn.numbers.seconds)}</span>
         <span class="tw:ml-auto">
@@ -168,7 +175,13 @@ function FoldedWork({ turn, lit }: { turn: AgentTurn; lit: number }) {
 }
 
 /** The choice a paused question waits on, with its three buttons. */
-export function Waiting({ call, onChoose }: { call: AgentCall; onChoose: (choice: "go" | "smaller" | "skip") => void }) {
+export function Waiting({
+  call,
+  onChoose,
+}: {
+  call: AgentCall;
+  onChoose: (choice: "go" | "smaller" | "skip") => void;
+}) {
   const read = call.waiting;
   if (!read) return null;
   const isLimit = Boolean(read.limit);
@@ -184,7 +197,11 @@ export function Waiting({ call, onChoose }: { call: AgentCall; onChoose: (choice
       <p class="tw:m-0 tw:text-[.95rem] tw:leading-[1.55]">{read.what}</p>
       <code class="tw:text-muted tw:text-[.8rem]">{call.call}</code>
       <div class="tw:flex tw:flex-wrap tw:gap-2.5">
-        <button type="button" class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border-0 tw:bg-accent tw:text-surface tw:cursor-pointer tw:font-medium" onClick={() => onChoose("go")}>
+        <button
+          type="button"
+          class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border-0 tw:bg-accent tw:text-surface tw:cursor-pointer tw:font-medium"
+          onClick={() => onChoose("go")}
+        >
           {isLimit ? "Raise it and go on" : "Go"}
           <span class="tw:block tw:text-[.76rem] tw:font-normal tw:opacity-85">
             {read.go}
@@ -192,17 +209,27 @@ export function Waiting({ call, onChoose }: { call: AgentCall; onChoose: (choice
           </span>
         </button>
         {read.smaller ? (
-          <button type="button" class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border tw:border-line-2 tw:bg-surface tw:cursor-pointer tw:text-ink tw:font-medium" onClick={() => onChoose("smaller")}>
+          <button
+            type="button"
+            class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border tw:border-line-2 tw:bg-surface tw:cursor-pointer tw:text-ink tw:font-medium"
+            onClick={() => onChoose("smaller")}
+          >
             {isLimit ? "Answer now" : "Smaller"}
             <span class="tw:block tw:text-[.76rem] tw:font-normal tw:text-muted">{read.smaller}</span>
           </button>
         ) : null}
-        <button type="button" class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border tw:border-line-2 tw:bg-surface tw:cursor-pointer tw:text-ink tw:font-medium" onClick={() => onChoose("skip")}>
+        <button
+          type="button"
+          class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border tw:border-line-2 tw:bg-surface tw:cursor-pointer tw:text-ink tw:font-medium"
+          onClick={() => onChoose("skip")}
+        >
           Skip
           <span class="tw:block tw:text-[.76rem] tw:font-normal tw:text-muted">answer without it</span>
         </button>
       </div>
-      <p class="tw:m-0 tw:text-muted tw:text-[.8rem]">The agent only reads, whichever you pick: this is about time and cost.</p>
+      <p class="tw:m-0 tw:text-muted tw:text-[.8rem]">
+        The agent only reads, whichever you pick: this is about time and cost.
+      </p>
     </section>
   );
 }
@@ -215,6 +242,7 @@ export function Answered({
   light,
   onChoose,
   busy,
+  fresh = false,
 }: {
   turn: AgentTurn;
   calls: Map<number, AgentCall>;
@@ -222,6 +250,8 @@ export function Answered({
   light: (ref: number) => void;
   onChoose: (choice: "go" | "smaller" | "skip") => void;
   busy: boolean;
+  /** Whether it was answered while the page was open: its paragraphs then come in one after another. */
+  fresh?: boolean;
 }) {
   const drawMark = useMemo(() => (text: string) => <Cites text={text} calls={calls} light={light} />, [calls, light]);
   const trouble = troubleOf(turn);
@@ -230,7 +260,7 @@ export function Answered({
   const howFindings = turn.findings.filter((finding) => !finding.from_agent);
   return (
     <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-3.5">
-      <p class={QUESTION}>{turn.question}</p>
+      <p class={`${QUESTION}${fresh ? "" : " tw:[animation:none]"}`}>{turn.question}</p>
       {waiting && !busy ? (
         <>
           <Plan plan={turn.plan} live={false} />
@@ -238,7 +268,7 @@ export function Answered({
         </>
       ) : null}
       {waiting ? null : (
-        <div class={CARD}>
+        <div class={`${CARD}${fresh ? "" : " aa-seen"}`}>
           <header class="tw:flex tw:items-center tw:gap-3">
             <AgentMark size={30} />
             <span class="tw:flex tw:flex-col tw:leading-[1.25]">

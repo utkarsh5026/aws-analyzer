@@ -24,6 +24,7 @@ from botocore.exceptions import BotoCoreError
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from .._bedrock.blocks import _Answer
+from .._bedrock.markdown import _markdown_tree
 from .._bedrock.prices import _per_million, short_model
 from .._kit.blocks import _Cards, _Findings, _Next, _Note, _Report, _Table, _Text, _Title, _Tone, _draws
 from .._kit.deps import _require
@@ -128,6 +129,14 @@ def _render_html(blocks: list[Any], max_rows: int, theme: str = "") -> str:
     `theme` when one is named (set_theme's), else in the stylesheet's own look (the windows' reports).
     """
     return _report_html(blocks, max_rows, _LOOK, theme=theme)
+
+
+def answer_tree(text: str) -> list[dict[str, Any]]:
+    """
+    An answer's markdown as the nodes the web page draws (each [n] marker a node of its own, for the citations), the
+    way the notebook lays it out.
+    """
+    return _markdown_tree(text, (), True)
 
 
 @dataclass

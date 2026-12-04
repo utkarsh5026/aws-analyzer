@@ -77,7 +77,7 @@ function Wrapped({ node, children }: { node: InlineNode; children: ComponentChil
 }
 
 function Inline({ node }: { node: InlineNode }) {
-  if (node.t === "text") return node.cited ? <span class={MD_CITED}>{node.text}</span> : <>{node.text}</>;
+  if (node.t === "text") return node.cited ? <span class={MD_CITED}>{node.text}</span> : node.text;
   if (node.t === "mark") return <Mark text={node.text} />;
   if (node.t === "br") return <br />;
   const children = <Inlines nodes={node.children} />;

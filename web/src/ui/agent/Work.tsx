@@ -8,7 +8,7 @@
 import { Check, ChevronRight, CircleSlash, Hand, X } from "lucide-preact";
 import type { AgentCall, NextCall, PlanStep } from "../../api/agent";
 import { JsonTree } from "../../blocks/JsonTree";
-import { type WorkItem, planProgress, refAnchor, seconds } from "../../lib/agent";
+import { planProgress, refAnchor, seconds, type WorkItem } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
 import { openInNewTab } from "../../state";
 import { SPIN } from "../look";
@@ -57,7 +57,9 @@ export function Plan({ plan, live }: { plan: PlanStep[]; live: boolean }) {
             <li key={step.text} class={`${PLAN_STEP} ${place}`}>
               <span class={TICK} aria-hidden="true">
                 {step.status === "completed" ? <Check size={11} strokeWidth={3} /> : null}
-                {now ? <span class={`${SPIN} tw:[&]:w-[18px] tw:[&]:h-[18px]${live ? "" : " tw:[animation:none]"}`} /> : null}
+                {now ? (
+                  <span class={`${SPIN} tw:[&]:w-[18px] tw:[&]:h-[18px]${live ? "" : " tw:[animation:none]"}`} />
+                ) : null}
               </span>
               <span>{step.text}</span>
             </li>
@@ -79,11 +81,15 @@ const NODE = [
   "tw:[&.aa-ok]:border-line-2 tw:[&.aa-ok]:text-accent tw:[&.aa-err]:border-bad tw:[&.aa-err]:text-bad",
   "tw:[&.aa-off]:border-line-2 tw:[&.aa-off]:text-muted tw:[&.aa-ask]:border-warn tw:[&.aa-ask]:text-warn",
   "tw:[&.aa-run]:border-accent tw:[&.aa-think]:border-line tw:[&.aa-think]:text-muted",
+  "tw:[&.aa-ok]:[animation:aa-ag-grow_.35s_cubic-bezier(.2,.8,.2,1)_both] tw:motion-reduce:[animation:none]",
+  "tw:[&.aa-run]:after:[content:''] tw:[&.aa-run]:after:absolute tw:[&.aa-run]:after:inset-[-1px] tw:[&.aa-run]:after:rounded-full",
+  "tw:[&.aa-run]:after:border tw:[&.aa-run]:after:border-accent tw:[&.aa-run]:after:[animation:aa-ag-ping_1.6s_ease-out_infinite]",
+  "tw:motion-reduce:[&.aa-run]:after:hidden",
 ].join(" ");
 const CALL = [
   "aa-ag-call tw:rounded-xl tw:border tw:border-transparent",
   "tw:[transition:background-color_.3s_ease,border-color_.3s_ease] tw:motion-reduce:[transition:none]",
-  "tw:[&.aa-lit]:bg-accent-soft tw:[&.aa-lit]:border-accent",
+  "tw:[&.aa-lit]:bg-accent-soft tw:[&.aa-lit]:border-accent tw:[&.aa-lit]:[animation:aa-ag-flash_.9s_ease-out_2]",
   "tw:[&_>_summary]:list-none tw:[&_>_summary::-webkit-details-marker]:hidden",
 ].join(" ");
 const CALL_HEAD = [
@@ -105,7 +111,8 @@ const DETAIL = [
   "tw:[&_dt]:text-muted tw:[&_dt]:text-[.74rem] tw:[&_dt]:uppercase tw:[&_dt]:[letter-spacing:.08em]",
   "tw:[&_dt]:pt-0.5 tw:[&_dd]:m-0 tw:[&_dd]:min-w-0",
 ].join(" ");
-const OP = "tw:inline-block tw:mr-1.5 tw:mb-1 tw:py-px tw:px-1.5 tw:rounded tw:bg-surface tw:border tw:border-line tw:[font:.72rem_var(--mono)]";
+const OP =
+  "tw:inline-block tw:mr-1.5 tw:mb-1 tw:py-px tw:px-1.5 tw:rounded tw:bg-surface tw:border tw:border-line tw:[font:.72rem_var(--mono)]";
 const LOOK = [
   "aa-ag-look tw:inline-flex tw:items-center tw:gap-1 tw:max-w-full tw:py-0.5 tw:px-2 tw:mr-1.5 tw:mb-1",
   "tw:border tw:border-line-2 tw:rounded-md tw:bg-surface tw:cursor-pointer tw:text-ink tw:hover:border-accent",
@@ -113,7 +120,7 @@ const LOOK = [
 ].join(" ");
 
 function NodeMark({ state }: { state: AgentCall["state"] }) {
-  if (state === "run") return <span class={SPIN} aria-label="Running" />;
+  if (state === "run") return <span class={SPIN} role="img" aria-label="Running" />;
   if (state === "ok") return <Check size={14} strokeWidth={2.6} aria-label="Done" />;
   if (state === "err") return <X size={14} strokeWidth={2.6} aria-label="Failed" />;
   if (state === "ask") return <Hand size={13} strokeWidth={2.2} aria-label="Waiting for you" />;
@@ -210,7 +217,11 @@ function CallLine({ call, lit }: { call: AgentCall; lit: boolean }) {
   return (
     <details class={`${CALL}${lit ? " aa-lit" : ""}`} id={call.ref ? refAnchor(call.ref) : undefined}>
       <summary class={CALL_HEAD}>
-        <ChevronRight class="aa-ag-chev tw:text-muted tw:[[open]_>_summary_&]:rotate-90 tw:[transition:transform_.15s]" size={14} aria-hidden="true" />
+        <ChevronRight
+          class="aa-ag-chev tw:text-muted tw:[[open]_>_summary_&]:rotate-90 tw:[transition:transform_.15s]"
+          size={14}
+          aria-hidden="true"
+        />
         {call.ref ? <span class={REF}>{call.ref}</span> : null}
         <ServiceBadges codes={call.services} size={16} />
         <span class="tw:font-medium tw:text-[.92rem]">{call.words}</span>

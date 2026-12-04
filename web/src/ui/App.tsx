@@ -5,6 +5,7 @@
 
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
+import { AGENT_PAGE } from "../lib/agent";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
@@ -12,6 +13,7 @@ import { isPage } from "../lib/route";
 import { titleCount } from "../lib/tabStatus";
 import { catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
 import { unseen } from "../tabActivity";
+import { AgentPage } from "./agent/AgentPage";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
 import { Finder } from "./Finder";
@@ -52,13 +54,17 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isThingPage = isFunctionPage || isKbPage || isBucketPage;
 
   const waiting = unseen.value.size;
+  const isAgent = route.service === AGENT_PAGE;
   useEffect(() => {
     const count = titleCount(waiting);
-    if (isThingPage) document.title = `${count}${route.name} · ${service?.title} · ${TITLE}`;
+    if (isAgent) document.title = `${count}Agent · ${TITLE}`;
+    else if (isThingPage) document.title = `${count}${route.name} · ${service?.title} · ${TITLE}`;
     else if (page && service) document.title = `${count}${page.title} · ${service.title} · ${TITLE}`;
     else if (command && service) document.title = `${count}${command.name} · ${service.title} · ${TITLE}`;
     else document.title = `${count}${service ? `${service.title} · ${TITLE}` : TITLE}`;
-  }, [service, command, route.name, page, waiting]);
+  }, [service, command, route.name, page, waiting, isAgent]);
+
+  if (isAgent) return <AgentPage />;
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;

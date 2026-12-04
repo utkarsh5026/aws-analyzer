@@ -135,6 +135,47 @@ body {
 
 @keyframes aa-fade-in { from { opacity: 0; } to { opacity: 1; } }
 
+/* The agent's page (ui/agent/): its mark breathing while it works, the services circling it, a citation's call
+   flashing when it's pointed at, a running call's ring spreading out, the three dots of a thought, and an answer's
+   paragraphs coming in one after another, each from a soft blur. All of it stops under reduced motion. */
+@keyframes aa-ag-breathe {
+  0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 0 0 color-mix(in srgb, var(--accent) 22%, transparent); }
+  50% { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 0 9px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+
+@keyframes aa-ag-turn { to { rotate: 360deg; } }
+
+@keyframes aa-ag-glow { 0%, 100% { opacity: .55; scale: .92; } 50% { opacity: 1; scale: 1.06; } }
+
+@keyframes aa-ag-flash {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 0%, transparent); }
+}
+
+@keyframes aa-ag-ping { 0% { opacity: .7; scale: 1; } 100% { opacity: 0; scale: 1.9; } }
+
+@keyframes aa-ag-dot { 0%, 80%, 100% { opacity: .25; translate: 0 0; } 40% { opacity: 1; translate: 0 -3px; } }
+
+@keyframes aa-ag-reveal { from { opacity: 0; translate: 0 8px; filter: blur(4px); } to { opacity: 1; translate: 0 0; filter: blur(0); } }
+
+@keyframes aa-ag-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -4px; } }
+
+@keyframes aa-ag-grow { from { scale: .6; opacity: 0; } to { scale: 1; opacity: 1; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .aa-ag-answer .aa-md > * { animation: aa-ag-reveal .55s cubic-bezier(.2, .8, .2, 1) both; }
+  .aa-ag-answer .aa-md > :nth-child(2) { animation-delay: 90ms; }
+  .aa-ag-answer .aa-md > :nth-child(3) { animation-delay: 180ms; }
+  .aa-ag-answer .aa-md > :nth-child(4) { animation-delay: 270ms; }
+  .aa-ag-answer .aa-md > :nth-child(n + 5) { animation-delay: 360ms; }
+  .aa-ag-answer.aa-seen .aa-md > * { animation: none; }
+  .aa-ag-hero > * { animation: aa-ag-reveal .7s cubic-bezier(.2, .8, .2, 1) both; }
+  .aa-ag-hero > :nth-child(2) { animation-delay: 80ms; }
+  .aa-ag-hero > :nth-child(3) { animation-delay: 160ms; }
+  .aa-ag-hero > :nth-child(4) { animation-delay: 240ms; }
+  .aa-ag-hero > :nth-child(n + 5) { animation-delay: 320ms; }
+}
+
 :root {
   --code-keyword: #a34a17;
   --code-function: #2d5f8b;

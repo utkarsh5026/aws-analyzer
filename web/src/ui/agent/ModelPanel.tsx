@@ -143,14 +143,22 @@ export function ModelPanel({
             </label>
             <label>
               API version
-              <input value={apiVersion} placeholder="2024-10-21" onInput={(event) => setApiVersion(event.currentTarget.value)} />
+              <input
+                value={apiVersion}
+                placeholder="2024-10-21"
+                onInput={(event) => setApiVersion(event.currentTarget.value)}
+              />
             </label>
           </>
         ) : null}
         {fields.endpoint ? (
           <label>
             Endpoint (optional)
-            <input value={endpoint} placeholder="https://…" onInput={(event) => setEndpoint(event.currentTarget.value)} />
+            <input
+              value={endpoint}
+              placeholder="https://…"
+              onInput={(event) => setEndpoint(event.currentTarget.value)}
+            />
           </label>
         ) : null}
         {fields.key ? (
@@ -171,7 +179,9 @@ export function ModelPanel({
           name like <code>sonnet</code> finds the region's model.
         </p>
       ) : null}
-      {problem ? <p class="tw:m-0 tw:py-2 tw:px-3 tw:border-l-3 tw:border-l-warn tw:bg-warn-soft tw:text-[.86rem]">{problem}</p> : null}
+      {problem ? (
+        <p class="tw:m-0 tw:py-2 tw:px-3 tw:border-l-3 tw:border-l-warn tw:bg-warn-soft tw:text-[.86rem]">{problem}</p>
+      ) : null}
       <div class="tw:flex tw:items-center tw:gap-2.5">
         <button class={RUN} type="submit" disabled={working}>
           {working ? "Trying it…" : "Use this model"}
