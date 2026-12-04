@@ -22,6 +22,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🤖 **Agent: a bigger budget per question**
+  - 60 tool calls, 15 minutes and $3.00 of model cost per question (were 25, 5 minutes, $1.00); logs up to 7 days before it asks (was 3).
+  - S3 listings ask past 100,000 keys and stop at 500,000; Python gets 25 runs of up to 2 minutes and a 250 MB workspace; knowledge base searches 25, DynamoDB samples 5,000 items.
+  - `AgentView(budget={"tool_calls": 25, "usd": 1.0, ...})` puts the old limits back.
 - ⚡ **Browser tab: a new Overview for a Lambda function** ([#384](https://github.com/utkarsh5026/aws-analyzer/pull/384))
   - It opens with one sentence saying whether it's broken and why ("Failing 7× more often since it was changed 3d ago"), with buttons to the next step.
   - One chart of the share of calls that failed, split at the last change, with deploys marked; fixes as a numbered list, warnings first, commands whole with Copy.

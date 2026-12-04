@@ -260,7 +260,7 @@ def test_dynamodb_tools_describe_tables_and_sample_their_shape_without_values(ta
     assert "dana0@example.com" not in text and "zero" not in text
     assert core._guard.counts["dynamodb:Scan"] >= 1
 
-    capped = tool(core, "table_shape")("orders", items=5_000)
+    capped = tool(core, "table_shape")("orders", items=50_000)
     assert "capped_at" in capped and capped["items_read"] == 20
 
 

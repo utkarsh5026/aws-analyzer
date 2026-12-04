@@ -488,7 +488,7 @@ It adds `preview_file`, which reads a file the way `S3View().preview()` does: a 
 
 ??? more "How much it reads"
 
-    It reads up to 2 MB of a text or JSON file (`file_bytes`; a table reads only the rows it shows) and sends the model up to 50,000 characters of it (`file_chars`), 50 rows unless the model asks for more, up to 500. Raise both with the budget: `AgentView(read_files=True, budget={"file_bytes": 10_000_000, "file_chars": 200_000})`. More characters means more tokens, so a bigger bill per question.
+    It reads up to 8 MB of a text or JSON file (`file_bytes`; a table reads only the rows it shows) and sends the model up to 100,000 characters of it (`file_chars`), 50 rows unless the model asks for more, up to 500. Raise both with the budget: `AgentView(read_files=True, budget={"file_bytes": 20_000_000, "file_chars": 200_000})`. More characters means more tokens, so a bigger bill per question.
 
 
 ### Running Python { #run-python }
@@ -517,7 +517,7 @@ The code runs in [Pyodide](https://pyodide.org) (Python 3.14 compiled to WebAsse
 
     The code can import the standard library, pandas (with numpy) and Altair. `LocalSandbox(packages=["pandas", "altair", "scikit-learn"])` offers others from [Pyodide's packages](https://pyodide.org/en/stable/usage/packages-in-pyodide.html), and `memory="4GB"` gives a run more than its default 2 GB. Each run starts a fresh interpreter: files stay between runs, variables don't. Starting Pyodide takes about 2 seconds of a run, loading pandas about 3, and Altair about 2 more.
 
-    A question gets 10 runs of up to 30 seconds each, and the tools save at most 50 MB in all: `budget={"python_runs": 20, "python_seconds": 60, "workspace_bytes": 200_000_000}` raises them.
+    A question gets 25 runs of up to 120 seconds each, and the tools save at most 250 MB in all: `budget={"python_runs": 50, "python_seconds": 300, "workspace_bytes": 1_000_000_000}` raises them.
 
 ??? more "Your own sandbox"
 
@@ -639,7 +639,7 @@ It's read for each new conversation, so editing it changes what the next one kno
 
 ??? more "Where the notes are kept, and what keeps them safe"
 
-    The notes are one Markdown file the agent's file tools see at `/memories/AGENTS.md`, stored with deepagents' `StoreBackend` in a LangGraph SQLite store (the `langgraph-checkpoint-sqlite` package). Each AWS account gets its own set, found with STS `GetCallerIdentity`, so notes about one account never reach a question about another. Before a note is stored, anything that looks like a key, token or password is hidden, an undated line gets the day's date, and the whole file must stay under 8 KB (`budget={"memory_bytes": 16_000}` raises it), because it's sent with every conversation; past it, the write is refused and the agent keeps the notes that matter most. The agent can only write `/memories/AGENTS.md`, and can't delete it: only `forget()`, `forget_all()` and the window's ✕ do. Deleting the SQLite file forgets every account's notes at once. Memory is off by default; conversations themselves last only as long as the kernel unless you [save them](#chats).
+    The notes are one Markdown file the agent's file tools see at `/memories/AGENTS.md`, stored with deepagents' `StoreBackend` in a LangGraph SQLite store (the `langgraph-checkpoint-sqlite` package). Each AWS account gets its own set, found with STS `GetCallerIdentity`, so notes about one account never reach a question about another. Before a note is stored, anything that looks like a key, token or password is hidden, an undated line gets the day's date, and the whole file must stay under 16 KB (`budget={"memory_bytes": 32_000}` raises it), because it's sent with every conversation; past it, the write is refused and the agent keeps the notes that matter most. The agent can only write `/memories/AGENTS.md`, and can't delete it: only `forget()`, `forget_all()` and the window's ✕ do. Deleting the SQLite file forgets every account's notes at once. Memory is off by default; conversations themselves last only as long as the kernel unless you [save them](#chats).
 
 ## Saved chats { #chats }
 
@@ -846,26 +846,26 @@ Past a limit, the tools stop and the model answers with what it has; the report 
 
 | Limit | Default | Past it |
 |---|---|---|
-| `tool_calls` | 25 | Tools stop; it answers with what it has |
-| `seconds` | 300 | The same |
-| `usd` | 1.00 | The same, when `model_prices=` says what its tokens cost |
-| `steps` | 200 | The agent stops (LangGraph's recursion limit) |
-| `log_days` | 3 | A longer log read [asks you first](#big-reads) (all of it, the last 3 days, or none); CloudWatch's counts still cover the window |
-| `s3_keys` | 100,000 | An S3 listing stops there and says so: its counts cover the keys it read |
-| `ask_keys` | 20,000 | An S3 listing past it [asks you first](#big-reads): go on (up to `s3_keys`), stop there, or skip it |
-| `ask_bytes` | 10 MB | With `python=`: a save into the workspace past it [asks you first](#big-reads): all of it, what fits, or none |
-| `file_bytes` | 2 MB | With `read_files=True`: `preview_file` reads a text or JSON file's start only |
-| `file_chars` | 50,000 | With `read_files=True`: what `preview_file` sends the model is cut there, and it says so |
-| `python_runs` | 10 | With `python=`: `run_python` stops; it answers with what it has |
-| `python_seconds` | 30 | With `python=`: the workspace stops a run at this many seconds |
-| `workspace_bytes` | 50 MB | With `python=`: a save that would go past it [asks you](#big-reads) to make room |
-| `save_files` | 500 | With `python=`: the most files one `save_s3_files` call copies, even when you say go |
-| `charts` | 8 | With `python=`: `show_chart` puts no more in the answer |
-| `kb_searches` | 10 | `search_kb`, `file_chunks` and `answer_kb` stop running |
-| `memory_bytes` | 8 KB | With `memory=True`: a note that would take its notes past it isn't kept |
+| `tool_calls` | 60 | Tools stop; it answers with what it has |
+| `seconds` | 900 | The same |
+| `usd` | 3.00 | The same, when `model_prices=` says what its tokens cost |
+| `steps` | 500 | The agent stops (LangGraph's recursion limit) |
+| `log_days` | 7 | A longer log read [asks you first](#big-reads) (all of it, the last 7 days, or none); CloudWatch's counts still cover the window |
+| `s3_keys` | 500,000 | An S3 listing stops there and says so: its counts cover the keys it read |
+| `ask_keys` | 100,000 | An S3 listing past it [asks you first](#big-reads): go on (up to `s3_keys`), stop there, or skip it |
+| `ask_bytes` | 50 MB | With `python=`: a save into the workspace past it [asks you first](#big-reads): all of it, what fits, or none |
+| `file_bytes` | 8 MB | With `read_files=True`: `preview_file` reads a text or JSON file's start only |
+| `file_chars` | 100,000 | With `read_files=True`: what `preview_file` sends the model is cut there, and it says so |
+| `python_runs` | 25 | With `python=`: `run_python` stops; it answers with what it has |
+| `python_seconds` | 120 | With `python=`: the workspace stops a run at this many seconds |
+| `workspace_bytes` | 250 MB | With `python=`: a save that would go past it [asks you](#big-reads) to make room |
+| `save_files` | 2,000 | With `python=`: the most files one `save_s3_files` call copies, even when you say go |
+| `charts` | 12 | With `python=`: `show_chart` puts no more in the answer |
+| `kb_searches` | 25 | `search_kb`, `file_chunks` and `answer_kb` stop running |
+| `memory_bytes` | 16 KB | With `memory=True`: a note that would take its notes past it isn't kept |
 
 ```python
-agent = AgentView(budget={"tool_calls": 50, "log_days": 7})
+agent = AgentView(budget={"tool_calls": 100, "log_days": 14})
 ```
 
 When a question uses up a limit (tool calls, time, model cost, Python runs, knowledge base searches, charts, the workspace's size), the agent doesn't just stop: it [asks you](#big-reads) whether to raise it for that question. **Go** gives it twice as much (or as much as the save needs) and it carries on; **smaller** or **skip** has it answer with what it found. The raise lasts for that question only; `budget=` changes every question, and `AgentView(ask_more=False)` never asks.
@@ -879,10 +879,10 @@ When a question uses up a limit (tool calls, time, model cost, Python runs, know
 Before a read that would take long or cost money, the agent stops and asks you: go, smaller, or skip.
 { .gist }
 
-Four kinds of read ask first: an S3 listing that goes past 20,000 keys (`find_files`, `folder_summary`, `save_s3_files`), a log read longer than the 3-day limit, a save of more than 10 MB into the [Python workspace](#run-python), and a save that finds more files than the agent asked for (*"save_s3_files found 1,840 files under s3://acme-logs/2026/10/26/ to copy; it was asked for 100."*). A [used-up limit](#budget) asks the same way, to raise it. The agent pauses with a question like *"find_files has listed 20,000 keys under s3://acme-raw/ and there are more; the bucket holds about 41,200 files."* and says what each choice reads:
+Four kinds of read ask first: an S3 listing that goes past 100,000 keys (`find_files`, `folder_summary`, `save_s3_files`), a log read longer than the 7-day limit, a save of more than 50 MB into the [Python workspace](#run-python), and a save that finds more files than the agent asked for (*"save_s3_files found 1,840 files under s3://acme-logs/2026/10/26/ to copy; it was asked for 100."*). A [used-up limit](#budget) asks the same way, to raise it. The agent pauses with a question like *"find_files has listed 100,000 keys under s3://acme-raw/ and there are more; the bucket holds about 241,200 files."* and says what each choice reads:
 
 - **Go** reads all of it: the rest of the listing (up to `s3_keys`, with the requests it takes and what they cost), every day of the logs, every file of the save.
-- **Smaller** reads the smaller part it names: the keys listed so far, the last 3 days of logs, the files that fit in 10 MB. The answer says what that left out.
+- **Smaller** reads the smaller part it names: the keys listed so far, the last 7 days of logs, the files that fit in 50 MB. The answer says what that left out.
 - **Skip** answers without it, and says what it didn't read.
 
 In the [chat window](#chat), the call's line says *✋ waiting for you* and three buttons sit under it (two at a used-up limit: **raise** and **answer now**); Stop skips the read and has the agent answer. With `ask()`, the report shows the question and the three calls to run: `agent.go()`, `agent.smaller()` or `agent.skip()`. The wait doesn't count against the time budget.
@@ -952,7 +952,7 @@ core = AgentAnalyzer(
     notes="orders-etl runs at 02:00 IST and loads the day's orders",   # facts it's told about your account (or a file)
     memory=True,                                     # keeps notes between conversations; a path picks the file
     chats=True,                                      # saves every conversation with a title; a path picks the file
-    budget={"tool_calls": 25, "log_days": 3, "s3_keys": 100_000},
+    budget={"tool_calls": 60, "log_days": 7, "s3_keys": 500_000},
     toolkits=["lambda", "s3"],                       # the default adds "bedrock_kb", "stepfunctions", "apigateway",
                                                      # "sagemaker", "dynamodb" and "opensearch"; ["s3"] for S3 alone
     read_files=True,                                 # adds preview_file; off by default
