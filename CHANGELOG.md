@@ -21,7 +21,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🤖 **Browser tab: watch the agent work, as in the notebook** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🤖 **Browser tab: watch the agent work, as in the notebook** ([#401](https://github.com/utkarsh5026/aws-analyzer/pull/401))
   - Your question sits in a bubble on the right; the agent's thoughts and each tool call show under it as they happen, with the badges of the AWS services it reads and what each found.
   - Once it answers, the calls fold into one line (*Worked for 14s · 4 tool calls*); click it, or a number in the answer, to open them.
   - The same in the Ask panel beside a page.
