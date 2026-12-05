@@ -3,7 +3,7 @@
  * whether the finder is open, the reports already run (by the hash that shows them, so back and forward don't run
  * them again) and the services' resources already read (so searching a service again, or Ctrl K, asks nothing).
  * The tabs, the theme and colour scheme, the service last searched, whether the side list is folded and whether the
- * Ask drawer is open are kept in the browser, so they come back on reload; what each
+ * Ask drawer is open (and how wide it was dragged) are kept in the browser, so they come back on reload; what each
  * service's check found is kept here and by the server, which hands it back after a reload.
  */
 
@@ -11,6 +11,7 @@ import { signal } from "@preact/signals";
 import { type AgentCommands, readCommands } from "./api/agent";
 import type { Attention, Catalog, Report, ResourceIndex } from "./api/types";
 import { AGENT_PAGE } from "./lib/agent";
+import { askWidthFrom } from "./lib/askWidth";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
 import { afterNavigation, duplicateTab, type IsKept, normalHash, showTab, type Tabs, tabsFromText } from "./lib/tabs";
@@ -22,6 +23,7 @@ const SCHEME_KEY = "aa-scheme";
 const SEARCH_KEY = "aa-search-service";
 const SIDE_KEY = "aa-side";
 const ASK_KEY = "aa-ask";
+const ASK_WIDTH_KEY = "aa-ask-width";
 
 function kept(key: string): string | null {
   try {
@@ -64,6 +66,15 @@ export const askOpen = signal(kept(ASK_KEY) === "open");
 export function toggleAsk(open = !askOpen.value) {
   askOpen.value = open;
   keep(ASK_KEY, open ? "open" : "shut");
+}
+
+/** How wide the Ask drawer was dragged, in pixels; null for its default width (kept, like whether it's open). */
+export const askWidth = signal<number | null>(askWidthFrom(kept(ASK_WIDTH_KEY)));
+
+/** Sets the Ask drawer's width (null puts the default back) and remembers it. */
+export function setAskWidth(width: number | null) {
+  askWidth.value = width;
+  keep(ASK_WIDTH_KEY, width === null ? "" : String(width));
 }
 
 /** The services' resources already read, by service key. */
