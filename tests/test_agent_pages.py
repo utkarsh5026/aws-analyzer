@@ -12,8 +12,8 @@ from test_agent import aws, calls, make, says, scripted, seeded, system_text  # 
 
 from aws_analyzer.agent import AgentAnswer, AgentPage, AgentView, Budget, PageToolkit
 from aws_analyzer.agent.chats import answer_from_record, answer_record
-from aws_analyzer.agent.pages import (MAX_PAGE_BYTES, PAGE_MESSAGE, PAGE_POLICY, PAGE_STYLE, framed_html,
-                                      page_file_name, page_of, page_title)
+from aws_analyzer.agent.pages import (MAX_PAGE_BYTES, PAGE_CDNS, PAGE_FONTS, PAGE_MESSAGE, PAGE_POLICY, PAGE_STYLE,
+                                      framed_html, page_file_name, page_of, page_title)
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
 
@@ -49,7 +49,7 @@ def test_framed_html_adds_the_height_script_before_the_body_ends_and_wraps_a_fra
 def test_every_page_gets_the_shared_look_first_so_its_own_css_wins():
     whole = framed_html(AgentPage("t", PAGE))
     assert whole.index("<head>") < whole.index(PAGE_STYLE) < whole.index("body{font:16px system-ui}")
-    assert "fonts.googleapis.com" in whole and whole.count(PAGE_STYLE) == 1
+    assert whole.count(PAGE_FONTS) == 1 and whole.count(PAGE_STYLE) == 1
 
     bare = framed_html(AgentPage("t", '<html lang="en"><body><p class="aa-verdict">x</p></body></html>'))
     assert bare.index('<html lang="en">') < bare.index(PAGE_STYLE) < bare.index("aa-verdict\">")
@@ -61,7 +61,8 @@ def test_the_page_policy_sandboxes_it_and_lets_nothing_out():
     assert PAGE_POLICY.startswith("sandbox allow-scripts")
     assert "allow-same-origin" not in PAGE_POLICY and "allow-popups" not in PAGE_POLICY
     assert "connect-src 'none'" in PAGE_POLICY and "form-action 'none'" in PAGE_POLICY
-    assert "img-src data: blob:;" in PAGE_POLICY and "https://cdn.jsdelivr.net" in PAGE_POLICY
+    script_sources = next(rule.split()[1:] for rule in PAGE_POLICY.split("; ") if rule.startswith("script-src"))
+    assert "img-src data: blob:;" in PAGE_POLICY and set(PAGE_CDNS) <= set(script_sources)
 
 
 def test_page_file_name():
