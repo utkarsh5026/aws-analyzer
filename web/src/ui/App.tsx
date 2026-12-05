@@ -8,12 +8,13 @@ import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { AGENT_PAGE } from "../lib/agent";
 import { pageFocus } from "../lib/askFocus";
+import { clampAskWidth } from "../lib/askWidth";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
 import { titleCount } from "../lib/tabStatus";
-import { askOpen, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
+import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentPage } from "./agent/AgentPage";
 import { AskButton, AskDrawer } from "./agent/AskDrawer";
@@ -111,6 +112,13 @@ function shownFocus() {
   return catalog.value ? pageFocus(currentRoute()) : null;
 }
 
+/** The drawer's dragged width, as the shell's --ask, when it's open and someone dragged it. */
+function askStyle(isAsking: boolean) {
+  const width = askWidth.value;
+  if (!isAsking || width === null) return undefined;
+  return { "--ask": `${clampAskWidth(width, window.innerWidth)}px` };
+}
+
 export function App() {
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
@@ -133,7 +141,7 @@ export function App() {
   return (
     <>
       <Bar />
-      <div class={shell}>
+      <div class={shell} style={askStyle(isAsking)}>
         {isServicePage() ? <Side /> : null}
         <Main />
         {focus && isAsking ? <AskDrawer focus={focus} /> : null}

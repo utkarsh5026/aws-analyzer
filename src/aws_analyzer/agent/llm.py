@@ -373,15 +373,51 @@ def openai_chat_model(model: str, *, api_key: str | None = None, endpoint: str |
     return ChatOpenAI(**_with_temperature(settings, temperature))
 
 
+def bedrock_model_maker(model_id: str) -> str:
+    """
+    The company that makes a Bedrock model, from its ID or inference profile: 'anthropic' for
+    'anthropic.claude-haiku-4-5-20251001-v1:0', 'us.anthropic.claude-...' or an ARN ending in either.
+    """
+    model = model_id.rsplit("/", 1)[-1].lower()
+    parts = model.split(".")
+    if len(parts) > 2 and _BEDROCK_PROFILE.match(f"{parts[0]}."):
+        return parts[1]
+    return parts[0]
+
+
+def bedrock_base_model(model_arn: str, control: Any) -> str:
+    """
+    The model an ARN calls: an application inference profile's model, read with GetInferenceProfile on `control`
+    (it names no model itself, only an ID), else the foundation model or system inference profile the ARN ends in.
+    _Hint says what to pass when it can't be read, since LangChain needs the model's maker for an ARN.
+    """
+    if ":application-inference-profile/" not in model_arn:
+        return model_arn.rsplit("/", 1)[-1]
+    try:
+        profile = control.get_inference_profile(inferenceProfileIdentifier=model_arn)
+    except ClientError as exc:
+        raise _Hint(f"Couldn't read the inference profile {model_arn} to find its model ({_error_code(exc)}): "
+                    "the agent needs bedrock:GetInferenceProfile on it, or pass the model's own profile, like "
+                    "model='us.anthropic.claude-haiku-4-5-20251001-v1:0'.") from exc
+    models = profile.get("models") or []
+    if not models:
+        raise _Hint(f"The inference profile {model_arn} names no model to call.")
+    return models[0]["modelArn"].rsplit("/", 1)[-1]
+
+
 def bedrock_chat_model(model_id: str, *, runtime: Any, control: Any, max_tokens: int | None = None,
                        temperature: float | None = None) -> Any:
     """
     LangChain's ChatBedrockConverse for a Bedrock model ID or inference profile. It calls Bedrock's Converse API
     through `runtime`, a bedrock-runtime client the agent makes from its own session, so it uses the notebook's
     credentials, region and retries; `control` (a bedrock client) is what it reads an application inference
-    profile's model with. temperature goes in Converse's inferenceConfig when given.
+    profile's model with. An ARN is passed with its model and that model's maker (bedrock_base_model), which LangChain
+    can't work out from an ARN by itself. temperature goes in Converse's inferenceConfig when given.
     """
     settings: dict[str, Any] = {"model": model_id, "client": runtime, "bedrock_client": control}
+    if model_id.startswith("arn:"):
+        base_model = bedrock_base_model(model_id, control)
+        settings.update(provider=bedrock_model_maker(base_model), base_model_id=base_model)
     if max_tokens:
         settings["max_tokens"] = max_tokens
     return ChatBedrockConverse(**_with_temperature(settings, temperature))

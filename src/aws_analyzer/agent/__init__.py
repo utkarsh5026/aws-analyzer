@@ -113,6 +113,8 @@ One concern per module, so a new service's tools or a new agent capability goes 
                      does, told as it happens), BigRead (what a tool asks before a big read) and AgentFinding (what
                      the model found, from its reply: REPLY_SCHEMA, parse_reply, checked_call), and the pure findings
                      and next steps a report shows about them.
+    follow_ups.py    The questions it offers to ask next (follow_ups=True): the model writes them in its reply
+                     (reply_schema, parse_follow_ups), and next_questions keeps the ones not already asked.
     grounding.py     Whether an answer says only what its tools returned: names, IDs and numbers no tool gave,
                      regions it didn't read, and claims of none over an incomplete read (check_grounding), as
                      findings the report shows (grounding_findings), and the message that sends a draft that
@@ -166,6 +168,7 @@ from .answers import (
     reply_findings,
 )
 from .budget import Budget
+from .follow_ups import parse_follow_ups, reply_schema, next_questions
 from .command_files import AgentCommand, CommandProblem, CommandShelf, command_from_text, load_commands
 from .commands import COMMANDS, CommandAsked, expand_command, offered_commands, parse_command
 from .grounding import (
@@ -333,6 +336,9 @@ __all__ = [
     "AgentFinding",
     "AgentPage",
     "REPLY_SCHEMA",
+    "reply_schema",
+    "parse_follow_ups",
+    "next_questions",
     "PlanStep",
     "ToolCall",
     "BigRead",

@@ -1747,7 +1747,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `focus`, which `page_focus` checks and turns into the agent's `Focus` (with a `place`, so the model reads "the Lambda
   function's page in aws-analyzer's browser tab"), and `/api/agent/focus` answers the drawer's questions
   (`focus_questions`, no model call); a turn carries its `focus` chips. The page and the drawer share
-  `ui/agent/useConversation.ts` (one conversation per server) and `Working.tsx`; a link in an answer opens through
+  `ui/agent/useConversation.ts` (one conversation per server) and `Working.tsx`; its left edge drags it wider or
+  narrower (`Edge`, `lib/askWidth.ts`, kept as `aa-ask-width`, the shell's `--ask`); a link in an answer opens through
   `ui/agent/opening.ts`'s `OpenLink` context: the drawer's opens one about its own thing in place (`isOnSamePage`).
   `tests/test_server_agent.py` runs it on demo.py's `seed_agent()`.
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in

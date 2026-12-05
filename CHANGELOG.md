@@ -11,10 +11,20 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Agent: questions to ask next** ([#400](https://github.com/utkarsh5026/aws-analyzer/pull/400))
+  - After each answer, the agent writes two or three questions you may want to ask next, from the whole conversation (`answer.follow_ups`).
+  - In the browser tab they're listed under the answer as *Ask next*, and the empty box shows one in grey: Tab takes it, a click puts it in the box to change before sending.
+  - `AgentView(follow_ups=False)` turns them off.
+- 🧰 **Browser tab: four more colour schemes** ([#399](https://github.com/utkarsh5026/aws-analyzer/pull/399))
+  - Plum, Lagoon and Rosewood join the Appearance menu, each in light and dark, code colours included.
+  - High contrast: pure white or black, darker borders, and every colour past WCAG AAA (7:1).
 - 🤖 **Browser tab: ask the agent beside a page** ([#396](https://github.com/utkarsh5026/aws-analyzer/pull/396))
   - On a Lambda function's, a bucket's or a knowledge base's page, and in the S3 browser, *Ask about …* opens the agent in a panel on the right.
   - Each question goes with what the page shows (the function and its tab, the file open in Code, the run picked), so *What does this file do?* needs no name.
   - Questions about what's on screen and the ready-made checks on it, such as *Explain the code*, are one click.
+- 🤖 **Browser tab: drag the Ask panel wider** ([#398](https://github.com/utkarsh5026/aws-analyzer/pull/398))
+  - Drag the agent panel's left edge to make it wider or narrower; the width is kept for the next page.
+  - Double-click the edge for the default width; with the edge focused, ← and → move it too.
 
 ### Changed
 
@@ -26,6 +36,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The answer reads like a short memo: your question as a heading, the answer, then *What to do* as a numbered list.
   - Its sources sit beside it, numbered as it cites them: click a number to see what that call read and returned.
   - A plain start page and a new icon for the agent, an answer with a footnote mark.
+
+### Fixed
+
+- 🤖 **Agent: Bedrock inference profile ARNs work** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pulls))
+  - Using an application inference profile's ARN as the model no longer fails with *Model provider should be supplied*: the agent reads the profile's model and passes it on.
 
 ## [0.80.0] - 2026-12-05
 

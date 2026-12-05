@@ -3,7 +3,8 @@
  * round button that sends, or stops the agent while it works. `large` is the hero's, front and centre on an empty
  * conversation; the other sits under the conversation. A / opens the list of the agent's commands: ↑ ↓ move through
  * it, Enter or Tab puts the one picked in the box, Esc closes it; under the box, a command typed says what it does,
- * how it's typed and, with a scope, the thing it runs on.
+ * how it's typed and, with a scope, the thing it runs on. After an answer, the empty box shows the question picked of
+ * the ones it offers to ask next (`followUps`, `active`) in grey: Tab or → takes it, ↑ ↓ pick another (lib/followUps).
  */
 
 import { ArrowUp, Square, X } from "lucide-preact";
@@ -11,6 +12,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { AgentCommandInfo, CommandScope } from "../../api/agent";
 import { commandUsage, completed, namedCommand, slashMatches } from "../../lib/agentCommands";
 import { isSendKey } from "../../lib/chat";
+import { followUpKey, pickedFollowUp } from "../../lib/followUps";
 
 const BOX = [
   "aa-ag-composer tw:relative tw:flex tw:items-end tw:gap-2.5 tw:w-full tw:border tw:border-line-2 tw:bg-surface",
@@ -33,6 +35,15 @@ const SEND = [
   "tw:hover:bg-accent-deep tw:active:scale-95 tw:disabled:opacity-35 tw:disabled:cursor-default",
   "tw:disabled:active:scale-100 tw:[.aa-large_&]:w-10 tw:[.aa-large_&]:h-10 tw:w-9 tw:h-9",
   "tw:[&.aa-stop]:bg-ink tw:motion-reduce:[transition:none]",
+].join(" ");
+const FIELD = "aa-ag-field tw:relative tw:flex tw:flex-1 tw:min-w-0";
+const GHOST = [
+  "aa-ag-ghost tw:absolute tw:inset-x-0 tw:top-0 tw:py-1.5 tw:pointer-events-none tw:truncate tw:text-muted",
+  "tw:leading-[1.5] tw:text-[.98rem] tw:[.aa-large_&]:text-[1.05rem]",
+].join(" ");
+const KEY = [
+  "aa-ag-key tw:inline-block tw:ml-2 tw:py-0 tw:px-1.5 tw:rounded tw:border tw:border-solid tw:border-line-2",
+  "tw:bg-paper tw:font-mono tw:text-[.72rem] tw:[vertical-align:.1em]",
 ].join(" ");
 const LINE_HEIGHT_ROOM = 2;
 const MENU_ID = "aa-ag-commands";
@@ -165,6 +176,9 @@ export function Composer({
   commands = [],
   scope,
   onClearScope,
+  followUps = [],
+  active = 0,
+  onActive,
 }: {
   busy: boolean;
   disabled?: boolean;
@@ -179,6 +193,10 @@ export function Composer({
   /** The service and thing a command runs on when it names none (the page it came from). */
   scope?: CommandScope | undefined;
   onClearScope?: () => void;
+  /** The questions the latest answer offers to ask next; the one at `active` shows in the empty box. */
+  followUps?: string[];
+  active?: number;
+  onActive?: (index: number) => void;
 }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState(0);
@@ -187,6 +205,7 @@ export function Composer({
   const matches = menuShut ? [] : slashMatches(text, commands, scope?.service ?? "");
   const isMenuOpen = matches.length > 0;
   const typed = namedCommand(text, commands);
+  const ghost = busy || disabled || text ? "" : pickedFollowUp(followUps, active);
 
   const fit = () => {
     const box = area.current;
@@ -216,6 +235,19 @@ export function Composer({
     setText(completed(command));
     setPicked(0);
     area.current?.focus();
+  };
+
+  const takeFollowUp = (event: KeyboardEvent): boolean => {
+    const action = followUpKey(event.key, {
+      isEmpty: !text,
+      count: ghost ? followUps.length : 0,
+      active,
+      hasModifier: event.shiftKey || event.altKey || event.ctrlKey || event.metaKey,
+    });
+    if (!action) return false;
+    if (action.kind === "take") setText(ghost);
+    else onActive?.(action.to);
+    return true;
   };
 
   const isExactName = (command: AgentCommandInfo | undefined) => command && text.trim() === `/${command.name}`;
@@ -249,34 +281,42 @@ export function Composer({
         else send();
       }}
     >
-      <textarea
-        ref={area}
-        class={AREA}
-        aria-label="Your question, or / for a command"
-        aria-controls={isMenuOpen ? MENU_ID : undefined}
-        aria-autocomplete="list"
-        aria-activedescendant={isMenuOpen ? `${MENU_ID}-${matches[picked]?.name ?? ""}` : undefined}
-        placeholder={placeholder}
-        rows={1}
-        value={text}
-        disabled={disabled}
-        onInput={(event) => {
-          setText(event.currentTarget.value);
-          setPicked(0);
-          setMenuShut(false);
-        }}
-        onBlur={() => setMenuShut(true)}
-        onFocus={() => setMenuShut(false)}
-        onKeyDown={(event) => {
-          if (moveInMenu(event)) {
+      <div class={FIELD}>
+        {ghost ? (
+          <span class={GHOST} aria-hidden="true">
+            {ghost}
+            <kbd class={KEY}>Tab</kbd>
+          </span>
+        ) : null}
+        <textarea
+          ref={area}
+          class={AREA}
+          aria-label="Your question, or / for a command"
+          aria-controls={isMenuOpen ? MENU_ID : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={isMenuOpen ? `${MENU_ID}-${matches[picked]?.name ?? ""}` : undefined}
+          placeholder={ghost ? "" : placeholder}
+          rows={1}
+          value={text}
+          disabled={disabled}
+          onInput={(event) => {
+            setText(event.currentTarget.value);
+            setPicked(0);
+            setMenuShut(false);
+          }}
+          onBlur={() => setMenuShut(true)}
+          onFocus={() => setMenuShut(false)}
+          onKeyDown={(event) => {
+            if (moveInMenu(event) || takeFollowUp(event)) {
+              event.preventDefault();
+              return;
+            }
+            if (!isSendKey(event)) return;
             event.preventDefault();
-            return;
-          }
-          if (!isSendKey(event)) return;
-          event.preventDefault();
-          send();
-        }}
-      />
+            send();
+          }}
+        />
+      </div>
       {busy ? (
         <button class={`${SEND} aa-stop`} type="submit" aria-label="Stop: answer with what it read so far">
           <Square size={14} fill="currentColor" strokeWidth={0} aria-hidden="true" />
@@ -295,6 +335,7 @@ export function Composer({
     <div class="aa-ag-ask tw:w-full">
       {box}
       <CommandHint command={typed} scope={scope} onClearScope={onClearScope} />
+      {ghost ? <p class={HINT}>Tab takes the grey question · ↑ ↓ another · or type your own</p> : null}
     </div>
   );
 }

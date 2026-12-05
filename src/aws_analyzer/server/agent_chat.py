@@ -255,8 +255,8 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     One question and its answer as the page draws it: the question, what the page showed when it was asked (the
     focus's chips, [] for none), who answered, the answer's markdown as nodes
     (its [n] markers the refs of the calls it cites), the findings, the plan as it left it, every tool call, the
-    charts, the numbers, what's worth running next (each as the page's command) and, when it paused, the calls
-    waiting for a choice.
+    charts, the numbers, what's worth running next (each as the page's command), the questions the user may ask
+    next (follow_ups) and, when it paused, the calls waiting for a choice.
     """
     from ..agent.answers import answer_next
     from ..agent.view import answer_tree
@@ -272,7 +272,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
             "pages": _pages_json(answer),
             "numbers": _numbers_json(answer), "next": next_calls, "stopped": answer.stopped, "error": answer.error,
             "runbooks": answer.runbooks, "investigated": answer.investigated,
-            "rechecked": answer.recheck is not None,
+            "rechecked": answer.recheck is not None, "follow_ups": list(answer.follow_ups),
             "waiting": [call_json(call) for call in answer.waiting]}
 
 

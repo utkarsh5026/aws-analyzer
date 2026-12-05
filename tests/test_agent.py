@@ -44,7 +44,14 @@ from aws_analyzer.agent.model_setup import (
     start_cell,
     suggested_provider,
 )
-from aws_analyzer.agent.llm import PROVIDERS, bedrock_model_id, provider_names, token_cost
+from aws_analyzer.agent.llm import (
+    PROVIDERS,
+    bedrock_chat_model,
+    bedrock_model_id,
+    bedrock_model_maker,
+    provider_names,
+    token_cost,
+)
 from aws_analyzer.agent.window.model_panel import (
     bedrock_choices,
     endpoint_placeholder,
@@ -2284,6 +2291,36 @@ def test_asking_through_amazon_bedrock(seeded, capsys):
             "23% (<$0.01).") in out
     out = run(capsys, view.tools)
     assert "Provider: Amazon Bedrock" in out and "so it stays in AWS" in out and "To keep it in AWS" not in out
+
+
+def test_bedrock_model_maker_reads_ids_profiles_and_arns():
+    assert bedrock_model_maker(HAIKU) == "anthropic"
+    assert bedrock_model_maker(f"us.{HAIKU}") == "anthropic"
+    assert bedrock_model_maker(f"arn:aws:bedrock:{REGION}:123456789012:inference-profile/global.{HAIKU}") == "anthropic"
+    assert bedrock_model_maker("amazon.nova-pro-v1:0") == "amazon"
+
+
+def test_a_bedrock_application_inference_profile_arn_is_called_through_its_model():
+    """
+    An application inference profile's ARN names no model, and LangChain refuses an ARN without its maker: the
+    agent reads the profile's model with GetInferenceProfile and passes both.
+    """
+    profile_arn = f"arn:aws:bedrock:{REGION}:123456789012:application-inference-profile/abc123xyz096"
+    control = boto3.client("bedrock", region_name=REGION)
+    runtime = boto3.client("bedrock-runtime", region_name=REGION)
+    with Stubber(control) as stub:
+        stub.add_response("get_inference_profile", {
+            "inferenceProfileName": "ClaudeHaiku", "inferenceProfileArn": profile_arn,
+            "inferenceProfileId": "abc123xyz096", "status": "ACTIVE", "type": "APPLICATION",
+            "models": [{"modelArn": HAIKU_ARN}]}, {"inferenceProfileIdentifier": profile_arn})
+        chat_model = bedrock_chat_model(profile_arn, runtime=runtime, control=control)
+    assert (chat_model.provider, chat_model.base_model_id, chat_model.model_id) == ("anthropic", HAIKU, profile_arn)
+    with Stubber(control) as stub:
+        stub.add_client_error("get_inference_profile", "AccessDeniedException")
+        with pytest.raises(_Hint, match="bedrock:GetInferenceProfile"):
+            bedrock_chat_model(profile_arn, runtime=runtime, control=control)
+    system_arn = f"arn:aws:bedrock:{REGION}:123456789012:inference-profile/us.{HAIKU}"
+    assert bedrock_chat_model(system_arn, runtime=runtime, control=control).provider == "anthropic"
 
 
 def test_a_bedrock_model_is_called_as_given_when_its_list_cant_be_read(seeded):
