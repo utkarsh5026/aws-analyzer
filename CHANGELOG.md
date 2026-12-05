@@ -32,10 +32,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Performance, Errors, Cost and Code open like the Overview: one sentence with its next step, a strip of numbers, one chart and the fixes numbered.
   - A new Settings tab reads every setting in words (memory, timeout, VPC, layers, role, retries, logs), with the command that changes the ones worth changing.
   - Cost draws what each memory size would cost; Code shows its own code against the libraries packed with it.
-- ⚡ **Browser tab: Lambda's menus list only what its pages don't do** ([#405](https://github.com/utkarsh5026/aws-analyzer/pull/405))
-  - `functions`, `function_info`, `errors`, `logs`, `performance` and `code` are left out of the side, Lambda's page, the command switcher and Ctrl K: the Functions page and each function's tabs do them.
-  - `diff` and `how_it_works` go too: the agent's `/what-changed` and `/explain-code` answer them, and the Code tab's *Explain the code* asks it. Only `runs` stays listed.
-  - A report's call to any of them still opens the function's tab.
+- ⚡ **Browser tab: Lambda's menus give way to its pages** ([#405](https://github.com/utkarsh5026/aws-analyzer/pull/405))
+  - Lambda's commands are left out of the side, its page, the switcher and Ctrl K: the Functions page and each function's tabs do them, and the agent's `/explain-code` and `/what-changed` answer `how_it_works` and `diff`.
+  - The Logs tab now does what `runs()` did: the search box takes `duration > 15s and cold` or `rows > 1000` as a query of the runs' fields, *Fields* lists them, *Sort* orders by any of them and *Group by* sums them up.
+  - A report's call to any of these commands still opens the function's tab.
 - 🤖 **Agent: reads large code files to the end** ([#404](https://github.com/utkarsh5026/aws-analyzer/pull/404))
   - `function_source` reads files up to 10 MB whole (it stopped at 200 KB, about 4,500 lines), 500 lines a call.
   - `lines="outline"` lists each class and function with its lines, and is what a file over 500 lines opens with.

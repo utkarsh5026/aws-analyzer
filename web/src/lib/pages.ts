@@ -24,12 +24,22 @@ export const CODE_TAB = "code";
  * Commands a page of the service's own does better, left out of its menus (the side, the service's page, the
  * command switcher and Ctrl K): Lambda's Functions page lists every function, and each function's page is
  * function_info() and more, with errors(), logs(), performance() and code() as its tabs; diff() and how_it_works() are
- * the agent's /what-changed and /explain-code, asked from the page. They stay in the catalog, so a report's call to
- * them, a quick look's Open and an old address still work (a call about the function opens its tab). runs() stays
- * listed until the Logs tab has its queries.
+ * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
+ * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
+ * about the function opens its tab).
  */
 const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
-  [LAMBDA]: new Set(["functions", "function_info", "errors", "logs", "performance", "code", "diff", "how_it_works"]),
+  [LAMBDA]: new Set([
+    "functions",
+    "function_info",
+    "errors",
+    "logs",
+    "runs",
+    "performance",
+    "code",
+    "diff",
+    "how_it_works",
+  ]),
 };
 
 /** The service's commands its menus list: all of them but the ones a page of its own does better. */

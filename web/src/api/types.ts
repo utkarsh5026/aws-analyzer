@@ -289,6 +289,43 @@ export interface RunInfo {
   init_ms: number | null;
   error: { kind: string; summary: string } | null;
   lines: RunLine[];
+  /** The fields the query, sort or grouping names, as words ({rows: '889'}), when they aren't the line's own. */
+  values?: Record<string, string>;
+}
+
+/** What a search did as a query of the runs' fields (duration > 15s and cold), rather than words. */
+export interface RunsQuery {
+  text: string;
+  /** How many runs it kept, of how many read. */
+  kept: number;
+  read: number;
+  /** Why it couldn't be read ('' when it was): it wasn't applied. */
+  problem: string;
+  /** Fields it names that no run has, each with the one it most likely meant. */
+  unknown: { field: string; meant: string | null }[];
+}
+
+/** A field the runs have: Lambda's, or one the function logs (path, query.region, event.*). */
+export interface RunField {
+  name: string;
+  /** How many of the runs read have it. */
+  runs: number;
+  about: string;
+  /** 'ms', 'mb', 'pct', 'bool', 'time' or '' for one read as it's written. */
+  kind: string;
+  /** The function logged it (a JSON line's key, or the event), rather than Lambda's own. */
+  logged: boolean;
+}
+
+/** The runs that share one value of the field grouped by, summed up, with the keys of its runs. */
+export interface RunGroup {
+  value: string;
+  runs: number;
+  failed: number;
+  cold: number;
+  median_ms: number | null;
+  slowest_ms: number | null;
+  keys: string[];
 }
 
 /** A function's runs in a window (GET /api/lambda_functions/runs). */
@@ -310,6 +347,14 @@ export interface RunsPage {
   runs: RunInfo[];
   /** The separate UTC days read ('2026-11-09'), when the tab asked for days rather than one stretch. */
   days?: string[];
+  /** The search as a query of the runs' fields, null when it was words or empty. */
+  query?: RunsQuery | null;
+  fields?: RunField[];
+  /** The fields each run's `values` holds. */
+  shown?: string[];
+  sort?: string;
+  group_by?: string;
+  groups?: RunGroup[];
 }
 
 /** A run going now, as the live lines stream sees it: a START line without a REPORT line yet. */

@@ -43,6 +43,12 @@ const GROUP = [
 
 const LIVE_PANELS: Record<string, ComponentType> = { lambda_functions: LiveActivity };
 
+/** What the page's lede says of its commands: how many, or, when its own pages do them all, that it only reads. */
+function commandsLede(count: number, viewName: string): string {
+  if (!count) return "Everything here only reads.";
+  return `${count} ${count === 1 ? "command" : "commands"} from ${viewName} in a notebook. Each one only reads.`;
+}
+
 export function ServicePage({ service }: { service: Service }) {
   const viewName = service.title === "S3" ? "S3View" : "its View";
   const Live = LIVE_PANELS[service.key];
@@ -51,9 +57,7 @@ export function ServicePage({ service }: { service: Service }) {
       <div class={HEAD}>
         <Crumbs service={service} />
         <h1>{service.title}</h1>
-        <p class={LEDE}>
-          {`${listedCommands(service).length} commands from ${viewName} in a notebook. Each one only reads.`}
-        </p>
+        <p class={LEDE}>{commandsLede(listedCommands(service).length, viewName)}</p>
       </div>
       {pagesOf(service.key).length ? (
         <div class={`${CARDS} aa-page-cards tw:mt-0 tw:mx-0 tw:mb-5.5`}>

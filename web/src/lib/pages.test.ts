@@ -99,7 +99,7 @@ describe("the commands a service's menus list", () => {
       "how_it_works",
     ];
     const lambda = service("lambda_functions", names);
-    expect(listedCommands(lambda).map((each) => each.name)).toEqual(["runs"]);
+    expect(listedCommands(lambda).map((each) => each.name)).toEqual([]);
     expect(lambda.commands).toHaveLength(9);
     expect(findCommands([lambda], "").map((hit) => hit.command.name)).not.toContain("function_info");
   });

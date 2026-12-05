@@ -422,22 +422,24 @@ class RunTable:
     def field_names(self) -> list[str]:
         return [info.name for info in self.fields()]
 
+    def spelled(self, name: str) -> str:
+        """
+        A field's name as the rows have it: itself, the same name in another case, or the one field a short name
+        stands for ('size' -> 'event.Records.s3.object.size'); the name as given when it's none of those.
+        """
+        names = self.field_names()
+        if name in names:
+            return name
+        by_lower = {known.lower(): known for known in names}
+        return by_lower.get(name.lower()) or short_name_of(name, names) or name
+
     def resolve(self, query: str | RunQuery) -> RunQuery:
         """
         The query parsed, with each short field name that stands for one field the rows have spelled out ('size' ->
         'event.Records.s3.object.size').
         """
         parsed = parse_query(query) if isinstance(query, str) else query
-        names = self.field_names()
-        known = set(names)
-        spelled = {}
-        by_lower = {name.lower(): name for name in names}
-        for name in parsed.fields:
-            if name in known:
-                continue
-            full = by_lower.get(name.lower()) or short_name_of(name, names)
-            if full is not None:
-                spelled[name] = full
+        spelled = {name: self.spelled(name) for name in parsed.fields if self.spelled(name) != name}
         return parsed.renamed(spelled) if spelled else parsed
 
     def unknown_fields(self, query: str | RunQuery) -> list[tuple[str, str | None]]:
@@ -462,10 +464,10 @@ class RunTable:
 
     def sorted_by(self, spec: str | Iterable[str] | None) -> RunTable:
         """
-        The rows in another order: '-duration' (longest first), 'memory', ['-status', '-duration']. Runs without
-        the field go last.
+        The rows in another order: '-duration' (longest first), 'memory', ['-status', '-duration'], a short name
+        standing for the field it ends (-size). Runs without the field go last.
         """
-        keys = parse_sort(spec)
+        keys = [(self.spelled(name), descending) for name, descending in parse_sort(spec)]
         if not keys:
             return self
         rows = list(self.rows)
@@ -479,8 +481,10 @@ class RunTable:
     def group(self, by: str) -> list[RunGroup]:
         """
         The rows summed up per value of a field: runs, failed, cold starts, median and longest run time. Hours and
-        days come in time order, anything else the most runs first; runs without the field are one group, None.
+        days come in time order, anything else the most runs first; runs without the field are one group, None. A short
+        name stands for the field it ends (region -> query.region).
         """
+        by = self.spelled(by)
         buckets: dict[Any, list[RunRow]] = {}
         for row in self.rows:
             buckets.setdefault(_group_key(row.values.get(by)), []).append(row)

@@ -124,7 +124,7 @@ from .analysis.performance import (
     run_cost, run_groups, run_stats, run_time_bins,
     slowdown, suggest_memory, time_slices, timed_out,
 )
-from .analysis.query import QueryError, RunQuery, looks_like_query, parse_query
+from .analysis.query import QueryError, RunQuery, looks_like_query, parse_query, search_box_query
 from .analysis.word_search import SearchError, SearchTerms, WordSearch, word_search
 from .analysis.runs import (
     BUILTIN_FIELDS, FieldInfo, LoggedEvent, RunGroup, RunRow, RunTable, failure_groups, logged_event, run_fields,
@@ -168,6 +168,7 @@ __all__ = [
     "run_fields",
     "parse_query",
     "looks_like_query",
+    "search_box_query",
     "word_search",
     "logged_event",
     "RunTable",

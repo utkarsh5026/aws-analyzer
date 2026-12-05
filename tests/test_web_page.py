@@ -552,25 +552,32 @@ def test_a_call_in_a_finding_runs_with_a_click(page, served):
 
 
 def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
-    _wait_for_report(page)
-    expect(page.locator(".aa-switch h1")).to_contain_text("Errors by cause")
+    _open(page, served, "#/s3/largest")
+    expect(page.locator(".aa-switch h1")).to_contain_text("The biggest files")
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-list input")).to_be_focused()
-    items = page.locator(".aa-switch-items a")
-    expect(items).to_have_count(1)
-    expect(page.locator(".aa-switch-items")).not_to_contain_text("Read the logs")
-    page.keyboard.type("table")
-    found = items.first
-    expect(found).to_contain_text("Runs as a table")
+    page.keyboard.type("newest")
+    found = page.locator(".aa-switch-items a").first
+    expect(found).to_contain_text("The newest files")
     found.click()
-    assert _hash(page) == "#/lambda_functions/runs"
-    expect(page.locator(".aa-switch h1")).to_contain_text("Runs as a table")
+    assert _hash(page) == "#/s3/newest"
+    expect(page.locator(".aa-switch h1")).to_contain_text("The newest files")
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-list input")).to_be_focused()
-    page.keyboard.type("table")
+    page.keyboard.type("old versions")
     page.keyboard.press("Enter")
-    expect(page.locator(".aa-switch h1")).to_contain_text("Runs as a table")
+    expect(page.locator(".aa-switch h1")).to_contain_text("Old versions")
+
+
+def test_lambda_lists_its_pages_and_none_of_the_commands_they_do(page, served):
+    _open(page, served, "#/lambda_functions")
+    expect(page.locator(".aa-cmds a.aa-page-link", has_text="Functions")).to_be_visible()
+    expect(page.locator(".aa-cmds a.aa-cmd:not(.aa-page-link)")).to_have_count(0)
+    expect(page.locator("h1", has_text="Lambda").locator("xpath=following::p[1]")).to_have_text(
+        "Everything here only reads.")
+    _open(page, served, "#/lambda_functions/errors?name=orders-etl")
+    page.locator(".aa-switch h1 button").click()
+    expect(page.locator(".aa-switch-items a")).to_have_count(0)
 
 
 def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):
@@ -805,6 +812,30 @@ def test_the_logs_tab_keeps_the_failed_runs_and_opens_them_in_place(page, served
     expect(opened).to_have_count(1)
     page.locator(".aa-runs-fold").click()
     expect(opened).to_have_count(0)
+
+
+def test_the_logs_tab_asks_the_runs_fields_sorts_and_groups_them(page, served):
+    _open(page, served, "#/lambda_functions/@function/report-api?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    page.locator(".aa-runs-fields summary").click()
+    page.locator(".aa-runs-field", has_text="rows").click()
+    box = page.locator(".aa-runs-search")
+    expect(box).to_have_value("rows ")
+    box.press("End")
+    box.type("> 880")
+    box.press("Enter")
+    expect(page.locator(".aa-runs-query")).to_contain_text("runs match rows > 880")
+    expect(page.locator(".aa-run-values").first).to_contain_text("rows")
+    page.locator(".aa-runs-menu", has_text="Sort").locator("select").select_option("-rows")
+    expect(page.locator(".aa-runs-menu", has_text="Sort").locator("select")).to_have_value("-rows")
+    assert "sort=-rows" in _hash(page)
+    page.locator(".aa-runs-menu", has_text="Group by").locator("select").select_option("query.region")
+    groups = page.locator(".aa-runs-group")
+    expect(groups.first).to_be_visible()
+    every = page.locator(".aa-run-row").count()
+    groups.first.click()
+    expect(page.locator(".aa-run-row")).not_to_have_count(every)
+    expect(page.locator(".aa-runs-live-button")).to_be_disabled()
 
 
 def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
@@ -1047,13 +1078,13 @@ def test_a_call_the_server_refuses_says_why_in_red(page, served):
 def test_ctrl_k_finds_a_command_and_enter_opens_it(page, served):
     _open(page, served, "#/s3")
     page.keyboard.press("Control+k")
-    page.keyboard.type("lambda runs")
+    page.keyboard.type("s3 newest")
     first = page.locator("#palette-list li").first
     expect(first).to_have_class("aa-on")
-    expect(first.locator(".aa-t")).to_have_text("runs · Lambda")
+    expect(first.locator(".aa-t")).to_have_text("newest · S3")
     page.keyboard.press("Enter")
     expect(page.locator("#palette")).to_be_hidden()
-    assert _hash(page) == "#/lambda_functions/runs"
+    assert _hash(page) == "#/s3/newest"
 
 
 def test_the_finder_moves_with_the_arrows_and_closes_on_escape_or_a_click_outside(page, served):
@@ -1198,7 +1229,7 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     page.locator(".aa-tab", has_text="Home").click()
     page.evaluate("location.hash = '#/lambda_functions'")
-    _command_link(page, "runs").click()
+    page.locator('.aa-cmds a.aa-page-link[href$="/list"]').click()
     expect(page.locator(".aa-tab")).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
