@@ -21,7 +21,7 @@ Start one command in JupyterLab's terminal and open the link it prints. Search o
   <li>Every service, the same reports</li>
   <li>Next steps run with a click</li>
   <li>Read-only</li>
-  <li>Light, dark or your system's, in seven colour schemes</li>
+  <li>Light, dark or your system's, in eleven colour schemes</li>
 </ul>
 
 ![The aws-analyzer page's search: tabs along the top for Home and Lambda; the search box set to Lambda with orders typed; under it a tile per service, S3 and Lambda with a dot and how many names they hold, the rest not read yet; the function orders-etl found with orders highlighted, and beside it its quick look: runtime python3.9, handler etl.handler, 1,024 MB, 60 s timeout, its description, and what Lambda's check found about it, first that it started failing after a change](images/browser-light.webp#only-light){ width="984" height="615" loading=lazy }
@@ -370,7 +370,7 @@ What you open stays open in a tab along the top, and the tabs come back when you
 
 Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home is always the first. Past twelve tabs, the oldest closes to make room.
 
-The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss and Nordic steel. These choices are kept in your browser.
+The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). These choices are kept in your browser.
 
 ## Run a command { #run }
 
@@ -594,6 +594,8 @@ Click a file to open it beside the list, ‹ › to step through, Esc to close. 
 
 Type a question, or pick one of the questions under the box. While it works, its plan ticks itself off and each tool call joins the **Sources** column beside the conversation as it starts, with what it found once it ends; **■ Stop** makes it answer with what it has read so far. The answer reads like a short memo: what it found, then **What to do** as a numbered list, each with a link to the page showing more. Each small number in it is one of the Sources: click it to see what that call read and the data it returned. The line under the answer says how many calls and AWS reads it made, the tokens, the model's cost and the time.
 
+Under the latest answer, **Ask next** offers two or three questions you may want to ask now, written by the model from the conversation (*Which events did orders-etl lose, and can they be replayed?*), never one already asked. The empty box shows the first in grey: **Tab** or **→** takes it, **↑ ↓** pick another, and typing anything replaces it. A click on a question puts it in the box without sending it, so you can change it first. `AgentView(follow_ups=False)` turns them off.
+
 A question follows up on the ones before it. **New conversation** starts over, and **Change model** beside the model's name picks another: on Amazon Bedrock (which keeps what it sends in AWS), three cards offer the newest fast, balanced and most capable model, and the list below holds every model the region serves and your own inference profiles, each naming the model it points to; search it, and pick where requests may go (this region, its geography or anywhere). Models that can't call tools are greyed out. Before a big read it asks first: **Go**, **Smaller** or **Skip**. It only reads, as in a notebook: the same guard refuses anything but Get, List and Describe.
 
 Type `/` in the box for the agent's [ready-made commands](agent.md#commands): ↑ ↓ pick one, Tab or Enter fills it in, and the line under the box says what it does and how to type it. Each service's side has an **Ask the agent** list of the commands for it; on a function's, bucket's or knowledge base's page, a click runs the command on that one (`/slow` on orders-etl's page asks about orders-etl), in the agent's tab.
@@ -603,7 +605,7 @@ Type `/` in the box for the agent's [ready-made commands](agent.md#commands): �
 On a function's, a bucket's or a knowledge base's page, and on a folder or file in the S3 browser, **Ask about orders-etl** in the bottom corner opens the agent in a panel on the right, so you can ask while you look.
 { .gist }
 
-Each question goes with what the page shows, listed under **Looking at**: the function and its tab, the file open in Code, the run picked in Logs, the folder or file. So *What does this file do?* on the Code tab needs no name, and untick **send it** to ask without it. Before the first question the panel offers questions about what's on screen and the ready-made checks on this thing, the ones about the tab first (**Explain the code** on Code, **Why is it failing?** on Errors). A link in an answer about this thing opens its tab beside the panel; one about anything else opens a new tab. It's the same conversation as the agent's tab: the arrow at its top opens it there, and the panel stays open from one page to the next until you close it.
+Each question goes with what the page shows, listed under **Looking at**: the function and its tab, the file open in Code, the run picked in Logs, the folder or file. So *What does this file do?* on the Code tab needs no name, and untick **send it** to ask without it. Before the first question the panel offers questions about what's on screen and the ready-made checks on this thing, the ones about the tab first (**Explain the code** on Code, **Why is it failing?** on Errors). After each answer the panel offers shorter questions to ask next, in place of the ones about what's on screen, and the box takes them with Tab as in the agent's tab. A link in an answer about this thing opens its tab beside the panel; one about anything else opens a new tab. It's the same conversation as the agent's tab: the arrow at its top opens it there, and the panel stays open from one page to the next until you close it.
 
 ## Chat with a knowledge base { #chat }
 

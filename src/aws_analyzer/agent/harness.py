@@ -47,7 +47,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command, interrupt
 
 from .._kit.text import _clip
-from .answers import REPLY_SCHEMA, REPLY_TOOL, AgentAnswer, AgentStep, ToolCall, parse_plan, parse_reply
+from .answers import REPLY_TOOL, AgentAnswer, AgentStep, ToolCall, parse_plan, parse_reply
+from .follow_ups import parse_follow_ups, reply_schema
 from .budget import _REFUSED, _Refused, _Run, check_budget
 from .llm import answer_cost, explain_model_error
 from .memory import memory_middleware, with_memory
@@ -93,7 +94,7 @@ def new_checkpointer() -> Any:
 def build_graph(model: Any, tools: list[Callable[..., Any]], system_prompt: str, *,  # noqa: PLR0913
                 hidden: Iterable[str] = HIDDEN_TOOLS, backend: Any = None, notes: Any = None,
                 current_run: Callable[[], _Run] | None = None, plan: bool = True, checkpointer: Any = None,
-                reply: bool = True) -> Any:
+                reply: bool = True, follow_ups: bool = True) -> Any:
     """
     The deepagents agent: the model, the tools, the instructions and a memory of each conversation (`checkpointer`,
     by default a new InMemorySaver, keyed by the thread ID each question is asked in). `hidden` are deepagents' own
@@ -104,7 +105,8 @@ def build_graph(model: Any, tools: list[Callable[..., Any]], system_prompt: str,
     each file tool call is recorded on it and counted against its budget. With `plan`, the model has write_todos
     (PLAN_TOOL) to write its plan, and with `current_run` it writes one first for every question (_plan_first),
     which is kept on the run. With `reply`, it answers by
-    calling final_answer (REPLY_SCHEMA: the answer and its findings) when it can.
+    calling final_answer (REPLY_SCHEMA: the answer and its findings, and with `follow_ups` the questions to ask next)
+    when it can.
     """
     if notes is not None:
         backend = with_memory(backend, notes)
@@ -121,7 +123,7 @@ def build_graph(model: Any, tools: list[Callable[..., Any]], system_prompt: str,
     extra: dict[str, Any] = {"backend": backend} if backend is not None else {}
     if reply:
         middleware.append(_reply_when_able())
-        extra["response_format"] = _reply_format()
+        extra["response_format"] = _reply_format(follow_ups)
     return create_deep_agent(
         model=model,
         tools=_langchain_tools(tools),
@@ -357,13 +359,14 @@ def _calls_tools(message: Any) -> bool:
 def _take_reply(update: Any, answer: AgentAnswer) -> str:
     """
     The answer's text from the model's reply when one LangGraph stream update carries it (final_answer's arguments,
-    LangChain's structured_response), with its findings put on `answer`; '' when the update has none. A reply with
-    no text leaves the text to the model's message, if it wrote one.
+    LangChain's structured_response), with its findings and follow-ups put on `answer`; '' when the update has none.
+    A reply with no text leaves the text to the model's message, if it wrote one.
     """
     for node in (update or {}).values():
         reply = node.get("structured_response") if isinstance(node, dict) else None
         if reply is not None:
             text, answer.findings = parse_reply(reply)
+            answer.follow_ups = parse_follow_ups(reply)
             return text
     return ""
 
@@ -693,13 +696,13 @@ def _record_plan(current: Callable[[], _Run]) -> Any:
     return RecordPlan()
 
 
-def _reply_format() -> Any:
+def _reply_format(follow_ups: bool = True) -> Any:
     """
-    The shape the model answers in: LangChain's ToolStrategy with REPLY_SCHEMA, so the model calls final_answer with
-    the answer and its findings. The tool's result tells the model its answer is with the user (_REPLIED), so a
+    The shape the model answers in: LangChain's ToolStrategy with REPLY_SCHEMA (reply_schema(), with `follow_ups`), so
+    the model calls final_answer with the answer, its findings and the questions to ask next. The tool's result tells the model its answer is with the user (_REPLIED), so a
     follow-up question sees no long echo of it.
     """
-    return ToolStrategy(schema=REPLY_SCHEMA, tool_message_content=_REPLIED)
+    return ToolStrategy(schema=reply_schema(follow_ups), tool_message_content=_REPLIED)
 
 
 def _can_force_tools(model: Any) -> bool:

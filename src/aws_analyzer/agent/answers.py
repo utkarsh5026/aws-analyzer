@@ -512,6 +512,9 @@ class AgentAnswer:
         hedged        the sentences that named a root cause without the chain from it to the failure and a check
                       ruling out another cause, as the model wrote them: the answer says "a possible cause" there
                       instead (hedge_root_causes)
+        follow_ups    questions the user may want to ask next, as the model wrote them in its reply and as the
+                      agent kept them (follow_ups.py's next_questions: none already asked); empty with
+                      follow_ups=False, or when it went wrong
         exception     the error itself, to raise when debugging
     """
 
@@ -543,6 +546,7 @@ class AgentAnswer:
     focus: Focus | None = None
     recheck: Recheck | None = None
     hedged: list[str] = field(default_factory=list)
+    follow_ups: list[str] = field(default_factory=list)
     exception: BaseException | None = field(default=None, repr=False)
 
     @property

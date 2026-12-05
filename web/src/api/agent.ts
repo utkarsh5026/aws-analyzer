@@ -123,6 +123,8 @@ export interface AgentTurn {
   runbooks: string[];
   investigated: string[];
   rechecked: boolean;
+  /** Questions the user may want to ask next, written by the model from the conversation; none already asked. */
+  follow_ups?: string[];
   waiting: AgentCall[];
 }
 

@@ -111,6 +111,13 @@ def test_a_question_streams_its_steps_then_the_answer_with_its_citations(client)
     assert links and links[0]["service"] == "lambda_functions"
 
 
+def test_the_answer_comes_with_questions_to_ask_next(client):
+    turn = _turn(_events(client, _ask(client)["id"]))
+
+    assert turn["follow_ups"]
+    assert all(question != QUESTION for question in turn["follow_ups"])
+
+
 def test_the_answer_is_kept_for_a_page_that_opens_later(client):
     _events(client, _ask(client)["id"])
 

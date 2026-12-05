@@ -19,6 +19,7 @@ import { commandAsked, completed } from "../../lib/agentCommands";
 import { currentRoute, hash } from "../../state";
 import { GHOST, LOADING } from "../look";
 import { Answered } from "./Answer";
+import { AskNext, useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
 import { ModelPanel, ModelPill } from "./ModelPanel";
 import { AgentMark, NOTE, ServiceBadges } from "./parts";
@@ -86,6 +87,7 @@ export function AgentPage() {
   }, [turns.length, Boolean(asking)]);
 
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
+  const next = useFollowUps(turns, Boolean(asking));
 
   const ask = (question: string, on: CommandScope | undefined = scope) => {
     setModelOpen(false);
@@ -149,6 +151,9 @@ export function AgentPage() {
       placeholder={placeholderFor(isReady, large)}
       onSend={ask}
       onStop={conversation.stop}
+      followUps={large ? [] : next.questions}
+      active={next.active}
+      onActive={next.setActive}
     />
   );
   const noteLines = notes.map((note) => (
@@ -203,6 +208,13 @@ export function AgentPage() {
             />
           ))}
           {asking ? <Working work={asking.work} startedAt={asking.startedAt} picked={picked} onPick={cite} /> : null}
+          <AskNext
+            questions={next.questions}
+            active={next.active}
+            disabled={!isReady}
+            onPick={putInBox}
+            onPoint={next.setActive}
+          />
           {noteLines}
           <div ref={end} />
         </div>
