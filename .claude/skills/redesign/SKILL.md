@@ -110,6 +110,8 @@ Do it in this order, and show the user pictures at steps 2, 4 and 6: they judge 
 - `web/src/styles/base.css`: the keyframes `aa-rise`, `aa-draw`, `aa-grow-up`, `aa-grow-right`, `aa-march`,
   `aa-ping`.
 - `web/src/blocks/Findings.tsx`: `Commands` (commands whole, with Copy) and `RunButtons` (calls the page offers).
+- `web/src/blocks/Markdown.tsx`: `<Markdown look="document">` for prose that is the page (the agent's answers):
+  headings at four sizes, lines kept to 72ch, tables as a ruled card, code under a bar with its language, in colour.
 
 When a second page uses one of a service's pieces, move it into `ui/overview/` (or `ui/charts/`) rather than
 importing across services, as `Parts.tsx` was when the knowledge base's Overview came. A page whose main chart has

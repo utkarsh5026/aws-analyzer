@@ -56,7 +56,7 @@ const CHIP = [
 ].join(" ");
 const BODY = [
   "aa-ask-body tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:py-5 tw:px-4 tw:[scrollbar-width:thin]",
-  "tw:[&_.aa-ag-question]:text-[.94rem] tw:[&_.aa-ag-answer_.aa-md]:text-[.92rem]",
+  "tw:[&_.aa-ag-question]:text-[.94rem] tw:[&_.aa-ag-answer_.aa-md]:text-[.95rem]",
   "tw:[&_.aa-ag-reply]:grid-cols-[minmax(0,1fr)] tw:[&_.aa-ag-reply>.aa-ag-mark]:hidden",
   "tw:[&_.aa-ag-asked]:max-w-[92%] tw:[&_.aa-ag-fixes_ol]:px-3 tw:[&_.aa-ag-trail]:[--ag-in:34px]",
   "tw:[&_.aa-ag-call-head]:grid-cols-[28px_auto_minmax(0,1fr)_auto] tw:[&_.aa-ag-detail]:grid-cols-[minmax(0,1fr)]",

@@ -17,9 +17,8 @@ from moto import mock_aws
 from aws_analyzer._bedrock.markdown import _markdown_html, _markdown_tree
 from aws_analyzer._bedrock.models import Citation, Passage
 from aws_analyzer._bedrock.words import _highlight_parts
-from aws_analyzer._kit.highlight import _json_tokens, _python_tokens
+from aws_analyzer._kit.highlight import _json_tokens, _python_tokens, _shell_tokens
 from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
-from aws_analyzer.bedrock_chat.blocks import _shell_tokens
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.bedrock_kb.blocks import _chunk_json
 from aws_analyzer.server.runner import ReportRunner, Settings
@@ -142,6 +141,27 @@ def test_code_tokens_cover_the_code_and_colour_it():
     assert "".join(text for text, _ in tokens) == code
     assert ("retrieve", "pf") in tokens and ("n", "pa") in tokens and ("# search", "pc") in tokens
     assert "".join(text for text, _ in _json_tokens('{"a": 1, "b": true}')) == '{"a": 1, "b": true}'
+
+
+def test_a_command_is_coloured_by_its_program_options_text_and_comments():
+    command = 'aws logs tail /aws/lambda/etl --since 1h \\\n  --filter-pattern "ERROR"  # the last hour\nls -la'
+    tokens = _shell_tokens(command)
+
+    assert "".join(text for text, _ in tokens) == command
+    assert [text for text, colour in tokens if colour == "pf"] == ["aws", "ls"]
+    assert [text for text, colour in tokens if colour == "pa"] == ["--since", "--filter-pattern", "-la"]
+    assert ('"ERROR"', "js") in tokens and ("# the last hour", "pc") in tokens
+
+
+def test_a_code_block_in_an_answer_comes_with_its_tokens_unless_it_cites_something():
+    text = "```python\nx = f(a=1)\n```\n\n```bash\naws s3 ls\n```\n\n```text\nplain\n```\n\n```python\nx = 1\n```"
+    python, bash, plain, cited = _markdown_tree(text, [Citation(len(text) - 9, len(text) - 4, "", [1])])
+
+    assert ("f", "pf") in [tuple(token) for token in python["tokens"]]
+    assert [tuple(token) for token in bash["tokens"]][0] == ("aws", "pf")
+    assert "tokens" not in plain
+    assert "tokens" not in cited
+    assert any(child.get("cited") for child in cited["children"])
     shell = "aws bedrock-agent-runtime retrieve --knowledge-base-id K1 --retrieval-query '{\"text\": \"x\"}'"
     shell_tokens = _shell_tokens(shell)
     assert "".join(text for text, _ in shell_tokens) == shell and ("--knowledge-base-id", "pa") in shell_tokens

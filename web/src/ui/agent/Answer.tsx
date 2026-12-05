@@ -29,14 +29,7 @@ const QUESTION = [
 ].join(" ");
 /** The agent's side of a turn: its mark in a column of its own, then everything it said and did. */
 export const REPLY = "aa-ag-reply tw:grid tw:grid-cols-[30px_minmax(0,1fr)] tw:gap-x-3.5 tw:items-start";
-const ANSWER = [
-  "aa-ag-answer tw:min-w-0 tw:[&_.aa-md]:text-[1rem] tw:[&_.aa-md]:leading-[1.7]",
-  "tw:[&_.aa-md-table_table]:w-full tw:[&_.aa-md-table_table]:text-[.92rem] tw:[&_.aa-md-table]:my-3",
-  "tw:[&_.aa-md-table_:is(th,td)]:border-x-0 tw:[&_.aa-md-table_:is(th,td)]:border-t-0",
-  "tw:[&_.aa-md-table_:is(th,td)]:py-2 tw:[&_.aa-md-table_:is(th,td)]:pl-0 tw:[&_.aa-md-table_:is(th,td)]:pr-6",
-  "tw:[&_.aa-md-table_th]:bg-transparent tw:[&_.aa-md-table_th]:font-medium tw:[&_.aa-md-table_th]:text-muted",
-  "tw:[&_.aa-md-table_th]:text-[.8rem] tw:[&_.aa-md-table_th]:border-line-2",
-].join(" ");
+const ANSWER = "aa-ag-answer tw:min-w-0 tw:[&_.aa-md]:text-[16px]";
 const CITE = [
   "aa-ag-cite tw:inline-grid tw:place-items-center tw:min-w-[1.35em] tw:h-[1.35em] tw:px-[3px] tw:mx-[2px]",
   "tw:rounded-[4px] tw:border-0 tw:bg-paper-2 tw:cursor-pointer tw:align-[.12em] tw:text-accent-deep",
@@ -146,18 +139,20 @@ function Notes({ findings }: { findings: AgentFinding[] }) {
   return (
     <section class="aa-ag-notes">
       <h3 class={HEADING}>About this answer</h3>
-      <ul class="tw:m-0 tw:pl-4.5 tw:flex tw:flex-col tw:gap-1 tw:text-[.88rem] tw:leading-[1.55]">
+      <ul class="tw:m-0 tw:pl-4.5 tw:flex tw:flex-col tw:gap-2 tw:text-[.88rem] tw:leading-[1.6] tw:max-w-[80ch]">
         {findings.map((finding) => (
           <li key={finding.message} class={finding.level === "warn" ? "tw:text-ink" : "tw:text-muted"}>
-            <Prose parts={finding.headline} />
-            {finding.points.length ? (
-              <span class="tw:text-muted">
-                {" "}
-                {finding.points.map((point, index) => (
-                  <Prose key={index} parts={point} />
-                ))}
+            {finding.headline.length ? (
+              <span class="tw:font-medium">
+                <Prose parts={finding.headline} />.
               </span>
             ) : null}
+            {finding.points.map((point, index) => (
+              <span key={index} class="tw:text-muted">
+                {" "}
+                <Prose parts={point} />
+              </span>
+            ))}
           </li>
         ))}
       </ul>
@@ -329,7 +324,7 @@ export function Answered({
                 {trouble ? <p class={`${TROUBLE} tw:mb-4`}>{trouble}</p> : null}
                 {turn.answer.length ? (
                   <MarkContext.Provider value={cites}>
-                    <Markdown nodes={turn.answer} />
+                    <Markdown nodes={turn.answer} look="document" />
                   </MarkContext.Provider>
                 ) : (
                   <p class="tw:m-0 tw:text-muted">

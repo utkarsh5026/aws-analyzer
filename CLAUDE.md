@@ -158,7 +158,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   `<Service>View` subclasses: `_show`, `_progress`, `help()`, `_price_basis`; `@_friendly_errors`; `_commands`) and
   `analyzer.py` (`_BaseAnalyzer`, which every `<Service>Analyzer` subclasses: the session, `_config`, `prices`,
   `region`, `_cached_client`, `_paginate`, `_map`; see "Architecture of an analyzer file"), `highlight.py`
-  (`_python_html`, `_json_source_html`: code in colour, for the chat's code to copy and the Lambda explorer's Code tab),
+  (`_python_html`, `_json_source_html`, `_shell_tokens`: code in colour, for the chat's code to copy, the Lambda
+  explorer's Code tab and a markdown answer's code blocks, which `_MarkdownTree` sends as `tokens`),
   `jsontree.py` (the `_JsonTree` block, JSON you can fold: S3's .json previews and Lambda's configuration; a service
   that shows one adds `_json_tree_css(_ROOT)` to its `_EXTRA_CSS` in `_base_css`), `charts.py` (charts any report can
   hold, each drawn in HTML and text and adding its own rules to `report.rules`, so no service's stylesheet changes:

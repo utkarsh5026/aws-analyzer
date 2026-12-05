@@ -1,7 +1,9 @@
 """
-Source code as HTML, every piece escaped (or as coloured tokens, for the web page): JSON and Python with their tokens in colour (jk / js / jn / jl for JSON's
-keys, text, numbers and literals; pk / pf / pa / pc for Python's keywords, calls, keyword arguments and comments).
-The chat's code to copy and the Lambda explorer's Code tab draw with them; each service's stylesheet colours them.
+Source code as HTML, every piece escaped (or as coloured tokens, for the web page): JSON, Python and shell commands
+with their tokens in colour (jk / js / jn / jl for JSON's keys, text, numbers and literals; pk / pf / pa / pc for
+Python's keywords, calls, keyword arguments and comments, which a command's program, options, quoted text and
+comments reuse). The chat's code to copy, the Lambda explorer's Code tab and the code blocks in a markdown answer
+draw with them; each service's stylesheet colours them.
 """
 
 from __future__ import annotations
@@ -131,3 +133,38 @@ def _python_html(code: str) -> str:
     comments in their own colours. Every piece is escaped; code that doesn't tokenize is shown plain.
     """
     return _tokens_html(_python_tokens(code))
+
+
+
+_SHELL_TOKEN_RE = re.compile(
+    r"(?P<comment>(?<!\S)#[^\n]*)|(?P<text>'[^']*'|\"(?:[^\"\\]|\\.)*\")|(?P<option>(?<!\S)--?[A-Za-z][\w-]*)"
+    r"|(?P<word>[^\s'\"]+)|(?P<space>\s+)"
+)
+_SHELL_COLOURS = {"comment": "pc", "text": "js", "option": "pa"}
+_LINE_GOES_ON = "\\"
+
+
+def _shell_tokens(command: str) -> list[Token]:
+    """
+    A shell command as (piece, colour class) pairs covering all of it: the program each line starts with as a call
+    (pf), its options (pa), quoted text (js), the JSON it passes in single quotes as JSON's tokens, and comments (pc).
+    A line ending in a backslash goes on, so the line after it starts no program.
+    """
+    tokens: list[Token] = []
+    starts_command = True
+    goes_on = False
+    for found in _SHELL_TOKEN_RE.finditer(command):
+        piece, kind = found.group(), str(found.lastgroup)
+        if kind == "space":
+            tokens.append((piece, ""))
+            starts_command = starts_command or ("\n" in piece and not goes_on)
+            continue
+        goes_on = piece == _LINE_GOES_ON
+        if kind == "text" and piece.startswith("'{") and piece.endswith("}'"):
+            tokens += [("'", ""), *_json_tokens(piece[1:-1]), ("'", "")]
+            starts_command = False
+            continue
+        is_program = kind == "word" and starts_command and not goes_on
+        tokens.append((piece, "pf" if is_program else _SHELL_COLOURS.get(kind, "")))
+        starts_command = False
+    return tokens

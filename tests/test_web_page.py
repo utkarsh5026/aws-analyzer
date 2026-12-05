@@ -1884,6 +1884,7 @@ def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(pa
     expect(fold).to_have_attribute("aria-expanded", "false")
     assert fold.locator(".aa-ag-badge[title='AWS Lambda']").count() == 1
     assert turn.locator(".aa-ag-call").count() == 0
+    expect(turn.locator(".aa-ag-answer .aa-md-doc .aa-md-table th").first).to_have_text("Function")
 
     turn.locator(".aa-ag-answer .aa-ag-cite").first.click()
 
