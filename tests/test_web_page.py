@@ -557,17 +557,20 @@ def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
     expect(page.locator(".aa-switch h1")).to_contain_text("Errors by cause")
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-list input")).to_be_focused()
-    page.keyboard.type("read logs")
-    found = page.locator(".aa-switch-items a").first
-    expect(found).to_contain_text("Read the logs")
+    items = page.locator(".aa-switch-items a")
+    expect(items).to_have_count(3)
+    expect(page.locator(".aa-switch-items")).not_to_contain_text("Read the logs")
+    page.keyboard.type("table")
+    found = items.first
+    expect(found).to_contain_text("Runs as a table")
     found.click()
-    assert _hash(page) == "#/lambda_functions/logs"
-    expect(page.locator(".aa-switch h1")).to_contain_text("Read the logs")
+    assert _hash(page) == "#/lambda_functions/runs"
+    expect(page.locator(".aa-switch h1")).to_contain_text("Runs as a table")
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-list input")).to_be_focused()
-    page.keyboard.type("package")
+    page.keyboard.type("changed")
     page.keyboard.press("Enter")
-    expect(page.locator(".aa-switch h1")).to_contain_text("The package")
+    expect(page.locator(".aa-switch h1")).to_contain_text("What changed")
 
 
 def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):
@@ -1044,13 +1047,13 @@ def test_a_call_the_server_refuses_says_why_in_red(page, served):
 def test_ctrl_k_finds_a_command_and_enter_opens_it(page, served):
     _open(page, served, "#/s3")
     page.keyboard.press("Control+k")
-    page.keyboard.type("lambda errors")
+    page.keyboard.type("lambda runs")
     first = page.locator("#palette-list li").first
     expect(first).to_have_class("aa-on")
-    expect(first.locator(".aa-t")).to_have_text("errors · Lambda")
+    expect(first.locator(".aa-t")).to_have_text("runs · Lambda")
     page.keyboard.press("Enter")
     expect(page.locator("#palette")).to_be_hidden()
-    assert _hash(page) == "#/lambda_functions/errors"
+    assert _hash(page) == "#/lambda_functions/runs"
 
 
 def test_the_finder_moves_with_the_arrows_and_closes_on_escape_or_a_click_outside(page, served):
@@ -1195,7 +1198,7 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     page.locator(".aa-tab", has_text="Home").click()
     page.evaluate("location.hash = '#/lambda_functions'")
-    _command_link(page, "errors").click()
+    _command_link(page, "runs").click()
     expect(page.locator(".aa-tab")).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)

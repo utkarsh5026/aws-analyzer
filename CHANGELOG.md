@@ -32,9 +32,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Performance, Errors, Cost and Code open like the Overview: one sentence with its next step, a strip of numbers, one chart and the fixes numbered.
   - A new Settings tab reads every setting in words (memory, timeout, VPC, layers, role, retries, logs), with the command that changes the ones worth changing.
   - Cost draws what each memory size would cost; Code shows its own code against the libraries packed with it.
-- ⚡ **Browser tab: Lambda's menus without functions and function_info** ([#405](https://github.com/utkarsh5026/aws-analyzer/pull/405))
-  - The Functions page and each function's own page do what they did, so the side, Lambda's page, the command switcher and Ctrl K no longer list them.
-  - A report's `function_info(...)` still opens the function's page.
+- ⚡ **Browser tab: Lambda's menus list only what its pages don't do** ([#405](https://github.com/utkarsh5026/aws-analyzer/pull/405))
+  - `functions`, `function_info`, `errors`, `logs`, `performance` and `code` are left out of the side, Lambda's page, the command switcher and Ctrl K: the Functions page and each function's tabs do them.
+  - `runs`, `diff` and `how_it_works` stay listed until a function's page has them.
+  - A report's call to any of them still opens the function's tab.
 - 🤖 **Agent: reads large code files to the end** ([#404](https://github.com/utkarsh5026/aws-analyzer/pull/404))
   - `function_source` reads files up to 10 MB whole (it stopped at 200 KB, about 4,500 lines), 500 lines a call.
   - `lines="outline"` lists each class and function with its lines, and is what a file over 500 lines opens with.

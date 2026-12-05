@@ -23,11 +23,12 @@ export const CODE_TAB = "code";
 /**
  * Commands a page of the service's own does better, left out of its menus (the side, the service's page, the
  * command switcher and Ctrl K): Lambda's Functions page lists every function, and each function's page is
- * function_info() and more. They stay in the catalog, so a report's call to them, a quick look's Open and an old
- * address still work (function_info's opens the function's page).
+ * function_info() and more, with errors(), logs(), performance() and code() as its tabs. They stay in the catalog,
+ * so a report's call to them, a quick look's Open and an old address still work (a call about the function opens its
+ * tab). runs(), diff() and how_it_works() stay listed until the page has them.
  */
 const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
-  [LAMBDA]: new Set(["functions", "function_info"]),
+  [LAMBDA]: new Set(["functions", "function_info", "errors", "logs", "performance", "code"]),
 };
 
 /** The service's commands its menus list: all of them but the ones a page of its own does better. */

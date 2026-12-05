@@ -87,9 +87,20 @@ describe("the commands a service's menus list", () => {
     ({ key, title: key, commands: names.map(command) }) as unknown as Service;
 
   it("leaves out Lambda's commands its own pages do better, and keeps them in the catalog", () => {
-    const lambda = service("lambda_functions", ["functions", "function_info", "errors", "logs"]);
-    expect(listedCommands(lambda).map((each) => each.name)).toEqual(["errors", "logs"]);
-    expect(lambda.commands).toHaveLength(4);
+    const names = [
+      "functions",
+      "function_info",
+      "errors",
+      "logs",
+      "runs",
+      "performance",
+      "code",
+      "diff",
+      "how_it_works",
+    ];
+    const lambda = service("lambda_functions", names);
+    expect(listedCommands(lambda).map((each) => each.name)).toEqual(["runs", "diff", "how_it_works"]);
+    expect(lambda.commands).toHaveLength(9);
     expect(findCommands([lambda], "").map((hit) => hit.command.name)).not.toContain("function_info");
   });
 

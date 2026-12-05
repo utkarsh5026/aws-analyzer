@@ -17,7 +17,7 @@ function command(name: string, about: string, group = "Look"): Command {
 }
 
 const lambda: Service = {
-  key: "lambda_functions",
+  key: "lambda_like",
   title: "Lambda",
   icon: "lambda",
   data: true,
