@@ -109,6 +109,43 @@ export interface LastChange {
   worse: boolean;
 }
 
+/** One setting on the Settings tab (lambda_functions/analysis/settings.py's SettingRow). */
+export interface SettingRow {
+  key: string;
+  label: string;
+  value: string;
+  means: string;
+  means_parts: Part[];
+  /** Whether the value is a name or ARN, shown in a code face. */
+  is_code: boolean;
+  /** 'bad' or 'warn' when a finding is about it, else ''. */
+  tone: string;
+  /** The problem in a few words, for the verdict. */
+  problem: string;
+  /** The command that changes it, whole, to copy. */
+  command: string;
+  items: string[];
+  chips: string[];
+  /** The chips a finding is about (a name that looks like a secret). */
+  marked: string[];
+  /** The page's tab that shows more, and what its link says. */
+  tab: string;
+  link: string;
+}
+
+/** A group of settings ('Network'). */
+export interface SettingGroup {
+  key: string;
+  title: string;
+  rows: SettingRow[];
+}
+
+/** The Settings tab: what the function is in one sentence, how many settings are worth changing, and the groups. */
+export interface SettingsPage {
+  verdict: OverviewVerdict;
+  groups: SettingGroup[];
+}
+
 /** A function's page as the server answers it. */
 export interface FunctionPage {
   function: FunctionSettings;
@@ -129,5 +166,6 @@ export interface FunctionPage {
   change: LastChange | null;
   /** The checks it passed, a few words each. */
   passing: string[];
+  settings: SettingsPage;
   errors: Record<string, string>;
 }

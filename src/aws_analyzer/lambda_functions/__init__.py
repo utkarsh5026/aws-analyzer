@@ -88,6 +88,7 @@ from .analysis.findings import (
     RECENT_DAYS, account_findings, change_effect, failing_since_change, function_findings, secret_like,
 )
 from .analysis.headline import overview_verdict, passing_checks
+from .analysis.settings import FunctionSettings, SettingGroup, SettingRow, function_settings, settings_verdict
 from .analysis.errors import (
     cause_search, classify_error, code_frames, error_findings, failing_frame, group_errors, request_id_of,
     time_slots, window_findings,
@@ -350,6 +351,11 @@ __all__ = [
     "percentile",
     "performance_findings",
     "performance_passing",
+    "FunctionSettings",
+    "SettingGroup",
+    "SettingRow",
+    "function_settings",
+    "settings_verdict",
     "provisioned_monthly_cost",
     "read_package",
     "is_secret_file",

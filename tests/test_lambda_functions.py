@@ -5265,3 +5265,38 @@ def test_a_caller_that_clashes_with_the_function_is_marked_on_its_box():
     assert marked["uploads"].tone == "" and wiring.clashes == ["SQS queue orders-queue"]
     assert [node.kind for node in wiring.outputs] == ["Logs", "Allowed to use"]
     assert function_wiring(detail).inputs[0].tone == ""
+
+
+def test_function_settings_reads_each_setting_in_words_and_tones_only_what_a_finding_is_about():
+    fn = lfmod.Function(
+        "etl", arn="arn:aws:lambda:us-east-1:123456789012:function:etl", region="us-east-1", runtime="python3.9",
+        handler="etl.handler", memory=1024, timeout=60, role="arn:aws:iam::123456789012:role/etl-role",
+        env_names=["DB_HOST", "DB_PASSWORD"], vpc_id="vpc-1", subnets=["subnet-a"], security_groups=["sg-1"],
+        layers=[lfmod.Layer("arn:aws:lambda:us-east-1:177933569100:layer:Secrets-Extension:11", 700 * 1024)],
+    )
+    detail = lfmod.FunctionDetail(
+        fn, triggers=[lfmod.Trigger("S3 bucket", "uploads", via="resource policy")], async_config=lfmod.AsyncConfig(),
+        log_group=lfmod.LogGroup("/aws/lambda/etl", stored_bytes=2 * 1024**3),
+    )
+    status = lfmod.runtime_status("python3.9", today=date(2026, 12, 5))
+    settings = lfmod.function_settings(detail, status)
+    rows = {row.key: row for group in settings.groups for row in group.rows}
+
+    assert settings.verdict.headline.startswith("A python3.9 function with 1 GB and a 60 s timeout, inside vpc-1")
+    assert settings.verdict.tone == "bad"
+    assert rows["runtime"].tone == "bad" and "--runtime python3.14" in rows["runtime"].command
+    assert rows["variables"].marked == ["DB_PASSWORD"] and rows["variables"].tone == "warn"
+    assert rows["on_failure"].tone == "bad" and "put-function-event-invoke-config" in rows["on_failure"].command
+    assert rows["log_group"].tone == "warn" and "--retention-in-days 30" in rows["log_group"].command
+    assert "one zone going down" in rows["vpc"].means and rows["vpc"].items == ["Subnet subnet-a", "Security group sg-1"]
+    assert rows["layers"].items == ["Secrets-Extension:11 · 700.0 KB · published by AWS"]
+    assert not rows["memory"].tone and rows["memory"].tab == "cost"
+    assert "DB_PASSWORD" not in str([row.value for row in rows.values()])
+
+
+def test_function_settings_of_a_tidy_function_says_nothing_to_change():
+    fn = lfmod.Function("tidy", runtime="python3.13", handler="app.handler", role="arn:aws:iam::1:role/r")
+    detail = lfmod.FunctionDetail(fn, log_group=lfmod.LogGroup("/aws/lambda/tidy", retention_days=30, stored_bytes=10))
+    settings = lfmod.function_settings(detail, lfmod.runtime_status("python3.13", today=date(2026, 12, 5)))
+    assert settings.verdict.tone == "ok" and settings.verdict.detail == "Nothing in its settings to change."
+    assert not [row for group in settings.groups for row in group.rows if row.tone]

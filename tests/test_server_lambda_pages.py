@@ -78,6 +78,10 @@ def test_the_function_page_holds_its_settings_wiring_numbers_cost_and_findings(c
     assert page["read_at"].endswith("Z") and page["days"] == 30
     assert page["verdict"]["headline"] and page["verdict"]["tone"] in ("bad", "warn", "ok", "")
     assert isinstance(page["passing"], list) and "change" in page
+    settings = page["settings"]
+    assert settings["verdict"]["headline"] and settings["groups"]
+    rows = [row for group in settings["groups"] for row in group["rows"]]
+    assert all("means_parts" in row for row in rows)
 
 
 def test_the_errors_page_holds_each_cause_its_lane_and_where_it_fails(client):

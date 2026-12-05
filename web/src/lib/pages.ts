@@ -13,6 +13,7 @@ import { pageRoute, routeFor } from "./route";
 export const LAMBDA = "lambda_functions";
 export const FUNCTION_KIND = "function";
 export const FIRST_TAB = "overview";
+export const SETTINGS_TAB = "settings";
 export const LOGS_TAB = "logs";
 export const PERFORMANCE_TAB = "performance";
 export const COST_TAB = "cost";
@@ -40,6 +41,18 @@ export const FUNCTION_TABS: PageTab[] = [
     about: "Is this function healthy, and how is it set up?",
     shows: ["Calls, errors and run time at a glance", "What calls it and where its results go", "What to fix first"],
     reads: "Lambda's settings and CloudWatch's numbers",
+  },
+  {
+    key: SETTINGS_TAB,
+    label: "Settings",
+    command: "",
+    about: "How is it set up, and what should change?",
+    shows: [
+      "Every setting in plain words: runtime, layers, memory, VPC, role, environment",
+      "What happens when it fails, and where its logs go",
+      "The command that changes each one worth changing",
+    ],
+    reads: "Lambda's settings, its triggers and its log group",
   },
   {
     key: "errors",
