@@ -87,6 +87,7 @@ from .llm import (
 )
 from .prompt import asked_at, focus_of, looking_at, system_prompt
 from .model_names import clean_model_name, suggest_names
+from .model_picks import BedrockListing
 from .saved_model import (
     SavedModel,
     SavedModels,
@@ -932,15 +933,25 @@ has it answer in plain text, as does a model that can't be made to call a tool.
             return None
         return unique_profiles(profiles)
 
+    def _bedrock_listing(self) -> BedrockListing:
+        """
+        What Bedrock offers in the agent's region: its text models and how to call each, on demand or through an
+        inference profile, and the inference profiles themselves (ListFoundationModels and ListInferenceProfiles), for
+        the web page's model picker.
+        """
+        bedrock = self._bedrock_control()
+        summaries = bedrock.list_foundation_models(byOutputModality="TEXT").get("modelSummaries", [])
+        profiles = self._inference_profiles()
+        region = bedrock.meta.region_name
+        return BedrockListing(region, parse_models(summaries, profiles, region), profiles)
+
     def _bedrock_models(self) -> list[ModelInfo]:
         """
         The text models Bedrock offers in the agent's region and how to call each, on demand or through an inference
         profile (ListFoundationModels and ListInferenceProfiles). Without the profiles, a model that needs one can't
         be picked by name.
         """
-        bedrock = self._bedrock_control()
-        summaries = bedrock.list_foundation_models(byOutputModality="TEXT").get("modelSummaries", [])
-        return parse_models(summaries, self._inference_profiles(), bedrock.meta.region_name)
+        return self._bedrock_listing().models
 
     def _bedrock_model(self) -> str:
         """

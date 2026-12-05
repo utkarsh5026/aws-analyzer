@@ -7,6 +7,7 @@
 import type { MarkdownNode } from "../blocks/bedrockTypes";
 import type { Finding } from "../blocks/types";
 import { api } from "./client";
+import type { ModelRoute } from "./models";
 import type { JobSummary } from "./types";
 
 /** A View command an answer names, as the page's own command it opens. */
@@ -138,6 +139,43 @@ export interface ProviderChoice {
   default: string;
   example: string;
   key_env: string;
+  /** Model names worth offering as chips (its default first); Bedrock's own come from `readAgentModels`. */
+  suggestions: string[];
+}
+
+/** A Bedrock model the agent could answer with, and every way to call it. */
+export interface PickerModel {
+  id: string;
+  name: string;
+  status: string;
+  in_use: boolean;
+  /** Whether Converse can give it tools: the agent can't work with one that can't. */
+  calls_tools: boolean;
+  routes: ModelRoute[];
+}
+
+export interface PickerCompany {
+  provider: string;
+  models: PickerModel[];
+}
+
+/** A model offered first: 'fast', 'balanced' or 'capable'. */
+export interface QuickPick {
+  kind: string;
+  title: string;
+  why: string;
+  model_id: string;
+}
+
+/** The region's Bedrock models for the model picker (server/agent_models.py). */
+export interface AgentModels {
+  region: string;
+  read_at: string;
+  /** The route the agent answers with now, '' when it isn't one listed here. */
+  in_use: string;
+  picks: QuickPick[];
+  providers: PickerCompany[];
+  problems: string[];
 }
 
 /** The model the agent answers with, or why there's none and how to give it one. */
@@ -244,6 +282,11 @@ export function resumeAgent(choice: "go" | "smaller" | "skip"): Promise<{ job: J
 
 export function newConversation(): Promise<AgentConversation> {
   return api<AgentConversation>(`${BASE}/new`, {});
+}
+
+/** The region's Bedrock models, kept by the server for a few minutes; `refresh` lists them afresh. */
+export function readAgentModels(refresh = false): Promise<AgentModels> {
+  return api<AgentModels>(`${BASE}/models${refresh ? "?refresh=true" : ""}`);
 }
 
 export function useModel(asked: ModelAsked): Promise<AgentSetup> {
