@@ -13,7 +13,7 @@ import { shortCommand } from "./findingParts";
 import type { Action, Part } from "./types";
 
 const COPY = [
-  "aa-copy tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-[5px] tw:bg-surface tw:text-muted",
+  "aa-copy tw:[:where(&)]:[font-family:inherit] tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-[5px] tw:bg-surface tw:text-muted",
   "tw:text-[.75rem] tw:leading-[1.6] tw:cursor-pointer tw:hover:border-accent tw:hover:text-accent",
   "tw:[.aa-b-pre_&]:absolute tw:[.aa-b-pre_&]:top-1.5 tw:[.aa-b-pre_&]:right-1.5",
   "tw:motion-safe:[:where(&)]:[transition:border-color_.12s_ease,color_.12s_ease]",

@@ -348,7 +348,7 @@ function CauseRuns({ name, cause }: { name: string; cause: PageCause }) {
               class={requestId === picked ? `${CHIP} aa-on` : CHIP}
               onClick={() => setPicked(requestId)}
             >
-              <code>{requestId.slice(0, 8)}</code>
+              <code class="tw:font-mono">{requestId.slice(0, 8)}</code>
             </button>
           ))}
         </div>
