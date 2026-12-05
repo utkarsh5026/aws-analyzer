@@ -74,7 +74,7 @@ class FunctionSettings:
     groups: list[SettingGroup]
 
 
-def _day(moment: date) -> str:
+def _day_words(moment: date) -> str:
     """
     date(2027, 3, 3) -> '3 Mar 2027'.
     """
@@ -88,8 +88,8 @@ def _runtime_row(fn: Function, status: RuntimeStatus) -> SettingRow:
     row = SettingRow("runtime", "Runtime", fn.runtime or "-", is_code=True)
     if status.state in ENDED_RUNTIMES:
         row.tone, row.problem = "bad", "its runtime is out of support"
-        ended = f" on {_day(status.deprecated)}" if status.deprecated else ""
-        blocked = f", and blocks updates to it from {_day(status.block_update)}" if status.block_update else ""
+        ended = f" on {_day_words(status.deprecated)}" if status.deprecated else ""
+        blocked = f", and blocks updates to it from {_day_words(status.block_update)}" if status.block_update else ""
         move = f" Move to {status.upgrade}." if status.upgrade else ""
         row.means = f"AWS stopped patching {fn.runtime}{ended}{blocked}.{move}"
     elif status.state == "ending":
