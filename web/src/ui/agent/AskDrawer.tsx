@@ -6,7 +6,8 @@
  * offers the questions worth asking about what's shown (the server's rules, no model call) and the agent's
  * ready-made checks on this thing (/explain, /explain-code, /why-failing...). Then the conversation, each answer
  * compact, a citation opening its sources under it, and a link about this thing opening its tab here, so the drawer
- * stays beside it. It's the Agent page's conversation (one per server): "Open in a tab" shows it there.
+ * stays beside it. It's the Agent page's conversation (one per server): "Open in a tab" shows it there. Its left edge
+ * drags to make it wider or narrower (arrow keys too, a double click puts the default back), and the width is kept.
  */
 
 import { ArrowUpRight, Plus, X } from "lucide-preact";
@@ -15,7 +16,8 @@ import { type AgentCommandInfo, type AskedFocus, readFocus } from "../../api/age
 import { AGENT_PAGE, callsByRef, refAnchor, sourcesTurn, turnKey, workCalls } from "../../lib/agent";
 import { commandsFor } from "../../lib/agentCommands";
 import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
-import { openAgent, openInNewTab, toggleAsk } from "../../state";
+import { clampAskWidth, KEY_STEP, widthAt } from "../../lib/askWidth";
+import { askWidth, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
 import { AgentIcon } from "../AgentIcon";
 import { LOADING } from "../look";
 import { Answered } from "./Answer";
@@ -29,6 +31,12 @@ import { Working } from "./Working";
 const DRAWER = [
   "aa-ask tw:sticky tw:top-13 tw:flex tw:flex-col tw:h-[calc(100vh_-_52px)] tw:min-w-0 tw:border-l tw:border-l-line",
   "tw:bg-paper",
+].join(" ");
+const EDGE = [
+  "aa-ask-edge tw:absolute tw:top-0 tw:-left-[5px] tw:z-5 tw:w-[10px] tw:h-full tw:cursor-col-resize tw:touch-none",
+  "tw:after:content-[''] tw:after:absolute tw:after:top-0 tw:after:left-[4px] tw:after:w-[2px] tw:after:h-full",
+  "tw:after:bg-transparent tw:after:transition-colors tw:hover:after:bg-accent tw:[&.aa-dragging]:after:bg-accent",
+  "tw:focus-visible:after:bg-accent tw:[outline:none]",
 ].join(" ");
 const HEAD = "aa-ask-head tw:flex tw:items-center tw:gap-2 tw:py-3 tw:px-4 tw:border-b tw:border-line";
 const ICON_BUTTON = [
@@ -191,6 +199,79 @@ function Checks({
   );
 }
 
+/** How each arrow key moves the drawer's edge: left makes it wider, right narrower. */
+const STEPS = new Map([
+  ["ArrowLeft", KEY_STEP],
+  ["ArrowRight", -KEY_STEP],
+]);
+
+/** The drawer's width as it's drawn now: the one dragged to, else what the CSS's default made it. */
+function drawnWidth(edge: HTMLElement): number {
+  return askWidth.value ?? edge.parentElement?.getBoundingClientRect().width ?? 0;
+}
+
+/**
+ * The drawer's left edge, which drags it wider or narrower: the pointer held on it moves the edge, arrow keys move it
+ * by KEY_STEP, and a double click (or Home) puts the default width back. While dragging, the page's text isn't
+ * selected and the pointer stays a resize arrow wherever it goes.
+ */
+function Edge() {
+  const [isDragging, setDragging] = useState(false);
+
+  const start = (event: PointerEvent) => {
+    if (event.button !== 0) return;
+    const edge = event.currentTarget as HTMLElement;
+    const rightEdge = edge.parentElement?.getBoundingClientRect().right ?? window.innerWidth;
+    event.preventDefault();
+    edge.setPointerCapture(event.pointerId);
+    setDragging(true);
+    document.documentElement.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const move = (moved: PointerEvent) => setAskWidth(widthAt(moved.clientX, rightEdge, window.innerWidth));
+    const stop = () => {
+      edge.removeEventListener("pointermove", move);
+      edge.removeEventListener("pointerup", stop);
+      edge.removeEventListener("pointercancel", stop);
+      document.documentElement.style.cursor = "";
+      document.body.style.userSelect = "";
+      setDragging(false);
+    };
+    edge.addEventListener("pointermove", move);
+    edge.addEventListener("pointerup", stop);
+    edge.addEventListener("pointercancel", stop);
+  };
+
+  const keys = (event: KeyboardEvent) => {
+    const edge = event.currentTarget as HTMLElement;
+    const step = STEPS.get(event.key);
+    if (event.key === "Home") {
+      event.preventDefault();
+      setAskWidth(null);
+      return;
+    }
+    if (step === undefined) return;
+    event.preventDefault();
+    setAskWidth(clampAskWidth(drawnWidth(edge) + step, window.innerWidth));
+  };
+
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a focusable separator is the ARIA pattern for a pane's resize edge
+    <div
+      class={`${EDGE}${isDragging ? " aa-dragging" : ""}`}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Drag to resize the Ask drawer"
+      aria-valuenow={askWidth.value ?? undefined}
+      tabindex={0}
+      title="Drag to resize · double-click for the default width"
+      onPointerDown={start}
+      onKeyDown={keys}
+      onDblClick={() => setAskWidth(null)}
+    />
+  );
+}
+
 /** The questions worth asking about a focus, read from the server when it changes; [] until then. */
 function useFocusQuestions(asked: AskedFocus): string[] {
   const [questions, setQuestions] = useState<string[]>([]);
@@ -317,6 +398,7 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
 
   return (
     <aside class={DRAWER} aria-label="Ask the agent">
+      <Edge />
       <Head busy={Boolean(asking)} onNew={conversation.startOver} />
       <Looking chips={chips} isUsed={isFocusUsed} onUse={setFocusUsed} />
       <div class={BODY}>

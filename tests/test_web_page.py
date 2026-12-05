@@ -1892,3 +1892,31 @@ def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     drawer.get_by_role("button", name="Close").click()
     page.locator(".aa-ask-open").wait_for()
     assert drawer.count() == 0
+
+
+def test_the_ask_drawer_is_made_wider_by_dragging_its_edge(page, served):
+    page.set_viewport_size({"width": 1600, "height": 900})
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-ask-open").click()
+    drawer = page.locator(".aa-ask")
+    edge = drawer.locator(".aa-ask-edge")
+    edge.wait_for()
+    before = drawer.bounding_box()["width"]
+
+    handle = edge.bounding_box()
+    middle_y = handle["y"] + handle["height"] / 2
+    page.mouse.move(handle["x"] + handle["width"] / 2, middle_y)
+    page.mouse.down()
+    page.mouse.move(handle["x"] - 200, middle_y, steps=5)
+    page.mouse.up()
+
+    wider = drawer.bounding_box()["width"]
+    assert wider > before + 150
+    assert page.evaluate("localStorage.getItem('aa-ask-width')") == str(round(wider))
+
+    edge.press("ArrowRight")
+    assert drawer.bounding_box()["width"] < wider
+
+    edge.dblclick()
+    page.wait_for_function("document.querySelector('.aa-ask').getBoundingClientRect().width < 470")
+    assert page.evaluate("localStorage.getItem('aa-ask-width')") == ""
