@@ -496,7 +496,7 @@ def test_answer_findings_say_where_it_stopped_and_what_it_missed():
     text = " ".join(message for _, message in found)
     assert "budget of 10 tool calls" in text and "AgentView(budget={'tool_calls': 20})" in text
     assert "Blocked lambda:DeleteFunction" in text and "needs logs:FilterLogEvents" in text
-    assert "function_logs('etl', since='30d') wasn't run: its 30 days of logs are more than the 3-day limit" in text
+    assert "function_logs('etl', since='30d') wasn't run: its 30 days of logs are more than the 7-day limit" in text
     assert "AgentView(budget={'log_days': 30})" in text
     assert "stopped at its line limit: it covers 2026-10-16 03:42 UTC" in text
     assert answer_findings(AgentAnswer("q", text="hi")) == [
@@ -1018,7 +1018,7 @@ def test_a_missing_function_lists_close_names(core):
 
 def test_long_log_reads_are_refused_with_what_to_do(core):
     out = tool(core, "function_errors")("etl-nightly", since="10d")
-    assert out["refused"] == "log_window" and "longer than the 3-day limit" in out["message"]
+    assert out["refused"] == "log_window" and "longer than the 7-day limit" in out["message"]
     assert "AgentView(budget={'log_days': 10})" in out["message"] and out["window"]["hours"] == 240.0
     assert tool(core, "function_health")(since="10d")["failed"]  # CloudWatch's counts still cover it
 
@@ -1538,7 +1538,7 @@ def test_the_kb_toolkit_tells_the_model_how_to_use_it(world, capsys):
     text = core.instructions()
     assert "You cover Amazon Bedrock Knowledge Bases: which knowledge bases exist" in text
     assert "\nAmazon Bedrock Knowledge Bases\n- Knowledge bases are regional: these tools read us-east-1." in text
-    assert "search_kb, file_chunks and answer_kb get 10 calls between them" in text
+    assert "search_kb, file_chunks and answer_kb get 25 calls between them" in text
     assert "answer_kb asks\n  the knowledge base as its users' app does" in text
     assert "file_info on a file's s3:// path" not in text
     assert "file_info on a file's s3:// path" in AgentAnalyzer(region=REGION, toolkits=["s3", "bedrock_kb"]).instructions()
@@ -1754,11 +1754,11 @@ def test_answering_now_keeps_the_limit(seeded):
 def test_limit_read_raises_twice_as_much_or_what_is_needed():
     from aws_analyzer.agent import limit_read
 
-    space = limit_read("save_s3_files", "workspace", Budget(), needed=180 * 2**20)
-    assert space.raise_to == 180 * 2**20 and space.go == "raise it to 180.0 MB for this question and go on"
+    space = limit_read("save_s3_files", "workspace", Budget(), needed=800 * 2**20)
+    assert space.raise_to == 800 * 2**20 and space.go == "raise it to 800.0 MB for this question and go on"
     time_up = limit_read("run_python", "time", Budget())
-    assert time_up.raise_to == 600 and "(time per question)" in time_up.what
-    assert limit_read("x", "kb_searches", Budget()).go.startswith("raise it to 20 knowledge base searches")
+    assert time_up.raise_to == 1800 and "(time per question)" in time_up.what
+    assert limit_read("x", "kb_searches", Budget()).go.startswith("raise it to 50 knowledge base searches")
     assert limit_read("x", "stopped", Budget()) is None and limit_read("x", "cost", Budget(usd=None)) is None
 
 
@@ -2657,7 +2657,7 @@ def test_tools_report_lists_each_tool_and_the_budget(view, capsys):
                  "find_buckets", "bucket_details", "list_folder", "find_files",
                  "folder_summary", "file_info", "s3_triggers"):
         assert name in out
-    assert "logs:FilterLogEvents" in out and "3 days" in out and "Provider: Scripted" in out
+    assert "logs:FilterLogEvents" in out and "7 days" in out and "Provider: Scripted" in out
     assert "It goes to your chat model (gpt-test)." in out and "AgentView(provider='bedrock')" in out
     assert "Lambda, S3, Bedrock Knowledge Bases, Step Functions, API Gateway, SageMaker, DynamoDB, OpenSearch, CloudWatch, read-only" in out and "s3:GetBucketNotification" in out and "100,000" in out
     assert "File contents are never read" in out
@@ -3372,7 +3372,7 @@ def test_python_adds_its_toolkit_and_the_save_tools_that_feed_it(tmp_path):
     assert core.reads["save_function_code"][0] == "lambda:GetFunction" and core.reads["run_python"] == ()
     prompt = core.instructions()
     assert "run_python runs code you write in a sandbox" in prompt and "save_function_code puts its files" in prompt
-    assert "only the standard library" in prompt and "10 runs, each up to 30 seconds" in prompt
+    assert "only the standard library" in prompt and "25 runs, each up to 120 seconds" in prompt
     assert "save_function_code" not in plain.instructions()
 
     alone = AgentAnalyzer(region=REGION, toolkits=["python"], python=Folder(tmp_path))
@@ -3405,7 +3405,7 @@ def test_the_agent_saves_a_functions_code_and_runs_python_over_it(core, tmp_path
     ran = tool(agent, "run_python")(code)
     assert ran["ok"] and ran["stdout"].splitlines() == ["app.py ['handler']", "utils.py ['helper']",
                                                         "DB_PASSWORD=[hidden]"]
-    assert ran["new_files"] == ["found.txt"] and workspace.ran[0][1] == 30.0
+    assert ran["new_files"] == ["found.txt"] and workspace.ran[0][1] == 120.0
     failed = tool(agent, "run_python")("{}['customer_id']")
     assert not failed["ok"] and failed["stderr"].rstrip().endswith("KeyError: 'customer_id'")
     listed = tool(agent, "workspace_files")("lambda")
@@ -3857,7 +3857,7 @@ def test_the_agent_saves_a_window_of_logs_for_python(core, tmp_path):
                                     f"runs = [json.loads(l) for l in pathlib.Path('{saved['folder']}/runs.jsonl').open()]\n"
                                     "print(sum(r['status'] == 'failed' for r in runs))")
     assert ran["stdout"] == "1\n"
-    refused = tool(agent, "save_logs")("etl-nightly", since="7d")
+    refused = tool(agent, "save_logs")("etl-nightly", since="10d")
     assert refused["refused"] == "log_window"
 
 
@@ -4009,7 +4009,7 @@ def test_file_tool_calls_count_against_the_budget(seeded, tmp_path):
     agent = make(model, python=Folder(tmp_path), budget={"tool_calls": 1})
     answer = agent.ask("Write it", now=NOW)
     assert [c.name for c in answer.calls] == ["write_file", "ls"] and answer.calls[1].refused == "tool_calls"
-    assert (tmp_path / "a.py").exists() and Budget().steps == 200
+    assert (tmp_path / "a.py").exists() and Budget().steps == 500
     assert tool(agent, "run_python")(file="missing.py")["message"].startswith("There's no 'missing.py'")
 
 
@@ -4036,13 +4036,14 @@ def test_choice_of_reads_the_users_answer_forgivingly():
 def test_big_reads_say_what_each_choice_reads_and_costs():
     from aws_analyzer.agent import listing_read, save_read
 
-    read = listing_read("find_files", "s3://acme-raw/", Budget(), held=41_200, price=0.005)
+    read = listing_read("find_files", "s3://acme-raw/", Budget(ask_keys=20_000, s3_keys=100_000), held=41_200,
+                        price=0.005)
     assert read.what == ("find_files has listed 20,000 keys under s3://acme-raw/ and there are more; the bucket "
                          "holds about 41,200 files.")
     assert read.go == "list the rest, up to 100,000 keys (about 22 more requests, <$0.01)"
     assert read.smaller.startswith("stop at the 20,000 keys listed so far") and read.cost == pytest.approx(22 * 5e-6)
-    assert "up to 100,000 keys (about 80 more requests" in listing_read("find_files", "s3://a/", Budget(), held=None,
-                                                                        price=0.005).go
+    assert "up to 500,000 keys (about 400 more requests" in listing_read("find_files", "s3://a/", Budget(), held=None,
+                                                                         price=0.005).go
     save = save_read("s3://acme-raw/docs/", files=40, size=180 * 2**20, smaller_files=3, smaller_size=9 * 2**20,
                      limit=10 * 2**20, price=0.0004)
     assert save.what.startswith("save_s3_files would copy 40 files (180.0 MB) from s3://acme-raw/docs/")
@@ -4059,16 +4060,20 @@ def test_interrupt_on_names_the_tools_that_ask_first(seeded):
         make(interrupt_on=["list_folder"])
 
 
+LONG_READ_BUDGET = {"log_days": 3}
+
+
 def long_read(*replies):
     """
-    A model that reads a week of etl-nightly's errors, longer than the 3-day log limit, then answers with `replies`.
+    A model that reads a week of etl-nightly's errors, longer than the 3-day log limit (LONG_READ_BUDGET), then
+    answers with `replies`.
     """
     return scripted(calls(("function_errors", {"function": "etl-nightly", "since": "7d"})), *replies)
 
 
 def test_a_long_log_read_stops_to_ask_and_goes_on_with_the_choice(seeded):
     model = long_read(says("A week of errors: one KeyError."))
-    core = make(model)
+    core = make(model, budget=LONG_READ_BUDGET)
     told = []
     answer = core.ask("Errors this week?", on_step=told.append)
     assert answer.text == "" and answer.stopped is None and [c.name for c in answer.waiting] == ["function_errors"]
@@ -4092,7 +4097,7 @@ def test_a_long_log_read_stops_to_ask_and_goes_on_with_the_choice(seeded):
 
 
 def test_smaller_reads_the_last_days_and_skip_answers_without_it(seeded):
-    smaller = make(long_read(says("The last 3 days: one KeyError.")))
+    smaller = make(long_read(says("The last 3 days: one KeyError.")), budget=LONG_READ_BUDGET)
     smaller.ask("Errors this week?")
     answer = smaller.resume("smaller")
     assert answer.calls[0].ok and answer.calls[0].coverage["window"]["hours"] == 72.0
@@ -4100,7 +4105,7 @@ def test_smaller_reads_the_last_days_and_skip_answers_without_it(seeded):
                             "last 3 days") for _, m in answer_findings(answer))
 
     model = long_read(says("I didn't read the week's logs."))
-    skipped = make(model)
+    skipped = make(model, budget=LONG_READ_BUDGET)
     skipped.ask("Errors this week?")
     answer = skipped.resume("skip")
     assert answer.calls[0].refused == "skipped" and answer.text == "I didn't read the week's logs."
@@ -4110,13 +4115,13 @@ def test_smaller_reads_the_last_days_and_skip_answers_without_it(seeded):
 
 
 def test_without_interrupt_on_a_long_log_read_is_refused_as_before(seeded):
-    core = make(long_read(says("The window is too long.")), interrupt_on=False)
+    core = make(long_read(says("The window is too long.")), interrupt_on=False, budget=LONG_READ_BUDGET)
     answer = core.ask("Errors this week?")
     assert not answer.waiting and answer.calls[0].refused == "log_window" and answer.text == "The window is too long."
 
 
 def test_the_wait_doesnt_count_against_the_time_budget(seeded):
-    core = make(long_read(says("ok")))
+    core = make(long_read(says("ok")), budget=LONG_READ_BUDGET)
     core.ask("Errors this week?")
     core._paused.run.paused_at -= 3600
     answer = core.resume("go")
@@ -4127,7 +4132,7 @@ def test_reads_asked_for_side_by_side_are_answered_one_by_one(buckets):
     model = scripted(calls(("function_logs", {"function": "etl-nightly", "since": "5d"}),
                            ("find_files", {"location": "s3://acme-raw/"})),
                      says("Both read."))
-    core = with_s3(model, budget={"ask_keys": 2})
+    core = with_s3(model, budget={"ask_keys": 2, **LONG_READ_BUDGET})
     answer = core.ask("What happened this week?")
     assert sorted(c.name for c in answer.waiting) == ["find_files", "function_logs"]
     first = answer.waiting[0].name
@@ -4146,7 +4151,7 @@ def test_a_deep_listing_asks_past_ask_keys(buckets):
     asked = answer.waiting[0].waiting
     assert asked.what == ("find_files has listed 2 keys under s3://acme-raw/ and there are more; the bucket holds "
                           "about 4 files.")
-    assert asked.go == "list the rest, up to 100,000 keys (about 1 more request, <$0.01)"
+    assert asked.go == "list the rest, up to 500,000 keys (about 1 more request, <$0.01)"
     answer = core.resume("smaller")
     result = answer.calls[0].result
     assert result["scanned"] == 2 and result["cut_short"] is True and "picked the smaller listing" in result["note"]
@@ -4209,7 +4214,7 @@ def test_count_read_says_what_go_copies():
 
 
 def test_the_view_shows_the_choice_and_go_goes_on(seeded, capsys):
-    view = AgentView(make(long_read(says("A week: one KeyError."))), mode="text", progress="off")
+    view = AgentView(make(long_read(says("A week: one KeyError.")), budget=LONG_READ_BUDGET), mode="text", progress="off")
     assert {"go", "smaller", "skip"} <= set(view._GROUPS["✋ Big reads"])
     out = run(capsys, view.ask, "Errors this week?")
     assert "waiting for you" in out and "It stopped to ask before a big read" in out
@@ -4220,7 +4225,7 @@ def test_the_view_shows_the_choice_and_go_goes_on(seeded, capsys):
 
 
 def test_the_chat_window_asks_with_three_buttons(seeded):
-    x = window(long_read(says("A week of errors: one KeyError.")))
+    x = window(long_read(says("A week of errors: one KeyError.")), budget=LONG_READ_BUDGET)
     enter(x, "Errors this week?")
     shown = page(x)
     assert x.busy and x.turn.ask is not None and "✋ waiting for you" in shown
@@ -4250,7 +4255,7 @@ def test_the_chat_window_asks_to_raise_a_used_up_limit(seeded):
 
 
 def test_stop_while_the_window_waits_skips_the_read(seeded):
-    x = window(long_read(says("Stopped: I didn't read the logs.")))
+    x = window(long_read(says("Stopped: I didn't read the logs.")), budget=LONG_READ_BUDGET)
     enter(x, "Errors this week?")
     x.send_button.click()
     answer = x.view.core.history[-1]
@@ -4259,7 +4264,7 @@ def test_stop_while_the_window_waits_skips_the_read(seeded):
 
 
 def test_the_chat_window_waits_for_a_choice_on_the_kernels_loop(seeded):
-    x = window(long_read(says("The last 3 days: one KeyError.")))
+    x = window(long_read(says("The last 3 days: one KeyError.")), budget=LONG_READ_BUDGET)
 
     async def ask_and_choose():
         enter(x, "Errors this week?")
