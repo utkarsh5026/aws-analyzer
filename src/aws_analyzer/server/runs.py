@@ -5,7 +5,11 @@ lines, each whole), with each run's status, run time, memory, cold start and wha
 explorer window shows them (readable_line: a REPORT line summed up, JSON as its message), the lines a search matched
 and the ones that report an error marked. A request ID searches the last day for that one run, as logs(request_id=)
 does. Separate days (days=2026-11-09,2026-11-27) are read one UTC day at a time and their runs put together, newest
-first. The analyzer is imported when a read is asked for, so importing the server loads no analyzer.
+first. A search that compares the runs' fields (duration > 15s and cold, search_box_query) is a query, not words: the
+window is read whole and the runs kept are those it matches, as runs(where=) does; sort= orders them by any field and
+group_by= sums them up per value of one, each group naming its runs. The fields the runs have, Lambda's and the ones
+the function logs, come with every read, for the tab's list of them. The analyzer is imported when a read is asked
+for, so importing the server loads no analyzer.
 """
 
 from __future__ import annotations
@@ -23,6 +27,10 @@ LINES_READ = 3_000
 FIELDS_SENT = 24
 FIELD_CHARS = 400
 MOST_DAYS = 14
+FIELDS_LISTED = 80
+WARM = "warm"
+SHOWN_ALREADY = frozenset({"status", "started", "duration", "memory", "cold", "summary", "request_id", "text", "failed",
+                           "error_type", "error"})
 
 
 class CantReadRuns(LookupError):
@@ -113,8 +121,9 @@ def page_json(page: Any, *, search: str) -> dict[str, Any]:
 class RunsAsked:
     """
     What the Logs tab asks for, as the address's texts: the function, the window ('' for the server's own) and its end
-    ('' for now), or separate UTC days ('2026-11-09,2026-11-27', which win over the window), a search, a request ID
-    (which wins over the search) and a region ('' for the analyzer's).
+    ('' for now), or separate UTC days ('2026-11-09,2026-11-27', which win over the window), a search (words, or a
+    query of the runs' fields), a request ID (which wins over the search), a region ('' for the analyzer's), the
+    field to sort by ('-duration', longest first) and the one to group by ('error_type').
     """
 
     name: str
@@ -124,6 +133,8 @@ class RunsAsked:
     search: str = ""
     request_id: str = ""
     region: str = ""
+    sort: str = ""
+    group_by: str = ""
 
 
 def asked_days(text: str) -> list[date]:
@@ -149,45 +160,150 @@ def _day_bounds(day: date) -> tuple[str, str]:
     return f"{day.isoformat()}T00:00:00Z", f"{(day + timedelta(days=1)).isoformat()}T00:00:00Z"
 
 
-def _days_json(pages: list[Any], days: list[date], *, search: str) -> dict[str, Any]:
+def _joined_page(pages: list[Any], days: list[date], *, search: str) -> dict[str, Any]:
     """
-    The pages read for separate days as one: the first day's start, the last one's end, every run newest first, and
-    what couldn't be read on any of them.
+    The pages read for separate days as one page's JSON, without its runs: the first day's start, the last one's end,
+    and what couldn't be read on any of them.
     """
     joined = page_json(pages[-1], search=search)
-    runs = [run for page in pages for run in page.runs if run.request_id]
-    runs.sort(key=lambda run: run.start, reverse=True)
     errors: dict[str, str] = {}
     for page in pages:
         errors.update(page.errors)
     joined.update(since=json_value(pages[0].since), errors=errors, days=[day.isoformat() for day in days],
                   truncated=any(page.truncated for page in pages), covered_from=None,
-                  latest=next((json_value(page.latest) for page in reversed(pages) if page.latest), None),
-                  runs=[run_json(run) for run in runs])
+                  latest=next((json_value(page.latest) for page in reversed(pages) if page.latest), None))
     return joined
 
 
-def read_runs(core: Any, asked: RunsAsked) -> dict[str, Any]:
+def _table_of(pages: list[Any]) -> Any:
     """
-    A function's runs from `since` to `until` (the last hour; the last day for a request ID), or on separate UTC days,
-    every one, or those a search or a request ID finds, as page_json. Raises CantReadRuns when no function is named,
-    or the days can't be read.
+    The runs every page read as one RunTable, newest first.
     """
-    name = asked.name.strip()
-    if not name:
-        raise CantReadRuns("Name the function whose runs to read: ?name=orders-etl")
-    request_id = asked.request_id.strip()
-    wanted = request_id or asked.search.strip()
+    from ..lambda_functions.analysis.runs import run_table
+
+    tables = [run_table(page) for page in pages]
+    rows = [row for table in tables for row in table.rows]
+    rows.sort(key=lambda row: row.run.start, reverse=True)
+    first = tables[0]
+    first.rows = rows
+    first.read = len(rows)
+    return first
+
+
+def fields_json(table: Any) -> list[dict[str, Any]]:
+    """
+    The fields the runs have, as the tab lists them: Lambda's first, then the ones the function logs, the most common
+    first, each with how many runs have it, what it is, its kind ('ms', 'mb', 'pct', 'bool', 'time', '') and whether
+    the function logged it; at most FIELDS_LISTED.
+    """
+    from ..lambda_functions.analysis.query import FIELD_KINDS
+    from ..lambda_functions.analysis.runs import BUILTIN_FIELDS
+
+    listed = table.fields()[:FIELDS_LISTED]
+    return [{"name": info.name, "runs": info.runs, "about": info.about, "kind": FIELD_KINDS.get(info.name, ""),
+             "logged": info.name not in BUILTIN_FIELDS} for info in listed]
+
+
+def _query_json(asked_text: str, table: Any, kept: Any, problem: str) -> dict[str, Any] | None:
+    """
+    What the search did as a query: its text, how many runs it kept of how many read, what's wrong with it, and the
+    fields it names that no run has with the one most likely meant. None when the search is words.
+    """
+    if kept is None and not problem:
+        return None
+    unknown = [] if kept is None else table.unknown_fields(asked_text)
+    return {"text": asked_text, "kept": 0 if kept is None else len(kept.rows), "read": len(table.rows),
+            "problem": problem, "unknown": [{"field": name, "meant": meant} for name, meant in unknown]}
+
+
+def _shown_fields(table: Any, query: Any, sort: list[tuple[str, bool]], group_by: str) -> list[str]:
+    """
+    The fields a run's line shows besides its own numbers: those the query compares (short names spelled out), the
+    sort orders by and the grouping sums up by, once each, only ones the runs have, without the ones the line has
+    already.
+    """
+    compared = table.resolve(query).fields if query is not None else []
+    named = [table.spelled(name) for name in [*compared, *(name for name, _ in sort), group_by] if name]
+    known = set(table.field_names())
+    return [name for name in dict.fromkeys(named) if name in known and name not in SHOWN_ALREADY]
+
+
+def _plain_value(by: str, value: Any) -> str:
+    """
+    A group's value when the reports leave it blank: a warm start, or the value as written.
+    """
+    return WARM if by == "cold" else str(value)
+
+
+def group_json(group: Any, by: str) -> dict[str, Any]:
+    """
+    One group of runs: its value in words, how many runs, failed and cold, the median and longest run time, and the
+    keys of its runs, which the tab lists under it.
+    """
+    from ..lambda_functions.analysis.runs import format_value
+
+    value = "(none)" if group.value is None else format_value(by, group.value) or _plain_value(by, group.value)
+    return {"value": value, "runs": group.runs, "failed": group.failed, "cold": group.cold,
+            "median_ms": group.median, "slowest_ms": group.slowest, "keys": [row.run.key for row in group.rows]}
+
+
+def _run_with_values(row: Any, shown: list[str]) -> dict[str, Any]:
+    from ..lambda_functions.analysis.runs import format_value
+
+    data = run_json(row.run)
+    data["values"] = {name: format_value(name, row.values.get(name)) for name in shown}
+    return data
+
+
+def _read_pages(core: Any, asked: RunsAsked, *, wanted: str) -> tuple[list[Any], list[date]]:
+    """
+    The LogPages the ask needs: one per separate day, else one for its window (the last hour; the last day for a
+    request ID). `wanted` is what CloudWatch searches for: the request ID or the search's words, '' for a query.
+    """
     region = asked.region.strip() or None
     days = asked_days(asked.days)
     if days:
         pages = []
         for day in days:
             since, until = _day_bounds(day)
-            pages.append(core.log_runs(name, since=since, until=until, search=wanted or None, limit=LINES_READ,
-                                       region=region))
-        return _days_json(pages, days, search=wanted)
-    window = asked.since.strip() or (RUN_SINCE if request_id else RUNS_SINCE)
-    page = core.log_runs(name, since=window, until=asked.until.strip() or None, search=wanted or None,
+            pages.append(core.log_runs(asked.name.strip(), since=since, until=until, search=wanted or None,
+                                       limit=LINES_READ, region=region))
+        return pages, days
+    window = asked.since.strip() or (RUN_SINCE if asked.request_id.strip() else RUNS_SINCE)
+    page = core.log_runs(asked.name.strip(), since=window, until=asked.until.strip() or None, search=wanted or None,
                          limit=LINES_READ, region=region)
-    return page_json(page, search=wanted)
+    return [page], []
+
+
+def read_runs(core: Any, asked: RunsAsked) -> dict[str, Any]:
+    """
+    A function's runs from `since` to `until` (the last hour; the last day for a request ID), or on separate UTC days,
+    every one, or those a search, a query of their fields or a request ID finds, sorted and grouped as asked, as
+    page_json with the query's outcome, the fields the runs have, the fields each line shows and the groups. Raises
+    CantReadRuns when no function is named, the days can't be read, or the sort or grouping names nothing.
+    """
+    from ..lambda_functions.analysis.query import QueryError, search_box_query
+    from ..lambda_functions.analysis.runs import parse_sort
+
+    if not asked.name.strip():
+        raise CantReadRuns("Name the function whose runs to read: ?name=orders-etl")
+    request_id = asked.request_id.strip()
+    search = asked.search.strip()
+    query, problem = (None, "") if request_id else search_box_query(search)
+    is_words = query is None and not problem
+    wanted = request_id or (search if is_words else "")
+    pages, days = _read_pages(core, asked, wanted=wanted)
+    table = _table_of(pages)
+    try:
+        kept = table.where(query) if query is not None else None
+    except QueryError as exc:
+        kept, problem = None, str(exc)
+    shown_table = (kept or table).sorted_by(asked.sort.strip() or None)
+    group_by = asked.group_by.strip()
+    shown = _shown_fields(table, query, parse_sort(asked.sort.strip() or None), group_by)
+    answer = _joined_page(pages, days, search=wanted) if days else page_json(pages[0], search=wanted)
+    answer.update(runs=[_run_with_values(row, shown) for row in shown_table.rows if row.run.request_id],
+                  query=_query_json(search, table, kept, problem), fields=fields_json(table), shown=shown,
+                  sort=asked.sort.strip(), group_by=group_by,
+                  groups=[group_json(group, group_by) for group in shown_table.group(group_by)] if group_by else [])
+    return answer

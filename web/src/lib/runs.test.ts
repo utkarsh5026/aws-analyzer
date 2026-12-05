@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { RunInfo, RunLine } from "../api/types";
-import { chipCounts, chipOf, liveAddress, memoryUsed, mergeRuns, runSummary, runsAddress, runTime } from "./runs";
+import type { RunField, RunInfo, RunLine, RunsPage } from "../api/types";
+import {
+  chipCounts,
+  chipOf,
+  groupRuns,
+  liveAddress,
+  memoryUsed,
+  mergeRuns,
+  queryNote,
+  runGroupings,
+  runOrders,
+  runSummary,
+  runsAddress,
+  runTime,
+  withField,
+} from "./runs";
 
 const LINE: RunLine = {
   time: "",
@@ -111,5 +125,54 @@ describe("mergeRuns", () => {
 describe("liveAddress", () => {
   it("names the function in the live stream's address", () => {
     expect(liveAddress("orders etl")).toBe("api/live/lambda_functions/lines?name=orders+etl");
+  });
+});
+
+describe("asking the runs' fields", () => {
+  const field = (name: string, logged: boolean, runs = 5): RunField => ({ name, runs, about: "", kind: "", logged });
+  const fields = [field("duration", false), field("rows", true), field("cacheKey", true, 0)];
+
+  it("puts sort and grouping in the read's address", () => {
+    const address = runsAddress("etl", { time: {}, search: "cold", request: "", sort: "-duration", group: "hour" });
+    expect(address).toBe("api/lambda_functions/runs?name=etl&search=cold&sort=-duration&group_by=hour");
+  });
+
+  it("offers Lambda's orders and groupings, then the function's own fields that some run has", () => {
+    const orders = runOrders(fields, "");
+    expect(orders.map((order) => order.sort)).toContain("-rows");
+    expect(orders.map((order) => order.sort)).not.toContain("-cacheKey");
+    expect(runGroupings(fields, "").map((grouping) => grouping.field)).toEqual([
+      "",
+      "error_type",
+      "status",
+      "version",
+      "hour",
+      "day",
+      "cold",
+      "rows",
+    ]);
+    expect(runOrders(fields, "-gone").at(-1)).toEqual({ label: "-gone", sort: "-gone" });
+  });
+
+  it("says what a query did, why it wasn't read, or the field meant", () => {
+    const page = (query: RunsPage["query"]) => ({ query }) as RunsPage;
+    const base = { text: "duration > 5s", kept: 3, read: 70, problem: "", unknown: [] };
+    expect(queryNote(page(null))).toBe("");
+    expect(queryNote(page(base))).toBe("Query: 3 of 70 runs match duration > 5s.");
+    expect(queryNote(page({ ...base, problem: "duration can't be '5x'" }))).toBe(
+      "Not read as a query: duration can't be '5x'",
+    );
+    expect(queryNote(page({ ...base, unknown: [{ field: "duraton", meant: "duration" }] }))).toBe(
+      "No run has a field duraton: did you mean duration?",
+    );
+  });
+
+  it("keeps a picked group's runs, and adds a field to the box", () => {
+    const runs = [run("a"), run("b"), run("c")];
+    const groups = [{ value: "KeyError", runs: 2, failed: 2, cold: 0, median_ms: 1, slowest_ms: 2, keys: ["a", "c"] }];
+    expect(groupRuns(runs, groups, "KeyError").map((each) => each.key)).toEqual(["a", "c"]);
+    expect(groupRuns(runs, groups, "")).toHaveLength(3);
+    expect(withField("", "rows")).toBe("rows ");
+    expect(withField("cold ", "rows")).toBe("cold and rows ");
   });
 });

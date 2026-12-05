@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentCommandInfo } from "../api/agent";
 import {
+  agentAbout,
   commandAsked,
   commandRoute,
   commandsFor,
@@ -112,5 +113,13 @@ describe("the / list", () => {
     expect(namedCommand("slow", ALL)).toBeUndefined();
     expect(isCommandText("  /health")).toBe(true);
     expect(isCommandText("health")).toBe(false);
+  });
+});
+
+describe("a command asked about a thing from its page", () => {
+  it("names the command, the service and the thing, and reads back the same", () => {
+    const address = agentAbout("explain-code", "lambda_functions", "orders etl");
+    expect(address).toBe("#/agent?command=explain-code&service=lambda_functions&target=orders+etl");
+    expect(parseRoute(address).args).toMatchObject({ command: "explain-code", target: "orders etl" });
   });
 });

@@ -5,6 +5,7 @@
  * story of a failure stays on one page, and anything else leaves for its command's page.
  */
 
+import type { Command, Service } from "../api/types";
 import type { Action } from "../blocks/types";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
@@ -13,10 +14,39 @@ import { pageRoute, routeFor } from "./route";
 export const LAMBDA = "lambda_functions";
 export const FUNCTION_KIND = "function";
 export const FIRST_TAB = "overview";
+export const SETTINGS_TAB = "settings";
 export const LOGS_TAB = "logs";
 export const PERFORMANCE_TAB = "performance";
 export const COST_TAB = "cost";
 export const CODE_TAB = "code";
+
+/**
+ * Commands a page of the service's own does better, left out of its menus (the side, the service's page, the
+ * command switcher and Ctrl K): Lambda's Functions page lists every function, and each function's page is
+ * function_info() and more, with errors(), logs(), performance() and code() as its tabs; diff() and how_it_works() are
+ * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
+ * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
+ * about the function opens its tab).
+ */
+const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
+  [LAMBDA]: new Set([
+    "functions",
+    "function_info",
+    "errors",
+    "logs",
+    "runs",
+    "performance",
+    "code",
+    "diff",
+    "how_it_works",
+  ]),
+};
+
+/** The service's commands its menus list: all of them but the ones a page of its own does better. */
+export function listedCommands(service: Service): Command[] {
+  const done = DONE_BY_PAGES[service.key];
+  return done ? service.commands.filter((command) => !done.has(command.name)) : service.commands;
+}
 
 /** One tab of a function's page: what the address calls it, what it says, and the command that draws it. */
 export interface PageTab {
@@ -40,6 +70,18 @@ export const FUNCTION_TABS: PageTab[] = [
     about: "Is this function healthy, and how is it set up?",
     shows: ["Calls, errors and run time at a glance", "What calls it and where its results go", "What to fix first"],
     reads: "Lambda's settings and CloudWatch's numbers",
+  },
+  {
+    key: SETTINGS_TAB,
+    label: "Settings",
+    command: "",
+    about: "How is it set up, and what should change?",
+    shows: [
+      "Every setting in plain words: runtime, layers, memory, VPC, role, environment",
+      "What happens when it fails, and where its logs go",
+      "The command that changes each one worth changing",
+    ],
+    reads: "Lambda's settings, its triggers and its log group",
   },
   {
     key: "errors",

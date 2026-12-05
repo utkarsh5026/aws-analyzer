@@ -32,6 +32,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- ⚡ **Browser tab: a function's tabs say what they found, and a Settings tab** ([#405](https://github.com/utkarsh5026/aws-analyzer/pull/405))
+  - Performance, Errors, Cost and Code open like the Overview: one sentence with its next step, a strip of numbers, one chart and the fixes numbered.
+  - A new Settings tab reads every setting in words (memory, timeout, VPC, layers, role, retries, logs), with the command that changes the ones worth changing.
+  - Cost draws what each memory size would cost; Code shows its own code against the libraries packed with it.
+- ⚡ **Browser tab: Lambda's menus give way to its pages** ([#405](https://github.com/utkarsh5026/aws-analyzer/pull/405))
+  - Lambda's commands are left out of the side, its page, the switcher and Ctrl K: the Functions page and each function's tabs do them, and the agent's `/explain-code` and `/what-changed` answer `how_it_works` and `diff`.
+  - The Logs tab now does what `runs()` did: the search box takes `duration > 15s and cold` or `rows > 1000` as a query of the runs' fields, *Fields* lists them, *Sort* orders by any of them and *Group by* sums them up.
+  - A report's call to any of these commands still opens the function's tab.
 - 🧰 **Browser tab: a new typeface, Geist** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
   - The page is set in Geist, with Geist Mono for code, calls and IDs; both ship with the page, so it looks the same on every machine.
   - Before, it asked for IBM Plex without shipping it, so most browsers drew their own system font.

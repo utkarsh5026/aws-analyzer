@@ -173,3 +173,44 @@ export function dollars(amount: number): string {
 export function tallestBin(bins: { runs: number }[]): number {
   return Math.max(0, ...bins.map((bin) => bin.runs));
 }
+
+/** How much slower (positive) or faster the typical run is than before, as a share, or null with nothing to compare. */
+export function typicalChange(now: number | null, before: number | null | undefined): number | null {
+  if (now === null || !before) return null;
+  return (now - before) / before;
+}
+
+/** The newest run that hit the timeout, to open in the Logs tab, or null when none did. */
+export function newestTimeout(runs: PageRun[]): PageRun | null {
+  const hung = runs.filter((run) => run.status === "timeout" && run.time);
+  hung.sort((a, b) => Date.parse(b.time ?? "") - Date.parse(a.time ?? ""));
+  return hung[0] ?? null;
+}
+
+/** One memory size on the what-if's chart: compute a month if runs stay as fast, and if they slow with the CPU. */
+export interface CurvePoint {
+  memoryMb: number;
+  fast: number;
+  slow: number;
+}
+
+const CHART_REACH = 3;
+const CHART_LEAST_TOP = 2048;
+
+/** The what-if worked out at each size offered up to three times what it has (2 GB at least), for its chart. */
+export function memoryCurve(page: PerformancePage, choices: number[], measured: number | null): CurvePoint[] {
+  const most = Math.max(page.memory_mb * CHART_REACH, CHART_LEAST_TOP);
+  return choices
+    .filter((memoryMb) => memoryMb <= most)
+    .map((memoryMb) => {
+      const whatIf = memoryWhatIf(page, memoryMb, measured);
+      return { memoryMb, fast: whatIf.computeSameSpeed, slow: whatIf.computeSlower };
+    });
+}
+
+/** A memory size as an axis label: '128', '1 GB', '1.5 GB'. */
+export function memoryLabel(memoryMb: number): string {
+  if (memoryMb < 1024) return String(memoryMb);
+  const gb = memoryMb / 1024;
+  return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`;
+}

@@ -60,10 +60,13 @@ const CHART_RANGE = [
 ].join(" ");
 
 const CHART_HEIGHT = 240;
+const CHART_LEVEL = "aa-chart-level tw:fill-muted tw:[font:500_.72rem_var(--sans)]";
 const MS_PER_SECOND = 1000;
 const HEADROOM = 1.08;
 const SMALLEST_DRAG_PX = 4;
 const DOT_SIZE = 36;
+const LANE_ROOM = 1.3;
+const FAR_BELOW_TIMEOUT = 0.5;
 
 /** A stretch of time, epoch ms, from <= to. */
 export interface TimeRange {
@@ -79,6 +82,9 @@ export interface RunsChartProps {
   range: TimeRange | null;
   onRange: (range: TimeRange) => void;
   onRun: (run: PageRun) => void;
+  /** The typical run now, and before, drawn as a level each (a solid line and a dashed one). */
+  typicalMs?: number | null | undefined;
+  beforeMs?: number | null | undefined;
 }
 
 interface Dot {
@@ -87,13 +93,29 @@ interface Dot {
   run: PageRun;
 }
 
-function dotsOf(runs: PageRun[], keep: (run: PageRun) => boolean): Dot[] {
+function dotsOf(runs: PageRun[], keep: (run: PageRun) => boolean, ceiling = Number.POSITIVE_INFINITY): Dot[] {
   const dots: Dot[] = [];
   for (const run of runs) {
     if (!run.time || !keep(run)) continue;
-    dots.push({ at: Date.parse(run.time), seconds: run.duration_ms / MS_PER_SECOND, run });
+    dots.push({ at: Date.parse(run.time), seconds: Math.min(run.duration_ms / MS_PER_SECOND, ceiling), run });
   }
   return dots;
+}
+
+/**
+ * The chart's scale: up to the timeout, or, when runs hung to a timeout far above every run that finished, up to
+ * the finished runs with the hung ones drawn in a lane on top (`lane`, the height they're drawn at), so the runs
+ * that finished aren't squashed against the floor.
+ */
+export function runScale(runs: PageRun[], timeoutSeconds: number): { top: number; lane: number | null } {
+  const finished = runs.filter((run) => run.status !== "timeout").map((run) => run.duration_ms / MS_PER_SECOND);
+  const longest = Math.max(0, ...finished);
+  const hung = runs.some((run) => run.status === "timeout");
+  if (hung && longest > 0 && longest < FAR_BELOW_TIMEOUT * timeoutSeconds) {
+    const top = longest * LANE_ROOM;
+    return { top, lane: top * (1 - (LANE_ROOM - 1) / 3) };
+  }
+  return { top: Math.max(timeoutSeconds, longest) * HEADROOM, lane: null };
 }
 
 function clock(at: number): string {
@@ -150,15 +172,44 @@ function useTimeDrag(since: number, until: number, onRange: (range: TimeRange) =
   return { shown, begin, move, finish };
 }
 
-export default function RunsChart({ runs, since, until, timeoutMs, range, onRange, onRun }: RunsChartProps) {
+function Levels({
+  typicalMs,
+  beforeMs,
+}: {
+  typicalMs?: number | null | undefined;
+  beforeMs?: number | null | undefined;
+}) {
+  return (
+    <>
+      {beforeMs ? (
+        <ReferenceLine
+          y={beforeMs / MS_PER_SECOND}
+          className="aa-chart-before tw:[&_line]:stroke-muted tw:[&_line]:[stroke-dasharray:5_4]"
+          label={{ value: `before ${runTime(beforeMs)}`, position: "insideBottomRight", className: CHART_LEVEL }}
+        />
+      ) : null}
+      {typicalMs ? (
+        <ReferenceLine
+          y={typicalMs / MS_PER_SECOND}
+          className="aa-chart-typical tw:[&_line]:stroke-ink tw:[&_line]:[stroke-width:1.5]"
+          label={{ value: `typical ${runTime(typicalMs)}`, position: "insideTopLeft", className: CHART_LEVEL }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export default function RunsChart(props: RunsChartProps) {
+  const { runs, since, until, timeoutMs, range, onRange, onRun } = props;
   const drag = useTimeDrag(since, until, onRange);
   const area = drag.shown ?? range;
   const timeoutSeconds = timeoutMs / MS_PER_SECOND;
-  const longest = Math.max(0, ...runs.map((run) => run.duration_ms)) / MS_PER_SECOND;
-  const top = Math.max(timeoutSeconds, longest) * HEADROOM;
+  const { top, lane } = runScale(runs, timeoutSeconds);
   const warm = dotsOf(runs, (run) => run.status === "ok" && !run.cold);
   const cold = dotsOf(runs, (run) => run.status === "ok" && run.cold);
-  const failed = dotsOf(runs, (run) => run.status !== "ok");
+  const failed = dotsOf(runs, (run) => run.status !== "ok", lane ?? Number.POSITIVE_INFINITY);
+  const limitAt = lane ?? timeoutSeconds;
+  const limitWords = lane ? `hung until the ${timeoutSeconds} s timeout` : `timeout ${timeoutSeconds} s`;
   const open = (dot: unknown) => {
     const run = (dot as { payload?: Dot }).payload?.run;
     if (run) onRun(run);
@@ -199,14 +250,15 @@ export default function RunsChart({ runs, since, until, timeoutMs, range, onRang
             <ZAxis range={[DOT_SIZE, DOT_SIZE]} />
             <Tooltip cursor={false} content={(props) => <RunTip {...props} />} />
             <ReferenceLine
-              y={timeoutSeconds}
+              y={limitAt}
               className={CHART_TIMEOUT}
               label={{
-                value: `timeout ${timeoutSeconds} s`,
+                value: limitWords,
                 position: "insideTopLeft",
                 className: "aa-chart-timeout-label tw:fill-bad tw:[font:600_.72rem_var(--mono)]",
               }}
             />
+            <Levels typicalMs={props.typicalMs} beforeMs={props.beforeMs} />
             <Scatter data={warm} className={RUNS_WARM} isAnimationActive={false} onClick={open} />
             <Scatter data={cold} className={RUNS_COLD} isAnimationActive={false} onClick={open} />
             <Scatter data={failed} className={RUNS_FAILED} isAnimationActive={false} onClick={open} />

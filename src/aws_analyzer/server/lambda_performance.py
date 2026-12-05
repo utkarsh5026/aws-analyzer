@@ -16,7 +16,7 @@ from .._kit.view import _which_prices
 from ..lambda_functions.analysis.causes import Verdict
 from ..lambda_functions.analysis.performance import (
     ColdWarm, RunStats, RunTimeBin, cold_vs_warm, memory_by_container, memory_to_try, performance_findings,
-    performance_verdict, run_stats, run_time_bins, short_stream, timed_out,
+    performance_passing, performance_verdict, run_stats, run_time_bins, short_stream, timed_out,
 )
 from ..lambda_functions.analysis.text import _cli, _window
 from ..lambda_functions.analyzer import LambdaAnalyzer
@@ -93,8 +93,8 @@ class PerformancePage:
     """
     A function's runs from `since` to `until`: the verdict, the numbers they come down to (and the same length of
     time before, to compare), every run newest first, the run times in bins, cold starts against warm runs, each
-    container's memory, the memory it has, the most a run used and the size worth trying, findings worst first, what
-    the what-if works from, and how much was read (`truncated` when the read stopped at RUNS_READ, back to
+    container's memory, the memory it has, the most a run used and the size worth trying, findings worst first, the
+    checks they passed, what the what-if works from, and how much was read (`truncated` when the read stopped at RUNS_READ, back to
     `covered_from`).
     """
 
@@ -115,6 +115,7 @@ class PerformancePage:
     memory_peak_mb: int
     memory_to_try: int | None
     findings: list[PageFinding]
+    passing: list[str]
     basis: CostBasis
     truncated: bool
     covered_from: datetime | None
@@ -181,6 +182,7 @@ def performance_page(core: LambdaAnalyzer, ref: FunctionRef, *, since: str = "24
         cold_warm=cold_vs_warm(runs, fn.timeout), containers=_page_containers(perf), memory_mb=memory,
         memory_peak_mb=peak, memory_to_try=memory_to_try(peak, memory) if peak else None,
         findings=page_findings(performance_findings(perf, core.prices, window=window)),
+        passing=performance_passing(perf),
         basis=cost_basis(perf, core.prices), truncated=perf.truncated, covered_from=perf.covered_from,
         errors=dict(perf.errors),
     )

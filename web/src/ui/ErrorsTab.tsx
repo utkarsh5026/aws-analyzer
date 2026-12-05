@@ -12,9 +12,9 @@ import { useEffect, useState } from "preact/hooks";
 import type { ErrorsPage, EventFate, PageCause, SourcePage } from "../api/errors";
 import type { RunsPage } from "../api/types";
 import { CopyButton, Prose } from "../blocks/actions";
-import { Findings } from "../blocks/Shared";
 import type { ErrorsChartProps } from "../charts/ErrorsChart";
 import { plotInset } from "../charts/layout";
+import { readAgo } from "../lib/ago";
 import {
   type CauseRow,
   type Column,
@@ -24,6 +24,7 @@ import {
   deployDays,
   deployMarks,
   errorsAddress,
+  errorsTally,
   failedIn,
   laneDots,
   rangeLabel,
@@ -32,23 +33,30 @@ import {
   stateTone,
   windowOf,
 } from "../lib/errors";
-import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB } from "../lib/pages";
+import { actionLabel } from "../lib/overview";
+import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB, pageForAction } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
+import { Sparkline } from "./lambda/OverviewCharts";
 import { RunLog } from "./lambda/RunLog";
-import { B_NOTE, CHART, CHIP, GHOST, PILL, QUIET, SHEEN } from "./look";
+import { B_NOTE, CHART, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, SHEEN } from "./look";
+import {
+  Counted,
+  NODE,
+  NODE_KIND,
+  NODE_NAME,
+  Fixes as SharedFixes,
+  STRIP,
+  Stat,
+  type VerdictLink,
+  VerdictPanel,
+  Wire,
+  whole,
+} from "./overview/Parts";
 import { TimePicker } from "./TimePicker";
 import { useRead } from "./useRead";
 
-const B_VERDICT = [
-  "aa-b-verdict tw:py-2.5 tw:px-3.5 tw:[border-top-width:1px] tw:[border-top-style:solid]",
-  "tw:border-t-line-2 tw:[border-right-width:1px] tw:[border-right-style:solid] tw:border-r-line-2",
-  "tw:[border-bottom-width:1px] tw:[border-bottom-style:solid] tw:border-b-line-2",
-  "tw:[border-left-style:solid] tw:border-l-line-2 tw:[border-left-width:3px] tw:rounded-[9px]",
-  "tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-warn]:border-warn tw:[&.aa-tone-ok]:border-ok",
-  "tw:[&:is(html_*):is(html_*)_p]:m-0",
-].join(" ");
 const ERR_LANE = [
   "aa-err-lane tw:flex tw:items-center tw:min-h-6.5 tw:[.aa-err-lane_+_&]:border-t",
   "tw:[.aa-err-lane_+_&]:[border-top-style:dashed] tw:[.aa-err-lane_+_&]:border-t-line",
@@ -108,15 +116,6 @@ const ERR_EXAMPLE = [
   "tw:[&_pre]:overflow-auto tw:[&:is(html_*)_pre]:rounded-lg tw:[&_pre]:bg-paper",
   "tw:[&_pre]:[font:.76rem_var(--mono)] tw:[&_pre]:whitespace-pre-wrap",
 ].join(" ");
-const ERR_FATE = [
-  "aa-err-fate tw:flex tw:flex-col tw:gap-1 tw:py-2.5 tw:px-3 tw:border tw:border-line tw:rounded-[9px]",
-  "tw:bg-surface tw:text-[.86rem] tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-warn]:border-warn",
-].join(" ");
-const ERR_FATES = [
-  "aa-err-fates tw:[&_h2]:mt-0 tw:[&_h2]:mx-0 tw:[&_h2]:mb-2 tw:[&_h2]:text-[1rem]",
-  "tw:[&_h2]:font-semibold tw:[&_ul]:grid tw:[&_ul]:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]",
-  "tw:[&_ul]:gap-2.5 tw:[&_ul]:m-0 tw:[&_ul]:p-0 tw:[&_ul]:list-none",
-].join(" ");
 const ERR_RANGE = [
   "aa-err-range tw:flex tw:flex-wrap tw:items-center tw:gap-2.5 tw:mt-2 tw:mx-0 tw:mb-0",
   "tw:text-[.86rem]",
@@ -139,6 +138,8 @@ const ERR = [
 
 const ERRORS_TAB = "errors";
 const RUNS_SHOWN = 3;
+const PERCENT = 100;
+const NOTHING_OFFERED = new Set<string>();
 const FATE_TONES: Record<string, string> = { lost: "bad", "at risk": "warn", kept: "warn", waiting: "", safe: "ok" };
 
 /** The chart, loaded with import() the first time the tab draws, so the page's first load carries no Recharts. */
@@ -150,14 +151,61 @@ function useChart(): ComponentType<ErrorsChartProps> | null {
   return chart;
 }
 
-function VerdictLine({ page }: { page: ErrorsPage }) {
+function verdictLinks(name: string, page: ErrorsPage): VerdictLink[] {
+  const first = page.causes[0];
+  if (!first) return [];
+  const runs = { label: "Every run it failed in", href: functionPage(name, LOGS_TAB, { search: first.search }) };
+  if (!first.frame) return [{ ...runs, isPrimary: true }];
+  const where = { file: first.frame.path, line: String(first.frame.line) };
+  return [
+    { ...runs, isPrimary: false },
+    { label: `See where ${first.kind} fails`, href: functionPage(name, CODE_TAB, where), isPrimary: true },
+  ];
+}
+
+function Strip({ page }: { page: ErrorsPage }) {
+  const tally = errorsTally(page);
+  const metrics = page.metrics;
+  const failedTone = metrics?.errors ? "bad" : "";
+  const share = metrics?.invocations ? `${((metrics.errors / metrics.invocations) * PERCENT).toFixed(1)}%` : "";
+  const calls = page.chart.calls ?? [];
+  const failed = page.chart.failed ?? [];
   return (
-    <div class={`${B_VERDICT} aa-tone-${page.verdict.tone || "bad"}`} role="status">
-      <p class="aa-b-verdict-head tw:font-semibold tw:text-[1.02rem]">{page.verdict.headline}</p>
-      {page.verdict.detail ? (
-        <p class="aa-b-verdict-detail tw:[&:is(html_*)]:mt-0.5 tw:text-muted tw:text-[.9rem]">{page.verdict.detail}</p>
+    <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
+      {metrics ? (
+        <Stat label="Calls">
+          <dd>
+            <Counted value={metrics.invocations} format={whole} />
+          </dd>
+          <Sparkline values={calls} />
+        </Stat>
       ) : null}
-    </div>
+      {metrics ? (
+        <Stat label="Failed" tone={failedTone}>
+          <dd>
+            <Counted value={metrics.errors} format={whole} />
+            <small>{share}</small>
+          </dd>
+          <Sparkline values={failed} tone={failedTone} />
+        </Stat>
+      ) : null}
+      <Stat label="Causes still failing" tone={tally.stillFailing ? "bad" : ""}>
+        <dd>
+          <Counted value={tally.stillFailing} format={whole} />
+          <small>{`of ${page.causes.length}`}</small>
+        </dd>
+      </Stat>
+      {page.fates.length ? (
+        <Stat label="Events lost" tone={tally.lost ? "bad" : ""}>
+          <dd>
+            <Counted value={tally.lost} format={whole} />
+          </dd>
+        </Stat>
+      ) : null}
+      <Stat label="Last error">
+        <dd>{tally.lastError ? readAgo(tally.lastError) : "—"}</dd>
+      </Stat>
+    </dl>
   );
 }
 
@@ -384,13 +432,24 @@ function CausePanel({ name, cause, place, count, isImage, onStep }: PanelProps) 
   );
 }
 
-function FateCard({ fate }: { fate: EventFate }) {
+function FateBoxes({ fate }: { fate: EventFate }) {
+  const tone = FATE_TONES[fate.outcome] ?? "";
   return (
-    <li class={`${ERR_FATE} aa-tone-${FATE_TONES[fate.outcome] ?? ""}`}>
-      <span class={PILL}>{fate.outcome}</span>
-      <strong>{fate.source}</strong>
-      <span>{fate.headline}</span>
-      <span class={QUIET}>{fate.says}</span>
+    <li class={`aa-err-fate tw:flex tw:flex-col tw:min-w-0 aa-tone-${tone}`}>
+      <div class={NODE}>
+        <span class={NODE_KIND}>from</span>
+        <span class={NODE_NAME} title={fate.source}>
+          {fate.source}
+        </span>
+      </div>
+      <Wire isBad={tone === "bad"} />
+      <div class={`${NODE} aa-tone-${tone}`}>
+        <span class={NODE_KIND}>
+          {fate.count === null ? fate.outcome : `${fate.count.toLocaleString("en-US")} ${fate.outcome}`}
+        </span>
+        <span class="tw:text-[.8rem] tw:text-ink">{fate.headline}</span>
+      </div>
+      <p class="tw:text-muted tw:text-[.8rem] tw:mt-1.5 tw:mb-0">{fate.says}</p>
     </li>
   );
 }
@@ -398,11 +457,39 @@ function FateCard({ fate }: { fate: EventFate }) {
 function Fates({ page }: { page: ErrorsPage }) {
   if (!page.fates.length) return null;
   return (
-    <section class={ERR_FATES} aria-label="What happened to the failed events">
-      <h2>What happened to the failed events</h2>
-      <ul>
+    <section
+      class={`${OV_PANEL} ${OV_ENTER}`}
+      style={{ "--aa-step": 5 }}
+      aria-label="What happened to the failed events"
+    >
+      <div class={OV_PANEL_HEAD}>
+        <h2>Where the failed events went</h2>
+      </div>
+      <ul class="aa-err-fates tw:flex tw:flex-col tw:gap-4 tw:m-0 tw:p-0 tw:list-none">
         {page.fates.map((fate) => (
-          <FateCard key={`${fate.source}-${fate.outcome}`} fate={fate} />
+          <FateBoxes key={`${fate.source}-${fate.outcome}`} fate={fate} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Deploys({ page }: { page: ErrorsPage }) {
+  if (!page.versions.length) return null;
+  return (
+    <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 6 }} aria-label="Deploys">
+      <div class={OV_PANEL_HEAD}>
+        <h2>Deploys</h2>
+        <span>published versions</span>
+      </div>
+      <ul class="tw:m-0 tw:p-0 tw:list-none tw:text-[.82rem] tw:flex tw:flex-col tw:gap-1">
+        {page.versions.map((version) => (
+          <li key={version.version}>
+            <strong>{`v${version.version}`}</strong>
+            <span class="tw:text-muted">
+              {` · ${version.last_modified ? readAgo(version.last_modified) : "—"}${version.description ? ` · ${version.description}` : ""}`}
+            </span>
+          </li>
         ))}
       </ul>
     </section>
@@ -456,11 +543,16 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
   const cause = page.causes[picked];
   return (
     <>
-      <VerdictLine page={page} />
+      <VerdictPanel verdict={page.verdict} links={verdictLinks(name, page)} />
+      <Strip page={page} />
       <ReadNotes page={page} />
       {page.causes.length ? (
-        <section class={ERR_CHART} aria-label="When it failed">
-          <p class={QUIET}>{page.pattern}</p>
+        <section class={`${ERR_CHART} ${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="When it failed">
+          <div class={OV_PANEL_HEAD}>
+            <h2>Failed calls, and which cause</h2>
+            <span>drag across it to narrow the causes below</span>
+          </div>
+          <p class="aa-err-pattern tw:m-0 tw:mb-1.5 tw:text-[.88rem]">{page.pattern}</p>
           {Chart ? (
             <Chart
               columns={columns}
@@ -490,10 +582,20 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
           />
         </div>
       ) : null}
-      <Fates page={page} />
-      <Findings
-        block={{ kind: "findings", items: page.findings, empty: page.causes.length ? "" : "No errors in this window." }}
-      />
+      <div class="aa-err-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">
+        <SharedFixes
+          findings={page.findings}
+          passing={[]}
+          empty={page.causes.length ? "Nothing else to fix beyond its causes." : "No errors in this window."}
+          pageFor={(action) => pageForAction(name, action)}
+          labelFor={(action) => actionLabel(name, action)}
+          offered={NOTHING_OFFERED}
+        />
+        <aside class="aa-err-side tw:flex tw:flex-col tw:gap-3.5 tw:sticky tw:top-3">
+          <Fates page={page} />
+          <Deploys page={page} />
+        </aside>
+      </div>
     </>
   );
 }

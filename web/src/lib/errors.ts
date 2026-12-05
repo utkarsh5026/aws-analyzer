@@ -174,3 +174,21 @@ export function sourceAddress(name: string, file: string, line: number): string 
 export function runAddress(name: string, requestId: string): string {
   return `/api/lambda_functions/runs?${new URLSearchParams({ name, request_id: requestId })}`;
 }
+
+/** What the Errors tab's strip counts: events lost, causes still failing, and when the newest error line was. */
+export interface ErrorsTally {
+  lost: number;
+  stillFailing: number;
+  lastError: string | null;
+}
+
+const ENDED_STATE = "stopped";
+
+/** The numbers the Errors tab's strip shows, from the page as read. */
+export function errorsTally(page: ErrorsPage): ErrorsTally {
+  const lost = page.fates.filter((fate) => fate.outcome === "lost").reduce((sum, fate) => sum + (fate.count ?? 0), 0);
+  const stillFailing = page.causes.filter((cause) => cause.state !== ENDED_STATE).length;
+  const lasts = page.causes.map((cause) => cause.last).filter(Boolean);
+  lasts.sort();
+  return { lost, stillFailing, lastError: lasts.at(-1) ?? null };
+}

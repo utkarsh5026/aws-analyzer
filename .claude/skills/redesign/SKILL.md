@@ -113,6 +113,14 @@ Do it in this order, and show the user pictures at steps 2, 4 and 6: they judge 
 - `web/src/blocks/Markdown.tsx`: `<Markdown look="document">` for prose that is the page (the agent's answers):
   headings at four sizes, lines kept to 72ch, tables as a ruled card, code under a bar with its language, in colour.
 
+The Lambda function page's other tabs were done this way too (`PerformanceTab.tsx`, `ErrorsTab.tsx`, `CostTab.tsx`, `CodeTab.tsx`'s head, and `SettingsTab.tsx`, a page of settings read as sentences with a sticky list of its groups). What they taught:
+
+- **Restart the served page after `make web`**: `serve.py` keeps the built files it read, so `pkill -f redesign/serve.py` and start it again before shooting.
+- **Verdict links are page routes** (`functionPage(name, tab, ...)`), never `#id` anchors: the address's hash is the router's, so an anchor opens Home. Scroll in an `onClick` instead.
+- **Links inside `OV` take `!` utilities** (`tw:[&_a]:text-muted!`): `OV`'s link colour otherwise wins.
+- **One outlier mustn't flatten a chart**: Performance gives runs that hung to the timeout a lane of their own above the rest (`RunsChart.tsx`'s `runScale`), and the cost curve stops at three times the memory set (`memoryCurve`).
+- **A side column of small panels** (`aa-pf-side`, the Errors tab's fates as boxes and wires) holds what supports the fixes beside them.
+
 When a second page uses one of a service's pieces, move it into `ui/overview/` (or `ui/charts/`) rather than
 importing across services, as `Parts.tsx` was when the knowledge base's Overview came. A page whose main chart has
 nothing to draw (no files, no calls) puts the next most telling picture there instead, never an empty frame.

@@ -556,10 +556,10 @@ def _add_runs_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..
 
     @app.get("/api/lambda_functions/runs", dependencies=[Depends(check_token)])
     def runs(name: str = "", since: str = "", until: str = "", days: str = "", search: str = "",  # noqa: PLR0913
-             request_id: str = "", region: str = "") -> dict[str, Any]:
+             request_id: str = "", region: str = "", sort: str = "", group_by: str = "") -> dict[str, Any]:
         try:
             asked = RunsAsked(name, since=since, until=until, days=days, search=search, request_id=request_id,
-                              region=region)
+                              region=region, sort=sort, group_by=group_by)
             return read_runs(runner.core("lambda_functions"), asked)
         except (CantReadRuns, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
