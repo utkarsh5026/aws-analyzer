@@ -88,6 +88,7 @@ from .analysis.findings import (
     RECENT_DAYS, account_findings, change_effect, failing_since_change, function_findings, secret_like,
 )
 from .analysis.headline import cost_verdict, overview_verdict, passing_checks
+from .analysis.package_layout import PackageLayout, PackagePart, package_layout, package_parts
 from .analysis.settings import FunctionSettings, SettingGroup, SettingRow, function_settings, settings_verdict
 from .analysis.errors import (
     cause_search, classify_error, code_frames, error_findings, failing_frame, group_errors, request_id_of,
@@ -357,6 +358,10 @@ __all__ = [
     "function_settings",
     "settings_verdict",
     "cost_verdict",
+    "PackageLayout",
+    "PackagePart",
+    "package_layout",
+    "package_parts",
     "provisioned_monthly_cost",
     "read_package",
     "is_secret_file",

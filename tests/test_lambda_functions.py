@@ -5315,3 +5315,16 @@ def test_cost_verdict_names_the_part_that_is_most_of_it():
     assert lfmod.cost_verdict([part("compute", 0.001)]).tone == "ok"
     assert "spread" in lfmod.cost_verdict([part("compute", 1.0), part("logs", 1.0), part("requests", 1.0)]).headline
     assert lfmod.cost_verdict([]) is None
+
+
+def test_package_layout_splits_a_package_into_its_parts():
+    fn = lfmod.Function("etl", runtime="python3.12", handler="etl.handler")
+    files = [lfmod.CodeFile("etl.py", 800, 300), lfmod.CodeFile(".env", 20, 20),
+             lfmod.CodeFile("botocore/data/s3.json", 9_000_000, 900_000), lfmod.CodeFile("boto3/session.py", 1_000, 400),
+             lfmod.CodeFile("psycopg2/_psycopg.so", 3_000_000, 1_000_000)]
+    layout = lfmod.package_layout(lfmod.CodePackage(fn, size=2_000_000, files=files, handler_file="etl.py"))
+    assert layout.verdict.headline == "800 B of its own code in a 11.4 MB package, and it ships .env"
+    assert layout.verdict.tone == "warn" and "boto3 and botocore, which python3.12 already has" in layout.verdict.detail
+    assert [(part.label, part.kind) for part in layout.parts] == [
+        ("Its own code", "own"), ("boto3 and botocore", "runtime"), ("psycopg2", "library"), (".env", "secret")]
+    assert lfmod.package_layout(lfmod.CodePackage(fn)) is None

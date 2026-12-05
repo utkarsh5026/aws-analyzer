@@ -13,18 +13,19 @@
 
 import { Maximize2, Search, WrapText } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { CodePage, MarksPage, PageFile } from "../../api/code";
+import type { CodePage, MarksPage, PackageLayout, PageFile } from "../../api/code";
 import { CopyButton } from "../../blocks/actions";
-import { Cards, Findings } from "../../blocks/Shared";
-import type { Card } from "../../blocks/types";
+import { Findings } from "../../blocks/Shared";
 import type { Viewer } from "../../code/editor";
 import { filesWarned, marksIn } from "../../lib/codeEditor";
 import { languageOf } from "../../lib/codeTree";
-import { LAMBDA } from "../../lib/pages";
+import { actionLabel } from "../../lib/overview";
+import { LAMBDA, pageForAction } from "../../lib/pages";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
-import { B_NOTE, PILL, QUIET, STATUS } from "../look";
+import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, STATUS } from "../look";
+import { GROW_RIGHT, Fixes as SharedFixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { askWhenOpened, CodeEditor } from "./CodeEditor";
 import { FileTree, SearchBox, SearchResults } from "./CodeFiles";
@@ -66,17 +67,90 @@ const PYTHON = "python";
 const GO_TO_KEY = "p";
 const FIRST_CURSOR: Cursor = { line: 1, column: 1 };
 const NO_MARKS: MarksPage = { marks: [], note: null };
+const NOTHING_OFFERED = new Set<string>();
 
-function packageCards(page: CodePage): Card[] {
+const PART_FILL: Record<string, string> = {
+  own: "tw:bg-accent",
+  runtime: "tw:[background:color-mix(in_srgb,var(--warn)_55%,var(--paper-2))]",
+  library: "tw:[background:color-mix(in_srgb,var(--accent)_30%,var(--paper-2))]",
+  other: "tw:bg-line-2",
+  secret: "tw:bg-bad",
+};
+const SMALLEST_SLICE = 0.6;
+const PERCENT = 100;
+const UNZIPPED_LIMIT = 250 * 1024 * 1024;
+
+function packageFacts(page: CodePage): string {
   const layers = page.function.layers.length;
-  const layerText = layers ? `${layers} · ${humanSize(page.layer_size)}` : "0";
-  return [
-    { label: "Package (zipped)", value: humanSize(page.size), tone: "" },
-    { label: "Unzipped", value: humanSize(page.unzipped), tone: page.too_big ? "warn" : "" },
-    { label: "Files", value: page.files.length.toLocaleString("en-US"), tone: "" },
-    { label: "Layers", value: layerText, tone: "" },
-    { label: "Handler file", value: page.handler_file ?? "—", tone: page.handler_missing ? "warn" : "" },
-  ];
+  const layerText = layers ? `${layers} layer${layers === 1 ? "" : "s"}, ${humanSize(page.layer_size)}` : "no layers";
+  return `${humanSize(page.size)} zipped · ${humanSize(page.unzipped + page.layer_size)} unzipped of the ${humanSize(UNZIPPED_LIMIT)} Lambda allows · ${page.files.length.toLocaleString("en-US")} files · ${layerText}`;
+}
+
+function Composition({ layout, whole }: { layout: PackageLayout; whole: number }) {
+  return (
+    <>
+      <div class="aa-code-compo tw:flex tw:h-3 tw:gap-0.5 tw:rounded-md tw:overflow-hidden tw:my-2" aria-hidden="true">
+        {layout.parts.map((part, index) => (
+          <i
+            key={part.label}
+            class={`${PART_FILL[part.kind] ?? "tw:bg-line-2"} ${GROW_RIGHT}`}
+            style={{
+              width: `${Math.max((part.size / (whole || 1)) * PERCENT, SMALLEST_SLICE)}%`,
+              animationDelay: `${0.3 + index * 0.1}s`,
+            }}
+          />
+        ))}
+      </div>
+      <ul class="aa-code-keys tw:flex tw:flex-wrap tw:gap-[6px_18px] tw:m-0 tw:p-0 tw:list-none tw:text-[.8rem] tw:text-muted">
+        {layout.parts.map((part) => (
+          <li key={part.label} class="tw:inline-flex tw:items-center tw:gap-1.5">
+            <i class={`tw:inline-block tw:w-2.5 tw:h-2.5 tw:rounded-xs ${PART_FILL[part.kind] ?? "tw:bg-line-2"}`} />
+            {part.label}
+            <b class="tw:text-ink tw:font-semibold">{part.kind === "secret" ? part.note : humanSize(part.size)}</b>
+            {part.note && part.kind !== "secret" ? <span>{`(${part.note})`}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function PackageHead({ name, page }: { name: string; page: CodePage }) {
+  const layout = page.layout;
+  if (!layout) return null;
+  const how = routeFor(LAMBDA, "how_it_works", { name, run: "1" });
+  const links = page.function.runtime?.startsWith(PYTHON)
+    ? [{ label: "How the code works", href: how, isPrimary: false }]
+    : [];
+  return (
+    <>
+      <VerdictPanel verdict={layout.verdict} links={links} />
+      <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 1 }} aria-label="What's in the package">
+        <div class={OV_PANEL_HEAD}>
+          <h2>What's in the package</h2>
+          <span>{packageFacts(page)}</span>
+        </div>
+        <Composition layout={layout} whole={page.unzipped} />
+        {page.findings.length ? (
+          <div class="tw:mt-4">
+            <SharedFixes
+              findings={page.findings}
+              passing={[]}
+              empty=""
+              pageFor={(action) => pageForAction(name, action)}
+              labelFor={(action) => actionLabel(name, action)}
+              offered={NOTHING_OFFERED}
+            />
+          </div>
+        ) : null}
+        <p class="tw:text-[.82rem] tw:text-muted tw:m-0">
+          {"Handler "}
+          <code class="tw:font-mono">{page.function.handler ?? "—"}</code>
+          {` in ${page.handler_file ?? "no file"}`}
+        </p>
+      </section>
+    </>
+  );
 }
 
 interface FileViewProps {
@@ -201,15 +275,11 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
   const report = routeFor(LAMBDA, "code", { name, file: args.file ?? "", run: "1" });
   return (
     <div class="aa-code-tab tw:flex tw:flex-col tw:gap-4 tw:mt-4.5 tw:[:where(&)_a]:text-accent">
-      <Cards block={{ kind: "cards", items: packageCards(page) }} />
-      <Findings
-        block={{
-          kind: "findings",
-          items: page.findings,
-          empty:
-            "Nothing in the package stands out: the handler's file is there, no secrets files, and it's well inside Lambda's size limit.",
-        }}
-      />
+      {page.layout ? (
+        <PackageHead name={name} page={page} />
+      ) : (
+        <Findings block={{ kind: "findings", items: page.findings, empty: "" }} />
+      )}
       {page.files.length ? (
         <div class={CODE}>
           <aside class={CODE_SIDE} aria-label="Its files">
