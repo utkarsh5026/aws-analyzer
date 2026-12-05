@@ -2369,6 +2369,17 @@ def _demo_model():
                           "call": call, "shows": "its errors, grouped by cause"})
         return found
 
+    def follow_ups(health: dict) -> list[str]:
+        failed = [row["name"] for row in (health.get("failed") or [])[:2]]
+        if not failed:
+            return ["Which function was called most in the last 24 hours?"]
+        first = failed[0]
+        questions = [f"What changed in {first} before it started failing?",
+                     f"Which events did {first} lose, and can they be replayed?"]
+        if len(failed) > 1:
+            questions.append(f"Do {first} and {failed[1]} fail for the same reason?")
+        return questions
+
     class DemoModel(BaseChatModel):
         model_name: str = "demo-model (scripted)"
         replies: bool = False
@@ -2404,7 +2415,8 @@ def _demo_model():
                                 for row in results[0]["failed"][:2]])
             elif self.replies:
                 reply = calls(("final_answer", {"answer": answer(results[0], results[1:]),
-                                                "findings": findings(results[0], results[1:])}))
+                                                "findings": findings(results[0], results[1:]),
+                                                "follow_ups": follow_ups(results[0])}))
             else:
                 reply = AIMessage(content=answer(results[0], results[1:]), usage_metadata=usage)
             return ChatResult(generations=[ChatGeneration(message=reply)])

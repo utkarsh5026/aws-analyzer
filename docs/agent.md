@@ -266,12 +266,12 @@ The model picks which read-only tools to call. For "Which Lambda failed last nig
 2. Calls `function_health` for that window: CloudWatch's counts for every function at once, in a few seconds.
 3. Calls `function_errors` for the functions that failed, which reads their logs and groups the errors by cause.
 4. Answers, and ends with the window and regions it checked. After each fact it cites the tool call it came from, `[2]`: the number in the `#` column of the report's "What it checked" table, and in the chat window the number at the start of each step. Point at a citation in the window to see the call.
-5. Fills in its findings: each problem it found, why it matters and what to do, with the call that shows more. The report shows them in its findings panel, warnings first, and their calls lead the commands to run next.
+5. Fills in its findings: each problem it found, why it matters and what to do, with the call that shows more. The report shows them in its findings panel, warnings first, and their calls lead the commands to run next. It also writes two or three questions you may want to ask next, from the whole conversation (`answer.follow_ups`); the [browser tab](browser.md#agent) offers them under the answer and in the box.
 6. Is checked against what the tools returned before you see it. If a name, request ID, ARN, s3:// path or number in the draft came from no tool, or it says "no errors" over a read that failed or was cut short, or it names a root cause without showing what backs it, the model gets one more turn to read what it needs or take the claim out. What still doesn't check out becomes a warning, and a root cause still left bare reads "a possible cause".
 
 ??? more "How the findings are made"
 
-    The model ends a question by calling a `final_answer` tool with a set shape (LangChain's `response_format`): the answer in markdown, and a list of findings, each `warn` or `info`, a message and a View call. A call is kept only when it names a real command of `LambdaView`, `S3View` or `BedrockKBView` with arguments that command takes, so one the model made up never shows as a call to run; commands that write files or open a window are never suggested. A model that can't be made to call a tool (a few on Amazon Bedrock) answers in plain text instead, without findings; so does `AgentView(findings=False)`, which also leaves the list of calls out of its instructions.
+    The model ends a question by calling a `final_answer` tool with a set shape (LangChain's `response_format`): the answer in markdown, and a list of findings, each `warn` or `info`, a message and a View call. A call is kept only when it names a real command of `LambdaView`, `S3View` or `BedrockKBView` with arguments that command takes, so one the model made up never shows as a call to run; commands that write files or open a window are never suggested. A model that can't be made to call a tool (a few on Amazon Bedrock) answers in plain text instead, without findings; so does `AgentView(findings=False)`, which also leaves the list of calls out of its instructions. The same reply carries `follow_ups`, the questions to ask next, so they cost no extra model call; one already asked in the conversation is dropped, and a model that answered in plain text gets them from its findings instead. `follow_ups=False` leaves them out of the reply and the instructions.
 
 ??? more "How it checks the answer against the tools"
 
@@ -1030,6 +1030,7 @@ core = AgentAnalyzer(
                                                      # ~/.cache/aws-analyzer/agent/commands, False none
     subagents=True,                                  # an investigator per service for long searches; off by default
     findings=False,                                  # answer in plain text, without findings; on by default
+    follow_ups=False,                                # no questions to ask next; on by default
     verify=False,                                    # show the draft as it is; on by default: one more turn to
                                                      # correct what no tool returned
     temperature=None,                                # the provider's default; 0 by default, so the same question

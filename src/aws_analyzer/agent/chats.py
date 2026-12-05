@@ -196,6 +196,7 @@ def answer_from_record(text: str) -> AgentAnswer:
         question=str(record["question"]),
         text=str(record.get("text") or ""),
         findings=[AgentFinding(**finding) for finding in record.get("findings") or []],
+        follow_ups=[str(question) for question in record.get("follow_ups") or []],
         calls=[_tool_call(dict(call)) for call in record.get("calls") or []],
         plan=[PlanStep(**step) for step in record.get("plan") or []],
         charts=[Chart(**{**chart, "data": _picture(chart.get("data"))}) for chart in record.get("charts") or []],

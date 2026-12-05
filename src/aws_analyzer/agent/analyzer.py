@@ -27,6 +27,7 @@ from .._kit.focus import Focus
 from . import harness
 from .answers import AgentAnswer, AgentStep, ToolCall, check_findings, choice_of
 from .budget import Budget, _Run
+from .follow_ups import next_questions
 from .grounding import Recheck, check_grounding, hedge_root_causes, recheck_request, recheck_said
 from .command_files import CommandShelf, command_sources, load_commands
 from .commands import AgentCommand, CommandAsked, expand_command, offered_commands
@@ -295,8 +296,9 @@ first for every question and ticks it off as it works (answer.plan, a checklist 
 plan=False leaves the plan out, which saves its instructions' tokens on every model call. It ends each question by
 filling in a set shape (findings=True, the default): the answer, and what it found that needs your attention
 (answer.findings: warn or info, what's wrong and what to do, and the View call that shows more, kept only when it's
-a real command with arguments it takes), which the report shows as its findings and next calls. findings=False
-has it answer in plain text, as does a model that can't be made to call a tool.
+a real command with arguments it takes), which the report shows as its findings and next calls, and two or three
+questions you may want to ask next (answer.follow_ups; follow_ups=False leaves them out). findings=False has it answer
+in plain text, as does a model that can't be made to call a tool.
 
     Checked before it's shown (verify=True, the default): once the model has answered, its draft is compared with
     what the tools returned (check_grounding: names, IDs and numbers no tool gave, regions it didn't read, "no
@@ -386,6 +388,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         commands: bool | str | Path | Iterable[str | Path] = True,
         mcp: bool | str | os.PathLike | dict[str, Any] | Iterable[Any] | McpToolkit = True,
         findings: bool = True,
+        follow_ups: bool = True,
         verify: bool = True,
         interrupt_on: bool | str | Iterable[str] | None = True,
         ask_more: bool | None = None,
@@ -414,6 +417,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         self.budget = Budget.of(budget)
         self.plan = plan
         self.findings = findings
+        self.follow_ups = follow_ups
         self.verify = verify
         self._clients: dict[Any, Any] = {}
         self._lock = threading.Lock()
@@ -969,7 +973,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         The system prompt the agent starts every conversation with (system_prompt() for its toolkits).
         """
         return system_prompt(self.default_regions(), notes=notes_text(self.notes), budget=self.budget,
-                             toolkits=self.toolkits, findings=self.findings)
+                             toolkits=self.toolkits, findings=self.findings, follow_ups=self.follow_ups)
 
     def _harness(self) -> Any:
         """
@@ -987,7 +991,8 @@ has it answer in plain text, as does a model that can't be made to call a tool.
                 self._saver = self._new_checkpointer()
             self._graph = harness.build_graph(self._chat(), self.tools(), prompt, backend=backend,
                                               notes=self._memory(), current_run=self._current_run, plan=self.plan,
-                                              checkpointer=self._saver, reply=self.findings)
+                                              checkpointer=self._saver, reply=self.findings,
+                                              follow_ups=self.follow_ups)
         return self._graph
 
     def _new_checkpointer(self) -> Any:
@@ -1434,6 +1439,8 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         if answer.stopped is None:
             refused = [c.refused for c in answer.calls if c.refused in ("tool_calls", "time", "cost")]
             answer.stopped = refused[0] if refused else None
+        asked = [earlier.question for earlier in self.earlier(answer)]
+        answer.follow_ups = next_questions(answer, asked) if self.follow_ups else []
         if self.chats_file is not None:
             self._chats().save(answer)
         return answer
