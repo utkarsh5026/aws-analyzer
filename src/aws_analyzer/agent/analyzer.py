@@ -78,6 +78,7 @@ from .llm import (
     is_bedrock_profile,
     is_bedrock_version,
     langchain_chat_model,
+    model_client_config,
     model_name,
     model_rates,
     no_model_hint,
@@ -906,12 +907,11 @@ in plain text, as does a model that can't be made to call a tool.
 
     def _bedrock_runtime(self) -> Any:
         """
-        The bedrock-runtime client the Bedrock model calls Converse with, made once from the agent's own session (the
-        notebook's credentials, region and retries). The read-only guard is for the tools' clients: Converse only
-        generates text. endpoint= is its endpoint URL, for a VPC endpoint without private DNS.
+        The bedrock-runtime client the model calls Converse with, made once with model_client_config()'s timeout and
+        retries; unguarded, since Converse only generates text. endpoint= is for a VPC endpoint without private DNS.
         """
         return self._cached_client("bedrock-runtime", lambda: self.session.client(
-            "bedrock-runtime", endpoint_url=self.endpoint or None, config=self._config))
+            "bedrock-runtime", endpoint_url=self.endpoint or None, config=model_client_config()))
 
     def _bedrock_control(self) -> Any:
         """

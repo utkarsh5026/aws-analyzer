@@ -249,6 +249,7 @@ def test_answer_cost_needs_prices():
     ("NotFoundError", 404, "deployment's name"),
     ("RateLimitError", 429, "rate limit"),
     ("APIConnectionError", None, "Couldn't reach the endpoint"),
+    ("APITimeoutError", None, "said nothing for 180 seconds"),
     ("BadRequestError", 400, "tool calling"),
 ])
 def test_explain_model_error(name, status, says):
@@ -292,6 +293,21 @@ def test_a_model_that_refuses_a_temperature_says_how_to_leave_it_out():
 def test_explain_model_error_names_the_content_filter():
     error = type("BadRequestError", (Exception,), {"status_code": 400})("code: content_filter, the prompt was filtered")
     assert "content filter blocked" in explain_model_error(error)
+
+
+def test_a_model_call_can_t_wait_for_ever():
+    from botocore.exceptions import ReadTimeoutError
+
+    from aws_analyzer.agent.llm import MODEL_TIMEOUT_SECONDS, model_client_config
+
+    config = model_client_config()
+    assert config.read_timeout == MODEL_TIMEOUT_SECONDS and config.retries["max_attempts"] == 4
+    runtime = AgentAnalyzer(region=REGION, provider="bedrock", model=HAIKU)._bedrock_runtime()
+    assert runtime.meta.config.read_timeout == MODEL_TIMEOUT_SECONDS
+    made = AgentAnalyzer(region=REGION, provider="openai", model="gpt-4.1", api_key="k")._new_chat_model()
+    assert made.request_timeout == MODEL_TIMEOUT_SECONDS
+    silent = ReadTimeoutError(endpoint_url="https://bedrock-runtime.us-east-1.amazonaws.com/model/x/converse")
+    assert "said nothing for 180 seconds, 4 times" in explain_model_error(silent, "bedrock")
 
 
 def bedrock_error(code, message):

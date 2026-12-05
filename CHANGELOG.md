@@ -46,6 +46,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🤖 **Agent: no more answers that never come** ([#403](https://github.com/utkarsh5026/aws-analyzer/pull/403))
+  - A model call that says nothing for 3 minutes gives up and is tried again, 4 tries in all, then the answer says why; Bedrock gave up after a minute and tried 10 times, so a long answer could hang for over 10 minutes.
+  - The browser tab notices a connection that went quiet (no heartbeat for 45 seconds) and picks the question back up from where it was, or shows its answer if it finished meanwhile.
+  - An answer that failed has *Try again*, which asks the same question again.
 - 🤖 **Agent: Bedrock inference profile ARNs work** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pulls))
   - Using an application inference profile's ARN as the model no longer fails with *Model provider should be supplied*: the agent reads the profile's model and passes it on.
 

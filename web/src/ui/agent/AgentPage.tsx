@@ -14,7 +14,7 @@
 import { Plus, ShieldCheck } from "lucide-preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { AgentCommandInfo, AgentSetup, CommandScope, Suggestion } from "../../api/agent";
-import { AGENT_PAGE, callsByRef, turnKey, workCalls } from "../../lib/agent";
+import { AGENT_PAGE, callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { commandAsked, completed } from "../../lib/agentCommands";
 import { currentRoute, hash } from "../../state";
 import { GHOST, LOADING } from "../look";
@@ -205,6 +205,7 @@ export function AgentPage() {
               onChoose={conversation.choose}
               busy={Boolean(asking)}
               fresh={fresh.has(turnKey(turn))}
+              onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
             />
           ))}
           {asking ? <Working work={asking.work} startedAt={asking.startedAt} picked={picked} onPick={cite} /> : null}
