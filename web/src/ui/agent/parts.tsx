@@ -1,10 +1,10 @@
 /**
  * Small pieces the Agent page's parts share: a service's badge (its AWS icon, or its letters on a tinted tile), a row
- * of them, and the agent's own mark, a spark in a softly lit disc.
+ * of them, and the agent's own mark: its icon on a tinted tile.
  */
 
-import { Sparkles } from "lucide-preact";
 import { distinctServices, serviceLook } from "../../lib/agent";
+import { AgentIcon } from "../AgentIcon";
 
 const BADGE = [
   "aa-ag-badge tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-[5px] tw:overflow-hidden",
@@ -36,16 +36,15 @@ export function ServiceBadges({ codes, size = 18 }: { codes: string[]; size?: nu
 }
 
 const MARK = [
-  "aa-ag-mark tw:relative tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-full tw:text-accent",
-  "tw:bg-accent-soft tw:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_28%,transparent)]",
-  "tw:[&.aa-busy]:[animation:aa-ag-breathe_2.4s_ease-in-out_infinite] tw:motion-reduce:[&.aa-busy]:[animation:none]",
+  "aa-ag-mark tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-[7px] tw:text-accent",
+  "tw:bg-accent-soft",
 ].join(" ");
 
-/** The agent's mark: a spark in a lit disc, breathing while it works. */
-export function AgentMark({ size = 30, busy = false }: { size?: number; busy?: boolean }) {
+/** The agent's mark: its icon on a tinted tile. */
+export function AgentMark({ size = 26 }: { size?: number }) {
   return (
-    <span class={`${MARK}${busy ? " aa-busy" : ""}`} style={{ width: `${size}px`, height: `${size}px` }}>
-      <Sparkles size={Math.round(size * 0.52)} strokeWidth={1.8} aria-hidden="true" />
+    <span class={MARK} style={{ width: `${size}px`, height: `${size}px` }}>
+      <AgentIcon size={Math.round(size * 0.6)} strokeWidth={2} aria-hidden="true" />
     </span>
   );
 }

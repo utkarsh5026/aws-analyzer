@@ -1732,9 +1732,13 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (Go / Smaller / Skip), `/new` and `/model` (`use_model`), and `GET /api/agent/commands` (`commands_json`, also in
   the setup; `ask` takes `service` / `target`, `TOOLKIT_OF` mapping a catalog key to its toolkit). The page's `/` list and
   each service's side's Ask the agent list (`ui/Side.tsx`, `state.openAgent`) are `lib/agentCommands.ts`. `AgentChats` keeps one `AgentView` (made from `Settings`
-  on first use, or `create_app(agent=)`'s), one question at a time (409). The page: the hero (`Hero.tsx`), the live
-  work (`AgentPage.tsx`'s `Working`, `Work.tsx`'s `Plan` and `Steps`), answers (`Answer.tsx`) and the model
-  (`ModelPanel.tsx`); its animations are `aa-ag-*` keyframes in `styles/base.css`, off under reduced motion.
+  on first use, or `create_app(agent=)`'s), one question at a time (409). The page: a plain start before the first question
+  (`Start.tsx`: the model and what it reads, the box, questions as rows, the shared checks), then the conversation
+  beside its Sources column (`AgentPage.tsx`'s `SourcesColumn`, `Work.tsx`'s `Plan` and `Sources`: each tool call
+  numbered as answers cite it, a citation opening it there with what it read and returned), each answer read like a
+  memo (`Answer.tsx`: the question as a heading, What to do as a numbered list, one line of numbers), and the model
+  (`ModelPanel.tsx`). Its icon is `ui/AgentIcon.ts` (an answer with a footnote mark, a Lucide icon made with
+  `createLucideIcon`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
   `tests/test_server_agent.py` runs it on demo.py's `seed_agent()`.
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in
   use from boto3's session, a warning when `--host` isn't loopback).

@@ -4,12 +4,13 @@
  * Appearance menu (light or dark, and the colour scheme) and what the server reads.
  */
 
-import { Sparkles, Square } from "lucide-preact";
+import { Square } from "lucide-preact";
 import { VERSION } from "../api/client";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { AGENT_PAGE } from "../lib/agent";
 import { progressText } from "../lib/progress";
 import { catalog, currentRoute, finderOpen } from "../state";
+import { AgentIcon } from "./AgentIcon";
 import { AppearanceMenu } from "./Appearance";
 import { Icon } from "./Icon";
 import { GHOST, SPIN } from "./look";
@@ -74,23 +75,19 @@ const WHERE = [
 ].join(" ");
 
 const ASK = [
-  "aa-ask-agent tw:relative tw:flex tw:flex-none tw:items-center tw:gap-1.5 tw:h-8 tw:px-3.5 tw:rounded-full",
-  "tw:overflow-hidden tw:no-underline tw:text-surface tw:font-semibold tw:text-[.84rem] tw:bg-accent",
-  "tw:[box-shadow:0_6px_16px_-8px_var(--accent)] tw:hover:bg-accent-deep",
-  "tw:[transition:background-color_.15s,transform_.15s] tw:active:scale-[.97] tw:motion-reduce:[transition:none]",
-  "tw:before:[content:''] tw:before:absolute tw:before:inset-0 tw:before:pointer-events-none",
-  "tw:before:[background:linear-gradient(100deg,transparent_30%,rgba(255,255,255,.35)_50%,transparent_70%)_0_0/250%_100%]",
-  "tw:before:[animation:aa-sheen_4.5s_ease-in-out_infinite] tw:motion-reduce:before:hidden",
-  "tw:[&.aa-here]:bg-accent-soft tw:[&.aa-here]:text-accent tw:[&.aa-here]:[box-shadow:none] tw:[&.aa-here]:before:hidden",
+  "aa-ask-agent tw:flex tw:flex-none tw:items-center tw:gap-1.5 tw:h-8 tw:px-3 tw:rounded-lg tw:no-underline",
+  "tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:font-medium tw:text-[.84rem]",
+  "tw:[&_svg]:text-accent tw:hover:border-accent tw:[transition:border-color_.15s] tw:motion-reduce:[transition:none]",
+  "tw:[&.aa-here]:border-accent tw:[&.aa-here]:bg-accent-soft tw:[&.aa-here]:text-accent-deep",
   "tw:[@media(max-width:820px)]:[&_span]:hidden",
 ].join(" ");
 
-/** The way to the agent, always in the bar, a light passing over it now and then. */
+/** The way to the agent, always in the bar. */
 function AskAgent() {
   const isHere = currentRoute().service === AGENT_PAGE;
   return (
     <a class={`${ASK}${isHere ? " aa-here" : ""}`} href={`#/${AGENT_PAGE}`} aria-current={isHere ? "page" : undefined}>
-      <Sparkles size={15} strokeWidth={2} aria-hidden="true" />
+      <AgentIcon size={15} strokeWidth={2} aria-hidden="true" />
       <span>Ask the agent</span>
     </a>
   );

@@ -1,13 +1,14 @@
 /**
- * The Agent page (#/agent): the agent of `AgentView().chat()` in a tab. Before the first question it's the hero (the
- * services it reads circling its mark, the question box, questions to start from); then the conversation, each answer
- * with its citations, findings and the work behind it, and the question being worked on drawn live: what it's doing
- * now under a light running round the card, its plan ticking itself off and each tool call joining the timeline as it
- * starts. The question box stays under the conversation; while the agent works it's Stop. A question is a job on the
- * server (server/agent_chat.py): its steps come as 'step' events, the answer as a 'turn'. A page opened while a question
- * runs follows that question from its start. An address with a command (#/agent?command=slow&service=...&target=...,
- * what a service's side opens) runs it on that thing, or puts it in the box when it needs a thing it wasn't given,
- * then goes back to #/agent so a reload doesn't run it again; the scope stays for the commands typed after.
+ * The Agent page (#/agent): the agent of `AgentView().chat()` in a tab. Before the first question it's a plain start:
+ * the model and what it reads, the question box, questions it answers well and the checks every service shares. Then
+ * the conversation on the left, each answer read like a short memo, and its Sources on the right: every tool call
+ * numbered as the answer cites it, a citation opening its source there. While a question runs, the left says what
+ * it's doing now and the Sources fill in as each call starts and ends. The question box stays under the
+ * conversation; while the agent works it's Stop. A question is a job on the server (server/agent_chat.py): its steps
+ * come as 'step' events, the answer as a 'turn'. A page opened while a question runs follows that question from its
+ * start. An address with a command (#/agent?command=slow&service=...&target=..., what a service's side opens) runs it
+ * on that thing, or puts it in the box when it needs a thing it wasn't given, then goes back to #/agent so a reload
+ * doesn't run it again; the scope stays for the commands typed after.
  */
 
 import { Plus } from "lucide-preact";
@@ -31,48 +32,41 @@ import {
   applyStep,
   callsByRef,
   planProgress,
+  refAnchor,
   seconds,
   startWork,
   type Work,
+  type WorkItem,
   workCalls,
 } from "../../lib/agent";
 import { commandAsked, completed, isCommandText } from "../../lib/agentCommands";
 import { currentRoute, hash } from "../../state";
-import { GHOST, LOADING, SHINE } from "../look";
-import { Answered, QUESTION } from "./Answer";
+import { GHOST, LOADING, SPIN } from "../look";
+import { Answered, Asked } from "./Answer";
 import { Composer } from "./Composer";
-import { Hero } from "./Hero";
 import { ModelPanel, ModelPill } from "./ModelPanel";
 import { AgentMark } from "./parts";
-import { Plan, Steps } from "./Work";
+import { Start } from "./Start";
+import { Plan, Sources } from "./Work";
 
-const LIGHT_MS = 2400;
 const TICK_MS = 1000;
 const MS_PER_SECOND = 1000;
 
 const PAGE = "aa-agent tw:relative tw:flex tw:flex-col tw:min-h-[calc(100vh_-_160px)]";
-const COLUMN = "tw:w-full tw:max-w-[880px] tw:mx-auto";
-const TOP = [
-  "aa-ag-top tw:flex tw:items-center tw:gap-3 tw:pb-4 tw:mb-5 tw:border-b tw:border-line",
-  "tw:[animation:aa-rise_.35s_ease_both] tw:motion-reduce:[animation:none]",
+const SPLIT = [
+  "aa-ag-split tw:grid tw:grid-cols-[minmax(0,1fr)_380px] tw:gap-12 tw:w-full tw:max-w-[1240px] tw:mx-auto",
+  "tw:flex-1 tw:[@media(max-width:1100px)]:grid-cols-[minmax(0,1fr)_320px] tw:[@media(max-width:1100px)]:gap-8",
 ].join(" ");
-const WORKING = [
-  "aa-ag-working tw:flex tw:flex-col tw:gap-4 tw:py-5 tw:px-6 tw:border tw:border-transparent",
-  "tw:[border-radius:6px_22px_22px_22px]",
-  "tw:[background:linear-gradient(var(--surface),var(--surface))_padding-box,conic-gradient(from_var(--aa-orbit),transparent_0_62%,color-mix(in_srgb,var(--accent)_40%,transparent)_80%,var(--accent)_92%,transparent_100%)_border-box,linear-gradient(var(--line),var(--line))_border-box]",
-  "tw:[animation:aa-orbit_2.6s_linear_infinite,aa-rise_.4s_ease_both] tw:motion-reduce:[animation:none]",
-  "tw:[box-shadow:0_18px_40px_-28px_rgba(43,38,34,.35)]",
-].join(" ");
-const DOTS = "aa-ag-dots tw:inline-flex tw:gap-[3px] tw:items-end tw:h-3";
-const DOT = [
-  "tw:w-[5px] tw:h-[5px] tw:rounded-full tw:bg-accent tw:[animation:aa-ag-dot_1.2s_ease-in-out_infinite]",
-  "tw:motion-reduce:[animation:none]",
+const TOP = "aa-ag-top tw:flex tw:items-center tw:gap-2.5 tw:pb-4 tw:mb-8 tw:border-b tw:border-line";
+const ASIDE = [
+  "aa-ag-sources tw:sticky tw:top-4 tw:self-start tw:max-h-[calc(100vh_-_96px)] tw:overflow-y-auto",
+  "tw:pl-7 tw:border-l tw:border-line tw:[scrollbar-width:thin]",
 ].join(" ");
 const DOCK = [
   "aa-ag-dock tw:sticky tw:bottom-0 tw:z-4 tw:mt-auto tw:pt-6 tw:pb-5",
   "tw:[background:linear-gradient(transparent,var(--page)_38%)]",
 ].join(" ");
-const NOTE = "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-xl tw:border-l-3 tw:border-l-warn tw:bg-warn-soft tw:text-[.9rem]";
+const NOTE = "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-lg tw:bg-warn-soft tw:text-[.9rem]";
 
 /** What the agent is doing now, in a few words: the call running, else the plan's step, else thinking. */
 function doingNow(work: Work): string {
@@ -81,21 +75,11 @@ function doingNow(work: Work): string {
   if (last) return `${last.words}…`;
   const now = planProgress(work.plan).now;
   if (now) return `${now}…`;
-  return work.items.length ? "Putting the answer together…" : "Thinking about how to answer…";
+  return work.items.length ? "Putting the answer together…" : "Working out how to answer…";
 }
 
-function Dots() {
-  return (
-    <span class={DOTS} aria-hidden="true">
-      <span class={DOT} />
-      <span class={DOT} style={{ animationDelay: ".15s" }} />
-      <span class={DOT} style={{ animationDelay: ".3s" }} />
-    </span>
-  );
-}
-
-/** The question being worked on, live. */
-function Working({ work, startedAt, lit }: { work: Work; startedAt: number; lit: number }) {
+/** The question being worked on, live: what it's doing now, for how long and how many calls so far. */
+function Working({ work, startedAt }: { work: Work; startedAt: number }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), TICK_MS);
@@ -104,24 +88,58 @@ function Working({ work, startedAt, lit }: { work: Work; startedAt: number; lit:
   const calls = workCalls(work);
   const took = Math.max(0, (now - startedAt) / MS_PER_SECOND);
   return (
-    <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-3.5" aria-live="polite">
-      {work.question ? <p class={QUESTION}>{work.question}</p> : null}
-      <section class={WORKING} aria-label="The agent is working">
-        <header class="tw:flex tw:items-center tw:gap-3">
-          <AgentMark size={34} busy />
-          <span class="tw:flex tw:flex-col tw:gap-0.5 tw:min-w-0">
-            <span class={`${SHINE} tw:font-medium tw:text-[1rem]`}>{doingNow(work)}</span>
-            <span class="tw:flex tw:items-center tw:gap-2 tw:text-muted tw:text-[.8rem] tw:[font-variant-numeric:tabular-nums]">
-              <Dots />
-              {seconds(took)}
-              {calls.length ? ` · ${calls.length} ${calls.length === 1 ? "call" : "calls"}` : ""}
-            </span>
-          </span>
-        </header>
-        <Plan plan={work.plan} live />
-        {work.items.length ? <Steps items={work.items} lit={lit} /> : null}
-      </section>
+    <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-4" aria-live="polite">
+      {work.question ? <Asked question={work.question} command="" /> : null}
+      <p class="aa-ag-working tw:m-0 tw:flex tw:items-center tw:gap-2.5 tw:text-[.95rem]">
+        <span class={SPIN} aria-hidden="true" />
+        <span>{doingNow(work)}</span>
+        <span class="tw:text-muted tw:text-[.82rem] tw:[font-variant-numeric:tabular-nums]">
+          {seconds(took)}
+          {calls.length ? ` · ${calls.length} ${calls.length === 1 ? "source" : "sources"} so far` : ""}
+        </span>
+      </p>
     </article>
+  );
+}
+
+/** The Sources column: the plan and the numbered tool calls of the question running, or of the answer picked. */
+function SourcesColumn({
+  title,
+  about,
+  plan,
+  items,
+  picked,
+  onPick,
+  live,
+}: {
+  title: string;
+  about: string;
+  plan: AgentTurn["plan"];
+  items: WorkItem[];
+  picked: number;
+  onPick: (ref: number) => void;
+  live: boolean;
+}) {
+  return (
+    <aside class={ASIDE} aria-label="Sources">
+      <header class="tw:flex tw:items-baseline tw:justify-between tw:gap-3 tw:mb-3">
+        <h2 class="tw:m-0 tw:text-[.95rem] tw:font-semibold">{title}</h2>
+        <span class="tw:text-muted tw:text-[.78rem] tw:[font-variant-numeric:tabular-nums]">{about}</span>
+      </header>
+      <Plan plan={plan} live={live} />
+      {items.length ? (
+        <Sources items={items} picked={picked} onPick={onPick} />
+      ) : (
+        <p class="tw:m-0 tw:text-muted tw:text-[.84rem]">
+          {live ? "Each tool call it makes shows here as it starts." : "This answer didn't call any tools."}
+        </p>
+      )}
+      {items.length && !live ? (
+        <p class="tw:m-0 tw:mt-4 tw:text-muted tw:text-[.78rem] tw:leading-[1.5]">
+          The numbers in the answer are these sources. Click one to see what it read and what it returned.
+        </p>
+      ) : null}
+    </aside>
   );
 }
 
@@ -147,6 +165,22 @@ function withTurn(turns: AgentTurn[], turn: AgentTurn): AgentTurn[] {
   return kept;
 }
 
+function turnKey(turn: AgentTurn): string {
+  return `${turn.thread}:${turn.number}`;
+}
+
+/** The answer whose sources the column shows: the one holding the source picked, else the one asked for, else the last. */
+function sourcesTurn(turns: AgentTurn[], picked: number, shown: string): AgentTurn | undefined {
+  const holding = picked ? turns.find((turn) => turn.calls.some((call) => call.ref === picked)) : undefined;
+  return holding ?? turns.find((turn) => turnKey(turn) === shown) ?? turns.at(-1);
+}
+
+/** '4 calls · 0.3s': what the column's header says of an answer's sources. */
+function sourcesAbout(turn: AgentTurn): string {
+  const count = turn.calls.length;
+  return `${count} ${count === 1 ? "call" : "calls"} · ${seconds(turn.numbers.seconds)}`;
+}
+
 export function AgentPage() {
   const [setup, setSetup] = useState<AgentSetup | null>(null);
   const [problem, setProblem] = useState("");
@@ -154,23 +188,20 @@ export function AgentPage() {
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const [asking, setAsking] = useState<Asking | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
-  const [lit, setLit] = useState(0);
+  const [picked, setPicked] = useState(0);
+  const [shown, setShown] = useState("");
   const [modelOpen, setModelOpen] = useState(false);
   const [seed, setSeed] = useState<{ text: string; times: number }>();
   const [scope, setScope] = useState<CommandScope>();
   const following = useRef<Following | null>(null);
   const end = useRef<HTMLDivElement>(null);
-  const litTimer = useRef(0);
 
-  const light = useCallback((ref: number) => {
-    setLit(ref);
-    window.clearTimeout(litTimer.current);
-    litTimer.current = window.setTimeout(() => setLit(0), LIGHT_MS);
-  }, []);
+  const cite = useCallback((ref: number) => setPicked((now) => (now === ref ? 0 : ref)), []);
 
   const follow = useCallback((job: string, work: Work) => {
     following.current?.close();
     setAsking({ job, work, startedAt: Date.now() });
+    setPicked(0);
     const done = () => {
       following.current?.close();
       following.current = null;
@@ -184,7 +215,8 @@ export function AgentPage() {
         turn: (data) => {
           const turn = (data as { turn: AgentTurn }).turn;
           setTurns((now) => withTurn(now, turn));
-          setFresh((now) => new Set(now).add(`${turn.thread}:${turn.number}`));
+          setFresh((now) => new Set(now).add(turnKey(turn)));
+          setShown(turnKey(turn));
         },
         note: (data) => setNotes((now) => [...now, (data as { text: string }).text]),
         done,
@@ -211,7 +243,11 @@ export function AgentPage() {
 
   useEffect(() => {
     if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [turns.length, Boolean(asking), asking?.work.items.length]);
+  }, [turns.length, Boolean(asking)]);
+
+  useEffect(() => {
+    if (picked) document.getElementById(refAnchor(picked))?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [picked]);
 
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
 
@@ -248,6 +284,7 @@ export function AgentPage() {
       const conversation = await newConversation();
       setTurns(conversation.turns);
       setNotes([]);
+      setPicked(0);
     } catch (error) {
       setNotes([(error as Error).message]);
     }
@@ -278,11 +315,11 @@ export function AgentPage() {
   }, [setup, hash.value]);
 
   if (problem) return <p class={NOTE}>Couldn't open the agent: {problem}</p>;
-  if (!setup) return <p class={LOADING}>Waking the agent…</p>;
+  if (!setup) return <p class={LOADING}>Opening the agent…</p>;
 
   const isReady = setup.model.ready;
   const shownTurns = asking ? turns.filter((turn) => !turn.waiting.length) : turns;
-  const panel = modelOpen ? (
+  const panel = (
     <ModelPanel
       model={setup.model}
       onClose={() => setModelOpen(false)}
@@ -292,9 +329,8 @@ export function AgentPage() {
         setModelOpen(!changed.model.ready);
       }}
     />
-  ) : (
-    <ModelPill model={setup.model} onOpen={() => setModelOpen(true)} />
   );
+  const pill = <ModelPill model={setup.model} onOpen={() => setModelOpen(true)} />;
   const composer = (large: boolean) => (
     <Composer
       large={large}
@@ -309,56 +345,90 @@ export function AgentPage() {
       onStop={stop}
     />
   );
+  const noteLines = notes.map((note) => (
+    <p key={note} class={NOTE}>
+      {note}
+    </p>
+  ));
 
   if (!turns.length && !asking) {
     return (
       <div class={PAGE}>
-        <Hero setup={setup} composer={composer(true)} model={panel} onPick={pick} onCommand={runCommand} />
-        {notes.map((note) => (
-          <p key={note} class={`${NOTE} ${COLUMN}`}>
-            {note}
-          </p>
-        ))}
+        <Start
+          setup={setup}
+          composer={composer(true)}
+          model={modelOpen ? null : pill}
+          panel={modelOpen ? panel : null}
+          onPick={pick}
+          onCommand={runCommand}
+        />
+        <div class="tw:w-full tw:max-w-[760px] tw:mx-auto">{noteLines}</div>
       </div>
     );
   }
 
+  const answered = sourcesTurn(shownTurns, picked, shown);
+  const column = asking ? (
+    <SourcesColumn
+      title="Sources"
+      about="reading…"
+      plan={asking.work.plan}
+      items={asking.work.items}
+      picked={picked}
+      onPick={cite}
+      live
+    />
+  ) : answered ? (
+    <SourcesColumn
+      title={answered === shownTurns.at(-1) ? "Sources" : "Sources of an earlier answer"}
+      about={sourcesAbout(answered)}
+      plan={answered.plan}
+      items={answered.calls.map((call) => ({ kind: "call" as const, call }))}
+      picked={picked}
+      onPick={cite}
+      live={false}
+    />
+  ) : null;
+
   return (
     <div class={PAGE}>
-      <div class={`${COLUMN} ${TOP}`}>
-        <AgentMark size={30} busy={Boolean(asking)} />
-        <span class="tw:font-semibold tw:text-[1.05rem]">Agent</span>
-        <span class="tw:ml-auto tw:flex tw:items-center tw:gap-2">
-          {modelOpen ? null : panel}
-          <button type="button" class={GHOST} onClick={startOver} disabled={Boolean(asking)}>
-            <Plus size={14} aria-hidden="true" /> New conversation
-          </button>
-        </span>
-      </div>
-      {modelOpen ? <div class={`${COLUMN} tw:mb-5`}>{panel}</div> : null}
-      <div class={`${COLUMN} tw:flex tw:flex-col tw:gap-9`}>
-        {shownTurns.map((turn) => (
-          <Answered
-            key={`${turn.thread}:${turn.number}`}
-            turn={turn}
-            calls={calls}
-            lit={lit}
-            light={light}
-            onChoose={choose}
-            busy={Boolean(asking)}
-            fresh={fresh.has(`${turn.thread}:${turn.number}`)}
-          />
-        ))}
-        {asking ? <Working work={asking.work} startedAt={asking.startedAt} lit={lit} /> : null}
-        {notes.map((note) => (
-          <p key={note} class={NOTE}>
-            {note}
-          </p>
-        ))}
-        <div ref={end} />
-      </div>
-      <div class={DOCK}>
-        <div class={COLUMN}>{composer(false)}</div>
+      <div class={SPLIT}>
+        <div class="tw:flex tw:flex-col tw:min-w-0">
+          <div class={TOP}>
+            <AgentMark size={24} />
+            <span class="tw:font-semibold">Agent</span>
+            <span class="tw:ml-auto tw:flex tw:items-center tw:gap-4">
+              {modelOpen ? null : pill}
+              <button type="button" class={GHOST} onClick={startOver} disabled={Boolean(asking)}>
+                <Plus size={14} aria-hidden="true" /> New conversation
+              </button>
+            </span>
+          </div>
+          {modelOpen ? <div class="tw:mb-6">{panel}</div> : null}
+          <div class="tw:flex tw:flex-col tw:gap-14">
+            {shownTurns.map((turn) => (
+              <Answered
+                key={turnKey(turn)}
+                turn={turn}
+                calls={calls}
+                picked={picked}
+                onCite={cite}
+                onSources={() => {
+                  setPicked(0);
+                  setShown(turnKey(turn));
+                }}
+                onChoose={choose}
+                busy={Boolean(asking)}
+                fresh={fresh.has(turnKey(turn))}
+              />
+            ))}
+            {asking ? <Working work={asking.work} startedAt={asking.startedAt} /> : null}
+            {noteLines}
+            <div ref={end} />
+          </div>
+          <div class={DOCK}>{composer(false)}</div>
+        </div>
+        {column}
       </div>
     </div>
   );

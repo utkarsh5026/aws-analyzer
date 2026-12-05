@@ -4,13 +4,13 @@ import {
   applyStep,
   callsByRef,
   distinctServices,
-  greeting,
   markRefs,
   money,
-  numberCards,
+  numbersLine,
   planProgress,
   seconds,
   serviceLook,
+  servicesWords,
   startWork,
   stepsLine,
   troubleOf,
@@ -120,11 +120,12 @@ describe("words", () => {
     expect(seconds(65)).toBe("1m 05s");
   });
 
-  it("tones the cards a warning or a refusal is about", () => {
-    const cards = numberCards(NUMBERS);
-    expect(cards[0]).toEqual({ label: "Tool calls", value: "3 (1 failed)", tone: "warn" });
-    expect(cards[3]?.value).toBe("≈ $0.0042");
-    expect(numberCards({ ...NUMBERS, cost: null })[3]?.value).toBe("unknown");
+  it("tones the parts of the numbers line a warning or a refusal is about", () => {
+    const parts = numbersLine(NUMBERS);
+    expect(parts[0]).toEqual({ text: "3 tool calls (1 failed)", tone: "warn" });
+    expect(parts[1]).toEqual({ text: "1,240 AWS reads", tone: "" });
+    expect(parts[3]?.text).toBe("≈ $0.0042 for the model");
+    expect(numbersLine({ ...NUMBERS, cost: null })[3]?.text).toBe("model cost unknown");
   });
 
   it("names the steps, their services and the time", () => {
@@ -137,9 +138,9 @@ describe("words", () => {
     expect(troubleOf({ error: null, stopped: null } as AgentTurn)).toBe("");
   });
 
-  it("greets by the hour", () => {
-    expect(greeting(8)).toBe("Good morning");
-    expect(greeting(14)).toBe("Good afternoon");
-    expect(greeting(21)).toBe("Good evening");
+  it("names a question's services short, each once", () => {
+    expect(servicesWords(["lambda", "logs", "lambda"])).toBe("Lambda · CloudWatch Logs");
+    expect(servicesWords(["s3", "bedrock-runtime", "bedrock"])).toBe("S3 · Bedrock");
+    expect(servicesWords([])).toBe("");
   });
 });
