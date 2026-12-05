@@ -12,6 +12,7 @@ import type { AgentCommandInfo } from "../api/agent";
 import type { Service } from "../api/types";
 import { commandRoute, commandsFor, commandUsage, pageTarget } from "../lib/agentCommands";
 import { byGroup } from "../lib/find";
+import { listedCommands } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import {
   agentCommands,
@@ -213,7 +214,7 @@ function CommandList({ service, current }: { service: Service; current: string }
           <span class={CMD_TITLE}>{page.title}</span>
         </a>
       ))}
-      {[...byGroup(service.commands)].map(([group, commands]) => [
+      {[...byGroup(listedCommands(service))].map(([group, commands]) => [
         <h4 key={group}>
           <GroupName group={group} />
         </h4>,

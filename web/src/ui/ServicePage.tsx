@@ -6,6 +6,7 @@
 import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
 import { byGroup } from "../lib/find";
+import { listedCommands } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { NeedsAttention } from "./Attention";
 import { Crumbs } from "./bits";
@@ -51,7 +52,7 @@ export function ServicePage({ service }: { service: Service }) {
         <Crumbs service={service} />
         <h1>{service.title}</h1>
         <p class={LEDE}>
-          {`${service.commands.length} commands, the same as ${viewName} has in a notebook. Each one only reads.`}
+          {`${listedCommands(service).length} commands from ${viewName} in a notebook. Each one only reads.`}
         </p>
       </div>
       {pagesOf(service.key).length ? (
@@ -70,7 +71,7 @@ export function ServicePage({ service }: { service: Service }) {
       ) : null}
       <NeedsAttention service={service} />
       {Live ? <Live /> : null}
-      {[...byGroup(service.commands)].map(([group, commands]) => [
+      {[...byGroup(listedCommands(service))].map(([group, commands]) => [
         <h2 key={`${group}-title`} class={GROUP}>
           <GroupName group={group} />
         </h2>,

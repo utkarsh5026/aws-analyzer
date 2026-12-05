@@ -5,6 +5,7 @@
  * story of a failure stays on one page, and anything else leaves for its command's page.
  */
 
+import type { Command, Service } from "../api/types";
 import type { Action } from "../blocks/types";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
@@ -18,6 +19,22 @@ export const LOGS_TAB = "logs";
 export const PERFORMANCE_TAB = "performance";
 export const COST_TAB = "cost";
 export const CODE_TAB = "code";
+
+/**
+ * Commands a page of the service's own does better, left out of its menus (the side, the service's page, the
+ * command switcher and Ctrl K): Lambda's Functions page lists every function, and each function's page is
+ * function_info() and more. They stay in the catalog, so a report's call to them, a quick look's Open and an old
+ * address still work (function_info's opens the function's page).
+ */
+const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
+  [LAMBDA]: new Set(["functions", "function_info"]),
+};
+
+/** The service's commands its menus list: all of them but the ones a page of its own does better. */
+export function listedCommands(service: Service): Command[] {
+  const done = DONE_BY_PAGES[service.key];
+  return done ? service.commands.filter((command) => !done.has(command.name)) : service.commands;
+}
 
 /** One tab of a function's page: what the address calls it, what it says, and the command that draws it. */
 export interface PageTab {

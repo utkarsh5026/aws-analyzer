@@ -27,7 +27,7 @@ const lambda: Service = {
   commands: [
     command("errors", "Why a function failed: each cause, when it started", "When something goes wrong"),
     command("logs", "A function's log lines, newest first, errors marked"),
-    command("functions", "Every function in the region"),
+    command("performance", "How long a function runs, and how much memory it uses"),
   ],
 };
 const s3: Service = {

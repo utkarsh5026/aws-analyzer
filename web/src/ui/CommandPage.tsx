@@ -12,6 +12,7 @@ import { callText } from "../lib/call";
 import { matchingCommands, optionsLabel, splitParameters } from "../lib/commandBar";
 import { byGroup } from "../lib/find";
 import { isModelsCommand } from "../lib/models";
+import { listedCommands } from "../lib/pages";
 import { isRankingCommand } from "../lib/ranked";
 import { commandArgs, FILTER_ARG, parseRoute, type Route, routeFor } from "../lib/route";
 import { countRows, filterWords } from "../lib/rowFilter";
@@ -266,7 +267,7 @@ function SwitcherList({ service, command, onClose }: { service: Service; command
   const box = useRef<HTMLInputElement>(null);
   useEscape(onClose);
   useLayoutEffect(() => box.current?.focus(), []);
-  const found = matchingCommands(service.commands, typed);
+  const found = matchingCommands(listedCommands(service), typed);
   const openFirst = (event: KeyboardEvent) => {
     const first = found[0];
     if (event.key !== "Enter" || !first) return;

@@ -1,6 +1,7 @@
 /** Finding a command (Ctrl K), and listing a service's commands by their help() group. */
 
 import type { Command, Service } from "../api/types";
+import { listedCommands } from "./pages";
 
 const MOST_FOUND = 40;
 const NAME_WEIGHT = 10;
@@ -33,7 +34,7 @@ export function findCommands(services: Service[], query: string): Hit[] {
   const words = wordsOf(query);
   const found: Hit[] = [];
   for (const service of services) {
-    for (const command of service.commands) {
+    for (const command of listedCommands(service)) {
       const hit = hitFor(service, command, words);
       if (hit) found.push(hit);
     }
