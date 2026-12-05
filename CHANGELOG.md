@@ -9,6 +9,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-06
+
 ### Added
 
 - 🧰 **Browser tab: see every request and AWS call in the terminal** ([#406](https://github.com/utkarsh5026/aws-analyzer/pull/406))
@@ -69,7 +71,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A model call that says nothing for 3 minutes gives up and is tried again, 4 tries in all, then the answer says why; Bedrock gave up after a minute and tried 10 times, so a long answer could hang for over 10 minutes.
   - The browser tab notices a connection that went quiet (no heartbeat for 45 seconds) and picks the question back up from where it was, or shows its answer if it finished meanwhile.
   - An answer that failed has *Try again*, which asks the same question again.
-- 🤖 **Agent: Bedrock inference profile ARNs work** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pulls))
+- 🤖 **Agent: Bedrock inference profile ARNs work** ([#397](https://github.com/utkarsh5026/aws-analyzer/pull/397))
   - Using an application inference profile's ARN as the model no longer fails with *Model provider should be supplied*: the agent reads the profile's model and passes it on.
 
 ## [0.80.0] - 2026-12-05
@@ -2007,7 +2009,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.80.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.81.0...HEAD
+[0.81.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.80.0...v0.81.0
 [0.80.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.79.0...v0.80.0
 [0.79.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.78.0...v0.79.0
 [0.78.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.77.0...v0.78.0

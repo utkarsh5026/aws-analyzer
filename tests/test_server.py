@@ -876,6 +876,7 @@ def test_serve_prints_the_link_then_runs_the_app(monkeypatch, capsys):
     monkeypatch.setattr(cli, "page_link",
                         lambda port, token, host, **_: page_link(port, token, host=host, metadata={}))
     monkeypatch.setattr(cli.uvicorn, "run", lambda app, **options: started.update(app=app, **options))
+    monkeypatch.setattr(cli, "install_aws_log", lambda log: None)
     assert cli.main(["serve", "--region", "eu-west-1", "--port", "9000"]) == 0
     shown = capsys.readouterr().out
     assert "Open: http://127.0.0.1:9001/?token=" in shown and "port 9000 was taken" in shown
