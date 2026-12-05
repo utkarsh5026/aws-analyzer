@@ -173,3 +173,16 @@ export function dollars(amount: number): string {
 export function tallestBin(bins: { runs: number }[]): number {
   return Math.max(0, ...bins.map((bin) => bin.runs));
 }
+
+/** How much slower (positive) or faster the typical run is than before, as a share, or null with nothing to compare. */
+export function typicalChange(now: number | null, before: number | null | undefined): number | null {
+  if (now === null || !before) return null;
+  return (now - before) / before;
+}
+
+/** The newest run that hit the timeout, to open in the Logs tab, or null when none did. */
+export function newestTimeout(runs: PageRun[]): PageRun | null {
+  const hung = runs.filter((run) => run.status === "timeout" && run.time);
+  hung.sort((a, b) => Date.parse(b.time ?? "") - Date.parse(a.time ?? ""));
+  return hung[0] ?? null;
+}

@@ -102,6 +102,8 @@ export interface PerformancePage {
   memory_peak_mb: number;
   memory_to_try: number | null;
   findings: PageFinding[];
+  /** The checks its runs passed, a few words each ('No timeouts'), only for what was read. */
+  passing: string[];
   basis: CostBasis;
   truncated: boolean;
   covered_from: string | null;

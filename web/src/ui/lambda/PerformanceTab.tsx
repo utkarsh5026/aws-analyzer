@@ -13,16 +13,34 @@ import { useEffect, useState } from "preact/hooks";
 import type { PerformancePage } from "../../api/performance";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
-import { Cards, Findings, Verdict } from "../../blocks/Shared";
-import type { Action, Card } from "../../blocks/types";
+import type { Action } from "../../blocks/types";
 import type { RunsChartProps, TimeRange } from "../../charts/RunsChart";
-import { overviewActionRoute } from "../../lib/overview";
-import { COST_TAB, functionPage, LAMBDA, LOGS_TAB, PERFORMANCE_TAB } from "../../lib/pages";
-import { runsBetween, runTime, stretchStats, tallestBin } from "../../lib/performance";
+import { actionLabel, overviewActionRoute } from "../../lib/overview";
+import { COST_TAB, functionPage, LAMBDA, LOGS_TAB, PERFORMANCE_TAB, pageForAction } from "../../lib/pages";
+import {
+  changeWords,
+  newestTimeout,
+  runsBetween,
+  runTime,
+  stretchStats,
+  tallestBin,
+  typicalChange,
+} from "../../lib/performance";
 import { routeFor } from "../../lib/route";
 import { describeWindow, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../../lib/timeWindow";
 import { Icon } from "../Icon";
-import { B_NOTE, GHOST, OV, OV_H, QUIET, STATUS } from "../look";
+import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "../look";
+import {
+  Counted,
+  METER,
+  METER_FILL,
+  Fixes as SharedFixes,
+  STRIP,
+  Stat,
+  type VerdictLink,
+  VerdictPanel,
+  whole,
+} from "../overview/Parts";
 import { TimePicker } from "../TimePicker";
 import { useRead } from "../useRead";
 
@@ -65,15 +83,17 @@ const PF_METER_MARK = [
   "aa-pf-meter-mark tw:absolute tw:-top-0.5 tw:-bottom-0.5 tw:border-l-2 tw:[border-left-style:dashed]",
   "tw:border-l-ink",
 ].join(" ");
-const OV_PAIR = [
-  "aa-ov-pair tw:grid tw:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] tw:gap-6 tw:[align-items:start]",
-  "tw:[@media(max-width:900px)]:grid-cols-[minmax(0,1fr)]",
-].join(" ");
 
 const DEFAULT_WINDOW = "24h";
 const PERCENT = 100;
 const SMALLEST_BAR = 3;
 const COLD_SHARE_WORTH_A_TONE = 0.05;
+const SLOWER_WORTH_A_TONE = 0.2;
+const NEAR_MEMORY = 0.9;
+const SIDE_PANEL = `${OV_PANEL} aa-pf-panel tw:text-[.86rem] tw:[&_p]:my-1.5 tw:[&_p]:mx-0`;
+const METER_MARK = [
+  "aa-pf-mark tw:absolute tw:-top-1 tw:-bottom-1 tw:border-l-2 tw:border-dashed tw:border-l-ink tw:opacity-60",
+].join(" ");
 
 /** The time the address asks for (since=, until=), the last 24 hours when it asks for none it can read. */
 export function performanceWindow(args: Record<string, string>, now: Date): TimeWindow {
@@ -103,18 +123,88 @@ function share(part: number, whole: number): string {
   return whole ? `${Math.round((part / whole) * PERCENT)}%` : "—";
 }
 
-function headlineCards(page: PerformancePage): Card[] {
+function typicalNote(page: PerformancePage): { text: string; tone: string } {
+  const change = typicalChange(page.stats.median_ms, page.before?.median_ms);
+  if (change === null) return { text: "", tone: "" };
+  const words = changeWords(page.stats.median_ms ?? 0, page.before?.median_ms ?? 0);
+  return { text: words, tone: change >= SLOWER_WORTH_A_TONE ? "warn" : "" };
+}
+
+function Strip({ page }: { page: PerformancePage }) {
   const { stats } = page;
-  const timeoutTone = stats.timeouts ? "bad" : "";
+  const typical = typicalNote(page);
   const coldTone = stats.runs && stats.cold_starts / stats.runs >= COLD_SHARE_WORTH_A_TONE ? "warn" : "";
-  return [
-    { label: `Runs (${page.window})`, value: stats.runs.toLocaleString("en-US"), tone: "" },
-    { label: "Typical run", value: runTime(stats.median_ms), tone: "" },
-    { label: "1 in 10 takes", value: runTime(stats.p90_ms), tone: "" },
-    { label: "Slowest finished", value: runTime(stats.longest_ms), tone: "" },
-    { label: "Timed out", value: `${stats.timeouts} (${share(stats.timeouts, stats.runs)})`, tone: timeoutTone },
-    { label: "Cold starts", value: `${stats.cold_starts} (${share(stats.cold_starts, stats.runs)})`, tone: coldTone },
-  ];
+  const peak = page.memory_peak_mb;
+  const memoryTone = peak >= NEAR_MEMORY * page.memory_mb ? "bad" : "";
+  const ms = (value: number) => runTime(value);
+  return (
+    <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
+      <Stat label={`Runs, ${page.window}`}>
+        <dd>
+          <Counted value={stats.runs} format={whole} />
+        </dd>
+      </Stat>
+      <Stat label="Typical run" tone={typical.tone}>
+        <dd>
+          {stats.median_ms === null ? "—" : <Counted value={stats.median_ms} format={ms} />}
+          {typical.text ? <small class={typical.tone ? "tw:text-warn!" : ""}>{typical.text}</small> : null}
+        </dd>
+      </Stat>
+      <Stat label="1 in 10 takes">
+        <dd>{stats.p90_ms === null ? "—" : <Counted value={stats.p90_ms} format={ms} />}</dd>
+      </Stat>
+      <Stat label="Hit the timeout" tone={stats.timeouts ? "bad" : ""}>
+        <dd>
+          <Counted value={stats.timeouts} format={whole} />
+          <small>
+            {stats.timeouts && stats.longest_ms !== null
+              ? `others by ${runTime(stats.longest_ms)}`
+              : `of ${page.timeout_s} s`}
+          </small>
+        </dd>
+      </Stat>
+      {peak ? (
+        <Stat label="Memory used" tone={memoryTone}>
+          <dd>
+            <Counted value={peak} format={whole} />
+            <small>{`of ${page.memory_mb.toLocaleString("en-US")} MB`}</small>
+          </dd>
+          <div class={METER} aria-hidden="true">
+            <i class={METER_FILL} style={{ width: `${Math.min(peak / page.memory_mb, 1) * PERCENT}%` }} />
+            {page.memory_to_try ? (
+              <b
+                class={METER_MARK}
+                style={{ left: `${Math.min(page.memory_to_try / page.memory_mb, 1) * PERCENT}%` }}
+              />
+            ) : null}
+          </div>
+        </Stat>
+      ) : null}
+      <Stat label="Cold starts" tone={coldTone}>
+        <dd>
+          <Counted value={stats.cold_starts} format={whole} />
+          <small>{share(stats.cold_starts, stats.runs)}</small>
+        </dd>
+      </Stat>
+    </dl>
+  );
+}
+
+function verdictLinks(name: string, page: PerformancePage): VerdictLink[] {
+  const hung = newestTimeout(page.runs);
+  const links: VerdictLink[] = [];
+  if (hung) {
+    links.push({
+      label: "See a run that hung",
+      href: functionPage(name, LOGS_TAB, { request: hung.request_id }),
+      isPrimary: !page.memory_to_try,
+    });
+  }
+  if (page.memory_to_try) {
+    const href = functionPage(name, COST_TAB, { memory: String(page.memory_to_try) });
+    links.push({ label: `Try ${page.memory_to_try.toLocaleString("en-US")} MB`, href, isPrimary: true });
+  }
+  return links.slice(0, 2);
 }
 
 function rangeWords(range: TimeRange): string {
@@ -151,8 +241,11 @@ function RunsPart({ name, page }: { name: string; page: PerformancePage }) {
     location.hash = functionPage(name, LOGS_TAB, { request: run.request_id });
   };
   return (
-    <section aria-label="Every run">
-      <h2 class={OV_H}>Every run</h2>
+    <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="Every run">
+      <div class={OV_PANEL_HEAD}>
+        <h2>Every run</h2>
+        <span>{`last ${page.window} · a dot a run, the timeout on top · click a dot to read its run`}</span>
+      </div>
       {Chart ? (
         <Chart
           runs={page.runs}
@@ -162,6 +255,8 @@ function RunsPart({ name, page }: { name: string; page: PerformancePage }) {
           range={range}
           onRange={setRange}
           onRun={openRun}
+          typicalMs={page.stats.median_ms}
+          beforeMs={page.before?.median_ms}
         />
       ) : (
         <p class={QUIET}>Drawing the chart…</p>
@@ -180,8 +275,10 @@ function Histogram({ page }: { page: PerformancePage }) {
   if (!page.bins.length) return null;
   const tallest = tallestBin(page.bins);
   return (
-    <section aria-label="Run times">
-      <h2 class={OV_H}>How long runs take</h2>
+    <section class={SIDE_PANEL} aria-label="Run times">
+      <div class={OV_PANEL_HEAD}>
+        <h2>How long runs take</h2>
+      </div>
       <ul class={PF_BINS}>
         {page.bins.map((bin) => {
           const width = tallest ? Math.max((bin.runs / tallest) * PERCENT, bin.runs ? SMALLEST_BAR : 0) : 0;
@@ -211,8 +308,10 @@ function ColdWarmPart({ page }: { page: PerformancePage }) {
   const split = page.cold_warm;
   if (!split) return null;
   return (
-    <section aria-label="Cold starts">
-      <h2 class={OV_H}>Cold starts against warm runs</h2>
+    <section class={SIDE_PANEL} aria-label="Cold starts">
+      <div class={OV_PANEL_HEAD}>
+        <h2>Cold starts against warm runs</h2>
+      </div>
       <p>
         {`${count(split.cold, "cold start")} and ${count(split.warm, "warm run")}. A cold start spent ${runTime(split.start_up_median_ms)} starting up (typically), then ran in ${runTime(split.cold_median_ms)}; a warm run took ${runTime(split.warm_median_ms)}. Starting up was ${share(split.start_up_share, 1)} of all the time runs took.`}
       </p>
@@ -228,8 +327,10 @@ function MemoryPart({ name, page }: { name: string; page: PerformancePage }) {
   const tone = peak >= 0.9 * memory ? " aa-tone-bad" : "";
   const climbing = page.containers.filter((box) => box.climbing);
   return (
-    <section aria-label="Memory">
-      <h2 class={OV_H}>Memory</h2>
+    <section class={SIDE_PANEL} aria-label="Memory">
+      <div class={OV_PANEL_HEAD}>
+        <h2>Memory</h2>
+      </div>
       <p>{`The most a run used: ${peak.toLocaleString("en-US")} of the ${memory.toLocaleString("en-US")} MB it has (${share(peak, memory)}).`}</p>
       <div class={`${PF_METER}${tone}`} role="img" aria-label={`${peak} of ${memory} MB used at most`}>
         <span class={PF_METER_USED} style={{ width: `${usedShare}%` }} />
@@ -273,40 +374,42 @@ function Notes({ page }: { page: PerformancePage }) {
   );
 }
 
-function Body({ name, page }: { name: string; page: PerformancePage }) {
+function Fixes({ name, page, offered }: { name: string; page: PerformancePage; offered: Set<string> }) {
+  return (
+    <SharedFixes
+      findings={page.findings}
+      passing={page.passing}
+      empty="Nothing to fix in its run times or memory."
+      pageFor={(action) => pageForAction(name, action)}
+      labelFor={(action) => actionLabel(name, action)}
+      offered={offered}
+    />
+  );
+}
+
+function Body({ name, page, offered }: { name: string; page: PerformancePage; offered: Set<string> }) {
   if (!page.runs.length) {
     return (
       <p class={B_NOTE}>{`No runs in the last ${page.window}: nothing logged a REPORT line. Try a longer window.`}</p>
     );
   }
-  const verdict = page.verdict;
   return (
     <>
-      {verdict ? (
-        <Verdict
-          block={{
-            kind: "verdict",
-            headline: verdict.headline,
-            detail: verdict.detail,
-            tone: verdict.tone as "" | "ok" | "warn" | "bad",
-            headline_parts: [{ text: verdict.headline }],
-            detail_parts: verdict.detail ? [{ text: verdict.detail }] : [],
-          }}
-        />
-      ) : null}
-      <Cards block={{ kind: "cards", items: headlineCards(page) }} />
+      {page.verdict ? <VerdictPanel verdict={page.verdict} links={verdictLinks(name, page)} /> : null}
+      <Strip page={page} />
       <Notes page={page} />
       <RunsPart name={name} page={page} />
-      <div class={OV_PAIR}>
-        <Histogram page={page} />
-        <div>
+      <div class="aa-pf-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">
+        <Fixes name={name} page={page} offered={offered} />
+        <aside
+          class={`aa-pf-side tw:flex tw:flex-col tw:gap-3.5 tw:sticky tw:top-3 ${OV_ENTER}`}
+          style={{ "--aa-step": 4 }}
+        >
+          <Histogram page={page} />
           <MemoryPart name={name} page={page} />
           <ColdWarmPart page={page} />
-        </div>
+        </aside>
       </div>
-      <Findings
-        block={{ kind: "findings", items: page.findings, empty: "Nothing to fix in its run times or memory." }}
-      />
     </>
   );
 }
@@ -359,7 +462,7 @@ export function PerformanceTab({
         {!read.data && read.reading ? (
           <p class={QUIET}>{`Reading every run's REPORT line from the ${reading}, and as long again before…`}</p>
         ) : null}
-        {read.data ? <Body name={name} page={read.data} /> : null}
+        {read.data ? <Body name={name} page={read.data} offered={actions.offered} /> : null}
       </div>
     </ActionsContext.Provider>
   );
