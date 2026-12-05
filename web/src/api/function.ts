@@ -167,5 +167,7 @@ export interface FunctionPage {
   /** The checks it passed, a few words each. */
   passing: string[];
   settings: SettingsPage;
+  /** The Cost tab's first sentence: what it costs a month and the part that's most of it; null with no numbers. */
+  cost_verdict: OverviewVerdict | null;
   errors: Record<string, string>;
 }

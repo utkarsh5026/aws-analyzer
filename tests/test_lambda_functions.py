@@ -5300,3 +5300,18 @@ def test_function_settings_of_a_tidy_function_says_nothing_to_change():
     settings = lfmod.function_settings(detail, lfmod.runtime_status("python3.13", today=date(2026, 12, 5)))
     assert settings.verdict.tone == "ok" and settings.verdict.detail == "Nothing in its settings to change."
     assert not [row for group in settings.groups for row in group.rows if row.tone]
+
+
+def test_cost_verdict_names_the_part_that_is_most_of_it():
+    from aws_analyzer.lambda_functions.analysis.cost import CostWorking
+
+    def part(name: str, cost: float) -> CostWorking:
+        return CostWorking(name, "", "", "", cost)
+
+    logs = lfmod.cost_verdict([part("logs", 15.39), part("compute", 2.39), part("requests", 0.004)])
+    assert logs.headline == "$17.78 a month, and 87% of it is writing logs" and logs.tone == "warn"
+    compute = lfmod.cost_verdict([part("compute", 9.0), part("requests", 1.0)])
+    assert compute.tone == "" and "running it" in compute.headline and "what-if" in compute.detail
+    assert lfmod.cost_verdict([part("compute", 0.001)]).tone == "ok"
+    assert "spread" in lfmod.cost_verdict([part("compute", 1.0), part("logs", 1.0), part("requests", 1.0)]).headline
+    assert lfmod.cost_verdict([]) is None

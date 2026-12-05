@@ -43,7 +43,7 @@ from ..lambda_functions.analysis.findings import change_effect, failing_since_ch
 from ..lambda_functions.analysis.functions import runtime_status
 from ..lambda_functions.analysis.health import HealthMarks, health_marks
 from ..lambda_functions.analysis.limits import connection_limits, limit_findings
-from ..lambda_functions.analysis.headline import overview_verdict, passing_checks
+from ..lambda_functions.analysis.headline import cost_verdict, overview_verdict, passing_checks
 from ..lambda_functions.analysis.settings import FunctionSettings, function_settings
 from ..lambda_functions.analysis.wiring import Wiring, function_wiring
 from ..lambda_functions.analysis.logs import line_level, readable_line
@@ -82,7 +82,8 @@ class FunctionPage:
     findings worst first, and the sections that couldn't be read. The Overview leads with `verdict` (its sentence),
     marks its last change on the chart with `change` (the share of calls failing in the days before and since, None
     when there's nothing to compare) and ends with the checks it passed (`passing`). The Settings tab draws
-    `settings`: each setting in plain words, in groups, with its verdict (`_settings_json`: what each means as parts).
+    `settings`: each setting in plain words, in groups, with its verdict (`_settings_json`: what each means as parts),
+    and the Cost tab `cost_verdict`: what it costs a month and the part that's most of it.
     """
 
     function: dict[str, Any]
@@ -102,6 +103,7 @@ class FunctionPage:
     change: dict[str, Any] | None
     passing: list[str]
     settings: dict[str, Any]
+    cost_verdict: Verdict | None
     errors: dict[str, str] = field(default_factory=dict)
 
 
@@ -260,6 +262,7 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
     found = function_findings(fn, metrics, detail, prices=core.prices, now=now) + limit_findings(limits)
     status = runtime_status(fn.runtime, package_type=fn.package_type, today=now.date())
     cost = function_monthly_cost(fn, metrics, detail.provisioned, detail.log_group, prices=core.prices)
+    workings = cost_workings(fn, metrics, detail.provisioned, detail.log_group, prices=core.prices)
     runtime = {**asdict(status), "label": status.label}
     marks = health_marks(detail, limits, now)
     warnings = sum(1 for level, _message in found if level == "warn")
@@ -268,12 +271,13 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
         wiring=_wiring_json(function_wiring(detail, limits)), marks=marks,
         limits=[asdict(limit) for limit in limits], metrics=None if metrics is None else asdict(metrics),
         monthly_cost=cost,
-        cost_workings=cost_workings(fn, metrics, detail.provisioned, detail.log_group, prices=core.prices),
+        cost_workings=workings,
         prices=_which_prices(core.prices, LAMBDA_PRICES), findings=page_findings(found), days=days,
         read_at=now, verdict=overview_verdict(detail, marks, warnings, now, window=f"{days} days"),
         change=_change_json(change_effect(metrics, fn.last_modified, now)),
         passing=passing_checks(detail, marks, status, limits),
-        settings=_settings_json(function_settings(detail, status, marks)), errors=dict(detail.errors),
+        settings=_settings_json(function_settings(detail, status, marks)), cost_verdict=cost_verdict(workings),
+        errors=dict(detail.errors),
     )
 
 

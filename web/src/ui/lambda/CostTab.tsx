@@ -13,18 +13,21 @@ import type { FunctionPage } from "../../api/function";
 import type { PerformancePage } from "../../api/performance";
 import { CopyButton } from "../../blocks/actions";
 import { costParts, monthlyTotal } from "../../lib/overview";
-import { COST_TAB, functionPage, LAMBDA, PERFORMANCE_TAB } from "../../lib/pages";
+import { COST_TAB, functionPage, LAMBDA, LOGS_TAB, PERFORMANCE_TAB, SETTINGS_TAB } from "../../lib/pages";
 import {
   changeWords,
   dollars,
   memoryChoices,
+  memoryCurve,
   memoryWhatIf,
   runTime,
   startingMemory,
   type WhatIf,
 } from "../../lib/performance";
-import { B_NOTE, OV, OV_H, QUIET, STATUS } from "../look";
+import { B_NOTE, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "../look";
+import { Counted, METER, METER_FILL, STRIP, Stat, type VerdictLink, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
+import { CostCurve, CurveLegend } from "./CostCharts";
 import { performanceAddress, performanceWindow } from "./PerformanceTab";
 
 const OV_PART = [
@@ -85,8 +88,11 @@ function Workings({ page }: { page: FunctionPage }) {
   const parts = costParts(page);
   if (total === null) return <p class={B_NOTE}>No cost could be worked out: CloudWatch's numbers weren't read.</p>;
   return (
-    <section aria-label="What it costs a month">
-      <h2 class={OV_H}>{`What it costs a month: about ${dollars(total)}`}</h2>
+    <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="What it costs a month">
+      <div class={OV_PANEL_HEAD}>
+        <h2>{`Where the ${dollars(total)} goes`}</h2>
+        <span>{`${page.prices} · CloudWatch's last ${page.days} days`}</span>
+      </div>
       <div class="aa-ov-split tw:flex tw:gap-0.5 tw:h-3.5 tw:rounded-[7px] tw:overflow-hidden" aria-hidden="true">
         {parts.map((part, index) => (
           <span key={part.key} class={`${OV_PART} aa-ov-part-${index}`} style={{ flexGrow: part.share }} />
@@ -118,9 +124,9 @@ function Workings({ page }: { page: FunctionPage }) {
           ))}
         </tbody>
       </table>
-      <p
-        class={QUIET}
-      >{`An estimate at ${page.prices}, from CloudWatch's last ${page.days} days, before the free tier (1M requests and 400,000 GB-seconds a month for the whole account).`}</p>
+      <p class={QUIET}>
+        An estimate, before the free tier (1M requests and 400,000 GB-seconds a month for the whole account).
+      </p>
     </section>
   );
 }
@@ -173,7 +179,7 @@ function Outcome({ whatIf, current }: { whatIf: WhatIf; current: number }) {
   const change = changeWords(whatIf.computeSameSpeed, whatIf.computeNow);
   return (
     <div class="aa-cost-outcome tw:flex tw:flex-col tw:gap-2">
-      <dl class="aa-ov-cards tw:grid tw:grid-cols-[repeat(auto-fill,minmax(150px,1fr))] tw:gap-2.5 tw:m-0">
+      <dl class="aa-ov-cards tw:grid tw:grid-cols-1 tw:gap-2 tw:m-0">
         <div class={OV_CARD}>
           <dt>Compute a month</dt>
           <dd>{costRange(whatIf)}</dd>
@@ -230,20 +236,72 @@ function WhatIfPart({ name, page, picked, measured }: WhatIfProps) {
   const whatIf = memoryWhatIf(page, memory, measured);
   const share = Math.round((page.memory_peak_mb / page.memory_mb) * PERCENT);
   return (
-    <section aria-label="With more or less memory">
-      <h2 class={OV_H}>With more or less memory</h2>
-      <p>
+    <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 3 }} aria-label="With more or less memory">
+      <div class={OV_PANEL_HEAD}>
+        <h2>With more or less memory</h2>
+        <span>run time only · requests and logs don't change</span>
+      </div>
+      <p class="tw:mt-0">
         {`Its ${page.runs.length.toLocaleString("en-US")} runs in the last ${page.window} say how much memory runs use and how long they take: the most one used was ${page.memory_peak_mb.toLocaleString("en-US")} MB of ${page.memory_mb.toLocaleString("en-US")} (${share}%).`}
         {page.memory_to_try ? ` ${page.memory_to_try.toLocaleString("en-US")} MB is worth trying.` : ""}
       </p>
-      <Slider choices={choices} memory={memory} current={page.memory_mb} onPick={pick} />
-      <Outcome whatIf={whatIf} current={page.memory_mb} />
+      <div class="aa-cost-whatif tw:grid tw:grid-cols-[minmax(0,1fr)_300px] tw:gap-6 tw:items-start">
+        <div class="tw:min-w-0">
+          <CostCurve
+            points={memoryCurve(page, choices, measured)}
+            now={page.memory_mb}
+            nowCost={whatIf.computeNow}
+            peak={page.memory_peak_mb}
+            picked={memory}
+            onPick={pick}
+          />
+          <CurveLegend />
+          <Slider choices={choices} memory={memory} current={page.memory_mb} onPick={pick} />
+        </div>
+        <Outcome whatIf={whatIf} current={page.memory_mb} />
+      </div>
       <p class={QUIET}>
         {`An estimate at ${page.basis.prices}: the Compute line above, scaled by memory. Memory also sets the CPU (a full vCPU at ${page.basis.memory_per_vcpu.toLocaleString("en-US")} MB), so a run that waits on the network stays about as fast, and one that computes slows in proportion: the ranges are those two ends. Try it, then compare on the `}
         <a href={functionPage(name, PERFORMANCE_TAB)}>Performance tab</a>
         {" a day later."}
       </p>
     </section>
+  );
+}
+
+function verdictLinks(name: string, page: FunctionPage): VerdictLink[] {
+  const [largest] = costParts(page);
+  if (largest?.key === "logs")
+    return [{ label: "Read what it logs", href: functionPage(name, LOGS_TAB), isPrimary: true }];
+  if (largest?.key === "log_storage")
+    return [{ label: "Settings: its log group", href: functionPage(name, SETTINGS_TAB), isPrimary: true }];
+  return [];
+}
+
+function Strip({ page }: { page: FunctionPage }) {
+  const total = monthlyTotal(page);
+  if (total === null) return null;
+  const parts = costParts(page);
+  return (
+    <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
+      <Stat label="Cost a month">
+        <dd>
+          <Counted value={total} format={dollars} />
+          <small>estimate</small>
+        </dd>
+      </Stat>
+      {parts.map((part, index) => (
+        <Stat key={part.key} label={part.label} tone={index === 0 && page.cost_verdict?.tone === "warn" ? "warn" : ""}>
+          <dd>
+            <Counted value={part.dollars} format={dollars} />
+            <small>{`${Math.round(part.share * PERCENT)}%`}</small>
+          </dd>
+          <div class={METER} aria-hidden="true">
+            <i class={METER_FILL} style={{ width: `${part.share * PERCENT}%` }} />
+          </div>
+        </Stat>
+      ))}
+    </dl>
   );
 }
 
@@ -256,6 +314,10 @@ export function CostTab({ name, args }: { name: string; args: Record<string, str
   return (
     <div class={OV}>
       {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${error}`}</p> : null}
+      {functionRead.data?.cost_verdict ? (
+        <VerdictPanel verdict={functionRead.data.cost_verdict} links={verdictLinks(name, functionRead.data)} />
+      ) : null}
+      {functionRead.data ? <Strip page={functionRead.data} /> : null}
       {functionRead.data ? (
         <Workings page={functionRead.data} />
       ) : (

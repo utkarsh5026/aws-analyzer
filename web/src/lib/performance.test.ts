@@ -4,6 +4,7 @@ import {
   changeWords,
   cpuSlowdown,
   memoryChoices,
+  memoryLabel,
   memoryWhatIf,
   newestTimeout,
   percentile,
@@ -152,5 +153,13 @@ describe("the Performance tab's strip", () => {
     ];
     expect(newestTimeout(runs)?.request_id).toBe("b");
     expect(newestTimeout([runs[2] as PageRun])).toBeNull();
+  });
+});
+
+describe("the what-if chart", () => {
+  it("labels memory in MB below a GB and in GB from one", () => {
+    expect(memoryLabel(512)).toBe("512");
+    expect(memoryLabel(1024)).toBe("1 GB");
+    expect(memoryLabel(1536)).toBe("1.5 GB");
   });
 });
