@@ -1,4 +1,5 @@
 ---
+order: 3
 description: Endpoints billed by the hour that get little or no traffic.
 title: Idle endpoints
 toolkits: sagemaker

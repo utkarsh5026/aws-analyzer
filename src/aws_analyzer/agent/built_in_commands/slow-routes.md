@@ -1,4 +1,5 @@
 ---
+order: 2
 description: Latency by route, where the time goes, and calls near the 29-second limit.
 title: Which routes are slow?
 toolkits: apigateway

@@ -183,7 +183,7 @@ def test_setup_and_the_commands_route_list_what_it_can_run(client):
 
     assert listed["commands"] == setup["commands"]
     names = [command["name"] for command in listed["commands"]]
-    assert names[:4] == ["cost", "explain", "health", "security"]
+    assert names[:4] == ["health", "explain", "cost", "security"]
     assert "why-failing" in names and "where-space-goes" not in names
     failing = next(command for command in listed["commands"] if command["name"] == "why-failing")
     assert failing["services"] == ["lambda_functions"]

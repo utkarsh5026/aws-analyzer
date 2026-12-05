@@ -46,6 +46,7 @@ from .runbooks import MAX_DESCRIPTION_CHARACTERS, MAX_NAME_CHARACTERS, parse_fro
 
 BUILT_IN = Path(__file__).parent / "built_in_commands"
 BUILT_IN_SOURCE = "built-in"
+UNORDERED = 1000
 COMMANDS_FOLDER = Path("~/.cache/aws-analyzer/agent/commands")
 COMMANDS_ENV = "AWS_ANALYZER_COMMANDS"
 COMMAND_SUFFIX = ".md"
@@ -90,7 +91,8 @@ class AgentCommand:
     the service's TARGET_KINDS, or `kind`, its argument-hint), the runbook it follows, and its request: `body` (the
     text above any section), `body_one` (## With a target) and `body_all` (## Without one). A command one name runs
     on several services has them in `services`, with what to look at on each in `focus` (## On <service>). `source`
-    is where it came from (BUILT_IN_SOURCE for the built-in ones) and `path` its file.
+    is where it came from (BUILT_IN_SOURCE for the built-in ones) and `path` its file. `order` places it among its
+    group's commands in the list (front matter's order:, smallest first; UNORDERED after the rest, by name).
     """
 
     name: str
@@ -107,6 +109,7 @@ class AgentCommand:
     source: str = ""
     path: str = ""
     kind: str = ""
+    order: int = UNORDERED
 
     @property
     def is_shared(self) -> bool:
@@ -291,6 +294,18 @@ def check_command_name(name: str) -> str | None:
     return None
 
 
+def _order_of(meta: dict) -> int:
+    """
+    Front matter's order: as a whole number, UNORDERED when it has none; ValueError when it isn't one.
+    """
+    written = str(meta.get("order") or "").strip()
+    if not written:
+        return UNORDERED
+    if not written.isdigit():
+        raise ValueError(f"its order is '{written}': write a whole number (order: 1 lists it first)")
+    return int(written)
+
+
 def command_from_text(text: str, *, name: str, source: str, path: str = "") -> AgentCommand:
     """
     An AgentCommand from a command file's text; ValueError saying what to fix when it isn't right.
@@ -318,7 +333,7 @@ def command_from_text(text: str, *, name: str, source: str, path: str = "") -> A
                         target=_target_of(meta, body), runbook=str(meta.get("runbook") or "").strip(),
                         body=lead, body_one=one, body_all=every, services=_services_of(meta, sections),
                         focus=focus, source=source, path=path,
-                        kind=" ".join(str(meta.get("argument-hint") or "").split()))
+                        kind=" ".join(str(meta.get("argument-hint") or "").split()), order=_order_of(meta))
 
 
 def _read_command(file: Path, source: CommandSource, shelf: CommandShelf) -> None:
@@ -364,13 +379,14 @@ def load_commands(sources: Iterable[CommandSource]) -> CommandShelf:
     return shelf
 
 
-def _built_in_place(command: AgentCommand) -> tuple[int, str]:
+def _built_in_place(command: AgentCommand) -> tuple[int, int, str]:
     """
-    Where a built-in command is listed: the shared ones first, then each service's in TARGET_KINDS' order, by name.
+    Where a built-in command is listed: the shared ones first, then each service's in TARGET_KINDS' order, each
+    group by its files' order: (then by name).
     """
     services = list(TARGET_KINDS)
     home = "" if command.is_shared or not command.toolkits else command.toolkits[0]
-    return (services.index(home) + 1 if home in services else 0, command.name)
+    return (services.index(home) + 1 if home in services else 0, command.order, command.name)
 
 
 def load_built_in() -> tuple[AgentCommand, ...]:

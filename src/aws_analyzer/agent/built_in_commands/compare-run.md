@@ -1,4 +1,5 @@
 ---
+order: 2
 description: The newest failed execution beside the last one that succeeded: what differs.
 title: Compare with a good run
 toolkits: stepfunctions

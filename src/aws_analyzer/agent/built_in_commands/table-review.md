@@ -1,4 +1,5 @@
 ---
+order: 1
 description: Keys, indexes, item shapes and whether the design fits how it's used.
 title: Review the table design
 toolkits: dynamodb

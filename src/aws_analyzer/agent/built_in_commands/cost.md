@@ -1,4 +1,5 @@
 ---
+order: 3
 description: What it costs, what drives the cost, and the cheapest safe changes.
 title: Cost review
 services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch

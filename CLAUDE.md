@@ -1194,9 +1194,9 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   YAML and can't say why a runbook didn't load.
 - **Commands** (`commands.py`, pure, over `command_files.py`): ready-made questions, `ask("/why-failing orders-etl")`.
   Every command is a markdown file: the built-in ones in `agent/built_in_commands/<name>.md` (`BUILT_IN`, read once at
-  import by `load_built_in` into `COMMANDS`, shared ones first, then each service's in `TARGET_KINDS`' order, by name),
+  import by `load_built_in` into `COMMANDS`, shared ones first, then each service's in `TARGET_KINDS`' order, each group by its files' `order`),
   the user's wherever `commands=` says. A file is front matter (`description`, `title`, `toolkits`, `target`
-  '' / 'optional' / 'required', `argument-hint`, `runbook`, `services`) then the request, which `split_sections` cuts at
+  '' / 'optional' / 'required', `argument-hint`, `runbook`, `services`, `order`) then the request, which `split_sections` cuts at
   `## With a target` (`AgentCommand.body_one`), `## Without one` (`body_all`) and `## On <service>` (`focus`), the text
   above them `body`; any other heading stays in its section. A command with `services` is shared (health, explain,
   cost, security, unusual: one name on each service, worded by its `focus_on(service)`; its `toolkits` are what it

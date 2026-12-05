@@ -1,4 +1,5 @@
 ---
+order: 1
 description: Its syncs, files that failed or changed since, and what's missing from the index.
 title: Is it in sync?
 toolkits: bedrock_kb

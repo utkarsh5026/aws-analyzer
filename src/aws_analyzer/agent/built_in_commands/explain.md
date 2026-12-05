@@ -1,4 +1,5 @@
 ---
+order: 2
 description: What it is, what it does, what it's wired to and how it's set up, in plain words.
 title: Explain it
 services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch

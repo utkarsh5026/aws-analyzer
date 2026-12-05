@@ -67,14 +67,21 @@ COMMANDS: tuple[AgentCommand, ...] = BUILT_IN_COMMANDS
 ARGUMENTS_WORD = "$ARGUMENTS"
 
 
+def _listed_place(command: AgentCommand) -> tuple[int, str]:
+    """
+    Where an added command is listed among the others added: by its order:, then its name.
+    """
+    return command.order, command.name
+
+
 def with_added(added: Iterable[AgentCommand] = ()) -> list[AgentCommand]:
     """
     The built-in commands with the ones added (from files): one of the same name takes the built-in one's place,
-    the others follow.
+    the others follow by their order: and name.
     """
     yours = {command.name: command for command in added}
     merged = [yours.pop(command.name, command) for command in COMMANDS]
-    return [*merged, *yours.values()]
+    return [*merged, *sorted(yours.values(), key=_listed_place)]
 
 
 def find_command(name: str, added: Iterable[AgentCommand] = ()) -> AgentCommand | None:

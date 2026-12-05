@@ -1,4 +1,5 @@
 ---
+order: 3
 description: Whether the bucket's notifications reach their functions, and what broke the link if not.
 title: Did my upload start the function?
 toolkits: s3 lambda

@@ -1,4 +1,5 @@
 ---
+order: 1
 description: Size by folder, file type and storage class, stale data and what a lifecycle rule would save.
 title: Where does the space go?
 toolkits: s3

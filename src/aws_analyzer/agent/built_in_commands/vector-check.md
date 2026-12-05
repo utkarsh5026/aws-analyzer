@@ -1,4 +1,5 @@
 ---
+order: 1
 description: Dimensions, missing, zero or repeated vectors, and index settings for k-NN.
 title: Are the vectors right?
 toolkits: opensearch

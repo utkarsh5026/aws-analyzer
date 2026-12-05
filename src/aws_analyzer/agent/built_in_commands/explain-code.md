@@ -1,4 +1,5 @@
 ---
+order: 3
 description: What the handler does from start to end: inputs, AWS calls, environment variables and risky spots.
 title: Explain the code
 toolkits: lambda

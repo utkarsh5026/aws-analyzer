@@ -1,4 +1,5 @@
 ---
+order: 1
 description: What needs attention now, worst first, and what to do about each.
 title: Health check
 services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch

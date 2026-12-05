@@ -81,14 +81,14 @@ def test_every_runbook_a_command_follows_is_built_in():
 
 def test_an_agent_offers_the_shared_commands_and_its_services_own():
     lambda_only = [command.name for command in offered_commands(["lambda"])]
-    assert lambda_only[:4] == ["cost", "explain", "health", "security"]
+    assert lambda_only[:5] == ["health", "explain", "cost", "security", "why-failing"]
     assert "unusual" not in lambda_only
     assert {"why-failing", "slow", "explain-code"} <= set(lambda_only)
     assert "where-space-goes" not in lambda_only and "trigger-check" not in lambda_only
 
     on_s3 = [command.name for command in offered_commands(EVERY, "s3")]
-    assert on_s3 == ["cost", "explain", "health", "security", "unusual", "recent-uploads", "trigger-check",
-                     "where-space-goes"]
+    assert on_s3 == ["health", "explain", "cost", "security", "unusual", "where-space-goes", "recent-uploads",
+                     "trigger-check"]
     assert "trigger-check" not in [command.name for command in offered_commands(["s3"])]
     assert len(offered_commands(EVERY)) == len(COMMANDS)
 
@@ -176,7 +176,8 @@ def test_ask_sends_the_commands_request_and_keeps_it_as_typed(seeded):  # noqa: 
     sent = model.prompts[0][-1].content
     assert "Why is the function `etl-nightly` failing?" in sent and READ_ONLY_RULE in sent
     assert answer_from_record(answer_record(answer)).command == "why-failing"
-    assert [command.name for command in core.commands("lambda")][-1] == "why-failing"
+    own = [command.name for command in core.commands("lambda") if not command.is_shared]
+    assert own[0] == "why-failing"
 
 
 def test_ask_takes_the_pages_service_and_target(seeded):  # noqa: F811
@@ -237,6 +238,7 @@ def test_the_body_decides_whether_a_target_is_taken_unless_front_matter_says():
     ("---\ndescription: d\n---\n", "a", "no request"),
     (RECAP, "Hot_Keys", "can't be typed"),
     ("---\ndescription: d\n---\nx\n## On lamda\ny", "a", "'lamda' isn't a service"),
+    ("---\ndescription: d\norder: first\n---\nx", "a", "its order is 'first'"),
 ])
 def test_a_command_file_that_isnt_right_says_what_to_fix(text, name, wrong):
     with pytest.raises(ValueError, match=wrong):

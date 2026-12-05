@@ -731,6 +731,7 @@ The file's name is the command's (`hot-keys.md` is `/hot-keys`). Only `descripti
 | `target` | `required`, `optional` or `none`: whether the first word after the name is the thing it's about. Else `optional` when the request says `$TARGET` |
 | `argument-hint` | What a target is (`table`), for how it's typed: `/hot-keys table` |
 | `runbook` | A [runbook](#runbooks) to read first |
+| `order` | Its place in the `/` list among its group (`order: 1` first); else after those that have one, by name |
 | `services` | For one name on several services (`lambda s3`), worded for each with `## On <service>` sections; `toolkits` then names only what it needs besides |
 
 In the request, `$TARGET` is the thing typed after the name (or "every table" when none was), `$ARGUMENTS` every word typed after the name, `$KIND` what a target is and `$SERVICE` the service in words. Words after `--` are added as what to look at closely, unless the request uses `$ARGUMENTS`.

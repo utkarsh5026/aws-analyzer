@@ -1,4 +1,5 @@
 ---
+order: 4
 description: Exposure, permissions and settings worth tightening, read-only.
 title: Security review
 services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch

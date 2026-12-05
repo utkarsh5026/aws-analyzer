@@ -1,4 +1,5 @@
 ---
+order: 1
 description: Everything running now (notebook, apps, jobs, endpoints) with its hourly price.
 title: What's running and costing?
 toolkits: sagemaker
