@@ -8,8 +8,8 @@
       "_compat-CPs08Jue.js"
     ]
   },
-  "_ProviderLogo-dwpe97VF.js": {
-    "file": "assets/ProviderLogo-dwpe97VF.js",
+  "_ProviderLogo-CyVEtV6m.js": {
+    "file": "assets/ProviderLogo-CyVEtV6m.js",
     "name": "ProviderLogo",
     "imports": [
       "_compat-CPs08Jue.js",
@@ -32,8 +32,8 @@
       "_tokens-BzM5W1PY.js"
     ]
   },
-  "_dist-DUNPQs-K.js": {
-    "file": "assets/dist-DUNPQs-K.js",
+  "_dist-C4sIYOys.js": {
+    "file": "assets/dist-C4sIYOys.js",
     "name": "dist",
     "imports": [
       "src/code/editor.ts"
@@ -55,19 +55,19 @@
     "name": "tokens"
   },
   "node_modules/@codemirror/lang-javascript/dist/index.js": {
-    "file": "assets/dist-CNHbL2P4.js",
+    "file": "assets/dist-BzpjwyiH.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-javascript/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
       "node_modules/@lezer/javascript/dist/index.js",
       "src/code/editor.ts",
-      "_dist-DUNPQs-K.js",
+      "_dist-C4sIYOys.js",
       "_tokens-BzM5W1PY.js"
     ]
   },
   "node_modules/@codemirror/lang-json/dist/index.js": {
-    "file": "assets/dist-7ioPAzJG.js",
+    "file": "assets/dist-DCikKfwJ.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-json/dist/index.js",
     "isDynamicEntry": true,
@@ -77,7 +77,7 @@
     ]
   },
   "node_modules/@codemirror/lang-python/dist/index.js": {
-    "file": "assets/dist-BrllLkST.js",
+    "file": "assets/dist--t0e89oo.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-python/dist/index.js",
     "isDynamicEntry": true,
@@ -85,11 +85,11 @@
       "node_modules/@lezer/python/dist/index.js",
       "src/code/editor.ts",
       "_tokens-BzM5W1PY.js",
-      "_dist-DUNPQs-K.js"
+      "_dist-C4sIYOys.js"
     ]
   },
   "node_modules/@codemirror/lang-yaml/dist/index.js": {
-    "file": "assets/dist-B3uU1KLH.js",
+    "file": "assets/dist-DtwIyDXC.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-yaml/dist/index.js",
     "isDynamicEntry": true,
@@ -156,7 +156,7 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-BsgePbZr.js",
+    "file": "assets/ErrorsChart-BL96rth3.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
@@ -168,7 +168,7 @@
     ]
   },
   "src/charts/RunsChart.tsx": {
-    "file": "assets/RunsChart-Dm461wA6.js",
+    "file": "assets/RunsChart-xpQNMqUM.js",
     "name": "RunsChart",
     "src": "src/charts/RunsChart.tsx",
     "isDynamicEntry": true,
@@ -180,7 +180,7 @@
     ]
   },
   "src/code/editor.ts": {
-    "file": "assets/editor-cbnewlrX.js",
+    "file": "assets/editor-CHosUx9Y.js",
     "name": "editor",
     "src": "src/code/editor.ts",
     "isDynamicEntry": true,
@@ -197,7 +197,7 @@
     ]
   },
   "src/code/highlight.ts": {
-    "file": "assets/highlight-DWUtSZKG.js",
+    "file": "assets/highlight-DCqZCPmq.js",
     "name": "highlight",
     "src": "src/code/highlight.ts",
     "isDynamicEntry": true,
@@ -213,7 +213,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-BYjnaPUJ.js",
+    "file": "assets/main-BjsCIXLI.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -231,29 +231,29 @@
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-BmOyY-By.css"
+      "assets/main-DPz5ouKE.css"
     ]
   },
   "src/ui/agent/ModelPicker.tsx": {
-    "file": "assets/ModelPicker-CeiG7VFl.js",
+    "file": "assets/ModelPicker-C0CWns5H.js",
     "name": "ModelPicker",
     "src": "src/ui/agent/ModelPicker.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
       "_jsxRuntime-Dc6mudAX.js",
-      "_ProviderLogo-dwpe97VF.js"
+      "_ProviderLogo-CyVEtV6m.js"
     ]
   },
   "src/ui/chat/ModelList.tsx": {
-    "file": "assets/ModelList-Cs0P_3Xp.js",
+    "file": "assets/ModelList-DEAKSVPj.js",
     "name": "ModelList",
     "src": "src/ui/chat/ModelList.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
       "_jsxRuntime-Dc6mudAX.js",
-      "_ProviderLogo-dwpe97VF.js"
+      "_ProviderLogo-CyVEtV6m.js"
     ]
   }
 }

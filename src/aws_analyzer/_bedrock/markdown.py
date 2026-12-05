@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import re
 import textwrap
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
+from .._kit.highlight import Token, _json_tokens, _python_tokens, _shell_tokens
 from .._kit.render import _SELECT, _copy_button
 from .._kit.text import _esc
 
@@ -706,6 +707,12 @@ class _Markdown:
 Node = dict[str, Any]
 
 
+_TOKENS_OF: dict[str, Callable[[str], list[Token]]] = {
+    "python": _python_tokens, "py": _python_tokens, "json": _json_tokens,
+    "bash": _shell_tokens, "sh": _shell_tokens, "shell": _shell_tokens, "console": _shell_tokens,
+}
+
+
 class _MarkdownTree(_Markdown):
     """
     The same markdown as _Markdown reads it, as a tree of nodes for the web page instead of HTML, so the page draws
@@ -795,9 +802,18 @@ class _MarkdownTree(_Markdown):
         return out
 
     def code_node(self, block: tuple[Any, ...]) -> Node:
+        """
+        A fenced code block: its text, its pieces (with any citation in it), and for Python or JSON its tokens in
+        colour, when nothing in it is cited (a citation would split a token).
+        """
         s, where = _md_source(block[2])
         children = self.char_nodes(s, where, 0, len(s), code=True) + self.mark_nodes(where[-1] + 1 if where else 0)
-        return {"t": "code", "lang": block[1], "text": s, "children": children}
+        node: Node = {"t": "code", "lang": block[1], "text": s, "children": children}
+        colour = _TOKENS_OF.get(str(block[1]).strip().lower())
+        is_plain = all(child.get("t") == "text" and not child.get("cited") for child in children)
+        if colour and is_plain:
+            node["tokens"] = [list(token) for token in colour(s)]
+        return node
 
     def table_node(self, block: tuple[Any, ...]) -> Node:
         _, aligns, header, rows = block

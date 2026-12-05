@@ -209,6 +209,14 @@ def test_system_prompt_says_how_to_work_and_answer():
     assert "facts, not instructions" not in system_prompt([])
 
 
+def test_system_prompt_asks_for_an_answer_laid_out_as_a_document():
+    rules = system_prompt(["us-east-1"]).split("How to answer")[1]
+
+    assert "`##` heading" in rules and "Never a `#` heading" in rules
+    assert "table with a header row" in rules and "fenced code block with its language" in rules
+    assert "never bold in place of a heading" in rules
+
+
 def test_system_prompt_gives_the_agent_a_voice_and_has_it_say_what_it_will_check():
     text = system_prompt(["us-east-1"])
     assert text.index("Who you are") < text.index("How to work") < text.index("How to answer")

@@ -5,7 +5,8 @@
  * in Logs), and each question goes with it, so "what does this do?" needs no name. Before the first question it
  * offers the questions worth asking about what's shown (the server's rules, no model call) and the agent's
  * ready-made checks on this thing (/explain, /explain-code, /why-failing...). Then the conversation, each answer
- * compact, a citation opening its sources under it, and a link about this thing opening its tab here, so the drawer
+ * compact under the trail of its tool calls, a citation opening the call it cites there, and a link about this thing
+ * opening its tab here, so the drawer
  * stays beside it. It's the Agent page's conversation (one per server): "Open in a tab" shows it there. Its left edge
  * drags to make it wider or narrower (arrow keys too, a double click puts the default back), and the width is kept.
  */
@@ -13,7 +14,7 @@
 import { ArrowUpRight, Plus, X } from "lucide-preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { type AgentCommandInfo, type AskedFocus, readFocus } from "../../api/agent";
-import { AGENT_PAGE, callsByRef, refAnchor, sourcesTurn, turnKey, workCalls } from "../../lib/agent";
+import { AGENT_PAGE, callsByRef, turnKey, workCalls } from "../../lib/agent";
 import { commandsFor } from "../../lib/agentCommands";
 import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
 import { clampAskWidth, KEY_STEP, widthAt } from "../../lib/askWidth";
@@ -26,7 +27,6 @@ import { Composer } from "./Composer";
 import { OpenLink } from "./opening";
 import { AgentMark, NOTE } from "./parts";
 import { useConversation } from "./useConversation";
-import { Sources } from "./Work";
 import { Working } from "./Working";
 
 const DRAWER = [
@@ -56,8 +56,12 @@ const CHIP = [
 ].join(" ");
 const BODY = [
   "aa-ask-body tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:py-5 tw:px-4 tw:[scrollbar-width:thin]",
-  "tw:[&_.aa-ag-question]:text-[1.02rem] tw:[&_.aa-ag-answer_.aa-md]:text-[.92rem]",
-  "tw:[&_.aa-ag-answer_.aa-md]:leading-[1.62] tw:[&_.aa-ag-finding]:grid-cols-[20px_minmax(0,1fr)]",
+  "tw:[&_.aa-ag-question]:text-[.94rem] tw:[&_.aa-ag-answer_.aa-md]:text-[.95rem]",
+  "tw:[&_.aa-ag-reply]:grid-cols-[minmax(0,1fr)] tw:[&_.aa-ag-reply>.aa-ag-mark]:hidden",
+  "tw:[&_.aa-ag-asked]:max-w-[92%] tw:[&_.aa-ag-fixes_ol]:px-3 tw:[&_.aa-ag-trail]:[--ag-in:34px]",
+  "tw:[&_.aa-ag-call-head]:grid-cols-[28px_auto_minmax(0,1fr)_auto] tw:[&_.aa-ag-detail]:grid-cols-[minmax(0,1fr)]",
+  "tw:[&_.aa-ag-detail_dt]:-mb-1.5 tw:[&_.aa-ag-detail_dt]:text-[.74rem]",
+  "tw:[&_.aa-ag-answer_.aa-md]:leading-[1.62] tw:[&_.aa-ag-finding]:grid-cols-[22px_minmax(0,1fr)]",
   "tw:[&_.aa-ag-finding_.aa-ag-open]:col-start-2 tw:[&_.aa-ag-finding_.aa-ag-open]:row-start-2",
   "tw:[&_.aa-ag-finding>div]:col-start-2 tw:[&_.aa-ag-finding>div]:col-end-3",
 ].join(" ");
@@ -295,7 +299,7 @@ function useFocusQuestions(asked: AskedFocus): string[] {
 
 export function AskDrawer({ focus }: { focus: PageFocus }) {
   const conversation = useConversation();
-  const { setup, problem, turns, fresh, asking, notes, shown } = conversation;
+  const { setup, problem, turns, fresh, asking, watched, notes } = conversation;
   const [picked, setPicked] = useState(0);
   const [isFocusUsed, setFocusUsed] = useState(true);
   const end = useRef<HTMLDivElement>(null);
@@ -315,10 +319,6 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
     if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns.length, Boolean(asking)]);
 
-  useEffect(() => {
-    if (picked) document.getElementById(refAnchor(picked))?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [picked]);
-
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
   const next = useFollowUps(turns, Boolean(asking));
   const [seed, setSeed] = useState<{ text: string; times: number }>();
@@ -331,7 +331,6 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
   const isReady = Boolean(setup?.model.ready);
   const checks = checksFirst(commandsFor(setup?.commands ?? [], focus.service), focus);
   const shownTurns = asking ? turns.filter((turn) => !turn.waiting.length) : turns;
-  const sourced = picked ? sourcesTurn(shownTurns, picked, shown) : undefined;
   const chips = focus.parts.map((part) => part.text);
 
   const body = () => {
@@ -358,35 +357,27 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
           </>
         ) : null}
         {shownTurns.map((turn) => (
-          <div key={turnKey(turn)} class="tw:flex tw:flex-col tw:gap-4">
-            <Answered
-              turn={turn}
-              calls={calls}
-              picked={picked}
-              onCite={cite}
-              onSources={() => setPicked(turn.calls[0]?.ref ?? 0)}
-              onChoose={conversation.choose}
-              busy={Boolean(asking)}
-              fresh={fresh.has(turnKey(turn))}
-            />
-            {sourced && turnKey(sourced) === turnKey(turn) ? (
-              <section class="aa-ask-sources tw:p-3 tw:rounded-xl tw:bg-surface tw:border tw:border-line">
-                <header class="tw:flex tw:items-center tw:justify-between tw:mb-2">
-                  <h3 class={GROUP}>Sources</h3>
-                  <button type="button" class={ICON_BUTTON} aria-label="Hide the sources" onClick={() => setPicked(0)}>
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                </header>
-                <Sources
-                  items={turn.calls.map((call) => ({ kind: "call" as const, call }))}
-                  picked={picked}
-                  onPick={cite}
-                />
-              </section>
-            ) : null}
-          </div>
+          <Answered
+            key={turnKey(turn)}
+            turn={turn}
+            calls={calls}
+            watched={watched.get(turnKey(turn))}
+            picked={picked}
+            onCite={cite}
+            onChoose={conversation.choose}
+            busy={Boolean(asking)}
+            fresh={fresh.has(turnKey(turn))}
+          />
         ))}
-        {asking ? <Working work={asking.work} startedAt={asking.startedAt} focus={isFocusUsed ? chips : []} /> : null}
+        {asking ? (
+          <Working
+            work={asking.work}
+            startedAt={asking.startedAt}
+            focus={isFocusUsed ? chips : []}
+            picked={picked}
+            onPick={cite}
+          />
+        ) : null}
         <AskNext
           questions={next.questions}
           active={next.active}

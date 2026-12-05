@@ -25,7 +25,14 @@ export type MarkdownNode =
   | { t: "p"; children: InlineNode[] }
   | { t: "h"; level: number; children: InlineNode[] }
   | { t: "hr" }
-  | { t: "code"; lang: string; text: string; children: InlineNode[] }
+  | {
+      t: "code";
+      lang: string;
+      text: string;
+      children: InlineNode[];
+      /** [piece, colour class] for Python, JSON and shell, when nothing in the block is cited. */
+      tokens?: [string, string][];
+    }
   | { t: "quote"; children: MarkdownNode[] }
   | { t: "list"; ordered: boolean; start: number; loose: boolean; items: MarkdownNode[][] }
   | { t: "table"; aligns: string[]; header: InlineNode[][]; rows: InlineNode[][][] };
