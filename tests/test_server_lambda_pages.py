@@ -163,6 +163,7 @@ def test_the_performance_page_holds_every_run_and_what_the_what_if_works_from(cl
     assert basis["cli"] == "--function-name etl-nightly --region us-east-1"
     assert basis["prices"] == "us-east-1 list prices" and 128 in basis["memory_steps"]
     assert "raw" not in page["function"]
+    assert isinstance(page["passing"], list)
 
 
 def test_the_performance_page_ends_where_it_is_asked(client):

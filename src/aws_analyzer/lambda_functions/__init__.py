@@ -118,7 +118,8 @@ from .analysis.live import (
 )
 from .analysis.performance import (
     ColdWarm, ContainerMemory, RunSpan, RunStats, RunTimeBin, TimeSlice, cold_vs_warm, hung_timeouts, memory_by_container,
-    memory_to_try, percentile, performance_findings, performance_verdict, run_cost, run_groups, run_stats, run_time_bins,
+    memory_to_try, percentile, performance_findings, performance_passing, performance_verdict,
+    run_cost, run_groups, run_stats, run_time_bins,
     slowdown, suggest_memory, time_slices, timed_out,
 )
 from .analysis.query import QueryError, RunQuery, looks_like_query, parse_query
@@ -348,6 +349,7 @@ __all__ = [
     "parse_version",
     "percentile",
     "performance_findings",
+    "performance_passing",
     "provisioned_monthly_cost",
     "read_package",
     "is_secret_file",

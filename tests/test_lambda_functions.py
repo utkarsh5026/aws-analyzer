@@ -136,6 +136,7 @@ from aws_analyzer.lambda_functions import (
     memory_by_container,
     percentile,
     performance_findings,
+    performance_passing,
     performance_verdict,
     provisioned_monthly_cost,
     run_cost,
@@ -679,6 +680,15 @@ def test_performance_findings():
     assert "1 run ran out of memory at 128 MB: Lambda killed it" in performance_findings(killed)[0][1]
     assert performance_findings(Performance(fn(), "/x", NOW, NOW)) == []
 
+
+def test_performance_passing_names_only_what_was_read_and_found_fine():
+    calm = Performance(fn(memory=2048), "/aws/lambda/etl", NOW - timedelta(days=1), NOW,
+                       runs(*[(200.0, 100, None, None) for _ in range(40)], memory=2048))
+    assert performance_passing(calm) == ["No timeouts", "Room under the timeout", "Memory has room", "Few cold starts"]
+    tight = Performance(fn(timeout=3, memory=128), "/aws/lambda/etl", NOW - timedelta(days=1), NOW,
+                        runs((3000.0, 120, None, "timeout"), (2900.0, 126, None, None), memory=128))
+    assert performance_passing(tight) == []
+    assert performance_passing(Performance(fn(), "/x", NOW, NOW)) == []
 
 def spaced(durations, *, stream="2026/10/06/[$LATEST]0000aa", used=100, until=NOW, timeout=None, memory=1024,
            every=10):
