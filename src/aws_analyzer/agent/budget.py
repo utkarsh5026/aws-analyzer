@@ -61,25 +61,25 @@ class Budget:
     of being refused.
     """
 
-    tool_calls: int = 25
-    seconds: float = 300.0
-    usd: float | None = 1.00
-    steps: int = 200
-    log_days: float = 3.0
-    s3_keys: int = 100_000
-    file_bytes: int = 2 * 1024 * 1024
-    file_chars: int = 50_000
-    python_runs: int = 10
-    python_seconds: float = 30.0
-    workspace_bytes: int = 50 * 1024 * 1024
-    save_files: int = 500
-    charts: int = 8
+    tool_calls: int = 60
+    seconds: float = 900.0
+    usd: float | None = 3.00
+    steps: int = 500
+    log_days: float = 7.0
+    s3_keys: int = 500_000
+    file_bytes: int = 8 * 1024 * 1024
+    file_chars: int = 100_000
+    python_runs: int = 25
+    python_seconds: float = 120.0
+    workspace_bytes: int = 250 * 1024 * 1024
+    save_files: int = 2_000
+    charts: int = 12
     pages: int = 3
-    kb_searches: int = 10
-    dynamodb_items: int = 1_000
-    ask_keys: int = 20_000
-    ask_bytes: int = 10 * 1024 * 1024
-    memory_bytes: int = 8 * 1024
+    kb_searches: int = 25
+    dynamodb_items: int = 5_000
+    ask_keys: int = 100_000
+    ask_bytes: int = 50 * 1024 * 1024
+    memory_bytes: int = 16 * 1024
 
     @classmethod
     def of(cls, value: Budget | dict[str, Any] | None) -> Budget:

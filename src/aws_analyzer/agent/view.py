@@ -76,6 +76,7 @@ from .memory import MemoryState, Note, is_notes_file, match_words, memory_findin
 from .runbooks import RUNBOOK_FILE, runbook_findings
 from .saved_model import saved_model_note
 from .window.model_commands import _ModelCommands
+from .window.slash_commands import _SlashCommands
 
 if TYPE_CHECKING:
     from .window import _AgentChat
@@ -418,7 +419,7 @@ def _pages_note(answer: AgentAnswer) -> _Note:
                  "aws-analyzer serve's agent page to see it, or read its HTML in the answer's .pages.", "info")
 
 
-class AgentView(_ModelCommands, _BaseView):
+class AgentView(_ModelCommands, _SlashCommands, _BaseView):
     """
     Notebook UI over AgentAnalyzer: ask questions about your AWS account in plain English. Each method renders a
     report and returns nothing; for the data, call the matching method on `view.core` (ask() -> AgentAnswer).
@@ -439,7 +440,7 @@ class AgentView(_ModelCommands, _BaseView):
         "🧠 Memory": ("memory", "forget", "forget_all"),
         "🔑 Set up": ("setup", "use_model", "saved_models", "use_saved_model", "model_names", "rename_model",
                      "forget_model"),
-        "🧰 What it can do": ("tools", "runbooks"),
+        "🧰 What it can do": ("tools", "commands", "runbooks"),
         "🔌 MCP servers": ("mcp", "add_mcp", "remove_mcp", "enable_mcp", "disable_mcp", "reconnect_mcp", "import_mcp"),
         "❓ Help": ("help", "next"),
     }

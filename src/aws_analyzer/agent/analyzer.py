@@ -28,7 +28,8 @@ from . import harness
 from .answers import AgentAnswer, AgentStep, ToolCall, check_findings, choice_of
 from .budget import Budget, _Run
 from .grounding import Recheck, check_grounding, hedge_root_causes, recheck_request, recheck_said
-from .commands import AgentCommand, expand_command, offered_commands
+from .command_files import CommandShelf, command_sources, load_commands
+from .commands import AgentCommand, CommandAsked, expand_command, offered_commands
 from .chats import (
     ChatStore,
     ChatSummary,
@@ -313,6 +314,12 @@ has it answer in plain text, as does a model that can't be made to call a tool.
     folder of your own, or a list of them, adds yours (a runbook of yours with a built-in one's name replaces it), and
     False gives it none. runbooks() lists what it found.
 
+    Commands: a question starting with / is a ready-made one (ask('/why-failing orders-etl'); commands() lists them).
+    Your own are markdown files, one per command (hot-keys.md is /hot-keys: front matter with a description, then
+    the request, $TARGET the thing typed after the name), read from ~/.cache/aws-analyzer/agent/commands
+    (commands=True, the default, or AWS_ANALYZER_COMMANDS's path), or the folders or files commands= gives; False
+    reads none. They're read at each question, so an edited file counts at once.
+
     Investigators (subagents=True, off by default): the model gets investigate(service, task), which hands a part of
     the question to a second loop of the same model with only that service's tools. What that loop reads stays out
     of the conversation: the model gets its conclusion and the ref of each call it made, so a question that needs
@@ -382,6 +389,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
         python: Workspace | None = None,
         plan: bool = True,
         runbooks: bool | str | Path | Iterable[str | Path] = True,
+        commands: bool | str | Path | Iterable[str | Path] = True,
         mcp: bool | str | os.PathLike | dict[str, Any] | Iterable[Any] | McpToolkit = True,
         findings: bool = True,
         verify: bool = True,
@@ -432,6 +440,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
             self.toolkits.append(PageToolkit().bind(self))
         if runbooks is not False and runbooks is not None:
             self.toolkits.append(RunbookToolkit(runbook_sources(runbooks)).bind(self))
+        self.command_files = command_sources(commands)
         self.interrupt_on = _interrupting(interrupt_on, self.toolkits)
         self.ask_more = bool(self.interrupt_on) if ask_more is None else bool(ask_more)
         self._graph: Any = None
@@ -1227,7 +1236,7 @@ has it answer in plain text, as does a model that can't be made to call a tool.
             raise _Hint(f"The agent is waiting for your choice on {waiting.call}: resume('go'), resume('smaller') "
                         "or resume('skip') first, or ask(..., new=True) to drop that question.")
         shown = focus_of(focus)
-        command = expand_command(question, self._toolkit_names(), service=service, target=target)
+        command = self.expand(question, service=service, target=target)
         if command is not None:
             question = command.label
         graph = self._harness()
@@ -1255,9 +1264,23 @@ has it answer in plain text, as does a model that can't be made to call a tool.
     def commands(self, service: str = "") -> list[AgentCommand]:
         """
         The commands this agent can run (ask('/name ...')), on one service when `service` names its toolkit
-        ('lambda'): the shared ones first (health, explain, cost, security, unusual), then the service's own.
+        ('lambda'): the shared ones first (health, explain, cost, security, unusual), then the service's own, then
+        yours from markdown files (command_shelf()).
         """
-        return offered_commands(self._toolkit_names(), service)
+        return offered_commands(self._toolkit_names(), service, added=self.command_shelf().commands)
+
+    def command_shelf(self) -> CommandShelf:
+        """
+        Your commands written in markdown, read now from the places commands= names, with what kept any from loading.
+        """
+        return load_commands(self.command_files)
+
+    def expand(self, text: str, *, service: str = "", target: str = "") -> CommandAsked | None:
+        """
+        Typed text as the command it runs and the request the model is sent, or None when it isn't a command.
+        """
+        added = self.command_shelf().commands
+        return expand_command(text, self._toolkit_names(), service=service, target=target, added=added)
 
     def _message(self, question: str, moment: datetime, focus: Focus | None) -> str:
         """

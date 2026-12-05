@@ -488,7 +488,7 @@ It adds `preview_file`, which reads a file the way `S3View().preview()` does: a 
 
 ??? more "How much it reads"
 
-    It reads up to 2 MB of a text or JSON file (`file_bytes`; a table reads only the rows it shows) and sends the model up to 50,000 characters of it (`file_chars`), 50 rows unless the model asks for more, up to 500. Raise both with the budget: `AgentView(read_files=True, budget={"file_bytes": 10_000_000, "file_chars": 200_000})`. More characters means more tokens, so a bigger bill per question.
+    It reads up to 8 MB of a text or JSON file (`file_bytes`; a table reads only the rows it shows) and sends the model up to 100,000 characters of it (`file_chars`), 50 rows unless the model asks for more, up to 500. Raise both with the budget: `AgentView(read_files=True, budget={"file_bytes": 20_000_000, "file_chars": 200_000})`. More characters means more tokens, so a bigger bill per question.
 
 
 ### Running Python { #run-python }
@@ -517,7 +517,7 @@ The code runs in [Pyodide](https://pyodide.org) (Python 3.14 compiled to WebAsse
 
     The code can import the standard library, pandas (with numpy) and Altair. `LocalSandbox(packages=["pandas", "altair", "scikit-learn"])` offers others from [Pyodide's packages](https://pyodide.org/en/stable/usage/packages-in-pyodide.html), and `memory="4GB"` gives a run more than its default 2 GB. Each run starts a fresh interpreter: files stay between runs, variables don't. Starting Pyodide takes about 2 seconds of a run, loading pandas about 3, and Altair about 2 more.
 
-    A question gets 10 runs of up to 30 seconds each, and the tools save at most 50 MB in all: `budget={"python_runs": 20, "python_seconds": 60, "workspace_bytes": 200_000_000}` raises them.
+    A question gets 25 runs of up to 120 seconds each, and the tools save at most 250 MB in all: `budget={"python_runs": 50, "python_seconds": 300, "workspace_bytes": 1_000_000_000}` raises them.
 
 ??? more "Your own sandbox"
 
@@ -659,7 +659,7 @@ It's read for each new conversation, so editing it changes what the next one kno
 
 ??? more "Where the notes are kept, and what keeps them safe"
 
-    The notes are one Markdown file the agent's file tools see at `/memories/AGENTS.md`, stored with deepagents' `StoreBackend` in a LangGraph SQLite store (the `langgraph-checkpoint-sqlite` package). Each AWS account gets its own set, found with STS `GetCallerIdentity`, so notes about one account never reach a question about another. Before a note is stored, anything that looks like a key, token or password is hidden, an undated line gets the day's date, and the whole file must stay under 8 KB (`budget={"memory_bytes": 16_000}` raises it), because it's sent with every conversation; past it, the write is refused and the agent keeps the notes that matter most. The agent can only write `/memories/AGENTS.md`, and can't delete it: only `forget()`, `forget_all()` and the window's ✕ do. Deleting the SQLite file forgets every account's notes at once. Memory is off by default; conversations themselves last only as long as the kernel unless you [save them](#chats).
+    The notes are one Markdown file the agent's file tools see at `/memories/AGENTS.md`, stored with deepagents' `StoreBackend` in a LangGraph SQLite store (the `langgraph-checkpoint-sqlite` package). Each AWS account gets its own set, found with STS `GetCallerIdentity`, so notes about one account never reach a question about another. Before a note is stored, anything that looks like a key, token or password is hidden, an undated line gets the day's date, and the whole file must stay under 16 KB (`budget={"memory_bytes": 32_000}` raises it), because it's sent with every conversation; past it, the write is refused and the agent keeps the notes that matter most. The agent can only write `/memories/AGENTS.md`, and can't delete it: only `forget()`, `forget_all()` and the window's ✕ do. Deleting the SQLite file forgets every account's notes at once. Memory is off by default; conversations themselves last only as long as the kernel unless you [save them](#chats).
 
 ## Saved chats { #chats }
 
@@ -718,6 +718,74 @@ A name in brackets is optional: without it the command covers every one in the r
 
 !!! tip "Worth knowing"
     Every command only reads. The guard refuses anything but reads whatever the model asks, and each command's request says so too: a fix is shown as the command for you to run, never run.
+
+### Your own commands, in markdown { #own-commands }
+
+Write a command the way you write one for a coding agent: a markdown file, named for the command, with the request below its front matter.
+{ .gist }
+
+```markdown title="~/.cache/aws-analyzer/agent/commands/hot-keys.md"
+---
+description: Partition keys that take most of a table's traffic, and what to change.
+toolkits: dynamodb
+target: required
+argument-hint: table
+---
+Find the hot partition keys of the table $TARGET with table_details and table_shape.
+Name the hottest keys, the share of traffic each takes, and a key design that would spread it.
+```
+
+```python
+agent.ask("/hot-keys orders")                               # $TARGET becomes `orders`
+agent = AgentView(commands="~/team-commands")                # a folder of .md files (or one file, or a list)
+agent.commands()                                             # yours beside the built-in ones, and any that didn't load
+```
+
+The file's name is the command's (`hot-keys.md` is `/hot-keys`). A folder can hold folders one level down, to keep them tidy: one named for a service (`dynamodb/hot-keys.md`) makes its commands that service's without a `toolkits:` line, and any other (`global/`) only groups them. Only `description:` is needed; the rest is optional:
+
+| Front matter | What it does |
+|---|---|
+| `description` | What you get, one line: `commands()` and the browser tab's `/` list show it |
+| `title` | Its name in words; else the file's name |
+| `toolkits` | The toolkits it needs (`dynamodb`, `s3 lambda`); an agent without them doesn't offer it. None: its service folder's, else every agent, on every service |
+| `target` | `required`, `optional` or `none`: whether the first word after the name is the thing it's about. Else `optional` when the request says `$TARGET` |
+| `argument-hint` | What a target is (`table`), for how it's typed: `/hot-keys table` |
+| `runbook` | A [runbook](#runbooks) to read first |
+| `order` | Its place in the `/` list among its group (`order: 1` first); else after those that have one, by name |
+| `services` | For one name on several services (`lambda s3`), worded for each with `## On <service>` sections; `toolkits` then names only what it needs besides |
+
+In the request, `$TARGET` is the thing typed after the name (or "every table" when none was), `$ARGUMENTS` every word typed after the name, `$KIND` what a target is and `$SERVICE` the service in words. Words after `--` are added as what to look at closely, unless the request uses `$ARGUMENTS`.
+
+The built-in commands are files in this format too, in [`agent/built_in_commands/`](https://github.com/utkarsh5026/aws-analyzer/tree/main/src/aws_analyzer/agent/built_in_commands): `global/` holds the ones every service has, and a folder per service (`lambda/`, `s3/`, ...) its own. Copy one into your folder to start from it, or under the same name to change it. A request can be split by three headings, and any other heading is part of the request:
+
+```markdown title="~/.cache/aws-analyzer/agent/commands/tidy.md"
+---
+description: Leftovers that cost money for nothing, and how to clear them.
+services: s3 lambda
+---
+Find leftovers that cost money for nothing, ranked by monthly cost.
+
+## With a target
+
+Look only at the $KIND $TARGET.
+
+## Without one
+
+Look at every $KIND, biggest first.
+
+## On s3
+
+Unfinished multipart uploads, noncurrent versions, and old data still in Standard.
+
+## On lambda
+
+Old published versions and log groups kept forever.
+```
+
+`## With a target` is sent when something was typed after the name, `## Without one` when nothing was, and the text above them in both. Each `## On <service>` says what to look at on that service: `/tidy` on a bucket's page sends the S3 one, and `/tidy` on its own sends every one.
+
+??? more "where they're read from"
+    `commands=True`, the default, reads `~/.cache/aws-analyzer/agent/commands/` when it's there, or the folder `AWS_ANALYZER_COMMANDS` names (`off` reads none). `commands=` takes a folder, one `.md` file or a list of them instead, and `False` reads none. A later folder's command replaces an earlier one's, and one with a built-in name (`slow.md`) replaces the built-in one. The files are read at each question, so an edited one counts at once, and one that can't be read is listed by `commands()` with what to fix. A `README.md` in the folder is left alone. Your command keeps the rules every command keeps: it only reads, and answers first.
 
 ## Runbooks it follows { #runbooks }
 
@@ -866,27 +934,27 @@ Past a limit, the tools stop and the model answers with what it has; the report 
 
 | Limit | Default | Past it |
 |---|---|---|
-| `tool_calls` | 25 | Tools stop; it answers with what it has |
-| `seconds` | 300 | The same |
-| `usd` | 1.00 | The same, when `model_prices=` says what its tokens cost |
-| `steps` | 200 | The agent stops (LangGraph's recursion limit) |
-| `log_days` | 3 | A longer log read [asks you first](#big-reads) (all of it, the last 3 days, or none); CloudWatch's counts still cover the window |
-| `s3_keys` | 100,000 | An S3 listing stops there and says so: its counts cover the keys it read |
-| `ask_keys` | 20,000 | An S3 listing past it [asks you first](#big-reads): go on (up to `s3_keys`), stop there, or skip it |
-| `ask_bytes` | 10 MB | With `python=`: a save into the workspace past it [asks you first](#big-reads): all of it, what fits, or none |
-| `file_bytes` | 2 MB | With `read_files=True`: `preview_file` reads a text or JSON file's start only |
-| `file_chars` | 50,000 | With `read_files=True`: what `preview_file` sends the model is cut there, and it says so |
-| `python_runs` | 10 | With `python=`: `run_python` stops; it answers with what it has |
-| `python_seconds` | 30 | With `python=`: the workspace stops a run at this many seconds |
-| `workspace_bytes` | 50 MB | With `python=`: a save that would go past it [asks you](#big-reads) to make room |
-| `save_files` | 500 | With `python=`: the most files one `save_s3_files` call copies, even when you say go |
-| `charts` | 8 | With `python=`: `show_chart` puts no more in the answer |
+| `tool_calls` | 60 | Tools stop; it answers with what it has |
+| `seconds` | 900 | The same |
+| `usd` | 3.00 | The same, when `model_prices=` says what its tokens cost |
+| `steps` | 500 | The agent stops (LangGraph's recursion limit) |
+| `log_days` | 7 | A longer log read [asks you first](#big-reads) (all of it, the last 7 days, or none); CloudWatch's counts still cover the window |
+| `s3_keys` | 500,000 | An S3 listing stops there and says so: its counts cover the keys it read |
+| `ask_keys` | 100,000 | An S3 listing past it [asks you first](#big-reads): go on (up to `s3_keys`), stop there, or skip it |
+| `ask_bytes` | 50 MB | With `python=`: a save into the workspace past it [asks you first](#big-reads): all of it, what fits, or none |
+| `file_bytes` | 8 MB | With `read_files=True`: `preview_file` reads a text or JSON file's start only |
+| `file_chars` | 100,000 | With `read_files=True`: what `preview_file` sends the model is cut there, and it says so |
+| `python_runs` | 25 | With `python=`: `run_python` stops; it answers with what it has |
+| `python_seconds` | 120 | With `python=`: the workspace stops a run at this many seconds |
+| `workspace_bytes` | 250 MB | With `python=`: a save that would go past it [asks you](#big-reads) to make room |
+| `save_files` | 2,000 | With `python=`: the most files one `save_s3_files` call copies, even when you say go |
+| `charts` | 12 | With `python=`: `show_chart` puts no more in the answer |
 | `pages` | 3 | `show_page` puts no more [pages](#pages) in the answer |
-| `kb_searches` | 10 | `search_kb`, `file_chunks` and `answer_kb` stop running |
-| `memory_bytes` | 8 KB | With `memory=True`: a note that would take its notes past it isn't kept |
+| `kb_searches` | 25 | `search_kb`, `file_chunks` and `answer_kb` stop running |
+| `memory_bytes` | 16 KB | With `memory=True`: a note that would take its notes past it isn't kept |
 
 ```python
-agent = AgentView(budget={"tool_calls": 50, "log_days": 7})
+agent = AgentView(budget={"tool_calls": 100, "log_days": 14})
 ```
 
 When a question uses up a limit (tool calls, time, model cost, Python runs, knowledge base searches, charts, the workspace's size), the agent doesn't just stop: it [asks you](#big-reads) whether to raise it for that question. **Go** gives it twice as much (or as much as the save needs) and it carries on; **smaller** or **skip** has it answer with what it found. The raise lasts for that question only; `budget=` changes every question, and `AgentView(ask_more=False)` never asks.
@@ -900,10 +968,10 @@ When a question uses up a limit (tool calls, time, model cost, Python runs, know
 Before a read that would take long or cost money, the agent stops and asks you: go, smaller, or skip.
 { .gist }
 
-Four kinds of read ask first: an S3 listing that goes past 20,000 keys (`find_files`, `folder_summary`, `save_s3_files`), a log read longer than the 3-day limit, a save of more than 10 MB into the [Python workspace](#run-python), and a save that finds more files than the agent asked for (*"save_s3_files found 1,840 files under s3://acme-logs/2026/10/26/ to copy; it was asked for 100."*). A [used-up limit](#budget) asks the same way, to raise it. The agent pauses with a question like *"find_files has listed 20,000 keys under s3://acme-raw/ and there are more; the bucket holds about 41,200 files."* and says what each choice reads:
+Four kinds of read ask first: an S3 listing that goes past 100,000 keys (`find_files`, `folder_summary`, `save_s3_files`), a log read longer than the 7-day limit, a save of more than 50 MB into the [Python workspace](#run-python), and a save that finds more files than the agent asked for (*"save_s3_files found 1,840 files under s3://acme-logs/2026/10/26/ to copy; it was asked for 100."*). A [used-up limit](#budget) asks the same way, to raise it. The agent pauses with a question like *"find_files has listed 100,000 keys under s3://acme-raw/ and there are more; the bucket holds about 241,200 files."* and says what each choice reads:
 
 - **Go** reads all of it: the rest of the listing (up to `s3_keys`, with the requests it takes and what they cost), every day of the logs, every file of the save.
-- **Smaller** reads the smaller part it names: the keys listed so far, the last 3 days of logs, the files that fit in 10 MB. The answer says what that left out.
+- **Smaller** reads the smaller part it names: the keys listed so far, the last 7 days of logs, the files that fit in 50 MB. The answer says what that left out.
 - **Skip** answers without it, and says what it didn't read.
 
 In the [chat window](#chat), the call's line says *✋ waiting for you* and three buttons sit under it (two at a used-up limit: **raise** and **answer now**); Stop skips the read and has the agent answer. With `ask()`, the report shows the question and the three calls to run: `agent.go()`, `agent.smaller()` or `agent.skip()`. The wait doesn't count against the time budget.
@@ -973,12 +1041,14 @@ core = AgentAnalyzer(
     notes="orders-etl runs at 02:00 IST and loads the day's orders",   # facts it's told about your account (or a file)
     memory=True,                                     # keeps notes between conversations; a path picks the file
     chats=True,                                      # saves every conversation with a title; a path picks the file
-    budget={"tool_calls": 25, "log_days": 3, "s3_keys": 100_000},
+    budget={"tool_calls": 60, "log_days": 7, "s3_keys": 500_000},
     toolkits=["lambda", "s3"],                       # the default adds "bedrock_kb", "stepfunctions", "apigateway",
                                                      # "sagemaker", "dynamodb" and "opensearch"; ["s3"] for S3 alone
     read_files=True,                                 # adds preview_file; off by default
     plan=False,                                      # no plan; on by default, written first for every question
     runbooks="~/team-runbooks",                      # your runbooks beside the built-in ones; False for none
+    commands="~/team-commands",                      # your /commands as .md files; True (the default) reads
+                                                     # ~/.cache/aws-analyzer/agent/commands, False none
     subagents=True,                                  # an investigator per service for long searches; off by default
     pages=False,                                     # no designed HTML pages under answers; on by default
     findings=False,                                  # answer in plain text, without findings; on by default
