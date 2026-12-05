@@ -1192,7 +1192,7 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `AgentAnswer.runbooks` names the ones read, the answer's Runbook card shows them, and `AgentView.runbooks()` lists
   the shelf with `runbook_findings`. deepagents' `SkillsMiddleware` isn't used: it reads through a backend, needs
   YAML and can't say why a runbook didn't load.
-- **Pages** (`pages.py`, pure, with `toolkits/page_tools.py`): `show_page(title, html)` (`PageToolkit`, `"pages"`, not in
+- **Pages** (`pages.py`, pure, with `toolkits/page_tools.py`; `framed_html` puts `PAGE_STYLE`, the app's colours, fonts and `aa-` pieces, first in every page's head, and `PAGE_DESIGN` tells the model to build with them and end with What to do next): `show_page(title, html)` (`PageToolkit`, `"pages"`, not in
   `TOOLKITS`: the analyzer adds it before runbooks unless `pages=False`) puts a page the model designs, any HTML, CSS
   and JavaScript, on the `_Run` (`run.pages`, at most the budget's `pages`, the same title replacing it) and so on
   `AgentAnswer.pages` (`AgentPage`: title, html, id), kept by saved chats. The model writes it from data anyone could

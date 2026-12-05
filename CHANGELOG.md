@@ -17,6 +17,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Go, Smaller or Skip on a big read, New conversation, and the model picked from the page.
 - 🤖 **Agent: answers with pages it designs**
   - Ask it to show or explain something, and the browser tab's answer comes with a page the agent designed in HTML, CSS and JavaScript, with *Full window* and *Download*.
+  - Every page has the app's look and ends with *What to do next*; the agent now always says what to do next, and turns down only what it truly can't do, with the closest help.
   - The page runs sandboxed: it can't reach the app, AWS or the network, apart from loading libraries from public CDNs.
   - `AgentView(pages=False)` turns it off; `answer.pages` holds the HTML.
 - 🤖 **Agent: ready-made commands**

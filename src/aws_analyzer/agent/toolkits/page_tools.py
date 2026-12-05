@@ -14,7 +14,7 @@ import boto3
 
 from ..._kit.fmt import _plural, human_size
 from ..budget import Budget, _Refused
-from ..pages import PAGE_CDNS, AgentPage, page_of
+from ..pages import PAGE_CDNS, PAGE_DESIGN, AgentPage, page_of
 from .base import Toolkit
 
 
@@ -60,13 +60,15 @@ Pages
   says it better than text: how a request or event flows through their services, an incident's timeline, where the
   time or the money goes, a comparison, an architecture, a step-by-step walkthrough. Don't use it for a short factual
   answer. At most {budget.pages} per answer.
-- Design it to be understood at a glance: lead with the one-sentence answer, then the picture (diagram, timeline,
-  chart, annotated flow), then the detail. Use clear type, generous spacing, a calm palette with one accent colour
-  for what's wrong, and make it read well in light and dark (prefers-color-scheme). Interaction (tabs, hover
-  details, a step-through) is welcome when it helps.
+- A page is there to help the user decide what to do, not to show off data: design it to be understood at a glance,
+  by someone who isn't an AWS expert, with every term explained in plain words. Interaction (tabs, hover details, a
+  step-through) is welcome when it helps understanding.
+{PAGE_DESIGN}
 - Put the data in the page itself: every number, name and line in it comes from what your tools returned, never
   invented. The page can't fetch anything (no fetch, no XHR, no images from the web), but it can load libraries
-  (D3, Chart.js, Mermaid, Tailwind...) with <script src> or <link> from {cdns}, and Google Fonts.
+  (D3, Chart.js, Mermaid...) with <script src> from {cdns}; give a chart library the page's colours
+  (getComputedStyle(document.documentElement).getPropertyValue('--aa-chart-1')), and no CSS framework, which would
+  undo the shared look.
 - Your answer's text still answers the question in a few sentences and names the page by its title; don't repeat
   the page's content in it, and don't paste the HTML into the text."""
 
