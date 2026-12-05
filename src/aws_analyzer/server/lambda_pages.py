@@ -44,6 +44,7 @@ from ..lambda_functions.analysis.functions import runtime_status
 from ..lambda_functions.analysis.health import HealthMarks, health_marks
 from ..lambda_functions.analysis.limits import connection_limits, limit_findings
 from ..lambda_functions.analysis.headline import overview_verdict, passing_checks
+from ..lambda_functions.analysis.settings import FunctionSettings, function_settings
 from ..lambda_functions.analysis.wiring import Wiring, function_wiring
 from ..lambda_functions.analysis.logs import line_level, readable_line
 from ..lambda_functions.analyzer import LambdaAnalyzer
@@ -80,7 +81,8 @@ class FunctionPage:
     part (USD, an estimate) and how each part was worked out (`cost_workings`, at `prices`: whose they are), its
     findings worst first, and the sections that couldn't be read. The Overview leads with `verdict` (its sentence),
     marks its last change on the chart with `change` (the share of calls failing in the days before and since, None
-    when there's nothing to compare) and ends with the checks it passed (`passing`).
+    when there's nothing to compare) and ends with the checks it passed (`passing`). The Settings tab draws
+    `settings`: each setting in plain words, in groups, with its verdict (`_settings_json`: what each means as parts).
     """
 
     function: dict[str, Any]
@@ -99,6 +101,7 @@ class FunctionPage:
     verdict: Verdict
     change: dict[str, Any] | None
     passing: list[str]
+    settings: dict[str, Any]
     errors: dict[str, str] = field(default_factory=dict)
 
 
@@ -235,6 +238,17 @@ def _wiring_json(wiring: Wiring) -> dict[str, Any]:
     return shown
 
 
+def _settings_json(settings: FunctionSettings) -> dict[str, Any]:
+    """
+    The Settings tab's groups, each setting's meaning also as parts (text, money, and calls with their action).
+    """
+    shown = asdict(settings)
+    for group in shown["groups"]:
+        for row in group["rows"]:
+            row["means_parts"] = _prose_parts(row["means"]) if row["means"] else []
+    return shown
+
+
 def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> FunctionPage:
     """
     A function's page, from describe() and the pure analysis function_info() draws.
@@ -258,7 +272,8 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
         prices=_which_prices(core.prices, LAMBDA_PRICES), findings=page_findings(found), days=days,
         read_at=now, verdict=overview_verdict(detail, marks, warnings, now, window=f"{days} days"),
         change=_change_json(change_effect(metrics, fn.last_modified, now)),
-        passing=passing_checks(detail, marks, status, limits), errors=dict(detail.errors),
+        passing=passing_checks(detail, marks, status, limits),
+        settings=_settings_json(function_settings(detail, status, marks)), errors=dict(detail.errors),
     )
 
 
