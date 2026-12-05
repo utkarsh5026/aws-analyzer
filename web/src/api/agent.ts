@@ -115,6 +115,8 @@ export interface AgentTurn {
   provider: string;
   /** The command it was asked as ('why-failing'), its question the command as typed; '' for a question. */
   command: string;
+  /** What the page showed when it was asked, as chips ('orders-etl', 'Code tab'); [] when asked from no page. */
+  focus: string[];
   text: string;
   answer: MarkdownNode[];
   findings: AgentFinding[];
@@ -266,8 +268,38 @@ export function readSetup(): Promise<AgentSetup> {
  * Starts a question (or a command, run on `scope` when it names no target); its job's events stream the agent's
  * steps, then the turn.
  */
-export function askAgent(question: string, isNew = false, scope?: CommandScope): Promise<{ job: JobSummary }> {
-  return api<{ job: JobSummary }>(`${BASE}/ask`, { question, new: isNew, ...(scope ?? {}) });
+export function askAgent(
+  question: string,
+  isNew = false,
+  scope?: CommandScope,
+  focus?: AskedFocus,
+): Promise<{ job: JobSummary }> {
+  return api<{ job: JobSummary }>(`${BASE}/ask`, {
+    question,
+    new: isNew,
+    ...(scope ?? {}),
+    ...(focus ? { focus } : {}),
+  });
+}
+
+/** What a page shows, as POST /api/agent/ask and /focus take it (lib/askFocus.ts's PageFocus, without its extras). */
+export interface AskedFocus {
+  service: string;
+  kind: string;
+  region: string;
+  parts: { key: string; value: string; text: string }[];
+}
+
+/** A page's focus read back: its chips, the line the model is told, and the questions worth asking about it. */
+export interface FocusRead {
+  chips: string[];
+  told: string;
+  questions: string[];
+}
+
+/** Reads a page's focus back, with the questions worth asking about it (rules on the server, no model call). */
+export function readFocus(focus: AskedFocus): Promise<FocusRead> {
+  return api<FocusRead>(`${BASE}/focus`, focus);
 }
 
 /** The commands the agent can run, for a service's side and the question box's / list. */

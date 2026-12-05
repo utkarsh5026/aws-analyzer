@@ -2,7 +2,8 @@
  * What the whole page shares: the catalog once it's loaded, where the page is (the hash), the tabs, the theme and colour scheme,
  * whether the finder is open, the reports already run (by the hash that shows them, so back and forward don't run
  * them again) and the services' resources already read (so searching a service again, or Ctrl K, asks nothing).
- * The tabs, the theme and colour scheme, the service last searched and whether the side list is folded are kept in the browser, so they come back on reload; what each
+ * The tabs, the theme and colour scheme, the service last searched, whether the side list is folded and whether the
+ * Ask drawer is open are kept in the browser, so they come back on reload; what each
  * service's check found is kept here and by the server, which hands it back after a reload.
  */
 
@@ -20,6 +21,7 @@ const THEME_KEY = "aa-theme";
 const SCHEME_KEY = "aa-scheme";
 const SEARCH_KEY = "aa-search-service";
 const SIDE_KEY = "aa-side";
+const ASK_KEY = "aa-ask";
 
 function kept(key: string): string | null {
   try {
@@ -54,6 +56,15 @@ function startsFolded(choice: string | null): boolean {
 }
 
 export const sideFolded = signal(startsFolded(kept(SIDE_KEY)));
+
+/** Whether the Ask drawer is open beside a thing's page (kept, so it stays open from one page to the next). */
+export const askOpen = signal(kept(ASK_KEY) === "open");
+
+/** Opens the Ask drawer, or closes it, and remembers which. */
+export function toggleAsk(open = !askOpen.value) {
+  askOpen.value = open;
+  keep(ASK_KEY, open ? "open" : "shut");
+}
 
 /** The services' resources already read, by service key. */
 export const indexes = signal<Map<string, ResourceIndex>>(new Map());

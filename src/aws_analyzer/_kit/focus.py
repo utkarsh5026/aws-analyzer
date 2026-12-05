@@ -37,7 +37,8 @@ class Focus:
     What an explorer window is showing. service is the window's service ('lambda', 's3', 'bedrock_kb'), kind what it
     is on (each window's `focus` property lists its kinds: 'errors', 'run', 'folder', 'file', ...), region and the
     time range (since, until) when it shows one, and parts the rest, in the order a person would say them: the
-    function or folder first, then the tab, the range and what's picked or searched for.
+    function or folder first, then the tab, the range and what's picked or searched for. place names where it's
+    shown when that isn't the service's explorer window ('the Lambda function page in the browser'), '' otherwise.
     """
 
     service: str
@@ -46,6 +47,7 @@ class Focus:
     since: datetime | None = None
     until: datetime | None = None
     parts: tuple[FocusPart, ...] = ()
+    place: str = ""
 
     def value(self, key: str) -> str:
         """

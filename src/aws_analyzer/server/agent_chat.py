@@ -7,11 +7,14 @@ ipywidgets, the page does with what this module serves:
   has tools for, the questions worth starting with, the conversation so far and whether a question waits for a
   choice on a big read.
 - POST /api/agent/ask: a question (or a command, '/slow', with the page's service and the thing it has open as
-  `service` and `target`), as a job (jobs.py) whose events are 'step' (what the agent does as it does it:
+  `service` and `target`), and what the page shows as `focus` (a function's page and its tab, a file, ...: the
+  model is told it, as the notebook's ✦ Ask drawer tells it an explorer window's), as a job (jobs.py) whose events are 'step' (what the agent does as it does it:
   its words, its plan, each tool call as it starts, asks and ends), 'turn' (the answer as the page draws it:
   `turn_json`), 'note' and 'done'. DELETE /api/jobs/<id> stops it: the tools stop, and the model writes its answer
   from what it read.
 - POST /api/agent/resume: the user's choice on a big read ('go', 'smaller' or 'skip'), as a job of the same kind.
+- POST /api/agent/focus: a page's focus read back, with the questions worth asking about it (the drawer's
+  starting rows, from agent/window/drawer.py's rules: no model call).
 - GET /api/agent/commands: the commands it can run (/health, /why-failing, ...: agent/commands.py), each with the
   page's services it runs on, so a service's side offers its own and the question box lists them after a /.
 - GET /api/agent/pages/<id>[?download=1]: a page the agent designed for an answer (show_page), the HTML it wrote with
@@ -57,6 +60,25 @@ _CHOICES = ("go", "smaller", "skip")
 _CONFLICT = 409
 _VIEW_CALL_END = "()."
 
+
+FOCUS_PARTS_MOST = 8
+FOCUS_VALUE_MOST = 600
+FOCUS_TEXT_MOST = 160
+FOCUS_NAME = r"^[a-z][a-z0-9_]{0,31}$"
+
+FOCUS_SERVICE_OF: dict[str, str] = {
+    "lambda_functions": "lambda",
+    "s3": "s3",
+    "bedrock_kb": "bedrock_kb",
+    "stepfunctions": "stepfunctions",
+}
+
+FOCUS_PLACES: dict[str, str] = {
+    "lambda": "the Lambda function's page in aws-analyzer's browser tab",
+    "s3": "the S3 page in aws-analyzer's browser tab",
+    "bedrock_kb": "the knowledge base's page in aws-analyzer's browser tab",
+    "stepfunctions": "the Step Functions page in aws-analyzer's browser tab",
+}
 
 TOOLKIT_OF: dict[str, str] = {
     "lambda_functions": "lambda",
@@ -230,7 +252,8 @@ def _numbers_json(answer: Any) -> dict[str, Any]:
 
 def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     """
-    One question and its answer as the page draws it: the question, who answered, the answer's markdown as nodes
+    One question and its answer as the page draws it: the question, what the page showed when it was asked (the
+    focus's chips, [] for none), who answered, the answer's markdown as nodes
     (its [n] markers the refs of the calls it cites), the findings, the plan as it left it, every tool call, the
     charts, the numbers, what's worth running next (each as the page's command) and, when it paused, the calls
     waiting for a choice.
@@ -242,6 +265,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     return {"number": number, "question": answer.question, "thread": answer.thread,
             "asked": answer.asked.isoformat() if answer.asked else None, "model": answer.model,
             "provider": answer.provider, "command": answer.command, "text": answer.text,
+            "focus": answer.focus.chips() if answer.focus is not None else [],
             "answer": answer_tree(answer.text) if answer.text else [],
             "findings": _turn_findings(view, answer), "plan": plan_json(answer.plan),
             "calls": [call_json(call) for call in answer.calls], "charts": _charts_json(answer),
@@ -409,11 +433,13 @@ class AgentChats:
             raise CantAsk(str(hint)) from hint
         return {"service": toolkit, "target": target.strip()} if asked is not None else {}
 
-    def ask(self, question: str, *, new: bool = False, service: str = "", target: str = "") -> Job:
+    def ask(self, question: str, *, new: bool = False, service: str = "", target: str = "",
+            focus: Any = None) -> Job:
         """
         Starts a question as a job and returns it at once; CantAsk first when it can't be asked. A command
         ('/slow') runs on the page's `service` (a catalog key) and `target` (the thing it has open) when it names
-        none itself.
+        none itself. `focus` is what the page shows (a Focus, page_focus's), which the model is told with the
+        question.
         """
         text = (question or "").strip()
         if not text:
@@ -425,7 +451,18 @@ class AgentChats:
                           "start a new conversation.")
         scope = self._checked_command(text, service, target)
         return self._start("ask", text, lambda job: self.view.core.ask(
-            text, new=new, stop=job.stop, on_step=self._teller(job), **scope))
+            text, new=new, stop=job.stop, on_step=self._teller(job), focus=focus, **scope))
+
+    @staticmethod
+    def focus(focus: Any) -> dict[str, Any]:
+        """
+        A page's focus as the drawer shows it: its chips, the line the model is told, and the questions worth asking
+        about it (worked out by rules, so asking costs nothing).
+        """
+        from ..agent.prompt import looking_at
+        from ..agent.window.drawer import focus_questions
+
+        return {"chips": focus.chips(), "told": looking_at(focus), "questions": focus_questions(focus)}
 
     def resume(self, choice: str) -> Job:
         """
@@ -522,16 +559,67 @@ class AgentChats:
             job.finish(state)
 
 
+class FocusPartRequest(BaseModel):
+    """
+    One part of what a page shows: what it is ('function', 'file', 'request_id'), the thing itself (a name, an
+    s3:// path) and how a person reads it ('orders-etl', 'run c0ffee00').
+    """
+
+    key: str
+    value: str
+    text: str = ""
+
+
+class FocusRequest(BaseModel):
+    """
+    What a page shows, as the agent's Focus has it: the page's service (a catalog key), what it's on ('function',
+    'errors', 'code', 'folder', 'file', ...), the region and its parts.
+    """
+
+    service: str
+    kind: str
+    region: str = ""
+    parts: list[FocusPartRequest] = []
+
+
+def page_focus(asked: FocusRequest | None) -> Any:
+    """
+    A page's focus as the agent's Focus (None for none), checked: a service the agent has a focus for, a kind and
+    part keys that are plain names, at most FOCUS_PARTS_MOST parts, and values and texts cut to a sensible length.
+    CantAsk says what's wrong.
+    """
+    import re
+
+    from .._kit.focus import Focus, FocusPart
+
+    if asked is None:
+        return None
+    service = FOCUS_SERVICE_OF.get(asked.service)
+    if service is None:
+        raise CantAsk(f"The agent can't look at {asked.service!r} pages yet.")
+    names = [asked.kind, *(part.key for part in asked.parts)]
+    odd = next((name for name in names if not re.match(FOCUS_NAME, name)), None)
+    if odd is not None:
+        raise CantAsk(f"{odd!r} isn't a name a page's focus can have.")
+    if len(asked.parts) > FOCUS_PARTS_MOST:
+        raise CantAsk(f"A page's focus has at most {FOCUS_PARTS_MOST} parts.")
+    parts = tuple(FocusPart(part.key, part.value[:FOCUS_VALUE_MOST], (part.text or part.value)[:FOCUS_TEXT_MOST])
+                  for part in asked.parts)
+    return Focus(service, asked.kind, region=asked.region[:FOCUS_TEXT_MOST], parts=parts,
+                 place=FOCUS_PLACES[service])
+
+
 class AskRequest(BaseModel):
     """
-    POST /api/agent/ask's body: the question, whether it starts a new conversation, and for a command the page's
-    service (a catalog key) and the thing it has open.
+    POST /api/agent/ask's body: the question, whether it starts a new conversation, for a command the page's
+    service (a catalog key) and the thing it has open, and what the page shows (its focus, or none).
     """
 
     question: str
     new: bool = False
     service: str = ""
     target: str = ""
+    focus: FocusRequest | None = None
 
 
 class ResumeRequest(BaseModel):
@@ -602,8 +690,8 @@ def _add_page_route(app: FastAPI, chats: AgentChats, has_cookie: Callable[[Reque
 def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None],
                      has_cookie: Callable[[Request], bool] = lambda request: False) -> None:
     """
-    GET /api/agent/setup, GET /api/agent/conversation, GET /api/agent/commands, POST /api/agent/ask, /api/agent/resume, /api/agent/new,
-    /api/agent/model and GET /api/agent/pages/<id> (see the module's docstring). 400 for what can't be asked, 409
+    GET /api/agent/setup, GET /api/agent/conversation, GET /api/agent/commands, POST /api/agent/ask,
+    /api/agent/focus, /api/agent/resume, /api/agent/new, /api/agent/model and GET /api/agent/pages/<id> (see the module's docstring). 400 for what can't be asked, 409
     while it's answering. `has_cookie` says whether a request carries the page's cookie, which a page's frame sends.
     """
 
@@ -620,7 +708,12 @@ def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[...,
     @app.post("/api/agent/ask", dependencies=[Depends(check_token)])
     def ask(asked: AskRequest) -> dict[str, Any]:
         return _or_refused(lambda: {"job": chats.ask(asked.question, new=asked.new, service=asked.service,
-                                                     target=asked.target).summary()})
+                                                     target=asked.target,
+                                                     focus=page_focus(asked.focus)).summary()})
+
+    @app.post("/api/agent/focus", dependencies=[Depends(check_token)])
+    def focus(asked: FocusRequest) -> dict[str, Any]:
+        return _or_refused(lambda: chats.focus(page_focus(asked)))
 
     @app.get("/api/agent/commands", dependencies=[Depends(check_token)])
     def commands() -> dict[str, Any]:
