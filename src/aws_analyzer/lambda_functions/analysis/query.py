@@ -55,6 +55,10 @@ _BYTES_RE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*(b|kb|kib|mb|mib|gb|gib|tb|tib)\s
 _BYTES_PER_UNIT = {"b": 1, "kb": 1024, "kib": 1024, "mb": 1024 ** 2, "mib": 1024 ** 2, "gb": 1024 ** 3,
                    "gib": 1024 ** 3, "tb": 1024 ** 4, "tib": 1024 ** 4}
 
+_FILTER_PATTERN_STARTS = ("{", "[")
+
+_ASKS_RE = re.compile(r"[<>=~]")
+
 _CLOCK_RE = re.compile(r"^\s*(\d{1,2}):(\d{2})\s*$")
 
 _TRUE_WORDS = {"true", "yes", "1", "on"}
@@ -331,6 +335,21 @@ def _check_values(node: Node, now: datetime) -> None:
     elif isinstance(node, (AllOf, AnyOf)):
         for part in node.parts:
             _check_values(part, now)
+
+
+def search_box_query(text: str) -> tuple[RunQuery | None, str]:
+    """
+    A search box's text as a query of the runs' fields ('duration > 15s', 'cold or failed'), else None; and what's
+    wrong with text that asks for one (it compares something) but can't be read. Words, and CloudWatch filter
+    patterns ({ $.level = ... }), aren't queries: they're searched for in the lines.
+    """
+    if not text or text.lstrip().startswith(_FILTER_PATTERN_STARTS):
+        return None, ""
+    try:
+        query = parse_query(text)
+    except QueryError as exc:
+        return None, str(exc) if _ASKS_RE.search(text) else ""
+    return (query, "") if query.compares else (None, "")
 
 
 def looks_like_query(text: str) -> bool:

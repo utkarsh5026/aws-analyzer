@@ -17,6 +17,7 @@ from typing import Any
 from ..lambda_functions.analysis.codemap.marks import LineMark, line_marks
 from ..lambda_functions.analysis.package import _SOURCE_LIMIT, package_findings, package_marks
 from ..lambda_functions.analysis.source import file_kinds
+from ..lambda_functions.analysis.package_layout import PackageLayout, package_layout
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.models import CodeMatch, CodeSymbol, SymbolUse
 from .lambda_pages import FunctionRef, _function_json
@@ -44,7 +45,7 @@ class CodePage:
     A function's deployment package as its Code tab draws it: its size zipped and unzipped, its layers' size, every
     file, the file Lambda loads the handler from, the file shown and its text (cut at `source_limit` bytes when
     `truncated`), why there's no text (`note`: a container image, a binary or secrets file), what the cards are
-    toned by, and the package's findings.
+    toned by, and the package's findings; `layout`, what the package is made of and the sentence that leads the tab.
     """
 
     function: dict[str, Any]
@@ -61,6 +62,7 @@ class CodePage:
     handler_missing: bool
     too_big: bool
     findings: list[PageFinding] = field(default_factory=list)
+    layout: PackageLayout | None = None
 
 
 @dataclass
@@ -123,7 +125,7 @@ def code_page(core: LambdaAnalyzer, ref: FunctionRef, *, file: str | None = None
         layer_size=package.function.layer_size, files=files, handler_file=package.handler_file,
         file=package.shown_file, source=package.source, truncated=package.source_truncated,
         source_limit=_SOURCE_LIMIT, note=package.note, handler_missing=marks.handler_missing, too_big=marks.too_big,
-        findings=page_findings(package_findings(package)),
+        findings=page_findings(package_findings(package)), layout=package_layout(package),
     )
 
 

@@ -639,3 +639,49 @@ def performance_findings(perf: Performance, prices: dict[str, float] | None = No
         _cold_finding(perf),
     ]
     return [finding for finding in found if finding is not None]
+
+
+def _edge_checks(stats: RunStats, timeout_s: int) -> list[str]:
+    """
+    The timeout checks the runs passed: none timed out, and the slowest 1 in 100 kept well under the limit.
+    """
+    if stats.timeouts:
+        return []
+    checks = ["No timeouts"]
+    if timeout_s and (stats.p99_ms or 0) < NEAR_TIMEOUT_SHARE * timeout_s * 1000:
+        checks.append("Room under the timeout")
+    return checks
+
+
+def _memory_checks(perf: Performance, stats: RunStats) -> list[str]:
+    """
+    The memory checks the runs passed: the most a run used well under what it has, and no container climbing (only
+    when a container ran enough times to tell).
+    """
+    checks = []
+    memory = max((run.memory for run in perf.invocations if run.memory), default=perf.function.memory)
+    if stats.memory_peak and memory and stats.memory_peak < NEAR_MEMORY_SHARE * memory:
+        checks.append("Memory has room")
+    containers = memory_by_container(perf.invocations)
+    judged = [box for box in containers if box.runs >= MIN_CONTAINER_RUNS]
+    if judged and not any(box.is_climbing for box in containers):
+        checks.append("No memory climbing")
+    return checks
+
+
+def performance_passing(perf: Performance) -> list[str]:
+    """
+    The checks its runs passed, each a few words ('No timeouts', 'Memory has room'), only for what was read: the
+    timeout, memory, the window before (when it had enough runs to compare) and cold starts (when there were enough
+    runs to judge).
+    """
+    if not perf.invocations:
+        return []
+    stats = run_stats(perf.invocations, perf.function.timeout)
+    checks = _edge_checks(stats, perf.function.timeout) + _memory_checks(perf, stats)
+    before = run_stats(perf.before.invocations, perf.function.timeout) if perf.before else None
+    if before and min(stats.finished, before.finished) >= MIN_COMPARED_RUNS and not is_slower(stats, before):
+        checks.append("No slower than before")
+    if len(perf.invocations) >= MIN_COLD_RUNS and stats.cold_starts / len(perf.invocations) < COLD_SHARE:
+        checks.append("Few cold starts")
+    return checks

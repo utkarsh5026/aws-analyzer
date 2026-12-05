@@ -1,6 +1,7 @@
 /**
  * A Lambda function's own page (`#/lambda_functions/@function/orders-etl`): its name and what the search already
- * knows about it, then its tabs. Overview (lambda/OverviewTab: its page as data), Errors (ErrorsTab: its errors as
+ * knows about it, then its tabs. Overview (lambda/OverviewTab: its page as data), Settings (lambda/SettingsTab: every
+ * setting in plain words, from the same page), Errors (ErrorsTab: its errors as
  * data, drawn with Recharts), Logs (RunsTab), Performance (lambda/PerformanceTab: its runs as data) and Cost
  * (lambda/CostTab: its cost worked out, and a memory what-if) and Code (lambda/CodeTab: its package's files, each
  * in colour, searched and with its Python names looked up) are the page's own; a tab with a command and no component
@@ -9,7 +10,15 @@
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { CircleDollarSign, Code, Gauge, LayoutDashboard, ScrollText, TriangleAlert } from "lucide-preact";
+import {
+  CircleDollarSign,
+  Code,
+  Gauge,
+  LayoutDashboard,
+  ScrollText,
+  SlidersHorizontal,
+  TriangleAlert,
+} from "lucide-preact";
 import type { Resource, Service } from "../api/types";
 import { copyText } from "../blocks/actions";
 import {
@@ -24,6 +33,7 @@ import {
   type PageTab,
   PERFORMANCE_TAB,
   pageForAction,
+  SETTINGS_TAB,
   tabOf,
 } from "../lib/pages";
 import type { Route } from "../lib/route";
@@ -35,6 +45,7 @@ import { CodeTab } from "./lambda/CodeTab";
 import { CostTab } from "./lambda/CostTab";
 import { OverviewTab } from "./lambda/OverviewTab";
 import { PerformanceTab } from "./lambda/PerformanceTab";
+import { SettingsTab } from "./lambda/SettingsTab";
 import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "./look";
 import { ReportTab } from "./ReportTab";
 import { RunsTab } from "./RunsTab";
@@ -53,6 +64,7 @@ const ERRORS_TAB = "errors";
 /** Each tab's line drawing, beside its name. */
 const TAB_ICONS: Record<string, LucideIcon> = {
   [FIRST_TAB]: LayoutDashboard,
+  [SETTINGS_TAB]: SlidersHorizontal,
   [ERRORS_TAB]: TriangleAlert,
   [LOGS_TAB]: ScrollText,
   [PERFORMANCE_TAB]: Gauge,
@@ -119,6 +131,7 @@ function TabBar({ name, picked }: { name: string; picked: PageTab }) {
 
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: PageTab }) {
   if (tab.key === FIRST_TAB) return <OverviewTab key={route.name} service={service} name={route.name} />;
+  if (tab.key === SETTINGS_TAB) return <SettingsTab key={route.name} name={route.name} />;
   if (tab.key === PERFORMANCE_TAB)
     return <PerformanceTab key={route.name} service={service} name={route.name} args={route.args} />;
   if (tab.key === CODE_TAB) return <CodeTab key={route.name} name={route.name} args={route.args} />;

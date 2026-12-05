@@ -29,6 +29,22 @@ export interface CodePage {
   handler_missing: boolean;
   too_big: boolean;
   findings: PageFinding[];
+  /** What the package is made of and the sentence that leads the tab; null for a container image. */
+  layout: PackageLayout | null;
+}
+
+/** One part of a package: what it is, its bytes unzipped, its kind ('own', 'runtime', 'library', 'other', 'secret'). */
+export interface PackagePart {
+  label: string;
+  size: number;
+  kind: string;
+  note: string;
+}
+
+/** The Code tab's head (lambda_functions/analysis/package_layout.py). */
+export interface PackageLayout {
+  verdict: { headline: string; detail: string; tone: string };
+  parts: PackagePart[];
 }
 
 /** A line a search found, with the lines around it as [number, text], itself included. */

@@ -9,10 +9,11 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import datetime
 
-from ..._kit.fmt import _count, _fmt_dt, human_age
+from ..._kit.fmt import _count, _fmt_dt, human_age, human_money
 from ..helpers import _pct, human_ms
 from ..models import ChangeEffect, FunctionDetail, RuntimeStatus
 from .causes import Verdict
+from .cost import CostWorking
 from .findings import change_effect, failing_since_change
 from .health import MS_PER_SECOND, HealthMarks
 from .limits import ConnectionLimit
@@ -124,3 +125,46 @@ def passing_checks(detail: FunctionDetail, marks: HealthMarks, runtime: RuntimeS
     if log_group is not None and log_group.retention_days is not None:
         checks.append(f"Logs kept {log_group.retention_days} days")
     return checks
+
+
+CENT = 0.01
+COST_WORDS = {
+    "requests": "its requests",
+    "compute": "running it",
+    "storage": "its extra /tmp",
+    "logs": "writing logs",
+    "log_storage": "keeping old logs",
+    "provisioned": "keeping copies ready",
+}
+COST_ADVICE = {
+    "requests": "Each call costs the same whatever it does: fewer, larger batches cost less.",
+    "compute": "Memory is the lever: it sets the price of every second, and the what-if below tries other sizes.",
+    "storage": "/tmp past 512 MB is billed for every second it runs: give it back if it isn't used.",
+    "logs": "Logging less (no debug lines, no whole events) saves more than any memory size can.",
+    "log_storage": "Its log group keeps everything: a retention of 30 days stops it growing.",
+    "provisioned": "Ready copies are billed whether or not they're used: match them to what runs at once.",
+}
+LEADING_SHARE = 0.5
+WORTH_A_TONE = 1.0
+TONED_PARTS = ("logs", "log_storage", "provisioned", "storage")
+
+
+def cost_verdict(workings: list[CostWorking]) -> Verdict | None:
+    """
+    The Cost tab's first sentence: what it costs a month and, when one part is half of it or more, which part and
+    what to do about it ('$18.52 a month, and 83% of it is writing logs'). Toned 'warn' when that part is one nobody
+    needs to pay for (logs, old logs, ready copies, extra /tmp) and it's worth a dollar a month; None with nothing
+    worked out.
+    """
+    if not workings:
+        return None
+    total = sum(working.cost for working in workings)
+    if total < CENT:
+        return Verdict("Less than a cent a month", "It runs too little to cost anything worth counting.", "ok")
+    largest = max(workings, key=lambda working: working.cost)
+    share = largest.cost / total
+    if share < LEADING_SHARE:
+        return Verdict(f"{human_money(total)} a month, spread over its parts", "No one part is most of it.", "")
+    headline = f"{human_money(total)} a month, and {share:.0%} of it is {COST_WORDS.get(largest.part, largest.part)}"
+    is_avoidable = largest.part in TONED_PARTS and largest.cost >= WORTH_A_TONE
+    return Verdict(headline, COST_ADVICE.get(largest.part, ""), "warn" if is_avoidable else "")

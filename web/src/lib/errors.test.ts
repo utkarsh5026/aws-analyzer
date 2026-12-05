@@ -6,6 +6,7 @@ import {
   columnOf,
   deployMarks,
   errorsAddress,
+  errorsTally,
   failedIn,
   laneDots,
   linesIn,
@@ -165,5 +166,20 @@ describe("the address and what it reads", () => {
       "/api/lambda_functions/functions/etl/source?file=lib%2Fapp.py&line=88",
     );
     expect(runAddress("etl", "8f5c")).toBe("/api/lambda_functions/runs?name=etl&request_id=8f5c");
+  });
+});
+
+describe("the strip", () => {
+  it("counts the events lost, the causes still failing and the newest error", () => {
+    const fate = { outcome: "lost", source: "S3 bucket acme-uploads", headline: "", says: "", basis: "", place: "" };
+    const tally = errorsTally(
+      page({
+        fates: [
+          { ...fate, count: 8 },
+          { ...fate, outcome: "kept", count: 2 },
+        ],
+      }),
+    );
+    expect(tally).toEqual({ lost: 8, stillFailing: 1, lastError: "2026-11-28T03:00:00Z" });
   });
 });

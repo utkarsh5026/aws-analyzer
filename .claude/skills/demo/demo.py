@@ -92,6 +92,7 @@ import random
 import re
 import sys
 import tarfile
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -1910,6 +1911,35 @@ def _seed_failed_events(now: datetime) -> None:
         cloudwatch.put_metric_data(Namespace="AWS/Lambda", MetricData=data[start:start + 20])
 
 
+def _scikit_layer() -> str:
+    """
+    A layer churn-scoring imports its model's libraries from, about 3 MB zipped: its version ARN.
+    """
+    import boto3
+
+    layer = io.BytesIO()
+    with zipfile.ZipFile(layer, "w", zipfile.ZIP_STORED) as package:
+        package.writestr("python/sklearn/_model.so", random.Random(7).randbytes(3 * 1024 * 1024))
+    published = boto3.client("lambda", region_name=REGION).publish_layer_version(
+        LayerName="scikit-learn-py312", Description="scikit-learn 1.5 and numpy", Content={"ZipFile": layer.getvalue()},
+        CompatibleRuntimes=["python3.12"])
+    return published["LayerVersionArn"]
+
+
+def _feature_store_network() -> dict:
+    """
+    The VPC churn-scoring runs in, to reach the feature store's cache: two subnets in two zones and a security group.
+    """
+    import boto3
+
+    ec2 = boto3.client("ec2", region_name=REGION)
+    vpc = ec2.create_vpc(CidrBlock="10.20.0.0/16")["Vpc"]["VpcId"]
+    subnets = [ec2.create_subnet(VpcId=vpc, CidrBlock=f"10.20.{i}.0/24", AvailabilityZone=f"{REGION}{zone}")
+               ["Subnet"]["SubnetId"] for i, zone in enumerate("ab", start=1)]
+    group = ec2.create_security_group(GroupName="churn-scoring", Description="feature store cache", VpcId=vpc)
+    return {"SubnetIds": subnets, "SecurityGroupIds": [group["GroupId"]]}
+
+
 def seed_lambda_functions() -> dict:
     """
     moto for the functions, their triggers, CloudWatch numbers and logs. moto has no GetAccountSettings,
@@ -1967,7 +1997,8 @@ def seed_lambda_functions() -> dict:
                                       Environment={"Variables": {**etl_settings, "ORDERS_TABLE": "orders"}})
     _backdate_function("orders-etl", (NOW - timedelta(days=3)).replace(hour=14, minute=2, second=0, microsecond=0))
     create("churn-scoring", Handler="app.predict", Architectures=["arm64"], MemorySize=2048, Timeout=30,
-           Description="Scores customers for churn with the model trained in SageMaker", Tags={"team": "ml"})
+           Description="Scores customers for churn with the model trained in SageMaker", Tags={"team": "ml"},
+           Layers=[_scikit_layer()], VpcConfig=_feature_store_network())
     create("report-api", Runtime="nodejs20.x", Handler="index.handler", MemorySize=512, Timeout=10,
            Description="Serves the weekly sales report as JSON")
     create("feature-backfill", Runtime="python3.10", Handler="backfill.run", MemorySize=3008, Timeout=900,

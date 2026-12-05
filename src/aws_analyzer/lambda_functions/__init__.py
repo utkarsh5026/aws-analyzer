@@ -87,7 +87,9 @@ from .analysis.overview import Overview
 from .analysis.findings import (
     RECENT_DAYS, account_findings, change_effect, failing_since_change, function_findings, secret_like,
 )
-from .analysis.headline import overview_verdict, passing_checks
+from .analysis.headline import cost_verdict, overview_verdict, passing_checks
+from .analysis.package_layout import PackageLayout, PackagePart, package_layout, package_parts
+from .analysis.settings import FunctionSettings, SettingGroup, SettingRow, function_settings, settings_verdict
 from .analysis.errors import (
     cause_search, classify_error, code_frames, error_findings, failing_frame, group_errors, request_id_of,
     time_slots, window_findings,
@@ -118,10 +120,11 @@ from .analysis.live import (
 )
 from .analysis.performance import (
     ColdWarm, ContainerMemory, RunSpan, RunStats, RunTimeBin, TimeSlice, cold_vs_warm, hung_timeouts, memory_by_container,
-    memory_to_try, percentile, performance_findings, performance_verdict, run_cost, run_groups, run_stats, run_time_bins,
+    memory_to_try, percentile, performance_findings, performance_passing, performance_verdict,
+    run_cost, run_groups, run_stats, run_time_bins,
     slowdown, suggest_memory, time_slices, timed_out,
 )
-from .analysis.query import QueryError, RunQuery, looks_like_query, parse_query
+from .analysis.query import QueryError, RunQuery, looks_like_query, parse_query, search_box_query
 from .analysis.word_search import SearchError, SearchTerms, WordSearch, word_search
 from .analysis.runs import (
     BUILTIN_FIELDS, FieldInfo, LoggedEvent, RunGroup, RunRow, RunTable, failure_groups, logged_event, run_fields,
@@ -165,6 +168,7 @@ __all__ = [
     "run_fields",
     "parse_query",
     "looks_like_query",
+    "search_box_query",
     "word_search",
     "logged_event",
     "RunTable",
@@ -348,6 +352,17 @@ __all__ = [
     "parse_version",
     "percentile",
     "performance_findings",
+    "performance_passing",
+    "FunctionSettings",
+    "SettingGroup",
+    "SettingRow",
+    "function_settings",
+    "settings_verdict",
+    "cost_verdict",
+    "PackageLayout",
+    "PackagePart",
+    "package_layout",
+    "package_parts",
     "provisioned_monthly_cost",
     "read_package",
     "is_secret_file",
