@@ -16,7 +16,8 @@ ipywidgets, the page does with what this module serves:
   page's services it runs on, so a service's side offers its own and the question box lists them after a /.
 - POST /api/agent/new: a new conversation (follow-ups stop seeing the questions before it).
 - POST /api/agent/model: another model to answer with (provider, model and what it needs), made at once, so a
-  missing key or package is said before any question is asked.
+  missing key or package is said before any question is asked. The Bedrock models to pick it from are
+  agent_models.py's GET /api/agent/models.
 
 There's one agent per server, its AgentView made from the server's region and profile the first time the page asks
 (or the one create_app was given), and one question at a time, as in a notebook. Everything the page draws is built
@@ -280,9 +281,11 @@ def _toolkit_json(toolkit: Any) -> dict[str, Any]:
 def _model_json(core: Any) -> dict[str, Any]:
     """
     The model the agent answers with: its provider's title, the model, where what it sends goes, how its tokens are
-    priced, and, when there's none set up, the hint that says how to give it one.
+    priced, and, when there's none set up, the hint that says how to give it one; and each provider with the model
+    names worth suggesting for it (Bedrock's own come from GET /api/agent/models: agent_models.py).
     """
     from ..agent.llm import PROVIDERS, model_place, no_model_hint, provider_info
+    from ..agent.model_picks import suggested_models
     from ..agent.window.model_panel import price_text, shown_model
 
     is_ready = bool(core.provider) or core.chat_model is not None
@@ -293,7 +296,9 @@ def _model_json(core: Any) -> dict[str, Any]:
             "price": price_text(core.provider, core.model_id or "", core.prices) if core.provider else "",
             "hint": "" if is_ready else no_model_hint(core.model_id or ""),
             "providers": [{"name": name, "title": each.title, "default": each.default, "example": each.example,
-                           "key_env": each.key_env} for name, each in PROVIDERS.items()]}
+                           "key_env": each.key_env,
+                           "suggestions": suggested_models(name, each.default, each.example)}
+                          for name, each in PROVIDERS.items()]}
 
 
 def _suggestions(core: Any) -> list[dict[str, Any]]:

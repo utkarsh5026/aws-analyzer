@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🤖 **Browser tab: pick the agent's model from a list** ([#395](https://github.com/utkarsh5026/aws-analyzer/pull/395))
+  - On Amazon Bedrock, three cards offer the newest fast, balanced and most capable model, with their prices; no model ID to type.
+  - A searchable list holds every model the region serves and your own inference profiles, each with the model it points to; a switch says where requests may go (this region, its geography, or anywhere).
+  - Models that can't call tools are greyed out; other providers get their usual model names to click.
+
 ## [0.80.0] - 2026-12-05
 
 ### Added
