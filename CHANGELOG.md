@@ -28,6 +28,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🤖 **Agent: reads large code files to the end** ([#404](https://github.com/utkarsh5026/aws-analyzer/pull/404))
+  - `function_source` reads files up to 10 MB whole (it stopped at 200 KB, about 4,500 lines), 500 lines a call.
+  - `lines="outline"` lists each class and function with its lines, and is what a file over 500 lines opens with.
+  - Searches that find many lines answer one line each, and a package is unzipped and parsed once, not on every search.
 - 🤖 **Browser tab: watch the agent work, as in the notebook** ([#401](https://github.com/utkarsh5026/aws-analyzer/pull/401))
   - Your question sits in a bubble on the right; the agent's thoughts and each tool call show under it as they happen, with the badges of the AWS services it reads and what each found.
   - Once it answers, the calls fold into one line (*Worked for 14s · 4 tool calls*); click it, or a number in the answer, to open them.

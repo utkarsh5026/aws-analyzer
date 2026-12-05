@@ -636,7 +636,7 @@ Amazon SageMaker
         each under a '# %% cell 3 [code]' line, with its printed outputs and errors marked '# >> ', numbered as
         search_notebook_files numbers them. Secrets are hidden; secrets files, credentials folders and /proc are
         never read. lines: '' for the start, '42' for the lines around line 42 (marked), '150-300' for a range or
-        '150-' from 150 on; at most 300 lines at a time, and `next` names the range after.
+        '150-' from 150 on; at most 500 lines at a time, and `next` names the range after.
         """
         text = self.analyzer.read_file(str(file or "").strip())
         out = summarize_file_text(text, lines=str(lines or ""))

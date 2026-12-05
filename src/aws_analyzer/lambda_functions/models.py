@@ -741,6 +741,36 @@ class SymbolReport:
 
 
 @dataclass
+class OutlineEntry:
+    """
+    One definition in a file's outline (file_outline()): what it is ('class', 'function', 'method', 'async function',
+    ...), where it starts and ends (`end_line` is `line` when only the start is known, as for JavaScript read by
+    pattern), how deep it's nested (0 at the top, 1 in a class) and its first line as written, without its body.
+    """
+
+    kind: str
+    line: int
+    end_line: int
+    depth: int
+    signature: str
+
+
+@dataclass
+class FileOutline:
+    """
+    A file's outline, like an editor's: its classes, functions and methods in order (`entries`), how many lines the
+    file has, how it was read (`read_by`: 'ast' for Python, 'pattern' for other languages, '' when it couldn't be)
+    and `note` when there's nothing to outline or the outline is partial.
+    """
+
+    file: str
+    total_lines: int
+    entries: list[OutlineEntry] = field(default_factory=list)
+    read_by: str = ""
+    note: str | None = None
+
+
+@dataclass
 class PackageSources:
     """
     The text of a deployment package's files, as sources() reads them: each file's text by its path in the
