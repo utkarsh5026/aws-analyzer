@@ -299,7 +299,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, served):
     _open(page, served)
     page.locator(".aa-appearance-button").click()
-    expect(page.locator(".aa-tiles button")).to_have_count(7)
+    expect(page.locator(".aa-tiles button")).to_have_count(11)
     page.locator(".aa-tiles button", has_text="Deep teal").click()
     assert page.evaluate("document.documentElement.dataset.scheme") == "teal"
     expect(page.locator(".aa-tiles button", has_text="Deep teal")).to_have_attribute("aria-pressed", "true")
