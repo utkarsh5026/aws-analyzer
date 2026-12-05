@@ -1,88 +1,66 @@
 /**
- * A question and its answer, once the agent has answered: the question, then the answer in a card (its markdown,
- * each [n] a chip that opens the tool call it cites), the charts it drew, what it found that needs the user (each with
- * the tool calls it comes from and a button opening the command that shows more), the numbers (tool calls, AWS reads,
- * tokens, cost, time), the commands worth running next, and the work behind it folded into one line under the plan.
- * A question that paused before a big read shows the choice instead: Go, Smaller or Skip.
+ * A question and its answer, read like a short memo: the question as a heading, the answer's markdown (each [n] a
+ * small number that opens the source it cites in the Sources column), the charts it drew, then what to do (the
+ * agent's findings as a numbered list, each with the command that shows more and the sources it rests on), notes
+ * about how the answer was reached, the commands worth a closer look, and one quiet line of what it took. A question
+ * that paused before a big read shows the choice instead: Go, Smaller or Skip.
  */
 
-import { ArrowUpRight, ChevronRight, Hand, Info, Sparkles, TriangleAlert } from "lucide-preact";
+import { ArrowUpRight, Hand } from "lucide-preact";
+import type { JSX } from "preact";
 import { useMemo } from "preact/hooks";
-import type { AgentCall, AgentFinding, AgentTurn } from "../../api/agent";
+import type { AgentCall, AgentFinding, AgentTurn, NextCall } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
-import { distinctServices, markRefs, money, numberCards, stepsLine, troubleOf } from "../../lib/agent";
+import { markRefs, money, numbersLine, troubleOf } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
 import { openInNewTab } from "../../state";
-import { AgentMark, ServiceBadges } from "./parts";
-import { LookCloser, Plan, Steps } from "./Work";
+import { LookCloser, Plan } from "./Work";
 
-const COMMAND_MARK = [
-  "aa-ag-command-mark tw:inline-flex tw:items-center tw:gap-1 tw:mr-2 tw:py-[1px] tw:px-1.5 tw:rounded-md",
-  "tw:bg-accent-soft tw:text-accent-deep tw:text-[.72rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.06em]",
-  "tw:[vertical-align:.1em]",
-].join(" ");
-
-/** The mark before a question that was a command: it was asked the way the command words it. */
-function CommandMark() {
-  return (
-    <span class={COMMAND_MARK} title="A ready-made command: asked the way it's written for the agent">
-      <Sparkles size={11} aria-hidden="true" /> Command
-    </span>
-  );
-}
-
+const ASKED = "tw:m-0 tw:text-[.8rem] tw:text-muted";
+const COMMAND_MARK = "aa-ag-command-mark tw:text-accent-deep tw:font-medium";
 export const QUESTION = [
-  "aa-ag-question tw:self-end tw:max-w-[min(78%,720px)] tw:m-0 tw:py-3 tw:px-4.5 tw:bg-ink tw:text-page",
-  "tw:[border-radius:20px_20px_6px_20px] tw:text-[1.02rem] tw:leading-[1.5] tw:whitespace-pre-wrap",
-  "tw:[overflow-wrap:anywhere] tw:[animation:aa-rise_.35s_ease_both] tw:motion-reduce:[animation:none]",
+  "aa-ag-question tw:m-0 tw:text-ink tw:text-[1.35rem] tw:font-semibold tw:leading-[1.3] tw:[letter-spacing:-.005em]",
+  "tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]",
 ].join(" ");
-const CARD = [
-  "aa-ag-answer tw:relative tw:flex tw:flex-col tw:gap-5 tw:py-5.5 tw:px-6 tw:border tw:border-line",
-  "tw:[border-radius:6px_22px_22px_22px] tw:bg-surface tw:min-w-0",
-  "tw:[box-shadow:0_1px_2px_rgba(43,38,34,.04),0_18px_40px_-28px_rgba(43,38,34,.35)]",
-  "tw:[animation:aa-rise_.45s_ease_both] tw:motion-reduce:[animation:none]",
-  "tw:[&_.aa-md]:text-[1rem] tw:[&_.aa-md]:leading-[1.7]",
+const ANSWER = [
+  "aa-ag-answer tw:min-w-0 tw:[&_.aa-md]:text-[1.02rem] tw:[&_.aa-md]:leading-[1.7]",
+  "tw:[&_.aa-md-table_table]:w-full tw:[&_.aa-md-table_table]:text-[.92rem] tw:[&_.aa-md-table]:my-3",
+  "tw:[&_.aa-md-table_:is(th,td)]:border-x-0 tw:[&_.aa-md-table_:is(th,td)]:border-t-0",
+  "tw:[&_.aa-md-table_:is(th,td)]:py-2 tw:[&_.aa-md-table_:is(th,td)]:pl-0 tw:[&_.aa-md-table_:is(th,td)]:pr-6",
+  "tw:[&_.aa-md-table_th]:bg-transparent tw:[&_.aa-md-table_th]:font-medium tw:[&_.aa-md-table_th]:text-muted",
+  "tw:[&_.aa-md-table_th]:text-[.8rem] tw:[&_.aa-md-table_th]:border-line-2",
 ].join(" ");
 const CITE = [
-  "aa-ag-cite tw:inline-grid tw:place-items-center tw:min-w-[1.35em] tw:h-[1.35em] tw:mx-[2px] tw:px-1",
-  "tw:align-[.15em] tw:rounded-[5px] tw:border-0 tw:bg-accent-soft tw:text-accent-deep tw:cursor-pointer",
-  "tw:[&:is(html_*)]:[font:600_.68rem/1_var(--mono)] tw:hover:bg-accent tw:hover:text-surface",
-  "tw:[transition:background-color_.12s,color_.12s]",
+  "aa-ag-cite tw:inline tw:p-0 tw:mx-[1px] tw:border-0 tw:[background:none] tw:cursor-pointer tw:align-super",
+  "tw:text-accent-deep tw:[&:is(html_*)]:[font:500_.68rem/1_var(--mono)] tw:hover:underline",
+  "tw:[&.aa-picked]:text-surface tw:[&.aa-picked]:bg-accent tw:[&.aa-picked]:rounded-[3px] tw:[&.aa-picked]:px-[3px]",
 ].join(" ");
-const SECTION_LABEL = "tw:m-0 tw:text-[.74rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.12em] tw:text-muted";
-const FINDING = [
-  "aa-ag-finding tw:flex tw:gap-3 tw:p-3.5 tw:border tw:rounded-xl",
-  "tw:[&.aa-warn]:bg-warn-soft tw:[&.aa-warn]:border-warn-ring tw:[&.aa-info]:bg-paper tw:[&.aa-info]:border-line",
+const HEADING = "tw:m-0 tw:mt-8 tw:mb-2 tw:text-[.95rem] tw:font-semibold";
+const FIX = [
+  "aa-ag-finding tw:grid tw:grid-cols-[26px_minmax(0,1fr)_auto] tw:gap-x-2.5 tw:gap-y-1 tw:py-3",
+  "tw:border-t tw:border-line tw:last:border-b",
 ].join(" ");
 const OPEN = [
-  "aa-ag-open tw:inline-flex tw:items-center tw:gap-1.5 tw:py-1 tw:px-2.5 tw:rounded-lg tw:border tw:border-line-2",
-  "tw:bg-surface tw:cursor-pointer tw:text-ink tw:hover:border-accent tw:[&:is(html_*)]:[font:.8rem_var(--mono)]",
+  "aa-ag-open tw:inline-flex tw:items-center tw:gap-1 tw:self-start tw:p-0 tw:border-0 tw:[background:none]",
+  "tw:cursor-pointer tw:whitespace-nowrap tw:text-accent-deep tw:text-[.85rem] tw:[&:is(html_*)]:[font-family:inherit]",
+  "tw:hover:underline tw:underline-offset-[3px]",
 ].join(" ");
-const NUMBER = [
-  "aa-ag-number tw:flex tw:flex-col tw:gap-0.5 tw:py-2 tw:px-3 tw:rounded-xl tw:bg-paper tw:min-w-[96px]",
-  "tw:[&_b]:text-[1rem] tw:[&_b]:font-semibold tw:[&_b]:[font-variant-numeric:tabular-nums]",
-  "tw:[&.aa-warn_b]:text-warn tw:[&.aa-bad_b]:text-bad",
-].join(" ");
-const TROUBLE =
-  "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-xl tw:border-l-3 tw:border-l-warn tw:bg-warn-soft tw:text-[.9rem]";
-const WORK = [
-  "aa-ag-work tw:border tw:border-line tw:rounded-2xl tw:bg-paper",
-  "tw:[&_>_summary]:list-none tw:[&_>_summary::-webkit-details-marker]:hidden",
-].join(" ");
+const TONE = { "": "", warn: "tw:text-warn", bad: "tw:text-bad" } as const;
+const TROUBLE = "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-lg tw:bg-warn-soft tw:text-[.9rem]";
 
-/** Scrolls to the call a citation names, opens it and lights it up for a moment. */
-export function showRef(ref: number, light: (ref: number) => void) {
-  const line = document.getElementById(`aa-ag-ref-${ref}`) as HTMLDetailsElement | null;
-  if (!line) return;
-  const work = line.closest<HTMLDetailsElement>(".aa-ag-work");
-  if (work) work.open = true;
-  line.open = true;
-  line.scrollIntoView({ behavior: "smooth", block: "center" });
-  light(ref);
-}
-
-function Cites({ text, calls, light }: { text: string; calls: Map<number, AgentCall>; light: (ref: number) => void }) {
+/** The [n] numbers a sentence cites, each opening its source. */
+function Cites({
+  text,
+  calls,
+  picked,
+  onCite,
+}: {
+  text: string;
+  calls: Map<number, AgentCall>;
+  picked: number;
+  onCite: (ref: number) => void;
+}) {
   return (
     <>
       {markRefs(text).map((ref) => {
@@ -91,9 +69,10 @@ function Cites({ text, calls, light }: { text: string; calls: Map<number, AgentC
           <button
             key={ref}
             type="button"
-            class={CITE}
-            title={call ? `${call.words}: ${call.summary || call.call}` : `Tool call ${ref}`}
-            onClick={() => showRef(ref, light)}
+            class={`${CITE}${ref === picked ? " aa-picked" : ""}`}
+            title={call ? `${call.words}: ${call.summary || call.call}` : `Source ${ref}`}
+            aria-label={`Source ${ref}`}
+            onClick={() => onCite(ref)}
           >
             {ref}
           </button>
@@ -103,90 +82,79 @@ function Cites({ text, calls, light }: { text: string; calls: Map<number, AgentC
   );
 }
 
-function Finding({
+/** One thing to do: its number, its headline, the command that shows more, its points and its sources. */
+function Fix({
   finding,
-  calls,
-  light,
+  number,
+  cites,
 }: {
   finding: AgentFinding;
-  calls: Map<number, AgentCall>;
-  light: (ref: number) => void;
+  number: number;
+  cites: (text: string) => JSX.Element;
 }) {
-  const level = finding.level === "warn" ? "warn" : "info";
   const link = finding.link;
   return (
-    <li class={`${FINDING} aa-${level}`}>
-      <span class={`tw:flex-none tw:mt-0.5 ${level === "warn" ? "tw:text-warn" : "tw:text-muted"}`}>
-        {level === "warn" ? <TriangleAlert size={17} aria-label="Warning" /> : <Info size={17} aria-label="Note" />}
-      </span>
-      <div class="tw:flex tw:flex-col tw:gap-1.5 tw:min-w-0">
-        <p class="tw:m-0 tw:font-semibold tw:text-[.95rem] tw:leading-[1.45]">
-          <Prose parts={finding.headline} />
-        </p>
-        {finding.points.length ? (
-          <ul class="tw:m-0 tw:pl-4.5 tw:text-[.9rem] tw:leading-[1.55] tw:opacity-[.9]">
-            {finding.points.map((point, index) => (
-              <li key={index}>
-                <Prose parts={point} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {link || finding.evidence.length ? (
-          <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mt-1">
-            {link ? (
-              <button
-                type="button"
-                class={OPEN}
-                title={`${finding.call}: opens in a new tab`}
-                onClick={() => openInNewTab(openRoute(link.service, link.command, link.args))}
-              >
-                {link.command}
-                <span class="tw:[font-family:var(--sans)] tw:text-muted">
-                  {finding.shows ? `· ${finding.shows}` : ""}
-                </span>
-                <ArrowUpRight size={13} aria-hidden="true" />
-              </button>
-            ) : null}
-            {finding.evidence.length ? (
-              <span class="tw:inline-flex tw:items-center tw:gap-1 tw:text-muted tw:text-[.78rem]">
-                from
-                <Cites text={finding.evidence.join(",")} calls={calls} light={light} />
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+    <li class={`${FIX} aa-${finding.level === "warn" ? "warn" : "info"}`}>
+      <span class="tw:pt-px tw:[font:.82rem_var(--mono)] tw:text-muted">{number}</span>
+      <p class="tw:m-0 tw:font-medium tw:text-[.96rem] tw:leading-[1.45]">
+        <Prose parts={finding.headline} />
+        {finding.evidence.length ? cites(finding.evidence.join(",")) : null}
+      </p>
+      {link ? (
+        <button
+          type="button"
+          class={OPEN}
+          title={`${finding.call}: opens in a new tab`}
+          onClick={() => openInNewTab(openRoute(link.service, link.command, link.args))}
+        >
+          {finding.shows ? `Open ${finding.shows.replace(/^its /, "")}` : `Open ${link.command}`}
+          <ArrowUpRight size={14} aria-hidden="true" />
+        </button>
+      ) : (
+        <span />
+      )}
+      {finding.points.length ? (
+        <div class="tw:col-start-2 tw:col-end-4 tw:text-muted tw:text-[.9rem] tw:leading-[1.55]">
+          {finding.points.map((point, index) => (
+            <p key={index} class="tw:m-0">
+              <Prose parts={point} />
+            </p>
+          ))}
+        </div>
+      ) : null}
     </li>
   );
 }
 
-/** The work behind an answer, folded to one line: how many steps, across which services, in how long. */
-function FoldedWork({ turn, lit }: { turn: AgentTurn; lit: number }) {
-  const items = turn.calls.map((call) => ({ kind: "call" as const, call }));
-  const services = distinctServices(turn.calls.flatMap((call) => call.services));
-  if (!items.length && !turn.plan.length) return null;
-  const hasTrouble = turn.calls.some((call) => call.error);
+/** Notes on how the answer was reached (a fact no tool gave, a read that was cut short), quieter than the fixes. */
+function Notes({ findings }: { findings: AgentFinding[] }) {
+  if (!findings.length) return null;
   return (
-    <details class={WORK} open={hasTrouble}>
-      <summary class="tw:flex tw:items-center tw:gap-2.5 tw:py-2.5 tw:px-4 tw:cursor-pointer tw:text-[.88rem] tw:text-muted">
-        <ChevronRight
-          class="tw:[[open]_>_summary_&]:rotate-90 tw:[transition:transform_.15s]"
-          size={15}
-          aria-hidden="true"
-        />
-        <span class="tw:text-ink tw:font-medium">How it worked it out</span>
-        <span>{stepsLine(turn.calls, turn.numbers.seconds)}</span>
-        <span class="tw:ml-auto">
-          <ServiceBadges codes={services} size={16} />
-        </span>
-      </summary>
-      <div class="tw:flex tw:flex-col tw:gap-4 tw:pt-1 tw:pb-4 tw:px-4">
-        <Plan plan={turn.plan} live={false} />
-        <Steps items={items} lit={lit} />
-      </div>
-    </details>
+    <section class="aa-ag-notes">
+      <h3 class={HEADING}>About this answer</h3>
+      <ul class="tw:m-0 tw:pl-4.5 tw:flex tw:flex-col tw:gap-1 tw:text-[.88rem] tw:leading-[1.55]">
+        {findings.map((finding) => (
+          <li key={finding.message} class={finding.level === "warn" ? "tw:text-ink" : "tw:text-muted"}>
+            <Prose parts={finding.headline} />
+            {finding.points.length ? (
+              <span class="tw:text-muted">
+                {" "}
+                {finding.points.map((point, index) => (
+                  <Prose key={index} parts={point} />
+                ))}
+              </span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
+}
+
+/** The commands worth a closer look that no fix already opens. */
+function closerLooks(next: NextCall[], fixes: AgentFinding[]): NextCall[] {
+  const opened = new Set(fixes.map((finding) => finding.call));
+  return next.filter((each) => !opened.has(each.call));
 }
 
 /** The choice a paused question waits on, with its three buttons. */
@@ -200,13 +168,14 @@ export function Waiting({
   const read = call.waiting;
   if (!read) return null;
   const isLimit = Boolean(read.limit);
+  const choice = "aa-ag-choice tw:py-2 tw:px-4 tw:rounded-lg tw:cursor-pointer tw:font-medium tw:text-left";
   return (
     <section
-      class="aa-ag-waiting tw:flex tw:flex-col tw:gap-3 tw:p-5 tw:border tw:border-warn-ring tw:bg-warn-soft tw:rounded-2xl tw:[animation:aa-rise_.35s_ease_both]"
+      class="aa-ag-waiting tw:flex tw:flex-col tw:gap-3 tw:p-5 tw:rounded-xl tw:bg-warn-soft"
       aria-label="Waiting for your choice"
     >
-      <p class="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:font-semibold tw:text-warn">
-        <Hand size={17} aria-hidden="true" />
+      <p class="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:font-semibold">
+        <Hand size={16} class="tw:text-warn" aria-hidden="true" />
         {isLimit ? "It reached a limit of its budget" : "Before a big read, it asks you"}
       </p>
       <p class="tw:m-0 tw:text-[.95rem] tw:leading-[1.55]">{read.what}</p>
@@ -214,7 +183,7 @@ export function Waiting({
       <div class="tw:flex tw:flex-wrap tw:gap-2.5">
         <button
           type="button"
-          class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border-0 tw:bg-accent tw:text-surface tw:cursor-pointer tw:font-medium"
+          class={`${choice} tw:border-0 tw:bg-accent tw:text-surface`}
           onClick={() => onChoose("go")}
         >
           {isLimit ? "Raise it and go on" : "Go"}
@@ -226,7 +195,7 @@ export function Waiting({
         {read.smaller ? (
           <button
             type="button"
-            class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border tw:border-line-2 tw:bg-surface tw:cursor-pointer tw:text-ink tw:font-medium"
+            class={`${choice} tw:border tw:border-line-2 tw:bg-surface tw:text-ink`}
             onClick={() => onChoose("smaller")}
           >
             {isLimit ? "Answer now" : "Smaller"}
@@ -235,7 +204,7 @@ export function Waiting({
         ) : null}
         <button
           type="button"
-          class="aa-ag-choice tw:py-2 tw:px-4 tw:rounded-xl tw:border tw:border-line-2 tw:bg-surface tw:cursor-pointer tw:text-ink tw:font-medium"
+          class={`${choice} tw:border tw:border-line-2 tw:bg-surface tw:text-ink`}
           onClick={() => onChoose("skip")}
         >
           Skip
@@ -249,36 +218,51 @@ export function Waiting({
   );
 }
 
+/** The question, as a heading under what it was asked as. */
+export function Asked({ question, command }: { question: string; command: string }) {
+  return (
+    <header class="tw:flex tw:flex-col tw:gap-1">
+      <p class={ASKED}>{command ? <span class={COMMAND_MARK}>Ran a ready-made check</span> : "You asked"}</p>
+      <h2 class={`${QUESTION}${command ? " aa-ag-asked-command" : ""}`}>{question}</h2>
+    </header>
+  );
+}
+
 /** A question and its answer. `calls` holds every call of the conversation by ref, for the citations. */
 export function Answered({
   turn,
   calls,
-  lit,
-  light,
+  picked,
+  onCite,
+  onSources,
   onChoose,
   busy,
   fresh = false,
 }: {
   turn: AgentTurn;
   calls: Map<number, AgentCall>;
-  lit: number;
-  light: (ref: number) => void;
+  /** The source open in the Sources column, 0 for none. */
+  picked: number;
+  onCite: (ref: number) => void;
+  /** Shows this answer's sources in the Sources column. */
+  onSources: () => void;
   onChoose: (choice: "go" | "smaller" | "skip") => void;
   busy: boolean;
   /** Whether it was answered while the page was open: its paragraphs then come in one after another. */
   fresh?: boolean;
 }) {
-  const drawMark = useMemo(() => (text: string) => <Cites text={text} calls={calls} light={light} />, [calls, light]);
+  const cites = useMemo(
+    () => (text: string) => <Cites text={text} calls={calls} picked={picked} onCite={onCite} />,
+    [calls, picked, onCite],
+  );
   const trouble = troubleOf(turn);
   const waiting = turn.waiting[0];
-  const agentFindings = turn.findings.filter((finding) => finding.from_agent);
-  const howFindings = turn.findings.filter((finding) => !finding.from_agent);
+  const fixes = turn.findings.filter((finding) => finding.from_agent);
+  const notes = turn.findings.filter((finding) => !finding.from_agent);
+  const looks = closerLooks(turn.next, fixes);
   return (
-    <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-3.5">
-      <p class={`${QUESTION}${fresh ? "" : " tw:[animation:none]"}${turn.command ? " aa-ag-asked-command" : ""}`}>
-        {turn.command ? <CommandMark /> : null}
-        {turn.question}
-      </p>
+    <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-4">
+      <Asked question={turn.question} command={turn.command} />
       {waiting && !busy ? (
         <>
           <Plan plan={turn.plan} live={false} />
@@ -286,82 +270,68 @@ export function Answered({
         </>
       ) : null}
       {waiting ? null : (
-        <div class={`${CARD}${fresh ? "" : " aa-seen"}`}>
-          <header class="tw:flex tw:items-center tw:gap-3">
-            <AgentMark size={30} />
-            <span class="tw:flex tw:flex-col tw:leading-[1.25]">
-              <span class="tw:font-semibold">Answer</span>
-              <span class="tw:text-muted tw:text-[.78rem]">
-                {turn.model || "the model"}
-                {turn.rechecked ? " · checked and corrected once" : ""}
-                {turn.runbooks.length ? ` · followed ${turn.runbooks.join(", ")}` : ""}
-              </span>
-            </span>
-            {turn.text ? (
-              <span class="tw:ml-auto">
-                <CopyButton text={turn.text} />
-              </span>
-            ) : null}
-          </header>
-          {trouble ? <p class={TROUBLE}>{trouble}</p> : null}
+        <div class={`${ANSWER}${fresh ? "" : " aa-seen"}`}>
+          {trouble ? <p class={`${TROUBLE} tw:mb-4`}>{trouble}</p> : null}
           {turn.answer.length ? (
-            <MarkContext.Provider value={drawMark}>
+            <MarkContext.Provider value={cites}>
               <Markdown nodes={turn.answer} />
             </MarkContext.Provider>
           ) : (
-            <p class="tw:m-0 tw:text-muted">It stopped before it wrote an answer: what it read is below.</p>
+            <p class="tw:m-0 tw:text-muted">It stopped before it wrote an answer: what it read is in Sources.</p>
           )}
           {turn.charts.length ? (
-            <div class="aa-ag-charts tw:grid tw:gap-3 tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
+            <div class="aa-ag-charts tw:grid tw:gap-4 tw:mt-4 tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
               {turn.charts.map((chart) => (
-                <figure key={chart.title} class="tw:m-0 tw:p-3 tw:rounded-xl tw:border tw:border-line tw:bg-surface">
+                <figure key={chart.title} class="tw:m-0">
                   <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
                   <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
                 </figure>
               ))}
             </div>
           ) : null}
-          {agentFindings.length ? (
-            <section class="tw:flex tw:flex-col tw:gap-2.5">
-              <p class={SECTION_LABEL}>What needs you</p>
-              <ul class="tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-2">
-                {agentFindings.map((finding) => (
-                  <Finding key={finding.message} finding={finding} calls={calls} light={light} />
+          {fixes.length ? (
+            <section class="aa-ag-fixes">
+              <h3 class={HEADING}>What to do</h3>
+              <ol class="tw:m-0 tw:p-0 tw:list-none">
+                {fixes.map((finding, index) => (
+                  <Fix key={finding.message} finding={finding} number={index + 1} cites={cites} />
                 ))}
-              </ul>
+              </ol>
             </section>
           ) : null}
-          {howFindings.length ? (
-            <section class="tw:flex tw:flex-col tw:gap-2.5">
-              <p class={SECTION_LABEL}>About this answer</p>
-              <ul class="tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-2">
-                {howFindings.map((finding) => (
-                  <Finding key={finding.message} finding={finding} calls={calls} light={light} />
-                ))}
-              </ul>
-            </section>
+          <Notes findings={notes} />
+          {looks.length ? (
+            <p class="aa-ag-next tw:m-0 tw:mt-6 tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-4 tw:gap-y-1 tw:text-[.84rem] tw:text-muted">
+              <span>Look closer</span>
+              {looks.map((next) => (
+                <LookCloser key={next.call} next={next} />
+              ))}
+            </p>
           ) : null}
-          <div class="aa-ag-numbers tw:flex tw:flex-wrap tw:gap-2">
-            {numberCards(turn.numbers).map((card) => (
-              <span key={card.label} class={`${NUMBER}${card.tone ? ` aa-${card.tone}` : ""}`}>
-                <span class="tw:text-muted tw:text-[.72rem]">{card.label}</span>
-                <b>{card.value}</b>
+          <p class="aa-ag-numbers tw:m-0 tw:mt-6 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:text-[.8rem] tw:text-muted">
+            {numbersLine(turn.numbers).map((part, index) => (
+              <span key={part.text} class={TONE[part.tone]}>
+                {index ? "· " : ""}
+                {part.text}
               </span>
             ))}
-          </div>
-          {turn.next.length ? (
-            <section class="tw:flex tw:flex-col tw:gap-2">
-              <p class={SECTION_LABEL}>Look closer</p>
-              <div>
-                {turn.next.map((next) => (
-                  <LookCloser key={next.call} next={next} />
-                ))}
-              </div>
-            </section>
-          ) : null}
+            {turn.runbooks.length ? <span>· followed {turn.runbooks.join(", ")}</span> : null}
+            {turn.rechecked ? <span>· checked and corrected once</span> : null}
+            <span class="tw:ml-auto tw:flex tw:items-center tw:gap-3">
+              {turn.calls.length ? (
+                <button
+                  type="button"
+                  class="aa-ag-show-sources tw:p-0 tw:border-0 tw:[background:none] tw:cursor-pointer tw:text-muted tw:text-[.8rem] tw:underline tw:decoration-line-2 tw:underline-offset-[3px] tw:hover:text-accent"
+                  onClick={onSources}
+                >
+                  Sources
+                </button>
+              ) : null}
+              {turn.text ? <CopyButton text={turn.text} /> : null}
+            </span>
+          </p>
         </div>
       )}
-      <FoldedWork turn={turn} lit={lit} />
     </article>
   );
 }

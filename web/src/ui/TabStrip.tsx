@@ -7,7 +7,7 @@
  * Alt+W closes the tab shown and Alt+[ / Alt+] move between tabs.
  */
 
-import { House, Sparkles, X } from "lucide-preact";
+import { House, X } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { trackedJobs } from "../jobs";
@@ -29,6 +29,7 @@ import {
 import { openTabAbout } from "../lib/tabTips";
 import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
 import { unseen } from "../tabActivity";
+import { AgentIcon } from "./AgentIcon";
 import { Icon } from "./Icon";
 import { SPIN, STROKES } from "./look";
 import { type MenuItem, openMenu } from "./TabMenu";
@@ -181,7 +182,7 @@ function HomeMark() {
 }
 
 function FaceMark({ face }: { face: TabFace }) {
-  if (face.agent) return <Sparkles class="tw:text-accent" size={15} strokeWidth={2} aria-hidden="true" />;
+  if (face.agent) return <AgentIcon class="tw:text-accent" size={15} strokeWidth={2} aria-hidden="true" />;
   return face.icon ? <img src={`static/icons/${face.icon}.svg`} alt="" width={16} height={16} /> : <HomeMark />;
 }
 
@@ -282,7 +283,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
   const card: TipCard = {
     title: isHome ? "Home" : face.label,
     picture: face.icon ? `static/icons/${face.icon}.svg` : undefined,
-    icon: face.icon ? undefined : face.agent ? Sparkles : House,
+    icon: face.icon ? undefined : face.agent ? AgentIcon : House,
     badge: STATUS_BADGES[status.kind] ?? (isOn ? "Open now" : undefined),
     kind: withService ? `${face.service} · ${about.kind}` : about.kind,
     facts: about.facts,

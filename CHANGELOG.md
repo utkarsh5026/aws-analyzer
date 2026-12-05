@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🤖 **Browser tab: a calmer agent page** ([#394](https://github.com/utkarsh5026/aws-analyzer/pull/394))
+  - The answer reads like a short memo: your question as a heading, the answer, then *What to do* as a numbered list.
+  - Its sources sit beside it, numbered as it cites them: click a number to see what that call read and returned.
+  - A plain start page and a new icon for the agent, an answer with a footnote mark.
+
 ## [0.80.0] - 2026-12-05
 
 ### Added

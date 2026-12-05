@@ -7,7 +7,6 @@
  * function's, bucket's or knowledge base's page.
  */
 
-import { Sparkles } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 import type { AgentCommandInfo } from "../api/agent";
 import type { Service } from "../api/types";
@@ -25,6 +24,7 @@ import {
   sideFolded,
   toggleSide,
 } from "../state";
+import { AgentIcon } from "./AgentIcon";
 import { ServiceIcon } from "./bits";
 import { GroupName } from "./GroupName";
 import { SR } from "./look";
@@ -179,7 +179,7 @@ function AgentCommandList({ service }: { service: Service }) {
   return (
     <div class={AGENT_CMDS}>
       <p class={AGENT_LABEL}>
-        <Sparkles size={13} strokeWidth={2} aria-hidden="true" /> Ask the agent
+        <AgentIcon size={13} strokeWidth={2} aria-hidden="true" /> Ask the agent
       </p>
       <p class={AGENT_FOR}>
         {target ? (

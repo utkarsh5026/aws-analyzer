@@ -5,24 +5,20 @@
  * and the agent keeps the one it had. With no model set up, the panel shows open, with the hint that says how.
  */
 
-import { Cpu, Settings2, X } from "lucide-preact";
+import { Cpu, X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { type AgentModel, type AgentSetup, useModel } from "../../api/agent";
 import { GHOST, RUN } from "../look";
 
-const PILL = [
-  "aa-ag-model tw:inline-flex tw:items-center tw:gap-2 tw:h-8 tw:pl-3 tw:pr-1 tw:border tw:border-line-2",
-  "tw:rounded-full tw:bg-surface tw:text-[.84rem] tw:text-muted",
-].join(" ");
-const DOT = "tw:w-2 tw:h-2 tw:rounded-full tw:[.aa-ready_&]:bg-ok tw:[.aa-unset_&]:bg-warn";
+const PILL = "aa-ag-model tw:inline-flex tw:items-center tw:gap-2 tw:m-0 tw:text-[.84rem] tw:text-muted";
+const DOT = "tw:w-1.5 tw:h-1.5 tw:rounded-full tw:[.aa-ready_&]:bg-ok tw:[.aa-unset_&]:bg-warn";
 const SWITCH = [
-  "tw:inline-flex tw:items-center tw:gap-1 tw:h-6 tw:px-2.5 tw:rounded-full tw:border-0 tw:bg-paper-2",
-  "tw:cursor-pointer tw:text-ink tw:text-[.78rem] tw:hover:bg-accent-soft tw:hover:text-accent",
+  "tw:p-0 tw:border-0 tw:[background:none] tw:cursor-pointer tw:text-muted tw:text-[.82rem] tw:underline",
+  "tw:decoration-line-2 tw:underline-offset-[3px] tw:hover:text-accent tw:hover:decoration-accent",
 ].join(" ");
 const PANEL = [
   "aa-ag-model-panel tw:w-full tw:max-w-[760px] tw:flex tw:flex-col tw:gap-3.5 tw:p-5 tw:border tw:border-line",
-  "tw:rounded-2xl tw:bg-surface tw:[box-shadow:0_18px_40px_-28px_rgba(43,38,34,.35)]",
-  "tw:[animation:aa-rise_.3s_ease_both] tw:motion-reduce:[animation:none]",
+  "tw:rounded-xl tw:bg-surface",
   "tw:[&_label]:flex tw:[&_label]:flex-col tw:[&_label]:gap-1 tw:[&_label]:text-[.8rem] tw:[&_label]:text-muted",
   "tw:[&_:is(input,select)]:h-9 tw:[&_:is(input,select)]:px-2.5 tw:[&_:is(input,select)]:border",
   "tw:[&_:is(input,select)]:border-line-2 tw:[&_:is(input,select)]:rounded-lg tw:[&_:is(input,select)]:bg-page",
@@ -35,22 +31,21 @@ function needs(provider: string): { endpoint: boolean; key: boolean; azure: bool
   return { endpoint: provider !== "bedrock", key: provider !== "bedrock", azure: isAzure };
 }
 
-/** The pill naming the model, with Change. */
+/** The line naming the model, with Change. */
 export function ModelPill({ model, onOpen }: { model: AgentModel; onOpen: () => void }) {
   return (
     <p class={`${PILL} ${model.ready ? "aa-ready" : "aa-unset"}`}>
       <span class={DOT} aria-hidden="true" />
       {model.ready ? (
         <span>
-          Answering with <strong class="tw:text-ink tw:font-medium">{model.model}</strong>
+          <strong class="tw:text-ink tw:font-medium">{model.model}</strong>
           {model.title ? ` · ${model.title}` : ""}
         </span>
       ) : (
         <span>No model set up yet</span>
       )}
       <button type="button" class={SWITCH} onClick={onOpen}>
-        <Settings2 size={13} aria-hidden="true" />
-        {model.ready ? "Change" : "Set up"}
+        {model.ready ? "Change model" : "Set one up"}
       </button>
     </p>
   );
