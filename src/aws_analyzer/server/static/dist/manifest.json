@@ -8,8 +8,8 @@
       "_compat-CPs08Jue.js"
     ]
   },
-  "_ProviderLogo-DHD1J-oR.js": {
-    "file": "assets/ProviderLogo-DHD1J-oR.js",
+  "_ProviderLogo-DC038LsS.js": {
+    "file": "assets/ProviderLogo-DC038LsS.js",
     "name": "ProviderLogo",
     "imports": [
       "_compat-CPs08Jue.js",
@@ -25,18 +25,18 @@
       "_jsxRuntime-Dc6mudAX.js"
     ]
   },
+  "_dist-B2keMGD1.js": {
+    "file": "assets/dist-B2keMGD1.js",
+    "name": "dist",
+    "imports": [
+      "src/code/editor.ts"
+    ]
+  },
   "_dist-BKC3fbKb.js": {
     "file": "assets/dist-BKC3fbKb.js",
     "name": "dist",
     "imports": [
       "_tokens-BzM5W1PY.js"
-    ]
-  },
-  "_dist-D0oCe_Ue.js": {
-    "file": "assets/dist-D0oCe_Ue.js",
-    "name": "dist",
-    "imports": [
-      "src/code/editor.ts"
     ]
   },
   "_jsxRuntime-Dc6mudAX.js": {
@@ -55,19 +55,19 @@
     "name": "tokens"
   },
   "node_modules/@codemirror/lang-javascript/dist/index.js": {
-    "file": "assets/dist-dMLsW_lX.js",
+    "file": "assets/dist-BqiqTXuD.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-javascript/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
       "node_modules/@lezer/javascript/dist/index.js",
       "src/code/editor.ts",
-      "_dist-D0oCe_Ue.js",
+      "_dist-B2keMGD1.js",
       "_tokens-BzM5W1PY.js"
     ]
   },
   "node_modules/@codemirror/lang-json/dist/index.js": {
-    "file": "assets/dist-3Q45vO9S.js",
+    "file": "assets/dist-DOrB-mfB.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-json/dist/index.js",
     "isDynamicEntry": true,
@@ -77,7 +77,7 @@
     ]
   },
   "node_modules/@codemirror/lang-python/dist/index.js": {
-    "file": "assets/dist-C3e76T1d.js",
+    "file": "assets/dist-BNzsiJZ8.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-python/dist/index.js",
     "isDynamicEntry": true,
@@ -85,11 +85,11 @@
       "node_modules/@lezer/python/dist/index.js",
       "src/code/editor.ts",
       "_tokens-BzM5W1PY.js",
-      "_dist-D0oCe_Ue.js"
+      "_dist-B2keMGD1.js"
     ]
   },
   "node_modules/@codemirror/lang-yaml/dist/index.js": {
-    "file": "assets/dist-DK6EheZB.js",
+    "file": "assets/dist-0az1ayip.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-yaml/dist/index.js",
     "isDynamicEntry": true,
@@ -156,7 +156,7 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-Cv8hEq33.js",
+    "file": "assets/ErrorsChart-DHHfxAYT.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
@@ -168,7 +168,7 @@
     ]
   },
   "src/charts/RunsChart.tsx": {
-    "file": "assets/RunsChart-BH8wAlMx.js",
+    "file": "assets/RunsChart-C7Q6oCxs.js",
     "name": "RunsChart",
     "src": "src/charts/RunsChart.tsx",
     "isDynamicEntry": true,
@@ -180,7 +180,7 @@
     ]
   },
   "src/code/editor.ts": {
-    "file": "assets/editor-CamMRby5.js",
+    "file": "assets/editor-B0UnI-nT.js",
     "name": "editor",
     "src": "src/code/editor.ts",
     "isDynamicEntry": true,
@@ -197,7 +197,7 @@
     ]
   },
   "src/code/highlight.ts": {
-    "file": "assets/highlight-BwGh6liS.js",
+    "file": "assets/highlight-CPvnlxgW.js",
     "name": "highlight",
     "src": "src/code/highlight.ts",
     "isDynamicEntry": true,
@@ -213,7 +213,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-BUFN8F3-.js",
+    "file": "assets/main-B3Tx1Db4.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -231,29 +231,29 @@
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-DtGRR9vD.css"
+      "assets/main-RaIMhxCk.css"
     ]
   },
   "src/ui/agent/ModelPicker.tsx": {
-    "file": "assets/ModelPicker-BNxUYfJ-.js",
+    "file": "assets/ModelPicker-C10sB-Ei.js",
     "name": "ModelPicker",
     "src": "src/ui/agent/ModelPicker.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
       "_jsxRuntime-Dc6mudAX.js",
-      "_ProviderLogo-DHD1J-oR.js"
+      "_ProviderLogo-DC038LsS.js"
     ]
   },
   "src/ui/chat/ModelList.tsx": {
-    "file": "assets/ModelList-m6eixRA3.js",
+    "file": "assets/ModelList-D7jGVYPw.js",
     "name": "ModelList",
     "src": "src/ui/chat/ModelList.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
       "_jsxRuntime-Dc6mudAX.js",
-      "_ProviderLogo-DHD1J-oR.js"
+      "_ProviderLogo-DC038LsS.js"
     ]
   }
 }
