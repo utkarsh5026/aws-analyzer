@@ -9,28 +9,33 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🤖 **Browser tab: a calmer agent page** ([#394](https://github.com/utkarsh5026/aws-analyzer/pull/394))
+  - The answer reads like a short memo: your question as a heading, the answer, then *What to do* as a numbered list.
+  - Its sources sit beside it, numbered as it cites them: click a number to see what that call read and returned.
+  - A plain start page and a new icon for the agent, an answer with a footnote mark.
+
+## [0.80.0] - 2026-12-05
+
 ### Added
 
-- 🤖 **Browser tab: ask the agent**
+- 🤖 **Browser tab: ask the agent** ([#382](https://github.com/utkarsh5026/aws-analyzer/pull/382))
   - *Ask the agent* in the bar opens the agent in a tab: ask a question and watch its plan and each AWS read as they happen.
   - Each [n] in an answer opens the tool call it came from, with the data it returned; findings open the page that shows more.
   - Go, Smaller or Skip on a big read, New conversation, and the model picked from the page.
-- 🤖 **Agent: ready-made commands**
+- 🤖 **Agent: ready-made commands** ([#383](https://github.com/utkarsh5026/aws-analyzer/pull/383))
   - `agent.ask("/why-failing orders-etl")`: five shared commands (`/health`, `/explain`, `/cost`, `/security`, `/unusual`) and each service's own; `agent.commands()` lists them.
   - In the browser tab, `/` in the box lists them, and each service's side has an *Ask the agent* list that runs one on the page's function, bucket or knowledge base.
   - Every command only reads: a fix is shown as a command to run.
-- 🤖 **Agent: your own commands in markdown**
+- 🤖 **Agent: your own commands in markdown** ([#387](https://github.com/utkarsh5026/aws-analyzer/pull/387))
   - A `.md` file per command, as in a coding agent: `hot-keys.md` in `~/.cache/aws-analyzer/agent/commands/` is `/hot-keys`, its request below the front matter, `$TARGET` the thing typed after the name.
   - `AgentView(commands="~/team-commands")` reads another folder; `agent.commands()` lists yours beside the built-in ones and says why a file didn't load.
   - The built-in commands are markdown files too, in `global/` and a folder per service: copy one to start from it, and keep yours in folders the same way (a file in `dynamodb/` needs no `toolkits:` line).
 
 ### Changed
 
-- 🤖 **Browser tab: a calmer agent page**
-  - The answer reads like a short memo: your question as a heading, the answer, then *What to do* as a numbered list.
-  - Its sources sit beside it, numbered as it cites them: click a number to see what that call read and returned.
-  - A plain start page and a new icon for the agent, an answer with a footnote mark.
-- 🤖 **Agent: a bigger budget per question**
+- 🤖 **Agent: a bigger budget per question** ([#391](https://github.com/utkarsh5026/aws-analyzer/pull/391))
   - 60 tool calls, 15 minutes and $3.00 of model cost per question (were 25, 5 minutes, $1.00); logs up to 7 days before it asks (was 3).
   - S3 listings ask past 100,000 keys and stop at 500,000; Python gets 25 runs of up to 2 minutes and a 250 MB workspace; knowledge base searches 25, DynamoDB samples 5,000 items.
   - `AgentView(budget={"tool_calls": 25, "usd": 1.0, ...})` puts the old limits back.
@@ -38,7 +43,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - It opens with one sentence saying whether it's broken and why ("Failing 7× more often since it was changed 3d ago"), with buttons to the next step.
   - One chart of the share of calls that failed, split at the last change, with deploys marked; fixes as a numbered list, warnings first, commands whole with Copy.
   - Beside it: run time against the timeout, what it's wired to, where the cost goes, and the checks it passed.
-
 - 📚 **Browser tab: a new Overview for a knowledge base** ([#386](https://github.com/utkarsh5026/aws-analyzer/pull/386))
   - It opens with one sentence saying whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), with buttons to the files to fix.
   - Every file as a square in its state's colour, a click opening it in the Files tab; then the fixes, numbered, warnings first.
@@ -46,8 +50,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🌐 **Web page: starts again on a fresh install** ([#388](https://github.com/utkarsh5026/aws-analyzer/pull/388))
-  - opentelemetry-api 1.46, which FastAPI brings, broke every request of `aws-analyzer serve`; it's held below 1.46
+- 🧰 **Browser tab: starts again on a fresh install** ([#388](https://github.com/utkarsh5026/aws-analyzer/pull/388))
+  - opentelemetry-api 1.46, which FastAPI brings, broke every request of `aws-analyzer serve`; it's held below 1.46.
 
 ## [0.79.0] - 2026-12-04
 
@@ -1943,7 +1947,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.79.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.80.0...HEAD
+[0.80.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.79.0...v0.80.0
 [0.79.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.78.0...v0.79.0
 [0.78.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.77.0...v0.78.0
 [0.77.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.76.0...v0.77.0
