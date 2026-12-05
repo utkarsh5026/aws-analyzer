@@ -587,11 +587,25 @@ def test_the_form_folds_away_under_a_report(page, served):
     expect(page.locator("#f-since")).to_be_visible()
 
 
+def test_a_functions_settings_tab_reads_each_setting_in_words(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=settings")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("A python3.9 function with 1 GB")
+    expect(page.locator(".aa-st-nav a")).to_contain_text(["What it runs", "Memory, time and room", "Network"])
+    runtime = page.locator('[data-setting="runtime"]')
+    expect(runtime).to_contain_text("python3.9")
+    expect(runtime.locator(".aa-st-command")).to_contain_text("--runtime python3.14")
+    expect(page.locator('[data-setting="variables"] .aa-marked')).to_have_text("DB_PASSWORD")
+    expect(page.locator(".aa-st")).not_to_contain_text("change-me")
+    page.locator('[data-setting="memory"] .aa-st-link').click()
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Cost")
+
+
 def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     expect(page.locator(".aa-ov-strip")).to_be_visible()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
-    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Errors", "Logs", "Performance", "Cost", "Code"])
+    tabs = ["Overview", "Settings", "Errors", "Logs", "Performance", "Cost", "Code"]
+    expect(page.locator(".aa-pagetabs a")).to_have_text(tabs)
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Overview")
     expect(page.locator(".aa-ov-center")).to_contain_text("orders-etl")
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl")
@@ -698,7 +712,8 @@ def _errors_tab(page: Page, served: str, options: str = "") -> None:
 
 def test_the_errors_tab_draws_the_chart_a_lane_per_cause_and_the_cause_picked(page, served):
     _errors_tab(page, served)
-    expect(page.locator(".aa-b-verdict")).to_contain_text("still failing")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("still failing")
+    expect(page.locator(".aa-ov-stat", has_text="Events lost")).to_contain_text("8")
     expect(page.locator(".aa-chart .aa-chart-failed path").first).to_be_visible()
     causes = page.locator(".aa-err-cause-message")
     expect(page.locator(".aa-err-lane")).to_have_count(causes.count())
@@ -709,6 +724,9 @@ def test_the_errors_tab_draws_the_chart_a_lane_per_cause_and_the_cause_picked(pa
     expect(panel.locator(".aa-err-code li.aa-on")).to_contain_text('row["customer_id"]')
     expect(panel.locator(".aa-err-runs .aa-log-lv-error").first).to_contain_text("KeyError")
     expect(page.locator(".aa-err-fate", has_text="lost")).to_contain_text("acme-uploads")
+    page.locator(".aa-ov-verdict a", has_text="See where KeyError fails").click()
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Code")
+    assert "line=22" in _hash(page)
 
 
 def test_a_cause_is_picked_from_its_line_its_lane_or_the_panels_arrows(page, served):
@@ -901,7 +919,9 @@ def _code_tab(page: Page, served: str, options: str = "") -> None:
 
 def test_the_code_tab_shows_the_handlers_file_in_colour_beside_its_files(page, served):
     _code_tab(page, served)
-    expect(page.locator(".aa-b-card", has_text="Handler file")).to_contain_text("etl.py")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("of its own code in a 16.0 MB package, and it ships .env")
+    expect(page.locator(".aa-code-keys")).to_contain_text("boto3 and botocore")
+    expect(page.locator(".aa-code-keys")).to_contain_text("never shown")
     expect(page.locator(".aa-code-row.aa-on")).to_contain_text("etl.py")
     expect(page.locator(".aa-code-filehead code")).to_have_text("etl.py")
     expect(page.locator(".aa-cm .tok-keyword").first).to_be_visible()
@@ -1776,7 +1796,9 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=performance")
     chart = page.locator(".aa-runs-chart")
     expect(chart.locator(".recharts-surface")).to_be_visible(timeout=20_000)
-    expect(page.locator(".aa-b-verdict")).to_contain_text("Typical run")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Typical run")
+    expect(page.locator(".aa-ov-stat", has_text="Hit the timeout")).to_contain_text("3")
+    expect(chart).to_contain_text("hung until the 60 s timeout")
     stretch = page.locator(".aa-pf-stretch")
     expect(stretch).to_contain_text("The whole 24 hours")
     box = chart.bounding_box()
@@ -1795,6 +1817,8 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
 def test_the_cost_tab_works_out_its_cost_and_another_memory_size(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=cost")
     expect(page.locator(".aa-cost-table tbody tr")).to_have_count(4, timeout=20_000)
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("of it is writing logs")
+    expect(page.locator(".aa-cost-curve")).to_be_visible()
     slider = page.locator("#aa-cost-memory")
     expect(page.locator(".aa-cost-slider output")).to_have_text("256 MB")
     slider.press("ArrowRight")
