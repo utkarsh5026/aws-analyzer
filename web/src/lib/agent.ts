@@ -286,6 +286,15 @@ export function troubleOf(turn: AgentTurn): string {
   return "";
 }
 
+/**
+ * Whether a turn is worth asking again as it was: it ended in an error (the model failed or said nothing, the loop
+ * broke) rather than being stopped, cut at its budget or waiting on a choice, and it's the newest turn.
+ */
+export function canRetry(turn: AgentTurn, turns: AgentTurn[]): boolean {
+  const isNewest = turns.at(-1) === turn;
+  return isNewest && Boolean(turn.error) && turn.stopped !== "stopped" && !turn.waiting.length;
+}
+
 /** The services a question reads, by their short names: 'Lambda · CloudWatch Logs'. */
 export function servicesWords(codes: string[]): string {
   return distinctServices(codes)

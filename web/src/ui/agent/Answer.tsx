@@ -7,7 +7,7 @@
  * that paused before a big read shows the choice instead: Go, Smaller or Skip.
  */
 
-import { ArrowUpRight, Hand } from "lucide-preact";
+import { ArrowUpRight, Hand, RotateCcw } from "lucide-preact";
 import type { JSX } from "preact";
 import { useContext, useMemo } from "preact/hooks";
 import type { AgentCall, AgentFinding, AgentTurn, NextCall } from "../../api/agent";
@@ -15,6 +15,7 @@ import { CopyButton, Prose } from "../../blocks/actions";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { markRefs, money, numbersLine, trailOf, troubleOf, type WorkItem } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
+import { GHOST } from "../look";
 import { OpenLink } from "./opening";
 import { PageFrame } from "./PageFrame";
 import { AgentMark } from "./parts";
@@ -274,6 +275,7 @@ export function Answered({
   onChoose,
   busy,
   fresh = false,
+  onRetry,
 }: {
   turn: AgentTurn;
   calls: Map<number, AgentCall>;
@@ -286,6 +288,8 @@ export function Answered({
   busy: boolean;
   /** Whether it was answered while the page was open: its paragraphs then come in one after another. */
   fresh?: boolean;
+  /** Asks the question again, for an answer that failed (lib/agent.ts's canRetry); none when it can't be. */
+  onRetry?: (() => void) | undefined;
 }) {
   const cites = useMemo(
     () => (text: string) => <Cites text={text} calls={calls} picked={picked} onCite={onCite} />,
@@ -321,7 +325,16 @@ export function Answered({
                 onPick={onCite}
               />
               <div class={`${ANSWER}${fresh ? "" : " aa-seen"}`}>
-                {trouble ? <p class={`${TROUBLE} tw:mb-4`}>{trouble}</p> : null}
+                {trouble ? (
+                  <div class={`${TROUBLE} tw:mb-4 tw:flex tw:items-start tw:gap-3`}>
+                    <p class="tw:m-0 tw:flex-1">{trouble}</p>
+                    {onRetry ? (
+                      <button type="button" class={`aa-ag-retry ${GHOST} tw:shrink-0`} onClick={onRetry}>
+                        <RotateCcw size={14} aria-hidden="true" /> Try again
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
                 {turn.answer.length ? (
                   <MarkContext.Provider value={cites}>
                     <Markdown nodes={turn.answer} look="document" />

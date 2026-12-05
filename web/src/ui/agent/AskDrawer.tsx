@@ -14,7 +14,7 @@
 import { ArrowUpRight, Plus, X } from "lucide-preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { type AgentCommandInfo, type AskedFocus, readFocus } from "../../api/agent";
-import { AGENT_PAGE, callsByRef, turnKey, workCalls } from "../../lib/agent";
+import { AGENT_PAGE, callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { commandsFor } from "../../lib/agentCommands";
 import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
 import { clampAskWidth, KEY_STEP, widthAt } from "../../lib/askWidth";
@@ -367,6 +367,7 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
             onChoose={conversation.choose}
             busy={Boolean(asking)}
             fresh={fresh.has(turnKey(turn))}
+            onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
           />
         ))}
         {asking ? (

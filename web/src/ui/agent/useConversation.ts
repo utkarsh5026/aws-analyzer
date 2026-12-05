@@ -3,7 +3,8 @@
  * its commands), the answers so far, the question being worked on (followed through its job's events, each step
  * merged into its Work), the work each answer was watched doing (its thoughts between the calls, which an answer
  * doesn't keep), the notes a question left, and what to do with it all: ask (with a command's scope and the page's
- * focus), choose on a big read, stop, start over. There's one conversation per server, so the page and the
+ * focus), choose on a big read, stop, start over. A question whose stream is lost is picked back up from the server
+ * (`rejoin`) rather than left spinning. There's one conversation per server, so the page and the
  * drawer show the same one.
  */
 
@@ -31,6 +32,10 @@ export interface Asking {
 }
 
 export type Choice = "go" | "smaller" | "skip";
+
+/** How many times in a row the page picks a question back up after losing its stream, before it says so. */
+export const REJOINS_MOST = 3;
+const LOST = "Lost the connection to the server while the agent worked";
 
 export interface Conversation {
   setup: AgentSetup | null;
@@ -63,19 +68,46 @@ export function useConversation(): Conversation {
   const askingNow = useRef<Asking | null>(null);
   askingNow.current = asking;
 
-  const follow = useCallback((job: string, work: Work) => {
+  const rejoins = useRef(0);
+
+  /**
+   * After the stream of a question was lost: asks the server where things are. A question still running is followed
+   * again from where the page got to (its work kept); one that ended meanwhile shows its answer from the conversation
+   * the server holds. Only when the server can't be reached, or the stream keeps getting lost, does it say so.
+   */
+  const rejoin = async (job: string) => {
+    const now = askingNow.current;
+    rejoins.current += 1;
+    try {
+      if (rejoins.current > REJOINS_MOST) throw new Error("it kept dropping");
+      const loaded = await readSetup();
+      setTurns(loaded.turns);
+      const busy = loaded.busy;
+      if (!busy) return setAsking(null);
+      const isSame = busy.id === job && now !== null;
+      follow(busy.id, isSame ? now.work : startWork(busy.arguments.question ?? ""), isSame ? now.startedAt : undefined);
+    } catch (error) {
+      setNotes((notes) => [...notes, `${LOST} (${(error as Error).message}). Its answer shows here once you reload.`]);
+      setAsking(null);
+    }
+  };
+
+  const follow = useCallback((job: string, work: Work, startedAt = Date.now()) => {
     following.current?.close();
-    setAsking({ job, work, startedAt: Date.now() });
+    setAsking({ job, work, startedAt });
     const done = () => {
       following.current?.close();
       following.current = null;
+      rejoins.current = 0;
       setAsking(null);
     };
     following.current = followJobEvents(
       job,
       {
-        step: (data) =>
-          setAsking((now) => (now && now.job === job ? { ...now, work: applyStep(now.work, data as AgentStep) } : now)),
+        step: (data) => {
+          rejoins.current = 0;
+          setAsking((now) => (now && now.job === job ? { ...now, work: applyStep(now.work, data as AgentStep) } : now));
+        },
         turn: (data) => {
           const turn = (data as { turn: AgentTurn }).turn;
           const items = askingNow.current?.job === job ? askingNow.current.work.items : [];
@@ -87,8 +119,8 @@ export function useConversation(): Conversation {
         done,
       },
       () => {
-        setNotes((now) => [...now, "Lost the connection to the server while the agent worked."]);
-        done();
+        following.current = null;
+        void rejoin(job);
       },
     );
   }, []);

@@ -126,6 +126,12 @@ function poll(path: string, handlers: Handlers, onLost: (() => void) | undefined
 const SOCKET_RETRIES = 3;
 const SOCKET_RETRY_MS = 1000;
 const HEARTBEAT = "heartbeat";
+/**
+ * How long an open socket may say nothing before the page takes it as dead and opens another: the server sends a
+ * heartbeat every 15 seconds, so this is three missed. A connection can die without closing (the laptop slept, a
+ * proxy dropped it), and the browser may not say so for minutes.
+ */
+export const SILENT_MS = 45_000;
 
 interface SocketMessage {
   number?: number | null;
@@ -152,10 +158,10 @@ interface SocketPlan {
 
 /**
  * Follows a stream over a WebSocket, which a SageMaker notebook instance's proxy passes as it comes while it holds
- * Server-Sent Events back until they end. The token goes as the socket's first message; a socket that drops is opened
- * again from the last message it got, a few times; and a socket that never opens (a server without a WebSocket
- * library, a proxy that refuses them) or says nothing in `firstMessageMs` gives way to the plan's fallback. The
- * handlers hear the same either way, 'done' last.
+ * Server-Sent Events back until they end. The token goes as the socket's first message; a socket that drops, or says
+ * nothing (not even a heartbeat) for SILENT_MS, is opened again from the last message it got, a few times; and a
+ * socket that never opens (a server without a WebSocket library, a proxy that refuses them) or says nothing in
+ * `firstMessageMs` gives way to the plan's fallback. The handlers hear the same either way, 'done' last.
  */
 function followSocket(plan: SocketPlan, handlers: Handlers): Following {
   let after = 0;
@@ -175,27 +181,11 @@ function followSocket(plan: SocketPlan, handlers: Handlers): Following {
   };
   const open = () => {
     let hasOpened = false;
+    let silence: ReturnType<typeof setTimeout> | undefined;
     const current = new WebSocket(socketUrl(plan.path(after), window.location.href));
     socket = current;
-    current.onopen = () => {
-      hasOpened = true;
-      current.send(JSON.stringify({ token: pageToken() }));
-    };
-    current.onmessage = (event) => {
-      const message = messageOf(event);
-      if (!message || isOver) return;
-      heard = true;
-      clearTimeout(timer);
-      if (message.kind === HEARTBEAT) return;
-      if (typeof message.number === "number") after = Math.max(after, message.number);
-      retries = 0;
-      handlers[message.kind]?.(message.data ?? null);
-      if (message.kind === END) {
-        isOver = true;
-        current.close();
-      }
-    };
-    current.onclose = () => {
+    const dropped = () => {
+      clearTimeout(silence);
       if (isOver || socket !== current) return;
       if (!hasOpened || !heard) return fallBack();
       retries += 1;
@@ -204,6 +194,36 @@ function followSocket(plan: SocketPlan, handlers: Handlers): Following {
         if (!isOver) open();
       }, SOCKET_RETRY_MS);
     };
+    const listen = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => {
+        dropped();
+        socket = null;
+        current.close();
+      }, SILENT_MS);
+    };
+    current.onopen = () => {
+      hasOpened = true;
+      listen();
+      current.send(JSON.stringify({ token: pageToken() }));
+    };
+    current.onmessage = (event) => {
+      const message = messageOf(event);
+      if (!message || isOver) return;
+      heard = true;
+      clearTimeout(timer);
+      listen();
+      if (message.kind === HEARTBEAT) return;
+      if (typeof message.number === "number") after = Math.max(after, message.number);
+      retries = 0;
+      handlers[message.kind]?.(message.data ?? null);
+      if (message.kind === END) {
+        isOver = true;
+        clearTimeout(silence);
+        current.close();
+      }
+    };
+    current.onclose = dropped;
   };
 
   if (plan.firstMessageMs) timer = setTimeout(fallBack, plan.firstMessageMs);

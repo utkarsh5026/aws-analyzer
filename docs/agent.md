@@ -1141,6 +1141,10 @@ On the Azure side, an API key of the Azure OpenAI resource, or a Microsoft Entra
 
     S3 can only invoke a function whose resource-based policy allows `s3.amazonaws.com` for that bucket. The finding gives the `aws lambda add-permission ...` command to run; the agent never runs it. If the permission is there and the finding still says so, the role may lack `lambda:GetPolicy`: the answer then lists it under what couldn't be read.
 
+??? question "It seems to have stopped answering"
+
+    A model call that says nothing for 3 minutes gives up and is tried again, 4 tries in all; then the answer says what happened ("The model said nothing for 180 seconds, 4 times ...") and the browser tab offers **Try again**. Until then the agent is waiting on the model, which a long answer or a busy model can make slow. In the browser tab, a connection that goes quiet for 45 seconds (a laptop that slept, a proxy that dropped it) is opened again, and the question picks up where it was, or shows its answer if it finished meanwhile. Stop takes effect once the model call it waits on returns.
+
 ??? question "It answered, but says it was stopped at the budget"
 
     The question needed more tool calls, time or log days than the budget allows. Ask a narrower question (one function, a shorter window), or raise the limit it names: `AgentView(budget={"tool_calls": 50})`.

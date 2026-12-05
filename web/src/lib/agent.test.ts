@@ -4,6 +4,7 @@ import {
   applyStep,
   callParts,
   callsByRef,
+  canRetry,
   distinctServices,
   markRefs,
   money,
@@ -191,6 +192,18 @@ describe("words", () => {
     expect(troubleOf({ error: "boom", stopped: "error" } as AgentTurn)).toBe("boom");
     expect(troubleOf({ error: null, stopped: "tool_calls" } as AgentTurn)).toContain("tool calls");
     expect(troubleOf({ error: null, stopped: null } as AgentTurn)).toBe("");
+  });
+
+  it("offers to ask again only the newest answer that failed", () => {
+    const failed = { error: "ReadTimeoutError: ...", stopped: "error", waiting: [] } as unknown as AgentTurn;
+    const fine = { error: null, stopped: null, waiting: [] } as unknown as AgentTurn;
+    const stopped = { error: "boom", stopped: "stopped", waiting: [] } as unknown as AgentTurn;
+    const paused = { error: "boom", stopped: "error", waiting: [{}] } as unknown as AgentTurn;
+    expect(canRetry(failed, [fine, failed])).toBe(true);
+    expect(canRetry(failed, [failed, fine])).toBe(false);
+    expect(canRetry(fine, [fine])).toBe(false);
+    expect(canRetry(stopped, [stopped])).toBe(false);
+    expect(canRetry(paused, [paused])).toBe(false);
   });
 
   it("names a question's services short, each once", () => {
