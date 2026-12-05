@@ -16,6 +16,7 @@ from .._kit.focus import Focus, FocusPart, QueryDraft
 from .._kit.render import _signature
 from .._kit.text import _clip
 from .budget import Budget
+from .follow_ups import FOLLOW_UPS_PROMPT
 from .results import hide_secrets
 
 if TYPE_CHECKING:
@@ -163,14 +164,15 @@ def _finding_calls(toolkits: list[Toolkit]) -> str:
     return "\n".join(lines)
 
 
-def system_prompt(regions: list[str], *, notes: str = "", budget: Budget | None = None,
-                  toolkits: Iterable[Toolkit] | None = None, findings: bool = True) -> str:
+def system_prompt(regions: list[str], *, notes: str = "", budget: Budget | None = None,  # noqa: PLR0913
+                  toolkits: Iterable[Toolkit] | None = None, findings: bool = True, follow_ups: bool = True) -> str:
     """
     The instructions the agent starts every conversation with: what it covers, who it is (a polite colleague who
     does the work for the user and says what it's about to check before each set of tool calls, which a window
     shows as its steps), the rules every answer follows, each toolkit's advice on using its tools (toolkits: the
     agent's; None for the default ones), and how to answer: with `findings`, through final_answer (REPLY_SCHEMA: the
-    answer and its findings, each naming one of the calls the toolkits' Views have), else as a message. It never changes between questions (the time goes in each question instead), so a model that caches prompts
+    answer and its findings, each naming one of the calls the toolkits' Views have, and with `follow_ups` the
+    questions the user may ask next: FOLLOW_UPS_PROMPT), else as a message. It never changes between questions (the time goes in each question instead), so a model that caches prompts
     reuses it.
     """
     if toolkits is None:
@@ -256,6 +258,8 @@ How to answer
     calls = _finding_calls(toolkits) if findings else ""
     if findings:
         text += _FINDINGS_PROMPT
+    if findings and follow_ups:
+        text += FOLLOW_UPS_PROMPT
     if calls:
         text += "\n\nCalls a finding can name (each runs in a new notebook cell)\n" + calls
     if notes and str(notes).strip():

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Agent: questions to ask next** ([#400](https://github.com/utkarsh5026/aws-analyzer/pull/400))
+  - After each answer, the agent writes two or three questions you may want to ask next, from the whole conversation (`answer.follow_ups`).
+  - In the browser tab they're listed under the answer as *Ask next*, and the empty box shows one in grey: Tab takes it, a click puts it in the box to change before sending.
+  - `AgentView(follow_ups=False)` turns them off.
 - 🧰 **Browser tab: four more colour schemes** ([#399](https://github.com/utkarsh5026/aws-analyzer/pull/399))
   - Plum, Lagoon and Rosewood join the Appearance menu, each in light and dark, code colours included.
   - High contrast: pure white or black, darker borders, and every colour past WCAG AAA (7:1).

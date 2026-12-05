@@ -21,6 +21,7 @@ import { askWidth, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../..
 import { AgentIcon } from "../AgentIcon";
 import { LOADING } from "../look";
 import { Answered } from "./Answer";
+import { AskNext, useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
 import { OpenLink } from "./opening";
 import { AgentMark, NOTE } from "./parts";
@@ -319,6 +320,9 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
   }, [picked]);
 
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
+  const next = useFollowUps(turns, Boolean(asking));
+  const [seed, setSeed] = useState<{ text: string; times: number }>();
+  const putInBox = (text: string) => setSeed((now) => ({ text, times: (now?.times ?? 0) + 1 }));
   const scope = { service: focus.service, target: focus.target };
   const ask = (question: string) => {
     setPicked(0);
@@ -383,7 +387,15 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
           </div>
         ))}
         {asking ? <Working work={asking.work} startedAt={asking.startedAt} focus={isFocusUsed ? chips : []} /> : null}
-        {shownTurns.length && !asking ? (
+        <AskNext
+          questions={next.questions}
+          active={next.active}
+          disabled={!isReady}
+          compact
+          onPick={putInBox}
+          onPoint={next.setActive}
+        />
+        {shownTurns.length && !asking && !next.questions.length ? (
           <OnScreen questions={questions} title="Ask next about what's on screen" disabled={!isReady} onAsk={ask} />
         ) : null}
         {notes.map((note) => (
@@ -413,6 +425,10 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
           placeholder={isReady ? `Ask about ${focus.title}, or / for a check` : "Set up a model first"}
           onSend={ask}
           onStop={conversation.stop}
+          seed={seed}
+          followUps={next.questions}
+          active={next.active}
+          onActive={next.setActive}
         />
       </div>
     </aside>

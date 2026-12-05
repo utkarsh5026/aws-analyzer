@@ -1894,6 +1894,48 @@ def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     assert drawer.count() == 0
 
 
+def test_an_answer_offers_questions_to_ask_next(page, served):
+    SERVED_AGENT["view"].core.new_conversation()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    box = page.locator(".aa-ag-input")
+    box.fill("Which Lambda failed in the last 24 hours?")
+    box.press("Enter")
+
+    rows = page.locator(".aa-ag-asknext .aa-ag-follow")
+    rows.first.wait_for()
+    questions = rows.all_inner_texts()
+    assert len(questions) >= 2 and "orders-etl" in questions[0]
+    expect(page.locator(".aa-ag-ghost")).to_contain_text(questions[0])
+    assert box.input_value() == ""
+
+    box.press("ArrowDown")
+    expect(page.locator(".aa-ag-ghost")).to_contain_text(questions[1])
+    box.press("Tab")
+    expect(box).to_have_value(questions[1])
+    expect(page.locator(".aa-ag-ghost")).to_have_count(0)
+
+    asked = len(SERVED_AGENT["view"].core.history)
+    box.fill("")
+    rows.nth(0).click()
+    expect(box).to_have_value(questions[0])
+    assert len(SERVED_AGENT["view"].core.history) == asked
+
+
+def test_the_ask_drawer_offers_short_questions_to_ask_next(page, served):
+    SERVED_AGENT["view"].core.new_conversation()
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-ask-open").click()
+    drawer = page.locator(".aa-ask")
+    drawer.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours?")
+    drawer.locator(".aa-ag-input").press("Enter")
+
+    rows = drawer.locator(".aa-ag-asknext.aa-compact .aa-ag-follow")
+    rows.first.wait_for()
+    question = rows.first.inner_text()
+    rows.first.click()
+    expect(drawer.locator(".aa-ag-input")).to_have_value(question)
+
+
 def test_the_ask_drawer_is_made_wider_by_dragging_its_edge(page, served):
     page.set_viewport_size({"width": 1600, "height": 900})
     _open(page, served, "#/lambda_functions/@function/orders-etl")
