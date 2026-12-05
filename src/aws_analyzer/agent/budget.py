@@ -18,6 +18,7 @@ from .._kit.fmt import _duration, _plural, human_money, human_size
 
 if TYPE_CHECKING:
     from .answers import AgentStep, PlanStep, ToolCall
+    from .pages import AgentPage
     from .workspace.charts import Chart
 
 
@@ -43,6 +44,7 @@ class Budget:
         workspace_bytes the most the tools may save into the workspace, in all
         save_files      the most files one save_s3_files call may copy (only with a Python workspace)
         charts          the most charts show_chart may put in one answer (only with a Python workspace)
+        pages           the most HTML pages show_page may put in one answer
         kb_searches     search_kb, file_chunks and answer_kb calls per question (only with the Bedrock knowledge base toolkit)
         dynamodb_items  the most items one table_shape call may scan (it costs read capacity; only with the DynamoDB
                         toolkit)
@@ -72,6 +74,7 @@ class Budget:
     workspace_bytes: int = 250 * 1024 * 1024
     save_files: int = 2_000
     charts: int = 12
+    pages: int = 3
     kb_searches: int = 25
     dynamodb_items: int = 5_000
     ask_keys: int = 100_000
@@ -109,6 +112,7 @@ class _Run:
         aws_cost      USD for those metrics; every other read the tools make is free
         listener      told each AgentStep as it happens (ask()'s on_step), from whichever thread it happens on
         charts        the charts show_chart put in the answer, in the order it showed them
+        pages         the HTML pages show_page put in the answer, in the order it showed them
         plan          the plan the model last wrote (write_todos), which the answer keeps
         paused_at     when it paused for the user's choice on a big read (time.monotonic), or None: the wait doesn't
                       count against the time budget
@@ -132,6 +136,7 @@ class _Run:
     lock: threading.Lock = field(default_factory=threading.Lock)
     listener: Callable[[AgentStep], None] | None = None
     charts: list[Chart] = field(default_factory=list)
+    pages: list[AgentPage] = field(default_factory=list)
     plan: list[PlanStep] = field(default_factory=list)
     paused_at: float | None = None
     ask_more: bool = False
@@ -229,6 +234,7 @@ _REFUSED = {
     "python_runs": "not run: the budget of Python runs was used up",
     "workspace": "not saved: the workspace is full",
     "charts": "not shown: the answer has as many charts as the budget allows",
+    "pages": "not shown: the answer has as many pages as the budget allows",
     "kb_searches": "not run: the budget of knowledge base searches was used up",
     "skipped": "not run: you skipped it",
     "raised": "not run yet: you raised the limit, so the agent calls it again",
@@ -255,6 +261,7 @@ _LIMITS = {
     "kb_searches": _Limit("kb_searches", "knowledge base searches per question",
                           lambda n: f"{int(n):,} knowledge base search{'' if n == 1 else 'es'}"),
     "charts": _Limit("charts", "charts per answer", lambda n: _plural(int(n), "chart")),
+    "pages": _Limit("pages", "pages per answer", lambda n: _plural(int(n), "page")),
     "workspace": _Limit("workspace_bytes", "the workspace's size", lambda n: human_size(int(n))),
 }
 

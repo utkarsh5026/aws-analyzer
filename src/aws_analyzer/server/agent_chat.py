@@ -17,6 +17,10 @@ ipywidgets, the page does with what this module serves:
   starting rows, from agent/window/drawer.py's rules: no model call).
 - GET /api/agent/commands: the commands it can run (/health, /why-failing, ...: agent/commands.py), each with the
   page's services it runs on, so a service's side offers its own and the question box lists them after a /.
+- GET /api/agent/pages/<id>[?download=1]: a page the agent designed for an answer (show_page), the HTML it wrote with
+  agent/pages.py's PAGE_POLICY as its Content-Security-Policy: sandboxed, so it can't reach this app, the token or
+  the network. The page draws it in an <iframe>, which can't add a header, so this takes the page's cookie (never a
+  ?token=, which the page's own scripts could read from its address).
 - POST /api/agent/new: a new conversation (follow-ups stop seeing the questions before it).
 - POST /api/agent/model: another model to answer with (provider, model and what it needs), made at once, so a
   missing key or package is said before any question is asked. The Bedrock models to pick it from are
@@ -38,8 +42,9 @@ import logging
 import threading
 import traceback
 from typing import Any, Callable
+from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from .catalog import SERVICES, served_names
@@ -225,6 +230,14 @@ def _charts_json(answer: Any) -> list[dict[str, str]]:
             for chart in answer.charts]
 
 
+def _pages_json(answer: Any) -> list[dict[str, Any]]:
+    """
+    The pages it designed to show with the answer: each one's id (GET /api/agent/pages/<id> serves it), title and
+    size in bytes.
+    """
+    return [{"id": page.id, "title": page.title, "size": page.size} for page in getattr(answer, "pages", [])]
+
+
 def _numbers_json(answer: Any) -> dict[str, Any]:
     """
     The numbers under an answer: tool calls (and how many failed), AWS reads (and how many the guard refused),
@@ -256,6 +269,7 @@ def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
             "answer": answer_tree(answer.text) if answer.text else [],
             "findings": _turn_findings(view, answer), "plan": plan_json(answer.plan),
             "calls": [call_json(call) for call in answer.calls], "charts": _charts_json(answer),
+            "pages": _pages_json(answer),
             "numbers": _numbers_json(answer), "next": next_calls, "stopped": answer.stopped, "error": answer.error,
             "runbooks": answer.runbooks, "investigated": answer.investigated,
             "rechecked": answer.recheck is not None, "follow_ups": list(answer.follow_ups),
@@ -385,6 +399,16 @@ class AgentChats:
         asked = [answer for answer in core.history if answer.thread == core.thread]
         turns = [turn_json(view, answer, number) for number, answer in enumerate(asked, 1)]
         return {"thread": core.thread, "turns": turns, "waiting": bool(core.waiting)}
+
+    def page(self, page_id: str) -> Any:
+        """
+        The page with this id from any answer the agent has given (an AgentPage), or None.
+        """
+        for answer in reversed(self.view.core.history):
+            for page in getattr(answer, "pages", []):
+                if page.id == page_id:
+                    return page
+        return None
 
     def commands(self) -> dict[str, Any]:
         """
@@ -634,12 +658,44 @@ def _or_refused(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
         raise _refused(exc) from exc
 
 
-def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None]) -> None:
+def page_response(page: Any, *, download: bool = False) -> Response:
+    """
+    A page the agent designed, as the server sends it: framed_html (with the script that tells the frame its height)
+    under PAGE_POLICY, never cached; with `download`, as a file named after its title (page_file_name).
+    """
+    from ..agent.pages import PAGE_POLICY, framed_html, page_file_name
+
+    headers = {"Content-Security-Policy": PAGE_POLICY, "Cache-Control": "no-store"}
+    if download:
+        headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(page_file_name(page))}"
+    return Response(framed_html(page), media_type="text/html; charset=utf-8", headers=headers)
+
+
+def _add_page_route(app: FastAPI, chats: AgentChats, has_cookie: Callable[[Request], bool]) -> None:
+    """
+    GET /api/agent/pages/<id>[?download=1], for a request with the page's cookie: 403 without it, 404 for a page no
+    answer has.
+    """
+
+    @app.get("/api/agent/pages/{page_id}")
+    def page(request: Request, page_id: str, download: bool = False) -> Response:
+        if not has_cookie(request):
+            raise HTTPException(status_code=403, detail="Open the agent's page from the app: this needs its cookie.")
+        found = chats.page(page_id)
+        if found is None:
+            raise HTTPException(status_code=404, detail="There's no such page: ask the question again.")
+        return page_response(found, download=download)
+
+
+def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None],
+                     has_cookie: Callable[[Request], bool] = lambda request: False) -> None:
     """
     GET /api/agent/setup, GET /api/agent/conversation, GET /api/agent/commands, POST /api/agent/ask,
-    /api/agent/focus, /api/agent/resume, /api/agent/new and /api/agent/model (see the module's docstring). 400 for
-    what can't be asked, 409 while it's answering.
+    /api/agent/focus, /api/agent/resume, /api/agent/new, /api/agent/model and GET /api/agent/pages/<id> (see the module's docstring). 400 for what can't be asked, 409
+    while it's answering. `has_cookie` says whether a request carries the page's cookie, which a page's frame sends.
     """
+
+    _add_page_route(app, chats, has_cookie)
 
     @app.get("/api/agent/setup", dependencies=[Depends(check_token)])
     def setup() -> dict[str, Any]:

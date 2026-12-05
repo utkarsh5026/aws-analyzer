@@ -345,7 +345,7 @@ def test_importing_an_editors_file_skips_what_the_agent_has(tmp_path):
 
 def test_mcp_off_says_how_to_turn_it_on(capsys):
     core = AgentAnalyzer(region=REGION, toolkits=["lambda"], mcp=False)
-    assert core.mcp_kit is None and [t.name for t in core.toolkits] == ["lambda", "runbooks"]
+    assert core.mcp_kit is None and [t.name for t in core.toolkits] == ["lambda", "pages", "runbooks"]
     with pytest.raises(_Hint, match=r"mcp=False"):
         core.mcp_servers()
     assert "MCP servers are off" in run(capsys, AgentView(core, mode="text").mcp)
