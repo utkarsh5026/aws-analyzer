@@ -38,6 +38,12 @@ export function commandRoute(command: AgentCommandInfo, service: string, target 
   return `${AGENT_ROUTE}?${args.toString()}`;
 }
 
+/** The address that runs one of the agent's built-in commands on a thing: agentAbout("explain-code", LAMBDA, name). */
+export function agentAbout(command: string, service: string, target: string): string {
+  const args = new URLSearchParams({ command, service, target });
+  return `${AGENT_ROUTE}?${args.toString()}`;
+}
+
 /** What a command's address asks the agent's tab: the command as typed, its scope, and whether it can run now. */
 export interface CommandAsked {
   text: string;

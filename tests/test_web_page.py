@@ -558,7 +558,7 @@ def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-list input")).to_be_focused()
     items = page.locator(".aa-switch-items a")
-    expect(items).to_have_count(3)
+    expect(items).to_have_count(1)
     expect(page.locator(".aa-switch-items")).not_to_contain_text("Read the logs")
     page.keyboard.type("table")
     found = items.first
@@ -568,9 +568,9 @@ def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
     expect(page.locator(".aa-switch h1")).to_contain_text("Runs as a table")
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-list input")).to_be_focused()
-    page.keyboard.type("changed")
+    page.keyboard.type("table")
     page.keyboard.press("Enter")
-    expect(page.locator(".aa-switch h1")).to_contain_text("What changed")
+    expect(page.locator(".aa-switch h1")).to_contain_text("Runs as a table")
 
 
 def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):

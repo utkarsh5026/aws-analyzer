@@ -17,6 +17,7 @@ import type { CodePage, MarksPage, PackageLayout, PageFile } from "../../api/cod
 import { CopyButton } from "../../blocks/actions";
 import { Findings } from "../../blocks/Shared";
 import type { Viewer } from "../../code/editor";
+import { agentAbout } from "../../lib/agentCommands";
 import { filesWarned, marksIn } from "../../lib/codeEditor";
 import { languageOf } from "../../lib/codeTree";
 import { actionLabel } from "../../lib/overview";
@@ -34,6 +35,8 @@ import { SymbolBox, SymbolPanel } from "./CodeSymbol";
 import { CodeView } from "./CodeView";
 import { codeAddress, codeRoute, EDITOR_ON, go, marksAddress, REGEX_ON } from "./codeLinks";
 
+/** The agent's built-in command that walks through a function's code (agent/built_in_commands/lambda/). */
+const EXPLAIN_CODE = "explain-code";
 const CODE_FILEHEAD = [
   "aa-code-filehead tw:flex tw:flex-wrap tw:items-center tw:gap-2",
   "tw:[&_>_code]:[font:600_.9rem_var(--mono)] tw:[&_>_code]:[overflow-wrap:anywhere]",
@@ -118,10 +121,7 @@ function Composition({ layout, whole }: { layout: PackageLayout; whole: number }
 function PackageHead({ name, page }: { name: string; page: CodePage }) {
   const layout = page.layout;
   if (!layout) return null;
-  const how = routeFor(LAMBDA, "how_it_works", { name, run: "1" });
-  const links = page.function.runtime?.startsWith(PYTHON)
-    ? [{ label: "How the code works", href: how, isPrimary: false }]
-    : [];
+  const links = [{ label: "Explain the code", href: agentAbout(EXPLAIN_CODE, LAMBDA, name), isPrimary: false }];
   return (
     <>
       <VerdictPanel verdict={layout.verdict} links={links} />
