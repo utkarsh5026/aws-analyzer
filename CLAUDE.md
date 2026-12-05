@@ -1629,6 +1629,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   or F12 on a name opens symbol=). Open in editor, or Ctrl P, is `CodeEditor.tsx`, the files full window (editor=1):
   tabs, a second file beside the first (beside=), an outline (`code/outline.ts`, from the syntax tree), Go to, Esc
   closing Go to, then the name, then the editor. file=, line=, q=, symbol=, editor= and beside= are in the address.
+- `lambda_invoke.py`: a function's Invoke tab (routes in `invoke_routes.py`, imported on first use): `GET
+  /api/lambda_functions/functions/<name>/invoke/setup` (`InvokeSetup`: what it can run, `$LATEST`, aliases and
+  versions, and the events to start from, `lambda_functions/analysis/invoke_story.py`'s `starting_events`: the ones its
+  runs logged, ones shaped like its triggers, the samples) and `POST .../invoke` (400 for an event that can't be sent,
+  409 while a call to it is under way): the call is a job (`LambdaInvokes`, through `_invoke_function`, the one Invoke
+  `rules.py` allows) whose events are `sent`, `lines` (`_LineWatch`: the lines feed, `feeds.py`'s `since=` the moment it
+  was sent, every `LINES_EVERY`, the runs that began since, `runs_since`), then `invoked` (`InvokePage`: `invoke_verdict`,
+  `invoke_passing`, `invoke_command`, the run as `run_json`) or a `note`. The page is `web/src/ui/lambda/InvokeTab.tsx`,
+  pure side `lib/invoke.ts`; demo.py's Invoke writes its lines to moto's logs, and with
+  `AWS_ANALYZER_DEMO_INVOKE_SECONDS` (redesign's serve.py) takes that long.
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,

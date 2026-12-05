@@ -19,6 +19,8 @@ export const LOGS_TAB = "logs";
 export const PERFORMANCE_TAB = "performance";
 export const COST_TAB = "cost";
 export const CODE_TAB = "code";
+export const ERRORS_TAB = "errors";
+export const INVOKE_TAB = "invoke";
 
 /**
  * Commands a page of the service's own does better, left out of its menus (the side, the service's page, the
@@ -84,7 +86,7 @@ export const FUNCTION_TABS: PageTab[] = [
     reads: "Lambda's settings, its triggers and its log group",
   },
   {
-    key: "errors",
+    key: ERRORS_TAB,
     label: "Errors",
     command: "errors",
     about: "Why did it fail, and is it still failing?",
@@ -130,6 +132,18 @@ export const FUNCTION_TABS: PageTab[] = [
     about: "What does its code do?",
     shows: ["Its package's files as a tree", "Search like grep", "Where a Python name is defined and used"],
     reads: "its deployment package, downloaded once",
+  },
+  {
+    key: INVOKE_TAB,
+    label: "Invoke",
+    command: "invoke",
+    about: "What happens when I run it with this event?",
+    shows: [
+      "Events its own runs logged, and ones shaped like what calls it",
+      "Its log lines as it runs",
+      "How the call went, what it returned and the command that makes it",
+    ],
+    reads: "Lambda Invoke (it runs the function) and CloudWatch Logs",
   },
 ];
 

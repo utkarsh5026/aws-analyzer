@@ -4,7 +4,8 @@
  * setting in plain words, from the same page), Errors (ErrorsTab: its errors as
  * data, drawn with Recharts), Logs (RunsTab), Performance (lambda/PerformanceTab: its runs as data) and Cost
  * (lambda/CostTab: its cost worked out, and a memory what-if) and Code (lambda/CodeTab: its package's files, each
- * in colour, searched and with its Python names looked up) are the page's own; a tab with a command and no component
+ * in colour, searched and with its Python names looked up) and Invoke (lambda/InvokeTab: runs it once with an event,
+ * its log lines arriving while it runs) are the page's own; a tab with a command and no component
  * of its own would show that command's report. A call in a report about this function opens its tab here, so following a failure from
  * its cause to its run stays on one page.
  */
@@ -15,6 +16,7 @@ import {
   Code,
   Gauge,
   LayoutDashboard,
+  Play,
   ScrollText,
   SlidersHorizontal,
   TriangleAlert,
@@ -25,9 +27,11 @@ import {
   CODE_TAB,
   COST_TAB,
   commandArguments,
+  ERRORS_TAB,
   FIRST_TAB,
   FUNCTION_TABS,
   functionPage,
+  INVOKE_TAB,
   LAMBDA,
   LOGS_TAB,
   type PageTab,
@@ -43,6 +47,7 @@ import { ErrorsTab } from "./ErrorsTab";
 import { Icon } from "./Icon";
 import { CodeTab } from "./lambda/CodeTab";
 import { CostTab } from "./lambda/CostTab";
+import { InvokeTab } from "./lambda/InvokeTab";
 import { OverviewTab } from "./lambda/OverviewTab";
 import { PerformanceTab } from "./lambda/PerformanceTab";
 import { SettingsTab } from "./lambda/SettingsTab";
@@ -59,7 +64,6 @@ const PAGEFACTS = [
 ].join(" ");
 
 const MOST_FACTS = 5;
-const ERRORS_TAB = "errors";
 
 /** Each tab's line drawing, beside its name. */
 const TAB_ICONS: Record<string, LucideIcon> = {
@@ -70,6 +74,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   [PERFORMANCE_TAB]: Gauge,
   [COST_TAB]: CircleDollarSign,
   [CODE_TAB]: Code,
+  [INVOKE_TAB]: Play,
 };
 
 function knownResource(name: string): Resource | undefined {
@@ -136,6 +141,7 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
     return <PerformanceTab key={route.name} service={service} name={route.name} args={route.args} />;
   if (tab.key === CODE_TAB) return <CodeTab key={route.name} name={route.name} args={route.args} />;
   if (tab.key === COST_TAB) return <CostTab key={route.name} name={route.name} args={route.args} />;
+  if (tab.key === INVOKE_TAB) return <InvokeTab key={route.name} service={service} name={route.name} />;
   if (tab.key === ERRORS_TAB) return <ErrorsTab key={route.name} name={route.name} args={route.args} />;
   if (!tab.command)
     return <RunsTab key={`${route.name}|${JSON.stringify(route.args)}`} name={route.name} args={route.args} />;

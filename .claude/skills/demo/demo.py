@@ -2234,10 +2234,43 @@ def seed_lambda_functions() -> dict:
     return {"clients": {"lambda": lambda_client, "logs": logs_client}}
 
 
+INVOKE_SECONDS_ENV = "AWS_ANALYZER_DEMO_INVOKE_SECONDS"
+DEMO_TRIP_MS = 180
+
+
+def _write_run_lines(region: str | None, group: str, rid: str, lines: list[str], *, seconds: float) -> None:
+    """
+    A demo run's lines into moto's CloudWatch Logs as Lambda writes them, the first two at once and the rest after
+    `seconds`, so the web page's Invoke tab sees them arrive while the call runs.
+    """
+    import time
+
+    import boto3
+
+    logs = boto3.client("logs", region_name=region or REGION)
+    stream = f"{datetime.now(timezone.utc):%Y/%m/%d}/[$LATEST]{rid.replace('-', '')[:32]}"
+    try:
+        logs.create_log_group(logGroupName=group)
+    except logs.exceptions.ResourceAlreadyExistsException:
+        pass
+    logs.create_log_stream(logGroupName=group, logStreamName=stream)
+
+    def put(messages: list[str]) -> None:
+        now = int(datetime.now(timezone.utc).timestamp() * 1000)
+        events = [{"timestamp": now + index, "message": text} for index, text in enumerate(messages)]
+        logs.put_log_events(logGroupName=group, logStreamName=stream, logEvents=events)
+
+    put(lines[:2])
+    time.sleep(seconds)
+    put(lines[2:])
+
+
 def _demo_invoke(client):
     """
-    Invoke for the demo (moto runs code only in Docker): any function answers at once with Lambda's log tail. An
-    event that names a customer_id works; one without fails with the KeyError orders-etl's logs show.
+    Invoke for the demo (moto runs code only in Docker): any function answers with Lambda's log tail and writes its
+    run's lines to CloudWatch Logs. An event that names a customer_id works; one without fails with the KeyError
+    orders-etl's logs show. With AWS_ANALYZER_DEMO_INVOKE_SECONDS set (redesign's serve.py sets it), the run takes
+    that long, its first lines in the log before the rest, as a long run's do.
     """
     import base64
     import io
@@ -2262,10 +2295,14 @@ def _demo_invoke(client):
             answer = {"errorMessage": "'customer_id'", "errorType": "KeyError", "requestId": rid, "stackTrace": [
                 '  File "/var/task/etl.py", line 22, in handler\n    table.put_item(Item={"pk": row["customer_id"], '
                 '"sk": row["order_id"]})\n']}
-        took = 418.62 if works else 96.4
+        seconds = float(os.environ.get(INVOKE_SECONDS_ENV, "0") or 0)
+        took = (418.62 if works else 96.4) + max(0.0, seconds * 1000 - DEMO_TRIP_MS)
         lines += [f"END RequestId: {rid}",
                   f"REPORT RequestId: {rid}\tDuration: {took} ms\tBilled Duration: {int(took) + 1} ms\t"
                   f"Memory Size: {memory} MB\tMax Memory Used: {int(memory * 0.17)} MB"]
+        group = config.get("LoggingConfig", {}).get("LogGroup") or f"/aws/lambda/{config['FunctionName']}"
+        region = config["FunctionArn"].split(":")[3]
+        _write_run_lines(region, group, rid, lines, seconds=seconds)
         reply = {"StatusCode": 200, "ExecutedVersion": "$LATEST", "Payload": io.BytesIO(json.dumps(answer).encode()),
                  "ResponseMetadata": {"RequestId": rid}}
         if LogType == "Tail":

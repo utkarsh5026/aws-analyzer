@@ -9,7 +9,7 @@ search (resources.py), GET /api/attention/<service> what needs attention in one 
 GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
 Logs tab (runs.py), GET /api/lambda_functions/functions the function list in three steps (lambda_list.py),
 GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
-errors as data (lambda_pages.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
+errors as data (lambda_pages.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with every way to call each
 (bedrock_models.py), GET and POST /api/agent/... the agent, its steps streamed as it works (agent_chat.py),
 GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
@@ -52,6 +52,7 @@ from .bedrock_models import BedrockModels, add_models_route
 from .agent_chat import AgentChats, add_agent_routes
 from .agent_models import AgentModels, add_agent_models_route
 from .kb_chat import KbChats, add_chat_routes
+from .invoke_routes import add_invoke_routes
 from .kb_routes import add_kb_routes
 from .live import LiveHub, add_live_routes
 from .ping import add_ping_routes
@@ -196,6 +197,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     _add_attention_routes(app, runner, check_token)
     _add_lambda_routes(app, runner, check_token)
     _add_code_routes(app, runner, check_token)
+    add_invoke_routes(app, runner, check_token)
     add_s3_routes(app, S3Browser(runner), check_token)
     add_s3_details_route(app, S3Details(runner), check_token)
     add_s3_plan_routes(app, S3Plans(runner), check_token)
