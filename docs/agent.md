@@ -721,13 +721,13 @@ agent = AgentView(commands="~/team-commands")                # a folder of .md f
 agent.commands()                                             # yours beside the built-in ones, and any that didn't load
 ```
 
-The file's name is the command's (`hot-keys.md` is `/hot-keys`). Only `description:` is needed; the rest is optional:
+The file's name is the command's (`hot-keys.md` is `/hot-keys`). A folder can hold folders one level down, to keep them tidy: one named for a service (`dynamodb/hot-keys.md`) makes its commands that service's without a `toolkits:` line, and any other (`global/`) only groups them. Only `description:` is needed; the rest is optional:
 
 | Front matter | What it does |
 |---|---|
 | `description` | What you get, one line: `commands()` and the browser tab's `/` list show it |
 | `title` | Its name in words; else the file's name |
-| `toolkits` | The toolkits it needs (`dynamodb`, `s3 lambda`); an agent without them doesn't offer it. None: every agent, on every service |
+| `toolkits` | The toolkits it needs (`dynamodb`, `s3 lambda`); an agent without them doesn't offer it. None: its service folder's, else every agent, on every service |
 | `target` | `required`, `optional` or `none`: whether the first word after the name is the thing it's about. Else `optional` when the request says `$TARGET` |
 | `argument-hint` | What a target is (`table`), for how it's typed: `/hot-keys table` |
 | `runbook` | A [runbook](#runbooks) to read first |
@@ -736,7 +736,7 @@ The file's name is the command's (`hot-keys.md` is `/hot-keys`). Only `descripti
 
 In the request, `$TARGET` is the thing typed after the name (or "every table" when none was), `$ARGUMENTS` every word typed after the name, `$KIND` what a target is and `$SERVICE` the service in words. Words after `--` are added as what to look at closely, unless the request uses `$ARGUMENTS`.
 
-The built-in commands are files in this format too, in [`agent/built_in_commands/`](https://github.com/utkarsh5026/aws-analyzer/tree/main/src/aws_analyzer/agent/built_in_commands): copy one into your folder to start from it, or under the same name to change it. A request can be split by three headings, and any other heading is part of the request:
+The built-in commands are files in this format too, in [`agent/built_in_commands/`](https://github.com/utkarsh5026/aws-analyzer/tree/main/src/aws_analyzer/agent/built_in_commands): `global/` holds the ones every service has, and a folder per service (`lambda/`, `s3/`, ...) its own. Copy one into your folder to start from it, or under the same name to change it. A request can be split by three headings, and any other heading is part of the request:
 
 ```markdown title="~/.cache/aws-analyzer/agent/commands/tidy.md"
 ---

@@ -18,9 +18,9 @@ target are told to the model as what to look at more closely: `/why-failing orde
 `offered_commands` what an agent with given toolkits offers, `parse_command` reads typed text and `expand_command`
 turns it into the message the model is sent.
 
-Every command is a markdown file, the built-in ones in `built_in_commands/` (COMMANDS) and yours wherever
-commands= says: command_files.py reads them into AgentCommands. Yours are passed to these functions as `added`, where
-one with a built-in one's name takes its place. A new built-in command is a new file there.
+Every command is a markdown file, the built-in ones in `built_in_commands/` (COMMANDS: `global/` for the shared
+ones, a folder per service for its own) and yours wherever commands= says: command_files.py reads them into AgentCommands. Yours are passed to these functions as `added`, where
+one with a built-in one's name takes its place. A new built-in command is a new file in one of those folders.
 """
 
 from __future__ import annotations

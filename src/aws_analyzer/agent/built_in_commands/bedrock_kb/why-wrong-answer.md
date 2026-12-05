@@ -2,7 +2,6 @@
 order: 2
 description: Why a question gets a wrong or empty answer: what's retrieved, what's missing, what to change.
 title: Why a wrong answer?
-toolkits: bedrock_kb
 target: required
 runbook: kb-answer-wrong
 ---

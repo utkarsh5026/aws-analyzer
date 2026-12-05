@@ -2,7 +2,6 @@
 order: 2
 description: The failed training jobs, the error in their logs, and what to change.
 title: Why did training fail?
-toolkits: sagemaker
 target: optional
 ---
 ## With a target

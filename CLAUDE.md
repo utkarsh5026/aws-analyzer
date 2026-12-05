@@ -1193,7 +1193,9 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   the shelf with `runbook_findings`. deepagents' `SkillsMiddleware` isn't used: it reads through a backend, needs
   YAML and can't say why a runbook didn't load.
 - **Commands** (`commands.py`, pure, over `command_files.py`): ready-made questions, `ask("/why-failing orders-etl")`.
-  Every command is a markdown file: the built-in ones in `agent/built_in_commands/<name>.md` (`BUILT_IN`, read once at
+  Every command is a markdown file: the built-in ones in `agent/built_in_commands/global/<name>.md` (shared) or
+  `agent/built_in_commands/<service>/<name>.md` (a service's own; the folder gives `toolkits` when the file names none,
+  `_needed_toolkits`, and a source's folders one level down are read too) (`BUILT_IN`, read once at
   import by `load_built_in` into `COMMANDS`, shared ones first, then each service's in `TARGET_KINDS`' order, each group by its files' `order`),
   the user's wherever `commands=` says. A file is front matter (`description`, `title`, `toolkits`, `target`
   '' / 'optional' / 'required', `argument-hint`, `runbook`, `services`, `order`) then the request, which `split_sections` cuts at
@@ -1206,7 +1208,7 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   prompt the model is sent (the request with `$TARGET`, `$ARGUMENTS`, `$KIND`, `$SERVICE` filled in, the focus, the
   runbook, `READ_ONLY_RULE`, `ANSWER_RULE`); an unknown name or a missing thing is a `_Hint`.
   `AgentAnalyzer.ask(service=, target=)` takes the page's thing, `AgentAnswer.command` names the command, and
-  `commands()` lists them. A new built-in command is a file in `built_in_commands/` naming only tools its toolkits
+  `commands()` lists them. A new built-in command is a file in `built_in_commands/global/` or its service's folder, naming only tools its toolkits
   have (`tests/test_agent_commands.py` checks).
   The user's are read from `COMMANDS_FOLDER` in the cache's `agent/` folder or `AWS_ANALYZER_COMMANDS`'s path (which
   `tests/conftest.py` sets to off), or `commands=`'s folders and files; `load_commands` reads them at each question

@@ -5,6 +5,8 @@ model is sent, and ask('/name ...') end to end with a scripted model.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from aws_analyzer._kit.errors import _Hint
@@ -18,7 +20,14 @@ from aws_analyzer.agent import (
     offered_commands,
     parse_command,
 )
-from aws_analyzer.agent.command_files import BUILT_IN, BUILT_IN_SOURCE, command_sources, split_sections
+from aws_analyzer.agent.command_files import (
+    BUILT_IN,
+    BUILT_IN_SOURCE,
+    GLOBAL_FOLDER,
+    CommandSource,
+    command_sources,
+    split_sections,
+)
 from aws_analyzer.agent.chats import answer_from_record, answer_record
 from aws_analyzer.agent.commands import (
     ANSWER_RULE,
@@ -51,9 +60,34 @@ def test_every_command_is_named_well_and_needs_only_known_toolkits():
 
 
 def test_every_built_in_command_is_a_markdown_file_that_loads():
-    files = sorted(path.stem for path in BUILT_IN.glob("*.md"))
+    files = sorted(path.stem for path in BUILT_IN.glob("*/*.md"))
     assert files == sorted(command.name for command in COMMANDS)
     assert len(files) == 25
+    assert not list(BUILT_IN.glob("*.md"))
+
+
+def test_each_built_in_command_sits_in_global_or_its_services_folder():
+    for command in COMMANDS:
+        folder = Path(command.path).parent.name
+        if command.is_shared:
+            assert folder == GLOBAL_FOLDER, command.name
+        else:
+            assert folder == command.toolkits[0] and folder in TARGET_KINDS, command.name
+
+
+def test_a_command_in_a_service_folder_is_that_services(tmp_path):
+    (tmp_path / "dynamodb").mkdir()
+    (tmp_path / "global").mkdir()
+    (tmp_path / "dynamodb" / "hot-keys.md").write_text("---\ndescription: Hot keys.\n---\nFind hot keys.")
+    (tmp_path / "dynamodb" / "both.md").write_text("---\ndescription: B.\ntoolkits: s3 lambda\n---\nx")
+    (tmp_path / "global" / "tidy.md").write_text("---\ndescription: Leftovers.\n---\nFind leftovers.")
+    shelf = load_commands([CommandSource("yours", tmp_path)])
+    found = {command.name: command for command in shelf.commands}
+    assert not shelf.problems
+    assert found["hot-keys"].toolkits == ("dynamodb",)
+    assert found["both"].toolkits == ("s3", "lambda")
+    assert found["tidy"].is_general
+    assert [each.name for each in offered_commands(["s3"], added=shelf.commands)][-1] == "tidy"
 
 
 def test_every_tool_a_command_names_is_one_the_agent_has():

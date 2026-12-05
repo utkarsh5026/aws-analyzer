@@ -2,7 +2,6 @@
 order: 2
 description: Throttling, capacity mode against traffic, and whether on-demand or provisioned is cheaper.
 title: Capacity and throttling
-toolkits: dynamodb
 target: optional
 ---
 ## With a target

@@ -2,7 +2,6 @@
 order: 1
 description: Failed executions grouped by where and why, with the Lambda run behind a failed step.
 title: Why did it fail?
-toolkits: stepfunctions
 target: optional
 ---
 ## With a target

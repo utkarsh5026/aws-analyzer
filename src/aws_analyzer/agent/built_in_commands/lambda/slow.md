@@ -2,7 +2,6 @@
 order: 2
 description: Timeouts, cold starts and memory: where the time goes and the memory size worth trying.
 title: Why is it slow?
-toolkits: lambda
 target: optional
 ---
 ## With a target

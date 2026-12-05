@@ -1,7 +1,9 @@
 """
 Commands written in markdown: the agent's /name commands, one .md file each, the way a coding agent's slash commands
 are written (`.claude/commands/<name>.md`). The built-in ones are files too, in BUILT_IN (`built_in_commands/` beside
-this module), and yours are read the same way. The file's name is the command's name (`hot-keys.md` is /hot-keys),
+this module: `global/` for the ones every service has, and a folder per service, `lambda/`, `s3/`, ... for its own),
+and yours are read the same way, in a folder of their own or in folders like those. A command in a folder named for a
+service is that service's unless its front matter says otherwise. The file's name is the command's name (`hot-keys.md` is /hot-keys),
 its front matter says what it's for, and its body is the request the model is sent:
 
     ---
@@ -55,6 +57,7 @@ TARGET_WORD = "$TARGET"
 TARGET_CHOICES = {"required": "required", "optional": "optional", "none": "", "": ""}
 _OFF_WORDS = frozenset({"off", "0", "false", "no", "none"})
 _NOT_COMMANDS = frozenset({"readme.md"})
+GLOBAL_FOLDER = "global"
 _LIST_SEPARATORS = re.compile(r"[\s,]+")
 _SECTION_HEADING = re.compile(r"^##\s+(.+?)\s*$")
 ONE_HEADING = "with a target"
@@ -306,9 +309,21 @@ def _order_of(meta: dict) -> int:
     return int(written)
 
 
-def command_from_text(text: str, *, name: str, source: str, path: str = "") -> AgentCommand:
+def _needed_toolkits(meta: dict[str, Any], folder: str) -> tuple[str, ...]:
     """
-    An AgentCommand from a command file's text; ValueError saying what to fix when it isn't right.
+    The toolkits a command needs: front matter's toolkits:, else the service its folder is named for ('lambda/'),
+    unless it says services: (a shared command needs no toolkit besides them).
+    """
+    written = _words_of(meta.get("toolkits"))
+    if written or meta.get("services") or folder not in TARGET_KINDS:
+        return written
+    return (folder,)
+
+
+def command_from_text(text: str, *, name: str, source: str, path: str = "", folder: str = "") -> AgentCommand:
+    """
+    An AgentCommand from a command file's text; ValueError saying what to fix when it isn't right. `folder` is the
+    folder it sits in below its source ('lambda'), which gives a command without toolkits: that service's.
     """
     wrong = check_command_name(name)
     if wrong:
@@ -329,7 +344,7 @@ def command_from_text(text: str, *, name: str, source: str, path: str = "") -> A
         raise ValueError("it has no request: write what the agent should do below the front matter")
     title = " ".join(str(meta.get("title") or "").split()) or name.replace("-", " ").capitalize()
     focus = tuple((service, _section_text(lines)) for service, lines in sections.focus.items())
-    return AgentCommand(name, title, description, toolkits=_words_of(meta.get("toolkits")),
+    return AgentCommand(name, title, description, toolkits=_needed_toolkits(meta, folder),
                         target=_target_of(meta, body), runbook=str(meta.get("runbook") or "").strip(),
                         body=lead, body_one=one, body_all=every, services=_services_of(meta, sections),
                         focus=focus, source=source, path=path,
@@ -344,14 +359,16 @@ def _read_command(file: Path, source: CommandSource, shelf: CommandShelf) -> Non
         if file.stat().st_size > MAX_COMMAND_BYTES:
             raise ValueError(f"it's over {MAX_COMMAND_BYTES // 1024} KB: a command is a request, not a document")
         text = file.read_text(encoding="utf-8")
-        shelf.add(command_from_text(text, name=file.stem, source=source.label, path=str(file)))
+        folder = file.parent.name if file.parent != source.path else ""
+        shelf.add(command_from_text(text, name=file.stem, source=source.label, path=str(file), folder=folder))
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         shelf.problems.append(CommandProblem(str(file), str(exc)))
 
 
 def _command_files(source: CommandSource) -> list[Path] | CommandProblem | None:
     """
-    The .md files a source holds, by name; None for the default folder when it isn't there; a problem otherwise.
+    The .md files a source holds, by name, those in its folders ('global/', 'lambda/', one level down) too; None for
+    the default folder when it isn't there; a problem otherwise.
     """
     path = source.path
     if path.is_file():
@@ -360,8 +377,9 @@ def _command_files(source: CommandSource) -> list[Path] | CommandProblem | None:
     if not path.is_dir():
         return None if source.default else CommandProblem(
             str(path), "there's no folder or file there: check the path given to commands=")
-    found = [each for each in path.glob(f"*{COMMAND_SUFFIX}") if each.is_file() and not each.is_symlink()]
-    return sorted(each for each in found if each.name.lower() not in _NOT_COMMANDS)
+    found = [*path.glob(f"*{COMMAND_SUFFIX}"), *path.glob(f"*/*{COMMAND_SUFFIX}")]
+    files = [each for each in found if each.is_file() and not each.is_symlink()]
+    return sorted(each for each in files if each.name.lower() not in _NOT_COMMANDS)
 
 
 def load_commands(sources: Iterable[CommandSource]) -> CommandShelf:
