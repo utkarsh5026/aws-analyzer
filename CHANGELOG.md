@@ -27,6 +27,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Its sources sit beside it, numbered as it cites them: click a number to see what that call read and returned.
   - A plain start page and a new icon for the agent, an answer with a footnote mark.
 
+### Fixed
+
+- 🤖 **Agent: Bedrock inference profile ARNs work** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pulls))
+  - Using an application inference profile's ARN as the model no longer fails with *Model provider should be supplied*: the agent reads the profile's model and passes it on.
+
 ## [0.80.0] - 2026-12-05
 
 ### Added
