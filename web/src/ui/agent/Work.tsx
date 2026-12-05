@@ -7,12 +7,13 @@
  */
 
 import { ArrowUpRight, Check, CircleSlash, Hand, X } from "lucide-preact";
+import { useContext } from "preact/hooks";
 import type { AgentCall, NextCall, PlanStep } from "../../api/agent";
 import { JsonTree } from "../../blocks/JsonTree";
 import { planProgress, refAnchor, seconds, type WorkItem } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
-import { openInNewTab } from "../../state";
 import { SPIN } from "../look";
+import { OpenLink } from "./opening";
 
 const PLAN_STEP = [
   "aa-ag-plan-step tw:flex tw:items-start tw:gap-2 tw:text-[.84rem] tw:leading-[1.45]",
@@ -62,16 +63,17 @@ const LOOK = [
   "tw:[&:is(html_*)]:[font:.84rem_var(--sans)] tw:hover:underline tw:underline-offset-[3px] tw:text-left",
 ].join(" ");
 
-/** A command worth running next: a link opening it on its page in a new tab, else the call to copy. */
+/** A command worth running next: a link opening it on its page (OpenLink says where), else the call to copy. */
 export function LookCloser({ next }: { next: NextCall }) {
   const link = next.link;
+  const open = useContext(OpenLink);
   if (!link) return <code class="tw:text-[.78rem]">{next.call}</code>;
   return (
     <button
       type="button"
       class={LOOK}
-      title={`${next.call}: opens in a new tab`}
-      onClick={() => openInNewTab(openRoute(link.service, link.command, link.args))}
+      title={next.call}
+      onClick={() => open(openRoute(link.service, link.command, link.args))}
     >
       {next.shows || next.call}
       <ArrowUpRight size={12} class="tw:inline tw:ml-0.5 tw:align-[-1px]" aria-hidden="true" />

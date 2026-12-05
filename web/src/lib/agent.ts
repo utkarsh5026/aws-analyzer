@@ -192,3 +192,29 @@ export function servicesWords(codes: string[]): string {
     .map((code) => serviceLook(code).title.replace(/^(AWS|Amazon) /, ""))
     .join(" · ");
 }
+
+/** An answer's key in the conversation: its thread and number. */
+export function turnKey(turn: AgentTurn): string {
+  return `${turn.thread}:${turn.number}`;
+}
+
+/** The answer a turn event brings: a later turn of the same number (a question resumed) takes its place. */
+export function withTurn(turns: AgentTurn[], turn: AgentTurn): AgentTurn[] {
+  const at = turns.findIndex((each) => each.number === turn.number && each.thread === turn.thread);
+  if (at < 0) return [...turns, turn];
+  const kept = [...turns];
+  kept[at] = turn;
+  return kept;
+}
+
+/** The answer whose sources show: the one holding the source picked, else the one asked for, else the last. */
+export function sourcesTurn(turns: AgentTurn[], picked: number, shown: string): AgentTurn | undefined {
+  const holding = picked ? turns.find((turn) => turn.calls.some((call) => call.ref === picked)) : undefined;
+  return holding ?? turns.find((turn) => turnKey(turn) === shown) ?? turns.at(-1);
+}
+
+/** '4 calls · 0.3s': what a Sources header says of an answer's sources. */
+export function sourcesAbout(turn: AgentTurn): string {
+  const count = turn.calls.length;
+  return `${count} ${count === 1 ? "call" : "calls"} · ${seconds(turn.numbers.seconds)}`;
+}

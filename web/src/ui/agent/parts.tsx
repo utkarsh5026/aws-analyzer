@@ -48,3 +48,6 @@ export function AgentMark({ size = 26 }: { size?: number }) {
     </span>
   );
 }
+
+/** A note in the conversation: a question that couldn't be asked, a lost connection. */
+export const NOTE = "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-lg tw:bg-warn-soft tw:text-[.9rem]";

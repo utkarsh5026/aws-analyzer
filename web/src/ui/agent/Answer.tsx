@@ -8,13 +8,13 @@
 
 import { ArrowUpRight, Hand } from "lucide-preact";
 import type { JSX } from "preact";
-import { useMemo } from "preact/hooks";
+import { useContext, useMemo } from "preact/hooks";
 import type { AgentCall, AgentFinding, AgentTurn, NextCall } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { markRefs, money, numbersLine, troubleOf } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
-import { openInNewTab } from "../../state";
+import { OpenLink } from "./opening";
 import { LookCloser, Plan } from "./Work";
 
 const ASKED = "tw:m-0 tw:text-[.8rem] tw:text-muted";
@@ -93,6 +93,7 @@ function Fix({
   cites: (text: string) => JSX.Element;
 }) {
   const link = finding.link;
+  const open = useContext(OpenLink);
   return (
     <li class={`${FIX} aa-${finding.level === "warn" ? "warn" : "info"}`}>
       <span class="tw:pt-px tw:[font:.82rem_var(--mono)] tw:text-muted">{number}</span>
@@ -104,8 +105,8 @@ function Fix({
         <button
           type="button"
           class={OPEN}
-          title={`${finding.call}: opens in a new tab`}
-          onClick={() => openInNewTab(openRoute(link.service, link.command, link.args))}
+          title={finding.call}
+          onClick={() => open(openRoute(link.service, link.command, link.args))}
         >
           {finding.shows ? `Open ${finding.shows.replace(/^its /, "")}` : `Open ${link.command}`}
           <ArrowUpRight size={14} aria-hidden="true" />
@@ -218,11 +219,14 @@ export function Waiting({
   );
 }
 
-/** The question, as a heading under what it was asked as. */
-export function Asked({ question, command }: { question: string; command: string }) {
+/** The question, as a heading under what it was asked as, and what the page showed when it came from one. */
+export function Asked({ question, command, focus = [] }: { question: string; command: string; focus?: string[] }) {
   return (
     <header class="tw:flex tw:flex-col tw:gap-1">
-      <p class={ASKED}>{command ? <span class={COMMAND_MARK}>Ran a ready-made check</span> : "You asked"}</p>
+      <p class={ASKED}>
+        {command ? <span class={COMMAND_MARK}>Ran a ready-made check</span> : "You asked"}
+        {focus.length ? <span class="aa-ag-asked-about"> · looking at {focus.join(" · ")}</span> : null}
+      </p>
       <h2 class={`${QUESTION}${command ? " aa-ag-asked-command" : ""}`}>{question}</h2>
     </header>
   );
@@ -262,7 +266,7 @@ export function Answered({
   const looks = closerLooks(turn.next, fixes);
   return (
     <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-4">
-      <Asked question={turn.question} command={turn.command} />
+      <Asked question={turn.question} command={turn.command} focus={turn.focus ?? []} />
       {waiting && !busy ? (
         <>
           <Plan plan={turn.plan} live={false} />
