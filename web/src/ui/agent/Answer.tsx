@@ -1,8 +1,8 @@
 /**
  * A question and its answer, read like a short memo: the question as a heading, the answer's markdown (each [n] a
- * small number that opens the source it cites in the Sources column), the charts it drew, then what to do (the
- * agent's findings as a numbered list, each with the command that shows more and the sources it rests on), notes
- * about how the answer was reached, the commands worth a closer look, and one quiet line of what it took. A question
+ * small number that opens the source it cites in the Sources column), the charts it drew, the pages it designed
+ * (PageFrame), then what to do (the agent's findings as a numbered list, each with the command that shows more and
+ * the sources it rests on), notes about how the answer was reached, the commands worth a closer look, and one quiet line of what it took. A question
  * that paused before a big read shows the choice instead: Go, Smaller or Skip.
  */
 
@@ -15,6 +15,7 @@ import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { markRefs, money, numbersLine, troubleOf } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
 import { OpenLink } from "./opening";
+import { PageFrame } from "./PageFrame";
 import { LookCloser, Plan } from "./Work";
 
 const ASKED = "tw:m-0 tw:text-[.8rem] tw:text-muted";
@@ -290,6 +291,13 @@ export function Answered({
                   <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
                   <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
                 </figure>
+              ))}
+            </div>
+          ) : null}
+          {turn.pages?.length ? (
+            <div class="aa-ag-pages tw:flex tw:flex-col tw:gap-3 tw:mt-6">
+              {turn.pages.map((page) => (
+                <PageFrame key={page.id} page={page} />
               ))}
             </div>
           ) : null}

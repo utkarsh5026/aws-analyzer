@@ -50,6 +50,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Ask the agent* in the bar opens the agent in a tab: ask a question and watch its plan and each AWS read as they happen.
   - Each [n] in an answer opens the tool call it came from, with the data it returned; findings open the page that shows more.
   - Go, Smaller or Skip on a big read, New conversation, and the model picked from the page.
+- 🤖 **Agent: answers with pages it designs** ([#392](https://github.com/utkarsh5026/aws-analyzer/pull/392))
+  - Ask it to show or explain something, and the browser tab's answer comes with a page the agent designed in HTML, CSS and JavaScript, with *Full window* and *Download*.
+  - Every page has the app's look and ends with *What to do next*; the agent now always says what to do next, and turns down only what it truly can't do, with the closest help.
+  - The page runs sandboxed: it can't reach the app, AWS or the network, apart from loading libraries from public CDNs; `AgentView(pages=False)` turns it off.
 - 🤖 **Agent: ready-made commands** ([#383](https://github.com/utkarsh5026/aws-analyzer/pull/383))
   - `agent.ask("/why-failing orders-etl")`: five shared commands (`/health`, `/explain`, `/cost`, `/security`, `/unusual`) and each service's own; `agent.commands()` lists them.
   - In the browser tab, `/` in the box lists them, and each service's side has an *Ask the agent* list that runs one on the page's function, bucket or knowledge base.

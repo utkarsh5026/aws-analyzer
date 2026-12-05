@@ -204,7 +204,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_models_route(app, BedrockModels(runner), check_token)
     add_kb_routes(app, runner, check_token)
     chats = AgentChats(runner, agent)
-    add_agent_routes(app, chats, check_token)
+    add_agent_routes(app, chats, check_token, lambda request: _is_token(request.cookies.get(cookie), token))
     add_agent_models_route(app, AgentModels(lambda: chats.view), check_token)
 
 
