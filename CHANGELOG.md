@@ -15,7 +15,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - On a Lambda function's, a bucket's or a knowledge base's page, and in the S3 browser, *Ask about …* opens the agent in a panel on the right.
   - Each question goes with what the page shows (the function and its tab, the file open in Code, the run picked), so *What does this file do?* needs no name.
   - Questions about what's on screen and the ready-made checks on it, such as *Explain the code*, are one click.
-- 🤖 **Browser tab: drag the Ask panel wider** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pulls))
+- 🤖 **Browser tab: drag the Ask panel wider** ([#398](https://github.com/utkarsh5026/aws-analyzer/pull/398))
   - Drag the agent panel's left edge to make it wider or narrower; the width is kept for the next page.
   - Double-click the edge for the default width; with the edge focused, ← and → move it too.
 
