@@ -1759,6 +1759,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `tests/test_server_agent.py` runs it on demo.py's `seed_agent()`.
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in
   use from boto3's session, a warning when `--host` isn't loopback).
+- `console_log.py`: what `serve` writes to its terminal unless `--quiet`: `RequestLog` (ASGI middleware, a line per
+  request and WebSocket, numbered, the token hidden by `shown_path`) and `install_aws_log` (wraps botocore's
+  `BaseClient._make_api_call`, a line per AWS call with its request's number, or the job's thread name), coloured by
+  `ConsoleLog` when stderr is a terminal (`NO_COLOR` / `FORCE_COLOR`). Only the CLI installs it.
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and
   `PageAssets.tags()` is what `index.html`'s `__ASSETS__` becomes; without a build, `MissingBuild` and a page saying
   to run `make web`.

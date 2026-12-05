@@ -130,6 +130,9 @@ It runs in JupyterLab's terminal, on the same machine as your notebook, with the
     | `--profile dev` | An AWS profile from `~/.aws/config` |
     | `--max-rows 200` | The most rows a table shows (100 by default) |
     | `--host 0.0.0.0` | Listen beyond this machine (it warns you); SageMaker's proxy only needs the default, `127.0.0.1` |
+    | `--quiet` | Don't write a line for each request and AWS call (see below) |
+
+    While it runs, the terminal shows a line for each request the browser sends (method, status, path, time) and, under it, each AWS call the server made for it (`aws s3.ListObjectsV2 us-east-1 Bucket=acme-raw  ✓  42 ms`, or `✗ AccessDenied (403)` in red). Failures are red, the browser's mistakes yellow and anything over a second slow-coloured, so a page that broke or dragged is easy to trace. The link's token is never written. Colours follow the terminal; `NO_COLOR=1` turns them off.
 
     `python -m aws_analyzer serve` is the same command, for when the environment's scripts folder isn't on PATH. Outside SageMaker (your laptop, an EC2 machine), it prints `http://127.0.0.1:8765/?token=...`; over SSH, forward the port with `ssh -L 8765:127.0.0.1:8765 ...`.
 

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser tab: see every request and AWS call in the terminal** ([#406](https://github.com/utkarsh5026/aws-analyzer/pull/406))
+  - `aws-analyzer serve` writes a line for each request the page sends and, under it, each AWS call made for it, with its status and time.
+  - Failures are red, slow calls yellow; the link's token is never written.
+  - `aws-analyzer serve --quiet` turns it off.
 - 🤖 **Agent: questions to ask next** ([#400](https://github.com/utkarsh5026/aws-analyzer/pull/400))
   - After each answer, the agent writes two or three questions you may want to ask next, from the whole conversation (`answer.follow_ups`).
   - In the browser tab they're listed under the answer as *Ask next*, and the empty box shows one in grey: Tab takes it, a click puts it in the box to change before sending.
