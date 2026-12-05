@@ -6,10 +6,11 @@ service's analyzer, the same reads the explorer windows' live tabs make:
 
     lambda_functions/activity  CloudWatch's last minutes for every function in the region (GetMetricData), the
                                ones that ran first, every ACTIVITY_SECONDS
-    lambda_functions/lines     one function's new log lines (FilterLogEvents) from where the last read ended, the
-                               runs those lines belong to (whole, as the Logs tab lists them, so the page merges
-                               them by key), and the runs going now (a START line without a REPORT line), every
-                               LINES_SECONDS
+    lambda_functions/lines     one function's new log lines (FilterLogEvents) from where the last read ended (the
+                               first read from `since` when it's given, an ISO time), the runs those lines belong to
+                               (whole, as the Logs tab lists them, so the page merges them by key), and the runs going
+                               now (a START line without a REPORT line), every LINES_SECONDS; the Invoke tab's job
+                               reads it too, from the moment its call was sent
     messaging/queue            one SQS queue's counts (GetQueueAttributes; never ReceiveMessage) and which way its
                                backlog is going, every QUEUE_SECONDS
     sagemaker_env/machine      this machine's load, memory, disks and GPUs (local files only), every MACHINE_SECONDS
@@ -20,7 +21,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .._kit.datasets import json_value
@@ -119,15 +120,31 @@ def _touched_runs(runs: list[Any], new: list[Any]) -> list[dict[str, Any]]:
     return [run_json(run) for run in touched[:RUNS_SENT]]
 
 
+def _since_of(params: dict[str, str]) -> datetime | None:
+    """
+    The moment the lines feed's first read starts from (`since`, an ISO time; None when it isn't given), checked
+    when the stream starts: FeedProblem when it isn't a time.
+    """
+    since = params.get("since", "")
+    if not since:
+        return None
+    try:
+        moment = datetime.fromisoformat(since.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise FeedProblem(f"since={since!r} isn't a time: give it as 2026-12-05T14:02:11Z.") from exc
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
 def _lambda_lines(core: Any, params: dict[str, str]) -> Reader:
     """
-    One function's new log lines since the last read (its last LIVE_WINDOW_MINUTES minutes the first time), at most
-    LINES_SENT of them sent, the runs they belong to, and its runs going now. Each read starts LINES_OVERLAP before
-    the last one ended, since CloudWatch makes a line readable seconds after its time: the lines already held are left
-    out, so a line that arrived late is sent once, not lost.
+    One function's new log lines since the last read (from `since` the first time, else its last LIVE_WINDOW_MINUTES
+    minutes), at most LINES_SENT of them sent, the runs they belong to, and its runs going now. Each read starts
+    LINES_OVERLAP before the last one ended, since CloudWatch makes a line readable seconds after its time: the lines
+    already held are left out, so a line that arrived late is sent once, not lost.
     """
     from ..lambda_functions.analysis.live import LIVE_WINDOW_MINUTES, LiveFunction, running_for
 
+    since = _since_of(params)
     function = core.function(params["name"])
     followed = LiveFunction(function)
     read_until: dict[str, datetime] = {}
@@ -135,7 +152,8 @@ def _lambda_lines(core: Any, params: dict[str, str]) -> Reader:
     def read() -> dict[str, Any]:
         end = _utcnow()
         until = read_until.get("end")
-        start = end - timedelta(minutes=LIVE_WINDOW_MINUTES) if until is None else until - LINES_OVERLAP
+        first = since or end - timedelta(minutes=LIVE_WINDOW_MINUTES)
+        start = first if until is None else until - LINES_OVERLAP
         limit = FIRST_LINES if until is None else NEW_LINES
         events = core._filter(function.log_group, function.region, start, end, None, limit)[0]
         held = {_line_key(event) for event in followed.events}
@@ -190,7 +208,7 @@ FEEDS = {
              "value a minute", _lambda_activity),
         Feed("lambda_functions", "lines", LINES_SECONDS, "one function's new log lines, their runs and the runs "
              "going now",
-             _lambda_lines, ("name",), 1),
+             _lambda_lines, ("name", "since"), 1),
         Feed("messaging", "queue", QUEUE_SECONDS, "one SQS queue's messages and which way its backlog is going",
              _queue, ("name",), 1),
         Feed("sagemaker_env", "machine", MACHINE_SECONDS, "this machine's load, memory, disks and GPUs", _machine),

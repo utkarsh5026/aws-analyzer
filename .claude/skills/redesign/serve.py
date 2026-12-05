@@ -18,6 +18,7 @@ os.environ.setdefault("AWS_ACCESS_KEY_ID", "testing")
 os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "testing")
 os.environ["AWS_DEFAULT_REGION"] = "us-east-1"
 os.environ["AWS_ANALYZER_HISTORY"] = "off"
+os.environ.setdefault("AWS_ANALYZER_DEMO_INVOKE_SECONDS", "6")
 
 import uvicorn  # noqa: E402
 from moto import mock_aws  # noqa: E402

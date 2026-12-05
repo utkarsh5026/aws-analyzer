@@ -614,7 +614,7 @@ def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     expect(page.locator(".aa-ov-strip")).to_be_visible()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
-    tabs = ["Overview", "Settings", "Errors", "Logs", "Performance", "Cost", "Code"]
+    tabs = ["Overview", "Settings", "Errors", "Logs", "Performance", "Cost", "Code", "Invoke"]
     expect(page.locator(".aa-pagetabs a")).to_have_text(tabs)
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Overview")
     expect(page.locator(".aa-ov-center")).to_contain_text("orders-etl")
@@ -1844,6 +1844,25 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
     stretch.get_by_role("button", name="Whole window").click()
     expect(stretch).to_contain_text("The whole 24 hours")
     page.locator(".aa-runs-warm path, .aa-runs-warm .recharts-symbols").first.click(force=True)
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
+    assert "request=" in _hash(page)
+
+
+def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=invoke")
+    expect(page.locator(".aa-iv-event", has_text="SQS message")).to_be_visible(timeout=20_000)
+    editor = page.locator(".aa-iv-editor")
+    editor.fill("{order_id: ")
+    expect(page.locator(".aa-iv-check")).to_contain_text("Not JSON yet")
+    expect(page.locator(".aa-iv-go")).to_be_disabled()
+    editor.fill('{"order_id": 42}')
+    page.locator(".aa-iv-go").click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Failed with KeyError: 'customer_id'", timeout=20_000)
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Line 22 of etl.py")
+    expect(page.locator(".aa-iv-log .aa-log-lv-error")).to_be_visible()
+    expect(page.locator(".aa-iv-command")).to_contain_text("aws lambda invoke --function-name orders-etl")
+    expect(page.locator(".aa-iv-history li")).to_have_count(1)
+    page.locator(".aa-ov-verdict").get_by_role("link", name="in Logs").click()
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
     assert "request=" in _hash(page)
 

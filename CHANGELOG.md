@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser tab: invoke a function from its page** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - A function's new Invoke tab runs it once with an event: start from what its own runs logged, one shaped like its SQS queue or bucket, or a sample, then edit it.
+  - Its log lines show up while it runs, then the call itself: what failed and on which line, run time, memory, cost, what it returned and the `aws lambda invoke` command that makes the same call.
+  - A dry run checks you're allowed and runs nothing; the tab warns that a real call runs the function.
 - 🧰 **Browser tab: see every request and AWS call in the terminal** ([#406](https://github.com/utkarsh5026/aws-analyzer/pull/406))
   - `aws-analyzer serve` writes a line for each request the page sends and, under it, each AWS call made for it, with its status and time.
   - Failures are red, slow calls yellow; the link's token is never written.
