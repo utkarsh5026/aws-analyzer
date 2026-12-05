@@ -1723,11 +1723,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   the setup; `ask` takes `service` / `target`, `TOOLKIT_OF` mapping a catalog key to its toolkit). The page's `/` list and
   each service's side's Ask the agent list (`ui/Side.tsx`, `state.openAgent`) are `lib/agentCommands.ts`. `AgentChats` keeps one `AgentView` (made from `Settings`
   on first use, or `create_app(agent=)`'s), one question at a time (409). The page: a plain start before the first question
-  (`Start.tsx`: the model and what it reads, the box, questions as rows, the shared checks), then the conversation
-  beside its Sources column (`AgentPage.tsx`'s `SourcesColumn`, `Work.tsx`'s `Plan` and `Sources`: each tool call
-  numbered as answers cite it, a citation opening it there with what it read and returned), each answer read like a
-  memo (`Answer.tsx`: the question as a heading, What to do as a numbered list, one line of numbers), and the model
-  (`ModelPanel.tsx`). Its icon is `ui/AgentIcon.ts` (an answer with a footnote mark, a Lucide icon made with
+  (`Start.tsx`: the model and what it reads with each service's badge, the box, questions as rows, the shared checks),
+  then the conversation in one column, drawn as the notebook's chat window draws it: each question in a bubble on the
+  right (`Answer.tsx`'s `Asked`), and beside the agent's mark its work (`Work.tsx`'s `Trail`: the plan, its thoughts,
+  kept per answer by `useConversation`'s `watched`, and each tool call as code, `lib/agent.ts`'s `callParts`, with the
+  badges of the services it reads, `parts.tsx`'s `ServiceBadge`: an architecture icon, else a Lucide drawing on its AWS
+  category's colour, with what it did, its time and what it found, opening to what it read and returned), live while it
+  works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,
+  What to do as a numbered list and one line of numbers; and the model (`ModelPanel.tsx`). Its icon is `ui/AgentIcon.ts` (an answer with a footnote mark, a Lucide icon made with
   `createLucideIcon`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
   **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, or its button
   in the corner while shut; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,

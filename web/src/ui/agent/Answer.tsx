@@ -1,7 +1,8 @@
 /**
- * A question and its answer, read like a short memo: the question as a heading, the answer's markdown (each [n] a
- * small number that opens the source it cites in the Sources column), the charts it drew, then what to do (the
- * agent's findings as a numbered list, each with the command that shows more and the sources it rests on), notes
+ * A question and its answer, as a conversation: the question in a bubble on the right, and on the left, beside the
+ * agent's mark, what it did (the trail of its thoughts and tool calls, folded once it has answered), the answer's
+ * markdown (each [n] a small number that opens the call it cites in the trail), the charts it drew, then what to do
+ * (the agent's findings as a numbered list, each with the command that shows more and the calls it rests on), notes
  * about how the answer was reached, the commands worth a closer look, and one quiet line of what it took. A question
  * that paused before a big read shows the choice instead: Go, Smaller or Skip.
  */
@@ -12,19 +13,23 @@ import { useContext, useMemo } from "preact/hooks";
 import type { AgentCall, AgentFinding, AgentTurn, NextCall } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
-import { markRefs, money, numbersLine, troubleOf } from "../../lib/agent";
+import { markRefs, money, numbersLine, trailOf, troubleOf, type WorkItem } from "../../lib/agent";
 import { openRoute } from "../../lib/pages";
 import { OpenLink } from "./opening";
-import { LookCloser, Plan } from "./Work";
+import { AgentMark } from "./parts";
+import { LookCloser, Plan, Trail } from "./Work";
 
-const ASKED = "tw:m-0 tw:text-[.8rem] tw:text-muted";
+const ASKED = "tw:m-0 tw:text-[.78rem] tw:text-muted tw:text-right";
 const COMMAND_MARK = "aa-ag-command-mark tw:text-accent-deep tw:font-medium";
-export const QUESTION = [
-  "aa-ag-question tw:m-0 tw:text-ink tw:text-[1.35rem] tw:font-semibold tw:leading-[1.3] tw:[letter-spacing:-.005em]",
-  "tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]",
+const QUESTION = [
+  "aa-ag-question tw:m-0 tw:py-2.5 tw:px-4 tw:rounded-2xl tw:rounded-br-md tw:bg-accent-soft tw:text-ink",
+  "tw:text-[1rem] tw:leading-[1.5] tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]",
+  "tw:[&.aa-ag-asked-command]:[font:.92rem/1.5_var(--mono)]",
 ].join(" ");
+/** The agent's side of a turn: its mark in a column of its own, then everything it said and did. */
+export const REPLY = "aa-ag-reply tw:grid tw:grid-cols-[30px_minmax(0,1fr)] tw:gap-x-3.5 tw:items-start";
 const ANSWER = [
-  "aa-ag-answer tw:min-w-0 tw:[&_.aa-md]:text-[1.02rem] tw:[&_.aa-md]:leading-[1.7]",
+  "aa-ag-answer tw:min-w-0 tw:[&_.aa-md]:text-[1rem] tw:[&_.aa-md]:leading-[1.7]",
   "tw:[&_.aa-md-table_table]:w-full tw:[&_.aa-md-table_table]:text-[.92rem] tw:[&_.aa-md-table]:my-3",
   "tw:[&_.aa-md-table_:is(th,td)]:border-x-0 tw:[&_.aa-md-table_:is(th,td)]:border-t-0",
   "tw:[&_.aa-md-table_:is(th,td)]:py-2 tw:[&_.aa-md-table_:is(th,td)]:pl-0 tw:[&_.aa-md-table_:is(th,td)]:pr-6",
@@ -32,15 +37,22 @@ const ANSWER = [
   "tw:[&_.aa-md-table_th]:text-[.8rem] tw:[&_.aa-md-table_th]:border-line-2",
 ].join(" ");
 const CITE = [
-  "aa-ag-cite tw:inline tw:p-0 tw:mx-[1px] tw:border-0 tw:[background:none] tw:cursor-pointer tw:align-super",
-  "tw:text-accent-deep tw:[&:is(html_*)]:[font:500_.68rem/1_var(--mono)] tw:hover:underline",
-  "tw:[&.aa-picked]:text-surface tw:[&.aa-picked]:bg-accent tw:[&.aa-picked]:rounded-[3px] tw:[&.aa-picked]:px-[3px]",
+  "aa-ag-cite tw:inline-grid tw:place-items-center tw:min-w-[1.35em] tw:h-[1.35em] tw:px-[3px] tw:mx-[2px]",
+  "tw:rounded-[4px] tw:border-0 tw:bg-paper-2 tw:cursor-pointer tw:align-[.12em] tw:text-accent-deep",
+  "tw:[&:is(html_*)]:[font:500_.66rem/1_var(--mono)] tw:hover:bg-accent-soft",
+  "tw:[&.aa-picked]:text-surface tw:[&.aa-picked]:bg-accent",
 ].join(" ");
-const HEADING = "tw:m-0 tw:mt-8 tw:mb-2 tw:text-[.95rem] tw:font-semibold";
+const HEADING =
+  "tw:m-0 tw:mt-7 tw:mb-2 tw:text-[.78rem] tw:font-semibold tw:uppercase tw:tracking-[.06em] tw:text-muted";
 const FIX = [
-  "aa-ag-finding tw:grid tw:grid-cols-[26px_minmax(0,1fr)_auto] tw:gap-x-2.5 tw:gap-y-1 tw:py-3",
-  "tw:border-t tw:border-line tw:last:border-b",
+  "aa-ag-finding tw:grid tw:grid-cols-[26px_minmax(0,1fr)_auto] tw:gap-x-3 tw:gap-y-1 tw:py-3",
+  "tw:border-t tw:border-line tw:first:border-t-0",
 ].join(" ");
+const FIX_NUMBER = [
+  "tw:grid tw:place-items-center tw:w-[22px] tw:h-[22px] tw:mt-[1px] tw:rounded-full tw:bg-accent-soft",
+  "tw:text-accent-deep tw:[font:600_.74rem/1_var(--mono)] tw:[.aa-warn_&]:bg-warn-soft tw:[.aa-warn_&]:text-warn",
+].join(" ");
+const FIXES = "tw:m-0 tw:py-1 tw:px-4 tw:list-none tw:rounded-xl tw:border tw:border-line tw:bg-surface";
 const OPEN = [
   "aa-ag-open tw:inline-flex tw:items-center tw:gap-1 tw:self-start tw:p-0 tw:border-0 tw:[background:none]",
   "tw:cursor-pointer tw:whitespace-nowrap tw:text-accent-deep tw:text-[.85rem] tw:[&:is(html_*)]:[font-family:inherit]",
@@ -70,8 +82,8 @@ function Cites({
             key={ref}
             type="button"
             class={`${CITE}${ref === picked ? " aa-picked" : ""}`}
-            title={call ? `${call.words}: ${call.summary || call.call}` : `Source ${ref}`}
-            aria-label={`Source ${ref}`}
+            title={call ? `${call.words}: ${call.summary || call.call}` : `Tool call ${ref}`}
+            aria-label={`Tool call ${ref}`}
             onClick={() => onCite(ref)}
           >
             {ref}
@@ -96,7 +108,7 @@ function Fix({
   const open = useContext(OpenLink);
   return (
     <li class={`${FIX} aa-${finding.level === "warn" ? "warn" : "info"}`}>
-      <span class="tw:pt-px tw:[font:.82rem_var(--mono)] tw:text-muted">{number}</span>
+      <span class={FIX_NUMBER}>{number}</span>
       <p class="tw:m-0 tw:font-medium tw:text-[.96rem] tw:leading-[1.45]">
         <Prose parts={finding.headline} />
         {finding.evidence.length ? cites(finding.evidence.join(",")) : null}
@@ -219,16 +231,40 @@ export function Waiting({
   );
 }
 
-/** The question, as a heading under what it was asked as, and what the page showed when it came from one. */
+/** The question in its bubble on the right, under what it was asked as and what the page showed when it came from one. */
 export function Asked({ question, command, focus = [] }: { question: string; command: string; focus?: string[] }) {
   return (
-    <header class="tw:flex tw:flex-col tw:gap-1">
-      <p class={ASKED}>
-        {command ? <span class={COMMAND_MARK}>Ran a ready-made check</span> : "You asked"}
-        {focus.length ? <span class="aa-ag-asked-about"> · looking at {focus.join(" · ")}</span> : null}
-      </p>
-      <h2 class={`${QUESTION}${command ? " aa-ag-asked-command" : ""}`}>{question}</h2>
+    <header class="aa-ag-asked tw:flex tw:flex-col tw:items-end tw:gap-1 tw:ml-auto tw:max-w-[min(78%,640px)]">
+      {command || focus.length ? (
+        <p class={ASKED}>
+          {command ? <span class={COMMAND_MARK}>Ran a ready-made check</span> : null}
+          {focus.length ? (
+            <span class="aa-ag-asked-about">
+              {command ? " · " : ""}looking at {focus.join(" · ")}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+      <p class={`${QUESTION}${command ? " aa-ag-asked-command" : ""}`}>{question}</p>
     </header>
+  );
+}
+
+/** The numbers under an answer, its model first, then how to copy it. */
+function Footer({ turn }: { turn: AgentTurn }) {
+  return (
+    <p class="aa-ag-numbers tw:m-0 tw:mt-5 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:text-[.78rem] tw:text-muted">
+      {turn.model ? <span class="tw:font-medium">{turn.model}</span> : null}
+      {numbersLine(turn.numbers).map((part, index) => (
+        <span key={part.text} class={TONE[part.tone]}>
+          {index || turn.model ? "· " : ""}
+          {part.text}
+        </span>
+      ))}
+      {turn.runbooks.length ? <span>· followed {turn.runbooks.join(", ")}</span> : null}
+      {turn.rechecked ? <span>· checked and corrected once</span> : null}
+      <span class="tw:ml-auto">{turn.text ? <CopyButton text={turn.text} /> : null}</span>
+    </p>
   );
 }
 
@@ -236,20 +272,20 @@ export function Asked({ question, command, focus = [] }: { question: string; com
 export function Answered({
   turn,
   calls,
+  watched,
   picked,
   onCite,
-  onSources,
   onChoose,
   busy,
   fresh = false,
 }: {
   turn: AgentTurn;
   calls: Map<number, AgentCall>;
-  /** The source open in the Sources column, 0 for none. */
+  /** What it was watched doing while the page was open (its thoughts too), [] for an answer from before. */
+  watched?: WorkItem[] | undefined;
+  /** The call open in a trail, 0 for none. */
   picked: number;
   onCite: (ref: number) => void;
-  /** Shows this answer's sources in the Sources column. */
-  onSources: () => void;
   onChoose: (choice: "go" | "smaller" | "skip") => void;
   busy: boolean;
   /** Whether it was answered while the page was open: its paragraphs then come in one after another. */
@@ -264,78 +300,76 @@ export function Answered({
   const fixes = turn.findings.filter((finding) => finding.from_agent);
   const notes = turn.findings.filter((finding) => !finding.from_agent);
   const looks = closerLooks(turn.next, fixes);
+  const items = useMemo(() => trailOf(turn.calls, watched), [turn.calls, watched]);
+  const isFailing = Boolean(trouble) || turn.calls.some((call) => call.state === "err");
   return (
-    <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-4">
+    <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-5">
       <Asked question={turn.question} command={turn.command} focus={turn.focus ?? []} />
-      {waiting && !busy ? (
-        <>
-          <Plan plan={turn.plan} live={false} />
-          <Waiting call={waiting} onChoose={onChoose} />
-        </>
-      ) : null}
-      {waiting ? null : (
-        <div class={`${ANSWER}${fresh ? "" : " aa-seen"}`}>
-          {trouble ? <p class={`${TROUBLE} tw:mb-4`}>{trouble}</p> : null}
-          {turn.answer.length ? (
-            <MarkContext.Provider value={cites}>
-              <Markdown nodes={turn.answer} />
-            </MarkContext.Provider>
-          ) : (
-            <p class="tw:m-0 tw:text-muted">It stopped before it wrote an answer: what it read is in Sources.</p>
+      <div class={REPLY}>
+        <AgentMark size={30} />
+        <div class="tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:pt-[3px]">
+          {waiting && !busy ? (
+            <>
+              <Plan plan={turn.plan} live={false} />
+              <Waiting call={waiting} onChoose={onChoose} />
+            </>
+          ) : null}
+          {waiting ? null : (
+            <>
+              <Trail
+                items={items}
+                plan={turn.plan}
+                took={turn.numbers.seconds}
+                trouble={isFailing}
+                picked={picked}
+                onPick={onCite}
+              />
+              <div class={`${ANSWER}${fresh ? "" : " aa-seen"}`}>
+                {trouble ? <p class={`${TROUBLE} tw:mb-4`}>{trouble}</p> : null}
+                {turn.answer.length ? (
+                  <MarkContext.Provider value={cites}>
+                    <Markdown nodes={turn.answer} />
+                  </MarkContext.Provider>
+                ) : (
+                  <p class="tw:m-0 tw:text-muted">
+                    It stopped before it wrote an answer: what it read is in the steps above.
+                  </p>
+                )}
+                {turn.charts.length ? (
+                  <div class="aa-ag-charts tw:grid tw:gap-4 tw:mt-4 tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
+                    {turn.charts.map((chart) => (
+                      <figure key={chart.title} class="tw:m-0">
+                        <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
+                        <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                ) : null}
+                {fixes.length ? (
+                  <section class="aa-ag-fixes">
+                    <h3 class={HEADING}>What to do</h3>
+                    <ol class={FIXES}>
+                      {fixes.map((finding, index) => (
+                        <Fix key={finding.message} finding={finding} number={index + 1} cites={cites} />
+                      ))}
+                    </ol>
+                  </section>
+                ) : null}
+                <Notes findings={notes} />
+                {looks.length ? (
+                  <p class="aa-ag-next tw:m-0 tw:mt-5 tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-4 tw:gap-y-1 tw:text-[.84rem] tw:text-muted">
+                    <span>Look closer</span>
+                    {looks.map((next) => (
+                      <LookCloser key={next.call} next={next} />
+                    ))}
+                  </p>
+                ) : null}
+                <Footer turn={turn} />
+              </div>
+            </>
           )}
-          {turn.charts.length ? (
-            <div class="aa-ag-charts tw:grid tw:gap-4 tw:mt-4 tw:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-              {turn.charts.map((chart) => (
-                <figure key={chart.title} class="tw:m-0">
-                  <img src={chart.src} alt={chart.title} class="tw:w-full tw:h-auto" />
-                  <figcaption class="tw:mt-1.5 tw:text-muted tw:text-[.8rem]">{chart.title}</figcaption>
-                </figure>
-              ))}
-            </div>
-          ) : null}
-          {fixes.length ? (
-            <section class="aa-ag-fixes">
-              <h3 class={HEADING}>What to do</h3>
-              <ol class="tw:m-0 tw:p-0 tw:list-none">
-                {fixes.map((finding, index) => (
-                  <Fix key={finding.message} finding={finding} number={index + 1} cites={cites} />
-                ))}
-              </ol>
-            </section>
-          ) : null}
-          <Notes findings={notes} />
-          {looks.length ? (
-            <p class="aa-ag-next tw:m-0 tw:mt-6 tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-4 tw:gap-y-1 tw:text-[.84rem] tw:text-muted">
-              <span>Look closer</span>
-              {looks.map((next) => (
-                <LookCloser key={next.call} next={next} />
-              ))}
-            </p>
-          ) : null}
-          <p class="aa-ag-numbers tw:m-0 tw:mt-6 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:text-[.8rem] tw:text-muted">
-            {numbersLine(turn.numbers).map((part, index) => (
-              <span key={part.text} class={TONE[part.tone]}>
-                {index ? "· " : ""}
-                {part.text}
-              </span>
-            ))}
-            {turn.runbooks.length ? <span>· followed {turn.runbooks.join(", ")}</span> : null}
-            {turn.rechecked ? <span>· checked and corrected once</span> : null}
-            <span class="tw:ml-auto tw:flex tw:items-center tw:gap-3">
-              {turn.calls.length ? (
-                <button
-                  type="button"
-                  class="aa-ag-show-sources tw:p-0 tw:border-0 tw:[background:none] tw:cursor-pointer tw:text-muted tw:text-[.8rem] tw:underline tw:decoration-line-2 tw:underline-offset-[3px] tw:hover:text-accent"
-                  onClick={onSources}
-                >
-                  Sources
-                </button>
-              ) : null}
-              {turn.text ? <CopyButton text={turn.text} /> : null}
-            </span>
-          </p>
         </div>
-      )}
+      </div>
     </article>
   );
 }

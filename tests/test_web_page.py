@@ -1871,6 +1871,29 @@ def test_a_slash_in_the_agents_box_lists_its_commands(page, served):
     page.locator(".aa-ag-hint", has_text="Why is it slow?").wait_for()
 
 
+def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(page, served):
+    SERVED_AGENT["view"].core.new_conversation()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours, and why?")
+    page.locator(".aa-ag-input").press("Enter")
+
+    turn = page.locator(".aa-ag-turn").last
+    turn.locator(".aa-ag-answer").wait_for()
+    fold = turn.locator(".aa-ag-fold")
+    expect(fold).to_contain_text("4 tool calls")
+    expect(fold).to_have_attribute("aria-expanded", "false")
+    assert fold.locator(".aa-ag-badge[title='AWS Lambda']").count() == 1
+    assert turn.locator(".aa-ag-call").count() == 0
+
+    turn.locator(".aa-ag-answer .aa-ag-cite").first.click()
+
+    expect(fold).to_have_attribute("aria-expanded", "true")
+    cited = turn.locator(".aa-ag-call.aa-picked")
+    expect(cited.locator(".aa-ag-code")).to_have_text("function_health()")
+    expect(cited.locator(".aa-ag-said")).to_contain_text("2 of 5 functions had failed calls")
+    expect(cited.locator(".aa-ag-detail")).to_contain_text("lambda:ListFunctions")
+
+
 def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     SERVED_AGENT["view"].core.new_conversation()
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=code")

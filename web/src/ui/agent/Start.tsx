@@ -1,6 +1,7 @@
 /**
  * The Agent page before the first question, plain and to the point: a line saying which model answers, what it reads
- * and where, a question, the box, then the questions it answers well (a row each, the services it reads on the right)
+ * (each service's badge, as its tool calls show them) and where, a question, the box, then the questions it answers
+ * well (a row each, the badges of the services it reads on the right)
  * and the commands every service shares (a click runs one across everything it reads), and one sentence on what it
  * never does.
  */
@@ -9,11 +10,12 @@ import type { ComponentChildren } from "preact";
 import type { AgentCommandInfo, AgentSetup, Suggestion } from "../../api/agent";
 import { servicesWords } from "../../lib/agent";
 import { RegionTag } from "../RegionPicker";
+import { AgentMark, ServiceBadges } from "./parts";
 
 const START = "aa-ag-start tw:w-full tw:max-w-[760px] tw:mx-auto tw:pt-[clamp(8px,5vh,56px)] tw:pb-10";
-const META = "aa-ag-meta tw:flex tw:flex-col tw:items-start tw:gap-1 tw:text-[.84rem] tw:text-muted";
+const META = "aa-ag-meta tw:flex tw:flex-col tw:items-start tw:gap-1.5 tw:text-[.84rem] tw:text-muted";
 const TITLE = [
-  "aa-ag-title tw:m-0 tw:mt-12 tw:mb-5 tw:text-ink tw:text-[1.7rem] tw:font-semibold tw:leading-[1.25]",
+  "aa-ag-title tw:m-0 tw:mb-5 tw:text-ink tw:text-[1.7rem] tw:font-semibold tw:leading-[1.25]",
   "tw:[letter-spacing:-.01em]",
 ].join(" ");
 const LABEL = "tw:m-0 tw:mt-10 tw:mb-1.5 tw:text-[.8rem] tw:font-medium tw:text-muted";
@@ -43,7 +45,9 @@ function Suggestions({ suggestions, onPick }: { suggestions: Suggestion[]; onPic
         {suggestions.map((suggestion) => (
           <button key={suggestion.question} type="button" class={ROW} onClick={() => onPick(suggestion)}>
             <span class="aa-ag-q tw:flex-1 tw:text-[.96rem]">{suggestion.question}</span>
-            <span class="tw:flex-none tw:text-[.78rem] tw:text-muted">{servicesWords(suggestion.services)}</span>
+            <span class="tw:flex-none tw:self-center" title={servicesWords(suggestion.services)}>
+              <ServiceBadges codes={suggestion.services} size={16} />
+            </span>
           </button>
         ))}
       </div>
@@ -110,13 +114,19 @@ export function Start({
     <section class={START}>
       <div class={META}>
         {model}
-        <span>
-          Reads {names(reads) || "your account"} in {setup.region ? <RegionTag code={setup.region} /> : "your region"} ·
-          read-only
+        <span class="tw:inline-flex tw:flex-wrap tw:items-center tw:gap-x-1.5">
+          <ServiceBadges codes={setup.toolkits.flatMap((toolkit) => toolkit.services)} size={16} />
+          <span class="tw:ml-1">
+            Reads {names(reads) || "your account"} in {setup.region ? <RegionTag code={setup.region} /> : "your region"}{" "}
+            · read-only
+          </span>
         </span>
       </div>
       {panel ? <div class="tw:mt-5">{panel}</div> : null}
-      <h1 class={TITLE}>What do you want to know about this account?</h1>
+      <div class="tw:flex tw:items-center tw:gap-3.5 tw:mt-12 tw:mb-5">
+        <AgentMark size={40} />
+        <h1 class={`${TITLE} tw:[&]:mb-0`}>What do you want to know about this account?</h1>
+      </div>
       {composer}
       <Suggestions suggestions={setup.suggestions} onPick={onPick} />
       <Commands commands={setup.commands} onCommand={onCommand} />

@@ -1,7 +1,8 @@
 /**
  * The Agent page's pure side: what it keeps of a question while the agent works (its words, its plan and each tool
- * call, merged as the steps arrive), how each AWS service an agent's call reads is shown, the refs an answer's [n]
- * markers name, and the numbers under an answer in words.
+ * call, merged as the steps arrive), the trail an answer shows of that work (its thoughts kept from when it was
+ * watched), a call as written cut into coloured parts, how each AWS service an agent's call reads is shown, the refs an
+ * answer's [n] markers name, and the numbers under an answer in words.
  */
 
 import type { AgentCall, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
@@ -44,34 +45,61 @@ export function workCalls(work: Work): AgentCall[] {
   return work.items.flatMap((item) => (item.kind === "call" ? [item.call] : []));
 }
 
-/** How an AWS service shows: its name, and its architecture icon in static/icons/ ('' for a lettered badge). */
+/** A line drawing a service without an architecture icon is badged with, on its AWS category's colour. */
+export type ServiceDrawing = "" | "logs" | "chart" | "key" | "chip" | "network" | "plug";
+
+/**
+ * How an AWS service shows: its name, and its architecture icon in static/icons/ ('' for a drawn badge: its `drawing`
+ * on its AWS category's `colour`, as AWS's own icons are coloured, else its first letters on grey).
+ */
 export interface ServiceLook {
   title: string;
   icon: string;
   letters: string;
+  drawing: ServiceDrawing;
+  colour: string;
+}
+
+const COMPUTE = "#ED7100";
+const MANAGEMENT = "#E7157B";
+const SECURITY = "#DD344C";
+const NETWORKING = "#8C4FFF";
+const NOT_AWS = "#5B6B8A";
+
+function iconed(title: string, icon: string, letters: string): ServiceLook {
+  return { title, icon, letters, drawing: "", colour: "" };
+}
+
+function drawn(title: string, drawing: ServiceDrawing, colour: string, letters: string): ServiceLook {
+  return { title, icon: "", letters, drawing, colour };
 }
 
 const LOOKS: Record<string, ServiceLook> = {
-  lambda: { title: "AWS Lambda", icon: "lambda", letters: "λ" },
-  logs: { title: "CloudWatch Logs", icon: "", letters: "LG" },
-  cloudwatch: { title: "Amazon CloudWatch", icon: "", letters: "CW" },
-  s3: { title: "Amazon S3", icon: "s3", letters: "S3" },
-  bedrock: { title: "Amazon Bedrock", icon: "bedrock", letters: "BR" },
-  "bedrock-runtime": { title: "Amazon Bedrock", icon: "bedrock", letters: "BR" },
-  "bedrock-agent": { title: "Amazon Bedrock", icon: "bedrock", letters: "BR" },
-  "bedrock-agent-runtime": { title: "Amazon Bedrock", icon: "bedrock", letters: "BR" },
-  states: { title: "AWS Step Functions", icon: "stepfunctions", letters: "SF" },
-  apigateway: { title: "Amazon API Gateway", icon: "apigateway", letters: "AG" },
-  sqs: { title: "Amazon SQS", icon: "messaging", letters: "SQ" },
-  sns: { title: "Amazon SNS", icon: "messaging", letters: "SN" },
-  events: { title: "Amazon EventBridge", icon: "messaging", letters: "EB" },
-  dynamodb: { title: "Amazon DynamoDB", icon: "dynamodb", letters: "DB" },
-  es: { title: "Amazon OpenSearch", icon: "opensearch", letters: "OS" },
-  aoss: { title: "OpenSearch Serverless", icon: "opensearch", letters: "OS" },
-  sagemaker: { title: "Amazon SageMaker", icon: "sagemaker", letters: "SM" },
-  athena: { title: "Amazon Athena", icon: "athena", letters: "AT" },
-  glue: { title: "AWS Glue", icon: "athena", letters: "GL" },
-  mcp: { title: "An MCP server (not AWS)", icon: "", letters: "MCP" },
+  lambda: iconed("AWS Lambda", "lambda", "λ"),
+  logs: drawn("CloudWatch Logs", "logs", MANAGEMENT, "LG"),
+  cloudwatch: drawn("Amazon CloudWatch", "chart", MANAGEMENT, "CW"),
+  ec2: drawn("Amazon EC2", "chip", COMPUTE, "EC"),
+  elasticloadbalancing: drawn("Elastic Load Balancing", "network", NETWORKING, "EL"),
+  sts: drawn("AWS STS", "key", SECURITY, "ST"),
+  iam: drawn("AWS IAM", "key", SECURITY, "IM"),
+  s3: iconed("Amazon S3", "s3", "S3"),
+  s3control: iconed("Amazon S3", "s3", "S3"),
+  bedrock: iconed("Amazon Bedrock", "bedrock", "BR"),
+  "bedrock-runtime": iconed("Amazon Bedrock", "bedrock", "BR"),
+  "bedrock-agent": iconed("Amazon Bedrock", "bedrock", "BR"),
+  "bedrock-agent-runtime": iconed("Amazon Bedrock", "bedrock", "BR"),
+  states: iconed("AWS Step Functions", "stepfunctions", "SF"),
+  apigateway: iconed("Amazon API Gateway", "apigateway", "AG"),
+  sqs: iconed("Amazon SQS", "messaging", "SQ"),
+  sns: iconed("Amazon SNS", "messaging", "SN"),
+  events: iconed("Amazon EventBridge", "messaging", "EB"),
+  dynamodb: iconed("Amazon DynamoDB", "dynamodb", "DB"),
+  es: iconed("Amazon OpenSearch", "opensearch", "OS"),
+  aoss: iconed("OpenSearch Serverless", "opensearch", "OS"),
+  sagemaker: iconed("Amazon SageMaker", "sagemaker", "SM"),
+  athena: iconed("Amazon Athena", "athena", "AT"),
+  glue: iconed("AWS Glue", "athena", "GL"),
+  mcp: drawn("An MCP server (not AWS)", "plug", NOT_AWS, "MCP"),
 };
 const LETTERS = 2;
 
@@ -79,14 +107,11 @@ const LETTERS = 2;
 export function serviceLook(code: string): ServiceLook {
   const known = LOOKS[code];
   if (known) return known;
-  return {
-    title: code,
-    icon: "",
-    letters: code
-      .replace(/[^a-z0-9]/gi, "")
-      .slice(0, LETTERS)
-      .toUpperCase(),
-  };
+  const letters = code
+    .replace(/[^a-z0-9]/gi, "")
+    .slice(0, LETTERS)
+    .toUpperCase();
+  return { title: code, icon: "", letters, drawing: "", colour: "" };
 }
 
 /** Services, each once by how it shows: Bedrock's four clients are one Bedrock. */
@@ -95,7 +120,7 @@ export function distinctServices(codes: string[]): string[] {
   const kept: string[] = [];
   for (const code of codes) {
     const look = serviceLook(code);
-    const key = look.icon || look.title;
+    const key = look.icon || look.drawing || look.title;
     if (seen.has(key)) continue;
     seen.add(key);
     kept.push(code);
@@ -170,11 +195,86 @@ export function numbersLine(numbers: AgentNumbers): NumberPart[] {
   ];
 }
 
-/** The line a folded list of steps shows: '5 steps · Lambda, CloudWatch Logs · 4.2s'. */
-export function stepsLine(calls: AgentCall[], took: number): string {
-  const services = distinctServices(calls.flatMap((call) => call.services)).map((code) => serviceLook(code).title);
-  const named = services.length ? ` across ${services.join(", ")}` : "";
-  return `${count(calls.length, "step")}${named} · ${seconds(took)}`;
+/**
+ * What the folded trail of an answer says: 'Worked for 4.2s · 3 tool calls', with how many failed or weren't run,
+ * or 'Answered in 4.2s without a tool call'.
+ */
+export function workedLine(calls: AgentCall[], took: number): string {
+  if (!calls.length) return `Answered in ${seconds(took)} without a tool call`;
+  const failed = calls.filter((call) => call.state === "err").length;
+  const skipped = calls.filter((call) => call.state === "off").length;
+  const parts = [`Worked for ${seconds(took)}`, count(calls.length, "tool call")];
+  if (failed) parts.push(`${failed} failed`);
+  if (skipped) parts.push(`${skipped} not run`);
+  return parts.join(" · ");
+}
+
+/** The services some calls read, each once by how it shows. */
+export function servicesOf(calls: AgentCall[]): string[] {
+  return distinctServices(calls.flatMap((call) => call.services));
+}
+
+/**
+ * An answer's work as its trail shows it, in the order it happened: the thoughts and calls watched while it worked
+ * (`watched`, [] when the answer came from before the page was open), each call as the answer left it, then any call
+ * the answer holds that wasn't watched.
+ */
+export function trailOf(calls: AgentCall[], watched: WorkItem[] = []): WorkItem[] {
+  const final = new Map(calls.map((call) => [call.key, call]));
+  const placed = new Set<string>();
+  const items: WorkItem[] = [];
+  for (const item of watched) {
+    if (item.kind === "thinking") {
+      items.push(item);
+      continue;
+    }
+    const call = final.get(item.call.key);
+    if (!call) continue;
+    placed.add(call.key);
+    items.push({ kind: "call", call });
+  }
+  for (const call of calls) {
+    if (!placed.has(call.key)) items.push({ kind: "call", call });
+  }
+  return items;
+}
+
+/** What a part of a call as written is, for its colour: the names CodeMirror's `tok-*` classes give. */
+export type CallPartKind = "" | "function" | "propertyName" | "string" | "number" | "bool" | "operator";
+
+/** A piece of a call as written. */
+export interface CallPart {
+  text: string;
+  kind: CallPartKind;
+}
+
+const CALL_TOKEN = new RegExp(
+  [
+    String.raw`('(?:[^'\\]|\\.)*'?|"(?:[^"\\]|\\.)*"?)`,
+    String.raw`([A-Za-z_]\w*)(?=\s*\()`,
+    String.raw`([A-Za-z_]\w*)(?=\s*=(?!=))`,
+    String.raw`\b(True|False|None)\b`,
+    String.raw`([A-Za-z_]\w*)`,
+    String.raw`(-?\d+(?:\.\d+)?)`,
+    String.raw`([()[\]{},=:])`,
+  ].join("|"),
+  "g",
+);
+const TOKEN_KINDS: CallPartKind[] = ["string", "function", "propertyName", "bool", "", "number", "operator"];
+
+/** A tool call as written ("function_errors('etl', since='24h')") cut into parts to colour, the way Python reads it. */
+export function callParts(call: string): CallPart[] {
+  const parts: CallPart[] = [];
+  let at = 0;
+  for (const match of call.matchAll(CALL_TOKEN)) {
+    const start = match.index ?? 0;
+    if (start > at) parts.push({ text: call.slice(at, start), kind: "" });
+    const group = match.slice(1).findIndex((value) => value !== undefined);
+    parts.push({ text: match[0], kind: TOKEN_KINDS[group] ?? "" });
+    at = start + match[0].length;
+  }
+  if (at < call.length) parts.push({ text: call.slice(at), kind: "" });
+  return parts;
 }
 
 /** Whether a turn went wrong in a way the page should say first: the model or loop failed, or it stopped short. */
@@ -205,16 +305,4 @@ export function withTurn(turns: AgentTurn[], turn: AgentTurn): AgentTurn[] {
   const kept = [...turns];
   kept[at] = turn;
   return kept;
-}
-
-/** The answer whose sources show: the one holding the source picked, else the one asked for, else the last. */
-export function sourcesTurn(turns: AgentTurn[], picked: number, shown: string): AgentTurn | undefined {
-  const holding = picked ? turns.find((turn) => turn.calls.some((call) => call.ref === picked)) : undefined;
-  return holding ?? turns.find((turn) => turnKey(turn) === shown) ?? turns.at(-1);
-}
-
-/** '4 calls · 0.3s': what a Sources header says of an answer's sources. */
-export function sourcesAbout(turn: AgentTurn): string {
-  const count = turn.calls.length;
-  return `${count} ${count === 1 ? "call" : "calls"} · ${seconds(turn.numbers.seconds)}`;
 }

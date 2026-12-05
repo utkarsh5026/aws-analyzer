@@ -21,13 +21,17 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🤖 **Browser tab: watch the agent work, as in the notebook** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - Your question sits in a bubble on the right; the agent's thoughts and each tool call show under it as they happen, with the badges of the AWS services it reads and what each found.
+  - Once it answers, the calls fold into one line (*Worked for 14s · 4 tool calls*); click it, or a number in the answer, to open them.
+  - The same in the Ask panel beside a page.
 - 🤖 **Browser tab: pick the agent's model from a list** ([#395](https://github.com/utkarsh5026/aws-analyzer/pull/395))
   - On Amazon Bedrock, three cards offer the newest fast, balanced and most capable model, with their prices; no model ID to type.
   - A searchable list holds every model the region serves and your own inference profiles, each with the model it points to; a switch says where requests may go (this region, its geography, or anywhere).
   - Models that can't call tools are greyed out; other providers get their usual model names to click.
 - 🤖 **Browser tab: a calmer agent page** ([#394](https://github.com/utkarsh5026/aws-analyzer/pull/394))
   - The answer reads like a short memo: your question as a heading, the answer, then *What to do* as a numbered list.
-  - Its sources sit beside it, numbered as it cites them: click a number to see what that call read and returned.
+  - Each number in it is the tool call it came from: click one to see what that call read and returned.
   - A plain start page and a new icon for the agent, an answer with a footnote mark.
 
 ### Fixed
