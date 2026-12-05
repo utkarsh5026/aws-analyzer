@@ -151,23 +151,22 @@ export function seconds(amount: number): string {
   return `${minutes}m ${String(Math.round(amount % SECONDS_PER_MINUTE)).padStart(2, "0")}s`;
 }
 
-/** The numbers under an answer, as label and value: tool calls, AWS reads, tokens, cost and time. */
-export function numberCards(numbers: AgentNumbers): { label: string; value: string; tone: "" | "warn" | "bad" }[] {
-  const cost = numbers.cost === null ? "unknown" : `≈ ${money(numbers.cost)}`;
+/** One part of the line under an answer ('4 tool calls'), toned when it's about something that went wrong. */
+export interface NumberPart {
+  text: string;
+  tone: "" | "warn" | "bad";
+}
+
+/** The numbers under an answer, as one line's parts: tool calls, AWS reads, tokens, cost and time. */
+export function numbersLine(numbers: AgentNumbers): NumberPart[] {
+  const calls = count(numbers.calls, "tool call");
+  const reads = count(numbers.aws_reads, "AWS read");
   return [
-    {
-      label: "Tool calls",
-      value: numbers.failed ? `${numbers.calls} (${numbers.failed} failed)` : String(numbers.calls),
-      tone: numbers.failed ? "warn" : "",
-    },
-    {
-      label: "AWS reads",
-      value: numbers.aws_reads.toLocaleString("en-US"),
-      tone: numbers.blocked ? "bad" : "",
-    },
-    { label: "Tokens", value: numbers.tokens.toLocaleString("en-US"), tone: "" },
-    { label: "Model cost", value: cost, tone: "" },
-    { label: "Time", value: seconds(numbers.seconds), tone: "" },
+    { text: numbers.failed ? `${calls} (${numbers.failed} failed)` : calls, tone: numbers.failed ? "warn" : "" },
+    { text: numbers.blocked ? `${reads} (${numbers.blocked} refused)` : reads, tone: numbers.blocked ? "bad" : "" },
+    { text: count(numbers.tokens, "token"), tone: "" },
+    { text: numbers.cost === null ? "model cost unknown" : `≈ ${money(numbers.cost)} for the model`, tone: "" },
+    { text: seconds(numbers.seconds), tone: "" },
   ];
 }
 
@@ -187,11 +186,9 @@ export function troubleOf(turn: AgentTurn): string {
   return "";
 }
 
-/** 'Good morning', 'Good afternoon' or 'Good evening', for the hour given. */
-export function greeting(hour: number): string {
-  const NOON = 12;
-  const EVENING = 18;
-  if (hour < NOON) return "Good morning";
-  if (hour < EVENING) return "Good afternoon";
-  return "Good evening";
+/** The services a question reads, by their short names: 'Lambda · CloudWatch Logs'. */
+export function servicesWords(codes: string[]): string {
+  return distinctServices(codes)
+    .map((code) => serviceLook(code).title.replace(/^(AWS|Amazon) /, ""))
+    .join(" · ");
 }
