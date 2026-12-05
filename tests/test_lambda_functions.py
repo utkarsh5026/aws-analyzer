@@ -24,6 +24,7 @@ from moto import mock_aws
 from aws_analyzer import lambda_functions as lfmod
 from aws_analyzer.lambda_functions import analyzer as analyzer_mod, helpers, style as stylemod, view as viewmod
 from aws_analyzer.lambda_functions.analysis import text as textmod
+from aws_analyzer.lambda_functions.analysis.source import SourceIndex, file_outline, source_index
 from aws_analyzer.lambda_functions.analysis import causes as causes_mod
 from aws_analyzer.lambda_functions.analysis import fleet
 from aws_analyzer.lambda_functions.analysis.codemap import aws_model, reader
@@ -135,6 +136,7 @@ from aws_analyzer.lambda_functions import (
     memory_by_container,
     percentile,
     performance_findings,
+    performance_passing,
     performance_verdict,
     provisioned_monthly_cost,
     run_cost,
@@ -193,6 +195,32 @@ SOURCE = zipped({
     "logo.png": b"\x89PNG\x00\x00",
     ".env": "DB_PASSWORD=hunter2\n",
     "long.py": "\n".join(f"x{i} = {i}" for i in range(1, 701)) + "\n",
+})
+
+
+def _billing_module() -> str:
+    """
+    A production-sized module: 400 steps of about 19 lines, then the class whose method fails, so the line that
+    raises sits past the first 200 KB, where a notebook's code() preview stops.
+    """
+    lines = ['"""Billing for every order."""', "import os", "", "RATE = float(os.environ.get('RATE', '1'))", ""]
+    for i in range(400):
+        lines += [f"def step_{i}(order: dict) -> dict:", f'    """Step {i} of the bill for one order."""']
+        lines += [f"    order['part_{i}_{j}'] = round(order.get('total', 0) * RATE * {j} + {i}, 2)" for j in range(15)]
+        lines += ["    return order", "", ""]
+    lines += ["class Discounts:", '    """What an order is taken off."""', "",
+              "    def apply_discount(self, order: dict) -> float:", "        return order['total'] / order['count']", ""]
+    return "\n".join(lines) + "\n"
+
+
+BILLING = _billing_module()
+
+BILLING_RAISES = BILLING.splitlines().index("        return order['total'] / order['count']") + 1
+
+PRODUCTION = zipped({
+    "app.py": "from billing import Discounts\n\n\ndef handler(event, context):\n"
+              "    return Discounts().apply_discount(event)\n",
+    "billing.py": BILLING,
 })
 
 
@@ -652,6 +680,15 @@ def test_performance_findings():
     assert "1 run ran out of memory at 128 MB: Lambda killed it" in performance_findings(killed)[0][1]
     assert performance_findings(Performance(fn(), "/x", NOW, NOW)) == []
 
+
+def test_performance_passing_names_only_what_was_read_and_found_fine():
+    calm = Performance(fn(memory=2048), "/aws/lambda/etl", NOW - timedelta(days=1), NOW,
+                       runs(*[(200.0, 100, None, None) for _ in range(40)], memory=2048))
+    assert performance_passing(calm) == ["No timeouts", "Room under the timeout", "Memory has room", "Few cold starts"]
+    tight = Performance(fn(timeout=3, memory=128), "/aws/lambda/etl", NOW - timedelta(days=1), NOW,
+                        runs((3000.0, 120, None, "timeout"), (2900.0, 126, None, None), memory=128))
+    assert performance_passing(tight) == []
+    assert performance_passing(Performance(fn(), "/x", NOW, NOW)) == []
 
 def spaced(durations, *, stream="2026/10/06/[$LATEST]0000aa", used=100, until=NOW, timeout=None, memory=1024,
            every=10):
@@ -2394,6 +2431,52 @@ def test_find_symbol_in_finds_definitions_and_uses():
     assert "search the code" in find_symbol_in(fn(runtime="nodejs20.x"), SOURCE, "x").note
     with pytest.raises(ValueError, match="isn't a Python name"):
         find_symbol_in(fn(), SOURCE, "load orders")
+
+
+def test_a_production_sized_file_is_read_to_its_last_line():
+    assert len(BILLING.encode()) > 200 * 1024 and BILLING_RAISES > 7000
+    preview = read_package(fn(handler="app.handler"), PRODUCTION, file="billing.py")
+    assert preview.source_truncated and len(preview.source.splitlines()) < BILLING_RAISES
+    whole = read_package(fn(handler="app.handler"), PRODUCTION, file="billing.py", max_source=10 * MB)
+    assert not whole.source_truncated and whole.source == BILLING
+
+    found = search_package(fn(), PRODUCTION, "order['count']")
+    assert [(m.file, m.line) for m in found.matches] == [("billing.py", BILLING_RAISES)]
+    symbol = find_symbol_in(fn(), PRODUCTION, "Discounts.apply_discount").definitions
+    assert [(d.file, d.line, d.end_line) for d in symbol] == [("billing.py", BILLING_RAISES - 1, BILLING_RAISES)]
+
+
+def test_a_package_is_unzipped_and_parsed_once():
+    index = source_index(PRODUCTION)
+    assert source_index(PRODUCTION) is index and source_index(index) is index
+    assert index.text("billing.py") is index.text("billing.py")
+    assert index.tree("billing.py", BILLING) is index.tree("billing.py", BILLING)
+    broken = SourceIndex(SOURCE)
+    for _ in range(2):
+        with pytest.raises(SyntaxError):
+            broken.tree("broken.py", broken.text("broken.py"))
+    assert SourceIndex(SOURCE).text("logo.png") is None
+
+
+def test_an_outline_says_where_each_class_and_function_is():
+    outline = file_outline("billing.py", BILLING)
+    assert outline.read_by == "ast" and outline.total_lines == len(BILLING.splitlines()) and outline.note is None
+    assert len(outline.entries) == 402
+    first, discounts, method = outline.entries[0], outline.entries[-2], outline.entries[-1]
+    assert (first.kind, first.line, first.end_line, first.signature) == ("function", 6, 23, "def step_0(order: dict) -> dict")
+    assert (discounts.kind, discounts.depth, discounts.signature) == ("class", 0, "class Discounts")
+    assert (method.kind, method.depth, method.line, method.end_line) == ("method", 1, BILLING_RAISES - 1, BILLING_RAISES)
+
+    nested = file_outline("a.py", "def outer():\n    def inner():\n        pass\n")
+    assert [e.signature for e in nested.entries] == ["def outer()"]
+    js = file_outline("index.mjs", "export async function handler(e) {\n}\nconst parse = (x) => x\nclass Store {\n}\n")
+    assert [(e.kind, e.line) for e in js.entries] == [("function", 1), ("function", 3), ("class", 4)]
+    assert js.read_by == "pattern"
+    broken = file_outline("broken.py", "def oops(:\n    pass\nclass Fine:\n    def ok(self): pass\n")
+    assert broken.read_by == "pattern" and "SyntaxError at line 1" in broken.note
+    assert [(e.kind, e.depth) for e in broken.entries] == [("function", 0), ("class", 0), ("function", 1)]
+    assert file_outline("data.json", "{}").note.startswith("Outlines are for")
+    assert file_outline("empty.py", "X = 1\n").note == "It defines no classes or functions."
 
 
 def test_search_code_and_find_symbol_read_the_package(core):
@@ -5182,3 +5265,66 @@ def test_a_caller_that_clashes_with_the_function_is_marked_on_its_box():
     assert marked["uploads"].tone == "" and wiring.clashes == ["SQS queue orders-queue"]
     assert [node.kind for node in wiring.outputs] == ["Logs", "Allowed to use"]
     assert function_wiring(detail).inputs[0].tone == ""
+
+
+def test_function_settings_reads_each_setting_in_words_and_tones_only_what_a_finding_is_about():
+    fn = lfmod.Function(
+        "etl", arn="arn:aws:lambda:us-east-1:123456789012:function:etl", region="us-east-1", runtime="python3.9",
+        handler="etl.handler", memory=1024, timeout=60, role="arn:aws:iam::123456789012:role/etl-role",
+        env_names=["DB_HOST", "DB_PASSWORD"], vpc_id="vpc-1", subnets=["subnet-a"], security_groups=["sg-1"],
+        layers=[lfmod.Layer("arn:aws:lambda:us-east-1:177933569100:layer:Secrets-Extension:11", 700 * 1024)],
+    )
+    detail = lfmod.FunctionDetail(
+        fn, triggers=[lfmod.Trigger("S3 bucket", "uploads", via="resource policy")], async_config=lfmod.AsyncConfig(),
+        log_group=lfmod.LogGroup("/aws/lambda/etl", stored_bytes=2 * 1024**3),
+    )
+    status = lfmod.runtime_status("python3.9", today=date(2026, 12, 5))
+    settings = lfmod.function_settings(detail, status)
+    rows = {row.key: row for group in settings.groups for row in group.rows}
+
+    assert settings.verdict.headline.startswith("A python3.9 function with 1 GB and a 60 s timeout, inside vpc-1")
+    assert settings.verdict.tone == "bad"
+    assert rows["runtime"].tone == "bad" and "--runtime python3.14" in rows["runtime"].command
+    assert rows["variables"].marked == ["DB_PASSWORD"] and rows["variables"].tone == "warn"
+    assert rows["on_failure"].tone == "bad" and "put-function-event-invoke-config" in rows["on_failure"].command
+    assert rows["log_group"].tone == "warn" and "--retention-in-days 30" in rows["log_group"].command
+    assert "one zone going down" in rows["vpc"].means and rows["vpc"].items == ["Subnet subnet-a", "Security group sg-1"]
+    assert rows["layers"].items == ["Secrets-Extension:11 · 700.0 KB · published by AWS"]
+    assert not rows["memory"].tone and rows["memory"].tab == "cost"
+    assert "DB_PASSWORD" not in str([row.value for row in rows.values()])
+
+
+def test_function_settings_of_a_tidy_function_says_nothing_to_change():
+    fn = lfmod.Function("tidy", runtime="python3.13", handler="app.handler", role="arn:aws:iam::1:role/r")
+    detail = lfmod.FunctionDetail(fn, log_group=lfmod.LogGroup("/aws/lambda/tidy", retention_days=30, stored_bytes=10))
+    settings = lfmod.function_settings(detail, lfmod.runtime_status("python3.13", today=date(2026, 12, 5)))
+    assert settings.verdict.tone == "ok" and settings.verdict.detail == "Nothing in its settings to change."
+    assert not [row for group in settings.groups for row in group.rows if row.tone]
+
+
+def test_cost_verdict_names_the_part_that_is_most_of_it():
+    from aws_analyzer.lambda_functions.analysis.cost import CostWorking
+
+    def part(name: str, cost: float) -> CostWorking:
+        return CostWorking(name, "", "", "", cost)
+
+    logs = lfmod.cost_verdict([part("logs", 15.39), part("compute", 2.39), part("requests", 0.004)])
+    assert logs.headline == "$17.78 a month, and 87% of it is writing logs" and logs.tone == "warn"
+    compute = lfmod.cost_verdict([part("compute", 9.0), part("requests", 1.0)])
+    assert compute.tone == "" and "running it" in compute.headline and "what-if" in compute.detail
+    assert lfmod.cost_verdict([part("compute", 0.001)]).tone == "ok"
+    assert "spread" in lfmod.cost_verdict([part("compute", 1.0), part("logs", 1.0), part("requests", 1.0)]).headline
+    assert lfmod.cost_verdict([]) is None
+
+
+def test_package_layout_splits_a_package_into_its_parts():
+    fn = lfmod.Function("etl", runtime="python3.12", handler="etl.handler")
+    files = [lfmod.CodeFile("etl.py", 800, 300), lfmod.CodeFile(".env", 20, 20),
+             lfmod.CodeFile("botocore/data/s3.json", 9_000_000, 900_000), lfmod.CodeFile("boto3/session.py", 1_000, 400),
+             lfmod.CodeFile("psycopg2/_psycopg.so", 3_000_000, 1_000_000)]
+    layout = lfmod.package_layout(lfmod.CodePackage(fn, size=2_000_000, files=files, handler_file="etl.py"))
+    assert layout.verdict.headline == "800 B of its own code in a 11.4 MB package, and it ships .env"
+    assert layout.verdict.tone == "warn" and "boto3 and botocore, which python3.12 already has" in layout.verdict.detail
+    assert [(part.label, part.kind) for part in layout.parts] == [
+        ("Its own code", "own"), ("boto3 and botocore", "runtime"), ("psycopg2", "library"), (".env", "secret")]
+    assert lfmod.package_layout(lfmod.CodePackage(fn)) is None

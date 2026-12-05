@@ -1,23 +1,50 @@
 /**
- * Small pieces the Agent page's parts share: a service's badge (its AWS icon, or its letters on a tinted tile), a row
- * of them, and the agent's own mark: its icon on a tinted tile.
+ * Small pieces the Agent page's parts share: a service's badge (its AWS architecture icon; else its line drawing on
+ * its AWS category's colour, as the notebook's chat window badges CloudWatch and its Logs; else its letters on a grey
+ * tile), a row of them, and the agent's own mark: its icon on a tinted tile.
  */
 
-import { distinctServices, serviceLook } from "../../lib/agent";
+import { ChartLine, Cpu, KeyRound, type LucideIcon, Network, Plug, ScrollText } from "lucide-preact";
+import { distinctServices, type ServiceDrawing, serviceLook } from "../../lib/agent";
 import { AgentIcon } from "../AgentIcon";
 
 const BADGE = [
-  "aa-ag-badge tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-[5px] tw:overflow-hidden",
+  "aa-ag-badge tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-[4px] tw:overflow-hidden",
   "tw:bg-paper-2 tw:text-muted tw:[font:600_.56rem/1_var(--mono)] tw:[letter-spacing:-.02em]",
-  "tw:[&_img]:w-full tw:[&_img]:h-full",
+  "tw:[&_img]:w-full tw:[&_img]:h-full tw:[&.aa-drawn]:[color:#fff]",
 ].join(" ");
 
-/** A service's badge: its architecture icon, else its first letters, its full name on hover. */
+const DRAWINGS: Record<Exclude<ServiceDrawing, "">, LucideIcon> = {
+  logs: ScrollText,
+  chart: ChartLine,
+  key: KeyRound,
+  chip: Cpu,
+  network: Network,
+  plug: Plug,
+};
+
+/** A service's badge, its full name on hover. */
 export function ServiceBadge({ code, size = 18 }: { code: string; size?: number }) {
   const look = serviceLook(code);
+  const box = { width: `${size}px`, height: `${size}px` };
+  if (look.icon) {
+    return (
+      <span class={BADGE} style={box} title={look.title}>
+        <img src={`static/icons/${look.icon}.svg`} alt={look.title} />
+      </span>
+    );
+  }
+  if (look.drawing) {
+    const Drawing = DRAWINGS[look.drawing];
+    return (
+      <span class={`${BADGE} aa-drawn`} style={{ ...box, background: look.colour }} title={look.title}>
+        <Drawing size={Math.round(size * 0.68)} strokeWidth={2.2} aria-label={look.title} />
+      </span>
+    );
+  }
   return (
-    <span class={BADGE} style={{ width: `${size}px`, height: `${size}px` }} title={look.title}>
-      {look.icon ? <img src={`static/icons/${look.icon}.svg`} alt={look.title} /> : look.letters}
+    <span class={BADGE} style={box} title={look.title}>
+      {look.letters}
     </span>
   );
 }
@@ -27,7 +54,7 @@ export function ServiceBadges({ codes, size = 18 }: { codes: string[]; size?: nu
   const shown = distinctServices(codes);
   if (!shown.length) return null;
   return (
-    <span class="aa-ag-badges tw:inline-flex tw:items-center tw:gap-1 tw:flex-none">
+    <span class="aa-ag-badges tw:inline-flex tw:items-center tw:gap-[3px] tw:flex-none">
       {shown.map((code) => (
         <ServiceBadge key={code} code={code} size={size} />
       ))}
@@ -36,7 +63,7 @@ export function ServiceBadges({ codes, size = 18 }: { codes: string[]; size?: nu
 }
 
 const MARK = [
-  "aa-ag-mark tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-[7px] tw:text-accent",
+  "aa-ag-mark tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-[8px] tw:text-accent",
   "tw:bg-accent-soft",
 ].join(" ");
 

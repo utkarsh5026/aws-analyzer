@@ -117,12 +117,14 @@ def _pick_file(wanted: str, names: list[str]) -> str:
     raise ValueError(f"No file {wanted!r} in the package.{hint} code() without file= lists them")
 
 
-def read_package(fn: Function, data: bytes | None, file: str | None = None) -> CodePackage:
+def read_package(fn: Function, data: bytes | None, file: str | None = None, *,
+                 max_source: int = _SOURCE_LIMIT) -> CodePackage:
     """
     A deployment package (the .zip as code() downloads it) as the files in it, the file that holds the handler, and
-    the text of that file, or of file= (a path, a file name or a glob like '*.py'). No AWS calls, and nothing in it is
-    run. A secrets file (.env, keys, credentials) is named but its text isn't read. data=None means there's nothing to
-    read: a container image, or no link to the code (the note says which).
+    the text of that file, or of file= (a path, a file name or a glob like '*.py'), up to max_source bytes of it (a
+    notebook shows the first 200 KB; the agent reads far more, a window of lines at a time). No AWS calls, and
+    nothing in it is run. A secrets file (.env, keys, credentials) is named but its text isn't read. data=None means
+    there's nothing to read: a container image, or no link to the code (the note says which).
     """
     package = CodePackage(fn)
     if fn.package_type == "Image":
@@ -154,9 +156,9 @@ def read_package(fn: Function, data: bytes | None, file: str | None = None) -> C
             )
         elif wanted:
             with archive.open(wanted) as handle:
-                raw = handle.read(_SOURCE_LIMIT + 1)
-            package.source_truncated = len(raw) > _SOURCE_LIMIT
-            raw = raw[:_SOURCE_LIMIT]
+                raw = handle.read(max_source + 1)
+            package.source_truncated = len(raw) > max_source
+            raw = raw[:max_source]
             package.shown_file = wanted
             if b"\x00" in raw[:8192]:
                 package.note = f"{wanted} is a binary file, so its text isn't shown."

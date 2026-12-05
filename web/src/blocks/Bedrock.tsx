@@ -28,7 +28,7 @@ import type {
   StepsBlock,
 } from "./bedrockTypes";
 import { JsonTree } from "./JsonTree";
-import { Markdown } from "./Markdown";
+import { CODE_TOKEN, Markdown } from "./Markdown";
 import { Findings } from "./Shared";
 
 const BK_BAR = [
@@ -115,13 +115,6 @@ const BK_PRE = [
   "aa-bk-pre tw:relative tw:[&_pre]:m-0 tw:[&_pre]:py-2.5 tw:[&_pre]:px-3 tw:[&_pre]:border",
   "tw:[&_pre]:border-line tw:[&:is(html_*)_pre]:rounded-lg tw:[&_pre]:bg-paper tw:[&_pre]:overflow-auto",
   "tw:[&:is(html_*)_pre]:[font:.8rem/1.6_var(--mono)]",
-].join(" ");
-const TOK = [
-  "aa-tok tw:[:where(&).aa-tok-jk]:[color:var(--ft-document)]",
-  "tw:[:where(&).aa-tok-pf]:[color:var(--ft-document)] tw:[:where(&).aa-tok-js]:[color:var(--ft-table)]",
-  "tw:[:where(&).aa-tok-jn]:[color:var(--ft-model)] tw:[:where(&).aa-tok-jl]:[color:var(--ft-image)]",
-  "tw:[:where(&).aa-tok-pk]:[color:var(--ft-image)] tw:[:where(&).aa-tok-pa]:text-accent-deep",
-  "tw:[:where(&).aa-tok-pc]:text-muted tw:[:where(&).aa-tok-pc]:italic",
 ].join(" ");
 const BK_JSON = [
   "aa-bk-json tw:[&_h3]:mt-0 tw:[&_h3]:mx-0 tw:[&_h3]:mb-1.5 tw:[&_h3]:text-[.9rem]",
@@ -345,7 +338,7 @@ export function CodeView({ block }: { block: CodeBlock }) {
           <code>
             {block.tokens.map(([text, colour], index) =>
               colour ? (
-                <span key={index} class={`${TOK} aa-tok-${colour}`}>
+                <span key={index} class={`${CODE_TOKEN} aa-tok-${colour}`}>
                   {text}
                 </span>
               ) : (

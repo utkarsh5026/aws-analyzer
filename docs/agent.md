@@ -324,8 +324,8 @@ Eighteen read-only tools over Lambda and S3, seven for [Bedrock knowledge bases]
     | `function_details(function, region)` | Settings, triggers, aliases, its last 30 days, log retention, the estimated monthly cost by part, and every finding |
     | `caller_limits(function, region)` | Whether what calls it gives up, retries or floods it first: each caller's own rule (API Gateway's 29 s, a load balancer's idle timeout, a queue's visibility timeout, a stream's retries) against the setting it meets, whether they clash, and the fix |
     | `function_code(function, region)` | What a Python function's code calls, read with `ast` and never run: AWS operations, environment variables by name, event fields |
-    | `function_source(function, file, lines, region)` | The function's code, numbered line by line, like `sed -n`: `lines="42"` for the lines around the one an error's traceback names, `"150-300"` for any range, up to 300 lines a call; with no file, the handler's file and the package's own files. Nothing is run, and anything that looks like a secret is hidden |
-    | `search_code(function, text, regex, files, region)` | Every line of the code that contains a text or matches a regular expression, like `grep -rn`, with the lines around each: its own files, or `files=` globs and folders, the libraries packed with it too |
+    | `function_source(function, file, lines, region)` | The function's code, numbered line by line, like `sed -n`: `lines="42"` for the lines around the one an error's traceback names, `"150-300"` for any range, up to 500 lines a call; `"outline"` for each class and function with the lines it spans, which is also what a file over 500 lines gives without `lines`. Files up to 10 MB are read whole; with no file, the handler's file and the package's own files. Nothing is run, and anything that looks like a secret is hidden |
+    | `search_code(function, text, regex, files, region)` | Every line of the code that contains a text or matches a regular expression, like `grep -rn`, with the lines around each when there are a dozen or fewer (more come as the matching lines alone, to keep the answer small): its own files, or `files=` globs and folders, the libraries packed with it too |
     | `find_symbol(function, name, region)` | Where a Python function, class, method or name is defined (file, lines, signature, docstring) and every line that calls, imports or refers to it, like an editor's go to definition. Read with `ast` and never run |
     | `diff_versions(function, old, new, region)` | What changed between two versions, like `git diff`: settings, environment variable names, libraries, each changed file with the Python functions its changes are in, and the changed lines. `function_errors` says which versions each cause ran on |
 
@@ -558,6 +558,26 @@ The chart is made with [Altair](https://altair-viz.github.io), and the sandbox d
 ??? more "Charts as data, and their limits"
 
     `answer.charts` holds them: each `Chart` has its `.title`, the workspace file it came from (`.path`), the SVG's bytes (`.data`), its `.kind` and `.mime`, and its Vega-Lite spec (`.spec`). With Altair installed in the notebook, `alt.Chart.from_dict(answer.charts[0].spec)` shows a chart again, with tooltips; `save_charts()` writes the spec beside each SVG as `.vl.json`, which the [Vega editor](https://vega.github.io/editor/) opens too. A chart that reads data from a URL is refused: its data must be in the chart, as Altair puts it. `show_chart` also takes PNG, SVG, JPEG, GIF and WebP pictures of up to 3 MB, and shows every chart as a picture, so nothing in an SVG runs. A question gets at most 8 charts: `budget={"charts": 12}` raises it. Showing the same file again replaces the chart with the new one. To draw with matplotlib instead, `LocalSandbox(packages=["pandas", "matplotlib"])`: its charts get the same colours.
+
+
+### Pages it designs { #pages }
+
+Ask it to show you, explain or help you understand something, and the answer can come with a page the agent designs: any HTML, CSS and JavaScript it likes, drawn under the answer in the browser tab.
+{ .gist }
+
+```python
+agent.ask("Show me how an upload to acme-raw reaches orders-etl, and where it breaks")
+agent.ask("Explain where this month's Lambda cost goes, so I can show my team")
+```
+
+In `aws-analyzer serve`'s agent page, the page sits under the answer's text, as tall as it needs, in the page's light or dark theme. *Full window* opens it over the whole tab (Esc closes it), and *Download* saves its HTML. Every page shares the app's look (its colours, fonts and pieces, in light and dark), and is laid out the same way: the answer in a sentence, a few numbers, a picture (a flow of boxes and arrows, a timeline, a chart, a step-through), the detail, and last *What to do next*, numbered steps with the commands to copy. It holds only what the agent's tools returned. It can load libraries such as D3, Chart.js or Mermaid from public CDNs (jsDelivr, unpkg, cdnjs, esm.sh) and Google Fonts. A notebook can't run a page's scripts, so there the answer names the page and `answer.pages` holds its HTML.
+
+!!! tip "Worth knowing"
+    A page can hold anything the agent read, and what it read can include text someone else wrote (a log line, a file name), so it runs sandboxed. It can't see the app, its token or your cookies, can't call the server or AWS, can't send anything anywhere (no `fetch`, no pictures from the web, no forms, no new windows), and stays in its frame. A downloaded page loses that sandbox when you open it, so open downloads you trust.
+
+??? more "Pages as data, and their limits"
+
+    `answer.pages` holds them: each `AgentPage` has its `.title`, its `.html` as the agent wrote it, and the `.id` the server serves it by. An answer gets at most 3 pages (`budget={"pages": 5}` raises it), each up to 1 MB; showing a page again with the same title replaces it. Saved chats keep their pages. `AgentView(pages=False)` leaves the tool out.
 
 
 ## Notes it keeps between conversations { #memory }
@@ -929,6 +949,7 @@ Past a limit, the tools stop and the model answers with what it has; the report 
 | `workspace_bytes` | 250 MB | With `python=`: a save that would go past it [asks you](#big-reads) to make room |
 | `save_files` | 2,000 | With `python=`: the most files one `save_s3_files` call copies, even when you say go |
 | `charts` | 12 | With `python=`: `show_chart` puts no more in the answer |
+| `pages` | 3 | `show_page` puts no more [pages](#pages) in the answer |
 | `kb_searches` | 25 | `search_kb`, `file_chunks` and `answer_kb` stop running |
 | `memory_bytes` | 16 KB | With `memory=True`: a note that would take its notes past it isn't kept |
 
@@ -1029,6 +1050,7 @@ core = AgentAnalyzer(
     commands="~/team-commands",                      # your /commands as .md files; True (the default) reads
                                                      # ~/.cache/aws-analyzer/agent/commands, False none
     subagents=True,                                  # an investigator per service for long searches; off by default
+    pages=False,                                     # no designed HTML pages under answers; on by default
     findings=False,                                  # answer in plain text, without findings; on by default
     follow_ups=False,                                # no questions to ask next; on by default
     verify=False,                                    # show the draft as it is; on by default: one more turn to
@@ -1118,6 +1140,10 @@ On the Azure side, an API key of the Azure OpenAI resource, or a Microsoft Entra
 ??? question "`s3_triggers` says the function doesn't let the bucket invoke it"
 
     S3 can only invoke a function whose resource-based policy allows `s3.amazonaws.com` for that bucket. The finding gives the `aws lambda add-permission ...` command to run; the agent never runs it. If the permission is there and the finding still says so, the role may lack `lambda:GetPolicy`: the answer then lists it under what couldn't be read.
+
+??? question "It seems to have stopped answering"
+
+    A model call that says nothing for 3 minutes gives up and is tried again, 4 tries in all; then the answer says what happened ("The model said nothing for 180 seconds, 4 times ...") and the browser tab offers **Try again**. Until then the agent is waiting on the model, which a long answer or a busy model can make slow. In the browser tab, a connection that goes quiet for 45 seconds (a laptop that slept, a proxy that dropped it) is opened again, and the question picks up where it was, or shows its answer if it finished meanwhile. Stop takes effect once the model call it waits on returns.
 
 ??? question "It answered, but says it was stopped at the budget"
 

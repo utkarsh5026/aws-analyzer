@@ -7,7 +7,6 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
-import re
 import time
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
@@ -26,7 +25,7 @@ from ..analysis.logs import (
     LogPage, LogRun, _marker, line_level, run_console_url, run_insights_query, slow_cutoff,
 )
 from ..analysis.performance import percentile
-from ..analysis.query import QueryError, RunQuery, parse_query
+from ..analysis.query import RunQuery, search_box_query
 from ..analysis.runs import LoggedEvent, RunRow, RunTable, logged_event, run_fields
 from ..analysis.word_search import SearchError, WordSearch, word_search
 from ..analyzer import _SEARCH_HITS, LambdaAnalyzer
@@ -265,7 +264,6 @@ def _run_body(run: LogRun, words: list[str], limit: int = _BODY_LINES, *, region
 
 _OPEN_EVENT_LINES = 24
 
-_FILTER_PATTERN_STARTS = ("{", "[")
 
 
 def _event_html(run: LogRun, logged: LoggedEvent | None) -> str:
@@ -300,24 +298,6 @@ def _sorted_runs(runs: list[LogRun], sort: str) -> list[LogRun]:
     measured = [run for run in runs if measure(run) is not None]
     unmeasured = [run for run in runs if measure(run) is None]
     return sorted(measured, key=lambda run: measure(run) or 0.0, reverse=True) + unmeasured
-
-
-def _query_of(text: str) -> tuple[RunQuery | None, str]:
-    """
-    The search box as a query of the runs' fields ('duration > 15s'), else None; and what's wrong with text that
-    asks for one (it compares something) but can't be read. Words, and CloudWatch filter patterns ({ $.level = ...
-    }), aren't queries.
-    """
-    if not text or text.lstrip().startswith(_FILTER_PATTERN_STARTS):
-        return None, ""
-    try:
-        query = parse_query(text)
-    except QueryError as exc:
-        return None, str(exc) if _ASKS_RE.search(text) else ""
-    return (query, "") if query.compares else (None, "")
-
-
-_ASKS_RE = re.compile(r"[<>=~]")
 
 
 def _words_of(text: str) -> tuple[WordSearch | None, str]:
@@ -649,7 +629,7 @@ class _LogsTab:
                     else f"Couldn't read its logs ({_why(code, 'logs:FilterLogEvents')})")
         runs = self._found_runs if self.found is not None else self._runs
         failed = sum(1 for r in runs if r.status in ("failed", "timeout"))
-        query, problem = _query_of(self._log_query) if self.found is None else (None, "")
+        query, problem = search_box_query(self._log_query) if self.found is None else (None, "")
         if problem:
             return problem
         if query is not None and runs:
@@ -677,7 +657,7 @@ class _LogsTab:
         """
         Whether the search box holds a query of the runs' fields (or one that can't be read), not words.
         """
-        query, problem = _query_of(self._log_query)
+        query, problem = search_box_query(self._log_query)
         return query is not None or bool(problem)
 
     def _values_of(self, run: LogRun) -> dict[str, Any]:
@@ -720,7 +700,7 @@ class _LogsTab:
                 + (" · Older runs reads further back" if truncated else " · click a run to see its lines"), "")
 
     def _say_query(self) -> None:
-        query, problem = _query_of(self._log_query)
+        query, problem = search_box_query(self._log_query)
         if problem:
             self._status(problem, "warn")
         elif query is not None:
@@ -830,7 +810,7 @@ class _LogsTab:
         Enter on a query of the runs' fields: it filters the runs read (read the time range first when none
         are), with no search in CloudWatch. False for words, which CloudWatch searches.
         """
-        query, problem = _query_of(text)
+        query, problem = search_box_query(text)
         if query is None and not problem:
             return False
         self._log_query = text
@@ -932,7 +912,7 @@ class _LogsTab:
         The runs the search box keeps: the ones a query of their fields matches, or the ones with a line that has
         its words.
         """
-        query, problem = _query_of(self._log_query)
+        query, problem = search_box_query(self._log_query)
         if problem:
             return runs
         if query is not None:

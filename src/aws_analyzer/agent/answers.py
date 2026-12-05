@@ -28,6 +28,7 @@ from .._kit.render import _call
 from .._kit.text import _clip
 from .budget import Budget, raised_limit
 from .grounding import Recheck, grounding_findings
+from .pages import AgentPage
 from .workspace.charts import Chart
 from .llm import Rates
 from .memory import MEMORY_FOLDER, parse_notes
@@ -487,6 +488,7 @@ class AgentAnswer:
         plan          the steps the agent planned for it (write_todos), as it last left them; empty when it
                       didn't plan (plan=False, or a model that can't be told to)
         charts        the charts it drew to show with the text (show_chart), in order: .title, .data, .mime
+        pages         the HTML pages it designed to show with the text (show_page), in order: .title, .html, .id
         aws_calls     the AWS reads it made: 'logs:FilterLogEvents' -> 12
         blocked       AWS calls the read-only guard refused
         metrics_read  CloudWatch metrics requested (GetMetricData bills per 1,000)
@@ -524,6 +526,7 @@ class AgentAnswer:
     calls: list[ToolCall] = field(default_factory=list)
     plan: list[PlanStep] = field(default_factory=list)
     charts: list[Chart] = field(default_factory=list)
+    pages: list[AgentPage] = field(default_factory=list)
     aws_calls: dict[str, int] = field(default_factory=dict)
     blocked: list[str] = field(default_factory=list)
     metrics_read: int = 0

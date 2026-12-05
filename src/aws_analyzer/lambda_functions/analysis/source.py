@@ -1,8 +1,10 @@
 """
 A deployment package's source, searched like grep and read like a language server: which of its files are its own
-(source_files) and their text (read_sources), the lines that contain a text or match a pattern across them (search_package), and where a Python
-name is defined and used (find_symbol_in). They read the .zip as code() downloads it, make no AWS calls, and run
-nothing in it: Python is read with the ast module.
+(source_files) and their text (read_sources), the lines that contain a text or match a pattern across them
+(search_package), where a Python name is defined and used (find_symbol_in), and a file's classes and functions with
+their lines (file_outline). They read the .zip as code() downloads it, make no AWS calls, and run nothing in it:
+Python is read with the ast module. A package is unzipped, decoded and parsed once (SourceIndex, source_index), so
+the agent's searches and reads of the same code don't do that work again.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ import fnmatch
 import io
 import posixpath
 import re
+import threading
 import zipfile
 from typing import Callable
 
@@ -19,7 +22,8 @@ from ..._kit.text import _clip
 
 from ..helpers import MB, runtime_family
 from ..models import (
-    CodeMatch, CodePackage, CodeSearch, CodeSymbol, Function, PackageSources, SymbolReport, SymbolUse,
+    CodeMatch, CodePackage, CodeSearch, CodeSymbol, FileOutline, Function, OutlineEntry, PackageSources, SymbolReport,
+    SymbolUse,
 )
 from .package import _SECRET_FILE_RE, is_secret_file, read_package
 
@@ -28,9 +32,9 @@ _SOURCE_EXTENSIONS = frozenset({".py", ".js", ".mjs", ".cjs", ".ts", ".rb", ".js
 
 _LIBRARY_PATH_RE = re.compile(r"(^|/)(node_modules|site-packages|__pycache__|[^/]+\.(?:dist|egg)-info)/")
 
-_FILE_BYTES = 2 * MB
+SOURCE_FILE_BYTES = 10 * MB
 
-_READ_BYTES = 20 * MB
+_READ_BYTES = 100 * MB
 
 _BINARY_SNIFF = 8192
 
@@ -45,6 +49,95 @@ _CONTEXT_LINES = 2
 _KEPT_MATCHES = 500
 
 _TOP_LEVEL = "(module)"
+
+_INDEXES_KEPT = 2
+
+MOST_OUTLINE_ENTRIES = 1000
+
+_SIGNATURE_CHARACTERS = 160
+
+
+class SourceIndex:
+    """
+    A deployment package read for the code tools, each file's text decoded and each Python file's syntax tree parsed
+    the first time it's asked for, and kept: searching or reading the same code again doesn't unzip, decode or parse
+    it again. Safe to share between threads (the agent's tools run side by side).
+    """
+
+    def __init__(self, data: bytes):
+        self.data = data
+        self._archive = zipfile.ZipFile(io.BytesIO(data))
+        self._lock = threading.Lock()
+        self._texts: dict[str, str | None] = {}
+        self._trees: dict[str, ast.Module | SyntaxError] = {}
+
+    def size(self, path: str) -> int:
+        """
+        The file's size unzipped, in bytes.
+        """
+        return self._archive.getinfo(path).file_size
+
+    def text(self, path: str) -> str | None:
+        """
+        The file's text (UTF-8, anything else replaced), or None for a binary file.
+        """
+        with self._lock:
+            if path in self._texts:
+                return self._texts[path]
+            raw = self._archive.read(path)
+        text = None if b"\x00" in raw[:_BINARY_SNIFF] else raw.decode("utf-8", errors="replace")
+        with self._lock:
+            self._texts[path] = text
+        return text
+
+    def tree(self, path: str, text: str) -> ast.Module:
+        """
+        A Python file's syntax tree, from its text; raises the SyntaxError Python's parser gives, every time.
+        """
+        with self._lock:
+            kept = self._trees.get(path)
+        if kept is None:
+            try:
+                kept = ast.parse(text, filename=path)
+            except SyntaxError as exc:
+                kept = exc
+            with self._lock:
+                self._trees[path] = kept
+        if isinstance(kept, SyntaxError):
+            raise kept
+        return kept
+
+
+_indexes: dict[int, SourceIndex] = {}
+
+_indexes_lock = threading.Lock()
+
+
+def source_index(data: bytes | SourceIndex) -> SourceIndex:
+    """
+    The SourceIndex of a package's bytes: the same one for the same bytes object, so the analyzer's kept package is
+    unzipped and parsed once however many times the agent searches it. The last _INDEXES_KEPT are kept, newest last.
+    """
+    if isinstance(data, SourceIndex):
+        return data
+    with _indexes_lock:
+        kept = _indexes.pop(id(data), None)
+        if kept is not None and kept.data is data:
+            _indexes[id(data)] = kept
+            return kept
+    index = SourceIndex(data)
+    with _indexes_lock:
+        _indexes[id(data)] = index
+        while len(_indexes) > _INDEXES_KEPT:
+            del _indexes[next(iter(_indexes))]
+    return index
+
+
+def _package_bytes(data: bytes | SourceIndex | None) -> bytes | None:
+    """
+    The package's bytes, given them or their SourceIndex.
+    """
+    return data.data if isinstance(data, SourceIndex) else data
 
 
 def _library_names(paths: list[str]) -> set[str]:
@@ -146,29 +239,28 @@ def _chosen_files(pkg: CodePackage, files: str | None) -> list[str]:
     return chosen
 
 
-def _read_texts(data: bytes, paths: list[str]) -> tuple[dict[str, str], list[str]]:
+def _read_texts(index: SourceIndex, paths: list[str]) -> tuple[dict[str, str], list[str]]:
     """
-    The text of each path in the package, in order, and the files left out with why: a file over _FILE_BYTES, a
+    The text of each path in the package, in order, and the files left out with why: a file over SOURCE_FILE_BYTES, a
     binary file, or what's past _READ_BYTES in all.
     """
     texts: dict[str, str] = {}
     skipped: list[str] = []
     total = 0
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        for path in paths:
-            size = archive.getinfo(path).file_size
-            if size > _FILE_BYTES:
-                skipped.append(f"{path}: {size / MB:.1f} MB, too big to read")
-                continue
-            if total + size > _READ_BYTES:
-                skipped.append(f"{path} and what's after it: past {_READ_BYTES // MB} MB read")
-                break
-            raw = archive.read(path)
-            if b"\x00" in raw[:_BINARY_SNIFF]:
-                skipped.append(f"{path}: a binary file")
-                continue
-            texts[path] = raw.decode("utf-8", errors="replace")
-            total += size
+    for path in paths:
+        size = index.size(path)
+        if size > SOURCE_FILE_BYTES:
+            skipped.append(f"{path}: {size / MB:.1f} MB, too big to read")
+            continue
+        if total + size > _READ_BYTES:
+            skipped.append(f"{path} and what's after it: past {_READ_BYTES // MB} MB read")
+            break
+        text = index.text(path)
+        if text is None:
+            skipped.append(f"{path}: a binary file")
+            continue
+        texts[path] = text
+        total += size
     return texts, skipped
 
 
@@ -208,7 +300,7 @@ def _file_matches(path: str, text: str, matches: Callable[[str], bool]) -> list[
     return found
 
 
-def search_package(fn: Function, data: bytes | None, pattern: str, *, regex: bool = False,
+def search_package(fn: Function, data: bytes | SourceIndex | None, pattern: str, *, regex: bool = False,
                    files: str | None = None) -> CodeSearch:
     """
     The lines of a deployment package that contain `pattern` (case-sensitive), or match it as a Python regular
@@ -216,17 +308,20 @@ def search_package(fn: Function, data: bytes | None, pattern: str, *, regex: boo
     order, the handler's file first. It searches the package's own source files, or with files= (a glob such as
     '*.py', a folder or a path, several separated by commas) every file that matches, the libraries packed with it
     too. Secrets files (.env, keys) are never read, and nothing is run. It keeps the first _KEPT_MATCHES matches and
-    counts the rest.
+    counts the rest. `data` is the package's bytes or their SourceIndex; a file without the text in it isn't split
+    into lines.
     """
     matches = _line_test(pattern, regex)
-    pkg = read_package(fn, data)
+    pkg = read_package(fn, _package_bytes(data))
     search = CodeSearch(fn, pattern, regex=regex, files=files)
     if data is None or not pkg.files:
         search.note = pkg.note or "The package holds no files."
         return search
-    texts, search.skipped = _read_texts(data, _chosen_files(pkg, files))
+    texts, search.skipped = _read_texts(source_index(data), _chosen_files(pkg, files))
     search.files_searched = len(texts)
     for path, text in texts.items():
+        if not regex and pattern not in text:
+            continue
         found = _file_matches(path, text, matches)
         if found:
             search.files_matched += 1
@@ -235,19 +330,19 @@ def search_package(fn: Function, data: bytes | None, pattern: str, *, regex: boo
     return search
 
 
-def read_sources(fn: Function, data: bytes | None, *, files: str | None = None) -> PackageSources:
+def read_sources(fn: Function, data: bytes | SourceIndex | None, *, files: str | None = None) -> PackageSources:
     """
     The text of a deployment package's own source files (source_files()), or with files= (a glob such as '*.json',
     a folder or a path, several separated by commas) of every file that matches, the libraries packed with it too.
-    Binary files, files over 2 MB and what's past 20 MB in all are left out with why; secrets files (.env, keys) are
+    Binary files, files over 10 MB and what's past 100 MB in all are left out with why; secrets files (.env, keys) are
     never read, and nothing is run.
     """
-    pkg = read_package(fn, data)
+    pkg = read_package(fn, _package_bytes(data))
     sources = PackageSources(fn)
     if data is None or not pkg.files:
         sources.note = pkg.note or "The package holds no files."
         return sources
-    sources.texts, sources.skipped = _read_texts(data, _chosen_files(pkg, files))
+    sources.texts, sources.skipped = _read_texts(source_index(data), _chosen_files(pkg, files))
     return sources
 
 
@@ -378,7 +473,7 @@ def _python_files(pkg: CodePackage) -> list[str]:
     return [path for path in source_files(pkg) if path.endswith(".py")]
 
 
-def find_symbol_in(fn: Function, data: bytes | None, name: str, *, limit: int = 40) -> SymbolReport:
+def find_symbol_in(fn: Function, data: bytes | SourceIndex | None, name: str, *, limit: int = 40) -> SymbolReport:
     """
     Where a Python name is defined in a deployment package and where it's used, like a language server's go to
     definition and find references: its definitions (functions, methods, classes and module-level names, each with
@@ -395,14 +490,15 @@ def find_symbol_in(fn: Function, data: bytes | None, name: str, *, limit: int = 
         report.note = (f"It runs {fn.runtime or 'a custom runtime'}, and finding where a name is defined reads Python "
                        "code: search the code for the name instead.")
         return report
-    pkg = read_package(fn, data)
+    pkg = read_package(fn, _package_bytes(data))
     if data is None or not pkg.files:
         report.note = pkg.note or "The package holds no files."
         return report
-    texts, report.skipped = _read_texts(data, _python_files(pkg))
+    index = source_index(data)
+    texts, report.skipped = _read_texts(index, _python_files(pkg))
     for path, text in texts.items():
         try:
-            tree = ast.parse(text, filename=path)
+            tree = index.tree(path, text)
         except SyntaxError as exc:
             report.skipped.append(f"{path}: Python can't read it (SyntaxError at line {exc.lineno})")
             continue
@@ -413,3 +509,83 @@ def find_symbol_in(fn: Function, data: bytes | None, name: str, *, limit: int = 
         report.total_uses += len(finder.uses)
         report.uses.extend(finder.uses[: max(0, limit - len(report.uses))])
     return report
+
+
+_DEFINITION_PATTERNS = {
+    ".py": re.compile(r"^(?P<indent>[ \t]*)(?P<kind>class|def|async def)\s+(?P<name>\w+)"),
+    ".rb": re.compile(r"^(?P<indent>[ \t]*)(?P<kind>class|module|def)\s+(?P<name>[\w.:?!=]+)"),
+    ".js": re.compile(
+        r"^(?P<indent>[ \t]*)(?:export\s+(?:default\s+)?)?(?:"
+        r"(?:async\s+)?(?P<kind>function|class)\s*\*?\s*(?P<name>[\w$]+)"
+        r"|(?:const|let|var)\s+(?P<arrow>[\w$]+)\s*=\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>))"),
+}
+
+_PATTERN_OF_EXTENSION = {".py": ".py", ".rb": ".rb", ".js": ".js", ".mjs": ".js", ".cjs": ".js", ".ts": ".js"}
+
+
+def _python_entries(body: list[ast.stmt], depth: int, in_class: bool) -> list[OutlineEntry]:
+    """
+    The classes and functions of a module's or class's body, each class followed by its own, in order. Functions
+    defined inside functions are left out: an outline is for finding where to read.
+    """
+    entries = []
+    for node in body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, ast.ClassDef):
+            kind = "class"
+        else:
+            kind = "method" if in_class else "function"
+        signature = _clip(_definition_line(node), _SIGNATURE_CHARACTERS)
+        entries.append(OutlineEntry(kind, node.lineno, node.end_lineno or node.lineno, depth, signature))
+        if isinstance(node, ast.ClassDef):
+            entries.extend(_python_entries(node.body, depth + 1, in_class=True))
+    return entries
+
+
+def _pattern_entries(lines: list[str], pattern: re.Pattern[str]) -> list[OutlineEntry]:
+    """
+    The definitions a pattern finds line by line, where a file can't be parsed: where each starts, nested when it's
+    indented.
+    """
+    entries = []
+    for number, line in enumerate(lines, 1):
+        match = pattern.match(line)
+        if not match:
+            continue
+        kind = "function" if match.groupdict().get("arrow") else match["kind"].split()[-1]
+        kind = "function" if kind == "def" else kind
+        depth = 1 if match["indent"] else 0
+        entries.append(OutlineEntry(kind, number, number, depth, _clip(line.strip(), _SIGNATURE_CHARACTERS)))
+    return entries
+
+
+def file_outline(path: str, text: str, *, tree: ast.Module | None = None) -> FileOutline:
+    """
+    A file's outline, like an editor's: its classes, functions and methods in order, each with the lines it spans
+    and its first line without its body, so a reader can jump to the part it needs instead of reading the file from
+    the top. Python is read with the ast module (tree= one already parsed); JavaScript, TypeScript and Ruby, and
+    Python that doesn't parse, by pattern, which finds where each definition starts. Keeps the first
+    MOST_OUTLINE_ENTRIES. Nothing is run.
+    """
+    lines = text.splitlines()
+    outline = FileOutline(path, len(lines))
+    extension = posixpath.splitext(path)[1].lower()
+    if extension == ".py":
+        try:
+            parsed = tree or ast.parse(text, filename=path)
+            outline.entries, outline.read_by = _python_entries(parsed.body, 0, in_class=False), "ast"
+        except SyntaxError as exc:
+            outline.note = f"Python can't parse it (SyntaxError at line {exc.lineno}), so it was read by pattern."
+    if not outline.read_by and extension in _PATTERN_OF_EXTENSION:
+        pattern = _DEFINITION_PATTERNS[_PATTERN_OF_EXTENSION[extension]]
+        outline.entries, outline.read_by = _pattern_entries(lines, pattern), "pattern"
+    if not outline.read_by:
+        outline.note = "Outlines are for Python, JavaScript, TypeScript and Ruby files."
+    elif not outline.entries:
+        outline.note = "It defines no classes or functions."
+    if len(outline.entries) > MOST_OUTLINE_ENTRIES:
+        outline.note = (f"The first {MOST_OUTLINE_ENTRIES:,} of {len(outline.entries):,} definitions: find the "
+                        "others by name.")
+        outline.entries = outline.entries[:MOST_OUTLINE_ENTRIES]
+    return outline

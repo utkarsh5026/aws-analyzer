@@ -69,7 +69,7 @@ from .helpers import (
 from .models import (
     AccountLimits, Activity, Alias, AsyncConfig, AsyncCounts, ChangeEffect, CodeFile, CodeMatch, CodePackage, CodeSearch, CodeSymbol, CodeFrame, DailyUsage, ErrorGroup,
     ErrorReport, EventFate, FileChange, Function, FunctionDetail, FunctionMetrics, FunctionUrl, Invocation, Layer, LibraryChange,
-    LogEvent, LogGroup, PackageDownload, PackageSources, Performance, ProvisionedConcurrency, QueueState, RuntimeStatus,
+    LogEvent, LogGroup, FileOutline, OutlineEntry, PackageDownload, PackageSources, Performance, ProvisionedConcurrency, QueueState, RuntimeStatus,
     SavedPage,
     SettingChange, SymbolReport, SymbolUse, Trigger, Version, VersionDiff,
 )
@@ -87,7 +87,9 @@ from .analysis.overview import Overview
 from .analysis.findings import (
     RECENT_DAYS, account_findings, change_effect, failing_since_change, function_findings, secret_like,
 )
-from .analysis.headline import overview_verdict, passing_checks
+from .analysis.headline import cost_verdict, overview_verdict, passing_checks
+from .analysis.package_layout import PackageLayout, PackagePart, package_layout, package_parts
+from .analysis.settings import FunctionSettings, SettingGroup, SettingRow, function_settings, settings_verdict
 from .analysis.errors import (
     cause_search, classify_error, code_frames, error_findings, failing_frame, group_errors, request_id_of,
     time_slots, window_findings,
@@ -118,10 +120,11 @@ from .analysis.live import (
 )
 from .analysis.performance import (
     ColdWarm, ContainerMemory, RunSpan, RunStats, RunTimeBin, TimeSlice, cold_vs_warm, hung_timeouts, memory_by_container,
-    memory_to_try, percentile, performance_findings, performance_verdict, run_cost, run_groups, run_stats, run_time_bins,
+    memory_to_try, percentile, performance_findings, performance_passing, performance_verdict,
+    run_cost, run_groups, run_stats, run_time_bins,
     slowdown, suggest_memory, time_slices, timed_out,
 )
-from .analysis.query import QueryError, RunQuery, looks_like_query, parse_query
+from .analysis.query import QueryError, RunQuery, looks_like_query, parse_query, search_box_query
 from .analysis.word_search import SearchError, SearchTerms, WordSearch, word_search
 from .analysis.runs import (
     BUILTIN_FIELDS, FieldInfo, LoggedEvent, RunGroup, RunRow, RunTable, failure_groups, logged_event, run_fields,
@@ -131,7 +134,10 @@ from .analysis.package import (
     DOWNLOADS, PackageMarks, handler_file, is_secret_file, package_file_name, package_findings, package_marks,
     page_file_name, read_package,
 )
-from .analysis.source import file_kinds, find_symbol_in, read_sources, search_package, source_files
+from .analysis.source import (
+    SOURCE_FILE_BYTES, SourceIndex, file_kinds, file_outline, find_symbol_in, read_sources, search_package,
+    source_files, source_index,
+)
 from .analysis.versions import diff_findings, diff_packages, diff_settings, version_before
 from .analysis.changes import (
     FunctionChanges, FunctionLook, cause_key, change_findings, function_changes, function_look, new_causes_finding,
@@ -162,6 +168,7 @@ __all__ = [
     "run_fields",
     "parse_query",
     "looks_like_query",
+    "search_box_query",
     "word_search",
     "logged_event",
     "RunTable",
@@ -202,6 +209,10 @@ __all__ = [
     "CodeFile",
     "CodeMatch",
     "CodeSearch",
+    "FileOutline",
+    "OutlineEntry",
+    "SOURCE_FILE_BYTES",
+    "SourceIndex",
     "CodeSymbol",
     "CodeFunction",
     "CodeGraph",
@@ -318,9 +329,11 @@ __all__ = [
     "map_code",
     "map_package",
     "file_kinds",
+    "file_outline",
     "find_symbol_in",
     "read_sources",
     "search_package",
+    "source_index",
     "source_files",
     "masked_config",
     "new_causes_finding",
@@ -339,6 +352,17 @@ __all__ = [
     "parse_version",
     "percentile",
     "performance_findings",
+    "performance_passing",
+    "FunctionSettings",
+    "SettingGroup",
+    "SettingRow",
+    "function_settings",
+    "settings_verdict",
+    "cost_verdict",
+    "PackageLayout",
+    "PackagePart",
+    "package_layout",
+    "package_parts",
     "provisioned_monthly_cost",
     "read_package",
     "is_secret_file",

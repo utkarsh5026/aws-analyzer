@@ -34,6 +34,7 @@ from .investigator_tools import InvestigatorToolkit
 from .lambda_tools import LambdaToolkit
 from .opensearch_tools import OpenSearchToolkit
 from .python_tools import PythonToolkit
+from .page_tools import PageToolkit
 from .runbook_tools import RunbookToolkit
 from .s3_tools import S3Toolkit
 from .sagemaker_tools import SageMakerToolkit
@@ -97,5 +98,5 @@ def make_toolkits(specs: Iterable[str | Toolkit | type[Toolkit]] | None,
 
 __all__ = ["DEFAULT_TOOLKITS", "TOOLKITS", "APIGatewayToolkit", "BedrockKBToolkit", "CloudWatchToolkit",
            "DynamoDBToolkit", "InvestigatorToolkit", "LambdaToolkit",
-           "OpenSearchToolkit", "PythonToolkit", "RunbookToolkit", "S3Toolkit", "SageMakerToolkit",
+           "OpenSearchToolkit", "PageToolkit", "PythonToolkit", "RunbookToolkit", "S3Toolkit", "SageMakerToolkit",
            "StepFunctionsToolkit", "Toolkit", "default_toolkits", "make_toolkit", "make_toolkits"]

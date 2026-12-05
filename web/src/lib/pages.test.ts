@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { commandArguments, functionPage, openRoute, pageForAction, pageForCommand, tabOf } from "./pages";
+import type { Command, Service } from "../api/types";
+import { findCommands } from "./find";
+import {
+  commandArguments,
+  functionPage,
+  listedCommands,
+  openRoute,
+  pageForAction,
+  pageForCommand,
+  tabOf,
+} from "./pages";
 
 const call = (command: string, args: unknown[], kwargs: Record<string, unknown> = {}) => ({
   call: `${command}(...)`,
@@ -68,5 +78,33 @@ describe("where a link to a thing goes", () => {
   it("is its page when it has one, else its command's report, run when opened", () => {
     expect(openRoute("lambda_functions", "function_info", { name: "etl" })).toBe("#/lambda_functions/@function/etl");
     expect(openRoute("s3", "bucket_info", { name: "lake" })).toBe("#/s3/bucket_info?name=lake&run=1");
+  });
+});
+
+describe("the commands a service's menus list", () => {
+  const command = (name: string) => ({ name, about: name, group: "g" }) as unknown as Command;
+  const service = (key: string, names: string[]) =>
+    ({ key, title: key, commands: names.map(command) }) as unknown as Service;
+
+  it("leaves out Lambda's commands its own pages do better, and keeps them in the catalog", () => {
+    const names = [
+      "functions",
+      "function_info",
+      "errors",
+      "logs",
+      "runs",
+      "performance",
+      "code",
+      "diff",
+      "how_it_works",
+    ];
+    const lambda = service("lambda_functions", names);
+    expect(listedCommands(lambda).map((each) => each.name)).toEqual([]);
+    expect(lambda.commands).toHaveLength(9);
+    expect(findCommands([lambda], "").map((hit) => hit.command.name)).not.toContain("function_info");
+  });
+
+  it("lists every command of a service without such pages", () => {
+    expect(listedCommands(service("s3", ["ls", "overview"]))).toHaveLength(2);
   });
 });

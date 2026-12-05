@@ -552,22 +552,32 @@ def test_a_call_in_a_finding_runs_with_a_click(page, served):
 
 
 def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
-    _wait_for_report(page)
-    expect(page.locator(".aa-switch h1")).to_contain_text("Errors by cause")
+    _open(page, served, "#/s3/largest")
+    expect(page.locator(".aa-switch h1")).to_contain_text("The biggest files")
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-list input")).to_be_focused()
-    page.keyboard.type("read logs")
+    page.keyboard.type("newest")
     found = page.locator(".aa-switch-items a").first
-    expect(found).to_contain_text("Read the logs")
+    expect(found).to_contain_text("The newest files")
     found.click()
-    assert _hash(page) == "#/lambda_functions/logs"
-    expect(page.locator(".aa-switch h1")).to_contain_text("Read the logs")
+    assert _hash(page) == "#/s3/newest"
+    expect(page.locator(".aa-switch h1")).to_contain_text("The newest files")
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-list input")).to_be_focused()
-    page.keyboard.type("package")
+    page.keyboard.type("old versions")
     page.keyboard.press("Enter")
-    expect(page.locator(".aa-switch h1")).to_contain_text("The package")
+    expect(page.locator(".aa-switch h1")).to_contain_text("Old versions")
+
+
+def test_lambda_lists_its_pages_and_none_of_the_commands_they_do(page, served):
+    _open(page, served, "#/lambda_functions")
+    expect(page.locator(".aa-cmds a.aa-page-link", has_text="Functions")).to_be_visible()
+    expect(page.locator(".aa-cmds a.aa-cmd:not(.aa-page-link)")).to_have_count(0)
+    expect(page.locator("h1", has_text="Lambda").locator("xpath=following::p[1]")).to_have_text(
+        "Everything here only reads.")
+    _open(page, served, "#/lambda_functions/errors?name=orders-etl")
+    page.locator(".aa-switch h1 button").click()
+    expect(page.locator(".aa-switch-items a")).to_have_count(0)
 
 
 def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):
@@ -587,11 +597,25 @@ def test_the_form_folds_away_under_a_report(page, served):
     expect(page.locator("#f-since")).to_be_visible()
 
 
+def test_a_functions_settings_tab_reads_each_setting_in_words(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=settings")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("A python3.9 function with 1 GB")
+    expect(page.locator(".aa-st-nav a")).to_contain_text(["What it runs", "Memory, time and room", "Network"])
+    runtime = page.locator('[data-setting="runtime"]')
+    expect(runtime).to_contain_text("python3.9")
+    expect(runtime.locator(".aa-st-command")).to_contain_text("--runtime python3.14")
+    expect(page.locator('[data-setting="variables"] .aa-marked')).to_have_text("DB_PASSWORD")
+    expect(page.locator(".aa-st")).not_to_contain_text("change-me")
+    page.locator('[data-setting="memory"] .aa-st-link').click()
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Cost")
+
+
 def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     expect(page.locator(".aa-ov-strip")).to_be_visible()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
-    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Errors", "Logs", "Performance", "Cost", "Code"])
+    tabs = ["Overview", "Settings", "Errors", "Logs", "Performance", "Cost", "Code"]
+    expect(page.locator(".aa-pagetabs a")).to_have_text(tabs)
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Overview")
     expect(page.locator(".aa-ov-center")).to_contain_text("orders-etl")
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl")
@@ -698,7 +722,8 @@ def _errors_tab(page: Page, served: str, options: str = "") -> None:
 
 def test_the_errors_tab_draws_the_chart_a_lane_per_cause_and_the_cause_picked(page, served):
     _errors_tab(page, served)
-    expect(page.locator(".aa-b-verdict")).to_contain_text("still failing")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("still failing")
+    expect(page.locator(".aa-ov-stat", has_text="Events lost")).to_contain_text("8")
     expect(page.locator(".aa-chart .aa-chart-failed path").first).to_be_visible()
     causes = page.locator(".aa-err-cause-message")
     expect(page.locator(".aa-err-lane")).to_have_count(causes.count())
@@ -709,6 +734,9 @@ def test_the_errors_tab_draws_the_chart_a_lane_per_cause_and_the_cause_picked(pa
     expect(panel.locator(".aa-err-code li.aa-on")).to_contain_text('row["customer_id"]')
     expect(panel.locator(".aa-err-runs .aa-log-lv-error").first).to_contain_text("KeyError")
     expect(page.locator(".aa-err-fate", has_text="lost")).to_contain_text("acme-uploads")
+    page.locator(".aa-ov-verdict a", has_text="See where KeyError fails").click()
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Code")
+    assert "line=22" in _hash(page)
 
 
 def test_a_cause_is_picked_from_its_line_its_lane_or_the_panels_arrows(page, served):
@@ -784,6 +812,30 @@ def test_the_logs_tab_keeps_the_failed_runs_and_opens_them_in_place(page, served
     expect(opened).to_have_count(1)
     page.locator(".aa-runs-fold").click()
     expect(opened).to_have_count(0)
+
+
+def test_the_logs_tab_asks_the_runs_fields_sorts_and_groups_them(page, served):
+    _open(page, served, "#/lambda_functions/@function/report-api?tab=logs&since=24h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
+    page.locator(".aa-runs-fields summary").click()
+    page.locator(".aa-runs-field", has_text="rows").click()
+    box = page.locator(".aa-runs-search")
+    expect(box).to_have_value("rows ")
+    box.press("End")
+    box.type("> 880")
+    box.press("Enter")
+    expect(page.locator(".aa-runs-query")).to_contain_text("runs match rows > 880")
+    expect(page.locator(".aa-run-values").first).to_contain_text("rows")
+    page.locator(".aa-runs-menu", has_text="Sort").locator("select").select_option("-rows")
+    expect(page.locator(".aa-runs-menu", has_text="Sort").locator("select")).to_have_value("-rows")
+    assert "sort=-rows" in _hash(page)
+    page.locator(".aa-runs-menu", has_text="Group by").locator("select").select_option("query.region")
+    groups = page.locator(".aa-runs-group")
+    expect(groups.first).to_be_visible()
+    every = page.locator(".aa-run-row").count()
+    groups.first.click()
+    expect(page.locator(".aa-run-row")).not_to_have_count(every)
+    expect(page.locator(".aa-runs-live-button")).to_be_disabled()
 
 
 def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
@@ -901,7 +953,9 @@ def _code_tab(page: Page, served: str, options: str = "") -> None:
 
 def test_the_code_tab_shows_the_handlers_file_in_colour_beside_its_files(page, served):
     _code_tab(page, served)
-    expect(page.locator(".aa-b-card", has_text="Handler file")).to_contain_text("etl.py")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("of its own code in a 16.0 MB package, and it ships .env")
+    expect(page.locator(".aa-code-keys")).to_contain_text("boto3 and botocore")
+    expect(page.locator(".aa-code-keys")).to_contain_text("never shown")
     expect(page.locator(".aa-code-row.aa-on")).to_contain_text("etl.py")
     expect(page.locator(".aa-code-filehead code")).to_have_text("etl.py")
     expect(page.locator(".aa-cm .tok-keyword").first).to_be_visible()
@@ -1024,13 +1078,13 @@ def test_a_call_the_server_refuses_says_why_in_red(page, served):
 def test_ctrl_k_finds_a_command_and_enter_opens_it(page, served):
     _open(page, served, "#/s3")
     page.keyboard.press("Control+k")
-    page.keyboard.type("lambda errors")
+    page.keyboard.type("s3 newest")
     first = page.locator("#palette-list li").first
     expect(first).to_have_class("aa-on")
-    expect(first.locator(".aa-t")).to_have_text("errors · Lambda")
+    expect(first.locator(".aa-t")).to_have_text("newest · S3")
     page.keyboard.press("Enter")
     expect(page.locator("#palette")).to_be_hidden()
-    assert _hash(page) == "#/lambda_functions/errors"
+    assert _hash(page) == "#/s3/newest"
 
 
 def test_the_finder_moves_with_the_arrows_and_closes_on_escape_or_a_click_outside(page, served):
@@ -1175,7 +1229,7 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     page.locator(".aa-tab", has_text="Home").click()
     page.evaluate("location.hash = '#/lambda_functions'")
-    _command_link(page, "errors").click()
+    page.locator('.aa-cmds a.aa-page-link[href$="/list"]').click()
     expect(page.locator(".aa-tab")).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
@@ -1776,7 +1830,9 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=performance")
     chart = page.locator(".aa-runs-chart")
     expect(chart.locator(".recharts-surface")).to_be_visible(timeout=20_000)
-    expect(page.locator(".aa-b-verdict")).to_contain_text("Typical run")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Typical run")
+    expect(page.locator(".aa-ov-stat", has_text="Hit the timeout")).to_contain_text("3")
+    expect(chart).to_contain_text("hung until the 60 s timeout")
     stretch = page.locator(".aa-pf-stretch")
     expect(stretch).to_contain_text("The whole 24 hours")
     box = chart.bounding_box()
@@ -1795,6 +1851,8 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
 def test_the_cost_tab_works_out_its_cost_and_another_memory_size(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=cost")
     expect(page.locator(".aa-cost-table tbody tr")).to_have_count(4, timeout=20_000)
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("of it is writing logs")
+    expect(page.locator(".aa-cost-curve")).to_be_visible()
     slider = page.locator("#aa-cost-memory")
     expect(page.locator(".aa-cost-slider output")).to_have_text("256 MB")
     slider.press("ArrowRight")
@@ -1869,6 +1927,30 @@ def test_a_slash_in_the_agents_box_lists_its_commands(page, served):
     assert box.input_value() == "/slow "
     assert menu.count() == 0
     page.locator(".aa-ag-hint", has_text="Why is it slow?").wait_for()
+
+
+def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(page, served):
+    SERVED_AGENT["view"].core.new_conversation()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours, and why?")
+    page.locator(".aa-ag-input").press("Enter")
+
+    turn = page.locator(".aa-ag-turn").last
+    turn.locator(".aa-ag-answer").wait_for()
+    fold = turn.locator(".aa-ag-fold")
+    expect(fold).to_contain_text("4 tool calls")
+    expect(fold).to_have_attribute("aria-expanded", "false")
+    assert fold.locator(".aa-ag-badge[title='AWS Lambda']").count() == 1
+    assert turn.locator(".aa-ag-call").count() == 0
+    expect(turn.locator(".aa-ag-answer .aa-md-doc .aa-md-table th").first).to_have_text("Function")
+
+    turn.locator(".aa-ag-answer .aa-ag-cite").first.click()
+
+    expect(fold).to_have_attribute("aria-expanded", "true")
+    cited = turn.locator(".aa-ag-call.aa-picked")
+    expect(cited.locator(".aa-ag-code")).to_have_text("function_health()")
+    expect(cited.locator(".aa-ag-said")).to_contain_text("2 of 5 functions had failed calls")
+    expect(cited.locator(".aa-ag-detail")).to_contain_text("lambda:ListFunctions")
 
 
 def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):

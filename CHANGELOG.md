@@ -9,10 +9,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
-## [0.81.0] - 2026-12-05
+## [0.81.0] - 2026-12-06
 
 ### Added
 
+- 🧰 **Browser tab: see every request and AWS call in the terminal** ([#406](https://github.com/utkarsh5026/aws-analyzer/pull/406))
+  - `aws-analyzer serve` writes a line for each request the page sends and, under it, each AWS call made for it, with its status and time.
+  - Failures are red, slow calls yellow; the link's token is never written.
+  - `aws-analyzer serve --quiet` turns it off.
 - 🤖 **Agent: questions to ask next** ([#400](https://github.com/utkarsh5026/aws-analyzer/pull/400))
   - After each answer, the agent writes two or three questions you may want to ask next, from the whole conversation (`answer.follow_ups`).
   - In the browser tab they're listed under the answer as *Ask next*, and the empty box shows one in grey: Tab takes it, a click puts it in the box to change before sending.
@@ -30,17 +34,40 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- ⚡ **Browser tab: a function's tabs say what they found, and a Settings tab** ([#405](https://github.com/utkarsh5026/aws-analyzer/pull/405))
+  - Performance, Errors, Cost and Code open like the Overview: one sentence with its next step, a strip of numbers, one chart and the fixes numbered.
+  - A new Settings tab reads every setting in words (memory, timeout, VPC, layers, role, retries, logs), with the command that changes the ones worth changing.
+  - Cost draws what each memory size would cost; Code shows its own code against the libraries packed with it.
+- ⚡ **Browser tab: Lambda's menus give way to its pages** ([#405](https://github.com/utkarsh5026/aws-analyzer/pull/405))
+  - Lambda's commands are left out of the side, its page, the switcher and Ctrl K: the Functions page and each function's tabs do them, and the agent's `/explain-code` and `/what-changed` answer `how_it_works` and `diff`.
+  - The Logs tab now does what `runs()` did: the search box takes `duration > 15s and cold` or `rows > 1000` as a query of the runs' fields, *Fields* lists them, *Sort* orders by any of them and *Group by* sums them up.
+  - A report's call to any of these commands still opens the function's tab.
+- 🤖 **Agent: reads large code files to the end** ([#404](https://github.com/utkarsh5026/aws-analyzer/pull/404))
+  - `function_source` reads files up to 10 MB whole (it stopped at 200 KB, about 4,500 lines), 500 lines a call.
+  - `lines="outline"` lists each class and function with its lines, and is what a file over 500 lines opens with.
+  - Searches that find many lines answer one line each, and a package is unzipped and parsed once, not on every search.
+- 🤖 **Browser tab: watch the agent work, as in the notebook** ([#401](https://github.com/utkarsh5026/aws-analyzer/pull/401))
+  - Your question sits in a bubble on the right; the agent's thoughts and each tool call show under it as they happen, with the badges of the AWS services it reads and what each found.
+  - Once it answers, the calls fold into one line (*Worked for 14s · 4 tool calls*); click it, or a number in the answer, to open them.
+  - The same in the Ask panel beside a page.
+- 🤖 **Agent: answers read like a document** ([#401](https://github.com/utkarsh5026/aws-analyzer/pull/401))
+  - The agent now writes in sections under headings, puts lists of things in tables and code and commands in code blocks, instead of a few bold lines.
+  - In the browser tab, headings have their own sizes and room, lines stay a readable length, tables are ruled cards with numbers on the right, and Python, JSON and shell code are in colour.
 - 🤖 **Browser tab: pick the agent's model from a list** ([#395](https://github.com/utkarsh5026/aws-analyzer/pull/395))
   - On Amazon Bedrock, three cards offer the newest fast, balanced and most capable model, with their prices; no model ID to type.
   - A searchable list holds every model the region serves and your own inference profiles, each with the model it points to; a switch says where requests may go (this region, its geography, or anywhere).
   - Models that can't call tools are greyed out; other providers get their usual model names to click.
 - 🤖 **Browser tab: a calmer agent page** ([#394](https://github.com/utkarsh5026/aws-analyzer/pull/394))
   - The answer reads like a short memo: your question as a heading, the answer, then *What to do* as a numbered list.
-  - Its sources sit beside it, numbered as it cites them: click a number to see what that call read and returned.
+  - Each number in it is the tool call it came from: click one to see what that call read and returned.
   - A plain start page and a new icon for the agent, an answer with a footnote mark.
 
 ### Fixed
 
+- 🤖 **Agent: no more answers that never come** ([#403](https://github.com/utkarsh5026/aws-analyzer/pull/403))
+  - A model call that says nothing for 3 minutes gives up and is tried again, 4 tries in all, then the answer says why; Bedrock gave up after a minute and tried 10 times, so a long answer could hang for over 10 minutes.
+  - The browser tab notices a connection that went quiet (no heartbeat for 45 seconds) and picks the question back up from where it was, or shows its answer if it finished meanwhile.
+  - An answer that failed has *Try again*, which asks the same question again.
 - 🤖 **Agent: Bedrock inference profile ARNs work** ([#397](https://github.com/utkarsh5026/aws-analyzer/pull/397))
   - Using an application inference profile's ARN as the model no longer fails with *Model provider should be supplied*: the agent reads the profile's model and passes it on.
 
@@ -52,6 +79,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Ask the agent* in the bar opens the agent in a tab: ask a question and watch its plan and each AWS read as they happen.
   - Each [n] in an answer opens the tool call it came from, with the data it returned; findings open the page that shows more.
   - Go, Smaller or Skip on a big read, New conversation, and the model picked from the page.
+- 🤖 **Agent: answers with pages it designs** ([#392](https://github.com/utkarsh5026/aws-analyzer/pull/392))
+  - Ask it to show or explain something, and the browser tab's answer comes with a page the agent designed in HTML, CSS and JavaScript, with *Full window* and *Download*.
+  - Every page has the app's look and ends with *What to do next*; the agent now always says what to do next, and turns down only what it truly can't do, with the closest help.
+  - The page runs sandboxed: it can't reach the app, AWS or the network, apart from loading libraries from public CDNs; `AgentView(pages=False)` turns it off.
 - 🤖 **Agent: ready-made commands** ([#383](https://github.com/utkarsh5026/aws-analyzer/pull/383))
   - `agent.ask("/why-failing orders-etl")`: five shared commands (`/health`, `/explain`, `/cost`, `/security`, `/unusual`) and each service's own; `agent.commands()` lists them.
   - In the browser tab, `/` in the box lists them, and each service's side has an *Ask the agent* list that runs one on the page's function, bucket or knowledge base.

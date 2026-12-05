@@ -13,6 +13,7 @@ import secrets
 import socket
 import sys
 from functools import partial
+from typing import Any
 
 import boto3
 import uvicorn
@@ -20,6 +21,7 @@ from botocore.exceptions import BotoCoreError
 
 from .. import __version__
 from .app import create_app
+from .console_log import LevelColours, RequestLog, console_log, install_aws_log
 from .links import PageLink, notebook_instance_address, page_link
 from .runner import ReportRunner, Settings
 
@@ -42,6 +44,8 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--region", help="the AWS region to read (default: boto3's, the notebook's own on SageMaker)")
     serve.add_argument("--profile", help="the AWS profile to read with (default: boto3's)")
     serve.add_argument("--max-rows", type=int, default=100, help="the most rows a table shows (default 100)")
+    serve.add_argument("--quiet", action="store_true",
+                       help="don't write a line for each request the browser sends and each AWS call it makes")
     return parser
 
 
@@ -89,7 +93,8 @@ def ping_link(url: str) -> str:
     return f"{base}ping?{query}" if query else f"{base}ping"
 
 
-def welcome(link: PageLink, settings: Settings, host: str, *, moved_from: int | None = None) -> str:
+def welcome(link: PageLink, settings: Settings, host: str, *, moved_from: int | None = None,
+            logs_requests: bool = False) -> str:
     """
     What the terminal shows once the server is up: where to open the page, and what it reads.
     """
@@ -109,7 +114,18 @@ def welcome(link: PageLink, settings: Settings, host: str, *, moved_from: int | 
     if host not in LOOPBACK:
         lines += [f"  Listening on {host}: anyone who can reach it and has the link can read what it reads."]
     lines += ["  Keep the link to yourself: its token is what lets a browser in.", "", "Ctrl+C stops it."]
+    if logs_requests:
+        lines += ["Each request the browser sends and each AWS call it makes is written below (--quiet: none).", ""]
     return "\n".join(lines)
+
+
+def _logged(app: Any) -> RequestLog:
+    """
+    The app with a line in the terminal for each request it answers and each AWS call it makes.
+    """
+    log = console_log()
+    install_aws_log(log)
+    return RequestLog(app, log)
 
 
 def serve(args: argparse.Namespace) -> int:
@@ -120,8 +136,10 @@ def serve(args: argparse.Namespace) -> int:
     moved_from = args.port if port != args.port else None
     find_address = partial(notebook_instance_address, profile=settings.profile)
     link = page_link(port, token, host=args.host, find_address=find_address)
-    print(welcome(link, settings, args.host, moved_from=moved_from), flush=True)
-    uvicorn.run(app, host=args.host, port=port, log_level="warning")
+    logs_requests = not args.quiet
+    print(welcome(link, settings, args.host, moved_from=moved_from, logs_requests=logs_requests), flush=True)
+    served = _logged(app) if logs_requests else app
+    uvicorn.run(served, host=args.host, port=port, log_level="warning")
     print("Stopped.")
     return 0
 
@@ -135,5 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command != "serve":
         parser.print_help()
         return 2
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s", stream=sys.stderr)
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(LevelColours(console_log(sys.stderr)))
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
     return serve(args)

@@ -27,8 +27,8 @@ const COPY = [
   "tw:[.aa-s3-drow_>_dd_>_&]:border-transparent tw:[.aa-s3-drow_>_dd_>_&]:[background:none]",
   "tw:[.aa-s3-drow_>_dd_>_&]:opacity-70 tw:[.aa-s3-drow:hover_>_dd_>_&]:border-line-2",
   "tw:[.aa-s3-drow:hover_>_dd_>_&]:opacity-100 tw:[.aa-s3-drow_>_dd_>_&:focus-visible]:border-line-2",
-  "tw:[.aa-s3-drow_>_dd_>_&:focus-visible]:opacity-100 tw:[.aa-md-code_&]:absolute",
-  "tw:[.aa-md-code_&]:top-1.5 tw:[.aa-md-code_&]:right-1.5 tw:[.aa-md-lang_+_&_+_pre]:pt-6",
+  "tw:[.aa-s3-drow_>_dd_>_&:focus-visible]:opacity-100 tw:[.aa-md-code>&]:absolute",
+  "tw:[.aa-md-code>&]:top-1.5 tw:[.aa-md-code>&]:right-1.5 tw:[.aa-md-lang_+_&_+_pre]:pt-6",
   "tw:[.aa-bk-pre_&]:absolute tw:[.aa-bk-pre_&]:top-1.5 tw:[.aa-bk-pre_&]:right-1.5",
 ].join(" ");
 const CALL = [

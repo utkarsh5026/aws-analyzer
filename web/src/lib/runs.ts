@@ -4,7 +4,7 @@
  * read itself, and the runs a live stream brings merged into them.
  */
 
-import type { RunInfo } from "../api/types";
+import type { RunField, RunGroup, RunInfo, RunsPage } from "../api/types";
 
 /** A chip over the runs: what it says, and which runs it keeps. */
 export interface RunChip {
@@ -62,12 +62,103 @@ export function runSummary(run: RunInfo): string {
  */
 export function runsAddress(
   name: string,
-  options: { time: Record<string, string>; search: string; request: string },
+  options: { time: Record<string, string>; search: string; request: string; sort?: string; group?: string },
 ): string {
   const query = new URLSearchParams({ name, ...options.time });
   if (options.request) query.set("request_id", options.request);
   else if (options.search) query.set("search", options.search);
+  if (options.sort) query.set("sort", options.sort);
+  if (options.group) query.set("group_by", options.group);
   return `api/lambda_functions/runs?${query.toString()}`;
+}
+
+/** A way to order the runs: what the menu says, and the field the server sorts by ('' for newest first). */
+export interface RunOrder {
+  label: string;
+  sort: string;
+}
+
+/** A field to sum the runs up by: what the menu says, and the field ('' for no grouping). */
+export interface RunGrouping {
+  label: string;
+  field: string;
+}
+
+const LAMBDA_ORDERS: RunOrder[] = [
+  { label: "Newest first", sort: "" },
+  { label: "Oldest first", sort: "started" },
+  { label: "Longest first", sort: "-duration" },
+  { label: "Most memory first", sort: "-memory" },
+  { label: "Slowest start first", sort: "-init" },
+];
+
+const LAMBDA_GROUPINGS: RunGrouping[] = [
+  { label: "No grouping", field: "" },
+  { label: "Error type", field: "error_type" },
+  { label: "How it ended", field: "status" },
+  { label: "Version", field: "version" },
+  { label: "Hour", field: "hour" },
+  { label: "Day", field: "day" },
+  { label: "Cold or warm", field: "cold" },
+];
+
+/** The fields the function logs itself (path, query.region, event.*) that some run has. */
+export function loggedFields(fields: RunField[]): RunField[] {
+  return fields.filter((field) => field.logged && field.runs > 0);
+}
+
+/**
+ * The orders the Sort menu offers: Lambda's, then each field the function logs, largest first; the one the address
+ * asks for is kept even when no run has it now.
+ */
+export function runOrders(fields: RunField[], current: string): RunOrder[] {
+  const logged = loggedFields(fields).map((field) => ({
+    label: `${field.name}, largest first`,
+    sort: `-${field.name}`,
+  }));
+  const orders = [...LAMBDA_ORDERS, ...logged];
+  const isListed = orders.some((order) => order.sort === current);
+  return isListed ? orders : [...orders, { label: current, sort: current }];
+}
+
+/** The fields the Group by menu offers: Lambda's, then each field the function logs; the address's one is kept. */
+export function runGroupings(fields: RunField[], current: string): RunGrouping[] {
+  const logged = loggedFields(fields).map((field) => ({ label: field.name, field: field.name }));
+  const groupings = [...LAMBDA_GROUPINGS, ...logged];
+  const isListed = groupings.some((grouping) => grouping.field === current);
+  return isListed ? groupings : [...groupings, { label: current, field: current }];
+}
+
+/**
+ * What the search did as a query, in a sentence: how many runs it kept, why it couldn't be read, or which field no run
+ * has (with the one meant). '' when the search was words.
+ */
+export function queryNote(page: RunsPage): string {
+  const query = page.query;
+  if (!query) return "";
+  if (query.problem) return `Not read as a query: ${query.problem}`;
+  const missing = query.unknown[0];
+  if (missing) {
+    const meant = missing.meant ? `: did you mean ${missing.meant}?` : ": see Fields for the ones they have.";
+    return `No run has a field ${missing.field}${meant}`;
+  }
+  const runs = query.read === 1 ? "run" : "runs";
+  return `Query: ${query.kept} of ${query.read} ${runs} match ${query.text}.`;
+}
+
+/** The runs of the group picked (its value), all of them when none is. */
+export function groupRuns(runs: RunInfo[], groups: RunGroup[], picked: string): RunInfo[] {
+  const group = groups.find((each) => each.value === picked);
+  if (!group) return runs;
+  const keys = new Set(group.keys);
+  return runs.filter((run) => keys.has(run.key));
+}
+
+/** The text a field adds to the search box: the box with the field after it, an `and` between when it held a query. */
+export function withField(typed: string, field: string): string {
+  const before = typed.trim();
+  if (!before) return `${field} `;
+  return `${before} and ${field} `;
 }
 
 /** The live stream the Logs tab follows: GET /api/live/lambda_functions/lines for the function. */

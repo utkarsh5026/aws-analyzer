@@ -661,6 +661,47 @@ def test_runs_end_where_the_window_asks(demo_lambda):
     assert len(page["runs"]) < len(every)
 
 
+def test_a_search_that_compares_fields_is_a_query_of_the_runs(demo_lambda):
+    client = _runs_client(demo_lambda)
+    every = client.get("/api/lambda_functions/runs?name=orders-etl&since=24h", headers=HEADERS).json()
+    assert every["query"] is None and {"duration", "cold", "error_type"} <= {f["name"] for f in every["fields"]}
+    asked = "/api/lambda_functions/runs?name=orders-etl&since=24h&search=duration+%3E+5s+and+cold"
+    page = client.get(asked, headers=HEADERS).json()
+    assert page["query"] == {"text": "duration > 5s and cold", "kept": len(page["runs"]), "read": len(every["runs"]),
+                             "problem": "", "unknown": []}
+    assert page["runs"] and all(run["cold"] and run["duration_ms"] > 5000 for run in page["runs"])
+    assert page["search"] == ""
+    words = client.get("/api/lambda_functions/runs?name=orders-etl&since=24h&search=KeyError", headers=HEADERS).json()
+    assert words["query"] is None and words["search"] == "KeyError"
+
+
+def test_a_query_says_what_it_couldnt_read_and_the_field_meant(demo_lambda):
+    client = _runs_client(demo_lambda)
+    typo = client.get("/api/lambda_functions/runs?name=orders-etl&since=24h&search=duraton+%3E+5s",
+                      headers=HEADERS).json()
+    assert typo["query"]["unknown"] == [{"field": "duraton", "meant": "duration"}] and typo["runs"] == []
+    assert typo["shown"] == []
+    wrong = client.get("/api/lambda_functions/runs?name=orders-etl&since=24h&search=duration+%3E+5x",
+                       headers=HEADERS).json()
+    assert "15s" in wrong["query"]["problem"] and wrong["runs"]
+
+
+def test_runs_sort_and_group_by_any_field_the_function_logs(demo_lambda):
+    client = _runs_client(demo_lambda)
+    grouped = client.get("/api/lambda_functions/runs?name=orders-etl&since=24h&search=failed&group_by=error_type",
+                         headers=HEADERS).json()
+    groups = {group["value"]: group for group in grouped["groups"]}
+    assert set(groups) == {"KeyError", "Timeout", "ClientError"}
+    assert sum(group["runs"] for group in groups.values()) == len(grouped["runs"])
+    assert {key for group in groups.values() for key in group["keys"]} == {run["key"] for run in grouped["runs"]}
+    sorted_page = client.get("/api/lambda_functions/runs?name=report-api&since=24h&sort=-rows&group_by=region",
+                             headers=HEADERS).json()
+    assert {"rows", "query.region"} <= {f["name"] for f in sorted_page["fields"] if f["logged"]}
+    rows = [int(run["values"]["rows"]) for run in sorted_page["runs"] if run["values"]["rows"]]
+    assert rows == sorted(rows, reverse=True) and sorted_page["shown"] == ["rows", "query.region"]
+    assert {group["value"] for group in sorted_page["groups"]} == {"APAC", "AMER", "EMEA"}
+
+
 def test_runs_say_what_was_wrong_with_the_days(demo_lambda):
     client = _runs_client(demo_lambda)
     wrong = client.get("/api/lambda_functions/runs?name=orders-etl&days=2026-11-31", headers=HEADERS)

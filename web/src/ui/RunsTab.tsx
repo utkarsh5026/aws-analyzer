@@ -4,7 +4,11 @@
  * each whole. Chips keep the failed, timed out or cold ones without reading again. A click opens the run in place
  * under its row, the list's full width (its numbers and lambda/RunLog: a failed run on the lines around its problem);
  * several can be open at once, and Fold closes them all.
- * The address holds the window and the search (and a request ID, which opens that run), so a run can be linked to.
+ * The search box takes words, or a query of the runs' fields (duration > 15s and cold, rows > 1000), which the server
+ * reads as runs() does; Fields lists the ones the runs have, Sort orders them by any of them and Group by sums them up
+ * per value of one (lambda/RunsQuery), a group's click keeping its runs in the list.
+ * The address holds the window, the search, the sort and the grouping (and a request ID, which opens that run), so a
+ * run can be linked to.
  * Live follows the function's new lines as the explorer's Live tab does (GET /api/live/lambda_functions/lines, every
  * few seconds, at most the stream's minutes): the runs they belong to join the list, the new ones marked, while the
  * tab is open, the window runs up to now and no search narrows it.
@@ -14,24 +18,30 @@ import { ChevronRight, Pause, Radio, RotateCw } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
 import { followLive } from "../api/events";
-import type { LinesSample, LiveStart, NoteEvent, RunInfo, RunningNow, RunsPage } from "../api/types";
+import type { LinesSample, LiveStart, NoteEvent, RunField, RunInfo, RunningNow, RunsPage } from "../api/types";
 import { CopyButton } from "../blocks/actions";
 import { agoText } from "../lib/live";
 import { functionPage, LOGS_TAB } from "../lib/pages";
 import {
   chipCounts,
   chipOf,
+  groupRuns,
   liveAddress,
   memoryUsed,
   mergeRuns,
+  queryNote,
   RUN_CHIPS,
+  runGroupings,
+  runOrders,
   runSummary,
   runsAddress,
   runTime,
+  withField,
 } from "../lib/runs";
 import { dayWords, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
 import { Icon } from "./Icon";
 import { RunLog } from "./lambda/RunLog";
+import { FieldsList, GroupTable, RunsMenu } from "./lambda/RunsQuery";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
 import { TimePicker } from "./TimePicker";
 
@@ -145,6 +155,9 @@ function useRunsPage(address: string) {
 const TICK_MS = 1000;
 const NO_LIVE_WITH_SEARCH = "Live follows every new line: clear the search to follow it.";
 const NO_LIVE_IN_THE_PAST = "Live follows new lines: pick a window that runs up to now (the last hour, the last day…).";
+const NO_LIVE_SORTED = "Live adds new runs at the top: go back to newest first, without grouping, to follow it.";
+const SEARCH_HINT =
+  "Search every line (KeyError, an order ID; AND, OR, NOT) or ask the fields: duration > 15s and cold";
 
 interface LiveRuns {
   start: LiveStart | null;
@@ -228,10 +241,27 @@ function LiveLine({ live, onGoOn }: LiveLineProps) {
   );
 }
 
-interface ControlsProps {
-  name: string;
+/** Where the tab goes: the window, the search, the sort and the grouping, each as the address holds it. */
+interface Asked {
   window: TimeWindow;
   search: string;
+  sort: string;
+  group: string;
+}
+
+function askedRoute(name: string, asked: Asked): string {
+  return functionPage(name, LOGS_TAB, {
+    ...windowArgs(asked.window),
+    search: asked.search.trim(),
+    sort: asked.sort,
+    group: asked.group,
+  });
+}
+
+interface ControlsProps {
+  name: string;
+  asked: Asked;
+  fields: RunField[];
   reading: boolean;
   onReadAgain: () => void;
   isLive: boolean;
@@ -262,31 +292,42 @@ function LiveButton({ isLive, why, onLive }: LiveButtonProps) {
   );
 }
 
-function Controls({ name, window, search, reading, onReadAgain, isLive, liveWhy, onLive }: ControlsProps) {
-  const [typed, setTyped] = useState(search);
+function Controls({ name, asked, fields, reading, onReadAgain, isLive, liveWhy, onLive }: ControlsProps) {
+  const [typed, setTyped] = useState(asked.search);
+  const box = useRef<HTMLInputElement>(null);
   const go = (picked: TimeWindow, words: string) => {
-    location.hash = functionPage(name, LOGS_TAB, { ...windowArgs(picked), search: words.trim() });
+    location.hash = askedRoute(name, { ...asked, window: picked, search: words });
   };
   return (
     <form
       class="aa-runs-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        go(window, typed);
+        go(asked.window, typed);
       }}
     >
-      <TimePicker id="aa-runs-time" value={window} onPick={(picked) => go(picked, search)} allowDays />
+      <TimePicker id="aa-runs-time" value={asked.window} onPick={(picked) => go(picked, asked.search)} allowDays />
       <input
+        ref={box}
         type="search"
         class={RUNS_SEARCH}
-        aria-label="Search the lines"
-        placeholder="Search every line: KeyError, an order ID, a request ID… (AND, OR, NOT)"
+        aria-label="Search the lines, or ask the runs' fields"
+        placeholder={SEARCH_HINT}
         value={typed}
         onInput={(event) => setTyped(event.currentTarget.value)}
       />
       <button class={GHOST} type="submit">
         Search
       </button>
+      {fields.length ? (
+        <FieldsList
+          fields={fields}
+          onPick={(field) => {
+            setTyped(withField(typed, field));
+            box.current?.focus();
+          }}
+        />
+      ) : null}
       <button class={GHOST} type="button" onClick={onReadAgain} disabled={reading}>
         {reading ? (
           "Reading…"
@@ -382,6 +423,21 @@ function RunDetails({ run, isAsked }: { run: RunInfo; isAsked: boolean }) {
   );
 }
 
+/** The fields the query, sort or grouping names, before what the run said: 'rows 889 · query.region EMEA'. */
+function RunValues({ run }: { run: RunInfo }) {
+  const pairs = Object.entries(run.values ?? {}).filter(([, value]) => value);
+  if (!pairs.length) return null;
+  return (
+    <span class="aa-run-values tw:inline-flex tw:gap-1.5 tw:mr-2">
+      {pairs.map(([name, value]) => (
+        <span key={name} class="tw:py-px tw:px-1.5 tw:rounded tw:bg-accent-soft tw:text-accent-deep tw:text-[.76rem]">
+          <span class="tw:opacity-70">{name}</span> {value}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function RunRow({ run, isOpen, isNew, isAsked, onToggle }: RunRowProps) {
   const classes = `${RUN_ROW}${isOpen ? " aa-on" : ""}${isNew ? " aa-run-new" : ""}`;
   return (
@@ -395,7 +451,10 @@ function RunRow({ run, isOpen, isNew, isAsked, onToggle }: RunRowProps) {
           {memoryUsed(run)}
         </span>
         <span class={RUN_COLD}>{run.cold ? "cold" : ""}</span>
-        <span class="aa-run-summary tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{runSummary(run)}</span>
+        <span class="aa-run-summary tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">
+          <RunValues run={run} />
+          {runSummary(run)}
+        </span>
       </button>
       {isOpen ? <RunDetails run={run} isAsked={isAsked} /> : null}
     </li>
@@ -426,11 +485,48 @@ function EmptyNote({ page }: { page: RunsPage }) {
   return <p class={QUIET}>{`No runs ${what} ${readWhen(page)}.${latest}`}</p>;
 }
 
-/** Why Live can't follow here ('' when it can): a search narrows the runs, or the window ends before now. */
-function liveBlocked(window: TimeWindow, search: string): string {
-  if (search) return NO_LIVE_WITH_SEARCH;
-  if (window.kind !== "recent") return NO_LIVE_IN_THE_PAST;
+/**
+ * Why Live can't follow here ('' when it can): a search narrows the runs, the window ends before now, or the runs are
+ * sorted or grouped, where new ones wouldn't go at the top.
+ */
+function liveBlocked(asked: Asked, request: string): string {
+  if (request || asked.search) return NO_LIVE_WITH_SEARCH;
+  if (asked.window.kind !== "recent") return NO_LIVE_IN_THE_PAST;
+  if (asked.sort || asked.group) return NO_LIVE_SORTED;
   return "";
+}
+
+interface ArrangeProps {
+  name: string;
+  asked: Asked;
+  fields: RunField[];
+}
+
+/** Sort and Group by, each a new read of the same window and search. */
+function Arrange({ name, asked, fields }: ArrangeProps) {
+  return (
+    <div class="aa-runs-arrange tw:flex tw:flex-wrap tw:gap-3 tw:ml-auto">
+      <RunsMenu
+        label="Sort"
+        choices={runOrders(fields, asked.sort).map((order) => ({ label: order.label, value: order.sort }))}
+        value={asked.sort}
+        onPick={(sort) => {
+          location.hash = askedRoute(name, { ...asked, sort });
+        }}
+      />
+      <RunsMenu
+        label="Group by"
+        choices={runGroupings(fields, asked.group).map((grouping) => ({
+          label: grouping.label,
+          value: grouping.field,
+        }))}
+        value={asked.group}
+        onPick={(group) => {
+          location.hash = askedRoute(name, { ...asked, group });
+        }}
+      />
+    </div>
+  );
 }
 
 function toggled(keys: Set<string>, key: string): Set<string> {
@@ -445,35 +541,40 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   const now = new Date();
   const window = windowFromArgs(args, now, DEFAULT_WINDOW);
   const request = args.request ?? "";
-  const search = args.search ?? "";
+  const asked: Asked = { window, search: args.search ?? "", sort: args.sort ?? "", group: args.group ?? "" };
   const asksTime = Boolean(args.since || args.days);
   const time = request && !asksTime ? {} : readArgs(window, now);
-  const address = runsAddress(name, { time, search, request });
+  const address = runsAddress(name, { time, search: asked.search, request, sort: asked.sort, group: asked.group });
   const { page, error, reading, readAgain } = useRunsPage(address);
   const [chip, setChip] = useState("all");
+  const [pickedGroup, setPickedGroup] = useState("");
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
-  const liveWhy = liveBlocked(window, request || search);
+  const liveWhy = liveBlocked(asked, request);
   const [liveRound, setLiveRound] = useState(0);
   const live = useLiveRuns(name, liveWhy ? 0 : liveRound);
   const isLive = !liveWhy && liveRound > 0;
 
   useEffect(() => {
-    const asked = page?.runs.find((run) => run.request_id === request);
-    if (asked) setOpenKeys((keys) => new Set([...keys, asked.key]));
+    const askedRun = page?.runs.find((run) => run.request_id === request);
+    if (askedRun) setOpenKeys((keys) => new Set([...keys, askedRun.key]));
   }, [page, request]);
+  useEffect(() => setPickedGroup(""), [address]);
 
   const read = page?.runs ?? [];
   const runs = isLive ? mergeRuns(read, live.runs) : read;
   const readKeys = new Set(read.map((run) => run.key));
-  const shown = runs.filter(chipOf(chip).keeps);
+  const groups = page?.groups ?? [];
+  const fields = page?.fields ?? [];
+  const shown = groupRuns(runs, groups, pickedGroup).filter(chipOf(chip).keeps);
+  const note = page ? queryNote(page) : "";
   const openCount = shown.filter((run) => openKeys.has(run.key)).length;
   return (
     <section class={RUNS} aria-label="Runs">
       <Controls
         key={address}
         name={name}
-        window={window}
-        search={request || search}
+        asked={{ ...asked, search: request || asked.search }}
+        fields={fields}
         reading={reading}
         onReadAgain={readAgain}
         isLive={isLive}
@@ -485,7 +586,20 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
       {!page && reading ? <p class={QUIET}>Reading its log lines…</p> : null}
       {page ? (
         <>
-          <Chips runs={runs} picked={chip} onPick={setChip} />
+          <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+            <Chips runs={runs} picked={chip} onPick={setChip} />
+            <Arrange name={name} asked={asked} fields={fields} />
+          </div>
+          {note ? (
+            <p
+              class={`${QUIET} aa-runs-query tw:m-0 ${page.query?.problem || page.query?.unknown.length ? "tw:text-warn!" : ""}`}
+            >
+              {note}
+            </p>
+          ) : null}
+          {groups.length ? (
+            <GroupTable by={page.group_by ?? ""} groups={groups} picked={pickedGroup} onPick={setPickedGroup} />
+          ) : null}
           {Object.entries(page.errors).map(([part, code]) => (
             <p key={part} class={`${STATUS} aa-bad`}>{`Couldn't read its ${part}: ${code}.`}</p>
           ))}
@@ -503,7 +617,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
               {`Fold ${openCount === 1 ? "the open run" : `all ${openCount} open runs`}`}
             </button>
           ) : null}
-          <ol class={RUN_LIST}>
+          <ol class={RUN_LIST} hidden={!shown.length}>
             {shown.map((run) => (
               <RunRow
                 key={run.key}

@@ -1,29 +1,20 @@
 /**
- * The Agent page (#/agent): the agent of `AgentView().chat()` in a tab. Before the first question it's a plain start:
- * the model and what it reads, the question box, questions it answers well and the checks every service shares. Then
- * the conversation on the left, each answer read like a short memo, and its Sources on the right: every tool call
- * numbered as the answer cites it, a citation opening its source there. While a question runs, the left says what
- * it's doing now and the Sources fill in as each call starts and ends. The question box stays under the
- * conversation; while the agent works it's Stop. A question is a job on the server (server/agent_chat.py): its steps
+ * The Agent page (#/agent): the agent of `AgentView().chat()` in a tab, drawn as its notebook chat window is. Before
+ * the first question it's a plain start: the model and what it reads, the question box, questions it answers well and
+ * the checks every service shares. Then the conversation in one column: each question in a bubble on the right, and
+ * beside the agent's mark its work as it happened (its thoughts, and each tool call as code with the badges of the
+ * services it reads and what it found), folded once it has answered, then the answer, whose [n] citations open the
+ * call they cite in that work. The question box stays under the conversation; while the agent works it's Stop. A question is a job on the server (server/agent_chat.py): its steps
  * come as 'step' events, the answer as a 'turn'. A page opened while a question runs follows that question from its
  * start. An address with a command (#/agent?command=slow&service=...&target=..., what a service's side opens) runs it
  * on that thing, or puts it in the box when it needs a thing it wasn't given, then goes back to #/agent so a reload
  * doesn't run it again; the scope stays for the commands typed after.
  */
 
-import { Plus } from "lucide-preact";
+import { Plus, ShieldCheck } from "lucide-preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { AgentCommandInfo, AgentTurn, CommandScope, Suggestion } from "../../api/agent";
-import {
-  AGENT_PAGE,
-  callsByRef,
-  refAnchor,
-  sourcesAbout,
-  sourcesTurn,
-  turnKey,
-  type WorkItem,
-  workCalls,
-} from "../../lib/agent";
+import type { AgentCommandInfo, AgentSetup, CommandScope, Suggestion } from "../../api/agent";
+import { AGENT_PAGE, callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { commandAsked, completed } from "../../lib/agentCommands";
 import { currentRoute, hash } from "../../state";
 import { GHOST, LOADING } from "../look";
@@ -31,65 +22,37 @@ import { Answered } from "./Answer";
 import { AskNext, useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
 import { ModelPanel, ModelPill } from "./ModelPanel";
-import { AgentMark, NOTE } from "./parts";
+import { AgentMark, NOTE, ServiceBadges } from "./parts";
 import { Start } from "./Start";
 import { useConversation } from "./useConversation";
-import { Plan, Sources } from "./Work";
 import { Working } from "./Working";
 
 const PAGE = "aa-agent tw:relative tw:flex tw:flex-col tw:min-h-[calc(100vh_-_160px)]";
-const SPLIT = [
-  "aa-ag-split tw:grid tw:grid-cols-[minmax(0,1fr)_380px] tw:gap-12 tw:w-full tw:max-w-[1240px] tw:mx-auto",
-  "tw:flex-1 tw:[@media(max-width:1100px)]:grid-cols-[minmax(0,1fr)_320px] tw:[@media(max-width:1100px)]:gap-8",
+const COLUMN = "aa-ag-column tw:flex tw:flex-col tw:flex-1 tw:min-w-0 tw:w-full tw:max-w-[880px] tw:mx-auto";
+const TOP = [
+  "aa-ag-top tw:sticky tw:top-0 tw:z-4 tw:flex tw:items-center tw:gap-2.5 tw:py-3 tw:mb-8 tw:border-b tw:border-line",
+  "tw:bg-page tw:whitespace-nowrap tw:[&_.aa-ag-model>span]:truncate tw:[&_.aa-ag-model>span]:max-w-[280px]",
+  "tw:[&_.aa-ag-model]:min-w-0",
 ].join(" ");
-const TOP = "aa-ag-top tw:flex tw:items-center tw:gap-2.5 tw:pb-4 tw:mb-8 tw:border-b tw:border-line";
-const ASIDE = [
-  "aa-ag-sources tw:sticky tw:top-4 tw:self-start tw:max-h-[calc(100vh_-_96px)] tw:overflow-y-auto",
-  "tw:pl-7 tw:border-l tw:border-line tw:[scrollbar-width:thin]",
+const READ_ONLY = [
+  "aa-ag-readonly tw:inline-flex tw:items-center tw:gap-1 tw:py-px tw:px-2 tw:rounded-full tw:text-ok",
+  "tw:text-[.74rem] tw:font-medium tw:bg-[color-mix(in_srgb,var(--ok)_10%,var(--surface))]",
 ].join(" ");
 const DOCK = [
   "aa-ag-dock tw:sticky tw:bottom-0 tw:z-4 tw:mt-auto tw:pt-6 tw:pb-5",
   "tw:[background:linear-gradient(transparent,var(--page)_38%)]",
 ].join(" ");
 
-/** The Sources column: the plan and the numbered tool calls of the question running, or of the answer picked. */
-function SourcesColumn({
-  title,
-  about,
-  plan,
-  items,
-  picked,
-  onPick,
-  live,
-}: {
-  title: string;
-  about: string;
-  plan: AgentTurn["plan"];
-  items: WorkItem[];
-  picked: number;
-  onPick: (ref: number) => void;
-  live: boolean;
-}) {
+/** What the agent reads, as the badges of every service its toolkits read, and that it only reads. */
+function Reads({ setup }: { setup: AgentSetup }) {
+  const services = setup.toolkits.flatMap((toolkit) => toolkit.services);
   return (
-    <aside class={ASIDE} aria-label="Sources">
-      <header class="tw:flex tw:items-baseline tw:justify-between tw:gap-3 tw:mb-3">
-        <h2 class="tw:m-0 tw:text-[.95rem] tw:font-semibold">{title}</h2>
-        <span class="tw:text-muted tw:text-[.78rem] tw:[font-variant-numeric:tabular-nums]">{about}</span>
-      </header>
-      <Plan plan={plan} live={live} />
-      {items.length ? (
-        <Sources items={items} picked={picked} onPick={onPick} />
-      ) : (
-        <p class="tw:m-0 tw:text-muted tw:text-[.84rem]">
-          {live ? "Each tool call it makes shows here as it starts." : "This answer didn't call any tools."}
-        </p>
-      )}
-      {items.length && !live ? (
-        <p class="tw:m-0 tw:mt-4 tw:text-muted tw:text-[.78rem] tw:leading-[1.5]">
-          The numbers in the answer are these sources. Click one to see what it read and what it returned.
-        </p>
-      ) : null}
-    </aside>
+    <span class="tw:inline-flex tw:items-center tw:gap-2.5">
+      <ServiceBadges codes={services} size={17} />
+      <span class={READ_ONLY} title="Every AWS call goes through a guard that refuses anything but reads">
+        <ShieldCheck size={12} aria-hidden="true" /> read-only
+      </span>
+    </span>
   );
 }
 
@@ -102,7 +65,7 @@ function placeholderFor(isReady: boolean, large: boolean): string {
 
 export function AgentPage() {
   const conversation = useConversation();
-  const { setup, problem, turns, fresh, asking, notes, shown, setShown } = conversation;
+  const { setup, problem, turns, fresh, asking, watched, notes } = conversation;
   const [picked, setPicked] = useState(0);
   const [modelOpen, setModelOpen] = useState(false);
   const [seed, setSeed] = useState<{ text: string; times: number }>();
@@ -122,10 +85,6 @@ export function AgentPage() {
   useEffect(() => {
     if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns.length, Boolean(asking)]);
-
-  useEffect(() => {
-    if (picked) document.getElementById(refAnchor(picked))?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [picked]);
 
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
   const next = useFollowUps(turns, Boolean(asking));
@@ -219,75 +178,48 @@ export function AgentPage() {
     );
   }
 
-  const answered = sourcesTurn(shownTurns, picked, shown);
-  const column = asking ? (
-    <SourcesColumn
-      title="Sources"
-      about="reading…"
-      plan={asking.work.plan}
-      items={asking.work.items}
-      picked={picked}
-      onPick={cite}
-      live
-    />
-  ) : answered ? (
-    <SourcesColumn
-      title={answered === shownTurns.at(-1) ? "Sources" : "Sources of an earlier answer"}
-      about={sourcesAbout(answered)}
-      plan={answered.plan}
-      items={answered.calls.map((call) => ({ kind: "call" as const, call }))}
-      picked={picked}
-      onPick={cite}
-      live={false}
-    />
-  ) : null;
-
   return (
     <div class={PAGE}>
-      <div class={SPLIT}>
-        <div class="tw:flex tw:flex-col tw:min-w-0">
-          <div class={TOP}>
-            <AgentMark size={24} />
-            <span class="tw:font-semibold">Agent</span>
-            <span class="tw:ml-auto tw:flex tw:items-center tw:gap-4">
-              {modelOpen ? null : pill}
-              <button type="button" class={GHOST} onClick={startOver} disabled={Boolean(asking)}>
-                <Plus size={14} aria-hidden="true" /> New conversation
-              </button>
-            </span>
-          </div>
-          {modelOpen ? <div class="tw:mb-6">{panel}</div> : null}
-          <div class="tw:flex tw:flex-col tw:gap-14">
-            {shownTurns.map((turn) => (
-              <Answered
-                key={turnKey(turn)}
-                turn={turn}
-                calls={calls}
-                picked={picked}
-                onCite={cite}
-                onSources={() => {
-                  setPicked(0);
-                  setShown(turnKey(turn));
-                }}
-                onChoose={conversation.choose}
-                busy={Boolean(asking)}
-                fresh={fresh.has(turnKey(turn))}
-              />
-            ))}
-            {asking ? <Working work={asking.work} startedAt={asking.startedAt} /> : null}
-            <AskNext
-              questions={next.questions}
-              active={next.active}
-              disabled={!isReady}
-              onPick={putInBox}
-              onPoint={next.setActive}
-            />
-            {noteLines}
-            <div ref={end} />
-          </div>
-          <div class={DOCK}>{composer(false)}</div>
+      <div class={COLUMN}>
+        <div class={TOP}>
+          <AgentMark size={26} />
+          <span class="tw:font-semibold">Agent</span>
+          <Reads setup={setup} />
+          <span class="tw:ml-auto tw:flex tw:items-center tw:gap-4 tw:min-w-0">
+            {modelOpen ? null : pill}
+            <button type="button" class={GHOST} onClick={startOver} disabled={Boolean(asking)}>
+              <Plus size={14} aria-hidden="true" /> New conversation
+            </button>
+          </span>
         </div>
-        {column}
+        {modelOpen ? <div class="tw:mb-6">{panel}</div> : null}
+        <div class="tw:flex tw:flex-col tw:gap-12">
+          {shownTurns.map((turn) => (
+            <Answered
+              key={turnKey(turn)}
+              turn={turn}
+              calls={calls}
+              watched={watched.get(turnKey(turn))}
+              picked={picked}
+              onCite={cite}
+              onChoose={conversation.choose}
+              busy={Boolean(asking)}
+              fresh={fresh.has(turnKey(turn))}
+              onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
+            />
+          ))}
+          {asking ? <Working work={asking.work} startedAt={asking.startedAt} picked={picked} onPick={cite} /> : null}
+          <AskNext
+            questions={next.questions}
+            active={next.active}
+            disabled={!isReady}
+            onPick={putInBox}
+            onPoint={next.setActive}
+          />
+          {noteLines}
+          <div ref={end} />
+        </div>
+        <div class={DOCK}>{composer(false)}</div>
       </div>
     </div>
   );

@@ -43,7 +43,7 @@ def hide_secrets(text: Any) -> str:
 
 _LINES_AROUND = 12
 
-_MOST_LINES = 300
+_MOST_LINES = 500
 
 _LINE_CHARACTERS = 300
 

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { AgentCall, AgentNumbers, AgentTurn } from "../api/agent";
 import {
   applyStep,
+  callParts,
   callsByRef,
+  canRetry,
   distinctServices,
   markRefs,
   money,
@@ -10,11 +12,14 @@ import {
   planProgress,
   seconds,
   serviceLook,
+  servicesOf,
   servicesWords,
   startWork,
-  stepsLine,
+  trailOf,
   troubleOf,
+  type WorkItem,
   workCalls,
+  workedLine,
 } from "./agent";
 
 function call(key: string, state: AgentCall["state"] = "run", ref = 0): AgentCall {
@@ -79,7 +84,14 @@ describe("applyStep", () => {
 describe("services", () => {
   it("shows a known service by its icon and any other by its letters", () => {
     expect(serviceLook("lambda").icon).toBe("lambda");
-    expect(serviceLook("elasticloadbalancing")).toEqual({ title: "elasticloadbalancing", icon: "", letters: "EL" });
+    expect(serviceLook("elasticbeanstalk")).toEqual({
+      title: "elasticbeanstalk",
+      icon: "",
+      letters: "EL",
+      drawing: "",
+      colour: "",
+    });
+    expect(serviceLook("logs")).toMatchObject({ drawing: "logs", colour: "#E7157B" });
   });
 
   it("counts Bedrock's clients as one Bedrock", () => {
@@ -128,14 +140,70 @@ describe("words", () => {
     expect(numbersLine({ ...NUMBERS, cost: null })[3]?.text).toBe("model cost unknown");
   });
 
-  it("names the steps, their services and the time", () => {
-    expect(stepsLine([call("a"), call("b")], 4.2)).toBe("2 steps across AWS Lambda, CloudWatch Logs · 4.2s");
+  it("says how long the work took, how many calls it made and how many went wrong", () => {
+    expect(workedLine([call("a", "ok"), call("b", "ok")], 4.2)).toBe("Worked for 4.2s · 2 tool calls");
+    expect(workedLine([call("a", "err"), call("b", "off")], 4.2)).toBe(
+      "Worked for 4.2s · 2 tool calls · 1 failed · 1 not run",
+    );
+    expect(workedLine([], 1)).toBe("Answered in 1.0s without a tool call");
+  });
+
+  it("lists the services some calls read, each once", () => {
+    expect(servicesOf([call("a"), { ...call("b"), services: ["s3", "logs"] }])).toEqual(["lambda", "logs", "s3"]);
+  });
+
+  it("keeps the thoughts watched in their place, each call as the answer left it, and calls not watched last", () => {
+    const watched: WorkItem[] = [
+      { kind: "thinking", text: "First the health." },
+      { kind: "call", call: call("a", "run") },
+      { kind: "call", call: call("gone", "run") },
+    ];
+    const trail = trailOf([call("a", "ok", 1), call("b", "ok", 2)], watched);
+    expect(trail.map((item) => (item.kind === "call" ? `${item.call.key}:${item.call.state}` : item.text))).toEqual([
+      "First the health.",
+      "a:ok",
+      "b:ok",
+    ]);
+    expect(trailOf([call("a", "ok", 1)]).length).toBe(1);
+  });
+
+  it("cuts a call as written into the parts Python reads", () => {
+    const parts = callParts("function_errors('etl', since='24h', limit=5, fates=False)");
+    const kinds = Object.fromEntries(parts.filter((part) => part.kind).map((part) => [part.text, part.kind]));
+    expect(kinds).toMatchObject({
+      function_errors: "function",
+      "'etl'": "string",
+      since: "propertyName",
+      "'24h'": "string",
+      "5": "number",
+      False: "bool",
+      "(": "operator",
+    });
+    expect(parts.map((part) => part.text).join("")).toBe("function_errors('etl', since='24h', limit=5, fates=False)");
+    expect(
+      callParts("find_files('s3://acme-raw/it''s')")
+        .map((part) => part.text)
+        .join(""),
+    ).toBe("find_files('s3://acme-raw/it''s')");
+    expect(callParts("read_runbook('lambda-failing'")[2]).toEqual({ text: "'lambda-failing'", kind: "string" });
   });
 
   it("says what went wrong first", () => {
     expect(troubleOf({ error: "boom", stopped: "error" } as AgentTurn)).toBe("boom");
     expect(troubleOf({ error: null, stopped: "tool_calls" } as AgentTurn)).toContain("tool calls");
     expect(troubleOf({ error: null, stopped: null } as AgentTurn)).toBe("");
+  });
+
+  it("offers to ask again only the newest answer that failed", () => {
+    const failed = { error: "ReadTimeoutError: ...", stopped: "error", waiting: [] } as unknown as AgentTurn;
+    const fine = { error: null, stopped: null, waiting: [] } as unknown as AgentTurn;
+    const stopped = { error: "boom", stopped: "stopped", waiting: [] } as unknown as AgentTurn;
+    const paused = { error: "boom", stopped: "error", waiting: [{}] } as unknown as AgentTurn;
+    expect(canRetry(failed, [fine, failed])).toBe(true);
+    expect(canRetry(failed, [failed, fine])).toBe(false);
+    expect(canRetry(fine, [fine])).toBe(false);
+    expect(canRetry(stopped, [stopped])).toBe(false);
+    expect(canRetry(paused, [paused])).toBe(false);
   });
 
   it("names a question's services short, each once", () => {

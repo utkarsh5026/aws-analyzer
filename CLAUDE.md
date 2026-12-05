@@ -158,7 +158,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   `<Service>View` subclasses: `_show`, `_progress`, `help()`, `_price_basis`; `@_friendly_errors`; `_commands`) and
   `analyzer.py` (`_BaseAnalyzer`, which every `<Service>Analyzer` subclasses: the session, `_config`, `prices`,
   `region`, `_cached_client`, `_paginate`, `_map`; see "Architecture of an analyzer file"), `highlight.py`
-  (`_python_html`, `_json_source_html`: code in colour, for the chat's code to copy and the Lambda explorer's Code tab),
+  (`_python_html`, `_json_source_html`, `_shell_tokens`: code in colour, for the chat's code to copy, the Lambda
+  explorer's Code tab and a markdown answer's code blocks, which `_MarkdownTree` sends as `tokens`),
   `jsontree.py` (the `_JsonTree` block, JSON you can fold: S3's .json previews and Lambda's configuration; a service
   that shows one adds `_json_tree_css(_ROOT)` to its `_EXTRA_CSS` in `_base_css`), `charts.py` (charts any report can
   hold, each drawn in HTML and text and adding its own rules to `report.rules`, so no service's stylesheet changes:
@@ -1106,7 +1107,9 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `function_logs`, `function_performance`, `function_details`, `function_code`, and the three that read code the way
   coding tools do: `function_source` like `sed -n`, `search_code` like `grep -rn` and `find_symbol` like a language
   server, on `LambdaAnalyzer.code()`, `search_code()` and `find_symbol()`, whose pure side is
-  `lambda_functions/analysis/source.py`), building blocks over `LambdaAnalyzer`
+  `lambda_functions/analysis/source.py`: files up to `SOURCE_FILE_BYTES` read whole, a package unzipped and
+  parsed once by `SourceIndex` / `source_index`, and `file_outline`, which `function_source(lines='outline')` and a
+  file over 500 lines without `lines` give), building blocks over `LambdaAnalyzer`
   methods, not one per question: methods of the toolkit that its `tools()` lists. Their type hints and
   docstrings are the schema and description the model sees (LangChain reads them), so write a docstring for the
   model: what it returns, how to pass times (ISO UTC or '24h'), when to use it, and nothing about how it works
@@ -1192,6 +1195,16 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `AgentAnswer.runbooks` names the ones read, the answer's Runbook card shows them, and `AgentView.runbooks()` lists
   the shelf with `runbook_findings`. deepagents' `SkillsMiddleware` isn't used: it reads through a backend, needs
   YAML and can't say why a runbook didn't load.
+- **Pages** (`pages.py`, pure, with `toolkits/page_tools.py`; `framed_html` puts `PAGE_STYLE`, the app's colours, fonts and `aa-` pieces, first in every page's head, and `PAGE_DESIGN` tells the model to build with them and end with What to do next): `show_page(title, html)` (`PageToolkit`, `"pages"`, not in
+  `TOOLKITS`: the analyzer adds it before runbooks unless `pages=False`) puts a page the model designs, any HTML, CSS
+  and JavaScript, on the `_Run` (`run.pages`, at most the budget's `pages`, the same title replacing it) and so on
+  `AgentAnswer.pages` (`AgentPage`: title, html, id), kept by saved chats. The model writes it from data anyone could
+  have written, so it never goes into the app's page: `server/agent_chat.py` serves it at `GET /api/agent/pages/<id>`
+  (the page's cookie only, never `?token=`, which its scripts could read) as `framed_html` (with `PAGE_SIZER`, which
+  posts its height) under `PAGE_POLICY` (`sandbox allow-scripts`, no same origin, popups or connections; scripts,
+  styles and fonts only from `PAGE_CDNS` and Google Fonts), and `web/src/ui/agent/PageFrame.tsx` draws it in a
+  sandboxed `<iframe>` sized by `pageHeight`, with Full window and Download, never in a tab of its own (it could go
+  elsewhere there). A notebook only names the pages (`view.py`'s `_pages_note`).
 - **Commands** (`commands.py`, pure, over `command_files.py`): ready-made questions, `ask("/why-failing orders-etl")`.
   Every command is a markdown file: the built-in ones in `agent/built_in_commands/global/<name>.md` (shared) or
   `agent/built_in_commands/<service>/<name>.md` (a service's own; the folder gives `toolkits` when the file names none,
@@ -1723,11 +1736,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   the setup; `ask` takes `service` / `target`, `TOOLKIT_OF` mapping a catalog key to its toolkit). The page's `/` list and
   each service's side's Ask the agent list (`ui/Side.tsx`, `state.openAgent`) are `lib/agentCommands.ts`. `AgentChats` keeps one `AgentView` (made from `Settings`
   on first use, or `create_app(agent=)`'s), one question at a time (409). The page: a plain start before the first question
-  (`Start.tsx`: the model and what it reads, the box, questions as rows, the shared checks), then the conversation
-  beside its Sources column (`AgentPage.tsx`'s `SourcesColumn`, `Work.tsx`'s `Plan` and `Sources`: each tool call
-  numbered as answers cite it, a citation opening it there with what it read and returned), each answer read like a
-  memo (`Answer.tsx`: the question as a heading, What to do as a numbered list, one line of numbers), and the model
-  (`ModelPanel.tsx`). Its icon is `ui/AgentIcon.ts` (an answer with a footnote mark, a Lucide icon made with
+  (`Start.tsx`: the model and what it reads with each service's badge, the box, questions as rows, the shared checks),
+  then the conversation in one column, drawn as the notebook's chat window draws it: each question in a bubble on the
+  right (`Answer.tsx`'s `Asked`), and beside the agent's mark its work (`Work.tsx`'s `Trail`: the plan, its thoughts,
+  kept per answer by `useConversation`'s `watched`, and each tool call as code, `lib/agent.ts`'s `callParts`, with the
+  badges of the services it reads, `parts.tsx`'s `ServiceBadge`: an architecture icon, else a Lucide drawing on its AWS
+  category's colour, with what it did, its time and what it found, opening to what it read and returned), live while it
+  works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,
+  What to do as a numbered list and one line of numbers; and the model (`ModelPanel.tsx`). Its icon is `ui/AgentIcon.ts` (an answer with a footnote mark, a Lucide icon made with
   `createLucideIcon`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
   **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, or its button
   in the corner while shut; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
@@ -1743,6 +1759,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `tests/test_server_agent.py` runs it on demo.py's `seed_agent()`.
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in
   use from boto3's session, a warning when `--host` isn't loopback).
+- `console_log.py`: what `serve` writes to its terminal unless `--quiet`: `RequestLog` (ASGI middleware, a line per
+  request and WebSocket, numbered, the token hidden by `shown_path`) and `install_aws_log` (wraps botocore's
+  `BaseClient._make_api_call`, a line per AWS call with its request's number, or the job's thread name), coloured by
+  `ConsoleLog` when stderr is a terminal (`NO_COLOR` / `FORCE_COLOR`). Only the CLI installs it.
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and
   `PageAssets.tags()` is what `index.html`'s `__ASSETS__` becomes; without a build, `MissingBuild` and a page saying
   to run `make web`.

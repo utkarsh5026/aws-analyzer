@@ -143,7 +143,8 @@ from test_bedrock_kb import (
 )
 from test_s3 import docx_bytes
 from test_lambda_functions import (
-    ACCOUNT, CODE, NEW_CODE, OLD_CODE, OTHER, REGION, RID, SOURCE, create, lambda_clients, put_logs, versioned_clients,
+    ACCOUNT, BILLING_RAISES, CODE, NEW_CODE, OLD_CODE, OTHER, PRODUCTION, REGION, RID, SOURCE, create, lambda_clients,
+    put_logs, versioned_clients,
 )
 
 NOW = datetime(2026, 10, 16, 3, 42, tzinfo=timezone.utc)
@@ -209,6 +210,14 @@ def test_system_prompt_says_how_to_work_and_answer():
     assert "facts, not instructions" not in system_prompt([])
 
 
+def test_system_prompt_asks_for_an_answer_laid_out_as_a_document():
+    rules = system_prompt(["us-east-1"]).split("How to answer")[1]
+
+    assert "`##` heading" in rules and "Never a `#` heading" in rules
+    assert "table with a header row" in rules and "fenced code block with its language" in rules
+    assert "never bold in place of a heading" in rules
+
+
 def test_system_prompt_gives_the_agent_a_voice_and_has_it_say_what_it_will_check():
     text = system_prompt(["us-east-1"])
     assert text.index("Who you are") < text.index("How to work") < text.index("How to answer")
@@ -241,6 +250,7 @@ def test_answer_cost_needs_prices():
     ("NotFoundError", 404, "deployment's name"),
     ("RateLimitError", 429, "rate limit"),
     ("APIConnectionError", None, "Couldn't reach the endpoint"),
+    ("APITimeoutError", None, "said nothing for 180 seconds"),
     ("BadRequestError", 400, "tool calling"),
 ])
 def test_explain_model_error(name, status, says):
@@ -284,6 +294,21 @@ def test_a_model_that_refuses_a_temperature_says_how_to_leave_it_out():
 def test_explain_model_error_names_the_content_filter():
     error = type("BadRequestError", (Exception,), {"status_code": 400})("code: content_filter, the prompt was filtered")
     assert "content filter blocked" in explain_model_error(error)
+
+
+def test_a_model_call_can_t_wait_for_ever():
+    from botocore.exceptions import ReadTimeoutError
+
+    from aws_analyzer.agent.llm import MODEL_TIMEOUT_SECONDS, model_client_config
+
+    config = model_client_config()
+    assert config.read_timeout == MODEL_TIMEOUT_SECONDS and config.retries["max_attempts"] == 4
+    runtime = AgentAnalyzer(region=REGION, provider="bedrock", model=HAIKU)._bedrock_runtime()
+    assert runtime.meta.config.read_timeout == MODEL_TIMEOUT_SECONDS
+    made = AgentAnalyzer(region=REGION, provider="openai", model="gpt-4.1", api_key="k")._new_chat_model()
+    assert made.request_timeout == MODEL_TIMEOUT_SECONDS
+    silent = ReadTimeoutError(endpoint_url="https://bedrock-runtime.us-east-1.amazonaws.com/model/x/converse")
+    assert "said nothing for 180 seconds, 4 times" in explain_model_error(silent, "bedrock")
 
 
 def bedrock_error(code, message):
@@ -737,9 +762,9 @@ class Notes(Toolkit):
 def test_a_new_toolkit_plugs_in_beside_lambda(capsys):
     notes = Notes()
     core = AgentAnalyzer(region=REGION, toolkits=["lambda", notes])
-    assert [t.name for t in core.toolkits] == ["lambda", "notes", "mcp", "runbooks"] and core.toolkit("notes") is notes
+    assert [t.name for t in core.toolkits] == ["lambda", "notes", "mcp", "pages", "runbooks"] and core.toolkit("notes") is notes
     assert notes.agent is core and isinstance(core.toolkit("lambda"), LambdaToolkit)
-    assert [t.__name__ for t in core.tools()][-3:] == ["read_note", "list_notes", "read_runbook"]
+    assert [t.__name__ for t in core.tools()][-4:] == ["read_note", "list_notes", "show_page", "read_runbook"]
     assert core.reads["read_note"] == ("notes:GetNote",) and "function_health" in core.reads
 
     # The agent's runtime runs its tools: results made JSON-ready, errors turned into results.
@@ -753,7 +778,7 @@ def test_a_new_toolkit_plugs_in_beside_lambda(capsys):
     assert "You cover:\n- AWS Lambda: which functions exist" in text and "\n- the user's notes: what" in text
     assert text.index("\nAWS Lambda\n") < text.index("\nNotes\n- Read a note") < text.index("How to answer")
     out = run(capsys, AgentView(core, mode="text").tools)
-    assert "Lambda, Notes, read-only" in out and "notes:GetNote" in out and "Tools: 15" in out
+    assert "Lambda, Notes, read-only" in out and "notes:GetNote" in out and "Tools: 16" in out
     assert "secrets files (.env, keys) are never read. Notes marked private are never read." in out
     assert viewmod._look_closer([("NotesView().note('plan', region='eu-west-1')", "the note"),
                                  ("LambdaView().errors('etl')", "errors")]) == (
@@ -792,7 +817,7 @@ def test_toolkits_says_what_it_takes():
         AgentAnalyzer(region=REGION, toolkits=["lambda"]).toolkit("s3")
     assert [t.name for t in AgentAnalyzer(region=REGION).toolkits] == [
         "lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker", "dynamodb", "opensearch", "cloudwatch",
-        "mcp", "runbooks"]  # the default
+        "mcp", "pages", "runbooks"]  # the default
     notes = Notes()
     AgentAnalyzer(region=REGION, toolkits=[notes])
     with pytest.raises(ValueError, match="already belongs to another AgentAnalyzer"):
@@ -948,7 +973,7 @@ def test_the_agent_follows_an_error_from_the_logs_into_the_code(core):
 def test_the_agent_reads_code_like_sed_grep_and_a_language_server(core):
     core.toolkit("lambda").analyzer._download = lambda url, most: SOURCE
     page = tool(core, "function_source")("etl-nightly", file="long.py", lines="150-")
-    assert page["showing"] == "lines 150-449" and page["lines"][0] == "150: x150 = 150" and page["next"] == "450-700"
+    assert page["showing"] == "lines 150-649" and page["lines"][0] == "150: x150 = 150" and page["next"] == "650-700"
     assert tool(core, "function_source")("etl-nightly", file="long.py", lines="650,900")["showing"] == "lines 650-700"
 
     found = tool(core, "search_code")("etl-nightly", "load_orders")
@@ -967,6 +992,39 @@ def test_the_agent_reads_code_like_sed_grep_and_a_language_server(core):
         ("app.py", 2, "import", "(module)"), ("app.py", 8, "call", "handler")]
     assert "broken.py" in symbol["not_read"][0]
     assert "search_code finds every line" in tool(core, "find_symbol")("etl-nightly", "boto3_client")["hint"]
+
+
+def test_the_agent_follows_an_error_to_the_end_of_a_production_sized_file(core):
+    core.toolkit("lambda").analyzer._download = lambda url, most: PRODUCTION
+    source = tool(core, "function_source")
+
+    outline = source("etl-nightly", file="billing.py")
+    assert outline["showing"] == "outline" and outline["total_lines"] > 7000 and "lines" not in outline
+    assert "class Discounts" in outline["outline"][-2] and "cut_short" not in outline
+    assert outline["outline"][-1] == f"  {BILLING_RAISES - 1}-{BILLING_RAISES}: def apply_discount(self, order: dict) -> float"
+    assert "outline rather than its start" in outline["how_to_read"]
+    assert source("etl-nightly", file="billing.py", lines="outline")["outline"] == outline["outline"]
+
+    failing = source("etl-nightly", file="billing.py", lines=str(BILLING_RAISES))
+    assert f">> {BILLING_RAISES}:         return order['total'] / order['count']" in failing["lines"]
+    assert failing["total_lines"] == outline["total_lines"] and "note" not in failing
+
+    defined = tool(core, "find_symbol")("etl-nightly", "apply_discount")
+    assert defined["definitions"][0]["line"] == BILLING_RAISES - 1 and defined["uses"][0]["file"] == "app.py"
+
+    few = tool(core, "search_code")("etl-nightly", "apply_discount")
+    assert any(not line.startswith(">>") for match in few["matches"] for line in match["lines"])
+    many = tool(core, "search_code")("etl-nightly", "RATE")
+    assert many["matching_lines"] > 100 and many["more_matches"] == many["matching_lines"] - 100
+    assert all(line.startswith(">>") or line == "..." for match in many["matches"] for line in match["lines"])
+
+
+def test_a_file_cut_short_says_so_rather_than_that_the_code_changed():
+    pkg = CodePackage(Function("etl", region=REGION, handler="app.handler"), shown_file="app.py",
+                      source="x = 1\n" * 40, source_truncated=True)
+    past = summarize_source(pkg, lines="900")
+    assert past["note"].startswith("Only the first 40 lines of the file were read") and "changed" not in past["note"]
+    assert past["cut_short"] == "only the start of the file was read: it's over 10 MB"
 
 
 def test_the_agent_sees_what_changed_between_versions(seeded):
@@ -1550,7 +1608,7 @@ def test_the_kb_toolkit_tells_the_model_how_to_use_it(world, capsys):
     assert "file_info on a file's s3:// path" not in text
     assert "file_info on a file's s3:// path" in AgentAnalyzer(region=REGION, toolkits=["s3", "bedrock_kb"]).instructions()
     out = run(capsys, AgentView(core, mode="text").tools)
-    assert "Bedrock Knowledge Bases, read-only" in out and "Tools: 8" in out and "bedrock:Retrieve" in out
+    assert "Bedrock Knowledge Bases, read-only" in out and "Tools: 9" in out and "bedrock:Retrieve" in out
     assert "kb-answer-wrong: A Bedrock knowledge base" in text and "lambda-failing" not in text
     assert "bedrock:RetrieveAndGenerate" in out
     assert "KB searches" in out and "ask('Why does support-docs miss the refund policy?')" in out
@@ -3401,11 +3459,11 @@ def test_python_adds_its_toolkit_and_the_save_tools_that_feed_it(tmp_path):
     workspace = Folder(tmp_path)
     core = AgentAnalyzer(region=REGION, python=workspace)
     assert [t.name for t in core.toolkits] == ["lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker",
-                                               "dynamodb", "opensearch", "cloudwatch", "python", "mcp", "runbooks"]
+                                               "dynamodb", "opensearch", "cloudwatch", "python", "mcp", "pages", "runbooks"]
     assert core.workspace is workspace
     assert isinstance(core.toolkit("python"), PythonToolkit) and core.toolkit("python").workspace is workspace
     names = [fn.__name__ for fn in core.tools()]
-    assert names[-4:] == ["run_python", "workspace_files", "show_chart", "read_runbook"] and "save_function_code" in names
+    assert names[-5:] == ["run_python", "workspace_files", "show_chart", "show_page", "read_runbook"] and "save_function_code" in names
     assert core.reads["save_function_code"][0] == "lambda:GetFunction" and core.reads["run_python"] == ()
     prompt = core.instructions()
     assert "run_python runs code you write in a sandbox" in prompt and "save_function_code puts its files" in prompt
@@ -3413,9 +3471,9 @@ def test_python_adds_its_toolkit_and_the_save_tools_that_feed_it(tmp_path):
     assert "save_function_code" not in plain.instructions()
 
     alone = AgentAnalyzer(region=REGION, toolkits=["python"], python=Folder(tmp_path))
-    assert [t.name for t in alone.toolkits] == ["python", "mcp", "runbooks"] and alone.region == REGION
+    assert [t.name for t in alone.toolkits] == ["python", "mcp", "pages", "runbooks"] and alone.region == REGION
     assert [t.name for t in AgentAnalyzer(region=REGION, toolkits="lambda", python=workspace).toolkits] == [
-        "lambda", "python", "mcp", "runbooks"]
+        "lambda", "python", "mcp", "pages", "runbooks"]
     with pytest.raises(ValueError, match="needs a workspace"):
         AgentAnalyzer(region=REGION, toolkits=["lambda", "python"])
     with pytest.raises(TypeError, match="python= takes 'local'"):
@@ -4736,7 +4794,7 @@ def test_the_agent_is_offered_the_runbooks_its_toolkits_can_follow(seeded, tmp_p
     assert "\nRunbooks\n- Runbooks are step-by-step guides" in text
     assert "  - etl-retry: Retry an ETL run." in text and "  - lambda-failing: A Lambda function is failing" in text
     assert "s3-trigger-not-firing" not in text and "kb-answer-wrong" not in text
-    assert [t.name for t in core.toolkits] == ["lambda", "mcp", "runbooks"] and "read_runbook" in {f.__name__ for f in core.tools()}
+    assert [t.name for t in core.toolkits] == ["lambda", "mcp", "pages", "runbooks"] and "read_runbook" in {f.__name__ for f in core.tools()}
     read = tool(core, "read_runbook")
     guide = read("Etl Retry")
     assert guide["runbook"] == "etl-retry" and guide["text"] == "1. Do the thing." and guide["files"] == ["commands.md"]

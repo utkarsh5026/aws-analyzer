@@ -19,7 +19,7 @@ from .._bedrock.words import _highlight, _highlight_parts, best_snippet, questio
 from .._kit.blocks import _Report, _draws
 from .._kit.fmt import _plural
 from .._kit.blockjson import _finding_json, _prose_parts
-from .._kit.highlight import _json_source_html, _json_tokens, _python_html, _python_tokens
+from .._kit.highlight import _json_source_html, _json_tokens, _python_html, _python_tokens, _shell_tokens
 from .._kit.render import _MARKS, _SELECT, _TONES, _copyable, _ordered, _prose, _text_lines
 from .._kit.text import _clip, _esc
 from .._kit.window import _HUMAN, _MACHINE
@@ -494,24 +494,6 @@ def _setting_marks(keys: Iterable[str], schema: Schema, retrieve_only: bool = Fa
 
 
 _QUICK = ("n", "search_type", "filter", "reranker", "temperature", "top_p", "max_tokens", "prompt", "query_decomposition")
-
-
-def _shell_tokens(command: str) -> list[tuple[str, str]]:
-    """
-    A shell command as (piece, colour class) pairs: its options 'pa', the JSON it passes in single quotes as JSON's
-    tokens, and '' for the rest.
-    """
-    out: list[tuple[str, str]] = []
-    last = 0
-    for m in _SHELL_RE.finditer(command):
-        out.append((command[last:m.start()], ""))
-        if m.group(1):
-            out.append((m.group(1), "pa"))
-        else:
-            out += [("'", ""), *_json_tokens(m.group(2)), ("'", "")]
-        last = m.end()
-    out.append((command[last:], ""))
-    return [token for token in out if token[0]]
 
 
 _TOKENIZERS = {"python": _python_tokens, "json": _json_tokens, "shell": _shell_tokens}

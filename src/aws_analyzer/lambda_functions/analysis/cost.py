@@ -180,3 +180,4 @@ def function_monthly_cost(
     """
     workings = cost_workings(fn, metrics, provisioned, log_group, prices=prices)
     return {working.part: working.cost for working in workings}
+

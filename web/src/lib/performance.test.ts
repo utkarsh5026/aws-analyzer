@@ -4,11 +4,14 @@ import {
   changeWords,
   cpuSlowdown,
   memoryChoices,
+  memoryLabel,
   memoryWhatIf,
+  newestTimeout,
   percentile,
   runsBetween,
   startingMemory,
   stretchStats,
+  typicalChange,
 } from "./performance";
 
 function run(minute: number, overrides: Partial<PageRun> = {}): PageRun {
@@ -65,6 +68,7 @@ function page(overrides: Partial<PerformancePage> = {}): PerformancePage {
     memory_peak_mb: 300,
     memory_to_try: 512,
     findings: [],
+    passing: [],
     basis,
     truncated: false,
     covered_from: null,
@@ -130,5 +134,32 @@ describe("the memory what-if", () => {
     expect(changeWords(50, 100)).toBe("−50%");
     expect(changeWords(112, 100)).toBe("+12%");
     expect(changeWords(100, 100)).toBe("the same");
+  });
+});
+
+describe("the Performance tab's strip", () => {
+  it("says how the typical run changed, or nothing without a before", () => {
+    expect(typicalChange(4810, 3760)).toBeCloseTo(0.279, 3);
+    expect(typicalChange(4810, null)).toBeNull();
+    expect(typicalChange(null, 3760)).toBeNull();
+  });
+
+  it("finds the newest run that hit the timeout", () => {
+    const run = (request_id: string, time: string, status: string) => ({ request_id, time, status }) as PageRun;
+    const runs = [
+      run("a", "2026-12-05T01:00:00Z", "timeout"),
+      run("b", "2026-12-05T03:00:00Z", "timeout"),
+      run("c", "2026-12-05T04:00:00Z", "ok"),
+    ];
+    expect(newestTimeout(runs)?.request_id).toBe("b");
+    expect(newestTimeout([runs[2] as PageRun])).toBeNull();
+  });
+});
+
+describe("the what-if chart", () => {
+  it("labels memory in MB below a GB and in GB from one", () => {
+    expect(memoryLabel(512)).toBe("512");
+    expect(memoryLabel(1024)).toBe("1 GB");
+    expect(memoryLabel(1536)).toBe("1.5 GB");
   });
 });

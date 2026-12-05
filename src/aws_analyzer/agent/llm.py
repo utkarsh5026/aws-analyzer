@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, NamedTuple
 
+from botocore.config import Config
 from botocore.exceptions import ClientError
 from langchain.chat_models import init_chat_model
 from langchain_aws import ChatBedrockConverse
@@ -37,6 +38,9 @@ AZURE_API_VERSION = "2024-10-21"
 OPENAI_MODEL = "gpt-4.1"
 MODEL_ENV = "AWS_ANALYZER_AGENT_MODEL"
 _RETRIES = 3
+MODEL_TIMEOUT_SECONDS = 180
+MODEL_CONNECT_SECONDS = 10
+_MODEL_CONNECTIONS = 10
 _ERROR_CHARACTERS = 300
 DEFAULT_TEMPERATURE = 0.0
 _SETS_NO_TEMPERATURE = re.compile(r"(?:^|[/:._-])(?:o\d|gpt-5(?!-chat))(?:$|[-.:_])", re.I)
@@ -342,7 +346,8 @@ def azure_chat_model(*, endpoint: str | None, deployment: str | None, api_versio
             "deployment's name), or pass them: AgentView(endpoint=..., deployment=..., api_key=...)."
         )
     settings: dict[str, Any] = {"azure_endpoint": endpoint, "azure_deployment": deployment,
-                                "api_version": api_version, "max_retries": _RETRIES}
+                                "api_version": api_version, "max_retries": _RETRIES,
+                                "timeout": MODEL_TIMEOUT_SECONDS}
     if max_tokens:
         settings["max_tokens"] = max_tokens
     if api_key:
@@ -365,7 +370,8 @@ def openai_chat_model(model: str, *, api_key: str | None = None, endpoint: str |
         raise _Hint("The agent needs an OpenAI API key to answer with OpenAI, and OPENAI_API_KEY is not set. Set it "
                     "in the notebook's environment (os.environ['OPENAI_API_KEY'] = 'sk-...'), or pass it: "
                     "AgentView(provider='openai', api_key=...).")
-    settings: dict[str, Any] = {"model": model, "api_key": key or _NO_KEY, "max_retries": _RETRIES}
+    settings: dict[str, Any] = {"model": model, "api_key": key or _NO_KEY, "max_retries": _RETRIES,
+                                "timeout": MODEL_TIMEOUT_SECONDS}
     if max_tokens:
         settings["max_tokens"] = max_tokens
     if base_url:
@@ -403,6 +409,19 @@ def bedrock_base_model(model_arn: str, control: Any) -> str:
     if not models:
         raise _Hint(f"The inference profile {model_arn} names no model to call.")
     return models[0]["modelArn"].rsplit("/", 1)[-1]
+
+
+def model_client_config() -> Config:
+    """
+    The settings of the bedrock-runtime client the agent's model is called with: a model call that says nothing for
+    MODEL_TIMEOUT_SECONDS gives up, and is tried _RETRIES more times, so a question can't wait on Bedrock for ever.
+    The tools' clients keep the analyzers' own (botocore's 60-second read and ten tries), which suit quick reads but
+    not a model writing a long answer in one response: Converse isn't streamed, so its first byte comes only once the
+    whole answer is written, and a minute isn't always enough.
+    """
+    return Config(read_timeout=MODEL_TIMEOUT_SECONDS, connect_timeout=MODEL_CONNECT_SECONDS,
+                  retries={"max_attempts": _RETRIES + 1, "mode": "adaptive"},
+                  max_pool_connections=_MODEL_CONNECTIONS)
 
 
 def bedrock_chat_model(model_id: str, *, runtime: Any, control: Any, max_tokens: int | None = None,
@@ -587,7 +606,8 @@ def answer_cost(model: str, input_tokens: int, output_tokens: int,  # noqa: PLR0
     return token_cost(rates, input_tokens, output_tokens, cache_read=cache_read, cache_write=cache_write)
 
 
-_CONNECTION_ERRORS = ("APIConnectionError", "APITimeoutError", "ConnectError", "ConnectTimeout")
+_TIMEOUT_ERRORS = ("APITimeoutError", "ReadTimeout")
+_CONNECTION_ERRORS = ("APIConnectionError", "ConnectError", "ConnectTimeout")
 _AZURE_WHY = {
     "key": "Azure OpenAI refused the key: check AZURE_OPENAI_API_KEY (or api_key=) is a key of this resource, and "
            "AZURE_OPENAI_ENDPOINT its endpoint.",
@@ -600,6 +620,8 @@ _AZURE_WHY = {
               "narrower window, or adjust the deployment's content filter.",
     "request": "The deployment rejected the request: it may not support tool calling, or api_version may be too old "
                "for it.",
+    "silent": f"The deployment said nothing for {MODEL_TIMEOUT_SECONDS} seconds, {_RETRIES + 1} times: it may be "
+              "overloaded. Ask again, or ask a narrower question.",
     "network": "Couldn't reach the endpoint from this notebook: check AZURE_OPENAI_ENDPOINT and the network.",
 }
 _API_WHY = {
@@ -610,11 +632,15 @@ _API_WHY = {
     "filter": "{title}'s content filter blocked the prompt or the answer. Log lines can set it off: ask about a "
               "narrower window.",
     "request": "{title} rejected the request: the model may not support tool calling, which the agent needs.",
+    "silent": f"{{title}} said nothing for {MODEL_TIMEOUT_SECONDS} seconds, {_RETRIES + 1} times: it may be "
+              "overloaded. Ask again, or ask a narrower question.",
     "network": "Couldn't reach {title} from this notebook: check the network, and endpoint= if you gave one.",
 }
 _BEDROCK_BUSY = "Bedrock couldn't serve the model just now: ask again in a minute."
 _BEDROCK_QUOTA = ("Bedrock's quota for this model was hit: wait a minute and ask again, or call it through a "
                   "cross-region profile ('us.', 'eu.' or 'global.' before its ID), which spreads the load.")
+_MODEL_SILENT = (f"The model said nothing for {MODEL_TIMEOUT_SECONDS} seconds, {_RETRIES + 1} times: it may be "
+                 "overloaded, or the answer too long to write in one go. Ask again, or ask a narrower question.")
 _BEDROCK_WHY = {
     "AccessDeniedException": "Bedrock refused the call: the notebook's role needs bedrock:InvokeModel on the model "
                              "and on its inference profile, and the account needs access to the model (the Bedrock "
@@ -627,6 +653,9 @@ _BEDROCK_WHY = {
     "ServiceUnavailableException": _BEDROCK_BUSY,
     "InternalServerException": _BEDROCK_BUSY,
     "ModelTimeoutException": "The model took too long to answer: ask again, or ask a narrower question.",
+    "ReadTimeoutError": _MODEL_SILENT,
+    "ConnectTimeoutError": "Couldn't reach Bedrock from this notebook in time: check the network, and endpoint= if "
+                           "you gave one.",
     "ModelErrorException": "The model failed to answer: ask again.",
     "NoCredentialsError": "The notebook has no AWS credentials to call Bedrock with: on SageMaker that's the "
                           "execution role; elsewhere run aws configure, or pass profile=.",
@@ -658,6 +687,7 @@ def _error_kind(name: str, status: Any, text: str) -> str:
         ("rate", name == "RateLimitError" or status == 429),
         ("filter", "content_filter" in text or "content management policy" in text.lower()),
         ("request", name == "BadRequestError" or status == 400),
+        ("silent", name in _TIMEOUT_ERRORS),
         ("network", name in _CONNECTION_ERRORS),
     )
     return next((kind for kind, matches in checks if matches), "")
