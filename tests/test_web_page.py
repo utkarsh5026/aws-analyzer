@@ -1869,3 +1869,26 @@ def test_a_slash_in_the_agents_box_lists_its_commands(page, served):
     assert box.input_value() == "/slow "
     assert menu.count() == 0
     page.locator(".aa-ag-hint", has_text="Why is it slow?").wait_for()
+
+
+def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
+    SERVED_AGENT["view"].core.new_conversation()
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=code")
+    page.locator(".aa-ask-open").click()
+
+    drawer = page.locator(".aa-ask")
+    drawer.locator(".aa-ask-chip", has_text="Code tab").wait_for()
+    first_check = drawer.locator(".aa-ask-checks .aa-ask-row").first
+    first_check.wait_for()
+    assert "/explain-code" in first_check.inner_text()
+    drawer.locator(".aa-ag-input").fill("What does this function do?")
+    drawer.locator(".aa-ag-input").press("Enter")
+
+    drawer.locator(".aa-ag-asked-about", has_text="orders-etl · Code tab").first.wait_for()
+    drawer.locator(".aa-ag-answer").first.wait_for()
+    assert _hash(page).startswith("#/lambda_functions/@function/orders-etl")
+    assert SERVED_AGENT["view"].core.history[-1].focus.value("function") == "orders-etl"
+
+    drawer.get_by_role("button", name="Close").click()
+    page.locator(".aa-ask-open").wait_for()
+    assert drawer.count() == 0

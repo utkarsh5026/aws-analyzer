@@ -1,0 +1,182 @@
+/**
+ * What a page shows, as the agent's focus (the pure side of the Ask drawer, ui/agent/AskDrawer.tsx): worked out
+ * from the address alone, so the drawer knows a function's page and its tab, the file open in its Code tab, the run
+ * picked in Logs, an S3 folder or file, a knowledge base and its file. The server checks it and tells the model
+ * (POST /api/agent/ask's `focus`), the way the notebook's ✦ Ask drawer tells it what an explorer window shows. Also
+ * the thing a command runs on there (`target`) and the place a link in an answer opens: on this page when it's about
+ * this thing, else in a new tab.
+ */
+
+import { BUCKET_KIND, BUCKET_TABS, S3 } from "./bucketPages";
+import { BEDROCK_KB, KB_KIND, KB_TABS } from "./kbPages";
+import { FIRST_TAB, FUNCTION_KIND, FUNCTION_TABS, LAMBDA } from "./pages";
+import { parseRoute, type Route } from "./route";
+
+const BROWSE_PAGE = "browse";
+
+/** The ready-made checks that lead on a kind of page, being about what it shows: Code's is explaining the code. */
+const LEADING_CHECKS: Record<string, string[]> = {
+  function: ["explain", "health"],
+  code: ["explain-code", "explain"],
+  errors: ["why-failing", "what-changed"],
+  run: ["why-failing"],
+  logs: ["why-failing", "unusual"],
+  performance: ["slow", "throttles"],
+  folder: ["explain", "where-space-goes", "recent-uploads"],
+  file: ["trigger-check", "recent-uploads"],
+  knowledge_base: ["sync-status", "explain"],
+  files: ["sync-status"],
+  syncs: ["sync-status"],
+};
+const SHORT_ID = 8;
+const S3_PREFIX = "s3://";
+
+export interface FocusPart {
+  /** What it is: 'function', 'tab', 'file', 'request_id', 'folder'. */
+  key: string;
+  /** The thing itself: a name, an s3:// path, a request ID. */
+  value: string;
+  /** How a person reads it: 'orders-etl', 'Code tab', 'run c0ffee00'. */
+  text: string;
+}
+
+export interface PageFocus {
+  /** The page's service, a catalog key ('lambda_functions'). */
+  service: string;
+  /** What the page is on, as the agent's focus names it: 'function', 'errors', 'code', 'run', 'folder', 'file', ... */
+  kind: string;
+  region: string;
+  parts: FocusPart[];
+  /** The thing the agent's commands run on here: the function, bucket or knowledge base. */
+  target: string;
+  /** What the drawer says it's about, in a word or two: 'orders-etl', 'acme-raw/incoming/'. */
+  title: string;
+}
+
+/** The last part of a path, for how a person reads a file: 'src/app/handler.py' -> 'handler.py'. */
+function baseName(path: string): string {
+  return path.replace(/\/$/, "").split("/").at(-1) || path;
+}
+
+function part(key: string, value: string, text = value): FocusPart {
+  return { key, value, text };
+}
+
+function regionParts(args: Record<string, string>): FocusPart[] {
+  return args.region ? [part("region", args.region)] : [];
+}
+
+function tabPart(label: string): FocusPart {
+  return part("tab", label.toLowerCase(), `${label} tab`);
+}
+
+/** What a function's tab shows beyond the function: the time read, the run picked, the file and line open. */
+function functionTabParts(tab: string, args: Record<string, string>): FocusPart[] {
+  const parts: FocusPart[] = [];
+  if (args.since) parts.push(part("range", args.since, `since ${args.since}`));
+  if (tab === "logs" && args.request)
+    parts.push(part("request_id", args.request, `run ${args.request.slice(0, SHORT_ID)}`));
+  if (tab === "logs" && args.search) parts.push(part("search", args.search));
+  if (tab === "code" && args.file) parts.push(part("file", args.file, baseName(args.file)));
+  if (tab === "code" && args.file && args.line) parts.push(part("line", args.line, `line ${args.line}`));
+  if (tab === "code" && args.symbol) parts.push(part("symbol", args.symbol));
+  return parts;
+}
+
+/** The kind a function's tab is, as the explorer's focus names it (Cost reads as the function as a whole). */
+function functionKind(tab: string, args: Record<string, string>): string {
+  if (tab === "logs") return args.request ? "run" : "logs";
+  if (tab === "errors" || tab === "performance" || tab === "code") return tab;
+  return "function";
+}
+
+function functionFocus(route: Route): PageFocus {
+  const tabKey = route.args.tab || FIRST_TAB;
+  const tab = FUNCTION_TABS.find((each) => each.key === tabKey) ?? FUNCTION_TABS[0];
+  const parts = [part("function", route.name), ...regionParts(route.args)];
+  if (tab) parts.push(tabPart(tab.label));
+  parts.push(...functionTabParts(tabKey, route.args));
+  return {
+    service: LAMBDA,
+    kind: functionKind(tabKey, route.args),
+    region: route.args.region ?? "",
+    parts,
+    target: route.name,
+    title: route.name,
+  };
+}
+
+function bucketFocus(route: Route): PageFocus {
+  const tab = BUCKET_TABS.find((each) => each.key === route.args.tab) ?? BUCKET_TABS[0];
+  const parts = [part("folder", `${S3_PREFIX}${route.name}/`, route.name)];
+  if (tab) parts.push(tabPart(tab.label));
+  return { service: S3, kind: "folder", region: "", parts, target: route.name, title: route.name };
+}
+
+/** A file the browser has open, as an s3:// path: as given, or a key under the folder. */
+function fileUri(folder: string, file: string): string {
+  if (file.startsWith(S3_PREFIX)) return file;
+  const bucket = folder.slice(S3_PREFIX.length).split("/")[0] ?? "";
+  return `${S3_PREFIX}${bucket}/${file}`;
+}
+
+function bucketOf(uri: string): string {
+  return uri.startsWith(S3_PREFIX) ? (uri.slice(S3_PREFIX.length).split("/")[0] ?? "") : "";
+}
+
+function browseFocus(route: Route): PageFocus | null {
+  const folder = route.args.uri ?? "";
+  if (!folder.startsWith(S3_PREFIX) || folder === S3_PREFIX) return null;
+  const title = folder.slice(S3_PREFIX.length);
+  const parts = [part("folder", folder, title)];
+  const bucket = bucketOf(folder);
+  if (!route.args.file) return { service: S3, kind: "folder", region: "", parts, target: bucket, title };
+  const file = fileUri(folder, route.args.file);
+  parts.push(part("file", file, baseName(file)));
+  return { service: S3, kind: "file", region: "", parts, target: bucket, title: baseName(file) };
+}
+
+function kbFocus(route: Route): PageFocus {
+  const tabKey = route.args.tab ?? "";
+  const tab = KB_TABS.find((each) => each.key === tabKey) ?? KB_TABS[0];
+  const parts = [part("knowledge_base", route.name)];
+  if (tab) parts.push(tabPart(tab.label));
+  const base = { service: BEDROCK_KB, region: "", target: route.name, title: route.name };
+  if (route.args.file) {
+    parts.push(part("file", route.args.file, baseName(route.args.file)));
+    return { ...base, kind: "file", parts };
+  }
+  const kind = tabKey === "files" || tabKey === "syncs" ? tabKey : "knowledge_base";
+  return { ...base, kind, parts };
+}
+
+/** What the page at a route shows, as the agent's focus; null on a page the drawer isn't offered on. */
+export function pageFocus(route: Route): PageFocus | null {
+  if (!route.name && route.service === S3 && route.command === BROWSE_PAGE) return browseFocus(route);
+  if (!route.name) return null;
+  if (route.service === LAMBDA && route.command === `@${FUNCTION_KIND}`) return functionFocus(route);
+  if (route.service === S3 && route.command === `@${BUCKET_KIND}`) return bucketFocus(route);
+  if (route.service === BEDROCK_KB && route.command === `@${KB_KIND}`) return kbFocus(route);
+  return null;
+}
+
+/** Whether an address is on the same thing's page as the focus (another tab of it): a link there opens in place. */
+export function isOnSamePage(focus: PageFocus, address: string): boolean {
+  const route = parseRoute(address);
+  if (route.service !== focus.service) return false;
+  if (route.command === BROWSE_PAGE) return bucketOf(route.args.uri ?? "") === focus.target;
+  return Boolean(route.name) && route.name === focus.target && route.command.startsWith("@");
+}
+
+/** The checks in the order the drawer offers them: the ones about what the page shows first, then the rest as listed. */
+export function checksFirst<T extends { name: string }>(checks: T[], focus: PageFocus): T[] {
+  const leading = LEADING_CHECKS[focus.kind] ?? [];
+  const place = (check: T) => {
+    const at = leading.indexOf(check.name);
+    return at < 0 ? leading.length : at;
+  };
+  return checks
+    .map((check, order) => ({ check, order }))
+    .sort((one, other) => place(one.check) - place(other.check) || one.order - other.order)
+    .map((each) => each.check);
+}

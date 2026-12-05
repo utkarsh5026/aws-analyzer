@@ -1,0 +1,338 @@
+/**
+ * The Ask drawer: the agent beside a thing's page (a Lambda function, a bucket, a folder or file in the S3 browser, a
+ * knowledge base), what the notebook's ✦ Ask drawer is beside an explorer window. Its head says what the page shows
+ * (lib/askFocus.ts's focus, read from the address: the function and its tab, the file open in Code, the run picked
+ * in Logs), and each question goes with it, so "what does this do?" needs no name. Before the first question it
+ * offers the questions worth asking about what's shown (the server's rules, no model call) and the agent's
+ * ready-made checks on this thing (/explain, /explain-code, /why-failing...). Then the conversation, each answer
+ * compact, a citation opening its sources under it, and a link about this thing opening its tab here, so the drawer
+ * stays beside it. It's the Agent page's conversation (one per server): "Open in a tab" shows it there.
+ */
+
+import { ArrowUpRight, Plus, X } from "lucide-preact";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { type AgentCommandInfo, type AskedFocus, readFocus } from "../../api/agent";
+import { AGENT_PAGE, callsByRef, refAnchor, sourcesTurn, turnKey, workCalls } from "../../lib/agent";
+import { commandsFor } from "../../lib/agentCommands";
+import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
+import { openAgent, openInNewTab, toggleAsk } from "../../state";
+import { AgentIcon } from "../AgentIcon";
+import { LOADING } from "../look";
+import { Answered } from "./Answer";
+import { Composer } from "./Composer";
+import { OpenLink } from "./opening";
+import { AgentMark, NOTE } from "./parts";
+import { useConversation } from "./useConversation";
+import { Sources } from "./Work";
+import { Working } from "./Working";
+
+const DRAWER = [
+  "aa-ask tw:sticky tw:top-13 tw:flex tw:flex-col tw:h-[calc(100vh_-_52px)] tw:min-w-0 tw:border-l tw:border-l-line",
+  "tw:bg-paper",
+].join(" ");
+const HEAD = "aa-ask-head tw:flex tw:items-center tw:gap-2 tw:py-3 tw:px-4 tw:border-b tw:border-line";
+const ICON_BUTTON = [
+  "tw:grid tw:place-items-center tw:w-7 tw:h-7 tw:p-0 tw:rounded-md tw:border-0 tw:[background:none]",
+  "tw:text-muted tw:cursor-pointer tw:hover:text-ink tw:hover:bg-paper-2 tw:disabled:opacity-40",
+  "tw:disabled:cursor-default",
+].join(" ");
+const LOOKING = [
+  "aa-ask-focus tw:flex tw:flex-wrap tw:items-center tw:gap-1.5 tw:py-2.5 tw:px-4 tw:border-b tw:border-line",
+  "tw:text-[.8rem] tw:text-muted",
+].join(" ");
+const CHIP = [
+  "aa-ask-chip tw:inline-flex tw:items-center tw:py-[1px] tw:px-2 tw:rounded-full tw:border tw:border-line-2",
+  "tw:bg-surface tw:text-ink tw:max-w-[220px] tw:truncate tw:[.aa-ask-off_&]:opacity-45",
+  "tw:[.aa-ask-off_&]:line-through",
+].join(" ");
+const BODY = [
+  "aa-ask-body tw:flex-1 tw:min-h-0 tw:overflow-y-auto tw:py-5 tw:px-4 tw:[scrollbar-width:thin]",
+  "tw:[&_.aa-ag-question]:text-[1.02rem] tw:[&_.aa-ag-answer_.aa-md]:text-[.92rem]",
+  "tw:[&_.aa-ag-answer_.aa-md]:leading-[1.62] tw:[&_.aa-ag-finding]:grid-cols-[20px_minmax(0,1fr)]",
+  "tw:[&_.aa-ag-finding_.aa-ag-open]:col-start-2 tw:[&_.aa-ag-finding_.aa-ag-open]:row-start-2",
+  "tw:[&_.aa-ag-finding>div]:col-start-2 tw:[&_.aa-ag-finding>div]:col-end-3",
+].join(" ");
+const DOCK = "aa-ask-dock tw:py-3 tw:px-4 tw:border-t tw:border-line";
+const GROUP = "tw:m-0 tw:mb-2 tw:text-muted tw:text-[.74rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.05em]";
+const ROW = [
+  "aa-ask-row tw:flex tw:flex-col tw:items-start tw:gap-0.5 tw:w-full tw:py-2 tw:px-2.5 tw:rounded-lg tw:border-0",
+  "tw:[background:none] tw:text-left tw:cursor-pointer tw:text-ink tw:hover:bg-surface tw:[font:inherit]",
+  "tw:disabled:cursor-default tw:disabled:opacity-50",
+].join(" ");
+const OPEN_BUTTON = [
+  "aa-ask-open tw:fixed tw:right-5 tw:bottom-5 tw:z-6 tw:inline-flex tw:items-center tw:gap-2 tw:py-2 tw:px-3.5",
+  "tw:rounded-full tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:cursor-pointer tw:font-medium",
+  "tw:[box-shadow:0_10px_28px_-14px_rgba(43,38,34,.45)] tw:hover:border-accent tw:[font:inherit]",
+  "tw:text-[.88rem] tw:max-w-[320px]",
+].join(" ");
+
+/** The focus as the server takes it: the page's, without the drawer's own words. */
+function askedOf(focus: PageFocus): AskedFocus {
+  return { service: focus.service, kind: focus.kind, region: focus.region, parts: focus.parts };
+}
+
+/** The button that opens the drawer, at the page's corner, while it's shut. */
+export function AskButton({ focus }: { focus: PageFocus }) {
+  return (
+    <button type="button" class={OPEN_BUTTON} onClick={() => toggleAsk(true)} title="Ask the agent about this page">
+      <AgentIcon size={16} strokeWidth={2} class="tw:text-accent" aria-hidden="true" />
+      <span class="tw:truncate">Ask about {focus.title}</span>
+    </button>
+  );
+}
+
+/** The drawer's head: its name, a new conversation, the conversation in the Agent tab, and close. */
+function Head({ busy, onNew }: { busy: boolean; onNew: () => void }) {
+  return (
+    <header class={HEAD}>
+      <AgentMark size={22} />
+      <span class="tw:font-semibold tw:text-[.95rem]">Ask the agent</span>
+      <span class="tw:ml-auto tw:flex tw:items-center tw:gap-0.5">
+        <button
+          type="button"
+          class={ICON_BUTTON}
+          aria-label="New conversation"
+          title="New conversation"
+          onClick={onNew}
+          disabled={busy}
+        >
+          <Plus size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class={ICON_BUTTON}
+          aria-label="Open the conversation in the Agent tab"
+          title="Open the conversation in the Agent tab"
+          onClick={() => openAgent(`#/${AGENT_PAGE}`)}
+        >
+          <ArrowUpRight size={16} aria-hidden="true" />
+        </button>
+        <button type="button" class={ICON_BUTTON} aria-label="Close" title="Close" onClick={() => toggleAsk(false)}>
+          <X size={16} aria-hidden="true" />
+        </button>
+      </span>
+    </header>
+  );
+}
+
+/** What the page shows, as chips, with a switch to ask without it. */
+function Looking({ chips, isUsed, onUse }: { chips: string[]; isUsed: boolean; onUse: (used: boolean) => void }) {
+  return (
+    <div class={`${LOOKING}${isUsed ? "" : " aa-ask-off"}`}>
+      <span>Looking at</span>
+      {chips.map((chip) => (
+        <span key={chip} class={CHIP} title={chip}>
+          {chip}
+        </span>
+      ))}
+      <label class="tw:ml-auto tw:inline-flex tw:items-center tw:gap-1 tw:cursor-pointer">
+        <input type="checkbox" checked={isUsed} onChange={(event) => onUse(event.currentTarget.checked)} />
+        send it
+      </label>
+    </div>
+  );
+}
+
+/** The questions worth asking about what's shown (they change as the page does), each asked with a click. */
+function OnScreen({
+  questions,
+  title,
+  disabled,
+  onAsk,
+}: {
+  questions: string[];
+  title: string;
+  disabled: boolean;
+  onAsk: (question: string) => void;
+}) {
+  if (!questions.length) return null;
+  return (
+    <section class="aa-ask-questions">
+      <h3 class={GROUP}>{title}</h3>
+      {questions.map((question) => (
+        <button key={question} type="button" class={ROW} disabled={disabled} onClick={() => onAsk(question)}>
+          {question}
+        </button>
+      ))}
+    </section>
+  );
+}
+
+/** The agent's ready-made checks on this thing, the ones about what's shown first: a line each, run with a click. */
+function Checks({
+  checks,
+  focus,
+  disabled,
+  onCheck,
+}: {
+  checks: AgentCommandInfo[];
+  focus: PageFocus;
+  disabled: boolean;
+  onCheck: (command: AgentCommandInfo) => void;
+}) {
+  if (!checks.length) return null;
+  return (
+    <section class="aa-ask-checks">
+      <h3 class={GROUP}>Ready-made checks on {focus.target}</h3>
+      {checks.map((command) => (
+        <button
+          key={command.name}
+          type="button"
+          class={`${ROW} tw:flex-row tw:items-baseline tw:justify-between tw:gap-3 tw:py-1.5`}
+          disabled={disabled}
+          title={command.about}
+          onClick={() => onCheck(command)}
+        >
+          <span>{command.title}</span>
+          <code class="tw:text-muted tw:text-[.78rem]">/{command.name}</code>
+        </button>
+      ))}
+    </section>
+  );
+}
+
+/** The questions worth asking about a focus, read from the server when it changes; [] until then. */
+function useFocusQuestions(asked: AskedFocus): string[] {
+  const [questions, setQuestions] = useState<string[]>([]);
+  const key = JSON.stringify(asked);
+  useEffect(() => {
+    let isCurrent = true;
+    readFocus(asked)
+      .then((read) => {
+        if (isCurrent) setQuestions(read.questions);
+      })
+      .catch(() => {
+        if (isCurrent) setQuestions([]);
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [key]);
+  return questions;
+}
+
+export function AskDrawer({ focus }: { focus: PageFocus }) {
+  const conversation = useConversation();
+  const { setup, problem, turns, fresh, asking, notes, shown } = conversation;
+  const [picked, setPicked] = useState(0);
+  const [isFocusUsed, setFocusUsed] = useState(true);
+  const end = useRef<HTMLDivElement>(null);
+  const asked = useMemo(() => askedOf(focus), [JSON.stringify(focus)]);
+  const questions = useFocusQuestions(asked);
+
+  const cite = useCallback((ref: number) => setPicked((now) => (now === ref ? 0 : ref)), []);
+  const open = useCallback(
+    (address: string) => {
+      if (isOnSamePage(focus, address)) location.hash = address;
+      else openInNewTab(address);
+    },
+    [focus.service, focus.target],
+  );
+
+  useEffect(() => {
+    if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns.length, Boolean(asking)]);
+
+  useEffect(() => {
+    if (picked) document.getElementById(refAnchor(picked))?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [picked]);
+
+  const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
+  const scope = { service: focus.service, target: focus.target };
+  const ask = (question: string) => {
+    setPicked(0);
+    conversation.ask(question, scope, isFocusUsed ? asked : undefined);
+  };
+  const isReady = Boolean(setup?.model.ready);
+  const checks = checksFirst(commandsFor(setup?.commands ?? [], focus.service), focus);
+  const shownTurns = asking ? turns.filter((turn) => !turn.waiting.length) : turns;
+  const sourced = picked ? sourcesTurn(shownTurns, picked, shown) : undefined;
+  const chips = focus.parts.map((part) => part.text);
+
+  const body = () => {
+    if (problem) return <p class={NOTE}>Couldn't open the agent: {problem}</p>;
+    if (!setup) return <p class={LOADING}>Opening the agent…</p>;
+    return (
+      <div class="tw:flex tw:flex-col tw:gap-10">
+        {isReady ? null : (
+          <p class={NOTE}>
+            The agent has no model to answer with yet.{" "}
+            <button
+              type="button"
+              class="tw:p-0 tw:border-0 tw:[background:none] tw:text-accent-deep tw:underline tw:cursor-pointer"
+              onClick={() => openAgent(`#/${AGENT_PAGE}`)}
+            >
+              Set one up in the Agent tab
+            </button>
+          </p>
+        )}
+        {!shownTurns.length && !asking ? (
+          <>
+            <OnScreen questions={questions} title="Ask about what's on screen" disabled={!isReady} onAsk={ask} />
+            <Checks checks={checks} focus={focus} disabled={!isReady} onCheck={(command) => ask(`/${command.name}`)} />
+          </>
+        ) : null}
+        {shownTurns.map((turn) => (
+          <div key={turnKey(turn)} class="tw:flex tw:flex-col tw:gap-4">
+            <Answered
+              turn={turn}
+              calls={calls}
+              picked={picked}
+              onCite={cite}
+              onSources={() => setPicked(turn.calls[0]?.ref ?? 0)}
+              onChoose={conversation.choose}
+              busy={Boolean(asking)}
+              fresh={fresh.has(turnKey(turn))}
+            />
+            {sourced && turnKey(sourced) === turnKey(turn) ? (
+              <section class="aa-ask-sources tw:p-3 tw:rounded-xl tw:bg-surface tw:border tw:border-line">
+                <header class="tw:flex tw:items-center tw:justify-between tw:mb-2">
+                  <h3 class={GROUP}>Sources</h3>
+                  <button type="button" class={ICON_BUTTON} aria-label="Hide the sources" onClick={() => setPicked(0)}>
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </header>
+                <Sources
+                  items={turn.calls.map((call) => ({ kind: "call" as const, call }))}
+                  picked={picked}
+                  onPick={cite}
+                />
+              </section>
+            ) : null}
+          </div>
+        ))}
+        {asking ? <Working work={asking.work} startedAt={asking.startedAt} focus={isFocusUsed ? chips : []} /> : null}
+        {shownTurns.length && !asking ? (
+          <OnScreen questions={questions} title="Ask next about what's on screen" disabled={!isReady} onAsk={ask} />
+        ) : null}
+        {notes.map((note) => (
+          <p key={note} class={NOTE}>
+            {note}
+          </p>
+        ))}
+        <div ref={end} />
+      </div>
+    );
+  };
+
+  return (
+    <aside class={DRAWER} aria-label="Ask the agent">
+      <Head busy={Boolean(asking)} onNew={conversation.startOver} />
+      <Looking chips={chips} isUsed={isFocusUsed} onUse={setFocusUsed} />
+      <div class={BODY}>
+        <OpenLink.Provider value={open}>{body()}</OpenLink.Provider>
+      </div>
+      <div class={DOCK}>
+        <Composer
+          busy={Boolean(asking)}
+          disabled={!isReady}
+          commands={setup?.commands ?? []}
+          scope={scope}
+          placeholder={isReady ? `Ask about ${focus.title}, or / for a check` : "Set up a model first"}
+          onSend={ask}
+          onStop={conversation.stop}
+        />
+      </div>
+    </aside>
+  );
+}

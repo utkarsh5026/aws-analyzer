@@ -1,19 +1,22 @@
 /**
  * The page: the bar with its tabs, the page the address names (the search home, or a service's commands down the side
- * beside the page), the finder over it all, and the notices of commands that finished on another tab.
+ * beside the page), the Ask drawer on the right of a thing's page (or its button, while it's shut), the finder over
+ * it all, and the notices of commands that finished on another tab.
  */
 
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { AGENT_PAGE } from "../lib/agent";
+import { pageFocus } from "../lib/askFocus";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
 import { titleCount } from "../lib/tabStatus";
-import { catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
+import { askOpen, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentPage } from "./agent/AgentPage";
+import { AskButton, AskDrawer } from "./agent/AskDrawer";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
 import { Finder } from "./Finder";
@@ -39,6 +42,9 @@ const SHELL = [
   "tw:[&.aa-side-folded:not(.aa-wide)]:grid-cols-[var(--rail)_minmax(0,1fr)]",
   "tw:[@media(max-width:820px)]:grid-cols-[1fr]",
   "tw:[@media(max-width:820px)]:[&:is(html_*).aa-side-folded:not(.aa-wide)]:grid-cols-[1fr]",
+  "tw:[&.aa-asking:not(.aa-wide)]:grid-cols-[var(--side)_minmax(0,1fr)_var(--ask)]",
+  "tw:[&.aa-asking.aa-side-folded:not(.aa-wide)]:grid-cols-[var(--rail)_minmax(0,1fr)_var(--ask)]",
+  "tw:[--ask:clamp(360px,30vw,460px)]",
 ].join(" ");
 
 const TITLE = "aws-analyzer";
@@ -100,6 +106,11 @@ function isFinderKey(event: KeyboardEvent): boolean {
   return (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
 }
 
+/** What the page shows, when it's one the Ask drawer is offered beside (a function's, a bucket's, ...). */
+function shownFocus() {
+  return catalog.value ? pageFocus(currentRoute()) : null;
+}
+
 export function App() {
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
@@ -111,13 +122,23 @@ export function App() {
     return () => document.removeEventListener("keydown", keys);
   }, []);
 
+  const focus = isServicePage() ? shownFocus() : null;
+  const isAsking = Boolean(focus) && askOpen.value;
+  const shell = [
+    SHELL,
+    isServicePage() ? "" : " aa-wide",
+    sideFolded.value ? " aa-side-folded" : "",
+    isAsking ? " aa-asking" : "",
+  ].join("");
   return (
     <>
       <Bar />
-      <div class={`${SHELL}${isServicePage() ? "" : " aa-wide"}${sideFolded.value ? " aa-side-folded" : ""}`}>
+      <div class={shell}>
         {isServicePage() ? <Side /> : null}
         <Main />
+        {focus && isAsking ? <AskDrawer focus={focus} /> : null}
       </div>
+      {focus && !isAsking ? <AskButton focus={focus} /> : null}
       <Finder />
       <Notices />
     </>

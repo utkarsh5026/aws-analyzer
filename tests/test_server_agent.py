@@ -213,3 +213,44 @@ def test_a_command_that_cant_run_says_why_before_it_starts(client, body, says):
 
     assert answer.status_code == 400
     assert says in answer.json()["message"]
+
+
+FUNCTION_FOCUS = {"service": "lambda_functions", "kind": "code", "region": "us-east-1",
+                  "parts": [{"key": "function", "value": "orders-etl", "text": "orders-etl"},
+                            {"key": "tab", "value": "code", "text": "Code tab"},
+                            {"key": "file", "value": "handler.py", "text": "handler.py"}]}
+
+
+def test_a_pages_focus_comes_back_with_questions_worth_asking(client):
+    answer = client.post("/api/agent/focus", headers=HEADERS, json=FUNCTION_FOCUS)
+    assert answer.status_code == 200, answer.text
+
+    shown = answer.json()
+
+    assert shown["chips"] == ["orders-etl", "Code tab", "handler.py"]
+    assert shown["questions"][0] == "What does handler.py do?"
+    assert "function's page" in shown["told"] and "orders-etl" in shown["told"]
+
+
+def test_a_question_asked_from_a_page_tells_the_model_what_it_shows(client, view):
+    answer = client.post("/api/agent/ask", headers=HEADERS, json={"question": QUESTION, "focus": FUNCTION_FOCUS})
+    assert answer.status_code == 200, answer.text
+
+    turn = _turn(_events(client, answer.json()["job"]["id"]))
+
+    assert turn["focus"] == ["orders-etl", "Code tab", "handler.py"]
+    sent = view.core.history[-1].focus
+    assert sent.service == "lambda" and sent.value("file") == "handler.py"
+    assert "browser tab" in sent.place
+
+
+@pytest.mark.parametrize(("focus", "says"), [
+    ({"service": "athena", "kind": "query"}, "can't look at 'athena' pages"),
+    ({"service": "s3", "kind": "Folder!"}, "isn't a name"),
+    ({"service": "s3", "kind": "folder", "parts": [{"key": "folder", "value": "x"}] * 9}, "at most 8 parts"),
+])
+def test_a_focus_the_agent_cant_take_says_why(client, focus, says):
+    answer = client.post("/api/agent/focus", headers=HEADERS, json=focus)
+
+    assert answer.status_code == 400
+    assert says in answer.json()["message"]
