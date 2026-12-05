@@ -32,6 +32,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🧰 **Browser tab: a new typeface, Geist** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - The page is set in Geist, with Geist Mono for code, calls and IDs; both ship with the page, so it looks the same on every machine.
+  - Before, it asked for IBM Plex without shipping it, so most browsers drew their own system font.
 - 🤖 **Agent: reads large code files to the end** ([#404](https://github.com/utkarsh5026/aws-analyzer/pull/404))
   - `function_source` reads files up to 10 MB whole (it stopped at 200 KB, about 4,500 lines), 500 lines a call.
   - `lines="outline"` lists each class and function with its lines, and is what a file over 500 lines opens with.
