@@ -147,6 +147,99 @@
   --code-operator: #98a6b8; --code-found: #4a3f1c;
 }
 
+/* Plum: blush-grey paper and a plum accent. */
+:root[data-scheme="plum"] {
+  --ink: #2a1f2b; --muted: #67596a; --accent: #7b3f86; --accent-deep: #5f2e68; --accent-soft: #f3e8f5;
+  --page: #f7f3f7; --paper: #fbf8fb; --paper-2: #ede5ee; --surface: #ffffff; --line: #e4dbe6; --line-2: #d8cddb;
+  --bad: #b3261e; --bad-soft: #fbebe9; --warn: #9a5b00; --ok: #2c7a5a; --focus: #7b3f86;
+  --shadow: 0 1px 2px rgba(42, 31, 43, .05);
+}
+:root[data-scheme="plum"][data-theme="dark"] {
+  --ink: #efe6f0; --muted: #ab9daf; --accent: #d9a4e3; --accent-deep: #e8c3ee; --accent-soft: #352339;
+  --page: #17121a; --paper: #1c1620; --paper-2: #2b2230; --surface: #211a26; --line: #342a3a; --line-2: #3f3445;
+  --bad: #ff9189; --bad-soft: #3a1c1a; --warn: #f2b75b; --ok: #7fd0a8; --focus: #d9a4e3; --shadow: none;
+}
+:root[data-scheme="plum"] {
+  --code-keyword: #7b3f86; --code-function: #2d5f8b; --code-string: #2c7a5a; --code-number: #9a5b00;
+  --code-comment: #887a8b; --code-type: #a3384f; --code-property: #67596a; --code-meta: #b3261e;
+  --code-operator: #75677a;
+}
+:root[data-scheme="plum"][data-theme="dark"] {
+  --code-keyword: #d9a4e3; --code-function: #8ec1ea; --code-string: #7fd0a8; --code-number: #f2c27a;
+  --code-comment: #7d6f82; --code-type: #ff9fb0; --code-property: #bcaec0; --code-meta: #ff9189;
+  --code-operator: #ab9daf; --code-found: #4a3f1c;
+}
+
+/* Lagoon: clear water blues, brighter than Nordic steel's. */
+:root[data-scheme="lagoon"] {
+  --ink: #102a33; --muted: #4b6570; --accent: #0a6f8f; --accent-deep: #075670; --accent-soft: #e0f1f6;
+  --page: #f1f6f8; --paper: #f8fbfc; --paper-2: #e2edf1; --surface: #ffffff; --line: #d5e3e8; --line-2: #c4d6dd;
+  --bad: #b3261e; --bad-soft: #fbebe9; --warn: #9a5b00; --ok: #2e7d32; --focus: #0a6f8f;
+  --shadow: 0 1px 2px rgba(16, 42, 51, .05);
+}
+:root[data-scheme="lagoon"][data-theme="dark"] {
+  --ink: #e0eef3; --muted: #8fabb5; --accent: #5cc8ee; --accent-deep: #8fdaf4; --accent-soft: #12313d;
+  --page: #0b1519; --paper: #0f1b20; --paper-2: #182a31; --surface: #13222a; --line: #20363f; --line-2: #29424c;
+  --bad: #ff9189; --bad-soft: #3a1c1a; --warn: #f2b75b; --ok: #7fd48a; --focus: #5cc8ee; --shadow: none;
+}
+:root[data-scheme="lagoon"] {
+  --code-keyword: #0a6f8f; --code-function: #6b3fa0; --code-string: #2e7d32; --code-number: #a3384f;
+  --code-comment: #738c95; --code-type: #8a4f7d; --code-property: #4b6570; --code-meta: #b3261e;
+  --code-operator: #5d7680;
+}
+:root[data-scheme="lagoon"][data-theme="dark"] {
+  --code-keyword: #5cc8ee; --code-function: #c4a8f0; --code-string: #7fd48a; --code-number: #ff9fb0;
+  --code-comment: #6a8590; --code-type: #e0a3e0; --code-property: #a6c0c9; --code-meta: #ff9189;
+  --code-operator: #8fabb5; --code-found: #4a3f1c;
+}
+
+/* Rosewood: a wine accent on warm paper; bad leans vermilion so it never reads as the accent. */
+:root[data-scheme="rosewood"] {
+  --ink: #2b1d20; --muted: #6b585c; --accent: #8c2f4b; --accent-deep: #6e2339; --accent-soft: #f7e6eb;
+  --page: #f8f3f2; --paper: #fcf9f8; --paper-2: #efe5e4; --surface: #fffdfc; --line: #e8dcdb; --line-2: #dccecd;
+  --bad: #c03221; --bad-soft: #fdece8; --warn: #8f6200; --ok: #2f6f5e; --focus: #8c2f4b;
+  --shadow: 0 1px 2px rgba(43, 29, 32, .05);
+}
+:root[data-scheme="rosewood"][data-theme="dark"] {
+  --ink: #f2e6e8; --muted: #b39fa4; --accent: #f0a3b8; --accent-deep: #f6c2d0; --accent-soft: #3b2028;
+  --page: #1a1214; --paper: #20171a; --paper-2: #302226; --surface: #261b1f; --line: #3a2a2f; --line-2: #463439;
+  --bad: #ffa07a; --bad-soft: #3a2218; --warn: #e9c46a; --ok: #7cc7b2; --focus: #f0a3b8; --shadow: none;
+}
+:root[data-scheme="rosewood"] {
+  --code-keyword: #8c2f4b; --code-function: #2d5f8b; --code-string: #2f6f5e; --code-number: #8f6200;
+  --code-comment: #8c7a7e; --code-type: #6b4f8a; --code-property: #6b585c; --code-meta: #c03221;
+  --code-operator: #7a676b;
+}
+:root[data-scheme="rosewood"][data-theme="dark"] {
+  --code-keyword: #f0a3b8; --code-function: #8ec1ea; --code-string: #7cc7b2; --code-number: #e9c46a;
+  --code-comment: #85727a; --code-type: #c9b2ec; --code-property: #c4b2b6; --code-meta: #ffa07a;
+  --code-operator: #b39fa4; --code-found: #4f4520;
+}
+
+/* High contrast: pure white or black, darker borders, every colour well past WCAG AAA on the page; for bright rooms,
+   projectors and tired eyes. Keywords are bold, as in Mono. */
+:root[data-scheme="contrast"] {
+  --ink: #000000; --muted: #3d3d3d; --accent: #0039b3; --accent-deep: #002a85; --accent-soft: #e3ebff;
+  --page: #ffffff; --paper: #ffffff; --paper-2: #eeeeee; --surface: #ffffff; --line: #767676; --line-2: #4d4d4d;
+  --bad: #990019; --bad-soft: #fde7ea; --warn: #7a4100; --ok: #00552f; --focus: #0039b3; --shadow: none;
+}
+:root[data-scheme="contrast"][data-theme="dark"] {
+  --ink: #ffffff; --muted: #d6d6d6; --accent: #8cc8ff; --accent-deep: #b8dcff; --accent-soft: #0d2440;
+  --page: #000000; --paper: #000000; --paper-2: #1a1a1a; --surface: #0a0a0a; --line: #8a8a8a; --line-2: #b0b0b0;
+  --bad: #ff8a95; --bad-soft: #3d0d14; --warn: #ffcc4d; --ok: #5ef0a0; --focus: #ffcc4d; --shadow: none;
+}
+:root[data-scheme="contrast"] {
+  --code-keyword: #0039b3; --code-function: #6a1b9a; --code-string: #00552f; --code-number: #8a3b00;
+  --code-comment: #4d4d4d; --code-type: #9c1458; --code-property: #1f1f1f; --code-meta: #990019;
+  --code-operator: #3d3d3d;
+}
+:root[data-scheme="contrast"][data-theme="dark"] {
+  --code-keyword: #8cc8ff; --code-function: #e0b0ff; --code-string: #5ef0a0; --code-number: #ffcc4d;
+  --code-comment: #b0b0b0; --code-type: #ff9ed2; --code-property: #f0f0f0; --code-meta: #ff8a95;
+  --code-operator: #d6d6d6; --code-found: #5c4a00;
+}
+:root[data-scheme="contrast"] :is(.aa-cm, .aa-code-lines) .tok-keyword { font-weight: 600; }
+
 /* The Appearance menu in the bar: a palette button opening a panel of pictures. A mode card is two halves, each
    given the scheme in use's light or dark colours (--sw-* on the half); a scheme tile is a tiny app window in its own
    colours, --sw-*-l and -d set by Appearance.tsx, picked light or dark with the page. */

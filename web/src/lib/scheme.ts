@@ -101,6 +101,42 @@ export const SCHEMES: Scheme[] = [
       ["#0f141b", "#18202b", "#8cb8e8", "#e3e9f1", "#1f2935", "#2f3d50"],
     ),
   },
+  {
+    key: "plum",
+    label: "Plum",
+    about: "Blush-grey paper and a plum accent",
+    swatch: swatch(
+      ["#f7f3f7", "#ffffff", "#7b3f86", "#2a1f2b", "#ede5ee", "#d8cddb"],
+      ["#17121a", "#211a26", "#d9a4e3", "#efe6f0", "#2b2230", "#3f3445"],
+    ),
+  },
+  {
+    key: "lagoon",
+    label: "Lagoon",
+    about: "Clear water blues, brighter than Nordic steel",
+    swatch: swatch(
+      ["#f1f6f8", "#ffffff", "#0a6f8f", "#102a33", "#e2edf1", "#c4d6dd"],
+      ["#0b1519", "#13222a", "#5cc8ee", "#e0eef3", "#182a31", "#29424c"],
+    ),
+  },
+  {
+    key: "rosewood",
+    label: "Rosewood",
+    about: "Warm paper and a wine-red accent",
+    swatch: swatch(
+      ["#f8f3f2", "#fffdfc", "#8c2f4b", "#2b1d20", "#efe5e4", "#dccecd"],
+      ["#1a1214", "#261b1f", "#f0a3b8", "#f2e6e8", "#302226", "#463439"],
+    ),
+  },
+  {
+    key: "contrast",
+    label: "High contrast",
+    about: "Pure white or black and darker borders; every colour passes WCAG AAA",
+    swatch: swatch(
+      ["#ffffff", "#ffffff", "#0039b3", "#000000", "#eeeeee", "#4d4d4d"],
+      ["#000000", "#0a0a0a", "#8cc8ff", "#ffffff", "#1a1a1a", "#b0b0b0"],
+    ),
+  },
 ];
 
 export const DEFAULT_SCHEME = "terracotta";
