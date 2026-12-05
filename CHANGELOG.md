@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🧰 **Browser tab: see every request and AWS call in the terminal** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🧰 **Browser tab: see every request and AWS call in the terminal** ([#406](https://github.com/utkarsh5026/aws-analyzer/pull/406))
   - `aws-analyzer serve` writes a line for each request the page sends and, under it, each AWS call made for it, with its status and time.
   - Failures are red, slow calls yellow; the link's token is never written.
   - `aws-analyzer serve --quiet` turns it off.
