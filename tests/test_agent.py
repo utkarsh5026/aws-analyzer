@@ -143,7 +143,8 @@ from test_bedrock_kb import (
 )
 from test_s3 import docx_bytes
 from test_lambda_functions import (
-    ACCOUNT, CODE, NEW_CODE, OLD_CODE, OTHER, REGION, RID, SOURCE, create, lambda_clients, put_logs, versioned_clients,
+    ACCOUNT, BILLING_RAISES, CODE, NEW_CODE, OLD_CODE, OTHER, PRODUCTION, REGION, RID, SOURCE, create, lambda_clients,
+    put_logs, versioned_clients,
 )
 
 NOW = datetime(2026, 10, 16, 3, 42, tzinfo=timezone.utc)
@@ -972,7 +973,7 @@ def test_the_agent_follows_an_error_from_the_logs_into_the_code(core):
 def test_the_agent_reads_code_like_sed_grep_and_a_language_server(core):
     core.toolkit("lambda").analyzer._download = lambda url, most: SOURCE
     page = tool(core, "function_source")("etl-nightly", file="long.py", lines="150-")
-    assert page["showing"] == "lines 150-449" and page["lines"][0] == "150: x150 = 150" and page["next"] == "450-700"
+    assert page["showing"] == "lines 150-649" and page["lines"][0] == "150: x150 = 150" and page["next"] == "650-700"
     assert tool(core, "function_source")("etl-nightly", file="long.py", lines="650,900")["showing"] == "lines 650-700"
 
     found = tool(core, "search_code")("etl-nightly", "load_orders")
@@ -991,6 +992,39 @@ def test_the_agent_reads_code_like_sed_grep_and_a_language_server(core):
         ("app.py", 2, "import", "(module)"), ("app.py", 8, "call", "handler")]
     assert "broken.py" in symbol["not_read"][0]
     assert "search_code finds every line" in tool(core, "find_symbol")("etl-nightly", "boto3_client")["hint"]
+
+
+def test_the_agent_follows_an_error_to_the_end_of_a_production_sized_file(core):
+    core.toolkit("lambda").analyzer._download = lambda url, most: PRODUCTION
+    source = tool(core, "function_source")
+
+    outline = source("etl-nightly", file="billing.py")
+    assert outline["showing"] == "outline" and outline["total_lines"] > 7000 and "lines" not in outline
+    assert "class Discounts" in outline["outline"][-2] and "cut_short" not in outline
+    assert outline["outline"][-1] == f"  {BILLING_RAISES - 1}-{BILLING_RAISES}: def apply_discount(self, order: dict) -> float"
+    assert "outline rather than its start" in outline["how_to_read"]
+    assert source("etl-nightly", file="billing.py", lines="outline")["outline"] == outline["outline"]
+
+    failing = source("etl-nightly", file="billing.py", lines=str(BILLING_RAISES))
+    assert f">> {BILLING_RAISES}:         return order['total'] / order['count']" in failing["lines"]
+    assert failing["total_lines"] == outline["total_lines"] and "note" not in failing
+
+    defined = tool(core, "find_symbol")("etl-nightly", "apply_discount")
+    assert defined["definitions"][0]["line"] == BILLING_RAISES - 1 and defined["uses"][0]["file"] == "app.py"
+
+    few = tool(core, "search_code")("etl-nightly", "apply_discount")
+    assert any(not line.startswith(">>") for match in few["matches"] for line in match["lines"])
+    many = tool(core, "search_code")("etl-nightly", "RATE")
+    assert many["matching_lines"] > 100 and many["more_matches"] == many["matching_lines"] - 100
+    assert all(line.startswith(">>") or line == "..." for match in many["matches"] for line in match["lines"])
+
+
+def test_a_file_cut_short_says_so_rather_than_that_the_code_changed():
+    pkg = CodePackage(Function("etl", region=REGION, handler="app.handler"), shown_file="app.py",
+                      source="x = 1\n" * 40, source_truncated=True)
+    past = summarize_source(pkg, lines="900")
+    assert past["note"].startswith("Only the first 40 lines of the file were read") and "changed" not in past["note"]
+    assert past["cut_short"] == "only the start of the file was read: it's over 10 MB"
 
 
 def test_the_agent_sees_what_changed_between_versions(seeded):

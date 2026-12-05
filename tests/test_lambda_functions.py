@@ -24,6 +24,7 @@ from moto import mock_aws
 from aws_analyzer import lambda_functions as lfmod
 from aws_analyzer.lambda_functions import analyzer as analyzer_mod, helpers, style as stylemod, view as viewmod
 from aws_analyzer.lambda_functions.analysis import text as textmod
+from aws_analyzer.lambda_functions.analysis.source import SourceIndex, file_outline, source_index
 from aws_analyzer.lambda_functions.analysis import causes as causes_mod
 from aws_analyzer.lambda_functions.analysis import fleet
 from aws_analyzer.lambda_functions.analysis.codemap import aws_model, reader
@@ -193,6 +194,32 @@ SOURCE = zipped({
     "logo.png": b"\x89PNG\x00\x00",
     ".env": "DB_PASSWORD=hunter2\n",
     "long.py": "\n".join(f"x{i} = {i}" for i in range(1, 701)) + "\n",
+})
+
+
+def _billing_module() -> str:
+    """
+    A production-sized module: 400 steps of about 19 lines, then the class whose method fails, so the line that
+    raises sits past the first 200 KB, where a notebook's code() preview stops.
+    """
+    lines = ['"""Billing for every order."""', "import os", "", "RATE = float(os.environ.get('RATE', '1'))", ""]
+    for i in range(400):
+        lines += [f"def step_{i}(order: dict) -> dict:", f'    """Step {i} of the bill for one order."""']
+        lines += [f"    order['part_{i}_{j}'] = round(order.get('total', 0) * RATE * {j} + {i}, 2)" for j in range(15)]
+        lines += ["    return order", "", ""]
+    lines += ["class Discounts:", '    """What an order is taken off."""', "",
+              "    def apply_discount(self, order: dict) -> float:", "        return order['total'] / order['count']", ""]
+    return "\n".join(lines) + "\n"
+
+
+BILLING = _billing_module()
+
+BILLING_RAISES = BILLING.splitlines().index("        return order['total'] / order['count']") + 1
+
+PRODUCTION = zipped({
+    "app.py": "from billing import Discounts\n\n\ndef handler(event, context):\n"
+              "    return Discounts().apply_discount(event)\n",
+    "billing.py": BILLING,
 })
 
 
@@ -2394,6 +2421,52 @@ def test_find_symbol_in_finds_definitions_and_uses():
     assert "search the code" in find_symbol_in(fn(runtime="nodejs20.x"), SOURCE, "x").note
     with pytest.raises(ValueError, match="isn't a Python name"):
         find_symbol_in(fn(), SOURCE, "load orders")
+
+
+def test_a_production_sized_file_is_read_to_its_last_line():
+    assert len(BILLING.encode()) > 200 * 1024 and BILLING_RAISES > 7000
+    preview = read_package(fn(handler="app.handler"), PRODUCTION, file="billing.py")
+    assert preview.source_truncated and len(preview.source.splitlines()) < BILLING_RAISES
+    whole = read_package(fn(handler="app.handler"), PRODUCTION, file="billing.py", max_source=10 * MB)
+    assert not whole.source_truncated and whole.source == BILLING
+
+    found = search_package(fn(), PRODUCTION, "order['count']")
+    assert [(m.file, m.line) for m in found.matches] == [("billing.py", BILLING_RAISES)]
+    symbol = find_symbol_in(fn(), PRODUCTION, "Discounts.apply_discount").definitions
+    assert [(d.file, d.line, d.end_line) for d in symbol] == [("billing.py", BILLING_RAISES - 1, BILLING_RAISES)]
+
+
+def test_a_package_is_unzipped_and_parsed_once():
+    index = source_index(PRODUCTION)
+    assert source_index(PRODUCTION) is index and source_index(index) is index
+    assert index.text("billing.py") is index.text("billing.py")
+    assert index.tree("billing.py", BILLING) is index.tree("billing.py", BILLING)
+    broken = SourceIndex(SOURCE)
+    for _ in range(2):
+        with pytest.raises(SyntaxError):
+            broken.tree("broken.py", broken.text("broken.py"))
+    assert SourceIndex(SOURCE).text("logo.png") is None
+
+
+def test_an_outline_says_where_each_class_and_function_is():
+    outline = file_outline("billing.py", BILLING)
+    assert outline.read_by == "ast" and outline.total_lines == len(BILLING.splitlines()) and outline.note is None
+    assert len(outline.entries) == 402
+    first, discounts, method = outline.entries[0], outline.entries[-2], outline.entries[-1]
+    assert (first.kind, first.line, first.end_line, first.signature) == ("function", 6, 23, "def step_0(order: dict) -> dict")
+    assert (discounts.kind, discounts.depth, discounts.signature) == ("class", 0, "class Discounts")
+    assert (method.kind, method.depth, method.line, method.end_line) == ("method", 1, BILLING_RAISES - 1, BILLING_RAISES)
+
+    nested = file_outline("a.py", "def outer():\n    def inner():\n        pass\n")
+    assert [e.signature for e in nested.entries] == ["def outer()"]
+    js = file_outline("index.mjs", "export async function handler(e) {\n}\nconst parse = (x) => x\nclass Store {\n}\n")
+    assert [(e.kind, e.line) for e in js.entries] == [("function", 1), ("function", 3), ("class", 4)]
+    assert js.read_by == "pattern"
+    broken = file_outline("broken.py", "def oops(:\n    pass\nclass Fine:\n    def ok(self): pass\n")
+    assert broken.read_by == "pattern" and "SyntaxError at line 1" in broken.note
+    assert [(e.kind, e.depth) for e in broken.entries] == [("function", 0), ("class", 0), ("function", 1)]
+    assert file_outline("data.json", "{}").note.startswith("Outlines are for")
+    assert file_outline("empty.py", "X = 1\n").note == "It defines no classes or functions."
 
 
 def test_search_code_and_find_symbol_read_the_package(core):

@@ -1328,16 +1328,17 @@ class LambdaAnalyzer(
         return data
 
     def code(
-        self, ref: str, *, file: str | None = None, max_size: Any = "50MB", region: str | None = None
+        self, ref: str, *, file: str | None = None, max_size: Any = "50MB", max_source: Any = "200KB",
+        region: str | None = None,
     ) -> CodePackage:
         """
         A function's deployment package: every file in the .zip with its size, the file that holds the
-        handler, and the text of that file (or of file=, a path, a file name or a glob like '*.py'). Downloads the
-        package (up to max_size) from the link Lambda gives; nothing in it is run. A secrets file (.env, keys,
-        credentials) is named but its text isn't read, and a container image is named, not pulled.
+        handler, and the text of that file (or of file=, a path, a file name or a glob like '*.py'), up to max_source
+        of it. Downloads the package (up to max_size) from the link Lambda gives; nothing in it is run. A secrets file
+        (.env, keys, credentials) is named but its text isn't read, and a container image is named, not pulled.
         """
         fn = self.function(ref, region=region)
-        return read_package(fn, self._package(fn, max_size), file=file)
+        return read_package(fn, self._package(fn, max_size), file=file, max_source=parse_size(max_source))
 
     def sources(
         self, ref: str, *, files: str | None = None, max_size: Any = "50MB", region: str | None = None
@@ -1356,7 +1357,8 @@ class LambdaAnalyzer(
         """
         The lines of a function's code that contain `pattern`, or match it as a regular expression with regex=True,
         across its package's own source files (or the files files= names, libraries too), like grep -rn (see
-        search_package()): the first `limit` matches, and how many there are in all. Downloads the package like code(); nothing in it is run, and secrets files aren't read.
+        search_package()): the first `limit` matches, and how many there are in all. Downloads the package like
+        code(); nothing in it is run, and secrets files aren't read.
         """
         fn = self.function(ref, region=region)
         search = search_package(fn, self._package(fn, max_size), pattern, regex=regex, files=files)

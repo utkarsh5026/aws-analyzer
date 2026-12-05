@@ -523,48 +523,98 @@ def summarize_code(cmap: CodeMap) -> dict[str, Any]:
 
 _LISTED_FILES = 40
 
-_SEARCH_MATCHES = 40
+_SEARCH_MATCHES = 100
 
 _SYMBOL_USES = 40
+
+_OUTLINE = "outline"
+
+
+def _outline_lines(outline: Any) -> list[str]:
+    """
+    A FileOutline's entries as the model reads them: '120-188: def load_orders(day, *, limit=100)', a class's
+    methods indented under it, a definition whose end isn't known (read by pattern) by its first line alone.
+    """
+    shown = []
+    for entry in outline.entries:
+        span = f"{entry.line}-{entry.end_line}" if entry.end_line > entry.line else f"{entry.line}"
+        shown.append(f"{'  ' * entry.depth}{span}: {hide_secrets(entry.signature)}")
+    return shown
+
+
+def _with_outline(out: dict[str, Any], outline: Any, *, asked: bool) -> dict[str, Any]:
+    """
+    function_source()'s answer as the file's outline: what it defines and where, so the next call reads only the
+    lines that matter. `asked` is whether the model asked for it (lines='outline') rather than for the file's start.
+    """
+    out.update(total_lines=outline.total_lines, showing=_OUTLINE, outline=_outline_lines(outline))
+    if outline.note:
+        out["outline_note"] = outline.note
+    read = f"lines='a-b' reads a definition's lines (at most {_MOST_LINES} a call)"
+    if asked:
+        out["how_to_read"] = f"{read}; lines='1-60' the imports and settings at the top."
+    else:
+        out["how_to_read"] = (f"The file has {outline.total_lines:,} lines, so this is its outline rather than its "
+                              f"start: {read}; lines='1-60' the imports and settings at the top.")
+    return out
+
 
 def summarize_source(pkg: CodePackage, *, lines: str = "") -> dict[str, Any]:
     """
     function_source()'s answer: lines of the file a CodePackage holds (code() read it; nothing is run), numbered,
     with anything that looks like a secret hidden, like sed -n: lines='42' gives the lines around line 42, marked;
-    '150-300' that range, '150-' from 150 on; '' the file's start; at most _MOST_LINES at a time, and `next` says the
-    range after it. A container image, a binary or a secrets file gives a note instead.
+    '150-300' that range, '150-' from 150 on; at most _MOST_LINES at a time, and `next` says the range after it.
+    lines='outline' gives the file's classes and functions with their lines (file_outline), and so does '' for a
+    file longer than _MOST_LINES that has any; '' for a shorter one is its start. A container image, a binary or a
+    secrets file gives a note instead.
     """
     fn = pkg.function
     out: dict[str, Any] = {"function": fn.name, "region": fn.region, "handler": fn.handler, "file": pkg.shown_file}
     if pkg.note or pkg.source is None:
         out["note"] = pkg.note or "The package holds no file with the handler's code."
         return out
+    if pkg.source_truncated:
+        out["cut_short"] = "only the start of the file was read: it's over 10 MB"
     text_lines = pkg.source.splitlines()
     total = len(text_lines)
+    asked_outline = lines.strip().lower() == _OUTLINE
+    if asked_outline or (not lines.strip() and total > _MOST_LINES):
+        outline = _lambda_module().file_outline(pkg.shown_file or "", pkg.source)
+        if asked_outline or outline.entries:
+            return _with_outline(out, outline, asked=asked_outline)
     first, last, marked = _asked_lines(lines, total)
     out["total_lines"] = total
     if first > total or any(number > total for number in marked):
-        out["note"] = (f"The file has {total:,} lines, so there is no line {max(marked or {first})}: the code may have "
-                       "changed since that line was logged.")
+        asked = max(marked or {first})
+        if pkg.source_truncated:
+            out["note"] = (f"Only the first {total:,} lines of the file were read (it's over 10 MB), so line {asked} "
+                           "isn't among them.")
+        else:
+            out["note"] = (f"The file has {total:,} lines, so there is no line {asked}: the code may have changed "
+                           "since that line was logged.")
         return out
     out["showing"] = f"lines {first}-{last}" if last else "an empty file"
     out["lines"] = _numbered(text_lines, list(range(first, last + 1)), marked)
     if last < total:
         out["next"] = f"{last + 1}-{min(total, last + _MOST_LINES)}"
-    if pkg.source_truncated:
-        out["cut_short"] = "only the start of the file was read (200 KB)"
     return out
+
+
+_MATCHES_WITH_CONTEXT = 12
 
 
 def _excerpts(matches: list[Any]) -> list[dict[str, Any]]:
     """
-    A search's matches as the model reads them: one entry per file, in order, its matching lines marked and the
-    lines around them, overlapping context shown once.
+    A search's matches as the model reads them: one entry per file, in order, its matching lines marked and, when
+    there are at most _MATCHES_WITH_CONTEXT, the lines around them (overlapping context shown once). More matches
+    come as the matching lines alone, like grep -n, so a search that finds a lot stays small: the model reads around
+    the ones that matter with function_source.
     """
+    with_context = len(matches) <= _MATCHES_WITH_CONTEXT
     by_file: dict[str, tuple[dict[int, str], set[int]]] = {}
     for match in matches:
         texts, marked = by_file.setdefault(match.file, ({}, set()))
-        texts.update(dict(match.context))
+        texts.update(dict(match.context) if with_context else {match.line: match.text})
         marked.add(match.line)
     excerpts = []
     for path, (texts, marked) in by_file.items():
@@ -776,6 +826,9 @@ AWS Lambda
   calls; search_code finds a text or a regular expression in every file (an error message, a table, a variable).
   Read the code before saying what caused an error, quote the line, and say what to change. function_code says what
   the code calls and where.
+- Search, then read only what the search points to. Every line you read stays in the conversation, so never page
+  through a file from the top: start from an error's line, find_symbol, search_code or function_source(lines=
+  'outline') (each class and function with its lines), then read those ranges.
 - When errors started recently, ask what changed: each cause in function_errors says which versions it ran on
   (ran_on), and diff_versions shows what changed in the code, libraries and settings between two versions (by
   default $LATEST against the newest published version with other code). Read a version's code with
@@ -974,13 +1027,15 @@ AWS Lambda
         run, and anything that looks like a secret is hidden). file: a path in the package, such as an error's
         in_code file, a definition's file from find_symbol, a match's file from search_code or one from this tool's
         files list; empty for the file that holds the handler. lines: '42' for the lines around line 42 (the line an
-        error's in_code names), '150-300' for a range, '150-' from line 150 on, empty for the file's start; at most
-        300 lines a call, and next says the range after it. Use it after function_errors or function_logs to read
-        the code that failed. region: empty for the default region.
+        error's in_code names), '150-300' for a range, '150-' from line 150 on; 'outline' for the file's classes and
+        functions with the lines each spans, which is also what empty gives for a file over 500 lines (empty gives
+        a shorter file's start). At most 500 lines a call, and next says the range after it. Use it after
+        function_errors or function_logs to read the code that failed. region: empty for the default region.
         """
         core = self.analyzer
         try:
-            pkg = core.code(function, file=file or None, region=region or None)
+            pkg = core.code(function, file=file or None, max_source=_lambda_module().SOURCE_FILE_BYTES,
+                            region=region or None)
         except ValueError as exc:
             if not file or not str(exc).startswith("No file"):
                 raise
@@ -996,7 +1051,8 @@ AWS Lambda
                     region: str = "") -> dict[str, Any]:
         """
         Every line of one function's code that contains a text, like grep -rn across its files: each match with
-        its file, line number and the lines around it (secrets hidden; nothing is run). text: what to find, such as
+        its file and line number, and the lines around it when there are few matches (secrets hidden; nothing is
+        run). text: what to find, such as
         a variable, an error message, a table name or an environment variable (case-sensitive). regex: true to
         read text as a Python regular expression ('(?i)' first ignores case). files: empty for the function's own
         source files, or globs, folders or paths separated by commas ('*.py', 'app/', 'requests/*') to search

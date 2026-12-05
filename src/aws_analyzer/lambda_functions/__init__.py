@@ -69,7 +69,7 @@ from .helpers import (
 from .models import (
     AccountLimits, Activity, Alias, AsyncConfig, AsyncCounts, ChangeEffect, CodeFile, CodeMatch, CodePackage, CodeSearch, CodeSymbol, CodeFrame, DailyUsage, ErrorGroup,
     ErrorReport, EventFate, FileChange, Function, FunctionDetail, FunctionMetrics, FunctionUrl, Invocation, Layer, LibraryChange,
-    LogEvent, LogGroup, PackageDownload, PackageSources, Performance, ProvisionedConcurrency, QueueState, RuntimeStatus,
+    LogEvent, LogGroup, FileOutline, OutlineEntry, PackageDownload, PackageSources, Performance, ProvisionedConcurrency, QueueState, RuntimeStatus,
     SavedPage,
     SettingChange, SymbolReport, SymbolUse, Trigger, Version, VersionDiff,
 )
@@ -131,7 +131,10 @@ from .analysis.package import (
     DOWNLOADS, PackageMarks, handler_file, is_secret_file, package_file_name, package_findings, package_marks,
     page_file_name, read_package,
 )
-from .analysis.source import file_kinds, find_symbol_in, read_sources, search_package, source_files
+from .analysis.source import (
+    SOURCE_FILE_BYTES, SourceIndex, file_kinds, file_outline, find_symbol_in, read_sources, search_package,
+    source_files, source_index,
+)
 from .analysis.versions import diff_findings, diff_packages, diff_settings, version_before
 from .analysis.changes import (
     FunctionChanges, FunctionLook, cause_key, change_findings, function_changes, function_look, new_causes_finding,
@@ -202,6 +205,10 @@ __all__ = [
     "CodeFile",
     "CodeMatch",
     "CodeSearch",
+    "FileOutline",
+    "OutlineEntry",
+    "SOURCE_FILE_BYTES",
+    "SourceIndex",
     "CodeSymbol",
     "CodeFunction",
     "CodeGraph",
@@ -318,9 +325,11 @@ __all__ = [
     "map_code",
     "map_package",
     "file_kinds",
+    "file_outline",
     "find_symbol_in",
     "read_sources",
     "search_package",
+    "source_index",
     "source_files",
     "masked_config",
     "new_causes_finding",

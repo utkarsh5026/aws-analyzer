@@ -1107,7 +1107,9 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `function_logs`, `function_performance`, `function_details`, `function_code`, and the three that read code the way
   coding tools do: `function_source` like `sed -n`, `search_code` like `grep -rn` and `find_symbol` like a language
   server, on `LambdaAnalyzer.code()`, `search_code()` and `find_symbol()`, whose pure side is
-  `lambda_functions/analysis/source.py`), building blocks over `LambdaAnalyzer`
+  `lambda_functions/analysis/source.py`: files up to `SOURCE_FILE_BYTES` read whole, a package unzipped and
+  parsed once by `SourceIndex` / `source_index`, and `file_outline`, which `function_source(lines='outline')` and a
+  file over 500 lines without `lines` give), building blocks over `LambdaAnalyzer`
   methods, not one per question: methods of the toolkit that its `tools()` lists. Their type hints and
   docstrings are the schema and description the model sees (LangChain reads them), so write a docstring for the
   model: what it returns, how to pass times (ISO UTC or '24h'), when to use it, and nothing about how it works
