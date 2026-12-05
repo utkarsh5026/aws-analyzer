@@ -1192,15 +1192,29 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `AgentAnswer.runbooks` names the ones read, the answer's Runbook card shows them, and `AgentView.runbooks()` lists
   the shelf with `runbook_findings`. deepagents' `SkillsMiddleware` isn't used: it reads through a backend, needs
   YAML and can't say why a runbook didn't load.
-- **Commands** (`commands.py`, pure): ready-made questions, `ask("/why-failing orders-etl")`. `COMMANDS` is
-  `SHARED_COMMANDS` (health, explain, cost, security, unusual: worded per service by `SHARED_FOCUS[(name, toolkit)]`)
-  then `SERVICE_COMMANDS`, each an `AgentCommand` (the toolkits it needs, `target` '' / 'optional' / 'required', a
-  runbook); `offered_commands(toolkits, service)` is what an agent can run, and `expand_command(text, toolkits,
+- **Commands** (`commands.py`, pure, over `command_files.py`): ready-made questions, `ask("/why-failing orders-etl")`.
+  Every command is a markdown file: the built-in ones in `agent/built_in_commands/global/<name>.md` (shared) or
+  `agent/built_in_commands/<service>/<name>.md` (a service's own; the folder gives `toolkits` when the file names none,
+  `_needed_toolkits`, and a source's folders one level down are read too) (`BUILT_IN`, read once at
+  import by `load_built_in` into `COMMANDS`, shared ones first, then each service's in `TARGET_KINDS`' order, each group by its files' `order`),
+  the user's wherever `commands=` says. A file is front matter (`description`, `title`, `toolkits`, `target`
+  '' / 'optional' / 'required', `argument-hint`, `runbook`, `services`, `order`) then the request, which `split_sections` cuts at
+  `## With a target` (`AgentCommand.body_one`), `## Without one` (`body_all`) and `## On <service>` (`focus`), the text
+  above them `body`; any other heading stays in its section. A command with `services` is shared (health, explain,
+  cost, security, unusual: one name on each service, worded by its `focus_on(service)`; its `toolkits` are what it
+  needs besides, /unusual's cloudwatch), one with `toolkits` only is that service's, one with neither runs anywhere
+  (`is_general`). `offered_commands(toolkits, service)` is what an agent can run, and `expand_command(text, toolkits,
   service=, target=)` turns `/name [thing] [-- words]` into a `CommandAsked`: the label kept as the question and the
-  prompt the model is sent (the request, which tools to start with, the runbook, `READ_ONLY_RULE`, `ANSWER_RULE`); an
-  unknown name or a missing thing is a `_Hint`. `AgentAnalyzer.ask(service=, target=)` takes the page's thing,
-  `AgentAnswer.command` names the command, and `commands()` lists them. A new command is a line in `SERVICE_COMMANDS`
-  naming only tools its toolkits have (`tests/test_agent_commands.py` checks).
+  prompt the model is sent (the request with `$TARGET`, `$ARGUMENTS`, `$KIND`, `$SERVICE` filled in, the focus, the
+  runbook, `READ_ONLY_RULE`, `ANSWER_RULE`); an unknown name or a missing thing is a `_Hint`.
+  `AgentAnalyzer.ask(service=, target=)` takes the page's thing, `AgentAnswer.command` names the command, and
+  `commands()` lists them. A new built-in command is a file in `built_in_commands/global/` or its service's folder, naming only tools its toolkits
+  have (`tests/test_agent_commands.py` checks).
+  The user's are read from `COMMANDS_FOLDER` in the cache's `agent/` folder or `AWS_ANALYZER_COMMANDS`'s path (which
+  `tests/conftest.py` sets to off), or `commands=`'s folders and files; `load_commands` reads them at each question
+  (`AgentAnalyzer.command_shelf()` / `expand()`) into a `CommandShelf` (a file that can't be read is a
+  `CommandProblem`), passed to the functions above as `added=` (`with_added`: one with a built-in name takes its
+  place). `AgentView.commands()` (`window/slash_commands.py`'s `_SlashCommands`) lists them.
 - **Investigators** (`toolkits/investigator_tools.py`, `subagents=True`, off by default): subagents for context
   isolation. `InvestigatorToolkit` (`"investigators"`, not in `TOOLKITS`: the analyzer adds it after the service
   toolkits) has one tool, `investigate(service, task)`, which runs the task through a second loop of the agent's model
@@ -1814,7 +1828,8 @@ notebook cell and this page isn't opened from one.
   analyzers call (Bedrock's `ListKnowledgeBaseDocuments`; a call to a newer operation means raising it; otherwise
   keep it low, so installing doesn't upgrade the boto3 a SageMaker image ships with), and the agent's packages:
   deepagents, langchain-openai, langchain-aws, langgraph-checkpoint-sqlite and mcp, and the web page's fastapi and
-  uvicorn (`aws-analyzer serve`). Dependabot's
+  uvicorn (`aws-analyzer serve`), with opentelemetry-api capped below 1.46 (FastAPI's telemetry calls its `get_logger()`
+  as 1.45 takes it; lift the cap once FastAPI follows). Dependabot's
   `versioning-strategy: increase-if-necessary` bumps the `==` pins in requirements files but leaves `>=` floors alone.
 - Optional packages are extras: `data` (pandas, pyarrow), `files` (the S3 file readers), `notebook` (IPython,
   ipywidgets, tqdm), `sandbox` (deno, for the agent's `LocalSandbox`), and `all`; `agent` is empty, kept so
