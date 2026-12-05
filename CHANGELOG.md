@@ -40,6 +40,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Lambda's commands are left out of the side, its page, the switcher and Ctrl K: the Functions page and each function's tabs do them, and the agent's `/explain-code` and `/what-changed` answer `how_it_works` and `diff`.
   - The Logs tab now does what `runs()` did: the search box takes `duration > 15s and cold` or `rows > 1000` as a query of the runs' fields, *Fields* lists them, *Sort* orders by any of them and *Group by* sums them up.
   - A report's call to any of these commands still opens the function's tab.
+- 🧰 **Browser tab: a new typeface, Geist** ([#407](https://github.com/utkarsh5026/aws-analyzer/pull/407))
+  - The page is set in Geist, with Geist Mono for code, calls and IDs; both ship with the page, so it looks the same on every machine.
+  - Before, it asked for IBM Plex without shipping it, so most browsers drew their own system font.
 - 🤖 **Agent: reads large code files to the end** ([#404](https://github.com/utkarsh5026/aws-analyzer/pull/404))
   - `function_source` reads files up to 10 MB whole (it stopped at 200 KB, about 4,500 lines), 500 lines a call.
   - `lines="outline"` lists each class and function with its lines, and is what a file over 500 lines opens with.

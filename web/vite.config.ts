@@ -1,7 +1,9 @@
 /**
  * Builds the page into the Python package, `src/aws_analyzer/server/static/dist/`, which is committed so a user's
  * `pip install` needs no Node. The server reads `manifest.json` to find the hashed files, and `sources.sha256` lets
- * tests/test_server.py tell when the build is older than `web/`.
+ * tests/test_server.py tell when the build is older than `web/`. `base` is relative because the page is served under
+ * /static/dist/ (and on SageMaker under the notebook's /proxy/<port>/ too), so a file the stylesheet names, such as
+ * a font, is found beside the stylesheet rather than at the site's root.
  */
 
 import { writeFileSync } from "node:fs";
@@ -33,6 +35,7 @@ function writeSourceHash(): Plugin {
 
 export default defineConfig({
   root: WEB,
+  base: "./",
   publicDir: false,
   oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
   resolve: { alias: REACT_AS_PREACT },
