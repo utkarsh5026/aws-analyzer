@@ -83,6 +83,15 @@ TITLES: dict[str, dict[str, str]] = {
         "topic_info": "One topic",
         "rule_info": "One rule",
     },
+    "vpc": {
+        "vpcs": "Every VPC",
+        "vpc_info": "One VPC",
+        "subnets": "Its subnets",
+        "routes": "Its route tables",
+        "security_groups": "Its security groups",
+        "endpoints": "Its endpoints",
+        "inside": "What runs in it",
+    },
     "athena": {
         "overview": "Athena at a glance",
         "queries": "Past queries",

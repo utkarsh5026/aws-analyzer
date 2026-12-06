@@ -50,6 +50,7 @@ CHECKS: dict[str, Check] = {
     "bedrock_chat": Check("kbs"),
     "opensearch": Check("overview", opens=("indexes", "name")),
     "sagemaker_env": Check("running"),
+    "vpc": Check("vpcs", opens=("vpc_info", "vpc")),
 }
 
 
