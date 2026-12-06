@@ -1945,7 +1945,8 @@ def seed_lambda_functions() -> dict:
     moto for the functions, their triggers, CloudWatch numbers and logs. moto has no GetAccountSettings,
     ListProvisionedConcurrencyConfigs, GetRuntimeManagementConfig or GetFunctionRecursionConfig, leaves reserved concurrency out of GetFunction
     and keeps no real log sizes, so the seeder hands the analyzer Lambda and Logs clients per region that answer
-    those, and serves the deployment packages GetFunction links to.
+    those, and serves the deployment packages GetFunction links to. moto has no Compute Optimizer either, so its
+    memory suggestions come from tests/fake_compute_optimizer.py.
     """
     import urllib.request
 
@@ -2232,7 +2233,10 @@ def seed_lambda_functions() -> dict:
 
         return _Patched(client, {"describe_log_groups": describe_log_groups})
 
-    return {"clients": {"lambda": lambda_client, "logs": logs_client}}
+    sys.path.insert(0, str(ROOT / "tests"))
+    from fake_compute_optimizer import FakeOptimizer
+
+    return {"clients": {"lambda": lambda_client, "logs": logs_client, "compute-optimizer": FakeOptimizer()}}
 
 
 INVOKE_SECONDS_ENV = "AWS_ANALYZER_DEMO_INVOKE_SECONDS"

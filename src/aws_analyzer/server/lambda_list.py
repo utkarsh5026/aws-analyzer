@@ -5,7 +5,8 @@ window reads it, so the list shows at once and fills in:
     list     every function in the region (or every region): ListFunctions, the event source mappings, the region's
              limits and the log groups (overview(metrics=False, details=False))
     numbers  CloudWatch's calls, errors and run times for the last 30 days (overview_numbers())
-    extras   who each function's resource policy lets call it, and its provisioned concurrency (overview_extras())
+    extras   who each function's resource policy lets call it, and its provisioned concurrency (overview_extras()),
+             and what AWS Compute Optimizer suggests for each one's memory (memory_suggestions(), a read per region)
 
 Each step answers the whole list as far as it's read, each function's facts worked out again by the pure analysis the
 explorer's list uses (function_findings, function_tone, leading_warning, trend_days, function_monthly_cost), so the
@@ -40,9 +41,10 @@ from ..lambda_functions.analysis.listing import (
     trend_days,
 )
 from ..lambda_functions.analysis.overview import Overview
+from ..lambda_functions.analysis.suggestions import optimizer_note, suggestion_words, unqualified
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.helpers import _midnight
-from ..lambda_functions.models import Function
+from ..lambda_functions.models import Function, MemorySuggestion, MemorySuggestions
 from .page_parts import PageFinding, page_findings
 
 STEPS = ("list", "numbers", "extras")
@@ -64,12 +66,38 @@ SECTION_WORDS = {
 
 
 @dataclass
+class ListedSuggestion:
+    """
+    What AWS Compute Optimizer suggests for a function's memory, as its line shows it: the size, the saving a month
+    (USD, None when it names none), the risk to speed ('VeryLow' to 'High') and the suggestion in words.
+    """
+
+    suggested_mb: int | None
+    monthly_saving: float | None
+    risk: str
+    headline: str
+    tone: str
+
+
+def listed_suggestion(suggestion: MemorySuggestion | None) -> ListedSuggestion | None:
+    """
+    A function's suggestion for its line, or None when Compute Optimizer has none for it.
+    """
+    if suggestion is None:
+        return None
+    words = suggestion_words(suggestion)
+    return ListedSuggestion(words.size, suggestion.monthly_saving if words.size else None, suggestion.risk,
+                            words.headline, words.tone)
+
+
+@dataclass
 class ListedFunction:
     """
     One function's line in the list: who it is and how it's set up, then what's read so far. `tone` is its dot
     ('bad', 'warn', 'ok', 'idle', '' before CloudWatch is read) and `headline` the lead of the warning its line says;
     the numbers are the last `days` days' (None until read), `trend` (calls, failed calls) a day for the last 14, and
-    `rank` its place in a "problems first" order (higher first).
+    `rank` its place in a "problems first" order (higher first); `suggestion` what AWS Compute Optimizer suggests for
+    its memory, once the extras are read.
     """
 
     name: str
@@ -102,6 +130,7 @@ class ListedFunction:
     monthly_cost: float | None
     trend: list[tuple[float, float]]
     rank: list[float]
+    suggestion: ListedSuggestion | None = None
 
 
 @dataclass
@@ -149,7 +178,8 @@ def _headline(warning: str) -> str:
     return lead or warning
 
 
-def listed_function(fn: Function, ov: Overview, prices: dict[str, float], now: datetime) -> ListedFunction:
+def listed_function(fn: Function, ov: Overview, prices: dict[str, float], now: datetime, *,
+                    suggestion: MemorySuggestion | None = None) -> ListedFunction:
     """
     What the list says about one function from what `ov` has read so far.
     """
@@ -174,7 +204,7 @@ def listed_function(fn: Function, ov: Overview, prices: dict[str, float], now: d
         error_level=_errors_level(m, now), throttles=m.throttles if is_read else None,
         avg_ms=m.avg_duration if has_calls else None, max_ms=m.duration_max if has_calls else None,
         last_called=m.last_invoked if has_calls else None, monthly_cost=cost, trend=trend_days(m, now),
-        rank=list(problem_rank(tone, warnings, m)),
+        rank=list(problem_rank(tone, warnings, m)), suggestion=listed_suggestion(suggestion),
     )
 
 
@@ -215,6 +245,24 @@ def list_notes(ov: Overview, *, every_region: bool) -> list[ListNote]:
     return notes
 
 
+def suggestion_notes(reads: list[MemorySuggestions]) -> list[ListNote]:
+    """
+    A note for why Compute Optimizer's suggestions are missing (not turned on, no permission), once per reason.
+    """
+    reasons = dict.fromkeys(read.error for read in reads if read.error)
+    return [_note("info", optimizer_note(code)) for code in reasons]
+
+
+def _suggested(reads: list[MemorySuggestions]) -> dict[str, MemorySuggestion]:
+    """
+    Every region's suggestions in one dict, by unqualified function ARN.
+    """
+    found: dict[str, MemorySuggestion] = {}
+    for read in reads:
+        found.update(read.by_arn)
+    return found
+
+
 def _region_choices(core: LambdaAnalyzer) -> list[str]:
     """
     The regions the page's region menu offers: the analyzer's first, then every other one Lambda is in.
@@ -241,6 +289,7 @@ class _Kept:
     overview: Overview
     steps: list[str]
     seconds_at: float
+    suggestions: list[MemorySuggestions] = field(default_factory=list)
 
 
 class FunctionLister:
@@ -291,15 +340,19 @@ class FunctionLister:
             ov.add_numbers(*core.overview_numbers(ov.functions, since=since, until=until, limits=set(ov.accounts)))
         if step == "extras" and ov.functions:
             ov.add_extras(core.overview_extras(ov.functions))
+            kept.suggestions = core._map(lambda region: core.memory_suggestions(region=region), list(ov.regions))
         kept.steps.append(step)
 
     def _answer(self, core: LambdaAnalyzer, region: str, kept: _Kept, *, from_memory: bool) -> FunctionList:
         ov = kept.overview
         now = _utcnow()
-        functions = [listed_function(fn, ov, core.prices, now) for fn in ov.functions]
+        suggested = _suggested(kept.suggestions)
+        functions = [listed_function(fn, ov, core.prices, now, suggestion=suggested.get(unqualified(fn.arn)))
+                     for fn in ov.functions]
+        notes = list_notes(ov, every_region=region == EVERY_REGION) + suggestion_notes(kept.suggestions)
         return FunctionList(
             region=region, regions=list(ov.regions), region_choices=_region_choices(core), steps=list(kept.steps),
-            days=ov.days, functions=functions, notes=list_notes(ov, every_region=region == EVERY_REGION),
+            days=ov.days, functions=functions, notes=notes,
             metrics_read=ov.metrics_read, read_cost=ov.metrics_read / 1000 * core.prices["metric_request"],
             read_at=now, from_memory=from_memory, skipped=sorted(ov.skipped), runtimes=list_runtimes(ov, now),
         )

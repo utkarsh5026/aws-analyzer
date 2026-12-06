@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Function list and Cost tab: AWS's suggested savings** ([#412](https://github.com/utkarsh5026/aws-analyzer/pull/412))
+  - Under each function's cost, the list says what AWS Compute Optimizer would save on its memory ("AWS: −$31.20"), and a Can save view lists those functions.
+  - The Cost tab says what AWS suggests and why, with a button that sets the memory what-if to that size.
+  - It needs one read-only permission, `compute-optimizer:GetLambdaFunctionRecommendations`; when Compute Optimizer is off, the page says so and gives the command to turn it on.
 - ⚡ **Lambda page: network check for a function in a VPC** ([#411](https://github.com/utkarsh5026/aws-analyzer/pull/411))
   - The Settings tab says, subnet by subnet, whether the function can reach the internet and AWS, and which share of its runs hang when one can't.
   - It catches a subnet routed straight to an internet gateway, a broken NAT gateway, no way out, S3 traffic paying the NAT gateway, and security groups that block HTTPS, each with the command to fix it.

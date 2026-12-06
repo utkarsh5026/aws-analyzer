@@ -35,6 +35,8 @@ from .fate_reads import _FateReads
 from .caller_reads import _CallerReads
 from .detail_reads import _DetailReads
 from .network_reads import _NetworkReads
+from .suggestion_reads import _SuggestionReads
+from .clients import client_makers
 from .performance_reads import _PerformanceReads
 from .helpers import MB, _midnight, _pages, parse_function_ref, parse_qualifier, runtime_family
 from .models import (
@@ -196,8 +198,8 @@ def _qualifier(arn: str | None) -> str:
 
 
 class LambdaAnalyzer(
-    _ActivityReads, _CallerReads, _DetailReads, _FateReads, _NetworkReads, _PerformanceReads, _InvokeRuns,
-    _BaseAnalyzer,
+    _ActivityReads, _CallerReads, _DetailReads, _FateReads, _NetworkReads, _PerformanceReads, _SuggestionReads,
+    _InvokeRuns, _BaseAnalyzer,
 ):
     """
     Pure-logic Lambda analysis: every method returns data and nothing is printed. Every method only reads, but
@@ -207,7 +209,7 @@ class LambdaAnalyzer(
     regions='all'. Methods about one function take its name, 'name:alias', an ARN or a console link, and region=
     when it's in another region (an ARN or a link says so itself, and a name overview() found in one other region
     is looked for there). `prices` overrides LAMBDA_PRICES. `client` is the Lambda client and `clients` other boto3
-    clients by service name ('lambda', 'cloudwatch', 'logs', 'ec2', 'sqs'): a client, used in every region, or a function
+    clients by service name ('lambda', 'cloudwatch', 'logs', 'ec2', 'sqs', 'compute-optimizer'): a client, used in every region, or a function
     that makes one for a region (e.g. for tests). `downloads` is the folder download() saves packages in without a
     path= (DOWNLOADS, 'lambda-downloads' next to the notebook).
     """
@@ -251,22 +253,7 @@ class LambdaAnalyzer(
                     maker = callable(given) and not hasattr(given, "meta")  # a function that makes clients
                     self._clients[(name, region)] = given(region or self.session.region_name) if maker else given
                 else:
-                    makers = {  # named one by one so the project's read-only check can see which services are used
-                        "lambda": lambda: self.session.client("lambda", region_name=region, config=self._config),
-                        "cloudwatch": lambda: self.session.client(
-                            "cloudwatch", region_name=region, config=self._config
-                        ),
-                        "logs": lambda: self.session.client("logs", region_name=region, config=self._config),
-                        "ec2": lambda: self.session.client("ec2", region_name=region, config=self._config),
-                        "sqs": lambda: self.session.client("sqs", region_name=region, config=self._config),
-                        "elbv2": lambda: self.session.client("elbv2", region_name=region, config=self._config),
-                        "apigateway": lambda: self.session.client(
-                            "apigateway", region_name=region, config=self._config
-                        ),
-                        "apigatewayv2": lambda: self.session.client(
-                            "apigatewayv2", region_name=region, config=self._config
-                        ),
-                    }
+                    makers = client_makers(self.session, region, self._config)
                     try:
                         self._clients[(name, region)] = makers[name]()
                     except NoRegionError:

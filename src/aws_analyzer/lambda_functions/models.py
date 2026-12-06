@@ -1017,3 +1017,41 @@ class NetworkFacts:
     security_groups: list[SecurityGroupInfo]
     errors: dict[str, str] = field(default_factory=dict)
     vpc_id: str = ""
+
+
+@dataclass
+class MemorySuggestion:
+    """
+    What AWS Compute Optimizer suggests for a function's memory: its finding ('Optimized', 'NotOptimized',
+    'Unavailable') and why ('MemoryOverprovisioned', 'MemoryUnderprovisioned', 'InsufficientData', 'Inconclusive'),
+    the memory it has and the size it ranks first, the saving that brings (USD a month, and as a share 0 to 1; None
+    when it names none), the risk to the function's speed ('VeryLow' to 'High'), and what it went on: the calls over
+    `lookback_days`, the most memory a run used (MB) and when it last looked.
+    """
+
+    function_arn: str
+    name: str
+    version: str
+    finding: str
+    reasons: list[str]
+    current_mb: int
+    suggested_mb: int | None
+    monthly_saving: float | None
+    saving_share: float | None
+    risk: str
+    calls: float
+    lookback_days: float
+    memory_used_mb: float | None = None
+    refreshed: datetime | None = None
+
+
+@dataclass
+class MemorySuggestions:
+    """
+    Compute Optimizer's suggestions for a region's functions, by unqualified function ARN, and the error code it
+    answered with instead ('' when it answered; 'OptInRequiredException' when it isn't turned on for the account).
+    """
+
+    region: str
+    by_arn: dict[str, MemorySuggestion] = field(default_factory=dict)
+    error: str = ""

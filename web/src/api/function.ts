@@ -217,3 +217,21 @@ export interface NetworkPage {
   check: NetworkCheck | null;
   read_at: string;
 }
+
+/** What AWS Compute Optimizer suggests for a function's memory, in words; `size` is one worth trying, or null. */
+export interface SuggestionWords {
+  headline: string;
+  detail: string;
+  tone: string;
+  size: number | null;
+}
+
+/** GET .../functions/<name>/suggestion: the suggestion in words, or why there's none (`note`). */
+export interface SuggestionPage {
+  name: string;
+  current_mb: number;
+  words: SuggestionWords | null;
+  note: string;
+  note_parts: Part[];
+  read_at: string;
+}

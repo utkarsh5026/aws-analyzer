@@ -7,7 +7,9 @@
  * at a glance beside the list (‹ › and Esc), from the list alone; its Analyze button reads the function's page (its
  * settings, triggers and numbers) only when asked, and lists what to fix. Its name opens its page. When some functions
  * are on a runtime past or near end of support, a banner above the list says how many, when Lambda stops updating them
- * and which to move first, and its Show them picks the Old runtime view.
+ * and which to move first, and its Show them picks the Old runtime view. Once the third step is read, a function AWS
+ * Compute Optimizer suggests a smaller size for shows the saving under its cost ("AWS: −$31.20"), and the Can save view
+ * keeps those.
  */
 
 import {
@@ -31,6 +33,7 @@ import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import {
   analyzeAddress,
+  CAN_SAVE_CHIP,
   chipCounts,
   EVERY_REGION,
   errorShare,
@@ -53,6 +56,7 @@ import {
   runTime,
   type SortColumn,
   type Sorting,
+  savingLine,
   shortCount,
   shownFunctions,
   stepLines,
@@ -539,6 +543,8 @@ function Notes({ listing }: { listing: Listing }) {
   );
 }
 
+const FL_SAVING = "aa-fl-saving tw:block tw:text-[.74rem] tw:font-medium tw:text-ok tw:whitespace-nowrap";
+
 const FL_RUNTIMES = [
   "aa-fl-runtimes tw:flex tw:flex-wrap tw:items-center tw:gap-[10px_18px] tw:m-0 tw:py-3 tw:px-4",
   "tw:border tw:border-warn-ring tw:bg-warn-soft tw:rounded-[12px]",
@@ -710,7 +716,14 @@ function Row({ fn, isMulti, isOpen, arrivingAt, onOpen }: RowProps) {
           <span class={`${FL_NUM} aa-fl-c-calls`}>{shortCount(fn.calls)}</span>
           <span class={`${FL_NUM} aa-fl-c-errors${tone ? ` aa-tone-${tone}` : ""}`}>{share}</span>
           <span class={`${FL_NUM} aa-fl-c-duration`}>{runTime(fn.avg_ms)}</span>
-          <span class={`${FL_NUM} aa-fl-c-cost`}>{monthlyMoney(fn.monthly_cost)}</span>
+          <span class={`${FL_NUM} aa-fl-c-cost`}>
+            {monthlyMoney(fn.monthly_cost)}
+            {savingLine(fn) ? (
+              <small class={FL_SAVING} title={fn.suggestion?.headline}>
+                {savingLine(fn)}
+              </small>
+            ) : null}
+          </span>
         </>
       )}
     </li>
@@ -900,6 +913,7 @@ function emptyWords(listing: Listing, text: string, chip: string): string {
   }
   if (text) return `No function matches '${text}'${chip === "all" ? "" : " in this view"}.`;
   if (chip === OLD_RUNTIME_CHIP) return "No function is on a runtime past or near end of support.";
+  if (chip === CAN_SAVE_CHIP) return "AWS suggests no smaller size for any of them.";
   return chip === "healthy" ? "None of them is healthy yet." : "Nothing is worth a look: every function is healthy.";
 }
 

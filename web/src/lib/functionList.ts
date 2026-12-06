@@ -43,12 +43,24 @@ export function isOnOldRuntime(fn: ListedFunction): boolean {
 }
 
 export const OLD_RUNTIME_CHIP = "old";
+export const CAN_SAVE_CHIP = "save";
+
+/** What AWS Compute Optimizer says a function would save a month on a smaller size, or 0. */
+export function suggestedSaving(fn: ListedFunction): number {
+  return fn.suggestion?.monthly_saving ?? 0;
+}
+
+/** Whether AWS suggests a smaller size that saves money. */
+export function canSave(fn: ListedFunction): boolean {
+  return suggestedSaving(fn) > 0;
+}
 
 export const FUNCTION_CHIPS: FunctionChip[] = [
   { key: "all", label: "All", tone: "", keeps: () => true },
   { key: "attention", label: "Worth a look", tone: "warn", keeps: isWorthALook },
   { key: "healthy", label: "Healthy", tone: "ok", keeps: isHealthy },
   { key: OLD_RUNTIME_CHIP, label: "Old runtime", tone: "warn", keeps: isOnOldRuntime, onlyWhenAny: true },
+  { key: CAN_SAVE_CHIP, label: "Can save", tone: "ok", keeps: canSave, onlyWhenAny: true },
 ];
 
 /** The views worth offering: every one but those that keep nothing, the one picked always. */
@@ -201,6 +213,12 @@ export function monthlyMoney(dollars: number | null): string {
   if (dollars === 0) return "$0";
   if (dollars < SMALL_MONEY) return "<$0.01";
   return `$${dollars.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/** The saving under a function's cost: "AWS: −$31.20" when AWS suggests a smaller size, else "". */
+export function savingLine(fn: ListedFunction): string {
+  const saving = suggestedSaving(fn);
+  return saving > 0 ? `AWS: −${monthlyMoney(saving)}` : "";
 }
 
 const DAY_MS = 86_400_000;
