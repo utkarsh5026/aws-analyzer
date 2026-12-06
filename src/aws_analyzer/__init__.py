@@ -77,7 +77,7 @@ if TYPE_CHECKING:
     from .sagemaker_env import SageMakerAnalyzer, SageMakerView
     from .stepfunctions import StepFunctionsAnalyzer, StepFunctionsExplorer, StepFunctionsView
 
-__version__ = "0.82.0"
+__version__ = "0.83.0"
 
 __all__ = [
     "__version__",
