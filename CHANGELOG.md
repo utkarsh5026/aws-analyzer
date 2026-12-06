@@ -9,6 +9,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-06
+
 ### Added
 
 - ⚡ **Function list and Cost tab: AWS's suggested savings** ([#412](https://github.com/utkarsh5026/aws-analyzer/pull/412))
@@ -2032,7 +2034,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.81.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.82.0...HEAD
+[0.82.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.81.0...v0.82.0
 [0.81.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.80.0...v0.81.0
 [0.80.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.79.0...v0.80.0
 [0.79.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.78.0...v0.79.0
