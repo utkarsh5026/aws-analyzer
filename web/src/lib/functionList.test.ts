@@ -19,6 +19,7 @@ import {
   parseRemembered,
   rememberedKey,
   runTime,
+  savingLine,
   shortCount,
   shownFunctions,
   sortFunctions,
@@ -77,7 +78,7 @@ const functions = [idle, failing, unread, fn("api")];
 
 describe("the function list", () => {
   it("counts what each view keeps: a function not read yet is neither worth a look nor healthy", () => {
-    expect(chipCounts(functions)).toEqual({ all: 4, attention: 2, healthy: 1, old: 0 });
+    expect(chipCounts(functions)).toEqual({ all: 4, attention: 2, healthy: 1, old: 0, save: 0 });
   });
 
   it("offers the old-runtime view only when a function is on one, and keeps both ended and ending ones", () => {
@@ -231,5 +232,23 @@ describe("the list kept between visits", () => {
     expect(parseRemembered(null)).toBeNull();
     expect(parseRemembered("{not json")).toBeNull();
     expect(parseRemembered(JSON.stringify({ functions: [] }))).toBeNull();
+  });
+});
+
+describe("what AWS suggests saving", () => {
+  it("shows the saving under the cost and offers the Can save view only when one saves", () => {
+    const [first, second] = [fn("etl"), fn("api")];
+    const saving = {
+      ...first,
+      suggestion: { suggested_mb: 512, monthly_saving: 31.2, risk: "Low", headline: "", tone: "ok" },
+    };
+    const right = {
+      ...second,
+      suggestion: { suggested_mb: null, monthly_saving: null, risk: "", headline: "", tone: "ok" },
+    };
+    expect(savingLine(saving)).toBe("AWS: −$31.20");
+    expect(savingLine(right)).toBe("");
+    expect(offeredChips(chipCounts([saving, right]), "all").map((chip) => chip.key)).toContain("save");
+    expect(offeredChips(chipCounts([right]), "all").map((chip) => chip.key)).not.toContain("save");
   });
 });

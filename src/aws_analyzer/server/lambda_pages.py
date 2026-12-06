@@ -14,6 +14,8 @@ notebook's reports don't:
     network_page   network(): for a function in a VPC, each subnet's way out to the internet and AWS (ok, broken,
                    costly through the NAT gateway, private, unknown) with the command that fixes it, and whether its
                    security groups let HTTPS out (the Settings tab's network check, read only when it's shown)
+    suggestion_page  memory_suggestions(): what AWS Compute Optimizer suggests for its memory, in words, or why it
+                   suggests nothing (the Cost tab's card, whose size the what-if can start on)
 
 A run's lines are the Logs tab's (runs.py, over log_runs()), so a cause names its runs by request ID for that tab.
 
@@ -47,13 +49,27 @@ from ..lambda_functions.analysis.functions import runtime_status
 from ..lambda_functions.analysis.health import HealthMarks, health_marks
 from ..lambda_functions.analysis.limits import connection_limits, limit_findings
 from ..lambda_functions.analysis.network import NetworkCheck, network_check
+from ..lambda_functions.analysis.suggestions import (
+    FEWEST_CALLS,
+    SuggestionWords,
+    optimizer_note,
+    suggestion_words,
+    unqualified,
+)
 from ..lambda_functions.analysis.headline import cost_verdict, overview_verdict, passing_checks
 from ..lambda_functions.analysis.settings import FunctionSettings, function_settings
 from ..lambda_functions.analysis.wiring import Wiring, function_wiring
 from ..lambda_functions.analysis.logs import line_level, readable_line
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.prices import LAMBDA_PRICES
-from ..lambda_functions.models import ChangeEffect, ErrorReport, Function, FunctionDetail, LogEvent
+from ..lambda_functions.models import (
+    ChangeEffect,
+    ErrorReport,
+    Function,
+    FunctionDetail,
+    LogEvent,
+    MemorySuggestion,
+)
 from .page_parts import PageFinding, page_findings
 from .page_parts import page_json as page_json
 
@@ -418,3 +434,41 @@ def network_page(core: LambdaAnalyzer, ref: FunctionRef) -> NetworkPage:
     fn = facts.function
     check = network_check(facts, nat_price=core.prices["nat_gb"]) if fn.vpc_id else None
     return NetworkPage(name=fn.name, in_vpc=bool(fn.vpc_id), check=check, read_at=_utcnow())
+
+
+@dataclass
+class SuggestionPage:
+    """
+    The Cost tab's card: what AWS Compute Optimizer suggests for the function's memory (`suggestion`, with `words`),
+    or why there's none (`note`, with its parts), and the memory it has now.
+    """
+
+    name: str
+    current_mb: int
+    suggestion: MemorySuggestion | None
+    words: SuggestionWords | None
+    note: str
+    note_parts: list[dict[str, Any]]
+    read_at: datetime
+
+
+def _no_suggestion_note(error: str) -> str:
+    if error:
+        return optimizer_note(error)
+    return (f"AWS Compute Optimizer has no suggestion for it yet: it suggests a size once a function has had at least "
+            f"{FEWEST_CALLS} calls in 14 days, and refreshes once a day.")
+
+
+def suggestion_page(core: LambdaAnalyzer, ref: FunctionRef) -> SuggestionPage:
+    """
+    What AWS Compute Optimizer suggests for a function's memory (GetFunction, then GetLambdaFunctionRecommendations
+    for it), in words, or why it suggests nothing.
+    """
+    fn = core.function(ref.name, region=ref.region)
+    reads = core.memory_suggestions(region=fn.region or None, arns=[unqualified(fn.arn)])
+    found = reads.by_arn.get(unqualified(fn.arn))
+    note = "" if found else _no_suggestion_note(reads.error)
+    return SuggestionPage(
+        name=fn.name, current_mb=fn.memory, suggestion=found, words=suggestion_words(found) if found else None,
+        note=note, note_parts=_prose_parts(note) if note else [], read_at=_utcnow(),
+    )

@@ -5,7 +5,8 @@
  * switching tabs reads nothing again): a slider over the sizes Lambda allows, what each would cost a month, how long
  * runs might take (from as fast as now, for code that waits on the network, to slower in proportion to the CPU taken
  * away, for code that computes), whether the runs fit in it, and the command that sets it. The size picked is in the
- * address (memory=).
+ * address (memory=). Above the what-if, CostSuggestion says what AWS Compute Optimizer suggests, and sets the what-if
+ * to its size on a click.
  */
 
 import { useState } from "preact/hooks";
@@ -28,6 +29,7 @@ import { B_NOTE, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "..
 import { Counted, METER, METER_FILL, STRIP, Stat, type VerdictLink, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { CostCurve, CurveLegend } from "./CostCharts";
+import { CostSuggestion } from "./CostSuggestion";
 import { performanceAddress, performanceWindow } from "./PerformanceTab";
 
 const OV_PART = [
@@ -323,8 +325,19 @@ export function CostTab({ name, args }: { name: string; args: Record<string, str
       ) : (
         <p class={QUIET}>Reading CloudWatch's numbers for its cost…</p>
       )}
+      {functionRead.data ? (
+        <CostSuggestion
+          name={name}
+          current={functionRead.data.function.memory}
+          asked={args.memory ?? ""}
+          onUse={(memory) => {
+            location.hash = functionPage(name, COST_TAB, { memory: String(memory) });
+          }}
+        />
+      ) : null}
       {runsRead.data ? (
         <WhatIfPart
+          key={args.memory ?? ""}
           name={name}
           page={runsRead.data}
           picked={args.memory ?? ""}

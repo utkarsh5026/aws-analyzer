@@ -7,6 +7,16 @@ import type { PageFinding } from "./errors";
 export type ListStep = "list" | "numbers" | "extras";
 
 /** One function's line in the list, as far as the steps have read it. */
+/** What AWS Compute Optimizer suggests for a function's memory (server/lambda_list.py's ListedSuggestion). */
+export interface ListedSuggestion {
+  suggested_mb: number | null;
+  /** USD a month; null when it names no saving. */
+  monthly_saving: number | null;
+  risk: string;
+  headline: string;
+  tone: string;
+}
+
 export interface ListedFunction {
   name: string;
   arn: string;
@@ -41,6 +51,8 @@ export interface ListedFunction {
   trend: [number, number][];
   /** Its place in a "problems first" order, compared item by item, higher first. */
   rank: number[];
+  /** What AWS Compute Optimizer suggests for its memory, once the extras are read; absent before. */
+  suggestion?: ListedSuggestion | null;
 }
 
 /** A note above the list, its words as parts. */

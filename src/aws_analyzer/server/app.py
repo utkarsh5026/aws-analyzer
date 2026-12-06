@@ -197,7 +197,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     _add_attention_routes(app, runner, check_token)
     _add_lambda_routes(app, runner, check_token)
     _add_code_routes(app, runner, check_token)
-    _add_network_route(app, runner, check_token)
+    _add_check_routes(app, runner, check_token)
     add_invoke_routes(app, runner, check_token)
     add_s3_routes(app, S3Browser(runner), check_token)
     add_s3_details_route(app, S3Details(runner), check_token)
@@ -378,10 +378,11 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
                                                                 **lines_around), name)
 
 
-def _add_network_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+def _add_check_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    GET /api/lambda_functions/functions/<name>/network[?region=]: the Settings tab's network check (lambda_pages.py's
-    network_page), read only when the tab shows it.
+    Checks a function's page reads only when a tab shows them (lambda_pages.py): GET
+    /api/lambda_functions/functions/<name>/network[?region=], the Settings tab's network check, and .../suggestion,
+    the Cost tab's card of what AWS Compute Optimizer suggests for its memory.
     """
 
     @app.get(f"/api/{LAMBDA}/functions/{{name}}/network", dependencies=[Depends(check_token)])
@@ -389,6 +390,12 @@ def _add_network_route(app: FastAPI, runner: ReportRunner, check_token: Callable
         pages = _lambda_pages()
         return _page_answer(lambda: pages.network_page(runner.core(LAMBDA), pages.FunctionRef(name, region or None)),
                             name)
+
+    @app.get(f"/api/{LAMBDA}/functions/{{name}}/suggestion", dependencies=[Depends(check_token)])
+    def suggestion(name: str, region: str | None = None) -> dict[str, Any]:
+        pages = _lambda_pages()
+        return _page_answer(
+            lambda: pages.suggestion_page(runner.core(LAMBDA), pages.FunctionRef(name, region or None)), name)
 
 
 def _add_style_route(app: FastAPI, check_token: Callable[..., None]) -> None:

@@ -781,7 +781,7 @@ Everything is read-only but `invoke()`, which needs `lambda:InvokeFunction` as w
       "Effect": "Allow",
       "Action": [
         "ec2:DescribeRegions", "ec2:DescribeSubnets", "ec2:DescribeRouteTables", "ec2:DescribeNatGateways",
-        "ec2:DescribeVpcEndpoints", "ec2:DescribeSecurityGroups"
+        "ec2:DescribeVpcEndpoints", "ec2:DescribeSecurityGroups", "compute-optimizer:GetLambdaFunctionRecommendations"
       ],
       "Resource": "*"
     }
@@ -789,7 +789,7 @@ Everything is read-only but `invoke()`, which needs `lambda:InvokeFunction` as w
 }
 ```
 
-`lambda:GetFunction` also returns the link `code()`, `how_it_works()`, `diff()` and `download()` download the package from, and the environment variables' values, which the reports never show. Leave it out and `function_info()`, `errors()`, `logs()`, `performance()`, `code()` and `how_it_works()` can't start; give it to roles that may read the code. `diff()` lists the versions with `lambda:ListVersionsByFunction`. `ec2:DescribeRegions` is only for `regions="all"`, and the other `ec2` reads only for the browser tab's network check of a function in a VPC (its subnets' routes, NAT gateways, endpoints and security groups). `sqs:GetQueueUrl` and `sqs:GetQueueAttributes` read an SQS trigger's queue: its visibility timeout for `function_info()`, and its failed messages for `errors()`. The two `elasticloadbalancing` reads find the idle timeout of a load balancer that calls the function, and `apigateway:GET` how long an API that calls it waits. The explorer window reads with the same permissions as the commands: a tab whose permission is missing says which one, and the other tabs still work.
+`lambda:GetFunction` also returns the link `code()`, `how_it_works()`, `diff()` and `download()` download the package from, and the environment variables' values, which the reports never show. Leave it out and `function_info()`, `errors()`, `logs()`, `performance()`, `code()` and `how_it_works()` can't start; give it to roles that may read the code. `diff()` lists the versions with `lambda:ListVersionsByFunction`. `ec2:DescribeRegions` is only for `regions="all"`, and the other `ec2` reads only for the browser tab's network check of a function in a VPC (its subnets' routes, NAT gateways, endpoints and security groups); `compute-optimizer:GetLambdaFunctionRecommendations` reads what AWS Compute Optimizer suggests for each function's memory, for the browser tab's function list and Cost tab. `sqs:GetQueueUrl` and `sqs:GetQueueAttributes` read an SQS trigger's queue: its visibility timeout for `function_info()`, and its failed messages for `errors()`. The two `elasticloadbalancing` reads find the idle timeout of a load balancer that calls the function, and `apigateway:GET` how long an API that calls it waits. The explorer window reads with the same permissions as the commands: a tab whose permission is missing says which one, and the other tabs still work.
 
 ## Troubleshooting { #troubleshooting }
 
