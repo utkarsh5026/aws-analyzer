@@ -64,4 +64,24 @@ export interface FunctionList {
   read_at: string;
   from_memory: boolean;
   skipped: string[];
+  /** What the functions' runtimes come to; null when every one is supported (missing from a list kept before). */
+  runtimes?: RuntimeNotice | null;
+}
+
+/**
+ * How many functions are on a runtime past end of support (`ended`) or near it (`ending`), when Lambda stops updating
+ * them (`blocks_updates`, a day), and the busiest of them with the runtime to move it to, in words.
+ */
+export interface RuntimeNotice {
+  tone: string;
+  headline: string;
+  detail: string;
+  ended: number;
+  ending: number;
+  total: number;
+  blocked: number;
+  blocks_updates: string | null;
+  busiest: string;
+  busiest_calls: number | null;
+  move_to: string;
 }

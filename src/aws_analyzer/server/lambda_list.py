@@ -30,7 +30,15 @@ from .._kit.render import _split_lead
 from ..lambda_functions.analysis.cost import function_monthly_cost
 from ..lambda_functions.analysis.findings import _errors_level, account_findings, function_findings
 from ..lambda_functions.analysis.functions import runtime_status
-from ..lambda_functions.analysis.listing import function_tone, leading_warning, problem_rank, trend_days
+from ..lambda_functions.analysis.listing import (
+    RuntimeLine,
+    RuntimeNotice,
+    function_tone,
+    leading_warning,
+    problem_rank,
+    runtime_notice,
+    trend_days,
+)
 from ..lambda_functions.analysis.overview import Overview
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.helpers import _midnight
@@ -112,8 +120,9 @@ class ListNote:
 class FunctionList:
     """
     The functions in `region` ('' the analyzer's own, 'all' every region turned on) as far as `steps` have read them,
-    the regions read and the ones that could be picked, notes, how many CloudWatch metrics the numbers took and what
-    that cost (USD, at the analyzer's prices), and when it was read.
+    the regions read and the ones that could be picked, notes, what their runtimes come to (`runtimes`, None when every
+    one is supported), how many CloudWatch metrics the numbers took and what that cost (USD, at the analyzer's
+    prices), and when it was read.
     """
 
     region: str
@@ -128,6 +137,7 @@ class FunctionList:
     read_at: datetime
     from_memory: bool = False
     skipped: list[str] = field(default_factory=list)
+    runtimes: RuntimeNotice | None = None
 
 
 def _note(level: str, message: str) -> ListNote:
@@ -166,6 +176,19 @@ def listed_function(fn: Function, ov: Overview, prices: dict[str, float], now: d
         last_called=m.last_invoked if has_calls else None, monthly_cost=cost, trend=trend_days(m, now),
         rank=list(problem_rank(tone, warnings, m)),
     )
+
+
+def list_runtimes(ov: Overview, now: datetime) -> RuntimeNotice | None:
+    """
+    What the functions `ov` has read come to by runtime: how many are past or near end of support and which to move
+    first, from the calls read so far.
+    """
+    lines = []
+    for fn in ov.functions:
+        status = runtime_status(fn.runtime, package_type=fn.package_type, today=now.date())
+        metrics = ov.detail(fn).metrics
+        lines.append(RuntimeLine(fn.name, status, metrics.invocations if metrics is not None else None))
+    return runtime_notice(lines, today=now.date(), days=ov.days)
 
 
 def list_notes(ov: Overview, *, every_region: bool) -> list[ListNote]:
@@ -278,7 +301,7 @@ class FunctionLister:
             region=region, regions=list(ov.regions), region_choices=_region_choices(core), steps=list(kept.steps),
             days=ov.days, functions=functions, notes=list_notes(ov, every_region=region == EVERY_REGION),
             metrics_read=ov.metrics_read, read_cost=ov.metrics_read / 1000 * core.prices["metric_request"],
-            read_at=now, from_memory=from_memory, skipped=sorted(ov.skipped),
+            read_at=now, from_memory=from_memory, skipped=sorted(ov.skipped), runtimes=list_runtimes(ov, now),
         )
 
 

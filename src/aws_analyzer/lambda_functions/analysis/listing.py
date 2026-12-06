@@ -1,14 +1,18 @@
 """
 What a list of functions says about each one, from what an Overview has read so far: its health as one tone (the dot
 in front of its name), the warning its line leads with, its calls a day for a trend, and where it goes in a "problems
-first" order. Pure: the explorer window's Functions tab and the web page's function list both draw from it.
+first" order; and about them all, how many are on a runtime past or near its end of support. Pure: the explorer
+window's Functions tab and the web page's function list both draw from it.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from typing import NamedTuple
 
-from ..helpers import _midnight
+from ..._kit.fmt import _plural
+from ..helpers import ENDING_SOON_DAYS, _midnight
 from ..models import Function, FunctionMetrics, RuntimeStatus
 from .findings import _errors_level, _runtime_findings
 
@@ -69,3 +73,119 @@ def problem_rank(tone: str, warnings: int, m: FunctionMetrics | None) -> tuple[f
     calls = m.invocations if m is not None else -1.0
     failed = m.errors if m is not None else 0.0
     return (_TONE_RANKS.get(tone, 0), warnings, failed, calls)
+
+
+ENDED_STATES = ("deprecated", "blocked")
+ENDING_STATE = "ending"
+
+
+class RuntimeLine(NamedTuple):
+    """
+    One function as the runtime notice counts it: its name, where its runtime stands, and its calls in the window read
+    (None before CloudWatch's numbers are in).
+    """
+
+    name: str
+    status: RuntimeStatus
+    calls: float | None
+
+
+@dataclass
+class RuntimeNotice:
+    """
+    What a list says at its top about its functions' runtimes: `headline` and `detail` in words, `tone` ('bad' when one
+    can no longer be updated, else 'warn'), how many are on a runtime past end of support (`ended`) or within
+    ENDING_SOON_DAYS of it (`ending`) of `total`, how many Lambda already won't update (`blocked`), the first day it
+    stops updating one of the rest (`blocks_updates`), and the busiest of them with the runtime to move it to.
+    """
+
+    tone: str
+    headline: str
+    detail: str
+    ended: int
+    ending: int
+    total: int
+    blocked: int
+    blocks_updates: date | None
+    busiest: str
+    busiest_calls: float | None
+    move_to: str
+
+
+def _notice_headline(ended: int, ending: int, total: int) -> str:
+    """
+    '3 of 5 functions are on a runtime past end of support', or about the ones whose support ends soon when none has
+    ended.
+    """
+    if ended:
+        verb = "is" if ended == 1 else "are"
+        return f"{ended} of {_plural(total, 'function')} {verb} on a runtime past end of support"
+    verb = "is" if ending == 1 else "are"
+    return (f"{ending} of {_plural(total, 'function')} {verb} on a runtime that loses support within "
+            f"{ENDING_SOON_DAYS} days")
+
+
+def _first_block(old: list[RuntimeLine], today: date) -> date | None:
+    """
+    The first day from `today` on that Lambda stops updating one of `old`, None when it has stopped for each already or
+    no day is known.
+    """
+    coming = []
+    for line in old:
+        day = line.status.block_update
+        if day is not None and day >= today:
+            coming.append(day)
+    return min(coming, default=None)
+
+
+def _busiest(old: list[RuntimeLine]) -> RuntimeLine | None:
+    """
+    The one of `old` with the most calls, None before the numbers are read or when none was called.
+    """
+    called = [line for line in old if line.calls]
+    return max(called, key=lambda line: line.calls or 0.0, default=None)
+
+
+def _notice_detail(notice: RuntimeNotice, days: int) -> str:
+    """
+    The sentences under the headline: the ones ending soon besides the ended, the ones Lambda already won't update,
+    when it stops updating the rest, and the busiest one with the runtime to move it to.
+    """
+    sentences = []
+    if notice.ended and notice.ending:
+        sentences.append(f"{notice.ending} more lose support within {ENDING_SOON_DAYS} days.")
+    if notice.blocked:
+        verb, still = ("is", "it runs") if notice.blocked == 1 else ("are", "they run")
+        sentences.append(f"{notice.blocked} {verb} already blocked from updates: {still}, but can't be changed.")
+    if notice.blocks_updates:
+        sentences.append(f"Lambda blocks updates to them from {notice.blocks_updates.isoformat()}.")
+    if notice.busiest:
+        target = notice.move_to or "a supported runtime"
+        sentences.append(f"Start with {notice.busiest}, the busiest ({notice.busiest_calls or 0:,.0f} calls in {days} "
+                         f"days): move it to {target}.")
+    return " ".join(sentences)
+
+
+def runtime_notice(lines: list[RuntimeLine], *, today: date, days: int) -> RuntimeNotice | None:
+    """
+    What a list of functions says about their runtimes as a whole: how many are past or near end of support, when
+    Lambda stops updating them, and which to move first. None when none is.
+    """
+    old = [line for line in lines if line.status.state in (*ENDED_STATES, ENDING_STATE)]
+    if not old:
+        return None
+
+    ended = sum(1 for line in old if line.status.state in ENDED_STATES)
+    blocked = sum(1 for line in old if line.status.state == "blocked")
+    ending = len(old) - ended
+    blocks_updates = _first_block(old, today)
+    busiest = _busiest(old)
+
+    notice = RuntimeNotice(
+        tone="bad" if blocked else "warn", headline=_notice_headline(ended, ending, len(lines)), detail="",
+        ended=ended, ending=ending, total=len(lines), blocked=blocked, blocks_updates=blocks_updates,
+        busiest=busiest.name if busiest else "", busiest_calls=busiest.calls if busiest else None,
+        move_to=(busiest.status.upgrade or "") if busiest else "",
+    )
+    notice.detail = _notice_detail(notice, days)
+    return notice

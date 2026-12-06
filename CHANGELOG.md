@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Function list: old runtimes flagged** ([#410](https://github.com/utkarsh5026/aws-analyzer/pull/410))
+  - Above the list, a banner says how many functions run on a runtime past or near end of support, and when Lambda stops updating them.
+  - It names the busiest one to move first, and to which runtime.
+  - Show them picks the new Old runtime view, offered only when a function needs it.
 - ⚡ **Lambda page: environment size, recursive loops and log class** ([#409](https://github.com/utkarsh5026/aws-analyzer/pull/409))
   - The Settings tab shows how much of Lambda's 4 KB its environment variables take, and warns near full (no value is read out).
   - It says whether Lambda stops recursive loops for the function, and gives the command when it doesn't.
