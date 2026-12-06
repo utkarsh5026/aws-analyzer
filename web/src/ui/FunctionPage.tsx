@@ -136,7 +136,7 @@ function TabBar({ name, picked }: { name: string; picked: PageTab }) {
 
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: PageTab }) {
   if (tab.key === FIRST_TAB) return <OverviewTab key={route.name} service={service} name={route.name} />;
-  if (tab.key === SETTINGS_TAB) return <SettingsTab key={route.name} name={route.name} />;
+  if (tab.key === SETTINGS_TAB) return <SettingsTab key={route.name} name={route.name} args={route.args} />;
   if (tab.key === PERFORMANCE_TAB)
     return <PerformanceTab key={route.name} service={service} name={route.name} args={route.args} />;
   if (tab.key === CODE_TAB) return <CodeTab key={route.name} name={route.name} args={route.args} />;

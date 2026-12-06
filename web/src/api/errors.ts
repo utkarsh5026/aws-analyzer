@@ -107,6 +107,8 @@ export interface ErrorsPage {
     last_modified: string | null;
     /** 'Zip', or 'Image' for a container image, whose code the server can't read. */
     package_type: string;
+    /** The VPC it runs in, or null outside one. */
+    vpc_id?: string | null;
   };
   since: string;
   until: string;

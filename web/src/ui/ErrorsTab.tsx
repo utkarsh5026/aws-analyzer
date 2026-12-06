@@ -34,7 +34,7 @@ import {
   windowOf,
 } from "../lib/errors";
 import { actionLabel } from "../lib/overview";
-import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB, pageForAction } from "../lib/pages";
+import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB, pageForAction, SETTINGS_TAB } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
@@ -151,9 +151,23 @@ function useChart(): ComponentType<ErrorsChartProps> | null {
   return chart;
 }
 
+const TIMEOUT_KIND = "Timeout";
+
+/** A link to the network check when a function in a VPC times out: a subnet with no way out hangs until then. */
+function networkLink(name: string, page: ErrorsPage): VerdictLink[] {
+  const timesOut = page.causes.some((cause) => cause.kind === TIMEOUT_KIND);
+  if (!page.function.vpc_id || !timesOut) return [];
+  const href = functionPage(name, SETTINGS_TAB, { group: "network" });
+  return [{ label: "These timeouts may be its network", href, isPrimary: false }];
+}
+
 function verdictLinks(name: string, page: ErrorsPage): VerdictLink[] {
   const first = page.causes[0];
   if (!first) return [];
+  return [...causeLinks(name, first), ...networkLink(name, page)];
+}
+
+function causeLinks(name: string, first: ErrorsPage["causes"][number]): VerdictLink[] {
   const runs = { label: "Every run it failed in", href: functionPage(name, LOGS_TAB, { search: first.search }) };
   if (!first.frame) return [{ ...runs, isPrimary: true }];
   const where = { file: first.frame.path, line: String(first.frame.line) };

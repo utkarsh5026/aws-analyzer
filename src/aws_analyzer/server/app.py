@@ -197,6 +197,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     _add_attention_routes(app, runner, check_token)
     _add_lambda_routes(app, runner, check_token)
     _add_code_routes(app, runner, check_token)
+    _add_network_route(app, runner, check_token)
     add_invoke_routes(app, runner, check_token)
     add_s3_routes(app, S3Browser(runner), check_token)
     add_s3_details_route(app, S3Details(runner), check_token)
@@ -333,8 +334,8 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
     again). A Lambda function's page as data (lambda_pages.py): GET /api/lambda_functions/functions/<name> (its settings,
     wiring, numbers, cost and how it's worked out, and findings; ?days=30), .../performance (every run's time and
     memory, the verdict and what the memory what-if works from; ?since=24h&until=), .../errors (each cause, the chart's columns and what happened to
-    the failed events; ?since=24h&until=) and .../source?file=&line= (the lines of its package around one;
-    ?around=8), and the Code tab's (_add_code_routes). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
+    the failed events; ?since=24h&until=), .../network (a function in a VPC: each subnet's way out and its security
+    groups' HTTPS) and .../source?file=&line= (the lines of its package around one; ?around=8), and the Code tab's (_add_code_routes). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
     """
     base = f"/api/{LAMBDA}/functions/{{name}}"
     lister: list[Any] = []
@@ -375,6 +376,19 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
         lines_around = {} if around is None else {"around": around}
         return _page_answer(lambda: _lambda_pages().source_page(core(), ref(name, region), file, line=line,
                                                                 **lines_around), name)
+
+
+def _add_network_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+    """
+    GET /api/lambda_functions/functions/<name>/network[?region=]: the Settings tab's network check (lambda_pages.py's
+    network_page), read only when the tab shows it.
+    """
+
+    @app.get(f"/api/{LAMBDA}/functions/{{name}}/network", dependencies=[Depends(check_token)])
+    def network(name: str, region: str | None = None) -> dict[str, Any]:
+        pages = _lambda_pages()
+        return _page_answer(lambda: pages.network_page(runner.core(LAMBDA), pages.FunctionRef(name, region or None)),
+                            name)
 
 
 def _add_style_route(app: FastAPI, check_token: Callable[..., None]) -> None:

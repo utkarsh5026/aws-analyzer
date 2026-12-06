@@ -34,6 +34,7 @@ from .invoke import _InvokeRuns
 from .fate_reads import _FateReads
 from .caller_reads import _CallerReads
 from .detail_reads import _DetailReads
+from .network_reads import _NetworkReads
 from .performance_reads import _PerformanceReads
 from .helpers import MB, _midnight, _pages, parse_function_ref, parse_qualifier, runtime_family
 from .models import (
@@ -195,7 +196,8 @@ def _qualifier(arn: str | None) -> str:
 
 
 class LambdaAnalyzer(
-    _ActivityReads, _CallerReads, _DetailReads, _FateReads, _PerformanceReads, _InvokeRuns, _BaseAnalyzer
+    _ActivityReads, _CallerReads, _DetailReads, _FateReads, _NetworkReads, _PerformanceReads, _InvokeRuns,
+    _BaseAnalyzer,
 ):
     """
     Pure-logic Lambda analysis: every method returns data and nothing is printed. Every method only reads, but

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Lambda page: network check for a function in a VPC** ([#411](https://github.com/utkarsh5026/aws-analyzer/pull/411))
+  - The Settings tab says, subnet by subnet, whether the function can reach the internet and AWS, and which share of its runs hang when one can't.
+  - It catches a subnet routed straight to an internet gateway, a broken NAT gateway, no way out, S3 traffic paying the NAT gateway, and security groups that block HTTPS, each with the command to fix it.
+  - The Errors tab links to it when a function in a VPC times out. It needs five read-only `ec2:Describe*` permissions.
 - ⚡ **Function list: old runtimes flagged** ([#410](https://github.com/utkarsh5026/aws-analyzer/pull/410))
   - Above the list, a banner says how many functions run on a runtime past or near end of support, and when Lambda stops updating them.
   - It names the busiest one to move first, and to which runtime.
