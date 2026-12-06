@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Lambda page: environment size, recursive loops and log class** ([#409](https://github.com/utkarsh5026/aws-analyzer/pull/409))
+  - The Settings tab shows how much of Lambda's 4 KB its environment variables take, and warns near full (no value is read out).
+  - It says whether Lambda stops recursive loops for the function, and gives the command when it doesn't.
+  - It names the log group's class: an Essentials log group can't be read run by run, and says what to do.
 - ⚡ **Browser tab: invoke a function from its page** ([#408](https://github.com/utkarsh5026/aws-analyzer/pull/408))
   - A function's new Invoke tab runs it once with an event: start from what its own runs logged, one shaped like its SQS queue or bucket, or a sample, then edit it.
   - Its log lines show up while it runs, then the call itself: what failed and on which line, run time, memory, cost, what it returned and the `aws lambda invoke` command that makes the same call.

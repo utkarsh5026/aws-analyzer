@@ -49,6 +49,9 @@ const CHIP = [
   "aa-st-chip tw:py-px tw:px-2 tw:rounded-full tw:text-[.76rem] tw:font-mono tw:bg-paper-2 tw:text-muted",
   "tw:[&.aa-marked]:bg-warn-soft tw:[&.aa-marked]:text-warn",
 ].join(" ");
+const METER = "aa-st-meter tw:flex tw:items-center tw:gap-2.5 tw:max-w-[420px] tw:text-[.8rem] tw:text-muted";
+const METER_BAR = "tw:relative tw:flex-1 tw:h-1.5 tw:rounded-[3px] tw:bg-paper-2 tw:overflow-hidden";
+const METER_FILL = "tw:absolute tw:inset-y-0 tw:left-0 tw:rounded-[3px] tw:bg-accent tw:[&.aa-tone-warn]:bg-warn";
 const COMMAND = [
   "aa-st-command tw:flex tw:items-center tw:gap-2 tw:mt-1 tw:py-1 tw:pl-2.5 tw:pr-1 tw:border tw:border-line",
   "tw:rounded-lg tw:bg-paper tw:min-w-0",
@@ -86,6 +89,19 @@ function Chips({ row }: { row: SettingRow }) {
   );
 }
 
+function Meter({ row }: { row: SettingRow }) {
+  if (!row.meter) return null;
+  const filled = `${Math.min(100, Math.round(row.meter.share * 100))}%`;
+  return (
+    <span class={METER}>
+      <span class={METER_BAR} role="img" aria-label={`${row.meter.label} used`}>
+        <span class={`${METER_FILL}${row.meter.tone ? ` aa-tone-${row.meter.tone}` : ""}`} style={{ width: filled }} />
+      </span>
+      <b class="tw:font-semibold tw:text-ink tw:whitespace-nowrap">{row.meter.label}</b>
+    </span>
+  );
+}
+
 function Row({ row, name }: { row: SettingRow; name: string }) {
   const tone = row.tone ? ` aa-tone-${row.tone}` : "";
   return (
@@ -99,6 +115,7 @@ function Row({ row, name }: { row: SettingRow; name: string }) {
       <dd>
         {row.chips.length && !row.is_code ? null : <Value row={row} />}
         <Chips row={row} />
+        <Meter row={row} />
         {row.items.length ? (
           <ul class={ITEMS}>
             {row.items.map((item) => (

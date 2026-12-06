@@ -38,6 +38,14 @@ def _unqualified(arn: str) -> str:
     return ":".join(arn.split(":")[:7]) if arn.startswith("arn:") else arn
 
 
+def environment_bytes(variables: dict[str, str]) -> int:
+    """
+    {'TABLE': 'orders'} -> 11: the bytes of every name and value in UTF-8, as Lambda counts them against its 4 KB limit.
+    Only the total is kept, never a value.
+    """
+    return sum(len(name.encode()) + len(str(value).encode()) for name, value in variables.items())
+
+
 def parse_function(config: dict[str, Any], region: str = "") -> Function:
     """
     One function's configuration (an entry of ListFunctions, or GetFunction's Configuration) -> Function.
@@ -66,6 +74,7 @@ def parse_function(config: dict[str, Any], region: str = "") -> Function:
         layers=[Layer(layer.get("Arn", ""), layer.get("CodeSize")) for layer in config.get("Layers") or []],
         env_names=sorted(environment.get("Variables") or {}),
         env_error=env_error.get("Message") or env_error.get("ErrorCode") or None,
+        env_bytes=environment_bytes(environment.get("Variables") or {}),
         role=config.get("Role") or None,
         vpc_id=vpc.get("VpcId") or None,
         subnets=list(vpc.get("SubnetIds") or []),

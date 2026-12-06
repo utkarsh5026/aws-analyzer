@@ -754,7 +754,7 @@ Everything is read-only but `invoke()`, which needs `lambda:InvokeFunction` as w
         "lambda:ListFunctions", "lambda:GetFunction", "lambda:GetPolicy", "lambda:ListEventSourceMappings",
         "lambda:GetFunctionUrlConfig", "lambda:GetFunctionEventInvokeConfig", "lambda:ListVersionsByFunction",
         "lambda:ListAliases", "lambda:ListProvisionedConcurrencyConfigs", "lambda:GetRuntimeManagementConfig",
-        "lambda:GetAccountSettings"
+        "lambda:GetFunctionRecursionConfig", "lambda:GetAccountSettings"
       ],
       "Resource": "*"
     },

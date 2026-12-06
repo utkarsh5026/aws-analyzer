@@ -173,6 +173,9 @@ def _tell_reach(reached: Callable[[datetime], None] | None, part: _LogSlice) -> 
         reached(moment)
 
 
+_TRIGGER_READS = 3
+
+
 def _log_group(entry: dict[str, Any]) -> LogGroup:
     return LogGroup(
         entry.get("logGroupName", ""),
@@ -751,7 +754,8 @@ class LambdaAnalyzer(
         """
         Everything about one function: its configuration (GetFunction), what triggers it (event source mappings
         and its resource policy), its function URL, what happens to failed asynchronous events, versions, aliases,
-        provisioned concurrency, runtime updates, its log group, and CloudWatch's numbers for the last `days` days.
+        provisioned concurrency, runtime updates, whether it stops recursive loops, its log group, and CloudWatch's
+        numbers for the last `days` days.
         Sections that can't be read are named in .errors.
         """
         days = _as_int(days, "days")
@@ -760,7 +764,8 @@ class LambdaAnalyzer(
         name, qualifier, where = self.locate(ref, region)
         fn = self.function(ref, region=where)  # a missing function raises ResourceNotFoundException here
         detail = FunctionDetail(fn)
-        steps = 12 + (fn.package_type == "Zip") + bool(metrics)  # GetFunction, then one read per section
+        first_reads = self._detail_sections(fn, name, qualifier, where)
+        steps = 1 + len(first_reads) + _TRIGGER_READS + bool(metrics)
         done = [1]
 
         def run(section: tuple[str, Callable[[], Any], Any]) -> tuple[Any, str]:
@@ -780,7 +785,7 @@ class LambdaAnalyzer(
                     progress(done[0], steps)
             return found
 
-        found = read_all(self._detail_sections(fn, name, qualifier, where))
+        found = read_all(first_reads)
         self._fill_settings(detail, found)
         later: list[tuple[str, Callable[[], Any], Any]] = [
             ("queues", lambda: self._trigger_queues(detail.triggers), None),

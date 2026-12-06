@@ -67,6 +67,7 @@ class _DetailReads:
             ("versions", lambda: self.versions(name, where), None),
             ("aliases", lambda: _pages(client, "list_aliases", "Aliases", FunctionName=name), None),
             ("provisioned", lambda: self.provisioned(name, where), None),
+            ("recursion", lambda: client.get_function_recursion_config(FunctionName=name), None),
         ]
         if fn.package_type == "Zip":
             sections.append(("runtime_updates",
@@ -79,7 +80,7 @@ class _DetailReads:
         """
         describe()'s first reads put in place: the triggers (from the event source mappings, the resource policy
         and the function URL; the policy's URL statements are kept only when the URL could be read), what happens to failed asynchronous events, versions, aliases, provisioned
-        concurrency, runtime updates and the log group.
+        concurrency, runtime updates, the log group and what it does about recursive loops.
         """
         detail.policy = found["policy"]
         policy_triggers = parse_policy(detail.policy)
@@ -110,3 +111,4 @@ class _DetailReads:
             detail.runtime_updates = runtime.get("UpdateRuntimeOn")
             detail.runtime_version = runtime.get("RuntimeVersionArn")
         detail.log_group = found["log_group"]
+        detail.recursion = (found.get("recursion") or {}).get("RecursiveLoop")

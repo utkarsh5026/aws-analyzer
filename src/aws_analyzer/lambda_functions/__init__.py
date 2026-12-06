@@ -74,7 +74,7 @@ from .models import (
     SettingChange, SymbolReport, SymbolUse, Trigger, Version, VersionDiff,
 )
 from .analysis.functions import (
-    masked_config, parse_event_source_mapping, parse_function, parse_policy, parse_version, runtime_status,
+    environment_bytes, masked_config, parse_event_source_mapping, parse_function, parse_policy, parse_version, runtime_status,
 )
 from .analysis.cost import (
     CostWorking,
@@ -89,7 +89,7 @@ from .analysis.findings import (
 )
 from .analysis.headline import cost_verdict, overview_verdict, passing_checks
 from .analysis.package_layout import PackageLayout, PackagePart, package_layout, package_parts
-from .analysis.settings import FunctionSettings, SettingGroup, SettingRow, function_settings, settings_verdict
+from .analysis.settings import FunctionSettings, SettingGroup, SettingMeter, SettingRow, function_settings, settings_verdict
 from .analysis.errors import (
     cause_search, classify_error, code_frames, error_findings, failing_frame, group_errors, request_id_of,
     time_slots, window_findings,
@@ -273,6 +273,7 @@ __all__ = [
     "diff_findings",
     "diff_packages",
     "diff_settings",
+    "environment_bytes",
     "error_findings",
     "event_fates",
     "ConnectionLimit",
@@ -355,6 +356,7 @@ __all__ = [
     "performance_passing",
     "FunctionSettings",
     "SettingGroup",
+    "SettingMeter",
     "SettingRow",
     "function_settings",
     "settings_verdict",
