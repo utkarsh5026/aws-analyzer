@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🛜 **VPC: can what runs here get out?** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pulls))
+- 🛜 **VPC: can what runs here get out?** ([#416](https://github.com/utkarsh5026/aws-analyzer/pull/416))
   - `VPCView().vpc_info('acme-prod')` says whether each subnet where something runs has a way out, with the fix as commands.
   - `subnets()`, `routes()`, `security_groups()`, `endpoints()`, `inside()` and `vpcs()` show the parts, and what NAT gateways and endpoints cost.
   - In the browser tab, each VPC has a page with a map of where each subnet's traffic goes.
