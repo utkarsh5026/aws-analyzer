@@ -15,6 +15,15 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The Settings tab shows how much of Lambda's 4 KB its environment variables take, and warns near full (no value is read out).
   - It says whether Lambda stops recursive loops for the function, and gives the command when it doesn't.
   - It names the log group's class: an Essentials log group can't be read run by run, and says what to do.
+- ⚡ **Browser tab: invoke a function from its page** ([#408](https://github.com/utkarsh5026/aws-analyzer/pull/408))
+  - A function's new Invoke tab runs it once with an event: start from what its own runs logged, one shaped like its SQS queue or bucket, or a sample, then edit it.
+  - Its log lines show up while it runs, then the call itself: what failed and on which line, run time, memory, cost, what it returned and the `aws lambda invoke` command that makes the same call.
+  - A dry run checks you're allowed and runs nothing; the tab warns that a real call runs the function.
+
+## [0.81.0] - 2026-12-06
+
+### Added
+
 - 🧰 **Browser tab: see every request and AWS call in the terminal** ([#406](https://github.com/utkarsh5026/aws-analyzer/pull/406))
   - `aws-analyzer serve` writes a line for each request the page sends and, under it, each AWS call made for it, with its status and time.
   - Failures are red, slow calls yellow; the link's token is never written.
@@ -44,6 +53,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Lambda's commands are left out of the side, its page, the switcher and Ctrl K: the Functions page and each function's tabs do them, and the agent's `/explain-code` and `/what-changed` answer `how_it_works` and `diff`.
   - The Logs tab now does what `runs()` did: the search box takes `duration > 15s and cold` or `rows > 1000` as a query of the runs' fields, *Fields* lists them, *Sort* orders by any of them and *Group by* sums them up.
   - A report's call to any of these commands still opens the function's tab.
+- 🧰 **Browser tab: a new typeface, Geist** ([#407](https://github.com/utkarsh5026/aws-analyzer/pull/407))
+  - The page is set in Geist, with Geist Mono for code, calls and IDs; both ship with the page, so it looks the same on every machine.
+  - Before, it asked for IBM Plex without shipping it, so most browsers drew their own system font.
 - 🤖 **Agent: reads large code files to the end** ([#404](https://github.com/utkarsh5026/aws-analyzer/pull/404))
   - `function_source` reads files up to 10 MB whole (it stopped at 200 KB, about 4,500 lines), 500 lines a call.
   - `lines="outline"` lists each class and function with its lines, and is what a file over 500 lines opens with.
@@ -70,7 +82,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A model call that says nothing for 3 minutes gives up and is tried again, 4 tries in all, then the answer says why; Bedrock gave up after a minute and tried 10 times, so a long answer could hang for over 10 minutes.
   - The browser tab notices a connection that went quiet (no heartbeat for 45 seconds) and picks the question back up from where it was, or shows its answer if it finished meanwhile.
   - An answer that failed has *Try again*, which asks the same question again.
-- 🤖 **Agent: Bedrock inference profile ARNs work** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pulls))
+- 🤖 **Agent: Bedrock inference profile ARNs work** ([#397](https://github.com/utkarsh5026/aws-analyzer/pull/397))
   - Using an application inference profile's ARN as the model no longer fails with *Model provider should be supplied*: the agent reads the profile's model and passes it on.
 
 ## [0.80.0] - 2026-12-05
@@ -2008,7 +2020,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.80.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.81.0...HEAD
+[0.81.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.80.0...v0.81.0
 [0.80.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.79.0...v0.80.0
 [0.79.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.78.0...v0.79.0
 [0.78.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.77.0...v0.78.0

@@ -12,6 +12,8 @@ import type { Catalog } from "./api/types";
 import { followServerJobs } from "./jobs";
 import { applyTheme, catalog, loadError } from "./state";
 import { App } from "./ui/App";
+import "@fontsource-variable/geist";
+import "@fontsource-variable/geist-mono";
 import "./styles/index.css";
 
 /** The catalog, once the jobs already running are known, so a command's page picks up its job rather than run it again. */

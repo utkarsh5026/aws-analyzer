@@ -20,7 +20,7 @@ export const CHIP = [
 ].join(" ");
 
 export const GHOST = [
-  "aa-ghost",
+  "aa-ghost tw:[:where(&)]:[font-family:inherit]",
   "tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
   "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:[.aa-otabs-head_&]:text-[.75rem]",
   "tw:[.aa-otabs-head_&]:font-normal tw:[.aa-otabs-head_&]:py-[1px] tw:[.aa-otabs-head_&]:px-2",
