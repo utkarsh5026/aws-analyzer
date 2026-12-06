@@ -20,6 +20,9 @@ from .cost import function_monthly_cost, log_storage_monthly_cost, provisioned_m
 from .fates import keep_failed_command
 from .limits import raising_timeout_note
 
+ENVIRONMENT_LIMIT = 4096
+ENVIRONMENT_NEARLY_FULL = 0.9
+ESSENTIALS_CLASSES = ("ESSENTIALS", "INFREQUENT_ACCESS")
 
 _SECRET_NAME_RE = re.compile(r"PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIAL", re.I)
 
@@ -313,6 +316,33 @@ def _usage_findings(
     return found
 
 
+def _setting_limit_findings(fn: Function, detail: FunctionDetail) -> list[tuple[str, str]]:
+    """
+    Recursive loops let run (the function's recursion setting is Allow), environment variables close to Lambda's 4 KB,
+    and a log group in the Essentials class, whose lines can't be read one by one.
+    """
+    found = []
+    if fn.env_bytes >= ENVIRONMENT_NEARLY_FULL * ENVIRONMENT_LIMIT and not secret_like(fn.env_names):
+        found.append(("info", (
+            f"Its environment variables take {human_size(fn.env_bytes)} of Lambda's 4 KB: a deploy that adds more "
+            "fails. Move large values (lists, JSON) to Parameter Store or a file in its package."
+        )))
+    if detail.recursion == "Allow":
+        found.append(("warn", (
+            "Recursive loops aren't stopped: if its calls come back to it through SQS, SNS, S3 or EventBridge, the "
+            "loop runs on and every call is billed. Unless the loop is meant to happen, let Lambda stop it: aws "
+            f"lambda put-function-recursion-config {_cli(fn)} --recursive-loop Terminate."
+        )))
+    group = detail.log_group
+    if group is not None and group.log_class in ESSENTIALS_CLASSES:
+        found.append(("info", (
+            f"Its log group {group.name} is in the Essentials class: its lines can't be read one by one, so logs, "
+            "runs and errors find nothing there. Query it with CloudWatch Logs Insights, or point its logging at a "
+            "Standard log group."
+        )))
+    return found
+
+
 def function_findings(
     fn: Function,
     metrics: FunctionMetrics | None = None,
@@ -436,6 +466,7 @@ def function_findings(
             f"{human_money(log_storage_monthly_cost(group, prices))}/month and growing. Keep 30 days of them: aws logs "
             f"put-retention-policy --log-group-name {group.name} --retention-in-days 30{_region_flag(fn)}."
         )))
+    found += _setting_limit_findings(fn, detail)
     secrets = secret_like(fn.env_names)
     if secrets:
         found.append(("info", (

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Lambda page: environment size, recursive loops and log class** ([#409](https://github.com/utkarsh5026/aws-analyzer/pull/409))
+  - The Settings tab shows how much of Lambda's 4 KB its environment variables take, and warns near full (no value is read out).
+  - It says whether Lambda stops recursive loops for the function, and gives the command when it doesn't.
+  - It names the log group's class: an Essentials log group can't be read run by run, and says what to do.
 - 🧰 **Browser tab: see every request and AWS call in the terminal** ([#406](https://github.com/utkarsh5026/aws-analyzer/pull/406))
   - `aws-analyzer serve` writes a line for each request the page sends and, under it, each AWS call made for it, with its status and time.
   - Failures are red, slow calls yellow; the link's token is never written.

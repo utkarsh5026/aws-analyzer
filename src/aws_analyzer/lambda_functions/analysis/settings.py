@@ -16,15 +16,28 @@ from ..._kit.fmt import _count, _fmt_dt, human_size
 from ..helpers import MB, MEMORY_PER_VCPU
 from ..models import Function, FunctionDetail, RuntimeStatus, Trigger
 from .fates import keep_failed_command
-from .findings import secret_like
+from .findings import ENVIRONMENT_LIMIT, ENVIRONMENT_NEARLY_FULL, ESSENTIALS_CLASSES, secret_like
 from .health import HealthMarks
 from .text import _cli, _region_flag
 from .causes import Verdict
 
 LOGS_WORTH_A_RETENTION = 100 * MB
+LOOP_STOPS_AFTER = 16
 PACKAGE_UNZIPPED_LIMIT = 250 * MB
 AWS_LAYER_ACCOUNTS = ("177933569100", "580247275435", "017000801446", "770693421928")
 ENDED_RUNTIMES = ("deprecated", "blocked")
+
+
+@dataclass
+class SettingMeter:
+    """
+    How full a setting with a limit is, drawn as a bar under its value: the share used (0 to 1), how it reads
+    ('1.1 KB of 4 KB') and 'warn' when it's nearly full.
+    """
+
+    share: float
+    label: str
+    tone: str = ""
 
 
 @dataclass
@@ -33,8 +46,8 @@ class SettingRow:
     One setting: its label, its value as it reads ('1,024 MB', 'not in a VPC'), whether the value is code (a name
     or ARN to show in a code face), what it means for the function, its tone ('bad', 'warn' or '' when no finding is
     about it) and the problem in a few words for the verdict, the command that changes it, a list under it (layers,
-    subnets, callers), names shown as chips (`marked` the ones a finding is about), and the page's tab that shows
-    more (`tab`, with `link` what its link says).
+    subnets, callers), names shown as chips (`marked` the ones a finding is about), the page's tab that shows
+    more (`tab`, with `link` what its link says), and how full it is when it has a limit (`meter`).
     """
 
     key: str
@@ -50,6 +63,7 @@ class SettingRow:
     marked: list[str] = field(default_factory=list)
     tab: str = ""
     link: str = ""
+    meter: SettingMeter | None = None
 
 
 @dataclass
@@ -263,18 +277,37 @@ def _access_group(fn: Function, detail: FunctionDetail) -> SettingGroup:
     return SettingGroup("access", "Who may do what", [role, _callers_row(fn, detail)])
 
 
-def _env_group(fn: Function) -> SettingGroup:
-    secrets = secret_like(fn.env_names)
+def _environment_meter(fn: Function) -> SettingMeter:
+    """
+    How much of Lambda's 4 KB for environment variables (names and values together) the function uses.
+    """
+    share = fn.env_bytes / ENVIRONMENT_LIMIT
+    tone = "warn" if share >= ENVIRONMENT_NEARLY_FULL else ""
+    return SettingMeter(share, f"{human_size(fn.env_bytes)} of {human_size(ENVIRONMENT_LIMIT)}", tone)
+
+
+def _variables_row(fn: Function) -> SettingRow:
     if not fn.env_names:
-        names = SettingRow("variables", "Variables", "none", means="No environment variables.")
-    else:
-        names = SettingRow("variables", "Variables", f"{len(fn.env_names)} names", chips=list(fn.env_names),
-                           marked=secrets, means="Their values are never read here.")
+        return SettingRow("variables", "Variables", "none", means="No environment variables.")
+    row = SettingRow("variables", "Variables", f"{len(fn.env_names)} names", chips=list(fn.env_names),
+                     means="Their values are never read here.", meter=_environment_meter(fn))
+    secrets = secret_like(fn.env_names)
     if secrets:
-        names.tone, names.problem = "warn", "a secret sits in its environment"
-        names.means = (f"{', '.join(secrets)} {'look' if len(secrets) > 1 else 'looks'} like a secret: anyone "
-                       "allowed lambda:GetFunction can read it. Keep it in Secrets Manager. "
-                       "Values are never read here.")
+        row.tone, row.problem = "warn", "a secret sits in its environment"
+        row.marked = secrets
+        row.means = (f"{', '.join(secrets)} {'look' if len(secrets) > 1 else 'looks'} like a secret: anyone "
+                     "allowed lambda:GetFunction can read it. Keep it in Secrets Manager. "
+                     "Values are never read here.")
+    elif row.meter is not None and row.meter.tone:
+        row.tone, row.problem = "warn", "its environment is nearly full"
+        row.means = ("Lambda allows 4 KB of names and values together, and a deploy that goes over fails. Move "
+                     "large values (lists, JSON) to Parameter Store or a file in the package. "
+                     "Values are never read here.")
+    return row
+
+
+def _env_group(fn: Function) -> SettingGroup:
+    names = _variables_row(fn)
     key = SettingRow("kms_key", "Encrypted with", fn.kms_key or "AWS's own key", is_code=bool(fn.kms_key),
                      means="A key of your own." if fn.kms_key else "Lambda's default key.")
     if fn.env_error:
@@ -316,8 +349,28 @@ def _queue_rows(detail: FunctionDetail) -> list[SettingRow]:
     return rows
 
 
+def _recursion_rows(fn: Function, detail: FunctionDetail) -> list[SettingRow]:
+    """
+    What Lambda does when the function's calls loop back to it through SQS, SNS, S3 or EventBridge: stop the loop
+    (Terminate, the default) or let it run (Allow). No row when it couldn't be read.
+    """
+    if detail.recursion is None:
+        return []
+    if detail.recursion != "Allow":
+        return [SettingRow("recursion", "Recursive loops", "stopped", means=(
+            f"If its calls come back to it through SQS, SNS, S3 or EventBridge, Lambda stops the loop after about "
+            f"{LOOP_STOPS_AFTER} calls."))]
+    return [SettingRow(
+        "recursion", "Recursive loops", "allowed", tone="warn", problem="recursive loops aren't stopped",
+        means=("If its calls come back to it through SQS, SNS, S3 or EventBridge, the loop runs until something "
+               "else stops it, and every call is billed. Allow only a loop that is meant to happen."),
+        command=f"aws lambda put-function-recursion-config {_cli(fn)} --recursive-loop Terminate",
+    )]
+
+
 def _failure_group(fn: Function, detail: FunctionDetail) -> SettingGroup:
-    return SettingGroup("fail", "When it fails", _async_rows(fn, detail) + _queue_rows(detail))
+    rows = _async_rows(fn, detail) + _queue_rows(detail) + _recursion_rows(fn, detail)
+    return SettingGroup("fail", "When it fails", rows)
 
 
 def _log_group_row(fn: Function, detail: FunctionDetail) -> SettingRow:
@@ -338,6 +391,30 @@ def _log_group_row(fn: Function, detail: FunctionDetail) -> SettingRow:
     return row
 
 
+def _log_class_row(fn: Function, detail: FunctionDetail) -> SettingRow | None:
+    """
+    The log group's class: Standard can be read line by line; Essentials (Infrequent Access until December 2026)
+    only through Logs Insights, so the Logs and Errors tabs can't read it; Delivery is kept two days, to pass the
+    logs on to S3 or Firehose. None when the class wasn't read.
+    """
+    group = detail.log_group
+    if group is None or not group.log_class:
+        return None
+    if group.log_class in ESSENTIALS_CLASSES:
+        return SettingRow("log_class", "Log class", "Essentials", tone="warn", problem="its logs can't be read run by run",
+                          means=("Cheaper to store, but its lines can't be read one by one: the Logs and Errors tabs "
+                                 "find nothing there. CloudWatch Logs Insights can query them. To read them here, "
+                                 "point its logging at a Standard log group."),
+                          command=(f"aws logs create-log-group --log-group-name {group.name}-standard"
+                                   f"{_region_flag(fn)} && aws lambda update-function-configuration {_cli(fn)} "
+                                   f"--logging-config LogGroup={group.name}-standard"))
+    if group.log_class == "DELIVERY":
+        return SettingRow("log_class", "Log class", "Delivery", means=(
+            "For passing its logs on to S3 or Firehose: CloudWatch keeps them two days, and Logs Insights can't "
+            "query them."))
+    return SettingRow("log_class", "Log class", "Standard", means="Its lines can be read and searched run by run.")
+
+
 def _logs_group(fn: Function, detail: FunctionDetail) -> SettingGroup:
     is_json = fn.log_format == "JSON"
     log_format = SettingRow("log_format", "Format", fn.log_format or "Text", means=(
@@ -346,7 +423,9 @@ def _logs_group(fn: Function, detail: FunctionDetail) -> SettingGroup:
     tracing = SettingRow("tracing", "X-Ray", "on" if fn.tracing == "Active" else "off", means=(
         "Each run is traced: what it calls and how long each call takes." if fn.tracing == "Active"
         else "No traces of what each run calls and how long each call takes."))
-    return SettingGroup("logs", "Logs and tracing", [_log_group_row(fn, detail), log_format, tracing])
+    log_class = _log_class_row(fn, detail)
+    rows = [_log_group_row(fn, detail)] + ([log_class] if log_class else []) + [log_format, tracing]
+    return SettingGroup("logs", "Logs and tracing", rows)
 
 
 def _versions_row(detail: FunctionDetail) -> SettingRow:

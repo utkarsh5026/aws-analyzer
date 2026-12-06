@@ -67,7 +67,8 @@ class Layer:
 @dataclass
 class Function:
     """
-    One function's configuration (ListFunctions / GetFunction), in plain Python.
+    One function's configuration (ListFunctions / GetFunction), in plain Python. env_bytes is the size of its
+    environment variables' names and values in UTF-8, what Lambda's 4 KB limit counts; no value is kept.
     """
 
     name: str
@@ -86,6 +87,7 @@ class Function:
     layers: list[Layer] = field(default_factory=list)
     env_names: list[str] = field(default_factory=list)  # environment variable names; values are never read in
     env_error: str | None = None  # why Lambda couldn't decrypt them, if it couldn't
+    env_bytes: int = 0
     role: str | None = None  # the execution role: what the code is allowed to do
     vpc_id: str | None = None
     subnets: list[str] = field(default_factory=list)
@@ -460,7 +462,8 @@ class FunctionDetail:
     Everything function_info() shows about one function. Sections that couldn't be read are in errors. queues are
     its SQS triggers' queues as they are now (by ARN), and load_balancers the load balancer in front of each target
     group that calls it (by target group ARN) and api_waits how long each API Gateway API that calls it waits (by API
-    ID), for how their settings meet the function's.
+    ID), for how their settings meet the function's. recursion is 'Terminate' or 'Allow', what Lambda does about a
+    recursive loop, or None when it wasn't read.
     """
 
     function: Function
@@ -473,6 +476,7 @@ class FunctionDetail:
     policy: dict[str, Any] | None = None  # the resource-based policy document
     log_group: LogGroup | None = None
     runtime_updates: str | None = None  # 'Auto', 'FunctionUpdate' or 'Manual'
+    recursion: str | None = None
     runtime_version: str | None = None  # the runtime version 'Manual' pins
     metrics: FunctionMetrics | None = None
     errors: dict[str, str] = field(default_factory=dict)  # section -> error code

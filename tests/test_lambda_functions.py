@@ -2001,13 +2001,15 @@ class Patched:
         return self._handlers.get(name) or getattr(self._client, name)
 
 
-def lambda_clients(provisioned=None, reserved=None, policies=None, runtime_updates="Auto", denied=(), **handlers):
+def lambda_clients(provisioned=None, reserved=None, policies=None, runtime_updates="Auto", denied=(), loops=None,
+                   **handlers):
     """
     A function that makes a patched Lambda client per region: moto has no GetAccountSettings,
-    ListProvisionedConcurrencyConfigs or GetRuntimeManagementConfig, leaves Concurrency out of GetFunction and
-    writes a function URL's auth type outside the policy's Condition.
+    ListProvisionedConcurrencyConfigs, GetRuntimeManagementConfig or GetFunctionRecursionConfig (`loops`: a
+    function's setting, else Terminate), leaves Concurrency out of GetFunction and writes a function URL's auth type
+    outside the policy's Condition.
     """
-    provisioned, reserved, policies = provisioned or {}, reserved or {}, policies or {}
+    provisioned, reserved, policies, loops = provisioned or {}, reserved or {}, policies or {}, loops or {}
 
     def make(region):
         client = boto3.client("lambda", region_name=region or REGION)
@@ -2044,6 +2046,8 @@ def lambda_clients(provisioned=None, reserved=None, policies=None, runtime_updat
                  "AvailableProvisionedConcurrentExecutions": n, "Status": "READY"}
                 for q, n in provisioned.get(FunctionName, {}).items()]},
             "get_runtime_management_config": lambda FunctionName, **_: {"UpdateRuntimeOn": runtime_updates},
+            "get_function_recursion_config": lambda FunctionName: {
+                "RecursiveLoop": loops.get(FunctionName, "Terminate")},
             **handlers,
         }
         for name in denied:
@@ -2215,7 +2219,7 @@ def test_describe_reads_every_section(seeded, role):
          "Condition": {"StringEquals": {"lambda:FunctionUrlAuthType": "NONE"}}}]}
     core = LambdaAnalyzer(region=REGION, clients={"lambda": lambda_clients(
         provisioned={"etl-nightly": {"live": 5}}, reserved={"etl-nightly": 20}, policies={"etl-nightly": public_url},
-        runtime_updates="Manual")})
+        runtime_updates="Manual", loops={"etl-nightly": "Allow"})})
     ticks = []
     detail = core.describe("etl-nightly", progress=lambda done, total: ticks.append((done, total)))
     fn_ = detail.function
@@ -2228,6 +2232,7 @@ def test_describe_reads_every_section(seeded, role):
     assert detail.provisioned[0].qualifier == "live" and detail.provisioned[0].billed == 5
     assert detail.runtime_updates == "Manual" and detail.log_group.name == "/aws/lambda/etl-nightly"
     assert detail.metrics.invocations == 1000 and detail.metrics.concurrency_max is None
+    assert detail.recursion == "Allow" and detail.function.env_bytes > 0
     assert not detail.errors and ticks[-1][0] == ticks[-1][1]
 
 
@@ -2247,9 +2252,12 @@ def test_describe_drops_url_statements_without_a_url(seeded):
 
 
 def test_describe_records_sections_it_cannot_read(seeded):
-    core = LambdaAnalyzer(region=REGION, clients={"lambda": lambda_clients(denied=("get_policy", "list_aliases"))})
+    core = LambdaAnalyzer(region=REGION, clients={"lambda": lambda_clients(
+        denied=("get_policy", "list_aliases", "get_function_recursion_config"))})
     detail = core.describe("etl-nightly", metrics=False)
-    assert detail.errors == {"policy": "AccessDeniedException", "aliases": "AccessDeniedException"}
+    assert detail.errors == {"policy": "AccessDeniedException", "aliases": "AccessDeniedException",
+                             "recursion": "AccessDeniedException"}
+    assert detail.recursion is None
     assert [t.kind for t in detail.triggers] == ["SQS queue"] and detail.metrics is None
 
 
@@ -5300,6 +5308,67 @@ def test_function_settings_of_a_tidy_function_says_nothing_to_change():
     settings = lfmod.function_settings(detail, lfmod.runtime_status("python3.13", today=date(2026, 12, 5)))
     assert settings.verdict.tone == "ok" and settings.verdict.detail == "Nothing in its settings to change."
     assert not [row for group in settings.groups for row in group.rows if row.tone]
+
+
+def test_environment_bytes_counts_names_and_values_as_utf8_and_keeps_no_value():
+    assert lfmod.environment_bytes({"TABLE": "orders", "CITY": "Zürich"}) == 11 + 11
+    fn = lfmod.parse_function({"FunctionName": "etl", "Environment": {"Variables": {"TOKEN": "x" * 100}}})
+    assert fn.env_bytes == 105 and fn.env_names == ["TOKEN"] and "x" * 100 not in str(fn)
+
+
+def test_the_environment_shows_how_full_it_is_and_warns_near_4kb():
+    status = lfmod.runtime_status("python3.13", today=date(2026, 12, 5))
+
+    def variables(env_bytes: int) -> lfmod.SettingRow:
+        fn = lfmod.Function("etl", runtime="python3.13", env_names=["FLAGS"], env_bytes=env_bytes)
+        settings = lfmod.function_settings(lfmod.FunctionDetail(fn), status)
+        return next(row for group in settings.groups for row in group.rows if row.key == "variables")
+
+    roomy = variables(1100)
+    assert roomy.meter.label == "1.1 KB of 4.0 KB" and round(roomy.meter.share, 2) == 0.27
+    assert not roomy.meter.tone and not roomy.tone
+    full = variables(3900)
+    assert full.meter.tone == "warn" and full.tone == "warn" and full.problem == "its environment is nearly full"
+    found = lfmod.function_findings(lfmod.Function("etl", env_names=["FLAGS"], env_bytes=3900))
+    assert any("of Lambda's 4 KB" in message for _level, message in found)
+
+
+def test_recursive_loops_allowed_are_a_setting_worth_changing():
+    status = lfmod.runtime_status("python3.13", today=date(2026, 12, 5))
+    fn = lfmod.Function("worker", region="us-east-1", runtime="python3.13")
+
+    def loop_rows(recursion: str | None) -> list[lfmod.SettingRow]:
+        settings = lfmod.function_settings(lfmod.FunctionDetail(fn, recursion=recursion), status)
+        return [row for group in settings.groups for row in group.rows if row.key == "recursion"]
+
+    allowed = loop_rows("Allow")[0]
+    assert allowed.value == "allowed" and allowed.tone == "warn"
+    assert allowed.command == ("aws lambda put-function-recursion-config --function-name worker --region us-east-1 "
+                               "--recursive-loop Terminate")
+    stopped = loop_rows("Terminate")[0]
+    assert stopped.value == "stopped" and not stopped.tone and "about 16 calls" in stopped.means
+    assert loop_rows(None) == []
+    found = lfmod.function_findings(fn, detail=lfmod.FunctionDetail(fn, recursion="Allow"))
+    assert ("warn", next(m for _l, m in found if m.startswith("Recursive loops aren't stopped"))) in found
+
+
+def test_an_essentials_log_group_says_its_lines_cant_be_read_run_by_run():
+    status = lfmod.runtime_status("python3.13", today=date(2026, 12, 5))
+    fn = lfmod.Function("etl", region="us-east-1", runtime="python3.13")
+
+    def log_class(name: str) -> lfmod.SettingRow:
+        group = lfmod.LogGroup("/aws/lambda/etl", retention_days=30, log_class=name)
+        settings = lfmod.function_settings(lfmod.FunctionDetail(fn, log_group=group), status)
+        return next(row for group in settings.groups for row in group.rows if row.key == "log_class")
+
+    for name in ("ESSENTIALS", "INFREQUENT_ACCESS"):
+        row = log_class(name)
+        assert row.value == "Essentials" and row.tone == "warn" and "Logs Insights" in row.means
+        assert "--logging-config LogGroup=/aws/lambda/etl-standard" in row.command
+    assert log_class("STANDARD").value == "Standard" and not log_class("STANDARD").tone
+    assert "two days" in log_class("DELIVERY").means and not log_class("DELIVERY").tone
+    essentials = lfmod.FunctionDetail(fn, log_group=lfmod.LogGroup("/aws/lambda/etl", log_class="ESSENTIALS"))
+    assert any("Essentials class" in message for _level, message in lfmod.function_findings(fn, detail=essentials))
 
 
 def test_cost_verdict_names_the_part_that_is_most_of_it():

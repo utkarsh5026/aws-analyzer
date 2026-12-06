@@ -131,6 +131,15 @@ export interface SettingRow {
   /** The page's tab that shows more, and what its link says. */
   tab: string;
   link: string;
+  /** How full a setting with a limit is (the environment's 4 KB), or null. */
+  meter: SettingMeter | null;
+}
+
+/** How full a setting with a limit is: the share used, 0 to 1, how it reads ('1.1 KB of 4 KB'), 'warn' near full. */
+export interface SettingMeter {
+  share: number;
+  label: string;
+  tone: string;
 }
 
 /** A group of settings ('Network'). */

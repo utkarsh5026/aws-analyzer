@@ -1943,7 +1943,7 @@ def _feature_store_network() -> dict:
 def seed_lambda_functions() -> dict:
     """
     moto for the functions, their triggers, CloudWatch numbers and logs. moto has no GetAccountSettings,
-    ListProvisionedConcurrencyConfigs or GetRuntimeManagementConfig, leaves reserved concurrency out of GetFunction
+    ListProvisionedConcurrencyConfigs, GetRuntimeManagementConfig or GetFunctionRecursionConfig, leaves reserved concurrency out of GetFunction
     and keeps no real log sizes, so the seeder hands the analyzer Lambda and Logs clients per region that answer
     those, and serves the deployment packages GetFunction links to.
     """
@@ -2216,6 +2216,7 @@ def seed_lambda_functions() -> dict:
                 "AccountUsage": {"TotalCodeSize": int((3.2 if region == REGION else 0.1) * 1024**3),
                                  "FunctionCount": 5 if region == REGION else 1}},
             "get_runtime_management_config": lambda FunctionName, **_: {"UpdateRuntimeOn": "Auto"},
+            "get_function_recursion_config": lambda FunctionName: {"RecursiveLoop": "Terminate"},
         }
         return _Patched(client, handlers)
 

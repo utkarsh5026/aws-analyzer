@@ -82,6 +82,10 @@ def test_the_function_page_holds_its_settings_wiring_numbers_cost_and_findings(c
     assert settings["verdict"]["headline"] and settings["groups"]
     rows = [row for group in settings["groups"] for row in group["rows"]]
     assert all("means_parts" in row for row in rows)
+    variables = next(row for row in rows if row["key"] == "variables")
+    assert variables["meter"]["label"].endswith("of 4.0 KB") and 0 < variables["meter"]["share"] < 1
+    assert "hunter2" not in variables["meter"]["label"]
+    assert next(row for row in rows if row["key"] == "recursion")["value"] == "stopped"
 
 
 def test_the_errors_page_holds_each_cause_its_lane_and_where_it_fails(client):
