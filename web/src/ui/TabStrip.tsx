@@ -27,6 +27,7 @@ import {
   tabGroups,
 } from "../lib/tabs";
 import { openTabAbout } from "../lib/tabTips";
+import { OVERVIEW_TAB, VPC_KIND, vpcTabOf } from "../lib/vpcPage";
 import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentIcon } from "./AgentIcon";
@@ -91,7 +92,7 @@ const TGROUP = [
   "tw:border-t-line-2 tw:[border-radius:8px_8px_0_0]",
 ].join(" ");
 
-const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb"];
+const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb", "vpc"];
 const MAIN_PAGES = new Set([
   "function_info",
   "bucket_info",
@@ -132,8 +133,12 @@ function shortName(value: string): string {
 
 /** 'orders-etl' on a function's main page, 'orders-etl · errors' on another of its commands, else the command. */
 function pageLabel(route: Route): string {
-  const tab = route.command === `@${KB_KIND}` ? kbTabOf(route.args) : tabOf(route.args);
   const name = shortName(route.name);
+  if (route.command === `@${VPC_KIND}`) {
+    const vpcTab = vpcTabOf(route.args);
+    return vpcTab.key === OVERVIEW_TAB ? name : `${name} · ${vpcTab.label.toLowerCase()}`;
+  }
+  const tab = route.command === `@${KB_KIND}` ? kbTabOf(route.args) : tabOf(route.args);
   return tab.key === FIRST_TAB ? name : `${name} · ${tab.label.toLowerCase()}`;
 }
 

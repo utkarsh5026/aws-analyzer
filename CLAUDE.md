@@ -15,7 +15,9 @@ and `apigateway/` (a package too) for API Gateway's REST, HTTP and WebSocket API
 stages' access logs record, also a companion of `lambda_functions` (for the Lambda run behind a call), and `athena/` (a
 package too) for Athena's past queries, what they cost and why they failed, and the Glue Data Catalog's tables and
 crawlers (see "Athena" under "Hard constraints"), and `messaging/` (a package too) for SQS queues, SNS topics and
-EventBridge rules read as one map (where did my message go?). The code they
+EventBridge rules read as one map (where did my message go?), and `vpc/` (a package too) for VPCs: whether each
+subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda function behind an internet gateway
+stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -353,6 +355,14 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   FAILED, DDL / UTILITY or a reused result); `query_shapes` groups runs by `normalize_sql`; `analysis/failures.py`
   sorts messages into kinds (`KNOWN_FAILURES`: meaning, fix); the tables a query reads come from its SQL
   (`tables_in_sql`), so a query through a view counts for the view.
+- `vpc/` reads EC2's Describe calls (VPCs, subnets, route tables, NAT and internet gateways, endpoints, security
+  groups, network interfaces, flow logs) and CloudWatch's `AWS/NATGateway` bytes into `VpcFacts`. `analysis/` is pure:
+  `routing` (`subnet_ways`: each subnet's `0.0.0.0/0` through its route table or the main one, `OUT` / `PUBLIC` /
+  `BROKEN` / `PRIVATE`; what runs there from its interfaces, NAT gateways' and endpoints' own interfaces marked by
+  `mark_own_interfaces`), `findings` (stranded subnets with the commands that route them through a NAT gateway,
+  missing gateway endpoints, few free addresses, unused or cross-zone NAT gateways, groups open to the internet,
+  private DNS off, no flow logs), `cost` and `overview`. `tests/fake_vpc.py`'s `seed(now)` makes acme-prod in moto,
+  with its NAT traffic put with PutMetricData; demo.py's `seed_vpc()` uses it.
 - `messaging/` reads SQS, SNS, EventBridge, CloudWatch (`AWS/SQS`, `AWS/SNS`, `AWS/Events`) and Lambda (event source
   mappings, a function's timeout and resource policy) into one model, and never calls `ReceiveMessage`: receiving
   hides a message from its readers and counts as a try towards its dead-letter queue, so the reports use counts, ages
@@ -1670,6 +1680,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `{text, link}`, and `web/src/blocks/Bedrock.tsx` / `Markdown.tsx` draw them (`bedrockTypes.ts`, pure side
   `bedrockParts.ts`: `safeHref` opens only http(s) and mailto); `tests/test_bedrock_blocks_json.py` fails on any
   Bedrock report that sends HTML.
+- `vpc_pages.py`: a VPC's page as data (`#/vpc/@vpc/<name>`, `web/src/ui/vpc/`, pure side `lib/vpcPage.ts`), route in
+  `vpc_routes.py`, imported on first use: `GET /api/vpc/vpcs/<vpc>?days=&refresh=` (`VpcPage`, kept for `PAGE_KEPT`:
+  `VPCAnalyzer.read()` once, then the pure `vpc/analysis/overview.py`'s `vpc_overview`: the verdict, the strip's
+  numbers, `vpc_map` (each zone's subnets with what runs there, its way out, what that means and the fix, and the ways
+  out: NAT and internet gateways, endpoints, a missing S3 endpoint), findings, passing checks, NAT GB a day, the cost
+  and the Subnets, Routes, Security groups, Endpoints and Inside tabs as report blocks). `ui/vpc/VpcMap.tsx` draws the
+  map as HTML cards with an SVG of wires measured from them. VPCs are in the search (`resources.py`'s
+  `vpc_resources`) and checked (`attention.py`'s `vpcs`).
 - `jobs.py`: a command as a job (`POST /api/jobs`, from `ReportRunner.start_job` / `start_call_job`): `JobBoard` runs
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a

@@ -57,6 +57,7 @@ SERVICES = (
     Service("stepfunctions", "Step Functions", "StepFunctions", "stepfunctions"),
     Service("apigateway", "API Gateway", "APIGateway", "apigateway"),
     Service("messaging", "SQS, SNS & EventBridge", "Messaging", "messaging"),
+    Service("vpc", "VPC", "VPC", "vpc"),
     Service("athena", "Athena & Glue", "Athena", "athena"),
     Service("bedrock_kb", "Bedrock knowledge bases", "BedrockKB", "bedrock"),
     Service("bedrock_chat", "Bedrock chat", "BedrockChat", "bedrock"),

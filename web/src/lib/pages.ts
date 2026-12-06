@@ -10,6 +10,7 @@ import type { Action } from "../blocks/types";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { pageRoute, routeFor } from "./route";
+import { VPC, vpcPage } from "./vpcPage";
 
 export const LAMBDA = "lambda_functions";
 export const FUNCTION_KIND = "function";
@@ -217,13 +218,15 @@ export function pageForAction(name: string, action: Action): string | null {
 
 /**
  * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
- * knowledge base -> its page, bucket_info's for a bucket -> its page.
+ * knowledge base -> its page, bucket_info's for a bucket -> its page, vpc_info's for a VPC -> its page.
  */
 export function pageForCommand(service: string, command: string, args: Record<string, string>): string | null {
   const isFunctionInfo = service === LAMBDA && command === "function_info" && Boolean(args.name);
   if (isFunctionInfo) return functionPage(args.name as string);
   const isKbInfo = service === BEDROCK_KB && command === "kb_info" && Boolean(args.kb);
   if (isKbInfo) return kbPage(args.kb as string);
+  const isVpcInfo = service === VPC && command === "vpc_info" && Boolean(args.vpc);
+  if (isVpcInfo) return vpcPage(args.vpc as string);
   const isBucketInfo = service === S3 && command === "bucket_info" && Boolean(args.bucket);
   return isBucketInfo ? bucketPage(bucketOf(args.bucket as string)) : null;
 }
