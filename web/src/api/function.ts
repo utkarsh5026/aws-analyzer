@@ -82,6 +82,8 @@ export interface FunctionSettings {
   timeout: number;
   architecture: string;
   last_modified: string | null;
+  /** The VPC it runs in, or null outside one. */
+  vpc_id?: string | null;
 }
 
 /** How one part of the monthly cost was worked out: what was measured, the price, the sum, and what it came to. */
@@ -179,4 +181,39 @@ export interface FunctionPage {
   /** The Cost tab's first sentence: what it costs a month and the part that's most of it; null with no numbers. */
   cost_verdict: OverviewVerdict | null;
   errors: Record<string, string>;
+}
+
+/** One of a function's subnets and its way out (lambda_functions/analysis/network.py's SubnetPath). */
+export interface SubnetPath {
+  subnet: string;
+  zone: string;
+  free_ips: number | null;
+  route_table: string;
+  way_out: string;
+  state: "ok" | "broken" | "costly" | "private" | "unknown";
+  tone: string;
+  says: string;
+  fix: string;
+}
+
+/** A function's network checked: each subnet's way out, what it reaches privately and its security groups' HTTPS. */
+export interface NetworkCheck {
+  vpc_id: string;
+  verdict: OverviewVerdict;
+  subnets: SubnetPath[];
+  endpoints: string[];
+  https: "anywhere" | "limited" | "none";
+  egress: string;
+  egress_tone: string;
+  egress_fix: string;
+  zones: number;
+  errors: Record<string, string>;
+}
+
+/** GET .../functions/<name>/network: the check, or null for a function outside a VPC. */
+export interface NetworkPage {
+  name: string;
+  in_vpc: boolean;
+  check: NetworkCheck | null;
+  read_at: string;
 }

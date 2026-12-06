@@ -906,3 +906,114 @@ class SavedPage:
     size: int
     replaced: bool = False
     marked: bool = False
+
+
+@dataclass
+class Route:
+    """
+    One route of a route table: where it sends traffic (`destination`, a CIDR block or a prefix list ID such as
+    S3's), what takes it (`target`: 'local', igw-..., nat-..., vpce-..., tgw-..., pcx-..., eni-...) and its state
+    ('active', or 'blackhole' when the target is gone).
+    """
+
+    destination: str
+    target: str
+    state: str = "active"
+
+
+@dataclass
+class RouteTable:
+    """
+    A route table of the VPC: the subnets it's associated with, whether it's the VPC's main one (what a subnet with
+    no table of its own uses) and its routes.
+    """
+
+    id: str
+    subnets: list[str]
+    is_main: bool
+    routes: list[Route]
+
+
+@dataclass
+class NatGateway:
+    """
+    A NAT gateway of the VPC: the subnet it sits in, its state ('available', 'pending', 'failed', 'deleted', ...) and
+    whether it's public (a private one reaches other networks, never the internet).
+    """
+
+    id: str
+    subnet: str
+    state: str
+    is_public: bool = True
+
+
+@dataclass
+class VpcEndpoint:
+    """
+    A VPC endpoint: the AWS service it reaches ('s3', 'secretsmanager'), its kind ('Gateway' routes through route
+    tables, 'Interface' is an address in subnets), its state, and the route tables or subnets it serves.
+    """
+
+    id: str
+    service: str
+    kind: str
+    state: str
+    route_tables: list[str] = field(default_factory=list)
+    subnets: list[str] = field(default_factory=list)
+    private_dns: bool = False
+
+
+@dataclass
+class SubnetInfo:
+    """
+    One of a function's subnets: its Availability Zone, address range and how many addresses are free.
+    """
+
+    id: str
+    zone: str
+    cidr: str
+    free_ips: int
+
+
+@dataclass
+class Egress:
+    """
+    One outbound rule of a security group: its protocol ('-1' for all, 'tcp', ...), its ports (None for all) and
+    where it lets traffic go (CIDR blocks, prefix lists, other security groups).
+    """
+
+    protocol: str
+    from_port: int | None
+    to_port: int | None
+    cidrs: list[str] = field(default_factory=list)
+    prefix_lists: list[str] = field(default_factory=list)
+    groups: list[str] = field(default_factory=list)
+
+
+@dataclass
+class SecurityGroupInfo:
+    """
+    One of a function's security groups: its name and outbound rules.
+    """
+
+    id: str
+    name: str
+    egress: list[Egress]
+
+
+@dataclass
+class NetworkFacts:
+    """
+    What network() read about a function's VPC: its subnets, the VPC's route tables, NAT gateways and endpoints, the
+    function's security groups, the VPC's ID as its subnets name it (`vpc_id`), and the sections that couldn't be read
+    (section -> error code: 'subnets', 'routes', 'nat', 'endpoints', 'groups').
+    """
+
+    function: Function
+    subnets: list[SubnetInfo]
+    route_tables: list[RouteTable]
+    nat_gateways: list[NatGateway]
+    endpoints: list[VpcEndpoint]
+    security_groups: list[SecurityGroupInfo]
+    errors: dict[str, str] = field(default_factory=dict)
+    vpc_id: str = ""

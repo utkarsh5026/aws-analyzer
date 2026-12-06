@@ -1,6 +1,8 @@
 """
 Lambda's price list: requests, GB-seconds (x86_64 and arm64), provisioned concurrency, /tmp and
-CloudWatch Logs. us-east-1 list prices; pass LambdaAnalyzer(prices={...}) for your own.
+CloudWatch Logs, and `nat_gb`, what a NAT gateway charges per GB it carries (the AmazonEC2 offer file's
+NatGateway-Bytes, us-east-1, 2026-12-06), which a function in a VPC pays on what it sends to S3 or DynamoDB when no
+gateway endpoint takes it. us-east-1 list prices; pass LambdaAnalyzer(prices={...}) for your own.
 """
 
 from __future__ import annotations
@@ -24,4 +26,5 @@ LAMBDA_PRICES: dict[str, float] = {
     "log_ingestion": 0.50,  # per GB a function logs to CloudWatch Logs (the first 10 TB a month)
     "log_storage": 0.03,  # per GB-month of logs CloudWatch Logs keeps
     "metric_request": 0.01,  # per 1,000 metrics read with CloudWatch GetMetricData (what these reports read)
+    "nat_gb": 0.045,
 }

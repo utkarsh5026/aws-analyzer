@@ -4,7 +4,9 @@
  * lambda_functions/analysis/settings.py). It opens with what the function is in one sentence and how many settings are
  * worth changing, then a sticky list of the groups beside the groups themselves: each setting its label, its value in
  * bold, what that means for the function, a dot when a finding is about it with the command that changes it, and a
- * link to the tab that shows more. Environment variable values are never on it, only their names.
+ * link to the tab that shows more. A function in a VPC has the network check under its Network group (NetworkCheck),
+ * read only then; group=network in the address scrolls to it. Environment variable values are never on it, only their
+ * names.
  */
 
 import { ArrowRight } from "lucide-preact";
@@ -16,6 +18,7 @@ import { Icon } from "../Icon";
 import { OV, OV_ENTER, QUIET, STATUS } from "../look";
 import { type VerdictLink, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
+import { NetworkCheck } from "./NetworkCheck";
 
 const NAV = [
   "aa-st-nav tw:sticky tw:top-16 tw:flex tw:flex-col tw:gap-0.5 tw:text-[.86rem] tw:[&_a]:flex tw:[&_a]:items-center",
@@ -57,6 +60,8 @@ const COMMAND = [
   "tw:rounded-lg tw:bg-paper tw:min-w-0",
 ].join(" ");
 const COMMAND_TEXT = "tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:whitespace-nowrap tw:font-mono tw:text-[.78rem]";
+
+export const NETWORK_GROUP = "network";
 
 function toneOf(rows: SettingRow[]): string {
   if (rows.some((row) => row.tone === "bad")) return "bad";
@@ -204,8 +209,24 @@ function verdictLinks(groups: SettingGroup[]): VerdictLink[] {
   return first ? [{ label: "First to change", href: `#${groupId(first)}`, isPrimary: true }] : [];
 }
 
-function Body({ page, name }: { page: FunctionPage; name: string }) {
+/** Scrolls to the group the address names (group=network), once the groups are drawn. */
+function useGroupAsked(asked: string, groups: SettingGroup[]) {
+  useEffect(() => {
+    const group = groups.find((each) => each.key === asked);
+    if (group) document.getElementById(groupId(group))?.scrollIntoView({ block: "start" });
+  }, [asked, groups]);
+}
+
+interface BodyProps {
+  page: FunctionPage;
+  name: string;
+  asked: string;
+}
+
+function Body({ page, name, asked }: BodyProps) {
   const { verdict, groups } = page.settings;
+  useGroupAsked(asked, groups);
+  const inVpc = Boolean(page.function.vpc_id);
   return (
     <>
       <VerdictPanel verdict={verdict} links={verdictLinks(groups)} />
@@ -225,6 +246,7 @@ function Body({ page, name }: { page: FunctionPage; name: string }) {
                   <Row key={row.key} row={row} name={name} />
                 ))}
               </dl>
+              {group.key === NETWORK_GROUP && inVpc ? <NetworkCheck name={name} /> : null}
             </section>
           ))}
           <p class={QUIET}>Environment variable values are never read here, only their names.</p>
@@ -234,15 +256,15 @@ function Body({ page, name }: { page: FunctionPage; name: string }) {
   );
 }
 
-/** The Settings tab of `name`'s page. */
-export function SettingsTab({ name }: { name: string }) {
+/** The Settings tab of `name`'s page; `args.group` names a group to scroll to. */
+export function SettingsTab({ name, args = {} }: { name: string; args?: Record<string, string> }) {
   const read = useRead<FunctionPage>(`api/${LAMBDA}/functions/${encodeURIComponent(name)}`);
   const page = read.data;
   return (
     <div class={`${OV} aa-st`}>
       {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
       {!page && read.reading ? <p class={QUIET}>Reading its settings…</p> : null}
-      {page?.settings ? <Body page={page} name={name} /> : null}
+      {page?.settings ? <Body page={page} name={name} asked={args.group ?? ""} /> : null}
     </div>
   );
 }

@@ -11,6 +11,9 @@ notebook's reports don't:
                    verdict, what happened to the failed events, and the versions published (for the deploys a chart
                    marks)
     source_page    code(file=): a few lines of the package around one line, the one a cause fails at
+    network_page   network(): for a function in a VPC, each subnet's way out to the internet and AWS (ok, broken,
+                   costly through the NAT gateway, private, unknown) with the command that fixes it, and whether its
+                   security groups let HTTPS out (the Settings tab's network check, read only when it's shown)
 
 A run's lines are the Logs tab's (runs.py, over log_runs()), so a cause names its runs by request ID for that tab.
 
@@ -43,6 +46,7 @@ from ..lambda_functions.analysis.findings import change_effect, failing_since_ch
 from ..lambda_functions.analysis.functions import runtime_status
 from ..lambda_functions.analysis.health import HealthMarks, health_marks
 from ..lambda_functions.analysis.limits import connection_limits, limit_findings
+from ..lambda_functions.analysis.network import NetworkCheck, network_check
 from ..lambda_functions.analysis.headline import cost_verdict, overview_verdict, passing_checks
 from ..lambda_functions.analysis.settings import FunctionSettings, function_settings
 from ..lambda_functions.analysis.wiring import Wiring, function_wiring
@@ -390,3 +394,27 @@ def source_page(core: LambdaAnalyzer, ref: FunctionRef, file: str, *, line: int 
     total = len(package.source.splitlines())
     return SourcePage(package.function.name, package.shown_file or file, line, start, end, shown,
                       package.handler_file, total)
+
+
+@dataclass
+class NetworkPage:
+    """
+    The Settings tab's network check: whether the function is in a VPC (`in_vpc`; nothing else is read when it
+    isn't), the check, and when it was read.
+    """
+
+    name: str
+    in_vpc: bool
+    check: NetworkCheck | None
+    read_at: datetime
+
+
+def network_page(core: LambdaAnalyzer, ref: FunctionRef) -> NetworkPage:
+    """
+    A function's network checked, from network() (GetFunction, then the VPC's subnets, route tables, NAT gateways,
+    endpoints and the function's security groups) and the pure network_check.
+    """
+    facts = core.network(ref.name, region=ref.region)
+    fn = facts.function
+    check = network_check(facts, nat_price=core.prices["nat_gb"]) if fn.vpc_id else None
+    return NetworkPage(name=fn.name, in_vpc=bool(fn.vpc_id), check=check, read_at=_utcnow())
