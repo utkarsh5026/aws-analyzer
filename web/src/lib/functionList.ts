@@ -15,12 +15,13 @@ export const LIST_PAGE = "list";
 export { EVERY_REGION };
 export const STEPS: ListStep[] = ["list", "numbers", "extras"];
 
-/** A view of the list: what it says, and which functions it keeps. */
+/** A view of the list: what it says, which functions it keeps, and whether it's offered only when it keeps one. */
 export interface FunctionChip {
   key: string;
   label: string;
   tone: string;
   keeps: (fn: ListedFunction) => boolean;
+  onlyWhenAny?: boolean;
 }
 
 const ENDED_RUNTIMES = new Set(["deprecated", "blocked"]);
@@ -36,11 +37,24 @@ export function isWorthALook(fn: ListedFunction): boolean {
   return fn.calls !== null && !isHealthy(fn);
 }
 
+/** Whether a function's runtime is past end of support or loses it soon. */
+export function isOnOldRuntime(fn: ListedFunction): boolean {
+  return ENDED_RUNTIMES.has(fn.runtime_state) || ENDING_RUNTIMES.has(fn.runtime_state);
+}
+
+export const OLD_RUNTIME_CHIP = "old";
+
 export const FUNCTION_CHIPS: FunctionChip[] = [
   { key: "all", label: "All", tone: "", keeps: () => true },
   { key: "attention", label: "Worth a look", tone: "warn", keeps: isWorthALook },
   { key: "healthy", label: "Healthy", tone: "ok", keeps: isHealthy },
+  { key: OLD_RUNTIME_CHIP, label: "Old runtime", tone: "warn", keeps: isOnOldRuntime, onlyWhenAny: true },
 ];
+
+/** The views worth offering: every one but those that keep nothing, the one picked always. */
+export function offeredChips(counts: Record<string, number>, picked: string): FunctionChip[] {
+  return FUNCTION_CHIPS.filter((chip) => !chip.onlyWhenAny || (counts[chip.key] ?? 0) > 0 || chip.key === picked);
+}
 
 /** A function's status in a word or two, and the tone of its pill: 'bad', 'warn', 'ok', 'idle' or '' (not read). */
 export interface FunctionStatus {

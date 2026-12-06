@@ -15,6 +15,7 @@ import {
   monthlyMoney,
   nextSorting,
   nextStep,
+  offeredChips,
   parseRemembered,
   rememberedKey,
   runTime,
@@ -76,7 +77,21 @@ const functions = [idle, failing, unread, fn("api")];
 
 describe("the function list", () => {
   it("counts what each view keeps: a function not read yet is neither worth a look nor healthy", () => {
-    expect(chipCounts(functions)).toEqual({ all: 4, attention: 2, healthy: 1 });
+    expect(chipCounts(functions)).toEqual({ all: 4, attention: 2, healthy: 1, old: 0 });
+  });
+
+  it("offers the old-runtime view only when a function is on one, and keeps both ended and ending ones", () => {
+    const ended = fn("legacy", { runtime_state: "deprecated" });
+    const ending = fn("soon", { runtime_state: "ending" });
+    expect(offeredChips(chipCounts(functions), "all").map((chip) => chip.key)).toEqual(["all", "attention", "healthy"]);
+    expect(offeredChips(chipCounts(functions), "old").map((chip) => chip.key)).toContain("old");
+    const withOld = [...functions, ended, ending];
+    expect(offeredChips(chipCounts(withOld), "all").map((chip) => chip.key)).toContain("old");
+    expect(
+      shownFunctions(withOld, { chip: "old", text: "", sorting: FIRST_SORT })
+        .map((each) => each.name)
+        .sort(),
+    ).toEqual(["legacy", "soon"]);
   });
 
   it("says each function's status in a word or two, the worst first", () => {

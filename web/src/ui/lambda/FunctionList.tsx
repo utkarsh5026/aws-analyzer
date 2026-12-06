@@ -5,15 +5,27 @@
  * its status in a word or two, calls, errors, run time and cost a month. The views (all, worth a look, healthy), the
  * search and a click on a column header filter and sort in the page, without asking again. A click shows the function
  * at a glance beside the list (‹ › and Esc), from the list alone; its Analyze button reads the function's page (its
- * settings, triggers and numbers) only when asked, and lists what to fix. Its name opens its page.
+ * settings, triggers and numbers) only when asked, and lists what to fix. Its name opens its page. When some functions
+ * are on a runtime past or near end of support, a banner above the list says how many, when Lambda stops updating them
+ * and which to move first, and its Show them picks the Old runtime view.
  */
 
-import { ArrowRight, Check, ChevronLeft, ChevronRight, CircleAlert, RotateCw, ScanSearch, X } from "lucide-preact";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  History,
+  RotateCw,
+  ScanSearch,
+  X,
+} from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { FunctionPage } from "../../api/function";
-import type { ListedFunction, FunctionList as Listing, ListStep } from "../../api/functions";
+import type { ListedFunction, FunctionList as Listing, ListStep, RuntimeNotice } from "../../api/functions";
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
@@ -23,7 +35,6 @@ import {
   EVERY_REGION,
   errorShare,
   FIRST_SORT,
-  FUNCTION_CHIPS,
   functionCounts,
   functionStatus,
   glanceFacts,
@@ -33,6 +44,8 @@ import {
   monthlyMoney,
   nextSorting,
   nextStep,
+  OLD_RUNTIME_CHIP,
+  offeredChips,
   parseRemembered,
   READING_WORDS,
   REMEMBER_MOST_CHARS,
@@ -526,6 +539,38 @@ function Notes({ listing }: { listing: Listing }) {
   );
 }
 
+const FL_RUNTIMES = [
+  "aa-fl-runtimes tw:flex tw:flex-wrap tw:items-center tw:gap-[10px_18px] tw:m-0 tw:py-3 tw:px-4",
+  "tw:border tw:border-warn-ring tw:bg-warn-soft tw:rounded-[12px]",
+  "tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-bad]:bg-bad-soft",
+].join(" ");
+const FL_RUNTIMES_WORDS = "aa-fl-runtimes-words tw:flex-1 tw:min-w-[260px] tw:m-0 tw:text-[.88rem] tw:leading-normal";
+const FL_RUNTIMES_ICON = ["aa-fl-runtimes-icon tw:shrink-0 tw:text-warn tw:[.aa-tone-bad_&]:text-bad"].join(" ");
+
+interface RuntimesProps {
+  notice: RuntimeNotice;
+  isShowing: boolean;
+  onShow: () => void;
+}
+
+function RuntimeBanner({ notice, isShowing, onShow }: RuntimesProps) {
+  return (
+    <section class={`${FL_RUNTIMES} aa-tone-${notice.tone}`} aria-label="Runtimes">
+      <span class={FL_RUNTIMES_ICON}>
+        <Icon of={History} />
+      </span>
+      <p class={FL_RUNTIMES_WORDS}>
+        <b>{notice.headline}.</b> <span class="tw:text-muted">{notice.detail}</span>
+      </p>
+      {isShowing ? null : (
+        <button type="button" class={GHOST} onClick={onShow}>
+          Show them
+        </button>
+      )}
+    </section>
+  );
+}
+
 interface ViewsProps {
   functions: ListedFunction[];
   chip: string;
@@ -536,6 +581,7 @@ interface ViewsProps {
 
 function SearchAndViews({ functions, chip, text, onChip, onText }: ViewsProps) {
   const counts = chipCounts(functions);
+  const offered = offeredChips(counts, chip);
   return (
     <div class={FL_SEARCH}>
       <label class={SR} for="aa-fl-find">
@@ -550,7 +596,7 @@ function SearchAndViews({ functions, chip, text, onChip, onText }: ViewsProps) {
         onInput={(event) => onText(event.currentTarget.value)}
       />
       <fieldset class={`${SEG} ${FL_VIEWS}`} aria-label="Show">
-        {FUNCTION_CHIPS.map((each) => (
+        {offered.map((each) => (
           <button
             key={each.key}
             type="button"
@@ -853,6 +899,7 @@ function emptyWords(listing: Listing, text: string, chip: string): string {
     return `No Lambda functions in ${where}.`;
   }
   if (text) return `No function matches '${text}'${chip === "all" ? "" : " in this view"}.`;
+  if (chip === OLD_RUNTIME_CHIP) return "No function is on a runtime past or near end of support.";
   return chip === "healthy" ? "None of them is healthy yet." : "Nothing is worth a look: every function is healthy.";
 }
 
@@ -902,6 +949,13 @@ export function FunctionList({ service, args }: { service: Service; args: Record
       {listing ? (
         <>
           <Notes listing={listing} />
+          {listing.runtimes ? (
+            <RuntimeBanner
+              notice={listing.runtimes}
+              isShowing={chip === OLD_RUNTIME_CHIP}
+              onShow={() => setChip(OLD_RUNTIME_CHIP)}
+            />
+          ) : null}
           {listing.functions.length ? (
             <SearchAndViews functions={functions} chip={chip} text={text} onChip={setChip} onText={setText} />
           ) : null}
