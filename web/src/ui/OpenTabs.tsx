@@ -4,7 +4,7 @@
  * wait to be looked at, "2 ready", which goes to the first of them.
  */
 
-import { BellDot, Layers, X } from "lucide-preact";
+import { BellDot, ChevronDown, Layers, X } from "lucide-preact";
 import { closeService, closeTab, closeWhere, serviceOf, tabGroups } from "../lib/tabs";
 import { catalog, changeTabs, switchToTab, tabs } from "../state";
 import { unseen } from "../tabActivity";
@@ -26,10 +26,11 @@ const OTAB_CLOSE = [
   "tw:hover:text-ink",
 ].join(" ");
 const OPENTABS = [
-  "aa-opentabs tw:relative tw:[&_summary]:flex tw:[&_summary]:items-center tw:[&_summary]:gap-2",
-  "tw:[&_summary]:py-1 tw:[&_summary]:px-2.5 tw:[&_summary]:border tw:[&_summary]:border-line-2",
-  "tw:[&:is(html_*)_summary]:rounded-[7px] tw:[&_summary]:bg-surface tw:[&_summary]:text-ink",
-  "tw:[&_summary]:text-[.82rem] tw:[&_summary]:cursor-pointer tw:[&_summary]:list-none",
+  "aa-opentabs tw:relative tw:flex-none tw:self-end tw:mb-[3px] tw:[&_summary]:flex tw:[&_summary]:items-center",
+  "tw:[&_summary]:gap-1.5 tw:[&_summary]:h-7 tw:[&_summary]:px-2.5 tw:[&:is(html_*)_summary]:rounded-md",
+  "tw:[&_summary]:text-muted tw:[&_summary:hover]:bg-paper-2 tw:[&_summary:hover]:text-ink",
+  "tw:[&[open]_summary]:bg-paper-2 tw:[&[open]_summary]:text-ink",
+  "tw:[&_summary]:text-[.8rem] tw:[&_summary]:cursor-pointer tw:[&_summary]:list-none",
   "tw:[&_summary]:whitespace-nowrap tw:[&_summary::-webkit-details-marker]:hidden",
 ].join(" ");
 const JOBS_LIST = [
@@ -52,8 +53,8 @@ const OTABS_FOOT = [
   "tw:border-t-line tw:[&_.aa-bad]:text-bad",
 ].join(" ");
 const READY = [
-  "aa-ready tw:flex tw:items-center tw:gap-[7px] tw:py-1 tw:px-2.5 tw:border tw:border-accent",
-  "tw:rounded-[7px] tw:bg-accent-soft tw:text-ink tw:text-[.82rem] tw:no-underline tw:whitespace-nowrap",
+  "aa-ready tw:flex tw:flex-none tw:items-center tw:gap-2 tw:h-8 tw:px-3 tw:border tw:border-accent",
+  "tw:rounded-lg tw:bg-accent-soft tw:text-ink tw:text-[.82rem] tw:no-underline tw:whitespace-nowrap",
   "tw:[&.aa-bad]:border-bad tw:[&.aa-bad]:bg-bad-soft",
 ].join(" ");
 
@@ -104,6 +105,7 @@ export function OpenTabs() {
       <summary title="Every open tab, by service">
         <Icon of={Layers} />
         {`${count} ${count === 1 ? "tab" : "tabs"}`}
+        <Icon of={ChevronDown} size={14} />
       </summary>
       <div class={`${JOBS_LIST} ${OTABS}`}>
         {tabGroups(hashes).map((group) => {

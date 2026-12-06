@@ -227,7 +227,7 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
-    expect(page.locator("#where")).to_have_text("Region: N. Virginia us-east-1 · read-only")
+    expect(page.locator("#where")).to_have_text("N. Virginia us-east-1read-only")
     expect(page.locator(".aa-ver")).not_to_be_empty()
     assert page.title() == "aws-analyzer"
 

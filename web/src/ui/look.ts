@@ -190,7 +190,7 @@ export const PAGETITLE = [
 ].join(" ");
 
 export const PAGETABS = [
-  "aa-pagetabs tw:sticky tw:top-13 tw:z-3 tw:flex tw:gap-0.5 tw:mt-4.5 tw:mx-0 tw:mb-0 tw:border-b",
+  "aa-pagetabs tw:sticky tw:top-[var(--bar)] tw:z-3 tw:flex tw:gap-0.5 tw:mt-4.5 tw:mx-0 tw:mb-0 tw:border-b",
   "tw:border-b-line tw:bg-page tw:overflow-x-auto tw:[scrollbar-width:thin] tw:[&_a]:py-2",
   "tw:[&_a]:px-3.5 tw:[&_a]:border-b-2 tw:[&_a]:border-b-transparent tw:[&_a]:text-muted",
   "tw:[&_a]:text-[.92rem] tw:[&_a]:no-underline tw:[&_a]:whitespace-nowrap tw:[&_a]:flex-none",

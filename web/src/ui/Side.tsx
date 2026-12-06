@@ -66,7 +66,7 @@ const SIDE = [
   "tw:[:where(&)_code]:[font-feature-settings:'calt'_0,'liga'_0]",
   "tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
   "tw:[:where(&):is(html_*)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit",
-  "tw:[:where(&)_a]:text-accent tw:sticky tw:top-13 tw:flex tw:h-[calc(100vh_-_52px)] tw:border-r",
+  "tw:[:where(&)_a]:text-accent tw:sticky tw:top-[var(--bar)] tw:flex tw:h-[calc(100vh_-_var(--bar))] tw:border-r",
   "tw:border-r-line tw:bg-paper tw:[@media(max-width:820px)]:static",
   "tw:[@media(max-width:820px)]:flex-col tw:[@media(max-width:820px)]:h-auto",
   "tw:[@media(max-width:820px)]:border-r-0 tw:[@media(max-width:820px)]:border-b",
