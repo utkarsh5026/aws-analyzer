@@ -25,6 +25,8 @@
   --sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: "Geist Mono Variable", "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
   --side: 300px;
+  /* The bar's two rows (48px of controls, 38px of tabs) and its hairline: where sticky parts start. */
+  --bar: 87px;
   --rail: 56px;
   --warn-soft: color-mix(in srgb, var(--warn) 8%, var(--surface));
   --warn-ring: color-mix(in srgb, var(--warn) 26%, var(--surface));

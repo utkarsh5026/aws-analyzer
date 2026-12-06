@@ -1,10 +1,12 @@
 /**
- * The bar along the top: the name, the tabs (ui/TabStrip.tsx), the list of every tab and the results waiting to be
- * looked at (ui/OpenTabs.tsx), the commands running (each with its progress and a Stop), the search (Ctrl K), the
- * Appearance menu (light or dark, and the colour scheme) and what the server reads.
+ * The bar along the top, in two rows so nothing in it fights for room. The first holds the controls, each 32px tall on
+ * one centre line: the name (as wide as the side column, so the search starts where the page does), the search
+ * (Ctrl K), the commands running (each with its progress and a Stop), the results waiting to be looked at, what the
+ * server reads, the agent and the Appearance menu. The second holds only the tabs (ui/TabStrip.tsx), the full width,
+ * with the list of every tab (ui/OpenTabs.tsx) at its end.
  */
 
-import { Square } from "lucide-preact";
+import { Lock, Search, Square } from "lucide-preact";
 import { VERSION } from "../api/client";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { AGENT_PAGE } from "../lib/agent";
@@ -32,8 +34,8 @@ const JOB_CALL = [
 ].join(" ");
 const JOBS = [
   "aa-jobs tw:relative tw:[&_summary]:flex tw:[&_summary]:items-center tw:[&_summary]:gap-2",
-  "tw:[&_summary]:py-1 tw:[&_summary]:px-2.5 tw:[&_summary]:border tw:[&_summary]:border-line-2",
-  "tw:[&_summary]:rounded-[7px] tw:[&_summary]:bg-surface tw:[&_summary]:text-ink",
+  "tw:[&_summary]:h-8 tw:[&_summary]:px-3 tw:[&_summary]:border tw:[&_summary]:border-line-2",
+  "tw:[&_summary]:rounded-lg tw:[&_summary]:bg-surface tw:[&_summary]:text-ink",
   "tw:[&_summary]:text-[.82rem] tw:[&_summary]:cursor-pointer tw:[&_summary]:list-none",
   "tw:[&_summary]:whitespace-nowrap tw:[&_summary::-webkit-details-marker]:hidden",
 ].join(" ");
@@ -49,12 +51,14 @@ const BAR = [
   "tw:[:where(&)_code]:[font-feature-settings:'calt'_0,'liga'_0]",
   "tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
   "tw:[:where(&)_a]:text-accent tw:[:where(&):is(html_*)_button]:[font:inherit]",
-  "tw:[:where(&)_button]:text-inherit tw:sticky tw:top-0 tw:z-5 tw:flex tw:items-center tw:gap-3.5",
-  "tw:h-13 tw:py-0 tw:px-5 tw:bg-paper tw:border-b tw:border-b-line",
+  "tw:[:where(&)_button]:text-inherit tw:sticky tw:top-0 tw:z-5 tw:flex tw:flex-col tw:h-[var(--bar)]",
+  "tw:bg-paper tw:border-b tw:border-b-line",
 ].join(" ");
+const TOP = "aa-bar-top tw:flex tw:items-center tw:gap-2 tw:h-12 tw:flex-none tw:pr-5";
+const TAB_ROW = "aa-bar-tabs tw:flex tw:items-end tw:gap-2 tw:min-h-0 tw:flex-1 tw:pl-3 tw:pr-5";
 const BRAND = [
-  "aa-brand tw:flex tw:flex-none tw:items-center tw:gap-2.5 tw:text-ink tw:no-underline",
-  "tw:font-semibold",
+  "aa-brand tw:flex tw:flex-none tw:items-center tw:gap-2.5 tw:w-(--side) tw:pl-5 tw:text-ink",
+  "tw:no-underline tw:font-semibold",
 ].join(" ");
 const MARK = [
   "aa-mark tw:[.aa-brand_&]:w-5.5 tw:[.aa-brand_&]:h-5.5",
@@ -65,17 +69,20 @@ const VER = [
   "tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
 const FIND = [
-  "aa-find tw:flex tw:items-center tw:justify-between tw:gap-3.5 tw:flex-none tw:pt-[5px] tw:pr-2",
-  "tw:pb-[5px] tw:pl-3 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-muted",
-  "tw:cursor-pointer tw:text-left tw:hover:border-accent tw:[@media(max-width:820px)]:[&_kbd]:hidden",
+  "aa-find tw:flex tw:items-center tw:gap-2.5 tw:[flex:0_1_460px] tw:min-w-[160px] tw:h-8 tw:ml-[30px]",
+  "tw:mr-auto tw:pr-1.5 tw:pl-3 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-muted",
+  "tw:text-[.85rem] tw:cursor-pointer tw:text-left tw:hover:border-accent tw:[&>span]:flex-1",
+  "tw:[&_kbd]:py-0.5 tw:[&_kbd]:px-1.5 tw:[&_kbd]:border tw:[&_kbd]:border-line tw:[&_kbd]:rounded-[5px]",
+  "tw:[&_kbd]:bg-paper tw:[&_kbd]:text-[.72rem] tw:[@media(max-width:820px)]:[&_kbd]:hidden",
 ].join(" ");
 const WHERE = [
-  "aa-where tw:text-muted tw:text-[.85em] tw:whitespace-nowrap tw:[@media(max-width:1360px)]:hidden",
+  "aa-where tw:flex tw:items-center tw:gap-2 tw:h-8 tw:px-2 tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap",
+  "tw:[&_svg]:flex-none tw:[@media(max-width:1180px)]:hidden",
   "tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
 
 const ASK = [
-  "aa-ask-agent tw:flex tw:flex-none tw:items-center tw:gap-1.5 tw:h-8 tw:px-3 tw:rounded-lg tw:no-underline",
+  "aa-ask-agent tw:flex tw:flex-none tw:items-center tw:gap-2 tw:h-8 tw:px-3 tw:rounded-lg tw:no-underline",
   "tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:font-medium tw:text-[.84rem]",
   "tw:[&_svg]:text-accent tw:hover:border-accent tw:[transition:border-color_.15s] tw:motion-reduce:[transition:none]",
   "tw:[&.aa-here]:border-accent tw:[&.aa-here]:bg-accent-soft tw:[&.aa-here]:text-accent-deep",
@@ -93,14 +100,19 @@ function AskAgent() {
   );
 }
 
+const WHERE_SEP = "aa-where-sep tw:w-px tw:h-4 tw:bg-line";
+
 /** Where the page reads: the server's region with its flag and place, its profile, and that it's read-only. */
 function Where() {
   if (!catalog.value) return null;
   const { region, profile } = catalog.value;
   return (
     <>
-      Region: {region ? <RegionTag code={region} /> : "boto3's default"}
-      {profile ? ` · profile ${profile}` : ""} · read-only
+      {region ? <RegionTag code={region} /> : "boto3's default region"}
+      {profile ? <span>{`profile ${profile}`}</span> : null}
+      <span class={WHERE_SEP} aria-hidden="true" />
+      <Icon of={Lock} size={14} />
+      read-only
     </>
   );
 }
@@ -162,23 +174,28 @@ export function Bar() {
   };
   return (
     <header class={BAR}>
-      <a class={BRAND} href="#/" title={`aws-analyzer ${VERSION}`}>
-        <span class={MARK} aria-hidden="true" />
-        aws-analyzer <span class={VER}>{VERSION}</span>
-      </a>
-      <TabStrip />
-      <OpenTabs />
-      <ReadyTabs />
-      <RunningJobs />
-      <AskAgent />
-      <button class={FIND} type="button" id="find" aria-keyshortcuts="Control+K Meta+K" onClick={openFinder}>
-        <span>Search</span>
-        <kbd>Ctrl K</kbd>
-      </button>
-      <AppearanceMenu />
-      <span class={WHERE} id="where">
-        <Where />
-      </span>
+      <div class={TOP}>
+        <a class={BRAND} href="#/" title={`aws-analyzer ${VERSION}`}>
+          <span class={MARK} aria-hidden="true" />
+          aws-analyzer <span class={VER}>{VERSION}</span>
+        </a>
+        <button class={FIND} type="button" id="find" aria-keyshortcuts="Control+K Meta+K" onClick={openFinder}>
+          <Icon of={Search} />
+          <span>Search names, or paste an ARN or s3:// path</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+        <RunningJobs />
+        <ReadyTabs />
+        <span class={WHERE} id="where">
+          <Where />
+        </span>
+        <AskAgent />
+        <AppearanceMenu />
+      </div>
+      <div class={TAB_ROW}>
+        <TabStrip />
+        <OpenTabs />
+      </div>
       <TabMenu />
     </header>
   );

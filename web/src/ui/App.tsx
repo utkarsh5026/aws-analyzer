@@ -38,7 +38,7 @@ const MAIN = [
   "tw:px-[clamp(18px,3vw,44px)] tw:pb-20 tw:[outline:none]",
 ].join(" ");
 const SHELL = [
-  "aa-shell tw:grid tw:grid-cols-[var(--side)_minmax(0,1fr)] tw:min-h-[calc(100vh_-_52px)]",
+  "aa-shell tw:grid tw:grid-cols-[var(--side)_minmax(0,1fr)] tw:min-h-[calc(100vh_-_var(--bar))]",
   "tw:[&.aa-wide]:grid-cols-[minmax(0,1fr)]",
   "tw:[&.aa-side-folded:not(.aa-wide)]:grid-cols-[var(--rail)_minmax(0,1fr)]",
   "tw:[@media(max-width:820px)]:grid-cols-[1fr]",

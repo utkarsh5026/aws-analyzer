@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🧰 **Browser: a tidier top bar** ([#417](https://github.com/utkarsh5026/aws-analyzer/pull/417))
+  - Two rows: the search, region, agent and Appearance on one line, the tabs below with the full width to themselves.
+  - Every control is the same height on one centre line; a service's tabs sit under a small label, not a pill.
+
 - 📨 **Browser: SQS, SNS and EventBridge get their own page** ([#414](https://github.com/utkarsh5026/aws-analyzer/pull/414))
   - The Overview says first whether messages are lost, then maps where they go: a red wire for each sender a queue keeps out, with the command that lets it in.
   - Numbered fixes beside the dead letters (and how long until they're deleted), what waits and the cost; Queues, Topics, Rules and Dead letters are tabs.

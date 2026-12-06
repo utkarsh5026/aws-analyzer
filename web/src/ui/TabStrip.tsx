@@ -1,6 +1,6 @@
 /**
- * The tabs along the top, kept as a code editor keeps them: Home first, then each service's tabs together behind a
- * chip naming the service (a click folds the group, a right-click closes it). A tab shows what its command is doing:
+ * The tabs along the top, in a row of their own under the bar's controls, kept as a code editor keeps them: Home
+ * first, then each service's tabs together behind a small label naming the service (a click folds the group, a right-click closes it). A tab shows what its command is doing:
  * a spinner and a bar while it runs, a dot when it finished, or failed, while you were on another tab. A right-click
  * on a tab duplicates it or closes it, the others, those to its right, its service's or the finished ones; a middle
  * click closes it; a tab is picked by its place, since a duplicate shows the same address as its original;
@@ -54,12 +54,12 @@ const HALO_RING = [
 const TAB = [
   "aa-tab tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
   "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:flex tw:items-center tw:flex-none",
-  "tw:max-w-[230px] tw:border tw:border-transparent tw:border-b-0 tw:[border-radius:9px_9px_0_0]",
+  "tw:h-[34px] tw:max-w-[230px] tw:border tw:border-transparent tw:border-b-0 tw:[border-radius:8px_8px_0_0]",
   "tw:hover:bg-paper-2 tw:[&:is(html_*).aa-on]:bg-page tw:[&.aa-on]:border-line tw:relative",
 ].join(" ");
 const TAB_LINK = [
-  "aa-tab-link tw:flex tw:items-center tw:gap-[7px] tw:min-w-0 tw:pt-[7px] tw:pr-1 tw:pb-2 tw:pl-[11px]",
-  "tw:text-muted tw:no-underline tw:text-[.85rem] tw:[.aa-tab.aa-on_&]:text-ink",
+  "aa-tab-link tw:flex tw:items-center tw:gap-2 tw:self-stretch tw:min-w-0 tw:pr-1 tw:pl-3",
+  "tw:text-muted tw:no-underline tw:text-[.84rem] tw:[.aa-tab.aa-on_&]:text-ink",
   "tw:[.aa-tab.aa-on_&]:font-semibold tw:[&_span]:overflow-hidden tw:[&_span]:text-ellipsis",
   "tw:[&_span]:whitespace-nowrap tw:[&:is(html_*)_img]:rounded-[3px] tw:[&_img]:flex-none",
   "tw:[.aa-tab:not(:has(.aa-tab-close))_&]:pr-3 tw:[.aa-tab-ready_&]:text-ink",
@@ -67,15 +67,16 @@ const TAB_LINK = [
   "tw:[.aa-tab-failed_&]:font-semibold",
 ].join(" ");
 const TAB_CLOSE = [
-  "aa-tab-close tw:mr-1.5 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-muted",
+  "aa-tab-close tw:mr-1.5 tw:opacity-0 tw:[.aa-tab:is(:hover,:focus-within,.aa-on)_&]:opacity-100",
+  "tw:focus-visible:opacity-100 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-muted",
   "tw:text-[1rem] tw:leading-[1.3] tw:cursor-pointer tw:hover:bg-line tw:hover:text-ink tw:grid",
   "tw:[place-items:center] tw:w-5 tw:h-5 tw:p-0",
 ].join(" ");
 const TGROUP_CHIP = [
-  "aa-tgroup-chip tw:flex tw:items-center tw:gap-1.5 tw:flex-none tw:[align-self:center] tw:mt-0",
-  "tw:mr-0.5 tw:mb-0.5 tw:ml-1 tw:py-[3px] tw:px-[9px] tw:border tw:border-line-2 tw:rounded-full",
-  "tw:bg-surface tw:text-ink tw:[font:600_.78rem_var(--sans)] tw:cursor-pointer tw:whitespace-nowrap",
-  "tw:hover:border-accent tw:[&:is(html_*)_img]:rounded-[3px] tw:[&.aa-folded]:bg-accent-soft",
+  "aa-tgroup-chip tw:flex tw:items-center tw:gap-1.5 tw:flex-none tw:h-[34px] tw:mr-0.5 tw:ml-3 tw:px-1.5",
+  "tw:border-0 tw:rounded-md tw:[background:none] tw:text-muted tw:[font:600_.68rem_var(--sans)]",
+  "tw:uppercase tw:tracking-[.08em] tw:cursor-pointer tw:whitespace-nowrap tw:hover:text-ink",
+  "tw:[&.aa-folded]:text-accent-deep tw:[&_.aa-tgroup-count]:tracking-normal",
 ].join(" ");
 const TGROUP_DOT = [
   "aa-tgroup-dot tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-accent",
@@ -83,13 +84,10 @@ const TGROUP_DOT = [
   "tw:motion-reduce:[&.aa-running]:[animation:none]",
 ].join(" ");
 const TABS = [
-  "aa-tabs tw:[flex:1_1_auto] tw:min-w-0 tw:[align-self:flex-end] tw:flex tw:items-end tw:gap-0.5",
+  "aa-tabs tw:[flex:1_1_auto] tw:min-w-0 tw:self-stretch tw:flex tw:items-end tw:gap-0.5",
   "tw:overflow-x-auto tw:[scrollbar-width:none] tw:-mb-[1px]",
 ].join(" ");
-const TGROUP = [
-  "aa-tgroup tw:flex tw:items-end tw:gap-0.5 tw:flex-none tw:ml-1 tw:pt-[3px] tw:border-t-2",
-  "tw:border-t-line-2 tw:[border-radius:8px_8px_0_0]",
-].join(" ");
+const TGROUP = "aa-tgroup tw:flex tw:items-end tw:gap-0.5 tw:flex-none";
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb"];
 const MAIN_PAGES = new Set([
@@ -342,7 +340,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
   );
 }
 
-/** A group's chip: the service, how many tabs it holds, and a dot while one runs or waits to be looked at. */
+/** A group's label: the service, how many tabs it holds, and a dot while one runs or waits to be looked at. */
 function GroupChip({ group }: { group: TabGroup }) {
   const service = catalog.value?.services.find((each) => each.key === group.service);
   const title = service?.title ?? group.service;
@@ -363,7 +361,6 @@ function GroupChip({ group }: { group: TabGroup }) {
       onClick={() => toggleGroup(group.service)}
       onContextMenu={onContextMenu}
     >
-      {service ? <img src={`static/icons/${service.icon}.svg`} alt="" width={14} height={14} /> : null}
       <span>{title}</span>
       <span class="aa-tgroup-count tw:text-muted tw:font-medium">{group.count}</span>
       {isRunning ? <span class={`${TGROUP_DOT} aa-running`} title="A command is running" /> : null}

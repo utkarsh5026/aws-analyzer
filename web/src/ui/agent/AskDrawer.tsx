@@ -30,7 +30,7 @@ import { useConversation } from "./useConversation";
 import { Working } from "./Working";
 
 const DRAWER = [
-  "aa-ask tw:sticky tw:top-13 tw:flex tw:flex-col tw:h-[calc(100vh_-_52px)] tw:min-w-0 tw:border-l tw:border-l-line",
+  "aa-ask tw:sticky tw:top-[var(--bar)] tw:flex tw:flex-col tw:h-[calc(100vh_-_var(--bar))] tw:min-w-0 tw:border-l tw:border-l-line",
   "tw:bg-paper",
 ].join(" ");
 const EDGE = [

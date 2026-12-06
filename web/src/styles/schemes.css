@@ -245,8 +245,8 @@
    colours, --sw-*-l and -d set by Appearance.tsx, picked light or dark with the page. */
 .aa-appearance { position: relative; flex: none; }
 .aa-appearance-button {
-  display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line-2);
-  border-radius: 9px; background: var(--surface); color: var(--ink); cursor: pointer;
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-2);
+  border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer;
   transition: border-color .12s ease, background-color .12s ease;
 }
 .aa-appearance-button:hover, .aa-appearance-button.aa-on { border-color: var(--accent); }
