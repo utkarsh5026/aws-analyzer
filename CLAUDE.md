@@ -1639,6 +1639,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `invoke_passing`, `invoke_command`, the run as `run_json`) or a `note`. The page is `web/src/ui/lambda/InvokeTab.tsx`,
   pure side `lib/invoke.ts`; demo.py's Invoke writes its lines to moto's logs, and with
   `AWS_ANALYZER_DEMO_INVOKE_SECONDS` (redesign's serve.py) takes that long.
+- `messaging_pages.py`: SQS, SNS and EventBridge's page as data (`#/messaging/overview`, and `queues`, `topics`,
+  `rules`, `dead_letters` as pages per tab, `ui/pages.ts`, which take the place of the commands of those names;
+  `web/src/ui/messaging/`, pure side `lib/messagingPage.ts`), route in `messaging_routes.py`, imported on first use: `GET
+  /api/messaging/overview?days=&refresh=` (`MessagingPage`, kept for `OVERVIEW_KEPT`: `overview()` once, then the
+  pure `messaging/analysis/region.py`'s `region_verdict`, `passing_checks` and `region_map`, boxes in three columns
+  (sends, lands in, reads it or catches its failures) each with the command that opens it and wires toned bad when a
+  policy or key keeps the sender out; the strip's numbers, the senders kept out with `access_fixes`' commands, the
+  dead-letter queues with how long their oldest has left, what waits, the cost, and the Queues, Topics, Rules and Dead
+  letters tables as report blocks). Every messaging command is in `DONE_BY_PAGES`.
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,

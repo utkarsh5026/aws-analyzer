@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 📨 **Browser: SQS, SNS and EventBridge get their own page** ([#414](https://github.com/utkarsh5026/aws-analyzer/pull/414))
+  - The Overview says first whether messages are lost, then maps where they go: a red wire for each sender a queue keeps out, with the command that lets it in.
+  - Numbered fixes beside the dead letters (and how long until they're deleted), what waits and the cost; Queues, Topics, Rules and Dead letters are tabs.
+  - The messaging commands leave the menus; their calls and old addresses open the page.
+
 ## [0.82.0] - 2026-12-06
 
 ### Added

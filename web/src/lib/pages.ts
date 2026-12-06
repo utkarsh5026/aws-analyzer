@@ -28,7 +28,8 @@ export const INVOKE_TAB = "invoke";
  * function_info() and more, with errors(), logs(), performance() and code() as its tabs; diff() and how_it_works() are
  * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
  * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
- * about the function opens its tab).
+ * about the function opens its tab). Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
+ * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about.
  */
 const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   [LAMBDA]: new Set([
@@ -42,6 +43,7 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
     "diff",
     "how_it_works",
   ]),
+  messaging: new Set(["overview", "dead_letters", "queue_info", "topic_info", "rule_info", "follow"]),
 };
 
 /** The service's commands its menus list: all of them but the ones a page of its own does better. */

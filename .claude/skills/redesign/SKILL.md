@@ -119,6 +119,7 @@ The Lambda function page's other tabs were done this way too (`PerformanceTab.ts
 - **Verdict links are page routes** (`functionPage(name, tab, ...)`), never `#id` anchors: the address's hash is the router's, so an anchor opens Home. Scroll in an `onClick` instead.
 - **Links inside `OV` take `!` utilities** (`tw:[&_a]:text-muted!`): `OV`'s link colour otherwise wins.
 - **One outlier mustn't flatten a chart**: Performance gives runs that hung to the timeout a lane of their own above the rest (`RunsChart.tsx`'s `runScale`), and the cost curve stops at three times the memory set (`memoryCurve`).
+- **Write pixel styles as strings** (`left: \`${x}px\``): the page's numeric inline styles are dropped, so a map laid out with `style={{ top: 40 }}` collapses into one corner. SQS, SNS and EventBridge's page (`web/src/ui/messaging/FlowMap.tsx`, `#/messaging/overview`) lays boxes out absolutely over one SVG of wires this way, the third page built with this skill.
 - **A side column of small panels** (`aa-pf-side`, the Errors tab's fates as boxes and wires) holds what supports the fixes beside them.
 
 When a second page uses one of a service's pieces, move it into `ui/overview/` (or `ui/charts/`) rather than
