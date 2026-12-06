@@ -15,6 +15,17 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Two rows: the search, region, agent and Appearance on one line, the tabs below with the full width to themselves.
   - Every control is the same height on one centre line; a service's tabs sit under a small label, not a pill.
 
+## [0.83.0] - 2026-12-06
+
+### Added
+
+- 🛜 **VPC: can what runs here get out?** ([#416](https://github.com/utkarsh5026/aws-analyzer/pull/416))
+  - `VPCView().vpc_info('acme-prod')` says whether each subnet where something runs has a way out, with the fix as commands.
+  - `subnets()`, `routes()`, `security_groups()`, `endpoints()`, `inside()` and `vpcs()` show the parts, and what NAT gateways and endpoints cost.
+  - In the browser tab, each VPC has a page with a map of where each subnet's traffic goes.
+
+### Changed
+
 - 📨 **Browser: SQS, SNS and EventBridge get their own page** ([#414](https://github.com/utkarsh5026/aws-analyzer/pull/414))
   - The Overview says first whether messages are lost, then maps where they go: a red wire for each sender a queue keeps out, with the command that lets it in.
   - Numbered fixes beside the dead letters (and how long until they're deleted), what waits and the cost; Queues, Topics, Rules and Dead letters are tabs.
@@ -2045,7 +2056,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.82.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.83.0...HEAD
+[0.83.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.82.0...v0.83.0
 [0.82.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.81.0...v0.82.0
 [0.81.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.80.0...v0.81.0
 [0.80.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.79.0...v0.80.0

@@ -20,6 +20,7 @@ RUNS_ON_OPEN: dict[str, frozenset[str]] = {
     "stepfunctions": frozenset({"overview"}),
     "apigateway": frozenset({"apis"}),
     "messaging": frozenset({"overview", "dead_letters"}),
+    "vpc": frozenset({"vpcs"}),
     "athena": frozenset({"overview", "catalog", "crawlers", "queries", "failures", "expensive"}),
     "opensearch": frozenset({"overview"}),
     "sagemaker_env": frozenset({"instance", "disk", "envs", "running", "training_jobs", "endpoints", "pipelines"}),

@@ -7,6 +7,7 @@
 import { KB_KIND, kbTabOf } from "./kbPages";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
+import { VPC_KIND, vpcTabOf } from "./vpcPage";
 
 export interface TipFact {
   label: string;
@@ -23,6 +24,7 @@ export interface OpenTabAbout {
 const PAGE_KINDS: Record<string, string> = {
   [FUNCTION_KIND]: "Lambda function",
   [KB_KIND]: "Knowledge base",
+  [VPC_KIND]: "VPC",
 };
 
 const PLACES: Record<string, string> = {
@@ -38,6 +40,7 @@ function pageKind(route: Route): string {
   const thing = PAGE_KINDS[kind] ?? `${kind[0]?.toUpperCase() ?? ""}${kind.slice(1)}`;
   if (kind === FUNCTION_KIND) return `${thing} · ${tabOf(route.args).label} tab`;
   if (kind === KB_KIND) return `${thing} · ${kbTabOf(route.args).label} tab`;
+  if (kind === VPC_KIND) return `${thing} · ${vpcTabOf(route.args).label} tab`;
   return `${thing} page`;
 }
 

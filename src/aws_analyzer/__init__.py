@@ -1,7 +1,7 @@
 """
 aws-analyzer - readable reports on your S3 buckets, DynamoDB tables, Bedrock knowledge bases, SageMaker notebooks,
 OpenSearch vector indexes, Lambda functions, Step Functions workflows, API Gateway APIs, Athena queries and
-SQS / SNS / EventBridge messaging, from a SageMaker / Jupyter notebook, and an agent that answers
+SQS / SNS / EventBridge messaging and VPCs, from a SageMaker / Jupyter notebook, and an agent that answers
 questions about them in plain English.
 
 Each service is one module (aws_analyzer.s3, aws_analyzer.dynamodb, ...), and aws_analyzer._kit holds the code they
@@ -12,7 +12,7 @@ Quick start
     %pip install aws-analyzer               # only boto3 is required; aws-analyzer[all] adds every optional package
 
     from aws_analyzer import S3View          # or DynamoDBView, BedrockKBView, SageMakerView, OpenSearchView, LambdaView,
-                                             # StepFunctionsView, APIGatewayView, AthenaView, MessagingView, S3Explorer
+                                             # StepFunctionsView, APIGatewayView, AthenaView, MessagingView, VPCView, S3Explorer
     ui = S3View()
     ui.help()                                # every command, grouped by task
 
@@ -48,7 +48,7 @@ Or in a browser tab, with more room: `aws-analyzer serve` in a terminal (or `pyt
 the address to open; on SageMaker it's the notebook's own address with /proxy/8765/ after it (aws_analyzer.server).
 
 Modules: s3, s3_explorer, dynamodb, bedrock_kb, bedrock_chat, sagemaker_env, opensearch, lambda_functions,
-stepfunctions, apigateway, athena, messaging, agent, server.
+stepfunctions, apigateway, athena, messaging, vpc, agent, server.
 Importing this package loads none of them; each loads the first time one of its names is used.
 """
 
@@ -71,12 +71,13 @@ if TYPE_CHECKING:
     from .dynamodb import DynamoDBAnalyzer, DynamoDBExplorer, DynamoDBView
     from .lambda_functions import LambdaAnalyzer, LambdaExplorer, LambdaView
     from .messaging import MessagingAnalyzer, MessagingExplorer, MessagingView
+    from .vpc import VPCAnalyzer, VPCView
     from .opensearch import OpenSearchAnalyzer, OpenSearchExplorer, OpenSearchView
     from .s3 import S3Analyzer, S3Explorer, S3Navigator, S3View
     from .sagemaker_env import SageMakerAnalyzer, SageMakerView
     from .stepfunctions import StepFunctionsAnalyzer, StepFunctionsExplorer, StepFunctionsView
 
-__version__ = "0.82.0"
+__version__ = "0.83.0"
 
 __all__ = [
     "__version__",
@@ -113,6 +114,8 @@ __all__ = [
     "MessagingAnalyzer",
     "MessagingView",
     "MessagingExplorer",
+    "VPCAnalyzer",
+    "VPCView",
     "AgentAnalyzer",
     "AgentView",
     "set_timezone",
@@ -155,6 +158,8 @@ _EXPORTS = {  # name -> the module it comes from
     "MessagingAnalyzer": "messaging",
     "MessagingView": "messaging",
     "MessagingExplorer": "messaging",
+    "VPCAnalyzer": "vpc",
+    "VPCView": "vpc",
     "AgentAnalyzer": "agent",
     "AgentView": "agent",
     "set_timezone": "_kit.fmt",
@@ -164,7 +169,7 @@ _EXPORTS = {  # name -> the module it comes from
     "clean_up": "_kit.housekeeping",
 }
 _MODULES = ("s3", "s3_explorer", "dynamodb", "bedrock_kb", "bedrock_chat", "sagemaker_env", "opensearch",
-            "lambda_functions", "stepfunctions", "apigateway", "athena", "messaging", "agent", "server")
+            "lambda_functions", "stepfunctions", "apigateway", "athena", "messaging", "vpc", "agent", "server")
 
 
 def __getattr__(name: str) -> Any:

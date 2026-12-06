@@ -14,6 +14,7 @@ import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
 import { titleCount } from "../lib/tabStatus";
+import { VPC, VPC_KIND } from "../lib/vpcPage";
 import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentPage } from "./agent/AgentPage";
@@ -30,6 +31,7 @@ import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
 import { BucketPage } from "./s3/BucketPage";
+import { VpcPage } from "./vpc/VpcPage";
 
 const MAIN = [
   "aa-main tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline:2px_solid_var(--focus)]",
@@ -58,7 +60,8 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isFunctionPage = service?.key === LAMBDA && isPage(route) && route.command === `@${FUNCTION_KIND}`;
   const isKbPage = service?.key === BEDROCK_KB && isPage(route) && route.command === `@${KB_KIND}`;
   const isBucketPage = service?.key === S3 && isPage(route) && route.command === `@${BUCKET_KIND}`;
-  const isThingPage = isFunctionPage || isKbPage || isBucketPage;
+  const isVpcPage = service?.key === VPC && isPage(route) && route.command === `@${VPC_KIND}`;
+  const isThingPage = isFunctionPage || isKbPage || isBucketPage || isVpcPage;
 
   const waiting = unseen.value.size;
   const isAgent = route.service === AGENT_PAGE;
@@ -76,6 +79,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;
   if (service && isBucketPage) return <BucketPage service={service} route={route} />;
+  if (service && isVpcPage) return <VpcPage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;

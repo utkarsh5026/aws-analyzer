@@ -2627,11 +2627,25 @@ def seed_messaging() -> dict:
     return {}
 
 
+def seed_vpc() -> dict:
+    """
+    acme's production VPC from tests/fake_vpc.py, in moto: subnets in three zones, a NAT gateway with a month of
+    traffic, a subnet routed to the internet gateway where Lambda functions can't get out, and a sandbox VPC.
+    """
+    from datetime import datetime, timezone
+
+    sys.path.insert(0, str(ROOT / "tests"))
+    from fake_vpc import seed
+
+    seed(datetime.now(timezone.utc).replace(microsecond=0))
+    return {}
+
+
 SEEDERS = {"s3": seed_s3, "dynamodb": seed_dynamodb, "bedrock_kb": seed_bedrock_kb, "bedrock_chat": seed_bedrock_kb,
            "sagemaker_env": seed_sagemaker_env, "opensearch": seed_opensearch,
            "lambda_functions": seed_lambda_functions, "stepfunctions": seed_stepfunctions,
            "apigateway": seed_apigateway, "athena": seed_athena,
-           "messaging": seed_messaging, "agent": seed_agent}
+           "messaging": seed_messaging, "vpc": seed_vpc, "agent": seed_agent}
 
 
 # ----------------------------------------------------------------------------- run

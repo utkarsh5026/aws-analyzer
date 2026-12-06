@@ -38,6 +38,7 @@ You work in a SageMaker notebook, not the AWS console. aws-analyzer reads your b
 <a href="apigateway.html" title="Amazon API Gateway"><img src="images/aws/apigateway.svg" alt="Amazon API Gateway" width="32" height="32"></a>
 <a href="athena.html" title="Amazon Athena"><img src="images/aws/athena.svg" alt="Amazon Athena" width="32" height="32"></a>
 <a href="messaging.html" title="SQS, SNS and EventBridge"><img src="images/aws/messaging.svg" alt="SQS, SNS and EventBridge" width="32" height="32"></a>
+<a href="vpc.html" title="Amazon VPC"><img src="images/aws/vpc.svg" alt="Amazon VPC" width="32" height="32"></a>
 </p>
 
 </div>
@@ -253,6 +254,12 @@ Each guide sets you up in SageMaker, walks through every command with real outpu
 <img class="aws-icon" src="images/aws/messaging.svg" alt="" width="40" height="40">
 <span class="who"><span class="name">Messaging explorer</span><code>messaging/explorer/</code></span>
 <span class="asks"><span>Can I click along the path a message takes?</span><span>Is this queue draining?</span></span>
+<span class="go" aria-hidden="true">›</span>
+</a></li>
+<li><a href="vpc.html">
+<img class="aws-icon" src="images/aws/vpc.svg" alt="" width="40" height="40">
+<span class="who"><span class="name">Amazon VPC</span><code>vpc</code></span>
+<span class="asks"><span>Why does my Lambda's call to the internet hang?</span><span>Which subnet is running out of addresses?</span><span>What does the NAT gateway cost?</span></span>
 <span class="go" aria-hidden="true">›</span>
 </a></li>
 <li><a href="agent.html">
