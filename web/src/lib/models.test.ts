@@ -50,10 +50,10 @@ describe("the models page", () => {
   });
 
   it("asks the server with the match when there is one", () => {
-    expect(modelsAddress(undefined)).toBe("/api/bedrock_chat/models");
-    expect(modelsAddress("  ")).toBe("/api/bedrock_chat/models");
-    expect(modelsAddress("claude")).toBe("/api/bedrock_chat/models?match=claude");
-    expect(modelsAddress("", true)).toBe("/api/bedrock_chat/models?refresh=true");
+    expect(modelsAddress(undefined)).toBe("api/bedrock_chat/models");
+    expect(modelsAddress("  ")).toBe("api/bedrock_chat/models");
+    expect(modelsAddress("claude")).toBe("api/bedrock_chat/models?match=claude");
+    expect(modelsAddress("", true)).toBe("api/bedrock_chat/models?refresh=true");
   });
 
   it("tones a route by where it sends requests", () => {

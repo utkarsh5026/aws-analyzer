@@ -135,7 +135,7 @@ export interface ProbePage {
   seconds: number;
 }
 
-const BASE = "/api/bedrock_kb/kbs";
+const BASE = "api/bedrock_kb/kbs";
 
 function kbBase(kb: string): string {
   return `${BASE}/${encodeURIComponent(kb)}`;

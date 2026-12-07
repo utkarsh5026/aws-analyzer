@@ -40,14 +40,14 @@ export function isModelsCommand(service: string, command: string): boolean {
   return service === MODELS_SERVICE && command === MODELS_COMMAND;
 }
 
-/** The server's address for the models: '/api/bedrock_chat/models?match=claude'; `refresh` lists them afresh. */
+/** The server's address for the models: 'api/bedrock_chat/models?match=claude'; `refresh` lists them afresh. */
 export function modelsAddress(match: string | undefined, refresh = false): string {
   const query = new URLSearchParams();
   const text = (match ?? "").trim();
   if (text) query.set("match", text);
   if (refresh) query.set("refresh", "true");
   const rest = query.toString();
-  return rest ? `/api/bedrock_chat/models?${rest}` : "/api/bedrock_chat/models";
+  return rest ? `api/bedrock_chat/models?${rest}` : "api/bedrock_chat/models";
 }
 
 /** How a route's tag is coloured: this region, a geography, Global, or one of your profiles. */

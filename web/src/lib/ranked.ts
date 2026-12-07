@@ -63,10 +63,10 @@ export function isRankingCommand(service: string, command: string): command is R
   return service === "s3" && (RANKING_COMMANDS as readonly string[]).includes(command);
 }
 
-/** The server's address for a ranking: '/api/s3/ranked?uri=...&ranking=largest&n=20'. */
+/** The server's address for a ranking: 'api/s3/ranked?uri=...&ranking=largest&n=20'. */
 export function rankedAddress(uri: string, ranking: RankingName, count: number): string {
   const query = new URLSearchParams({ uri, ranking, n: String(count) });
-  return `/api/s3/ranked?${query}`;
+  return `api/s3/ranked?${query}`;
 }
 
 /** The number of files the form asks for, DEFAULT_COUNT when its box is empty or isn't a whole number above 0. */

@@ -148,7 +148,7 @@ export function pickedCause(text: string | undefined, count: number): number {
 /** Where the tab reads a function's errors. */
 export function errorsAddress(name: string, window: TimeWindow, now: Date): string {
   const query = new URLSearchParams(readArgs(window, now));
-  return `/api/lambda_functions/functions/${encodeURIComponent(name)}/errors?${query}`;
+  return `api/lambda_functions/functions/${encodeURIComponent(name)}/errors?${query}`;
 }
 
 /** The days the function was deployed (each version published, and its last change), for the time picker. */
@@ -167,12 +167,12 @@ export function deployDays(page: ErrorsPage): { day: string; label: string }[] {
 /** Where the tab reads the lines around the line a cause fails at. */
 export function sourceAddress(name: string, file: string, line: number): string {
   const query = new URLSearchParams({ file, line: String(line) });
-  return `/api/lambda_functions/functions/${encodeURIComponent(name)}/source?${query}`;
+  return `api/lambda_functions/functions/${encodeURIComponent(name)}/source?${query}`;
 }
 
 /** Where the tab reads one run, through the Logs tab's read: the last day searched for its request ID. */
 export function runAddress(name: string, requestId: string): string {
-  return `/api/lambda_functions/runs?${new URLSearchParams({ name, request_id: requestId })}`;
+  return `api/lambda_functions/runs?${new URLSearchParams({ name, request_id: requestId })}`;
 }
 
 /** What the Errors tab's strip counts: events lost, causes still failing, and when the newest error line was. */
