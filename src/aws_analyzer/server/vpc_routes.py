@@ -67,10 +67,12 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 
 def add_vpc_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    One VPC as one page of data (see vpc_pages.py).
+    One VPC as one page of data (see vpc_pages.py). The name is the rest of the path, since a VPC the console's
+    wizard made is named after its CIDR block ('genai-10.98.0.0/16-vpc'), and its slash, sent as %2F, is a '/' again
+    by the time routes are matched.
     """
     pages = _LazyPages(runner)
 
-    @app.get(f"/api/{SERVICE}/vpcs/{{vpc}}", dependencies=[Depends(check_token)])
+    @app.get(f"/api/{SERVICE}/vpcs/{{vpc:path}}", dependencies=[Depends(check_token)])
     def vpc_page(vpc: str, days: int = 30, refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: pages.get().page(vpc, days=days, refresh=refresh))

@@ -6,6 +6,9 @@ and how a missing VPC and bad input come back.
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
+import boto3
 import pytest
 from fastapi.testclient import TestClient
 from moto import mock_aws
@@ -94,3 +97,21 @@ def test_the_region_check_points_at_the_vpc(client):
     concern = answer["concerns"][0]
     assert "private-c has no way out" in concern["headline"]
     assert concern["targets"][0]["command"] == "vpc_info"
+
+
+def test_a_vpc_named_with_its_cidr_block_and_a_slash_opens(client):
+    """
+    The VPC wizard names a VPC after its CIDR block, 'genai-10.98.0.0/16-vpc': the page asks for it as one piece,
+    the slash written %2F, which the server reads back as a '/' before matching its routes.
+    """
+    ec2 = boto3.client("ec2", region_name=REGION)
+    vpc = ec2.create_vpc(CidrBlock="10.98.0.0/16")["Vpc"]["VpcId"]
+    ec2.create_tags(Resources=[vpc], Tags=[{"Key": "Name", "Value": "genai-10.98.0.0/16-vpc"}])
+    answer = _get(client, quote("genai-10.98.0.0/16-vpc", safe=""))
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["vpc"]["label"] == "genai-10.98.0.0/16-vpc"
+
+
+def test_an_address_no_route_matches_says_which(client):
+    answer = client.get("/api/vpc/nowhere", headers={TOKEN_HEADER: TOKEN})
+    assert answer.status_code == 404 and answer.json() == {"message": "This server has nothing at /api/vpc/nowhere."}
