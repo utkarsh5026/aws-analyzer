@@ -38,7 +38,7 @@ describe("ranked", () => {
   });
 
   it("builds the address and reads the count", () => {
-    expect(rankedAddress("s3://b/x/", "oldest", 5)).toBe("/api/s3/ranked?uri=s3%3A%2F%2Fb%2Fx%2F&ranking=oldest&n=5");
+    expect(rankedAddress("s3://b/x/", "oldest", 5)).toBe("api/s3/ranked?uri=s3%3A%2F%2Fb%2Fx%2F&ranking=oldest&n=5");
     expect(askedCount("7")).toBe(7);
     expect(askedCount("")).toBe(20);
     expect(askedCount("-1")).toBe(20);

@@ -42,6 +42,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
@@ -276,6 +277,16 @@ def _lambda_code() -> ModuleType:
     from . import lambda_code
 
     return lambda_code
+
+
+def _said_in_words(request: Request, exc: StarletteHTTPException) -> str:
+    """
+    What an HTTP error says to the page: a route's own words, or for an address no route matches (Starlette's bare
+    'Not Found'), which address it was, so the page says more than its status.
+    """
+    if exc.status_code == 404 and exc.detail == "Not Found":
+        return f"This server has nothing at {request.url.path}."
+    return str(exc.detail)
 
 
 def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
@@ -657,9 +668,10 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
             response.headers.setdefault(name, value)
         return response
 
-    @app.exception_handler(HTTPException)
-    async def said(request: Request, exc: HTTPException) -> JSONResponse:
-        return JSONResponse({"message": exc.detail}, status_code=exc.status_code)
+    @app.exception_handler(StarletteHTTPException)
+    async def said(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        return JSONResponse({"message": _said_in_words(request, exc)}, status_code=exc.status_code,
+                            headers=getattr(exc, "headers", None))
 
     _add_routes(app, runner, token, cookie, agent)
     add_live_routes(app, hub, check=lambda request, given: _check_stream_token(request, given, token),

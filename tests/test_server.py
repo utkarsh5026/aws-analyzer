@@ -684,6 +684,23 @@ def test_the_committed_build_is_made_from_the_web_sources_as_they_are():
         "`npm run build` in web/) and commit dist/ with the change.")
 
 
+ROOTED_ADDRESS = re.compile(r"""["'`]/(api|static|ping)\b""")
+
+
+@NEEDS_WEB
+def test_the_page_asks_the_server_by_addresses_relative_to_itself():
+    """
+    On SageMaker the page is served under the notebook's /proxy/<port>/, so an address that starts with '/' skips the
+    proxy and reaches Jupyter's own server, which answers 404 (the Errors tab's "The server answered 404.").
+    """
+    rooted = []
+    for path in sorted((WEB / "src").rglob("*.ts*")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            if ROOTED_ADDRESS.search(line):
+                rooted.append(f"{path.relative_to(WEB)}:{number}: {line.strip()}")
+    assert not rooted, "Write the server's addresses as 'api/...', not '/api/...':\n" + "\n".join(rooted)
+
+
 @NEEDS_WEB
 def test_every_library_the_page_bundles_has_its_licence_beside_it():
     notices = (STATIC / "THIRD_PARTY.md").read_text(encoding="utf-8")

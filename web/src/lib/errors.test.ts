@@ -157,15 +157,15 @@ describe("the address and what it reads", () => {
   it("names the reads with the function and its options escaped", () => {
     const now = new Date("2026-12-01T12:00:00Z");
     expect(errorsAddress("orders etl", { kind: "recent", since: "7d" }, now)).toBe(
-      "/api/lambda_functions/functions/orders%20etl/errors?since=7d",
+      "api/lambda_functions/functions/orders%20etl/errors?since=7d",
     );
     expect(errorsAddress("etl", { kind: "span", from: "2026-11-03", to: "2026-11-09" }, now)).toBe(
-      "/api/lambda_functions/functions/etl/errors?since=2026-11-03T00%3A00%3A00Z&until=2026-11-10T00%3A00%3A00Z",
+      "api/lambda_functions/functions/etl/errors?since=2026-11-03T00%3A00%3A00Z&until=2026-11-10T00%3A00%3A00Z",
     );
     expect(sourceAddress("etl", "lib/app.py", 88)).toBe(
-      "/api/lambda_functions/functions/etl/source?file=lib%2Fapp.py&line=88",
+      "api/lambda_functions/functions/etl/source?file=lib%2Fapp.py&line=88",
     );
-    expect(runAddress("etl", "8f5c")).toBe("/api/lambda_functions/runs?name=etl&request_id=8f5c");
+    expect(runAddress("etl", "8f5c")).toBe("api/lambda_functions/runs?name=etl&request_id=8f5c");
   });
 });
 

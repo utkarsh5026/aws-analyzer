@@ -15,6 +15,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Two rows: the search, region, agent and Appearance on one line, the tabs below with the full width to themselves.
   - Every control is the same height on one centre line; a service's tabs sit under a small label, not a pill.
 
+### Fixed
+
+- 🧰 **Browser on SageMaker: Lambda's Errors tab reads again** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - It said "The server answered 404." behind the notebook's /proxy/ address; so did a knowledge base's files, the model list and S3's ranked files.
+- 🛜 **VPC: a VPC named after its CIDR block opens** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - A name with a slash, as the console's wizard gives (`genai-10.98.0.0/16-vpc`), no longer answers 404.
+  - An address the server doesn't have now says which, rather than a bare "The server answered 404."
+
 ## [0.83.0] - 2026-12-06
 
 ### Added
