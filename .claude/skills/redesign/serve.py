@@ -1,5 +1,5 @@
 """
-The web page on demo data for /redesign: the same moto scene tests/test_web_page.py serves (demo.py's S3, Lambda and VPC, and the
+The web page on demo data for /redesign: the same moto scene tests/test_web_page.py serves (demo.py's S3, Lambda, VPC and API Gateway, and the
 agent on its scripted model),
 on http://127.0.0.1:8765/?token=page-test-token. Run it from the repo root and leave it running in the background.
 Restart it only after a Python change; a `make web` is picked up on reload.
@@ -24,6 +24,7 @@ import uvicorn  # noqa: E402
 from moto import mock_aws  # noqa: E402
 
 import test_web_page as page_tests  # noqa: E402
+from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView  # noqa: E402
 from aws_analyzer.server.app import create_app  # noqa: E402
 from aws_analyzer.server.runner import ReportRunner, Settings  # noqa: E402
 
@@ -34,7 +35,10 @@ def main() -> None:
     """
     with mock_aws():
         page_tests.SERVED_VIEWS.update(page_tests._demo_views())
-        page_tests._demo_module().seed_vpc()
+        demo = page_tests._demo_module()
+        demo.seed_vpc()
+        page_tests.SERVED_VIEWS["apigateway"] = APIGatewayView(
+            APIGatewayAnalyzer(region="us-east-1", **demo.seed_apigateway()), mode="html", progress="off")
         runner = ReportRunner(Settings(region="us-east-1"), views=page_tests.SERVED_VIEWS)
         app = create_app(runner, page_tests.TOKEN, cookie=f"aws_analyzer_{PORT}",
                          agent=page_tests.SERVED_AGENT["view"])

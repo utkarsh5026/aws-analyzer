@@ -4,6 +4,7 @@
  * says which is which.
  */
 
+import { API_KIND, apiTabOf } from "./apiPage";
 import { KB_KIND, kbTabOf } from "./kbPages";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
@@ -25,6 +26,7 @@ const PAGE_KINDS: Record<string, string> = {
   [FUNCTION_KIND]: "Lambda function",
   [KB_KIND]: "Knowledge base",
   [VPC_KIND]: "VPC",
+  [API_KIND]: "API",
 };
 
 const PLACES: Record<string, string> = {
@@ -41,6 +43,7 @@ function pageKind(route: Route): string {
   if (kind === FUNCTION_KIND) return `${thing} · ${tabOf(route.args).label} tab`;
   if (kind === KB_KIND) return `${thing} · ${kbTabOf(route.args).label} tab`;
   if (kind === VPC_KIND) return `${thing} · ${vpcTabOf(route.args).label} tab`;
+  if (kind === API_KIND) return `${thing} · ${apiTabOf(route.args).label} tab`;
   return `${thing} page`;
 }
 

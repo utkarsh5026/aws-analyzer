@@ -7,6 +7,7 @@
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { AGENT_PAGE } from "../lib/agent";
+import { API_KIND, APIGATEWAY } from "../lib/apiPage";
 import { pageFocus } from "../lib/askFocus";
 import { clampAskWidth } from "../lib/askWidth";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
@@ -19,6 +20,7 @@ import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, 
 import { unseen } from "../tabActivity";
 import { AgentPage } from "./agent/AgentPage";
 import { AskButton, AskDrawer } from "./agent/AskDrawer";
+import { ApiPage } from "./apigateway/ApiPage";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
 import { Finder } from "./Finder";
@@ -61,7 +63,8 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isKbPage = service?.key === BEDROCK_KB && isPage(route) && route.command === `@${KB_KIND}`;
   const isBucketPage = service?.key === S3 && isPage(route) && route.command === `@${BUCKET_KIND}`;
   const isVpcPage = service?.key === VPC && isPage(route) && route.command === `@${VPC_KIND}`;
-  const isThingPage = isFunctionPage || isKbPage || isBucketPage || isVpcPage;
+  const isApiPage = service?.key === APIGATEWAY && isPage(route) && route.command === `@${API_KIND}`;
+  const isThingPage = isFunctionPage || isKbPage || isBucketPage || isVpcPage || isApiPage;
 
   const waiting = unseen.value.size;
   const isAgent = route.service === AGENT_PAGE;
@@ -80,6 +83,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isKbPage) return <KbPage service={service} route={route} />;
   if (service && isBucketPage) return <BucketPage service={service} route={route} />;
   if (service && isVpcPage) return <VpcPage service={service} route={route} />;
+  if (service && isApiPage) return <ApiPage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🚪 **API Gateway: each API has its own page in the browser** ([#422](https://github.com/utkarsh5026/aws-analyzer/pull/422))
+  - `#/apigateway/@api/<name>` opens with a verdict, its numbers in one strip, server errors a day and a map of where each route sends a call.
+  - Fixes are numbered beside why calls failed, where their time goes and what it costs; one timeout reads as one fix.
+  - Errors, Performance, Calls, Routes and Stages are tabs of it, each on the stage you pick.
 - 🧰 **Browser: a tidier top bar** ([#417](https://github.com/utkarsh5026/aws-analyzer/pull/417))
   - Two rows: the search, region, agent and Appearance on one line, the tabs below with the full width to themselves.
   - Every control is the same height on one centre line; a service's tabs sit under a small label, not a pill.
@@ -19,6 +23,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🤖 **Agent: imports again on a fresh install** ([#422](https://github.com/utkarsh5026/aws-analyzer/pull/422))
+  - A new langgraph-sdk stopped bringing orjson, which the agent's memory and saved chats need; aws-analyzer now asks for it.
 - 🧰 **Browser on SageMaker: Lambda's Errors tab reads again** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
   - It said "The server answered 404." behind the notebook's /proxy/ address; so did a knowledge base's files, the model list and S3's ranked files.
 - 🛜 **VPC: a VPC named after its CIDR block opens** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))

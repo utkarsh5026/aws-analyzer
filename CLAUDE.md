@@ -1688,6 +1688,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and the Subnets, Routes, Security groups, Endpoints and Inside tabs as report blocks). `ui/vpc/VpcMap.tsx` draws the
   map as HTML cards with an SVG of wires measured from them. VPCs are in the search (`resources.py`'s
   `vpc_resources`) and checked (`attention.py`'s `vpcs`).
+- `api_pages.py`: an API Gateway API's page as data (`#/apigateway/@api/<name>`, `web/src/ui/apigateway/`, pure side
+  `lib/apiPage.ts`), route in `api_routes.py`, imported on first use: `GET /api/apigateway/apis/<api>?stage=&days=&refresh=`
+  (`ApiPage`, kept for `PAGE_KEPT`: `APIGatewayAnalyzer.report()` and, when its stage keeps an access log, `errors()`
+  for a day, then the pure `apigateway/analysis/overview.py`'s `api_overview`: the verdict, findings once each (a
+  route's 'runs out of time' swallows the 504s and the API's 'close to its time limit'), `route_lines`, `backends` (a
+  Lambda function that runs longer than the API waits marked), `failure_causes`, passing checks; `cost.py`'s
+  `cost_parts`; calls and 5xx a day). `ui/apigateway/RouteMap.tsx` draws each route to its backend as HTML cards with
+  an SVG of wires measured from them, as thick as the route is busy; the other tabs are the View's reports on the stage
+  picked (`apiCommandArguments`).
 - `jobs.py`: a command as a job (`POST /api/jobs`, from `ReportRunner.start_job` / `start_call_job`): `JobBoard` runs
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a

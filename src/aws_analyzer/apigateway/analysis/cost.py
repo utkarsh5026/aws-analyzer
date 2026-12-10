@@ -5,7 +5,9 @@ messages) at the price of its kind, plus an hourly cache on each stage that has 
 
 from __future__ import annotations
 
-from ..._kit.fmt import HOURS_PER_MONTH
+from dataclasses import dataclass
+
+from ..._kit.fmt import HOURS_PER_MONTH, human_money
 from ..models import Api, ApiNumbers
 from ..prices import DAYS_PER_MONTH
 
@@ -57,3 +59,34 @@ def monthly_cost(api: Api, numbers: ApiNumbers | None, prices: dict[str, float])
     if numbers is None:
         return caches or None
     return monthly_requests(numbers) * request_price(api.kind, prices) + caches
+
+
+@dataclass
+class CostPart:
+    """
+    One part of an API's monthly bill: what it's for, dollars a month, and how it was worked out.
+    """
+
+    label: str
+    monthly: float
+    basis: str
+
+
+def cost_parts(api: Api, numbers: ApiNumbers | None, prices: dict[str, float]) -> list[CostPart]:
+    """
+    An API's estimated monthly bill by part, the dearest first: its requests (messages for WebSocket) at the rate of
+    the days read, and each stage's cache. Parts that cost nothing are left out.
+    """
+    parts = []
+    if numbers is not None and numbers.requests:
+        price = request_price(api.kind, prices)
+        a_month = monthly_requests(numbers)
+        what = "Messages" if api.kind == "WEBSOCKET" else "Requests"
+        parts.append(CostPart(what, a_month * price, f"{a_month:,.0f} a month at {human_money(price * 1_000_000)} "
+                                                     "per million"))
+    for stage in api.stages:
+        hourly = cache_hourly(stage.cache_size, prices) if stage.cache_enabled else None
+        if hourly:
+            parts.append(CostPart(f"Cache on {stage.name}", hourly * HOURS_PER_MONTH,
+                                  f"{stage.cache_size} GB at {human_money(hourly)} an hour, every hour"))
+    return sorted(parts, key=lambda part: -part.monthly)
