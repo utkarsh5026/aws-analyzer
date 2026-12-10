@@ -45,7 +45,7 @@ from .models import (
     Route, RouteNumbers, RunLine, Stage,
 )
 from .analysis import (
-    LogFormat, access_log_command, api_findings, backend_timeout_findings, cache_monthly, curl_command, curl_lines,
+    ApiOverview, ApiVerdict, LogFormat, access_log_command, api_findings, api_overview, api_verdict, backend_timeout_findings, cache_monthly, curl_command, curl_lines,
     delete_command, error_findings,
     format_findings, group_errors, idle_findings, latency_split, missing_fields, monthly_cost, monthly_requests,
     numbers_findings, open_route_findings, overview_findings, parse_access_line, parse_rest_api,
@@ -64,7 +64,9 @@ __all__ = [
     "APIGatewayView",
     "Api",
     "ApiNumbers",
+    "ApiOverview",
     "ApiReport",
+    "ApiVerdict",
     "Authorizer",
     "Call",
     "CallPage",
@@ -80,6 +82,8 @@ __all__ = [
     "Stage",
     "access_log_command",
     "api_findings",
+    "api_overview",
+    "api_verdict",
     "backend_timeout_findings",
     "cache_monthly",
     "curl_command",

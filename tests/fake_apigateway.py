@@ -377,7 +377,8 @@ def _put(group: str, lines: list[tuple[datetime, str]], stream: str = "access") 
 
 def _functions(now: datetime) -> None:
     """
-    The orders API's Lambda functions, and in orders-etl's log the runs behind the newest 504 and 502.
+    The orders API's Lambda functions (kept as they are when demo.py's Lambda scene made them first), and in
+    orders-etl's log the runs behind the newest 504 and 502.
     """
     iam = boto3.client("iam", region_name=REGION)
     try:
@@ -386,8 +387,11 @@ def _functions(now: datetime) -> None:
         role = iam.get_role(RoleName="apigw-fns")["Role"]["Arn"]
     lam = boto3.client("lambda", region_name=REGION)
     for name, timeout in (("orders-etl", 60), ("orders-read", 10)):
-        lam.create_function(FunctionName=name, Runtime="python3.12", Role=role, Handler="app.handler",
-                            Code={"ZipFile": _zip()}, Timeout=timeout)
+        try:
+            lam.create_function(FunctionName=name, Runtime="python3.12", Role=role, Handler="app.handler",
+                                Code={"ZipFile": _zip()}, Timeout=timeout)
+        except lam.exceptions.ResourceConflictException:
+            continue
     newest_timeout, newest_bad = _newest(now)
     _put("/aws/lambda/orders-etl", timeout_run(newest_timeout) + bad_answer_run(newest_bad),
          stream="2026/11/01/[$LATEST]7f3a")

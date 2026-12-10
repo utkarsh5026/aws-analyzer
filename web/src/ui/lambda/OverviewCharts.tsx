@@ -295,7 +295,7 @@ function rateFrame(width: number, count: number): Frame {
 
 /** The share of calls that failed each day, with calls a day behind it, the last change marked, a day's numbers on
  * pointing at it. Without a failed call, it draws calls a day alone. */
-export function RateChart({ page, days }: { page: FunctionPage; days: ChartDay[] }) {
+export function RateChart({ page, days }: { page: Pick<FunctionPage, "change">; days: ChartDay[] }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const [hovered, setHovered] = useState<number | null>(null);
   const fill = useId();
@@ -431,13 +431,21 @@ export function RateChart({ page, days }: { page: FunctionPage; days: ChartDay[]
 }
 
 /** What the rate chart's lines and bars stand for. */
-export function RateLegend({ failing }: { failing: boolean }) {
+export function RateLegend({
+  failing,
+  failed = "failed, % of calls",
+  source = "UTC days, from CloudWatch · point at a day for its numbers",
+}: {
+  failing: boolean;
+  failed?: string;
+  source?: string;
+}) {
   return (
     <p class={LEGEND}>
       {failing ? (
         <span>
           <i class="tw:bg-accent" />
-          failed, % of calls
+          {failed}
         </span>
       ) : null}
       <span>
@@ -447,7 +455,7 @@ export function RateLegend({ failing }: { failing: boolean }) {
         />
         calls a day
       </span>
-      <span class="tw:ml-auto">UTC days, from CloudWatch · point at a day for its numbers</span>
+      <span class="tw:ml-auto">{source}</span>
     </p>
   );
 }

@@ -12,6 +12,7 @@ import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { trackedJobs } from "../jobs";
 import { AGENT_PAGE } from "../lib/agent";
+import { API_KIND, apiTabOf } from "../lib/apiPage";
 import { KB_KIND, kbTabOf } from "../lib/kbPages";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
@@ -135,6 +136,10 @@ function pageLabel(route: Route): string {
   if (route.command === `@${VPC_KIND}`) {
     const vpcTab = vpcTabOf(route.args);
     return vpcTab.key === OVERVIEW_TAB ? name : `${name} · ${vpcTab.label.toLowerCase()}`;
+  }
+  if (route.command === `@${API_KIND}`) {
+    const apiTab = apiTabOf(route.args);
+    return apiTab.key === OVERVIEW_TAB ? name : `${name} · ${apiTab.label.toLowerCase()}`;
   }
   const tab = route.command === `@${KB_KIND}` ? kbTabOf(route.args) : tabOf(route.args);
   return tab.key === FIRST_TAB ? name : `${name} · ${tab.label.toLowerCase()}`;
