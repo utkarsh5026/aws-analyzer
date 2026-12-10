@@ -8,8 +8,8 @@
       "_compat-CPs08Jue.js"
     ]
   },
-  "_ProviderLogo-zgojY_rC.js": {
-    "file": "assets/ProviderLogo-zgojY_rC.js",
+  "_ProviderLogo-DIx2JnuA.js": {
+    "file": "assets/ProviderLogo-DIx2JnuA.js",
     "name": "ProviderLogo",
     "imports": [
       "_compat-CPs08Jue.js",
@@ -32,8 +32,8 @@
       "_tokens-BzM5W1PY.js"
     ]
   },
-  "_dist-DjHdAW3s.js": {
-    "file": "assets/dist-DjHdAW3s.js",
+  "_dist-C3-HdpzZ.js": {
+    "file": "assets/dist-C3-HdpzZ.js",
     "name": "dist",
     "imports": [
       "src/code/editor.ts"
@@ -55,19 +55,19 @@
     "name": "tokens"
   },
   "node_modules/@codemirror/lang-javascript/dist/index.js": {
-    "file": "assets/dist-BqpGZoA2.js",
+    "file": "assets/dist-DVpXfQUV.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-javascript/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
       "node_modules/@lezer/javascript/dist/index.js",
       "src/code/editor.ts",
-      "_dist-DjHdAW3s.js",
+      "_dist-C3-HdpzZ.js",
       "_tokens-BzM5W1PY.js"
     ]
   },
   "node_modules/@codemirror/lang-json/dist/index.js": {
-    "file": "assets/dist-F9sxvwDp.js",
+    "file": "assets/dist-BlI4T0Dt.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-json/dist/index.js",
     "isDynamicEntry": true,
@@ -77,7 +77,7 @@
     ]
   },
   "node_modules/@codemirror/lang-python/dist/index.js": {
-    "file": "assets/dist-BgJPcigp.js",
+    "file": "assets/dist-Cfg2_NzP.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-python/dist/index.js",
     "isDynamicEntry": true,
@@ -85,11 +85,11 @@
       "node_modules/@lezer/python/dist/index.js",
       "src/code/editor.ts",
       "_tokens-BzM5W1PY.js",
-      "_dist-DjHdAW3s.js"
+      "_dist-C3-HdpzZ.js"
     ]
   },
   "node_modules/@codemirror/lang-yaml/dist/index.js": {
-    "file": "assets/dist-BQiwL_Ix.js",
+    "file": "assets/dist-mC9BAXdW.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-yaml/dist/index.js",
     "isDynamicEntry": true,
@@ -200,7 +200,7 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-BNqpEuBF.js",
+    "file": "assets/ErrorsChart-DkJlPOVr.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
@@ -212,7 +212,7 @@
     ]
   },
   "src/charts/RunsChart.tsx": {
-    "file": "assets/RunsChart-fnMWQt1A.js",
+    "file": "assets/RunsChart-iqctNQ4B.js",
     "name": "RunsChart",
     "src": "src/charts/RunsChart.tsx",
     "isDynamicEntry": true,
@@ -224,7 +224,7 @@
     ]
   },
   "src/code/editor.ts": {
-    "file": "assets/editor-DI4scQOU.js",
+    "file": "assets/editor-Dtmaujgi.js",
     "name": "editor",
     "src": "src/code/editor.ts",
     "isDynamicEntry": true,
@@ -241,7 +241,7 @@
     ]
   },
   "src/code/highlight.ts": {
-    "file": "assets/highlight-4zXZPjM5.js",
+    "file": "assets/highlight-Dc8qIWIV.js",
     "name": "highlight",
     "src": "src/code/highlight.ts",
     "isDynamicEntry": true,
@@ -257,7 +257,7 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-CPnkYrpk.js",
+    "file": "assets/main-CQG8GW9H.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
@@ -275,7 +275,7 @@
       "node_modules/hyparquet/src/index.js"
     ],
     "css": [
-      "assets/main-BnypoAZA.css"
+      "assets/main-DME0Xw71.css"
     ],
     "assets": [
       "assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
@@ -292,25 +292,25 @@
     ]
   },
   "src/ui/agent/ModelPicker.tsx": {
-    "file": "assets/ModelPicker-B9_hq0D4.js",
+    "file": "assets/ModelPicker-Cwflcm9e.js",
     "name": "ModelPicker",
     "src": "src/ui/agent/ModelPicker.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
       "_jsxRuntime-Dc6mudAX.js",
-      "_ProviderLogo-zgojY_rC.js"
+      "_ProviderLogo-DIx2JnuA.js"
     ]
   },
   "src/ui/chat/ModelList.tsx": {
-    "file": "assets/ModelList-Dn3gw387.js",
+    "file": "assets/ModelList-qXeyp0aD.js",
     "name": "ModelList",
     "src": "src/ui/chat/ModelList.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
       "_jsxRuntime-Dc6mudAX.js",
-      "_ProviderLogo-zgojY_rC.js"
+      "_ProviderLogo-DIx2JnuA.js"
     ]
   }
 }

@@ -2,30 +2,14 @@
  * The side: a rail of the services' icons (each name its tooltip), and beside it the open service's pages and commands
  * by group, each called by its plain title with the method name a notebook types beside it, each opening in a tab of
  * its own. Its button folds the commands away, leaving the rail, and opens them again, as does a click on a service's
- * icon in the folded rail. Above them, "Ask the agent": the agent's ready-made commands for the service (/health,
- * /why-failing ...), each opening the agent's tab and running there, on the thing the page is about when it's a
- * function's, bucket's or knowledge base's page.
+ * icon in the folded rail. The agent's ready-made checks aren't here: the Ask drawer beside a thing's page offers them.
  */
 
-import { useEffect } from "preact/hooks";
-import type { AgentCommandInfo } from "../api/agent";
 import type { Service } from "../api/types";
-import { commandRoute, commandsFor, commandUsage, pageTarget } from "../lib/agentCommands";
 import { byGroup } from "../lib/find";
 import { listedCommands } from "../lib/pages";
 import { routeFor } from "../lib/route";
-import {
-  agentCommands,
-  catalog,
-  currentRoute,
-  loadAgentCommands,
-  openAgent,
-  openInNewTab,
-  openSide,
-  sideFolded,
-  toggleSide,
-} from "../state";
-import { AgentIcon } from "./AgentIcon";
+import { catalog, currentRoute, openInNewTab, openSide, sideFolded, toggleSide } from "../state";
 import { ServiceIcon } from "./bits";
 import { GroupName } from "./GroupName";
 import { SR } from "./look";
@@ -134,70 +118,6 @@ function CommandLink({
   );
 }
 
-const AGENT_LABEL = `${CMDS_LABEL} tw:flex tw:items-center tw:gap-1.5 tw:text-accent`;
-const AGENT_FOR = "aa-agent-for tw:mt-0 tw:mr-0 tw:mb-1 tw:ml-2 tw:text-muted tw:text-[.74rem] tw:leading-[1.4]";
-const AGENT_CMD = `aa-agent-cmd ${CMD.replace(/^aa-cmd /, "")} tw:[&_code]:text-accent`;
-const AGENT_CMDS = `aa-agent-cmds ${CMDS.replace(/^aa-cmds /, "")} tw:mb-3 tw:pb-3 tw:border-b tw:border-line`;
-
-/** A plain click runs the command in the agent's tab (the open one, else a new one); Ctrl or Shift keep the browser's. */
-function openInAgent(event: MouseEvent) {
-  const isPlainClick = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-  if (!isPlainClick || !(event.currentTarget instanceof HTMLAnchorElement)) return;
-  event.preventDefault();
-  openAgent(event.currentTarget.getAttribute("href") ?? "#/agent");
-}
-
-function AgentCommandLink({
-  command,
-  service,
-  target,
-}: {
-  command: AgentCommandInfo;
-  service: string;
-  target: string;
-}) {
-  const usage = commandUsage(command, service);
-  const about = target && command.target ? `${command.about} On ${target}.` : command.about;
-  return (
-    <a
-      class={AGENT_CMD}
-      href={commandRoute(command, service, target)}
-      title={`${about}\n${usage}`}
-      onClick={openInAgent}
-    >
-      <span class={CMD_TITLE}>{command.title}</span>
-      <code>/{command.name}</code>
-    </a>
-  );
-}
-
-/** The agent's commands for the open service, on the page's thing when it has one; nothing when it has none. */
-function AgentCommandList({ service }: { service: Service }) {
-  useEffect(loadAgentCommands, []);
-  const commands = commandsFor(agentCommands.value?.commands ?? [], service.key);
-  if (!commands.length) return null;
-  const target = pageTarget(currentRoute());
-  return (
-    <div class={AGENT_CMDS}>
-      <p class={AGENT_LABEL}>
-        <AgentIcon size={13} strokeWidth={2} aria-hidden="true" /> Ask the agent
-      </p>
-      <p class={AGENT_FOR}>
-        {target ? (
-          <>
-            About <code>{target}</code>, read-only
-          </>
-        ) : (
-          "Read-only, worst first"
-        )}
-      </p>
-      {commands.map((command) => (
-        <AgentCommandLink key={command.name} command={command} service={service.key} target={target} />
-      ))}
-    </div>
-  );
-}
-
 function CommandList({ service, current }: { service: Service; current: string }) {
   const pages = pagesOf(service.key);
   return (
@@ -277,7 +197,6 @@ export function Side() {
             <a href={`#/${open.key}`}>{open.title}</a>
             <FoldButton folded={false} />
           </div>
-          <AgentCommandList service={open} />
           <CommandList service={open} current={route.command} />
         </div>
       ) : null}

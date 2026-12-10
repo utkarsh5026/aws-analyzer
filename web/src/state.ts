@@ -8,7 +8,6 @@
  */
 
 import { signal } from "@preact/signals";
-import { type AgentCommands, readCommands } from "./api/agent";
 import type { Attention, Catalog, Report, ResourceIndex } from "./api/types";
 import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
@@ -121,8 +120,8 @@ export function openInNewTab(target: string) {
 }
 
 /**
- * Opens an address of the agent's (a command to run) in the agent's tab when one is open, so commands run from the
- * side join one conversation rather than open a tab each; else in a new tab.
+ * Opens an address of the agent's (a command to run) in the agent's tab when one is open, so commands run from a
+ * page join one conversation rather than open a tab each; else in a new tab.
  */
 export function openAgent(target: string) {
   const at = tabs.value.hashes.findIndex((each) => parseRoute(each).service === AGENT_PAGE);
@@ -132,23 +131,6 @@ export function openAgent(target: string) {
   }
   changeTabs((now) => showTab(now, at));
   location.hash = target;
-}
-
-/** The agent's commands, read once when a side or the agent's page first needs them; null until then. */
-export const agentCommands = signal<AgentCommands | null>(null);
-let commandsAsked = false;
-
-/** Reads the agent's commands, once; the side shows none when they can't be read. */
-export function loadAgentCommands() {
-  if (commandsAsked) return;
-  commandsAsked = true;
-  readCommands()
-    .then((read) => {
-      agentCommands.value = read;
-    })
-    .catch(() => {
-      agentCommands.value = { commands: [], kinds: {} };
-    });
 }
 
 /** Puts the tabs as `change` makes them (closing one, others, a service's...), showing the tab it leaves open. */

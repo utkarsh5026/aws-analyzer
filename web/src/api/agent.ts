@@ -304,11 +304,6 @@ export function readFocus(focus: AskedFocus): Promise<FocusRead> {
   return api<FocusRead>(`${BASE}/focus`, focus);
 }
 
-/** The commands the agent can run, for a service's side and the question box's / list. */
-export function readCommands(): Promise<AgentCommands> {
-  return api<AgentCommands>(`${BASE}/commands`);
-}
-
 /** Goes on with the question that waits on a big read. */
 export function resumeAgent(choice: "go" | "smaller" | "skip"): Promise<{ job: JobSummary }> {
   return api<{ job: JobSummary }>(`${BASE}/resume`, { choice });

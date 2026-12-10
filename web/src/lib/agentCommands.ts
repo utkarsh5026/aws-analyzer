@@ -1,41 +1,19 @@
 /**
  * The agent's commands on the page, the pure side: which run on a service, the address that runs one in the agent's
- * tab (#/agent?command=slow&service=lambda_functions&target=orders-etl) and what that address asks for, the thing a
- * page is about, and the question box's list after a / (the commands whose names start with what's typed first).
+ * tab (#/agent?command=slow&service=lambda_functions&target=orders-etl) and what that address asks for, and the
+ * question box's list after a / (the commands whose names start with what's typed first).
  */
 
 import type { AgentCommandInfo, CommandScope } from "../api/agent";
-import type { Route } from "./route";
 
 const AGENT_ROUTE = "#/agent";
 const MENU_MOST = 8;
 const SLASH = "/";
 const TYPED_NAME = /^\/([a-z0-9-]*)$/;
 
-/** The kind of thing each page of a thing is about, by its address's @kind, and the service it belongs to. */
-const PAGE_KINDS: Record<string, string> = {
-  "@function": "lambda_functions",
-  "@bucket": "s3",
-  "@kb": "bedrock_kb",
-};
-
 /** The commands that run on a service (a catalog key), the shared ones first, as the server lists them. */
 export function commandsFor(commands: AgentCommandInfo[], service: string): AgentCommandInfo[] {
   return commands.filter((command) => command.services.includes(service));
-}
-
-/** The thing a route's page is about, when it's a thing's page with commands ('orders-etl' on a function's). */
-export function pageTarget(route: Route): string {
-  const service = PAGE_KINDS[route.command];
-  return service === route.service ? route.name : "";
-}
-
-/** The address that runs a command in the agent's tab, on a service and, when it takes one, a thing. */
-export function commandRoute(command: AgentCommandInfo, service: string, target = ""): string {
-  const args = new URLSearchParams({ command: command.name });
-  if (service) args.set("service", service);
-  if (target && command.target) args.set("target", target);
-  return `${AGENT_ROUTE}?${args.toString()}`;
 }
 
 /** The address that runs one of the agent's built-in commands on a thing: agentAbout("explain-code", LAMBDA, name). */

@@ -18,6 +18,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🧰 **Browser: a tidier top bar** ([#417](https://github.com/utkarsh5026/aws-analyzer/pull/417))
   - Two rows: the search, region, agent and Appearance on one line, the tabs below with the full width to themselves.
   - Every control is the same height on one centre line; a service's tabs sit under a small label, not a pill.
+- 🧰 **Browser: the side lists only the service's pages and commands** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - The agent's ready-made checks (/health, /cost ...) left the side; the Ask drawer beside a function, bucket or knowledge base offers them.
 
 ### Fixed
 
