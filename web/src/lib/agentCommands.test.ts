@@ -3,13 +3,11 @@ import type { AgentCommandInfo } from "../api/agent";
 import {
   agentAbout,
   commandAsked,
-  commandRoute,
   commandsFor,
   commandUsage,
   completed,
   isCommandText,
   namedCommand,
-  pageTarget,
   slashMatches,
   typedName,
 } from "./agentCommands";
@@ -47,25 +45,11 @@ describe("which commands a service gets", () => {
     expect(commandsFor(ALL, "s3").map((each) => each.name)).toEqual(["health", "where-space-goes"]);
     expect(commandsFor(ALL, "athena")).toEqual([]);
   });
-
-  it("knows the thing a function's, bucket's or knowledge base's page is about", () => {
-    expect(pageTarget(parseRoute("#/lambda_functions/@function/orders-etl?tab=errors"))).toBe("orders-etl");
-    expect(pageTarget(parseRoute("#/s3/@bucket/acme-raw"))).toBe("acme-raw");
-    expect(pageTarget(parseRoute("#/lambda_functions/errors?name=orders-etl"))).toBe("");
-    expect(pageTarget(parseRoute("#/s3/@function/x"))).toBe("");
-  });
 });
 
 describe("a command's address", () => {
-  it("names the command, its service and the thing when it takes one", () => {
-    expect(commandRoute(SLOW, "lambda_functions", "orders-etl")).toBe(
-      "#/agent?command=slow&service=lambda_functions&target=orders-etl",
-    );
-    expect(commandRoute(RUNNING, "sagemaker_env", "ignored")).toBe("#/agent?command=running-now&service=sagemaker_env");
-  });
-
   it("is read back as the command to run, or to finish typing when it needs a thing", () => {
-    const route = parseRoute(commandRoute(SLOW, "lambda_functions", "orders-etl"));
+    const route = parseRoute("#/agent?command=slow&service=lambda_functions&target=orders-etl");
     expect(commandAsked(route.args, ALL)).toEqual({
       text: "/slow",
       scope: { service: "lambda_functions", target: "orders-etl" },
