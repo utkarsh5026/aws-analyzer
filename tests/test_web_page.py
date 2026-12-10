@@ -1919,18 +1919,12 @@ def test_a_share_link_says_how_long_it_really_works(page, served):
     expect(_panel(page).locator(".aa-share pre")).to_contain_text("--expires-in 604800")
 
 
-def test_a_functions_side_runs_an_agent_command_on_it(page, served):
+def test_the_side_leaves_the_agents_checks_to_the_ask_drawer(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    side = page.locator(".aa-agent-cmds")
-    side.locator(".aa-agent-for").get_by_text("orders-etl").wait_for()
+    page.locator(".aa-side .aa-page-link, .aa-side .aa-cmd").first.wait_for()
 
-    side.locator(".aa-agent-cmd", has_text="/why-failing").click()
-
-    question = page.locator(".aa-ag-asked-command").first
-    question.wait_for()
-    assert question.inner_text().endswith("/why-failing orders-etl")
-    assert _hash(page) == "#/agent"
-    page.locator(".aa-ag-turn .aa-ag-command-mark").first.wait_for()
+    expect(page.locator(".aa-side")).not_to_contain_text("Ask the agent")
+    expect(page.locator(".aa-side .aa-agent-cmds")).to_have_count(0)
 
 
 def test_a_slash_in_the_agents_box_lists_its_commands(page, served):
