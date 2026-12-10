@@ -23,6 +23,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🤖 **Agent: imports again on a fresh install** ([#422](https://github.com/utkarsh5026/aws-analyzer/pull/422))
+  - A new langgraph-sdk stopped bringing orjson, which the agent's memory and saved chats need; aws-analyzer now asks for it.
 - 🧰 **Browser on SageMaker: Lambda's Errors tab reads again** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
   - It said "The server answered 404." behind the notebook's /proxy/ address; so did a knowledge base's files, the model list and S3's ranked files.
 - 🛜 **VPC: a VPC named after its CIDR block opens** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))

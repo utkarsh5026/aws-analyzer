@@ -52,6 +52,7 @@ dependencies = [
     "langchain-openai>=1.7",  # OpenAI, Azure OpenAI and OpenAI-compatible servers
     "langchain-aws>=1.9",  # models on Amazon Bedrock
     "langgraph-checkpoint-sqlite>=3.1",  # AgentView(memory=True, chats=True): its notes and saved chats, in SQLite
+    "orjson>=3.9",  # langgraph-checkpoint-sqlite imports it without asking for it, since langgraph-sdk dropped it
     "mcp>=1.10",  # AgentView(mcp=...): the tools of the MCP servers you add
     "fastapi>=0.115",  # aws-analyzer serve: the reports in a browser tab (mcp already brings Starlette and pydantic)
     "opentelemetry-api<1.46",  # FastAPI 0.165 brings it; 1.46 changed get_logger, which breaks every request
