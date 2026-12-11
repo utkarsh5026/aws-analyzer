@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobEventsPath, jobSocketPath, liveSocketPath, socketUrl } from "./socket";
+import { jobEventsPath, jobSocketPath, liveParams, liveSocketPath, socketUrl } from "./socket";
 
 describe("socketUrl", () => {
   it("puts the path beside the page, over wss: for an https: page", () => {
@@ -27,5 +27,12 @@ describe("liveSocketPath", () => {
       "api/live/lambda_functions/lines/socket?name=etl",
     );
     expect(liveSocketPath("api/live/lambda_functions/activity")).toBe("api/live/lambda_functions/activity/socket");
+  });
+});
+
+describe("liveParams", () => {
+  it("reads a live stream's parameters from its address, for the socket's first message", () => {
+    expect(liveParams("api/live/lambda_functions/lines?name=orders+etl")).toEqual({ name: "orders etl" });
+    expect(liveParams("api/live/lambda_functions/activity")).toEqual({});
   });
 });

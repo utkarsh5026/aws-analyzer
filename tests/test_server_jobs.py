@@ -521,6 +521,40 @@ def test_a_live_stream_comes_over_a_websocket_too_for_a_proxy_that_holds_streams
     assert isinstance(messages[1]["number"], int)
 
 
+def _socket_with_hello(client, path: str, hello: dict) -> list[dict]:
+    with client.websocket_connect(path) as socket:
+        socket.send_text(json.dumps({"token": TOKEN, **hello}))
+        messages = []
+        while not messages or messages[-1]["kind"] != "done":
+            messages.append(socket.receive_json())
+    return messages
+
+
+def test_a_live_socket_takes_its_parameters_from_the_first_message_when_a_proxy_drops_the_query(client, monkeypatch):
+    reads: list[int] = []
+    monkeypatch.setitem(FEEDS, ("s3", "count"), _counting_feed(reads))
+    monkeypatch.setattr(live_module, "LIVE_MINUTES", 0.002)
+    dropped = _socket_messages(client, "/api/live/s3/count/socket")
+    assert dropped[0]["kind"] == "note" and "needs name" in dropped[0]["data"]["text"]
+    messages = [message for message in _socket_with_hello(client, "/api/live/s3/count/socket",
+                                                          {"params": {"name": "x"}})
+                if message["kind"] != "heartbeat"]
+    assert messages[0]["kind"] == "start" and messages[0]["data"]["params"] == {"name": "x"}
+    assert any(message["kind"] == "sample" and message["data"]["name"] == "x" for message in messages)
+    both = _socket_with_hello(client, "/api/live/s3/count/socket?name=y", {"params": {"name": "x"}})
+    assert both[0]["data"]["params"] == {"name": "y"}
+
+
+def test_a_live_sockets_first_message_takes_only_text_parameters_the_feed_knows(client):
+    odd = _socket_with_hello(client, "/api/live/lambda_functions/lines/socket", {"params": {"name": 3}})
+    assert odd[0]["kind"] == "note" and "needs name" in odd[0]["data"]["text"]
+    unknown = _socket_with_hello(client, "/api/live/lambda_functions/lines/socket",
+                                 {"params": {"name": "etl", "region": "x"}})
+    assert unknown[0]["kind"] == "note" and "takes no region" in unknown[0]["data"]["text"]
+    junk = _socket_with_hello(client, "/api/live/lambda_functions/lines/socket", {"params": "name=etl"})
+    assert "needs name" in junk[0]["data"]["text"]
+
+
 def test_a_live_socket_needs_the_token_and_says_what_it_cant_follow(client):
     with client.websocket_connect("/api/live/lambda_functions/activity/socket") as socket:
         socket.send_text(json.dumps({"token": "wrong"}))
@@ -591,6 +625,16 @@ def test_a_live_feed_on_the_runner_uses_its_views_analyzer(demo_lambda):
     runner = ReportRunner(Settings(region="us-east-1"), views={"lambda_functions": view})
     assert runner.core("lambda_functions") is demo_lambda
     assert feeds_module.ACTIVITY_SECONDS >= 60
+
+
+def test_a_functions_live_lines_come_over_a_socket_whose_query_a_proxy_dropped(demo_lambda, monkeypatch):
+    monkeypatch.setattr(live_module, "LIVE_MINUTES", 0.002)
+    with _runs_client(demo_lambda) as client:
+        messages = _socket_with_hello(client, "/api/live/lambda_functions/lines/socket",
+                                      {"params": {"name": "orders-etl"}})
+    samples = [message["data"] for message in messages if message["kind"] == "sample"]
+    assert samples and samples[0]["function"] == "orders-etl" and samples[0]["runs"]
+    assert not [message for message in messages if message["kind"] == "note"]
 
 
 def _runs_client(core: LambdaAnalyzer) -> TestClient:
