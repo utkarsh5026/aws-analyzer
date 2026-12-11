@@ -15,7 +15,8 @@ stream's first message hasn't come through in a few seconds.
 
 A SageMaker notebook instance's proxy holds Server-Sent Events back but passes WebSockets as they come, so a stream
 is also the WebSocket /api/live/<service>/<feed>/socket?...: the token as its first message (streams.py's
-socket_token), then the same messages as {number, kind, data}, a heartbeat while nothing comes, 'done' last. The page
+socket_hello), with the stream's parameters again as {"params": {...}} since a proxy may drop a WebSocket's query
+string, then the same messages as {number, kind, data}, a heartbeat while nothing comes, 'done' last. The page
 follows that first, polling when a socket can't open.
 """
 
@@ -37,8 +38,8 @@ from fastapi.responses import StreamingResponse
 
 from .._kit.errors import _error_code, _Hint
 from .feeds import FEEDS, Feed, FeedProblem, Reader, feed_params
-from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, WRONG_TOKEN, Said, socket_message,
-                      socket_token, sse_message)
+from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, WRONG_TOKEN, Said, socket_hello,
+                      socket_message, sse_message)
 
 log = logging.getLogger("aws_analyzer.server")
 LIVE_MINUTES = 15
@@ -258,14 +259,16 @@ async def _socket_messages(socket: WebSocket, hub: LiveHub, service: str, name: 
     """
     A stream over a WebSocket: the token first (else a close with WRONG_TOKEN), a feed there isn't or parameters it
     can't take as a note and 'done', else the stream's messages as {number, kind, data} until 'done' or the page
-    leaves.
+    leaves. The parameters come in the query and in the first message's "params" too, since a proxy may drop a
+    WebSocket's query string (the stream would say it needs a name it was given): the query's win.
     """
     await socket.accept()
-    if not await socket_token(socket, is_token):
+    hello = await socket_hello(socket, is_token)
+    if hello is None:
         await socket.close(code=WRONG_TOKEN, reason="This needs the page's token")
         return
     try:
-        feed, params = _feed_and_params(service, name, dict(socket.query_params))
+        feed, params = _feed_and_params(service, name, {**_hello_params(hello), **dict(socket.query_params)})
     except HTTPException as exc:
         await socket.send_json(socket_message(Said("note", {"text": str(exc.detail), "level": "warn"})))
         await socket.send_json(socket_message(Said("done", {"reason": str(exc.detail), "minutes": 0})))
@@ -282,6 +285,16 @@ async def _socket_messages(socket: WebSocket, hub: LiveHub, service: str, name: 
         await socket.close()
     finally:
         gone.cancel()
+
+
+def _hello_params(hello: dict[str, Any]) -> dict[str, str]:
+    """
+    The stream parameters a socket's first message names ({"params": {"name": "orders-etl"}}), the text ones only.
+    """
+    given = hello.get("params")
+    if not isinstance(given, dict):
+        return {}
+    return {key: value for key, value in given.items() if isinstance(key, str) and isinstance(value, str)}
 
 
 def _feed_and_params(service: str, name: str, asked: dict[str, str], *,

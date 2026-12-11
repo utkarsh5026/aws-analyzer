@@ -51,19 +51,29 @@ def socket_message(said: Said | None) -> dict[str, Any]:
     return {"number": said.number, "kind": said.kind, "data": said.data}
 
 
-async def socket_token(socket: WebSocket, is_token: Any) -> bool:
+async def socket_hello(socket: WebSocket, is_token: Any) -> dict[str, Any] | None:
     """
-    Whether a WebSocket's first message, {"token": ...}, carries the page's token, within TOKEN_WAIT_SECONDS.
+    A WebSocket's first message, {"token": ..., ...}, when it comes within TOKEN_WAIT_SECONDS and carries the page's
+    token; else None. What else it holds is the page's to say (a live stream's parameters: some proxies drop a
+    WebSocket's query string, so the page sends them here too).
     """
     try:
         first = await asyncio.wait_for(socket.receive_text(), timeout=TOKEN_WAIT_SECONDS)
     except TimeoutError:
-        return False
+        return None
     try:
-        given = json.loads(first).get("token")
+        hello = json.loads(first)
+        given = hello.get("token")
     except (ValueError, AttributeError):
-        return False
-    return isinstance(given, str) and bool(is_token(given))
+        return None
+    return hello if isinstance(given, str) and is_token(given) else None
+
+
+async def socket_token(socket: WebSocket, is_token: Any) -> bool:
+    """
+    Whether a WebSocket's first message, {"token": ...}, carries the page's token, within TOKEN_WAIT_SECONDS.
+    """
+    return await socket_hello(socket, is_token) is not None
 
 
 def sse_message(kind: str, data: dict[str, Any], number: int | None = None) -> str:

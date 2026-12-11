@@ -7,7 +7,7 @@
  */
 
 import { pollAddress } from "../lib/poll";
-import { jobEventsPath, jobSocketPath, liveSocketPath, socketUrl } from "../lib/socket";
+import { jobEventsPath, jobSocketPath, liveParams, liveSocketPath, socketUrl } from "../lib/socket";
 import { pageToken, streamAddress, tokenHeaders } from "./client";
 
 /** What to do with each kind of message, given its data. */
@@ -154,6 +154,8 @@ interface SocketPlan {
   fallBack: (after: number) => Following;
   /** How long the first message may take before the socket counts as held back; none to wait for ever. */
   firstMessageMs?: number;
+  /** What the socket's first message carries besides the token (a live stream's parameters). */
+  hello?: Record<string, unknown>;
 }
 
 /**
@@ -205,7 +207,7 @@ function followSocket(plan: SocketPlan, handlers: Handlers): Following {
     current.onopen = () => {
       hasOpened = true;
       listen();
-      current.send(JSON.stringify({ token: pageToken() }));
+      current.send(JSON.stringify({ ...plan.hello, token: pageToken() }));
     };
     current.onmessage = (event) => {
       const message = messageOf(event);
@@ -250,8 +252,9 @@ export function followJobEvents(job: string, handlers: Handlers, onLost?: () => 
 }
 
 /**
- * Follows a live stream (api/live/...) over its WebSocket, else, when one can't open or says nothing in
- * FIRST_MESSAGE_MS, by asking the server for its messages as JSON, which no proxy holds back.
+ * Follows a live stream (api/live/...) over its WebSocket, its parameters in the address and the first message both
+ * (a proxy may drop the address's query), else, when one can't open or says nothing in FIRST_MESSAGE_MS, by asking
+ * the server for its messages as JSON, which no proxy holds back.
  */
 export function followLive(path: string, handlers: Handlers, onLost?: () => void): Following {
   return followSocket(
@@ -263,6 +266,7 @@ export function followLive(path: string, handlers: Handlers, onLost?: () => void
         return { close: () => stop.abort() };
       },
       firstMessageMs: FIRST_MESSAGE_MS,
+      hello: { params: liveParams(path) },
     },
     handlers,
   );
