@@ -9,6 +9,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.84.0] - 2026-12-11
+
 ### Changed
 
 - 🚪 **API Gateway: each API has its own page in the browser** ([#422](https://github.com/utkarsh5026/aws-analyzer/pull/422))
@@ -18,16 +20,16 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🧰 **Browser: a tidier top bar** ([#417](https://github.com/utkarsh5026/aws-analyzer/pull/417))
   - Two rows: the search, region, agent and Appearance on one line, the tabs below with the full width to themselves.
   - Every control is the same height on one centre line; a service's tabs sit under a small label, not a pill.
-- 🧰 **Browser: the side lists only the service's pages and commands** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🧰 **Browser: the side lists only the service's pages and commands** ([#423](https://github.com/utkarsh5026/aws-analyzer/pull/423))
   - The agent's ready-made checks (/health, /cost ...) left the side; the Ask drawer beside a function, bucket or knowledge base offers them.
 
 ### Fixed
 
 - 🤖 **Agent: imports again on a fresh install** ([#422](https://github.com/utkarsh5026/aws-analyzer/pull/422))
   - A new langgraph-sdk stopped bringing orjson, which the agent's memory and saved chats need; aws-analyzer now asks for it.
-- 🧰 **Browser on SageMaker: Lambda's Errors tab reads again** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🧰 **Browser on SageMaker: Lambda's Errors tab reads again** ([#418](https://github.com/utkarsh5026/aws-analyzer/pull/418))
   - It said "The server answered 404." behind the notebook's /proxy/ address; so did a knowledge base's files, the model list and S3's ranked files.
-- 🛜 **VPC: a VPC named after its CIDR block opens** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🛜 **VPC: a VPC named after its CIDR block opens** ([#418](https://github.com/utkarsh5026/aws-analyzer/pull/418))
   - A name with a slash, as the console's wizard gives (`genai-10.98.0.0/16-vpc`), no longer answers 404.
   - An address the server doesn't have now says which, rather than a bare "The server answered 404."
 
@@ -2072,7 +2074,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.83.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.84.0...HEAD
+[0.84.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.83.0...v0.84.0
 [0.83.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.82.0...v0.83.0
 [0.82.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.81.0...v0.82.0
 [0.81.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.80.0...v0.81.0
