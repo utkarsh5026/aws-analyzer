@@ -55,6 +55,7 @@ from .analysis import (
     comparison_findings, RetryAdvice, advice_finding, error_kind, matching_retry, retry_advice, retry_findings,
     ChangeVerdict, change_findings, change_text, change_verdict, group_change_findings,
     timing_marks, timing_report, StateLimit, state_limit_findings, state_limits,
+    MachineOverview, StateLine, machine_overview,
 )
 from .analysis.datasets import (
     execution_data, executions_data, failures_data, machine_data, overview_data, timings_data,
@@ -130,6 +131,9 @@ __all__ = [
     "lambda_name",
     "logging_findings",
     "machine_findings",
+    "MachineOverview",
+    "StateLine",
+    "machine_overview",
     "StateLimit",
     "state_limits",
     "state_limit_findings",

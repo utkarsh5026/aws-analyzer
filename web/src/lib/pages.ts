@@ -10,6 +10,7 @@ import type { Action } from "../blocks/types";
 import { APIGATEWAY, apiPage } from "./apiPage";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
+import { machinePage, STEPFUNCTIONS } from "./machinePage";
 import { pageRoute, routeFor } from "./route";
 import { VPC, vpcPage } from "./vpcPage";
 
@@ -231,6 +232,8 @@ export function pageForCommand(service: string, command: string, args: Record<st
   if (isVpcInfo) return vpcPage(args.vpc as string);
   const isApiInfo = service === APIGATEWAY && command === "api_info" && Boolean(args.name);
   if (isApiInfo) return apiPage(args.name as string, "", args.stage ?? "");
+  const isMachineInfo = service === STEPFUNCTIONS && command === "state_machine" && Boolean(args.name);
+  if (isMachineInfo) return machinePage(args.name as string);
   const isBucketInfo = service === S3 && command === "bucket_info" && Boolean(args.bucket);
   return isBucketInfo ? bucketPage(bucketOf(args.bucket as string)) : null;
 }

@@ -1697,6 +1697,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `cost_parts`; calls and 5xx a day). `ui/apigateway/RouteMap.tsx` draws each route to its backend as HTML cards with
   an SVG of wires measured from them, as thick as the route is busy; the other tabs are the View's reports on the stage
   picked (`apiCommandArguments`).
+- `sfn_pages.py`: a Step Functions state machine's page as data (`#/stepfunctions/@machine/<name>`,
+  `web/src/ui/stepfunctions/`, loaded with import() on first open, pure side `lib/machinePage.ts`), route in
+  `sfn_routes.py`, imported on first use: `GET /api/stepfunctions/machines/<machine>?days=&refresh=` (`MachinePage`,
+  kept for `PAGE_KEPT`: `state_machine()` with `read_connections()`, `numbers()` and the newest `executions()`, then
+  the pure `stepfunctions/analysis/machine_overview.py`'s `machine_overview`: the verdict, passing checks, executions
+  a day, `state_lines` (each state as its panel shows it, its own ASL); `layout.py`'s `flow_layout` for the graph)
+  and `.../marks?by=failures|timings|execution&execution=` (`PageMarks`: what colours the graph, from `failures()`,
+  `timings()` or one `execution()` with its path and steps). `ui/stepfunctions/FlowGraph.tsx` draws the laid-out graph
+  in SVG with pan, zoom and fit; a state opens `StatePanel.tsx`; Executions and Failures are the View's reports.
 - `jobs.py`: a command as a job (`POST /api/jobs`, from `ReportRunner.start_job` / `start_call_job`): `JobBoard` runs
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a
