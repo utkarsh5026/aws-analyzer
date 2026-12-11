@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🧰 **Browser on SageMaker: Lambda's Live logs follow the function again** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🧰 **Browser on SageMaker: Lambda's Live logs follow the function again** ([#426](https://github.com/utkarsh5026/aws-analyzer/pull/426))
   - Live on a function's Logs tab said "The lines stream needs name." when the notebook's proxy dropped the WebSocket address's `?name=`.
   - The page now sends the function's name in the socket's first message too, so Live reads its log group whatever the proxy keeps.
 
