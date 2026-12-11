@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🪜 **Step Functions: each state machine has its own page in the browser** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - `#/stepfunctions/@machine/<name>` opens with a verdict, its numbers in one strip, executions a day and its flow as a graph you can pan and zoom.
+  - Colour the graph by where executions stop, where the time goes or the path one execution took; click a state for its retries, catches, limits and ASL.
+  - A Lambda task opens the function's page and a child workflow its own; Executions, Failures and Definition are tabs of it.
 - 🚪 **API Gateway: each API has its own page in the browser** ([#422](https://github.com/utkarsh5026/aws-analyzer/pull/422))
   - `#/apigateway/@api/<name>` opens with a verdict, its numbers in one strip, server errors a day and a map of where each route sends a call.
   - Fixes are numbered beside why calls failed, where their time goes and what it costs; one timeout reads as one fix.

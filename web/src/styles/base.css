@@ -94,6 +94,10 @@ body {
 
 @keyframes aa-caret { 50% { opacity: 0; } }
 
+/* An execution's path on a state machine's graph (ui/stepfunctions/FlowGraph.tsx): dashes flowing along the arrows it
+   took. */
+@keyframes aa-flow { to { stroke-dashoffset: -24; } }
+
 /* --aa-orbit is registered in index.css, outside the layers. */
 @keyframes aa-orbit { to { --aa-orbit: 360deg; } }
 
