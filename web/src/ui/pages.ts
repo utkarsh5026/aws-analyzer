@@ -1,6 +1,6 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions/list, Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
+ * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
  * tab (#/messaging/overview, #/messaging/dead_letters, ...), which takes the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
@@ -10,6 +10,7 @@ import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
 import { WHY403_PAGE } from "../lib/bucketPages";
 import { LIST_PAGE } from "../lib/functionList";
+import { MACHINES_PAGE } from "../lib/machineList";
 import { MESSAGING_TABS } from "../lib/messagingPage";
 import { MACHINE_PAGE } from "../lib/thisMachine";
 import { ChatPage } from "./chat/ChatPage";
@@ -18,6 +19,7 @@ import { messagingTabPage } from "./messaging/MessagingPage";
 import { S3Browser } from "./s3/S3Browser";
 import { Why403Page } from "./s3/Why403Page";
 import { MachinePage } from "./sagemaker/MachinePage";
+import { LazyMachineList } from "./stepfunctions/LazyMachineList";
 
 export interface ServicePage {
   /** The address's command part: #/<service>/<name>. */
@@ -49,6 +51,15 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every function in the region, the ones worth a look first. Pick one to see it at a glance; Analyze says what to fix.",
       Page: FunctionList,
+    },
+  ],
+  stepfunctions: [
+    {
+      name: MACHINES_PAGE,
+      title: "State machines",
+      about:
+        "Every state machine in the region, the failing ones first. Pick one to see it at a glance; Analyze says what to fix.",
+      Page: LazyMachineList,
     },
   ],
   messaging: MESSAGING_TABS.map((tab) => ({

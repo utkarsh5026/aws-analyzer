@@ -9,6 +9,7 @@ machine or execution and bad input come back.
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 
 import pytest
 from fake_stepfunctions import clients
@@ -52,7 +53,9 @@ def test_a_failing_state_machine_says_how_much_fails_and_since_when(client):
     assert page["machine"]["name"] == "order-pipeline" and page["machine"]["type"] == "STANDARD"
     verdict = page["verdict"]
     assert verdict["tone"] == "bad"
-    assert verdict["headline"] == "4.0% of its executions didn't succeed in the last 7 days, most of them since 8 Dec"
+    since = NOW.replace(hour=0, minute=0, second=0) - timedelta(days=3)
+    headline = f"4.0% of its executions didn't succeed in the last 7 days, most of them since {since.day} {since:%b}"
+    assert verdict["headline"] == headline
     assert verdict["detail"].startswith("49 of 1,239: 42 failed, 7 timed out")
     numbers = page["numbers"]
     assert numbers["started"] == 1239 and numbers["unsuccessful"] == 49

@@ -1,8 +1,9 @@
 """
-The routes of a Step Functions state machine's page (sfn_pages.py): GET /api/stepfunctions/machines/<machine>
-[?days=7][&refresh=true], the page, and GET .../marks?by=failures|timings|execution[&execution=<name or ARN>][&days=7]
-[&refresh=true], what colours its graph. sfn_pages, and the stepfunctions analyzer with it, is imported the first time
-it's asked for, so `aws_analyzer.server.app` alone loads no analyzer.
+The routes of Step Functions' pages: GET /api/stepfunctions/machines[?step=list|numbers][&refresh=true], the region's
+state machine list read in two steps (sfn_list.py), GET /api/stepfunctions/machines/<machine>[?days=7][&refresh=true],
+a state machine's page, and GET .../marks?by=failures|timings|execution[&execution=<name or ARN>][&days=7]
+[&refresh=true], what colours its graph (sfn_pages.py). sfn_list and sfn_pages, and the stepfunctions analyzer with
+them, are imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -29,6 +30,12 @@ def _sfn_pages() -> ModuleType:
     from . import sfn_pages
 
     return sfn_pages
+
+
+def _sfn_list() -> ModuleType:
+    from . import sfn_list
+
+    return sfn_list
 
 
 class _LazyPages:
@@ -71,10 +78,21 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 
 def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    One state machine as one page of data, and what colours its graph (see sfn_pages.py). The state machine is the
-    rest of the path, so an ARN, with its colons, arrives whole; a path ending in /marks asks for the colouring.
+    The region's state machines as a list read in two steps (see sfn_list.py), one state machine as one page of data,
+    and what colours its graph (see sfn_pages.py). The state machine is the rest of the path, so an ARN, with its
+    colons, arrives whole; a path ending in /marks asks for the colouring.
     """
     pages = _LazyPages(runner)
+    lister: list[Any] = []
+
+    def kept_lister() -> Any:
+        if not lister:
+            lister.append(_sfn_list().MachineLister())
+        return lister[0]
+
+    @app.get(f"/api/{SERVICE}/machines", dependencies=[Depends(check_token)])
+    def machine_list(step: str = "list", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/machines/{{machine:path}}", dependencies=[Depends(check_token)])
     def machine_page(machine: str, days: int = 7, refresh: bool = False, by: str = "",
