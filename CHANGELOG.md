@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🧪 **SageMaker: This machine, live in the browser** ([#427](https://github.com/utkarsh5026/aws-analyzer/pull/427))
+- 🧪 **SageMaker: This machine, live in the browser** ([#428](https://github.com/utkarsh5026/aws-analyzer/pull/428))
   - `#/sagemaker_env/machine` watches the notebook the page runs on: CPU, memory, GPU, disk and cost every 5 seconds, with the last 10 minutes as a chart.
   - Each kernel shows its notebook and whether it's running a cell, idle or forgotten and holding memory, with the command that stops it to copy.
   - A verdict, numbered fixes, what fills the disk and what's safe to clear beside them; nothing is stopped or deleted for you.

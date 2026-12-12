@@ -369,7 +369,7 @@ class MachineWatch:
             memory_total=machine.memory_total,
             swap_used=machine.swap_used,
             swap_total=machine.swap_total,
-            gpus=[LiveGpu(gpu.name, _share(gpu.busy), gpu.memory_used, gpu.memory_total) for gpu in machine.gpus],
+            gpus=[LiveGpu(gpu.name, _from_percent(gpu.busy), gpu.memory_used, gpu.memory_total) for gpu in machine.gpus],
             disks=[LiveDisk(v.path, v.label, v.note, v.total, v.used, v.free) for v in machine.volumes],
             processes=processes,
             kernels=machine.kernels,
@@ -381,7 +381,10 @@ class MachineWatch:
         )
 
 
-def _share(percent: float | None) -> float | None:
+def _from_percent(percent: float | None) -> float | None:
+    """
+    37 -> 0.37: a percentage as a share from 0 to 1, None kept.
+    """
     return None if percent is None else percent / 100
 
 
