@@ -128,8 +128,9 @@ aws-analyzer serve                    # or: python -m aws_analyzer serve
 Open the link it prints: search one service at a time for a function, bucket, table, queue or knowledge base, open it
 in a tab, and read the same reports as in a cell, with a form for every read-only command, next steps you run with a
 click, Ctrl K to jump anywhere, and light or dark. It goes through JupyterLab's own proxy, behind the notebook's
-sign-in, and stops with Ctrl+C. The [browser guide](https://utkarsh5026.github.io/aws-analyzer/browser.html) has the
-details.
+sign-in, and stops with Ctrl+C. On SageMaker, its **This machine** page watches the notebook live: CPU, memory, GPU,
+disk and cost every 5 seconds, and each kernel with its notebook, busy or idle (it asks the notebook's own Jupyter
+server, never AWS). The [browser guide](https://utkarsh5026.github.io/aws-analyzer/browser.html) has the details.
 
 Every report ends with **⚙ Ran with**: the options its command used, defaults included, and other ways to run it
 to copy (`ui.performance('etl', since='7d')`), so you learn a command's options without opening `help()`.

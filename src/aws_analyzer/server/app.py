@@ -62,6 +62,7 @@ from .api_routes import add_api_routes
 from .sfn_routes import add_sfn_routes
 from .messaging_routes import add_messaging_routes
 from .vpc_routes import add_vpc_routes
+from .machine_routes import add_machine_routes
 from .live import LiveHub, add_live_routes
 from .ping import add_ping_routes
 from .attention import check_for
@@ -216,6 +217,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_kb_routes(app, runner, check_token)
     add_messaging_routes(app, runner, check_token)
     add_vpc_routes(app, runner, check_token)
+    add_machine_routes(app, runner, check_token)
     add_api_routes(app, runner, check_token)
     add_sfn_routes(app, runner, check_token)
     chats = AgentChats(runner, agent)

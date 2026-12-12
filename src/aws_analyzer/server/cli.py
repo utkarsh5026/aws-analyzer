@@ -21,6 +21,7 @@ from botocore.exceptions import BotoCoreError
 
 from .. import __version__
 from .app import create_app
+from .machine_routes import watch_on_sagemaker
 from .console_log import LevelColours, RequestLog, console_log, install_aws_log
 from .links import PageLink, notebook_instance_address, page_link
 from .runner import ReportRunner, Settings
@@ -132,7 +133,9 @@ def serve(args: argparse.Namespace) -> int:
     settings = Settings(region=args.region, profile=args.profile, max_rows=args.max_rows)
     port = free_port(args.host, args.port)
     token = secrets.token_urlsafe(24)
-    app = create_app(ReportRunner(settings), token, cookie=f"aws_analyzer_{port}")
+    runner = ReportRunner(settings)
+    app = create_app(runner, token, cookie=f"aws_analyzer_{port}")
+    watch_on_sagemaker(runner)
     moved_from = args.port if port != args.port else None
     find_address = partial(notebook_instance_address, profile=settings.profile)
     link = page_link(port, token, host=args.host, find_address=find_address)

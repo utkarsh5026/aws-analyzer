@@ -32,7 +32,9 @@ from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.s3 import S3Analyzer, S3View
+from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
+from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -117,6 +119,28 @@ def _wait_until_started(server: uvicorn.Server) -> None:
 
 
 SERVED_VIEWS: dict = {}
+SAGEMAKER_HOOKS = ("_run", "_cpu_ticks", "_process_ticks", "_jupyter_get", "_disk_usage", "_cpu_count", "_gpu_query")
+
+
+def _sagemaker_view() -> SageMakerView:
+    """
+    SageMaker on demo.py's Studio space, its machine's ten minutes already read, so This machine's chart is full.
+    """
+    demo = _demo_module()
+    core = SageMakerAnalyzer(region="us-east-1", **demo.seed_sagemaker_env())
+    demo.fill_machine_history(core)
+    return SageMakerView(core, mode="html", progress="off")
+
+
+def _put_back_sagemaker(hooks: dict) -> None:
+    """
+    The hooks demo.py's machine set on SageMakerAnalyzer, as they were, so other tests read their own fake machines.
+    """
+    for name, hook in hooks.items():
+        if name in SageMakerAnalyzer.__dict__:
+            delattr(SageMakerAnalyzer, name)
+        if hook is not None:
+            setattr(SageMakerAnalyzer, name, hook)
 
 
 @pytest.fixture(scope="module")
@@ -125,8 +149,10 @@ def served() -> Iterator[str]:
     The page's address: the real app on uvicorn, on a free port, in a thread, over demo data in moto. Its Views are in
     SERVED_VIEWS, for a test that holds a command back.
     """
+    hooks = {name: SageMakerAnalyzer.__dict__.get(name) for name in SAGEMAKER_HOOKS}
     with mock_aws():
         SERVED_VIEWS.update(_demo_views())
+        SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -138,8 +164,10 @@ def served() -> Iterator[str]:
         yield f"http://127.0.0.1:{port}"
         server.should_exit = True
         thread.join(timeout=SERVER_START_SECONDS)
+        watch_for(SERVED_VIEWS["sagemaker_env"].core).stop()
         SERVED_VIEWS.clear()
         SERVED_AGENT.clear()
+        _put_back_sagemaker(hooks)
 
 
 def _launch(playwright):
@@ -2057,3 +2085,19 @@ def test_the_ask_drawer_is_made_wider_by_dragging_its_edge(page, served):
     edge.dblclick()
     page.wait_for_function("document.querySelector('.aa-ask').getBoundingClientRect().width < 470")
     assert page.evaluate("localStorage.getItem('aa-ask-width')") == ""
+
+
+def test_this_machine_shows_the_notebook_live_and_what_to_fix(page, served):
+    _open(page, served, "#/sagemaker_env/machine")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("The disk is 88% full")
+    expect(page.locator(".aa-mx-where")).to_contain_text("ml.g5.2xlarge")
+    rows = page.locator(".aa-mx-procs tbody tr")
+    expect(rows.filter(has_text="churn-eda.ipynb")).to_contain_text("running a cell")
+    expect(rows.filter(has_text="scratch.ipynb")).to_contain_text("holds 1.2 GB")
+    expect(page.locator(".aa-mx-burst")).to_contain_text("churn-eda.ipynb ran a cell")
+    expect(page.locator(".aa-mx-clear", has_text="pip cache")).to_contain_text("pip cache purge")
+    page.get_by_role("button", name="Pause").click()
+    expect(page.locator(".aa-mx-live")).to_have_text("Paused")
+    page.locator(".aa-ov-go", has_text="Free").click()
+    assert _hash(page) == "#/sagemaker_env/machine?focus=disk"
+    expect(page.locator("#aa-mx-disk")).to_be_in_viewport()

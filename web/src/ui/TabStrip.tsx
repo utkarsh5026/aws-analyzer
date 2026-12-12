@@ -108,6 +108,7 @@ const MAIN_PAGES = new Set([
 const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   "s3/browse": (serviceTitle) => `${serviceTitle} · buckets`,
   "lambda_functions/list": (serviceTitle) => `${serviceTitle} · functions`,
+  "sagemaker_env/machine": () => "This machine",
 };
 const MIDDLE_BUTTON = 1;
 const STATUS_BADGES: Record<TabStatus["kind"], string | undefined> = {

@@ -107,15 +107,21 @@ def folder_tree(
     return rows
 
 
+COMMANDS_IN_TABLE = "in the table below"
+
+
 def disk_findings(
     report: DiskReport,
     env: Environment | None = None,
     prices: dict[str, float] | None = None,
     now: datetime | None = None,
+    *,
+    commands_at: str = COMMANDS_IN_TABLE,
 ) -> list[tuple[str, str]]:
     """
     Plain-language notes about what fills a folder and its disk, each with what to do -> [(level, message)].
-    env: where this runs, to show the right command for a bigger volume.
+    env: where this runs, to show the right command for a bigger volume. commands_at: where the report shows the
+    command that clears each cache ('in the table below').
     """
     prices = SAGEMAKER_PRICES if prices is None else prices
     found: list[tuple[str, str]] = []
@@ -164,7 +170,7 @@ def disk_findings(
                 "warn" if full else "info",
                 (
                     f"{human_size(clearable)} is caches and trash that are safe to empty ({parts}). The command for each "
-                    "is in the table below."
+                    f"is {commands_at}."
                 ),
             )
         )

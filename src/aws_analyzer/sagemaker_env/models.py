@@ -193,7 +193,9 @@ class Volume:
 @dataclass
 class ProcessInfo:
     """
-    One process on this machine and the memory it holds.
+    One process on this machine and the memory it holds. A Jupyter kernel's `kernel_id` comes from the connection file
+    it was started with (kernel-<id>.json); `cpu_ticks` is the CPU time it has used (user and system, in clock
+    ticks, from /proc/<pid>/stat), which two readings turn into a share.
     """
 
     pid: int
@@ -202,13 +204,45 @@ class ProcessInfo:
     memory: int  # resident memory, bytes
     kernel: bool = False  # a Jupyter kernel (ipykernel)
     this: bool = False  # the kernel this code runs in
+    kernel_id: str = ""
+    cpu_ticks: int | None = None
+
+
+@dataclass
+class KernelSession:
+    """
+    One notebook open in Jupyter and the kernel running it, as the Jupyter server's sessions list says: the
+    notebook's path, the kernel's name (its kernel spec), whether it's running a cell now and when it last did
+    anything. `state` is the kernel's 'busy' (running a cell), 'idle' or 'starting'; `connections` the browser tabs
+    connected to it.
+    """
+
+    kernel_id: str
+    path: str
+    kernel_name: str = ""
+    state: str = ""
+    last_activity: datetime | None = None
+    connections: int = 0
+
+
+@dataclass
+class JupyterSessions:
+    """
+    What the Jupyter server on this machine has open: a KernelSession per notebook. `error` says why it couldn't be
+    read (no server found, or it refused), in words; `server` is the server's address, from its runtime file.
+    """
+
+    sessions: list[KernelSession] = field(default_factory=list)
+    server: str = ""
+    error: str = ""
 
 
 @dataclass
 class Machine:
     """
     This machine right now, read locally: /proc, the disks and nvidia-smi. Parts it couldn't read are listed in
-    `errors` (part -> reason).
+    `errors` (part -> reason). `cpu_ticks` is (busy, total) clock ticks of every CPU since boot, from /proc/stat,
+    which two readings turn into how busy the CPUs were between them.
     """
 
     cpus: int | None = None
@@ -216,6 +250,9 @@ class Machine:
     memory_total: int | None = None
     memory_available: int | None = None
     booted: datetime | None = None
+    cpu_ticks: tuple[int, int] | None = None
+    swap_total: int | None = None
+    swap_free: int | None = None
     volumes: list[Volume] = field(default_factory=list)
     gpus: list[GPUInfo] = field(default_factory=list)
     processes: list[ProcessInfo] = field(
@@ -236,6 +273,12 @@ class Machine:
         if self.memory_total is None or self.memory_available is None:
             return None
         return self.memory_total - self.memory_available
+
+    @property
+    def swap_used(self) -> int | None:
+        if self.swap_total is None or self.swap_free is None:
+            return None
+        return self.swap_total - self.swap_free
 
     @property
     def memory_share(self) -> float | None:
