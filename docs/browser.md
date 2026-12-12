@@ -60,6 +60,7 @@ Using it
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
 -   [What's running in Lambda right now?](#live) <span class="how">Lambda's page</span>
+-   [Is my notebook's disk, memory or GPU in trouble right now?](#machine) <span class="how">SageMaker › This machine</span>
 -   [A report is long: can I skip to a part?](#parts) <span class="how">the list of parts beside it</span>
 -   [Can I run a report's next step?](#next) <span class="how">▶ Run beside it</span>
 -   [How do I jump to something quickly?](#find) <span class="how">Ctrl K</span>
@@ -458,6 +459,28 @@ Lambda's page shows which functions ran in the last 10 minutes, kept up to date 
 { .muted }
 
 Each line is a function's calls, failed calls and most runs at once in the last 10 minutes, from CloudWatch, which publishes each minute a minute or two late. A name opens its page. The server reads once a minute however many tabs are open, and stops after 15 minutes so a forgotten tab doesn't read CloudWatch all day: *Watch again* goes on, and Pause stops it sooner. The line under the list says what reading costs.
+
+## This machine, live { #machine }
+
+On SageMaker, *This machine* watches the notebook the page runs on, so you see what's slow, full or forgotten while it happens.
+{ .gist }
+
+![This machine: the verdict that the disk is 88% full and the GPU paid $1.52 an hour for is idle, with Free 6.3 GB and See the cheaper instance; a strip of CPU, memory, GPU, disk, three kernels and $58 so far; the last 10 minutes as a chart with a burst labelled churn-eda.ipynb ran a cell; the processes by memory, churn-eda.ipynb running a cell, feature-importance.ipynb idle 6 min, scratch.ipynb idle 3 h holding 1.2 GB; the numbered fixes; and beside them what fills the disk, what's safe to clear with each command, what it costs and the Python here](images/browser-machine-light.webp#only-light){ width="984" height="1713" loading=lazy }
+![This machine: the verdict that the disk is 88% full and the GPU paid $1.52 an hour for is idle, with Free 6.3 GB and See the cheaper instance; a strip of CPU, memory, GPU, disk, three kernels and $58 so far; the last 10 minutes as a chart with a burst labelled churn-eda.ipynb ran a cell; the processes by memory, churn-eda.ipynb running a cell, feature-importance.ipynb idle 6 min, scratch.ipynb idle 3 h holding 1.2 GB; the numbered fixes; and beside them what fills the disk, what's safe to clear with each command, what it costs and the Python here](images/browser-machine-dark.webp#only-dark){ width="984" height="1713" loading=lazy }
+
+*This machine* on demo data: a Studio space with a nearly full disk, an idle GPU and a kernel nobody has touched in three hours.
+{ .muted }
+
+Open it from SageMaker's page in the side. The verdict says what to deal with first, and its buttons take you to the part of the page that does it. The strip and the chart move with every reading, every 5 seconds; the chart starts full, because `serve` reads the machine from the moment it starts on SageMaker and keeps the last 10 minutes.
+
+*What's running* lists the processes holding the most memory. A kernel shows the notebook it runs and what it's doing: running a cell and for how long, idle, or idle for over an hour while holding 500 MB or more, which is a kernel you can shut down. Point at its line for `kill <pid>` to copy. Beside the fixes, *What fills the disk* is one bar of its biggest folders, and *Safe to clear* gives the command for each cache and the trash, with what clearing them all frees.
+
+??? more "How it's read"
+
+    - **CPU and processes**: two readings of `/proc`, five seconds apart. A process's share is of one vCPU, as `top` shows it.
+    - **Which notebook a kernel runs**: the notebook's own Jupyter server, asked for its sessions with the token in its runtime file. If it can't be asked, the line under the table says why and the rest still shows.
+    - **Disk, cost and settings**: read once when the page opens (`disk()` and `instance()`), again with *Read again*.
+    - Pause stops following the readings. Nothing on the page stops a kernel or deletes a file: the commands are there to copy.
 
 ## Next steps, with a click { #next }
 

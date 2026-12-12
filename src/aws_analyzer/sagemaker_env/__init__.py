@@ -63,7 +63,7 @@ from .helpers import (
 )
 from .models import (
     AccessEvent, AccessReport, PersonAccess, Billable, Clearable, DiskEntry, DiskReport, EnvPlan, EnvReport, EnvResult, EnvStep, Environment, GPUInfo,
-    InstanceReport, KernelSpec, Machine, NotebookInfo, ProcessInfo, PythonEnv, RunningReport, Volume,
+    InstanceReport, JupyterSessions, KernelSession, KernelSpec, Machine, NotebookInfo, ProcessInfo, PythonEnv, RunningReport, Volume,
     EndpointReport, EndpointUse, HostLine, HostLog, PipelineInfo, PipelineRun, PipelineRunSummary, PipelinesReport,
     PipelineStep, StatusChange, TrainingDetail, TrainingJob, TrainingList, FileHit, FileSearch, FileText, LineHit,
 )
@@ -79,7 +79,15 @@ from .analysis.pipelines import (
     parse_run_summary, pipeline_findings, pipeline_layout, pipelines_findings, run_reason, step_next, step_waterfall,
 )
 from .jobs import PIPELINE_RUNS, TRAINING_LIMIT
-from .analysis.machine import parse_gpus, parse_loadavg, parse_meminfo, parse_metadata, parse_process
+from .analysis.machine import (
+    busy_share, kernel_id_of, parse_gpus, parse_loadavg, parse_meminfo, parse_metadata, parse_proc_stat, parse_process,
+    parse_process_ticks, parse_sessions,
+)
+from .analysis.overview import (
+    MachineProblem, MachineVerdict, machine_findings, machine_passing, machine_problems, machine_verdict,
+    running_seconds,
+)
+from .jupyter import RUNTIME_FOLDER
 from .analysis.common import FULL
 from .analysis.access import (
     EVENT_ACTIONS, HISTORY_DAYS, LOOKUP_LIMIT, access_by_person, access_findings, for_notebook, is_public_ip,
@@ -106,6 +114,21 @@ from .analyzer import SageMakerAnalyzer
 from .view import SageMakerView
 
 __all__ = [
+    "JupyterSessions",
+    "KernelSession",
+    "busy_share",
+    "kernel_id_of",
+    "parse_proc_stat",
+    "parse_process_ticks",
+    "parse_sessions",
+    "MachineProblem",
+    "MachineVerdict",
+    "machine_findings",
+    "machine_passing",
+    "machine_problems",
+    "machine_verdict",
+    "running_seconds",
+    "RUNTIME_FOLDER",
     "EndpointReport",
     "EndpointUse",
     "HostLine",

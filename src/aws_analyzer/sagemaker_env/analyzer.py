@@ -25,6 +25,7 @@ from .analysis.machine import parse_metadata
 from .analysis.notebooks import apply_studio_settings, parse_app, parse_notebook_instance, studio_idle
 from .analysis.running import parse_endpoint, parse_processing_job, parse_training_job
 from .machine import _MachineReads
+from .jupyter import _JupyterReads
 from .envs import _EnvMaking, _EnvReads
 from .jobs import _JobReads
 from .files import _FileReads
@@ -41,7 +42,7 @@ def _missing(exc: ClientError) -> bool:
     )
 
 
-class SageMakerAnalyzer(_MachineReads, _FileReads, _EnvReads, _EnvMaking, _JobReads, _BaseAnalyzer):
+class SageMakerAnalyzer(_MachineReads, _JupyterReads, _FileReads, _EnvReads, _EnvMaking, _JobReads, _BaseAnalyzer):
     """
     Pure-logic SageMaker analysis: every method returns data; nothing is printed, stopped or deleted. The one
     method that makes anything is create_env(), which runs the commands of an env_plan() (a Python environment and its

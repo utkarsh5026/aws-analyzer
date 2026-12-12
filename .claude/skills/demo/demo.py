@@ -1098,6 +1098,103 @@ def _seed_python_envs(mod, root: Path, now: datetime) -> None:
     mod.SageMakerAnalyzer._run = run
 
 
+DEMO_SESSIONS = {
+    "1c9e": ("notebooks/churn-eda.ipynb", "py310", "busy", 0),
+    "7f3a": ("notebooks/feature-importance.ipynb", "python3", "idle", 6 * 60),
+    "9b21": ("notebooks/scratch.ipynb", "legacy", "idle", 3 * 3600 + 12 * 60),
+}
+DEMO_CPU_HZ = 100
+DEMO_VCPUS = 8
+
+
+DEMO_BUSY_NOTEBOOK = "notebooks/churn-eda.ipynb"
+DEMO_BURST = 0.12
+
+
+def demo_cpu_busy(moment: float) -> float:
+    """
+    How busy the demo machine's CPUs are at a moment (0 to 1): quiet, with a cell's burst of work every ten
+    minutes, so the live chart has something to show.
+    """
+    import math
+
+    in_cycle = moment % 600
+    burst = 0.3 * math.sin(math.pi * (in_cycle - 380) / 40) if 380 <= in_cycle <= 420 else 0.0
+    return 0.05 + 0.02 * math.sin(moment / 17) + 0.015 * math.sin(moment / 5.3) + burst
+
+
+def demo_busy_kernel(moment: float) -> float:
+    """
+    The share of one vCPU churn-eda.ipynb's kernel uses at a moment: it's running a cell.
+    """
+    import math
+
+    return 0.62 + 0.18 * math.sin(moment / 7) + 0.08 * math.sin(moment / 2.3)
+
+
+def _seed_live_machine(mod: Any, home: Path, now: datetime) -> None:
+    """
+    What makes the demo machine live: CPU ticks that grow as demo_cpu_busy says (and churn-eda.ipynb's kernel's as
+    demo_busy_kernel says), and a Jupyter server (its runtime file, and its sessions answered without a server).
+    """
+    import time as clock
+
+    runtime = home / ".local/share/jupyter/runtime"
+    runtime.mkdir(parents=True, exist_ok=True)
+    (runtime / "jpserver-311.json").write_text(json.dumps(
+        {"url": "http://127.0.0.1:8888/jupyterlab/default/", "token": "demo", "pid": 311}))
+    started = clock.time() - 3600
+
+    def integral(rate: Any, until: float, per_second: float) -> int:
+        steps = int((until - started) / 5)
+        whole = sum(rate(started + i * 5) * 5 for i in range(steps))
+        rest = (until - started - steps * 5) * rate(until)
+        return int((whole + rest) * per_second)
+
+    def cpu_ticks(self: Any) -> tuple[int, int]:
+        moment = clock.time()
+        total = int((moment - started) * DEMO_CPU_HZ * DEMO_VCPUS)
+        return integral(demo_cpu_busy, moment, DEMO_CPU_HZ * DEMO_VCPUS), total
+
+    def process_ticks(folder: str) -> int:
+        moment = clock.time()
+        if folder.endswith("/48211"):
+            return integral(demo_busy_kernel, moment, DEMO_CPU_HZ)
+        return int((moment - started) * {"311": 0.8, "715": 0.4}.get(Path(folder).name, 0.0))
+
+    def jupyter_get(self: Any, url: str, token: str) -> list:
+        moment = datetime.now(timezone.utc)
+        return [{"id": f"s-{kernel}", "path": path, "type": "notebook",
+                 "kernel": {"id": kernel, "name": name, "execution_state": state, "connections": 1,
+                            "last_activity": (moment - timedelta(seconds=idle)).isoformat()}}
+                for kernel, (path, name, state, idle) in DEMO_SESSIONS.items()]
+
+    mod.SageMakerAnalyzer._cpu_ticks = cpu_ticks
+    mod.SageMakerAnalyzer._process_ticks = staticmethod(process_ticks)
+    mod.SageMakerAnalyzer._jupyter_get = jupyter_get
+
+
+def fill_machine_history(core: Any, minutes: int = 10) -> Any:
+    """
+    The demo machine's watch (server/machine_watch.py) with its last `minutes` of readings filled in from
+    demo_cpu_busy, as if `serve` had been watching it, so the page's chart is full when it opens.
+    """
+    import time as clock
+
+    from aws_analyzer.server.machine_watch import MachinePoint, watch_for
+
+    watch = watch_for(core)
+    moment = datetime.now(timezone.utc)
+    seconds = int(watch.seconds)
+    for back in range(minutes * 60, 0, -seconds):
+        at = clock.time() - back
+        memory = 0.375 + 0.004 * ((back // 37) % 3)
+        cpu = demo_cpu_busy(at)
+        busiest = DEMO_BUSY_NOTEBOOK if cpu > DEMO_BURST else ""
+        watch.points.append(MachinePoint(moment - timedelta(seconds=back), cpu, memory, 0.0, busiest))
+    return watch
+
+
 def seed_sagemaker_env() -> dict:
     """
     A fake machine (metadata, /proc, a home folder of sparse files) and fake sagemaker / sts / cloudwatch clients.
@@ -1117,7 +1214,8 @@ def seed_sagemaker_env() -> dict:
     proc = root / "proc"
     proc.mkdir()
     (proc / "loadavg").write_text("0.31 0.42 0.38 2/412 8812\n")
-    (proc / "meminfo").write_text("MemTotal:       32212254 kB\nMemFree:  9123456 kB\nMemAvailable:   20132659 kB\n")
+    (proc / "meminfo").write_text("MemTotal:       32212254 kB\nMemFree:  9123456 kB\nMemAvailable:   20132659 kB\n"
+                                  "SwapTotal:       4194300 kB\nSwapFree:        4194300 kB\n")
     (proc / "uptime").write_text(f"{2 * 86400 + 5 * 3600 + 120}.4 1000.0\n")
     kernels = [(os.getpid(), 3_950_000, "-f /home/sagemaker-user/.local/share/jupyter/runtime/kernel-7f3a.json"),
                (48211, 5_600_000, "-f /home/sagemaker-user/.local/share/jupyter/runtime/kernel-1c9e.json"),
@@ -1150,6 +1248,7 @@ def seed_sagemaker_env() -> dict:
         when = (now - timedelta(days=days)).timestamp()
         os.utime(path, (when, when))
     _seed_python_envs(mod, root, now)
+    _seed_live_machine(mod, home, now)
     gb = 1024**3
     mod.SageMakerAnalyzer._disk_usage = staticmethod(
         lambda path: (50 * gb, 44 * gb, 6 * gb) if "sagemaker-user" in str(path) else (40 * gb, 17 * gb, 23 * gb))

@@ -22,7 +22,15 @@ from typing import Any, Callable
 from .._kit.fmt import _utcnow, human_size
 
 from .models import Clearable, DiskEntry, DiskReport, Environment, Machine, ProcessInfo, Volume
-from .analysis.machine import parse_gpus, parse_loadavg, parse_meminfo, parse_metadata, parse_process
+from .analysis.machine import (
+    parse_gpus,
+    parse_loadavg,
+    parse_meminfo,
+    parse_metadata,
+    parse_proc_stat,
+    parse_process,
+    parse_process_ticks,
+)
 from .analysis.disk import _CLEARABLE, clear_command, clearable_kind
 
 
@@ -232,13 +240,35 @@ class _MachineReads:
                 process = parse_process(int(entry.name), status, cmdline)
                 if process is not None:
                     process.this = process.pid == self.pid
+                    process.cpu_ticks = self._process_ticks(entry.path)
                     processes.append(process)
         return processes
 
-    def machine(self, *, top: int = 8) -> Machine:
+    def _cpu_ticks(self) -> tuple[int, int] | None:
+        """
+        (busy, total) clock ticks of every CPU since boot, from /proc/stat, or None where it can't be read: the reports
+        don't need it (they read the load), only the live page's CPU line does.
+        """
+        try:
+            return parse_proc_stat(self._path("proc/stat").read_text())
+        except (OSError, ValueError, IndexError):
+            return None
+
+    @staticmethod
+    def _process_ticks(folder: str) -> int | None:
+        """
+        The CPU time a process has used, in clock ticks, or None when its stat file can't be read.
+        """
+        try:
+            return parse_process_ticks(Path(folder, "stat").read_text(encoding="utf-8", errors="replace"))
+        except (OSError, ValueError, IndexError):
+            return None
+
+    def machine(self, *, top: int = 8, packages: bool = True) -> Machine:
         """
         This machine right now: vCPUs and load, memory, disks, GPUs, the biggest processes (and how much memory
-        the Jupyter kernels hold), Python and the common data packages. Reads local files only.
+        the Jupyter kernels hold), Python and the common data packages. Reads local files only. packages=False skips
+        the packages' versions, which a reading taken every few seconds doesn't need.
         """
         m = Machine(
             cpus=self._cpu_count(),
@@ -265,6 +295,8 @@ class _MachineReads:
                 info.get("MemTotal"),
                 info.get("MemAvailable"),
             )
+            m.swap_total, m.swap_free = info.get("SwapTotal"), info.get("SwapFree")
+        m.cpu_ticks = self._cpu_ticks()
         if (
             text := read("uptime", lambda: self._path("proc/uptime").read_text())
         ) is not None:
@@ -283,7 +315,7 @@ class _MachineReads:
         m.processes = sorted(processes, key=lambda p: -p.memory)[:top]
         if this is not None and this not in m.processes:
             m.processes.append(this)
-        for name in _PACKAGES:
+        for name in _PACKAGES if packages else ():
             try:
                 m.packages[name] = importlib.metadata.version(name)
             except importlib.metadata.PackageNotFoundError:

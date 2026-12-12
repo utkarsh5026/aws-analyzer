@@ -13,7 +13,8 @@ service's analyzer, the same reads the explorer windows' live tabs make:
                                reads it too, from the moment its call was sent
     messaging/queue            one SQS queue's counts (GetQueueAttributes; never ReceiveMessage) and which way its
                                backlog is going, every QUEUE_SECONDS
-    sagemaker_env/machine      this machine's load, memory, disks and GPUs (local files only), every MACHINE_SECONDS
+    sagemaker_env/machine      this machine's CPU, memory, disks, GPUs and processes (local files only, and the Jupyter
+                               server's sessions), from the machine watch the page shares, every MACHINE_SECONDS
 """
 
 from __future__ import annotations
@@ -192,11 +193,19 @@ def _queue(core: Any, params: dict[str, str]) -> Reader:
 
 def _machine(core: Any, params: dict[str, str]) -> Reader:
     """
-    This machine now, as machine() reads it: vCPUs and load, memory, disks, GPUs and the biggest processes.
+    This machine now, from the machine watch the page shares (machine_watch.py): the newest reading whole (CPU,
+    memory, GPUs, disks, the biggest processes with their share of a vCPU and the notebook each kernel runs) and its
+    point on the chart.
     """
+    from .machine_watch import watch_for
+
+    watch = watch_for(core)
 
     def read() -> dict[str, Any]:
-        return {"read_at": _stamp(), "machine": json_value(asdict(core.machine()))}
+        now = watch.now()
+        history = watch.history()
+        point = json_value(asdict(history[-1])) if history else None
+        return {"read_at": _stamp(), "now": json_value(asdict(now)), "point": point}
 
     return read
 
@@ -211,7 +220,7 @@ FEEDS = {
              _lambda_lines, ("name", "since"), 1),
         Feed("messaging", "queue", QUEUE_SECONDS, "one SQS queue's messages and which way its backlog is going",
              _queue, ("name",), 1),
-        Feed("sagemaker_env", "machine", MACHINE_SECONDS, "this machine's load, memory, disks and GPUs", _machine),
+        Feed("sagemaker_env", "machine", MACHINE_SECONDS, "this machine's CPU, memory, disks, GPUs and processes", _machine),
     )
 }
 

@@ -1,6 +1,6 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, Bedrock's chat, at #/bedrock_chat/chat, and SQS, SNS and EventBridge's page, a page per
+ * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
  * tab (#/messaging/overview, #/messaging/dead_letters, ...), which takes the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
@@ -12,11 +12,13 @@ import { WHY403_PAGE } from "../lib/bucketPages";
 import { LIST_PAGE } from "../lib/functionList";
 import { MACHINES_PAGE } from "../lib/machineList";
 import { MESSAGING_TABS } from "../lib/messagingPage";
+import { MACHINE_PAGE } from "../lib/thisMachine";
 import { ChatPage } from "./chat/ChatPage";
 import { FunctionList } from "./lambda/FunctionList";
 import { messagingTabPage } from "./messaging/MessagingPage";
 import { S3Browser } from "./s3/S3Browser";
 import { Why403Page } from "./s3/Why403Page";
+import { MachinePage } from "./sagemaker/MachinePage";
 import { LazyMachineList } from "./stepfunctions/LazyMachineList";
 
 export interface ServicePage {
@@ -66,6 +68,15 @@ const PAGES: Record<string, ServicePage[]> = {
     about: tab.about,
     Page: messagingTabPage(tab.key),
   })),
+  sagemaker_env: [
+    {
+      name: MACHINE_PAGE,
+      title: "This machine",
+      about:
+        "The notebook this page runs on, live: CPU, memory, GPU, disk, each kernel and its notebook, and what it costs.",
+      Page: MachinePage,
+    },
+  ],
   bedrock_chat: [
     {
       name: "chat",

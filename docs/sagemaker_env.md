@@ -137,6 +137,8 @@ ui.instance()
 
 Its findings catch money spent on nothing and trouble ahead, each with the command or setting that fixes it: no idle shutdown, an idle GPU (with the CPU type that would do and what it saves), an instance far bigger than its use, a disk or memory over 85% full.
 
+To watch it live instead, run `aws-analyzer serve` in a terminal and open **This machine**: the same answer, with CPU, memory, GPU and cost moving every 5 seconds and each kernel by its notebook ([browser guide](browser.md#machine)).
+
 ??? more "What the rest of the report shows"
 
     - **This machine right now**: CPU load, memory, each disk (and whether it survives a stop: on a notebook instance only `~/SageMaker` does, in Studio the space's home folder does), GPU memory and use, and the Jupyter kernels with the memory they hold.
