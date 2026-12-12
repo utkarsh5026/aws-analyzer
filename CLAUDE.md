@@ -1706,6 +1706,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and `.../marks?by=failures|timings|execution&execution=` (`PageMarks`: what colours the graph, from `failures()`,
   `timings()` or one `execution()` with its path and steps). `ui/stepfunctions/FlowGraph.tsx` draws the laid-out graph
   in SVG with pan, zoom and fit; a state opens `StatePanel.tsx`; Executions and Failures are the View's reports.
+- `sfn_list.py`: Step Functions' state machine list (`#/stepfunctions/machines`, `web/src/ui/stepfunctions/MachineList.tsx`,
+  loaded with import() on first open by `LazyMachineList.tsx`, pure side `web/src/lib/machineList.ts`; the address is
+  `machines` because the View has no command of that name), Lambda's function list its model: route in `sfn_routes.py`,
+  `GET /api/stepfunctions/machines?step=list|numbers&refresh=`, two steps (`state_machines()`, which lists and
+  describes them side by side, then `numbers()` over `DAYS`), each answering the whole `MachineList` as far as it's
+  read; `MachineLister` keeps it for `LIST_KEPT`. The analyzer's region only, because a state machine's page reads only
+  its own region. Each `ListedMachine` comes from the pure `stepfunctions/analysis/listing.py` (`listed_findings`,
+  `machine_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `monthly_cost`. The two lists share their look,
+  `web/src/ui/listLook.ts` (the `FL_*` classes); the page keeps its last list in localStorage under `aa-ml:default`.
 - `jobs.py`: a command as a job (`POST /api/jobs`, from `ReportRunner.start_job` / `start_call_job`): `JobBoard` runs
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a
