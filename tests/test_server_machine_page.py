@@ -69,7 +69,6 @@ def client(core):
     watch_for(core).stop()
 
 
-# ----------------------------------------------------------------------------- the reads, pure
 
 
 def test_cpu_ticks_and_busy_share():
@@ -143,7 +142,6 @@ def test_what_each_process_is():
     assert busiest_notebook(busy) == "b.ipynb" and busiest_notebook([_process()]) == ""
 
 
-# ----------------------------------------------------------------------------- the watch, on demo.py's machine
 
 
 def test_the_watch_reads_each_process_and_kernel(core):
@@ -162,7 +160,6 @@ def test_the_watch_reads_each_process_and_kernel(core):
     assert len(watch.history()) == 2
 
 
-# ----------------------------------------------------------------------------- the page
 
 
 def _page(client: TestClient, **params):
