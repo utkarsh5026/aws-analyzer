@@ -222,6 +222,20 @@ It reads in three steps, so the names show at once: first the functions, then Cl
 - **Analyze** reads the function's settings, triggers and 30 days of numbers (about as long as opening its page), then lists what's worth fixing, a line each that opens the tab about it. Nothing more is read until you press it.
 - **The region picker** reads another region, or every region at once. Each line has the region's flag, city and code, and how many functions it holds once read; type a city, a country or a code to find one, or paste an ARN or a console link and it finds the region in it. Every command's `region` option is picked the same way.
 
+## Every state machine, at a glance { #machines }
+
+Step Functions' *State machines* page lists every state machine in the region, the failing ones first, the way the [function list](#functions) lists functions.
+{ .gist }
+
+A line per state machine: its name, type and how many states it has, its status in a word or two (Failing, Not run, Worth a look or Healthy), then the executions started, the share that didn't succeed, the average run time and what it costs a month, over the last 7 days.
+
+It reads in two steps, so the names show at once: first the state machines and their definitions, then CloudWatch's numbers. A warning its definition alone gives, like a callback with no timeout, shows after the first. The server keeps what it read for 5 minutes; ↻ Read again reads it afresh. It reads the server's own region, the one each state machine's page reads.
+
+- **The views** show all of them, the ones worth a look or the healthy ones, and, when any is, the Express ones, those that keep no execution logs, or those that didn't run.
+- **The search** keeps the state machines with every word you type in their name, description, type or the Lambda functions they call.
+- **A click on a line** shows it at a glance beside the list: what's wrong in a sentence, how its unsuccessful executions split, its type, states, logging, when it was made, its runs and cost, and the functions and state machines it calls, each opening its page. Its name opens its own page.
+- **Analyze** reads its page (its definition, 7 days of numbers and its newest executions), then lists what's worth fixing, a line each that opens the tab about it.
+
 ## A function's page { #function }
 
 Each Lambda function has a page of its own: its name and what the search knows about it, then a tab for each question about it.
