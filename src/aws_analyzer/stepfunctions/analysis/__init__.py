@@ -28,6 +28,7 @@ from .retries import RetryAdvice, advice_finding, error_kind, matching_retry, re
 from .suspects import ChangeVerdict, change_findings, change_text, change_verdict, group_change_findings
 from .story import ExecutionStory, LogLine, Waterfall, WaterfallRow, merge_log, step_lines, waterfall
 from .lambda_limits import StateLimit, state_limit_findings, state_limits
+from .listing import is_failing, leading_warning, listed_findings, machine_tone, problem_rank, trend_days
 from .machine_overview import (
     MachineDay, MachineOverview, MachineVerdict, NextStep, StateLine, machine_overview, machine_verdict, state_lines,
     state_sources,
@@ -82,6 +83,12 @@ __all__ = [
     "fill_detail",
     "flow_layout",
     "idle_findings",
+    "is_failing",
+    "leading_warning",
+    "listed_findings",
+    "machine_tone",
+    "problem_rank",
+    "trend_days",
     "group_change_findings",
     "group_failures",
     "logging_findings",
