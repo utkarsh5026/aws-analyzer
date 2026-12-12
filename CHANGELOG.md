@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🪜 **Step Functions: a list of every state machine in the browser** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🪜 **Step Functions: a list of every state machine in the browser** ([#427](https://github.com/utkarsh5026/aws-analyzer/pull/427))
   - Step Functions › State machines lists every state machine in the region, the failing ones first, the way Lambda › Functions lists functions.
   - Each line has its status, executions, the share that didn't succeed, average run time and cost a month; search, sort and views for Worth a look, Healthy, Express, Logging off and Not run.
   - Click one to see it at a glance with the functions it calls; Analyze reads its page and lists what to fix.
