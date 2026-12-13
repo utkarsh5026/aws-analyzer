@@ -28,6 +28,7 @@ from moto import mock_aws
 
 from aws_analyzer._kit.blocks import _Title
 from aws_analyzer.agent import AgentView
+from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView
 from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
@@ -153,6 +154,8 @@ def served() -> Iterator[str]:
     with mock_aws():
         SERVED_VIEWS.update(_demo_views())
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
+        SERVED_VIEWS["apigateway"] = APIGatewayView(
+            APIGatewayAnalyzer(region="us-east-1", **_demo_module().seed_apigateway()), mode="html", progress="off")
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -2101,3 +2104,23 @@ def test_this_machine_shows_the_notebook_live_and_what_to_fix(page, served):
     page.locator(".aa-ov-go", has_text="Free").click()
     assert _hash(page) == "#/sagemaker_env/machine?focus=disk"
     expect(page.locator("#aa-mx-disk")).to_be_in_viewport()
+
+
+def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, served):
+    _open(page, served, "#/apigateway/apis")
+    rows = page.locator(".aa-al-row")
+    expect(rows.first).to_contain_text("orders-api")
+    expect(rows.filter(has_text="orders-api")).to_contain_text("5 s to spare")
+    expect(rows.filter(has_text="orders-api")).to_contain_text("most of the bill")
+    expect(rows.filter(has_text="partner-api")).to_contain_text("none on 2 routes")
+    expect(rows.filter(has_text="chat-ws")).to_contain_text("no time limit")
+    expect(page.locator(".aa-al-banner")).to_contain_text("orders-api returns 5xx on 2.9% of calls")
+    page.locator(".aa-fl-views button", has_text="Not used").click()
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("legacy-v1")
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.get_by_label("Search the APIs").fill("jwt")
+    expect(rows).to_have_count(1)
+    rows.first.locator(".aa-fl-open").click()
+    assert _hash(page) == "#/apigateway/@api/search-api"
+

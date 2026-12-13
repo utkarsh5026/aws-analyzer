@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🚪 **API Gateway: a list of every API in the browser** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - API Gateway › APIs lists every REST, HTTP and WebSocket API in the region, the failing and open-to-anyone ones first, the worst one's warning above the list.
+  - Each line has its stages, who may call it, a status pill, calls a day, the 5xx share, a bar of its slowest calls against the time limit and its cost.
+  - Views for Failing, Open to anyone, Near time limit, No access log and Not used; a click opens the API's page.
 - 🧪 **SageMaker: This machine, live in the browser** ([#428](https://github.com/utkarsh5026/aws-analyzer/pull/428))
   - `#/sagemaker_env/machine` watches the notebook the page runs on: CPU, memory, GPU, disk and cost every 5 seconds, with the last 10 minutes as a chart.
   - Each kernel shows its notebook and whether it's running a cell, idle or forgotten and holding memory, with the command that stops it to copy.
