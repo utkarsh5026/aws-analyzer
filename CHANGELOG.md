@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🚪 **API Gateway: a list of every API in the browser** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🚪 **API Gateway: a list of every API in the browser** ([#429](https://github.com/utkarsh5026/aws-analyzer/pull/429))
   - API Gateway › APIs lists every REST, HTTP and WebSocket API in the region, the failing and open-to-anyone ones first, the worst one's warning above the list.
   - Each line has its stages, who may call it, a status pill, calls a day, the 5xx share, a bar of its slowest calls against the time limit and its cost.
   - Views for Failing, Open to anyone, Near time limit, No access log and Not used; a click opens the API's page.
