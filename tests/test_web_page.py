@@ -20,11 +20,15 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import uvicorn
 from moto import mock_aws
+
+import fake_apigateway
 
 from aws_analyzer._kit.blocks import _Title
 from aws_analyzer.agent import AgentView
@@ -144,6 +148,22 @@ def _put_back_sagemaker(hooks: dict) -> None:
             setattr(SageMakerAnalyzer, name, hook)
 
 
+def _no_functions(now: datetime) -> None:
+    """
+    Stands in for fake_apigateway's Lambda functions, which would add a function and runs to the Lambda scene the
+    other tests count on.
+    """
+
+
+def _apigateway_view() -> APIGatewayView:
+    """
+    API Gateway's View over acme's six APIs and their CloudWatch numbers, without the Lambda functions behind them.
+    """
+    with patch.object(fake_apigateway, "_functions", _no_functions):
+        seeded = _demo_module().seed_apigateway()
+    return APIGatewayView(APIGatewayAnalyzer(region="us-east-1", **seeded), mode="html", progress="off")
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -154,8 +174,7 @@ def served() -> Iterator[str]:
     with mock_aws():
         SERVED_VIEWS.update(_demo_views())
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
-        SERVED_VIEWS["apigateway"] = APIGatewayView(
-            APIGatewayAnalyzer(region="us-east-1", **_demo_module().seed_apigateway()), mode="html", progress="off")
+        SERVED_VIEWS["apigateway"] = _apigateway_view()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
