@@ -26,6 +26,7 @@ from .analysis.datasets import (
     api_data, apis_data, calls_data, errors_data, performance_data, routes_data, stages_data,
 )
 from .analysis.findings import SLOW_SHARE
+from .analysis.listing import auth_words
 from .analyzer import APIGatewayAnalyzer
 from .blocks import _ms, _Path, _Step, _TimeSplit
 from .style import _render_html
@@ -88,9 +89,7 @@ def _auth_cell(api: Api) -> Any:
     open_routes = len(api.open_routes)
     if open_routes:
         return _Tone(f"none ×{open_routes}", "warn")
-    asking = [r for r in api.routes if r.path == "$connect"] if api.kind == "WEBSOCKET" else api.routes
-    labels = sorted({r.auth_kind for r in asking if r.method != "OPTIONS" and not (r.integration and r.integration.kind == "mock")})
-    return ", ".join(labels) or "-"
+    return auth_words(api) or "-"
 
 
 def _route_tone(api: Api, route: Route, numbers: RouteNumbers | None) -> str:

@@ -1715,6 +1715,13 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   its own region. Each `ListedMachine` comes from the pure `stepfunctions/analysis/listing.py` (`listed_findings`,
   `machine_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `monthly_cost`. The two lists share their look,
   `web/src/ui/listLook.ts` (the `FL_*` classes); the page keeps its last list in localStorage under `aa-ml:default`.
+- `apigw_list.py`: API Gateway's API list (`#/apigateway/apis`, `web/src/ui/apigateway/ApiList.tsx`, loaded with import()
+  on first open by `LazyApiList.tsx`, pure side `web/src/lib/apiList.ts`; the page takes the place of the `apis()` report,
+  `DONE_BY_PAGES`), the state machine list its model: route in `api_routes.py`, `GET /api/apigateway/apis?step=list|numbers&refresh=`,
+  two steps (`apis()`, then `numbers()` over `DAYS`), each answering the whole `ApiList` as far as it's read; `ApiLister`
+  keeps it for `LIST_KEPT`. Each `ListedApi` comes from the pure `apigateway/analysis/listing.py` (`api_status`,
+  `listed_findings`, `auth_words`, `cost_note`, `trend_days`, `problem_rank`); the page draws each API's p95 against its
+  time limit as a bar, the worst API's first warning as a banner, and keeps its last list under `aa-al:default`.
 - `jobs.py`: a command as a job (`POST /api/jobs`, from `ReportRunner.start_job` / `start_call_job`): `JobBoard` runs
   each `Job` on a worker thread and keeps its numbered events (`progress`, `report`, `note`, `done`); while it runs,
   its View's `_show` sends each report and `_progress` is `job_progress`, whose tick raises `JobStopped` (a

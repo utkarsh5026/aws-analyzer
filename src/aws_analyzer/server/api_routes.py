@@ -1,7 +1,8 @@
 """
-The route of an API Gateway API's page (api_pages.py): GET /api/apigateway/apis/<api>[?stage=][&days=7]
-[&refresh=true]. api_pages, and the apigateway analyzer with it, is imported the first time it's asked for, so
-`aws_analyzer.server.app` alone loads no analyzer.
+The routes of API Gateway's pages: GET /api/apigateway/apis[?step=list|numbers][&refresh=true], the region's API
+list read in two steps (apigw_list.py), and GET /api/apigateway/apis/<api>[?stage=][&days=7][&refresh=true], an API's
+page (api_pages.py). apigw_list and api_pages, and the apigateway analyzer with them, are imported the first time
+they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -26,6 +27,12 @@ def _api_pages() -> ModuleType:
     from . import api_pages
 
     return api_pages
+
+
+def _apigw_list() -> ModuleType:
+    from . import apigw_list
+
+    return apigw_list
 
 
 class _LazyPages:
@@ -68,10 +75,21 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 
 def add_api_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    One API as one page of data (see api_pages.py). The name is the rest of the path, so 'orders-api/prod', which
-    the analyzer reads as the API and its stage, arrives whole.
+    The region's APIs as a list read in two steps (see apigw_list.py), and one API as one page of data (see
+    api_pages.py). The name is the rest of the path, so 'orders-api/prod', which the analyzer reads as the API and its
+    stage, arrives whole.
     """
     pages = _LazyPages(runner)
+    lister: list[Any] = []
+
+    def kept_lister() -> Any:
+        if not lister:
+            lister.append(_apigw_list().ApiLister())
+        return lister[0]
+
+    @app.get(f"/api/{SERVICE}/apis", dependencies=[Depends(check_token)])
+    def api_list(step: str = "list", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/apis/{{api:path}}", dependencies=[Depends(check_token)])
     def api_page(api: str, stage: str = "", days: int = 7, refresh: bool = False) -> dict[str, Any]:

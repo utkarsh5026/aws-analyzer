@@ -49,6 +49,7 @@ Using it
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">Lambda › Functions</span>
+-   [Which of my APIs are failing or open to anyone?](#apis) <span class="how">API Gateway › APIs</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
 -   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
 -   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
@@ -236,6 +237,26 @@ It reads in two steps, so the names show at once: first the state machines and t
 - **The search** keeps the state machines with every word you type in their name, description, type or the Lambda functions they call.
 - **A click on a line** shows it at a glance beside the list: what's wrong in a sentence, how its unsuccessful executions split, its type, states, logging, when it was made, its runs and cost, and the functions and state machines it calls, each opening its page. Its name opens its own page.
 - **Analyze** reads its page (its definition, 7 days of numbers and its newest executions), then lists what's worth fixing, a line each that opens the tab about it.
+
+## Every API, at a glance { #apis }
+
+API Gateway's *APIs* page lists every REST, HTTP and WebSocket API in the region, the failing and open ones first, with how close each comes to its time limit.
+{ .gist }
+
+![API Gateway's API list in the browser: 6 APIs, 3 REST, 2 HTTP and 1 WebSocket, 3 worth a look, about $58 a month; a banner saying orders-api's /orders/{id} runs out of time, with Open orders-api; a search box and the views All, Failing, Open to anyone, Near time limit, No access log and Not used; a line per API, problems first, each with its kind, stages and who may call it, a status pill, its calls a day, the share of 5xx, how close its slowest calls come to the time limit and its cost: orders-api Failing with 5 s to spare and most of the bill, partner-api Open to anyone with none on 2 routes, chat-ws and reports-api with no access log, search-api Healthy, legacy-v1 Not used](images/browser-apis-light.webp#only-light){ width="1157" height="889" loading=lazy }
+![API Gateway's API list in the browser: 6 APIs, 3 REST, 2 HTTP and 1 WebSocket, 3 worth a look, about $58 a month; a banner saying orders-api's /orders/{id} runs out of time, with Open orders-api; a search box and the views All, Failing, Open to anyone, Near time limit, No access log and Not used; a line per API, problems first, each with its kind, stages and who may call it, a status pill, its calls a day, the share of 5xx, how close its slowest calls come to the time limit and its cost: orders-api Failing with 5 s to spare and most of the bill, partner-api Open to anyone with none on 2 routes, chat-ws and reports-api with no access log, search-api Healthy, legacy-v1 Not used](images/browser-apis-dark.webp#only-dark){ width="1157" height="889" loading=lazy }
+
+The API list on demo data, orders-api first.
+{ .muted }
+
+A line per API: its name, kind, stages and who may call it (an authorizer, IAM, an API key, or *none* in red when a route lets anyone in), its status in a word or two (Failing, Open to anyone, Near time limit, Not used, Refuses callers, Untraced or Healthy), then its calls a day over the last 7 days, the share that were server errors, a bar of its slowest calls (p95) against how long API Gateway waits for a backend (29 s for REST, 30 s for HTTP), and what it costs a month. A WebSocket API has no such limit, so its bar says so.
+
+The worst API's first warning sits above the list in a sentence, with a link to its page. It reads in two steps, so the names show at once: first the APIs, their routes and stages, then CloudWatch's numbers. The server keeps what it read for 5 minutes; ↻ Read again reads it afresh. It reads the server's own region, the one each API's page reads.
+
+- **The views** show all of them, and, when any is, the failing ones, those open to anyone, those near their time limit, those that keep no access log and those no one called.
+- **The search** keeps the APIs with every word you type in their name, ID, kind, description, stages, who may call them or the Lambda functions behind them.
+- **A click on a column** sorts by it, the worst first; again, the other way. The list starts problems first.
+- **A click on a line** opens the API's own page, on its Overview.
 
 ## A function's page { #function }
 
