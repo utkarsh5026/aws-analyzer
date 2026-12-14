@@ -22,7 +22,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🚪 **API Gateway: every tab of an API's page redesigned** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🚪 **API Gateway: every tab of an API's page redesigned** ([#430](https://github.com/utkarsh5026/aws-analyzer/pull/430))
   - Errors shows each way calls failed as a lane of dots, what it means, what to do and the Lambda run behind it; Performance every call against the time limit and each route's spread.
   - Calls is a searchable list with chips by status, a bar per slice to narrow it and the picked call's time split, IDs and curl to copy.
   - Routes is a tree of who may call each route and where it goes; Stages puts the stages side by side with the commands that set the rest up.
