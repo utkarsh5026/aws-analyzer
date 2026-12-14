@@ -1695,8 +1695,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   route's 'runs out of time' swallows the 504s and the API's 'close to its time limit'), `route_lines`, `backends` (a
   Lambda function that runs longer than the API waits marked), `failure_causes`, passing checks; `cost.py`'s
   `cost_parts`; calls and 5xx a day). `ui/apigateway/RouteMap.tsx` draws each route to its backend as HTML cards with
-  an SVG of wires measured from them, as thick as the route is busy; the other tabs are the View's reports on the stage
-  picked (`apiCommandArguments`).
+  an SVG of wires measured from them, as thick as the route is busy; its Errors, Performance, Calls, Routes and Stages
+  tabs are data too: `api_tabs.py`'s `GET /api/apigateway/api-tabs/<tab>/<api>?stage=&since=&until=` (`ErrorsTab`, `PerformanceTab`,
+  `CallsTab`, `RoutesTab`, `StagesTab`) over `api_reads.py`'s `ApiReads` (the report and access log, kept `READ_KEPT`),
+  worked out by the pure `apigateway/analysis/failures.py`, `timing.py`, `routing.py` and `stages.py`; drawn by
+  `ui/apigateway/*Tab.tsx` on `TabParts.tsx`, pure side `lib/apiTabs.ts`.
 - `sfn_pages.py`: a Step Functions state machine's page as data (`#/stepfunctions/@machine/<name>`,
   `web/src/ui/stepfunctions/`, loaded with import() on first open, pure side `lib/machinePage.ts`), route in
   `sfn_routes.py`, imported on first use: `GET /api/stepfunctions/machines/<machine>?days=&refresh=` (`MachinePage`,

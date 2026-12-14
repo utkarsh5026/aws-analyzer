@@ -7,16 +7,7 @@
  */
 
 import type { LucideIcon } from "lucide-preact";
-import {
-  Activity,
-  Gauge,
-  Layers,
-  LayoutDashboard,
-  List,
-  RotateCw,
-  Route as RouteIcon,
-  TriangleAlert,
-} from "lucide-preact";
+import { Activity, Gauge, Layers, LayoutDashboard, List, Route as RouteIcon, TriangleAlert } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { ApiPage as Page } from "../../api/apigateway";
 import type { Service } from "../../api/types";
@@ -66,8 +57,14 @@ import { RegionTag } from "../RegionPicker";
 import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
+import { CallsTab } from "./CallsTab";
+import { ErrorsTab } from "./ErrorsTab";
 import { OverviewSide } from "./OverviewSide";
+import { PerformanceTab } from "./PerformanceTab";
 import { RouteMap } from "./RouteMap";
+import { RoutesTab } from "./RoutesTab";
+import { StagesTab } from "./StagesTab";
+import { ReadAgain, type TabPlace } from "./TabParts";
 
 const PERCENT = 100;
 const FAILING_SHARE = 0.001;
@@ -302,9 +299,26 @@ function OverviewBody({ page, names, offered }: { page: Page; names: string[]; o
   );
 }
 
-function TabBody(props: { service: Service; tab: ApiTab; page: Page; names: string[]; offered: Set<string> }) {
-  const { service, tab, page, names, offered } = props;
+const TABS: Record<string, (props: { place: TabPlace }) => preact.JSX.Element> = {
+  errors: ErrorsTab,
+  performance: PerformanceTab,
+  calls: CallsTab,
+  routes: RoutesTab,
+  stages: StagesTab,
+};
+
+function TabBody(props: {
+  service: Service;
+  tab: ApiTab;
+  page: Page;
+  names: string[];
+  offered: Set<string>;
+  args: Record<string, string>;
+}) {
+  const { service, tab, page, names, offered, args } = props;
   if (tab.key === OVERVIEW_TAB) return <OverviewBody page={page} names={names} offered={offered} />;
+  const Drawn = TABS[tab.key];
+  if (Drawn) return <Drawn place={{ name: page.api.name, stage: page.api.stage, args }} />;
   const command = service.commands.find((each) => each.name === tab.command);
   if (!command) return <p class={QUIET}>{`This page can't run ${tab.command}().`}</p>;
   return (
@@ -352,17 +366,8 @@ function Controls(props: { page: Page | null; tab: ApiTab; reading: boolean; onR
       {page ? <span class="tw:text-muted tw:text-[.86rem]">{kindWords(page)}</span> : null}
       {page ? <StagePick page={page} tab={tab} /> : null}
       <span class="tw:ml-auto" />
-      {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
-      <button type="button" class={GHOST} disabled={reading} onClick={onRead}>
-        {reading ? (
-          "Reading…"
-        ) : (
-          <>
-            <Icon of={RotateCw} />
-            Read again
-          </>
-        )}
-      </button>
+      {page && tab.key === OVERVIEW_TAB ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
+      {tab.key === OVERVIEW_TAB ? <ReadAgain reading={reading} onRead={onRead} /> : null}
     </div>
   );
 }
@@ -428,7 +433,9 @@ export function ApiPage({ service, route }: { service: Service; route: Route }) 
         {!page && read.reading ? (
           <p class={QUIET}>Reading its routes, stages, CloudWatch's numbers and a day of its access log…</p>
         ) : null}
-        {page ? <TabBody service={service} tab={tab} page={page} names={names} offered={actions.offered} /> : null}
+        {page ? (
+          <TabBody service={service} tab={tab} page={page} names={names} offered={actions.offered} args={route.args} />
+        ) : null}
       </div>
     </ActionsContext.Provider>
   );

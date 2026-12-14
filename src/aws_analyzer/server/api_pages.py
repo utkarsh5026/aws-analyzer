@@ -14,30 +14,21 @@ the page draws with the pure analysis in apigateway/analysis/overview.py:
     findings  api_findings and error_findings, worst first; `passing`, the checks it passed
     cost      what it costs a month by part, and how each part was worked out
 
-What it read is kept for PAGE_KEPT seconds per API, stage and window, so moving between the page's tabs reads nothing.
+What it read is kept by ApiReads (api_reads.py) for READ_KEPT seconds, so moving between the page's tabs reads nothing.
 Nothing here sends a request to the API or changes it: every fix is a command to copy.
 """
 
 from __future__ import annotations
 
-import threading
-import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any
-
-from botocore.exceptions import BotoCoreError, ClientError
-
-from .._kit.errors import _error_code
 from .._kit.fmt import _utcnow
 from ..apigateway.analysis import ApiVerdict, Backend, Cause, CostPart, RouteLine, api_overview, cost_parts
 from ..apigateway.models import Api, ApiNumbers, ApiReport, ErrorReport
+from .api_reads import ApiReads
 from .page_parts import PageFinding, page_findings
 from .runner import ReportRunner
 
-SERVICE = "apigateway"
-PAGE_KEPT = 120
-MOST_DAYS = 30
 ERRORS_SINCE = "24h"
 
 
@@ -175,56 +166,20 @@ def api_page(report: ApiReport, errors: ErrorReport | None, prices: dict[str, fl
     )
 
 
-@dataclass
-class _Kept:
-    page: ApiPage
-    read_at: float
-
-
 class ApiPages:
     """
-    The page's reads, on the service's analyzer (ReportRunner.core): each API's page kept for PAGE_KEPT seconds, one
-    read at a time.
+    The page's reads, through ApiReads (kept READ_KEPT seconds there, so its tabs share them).
     """
 
-    def __init__(self, runner: ReportRunner) -> None:
+    def __init__(self, runner: ReportRunner, reads: ApiReads | None = None) -> None:
         self.runner = runner
-        self._kept: dict[tuple[str, str, int], _Kept] = {}
-        self._lock = threading.Lock()
+        self.reads = reads or ApiReads(runner)
 
     def page(self, name: str, *, stage: str = "", days: int = 7, refresh: bool = False) -> ApiPage:
         """
         One API's page over the last `days` days (1 to MOST_DAYS) on a stage (its main one when ''), from what's
-        kept unless it's older than PAGE_KEPT or `refresh`.
+        kept unless it's older than READ_KEPT or `refresh`.
         """
-        if not 1 <= days <= MOST_DAYS:
-            raise ValueError(f"days must be from 1 to {MOST_DAYS}, not {days}.")
-        key = (name, stage, days)
-        with self._lock:
-            kept = self._kept.get(key)
-            if kept is not None and not refresh and time.monotonic() - kept.read_at < PAGE_KEPT:
-                return kept.page
-            page = self._read(name, stage, days)
-            self._kept[key] = _Kept(page, time.monotonic())
-            return page
-
-    def _read(self, name: str, stage: str, days: int) -> ApiPage:
-        core = self.runner.core(SERVICE)
-        report = core.report(name, stage=stage or None, days=days)
-        errors, read_errors = self._errors(core, report)
-        return api_page(report, errors, core.prices, _utcnow(), read_errors)
-
-    def _errors(self, core: Any, report: ApiReport) -> tuple[ErrorReport | None, dict[str, str]]:
-        """
-        What the stage's access log says failed in the last day, or None, with the error code when it couldn't be
-        read ('access log' -> code).
-        """
-        stage = report.stage
-        if stage is None or not stage.has_access_log:
-            return None, {}
-        try:
-            return core.errors(report.api.id, stage=stage.name, since=ERRORS_SINCE), {}
-        except ClientError as exc:
-            return None, {"access log": _error_code(exc)}
-        except BotoCoreError as exc:
-            return None, {"access log": type(exc).__name__}
+        report = self.reads.report(name, stage=stage, days=days, refresh=refresh)
+        log = self.reads.log(report, since=ERRORS_SINCE, refresh=refresh)
+        return api_page(report, log.report, self.reads.core().prices, _utcnow(), log.errors)

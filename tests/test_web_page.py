@@ -2143,3 +2143,22 @@ def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, ser
     rows.first.locator(".aa-fl-open").click()
     assert _hash(page) == "#/apigateway/@api/search-api"
 
+
+
+def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=errors&stage=prod")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("POST /orders")
+    expect(page.locator(".aa-ag-cause").first).to_contain_text("504")
+    page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Performance").first.click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("29")
+    page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Calls").first.click()
+    calls = page.locator(".aa-ag-call")
+    expect(calls.first).to_be_visible()
+    page.locator(".aa-chip", has_text="Server errors").click()
+    expect(calls.first).to_contain_text("POST /orders")
+    expect(page.locator(".aa-ag-detail")).to_contain_text("Open the Lambda run")
+    page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Routes").first.click()
+    expect(page.locator(".aa-ag-route-open")).to_contain_text("orders-etl")
+    page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Stages").first.click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("dev has 3 settings to change")
+    expect(page.locator(".aa-ag-stages")).to_contain_text("X-Ray tracing")
