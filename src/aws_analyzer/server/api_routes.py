@@ -1,8 +1,9 @@
 """
 The routes of API Gateway's pages: GET /api/apigateway/apis[?step=list|numbers][&refresh=true], the region's API
 list read in two steps (apigw_list.py), and GET /api/apigateway/apis/<api>[?stage=][&days=7][&refresh=true], an API's
-page (api_pages.py). apigw_list and api_pages, and the apigateway analyzer with them, are imported the first time
-they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
+page (api_pages.py), and GET /api/apigateway/api-tabs/<tab>/<api>[?stage=][&since=24h][&until=][&refresh=true],
+one of its other tabs (api_tabs.py). apigw_list, api_pages and api_tabs, and the apigateway analyzer with them, are
+imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -21,12 +22,19 @@ SERVICE = "apigateway"
 _NOT_FOUND = 404
 _AWS_REFUSED = 502
 _MISSING_API = ("NotFoundException",)
+WINDOWED_TABS = ("errors", "performance", "calls")
 
 
 def _api_pages() -> ModuleType:
     from . import api_pages
 
     return api_pages
+
+
+def _api_tabs() -> ModuleType:
+    from . import api_tabs
+
+    return api_tabs
 
 
 def _apigw_list() -> ModuleType:
@@ -37,17 +45,23 @@ def _apigw_list() -> ModuleType:
 
 class _LazyPages:
     """
-    The runner's ApiPages, made the first time a page is asked for.
+    The runner's ApiPages and ApiTabs, made the first time a page or tab is asked for, sharing one ApiReads.
     """
 
     def __init__(self, runner: ReportRunner) -> None:
         self.runner = runner
         self._pages: Any = None
+        self._tabs: Any = None
 
     def get(self) -> Any:
         if self._pages is None:
             self._pages = _api_pages().ApiPages(self.runner)
         return self._pages
+
+    def tabs(self) -> Any:
+        if self._tabs is None:
+            self._tabs = _api_tabs().ApiTabs(self.get().reads)
+        return self._tabs
 
 
 def _answer(read: Callable[[], Any]) -> dict[str, Any]:
@@ -90,6 +104,24 @@ def add_api_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
     @app.get(f"/api/{SERVICE}/apis", dependencies=[Depends(check_token)])
     def api_list(step: str = "list", refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/api-tabs/{{tab}}/{{api:path}}", dependencies=[Depends(check_token)])
+    def api_tab(  # noqa: PLR0913
+        tab: str, api: str, stage: str = "", since: str = "24h", until: str = "", refresh: bool = False,
+    ) -> dict[str, Any]:
+        def read() -> Any:
+            tabs = pages.tabs()
+            if tab in WINDOWED_TABS:
+                window = _api_tabs().Window(stage, since, until)
+                return getattr(tabs, tab)(api, window, refresh=refresh)
+            if tab == "routes":
+                return tabs.routes(api, stage=stage, refresh=refresh)
+            if tab == "stages":
+                return tabs.stages(api, refresh=refresh)
+            raise _Hint(f"An API's page has no tab {tab!r}: its tabs are errors, performance, calls, routes and "
+                        "stages.")
+
+        return _answer(read)
 
     @app.get(f"/api/{SERVICE}/apis/{{api:path}}", dependencies=[Depends(check_token)])
     def api_page(api: str, stage: str = "", days: int = 7, refresh: bool = False) -> dict[str, Any]:

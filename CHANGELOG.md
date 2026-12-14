@@ -22,6 +22,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🚪 **API Gateway: every tab of an API's page redesigned** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - Errors shows each way calls failed as a lane of dots, what it means, what to do and the Lambda run behind it; Performance every call against the time limit and each route's spread.
+  - Calls is a searchable list with chips by status, a bar per slice to narrow it and the picked call's time split, IDs and curl to copy.
+  - Routes is a tree of who may call each route and where it goes; Stages puts the stages side by side with the commands that set the rest up.
 - 🪜 **Step Functions: a list of every state machine in the browser** ([#427](https://github.com/utkarsh5026/aws-analyzer/pull/427))
   - Step Functions › State machines lists every state machine in the region, the failing ones first, the way Lambda › Functions lists functions.
   - Each line has its status, executions, the share that didn't succeed, average run time and cost a month; search, sort and views for Worth a look, Healthy, Express, Logging off and Not run.
