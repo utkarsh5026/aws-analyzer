@@ -12,6 +12,7 @@ import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { foldParts, squarify, type Tile } from "../../lib/treemap";
 import { QUIET } from "../look";
+import { useMinuteClock } from "../useClock";
 import { FileIcon } from "./FileIcon";
 import { FolderZip } from "./FolderZip";
 import type { Listing } from "./useFolder";
@@ -153,17 +154,19 @@ function ChangeList({ title, keys }: { title: string; keys: string[] }) {
 }
 
 function SinceLastVisit({ changes, listing }: { changes: Changes | null | undefined; listing: Listing }) {
+  const now = useMinuteClock();
+  const since = changes ? changedAgo(new Date(changes.since).toISOString(), now) : "";
   let body = <p class={QUIET}>Waiting for the whole folder to be listed…</p>;
   if (listing.stopped) body = <p class={QUIET}>Too much is listed here to compare visits; List more goes on.</p>;
   else if (changes === null) {
     body = <p class={QUIET}>The first visit here in this browser: the next one says what changed.</p>;
   } else if (changes && !hasChanges(changes)) {
-    body = <p>{`Nothing changed since ${changedAgo(new Date(changes.since).toISOString())}.`}</p>;
+    body = <p>{`Nothing changed since ${since}.`}</p>;
   } else if (changes) {
     const counts = `${changes.added.length} new, ${changes.removed.length} gone, ${changes.changed.length} changed`;
     body = (
       <>
-        <p class="aa-fp-changed tw:font-semibold">{`Since ${changedAgo(new Date(changes.since).toISOString())}: ${counts}, ${grownWords(changes.grown)}.`}</p>
+        <p class="aa-fp-changed tw:font-semibold">{`Since ${since}: ${counts}, ${grownWords(changes.grown)}.`}</p>
         <ChangeList title="New:" keys={changes.added} />
         <ChangeList title="Changed:" keys={changes.changed} />
         <ChangeList title="Gone:" keys={changes.removed} />
@@ -186,12 +189,13 @@ function newestAndOldest(entries: BrowsedEntry[]): [string, string] {
 }
 
 function Dates({ listing }: { listing: Listing }) {
+  const now = useMinuteClock();
   const [newest, oldest] = newestAndOldest(listing.entries);
   if (!newest) return null;
   return (
     <section class={FP_PART}>
       <h3>When its files changed</h3>
-      <p>{`The newest ${changedAgo(newest)}, the oldest ${changedAgo(oldest)}.`}</p>
+      <p>{`The newest ${changedAgo(newest, now)}, the oldest ${changedAgo(oldest, now)}.`}</p>
     </section>
   );
 }

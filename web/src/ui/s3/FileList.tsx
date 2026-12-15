@@ -12,6 +12,7 @@ import { changedAgo } from "../../lib/ago";
 import { kindOf } from "../../lib/fileKinds";
 import { folderBelow, type SortColumn } from "../../lib/folder";
 import { humanSize } from "../../lib/progress";
+import { useMinuteClock } from "../useClock";
 import { FileIcon } from "./FileIcon";
 
 const S3_ROW = [
@@ -230,6 +231,7 @@ function Row(props: RowProps) {
   const [fullWidth, setFullWidth] = useState<number | null>(null);
   const showFull = () => setFullWidth(name.current ? fullNameWidth(name.current) : null);
   const hideFull = () => setFullWidth(null);
+  const now = useMinuteClock();
   return (
     <div class={rowClasses(props)} style={{ top: `${index * ROW_HEIGHT}px` }}>
       {entry.kind === "bucket" ? (
@@ -278,7 +280,7 @@ function Row(props: RowProps) {
           class="aa-s3-age tw:text-right tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap"
           title={entry.modified ?? ""}
         >
-          {changedAgo(entry.modified)}
+          {changedAgo(entry.modified, now)}
         </span>
         <span class={S3_CLASS}>{storageText(entry)}</span>
       </a>
