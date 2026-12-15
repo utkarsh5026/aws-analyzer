@@ -660,6 +660,17 @@ def test_a_functions_settings_tab_reads_each_setting_in_words(page, served):
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Cost")
 
 
+def test_a_functions_vpc_setting_opens_the_vpcs_own_page(page, served):
+    _open(page, served, "#/lambda_functions/@function/churn-scoring?tab=settings")
+    vpc = page.locator('[data-setting="vpc"]')
+    vpc_id = vpc.locator(".aa-st-value code").inner_text()
+    link = vpc.locator(".aa-st-link")
+    expect(link).to_have_text("Open the VPC's page")
+    link.click()
+    expect(page).to_have_url(re.compile(f"#/vpc/@vpc/{vpc_id}$"))
+    expect(page.locator(".aa-pagetitle")).to_contain_text(vpc_id, timeout=20_000)
+
+
 def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     expect(page.locator(".aa-ov-strip")).to_be_visible()

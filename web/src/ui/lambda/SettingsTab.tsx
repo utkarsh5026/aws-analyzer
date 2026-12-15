@@ -4,7 +4,7 @@
  * lambda_functions/analysis/settings.py). It opens with what the function is in one sentence and how many settings are
  * worth changing, then a sticky list of the groups beside the groups themselves: each setting its label, its value in
  * bold, what that means for the function, a dot when a finding is about it with the command that changes it, and a
- * link to the tab that shows more. A function in a VPC has the network check under its Network group (NetworkCheck),
+ * link to the tab that shows more (the VPC row's to the VPC's own page, #/vpc/@vpc/<id>). A function in a VPC has the network check under its Network group (NetworkCheck),
  * read only then; group=network in the address scrolls to it. Environment variable values are never on it, only their
  * names.
  */
@@ -14,6 +14,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { FunctionPage, SettingGroup, SettingRow } from "../../api/function";
 import { CopyButton, Prose } from "../../blocks/actions";
 import { functionPage, LAMBDA } from "../../lib/pages";
+import { vpcPage } from "../../lib/vpcPage";
 import { Icon } from "../Icon";
 import { OV, OV_ENTER, QUIET, STATUS } from "../look";
 import { type VerdictLink, VerdictPanel } from "../overview/Parts";
@@ -62,6 +63,23 @@ const COMMAND = [
 const COMMAND_TEXT = "tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:whitespace-nowrap tw:font-mono tw:text-[.78rem]";
 
 export const NETWORK_GROUP = "network";
+const VPC_ROW = "vpc";
+const LINK = "aa-st-link tw:font-medium tw:whitespace-nowrap tw:inline-flex tw:items-center tw:gap-1";
+
+interface RowLink {
+  href: string;
+  label: string;
+}
+
+/**
+ * Where a setting's link goes: the VPC row to the VPC's own page (its subnets, routes and ways out), any other row
+ * to the function page's tab that shows more; null when there's nowhere to go.
+ */
+function rowLink(row: SettingRow, name: string, vpcId: string): RowLink | null {
+  if (row.key === VPC_ROW && vpcId) return { href: vpcPage(vpcId), label: "Open the VPC's page" };
+  if (row.tab) return { href: functionPage(name, row.tab), label: row.link };
+  return null;
+}
 
 function toneOf(rows: SettingRow[]): string {
   if (rows.some((row) => row.tone === "bad")) return "bad";
@@ -107,7 +125,14 @@ function Meter({ row }: { row: SettingRow }) {
   );
 }
 
-function Row({ row, name }: { row: SettingRow; name: string }) {
+interface RowProps {
+  row: SettingRow;
+  name: string;
+  vpcId: string;
+}
+
+function Row({ row, name, vpcId }: RowProps) {
+  const link = rowLink(row, name, vpcId);
   const tone = row.tone ? ` aa-tone-${row.tone}` : "";
   return (
     <div class={`${ROW}${tone}`} data-setting={row.key}>
@@ -131,14 +156,11 @@ function Row({ row, name }: { row: SettingRow; name: string }) {
         {row.means ? (
           <p class={MEANS}>
             <Prose parts={row.means_parts} shortCli />
-            {row.tab ? (
+            {link ? (
               <>
                 {" "}
-                <a
-                  class="aa-st-link tw:font-medium tw:whitespace-nowrap tw:inline-flex tw:items-center tw:gap-1"
-                  href={functionPage(name, row.tab)}
-                >
-                  {row.link}
+                <a class={LINK} href={link.href}>
+                  {link.label}
                   <Icon of={ArrowRight} size={13} />
                 </a>
               </>
@@ -243,7 +265,7 @@ function Body({ page, name, asked }: BodyProps) {
               <h2>{group.title}</h2>
               <dl>
                 {group.rows.map((row) => (
-                  <Row key={row.key} row={row} name={name} />
+                  <Row key={row.key} row={row} name={name} vpcId={page.function.vpc_id ?? ""} />
                 ))}
               </dl>
               {group.key === NETWORK_GROUP && inVpc ? <NetworkCheck name={name} /> : null}
