@@ -20,7 +20,7 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1380,6 +1380,19 @@ def _type_path(page, path: str) -> None:
     page.fill("#aa-s3-path", path)
     page.locator("#aa-s3-path").press("Enter")
     expect(page.locator("#aa-s3-path")).to_have_count(0)
+
+
+def test_a_files_age_in_the_s3_browser_counts_minutes_and_moves_on_while_the_page_stays_open(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/")
+    age = page.locator(".aa-s3-row", has_text="customers.csv").locator(".aa-s3-age")
+    modified = datetime.fromisoformat(age.get_attribute("title"))
+    page.clock.install(time=modified + timedelta(seconds=20))
+    page.reload()
+    expect(age).to_have_text("just now")
+    page.clock.run_for("02:30")
+    expect(age).to_have_text("2 min ago")
+    page.clock.run_for("10:00")
+    expect(age).to_have_text("12 min ago")
 
 
 def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(page, served):
