@@ -1,14 +1,14 @@
 /**
  * The Invoke tab of a Lambda function's page (server/lambda_invoke.py): run the function once with an event and see
  * how it went. The composer offers the events its own runs logged, ones shaped like what calls it and the usual
- * samples, an editor that says whether the event can be sent, what to run ($LATEST, an alias or a version) and a dry
+ * samples, an editor that says whether the event can be sent (or a .json file picked or dropped on it), what to run ($LATEST, an alias or a version) and a dry
  * run. The call is a job: while it runs, the lines of the runs that began since it was sent arrive from the log every
  * couple of seconds; then the call itself, as the Overview draws a function: a verdict, a strip of numbers, where its
  * time went, its run's lines, the fixes and checks it passed, and beside them what it returned, the call's facts with
  * the AWS CLI command that makes it, and the calls made this session. The event is kept per function in localStorage.
  */
 
-import { CircleAlert, Play, RotateCcw, ShieldCheck } from "lucide-preact";
+import { CircleAlert, Play, RotateCcw, ShieldCheck, Upload } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type Following, followJobEvents } from "../../api/events";
 import {
@@ -27,6 +27,8 @@ import type { Action } from "../../blocks/types";
 import {
   byteWords,
   checkEvent,
+  eventFileProblem,
+  eventFileText,
   firstEvent,
   formatEvent,
   keepEvent,
@@ -71,6 +73,7 @@ const EDITOR = [
   "aa-iv-editor tw:block tw:w-full tw:min-h-[220px] tw:max-h-[50vh] tw:resize-y tw:box-border tw:py-2.5 tw:px-3",
   "tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper tw:text-ink tw:[font:.82rem/1.55_var(--mono)]",
   "tw:focus:outline-none tw:focus:border-accent tw:[tab-size:2] tw:[&.aa-bad]:border-bad",
+  "tw:[&.aa-iv-dropping]:border-accent tw:[&.aa-iv-dropping]:border-dashed tw:[&.aa-iv-dropping]:bg-surface",
 ].join(" ");
 const EDITOR_LINE = "aa-iv-check tw:flex tw:items-center tw:gap-2 tw:mt-1.5 tw:text-[.8rem] tw:text-muted";
 const RUN_SIDE = "aa-iv-run tw:flex tw:flex-col tw:gap-3 tw:text-[.84rem]";
@@ -267,6 +270,65 @@ function RunSide(props: {
   );
 }
 
+/** The event from a file the user picked or dropped: its text, or why it can't be, and which file it came from. */
+function useEventFile(most: number, onEvent: (event: string) => void) {
+  const [problem, setProblem] = useState("");
+  const [fileName, setFileName] = useState("");
+  const load = async (file: File | undefined) => {
+    if (!file) return;
+    const refused = eventFileProblem(file.name, file.size, most);
+    setProblem(refused);
+    setFileName(refused ? "" : file.name);
+    if (refused) return;
+    try {
+      onEvent(eventFileText(await file.text()));
+    } catch (failure) {
+      const said = failure instanceof Error ? failure.message : String(failure);
+      setProblem(`Couldn't read ${file.name}: ${said}`);
+      setFileName("");
+    }
+  };
+  const forget = () => {
+    setProblem("");
+    setFileName("");
+  };
+  return { problem, fileName, load, forget };
+}
+
+/** The button that picks a .json file, its input hidden behind it. */
+function UploadButton({ onFile }: { onFile: (file: File | undefined) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept=".json,application/json,.txt,text/plain"
+        class={SR}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          onFile(event.currentTarget.files?.[0]);
+          event.currentTarget.value = "";
+        }}
+      />
+      <button
+        type="button"
+        class={`${GHOST} aa-iv-upload tw:ml-auto`}
+        title="Send a JSON file as the event (or drop one on the editor)"
+        onClick={() => input.current?.click()}
+      >
+        <Icon of={Upload} size={13} />
+        Upload .json
+      </button>
+    </>
+  );
+}
+
+function hasFiles(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.types ?? []).includes("Files");
+}
+
 function Composer(props: {
   setup: InvokeSetup;
   asked: Composing;
@@ -276,6 +338,12 @@ function Composer(props: {
 }) {
   const { setup, asked, onChange } = props;
   const check = checkEvent(asked.event, setup.max_event_bytes);
+  const file = useEventFile(setup.max_event_bytes, (event) => onChange({ ...asked, event }));
+  const [isDropping, setDropping] = useState(false);
+  const edit = (event: string) => {
+    file.forget();
+    onChange({ ...asked, event });
+  };
   return (
     <section class={`${COMPOSER} ${OV_ENTER}`} aria-label="The call">
       <div class="tw:min-w-0">
@@ -283,29 +351,43 @@ function Composer(props: {
           <h2>Event</h2>
           <span>start from one, then edit it</span>
         </div>
-        <EventChips setup={setup} onPick={(event) => onChange({ ...asked, event })} />
+        <EventChips setup={setup} onPick={edit} />
         <textarea
-          class={`${EDITOR}${check.ok ? "" : " aa-bad"}`}
+          class={`${EDITOR}${check.ok && !file.problem ? "" : " aa-bad"}${isDropping ? " aa-iv-dropping" : ""}`}
           spellcheck={false}
           aria-label="The event to send, as JSON"
           value={asked.event}
-          onInput={(event) => onChange({ ...asked, event: event.currentTarget.value })}
+          onInput={(event) => edit(event.currentTarget.value)}
+          onDragOver={(event) => {
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            setDropping(true);
+          }}
+          onDragLeave={() => setDropping(false)}
+          onDrop={(event) => {
+            if (!hasFiles(event)) return;
+            event.preventDefault();
+            setDropping(false);
+            file.load(event.dataTransfer?.files[0]);
+          }}
           onKeyDown={(event) => {
             const sends = (event.ctrlKey || event.metaKey) && event.key === "Enter";
             if (sends && check.ok && !props.isRunning) props.onSend();
           }}
         />
         <p class={EDITOR_LINE}>
-          {check.ok ? (
-            <span>{`JSON · ${byteWords(check.bytes)}${asked.event.trim() ? "" : " (sends {})"}`}</span>
+          {file.problem ? (
+            <span class="tw:text-bad">{file.problem}</span>
+          ) : check.ok ? (
+            <span>
+              {`JSON · ${byteWords(check.bytes)}${asked.event.trim() ? "" : " (sends {})"}`}
+              {file.fileName ? ` · from ${file.fileName}` : ""}
+            </span>
           ) : (
-            <span class="tw:text-bad">{check.problem}</span>
+            <span class="tw:text-bad">{file.fileName ? `${file.fileName}: ${check.problem}` : check.problem}</span>
           )}
-          <button
-            type="button"
-            class={`${GHOST} tw:ml-auto`}
-            onClick={() => onChange({ ...asked, event: formatEvent(asked.event) })}
-          >
+          <UploadButton onFile={file.load} />
+          <button type="button" class={GHOST} onClick={() => onChange({ ...asked, event: formatEvent(asked.event) })}>
             Tidy
           </button>
           <span class="tw:text-[.74rem]">Ctrl Enter sends</span>

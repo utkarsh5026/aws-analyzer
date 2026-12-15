@@ -3,6 +3,8 @@ import type { InvokePage } from "../api/invoke";
 import {
   byteWords,
   checkEvent,
+  eventFileProblem,
+  eventFileText,
   firstEvent,
   formatEvent,
   keepEvent,
@@ -60,6 +62,13 @@ describe("the event typed", () => {
   it("says why it can't be sent", () => {
     expect(checkEvent("{order_id: }", 100).problem).toMatch(/^Not JSON yet: /);
     expect(checkEvent(`"${"x".repeat(2000)}"`, 1024).problem).toBe("2.0 KB: Lambda takes at most 1.0 KB");
+  });
+
+  it("takes a file Lambda can take, as written without its byte order mark", () => {
+    expect(eventFileProblem("order.json", 512, 1024)).toBe("");
+    expect(eventFileProblem("big.json", 2048, 1024)).toBe("big.json is 2.0 KB: Lambda takes at most 1.0 KB");
+    expect(eventFileText('\uFEFF{"a": 1}')).toBe('{"a": 1}');
+    expect(eventFileText('{"a": 1}\n')).toBe('{"a": 1}\n');
   });
 
   it("is pretty-printed only when it's JSON", () => {
