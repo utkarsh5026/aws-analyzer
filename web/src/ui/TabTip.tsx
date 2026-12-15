@@ -2,7 +2,8 @@
  * A tab's hover card: pointed at for a moment (or reached with the keyboard), a tab says what it is about, what's on
  * it and where it reads from, in a small card under it with an arrow pointing at the tab. The card is a manual popover,
  * so it sits in the browser's top layer, over the sticky bars and outside the tab strip's scrolling box; a browser
- * without popovers gets the same card as a fixed box. Escape, a click, a scroll or the pointer leaving closes it.
+ * without popovers gets the same card as a fixed box. Escape, a click, a scroll or the pointer leaving closes it: the
+ * keys are listened for from the moment the card shows, so an Escape pressed at once isn't lost.
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -199,7 +200,7 @@ export function WithTip({ card, children }: { card: TipCard; children: (target: 
     else hide(element);
   }, [open, card]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") close();
