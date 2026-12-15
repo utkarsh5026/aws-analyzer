@@ -11,6 +11,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser tab: a function's VPC opens its page**
+  - A Lambda function's Settings tab has Open the VPC's page beside its VPC: its subnets, routes, ways out and what to fix.
 - ⚡ **Browser tab: invoke with a JSON file** ([#431](https://github.com/utkarsh5026/aws-analyzer/pull/431))
   - A function's Invoke tab has Upload .json beside Tidy, and takes a file dropped on the event editor.
   - The file's JSON fills the editor as written, ready to edit; one over Lambda's 6 MB is refused unread.
