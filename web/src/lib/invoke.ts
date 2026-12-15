@@ -1,6 +1,6 @@
 /**
- * The Invoke tab's pure side: whether the event typed can be sent, where a call's time went, the events kept per
- * function between visits, and the calls made this session.
+ * The Invoke tab's pure side: whether the event typed can be sent, an event file picked or dropped, where a call's
+ * time went, the events kept per function between visits, and the calls made this session.
  */
 
 import type { InvokePage, StartingEvent } from "../api/invoke";
@@ -45,6 +45,22 @@ export function formatEvent(text: string): string {
   } catch {
     return text;
   }
+}
+
+const BYTE_ORDER_MARK = "\uFEFF";
+
+/**
+ * Why a file can't be the event, before it's read: '' when it can. A file over what Lambda takes is refused unread, so
+ * a big one never fills the editor.
+ */
+export function eventFileProblem(fileName: string, size: number, most: number): string {
+  if (size > most) return `${fileName} is ${byteWords(size)}: Lambda takes at most ${byteWords(most)}`;
+  return "";
+}
+
+/** A file's text as the event: as written, without the byte order mark some editors put first. */
+export function eventFileText(text: string): string {
+  return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
 }
 
 /** One part of where a call's time went. */

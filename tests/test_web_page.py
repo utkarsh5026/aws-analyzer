@@ -1917,6 +1917,22 @@ def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served)
     assert "request=" in _hash(page)
 
 
+def test_the_invoke_tab_takes_its_event_from_a_json_file(page, served, tmp_path):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=invoke")
+    expect(page.locator(".aa-iv-event", has_text="SQS message")).to_be_visible(timeout=20_000)
+    event_file = tmp_path / "order.json"
+    event_file.write_text('\ufeff{"order_id": 7, "customer_id": "c-1"}', encoding="utf-8")
+    page.locator(".aa-iv input[type=file]").set_input_files(str(event_file))
+    expect(page.locator(".aa-iv-editor")).to_have_value('{"order_id": 7, "customer_id": "c-1"}')
+    expect(page.locator(".aa-iv-check")).to_contain_text("from order.json")
+    expect(page.locator(".aa-iv-go")).to_be_enabled()
+    broken = tmp_path / "broken.json"
+    broken.write_text("{order_id: ", encoding="utf-8")
+    page.locator(".aa-iv input[type=file]").set_input_files(str(broken))
+    expect(page.locator(".aa-iv-check")).to_contain_text("broken.json: Not JSON yet")
+    expect(page.locator(".aa-iv-go")).to_be_disabled()
+
+
 def test_the_cost_tab_works_out_its_cost_and_another_memory_size(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=cost")
     expect(page.locator(".aa-cost-table tbody tr")).to_have_count(4, timeout=20_000)
