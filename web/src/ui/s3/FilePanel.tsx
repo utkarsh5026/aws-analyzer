@@ -18,6 +18,7 @@ import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
 import { GHOST, QUIET } from "../look";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
+import { useMinuteClock } from "../useClock";
 import { FileDetails } from "./FileDetails";
 import { FileIcon } from "./FileIcon";
 import { PagePreview } from "./Previews";
@@ -175,7 +176,8 @@ interface PanelProps {
 export function FilePanel({ entry, previous, next, close }: PanelProps) {
   const [look, setLook] = useState<Look>("page");
   const [again, setAgain] = useState(0);
-  const facts = [entry.size === null ? "" : humanSize(entry.size), changedAgo(entry.modified)].filter(Boolean);
+  const now = useMinuteClock();
+  const facts = [entry.size === null ? "" : humanSize(entry.size), changedAgo(entry.modified, now)].filter(Boolean);
   const readAgain = () => setAgain(again + 1);
 
   return (

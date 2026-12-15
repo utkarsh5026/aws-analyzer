@@ -45,6 +45,7 @@ import { changedAgo } from "../../lib/ago";
 import { type Piece, plainLines } from "../../lib/codeTree";
 import { dateTimeWords, fileFacts, untilWords } from "../../lib/fileDetails";
 import { S3_READING, SPIN, STATUS } from "../look";
+import { useMinuteClock } from "../useClock";
 import { useRead } from "../useRead";
 
 const CODE_LINES = [
@@ -355,7 +356,8 @@ function UseIt({ samples, console }: { samples: CodeSample[]; console: string })
 }
 
 function MomentLine({ moment }: { moment: Moment }) {
-  const relative = moment.is_future ? untilWords(moment.time) : changedAgo(moment.time);
+  const now = useMinuteClock();
+  const relative = moment.is_future ? untilWords(moment.time, now) : changedAgo(moment.time, now);
   const toneClass = moment.tone ? ` aa-s3-when-${moment.tone}` : "";
   return (
     <li class={`${S3_WHEN}${moment.is_future ? ` ${S3_WHEN_NEXT}` : ""}${toneClass}`}>
@@ -419,10 +421,11 @@ function FactRow({ fact }: { fact: Pick<DetailFact, "label" | "value" | "copies"
 }
 
 function ListedFacts({ entry }: { entry: BrowsedEntry }) {
+  const now = useMinuteClock();
   return (
     <Card title="Where it is" icon={Fingerprint}>
       <dl class={S3_DLIST}>
-        {fileFacts(entry).map((fact) => (
+        {fileFacts(entry, now).map((fact) => (
           <FactRow key={fact.label} fact={{ ...fact, copies: fact.copies ?? false, time: "", hint: "", tone: "" }} />
         ))}
       </dl>
