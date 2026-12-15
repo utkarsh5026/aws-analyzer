@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser tab: invoke with a JSON file** ([#431](https://github.com/utkarsh5026/aws-analyzer/pull/431))
+  - A function's Invoke tab has Upload .json beside Tidy, and takes a file dropped on the event editor.
+  - The file's JSON fills the editor as written, ready to edit; one over Lambda's 6 MB is refused unread.
 - 🚪 **API Gateway: a list of every API in the browser** ([#429](https://github.com/utkarsh5026/aws-analyzer/pull/429))
   - API Gateway › APIs lists every REST, HTTP and WebSocket API in the region, the failing and open-to-anyone ones first, the worst one's warning above the list.
   - Each line has its stages, who may call it, a status pill, calls a day, the 5xx share, a bar of its slowest calls against the time limit and its cost.
