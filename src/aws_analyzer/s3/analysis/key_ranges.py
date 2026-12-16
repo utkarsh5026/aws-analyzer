@@ -11,7 +11,7 @@ it stay in the open-ended range above every cut.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 LOWEST = 0x20
 HIGHEST = 0x7F
@@ -44,6 +44,34 @@ def key_after(item: str, delimited: bool) -> str:
     if delimited and item.endswith(DELIMITER):
         return item[:-1] + chr(ord(DELIMITER) + 1)
     return item
+
+
+@dataclass
+class KeyAlphabet:
+    """
+    The characters a listing's keys use below its folder (the first `floor` characters), leaving out each file's extension ('0'-'9' and 'a'-'f' in
+    a folder of uuid.json files), from a sample of each page: a cut made of them lands among keys, where half way
+    across all of ASCII ('0e...' to '1' -> '0r') would land past every key.
+    """
+
+    floor: int = 0
+    seen: set[str] = field(default_factory=set)
+
+    def add(self, key: str) -> None:
+        """
+        Adds the characters of `key` past its folder, up to its extension.
+        """
+        stem = key[self.floor:]
+        dot = stem.rfind(".")
+        if dot > stem.rfind(DELIMITER) + 1:
+            stem = stem[:dot]
+        self.seen.update(stem)
+
+    def between(self, low: int, high: int) -> list[str]:
+        """
+        The characters seen strictly between the codes `low` and `high`, in order.
+        """
+        return sorted(char for char in self.seen if low < ord(char) < high)
 
 
 def varies_at(first: str, last: str) -> int | None:
@@ -83,10 +111,11 @@ def _guess_cut(low: str, position: int) -> str | None:
     return low[:position] + chr((code + top + 1) // 2)
 
 
-def _middle_cut(low: str, high: str | None, floor: int) -> str | None:
+def _middle_cut(low: str, high: str | None, floor: int, alphabet: KeyAlphabet | None = None) -> str | None:
     """
     The shortest key half way between `low` and `high` (None: past every ASCII key), character by character from
-    `floor` on, so it stays in the listing's prefix. None when there's no room between them.
+    `floor` on, so it stays in the listing's prefix. With an `alphabet`, only characters the keys use are tried, the
+    middle one of those. None when there's no room between them.
     """
     head, bounded = low[:floor], high is not None
     if bounded and high[:floor] != head:  # type: ignore[index]
@@ -96,16 +125,26 @@ def _middle_cut(low: str, high: str | None, floor: int) -> str | None:
         if bounded and position >= len(high):  # type: ignore[arg-type]
             return None
         top = ord(high[position]) if bounded else HIGHEST  # type: ignore[index]
-        if top - code >= 2:
-            return head + chr((code + top) // 2)
+        middle = _middle_char(code, top, alphabet.between(code, top) if alphabet else None)
+        if middle is not None:
+            return head + middle
         if position >= len(low):
             return None
-        if top - code == 1 or not bounded:
-            bounded = False
-        elif top < code:
+        if bounded and top < code:
             return None
+        bounded = bounded and top == code
         head += low[position]
     return None
+
+
+def _middle_char(code: int, top: int, seen: list[str] | None) -> str | None:
+    """
+    The character half way between the codes `code` and `top` (both left out): the middle of those `seen`, when they're
+    known, else half way across ASCII.
+    """
+    if seen is not None:
+        return seen[len(seen) // 2] if seen else None
+    return chr((code + top) // 2) if top - code >= 2 else None
 
 
 def _counting_from(low: str, varies: int, floor: int) -> int:
@@ -134,7 +173,14 @@ def _counting_cut(low: str, high: str | None, *, varies: int, floor: int) -> str
     return None
 
 
-def split_key(low: str, high: str | None = None, *, floor: int = 0, varies: int | None = None) -> str | None:
+def split_key(
+    low: str,
+    high: str | None = None,
+    *,
+    floor: int = 0,
+    varies: int | None = None,
+    alphabet: KeyAlphabet | None = None,
+) -> str | None:
     """
     Where to cut the range of keys after `low` up to `high` (None: open-ended) so two threads can list a half each: a
     key strictly after `low` and, when there's a high, before it. `floor` is the listing's prefix length, so the cut
@@ -145,8 +191,11 @@ def split_key(low: str, high: str | None = None, *, floor: int = 0, varies: int 
     that's open-ended, or whose end is further off than where its keys count up, is cut there, as coarsely as that
     goes ('data/part-00999' -> 'data/part-5'), among keys of the same kind: half way to a far-off end mostly lands
     where there are no keys. None when there's no room to cut.
+
+    With the `alphabet` of the keys listed so far, a cut half way is made only of characters they use, so it may be
+    as fine as where a page varies: it lands among keys, not in a gap no key has.
     """
-    middle = _middle_cut(low, high, floor)
+    middle = _middle_cut(low, high, floor, alphabet)
     if varies is None:
         return middle
     is_far = middle is None or len(middle) - 1 < _counting_from(low, varies, floor)
@@ -154,5 +203,6 @@ def split_key(low: str, high: str | None = None, *, floor: int = 0, varies: int 
         counted = _counting_cut(low, high, varies=varies, floor=floor)
         if counted is not None:
             return counted
-    is_within_a_page = middle is not None and len(middle) > varies
+    finest = varies + 1 if alphabet else varies
+    is_within_a_page = middle is not None and len(middle) > finest
     return None if is_within_a_page else middle

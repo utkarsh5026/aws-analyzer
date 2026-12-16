@@ -14,8 +14,12 @@ import pytest
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
-from aws_analyzer.s3.analysis.key_ranges import KeyRange, key_after, split_key, varies_at
-from aws_analyzer.s3.analyzer.fan_out import FanOutLister, ListingPlan
+from botocore.utils import parse_timestamp
+
+from aws_analyzer.s3 import S3Analyzer
+from aws_analyzer.s3.analysis.key_ranges import KeyAlphabet, KeyRange, key_after, split_key, varies_at
+from aws_analyzer.s3.analyzer.fan_out import ROUND_PAGES, FanOutLister, ListedPage, ListingPlan, _Growth, _Lane
+from aws_analyzer.s3.analyzer.fast_listing import fast_timestamp
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
 
@@ -61,6 +65,88 @@ def test_after_a_folder_a_listing_skips_everything_in_it():
     assert "raw/b/zzz" < key_after("raw/b/", delimited=True)
     assert key_after("raw/b/", delimited=False) == "raw/b/"
     assert KeyRange("a", "m").holds("m") and not KeyRange("a", "m").holds("n") and KeyRange("a").holds("zz")
+
+
+def test_the_alphabet_holds_the_characters_of_names_without_their_extension():
+    alphabet = KeyAlphabet(floor=5)
+    alphabet.add("data/0d3a.parquet")
+    alphabet.add("data/sub.dir/7f")
+    assert alphabet.between(ord("0"), ord("z")) == ["3", "7", "a", "b", "d", "f", "i", "r", "s", "u"]
+    assert "q" not in alphabet.seen and "p" not in alphabet.seen
+
+
+def test_with_an_alphabet_a_cut_lands_on_a_character_the_keys_use():
+    alphabet = KeyAlphabet(floor=5)
+    for key in ("data/0d3a158e", "data/4c9f02aa", "data/7b11e0d3", "data/9eaf4c21"):
+        alphabet.add(key)
+    cut = split_key("data/0d3a158e", "data/f", floor=5, varies=5, alphabet=alphabet)
+    assert cut is not None and "data/0d3a158e" < cut < "data/f"
+    assert all(character in alphabet.seen for character in cut[5:])
+    assert split_key("data/0d3a158e", "data/f", floor=5, varies=5) != cut
+
+
+def _round(growth, *, seconds, busy=True, empty_cuts=0, cuts=4):
+    for _ in range(growth.workers):
+        growth.waiting(growth.workers if busy else 1)
+    lanes = [_Lane(KeyRange("a"), "a", is_cut=True) for _ in range(cuts)]
+    for i, lane in enumerate(lanes):
+        lane.pages = 1
+        count = 0 if i < empty_cuts else 1000
+        growth.record(ListedPage([{"Key": "k"}] * count, []), lane)
+    for _ in range(ROUND_PAGES * growth.workers - cuts):
+        growth.record(ListedPage([{"Key": "k"}] * 1000, []), _Lane(KeyRange("a"), "a"))
+    return growth.grow(growth.started + seconds)
+
+
+def test_threads_double_while_keys_come_faster_up_to_the_most():
+    growth = _Growth(workers=16, most=64, started=0.0)
+    assert not _round(growth, seconds=1.0) and growth.workers == 16
+    assert _round(growth, seconds=1.0) and growth.workers == 32
+    assert not _round(growth, seconds=5.0) and growth.workers == 32
+    assert not _round(growth, seconds=1.0) and growth.workers == 32
+    assert _round(growth, seconds=1.0) and growth.workers == 64
+    for _ in range(4):
+        assert not _round(growth, seconds=1.0)
+    assert growth.workers == 64
+
+
+def test_threads_go_back_and_stay_when_more_list_no_faster():
+    growth = _Growth(workers=16, most=64, started=0.0)
+    _round(growth, seconds=1.0)
+    assert _round(growth, seconds=1.0) and growth.workers == 32
+    _round(growth, seconds=3.0)
+    assert not _round(growth, seconds=1.7) and growth.workers == 16 and growth.is_settled
+    assert not _round(growth, seconds=0.5) and growth.workers == 16
+
+
+def test_threads_stay_when_they_wait_idle_or_new_ranges_come_back_empty():
+    growth = _Growth(workers=16, most=64, started=0.0)
+    _round(growth, seconds=1.0)
+    assert not _round(growth, seconds=1.0, busy=False) and growth.workers == 16
+    assert not _round(growth, seconds=1.0, empty_cuts=3) and growth.workers == 16
+
+
+def test_the_threads_never_outnumber_the_clients_connections(s3):
+    assert FanOutLister(s3).most_workers == 10
+    assert FanOutLister(s3, workers=4, most_workers=4).workers == 4
+
+
+def test_fast_dates_are_the_moments_botocore_reads():
+    for text in ("2026-01-01T09:30:00.000Z", "2026-03-04T05:06:07Z", "Wed, 21 Oct 2015 07:28:00 GMT", "1700000000"):
+        assert fast_timestamp(text) == parse_timestamp(text)
+
+
+def test_the_listing_client_has_a_connection_for_every_thread(s3):
+    core = S3Analyzer()
+    listing = core.listing_client()
+    assert listing is core.listing_client() and listing.meta.config.max_pool_connections == 64
+    assert listing.meta.region_name == core.client.meta.region_name
+    page = listing.list_objects_v2(Bucket=BUCKET)
+    assert page["KeyCount"] == 0
+    _put(s3, ["a.txt"])
+    item = listing.list_objects_v2(Bucket=BUCKET)["Contents"][0]
+    assert item["LastModified"] == s3.list_objects_v2(Bucket=BUCKET)["Contents"][0]["LastModified"]
+    assert S3Analyzer(client=s3).listing_client() is s3
 
 
 @pytest.fixture

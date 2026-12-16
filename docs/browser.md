@@ -546,7 +546,7 @@ The path at the top goes back up a click at a time. Click its empty end (or the 
 
 ### Search a folder { #s3-search }
 
-The first 1,000 names show at once, and the rest of the folder comes in the background, up to 50,000 (*List more* goes on). The server lists it on 16 threads at a time, each taking a part of the names (S3 lists names in order, so the part from `m` on can be read while another thread reads up to it), which makes a big folder about four to six times quicker than one page after another. Sorting and the type chips then ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does, and shows the best matches first with the matching part marked.
+The first 1,000 names show at once, and the rest of the folder comes in the background, up to 50,000 (*List more* goes on). The server lists it on many threads at once, each taking a part of the names (S3 lists names in order, so the part from `m` on can be read while another thread reads up to it). It starts on 16 and doubles, up to 64, while every thread stays busy and the new parts hold names, so a big folder grows to use more while a small one stays at 16; it also reads the dates in each page of names several times faster than boto3 does, which is what held many threads back. Sorting and the type chips then ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does, and shows the best matches first with the matching part marked.
 { .gist }
 
 A search looks in this folder first. Once you type, a switch beside the box picks where:

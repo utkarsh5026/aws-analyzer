@@ -127,14 +127,14 @@ def listing_ranges(asked: ListingAsked, prefix: str) -> list[KeyRange]:
 class S3Listings:
     """
     The fan-out listings and searches the browser asks for, each a job on the runner's board, on the browser's
-    navigator's client.
+    navigator's analyzer's listing client.
     """
 
     def __init__(self, browser: S3Browser):
         self.browser = browser
 
     def lister(self) -> FanOutLister:
-        return FanOutLister(self.browser.navigator().core.client)
+        return FanOutLister(self.browser.navigator().core.listing_client())
 
     def start_listing(self, asked: ListingAsked) -> Job:
         """
@@ -175,7 +175,8 @@ class S3Listings:
         def finish(fan_out: FanOut) -> None:
             sender.flush()
             job.add("listed", {"complete": fan_out.complete, "remaining": ranges_json(fan_out),
-                               "listed": fan_out.listed, "requests": fan_out.requests})
+                               "listed": fan_out.listed, "requests": fan_out.requests,
+                               "workers": fan_out.workers})
 
         plan = ListingPlan(bucket, prefix, delimited=not folder.deep, ranges=ranges, most=most)
         self._run(job, lambda: self.lister().run(plan, stop=job.stop, on_page=take), finish, bucket, prefix)
@@ -210,7 +211,8 @@ class S3Listings:
             elif not fan_out.complete and not job.stop.is_set():
                 by = "scanned"
             job.add("searched", {"complete": fan_out.complete, "scanned": fan_out.listed, "found": len(found),
-                                 "requests": fan_out.requests, "capped": by})
+                                 "requests": fan_out.requests, "capped": by,
+                                 "workers": fan_out.workers})
 
         plan = ListingPlan(bucket, prefix, most=SEARCH_SCAN_MOST)
         self._run(job, lambda: self.lister().run(plan, stop=job.stop, on_page=take), finish, bucket, prefix)

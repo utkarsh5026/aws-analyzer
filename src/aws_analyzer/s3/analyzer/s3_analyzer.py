@@ -4,6 +4,7 @@ S3Analyzer, made of its mixins: the session, the clients per region and the acco
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from botocore.config import Config
@@ -22,11 +23,12 @@ from .preview import _PreviewReads
 from .downloads import _DownloadReads
 from .plans import _PlanReads
 from .access import _AccessReads
+from .fast_listing import _FastListing
 
 
 class S3Analyzer(
     _BucketReads, _ListingReads, _VersionReads, _FileReads, _PreviewReads, _DownloadReads, _PlanReads, _AccessReads,
-    _BaseAnalyzer
+    _FastListing, _BaseAnalyzer
 ):
     """
     Pure-logic S3 analysis: every method returns data, nothing is printed.
@@ -56,6 +58,9 @@ class S3Analyzer(
             connect_timeout=5, read_timeout=15, retries={"max_attempts": 2}
         )
         self.client = client or self.session.client("s3", config=self._config)
+        self._client_given = client is not None
+        self._listing_client: Any = None
+        self._listing_lock = threading.Lock()
         self.downloads = downloads or DOWNLOADS  # where downloads go without a path (see downloads_folder())
         self._regional_clients: dict[str, Any] = {}
         self._cloudwatch_clients: dict[str, Any] = {}
