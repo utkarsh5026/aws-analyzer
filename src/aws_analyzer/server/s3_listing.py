@@ -175,8 +175,7 @@ class S3Listings:
         def finish(fan_out: FanOut) -> None:
             sender.flush()
             job.add("listed", {"complete": fan_out.complete, "remaining": ranges_json(fan_out),
-                               "listed": fan_out.listed, "requests": fan_out.requests,
-                               "workers": fan_out.workers})
+                               "listed": fan_out.listed, "requests": fan_out.requests})
 
         plan = ListingPlan(bucket, prefix, delimited=not folder.deep, ranges=ranges, most=most)
         self._run(job, lambda: self.lister().run(plan, stop=job.stop, on_page=take), finish, bucket, prefix)
@@ -211,8 +210,7 @@ class S3Listings:
             elif not fan_out.complete and not job.stop.is_set():
                 by = "scanned"
             job.add("searched", {"complete": fan_out.complete, "scanned": fan_out.listed, "found": len(found),
-                                 "requests": fan_out.requests, "capped": by,
-                                 "workers": fan_out.workers})
+                                 "requests": fan_out.requests, "capped": by})
 
         plan = ListingPlan(bucket, prefix, most=SEARCH_SCAN_MOST)
         self._run(job, lambda: self.lister().run(plan, stop=job.stop, on_page=take), finish, bucket, prefix)

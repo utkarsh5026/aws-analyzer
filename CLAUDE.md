@@ -1773,10 +1773,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `Job` with `shown=False` (left out of `GET /api/jobs`), its entries streamed as `entries` / `found` events in batches
   (`_Sender`), then `listed` (with the `remaining` key ranges, which a later listing's `ranges` carries on from) or
   `searched` (`capped` at `SEARCH_FOUND_MOST` matches or `SEARCH_SCAN_MOST` names). Both run `s3/analyzer/fan_out.py`'s
-  `FanOutLister`: a `ListingPlan`'s keyspace cut into `KeyRange`s, each listed with StartAfter on its own thread (`FAN_OUT_START`, doubled by `_Growth` up to `FAN_OUT_MOST`
-  after a round of pages in which every thread was busy and new ranges held keys), on `S3Analyzer.listing_client()`
-  (`analyzer/fast_listing.py`: a connection per thread and `fast_timestamp`, since botocore's dateutil dates were most of
-  a page's parse, which holds the GIL), an idle thread cutting the busiest range (`s3/analysis/key_ranges.py`, pure: `split_key` halfway in ASCII or at the run of
+  `FanOutLister`: a `ListingPlan`'s keyspace cut into `KeyRange`s, each listed with StartAfter on its own thread (`FAN_OUT_WORKERS`: more list no faster, since reading a page
+  holds the GIL), on `S3Analyzer.listing_client()` (`analyzer/fast_listing.py`: `fast_timestamp`, since botocore's
+  dateutil dates were most of a page's parse), an idle thread cutting the busiest range (`s3/analysis/key_ranges.py`, pure: `split_key` halfway in ASCII or at the run of
   digits or letters the last page varied in, or a character the keys use, `KeyAlphabet`; `key_after` past a folder), keys past a range's end dropped. The page
   (`ui/s3/useFolder.ts`, `useWideSearch.ts`, `fanOut.ts`) lists the rest of a folder this way after the first page,
   and searches This folder (filtering what's listed, and asking `/api/s3/lookup` for the word typed), And subfolders

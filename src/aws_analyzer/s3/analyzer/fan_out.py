@@ -5,17 +5,13 @@ each range on its own thread, cutting a busy range again whenever a thread has n
 busy until the folder is listed. Pages come back on the calling thread, in no particular order. It only reads.
 
 A thread spends most of a request waiting on the network, but reading the page it gets back holds Python's one
-interpreter lock, so past some number of threads more only queue for it: the machine's processors aren't the limit,
-Python is, and where depends on how far S3 is. A listing starts on FAN_OUT_START threads and, after a round of pages in
-which they were nearly always all busy and new ranges mostly held keys, tries twice as many, up to FAN_OUT_MOST,
-keeping them only if keys then come GAIN_LEAST times as fast (_Growth); a small folder, or one whose keys don't cut
-well, stays where it is.
+interpreter lock, so past FAN_OUT_WORKERS threads more only queue for it: the machine's processors aren't the limit,
+Python is. Doubling them to 32 or 64 when they were all busy listed no faster, from S3 50 ms away or 500 ms away.
 """
 
 from __future__ import annotations
 
 import threading
-import time
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
@@ -24,14 +20,9 @@ from typing import Any, Callable
 from ..analysis.key_ranges import DELIMITER, KeyAlphabet, KeyRange, key_after, split_key, varies_at
 from .threads import _pool_size
 
-FAN_OUT_START = 16
-FAN_OUT_MOST = 64
+FAN_OUT_WORKERS = 16
 PAGE_KEYS = 1000
 WAIT_SECONDS = 0.25
-BUSY_SHARE_LEAST = 0.75
-EMPTY_SHARE_MOST = 0.5
-GAIN_LEAST = 1.25
-ROUND_PAGES = 2
 SAMPLE_EVERY = 25
 
 
@@ -83,7 +74,6 @@ class FanOut:
     requests: int = 0
     complete: bool = True
     remaining: list[KeyRange] = field(default_factory=list)
-    workers: int = 0
 
 
 @dataclass
@@ -98,106 +88,20 @@ class _Lane:
     token: str | None = None
     pages: int = 0
     varies: int | None = None
-    is_cut: bool = False
 
     def rest(self) -> KeyRange:
         return KeyRange(self.reached, self.range.end)
 
 
-@dataclass
-class _Growth:
-    """
-    How many threads a listing uses now (`workers`), up to `most`, and what the round of pages since it last changed
-    says about using more: a round is ROUND_PAGES pages for each thread, `started` when it began (time.monotonic()).
-    A doubling is tried, the round after it left to warm up (`is_warming`: the new threads' first pages are still on
-    their way), and kept only if the round after that lists keys GAIN_LEAST times as fast (`tried_from`, the rate
-    before it: keys, not pages, since more threads cut more ranges and a cut's pages are often short); else the
-    threads go back and stay (`is_settled`).
-    """
-
-    workers: int
-    most: int
-    started: float
-    pages: int = 0
-    items: int = 0
-    waits: int = 0
-    busy_waits: int = 0
-    new_ranges: int = 0
-    empty_new_ranges: int = 0
-    rounds: int = 0
-    tried_from: float | None = None
-    is_warming: bool = False
-    is_settled: bool = False
-
-    def waiting(self, busy: int) -> None:
-        """
-        The listing waits for pages with `busy` threads out.
-        """
-        self.waits += 1
-        self.busy_waits += busy >= self.workers
-
-    def record(self, page: ListedPage, lane: _Lane) -> None:
-        """
-        One page back: whether it was a cut range's first, and whether that held any keys.
-        """
-        self.pages += 1
-        self.items += page.count
-        if lane.is_cut and lane.pages == 1:
-            self.new_ranges += 1
-            self.empty_new_ranges += not page.count
-
-    def _looks_worth_more(self) -> bool:
-        """
-        Whether the round says more threads might list more: it isn't the first (whose ranges were cut before any
-        key was seen), the threads were nearly always all busy, and new ranges mostly held keys.
-        """
-        return (
-            self.rounds > 1
-            and not self.is_settled
-            and self.workers < self.most
-            and self.busy_waits >= BUSY_SHARE_LEAST * self.waits
-            and self.empty_new_ranges <= EMPTY_SHARE_MOST * self.new_ranges
-        )
-
-    def grow(self, now: float) -> bool:
-        """
-        At the end of a round: judges the doubling tried in it, or tries one when the round looks worth more threads,
-        and starts a new round. Busy threads may be waiting on S3 or on Python reading pages (one thread at a time),
-        so only the rate tells them apart. Whether it grew.
-        """
-        if self.pages < ROUND_PAGES * self.workers:
-            return False
-        self.rounds += 1
-        rate = self.items / max(now - self.started, 1e-6)
-        has_grown = False
-        if self.is_warming:
-            self.is_warming = False
-        elif self.tried_from is not None:
-            if rate < GAIN_LEAST * self.tried_from:
-                self.workers //= 2
-                self.is_settled = True
-            self.tried_from = None
-        elif self._looks_worth_more():
-            self.tried_from = rate
-            self.is_warming = True
-            self.workers = min(self.workers * 2, self.most)
-            has_grown = True
-        self.started = now
-        self.pages = self.items = self.waits = self.busy_waits = self.new_ranges = self.empty_new_ranges = 0
-        return has_grown
-
-
 class FanOutLister:
     """
-    Lists everything in a folder with `workers` threads at once at first (FAN_OUT_START), growing to `most_workers`
-    (FAN_OUT_MOST) while more threads list more, never past the client's connection pool. `client` is an S3 client;
-    `most_workers=workers` keeps the count fixed.
+    Lists everything in a folder with `workers` threads at once (FAN_OUT_WORKERS), never more than the client's
+    connection pool. `client` is an S3 client.
     """
 
-    def __init__(self, client: Any, workers: int = FAN_OUT_START, *, most_workers: int = FAN_OUT_MOST):
+    def __init__(self, client: Any, workers: int = FAN_OUT_WORKERS):
         self.client = client
-        self.most_workers = max(1, min(most_workers, _pool_size(client)))
-        self.workers = max(1, min(workers, self.most_workers))
+        self.workers = max(1, min(workers, _pool_size(client)))
 
     def run(
         self,
@@ -216,32 +120,27 @@ class FanOutLister:
         lanes = deque(_Lane(each, each.start_after or prefix) for each in plan.ranges or [KeyRange(prefix)])
         busy: dict[Future, _Lane] = {}
         result = FanOut()
-        growth = _Growth(self.workers, self.most_workers, time.monotonic())
         alphabet = KeyAlphabet(len(prefix))
         has_enough = False
-        pool = ThreadPoolExecutor(max_workers=self.most_workers, thread_name_prefix="s3-fan-out")
+        pool = ThreadPoolExecutor(max_workers=self.workers, thread_name_prefix="s3-fan-out")
         try:
             while lanes or busy:
                 if has_enough or stop.is_set() or (most is not None and result.listed >= most):
                     break
-                self._spread(lanes, busy, workers=growth.workers, alphabet=alphabet, is_blind=not result.requests)
-                while lanes and len(busy) < growth.workers:
+                self._spread(lanes, busy, workers=self.workers, alphabet=alphabet, is_blind=not result.requests)
+                while lanes and len(busy) < self.workers:
                     lane = lanes.popleft()
                     busy[pool.submit(self._request, bucket, prefix, lane, delimited)] = lane
-                growth.waiting(len(busy))
                 done, _ = wait(busy, timeout=WAIT_SECONDS, return_when=FIRST_COMPLETED)
                 for future in done:
                     lane = busy.pop(future)
                     page = self._take(lane, future.result(), delimited, result)
                     for key in page.sample():
                         alphabet.add(key)
-                    growth.record(page, lane)
                     if lane.token is not None:
                         lanes.append(lane)
                     if on_page is not None and page.count:
                         has_enough = bool(on_page(page)) or has_enough
-                growth.grow(time.monotonic())
-                result.workers = max(result.workers, growth.workers)
         finally:
             pool.shutdown(wait=False, cancel_futures=True)
         result.remaining = [lane.rest() for lane in [*lanes, *busy.values()]]
@@ -310,5 +209,5 @@ class FanOutLister:
             lane, cut = cut_lane
             upper = KeyRange(cut, lane.range.end)
             lane.range = KeyRange(lane.range.start_after, cut)
-            lanes.append(_Lane(upper, cut, is_cut=True))
+            lanes.append(_Lane(upper, cut))
 
