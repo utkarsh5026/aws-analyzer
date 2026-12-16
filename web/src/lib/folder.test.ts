@@ -2,16 +2,20 @@ import { describe, expect, it } from "vitest";
 import type { BrowsedEntry } from "../api/types";
 import {
   browseRoute,
+  countClasses,
   countTypes,
   filterEntries,
   folderBelow,
-  isTypeAsked,
+  lookupWord,
+  matchSpans,
   mergeEntries,
   parentUri,
-  parseFilter,
   placeOf,
+  rankEntries,
+  scopeChoices,
+  scopePlace,
+  scopeRoot,
   sortEntries,
-  toggleType,
   totalsOf,
 } from "./folder";
 import { parseRoute } from "./route";
@@ -41,13 +45,6 @@ function folder(key: string): BrowsedEntry {
 const names = (entries: BrowsedEntry[]) => entries.map((entry) => entry.name);
 
 describe("the search box", () => {
-  it("reads words, file types and patterns, as the notebook explorer does", () => {
-    const filter = parseFilter("Events  .CSV, *.parquet ext:jpeg part-0*");
-    expect(filter.words).toEqual(["events"]);
-    expect(filter.types).toEqual(["csv", "parquet", "jpg"]);
-    expect(filter.patterns.map((pattern) => pattern.test("part-0001.csv"))).toEqual([true]);
-  });
-
   it("keeps names with every word, files of a type asked for, and only folders or files", () => {
     const entries = [
       folder("raw/csv/"),
@@ -55,15 +52,29 @@ describe("the search box", () => {
       file("raw/b.csv.gz", 1, undefined, ["csv", "csv.gz", "gz"]),
     ];
     expect(names(filterEntries(entries, ".csv"))).toEqual(["a.csv", "b.csv.gz"]);
-    expect(names(filterEntries(entries, "csv", "folders"))).toEqual(["csv"]);
-    expect(names(filterEntries(entries, "b .csv", "files"))).toEqual(["b.csv.gz"]);
+    expect(names(filterEntries(entries, "csv is:folder"))).toEqual(["csv"]);
+    expect(names(filterEntries(entries, "b .csv is:file"))).toEqual(["b.csv.gz"]);
     expect(names(filterEntries(entries, "a.c?v"))).toEqual(["a.csv"]);
+    expect(names(filterEntries(entries, "/[/"))).toEqual(["csv", "a.csv", "b.csv.gz"]);
   });
 
-  it("turns a type's chip on and off in the box's text", () => {
-    expect(toggleType("events", "csv")).toBe("events .csv");
-    expect(toggleType("events .CSV", "csv")).toBe("events");
-    expect(isTypeAsked("x *.csv", "csv")).toBe(true);
+  it("counts storage classes and archived files for the storage filter", () => {
+    const cold = { ...file("b"), storage_class: "GLACIER", archived: true };
+    expect(countClasses([folder("x/"), file("a"), cold])).toEqual([
+      { storage: "GLACIER", files: 1 },
+      { storage: "STANDARD", files: 1 },
+      { storage: "archived", files: 1 },
+    ]);
+  });
+
+  it("looks a name up in S3 only for one plain word", () => {
+    expect(lookupWord("Report")).toBe("Report");
+    expect(lookupWord("report .csv")).toBe("");
+    expect(lookupWord("-report")).toBe("");
+  });
+
+  it("marks only the words a name was found by", () => {
+    expect(matchSpans("tmp-report.csv", "report -tmp >1KB")).toEqual([[4, 10]]);
   });
 });
 
@@ -125,5 +136,57 @@ describe("the browser's address", () => {
     expect(parentUri("s3://lake/raw/")).toBe("s3://lake/");
     expect(parentUri("s3://lake/")).toBe("");
     expect(parentUri("")).toBe("");
+  });
+});
+
+describe("where a search looks", () => {
+  it("offers this folder first, then its subfolders and the whole bucket", () => {
+    expect(scopeChoices("s3://lake/raw/", false).map((each) => each.scope)).toEqual(["here", "below", "bucket"]);
+    expect(scopeChoices("s3://lake/", false).map((each) => each.scope)).toEqual(["here", "bucket"]);
+    expect(scopeChoices("s3://lake/raw/", true).map((each) => each.label)).toEqual([
+      "This folder and below",
+      "Whole bucket",
+    ]);
+    expect(scopeChoices("s3://lake/", true)).toHaveLength(1);
+    expect(scopeChoices("", false)).toEqual([]);
+  });
+
+  it("reads below the folder or the bucket, and only filters what's listed here", () => {
+    expect(scopeRoot("s3://lake/raw/", "here")).toBe("");
+    expect(scopeRoot("s3://lake/raw/", "below")).toBe("s3://lake/raw/");
+    expect(scopeRoot("s3://lake/raw/", "bucket")).toBe("s3://lake/");
+    expect(scopePlace("s3://lake/raw/events/", "here")).toBe("in events/");
+    expect(scopePlace("s3://lake/raw/events/", "below")).toBe("in events/ and below");
+    expect(scopePlace("s3://lake/raw/", "bucket")).toBe("in the whole bucket");
+    expect(scopePlace("s3://lake/", "here")).toBe("in lake");
+  });
+});
+
+describe("search results", () => {
+  it("puts the best matches first and keeps the rest in their order", () => {
+    const entries = [file("a/my-report.csv"), file("a/report.csv"), file("a/reports-2026.csv"), file("a/x.csv")];
+    expect(rankEntries(entries, "report").map((entry) => entry.name)).toEqual([
+      "report.csv",
+      "reports-2026.csv",
+      "my-report.csv",
+      "x.csv",
+    ]);
+    expect(rankEntries(entries, ".csv")).toBe(entries);
+  });
+
+  it("marks every word in a name, once", () => {
+    expect(matchSpans("Part-01-part.csv", "part")).toEqual([
+      [0, 4],
+      [8, 12],
+    ]);
+    expect(matchSpans("abcdef", "bcd cde")).toEqual([[1, 5]]);
+    expect(matchSpans("abc", ".csv")).toEqual([]);
+  });
+
+  it("looks a name up in S3 as typed, only for one plain word", () => {
+    expect(lookupWord(" Report ")).toBe("Report");
+    expect(lookupWord("report .csv")).toBe("");
+    expect(lookupWord("part-0*")).toBe("");
+    expect(lookupWord("a/b")).toBe("");
   });
 });

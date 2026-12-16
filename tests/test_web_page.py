@@ -1463,8 +1463,10 @@ def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, se
     page.locator(".aa-s3-actions .aa-s3-deep").click()
     expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
     expect(page.locator(".aa-s3-actions .aa-s3-deep")).to_have_class(re.compile("aa-pressed"))
-    page.locator(".aa-s3-search .aa-chip", has_text=".parquet").click()
+    page.locator(".aa-s3-search button", has_text="Filters").click()
+    page.locator(".aa-s3-filter-panel button", has_text=".parquet").click()
     expect(page.locator("#aa-s3-find")).to_have_value(".parquet")
+    page.keyboard.press("Escape")
     expect(_browser_rows(page)).to_have_count(5)
     expect(_browser_rows(page).first.locator(".aa-s3-where")).to_have_text("curated/orders/")
     page.fill("#aa-s3-find", ".parquet part-0000[12]*")
@@ -1472,7 +1474,8 @@ def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, se
     page.fill("#aa-s3-find", "")
     page.locator(".aa-s3-header button", has_text="Size").click()
     expect(_browser_rows(page).first).to_contain_text("archive/")
-    page.locator(".aa-s3-search button", has_text="Files").click()
+    page.fill("#aa-s3-find", "is:file")
+    expect(page.locator(".aa-s3-terms")).to_contain_text("files only")
     biggest = _browser_rows(page).first
     expect(biggest).to_contain_text("events.json.gz")
     expect(biggest).to_contain_text("glacier")
@@ -1482,6 +1485,45 @@ def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, se
     rows.press("ArrowDown")
     page.keyboard.press("Enter")
     expect(page.locator(".aa-s3-panel")).to_contain_text("restored")
+
+
+def test_the_s3_browser_search_reads_sizes_dates_and_regexes(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
+    expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
+    page.fill("#aa-s3-find", r"/part-0000[12]/ .parquet")
+    expect(_browser_rows(page)).to_have_count(2)
+    page.fill("#aa-s3-find", ">1GB")
+    expect(page.locator(".aa-s3-terms")).to_contain_text("larger than 1.0 GB")
+    page.locator(".aa-s3-search button", has_text="Filters").click()
+    page.locator(".aa-s3-filter-panel button", has_text="Over 1 MB").click()
+    expect(page.locator("#aa-s3-find")).to_have_value(">1MB")
+    page.fill("#aa-s3-find", "/[/")
+    problem = page.locator(".aa-s3-terms .aa-bad")
+    expect(problem).to_contain_text("not a regular expression")
+    problem.locator("button").click()
+    expect(page.locator("#aa-s3-find")).to_have_value("")
+
+
+SEARCH_WAIT = 20_000
+
+
+def test_the_s3_browser_searches_this_folder_first_then_below_it_on_the_server(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
+    page.fill("#aa-s3-find", "part-0000")
+    expect(page.locator(".aa-s3-empty")).to_contain_text("No match in demo-lake")
+    expect(page.locator(".aa-s3-scope button", has_text="This folder")).to_have_attribute("aria-pressed", "true")
+    page.locator(".aa-s3-empty button", has_text="Search the whole bucket").click()
+    expect(page.locator(".aa-s3-scope button", has_text="Whole bucket")).to_have_attribute("aria-pressed", "true")
+    expect(_browser_rows(page).first.locator(".aa-s3-where")).to_have_text("curated/orders/", timeout=SEARCH_WAIT)
+    expect(_browser_rows(page).first.locator("mark")).to_have_text("part-0000")
+    page.fill("#aa-s3-find", "part-0000 .parquet")
+    line = page.locator(".aa-s3-line", has_text="in the whole bucket")
+    expect(line).to_contain_text("4 matches in the whole bucket · read 1,123 names", timeout=SEARCH_WAIT)
+    expect(_browser_rows(page)).to_have_count(4)
+    _browser_rows(page).first.locator(".aa-s3-open").click()
+    expect(page.locator(".aa-s3-panel")).to_be_visible()
+    page.locator(".aa-s3-scope button", has_text="This folder").click()
+    expect(page.locator(".aa-s3-empty")).to_contain_text("No match in demo-lake")
 
 
 def test_a_name_cut_short_shows_whole_while_pointed_at(page, served):

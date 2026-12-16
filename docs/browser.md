@@ -546,15 +546,48 @@ The path at the top goes back up a click at a time. Click its empty end (or the 
 
 ### Search a folder { #s3-search }
 
-The list is read 1,000 names at a time, and the rest of the folder keeps coming in the background, up to 10,000 (*List more* goes on). Searching, sorting and the type chips then ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does.
+One box takes the whole search: words, file types, sizes, dates, storage classes and regular expressions, and *Filters* writes them for you.
+{ .gist }
 
-![Everything in demo-lake with Subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Everything in demo-lake with Subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+Type words and each must be in the name; the best matches come first with the matching part marked. Add terms to narrow it, in any order:
 
-*Subfolders* lists everything below the folder, each name after its folder; here only the .csv files, newest first.
+| Type | Finds |
+| --- | --- |
+| `report` `"q3 report"` | names holding the word, or the exact phrase |
+| `-tmp` | leaves out what any term finds (`-in:tmp/`, `-.log`) |
+| `part-0*` | the whole name fits the pattern (`*`, `?`, `[ab]`) |
+| `/^part-\d{4}/` | the name matches the regular expression (any case) |
+| `.csv` `ext:parquet` | that type of file (`.csv` also finds `.csv.gz`; two types find either) |
+| `>100MB` `<=1KB` | files larger or smaller than that |
+| `newer:7d` `older:30d` | changed in the last 7 days, or longer ago than 30 (`h`, `d`, `w`, `mo`, `y`) |
+| `after:2026-01-01` `before:2026-06-01` | changed on or after a day, or before it |
+| `class:glacier` `is:archived` | stored in that storage class, or archived until restored |
+| `is:file` `is:folder` | only files, or only folders |
+| `in:2026/` | the file's folder holds that text |
+
+Each term other than plain words shows as a chip under the box, in words ("larger than 100 MB", "changed in the last 7 days"); its ✕ takes it out. A term it can't read, such as a broken regular expression, shows in amber with what's wrong and finds everything, so the rest still works. *Filters* opens the same choices as buttons (Show, Type with each type's count, Size, Changed, Storage) and the list of terms above; a click writes the term into the box, which stays the one record of the search, so it can be edited, bookmarked or copied.
+
+??? more "How a big folder is listed"
+    The first 1,000 names show at once, and the rest of the folder comes in the background, up to 50,000 (*List more* goes on). The server lists it on 16 threads at once, each taking a part of the names (S3 lists names in order, so the part from `m` on can be read while another thread reads up to it), and reads each page about three times faster than boto3 does by itself. Sorting and filtering then ask AWS for nothing.
+
+A search looks in this folder first. Once you type, a switch under the box picks where:
+
+- **This folder** (the default) filters what's listed, and also asks S3 for names starting with the word you typed, so a name past what's listed still turns up.
+- **And subfolders** reads every name below the folder on the server, in parallel, and sends the matches as it finds them, each with its folder.
+- **Whole bucket** does the same from the top of the bucket.
+
+When nothing in the folder matches, the empty list offers *Search the subfolders too*. While a wide search runs, the line above the list says how many names it has checked, with Stop; when it ends it says where it looked and how many names it read. It stops at 5,000 matches or a million names, and says so.
+
+??? more "What a wide search costs"
+    It's ListObjectsV2 calls, a thousand names each, about $0.005 per thousand calls: a million names cost about half a cent. The parallel threads make a few more calls than one thread would (some parts turn out to be empty), still a fraction of a cent. Nothing reads a file.
+
+![Everything in demo-lake with Subfolders on, searched for .csv newer:1y: the box with Filters 2 and 13 matches in demo-lake beside it, under it the chips .csv files and changed in the last year, each with an x; the list sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size and how long ago it changed](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Everything in demo-lake with Subfolders on, searched for .csv newer:1y: the box with Filters 2 and 13 matches in demo-lake beside it, under it the chips .csv files and changed in the last year, each with an x; the list sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size and how long ago it changed](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+*Subfolders* lists everything below the folder, each name after its folder; here `.csv newer:1y` keeps the .csv files changed in the last year, newest first.
 { .muted }
 
-A name too long for its line shows whole while it's pointed at. Past what's listed, *Ask S3 for names starting with ...* looks a name up. ↑ ↓ move through the list, and Enter opens a line.
+A name too long for its line shows whole while it's pointed at. ↑ ↓ move through the list, and Enter opens a line.
 
 ### Look inside a file { #s3-preview }
 

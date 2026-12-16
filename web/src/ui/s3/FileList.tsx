@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BrowsedEntry } from "../../api/types";
 import { changedAgo } from "../../lib/ago";
 import { kindOf } from "../../lib/fileKinds";
-import { folderBelow, type SortColumn } from "../../lib/folder";
+import { folderBelow, matchSpans, type SortColumn } from "../../lib/folder";
 import { humanSize } from "../../lib/progress";
 import { useMinuteClock } from "../useClock";
 import { FileIcon } from "./FileIcon";
@@ -114,6 +114,8 @@ export interface ListProps {
   onCheckAll: (isChecked: boolean) => void;
   /** What stands in the column headers' place while lines are picked: how many, and what to do with them. */
   bar?: ComponentChildren;
+  /** The search box's text: its words are marked in the names. */
+  marked?: string;
 }
 
 function checkedOf(entries: BrowsedEntry[], checked: Set<string>): "all" | "some" | "none" {
@@ -193,6 +195,29 @@ interface RowProps {
   isNew: boolean;
   isChecked: boolean;
   onCheck: (entry: BrowsedEntry, isChecked: boolean) => void;
+  marked: string;
+}
+
+const S3_MARK =
+  "aa-s3-mark tw:[background:color-mix(in_srgb,var(--warn)_24%,transparent)] tw:text-inherit tw:rounded-[3px]";
+
+/** A name with the search's words marked. */
+function Marked({ label, text }: { label: string; text: string }) {
+  const spans = text ? matchSpans(label, text) : [];
+  if (!spans.length) return <>{label}</>;
+  const parts: ComponentChildren[] = [];
+  let at = 0;
+  for (const [start, end] of spans) {
+    if (start > at) parts.push(label.slice(at, start));
+    parts.push(
+      <mark key={start} class={S3_MARK}>
+        {label.slice(start, end)}
+      </mark>,
+    );
+    at = end;
+  }
+  if (at < label.length) parts.push(label.slice(at));
+  return <>{parts}</>;
 }
 
 function rowClasses({ isPicked, isActive, isNew, isChecked, entry }: RowProps): string {
@@ -225,7 +250,7 @@ function FullName({ where, label, width }: { where: string; label: string; width
 }
 
 function Row(props: RowProps) {
-  const { entry, index, where, href, isPicked, isNew, isChecked, onCheck } = props;
+  const { entry, index, where, href, isPicked, isNew, isChecked, onCheck, marked } = props;
   const label = entry.kind === "file" ? entry.name : `${entry.name}/`;
   const name = useRef<HTMLSpanElement>(null);
   const [fullWidth, setFullWidth] = useState<number | null>(null);
@@ -265,7 +290,9 @@ function Row(props: RowProps) {
               <bdi>{where}</bdi>
             </span>
           ) : null}
-          <span class={S3_LABEL}>{label}</span>
+          <span class={S3_LABEL}>
+            <Marked label={label} text={marked} />
+          </span>
           {isNew ? (
             <span class="aa-s3-dot tw:flex-none tw:text-accent tw:text-[.6rem]" title="New since your last visit">
               ●
@@ -326,6 +353,7 @@ function keepInView(element: HTMLElement, index: number) {
 
 export function FileList(props: ListProps) {
   const { entries, prefix, deep, picked, sorting, onSort, hrefOf, fresh, checked, onCheck, onCheckAll, bar } = props;
+  const marked = props.marked ?? "";
   const box = useRef<HTMLElement>(null);
   const view = useViewport(box);
   const [active, setActive] = useState(-1);
@@ -390,6 +418,7 @@ export function FileList(props: ListProps) {
               isNew={fresh.has(entry.key)}
               isChecked={checked.has(entry.uri)}
               onCheck={onCheck}
+              marked={marked}
               isActive={first + offset === active}
             />
           ))}

@@ -1769,6 +1769,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   subfolder or type, and the changes since the last visit, looks kept in localStorage per folder, `VISIT_GAP_MS`), and
   `Picks` the bar over the list while lines are ticked (`/api/s3/zip-plan`, then one file's address or `downloadZip`,
   a form posted to `/api/s3/zip`).
+- `s3_listing.py`: S3's browser listed and searched in parallel (`POST /api/s3/listing`, `POST /api/s3/search`): each a
+  `Job` with `shown=False` (left out of `GET /api/jobs`), its entries streamed as `entries` / `found` events in batches
+  (`_Sender`), then `listed` (with the `remaining` key ranges, which a later listing's `ranges` carries on from) or
+  `searched` (`capped` at `SEARCH_FOUND_MOST` matches or `SEARCH_SCAN_MOST` names). Both run `s3/analyzer/fan_out.py`'s
+  `FanOutLister`: a `ListingPlan`'s keyspace cut into `KeyRange`s, each listed with StartAfter on its own thread (`FAN_OUT_WORKERS`: more list no faster, since reading a page
+  holds the GIL), on `S3Analyzer.listing_client()` (`analyzer/fast_listing.py`: `fast_timestamp`, since botocore's
+  dateutil dates were most of a page's parse), an idle thread cutting the busiest range (`s3/analysis/key_ranges.py`, pure: `split_key` halfway in ASCII or at the run of
+  digits or letters the last page varied in, or a character the keys use, `KeyAlphabet`; `key_after` past a folder), keys past a range's end dropped. The page
+  (`ui/s3/useFolder.ts`, `useWideSearch.ts`, `fanOut.ts`) lists the rest of a folder this way after the first page,
+  and searches This folder (filtering what's listed, and asking `/api/s3/lookup` for the word typed), And subfolders
+  or Whole bucket (`lib/folder.ts`'s `Scope`, `rankEntries`, `matchSpans`). The search is one language on both sides, `s3/analysis/name_query.py` (`parse_name_query`, the server's wide search) and `web/src/lib/nameQuery.ts` (`parseQuery`, `termWords`, `withPick`, what's listed): words, phrases, patterns, `/regex/`, `.csv`, `>100MB`, `newer:7d`, `before:<day>`, `class:`, `is:file|folder|archived`, `in:`, `-` to leave out, a term it can't read a `problem` that finds everything; `ui/s3/SearchBar.tsx` draws the box, a chip per term and the Filters panel, which only edits the box's text.
 - `s3_files.py`: S3 files for the page, read-only, through `S3Analyzer.open_object()` (an `ObjectStream`): `GET
   /api/s3/object` (a file whole or one `Range`, `?download=1`; sent as a type from its name, `SHOWN_IN_PLACE` only
   pictures, sound, video and PDFs, never S3's Content-Type, with the `SANDBOXED` Content-Security-Policy but for a

@@ -16,7 +16,7 @@ GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overview SQS, SNS and EventBridge's page
 (messaging_pages.py, its route in messaging_routes.py), GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, its
 route in vpc_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
-its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
+its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
 GET /ping, a check of what the notebook's proxy passes (ping.py).
 
 Every request but the page's own files needs the token the terminal printed: the page's address carries it once
@@ -68,6 +68,7 @@ from .ping import add_ping_routes
 from .attention import check_for
 from .resources import is_searchable
 from .s3_browse import S3Browser, add_s3_routes
+from .s3_listing import S3Listings, add_listing_routes
 from .s3_details import S3Details, add_s3_details_route
 from .s3_files import S3Files, add_s3_file_routes
 from .s3_plans import S3Plans, add_s3_plan_routes
@@ -208,7 +209,9 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     _add_code_routes(app, runner, check_token)
     _add_check_routes(app, runner, check_token)
     add_invoke_routes(app, runner, check_token)
-    add_s3_routes(app, S3Browser(runner), check_token)
+    browser = S3Browser(runner)
+    add_s3_routes(app, browser, check_token)
+    add_listing_routes(app, S3Listings(browser), check_token)
     add_s3_details_route(app, S3Details(runner), check_token)
     add_s3_plan_routes(app, S3Plans(runner), check_token)
     add_s3_ranked_route(app, S3Ranked(runner), check_token)
@@ -468,7 +471,7 @@ def _add_job_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..
 
     @app.get("/api/jobs", dependencies=[Depends(check_token)])
     def jobs() -> dict[str, Any]:
-        return {"jobs": [job.summary() for job in runner.jobs.all()]}
+        return {"jobs": [job.summary() for job in runner.jobs.all() if job.shown]}
 
     @app.get("/api/jobs/{job_id}", dependencies=[Depends(check_token)])
     def job(job_id: str, after: int = 0) -> dict[str, Any]:

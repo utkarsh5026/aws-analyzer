@@ -736,6 +736,14 @@ class S3Navigator:
         return listed
 
     @staticmethod
+    def entries_of(folder: Folder, page: dict[str, Any], known: set[str]) -> list[Entry]:
+        """
+        The entries a ListObjectsV2 page (its 'Contents' and 'CommonPrefixes') adds to `folder`, leaving out the
+        keys in `known` and adding the new ones to it; a deep folder also gets each folder on the way to a file.
+        """
+        return S3Navigator._entries(folder, page, known)
+
+    @staticmethod
     def _entries(folder: Folder, page: dict[str, Any], known: set[str]) -> list[Entry]:
         """
         The entries a ListObjectsV2 page adds to a folder, leaving out the keys in `known` (and adding the new
