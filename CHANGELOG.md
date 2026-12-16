@@ -14,6 +14,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🪣 **Browser tab: S3 search looks here first, then wider, in parallel**
   - Typing in S3's browser searches this folder first; a switch widens it to *And subfolders* or *Whole bucket*, read on the server with the matches arriving as they're found, and Stop.
   - Folders are listed on 16 threads at once, each page of names read about three times faster, up to 50,000 names; the best matches come first with the matching part marked.
+- 🪣 **Browser tab: S3 search by size, date, type and regex**
+  - One box takes `>100MB`, `newer:7d`, `before:2026-01-01`, `.csv`, `class:glacier`, `is:file`, `in:2026/`, `/regex/` and `-word`, here and across subfolders or the bucket.
+  - Each term shows as a chip in words with an ✕; one it can't read says what's wrong and finds everything.
+  - *Filters* holds the choices (type, size, changed, storage) and the list of terms, so the row above the list stays one box.
 - ⚡ **Browser tab: a function's VPC opens its page**
   - A Lambda function's Settings tab has Open the VPC's page beside its VPC: its subnets, routes, ways out and what to fix.
 - ⚡ **Browser tab: invoke with a JSON file** ([#431](https://github.com/utkarsh5026/aws-analyzer/pull/431))

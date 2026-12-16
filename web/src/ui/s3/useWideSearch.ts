@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BrowsedEntry, EntriesEvent, SearchedEvent } from "../../api/types";
-import { isFiltering, mergeEntries, parseFilter } from "../../lib/folder";
+import { isSearching, mergeEntries } from "../../lib/folder";
 import { type Running, runFanOut } from "./fanOut";
 
 export const SEARCH_PAUSE_MS = 350;
@@ -56,7 +56,7 @@ export function useWideSearch(root: string, text: string): { search: WideSearch 
     running.current?.stop();
     running.current = null;
     const wanted = text.trim();
-    if (!root || !isFiltering(parseFilter(wanted))) {
+    if (!root || !isSearching(wanted)) {
       setSearch(null);
       return;
     }

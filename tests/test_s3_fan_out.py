@@ -238,6 +238,18 @@ def test_a_search_below_a_folder_sends_only_the_names_that_match(client):
     assert [(entry["kind"], entry["key"]) for entry in _entries(folders, "found")] == [("folder", "raw/notes/")]
 
 
+def test_a_search_reads_regexes_and_kinds(client):
+    regex = _events(client, client.post("/api/s3/search", json={"uri": f"s3://{BUCKET}/raw/", "text": r"/part-000[12]\./"},
+                                        headers=HEADERS).json()["id"])
+    assert sorted(entry["name"] for entry in _entries(regex, "found")) == ["part-0001.csv", "part-0002.csv"]
+
+    folders = _events(client, client.post("/api/s3/search", json={"uri": f"s3://{BUCKET}/", "text": "is:folder"},
+                                          headers=HEADERS).json()["id"])
+    assert {entry["kind"] for entry in _entries(folders, "found")} == {"folder"}
+    assert client.post("/api/s3/search", json={"uri": f"s3://{BUCKET}/", "text": "/[/"},
+                       headers=HEADERS).status_code == 400
+
+
 def test_a_search_stops_at_the_most_matches_and_says_so(client, monkeypatch):
     monkeypatch.setattr("aws_analyzer.server.s3_listing.SEARCH_FOUND_MOST", 3)
     monkeypatch.setattr("aws_analyzer.s3.analyzer.fan_out.PAGE_KEYS", 2)

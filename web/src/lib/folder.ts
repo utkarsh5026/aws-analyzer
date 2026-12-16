@@ -1,20 +1,15 @@
 /**
- * What the S3 browser works out from a folder's entries, in the browser: the search box's words (the same language
- * as the notebook explorer's parse_filter: words, '.csv' types, 'part-0*' patterns), the sort (folders first, natural
- * order so part-2 comes before part-10), the file types to offer as chips, the totals, and the browser's address.
+ * What the S3 browser works out from a folder's entries, in the browser: what the search box keeps (its language is
+ * nameQuery.ts: words, '.csv', 'part-0*', /regex/, >100MB, newer:7d, class:glacier, -word), the sort (folders first,
+ * natural order so part-2 comes before part-10), the file types and storage classes to offer as filters, the totals,
+ * and the browser's address.
  */
 
 import type { BrowsedEntry } from "../api/types";
+import { isAsking, markedWords, matchesQuery, parseQuery, type QueryTerm } from "./nameQuery";
 import { routeFor } from "./route";
 
-export type Kind = "all" | "folders" | "files";
 export type SortColumn = "name" | "size" | "modified";
-
-export interface Filter {
-  words: string[];
-  patterns: RegExp[];
-  types: string[];
-}
 
 export interface TypeCount {
   type: string;
@@ -35,81 +30,22 @@ export interface Place {
   deep: boolean;
 }
 
-const SAME_TYPE: Record<string, string> = { jpeg: "jpg", yml: "yaml", tif: "tiff", htm: "html" };
-const TYPE_WORD = /^(?:\*?\.|(?:ext|type):\.?)(\w[\w+-]*(?:\.[\w+-]+)*)$/;
-const PATTERN_CHARS = /[*?[]/;
-const WORD_SPLIT = /[\s,]+/;
 const naturalOrder = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
-
-function typeWord(word: string): string {
-  const found = TYPE_WORD.exec(word)?.[1] ?? "";
-  return SAME_TYPE[found] ?? found;
-}
-
-function escapeForRegExp(text: string): string {
-  return text.replace(/[.+^${}()|\\]/g, "\\$&");
-}
-
-/** A shell pattern ('part-0*', 'f?.txt', '[ab]*') as a RegExp over a whole name. */
-export function patternRegExp(pattern: string): RegExp {
-  let source = "";
-  for (const char of pattern) {
-    if (char === "*") source += ".*";
-    else if (char === "?") source += ".";
-    else if (char === "[" || char === "]") source += char;
-    else source += escapeForRegExp(char);
-  }
-  try {
-    return new RegExp(`^${source}$`);
-  } catch {
-    return new RegExp(`^${escapeForRegExp(pattern)}$`);
-  }
-}
-
-/**
- * What the search box asks for: every word a name must contain (any case), '.csv' / '*.csv' / 'ext:csv' a file type
- * (a file must be one of those asked for), and a word with * ? or [ a pattern for the whole name.
- */
-export function parseFilter(text: string): Filter {
-  const found: Filter = { words: [], patterns: [], types: [] };
-  for (const word of text.trim().toLowerCase().split(WORD_SPLIT)) {
-    if (!word) continue;
-    const type = typeWord(word);
-    if (type) {
-      if (!found.types.includes(type)) found.types.push(type);
-    } else if (PATTERN_CHARS.test(word)) found.patterns.push(patternRegExp(word));
-    else found.words.push(word);
-  }
-  return found;
-}
-
-/** Whether the filter asks for anything. */
-export function isFiltering(filter: Filter): boolean {
-  return filter.words.length + filter.patterns.length + filter.types.length > 0;
-}
 
 function isFolder(entry: BrowsedEntry): boolean {
   return entry.kind !== "file";
 }
 
-function isTyped(entry: BrowsedEntry, types: string[]): boolean {
-  if (!types.length) return true;
-  return !isFolder(entry) && entry.types.some((type) => types.includes(type));
+/** The entries the search box's text keeps, its times counted back from `now`. */
+export function filterEntries(entries: BrowsedEntry[], text: string, now: number = Date.now()): BrowsedEntry[] {
+  const terms = parseQuery(text, now);
+  if (!isAsking(terms)) return entries;
+  return entries.filter((entry) => matchesQuery(entry, terms));
 }
 
-function isNamed(entry: BrowsedEntry, filter: Filter): boolean {
-  const name = entry.name.toLowerCase();
-  return filter.words.every((word) => name.includes(word)) && filter.patterns.every((pattern) => pattern.test(name));
-}
-
-function isKind(entry: BrowsedEntry, kind: Kind): boolean {
-  return kind === "all" || isFolder(entry) === (kind === "folders");
-}
-
-/** The entries the search box's text and the All / Folders / Files choice keep. */
-export function filterEntries(entries: BrowsedEntry[], text: string, kind: Kind = "all"): BrowsedEntry[] {
-  const filter = parseFilter(text);
-  return entries.filter((entry) => isKind(entry, kind) && isTyped(entry, filter.types) && isNamed(entry, filter));
+/** Whether the search box asks for anything a search can look for. */
+export function isSearching(text: string): boolean {
+  return isAsking(parseQuery(text));
 }
 
 function byName(first: BrowsedEntry, second: BrowsedEntry): number {
@@ -183,16 +119,25 @@ export function totalsOf(entries: BrowsedEntry[]): Totals {
   return totals;
 }
 
-/** The search box's text with a type's chip turned on or off ('.csv' added, or taken out). */
-export function toggleType(text: string, type: string): string {
-  const words = text.trim().split(WORD_SPLIT).filter(Boolean);
-  const kept = words.filter((word) => typeWord(word.toLowerCase()) !== type);
-  return (kept.length === words.length ? [...words, `.${type}`] : kept).join(" ");
+export interface ClassCount {
+  /** 'GLACIER', 'STANDARD_IA', ... or 'archived' for every file that needs a restore. */
+  storage: string;
+  files: number;
 }
 
-/** Whether a type's chip is on: the search asks for that type. */
-export function isTypeAsked(text: string, type: string): boolean {
-  return parseFilter(text).types.includes(type);
+/** The storage classes among the files, most first, and how many are archived: the storage filter's choices. */
+export function countClasses(entries: BrowsedEntry[]): ClassCount[] {
+  const found = new Map<string, number>();
+  let archived = 0;
+  for (const entry of entries) {
+    if (isFolder(entry)) continue;
+    const storage = (entry.storage_class || "STANDARD").toUpperCase();
+    found.set(storage, (found.get(storage) ?? 0) + 1);
+    if (entry.archived) archived += 1;
+  }
+  const counts = [...found].map(([storage, files]) => ({ storage, files }));
+  counts.sort((first, second) => second.files - first.files || first.storage.localeCompare(second.storage));
+  return archived ? [...counts, { storage: "archived", files: archived }] : counts;
 }
 
 /** Merges entries looked up or listed later into those listed already, each key once. */
@@ -278,22 +223,23 @@ export function scopePlace(uri: string, scope: Scope): string {
 
 /**
  * How well a name matches the search's words, best first: 0 it is the word, 1 it starts with one, 2 it holds them,
- * 3 it matched by type or pattern only.
+ * 3 it matched by anything else (a type, a size, a pattern).
  */
-export function matchRank(entry: BrowsedEntry, filter: Filter): number {
-  if (!filter.words.length) return 3;
+export function matchRank(entry: BrowsedEntry, terms: QueryTerm[]): number {
+  const words = markedWords(terms);
+  if (!words.length) return 3;
   const name = entry.name.toLowerCase();
   const stem = name.replace(/\.[^.]*$/, "");
-  if (filter.words.some((word) => name === word || stem === word)) return 0;
-  if (filter.words.some((word) => name.startsWith(word))) return 1;
+  if (words.some((word) => name === word || stem === word)) return 0;
+  if (words.some((word) => name.startsWith(word))) return 1;
   return 2;
 }
 
-/** Entries in the order they're in, the best matches for the search's text first. */
+/** Entries in the order they're in, the best matches for the search's words first. */
 export function rankEntries(entries: BrowsedEntry[], text: string): BrowsedEntry[] {
-  const filter = parseFilter(text);
-  if (!filter.words.length) return entries;
-  const ranked = entries.map((entry, place) => ({ entry, place, rank: matchRank(entry, filter) }));
+  const terms = parseQuery(text);
+  if (!markedWords(terms).length) return entries;
+  const ranked = entries.map((entry, place) => ({ entry, place, rank: matchRank(entry, terms) }));
   ranked.sort((first, second) => first.rank - second.rank || first.place - second.place);
   return ranked.map((each) => each.entry);
 }
@@ -302,7 +248,7 @@ export function rankEntries(entries: BrowsedEntry[], text: string): BrowsedEntry
 export function matchSpans(name: string, text: string): [number, number][] {
   const lower = name.toLowerCase();
   const spans: [number, number][] = [];
-  for (const word of parseFilter(text).words) {
+  for (const word of markedWords(parseQuery(text))) {
     let from = lower.indexOf(word);
     while (from >= 0) {
       spans.push([from, from + word.length]);
@@ -321,11 +267,12 @@ export function matchSpans(name: string, text: string): [number, number][] {
 
 /**
  * The one word a folder's names can be looked up by in S3 (names starting with it, as typed, since S3's names are
- * case-sensitive), or '' when there isn't one.
+ * case-sensitive), or '' when the search is anything else.
  */
 export function lookupWord(text: string): string {
-  const filter = parseFilter(text);
-  const isOneWord = filter.words.length === 1 && !filter.patterns.length && !filter.types.length;
+  const terms = parseQuery(text);
+  const only = terms.length === 1 ? terms[0] : undefined;
+  const isOneWord = only?.kind === "word" && !only.negated;
   const word = isOneWord ? text.trim() : "";
   return word.includes("/") ? "" : word;
 }

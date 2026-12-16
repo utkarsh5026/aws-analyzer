@@ -6,7 +6,8 @@ The S3 browser's big reads, on many threads at once (the s3 package's FanOutList
   listed side by side, its entries sent as they come ('entries' events), then 'listed': whether it's all there and,
   when it stopped at `most`, the ranges left, which "List more" sends back to carry on.
 - POST /api/s3/search: names below a folder (or in the whole bucket) that match the search box's text, in the same
-  language as the page's own filter (words, '.csv', 'part-0*'): every key below it listed side by side, only the
+  language as the page's own filter (s3/analysis/name_query.py: words, '.csv', 'part-0*', /regex/, >100MB, newer:7d,
+  class:glacier, -word): every key below it listed side by side, only the
   matches sent ('found'), how many keys it has read so far ('scanning'), then 'searched': how many keys it read and whether it stopped short. It stops after
   SEARCH_FOUND_MOST matches or SEARCH_SCAN_MOST keys, and says so.
 """
@@ -26,7 +27,8 @@ from pydantic import BaseModel, Field
 from .._kit.errors import _error_code
 from ..s3.analysis.key_ranges import KeyRange, key_after
 from ..s3.analyzer.fan_out import FanOut, FanOutLister, ListedPage, ListingPlan
-from ..s3.explorer.navigator import Entry, Folder, parse_filter, parse_location
+from ..s3.analysis.name_query import parse_name_query
+from ..s3.explorer.navigator import Entry, Folder, parse_location
 from .jobs import DONE, FAILED, STOPPED, Job
 from .s3_browse import S3Browser, browsed_entry, list_explanation, normal_uri
 
@@ -155,7 +157,7 @@ class S3Listings:
         uri = normal_uri(asked.uri)
         if not parse_location(uri)[0]:
             raise CantList("Search below a folder works inside a bucket: open a bucket first.")
-        if not parse_filter(asked.text):
+        if not parse_name_query(asked.text):
             raise CantList("Type what to look for first.")
         job = Job(SERVICE, "find", f"search {uri} for {asked.text!r}", {"uri": uri, "text": asked.text},
                   shown=False)
@@ -186,7 +188,7 @@ class S3Listings:
         come (each folder on the way to a key is a name too), then how much it read.
         """
         bucket, prefix = parse_location(uri)
-        wanted, folder = parse_filter(text), Folder(uri, deep=True)
+        wanted, folder = parse_name_query(text), Folder(uri, deep=True)
         sender, found = _Sender(job, "found"), set()
         tally = _Tally()
 
@@ -195,7 +197,7 @@ class S3Listings:
             if tally.is_due():
                 job.add("scanning", {"scanned": tally.scanned, "found": len(found)})
             entries = self.browser.navigator().entries_of(folder, {"Contents": page.contents}, set())
-            matches = [entry for entry in entries if entry.key not in found and wanted.matches(entry)]
+            matches = [entry for entry in entries if entry.key not in found and wanted.matches(browsed_entry(entry))]
             room = SEARCH_FOUND_MOST - len(found)
             matches = matches[:room]
             found.update(entry.key for entry in matches)
