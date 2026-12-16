@@ -59,13 +59,15 @@ class Job:
     """
     A command running for the page: what it runs (service, command, the call as written in a notebook, its
     arguments as form texts), when it started, its state (running, done, failed or stopped), its events and the
-    Event that Stop sets.
+    Event that Stop sets. `shown` False keeps it out of GET /api/jobs (and so the page's jobs): work a page starts
+    for itself, such as an S3 folder's listing, that it follows and stops on its own.
     """
 
     service: str
     command: str
     call: str
     arguments: dict[str, str]
+    shown: bool = True
     id: str = field(default_factory=lambda: secrets.token_urlsafe(9))
     started_at: str = field(default_factory=lambda: _utcnow().isoformat().replace("+00:00", "Z"))
     state: str = RUNNING

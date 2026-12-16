@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🪣 **Browser tab: S3 search looks here first, then wider, in parallel**
+  - Typing in S3's browser searches this folder first; a switch widens it to *And subfolders* or *Whole bucket*, read on the server with the matches arriving as they're found, and Stop.
+  - Folders are listed on 16 threads at once, about four to six times quicker, up to 50,000 names; the best matches come first with the matching part marked.
 - ⚡ **Browser tab: a function's VPC opens its page**
   - A Lambda function's Settings tab has Open the VPC's page beside its VPC: its subnets, routes, ways out and what to fix.
 - ⚡ **Browser tab: invoke with a JSON file** ([#431](https://github.com/utkarsh5026/aws-analyzer/pull/431))

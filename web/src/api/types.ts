@@ -488,6 +488,36 @@ export interface FolderPage {
   error: string;
   error_code: string;
   explanation: string;
+  /** The last key the page holds: where the rest of the folder starts (POST /api/s3/listing). */
+  after: string;
+}
+
+/** A range of keys a listing left: after the first, up to and including the second (null: to the end). */
+export type KeyRange = [string, string | null];
+
+/** A batch of entries from a listing ('entries') or a search ('found') on many threads. */
+export interface EntriesEvent {
+  entries: BrowsedEntry[];
+}
+
+/** How far a listing on many threads got ('listed'): the ranges left when it stopped at its limit. */
+export interface ListedEvent {
+  complete: boolean;
+  remaining: KeyRange[];
+  listed: number;
+  requests: number;
+}
+
+/**
+ * How far a search below a folder got ('searched'): keys read, names found, and what it stopped at, when it did:
+ * 'found' (the most matches it sends), 'scanned' (the most keys it reads) or '' (it read everything, or was stopped).
+ */
+export interface SearchedEvent {
+  complete: boolean;
+  scanned: number;
+  found: number;
+  requests: number;
+  capped: "" | "found" | "scanned";
 }
 
 /** Where a pasted path goes (GET /api/s3/open). */

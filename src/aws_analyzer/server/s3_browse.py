@@ -62,7 +62,8 @@ class BrowsedEntry:
 class FolderPage:
     """
     One page of a folder: its entries in S3's order, where the next page starts (`token`, when `more`), the path to
-    it, its console link, and when it couldn't be listed, why (`error`) and what to do (`explanation`).
+    it, its console link, and when it couldn't be listed, why (`error`) and what to do (`explanation`). `after` is the
+    last key the page holds, where the rest of the folder starts (POST /api/s3/listing lists it on many threads).
     """
 
     uri: str
@@ -77,6 +78,7 @@ class FolderPage:
     error: str = ""
     error_code: str = ""
     explanation: str = ""
+    after: str = ""
 
 
 @dataclass
@@ -144,7 +146,8 @@ def folder_page(folder: Folder) -> FolderPage:
     entries = [browsed_entry(entry) for entry in folder.entries]
     return FolderPage(folder.uri, bucket, prefix, folder.deep, crumbs, entries, folder.more, folder.token,
                       console_url(folder.uri), folder.error, folder.error_code,
-                      list_explanation(folder.error_code, bucket, prefix))
+                      list_explanation(folder.error_code, bucket, prefix),
+                      max((entry.key for entry in folder.entries), default="") if bucket else "")
 
 
 class S3Browser:

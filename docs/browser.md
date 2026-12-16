@@ -546,7 +546,19 @@ The path at the top goes back up a click at a time. Click its empty end (or the 
 
 ### Search a folder { #s3-search }
 
-The list is read 1,000 names at a time, and the rest of the folder keeps coming in the background, up to 10,000 (*List more* goes on). Searching, sorting and the type chips then ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does.
+The first 1,000 names show at once, and the rest of the folder comes in the background, up to 50,000 (*List more* goes on). The server lists it on 16 threads at a time, each taking a part of the names (S3 lists names in order, so the part from `m` on can be read while another thread reads up to it), which makes a big folder about four to six times quicker than one page after another. Sorting and the type chips then ask AWS for nothing. The search takes words (each must be in the name), file types (`.csv` also finds `.csv.gz`) and patterns (`part-0*`), as the notebook's explorer does, and shows the best matches first with the matching part marked.
+{ .gist }
+
+A search looks in this folder first. Once you type, a switch beside the box picks where:
+
+- **This folder** (the default) filters what's listed, and also asks S3 for names starting with the word you typed, so a name past what's listed still turns up.
+- **And subfolders** reads every name below the folder on the server, in parallel, and sends the matches as it finds them, each with its folder.
+- **Whole bucket** does the same from the top of the bucket.
+
+When nothing in the folder matches, the empty list offers *Search the subfolders too*. While a wide search runs, the line above the list says how many names it has checked, with Stop; when it ends it says where it looked and how many names it read. It stops at 5,000 matches or a million names, and says so.
+
+??? more "What a wide search costs"
+    It's ListObjectsV2 calls, a thousand names each, about $0.005 per thousand calls: a million names cost about half a cent. The parallel threads make a few more calls than one thread would (some parts turn out to be empty), still a fraction of a cent. Nothing reads a file.
 
 ![Everything in demo-lake with Subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
 ![Everything in demo-lake with Subfolders on: 109 folders, 1,123 files, 3.9 MB, 2 files archived; the .csv chip picked and the list sorted by Changed, newest first: reports/daily.csv just now, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
@@ -554,7 +566,7 @@ The list is read 1,000 names at a time, and the rest of the folder keeps coming 
 *Subfolders* lists everything below the folder, each name after its folder; here only the .csv files, newest first.
 { .muted }
 
-A name too long for its line shows whole while it's pointed at. Past what's listed, *Ask S3 for names starting with ...* looks a name up. ↑ ↓ move through the list, and Enter opens a line.
+A name too long for its line shows whole while it's pointed at. ↑ ↓ move through the list, and Enter opens a line.
 
 ### Look inside a file { #s3-preview }
 

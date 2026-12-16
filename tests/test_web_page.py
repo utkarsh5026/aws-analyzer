@@ -1484,6 +1484,28 @@ def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, se
     expect(page.locator(".aa-s3-panel")).to_contain_text("restored")
 
 
+SEARCH_WAIT = 20_000
+
+
+def test_the_s3_browser_searches_this_folder_first_then_below_it_on_the_server(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
+    page.fill("#aa-s3-find", "part-0000")
+    expect(page.locator(".aa-s3-empty")).to_contain_text("No match in demo-lake")
+    expect(page.locator(".aa-s3-scope button", has_text="This folder")).to_have_attribute("aria-pressed", "true")
+    page.locator(".aa-s3-empty button", has_text="Search the whole bucket").click()
+    expect(page.locator(".aa-s3-scope button", has_text="Whole bucket")).to_have_attribute("aria-pressed", "true")
+    expect(_browser_rows(page).first.locator(".aa-s3-where")).to_have_text("curated/orders/", timeout=SEARCH_WAIT)
+    expect(_browser_rows(page).first.locator("mark")).to_have_text("part-0000")
+    page.fill("#aa-s3-find", "part-0000 .parquet")
+    line = page.locator(".aa-s3-line", has_text="in the whole bucket")
+    expect(line).to_contain_text("4 matches in the whole bucket · read 1,123 names", timeout=SEARCH_WAIT)
+    expect(_browser_rows(page)).to_have_count(4)
+    _browser_rows(page).first.locator(".aa-s3-open").click()
+    expect(page.locator(".aa-s3-panel")).to_be_visible()
+    page.locator(".aa-s3-scope button", has_text="This folder").click()
+    expect(page.locator(".aa-s3-empty")).to_contain_text("No match in demo-lake")
+
+
 def test_a_name_cut_short_shows_whole_while_pointed_at(page, served):
     page.set_viewport_size({"width": 1280, "height": 800})
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")

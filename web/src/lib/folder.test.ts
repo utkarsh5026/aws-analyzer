@@ -6,10 +6,16 @@ import {
   filterEntries,
   folderBelow,
   isTypeAsked,
+  lookupWord,
+  matchSpans,
   mergeEntries,
   parentUri,
   parseFilter,
   placeOf,
+  rankEntries,
+  scopeChoices,
+  scopePlace,
+  scopeRoot,
   sortEntries,
   toggleType,
   totalsOf,
@@ -125,5 +131,57 @@ describe("the browser's address", () => {
     expect(parentUri("s3://lake/raw/")).toBe("s3://lake/");
     expect(parentUri("s3://lake/")).toBe("");
     expect(parentUri("")).toBe("");
+  });
+});
+
+describe("where a search looks", () => {
+  it("offers this folder first, then its subfolders and the whole bucket", () => {
+    expect(scopeChoices("s3://lake/raw/", false).map((each) => each.scope)).toEqual(["here", "below", "bucket"]);
+    expect(scopeChoices("s3://lake/", false).map((each) => each.scope)).toEqual(["here", "bucket"]);
+    expect(scopeChoices("s3://lake/raw/", true).map((each) => each.label)).toEqual([
+      "This folder and below",
+      "Whole bucket",
+    ]);
+    expect(scopeChoices("s3://lake/", true)).toHaveLength(1);
+    expect(scopeChoices("", false)).toEqual([]);
+  });
+
+  it("reads below the folder or the bucket, and only filters what's listed here", () => {
+    expect(scopeRoot("s3://lake/raw/", "here")).toBe("");
+    expect(scopeRoot("s3://lake/raw/", "below")).toBe("s3://lake/raw/");
+    expect(scopeRoot("s3://lake/raw/", "bucket")).toBe("s3://lake/");
+    expect(scopePlace("s3://lake/raw/events/", "here")).toBe("in events/");
+    expect(scopePlace("s3://lake/raw/events/", "below")).toBe("in events/ and below");
+    expect(scopePlace("s3://lake/raw/", "bucket")).toBe("in the whole bucket");
+    expect(scopePlace("s3://lake/", "here")).toBe("in lake");
+  });
+});
+
+describe("search results", () => {
+  it("puts the best matches first and keeps the rest in their order", () => {
+    const entries = [file("a/my-report.csv"), file("a/report.csv"), file("a/reports-2026.csv"), file("a/x.csv")];
+    expect(rankEntries(entries, "report").map((entry) => entry.name)).toEqual([
+      "report.csv",
+      "reports-2026.csv",
+      "my-report.csv",
+      "x.csv",
+    ]);
+    expect(rankEntries(entries, ".csv")).toBe(entries);
+  });
+
+  it("marks every word in a name, once", () => {
+    expect(matchSpans("Part-01-part.csv", "part")).toEqual([
+      [0, 4],
+      [8, 12],
+    ]);
+    expect(matchSpans("abcdef", "bcd cde")).toEqual([[1, 5]]);
+    expect(matchSpans("abc", ".csv")).toEqual([]);
+  });
+
+  it("looks a name up in S3 as typed, only for one plain word", () => {
+    expect(lookupWord(" Report ")).toBe("Report");
+    expect(lookupWord("report .csv")).toBe("");
+    expect(lookupWord("part-0*")).toBe("");
+    expect(lookupWord("a/b")).toBe("");
   });
 });

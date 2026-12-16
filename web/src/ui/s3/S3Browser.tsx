@@ -29,10 +29,16 @@ import {
   filterEntries,
   isTypeAsked,
   type Kind,
+  lookupWord,
   parentUri,
-  parseFilter,
   placeOf,
+  rankEntries,
+  type Scope,
+  type ScopeChoice,
   type SortColumn,
+  scopeChoices,
+  scopePlace,
+  scopeRoot,
   sortEntries,
   toggleType,
   totalsOf,
@@ -50,6 +56,7 @@ import { FolderPanel } from "./FolderPanel";
 import { Picks } from "./Picks";
 import { LIST_LIMIT, type Listing, useFolder } from "./useFolder";
 import { useFolderChanges } from "./useFolderChanges";
+import { SEARCH_PAUSE_MS, useWideSearch, type WideSearch } from "./useWideSearch";
 
 const S3_PATH = [
   "aa-s3-path tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:box-border tw:border",
@@ -400,7 +407,31 @@ interface SearchProps {
   entries: BrowsedEntry[];
   onText: (text: string) => void;
   onKind: (kind: Kind) => void;
+  /** Where the search looks, offered while something's typed. */
+  scope: Scope;
+  scopes: ScopeChoice[];
+  onScope: (scope: Scope) => void;
   children?: ComponentChildren;
+}
+
+/** Where the search box looks: this folder (the first choice, always), with its subfolders, or the whole bucket. */
+function ScopeSwitch({ scope, scopes, onScope }: Pick<SearchProps, "scope" | "scopes" | "onScope">) {
+  return (
+    <fieldset class={`${SEG} aa-s3-scope`} aria-label="Search in">
+      {scopes.map((each) => (
+        <button
+          key={each.scope}
+          type="button"
+          class={each.scope === scope ? "aa-on" : ""}
+          aria-pressed={each.scope === scope}
+          title={each.scope === "here" ? "What's listed here" : "Every name below, read by many threads at once"}
+          onClick={() => onScope(each.scope)}
+        >
+          {each.label}
+        </button>
+      ))}
+    </fieldset>
+  );
 }
 
 function shownTypes(entries: BrowsedEntry[], text: string, isWide: boolean) {
@@ -410,7 +441,7 @@ function shownTypes(entries: BrowsedEntry[], text: string, isWide: boolean) {
   return { types: shown, hidden: types.length - shown.length };
 }
 
-function Search({ text, kind, entries, onText, onKind, children }: SearchProps) {
+function Search({ text, kind, entries, onText, onKind, scope, scopes, onScope, children }: SearchProps) {
   const [isWide, setWide] = useState(false);
   const { types, hidden } = shownTypes(entries, text, isWide);
   return (
@@ -426,6 +457,7 @@ function Search({ text, kind, entries, onText, onKind, children }: SearchProps) 
         placeholder="Search names: words, .csv, part-0*"
         onInput={(event) => onText(event.currentTarget.value)}
       />
+      {text.trim() && scopes.length > 1 ? <ScopeSwitch scope={scope} scopes={scopes} onScope={onScope} /> : null}
       <fieldset class={SEG} aria-label="Show">
         {KINDS.map((each) => (
           <button
@@ -506,30 +538,70 @@ function ListingLine({ listing, onMore }: { listing: Listing; onMore: () => void
   return <p class={S3_LINE}>{listedWords(listing)}</p>;
 }
 
-interface LookUpProps {
-  text: string;
-  listing: Listing;
-  onLookUp: (text: string) => Promise<number>;
+/** Asks S3 for the names starting with what's typed, while the folder isn't all listed: a pause after typing. */
+function useAutoLookUp(
+  text: string,
+  listing: Listing | null,
+  isHere: boolean,
+  onLookUp: (text: string) => Promise<number>,
+) {
+  const [said, setSaid] = useState("");
+  const word = lookupWord(text);
+  const isWanted = Boolean(isHere && word && listing?.more && !listing.deep && !listing.lookedUp.includes(word));
+  useEffect(() => {
+    setSaid("");
+    if (!isWanted) return;
+    const timer = setTimeout(() => {
+      onLookUp(word)
+        .then((found) => setSaid(`S3 has ${count(found, "name")} here starting with '${word}'.`))
+        .catch(() => setSaid(""));
+    }, SEARCH_PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [word, isWanted, listing?.uri]);
+  return said;
 }
 
-function LookUp({ text, listing, onLookUp }: LookUpProps) {
-  const [said, setSaid] = useState("");
-  const words = parseFilter(text).words;
-  const word = words.length === 1 ? (words[0] ?? "") : "";
-  useEffect(() => setSaid(""), [text]);
-  if (!listing.more || !word || word.includes("/")) return null;
-  const ask = async () => {
-    const found = await onLookUp(word);
-    setSaid(`S3 has ${count(found, "name")} starting with '${word}'.`);
-  };
-  return (
-    <p class={S3_LINE}>
-      {said || "Not everything here is listed. "}
-      {said ? null : (
-        <button type="button" class={GHOST} onClick={ask}>
-          {`Ask S3 for names starting with '${word}'`}
+function matches(amount: number): string {
+  return `${amount.toLocaleString("en-US")} ${amount === 1 ? "match" : "matches"}`;
+}
+
+function wideCount(search: WideSearch): string {
+  return matches(search.entries.length);
+}
+
+function WideLine({
+  search,
+  uri,
+  scope,
+  onStop,
+}: {
+  search: WideSearch;
+  uri: string;
+  scope: Scope;
+  onStop: () => void;
+}) {
+  const place = scopePlace(uri, scope);
+  if (search.searching) {
+    return (
+      <p class={S3_LINE} role="status">
+        <span class={SPIN} aria-hidden="true" />
+        {`${wideCount(search)} ${place} so far · ${search.scanned.toLocaleString("en-US")} names checked… `}
+        <button type="button" class={GHOST} onClick={onStop}>
+          Stop
         </button>
-      )}
+      </p>
+    );
+  }
+  const searched = search.searched;
+  const read = `read ${search.scanned.toLocaleString("en-US")} names`;
+  let why = "";
+  if (search.problem) why = ` · Stopped: ${search.problem}`;
+  else if (searched?.capped === "found") why = ` · showing the first ${wideCount(search)}: add a word to narrow it`;
+  else if (searched?.capped === "scanned") why = " · stopped there: search a folder further down to cover the rest";
+  else if (!searched) why = " · stopped before the end";
+  return (
+    <p class={S3_LINE} role="status">
+      {`${wideCount(search)} ${place} · ${read}${why}`}
     </p>
   );
 }
@@ -562,14 +634,41 @@ function nextSorting(sorting: Sorting, column: SortColumn): Sorting {
   return { column, descending: DESCENDING_FIRST.has(column) };
 }
 
-function emptyWords(listing: Listing, text: string): string {
+function emptyWords(listing: Listing, text: string, scope: Scope, search: WideSearch | null): string {
+  if (search) {
+    if (search.searching) return `Looking for '${text.trim()}' ${scopePlace(listing.uri, scope)}…`;
+    return `Nothing matches '${text.trim()}' ${scopePlace(listing.uri, scope)}.`;
+  }
   if (!listing.entries.length) return listing.uri ? "This folder is empty." : "These credentials can see no buckets.";
-  return text ? `Nothing listed here matches '${text}'.` : "Nothing here of that kind.";
+  return text ? `No match ${scopePlace(listing.uri, "here")}.` : "Nothing here of that kind.";
 }
 
-function ListPart({ listing, text, list }: { listing: Listing; text: string; list: ListProps }) {
-  if (!list.entries.length) return <p class={S3_EMPTY}>{emptyWords(listing, text)}</p>;
-  return <FileList {...list} />;
+interface ListPartProps {
+  listing: Listing;
+  text: string;
+  scope: Scope;
+  search: WideSearch | null;
+  /** Searching further than this folder, offered when nothing here matches. */
+  wider: ScopeChoice | undefined;
+  onScope: (scope: Scope) => void;
+  list: ListProps;
+}
+
+function ListPart({ listing, text, scope, search, wider, onScope, list }: ListPartProps) {
+  if (list.entries.length) return <FileList {...list} />;
+  const offerWider = Boolean(text.trim() && !search && wider && listing.entries.length);
+  return (
+    <div class={S3_EMPTY}>
+      <p class="tw:m-0">{emptyWords(listing, text, scope, search)}</p>
+      {offerWider && wider ? (
+        <p class="tw:mt-2.5 tw:mb-0">
+          <button type="button" class={GHOST} onClick={() => onScope(wider.scope)}>
+            {wider.scope === "bucket" ? "Search the whole bucket" : "Search the subfolders too"}
+          </button>
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function S3Browser({ service, args }: { service: Service; args: Record<string, string> }) {
@@ -579,19 +678,32 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
   const [text, setText] = useState("");
   const [kind, setKind] = useState<Kind>("all");
   const [sorting, setSorting] = useState<Sorting>(FIRST_SORT);
+  const [scope, setScope] = useState<Scope>("here");
 
   const [checked, setChecked] = useState<Map<string, BrowsedEntry>>(new Map());
 
   useEffect(() => {
     setText("");
+    setScope("here");
     setChecked(new Map());
   }, [place.uri, place.deep]);
 
-  const entries = listing?.entries ?? [];
-  const shown = useMemo(
-    () => sortEntries(filterEntries(entries, text, kind), sorting.column, sorting.descending, place.deep),
-    [entries, text, kind, sorting, place.deep],
-  );
+  const scopes = scopeChoices(place.uri, place.deep);
+  const root = text.trim() ? scopeRoot(place.uri, scope) : "";
+  const { search, stop: stopSearch } = useWideSearch(root, text);
+  const lookedUp = useAutoLookUp(text, listing, scope === "here", lookUp);
+  const entries = search ? search.entries : (listing?.entries ?? []);
+  const isWide = Boolean(search);
+  const listPrefix = isWide ? root.replace(/^s3:\/\/[^/]+\//, "") : place.uri.replace(/^s3:\/\/[^/]+\//, "");
+  const shown = useMemo(() => {
+    const sorted = sortEntries(
+      filterEntries(entries, text, kind),
+      sorting.column,
+      sorting.descending,
+      place.deep || isWide,
+    );
+    return sorting === FIRST_SORT ? rankEntries(sorted, text) : sorted;
+  }, [entries, text, kind, sorting, place.deep, isWide]);
   const files = shown.filter((entry) => entry.kind === "file");
   const pickedAt = files.findIndex((entry) => entry.uri === place.file);
   const picked = place.file ? (files[pickedAt] ?? entries.find((entry) => entry.uri === place.file)) : undefined;
@@ -617,7 +729,7 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
     }
     setChecked(next);
   };
-  const hasFolderPanel = Boolean(bucket && listing && !listing.error && !place.file);
+  const hasFolderPanel = Boolean(bucket && listing && !listing.error && !place.file && !search);
 
   return (
     <div class={S3_CLASS}>
@@ -628,10 +740,25 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
           <Problem listing={listing} />
           {listing.error ? null : (
             <>
-              <Search text={text} kind={kind} entries={entries} onText={setText} onKind={setKind}>
-                <ListingLine listing={listing} onMore={listMore} />
+              <Search
+                text={text}
+                kind={kind}
+                entries={entries}
+                onText={setText}
+                onKind={setKind}
+                scope={scope}
+                scopes={scopes}
+                onScope={setScope}
+              >
+                {search ? null : <ListingLine listing={listing} onMore={listMore} />}
               </Search>
-              <LookUp text={text} listing={listing} onLookUp={lookUp} />
+              {search ? <WideLine search={search} uri={place.uri} scope={scope} onStop={stopSearch} /> : null}
+              {!search && text.trim() && shown.length ? (
+                <p class={S3_LINE} role="status">
+                  {`${matches(shown.length)} ${scopePlace(place.uri, "here")}`}
+                  {lookedUp ? ` · ${lookedUp}` : ""}
+                </p>
+              ) : null}
             </>
           )}
         </>
@@ -646,10 +773,15 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
           <ListPart
             listing={listing}
             text={text}
+            scope={scope}
+            search={search}
+            wider={scopes.find((each) => each.scope !== "here")}
+            onScope={setScope}
             list={{
               entries: shown,
-              prefix,
-              deep: place.deep,
+              prefix: listPrefix,
+              deep: place.deep || isWide,
+              marked: text,
               picked: place.file,
               sorting,
               onSort: (column) => setSorting(nextSorting(sorting, column)),

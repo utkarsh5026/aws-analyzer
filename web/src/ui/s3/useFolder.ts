@@ -1,15 +1,17 @@
 /**
- * A folder as the browser lists it: its first page at once, then the rest in the background, a page per request,
- * up to LIST_LIMIT entries so the search, the counts and the sort cover the whole folder. Moving to another folder
- * stops the listing; "List more" carries on past the limit, and a name looked up in S3 is added to what's listed.
+ * A folder as the browser lists it: its first page at once, then the rest in the background, listed by the server on
+ * many threads at once (POST /api/s3/listing) and sent as it comes, up to LIST_LIMIT entries so the search, the
+ * counts and the sort cover the whole folder. Moving to another folder stops the listing; "List more" carries on past
+ * the limit from the ranges the listing left, and a name looked up in S3 is added to what's listed.
  */
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api/client";
-import type { BrowsedEntry, Crumb, FolderPage, LookedUp } from "../../api/types";
+import type { BrowsedEntry, Crumb, EntriesEvent, FolderPage, KeyRange, ListedEvent, LookedUp } from "../../api/types";
 import { mergeEntries } from "../../lib/folder";
+import { type Running, runFanOut } from "./fanOut";
 
-export const LIST_LIMIT = 10_000;
+export const LIST_LIMIT = 50_000;
 
 export interface Listing {
   uri: string;
@@ -39,11 +41,19 @@ export interface Folder {
   lookUp: (text: string) => Promise<number>;
 }
 
-function folderAddress(uri: string, token: string | null, deep: boolean): string {
+function folderAddress(uri: string, deep: boolean): string {
   const query = new URLSearchParams({ uri });
-  if (token) query.set("token", token);
   if (deep) query.set("deep", "true");
   return `api/s3/folder?${query}`;
+}
+
+/**
+ * Where the rest of a folder is listed from: after its first page, or the ranges an earlier listing left; neither
+ * lists it all again (after a listing that failed part way, since its ranges end in no order), each key kept once.
+ */
+interface Rest {
+  after?: string;
+  ranges?: KeyRange[];
 }
 
 function listingOf(page: FolderPage): Listing {
@@ -81,44 +91,61 @@ function emptyPage(uri: string, deep: boolean): FolderPage {
     error: "",
     error_code: "",
     explanation: "",
+    after: "",
   };
 }
 
 export function useFolder(uri: string, deep: boolean, refreshed: number): Folder {
   const [listing, setListing] = useState<Listing | null>(null);
   const run = useRef(0);
-  const token = useRef<string | null>(null);
+  const left = useRef<KeyRange[]>([]);
+  const lister = useRef<Running | null>(null);
 
-  const listFrom = async (mine: number, limit: number) => {
-    let listed = 0;
-    while (token.current && listed < limit) {
-      const page = await api<FolderPage>(folderAddress(uri, token.current, deep));
-      if (run.current !== mine) return;
-      token.current = page.more ? page.token : null;
-      listed += page.entries.length;
-      setListing((now) => now && { ...now, entries: mergeEntries(now.entries, page.entries), more: page.more });
-    }
-    setListing((now) => now && { ...now, listing: false, stopped: Boolean(token.current) });
+  const stopListing = () => {
+    lister.current?.stop();
+    lister.current = null;
   };
 
-  const keepListing = (mine: number, limit: number) => {
-    listFrom(mine, limit).catch((error) => {
-      if (run.current !== mine) return;
-      setListing((now) => now && { ...now, listing: false, stopped: true, failure: messageOf(error) });
-    });
+  const listRest = (mine: number, rest: Rest, most: number) => {
+    stopListing();
+    left.current = [];
+    lister.current = runFanOut(
+      "api/s3/listing",
+      { uri, deep, most, ...rest },
+      {
+        entries: (data) => {
+          if (run.current !== mine) return;
+          const more = (data as EntriesEvent).entries;
+          setListing((now) => now && { ...now, entries: mergeEntries(now.entries, more) });
+        },
+        listed: (data) => {
+          if (run.current !== mine) return;
+          const listed = data as ListedEvent;
+          left.current = listed.remaining;
+          setListing((now) => now && { ...now, more: !listed.complete, stopped: !listed.complete });
+        },
+      },
+      (text) => {
+        if (run.current !== mine) return;
+        setListing((now) => now && { ...now, stopped: true, failure: text });
+      },
+      () => {
+        if (run.current !== mine) return;
+        setListing((now) => now && { ...now, listing: false });
+      },
+    );
   };
 
   useEffect(() => {
     const mine = run.current + 1;
     run.current = mine;
-    token.current = null;
+    left.current = [];
     setListing(null);
-    api<FolderPage>(folderAddress(uri, null, deep))
+    api<FolderPage>(folderAddress(uri, deep))
       .then((page) => {
         if (run.current !== mine) return;
-        token.current = page.more ? page.token : null;
         setListing(listingOf(page));
-        keepListing(mine, LIST_LIMIT - page.entries.length);
+        if (page.more) listRest(mine, { after: page.after }, LIST_LIMIT - page.entries.length);
       })
       .catch((error) => {
         if (run.current !== mine) return;
@@ -126,13 +153,15 @@ export function useFolder(uri: string, deep: boolean, refreshed: number): Folder
       });
     return () => {
       run.current += 1;
+      stopListing();
     };
   }, [uri, deep, refreshed]);
 
   const listMore = () => {
-    if (!token.current) return;
-    setListing((now) => now && { ...now, listing: true, stopped: false });
-    keepListing(run.current, LIST_LIMIT);
+    if (!listing) return;
+    const rest = left.current.length ? { ranges: left.current } : {};
+    setListing((now) => now && { ...now, listing: true, stopped: false, failure: "" });
+    listRest(run.current, rest, LIST_LIMIT);
   };
 
   const lookUp = async (text: string): Promise<number> => {
