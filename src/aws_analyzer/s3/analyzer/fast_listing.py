@@ -1,16 +1,14 @@
 """
-The client the browser's fan-out listings use: a quicker way to read the dates in a listing.
+A quicker way to read the dates in a listing, for the client the browser's fan-out listings use (page_processes.py).
 
-Reading a page of 1,000 keys takes botocore about 70 ms of the processor, and Python runs one thread's reading at a
-time, so however many threads wait on S3, a listing can't go faster than about 14 pages a second. Most of that time is
-dateutil reading each key's LastModified; Python's own datetime.fromisoformat reads S3's dates about six times
-faster, to the same moment, so the listing client reads them that way and falls back to botocore's reader for anything
+Most of the time botocore takes to read a page of 1,000 keys (about 70 ms of the processor) is dateutil reading each
+key's LastModified; Python's own datetime.fromisoformat reads S3's dates about six times faster, to the same moment,
+so the listing client reads them that way (a page in about 14 ms) and falls back to botocore's reader for anything
 else.
 """
 
 from __future__ import annotations
 
-import threading
 from datetime import datetime
 from typing import Any
 
@@ -40,29 +38,3 @@ def with_fast_timestamps(client: Any) -> Any:
     factory.set_parser_defaults(timestamp_parser=fast_timestamp)
     endpoint._response_parser_factory = factory
     return client
-
-
-class _FastListing:
-    """
-    S3Analyzer's listing client, made once.
-    """
-
-    session: Any
-    client: Any
-    _config: Any
-    _client_given: bool
-    _listing_client: Any
-    _listing_lock: threading.Lock
-
-    def listing_client(self) -> Any:
-        """
-        An S3 client for listing on many threads, reading dates quickly. The client passed to S3Analyzer(client=...)
-        is used as it is.
-        """
-        if self._client_given:
-            return self.client
-        with self._listing_lock:
-            if self._listing_client is None:
-                listing = self.session.client("s3", region_name=self.client.meta.region_name, config=self._config)
-                self._listing_client = with_fast_timestamps(listing)
-        return self._listing_client

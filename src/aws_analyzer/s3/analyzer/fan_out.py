@@ -4,9 +4,10 @@ folder of 100,000 keys is 100 requests in a row; this cuts the keys into ranges 
 each range on its own thread, cutting a busy range again whenever a thread has nothing to do, so every thread stays
 busy until the folder is listed. Pages come back on the calling thread, in no particular order. It only reads.
 
-A thread spends most of a request waiting on the network, but reading the page it gets back holds Python's one
-interpreter lock, so past FAN_OUT_WORKERS threads more only queue for it: the machine's processors aren't the limit,
-Python is. Doubling them to 32 or 64 when they were all busy listed no faster, from S3 50 ms away or 500 ms away.
+A thread spends most of a request waiting on the network, and the listing client reads the page it gets back in a
+worker process (page_processes.py), since reading it here would hold Python's one interpreter lock and the threads
+would queue for it. Past FAN_OUT_WORKERS threads more listed no faster: doubling them to 32 or 64 only made more
+requests, from S3 50 ms away or 500 ms away.
 """
 
 from __future__ import annotations
