@@ -18,6 +18,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - One box takes `>100MB`, `newer:7d`, `before:2026-01-01`, `.csv`, `class:glacier`, `is:file`, `in:2026/`, `/regex/` and `-word`, here and across subfolders or the bucket.
   - Each term shows as a chip in words with an ✕; one it can't read says what's wrong and finds everything.
   - *Filters* holds the choices (type, size, changed, storage) and the list of terms, so the row above the list stays one box.
+- 🪣 **Browser tab: S3 lists big folders about three times faster**
+  - Pages of names are read in worker processes beside the server, so every processor helps: about 48,000 names a second where threads alone read 17,000.
+  - `AWS_ANALYZER_LISTING_PROCESSES` sets how many (one fewer than the processors by default, at most 8); `off` turns them off.
 - ⚡ **Browser tab: a function's VPC opens its page**
   - A Lambda function's Settings tab has Open the VPC's page beside its VPC: its subnets, routes, ways out and what to fix.
 - ⚡ **Browser tab: invoke with a JSON file** ([#431](https://github.com/utkarsh5026/aws-analyzer/pull/431))

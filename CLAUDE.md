@@ -1773,9 +1773,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `Job` with `shown=False` (left out of `GET /api/jobs`), its entries streamed as `entries` / `found` events in batches
   (`_Sender`), then `listed` (with the `remaining` key ranges, which a later listing's `ranges` carries on from) or
   `searched` (`capped` at `SEARCH_FOUND_MOST` matches or `SEARCH_SCAN_MOST` names). Both run `s3/analyzer/fan_out.py`'s
-  `FanOutLister`: a `ListingPlan`'s keyspace cut into `KeyRange`s, each listed with StartAfter on its own thread (`FAN_OUT_WORKERS`: more list no faster, since reading a page
-  holds the GIL), on `S3Analyzer.listing_client()` (`analyzer/fast_listing.py`: `fast_timestamp`, since botocore's
-  dateutil dates were most of a page's parse), an idle thread cutting the busiest range (`s3/analysis/key_ranges.py`, pure: `split_key` halfway in ASCII or at the run of
+  `FanOutLister`: a `ListingPlan`'s keyspace cut into `KeyRange`s, each listed with StartAfter on its own thread (`FAN_OUT_WORKERS`: more list no faster), on `S3Analyzer.listing_client()`
+  (`analyzer/fast_listing.py`: `fast_timestamp`, since botocore's dateutil dates were most of a page's parse;
+  `analyzer/page_processes.py`: a page over `SMALL_PAGE_BYTES` read in `PagePool`'s worker processes, forkserver or
+  spawn, by a response parser factory put on the client, so threads don't queue for the GIL, about 3x the keys a
+  second; `AWS_ANALYZER_LISTING_PROCESSES`, off in `tests/conftest.py`; a pool that can't start reads in place), an idle thread cutting the busiest range (`s3/analysis/key_ranges.py`, pure: `split_key` halfway in ASCII or at the run of
   digits or letters the last page varied in, or a character the keys use, `KeyAlphabet`; `key_after` past a folder), keys past a range's end dropped. The page
   (`ui/s3/useFolder.ts`, `useWideSearch.ts`, `fanOut.ts`) lists the rest of a folder this way after the first page,
   and searches This folder (filtering what's listed, and asking `/api/s3/lookup` for the word typed), And subfolders

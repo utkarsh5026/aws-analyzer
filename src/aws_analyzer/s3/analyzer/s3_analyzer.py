@@ -23,7 +23,7 @@ from .preview import _PreviewReads
 from .downloads import _DownloadReads
 from .plans import _PlanReads
 from .access import _AccessReads
-from .fast_listing import _FastListing
+from .page_processes import _FastListing
 
 
 class S3Analyzer(
