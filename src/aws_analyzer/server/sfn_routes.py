@@ -2,8 +2,9 @@
 The routes of Step Functions' pages: GET /api/stepfunctions/machines[?step=list|numbers][&refresh=true], the region's
 state machine list read in two steps (sfn_list.py), GET /api/stepfunctions/machines/<machine>[?days=7][&refresh=true],
 a state machine's page, and GET .../marks?by=failures|timings|execution[&execution=<name or ARN>][&days=7]
-[&refresh=true], what colours its graph (sfn_pages.py). sfn_list and sfn_pages, and the stepfunctions analyzer with
-them, are imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
+[&refresh=true], what colours its graph (sfn_pages.py), GET /api/stepfunctions/executions/<machine>?days= and GET
+/api/stepfunctions/execution?machine=&ref=[&started=], its Executions tab's list and one execution inspected
+(sfn_executions.py). sfn_list, sfn_pages and sfn_executions, and the stepfunctions analyzer with them, are imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -30,6 +31,12 @@ def _sfn_pages() -> ModuleType:
     from . import sfn_pages
 
     return sfn_pages
+
+
+def _sfn_executions() -> ModuleType:
+    from . import sfn_executions
+
+    return sfn_executions
 
 
 def _sfn_list() -> ModuleType:
@@ -79,11 +86,17 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
     The region's state machines as a list read in two steps (see sfn_list.py), one state machine as one page of data,
-    and what colours its graph (see sfn_pages.py). The state machine is the rest of the path, so an ARN, with its
+    what colours its graph (see sfn_pages.py), and its executions listed and inspected (see sfn_executions.py). The state machine is the rest of the path, so an ARN, with its
     colons, arrives whole; a path ending in /marks asks for the colouring.
     """
     pages = _LazyPages(runner)
     lister: list[Any] = []
+    reads: list[Any] = []
+
+    def kept_reads() -> Any:
+        if not reads:
+            reads.append(_sfn_executions().ExecutionReads(runner))
+        return reads[0]
 
     def kept_lister() -> Any:
         if not lister:
@@ -101,3 +114,11 @@ def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
             name = machine.removesuffix(MARKS_SUFFIX)
             return _answer(lambda: pages.get().marks(name, by=by, execution=execution, days=days, refresh=refresh))
         return _answer(lambda: pages.get().page(machine, days=days, refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/executions/{{machine:path}}", dependencies=[Depends(check_token)])
+    def execution_list(machine: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().executions(machine, days=days, refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
+    def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().execution(machine, ref, started=started, refresh=refresh))

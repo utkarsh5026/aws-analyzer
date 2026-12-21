@@ -8,7 +8,7 @@
 import type { FlowLayout, MachinePage, PageExecution, StateLine, StateMark } from "../api/stepfunctions";
 import type { Action } from "../blocks/types";
 import { DEFAULT_DAYS } from "./apiPage";
-import { pageRoute, routeFor } from "./route";
+import { pageRoute } from "./route";
 
 export const STEPFUNCTIONS = "stepfunctions";
 export const MACHINE_KIND = "machine";
@@ -55,8 +55,12 @@ export const MACHINE_TABS: MachineTab[] = [
     label: "Executions",
     command: "executions",
     about: "What ran lately, and how did each one go?",
-    shows: ["The newest executions with their status and time", "Why each failed one failed"],
-    reads: "ListExecutions, or an Express workflow's log group",
+    shows: [
+      "Every execution as a dot by when it started and how long it took",
+      "One execution inspected: its steps, tries, input and output, the path it took",
+      "The Lambda run behind a failed step, and the commands to redrive it",
+    ],
+    reads: "ListExecutions and one execution's history, or an Express workflow's log group",
   },
   {
     key: "failures",
@@ -155,6 +159,7 @@ function namedMachine(action: Action): string {
  */
 export function machinePageForAction(names: string[], action: Action, days = DEFAULT_DAYS): string | null {
   if (action.cli || !action.command) return null;
+  if (action.command === "execution") return executionPageFor(names, action, days);
   const tab = TAB_OF_COMMAND.get(action.command);
   const named = namedMachine(action);
   const isAboutIt = named === "" || names.includes(named);
@@ -162,8 +167,18 @@ export function machinePageForAction(names: string[], action: Action, days = DEF
   return machinePage(names[0] ?? named, tab, days);
 }
 
+function executionPageFor(names: string[], action: Action, days: number): string | null {
+  const ref = action.kwargs?.ref ?? action.args?.[0];
+  const machine = action.kwargs?.machine;
+  if (typeof ref !== "string" || !ref) return null;
+  const [named, execution] = ref.includes("/") && !ref.startsWith("arn:") ? ref.split("/", 2) : [machine, ref];
+  const isAboutIt = typeof named !== "string" || named === "" || names.includes(named);
+  return isAboutIt ? executionRoute(names[0] ?? "", execution ?? ref, days) : null;
+}
+
 /** What a link to a finding's place on the page says. */
 export function machineLabelFor(action: Action): string {
+  if (action.command === "execution") return "Inspect it";
   const tab = MACHINE_TABS.find((each) => each.command && each.command === action.command);
   return tab ? `Open ${tab.label}` : "Open it";
 }
@@ -199,9 +214,9 @@ export function machineName(reference: string): string {
   return reference.split(":").at(-1) ?? reference;
 }
 
-/** Where an execution opens: the report of every step it took. */
-export function executionRoute(machine: string, execution: string): string {
-  return routeFor(STEPFUNCTIONS, "execution", { ref: execution, machine, run: "1" });
+/** Where an execution opens: the state machine's Executions tab, inspecting it. */
+export function executionRoute(machine: string, execution: string, days = DEFAULT_DAYS): string {
+  return machinePage(machine, "executions", days, { execution });
 }
 
 /** How an execution's status reads: 'bad' when it failed, timed out or was aborted, 'run' running, 'ok' succeeded. */

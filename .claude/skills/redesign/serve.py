@@ -1,5 +1,5 @@
 """
-The web page on demo data for /redesign: the same moto scene tests/test_web_page.py serves (demo.py's S3, Lambda, VPC, API Gateway and SageMaker, and the
+The web page on demo data for /redesign: the same moto scene tests/test_web_page.py serves (demo.py's S3, Lambda, VPC, API Gateway, SageMaker and Step Functions, and the
 agent on its scripted model),
 on http://127.0.0.1:8765/?token=page-test-token. Run it from the repo root and leave it running in the background.
 Restart it only after a Python change; a `make web` is picked up on reload.
@@ -28,6 +28,7 @@ from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView  # noqa: 
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView  # noqa: E402
 from aws_analyzer.server.app import create_app  # noqa: E402
 from aws_analyzer.server.runner import ReportRunner, Settings  # noqa: E402
+from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView  # noqa: E402
 
 
 def main() -> None:
@@ -43,6 +44,8 @@ def main() -> None:
         sagemaker = SageMakerAnalyzer(region="us-east-1", **demo.seed_sagemaker_env())
         page_tests.SERVED_VIEWS["sagemaker_env"] = SageMakerView(sagemaker, mode="html", progress="off")
         demo.fill_machine_history(sagemaker).ask()
+        page_tests.SERVED_VIEWS["stepfunctions"] = StepFunctionsView(
+            StepFunctionsAnalyzer(region="us-east-1", **demo.seed_stepfunctions()), mode="html", progress="off")
         runner = ReportRunner(Settings(region="us-east-1"), views=page_tests.SERVED_VIEWS)
         app = create_app(runner, page_tests.TOKEN, cookie=f"aws_analyzer_{PORT}",
                          agent=page_tests.SERVED_AGENT["view"])

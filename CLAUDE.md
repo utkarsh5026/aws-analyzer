@@ -1709,7 +1709,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   a day, `state_lines` (each state as its panel shows it, its own ASL); `layout.py`'s `flow_layout` for the graph)
   and `.../marks?by=failures|timings|execution&execution=` (`PageMarks`: what colours the graph, from `failures()`,
   `timings()` or one `execution()` with its path and steps). `ui/stepfunctions/FlowGraph.tsx` draws the laid-out graph
-  in SVG with pan, zoom and fit; a state opens `StatePanel.tsx`; Executions and Failures are the View's reports.
+  in SVG with pan, zoom and fit; a state opens `StatePanel.tsx`; Failures is the View's report. Executions is
+  `sfn_executions.py`'s `GET /api/stepfunctions/executions/<machine>?days=` (`ExecutionsTab`) and
+  `GET /api/stepfunctions/execution?machine=&ref=&started=` (`ExecutionView`), kept by `ExecutionReads` for `KEPT`,
+  worked out by the pure `stepfunctions/analysis/inspection.py` (`executions_verdict`, `step_details`,
+  `execution_verdict`, `execution_commands`); `ExecutionsTab.tsx` charts and lists them beside `ExecutionInspector.tsx`.
 - `sfn_list.py`: Step Functions' state machine list (`#/stepfunctions/machines`, `web/src/ui/stepfunctions/MachineList.tsx`,
   loaded with import() on first open by `LazyMachineList.tsx`, pure side `web/src/lib/machineList.ts`; the address is
   `machines` because the View has no command of that name), Lambda's function list its model: route in `sfn_routes.py`,

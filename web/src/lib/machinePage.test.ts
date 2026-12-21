@@ -277,9 +277,8 @@ describe("callees and executions", () => {
   });
 
   it("opens an execution's report, run", () => {
-    expect(executionRoute("orders", "run-1")).toContain("execution");
-    expect(executionRoute("orders", "run-1")).toContain("ref=run-1");
-    expect(executionRoute("orders", "run-1")).toContain("run=1");
+    expect(executionRoute("orders", "run-1")).toBe("#/stepfunctions/@machine/orders?tab=executions&execution=run-1");
+    expect(executionRoute("orders", "run-1", 30)).toContain("days=30");
   });
 
   it("puts the executions that didn't succeed first", () => {
