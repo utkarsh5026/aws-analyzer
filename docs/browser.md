@@ -115,9 +115,12 @@ It runs in JupyterLab's terminal, on the same machine as your notebook, with the
 
       Reads AWS in eu-west-1, read-only, as the notebook does.
       Keep the link to yourself: its token is what lets a browser in.
+      Lost it under the log? `aws-analyzer url` in another terminal prints it again.
 
     Ctrl+C stops it.
     ```
+
+    Lost the link under the log of requests? Open another terminal and run `aws-analyzer url`: it prints the link of each server running on this machine (`--port 8765` for one, `--plain` for only the link).
 
 3. **Open the link** in a new browser tab. Bookmark pages as you go: the address says which command is open and with what (`#/lambda_functions/errors?name=orders-etl`), so a bookmark or a reload opens it again.
 
@@ -135,6 +138,8 @@ It runs in JupyterLab's terminal, on the same machine as your notebook, with the
     | `--quiet` | Don't write a line for each request and AWS call (see below) |
 
     While it runs, the terminal shows a line for each request the browser sends (method, status, path, time) and, under it, each AWS call the server made for it (`aws s3.ListObjectsV2 us-east-1 Bucket=acme-raw  ✓  42 ms`, or `✗ AccessDenied (403)` in red). Failures are red, the browser's mistakes yellow and anything over a second slow-coloured, so a page that broke or dragged is easy to trace. The link's token is never written. Colours follow the terminal; `NO_COLOR=1` turns them off.
+
+    `serve` writes its link down while it runs, so `aws-analyzer url` can print it again: one small file per server in `~/.cache/aws-analyzer/servers/`, readable by you only, removed when the server stops (and by `url` when a server it names is gone). `AWS_ANALYZER_SERVERS=off` turns that off.
 
     `python -m aws_analyzer serve` is the same command, for when the environment's scripts folder isn't on PATH. Outside SageMaker (your laptop, an EC2 machine), it prints `http://127.0.0.1:8765/?token=...`; over SSH, forward the port with `ssh -L 8765:127.0.0.1:8765 ...`.
 

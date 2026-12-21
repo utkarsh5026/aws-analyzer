@@ -1,7 +1,8 @@
 """
 The terminal command: `aws-analyzer serve` (or `python -m aws_analyzer serve`) starts the web page's server and prints
 the address to open it at. It runs until Ctrl+C, and it's a process of its own, so a kernel that restarts or a
-notebook that's closed doesn't stop it.
+notebook that's closed doesn't stop it. `aws-analyzer url`, from any terminal on the same machine, prints that address
+again once the request log has scrolled it away (running.py keeps it).
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 import argparse
 import errno
 import logging
+import os
 import secrets
 import socket
 import sys
@@ -20,11 +22,13 @@ import uvicorn
 from botocore.exceptions import BotoCoreError
 
 from .. import __version__
+from .._kit.fmt import human_age
 from .app import create_app
 from .machine_routes import watch_on_sagemaker
 from .console_log import LevelColours, RequestLog, console_log, install_aws_log
 from .links import PageLink, notebook_instance_address, page_link
 from .runner import ReportRunner, Settings
+from .running import RunningServer, forget_server, now_iso, record_server, running_servers, servers_folder
 
 DEFAULT_PORT = 8765
 PORTS_TRIED = 20
@@ -33,7 +37,7 @@ LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aws-analyzer", description="aws-analyzer's reports, in a browser tab.")
-    commands = parser.add_subparsers(dest="command", metavar="serve")
+    commands = parser.add_subparsers(dest="command", metavar="{serve,url}")
     serve = commands.add_parser("serve", help="start the web page's server and print its address",
                                 description="Start the web page's server and print the address to open it at. "
                                             "Ctrl+C stops it.")
@@ -47,6 +51,13 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--max-rows", type=int, default=100, help="the most rows a table shows (default 100)")
     serve.add_argument("--quiet", action="store_true",
                        help="don't write a line for each request the browser sends and each AWS call it makes")
+    url = commands.add_parser("url", help="print the address of the server already running here",
+                              description="Print the address to open the page at, for a server `aws-analyzer serve` "
+                                          "started on this machine: handy once its request log has scrolled the "
+                                          "link away.")
+    url.add_argument("--port", type=int, help="only the server on this port (default: every one running)")
+    url.add_argument("--plain", action="store_true",
+                     help="print only the link, a line per server, for a script: open \"$(aws-analyzer url --plain)\"")
     return parser
 
 
@@ -114,7 +125,8 @@ def welcome(link: PageLink, settings: Settings, host: str, *, moved_from: int | 
     lines += ["", f"  Reads AWS in {_region_in_use(settings)}{profile}, read-only, as the notebook does."]
     if host not in LOOPBACK:
         lines += [f"  Listening on {host}: anyone who can reach it and has the link can read what it reads."]
-    lines += ["  Keep the link to yourself: its token is what lets a browser in.", "", "Ctrl+C stops it."]
+    lines += ["  Keep the link to yourself: its token is what lets a browser in.",
+              "  Lost it under the log? `aws-analyzer url` in another terminal prints it again.", "", "Ctrl+C stops it."]
     if logs_requests:
         lines += ["Each request the browser sends and each AWS call it makes is written below (--quiet: none).", ""]
     return "\n".join(lines)
@@ -142,17 +154,70 @@ def serve(args: argparse.Namespace) -> int:
     logs_requests = not args.quiet
     print(welcome(link, settings, args.host, moved_from=moved_from, logs_requests=logs_requests), flush=True)
     served = _logged(app) if logs_requests else app
-    uvicorn.run(served, host=args.host, port=port, log_level="warning")
+    running = RunningServer(url=link.url, local=link.local, host=args.host, port=port, pid=os.getpid(),
+                            region=settings.region or "", started=now_iso())
+    record = record_server(running, servers_folder())
+    try:
+        uvicorn.run(served, host=args.host, port=port, log_level="warning")
+    finally:
+        forget_server(record, running.pid)
     print("Stopped.")
     return 0
 
 
+def _server_lines(server: RunningServer) -> list[str]:
+    """
+    One running server as `url` shows it: the link, the same on this machine when they differ, and its port, age and
+    process.
+    """
+    lines = [f"  Open: {server.url}"]
+    if server.local != server.url:
+        lines += [f"  On this machine: {server.local}"]
+    region = f", reading {server.region}" if server.region else ""
+    lines += [f"  (port {server.port}, started {human_age(server.started_at)}, process {server.pid}{region})"]
+    return lines
+
+
+def show_url(servers: list[RunningServer], *, port: int | None = None, plain: bool = False) -> tuple[str, int]:
+    """
+    What `aws-analyzer url` prints, and its exit code: the link of each server running here (or the one on `port`),
+    else how to start one (exit 1).
+    """
+    shown = [server for server in servers if port is None or server.port == port]
+    if plain:
+        return "\n".join(server.url for server in shown), 0 if shown else 1
+    if not shown:
+        where = f" on port {port}" if port is not None else ""
+        others = ", ".join(str(server.port) for server in servers)
+        lines = [f"No aws-analyzer server is running here{where}."]
+        if others:
+            lines += [f"Running on another port: {others} (aws-analyzer url shows every one)."]
+        lines += ["Start one with: aws-analyzer serve"]
+        return "\n".join(lines), 1
+    heading = "aws-analyzer is serving its reports here:" if len(shown) == 1 else \
+        f"{len(shown)} aws-analyzer servers are running here, newest first:"
+    lines = [heading]
+    for server in shown:
+        lines += [""] + _server_lines(server)
+    lines += ["", "Keep the link to yourself: its token is what lets a browser in."]
+    return "\n".join(lines), 0
+
+
+def url(args: argparse.Namespace) -> int:
+    text, code = show_url(running_servers(servers_folder()), port=args.port, plain=args.plain)
+    if text:
+        print(text)
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
     """
-    `aws-analyzer serve [--port 8765] [--region ...] [--profile ...]`.
+    `aws-analyzer serve [--port 8765] [--region ...] [--profile ...]`, or `aws-analyzer url [--port 8765] [--plain]`.
     """
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.command == "url":
+        return url(args)
     if args.command != "serve":
         parser.print_help()
         return 2

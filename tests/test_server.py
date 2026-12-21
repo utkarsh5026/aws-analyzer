@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -920,3 +921,75 @@ def test_python_dash_m_runs_the_same_command():
     shown = subprocess.run([sys.executable, "-m", "aws_analyzer", "serve", "--help"], cwd=src, capture_output=True,
                            text=True, check=True).stdout
     assert "--port" in shown and "--region" in shown
+
+
+def _server(port, *, pid=None, started="2026-12-21T10:00:00+00:00", url=None):
+    from aws_analyzer.server.running import RunningServer
+
+    return RunningServer(url=url or f"http://127.0.0.1:{port}/?token=abc", local=f"http://127.0.0.1:{port}/?token=abc",
+                         host="127.0.0.1", port=port, pid=pid or os.getpid(), region="eu-west-1", started=started)
+
+
+def test_url_prints_the_link_of_the_server_serve_wrote_down(tmp_path, monkeypatch, capsys):
+    import socket
+
+    from aws_analyzer.server import running
+
+    monkeypatch.setenv("AWS_ANALYZER_SERVERS", str(tmp_path))
+    with socket.socket() as listening:
+        listening.bind(("127.0.0.1", 0))
+        listening.listen()
+        port = listening.getsockname()[1]
+        record = running.record_server(_server(port), running.servers_folder())
+        assert record == tmp_path / f"{port}.json" and (record.stat().st_mode & 0o777) == 0o600
+        assert cli.main(["url"]) == 0
+        shown = capsys.readouterr().out
+        assert f"Open: http://127.0.0.1:{port}/?token=abc" in shown and "reading eu-west-1" in shown
+        assert cli.main(["url", "--plain"]) == 0
+        assert capsys.readouterr().out == f"http://127.0.0.1:{port}/?token=abc\n"
+        assert cli.main(["url", "--port", str(port + 1)]) == 1
+        assert f"Running on another port: {port}" in capsys.readouterr().out
+    running.forget_server(record, os.getpid())
+    assert not record.exists()
+
+
+def test_url_forgets_a_server_that_is_gone_and_says_how_to_start_one(tmp_path, monkeypatch, capsys):
+    import socket
+
+    from aws_analyzer.server import running
+
+    monkeypatch.setenv("AWS_ANALYZER_SERVERS", str(tmp_path))
+    with socket.socket() as closed:
+        closed.bind(("127.0.0.1", 0))
+        port = closed.getsockname()[1]
+    record = running.record_server(_server(port), tmp_path)
+    (tmp_path / "broken.json").write_text("{not json")
+    assert cli.main(["url"]) == 1
+    assert "No aws-analyzer server is running here." in capsys.readouterr().out
+    assert not record.exists() and not (tmp_path / "broken.json").exists()
+
+
+def test_url_lists_several_servers_newest_first_and_keeps_another_servers_file():
+    from aws_analyzer.server import running
+
+    older, newer = _server(8765, started="2026-12-21T09:00:00+00:00"), _server(8766)
+    shown, code = cli.show_url([newer, older])
+    assert code == 0 and "2 aws-analyzer servers" in shown and shown.index(":8766/") < shown.index(":8765/")
+    proxied = _server(8765, url="https://nb.notebook.eu-west-1.sagemaker.aws/proxy/8765/?token=abc")
+    assert "On this machine: http://127.0.0.1:8765/" in cli.show_url([proxied])[0]
+    assert running.record_server(older, None) is None
+
+
+def test_serve_writes_its_link_down_while_it_runs(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("AWS_ANALYZER_SERVERS", str(tmp_path))
+    seen = {}
+    monkeypatch.setattr(cli, "free_port", lambda host, wanted: wanted)
+    monkeypatch.setattr(cli, "page_link",
+                        lambda port, token, host, **_: page_link(port, token, host=host, metadata={}))
+    monkeypatch.setattr(cli, "install_aws_log", lambda log: None)
+    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **options: seen.update(
+        record=json.loads((tmp_path / "9000.json").read_text())))
+    assert cli.main(["serve", "--port", "9000"]) == 0
+    shown = capsys.readouterr().out
+    assert seen["record"]["url"] in shown and seen["record"]["pid"] == os.getpid()
+    assert "aws-analyzer url" in shown and not (tmp_path / "9000.json").exists()

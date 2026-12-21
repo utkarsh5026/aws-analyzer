@@ -5,8 +5,8 @@ and clean_up() in _kit/housekeeping.py draw these as reports.
 
 Only what aws-analyzer made is ever removed: a downloads folder whose .gitignore it wrote (_made_by_aws_analyzer),
 the chart pictures in the charts folder (never another file there), and its own cache folder, but for the agent's
-memory and saved chats and the explorers' recent places in it (KEPT_IN_CACHE), which don't come back. The notebook's
-folder, the home folder and the ones above them never are (_protected_folder), even when marked.
+memory and saved chats, the explorers' recent places and the running servers' links in it (KEPT_IN_CACHE). The
+notebook's folder, the home folder and the ones above them never are (_protected_folder), even when marked.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ S3_DOWNLOADS = "s3-downloads"
 LAMBDA_DOWNLOADS = "lambda-downloads"
 AGENT_CHARTS = "agent-charts"
 CACHE_NAME = "aws-analyzer"
-KEPT_IN_CACHE = ("agent", "history")
+KEPT_IN_CACHE = ("agent", "history", "servers")
 
 KINDS = ("s3", "lambda", "sandbox", "charts")
 COMES_BACK = ("s3", "lambda", "sandbox")

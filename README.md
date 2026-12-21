@@ -123,6 +123,7 @@ AgentView().ask("Which Lambda failed last night?")
 ```bash
 aws-analyzer serve                    # or: python -m aws_analyzer serve
 #   Open: https://<notebook>.notebook.<region>.sagemaker.aws/proxy/8765/?token=...
+aws-analyzer url                      # in another terminal: that link again, once the log has scrolled it away
 ```
 
 Open the link it prints: search one service at a time for a function, bucket, table, queue or knowledge base, open it
