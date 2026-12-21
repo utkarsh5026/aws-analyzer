@@ -54,6 +54,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🧰 **Browser on SageMaker: Lambda's Live logs follow the function again** ([#426](https://github.com/utkarsh5026/aws-analyzer/pull/426))
   - Live on a function's Logs tab said "The lines stream needs name." when the notebook's proxy dropped the WebSocket address's `?name=`.
   - The page now sends the function's name in the socket's first message too, so Live reads its log group whatever the proxy keeps.
+- 🧰 **Browser on SageMaker: S3's Download .zip works again**
+  - Download .zip in S3's browser showed SageMaker's "Invalid origin" page instead of saving the .zip.
+  - The page's form posts now say which address they come from, which SageMaker's notebook proxy checks; other sites still never see the page's address.
 
 ## [0.84.0] - 2026-12-11
 

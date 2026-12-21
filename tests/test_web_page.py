@@ -1728,8 +1728,9 @@ def test_picked_lines_download_as_one_zip(page, served):
     expect(picks).to_contain_text("2 lines picked")
     expect(picks).to_contain_text("5 files")
     expect(picks).to_contain_text("as curated.zip")
-    with page.expect_download() as saved:
+    with page.expect_request("**/api/s3/zip") as sent, page.expect_download() as saved:
         picks.locator("button", has_text="Download .zip").click()
+    assert sent.value.header_value("origin") == served
     assert saved.value.suggested_filename == "curated.zip"
     names = zipfile.ZipFile(io.BytesIO(Path(saved.value.path()).read_bytes())).namelist()
     assert sorted(names) == ["customers.csv"] + [f"orders/part-0000{i}.parquet" for i in range(4)]

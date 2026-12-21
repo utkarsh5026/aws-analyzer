@@ -23,7 +23,10 @@ Every request but the page's own files needs the token the terminal printed: the
 (?token=...), the server keeps it in a cookie for that address, and the page sends it back with each API call in a
 header (a stream, which an EventSource opens, as ?token=: it can't add a header), which another website open in the same browser can't add (CORS), so it can't make this server read AWS for
 it. Every answer carries a Content-Security-Policy that runs only this server's own scripts: a report is HTML made by
-the Views, which escape what AWS returns, and the policy is the second wall if anything slipped through.
+the Views, which escape what AWS returns, and the policy is the second wall if anything slipped through. The
+Referrer-Policy is same-origin: the address that carries the token never reaches another site, and the page's own form
+posts (a .zip of S3 files) still say where they come from, since under no-referrer a browser sends them with
+`Origin: null`, which SageMaker's notebook proxy refuses as "Invalid origin" before they reach this server.
 """
 
 from __future__ import annotations
@@ -85,7 +88,7 @@ POLICY = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inlin
           "media-src 'self' data: https:; frame-src 'self' data:; connect-src 'self'; object-src 'none'; "
           "base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
 SECURITY_HEADERS = {"Content-Security-Policy": POLICY, "X-Content-Type-Options": "nosniff",
-                    "Referrer-Policy": "no-referrer", "Cache-Control": "no-store"}
+                    "Referrer-Policy": "same-origin", "Cache-Control": "no-store"}
 BUILT_FILES = "/static/dist/assets/"
 KEPT_FOREVER = "public, max-age=31536000, immutable"
 SMALLEST_COMPRESSED = 1024
