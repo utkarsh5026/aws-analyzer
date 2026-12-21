@@ -261,6 +261,7 @@ def test_every_answer_runs_only_the_servers_own_scripts(client):
     for response in (client.get("/"), client.get(script), client.get("/api/catalog")):
         assert response.headers["content-security-policy"] == POLICY
         assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "same-origin"
     assert "script-src 'self';" in POLICY and "unsafe-eval" not in POLICY
 
 
