@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🧰 **Browser tab: `aws-analyzer url` prints the link again**
+- 🧰 **Browser tab: `aws-analyzer url` prints the link again** ([#441](https://github.com/utkarsh5026/aws-analyzer/pull/441))
   - Run it in another terminal once `serve`'s request log has scrolled the link away; `--plain` prints only the link.
   - `serve` keeps it in `~/.cache/aws-analyzer/servers/` (yours only) while it runs; `AWS_ANALYZER_SERVERS=off` turns that off.
 - 🪣 **Browser tab: S3 search looks here first, then wider, in parallel**
