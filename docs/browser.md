@@ -69,6 +69,8 @@ Using it
 -   [Can I look inside a file?](#s3-preview) <span class="how">pick it</span>
 -   [What takes the space in a folder?](#s3-folder) <span class="how">the folder's panel</span>
 -   [How do I download files?](#s3-download) <span class="how">tick them</span>
+-   [How do I upload files, or a zip?](#s3-upload) <span class="how">drop them on the page</span>
+-   [How do I copy files to another folder?](#s3-copy) <span class="how">tick them, Copy to…</span>
 -   [How long will a share link really work?](#s3-share) <span class="how">a file's Share link tab</span>
 -   [Is a bucket safe, and what's hiding in it?](#bucket) <span class="how">its Bucket page</span>
 -   [What will getting archived files back cost?](#bucket-restore) <span class="how">its Archive restore tab</span>
@@ -620,11 +622,51 @@ Tick the lines to download (the box at the top picks every line shown). While li
 
 ??? more "What it reads, and how it stays safe"
 
-    Opening a folder is one `ListObjectsV2` request per 1,000 names (`s3:ListBucket`); the list of buckets is `ListBuckets` (`s3:ListAllMyBuckets`). Previews and downloads read the file (`s3:GetObject`), a range of it for a preview. Nothing is written to S3 or saved on the machine running the server: a download goes straight to your browser.
+    Opening a folder is one `ListObjectsV2` request per 1,000 names (`s3:ListBucket`); the list of buckets is `ListBuckets` (`s3:ListAllMyBuckets`). Previews and downloads read the file (`s3:GetObject`), a range of it for a preview. Browsing writes nothing to S3, and nothing is saved on the machine running the server: a download goes straight to your browser.
 
     What's in a bucket is untrusted, so the page never runs it: a file is sent with a type chosen from its name, never the one S3 holds, only pictures, sound, video and PDFs are shown in place, and every file but a PDF comes with a sandboxing Content-Security-Policy, so an SVG or HTML file opened from its address runs nothing.
 
     A script can ask the same, with the page's token in the `X-AWS-Analyzer-Token` header: `GET /api/s3/folder?uri=s3://bucket/prefix/` (one page; `token=` the next, `deep=true` everything below), `GET /api/s3/open?path=...`, `GET /api/s3/lookup?uri=...&text=...`, `GET /api/s3/object?uri=...` (a `Range` header for part of it, `download=1` to save it), `POST /api/s3/zip-plan` (`{"uris": [...]}`) and `POST /api/s3/zip` (a form: `token`, `uri` once per pick, `name`).
+
+### Upload files { #s3-upload }
+
+Drop files, folders or a zip on the page and see exactly how they'll look in S3 before anything is sent.
+{ .gist }
+
+It's off until you ask for it, because the page only reads your account otherwise. Start the server with:
+
+```bash
+aws-analyzer serve --allow-uploads
+```
+
+![Uploading to S3 in the page: export.zip opened to its files beside the list, with Unpack it and Keep it zipped; Goes to says the bucket exists; under How it will be laid out, notes.md's name is taken, with Keep both, Replace and Skip; and the button reads Upload 3 files](images/browser-s3-upload-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Uploading to S3 in the page: export.zip opened to its files beside the list, with Unpack it and Keep it zipped; Goes to says the bucket exists; under How it will be laid out, notes.md's name is taken, with Keep both, Replace and Skip; and the button reads Upload 3 files](images/browser-s3-upload-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+-   **Add them.** **Upload** at the top, or drop them anywhere on the page, or on a folder in the list to put them in it. Ctrl+V pastes a picture you copied.
+-   **Pick where.** The box says as you type whether the folder exists, will be created, or looks like a typo of one that's there.
+-   **Check the layout.** Every file is in a tree, marked New, Name taken or Already there. Untick what shouldn't go.
+-   **Read what will happen.** Which Lambda functions the files set off, whether anything is replaced for good, and what they cost a month to keep.
+
+A taken name keeps both files unless you pick Replace. If someone adds a file with that name while you're looking, S3 refuses yours rather than replace theirs.
+
+While files go, a card at the bottom right shows how far they are, with **Pause** and **Stop**. You can move around the app meanwhile, but closing or reloading the tab stops it.
+
+??? more "Zips, files left out, and limits"
+
+    A `.zip`, `.tar`, `.tar.gz` or `.tgz` is opened in your browser, up to 10,000 files and 50 GB unpacked (2 GB for a `.tar.gz`). One with a password, or any other kind, goes as one file. Paths that point outside the archive are left out.
+
+    Files that often hold passwords (`.env`, `credentials`, `*.pem`, SSH keys) and system files (`.DS_Store`, `__MACOSX/`) start unticked. Tick one to send it.
+
+    Files go through the server in pieces of 8 MB, straight on to S3, and S3 checks each one's MD5. A piece lost on the way is sent again. One file can be up to about 78 GB; use `aws s3 cp` past that.
+
+### Copy files to another place { #s3-copy }
+
+Copy files and whole folders to another folder or bucket, with the same check before anything is written.
+{ .gist }
+
+Tick lines and pick **Copy to…**, drag them onto a folder, or use Ctrl+C, open the other folder, and Ctrl+V. The bytes stay inside AWS and the originals stay where they are. It's on with the same `--allow-uploads`.
+
+Files keep their storage class, tags and metadata. A file archived in Glacier has to be restored before it can be copied. There's no move and no delete.
 
 ### Share a file { #s3-share }
 
@@ -785,6 +827,10 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
     Where a socket can't open, a job's events come as the stream, and a live stream, which can run for 15 minutes, as plain JSON the page asks for again and again (`.../poll?after=<n>`, which waits up to 10 seconds for a new message), also when a socket's first message hasn't come in 6 seconds. So Live works either way.
 
 ## Permissions and what it reads { #permissions }
+
+!!! warning ""
+
+    With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
 The page runs the same Views as the notebook, so it needs the same read-only permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 

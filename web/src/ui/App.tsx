@@ -33,6 +33,8 @@ import { Notices } from "./Notices";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
+import { Tray } from "./s3/arrivals/Tray";
+import { transfers } from "./s3/arrivals/transfers";
 import { BucketPage } from "./s3/BucketPage";
 import { LazyMachinePage } from "./stepfunctions/LazyMachinePage";
 import { VpcPage } from "./vpc/VpcPage";
@@ -158,7 +160,8 @@ export function App() {
         <Main />
         {focus && isAsking ? <AskDrawer focus={focus} /> : null}
       </div>
-      {focus && !isAsking ? <AskButton focus={focus} /> : null}
+      {focus && !isAsking && !transfers.value.length ? <AskButton focus={focus} /> : null}
+      <Tray />
       <Finder />
       <Notices />
     </>

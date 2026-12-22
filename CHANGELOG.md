@@ -9,6 +9,16 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🪣 **S3: upload files in the browser, and see where they'll land first**
+  - Drop files, folders or a zip on S3 › Browse: the page checks the path as you type, lays the files out as a tree and says which names are taken, before anything is sent.
+  - A zip, .tar or .tar.gz opens to its files, to unpack or keep as one; big files go in pieces, with Pause and Stop.
+  - Off until you start the server with `aws-analyzer serve --allow-uploads`; it needs `s3:PutObject`.
+- 🪣 **S3: copy files to another folder or bucket in the browser**
+  - Tick lines and pick Copy to…, drag them onto a folder, or Ctrl+C and Ctrl+V; the originals stay, and nothing is replaced unless you pick Replace.
+  - On with the same `--allow-uploads`.
+
 ## [0.85.0] - 2026-12-22
 
 ### Added

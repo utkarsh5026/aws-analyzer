@@ -192,7 +192,7 @@ jobs:
       - name: Page tests
         env:
           AWS_ANALYZER_PAGE_TESTS: required
-        run: python -m pytest tests/test_web_page.py
+        run: python -m pytest tests/test_web_page.py tests/test_web_uploads.py
 
   # One stable status to require in branch protection, so the rule doesn't need editing
   # when the Python matrix changes.

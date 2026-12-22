@@ -1,10 +1,10 @@
 /**
  * The bar in the list's header row while lines are picked: how many and what they hold (the server's plan of the .zip, folders
- * counted file by file), Download (one file as itself, more as one .zip, streamed by the server as it's made) and
- * Clear. What can't be zipped (too many files, too big, nothing in it) says so here, before any download starts.
+ * counted file by file), Download (one file as itself, more as one .zip, streamed by the server as it's made), Copy to
+ * (another place in S3, when the server may write) and Clear. What can't be zipped (too many files, too big, nothing in it) says so here, before any download starts.
  */
 
-import { Download as DownloadIcon, FileArchive } from "lucide-preact";
+import { Copy, Download as DownloadIcon, FileArchive } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { downloadZip, objectAddress, type ZipPlan, zipPlan } from "../../api/s3files";
 import type { BrowsedEntry } from "../../api/types";
@@ -90,8 +90,15 @@ function Download({ picks, planning }: { picks: BrowsedEntry[]; planning: Planni
   );
 }
 
-/** The picks' bar, with Download and Clear. */
-export function Picks({ picks, onClear }: { picks: BrowsedEntry[]; onClear: () => void }) {
+interface PicksProps {
+  picks: BrowsedEntry[];
+  onClear: () => void;
+  /** Opens the copy panel on them; none when the server may not write to S3. */
+  onCopy?: (() => void) | undefined;
+}
+
+/** The picks' bar, with Download, Copy to and Clear. */
+export function Picks({ picks, onClear, onCopy }: PicksProps) {
   const planning = usePlan(picks);
   const said = isOneFile(picks) ? `${picks[0]?.name}, ${humanSize(picks[0]?.size ?? 0)}` : planWords(planning);
   return (
@@ -101,6 +108,12 @@ export function Picks({ picks, onClear }: { picks: BrowsedEntry[]; onClear: () =
         {said}
       </span>
       <Download picks={picks} planning={planning} />
+      {onCopy ? (
+        <button type="button" class={GHOST} title="Copy them to another folder or bucket" onClick={onCopy}>
+          <Icon of={Copy} />
+          Copy to…
+        </button>
+      ) : null}
       <button type="button" class={GHOST} onClick={onClear}>
         Clear
       </button>

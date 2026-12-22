@@ -13,6 +13,7 @@ import { kindOf } from "../../lib/fileKinds";
 import { folderBelow, matchSpans, type SortColumn } from "../../lib/folder";
 import { humanSize } from "../../lib/progress";
 import { useMinuteClock } from "../useClock";
+import { hasFiles, ROWS_DRAGGED } from "./arrivals/useArrivals";
 import { FileIcon } from "./FileIcon";
 
 const S3_ROW = [
@@ -21,6 +22,7 @@ const S3_ROW = [
   "tw:[.aa-s3-rows_&]:left-0 tw:[.aa-s3-rows_&]:right-0 tw:[.aa-s3-rows_&]:border-t",
   "tw:[.aa-s3-rows_&]:border-t-line tw:[.aa-s3-rows_&:is(html_*):hover]:bg-paper",
   "tw:[.aa-s3-rows_&:is(html_*):is(html_*).aa-on]:bg-accent-soft",
+  "tw:[.aa-s3-rows_&:is(html_*).aa-over]:bg-accent-soft tw:[&.aa-over]:[box-shadow:inset_0_0_0_2px_var(--accent)]",
   "tw:[.aa-s3-rows_&.aa-active]:[box-shadow:inset_3px_0_0_var(--accent)] tw:[&.aa-cold]:text-muted",
 ].join(" ");
 const S3_HEADER = [
@@ -116,6 +118,10 @@ export interface ListProps {
   bar?: ComponentChildren;
   /** The search box's text: its words are marked in the names. */
   marked?: string;
+  /** Rows dragged onto a folder: copies them there. None when the server may not write to S3. */
+  onDropRows?: ((picks: BrowsedEntry[], folder: string) => void) | undefined;
+  /** The ticked entries, which a drag of one of them takes along. */
+  picks?: BrowsedEntry[];
 }
 
 function checkedOf(entries: BrowsedEntry[], checked: Set<string>): "all" | "some" | "none" {
@@ -196,6 +202,41 @@ interface RowProps {
   isChecked: boolean;
   onCheck: (entry: BrowsedEntry, isChecked: boolean) => void;
   marked: string;
+  /** What a drag of this row takes along: every ticked row, when it's one of them. */
+  dragged: () => BrowsedEntry[];
+  onDropRows?: ((picks: BrowsedEntry[], folder: string) => void) | undefined;
+}
+
+/** The rows being dragged, kept here because a page can't read what a drag carries until it's dropped. */
+let inHand: BrowsedEntry[] = [];
+
+/** A row's part in dragging: a file or folder can be picked up, and a folder or bucket can be dropped on. */
+function useRowDrag({ entry, dragged, onDropRows }: RowProps) {
+  const [isOver, setOver] = useState(false);
+  const isPlace = entry.kind !== "file";
+  const takesRows = (event: DragEvent) =>
+    Boolean(event.dataTransfer?.types.includes(ROWS_DRAGGED)) && !inHand.some((pick) => pick.uri === entry.uri);
+  const canDrag = Boolean(onDropRows) && entry.kind !== "bucket";
+  const start = (event: DragEvent) => {
+    if (!canDrag || !event.dataTransfer) return;
+    inHand = dragged();
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData(ROWS_DRAGGED, String(inHand.length));
+    event.dataTransfer.setData("text/plain", inHand.map((pick) => pick.uri).join("\n"));
+  };
+  const over = (event: DragEvent) => {
+    if (!isPlace || !(hasFiles(event) || takesRows(event))) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    setOver(true);
+  };
+  const drop = (event: DragEvent) => {
+    setOver(false);
+    if (!isPlace || !takesRows(event)) return;
+    event.preventDefault();
+    onDropRows?.(inHand, entry.uri);
+  };
+  return { isOver, start, over, drop, leave: () => setOver(false), folder: isPlace ? entry.uri : undefined };
 }
 
 const S3_MARK =
@@ -257,8 +298,18 @@ function Row(props: RowProps) {
   const showFull = () => setFullWidth(name.current ? fullNameWidth(name.current) : null);
   const hideFull = () => setFullWidth(null);
   const now = useMinuteClock();
+  const drag = useRowDrag(props);
   return (
-    <div class={rowClasses(props)} style={{ top: `${index * ROW_HEIGHT}px` }}>
+    // biome-ignore lint/a11y/noStaticElementInteractions: dragging is a shortcut for the Copy to button
+    <div
+      class={`${rowClasses(props)}${drag.isOver ? " aa-over" : ""}`}
+      style={{ top: `${index * ROW_HEIGHT}px` }}
+      data-folder={drag.folder}
+      onDragStart={drag.start}
+      onDragOver={drag.over}
+      onDragLeave={drag.leave}
+      onDrop={drag.drop}
+    >
       {entry.kind === "bucket" ? (
         <span class={S3_CHECK} />
       ) : (
@@ -419,6 +470,8 @@ export function FileList(props: ListProps) {
               isChecked={checked.has(entry.uri)}
               onCheck={onCheck}
               marked={marked}
+              onDropRows={props.onDropRows}
+              dragged={() => (checked.has(entry.uri) ? (props.picks ?? [entry]) : [entry])}
               isActive={first + offset === active}
             />
           ))}

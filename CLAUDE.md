@@ -118,6 +118,7 @@ make local                                     # the wheel in a fresh venv (.loc
 make local-agent                               # the same for the agent: a Python 3.11+, the wheel with [all], the
                                                # sandbox's Pyodide files, and the agent's demo question
 aws-analyzer serve                             # every service's reports in a browser tab (server/; see below)
+aws-analyzer serve --allow-uploads             # the same, able to upload and copy files in S3
 make clean                                     # what the tasks built in the checkout; ARGS="--all" also the
                                                # sandbox's ~/.cache/aws-analyzer, ARGS="--dry-run" only says
 make envs                                      # the Python environments here (sagemaker_env's environments())
@@ -248,6 +249,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   third provider's LangChain package (langchain-ollama, ...) stay optional.
 - **Read-only against AWS.** Nothing writes to a bucket, table or knowledge base (e.g. S3 `deleted()` shows the
   restore call but never runs it, and Bedrock findings show the `start-ingestion-job` command instead of syncing),
+  but for the web page's S3 uploads and copies, only under `serve --allow-uploads` (`s3/writer.py`'s `S3Writer`, its
+  calls marked `# writes-on-request:`; see `s3_uploads.py` under "The web page"; nothing deletes or moves an object),
   and nothing stops a notebook, deletes an app or endpoint, or deletes a local file (`sagemaker_env` shows the
   `aws sagemaker stop-notebook-instance ...` / `rm -rf ~/.../.Trash-1000/*` command instead). The two exceptions are
   `aws_analyzer.clean_up()` (`_kit/local_files.py`'s `remove_local_files`, drawn by `_kit/housekeeping.py` with
@@ -426,6 +429,7 @@ anyway, but don't reformat files you aren't otherwise touching.
   a comment above it, and the reasoning in the docstring of the function it belongs to. Only these stay:
   - the `# ====` section banners in an analyzer file,
   - the `# read-only:` markers `rules.py` reads on `Converse`, `InvokeModel` and `filter_log_events` call lines,
+  - the `# writes-on-request:` markers on `s3/writer.py`'s write calls,
   - the `# runs-on-request:` marker on the one `invoke` call line (`lambda_functions/invoke.py`),
   - tool directives: `# noqa: ...`, `# type: ignore[...]`, `# pragma: no cover`.
 - **Docstrings open and close on their own lines**, the text between them, even when it's one sentence:
@@ -1812,6 +1816,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`#/s3/@bucket/<name>`, `lib/bucketPages.ts`: Health, Deleted files and Unfinished uploads are report tabs, Archive
   restore and Empty plan `RestoreTab.tsx` and `EmptyTab.tsx`; `bucket_info` links open it), `Why403Page.tsx`
   (`#/s3/why403`) and `ShareLink.tsx` (a file's Share link tab).
+- `s3_uploads.py` and `s3_copies.py`: uploading files to S3 and copying them inside it, the page's writes, only under
+  `serve --allow-uploads` (`Settings.allow_uploads`, the catalog's `uploads`; `writer_of` refuses with 403 otherwise).
+  What's there is read by `s3/analyzer/arrivals.py`'s `_ArrivalReads` (`destination`, `plan_arrivals`, `copy_sources`)
+  over the pure `s3/analysis/destination.py` (a typed path's state, the near miss) and `arrivals.py` (each file 'new',
+  'taken', 'same' or 'bad', the triggers it sets off); only `s3/writer.py`'s `S3Writer` writes, a class of its own so
+  the View and the agent have no way to. Routes: `GET /api/s3/destination`, `POST /api/s3/upload-plan`, `/upload` (a
+  small file whole), `/uploads`, `/uploads/<id>/<number>`, `.../finish`, `DELETE /uploads/<id>` (a big one in
+  `PIECE_BYTES` pieces), `/copy-plan` and `/copy` (a job). `If-None-Match: *` keeps a taken name from being replaced, and
+  each piece carries its MD5. The page is `web/src/ui/s3/arrivals/` (pure side `lib/arrivals.ts`; `lib/archive.ts`
+  lists and unpacks zips and tars in the browser, `lib/md5.ts` tells a file already there): `useArrivals` hears drops,
+  paste and Ctrl+C, `Review` is what both panels share, `transfers.ts` keeps what's under way in signals and `Tray`
+  draws it in the app's shell. `tests/test_s3_writer.py` and `tests/test_web_uploads.py` (Chromium) test them.
 - `s3_ranked.py`: S3's largest, newest and oldest files as data (`GET /api/s3/ranked?uri=&ranking=&n=`): one listing
   through `S3Analyzer.rank_files()` (a `Ranking`: the top files and what the scan read), then the pure
   `s3/analysis/ranking.py` (`ranking_verdict`, `ranking_findings`, `leading_folder`, `stale_in_standard`,
