@@ -49,7 +49,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🔀 **Step Functions: a state machine's Failures tab redesigned**
+- 🔀 **Step Functions: a state machine's Failures tab redesigned** ([#455](https://github.com/utkarsh5026/aws-analyzer/pull/455))
   - It opens on the failure to start with, then shows when each execution failed, a line per cause, with the deploys between them.
   - Pick a cause for what to do step by step, a Retry rule to paste when one would help, the Lambda run behind it and the commands that redrive its executions.
 - 💬 **Bedrock chat: the browser's Chat page redesigned**
