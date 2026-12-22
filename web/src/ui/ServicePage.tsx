@@ -6,6 +6,7 @@
 import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
 import { byGroup } from "../lib/find";
+import { moodOfCheck } from "../lib/nim";
 import { listedCommands } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { NeedsAttention, useAttention } from "./Attention";
@@ -50,11 +51,6 @@ function commandsLede(count: number, viewName: string): string {
   return `${count} ${count === 1 ? "command" : "commands"} from ${viewName} in a notebook. Each one only reads.`;
 }
 
-/** Whether the service was checked and nothing in it needs doing: its character can nap. */
-function isAllClear({ attention, checking }: ReturnType<typeof useAttention>): boolean {
-  return Boolean(attention && !checking && !attention.note && !attention.concerns.length);
-}
-
 export function ServicePage({ service }: { service: Service }) {
   const viewName = service.title === "S3" ? "S3View" : "its View";
   const check = useAttention(service);
@@ -67,7 +63,7 @@ export function ServicePage({ service }: { service: Service }) {
           <h1>{service.title}</h1>
           <p class={LEDE}>{commandsLede(listedCommands(service).length, viewName)}</p>
         </div>
-        <Scene service={service.key} isWorking={check.checking} mood={isAllClear(check) ? "napping" : ""} />
+        <Scene service={service.key} isWorking={check.checking} mood={moodOfCheck(check)} />
       </div>
       {pagesOf(service.key).length ? (
         <div class={`${CARDS} aa-page-cards tw:mt-0 tw:mx-0 tw:mb-5.5`}>

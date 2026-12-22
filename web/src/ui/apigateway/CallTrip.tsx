@@ -8,11 +8,15 @@ import { useMemo } from "preact/hooks";
 import type { ListedCall } from "../../api/apiTabs";
 import { msWords } from "../../lib/apiPage";
 import { callTrip, dotsAt, type CallTrip as Trip, tripCaption, tripMs } from "../../lib/callTrip";
+import type { Mood } from "../../lib/nim";
+import { NimToken } from "../nim/Token";
 import { Player } from "../replay/Player";
 import { type Playhead, usePlayhead } from "../replay/usePlayhead";
 import { prefersStillness } from "../stillness";
 
 const PERCENT = 100;
+const NIM_SIZE = 28;
+const FACES: Record<string, Mood> = { ok: "cheering", warn: "worried", bad: "flopped" };
 const TRACK = [
   "aa-trip tw:relative tw:grid tw:grid-flow-col tw:auto-cols-fr tw:mt-3 tw:mb-2 tw:pt-7 tw:rounded-lg tw:bg-paper",
   "tw:overflow-hidden",
@@ -34,7 +38,9 @@ function Dots({ trip, head }: { trip: Trip; head: Playhead }) {
     <div class={`tw:absolute tw:inset-0${head.isPlaying.value ? "" : " aa-paused"}`} aria-hidden="true">
       {dotsAt(trip, head.at.value, !prefersStillness()).map((dot) => (
         <span key={dot.key} class="aa-trip-lane" style={{ width: `${width}%`, translate: `${dot.place * PERCENT}% 0` }}>
-          <b class={`aa-face${dot.isWorking ? " aa-mood-work" : ""}${dot.tone ? ` aa-tone-${dot.tone}` : ""}`} />
+          <b class={`${dot.isWorking ? "aa-mood-work" : ""}${dot.tone ? ` aa-tone-${dot.tone}` : ""}`}>
+            <NimToken mood={dot.isWorking ? "working" : (FACES[dot.tone] ?? "")} size={NIM_SIZE} />
+          </b>
         </span>
       ))}
     </div>

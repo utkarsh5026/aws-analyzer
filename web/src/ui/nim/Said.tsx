@@ -1,0 +1,32 @@
+/**
+ * What the page says when it has nothing to show, with Nim beside the words: an error (its mood read from the error's
+ * own words), and a place with nothing in it.
+ */
+
+import type { ComponentChildren } from "preact";
+import { type Mood, moodOfError } from "../../lib/nim";
+import { STATUS } from "../look";
+import { Nim } from "./Nim";
+
+const TROUBLE_SIZE = 76;
+const NOTHING_SIZE = 88;
+
+/** An error where a page or a tab would be: Nim's weather says what kind it is before the words are read. */
+export function Trouble({ children }: { children: string }) {
+  return (
+    <div class="aa-trouble tw:flex tw:items-center tw:gap-5 tw:py-5 tw:px-3" role="alert">
+      <Nim mood={moodOfError(children)} size={TROUBLE_SIZE} />
+      <p class={`${STATUS} aa-bad tw:m-0! tw:max-w-[70ch]`}>{children}</p>
+    </div>
+  );
+}
+
+/** Nothing here, which is no error: an empty folder, no runs in the time picked. */
+export function Nothing({ mood = "empty", children }: { mood?: Mood; children: ComponentChildren }) {
+  return (
+    <div class="aa-nothing tw:flex tw:flex-col tw:items-center tw:gap-3.5 tw:py-5 tw:px-4 tw:text-center">
+      <Nim mood={mood} size={NOTHING_SIZE} />
+      <div>{children}</div>
+    </div>
+  );
+}

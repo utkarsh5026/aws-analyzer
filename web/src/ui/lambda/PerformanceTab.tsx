@@ -29,7 +29,8 @@ import {
 import { routeFor } from "../../lib/route";
 import { describeWindow, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../../lib/timeWindow";
 import { Icon } from "../Icon";
-import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "../look";
+import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { Trouble } from "../nim/Said";
 import {
   Counted,
   METER,
@@ -459,7 +460,7 @@ export function PerformanceTab({
             See it as a report
           </a>
         </div>
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read its runs: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read its runs: ${read.error}`}</Trouble> : null}
         {!read.data && read.reading ? (
           <Waiting service="lambda_functions">{`Reading every run's REPORT line from the ${reading}, and as long again before…`}</Waiting>
         ) : null}

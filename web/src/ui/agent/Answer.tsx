@@ -14,6 +14,7 @@ import type { AgentCall, AgentFinding, AgentTurn, NextCall } from "../../api/age
 import { CopyButton, Prose } from "../../blocks/actions";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { markRefs, money, numbersLine, trailOf, troubleOf, type WorkItem } from "../../lib/agent";
+import { type Mood, moodOfError } from "../../lib/nim";
 import { openRoute } from "../../lib/pages";
 import { GHOST } from "../look";
 import { OpenLink } from "./opening";
@@ -265,6 +266,13 @@ function Footer({ turn }: { turn: AgentTurn }) {
   );
 }
 
+/** How an answer went, for the agent's mark beside it: glad only for the one that has just come. */
+function turnMood(trouble: string, isAsking: boolean, isFresh: boolean): Mood {
+  if (isAsking) return "asking";
+  if (trouble) return moodOfError(trouble);
+  return isFresh ? "cheering" : "";
+}
+
 /** A question and its answer. `calls` holds every call of the conversation by ref, for the citations. */
 export function Answered({
   turn,
@@ -306,7 +314,7 @@ export function Answered({
     <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-5">
       <Asked question={turn.question} command={turn.command} focus={turn.focus ?? []} />
       <div class={REPLY}>
-        <AgentMark size={30} />
+        <AgentMark size={34} mood={turnMood(trouble, Boolean(waiting), fresh)} />
         <div class="tw:flex tw:flex-col tw:gap-4 tw:min-w-0 tw:pt-[3px]">
           {waiting && !busy ? (
             <>

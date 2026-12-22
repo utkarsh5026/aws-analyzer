@@ -17,6 +17,7 @@ import { CheckedSoFar } from "./Attention";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, QUIET, RISE, SHEEN, SHINE, SPIN } from "./look";
+import { Nothing, Trouble } from "./nim/Said";
 import { openTarget, QuickLook } from "./QuickLook";
 import { RegionTag } from "./RegionPicker";
 import { Puzzled, Scene } from "./scenes/Scene";
@@ -365,7 +366,11 @@ function Skeleton({ service }: { service: Service }) {
 function Results({ service, index, reading, hits, picked, query, onPick, onAgain }: ResultsProps) {
   const isArriving = useArrival(Boolean(index));
   if (reading?.key === service.key && reading.error) {
-    return <p class={`${RESULTS} ${RESULTS_NOTE} aa-bad`}>{reading.error}</p>;
+    return (
+      <section class={RESULTS}>
+        <Trouble>{reading.error}</Trouble>
+      </section>
+    );
   }
   if (!index) return <Skeleton service={service} />;
   return (
@@ -387,7 +392,9 @@ function Results({ service, index, reading, hits, picked, query, onPick, onAgain
           <p class={RESULTS_NOTE}>{`Nothing in ${service.title} matches “${query}”.`}</p>
         </Puzzled>
       ) : (
-        <p class={RESULTS_NOTE}>Nothing here.</p>
+        <Nothing>
+          <p class={RESULTS_NOTE}>Nothing here.</p>
+        </Nothing>
       )}
     </section>
   );

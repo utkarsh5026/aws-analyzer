@@ -41,6 +41,7 @@ import { Icon } from "./Icon";
 import { Sparkline } from "./lambda/OverviewCharts";
 import { RunLog } from "./lambda/RunLog";
 import { B_NOTE, CHART, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, SHEEN } from "./look";
+import { Trouble } from "./nim/Said";
 import {
   Counted,
   NODE,
@@ -642,7 +643,7 @@ export function ErrorsTab({ name, args }: { name: string; args: Record<string, s
         </a>
       </div>
       {read.reading && !read.data ? <Waiting service="lambda_functions">Reading the errors…</Waiting> : null}
-      {read.error ? <p class={`${B_NOTE} aa-b-warn`}>{read.error}</p> : null}
+      {read.error ? <Trouble>{read.error}</Trouble> : null}
       {read.data ? <ErrorsBody key={windowKey(window)} name={name} page={read.data} /> : null}
     </div>
   );
