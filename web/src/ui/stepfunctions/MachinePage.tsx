@@ -7,11 +7,11 @@
  * what to fix, numbered, and its newest executions, what it calls and what it costs. Executions lists every execution
  * over the page's days beside the one picked, inspected whole (ExecutionsTab); Failures works through each
  * kind of failure (FailuresTab);
- * Definition is its Amazon States Language.
+ * Definition is its Amazon States Language beside a list of its states (DefinitionTab).
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Copy, FileCode, LayoutDashboard, List, ListChecks, RotateCw, TriangleAlert } from "lucide-preact";
+import { FileCode, LayoutDashboard, List, ListChecks, RotateCw, TriangleAlert } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { MachinePage as Page, PageMarks } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
@@ -54,7 +54,6 @@ import { Icon } from "../Icon";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
 import {
   B_NOTE,
-  B_PRE,
   CRUMBS,
   GHOST,
   HEAD,
@@ -75,6 +74,7 @@ import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
+import { DefinitionTab } from "./DefinitionTab";
 import { ExecutionsTab } from "./ExecutionsTab";
 import { FailuresTab } from "./FailuresTab";
 import { FlowGraph } from "./FlowGraph";
@@ -423,25 +423,6 @@ function OverviewBody(props: { page: Page; names: string[]; offered: Set<string>
   );
 }
 
-function DefinitionBody({ page }: { page: Page }) {
-  return (
-    <section class={`${OV_PANEL} aa-sfn-definition`} aria-label="Its definition">
-      <div class={OV_PANEL_HEAD}>
-        <h2>Amazon States Language</h2>
-        <button type="button" class={GHOST} onClick={() => copyText(page.definition)}>
-          <Icon of={Copy} />
-          Copy
-        </button>
-      </div>
-      {page.machine.description ? <p class="tw:mt-0 tw:text-[.86rem]">{page.machine.description}</p> : null}
-      <div class={B_PRE}>
-        <pre class="tw:text-[.78rem] tw:max-h-[70vh]">{page.definition}</pre>
-      </div>
-      <p class={QUIET}>{`Role ${page.machine.role || "not read"}`}</p>
-    </section>
-  );
-}
-
 function TabBody(props: {
   tab: MachineTab;
   page: Page;
@@ -467,7 +448,16 @@ function TabBody(props: {
   if (tab.key === OVERVIEW_TAB)
     return <OverviewBody page={page} names={names} offered={offered} colouring={colouring} />;
   if (tab.key === FAILURES_TAB) return <FailuresTab page={page} args={props.args} readings={props.readings} />;
-  return <DefinitionBody page={page} />;
+  return (
+    <DefinitionTab
+      page={page}
+      args={props.args}
+      onGraph={(name) => {
+        colouring.set({ picked: name });
+        location.hash = machinePage(page.machine.name, OVERVIEW_TAB, page.days);
+      }}
+    />
+  );
 }
 
 function kindWords(page: Page): string {

@@ -271,6 +271,18 @@ A state machine's *Failures* tab names the failure to start with, then says what
 
 It reads the newest 50 failed executions, and says so when there were more. An Express workflow's failures come from its log group, so it needs logging on.
 
+## What a state machine says { #definition }
+
+A state machine's *Definition* tab shows its Amazon States Language as coloured JSON beside a list of its states.
+{ .gist }
+
+- **Pick a state**, or find it by name, kind or what it calls, to go to its lines. Clicking in the text works the other way: the list and the strip above follow the cursor.
+- **The strip** says what the state is, links to what it calls, and names the states it goes to, each a click away. *Copy state* copies its JSON alone, and *On the graph* opens it on the Overview.
+- **Fold states** leaves one line per state, so a long workflow fits on a screen; *Find* (or Ctrl F) searches the text, and *Wrap* wraps long lines.
+- **An amber mark** on a line is a state that risks something, with why under it.
+
+The state you pick is in the address, so a bookmark opens on it.
+
 ## Every API, at a glance { #apis }
 
 API Gateway's *APIs* page lists every REST, HTTP and WebSocket API in the region, the failing and open ones first, with how close each comes to its time limit.

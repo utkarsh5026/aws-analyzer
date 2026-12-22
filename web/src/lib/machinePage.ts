@@ -78,7 +78,11 @@ export const MACHINE_TABS: MachineTab[] = [
     label: "Definition",
     command: "",
     about: "What exactly does it say?",
-    shows: ["Its Amazon States Language, indented", "A copy button"],
+    shows: [
+      "Its Amazon States Language in colour, to fold and search",
+      "Every state in a list, a click away from its lines",
+      "One state's JSON to copy, or the whole of it",
+    ],
     reads: "DescribeStateMachine",
   },
 ];

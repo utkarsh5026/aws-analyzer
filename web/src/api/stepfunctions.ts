@@ -166,6 +166,9 @@ export interface StateLine {
   why: string;
   /** Its own Amazon States Language, pretty-printed. */
   source: string;
+  /** The lines it takes up in the page's `definition`, from 1; 0 when it isn't there. */
+  first_line: number;
+  last_line: number;
   calls: Callee[];
 }
 

@@ -82,6 +82,8 @@ function state(name: string, parent = "", extra: Partial<StateLine> = {}): State
     tone: "",
     why: "",
     source: "{}",
+    first_line: 0,
+    last_line: 0,
     calls: [],
     ...extra,
   };

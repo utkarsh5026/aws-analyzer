@@ -18,12 +18,12 @@ from .definition import catch_label, resource_label, retry_label, unbounded_wait
 from .findings import FAILURE_RATE_WARN, machine_findings
 from .lambda_limits import StateLimit, state_limits
 from .layout import kind_text
+from .source_lines import INNER_KEYS, LineSpan, pretty_json, state_spans
 from .trend import daily_counts, day_label, failure_jump
 
 Finding = tuple[str, str]
 
 PATH_SEPARATOR = " > "
-_INNER_KEYS = ("ItemProcessor", "Iterator")
 
 
 @dataclass
@@ -57,8 +57,9 @@ class StateLine:
     words, the Lambda function or state machine it calls, the state it's drawn in (`parent`, '' at the top), where
     it goes next, whether the workflow can end there, its Retry and Catch rules in words, its time limits, a Map's
     concurrency, how it and what it calls limit each other (`limits`, each a sentence), its tone ('warn' when the
-    definition risks something there) and why in a few words, its own Amazon States Language (`source`)
-    and everything it calls (`calls`), whatever the service.
+    definition risks something there) and why in a few words, its own Amazon States Language (`source`),
+    the lines it takes up in the whole definition's text (`first_line` to `last_line`, 0 when it isn't there) and
+    everything it calls (`calls`), whatever the service.
     """
 
     name: str
@@ -82,6 +83,8 @@ class StateLine:
     tone: str = ""
     why: str = ""
     source: str = ""
+    first_line: int = 0
+    last_line: int = 0
     calls: list[Callee] = field(default_factory=list)
 
 
@@ -242,7 +245,7 @@ def _walk_states(states: dict[str, Any], found: dict[str, dict[str, Any]]) -> No
         if not isinstance(state, dict):
             continue
         found.setdefault(name, state)
-        for key in _INNER_KEYS:
+        for key in INNER_KEYS:
             inner = state.get(key)
             if isinstance(inner, dict) and isinstance(inner.get("States"), dict):
                 _walk_states(inner["States"], found)
@@ -263,7 +266,7 @@ def state_sources(definition: str) -> dict[str, str]:
     found: dict[str, dict[str, Any]] = {}
     if isinstance(parsed, dict) and isinstance(parsed.get("States"), dict):
         _walk_states(parsed["States"], found)
-    return {name: json.dumps(_without_inner(state), indent=2, default=str) for name, state in found.items()}
+    return {name: pretty_json(_without_inner(state)) for name, state in found.items()}
 
 
 def _without_inner(state: dict[str, Any]) -> dict[str, Any]:
@@ -271,7 +274,7 @@ def _without_inner(state: dict[str, Any]) -> dict[str, Any]:
     A Map's or Parallel's state with the states nested in it shortened to their names (each has a panel of its own).
     """
     shown = dict(state)
-    for key in _INNER_KEYS:
+    for key in INNER_KEYS:
         inner = shown.get(key)
         if isinstance(inner, dict) and isinstance(inner.get("States"), dict):
             shown[key] = {**inner, "States": sorted(inner["States"])}
@@ -321,10 +324,12 @@ def state_lines(machine: StateMachine) -> list[StateLine]:
     limits = state_limits(machine)
     risks = _risks(machine, limits)
     sources = state_sources(machine.definition)
+    spans = state_spans(machine.definition)
     lines = []
     for state in machine.states:
         does = resource_label(state)
         tone, why = risks.get(state.name, ("", ""))
+        span = spans.get(state.name, LineSpan(0, 0))
         lines.append(StateLine(
             name=state.name, type=state.type, kind=kind_text(state), does="" if does == state.type else does,
             parent=_parent(state), depth=state.depth, function=state.function, child=state.child,
@@ -335,6 +340,7 @@ def state_lines(machine: StateMachine) -> list[StateLine]:
             distributed=state.distributed,
             limits=[f"{limit.effect} {limit.fix}".strip() for limit in limits if limit.state == state.name],
             tone=tone, why=why, source=sources.get(state.name, ""),
+            first_line=span.first, last_line=span.last,
             calls=located(state.calls, machine.arn),
         ))
     return lines

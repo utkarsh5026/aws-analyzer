@@ -19,6 +19,7 @@ from test_stepfunctions import NOW
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView, machine_overview
+from aws_analyzer.stepfunctions.analysis.source_lines import pretty_definition, state_spans
 
 TOKEN = "t0ken-for-tests"
 REGION = "us-east-1"
@@ -74,6 +75,35 @@ def test_its_states_read_as_the_panel_shows_them(client):
     assert charge["retries"] == ["Lambda.TooManyRequestsException ×2 (back-off 2)"]
     assert '"Resource": "arn:aws:states:::lambda:invoke"' in charge["source"]
     assert any(state["parent"] == "ProcessItems" for state in page["states"])
+
+
+def test_each_state_names_its_lines_in_the_definition(client):
+    page = _get(client, "order-pipeline").json()
+    lines = page["definition"].splitlines()
+    for state in page["states"]:
+        shown = lines[state["first_line"] - 1:state["last_line"]]
+        assert shown[0].strip() == f'"{state["name"]}": {{'
+        assert json.loads("{" + "\n".join(shown).rstrip(",") + "}")[state["name"]]["Type"] == state["type"]
+
+
+def test_a_definition_keeps_its_words_and_finds_states_at_any_depth():
+    branch = {"StartAt": "Inner", "States": {"Inner": {"Type": "Pass", "Parameters": {}, "End": True}}}
+    workflow = {"Comment": "Load — then stop", "StartAt": "Both", "States": {
+        "Both": {"Type": "Parallel", "Branches": [branch, {"StartAt": "Other", "States": {"Other": {"Type": "Succeed"}}}],
+                 "Next": "Done"},
+        "Done": {"Type": "Succeed"}}}
+    text = pretty_definition(json.dumps(workflow))
+    assert "Load — then stop" in text
+    spans = state_spans(json.dumps(workflow))
+    lines = text.splitlines()
+    assert {name: lines[span.first - 1].strip() for name, span in spans.items()} == {
+        name: f'"{name}": {{' for name in ("Both", "Inner", "Other", "Done")}
+    assert spans["Both"].first < spans["Inner"].first < spans["Inner"].last < spans["Both"].last < spans["Done"].first
+
+
+def test_a_definition_that_is_not_json_is_shown_as_it_came():
+    assert pretty_definition("not json") == "not json"
+    assert state_spans("not json") == state_spans("") == state_spans("[1]") == {}
 
 
 def test_it_lists_everything_its_states_call_whatever_the_service(client):

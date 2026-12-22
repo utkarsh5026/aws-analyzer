@@ -1743,7 +1743,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   state and error with what changed before it, what to do, a Retry rule and the redrive commands to copy;
   `failures_verdict`, `window_changes`), drawn by `FailuresTab.tsx` (a lane of dots per cause under CloudWatch's days,
   the picked one in the address's `cause=`; pure side `lib/failures.ts`; the look it shares with an API's Errors tab is
-  `ui/overview/causeLook.ts`). Executions is
+  `ui/overview/causeLook.ts`). Definition is `DefinitionTab.tsx` (pure side `lib/definition.ts`): the page's `definition`
+  in the Code tab's `CodeView` beside a list of the states, each `StateLine`'s `first_line` / `last_line` from the pure
+  `stepfunctions/analysis/source_lines.py` (`pretty_definition`, `state_spans`); the editor's cursor is the one record of
+  the state picked. Executions is
   `sfn_executions.py`'s `GET /api/stepfunctions/executions/<machine>?days=` (`ExecutionsTab`) and
   `GET /api/stepfunctions/execution?machine=&ref=&started=` (`ExecutionView`), kept by `ExecutionReads` for `KEPT`,
   worked out by the pure `stepfunctions/analysis/inspection.py` (`executions_verdict`, `step_details`,
