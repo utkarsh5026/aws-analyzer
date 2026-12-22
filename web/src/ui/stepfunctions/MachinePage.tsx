@@ -4,8 +4,9 @@
  * function's and the API's pages: the verdict in one sentence with where to go next, its numbers in one strip,
  * executions a day, then its flow as a graph the way the console draws it, coloured by where executions stop, where the
  * time goes or the path one execution took (each read when picked: GET .../marks), with the state picked beside it,
- * what to fix, numbered, and its newest executions, what it calls and what it costs. Executions and Failures are the
- * notebook's reports over the page's days; Definition is its Amazon States Language.
+ * what to fix, numbered, and its newest executions, what it calls and what it costs. Executions lists every execution
+ * over the page's days beside the one picked, inspected whole (ExecutionsTab); Failures is the notebook's report;
+ * Definition is its Amazon States Language.
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -17,6 +18,7 @@ import { ActionsContext, copyText } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
 import { daysOf } from "../../lib/apiPage";
+import { EXECUTIONS_TAB } from "../../lib/executions";
 import { monthlyMoney } from "../../lib/functionList";
 import { formTextsOf } from "../../lib/kbPages";
 import {
@@ -72,9 +74,11 @@ import { RegionTag } from "../RegionPicker";
 import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
+import { ExecutionsTab } from "./ExecutionsTab";
 import { FlowGraph } from "./FlowGraph";
 import { OverviewSide } from "./OverviewSide";
 import { StatePanel } from "./StatePanel";
+import { Waterfall } from "./Waterfall";
 
 const PERCENT = 100;
 const FAILING_SHARE = 0.001;
@@ -85,16 +89,6 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   executions: List,
   failures: TriangleAlert,
   [DEFINITION_TAB]: FileCode,
-};
-
-const SEGMENT_COLOURS: Record<string, string> = {
-  ok: "var(--ok)",
-  failed: "var(--bad)",
-  retry: "var(--warn)",
-  wait: "var(--line-2)",
-  running: "var(--accent)",
-  sdk: "color-mix(in oklab, var(--ok) 60%, var(--surface))",
-  choice: "var(--muted)",
 };
 
 interface Place {
@@ -346,66 +340,6 @@ function swatch(mark: keyof typeof MARK_WORDS): Record<string, string> {
   return { background: `color-mix(in oklab, ${colour} ${share}%, var(--surface))`, borderColor: colour };
 }
 
-function Waterfall({ marks }: { marks: PageMarks }) {
-  if (!marks.steps.length) return null;
-  return (
-    <section class={`${OV_PANEL} aa-sfn-waterfall`} aria-label="Where its time went">
-      <div class={OV_PANEL_HEAD}>
-        <h2>{`Where ${marks.execution?.name ?? "its"} time went`}</h2>
-        <span>{secondsWords(marks.seconds)}</span>
-      </div>
-      <ol class="tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-1">
-        {marks.steps.map((row) => (
-          <li
-            key={`${row.name}|${row.depth}`}
-            class="tw:grid tw:grid-cols-[minmax(120px,220px)_minmax(0,1fr)] tw:gap-3 tw:items-center tw:text-[.78rem]"
-          >
-            <span
-              class={`tw:font-mono tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap ${row.failed ? "tw:text-bad" : ""}`}
-              style={{ paddingLeft: `${row.depth * 14}px` }}
-              title={[row.does, row.count > 1 ? `${row.count} runs, ${row.failed} failed` : ""]
-                .filter(Boolean)
-                .join(" · ")}
-            >
-              {row.name}
-              {row.count > 1 ? <small class="tw:text-muted">{` ×${row.count}`}</small> : null}
-            </span>
-            <span class="tw:relative tw:h-3.5 tw:rounded tw:bg-paper-2">
-              {row.segments.map((segment) => (
-                <i
-                  key={`${segment.start}|${segment.kind}`}
-                  title={segment.label}
-                  class="tw:absolute tw:top-0 tw:bottom-0 tw:rounded-[3px]"
-                  style={{
-                    left: `${segment.start * PERCENT}%`,
-                    width: `max(2px, ${segment.width * PERCENT}%)`,
-                    background: SEGMENT_COLOURS[segment.kind] ?? "var(--muted)",
-                  }}
-                />
-              ))}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {marks.failed_step?.function ? (
-        <p class="tw:mt-2 tw:mb-0 tw:text-[.8rem]">
-          {"It stopped in "}
-          <a
-            href={routeFor("lambda_functions", "logs", {
-              name: marks.failed_step.function,
-              request_id: marks.failed_step.request_id,
-              run: "1",
-            })}
-          >
-            {`${marks.failed_step.function}'s run`}
-          </a>
-          {`: ${marks.failed_step.error}`}
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
 function GraphPanel({ page, colouring }: { page: Page; colouring: Colouring }) {
   const address = marksAddress(page.machine.name, colouring.by, page.days, colouring.execution);
   const read = useRead<PageMarks>(address);
@@ -511,8 +445,22 @@ function TabBody(props: {
   names: string[];
   offered: Set<string>;
   colouring: Colouring;
+  args: Record<string, string>;
+  readings: number;
 }) {
   const { service, tab, page, names, offered, colouring } = props;
+  if (tab.key === EXECUTIONS_TAB) {
+    return (
+      <ExecutionsTab
+        page={page}
+        args={props.args}
+        readings={props.readings}
+        offered={offered}
+        pageFor={(action) => machinePageForAction(names, action, page.days)}
+        labelFor={machineLabelFor}
+      />
+    );
+  }
   if (tab.key === OVERVIEW_TAB)
     return <OverviewBody page={page} names={names} offered={offered} colouring={colouring} />;
   if (tab.key === DEFINITION_TAB) return <DefinitionBody page={page} />;
@@ -690,6 +638,8 @@ export function MachinePage({ service, route }: { service: Service; route: Route
             names={names}
             offered={actions.offered}
             colouring={colouring}
+            args={route.args}
+            readings={readings}
           />
         ) : null}
       </div>

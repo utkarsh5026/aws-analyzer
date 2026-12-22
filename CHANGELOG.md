@@ -11,6 +11,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🪜 **Step Functions: open whatever a state calls**
+  - A state machine's page lists everything it calls (tables, queues, topics, buckets, jobs ...), each a link to its page.
+  - A thing the app has no page for, or in another region, opens in the AWS console.
+  - An execution's steps link what they really called, and the execution a child state machine ran.
+- 🪜 **Step Functions: inspect every execution in the browser** ([#442](https://github.com/utkarsh5026/aws-analyzer/pull/442))
+  - A state machine's Executions tab charts every execution by when it started and how long it took, beside a list you filter by status or search by name or error.
+  - Pick one to see why it failed, where its time went step by step with each try, its input and output, its path on the graph, and the Lambda run behind a failed step.
+  - The commands to redrive it, start it again or read its history are there to copy; nothing is run.
 - 🧰 **Browser tab: `aws-analyzer url` prints the link again** ([#441](https://github.com/utkarsh5026/aws-analyzer/pull/441))
   - Run it in another terminal once `serve`'s request log has scrolled the link away; `--plain` prints only the link.
   - `serve` keeps it in `~/.cache/aws-analyzer/servers/` (yours only) while it runs; `AWS_ANALYZER_SERVERS=off` turns that off.

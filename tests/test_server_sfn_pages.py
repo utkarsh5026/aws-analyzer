@@ -76,6 +76,16 @@ def test_its_states_read_as_the_panel_shows_them(client):
     assert any(state["parent"] == "ProcessItems" for state in page["states"])
 
 
+def test_it_lists_everything_its_states_call_whatever_the_service(client):
+    page = _get(client, "order-pipeline").json()
+    listed = {(item["callee"]["title"], item["callee"]["name"]): item["states"] for item in page["callees"]}
+    assert listed[("DynamoDB table", "inventory")] == ["ReserveStock"]
+    assert listed[("SNS topic", "order-updates")] == ["NotifyCustomer"]
+    assert listed[("Lambda function", "orders-etl")] == ["LoadOrders"]
+    reserve = next(state for state in page["states"] if state["name"] == "ReserveStock")
+    assert [(call["name"], call["action"]) for call in reserve["calls"]] == [("inventory", "updateItem")]
+
+
 def test_the_graph_is_laid_out_once_for_every_state_it_draws(client):
     page = _get(client, "order-pipeline").json()
     graph = page["graph"]

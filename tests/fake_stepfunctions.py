@@ -134,14 +134,16 @@ class History:
         return self._add("TaskSucceeded", started, attempt.seconds, taskSucceededEventDetails={
             "resourceType": "lambda", "resource": "invoke", "output": json.dumps(output)})
 
-    def sdk_task(self, name: str, resource: str, *, seconds: float = 0.04) -> History:
+    def sdk_task(self, name: str, resource: str, parameters: dict[str, Any] | None = None, *,
+                 seconds: float = 0.04) -> History:
         """
-        An AWS SDK integration task that succeeds ('dynamodb' / 'updateItem').
+        An AWS SDK integration task that succeeds ('dynamodb' / 'updateItem'), sent `parameters`.
         """
         service, action = resource.split(":")
         entered = self._entered("Task", name, self.last)
         scheduled = self._add("TaskScheduled", entered, 0.01, taskScheduledEventDetails={
-            "resourceType": service, "resource": action, "region": REGION, "parameters": "{}"})
+            "resourceType": service, "resource": action, "region": REGION,
+            "parameters": json.dumps(parameters or {})})
         started = self._add("TaskStarted", scheduled, 0.01, taskStartedEventDetails={
             "resourceType": service, "resource": action})
         done = self._add("TaskSucceeded", started, seconds, taskSucceededEventDetails={
@@ -514,6 +516,11 @@ LoadOrders with KeyError don't (ORDER), which compare() finds.
 """
 
 
+RESERVED = {"TableName": "inventory", "Key": {"sku": {"S": "A-100"}}}
+
+NOTIFIED = {"TopicArn": f"arn:aws:sns:{REGION}:{ACCOUNT}:order-updates", "Message": "Your order is on its way"}
+
+
 def _rid(n: int) -> str:
     return f"{n:08x}-0000-4000-8000-{n:012x}"
 
@@ -525,7 +532,7 @@ def _good_order(start: datetime, n: int, *, throttled_first: bool = False, load_
     """
     history = History(start, GOOD_ORDER)
     history.lambda_task("ValidateOrder", "validate-order", [Try(0.21, request_id=_rid(n))], data=GOOD_ORDER)
-    history.state("Choice", "IsPriority").sdk_task("ReserveStock", "dynamodb:updateItem")
+    history.state("Choice", "IsPriority").sdk_task("ReserveStock", "dynamodb:updateItem", RESERVED)
     charge = [Try(0.85, request_id=_rid(n + 1), wait=1.0 if throttled_first else 0.0)]
     if throttled_first:
         charge.insert(0, Try(0.04, "Lambda.TooManyRequestsException", throttled(f"9be1a2b3-0000-4000-8000-{n:012x}")))
@@ -533,13 +540,13 @@ def _good_order(start: datetime, n: int, *, throttled_first: bool = False, load_
     history.lambda_task("LoadOrders", "orders-etl", [Try(load_seconds, request_id=_rid(n + 2))])
     history.map_state("ProcessItems", "ResizeImage", "resize-image", [Try(9.5, request_id=_rid(n + 3 + i))
                                                                       for i in range(3)])
-    return history.sdk_task("NotifyCustomer", "sns:publish").succeed({"notified": True})
+    return history.sdk_task("NotifyCustomer", "sns:publish", NOTIFIED).succeed({"notified": True})
 
 
 def _keyerror_order(start: datetime, request_id: str) -> History:
     history = History(start, ORDER)
     history.lambda_task("ValidateOrder", "validate-order", [Try(0.21, request_id=_rid(1))], data=ORDER)
-    history.state("Choice", "IsPriority").sdk_task("ReserveStock", "dynamodb:updateItem")
+    history.state("Choice", "IsPriority").sdk_task("ReserveStock", "dynamodb:updateItem", RESERVED)
     history.lambda_task("ChargeCard", "charge-card", [
         Try(0.04, "Lambda.TooManyRequestsException", throttled("9be1a2b3-0000-4000-8000-000000000001")),
         Try(0.04, "Lambda.TooManyRequestsException", throttled("9be1a2b3-0000-4000-8000-000000000002"), wait=1.0),
@@ -552,7 +559,7 @@ def _keyerror_order(start: datetime, request_id: str) -> History:
 def _throttled_order(start: datetime) -> History:
     history = History(start, ORDER)
     history.lambda_task("ValidateOrder", "validate-order", [Try(0.21, request_id=_rid(3))], data=ORDER)
-    history.state("Choice", "IsPriority").sdk_task("ReserveStock", "dynamodb:updateItem")
+    history.state("Choice", "IsPriority").sdk_task("ReserveStock", "dynamodb:updateItem", RESERVED)
     tries = [Try(0.04, "Lambda.TooManyRequestsException", throttled(f"9be1a2b3-0000-4000-8000-00000000001{i}"),
                  wait=float(i)) for i in range(3)]
     history.lambda_task("ChargeCard", "charge-card", tries)
@@ -562,7 +569,7 @@ def _throttled_order(start: datetime) -> History:
 def _stuck_order(start: datetime) -> History:
     history = History(start, ORDER)
     history.lambda_task("ValidateOrder", "validate-order", [Try(0.21, request_id=_rid(4))], data=ORDER)
-    history.state("Choice", "IsPriority").sdk_task("ReserveStock", "dynamodb:updateItem")
+    history.state("Choice", "IsPriority").sdk_task("ReserveStock", "dynamodb:updateItem", RESERVED)
     history.lambda_task("ChargeCard", "charge-card", [Try(0.85, request_id=_rid(5))])
     history.lambda_task("LoadOrders", "orders-etl", [Try(5.1, request_id=_rid(6))])
     entered = history._entered("Map", "ProcessItems", history.last)
@@ -582,7 +589,8 @@ def _approval(start: datetime) -> History:
     history = History(start, {"refund": 42})
     entered = history._entered("Task", "AskManager", history.last)
     scheduled = history._add("TaskScheduled", entered, 0.01, taskScheduledEventDetails={
-        "resourceType": "sqs", "resource": "sendMessage.waitForTaskToken", "region": REGION, "parameters": "{}"})
+        "resourceType": "sqs", "resource": "sendMessage.waitForTaskToken", "region": REGION,
+        "parameters": json.dumps(REFUND_APPROVALS["States"]["AskManager"]["Parameters"])})
     history.last = history._add("TaskStarted", scheduled, 0.02, taskStartedEventDetails={
         "resourceType": "sqs", "resource": "sendMessage.waitForTaskToken"})
     return history

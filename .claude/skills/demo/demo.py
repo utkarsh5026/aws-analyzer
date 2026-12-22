@@ -2630,6 +2630,42 @@ class _Patched:
         return self._handlers.get(name) or getattr(self._client, name)
 
 
+def _kept_role(name: str) -> str:
+    """
+    The IAM role named, made when it isn't there yet (another seeder may have made it), as its ARN.
+    """
+    import boto3
+
+    iam = boto3.client("iam")
+    try:
+        return iam.create_role(RoleName=name, AssumeRolePolicyDocument="{}")["Role"]["Arn"]
+    except iam.exceptions.EntityAlreadyExistsException:
+        return iam.get_role(RoleName=name)["Role"]["Arn"]
+
+
+def _kept_function(**settings: object) -> None:
+    """
+    A Lambda function in moto, left as it is when another seeder made it already.
+    """
+    import boto3
+
+    client = boto3.client("lambda", region_name=REGION)
+    try:
+        client.create_function(**settings)
+    except client.exceptions.ResourceConflictException:
+        return
+
+
+def _kept_log_group(logs: object, group: str) -> None:
+    """
+    A log group in moto, left as it is when it's there already.
+    """
+    try:
+        logs.create_log_group(logGroupName=group)
+    except logs.exceptions.ResourceAlreadyExistsException:
+        return
+
+
 def seed_stepfunctions() -> dict:
     """
     acme's state machines from tests/fake_stepfunctions.py (fake Step Functions and CloudWatch clients, since moto's
@@ -2650,19 +2686,18 @@ def seed_stepfunctions() -> dict:
 
     now = datetime.now(timezone.utc).replace(microsecond=0)
     fakes = clients(now)
-    role = boto3.client("iam").create_role(RoleName="acme-lambda-role", AssumeRolePolicyDocument="{}")["Role"]["Arn"]
-    boto3.client("lambda", region_name=REGION).create_function(
-        FunctionName="orders-etl", Runtime="python3.12", Role=role, Handler="etl.handler",
-        Code={"ZipFile": _lambda_package({"etl.py": "def handler(event, context):\n    return event\n"})})
+    role = _kept_role("acme-lambda-role")
+    _kept_function(FunctionName="orders-etl", Runtime="python3.12", Role=role, Handler="etl.handler",
+                   Code={"ZipFile": _lambda_package({"etl.py": "def handler(event, context):\n    return event\n"})})
     failed = next(r for r in fakes["stepfunctions"].runs if r.name == "ord-7f3a")
     logs = boto3.client("logs", region_name=REGION)
     for function, lines in story_logs(failed.history).items():
         if function != "orders-etl":
-            boto3.client("lambda", region_name=REGION).create_function(
+            _kept_function(
                 FunctionName=function, Runtime="python3.12", Role=role, Handler="app.handler",
                 Code={"ZipFile": _lambda_package({"app.py": "def handler(event, context):\n    return event\n"})})
         group, stream = f"/aws/lambda/{function}", f"{lines[0][0]:%Y/%m/%d}/[$LATEST]{ACCOUNT[:8]}{function[:6]}"
-        logs.create_log_group(logGroupName=group)
+        _kept_log_group(logs, group)
         logs.create_log_stream(logGroupName=group, logStreamName=stream)
         logs.put_log_events(logGroupName=group, logStreamName=stream, logEvents=[
             {"timestamp": int(moment.timestamp() * 1000), "message": message} for moment, message in lines])
@@ -2672,10 +2707,10 @@ def seed_stepfunctions() -> dict:
     oom = ok_run_lines(scheduled + timedelta(seconds=0.04), rid, ["resizing photos/huge.tiff (412 MB) to 2048px"],
                        ms=2850, used=512)
     oom[-1] = (oom[-1][0], oom[-1][1] + "\tStatus: error\tError Type: Runtime.OutOfMemory")
-    boto3.client("lambda", region_name=REGION).create_function(
+    _kept_function(
         FunctionName="resize-image", Runtime="python3.12", Role=role, Handler="app.handler", MemorySize=512,
         Code={"ZipFile": _lambda_package({"app.py": "def handler(event, context):\n    return event\n"})})
-    logs.create_log_group(logGroupName="/aws/lambda/resize-image")
+    _kept_log_group(logs, "/aws/lambda/resize-image")
     logs.create_log_stream(logGroupName="/aws/lambda/resize-image", logStreamName="2026/11/01/[$LATEST]resize")
     logs.put_log_events(logGroupName="/aws/lambda/resize-image", logStreamName="2026/11/01/[$LATEST]resize",
                         logEvents=[{"timestamp": int(m.timestamp() * 1000), "message": text} for m, text in oom])

@@ -130,6 +130,14 @@ def short_cause(cause: str, width: int = 160) -> str:
     return text if len(text) <= width else text[: width - 1] + "…"
 
 
+def console_home(region: str) -> str:
+    """
+    The address of a region's AWS console: 'us-east-1' -> 'https://us-east-1.console.aws.amazon.com'.
+    """
+    domain = next((domain for start, domain in _CONSOLE_DOMAINS if region.startswith(start)), "console.aws.amazon.com")
+    return f"https://{region}.{domain}"
+
+
 def console_url(arn: str, *, started: datetime | None = None) -> str:
     """
     The Step Functions console's page for a state machine or execution ARN: a state machine's page, a Standard
@@ -139,8 +147,7 @@ def console_url(arn: str, *, started: datetime | None = None) -> str:
     region = arn_region(arn)
     if not region:
         return ""
-    domain = next((domain for start, domain in _CONSOLE_DOMAINS if region.startswith(start)), "console.aws.amazon.com")
-    home = f"https://{region}.{domain}/states/home?region={region}"
+    home = f"{console_home(region)}/states/home?region={region}"
     if STATE_MACHINE_ARN_RE.match(arn):
         return f"{home}#/statemachines/view/{arn}"
     found = EXECUTION_ARN_RE.match(arn)

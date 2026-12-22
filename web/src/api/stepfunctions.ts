@@ -6,6 +6,7 @@
  */
 
 import type { PageFinding } from "./errors";
+import type { RunInfo } from "./types";
 
 export interface PageMachine {
   name: string;
@@ -107,6 +108,38 @@ export interface NextStep {
   kind: string;
 }
 
+/** One thing a state calls, by name, whatever its service (stepfunctions/analysis/callees.py). */
+export interface Callee {
+  /** 'dynamodb', 'lambda', 'states' ... */
+  service: string;
+  /** 'DynamoDB table', or the service's name when the call names nothing. */
+  title: string;
+  /** 'table', 'queue', 'function' ..., '' when only the service is known. */
+  kind: string;
+  /** What the call does: 'updateItem'. */
+  action: string;
+  /** '' when it's chosen at run time or not named. */
+  name: string;
+  reference: string;
+  /** The expression that picks it at run time: '$.table'. */
+  chosen_by: string;
+  region: string;
+  account: string;
+  /** Another region than the state machine's, or 'account 1234...', '' when it's beside it. */
+  elsewhere: string;
+  /** Its AWS console page, '' for a kind without one. */
+  console: string;
+  /** The ARN of the execution a step started, '' for anything else. */
+  execution: string;
+}
+
+/** One thing a state machine calls, once, with what its states do to it and which states. */
+export interface MachineCallee {
+  callee: Callee;
+  actions: string[];
+  states: string[];
+}
+
 export interface StateLine {
   name: string;
   type: string;
@@ -133,6 +166,7 @@ export interface StateLine {
   why: string;
   /** Its own Amazon States Language, pretty-printed. */
   source: string;
+  calls: Callee[];
 }
 
 export interface PageExecution {
@@ -167,6 +201,7 @@ export interface MachinePage {
   transitions: number;
   cost_note: string;
   definition: string;
+  callees: MachineCallee[];
   notes: string[];
   errors: Record<string, string>;
 }
@@ -239,4 +274,100 @@ export interface PageMarks {
   timings: PageTiming[];
   read: number;
   truncated: boolean;
+}
+
+/** How many of the executions listed ended one way (GET /api/stepfunctions/executions/<machine>). */
+export interface StatusCount {
+  status: string;
+  words: string;
+  count: number;
+}
+
+/** A state machine's Executions tab (GET /api/stepfunctions/executions/<machine>?days=, server/sfn_executions.py). */
+export interface ExecutionsTab {
+  machine: { name: string; arn: string; type: string; keeps_history: boolean };
+  days: number;
+  read_at: string;
+  verdict: MachineVerdict;
+  /** Worst first, only the outcomes seen. */
+  counts: StatusCount[];
+  total: number;
+  unsuccessful: number;
+  running: number;
+  /** Seconds, of the executions that ended. */
+  median: number | null;
+  p95: number | null;
+  longest: number | null;
+  /** Newest first. */
+  executions: PageExecution[];
+  truncated: boolean;
+  /** 'history', or 'logs' for an Express workflow. */
+  source: string;
+  note: string;
+}
+
+export interface StepAttempt {
+  number: number;
+  /** 'ok', 'failed', 'timed out' or 'running'. */
+  outcome: string;
+  /** Seconds after the execution started. */
+  offset: number;
+  seconds: number | null;
+  error: string;
+  cause: string;
+  request_id: string;
+}
+
+export interface StepDetail {
+  index: number;
+  name: string;
+  type: string;
+  depth: number;
+  /** 'ok', 'failed', 'running' or 'ended' (a Map or Parallel left). */
+  status: string;
+  offset: number;
+  seconds: number | null;
+  attempts: StepAttempt[];
+  function: string;
+  request_id: string;
+  /** Pretty JSON when it is JSON, else the text as it came. */
+  input: string;
+  output: string;
+  cut: boolean;
+  error: string;
+  cause: string;
+  items: number | null;
+  /** What it called, by the names the history recorded. */
+  calls: Callee[];
+}
+
+export interface ExecutionCommand {
+  label: string;
+  about: string;
+  command: string;
+}
+
+/** One execution inspected (GET /api/stepfunctions/execution?machine=&ref=, server/sfn_executions.py). */
+export interface ExecutionView {
+  machine: string;
+  execution: PageExecution;
+  read_at: string;
+  verdict: MachineVerdict;
+  steps_taken: number;
+  retries: number;
+  events: number;
+  partial: boolean;
+  marks: PageMarks;
+  steps: StepDetail[];
+  steps_left_out: number;
+  input: { text: string; cut: boolean };
+  output: { text: string; cut: boolean };
+  findings: PageFinding[];
+  commands: ExecutionCommand[];
+  console: string;
+  source: string;
+  /** The Lambda run behind a failed Lambda step, as the Logs tab draws a run. */
+  lambda_run: RunInfo | null;
+  lambda_note: string;
+  errors: Record<string, string>;
 }
