@@ -7,8 +7,7 @@
  * HTML; the wires are one SVG over them, drawn between the cards as they're laid out.
  */
 
-import type { LucideIcon } from "lucide-preact";
-import { Box, Cloud, Database, Globe, Network, Server } from "lucide-preact";
+import { Cloud, Globe } from "lucide-preact";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Exit, PageSubnet, Resident, VpcPage } from "../../api/vpc";
@@ -26,6 +25,7 @@ import {
 import { Icon } from "../Icon";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { TRAFFIC_WORDS, Traffic } from "../Traffic";
+import { ThingIcon } from "./ThingIcon";
 
 const MOST_RESIDENTS = 4;
 const CROSS_RADIUS = 7;
@@ -33,8 +33,6 @@ const CROSS_ARM = 3;
 const CROSS_BEFORE = 20;
 const INTERNET = "end-internet";
 const PRIVATELY = "end-aws";
-const SERVICE_ICONS: Record<string, string> = { lambda: "lambda", opensearch: "opensearch", sagemaker: "sagemaker" };
-const KIND_ICONS: Record<string, LucideIcon> = { instance: Server, rds: Database, load_balancer: Network };
 const EXIT_KINDS: Record<string, string> = {
   nat: "NAT gateway",
   igw: "Internet gateway",
@@ -139,19 +137,13 @@ export function mapLinks(subnets: PageSubnet[], exits: Exit[]): Link[] {
   return links;
 }
 
-function ResidentIcon({ kind }: { kind: string }) {
-  const service = SERVICE_ICONS[kind];
-  if (service) return <img src={`static/icons/${service}.svg`} alt="" />;
-  return <Icon of={KIND_ICONS[kind] ?? Box} size={13} />;
-}
-
 function ResidentChip({ resident }: { resident: Resident }) {
   const href = residentRoute(resident.kind, resident.name);
   const look = `${CHIP}${resident.stranded ? " aa-stranded" : ""}`;
   const title = `${resident.kind_words} ${resident.name}${resident.stranded ? ": can't get out from here" : ""}`;
   const inside = (
     <>
-      <ResidentIcon kind={resident.kind} />
+      <ThingIcon kind={resident.kind} />
       {resident.name}
     </>
   );

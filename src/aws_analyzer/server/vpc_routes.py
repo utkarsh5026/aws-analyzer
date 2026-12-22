@@ -1,6 +1,8 @@
 """
-The route of a VPC's page (vpc_pages.py): GET /api/vpc/vpcs/<vpc>[?days=30][&refresh=true]. vpc_pages, and the vpc
-analyzer with it, is imported the first time it's asked for, so `aws_analyzer.server.app` alone loads no analyzer.
+The routes of the VPC pages: GET /api/vpc/vpcs[?step=list|traffic][&refresh=true], the region's VPC list read in two
+steps (vpc_list.py), and GET /api/vpc/vpcs/<vpc>[?days=30][&refresh=true], a VPC's page (vpc_pages.py). Both modules,
+and the vpc analyzer with them, are imported the first time they're asked for, so `aws_analyzer.server.app` alone loads
+no analyzer.
 """
 
 from __future__ import annotations
@@ -25,6 +27,12 @@ def _vpc_pages() -> ModuleType:
     from . import vpc_pages
 
     return vpc_pages
+
+
+def _vpc_list() -> ModuleType:
+    from . import vpc_list
+
+    return vpc_list
 
 
 class _LazyPages:
@@ -67,11 +75,22 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 
 def add_vpc_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    One VPC as one page of data (see vpc_pages.py). The name is the rest of the path, since a VPC the console's
+    The region's VPCs as a list read in two steps (see vpc_list.py), and one VPC as one page of data (see
+    vpc_pages.py). The name is the rest of the path, since a VPC the console's
     wizard made is named after its CIDR block ('genai-10.98.0.0/16-vpc'), and its slash, sent as %2F, is a '/' again
     by the time routes are matched.
     """
     pages = _LazyPages(runner)
+    lister: list[Any] = []
+
+    def kept_lister() -> Any:
+        if not lister:
+            lister.append(_vpc_list().VpcLister())
+        return lister[0]
+
+    @app.get(f"/api/{SERVICE}/vpcs", dependencies=[Depends(check_token)])
+    def vpc_listing(step: str = "list", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/vpcs/{{vpc:path}}", dependencies=[Depends(check_token)])
     def vpc_page(vpc: str, days: int = 30, refresh: bool = False) -> dict[str, Any]:

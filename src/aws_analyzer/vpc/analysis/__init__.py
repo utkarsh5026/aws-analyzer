@@ -18,13 +18,15 @@ from .security import OpenDoor, egress_https, open_doors, revoke_command
 from .cost import CostPart, monthly_total, nat_gb_a_month, nat_share, vpc_cost
 from .findings import vpc_findings
 from .overview import VpcNumbers, VpcOverview, VpcVerdict, passing_checks, vpc_numbers, vpc_overview, vpc_verdict
+from .listing import VpcStatus, leading_warning, list_cost_note, problem_rank, vpc_status
 
 __all__ = [
-    "STATE_WORDS", "CostPart", "OpenDoor", "SubnetWay", "Thing", "VpcNumbers", "VpcOverview", "VpcVerdict",
-    "default_route", "egress_https", "gateway_services", "interface_owner", "kind_counts", "lambda_function_of", "mark_own_interfaces",
+    "STATE_WORDS", "CostPart", "OpenDoor", "SubnetWay", "Thing", "VpcNumbers", "VpcOverview", "VpcStatus", "VpcVerdict",
+    "default_route", "egress_https", "gateway_services", "interface_owner", "kind_counts", "leading_warning", "list_cost_note",
+    "lambda_function_of", "mark_own_interfaces",
     "monthly_total", "nat_gb_a_month", "nat_problems", "nat_share", "nat_zones", "nats_in_use", "open_doors",
     "parse_endpoint", "parse_flow_log", "parse_interface", "parse_internet_gateway", "parse_nat_gateway",
-    "parse_route_table", "parse_rule", "parse_security_group", "parse_subnet", "parse_vpc", "passing_checks",
+    "parse_route_table", "parse_rule", "parse_security_group", "parse_subnet", "parse_vpc", "passing_checks", "problem_rank",
     "revoke_command", "subnet_ways", "table_for", "things", "things_in", "vpc_cost", "vpc_findings", "vpc_numbers",
-    "vpc_overview", "vpc_verdict",
+    "vpc_overview", "vpc_status", "vpc_verdict",
 ]

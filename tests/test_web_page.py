@@ -186,6 +186,7 @@ def served() -> Iterator[str]:
     hooks = {name: SageMakerAnalyzer.__dict__.get(name) for name in SAGEMAKER_HOOKS}
     with mock_aws():
         SERVED_VIEWS.update(_demo_views())
+        _demo_module().seed_vpc()
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
         SERVED_VIEWS["apigateway"] = _apigateway_view()
         SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
@@ -2379,6 +2380,26 @@ def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, ser
     rows.first.locator(".aa-fl-open").click()
     assert _hash(page) == "#/apigateway/@api/search-api"
 
+
+
+def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):
+    _open(page, served, "#/vpc/vpcs")
+    rows = page.locator(".aa-vl-row")
+    expect(rows.first).to_contain_text("acme-prod")
+    expect(rows.first).to_contain_text("Can't get out")
+    expect(rows.first).to_contain_text("2 of 3 private get out")
+    expect(rows.first).to_contain_text("mostly NAT")
+    expect(rows.first.locator(".aa-vl-square.aa-tone-bad")).to_have_count(1)
+    expect(page.locator(".aa-vl-banner")).to_contain_text("In acme-prod, private-c has no way out")
+    page.locator(".aa-fl-views button", has_text="Can't get out").click()
+    expect(rows).to_have_count(1)
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.get_by_label("Search the VPCs").fill("sandbox")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("nothing runs in it")
+    page.get_by_label("Search the VPCs").fill("lambda")
+    rows.first.locator(".aa-fl-open").click()
+    assert _hash(page) == "#/vpc/@vpc/acme-prod"
 
 
 def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page, served):
