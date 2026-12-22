@@ -26,6 +26,7 @@ import { indexes } from "../../state";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "../look";
+import { useGlide } from "../motion";
 import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FilesTab } from "./FilesTab";
@@ -95,8 +96,9 @@ function KbTabLink({ name, tab, isOn }: { name: string; tab: KbTab; isOn: boolea
 }
 
 function TabBar({ name, picked }: { name: string; picked: KbTab }) {
+  const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
-    <nav class={PAGETABS} aria-label={`${name}'s tabs`}>
+    <nav ref={bar} class={PAGETABS} aria-label={`${name}'s tabs`}>
       {KB_TABS.map((tab) => (
         <KbTabLink key={tab.key} name={name} tab={tab} isOn={tab.key === picked.key} />
       ))}

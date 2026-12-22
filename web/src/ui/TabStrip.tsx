@@ -35,6 +35,7 @@ import { unseen } from "../tabActivity";
 import { AgentIcon } from "./AgentIcon";
 import { Icon } from "./Icon";
 import { SPIN, STROKES } from "./look";
+import { useFlip } from "./motion";
 import { type MenuItem, openMenu } from "./TabMenu";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
 
@@ -88,7 +89,7 @@ const TGROUP_DOT = [
 ].join(" ");
 const TABS = [
   "aa-tabs tw:[flex:1_1_auto] tw:min-w-0 tw:self-stretch tw:flex tw:items-end tw:gap-0.5",
-  "tw:overflow-x-auto tw:[scrollbar-width:none] tw:-mb-[1px]",
+  "tw:relative tw:overflow-x-auto tw:[scrollbar-width:none] tw:-mb-[1px]",
 ].join(" ");
 const TGROUP = "aa-tgroup tw:flex tw:items-end tw:gap-0.5 tw:flex-none";
 
@@ -437,8 +438,9 @@ export function TabStrip() {
       />
     );
   };
+  const strip = useFlip<HTMLDivElement>(hashes.join(" "), ".aa-tab, .aa-tgroup-chip", true);
   return (
-    <div class={TABS} role="tablist" aria-label="Open tabs">
+    <div ref={strip} class={TABS} role="tablist" aria-label="Open tabs">
       <OpenTab key={home} target={home} index={0} isOn={active === 0} face={tabFace(home, loaded)} />
       {tabGroups(hashes).map((group) => {
         const indexes = Array.from({ length: group.count }, (_, offset) => group.first + offset);

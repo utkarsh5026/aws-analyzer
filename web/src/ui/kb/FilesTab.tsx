@@ -27,6 +27,7 @@ import {
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "../look";
+import { Waiting } from "../scenes/Scene";
 import { FilePanel } from "./FilePanel";
 
 const KB_SYNCS = [
@@ -310,7 +311,9 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
     <ActionsContext.Provider value={actions}>
       <section class={`${RUNS} ${KB}`} aria-label="Files">
         {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read the files: ${error}`}</p> : null}
-        {!page && reading ? <p class={QUIET}>Listing its files in S3 and in Bedrock's document list…</p> : null}
+        {!page && reading ? (
+          <Waiting service="bedrock_kb">Listing its files in S3 and in Bedrock's document list…</Waiting>
+        ) : null}
         {page ? (
           <>
             <Findings

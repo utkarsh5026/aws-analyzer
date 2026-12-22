@@ -50,7 +50,7 @@ export function Working({
     <article class="aa-ag-turn tw:flex tw:flex-col tw:gap-5" aria-live="polite">
       {work.question ? <Asked question={work.question} command="" focus={focus} /> : null}
       <div class={REPLY}>
-        <AgentMark size={30} />
+        <AgentMark size={30} isWorking />
         <div class="tw:flex tw:flex-col tw:gap-3 tw:min-w-0 tw:pt-[3px]">
           <Trail items={work.items} plan={work.plan} took={took} live picked={picked} onPick={onPick} />
           <p class="aa-ag-working tw:m-0 tw:flex tw:items-center tw:gap-2.5 tw:text-[.92rem] tw:pl-1.5">

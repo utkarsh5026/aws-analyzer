@@ -194,7 +194,10 @@ export const PAGETABS = [
   "tw:border-b-line tw:bg-page tw:overflow-x-auto tw:[scrollbar-width:thin] tw:[&_a]:py-2",
   "tw:[&_a]:px-3.5 tw:[&_a]:border-b-2 tw:[&_a]:border-b-transparent tw:[&_a]:text-muted",
   "tw:[&_a]:text-[.92rem] tw:[&_a]:no-underline tw:[&_a]:whitespace-nowrap tw:[&_a]:flex-none",
-  "tw:[&_a:hover]:text-ink tw:[&_a.aa-on]:border-b-accent tw:[&_a.aa-on]:text-ink",
+  "tw:[&_a:hover]:text-ink tw:[&_a.aa-on]:text-ink tw:[&_a]:relative",
+  "tw:[&_a.aa-on::after]:absolute tw:[&_a.aa-on::after]:[content:''] tw:[&_a.aa-on::after]:inset-x-0",
+  "tw:[&_a.aa-on::after]:-bottom-0.5 tw:[&_a.aa-on::after]:h-0.5 tw:[&_a.aa-on::after]:bg-accent",
+  "tw:[&_a.aa-on::after]:[transform-origin:0_0]",
   "tw:[&_a.aa-on]:font-semibold tw:[&_a:focus-visible]:[outline:2px_solid_var(--focus)]",
   "tw:[&_a:focus-visible]:[outline-offset:-2px] tw:[&_a:focus-visible]:[border-radius:6px_6px_0_0]",
 ].join(" ");

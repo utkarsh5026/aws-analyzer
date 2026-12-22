@@ -418,6 +418,18 @@ Opening something from Home adds a tab; moving inside a tab (a next step, anothe
 
 The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). These choices are kept in your browser.
 
+### What moves, and how to stop it { #motion }
+
+Each service has a small scene of what it does, with somebody in it: a bucket gulps down files for S3, functions sleep
+until an event wakes them for Lambda, a token hops through a workflow for Step Functions, an owl flies the scan over the
+columns for Athena. It plays for as long as that service is being read, so you can tell at a glance what you're waiting
+for. On Home, on the service's own page and on the agent's it plays a few rounds, then rests; point at it to see it
+again, or click it to make it jump.
+{ .gist }
+
+To stop all of it, turn on "reduce motion" in your system's accessibility settings: the page follows it, and the
+scenes become still pictures.
+
 ## Run a command { #run }
 
 Open a service under *Every command, by service*, then a command; fill in its form and press Run, or type the call as you would in a cell.

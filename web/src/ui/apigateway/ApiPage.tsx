@@ -52,9 +52,11 @@ import {
   QUIET,
   STATUS,
 } from "../look";
+import { useGlide } from "../motion";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { ReportTab } from "../ReportTab";
+import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { CallsTab } from "./CallsTab";
@@ -113,8 +115,9 @@ function TabLink({ place, tab, isOn }: { place: Place; tab: ApiTab; isOn: boolea
 }
 
 function TabBar({ place, picked }: { place: Place; picked: ApiTab }) {
+  const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
-    <nav class={PAGETABS} aria-label={`${place.name}'s tabs`}>
+    <nav ref={bar} class={PAGETABS} aria-label={`${place.name}'s tabs`}>
       {API_TABS.map((tab) => (
         <TabLink key={tab.key} place={place} tab={tab} isOn={tab.key === picked.key} />
       ))}
@@ -431,7 +434,9 @@ export function ApiPage({ service, route }: { service: Service; route: Route }) 
         <Controls page={page} tab={tab} reading={read.reading} onRead={() => setReadings(readings + 1)} />
         {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
         {!page && read.reading ? (
-          <p class={QUIET}>Reading its routes, stages, CloudWatch's numbers and a day of its access log…</p>
+          <Waiting service="apigateway">
+            Reading its routes, stages, CloudWatch's numbers and a day of its access log…
+          </Waiting>
         ) : null}
         {page ? (
           <TabBody service={service} tab={tab} page={page} names={names} offered={actions.offered} args={route.args} />

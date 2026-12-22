@@ -54,6 +54,7 @@ import {
   Wire,
   whole,
 } from "./overview/Parts";
+import { Waiting } from "./scenes/Scene";
 import { TimePicker } from "./TimePicker";
 import { useRead } from "./useRead";
 
@@ -640,7 +641,7 @@ export function ErrorsTab({ name, args }: { name: string; args: Record<string, s
           See it as a report
         </a>
       </div>
-      {read.reading && !read.data ? <p class={QUIET}>Reading the errors…</p> : null}
+      {read.reading && !read.data ? <Waiting service="lambda_functions">Reading the errors…</Waiting> : null}
       {read.error ? <p class={`${B_NOTE} aa-b-warn`}>{read.error}</p> : null}
       {read.data ? <ErrorsBody key={windowKey(window)} name={name} page={read.data} /> : null}
     </div>

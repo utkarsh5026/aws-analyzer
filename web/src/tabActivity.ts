@@ -10,7 +10,8 @@ import { type TrackedJob, trackedJobs } from "./jobs";
 import { jobOfTab, tabShowing, type Unseen } from "./lib/tabStatus";
 import { hash, keepTabsWhen, tabs } from "./state";
 
-const NOTICE_SECONDS = 8;
+/** How long a notice stays. */
+export const NOTICE_SECONDS = 8;
 const MOST_NOTICES = 3;
 
 /** A command that finished while its tab wasn't the one shown. */

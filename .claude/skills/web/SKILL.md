@@ -647,6 +647,18 @@ not started, needs the user.
 | 7: workspace | not started | | split panes, pins, history with diffs, notifications, export, the map |
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |
 
+### Motion (December 2026)
+
+Each service has a scene of what it does (`web/src/ui/scenes/drawings.tsx`, moved by `styles/scenes.css`): `<Scene>` on
+Home and the service's page, a few rounds then rest, and `<Waiting service=...>` in place of a "Reading..." line. A new
+service adds its drawing there, with a character in it (a piece marked `aa-face` has two eyes that blink), and its icon's
+move as an `--aa-gesture` in `styles/motion.css`. The agent has a scene too (`service="agent"`). `ui/motion.ts` has the hooks that move things between places (`useGlide` for a tab bar's
+marker, `useFlip` for keyed items that change order, `usePageEntrance`, `revealFrom` for the theme), `styles/motion.css`
+the small answers (menus, buttons, icons, a report arriving) and `blocks/arriving.tsx` a report's first showing. The
+rules: animate only `translate`, `rotate`, `scale` and `opacity`, which the compositor plays; a scene's moving pieces
+are HTML boxes, since Chrome doesn't composite SVG children; no endless loop on a page at rest; read layout at most once
+per change; no animation library; everything off under reduced motion (`ui/stillness.ts`).
+
 ### Tailwind port
 
 Done (December 2026): every part of the old `app.css` is utilities in its components, `ui/look.ts` holds the shared

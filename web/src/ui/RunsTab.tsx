@@ -43,6 +43,7 @@ import { Icon } from "./Icon";
 import { RunLog } from "./lambda/RunLog";
 import { FieldsList, GroupTable, RunsMenu } from "./lambda/RunsQuery";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
+import { Waiting } from "./scenes/Scene";
 import { TimePicker } from "./TimePicker";
 
 const RUNS_LIVE = [
@@ -583,7 +584,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
       />
       {isLive ? <LiveLine live={live} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
       {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read the runs: ${error}`}</p> : null}
-      {!page && reading ? <p class={QUIET}>Reading its log lines…</p> : null}
+      {!page && reading ? <Waiting service="lambda_functions">Reading its log lines…</Waiting> : null}
       {page ? (
         <>
           <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-3">

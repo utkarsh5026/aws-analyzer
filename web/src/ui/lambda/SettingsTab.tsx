@@ -18,6 +18,7 @@ import { vpcPage } from "../../lib/vpcPage";
 import { Icon } from "../Icon";
 import { OV, OV_ENTER, QUIET, STATUS } from "../look";
 import { type VerdictLink, VerdictPanel } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { NetworkCheck } from "./NetworkCheck";
 
@@ -285,7 +286,7 @@ export function SettingsTab({ name, args = {} }: { name: string; args?: Record<s
   return (
     <div class={`${OV} aa-st`}>
       {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
-      {!page && read.reading ? <p class={QUIET}>Reading its settings…</p> : null}
+      {!page && read.reading ? <Waiting service="lambda_functions">Reading its settings…</Waiting> : null}
       {page?.settings ? <Body page={page} name={name} asked={args.group ?? ""} /> : null}
     </div>
   );

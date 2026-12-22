@@ -8,12 +8,13 @@ import type { Service } from "../api/types";
 import { byGroup } from "../lib/find";
 import { listedCommands } from "../lib/pages";
 import { routeFor } from "../lib/route";
-import { NeedsAttention } from "./Attention";
+import { NeedsAttention, useAttention } from "./Attention";
 import { Crumbs } from "./bits";
 import { GroupName } from "./GroupName";
 import { LiveActivity } from "./LiveActivity";
 import { HEAD } from "./look";
 import { pagesOf } from "./pages";
+import { Scene } from "./scenes/Scene";
 
 const LEDE = [
   "aa-lede tw:max-w-[46rem] tw:mt-0 tw:mx-0 tw:mb-4.5 tw:text-muted tw:[.aa-about_&]:m-0",
@@ -51,13 +52,17 @@ function commandsLede(count: number, viewName: string): string {
 
 export function ServicePage({ service }: { service: Service }) {
   const viewName = service.title === "S3" ? "S3View" : "its View";
+  const check = useAttention(service);
   const Live = LIVE_PANELS[service.key];
   return (
     <>
-      <div class={HEAD}>
-        <Crumbs service={service} />
-        <h1>{service.title}</h1>
-        <p class={LEDE}>{commandsLede(listedCommands(service).length, viewName)}</p>
+      <div class={`${HEAD} tw:flex tw:items-center tw:justify-between tw:gap-8 tw:mb-4 tw:max-w-[60rem]`}>
+        <div>
+          <Crumbs service={service} />
+          <h1>{service.title}</h1>
+          <p class={LEDE}>{commandsLede(listedCommands(service).length, viewName)}</p>
+        </div>
+        <Scene service={service.key} isWorking={check.checking} />
       </div>
       {pagesOf(service.key).length ? (
         <div class={`${CARDS} aa-page-cards tw:mt-0 tw:mx-0 tw:mb-5.5`}>
@@ -73,7 +78,7 @@ export function ServicePage({ service }: { service: Service }) {
           ))}
         </div>
       ) : null}
-      <NeedsAttention service={service} />
+      <NeedsAttention service={service} check={check} />
       {Live ? <Live /> : null}
       {[...byGroup(listedCommands(service))].map(([group, commands]) => [
         <h2 key={`${group}-title`} class={GROUP}>

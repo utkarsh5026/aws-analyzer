@@ -85,7 +85,8 @@ Do it in this order, and show the user pictures at steps 2, 4 and 6: they judge 
 - **Motion that helps, then stops.** Parts rise in one after another (`OV_ENTER` with `style={{"--aa-step": n}}`),
   numbers count up, lines draw (`pathLength={1}` with `stroke-dasharray:1` and `aa-draw`), bars grow from the
   baseline (`aa-grow-up`, `transform-box:fill-box`), a cost bar grows from the left (`aa-grow-right`), wires carry
-  dashes (`aa-march`), a bad dot pings (`aa-ping`). Nothing loops but the wires and the ping. Everything is
+  dashes (`aa-march`), a bad dot pings (`aa-ping`). Nothing loops on a page at rest but the wires
+  and the ping. While something is read, the service's own scene plays (`<Waiting service=...>`, `ui/scenes/`). Everything is
   `motion-safe:`, and `useCountUp` shows the number at once under reduced motion.
 - **Charts are hand-drawn SVG** for a page's first view (no chart library in the first load), sized by `useWidth`,
   with `aria-hidden` on the svg and a `role="img"` + `aria-label` on its box. Recharts stays for the heavy,

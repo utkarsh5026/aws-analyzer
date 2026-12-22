@@ -32,6 +32,7 @@ import {
   VerdictPanel,
   whole,
 } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { RateChart, RateLegend, Sparkline } from "./OverviewCharts";
 import { OverviewSide } from "./OverviewSide";
@@ -234,7 +235,9 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
         </div>
         {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
         {!page && read.reading ? (
-          <p class={QUIET}>Reading its settings, what calls it and CloudWatch's last 30 days…</p>
+          <Waiting service="lambda_functions">
+            Reading its settings, what calls it and CloudWatch's last 30 days…
+          </Waiting>
         ) : null}
         {page ? <Body page={page} name={name} offered={offered} /> : null}
       </div>

@@ -5,17 +5,14 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { characterDelay, charactersPerStep, placeholderFrames } from "../lib/typing";
+import { prefersStillness } from "./stillness";
 
 const typedAlready = new Set<string>();
-
-function isStill(): boolean {
-  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 /** What's shown of a text typing itself out, and whether it's all there. `key` names this showing: a text already
  * typed under the same key (a tab shown again, a redraw) is shown whole. */
 export function useTyped(text: string, key: string): { shown: string; isTyped: boolean } {
-  const [count, setCount] = useState(() => (typedAlready.has(key) || isStill() ? text.length : 0));
+  const [count, setCount] = useState(() => (typedAlready.has(key) || prefersStillness() ? text.length : 0));
   useEffect(() => {
     if (count >= text.length) {
       typedAlready.add(key);
@@ -34,7 +31,7 @@ export function useTypedPlaceholder(phrases: string[], isPaused: boolean): strin
   const [text, setText] = useState(phrases[0] ?? "");
   const joined = phrases.join("\n");
   useEffect(() => {
-    if (isPaused || phrases.length < 2 || isStill()) return;
+    if (isPaused || phrases.length < 2 || prefersStillness()) return;
     const phraseAt = (place: number) => phrases[place % phrases.length] ?? "";
     let phrase = 0;
     let frames = placeholderFrames(phraseAt(0), phraseAt(0), phraseAt(1));

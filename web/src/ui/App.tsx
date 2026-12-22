@@ -29,6 +29,7 @@ import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
 import { KbPage } from "./kb/KbPage";
 import { LOADING } from "./look";
+import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
@@ -95,9 +96,11 @@ function Page({ loaded }: { loaded: Catalog }) {
 }
 
 function Main() {
+  const { service, command, name } = currentRoute();
+  const main = usePageEntrance([service, command, name].join("/"));
   const loaded = catalog.value;
   return (
-    <main class={MAIN} id="main" tabindex={-1}>
+    <main ref={main} class={MAIN} id="main" tabindex={-1}>
       {loaded ? (
         <Page loaded={loaded} />
       ) : (
