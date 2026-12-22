@@ -6,6 +6,7 @@ findings. Run them on your own definitions and GetExecutionHistory answers.
 
 from __future__ import annotations
 
+from .callees import MachineCallee, callees_of, located, machine_callees, state_callees, step_callees
 from .cost import monthly_cost, transitions_per_execution
 from .definition import (
     LAMBDA_SERVICE_ERRORS, catch_label, mermaid, parse_definition, parse_execution, parse_state_machine,
@@ -35,6 +36,12 @@ from .machine_overview import (
 )
 
 __all__ = [
+    "MachineCallee",
+    "callees_of",
+    "located",
+    "machine_callees",
+    "state_callees",
+    "step_callees",
     "MachineDay",
     "MachineOverview",
     "MachineVerdict",

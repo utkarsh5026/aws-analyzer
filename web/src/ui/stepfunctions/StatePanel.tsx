@@ -1,16 +1,17 @@
 /**
  * The state picked on a state machine's graph, as the console's side panel shows it and more: what it is and does, the
- * Lambda function or state machine it calls (a link to its page), where it goes next and on what, its Retry and Catch
+ * things it calls in any service (each a link to its page), where it goes next and on what, its Retry and Catch
  * rules, its time limits, how it and what it calls limit each other, what the graph's colouring found there (the
  * failures that stopped at it, its time, how it went in the execution open), and its own Amazon States Language.
  */
 
-import { ArrowRight, Copy, CornerDownRight, ExternalLink, TriangleAlert, X } from "lucide-preact";
+import { ArrowRight, Copy, CornerDownRight, TriangleAlert, X } from "lucide-preact";
 import type { MachinePage, PageMarks, StateLine } from "../../api/stepfunctions";
 import { copyText } from "../../blocks/actions";
-import { calleeRoute, enclosing, MARK_WORDS, secondsWords, shareWords } from "../../lib/machinePage";
+import { enclosing, MARK_WORDS, secondsWords, shareWords } from "../../lib/machinePage";
 import { Icon } from "../Icon";
 import { B_PRE, GHOST, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { CalleeName } from "./CalleeName";
 
 const ROW =
   "tw:grid tw:grid-cols-[110px_minmax(0,1fr)] tw:gap-x-3 tw:py-1.5 tw:border-t tw:border-line tw:text-[.84rem]";
@@ -26,21 +27,18 @@ function Row({ label, children }: { label: string; children: preact.ComponentChi
   );
 }
 
-function Callee({ state, days }: { state: StateLine; days: number }) {
-  const route = calleeRoute(state, days);
-  const words = state.function || state.does;
-  if (!words) return null;
+function Callees({ state, days }: { state: StateLine; days: number }) {
   return (
-    <Row label={state.function ? "Lambda function" : state.child ? "Starts" : "Calls"}>
-      {route ? (
-        <a href={route} class={`${MONO} tw:inline-flex tw:items-center tw:gap-1`}>
-          {words.replace(/^[λ⇢] /, "")}
-          <Icon of={ExternalLink} alone />
-        </a>
-      ) : (
-        <code class={MONO}>{words}</code>
-      )}
-    </Row>
+    <>
+      {state.calls.map((callee) => (
+        <Row key={`${callee.kind}|${callee.reference}|${callee.chosen_by}`} label={callee.title}>
+          <span class="tw:flex tw:flex-col tw:gap-0.5">
+            <CalleeName callee={callee} days={days} />
+            {callee.action ? <span class="tw:text-[.76rem] tw:text-muted">{callee.action}</span> : null}
+          </span>
+        </Row>
+      ))}
+    </>
   );
 }
 
@@ -167,7 +165,7 @@ export function StatePanel({ page, state, marks, onPick, onClose }: StatePanelPr
       ) : null}
       {state.comment ? <p class="tw:mt-2 tw:mb-0 tw:text-[.84rem]">{state.comment}</p> : null}
       <dl class="tw:mt-2.5 tw:mb-0">
-        <Callee state={state} days={page.days} />
+        <Callees state={state} days={page.days} />
         <NextSteps state={state} onPick={onPick} />
         {isTask(state) ? (
           <>

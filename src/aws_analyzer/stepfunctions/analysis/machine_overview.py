@@ -12,7 +12,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..._kit.fmt import _duration, _plural
-from ..models import MachineNumbers, StateDef, StateMachine
+from ..models import Callee, MachineNumbers, StateDef, StateMachine
+from .callees import located
 from .definition import catch_label, resource_label, retry_label, unbounded_waits, unretried_lambda_states
 from .findings import FAILURE_RATE_WARN, machine_findings
 from .lambda_limits import StateLimit, state_limits
@@ -56,7 +57,8 @@ class StateLine:
     words, the Lambda function or state machine it calls, the state it's drawn in (`parent`, '' at the top), where
     it goes next, whether the workflow can end there, its Retry and Catch rules in words, its time limits, a Map's
     concurrency, how it and what it calls limit each other (`limits`, each a sentence), its tone ('warn' when the
-    definition risks something there) and why in a few words, and its own Amazon States Language (`source`).
+    definition risks something there) and why in a few words, its own Amazon States Language (`source`)
+    and everything it calls (`calls`), whatever the service.
     """
 
     name: str
@@ -80,6 +82,7 @@ class StateLine:
     tone: str = ""
     why: str = ""
     source: str = ""
+    calls: list[Callee] = field(default_factory=list)
 
 
 @dataclass
@@ -332,6 +335,7 @@ def state_lines(machine: StateMachine) -> list[StateLine]:
             distributed=state.distributed,
             limits=[f"{limit.effect} {limit.fix}".strip() for limit in limits if limit.state == state.name],
             tone=tone, why=why, source=sources.get(state.name, ""),
+            calls=located(state.calls, machine.arn),
         ))
     return lines
 

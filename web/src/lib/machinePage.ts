@@ -202,13 +202,6 @@ export function machineVerdictLinks(page: MachinePage): { label: string; href: s
   return [{ label: "Definition", href: at(DEFINITION_TAB), isPrimary: true }];
 }
 
-/** Where a state's callee opens: its Lambda function's page, the state machine it starts, or null. */
-export function calleeRoute(state: StateLine, days = DEFAULT_DAYS): string | null {
-  if (state.function) return pageRoute("lambda_functions", "function", state.function);
-  if (state.child) return machinePage(machineName(state.child), "", days);
-  return null;
-}
-
 /** A state machine's name from its ARN ('arn:aws:states:...:stateMachine:orders' -> 'orders'); a name stays. */
 export function machineName(reference: string): string {
   return reference.split(":").at(-1) ?? reference;

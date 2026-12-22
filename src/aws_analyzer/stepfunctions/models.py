@@ -14,6 +14,30 @@ from .._kit.deps import _require
 from .helpers import FAILED_STATUSES
 
 
+@dataclass(frozen=True)
+class Callee:
+    """
+    A thing a state calls: its service ('dynamodb'), kind ('table'; '' when only the service is known) and title
+    ('DynamoDB table'), what the call does ('updateItem') and its name. reference is how the definition names it (an
+    ARN, a URL), and chosen_by the expression that picks it at run time ('$.table'), when it has no name yet. region
+    and account are the ones the reference names; located() adds `elsewhere` (another region, or 'account 1234...')
+    and its console page. execution is the ARN of the execution a startExecution step started.
+    """
+
+    service: str
+    title: str
+    kind: str = ""
+    action: str = ""
+    name: str = ""
+    reference: str = ""
+    chosen_by: str = ""
+    region: str = ""
+    account: str = ""
+    elsewhere: str = ""
+    console: str = ""
+    execution: str = ""
+
+
 @dataclass
 class StateDef:
     """
@@ -23,7 +47,8 @@ class StateDef:
     branches, and starts the StartAt of each state machine nested in it (a Map's one, a Parallel's per branch).
     A Map's max_concurrency is its MaxConcurrency (None or 0: as many as Step Functions allows) and distributed says
     whether it runs its items as child executions (Mode DISTRIBUTED) rather than inline. child is the state machine
-    a states:startExecution task starts (its ARN; '' when taken from the input at run time).
+    a states:startExecution task starts (its ARN; '' when taken from the input at run time). calls is everything it
+    calls, whatever the service.
     """
 
     name: str
@@ -45,6 +70,7 @@ class StateDef:
     max_concurrency: int | None = None
     distributed: bool = False
     child: str = ""
+    calls: list[Callee] = field(default_factory=list)
 
     @property
     def waits_for_child(self) -> bool:
@@ -249,7 +275,7 @@ class StepRun:
     """
     One state an execution entered: its type, when it was entered and left, its attempts (tasks only), the Lambda
     function it called, its input and output, and how it went: 'ok', 'failed', 'running' (never left), or 'ended'
-    (a Fail or Succeed state). items is a Map's item count.
+    (a Fail or Succeed state). items is a Map's item count, and parameters the JSON a task's last try sent.
     """
 
     name: str
@@ -267,6 +293,7 @@ class StepRun:
     cause: str = ""
     items: int | None = None
     depth: int = 0
+    parameters: str = ""
 
     @property
     def retries(self) -> int:

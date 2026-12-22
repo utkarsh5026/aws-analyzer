@@ -15,7 +15,8 @@ from datetime import datetime
 
 from ..._kit.fmt import _duration, _plural, human_age
 from ..helpers import FAILED_STATUSES, STATUS_WORDS, console_url, loads, short_cause
-from ..models import Attempt, Execution, ExecutionDetail, StepRun
+from ..models import Attempt, Callee, Execution, ExecutionDetail, StepRun
+from .callees import execution_callees
 from .failures import REDRIVE_DAYS, can_redrive
 from .findings import FAILURE_RATE_WARN, execution_findings, redrive_command
 from .machine_overview import MachineVerdict
@@ -81,7 +82,8 @@ class StepDetail:
     One step an execution took, as its panel on the page shows it: its place in the order entered, its state and
     type, how deep it sits (inside a Map or Parallel), how it went, when it was entered (seconds after the execution
     started) and how long it took, its tries, the Lambda function it called, its input and output (pretty JSON when
-    they are JSON, cut at DATA_MOST_CHARS, `cut` saying so), its error and cause, and a Map's item count.
+    they are JSON, cut at DATA_MOST_CHARS, `cut` saying so), its error and cause, a Map's item count, and what it
+    called (`calls`), by the names the history recorded.
     """
 
     index: int
@@ -100,6 +102,7 @@ class StepDetail:
     error: str = ""
     cause: str = ""
     items: int | None = None
+    calls: list[Callee] = field(default_factory=list)
 
 
 @dataclass
@@ -221,7 +224,7 @@ def _attempt(number: int, attempt: Attempt, start: datetime | None) -> StepAttem
                        short_cause(attempt.cause), attempt.request_id)
 
 
-def _step_detail(index: int, step: StepRun, start: datetime | None) -> StepDetail:
+def _step_detail(index: int, step: StepRun, detail: ExecutionDetail, start: datetime | None) -> StepDetail:
     shown_input, input_cut = pretty_data(step.input)
     shown_output, output_cut = pretty_data(step.output)
     attempts = [_attempt(number, attempt, start) for number, attempt in enumerate(step.attempts, 1)]
@@ -230,6 +233,7 @@ def _step_detail(index: int, step: StepRun, start: datetime | None) -> StepDetai
         offset=_at(step.entered, start), seconds=step.seconds, attempts=attempts, function=step.function,
         request_id=step.request_id, input=shown_input, output=shown_output, cut=input_cut or output_cut,
         error=step.error, cause=short_cause(step.cause, width=600), items=step.items,
+        calls=execution_callees(detail, step),
     )
 
 
@@ -238,7 +242,7 @@ def step_details(detail: ExecutionDetail, most: int = STEPS_MOST) -> tuple[list[
     Each step the execution took, in the order entered (the first `most`), and how many were left out.
     """
     start = detail.execution.start or (detail.steps[0].entered if detail.steps else None)
-    shown = [_step_detail(index, step, start) for index, step in enumerate(detail.steps[:most])]
+    shown = [_step_detail(index, step, detail, start) for index, step in enumerate(detail.steps[:most])]
     return shown, max(0, len(detail.steps) - most)
 
 

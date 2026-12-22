@@ -1,15 +1,15 @@
 /**
  * A state machine's Overview side column, what supports the fixes at a glance: its newest executions (each one's
- * status, when it started and how long it took, opening its steps), what its states call (the Lambda functions and
- * state machines, each opening its own page), and what it costs a month.
+ * status, when it started and how long it took, opening its steps), what its states call, in
+ * any service (each opening its own page), and what it costs a month.
  */
 
-import type { MachinePage, PageExecution } from "../../api/stepfunctions";
+import type { MachineCallee, MachinePage, PageExecution } from "../../api/stepfunctions";
 import { readAgo } from "../../lib/ago";
 import { monthlyMoney } from "../../lib/functionList";
-import { executionRoute, machineName, machinePage, secondsWords, statusTone, statusWords } from "../../lib/machinePage";
-import { pageRoute } from "../../lib/route";
+import { executionRoute, machinePage, secondsWords, statusTone, statusWords } from "../../lib/machinePage";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { CalleeName } from "./CalleeName";
 
 const SIDE_NOTE = "tw:mt-2 tw:mb-0 tw:text-muted tw:text-[.78rem] tw:leading-normal";
 const MOST_SHOWN = 8;
@@ -78,33 +78,45 @@ function recentMissing(page: MachinePage): string {
   return `None started in the last ${page.days} days.`;
 }
 
+function CalleeRow({ item, days }: { item: MachineCallee; days: number }) {
+  return (
+    <li class="tw:py-1.5 tw:border-t tw:border-line tw:first:border-t-0 tw:min-w-0">
+      <CalleeName callee={item.callee} days={days} />
+      <p class="tw:m-0 tw:mt-0.5 tw:text-[.74rem] tw:text-muted tw:[overflow-wrap:anywhere]">
+        {[item.callee.title, item.actions.join(", "), `in ${item.states.join(", ")}`].filter(Boolean).join(" · ")}
+      </p>
+    </li>
+  );
+}
+
 function Callees({ page }: { page: MachinePage }) {
-  const { functions, children } = page.machine;
-  if (!(functions.length || children.length)) return null;
+  const { callees, days } = page;
+  if (!callees.length) return null;
+  const rows = (items: MachineCallee[]) => (
+    <ul class="tw:m-0 tw:p-0 tw:list-none">
+      {items.map((item) => (
+        <CalleeRow
+          key={`${item.callee.kind}|${item.callee.reference}|${item.callee.chosen_by}|${item.states[0]}`}
+          item={item}
+          days={days}
+        />
+      ))}
+    </ul>
+  );
+  const more = callees.slice(MOST_SHOWN);
   return (
     <section class={`${OV_PANEL} aa-sfn-calls ${OV_ENTER}`} style={{ "--aa-step": 7 }} aria-label="What it calls">
       <div class={OV_PANEL_HEAD}>
         <h2>What it calls</h2>
-        <span>{`${functions.length + children.length}`}</span>
+        <span>{`${callees.length}`}</span>
       </div>
-      <ul class="tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-1">
-        {functions.map((name) => (
-          <li key={name} class="tw:flex tw:items-baseline tw:gap-2">
-            <span class="tw:text-[.72rem] tw:text-muted tw:w-14 tw:flex-none">Lambda</span>
-            <a href={pageRoute("lambda_functions", "function", name)} class="tw:font-mono tw:text-[.78rem]">
-              {name}
-            </a>
-          </li>
-        ))}
-        {children.map((name) => (
-          <li key={name} class="tw:flex tw:items-baseline tw:gap-2">
-            <span class="tw:text-[.72rem] tw:text-muted tw:w-14 tw:flex-none">Workflow</span>
-            <a href={machinePage(machineName(name), "", page.days)} class="tw:font-mono tw:text-[.78rem]">
-              {machineName(name)}
-            </a>
-          </li>
-        ))}
-      </ul>
+      {rows(callees.slice(0, MOST_SHOWN))}
+      {more.length ? (
+        <details>
+          <summary class="tw:cursor-pointer tw:text-[.8rem] tw:text-muted">{`${more.length} more`}</summary>
+          {rows(more)}
+        </details>
+      ) : null}
     </section>
   );
 }

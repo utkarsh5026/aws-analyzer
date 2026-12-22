@@ -232,7 +232,7 @@ def _action_of(state: StateDef) -> str:
     The API action a Task's resource calls, as the console writes it: 'updateItem' -> 'UpdateItem', with
     '(wait)' for a .waitForTaskToken and '(run)' for a .sync one.
     """
-    action = state.resource.rsplit(":", 1)[-1]
+    action = state.resource.removesuffix(":2").rsplit(":", 1)[-1]
     suffix = " (wait)" if action.endswith(".waitForTaskToken") else (" (run)" if ".sync" in action else "")
     action = action.split(".")[0]
     return f"{action[:1].upper()}{action[1:]}{suffix}"

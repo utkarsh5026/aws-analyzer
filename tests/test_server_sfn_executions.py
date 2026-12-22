@@ -118,6 +118,14 @@ def test_a_succeeded_execution_names_its_slowest_step_and_its_data(client):
     assert "Redrive it" not in [command["label"] for command in view["commands"]]
 
 
+def test_a_step_names_what_it_called(client):
+    view = _execution(client, "order-pipeline", "ord-7f3a").json()
+    called = {step["name"]: [call["name"] for call in step["calls"]] for step in view["steps"]}
+    assert called["ReserveStock"] == ["inventory"]
+    assert called["LoadOrders"] == ["orders-etl"]
+    assert called["IsPriority"] == []
+
+
 def test_an_express_execution_offers_only_a_new_start(client):
     listed = _listed(client, "image-resize-express")["rsz-0099"]
     view = _execution(client, "image-resize-express", listed["arn"], started=listed["start"]).json()

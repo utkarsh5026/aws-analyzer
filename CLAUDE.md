@@ -1714,6 +1714,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `GET /api/stepfunctions/execution?machine=&ref=&started=` (`ExecutionView`), kept by `ExecutionReads` for `KEPT`,
   worked out by the pure `stepfunctions/analysis/inspection.py` (`executions_verdict`, `step_details`,
   `execution_verdict`, `execution_commands`); `ExecutionsTab.tsx` charts and lists them beside `ExecutionInspector.tsx`.
+  What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
+  name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
+  at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
+  drawn by `CalleeName.tsx` and opened by `web/src/lib/callees.ts` (`PAGE_OF_KIND`: a new kind adds its line in both).
 - `sfn_list.py`: Step Functions' state machine list (`#/stepfunctions/machines`, `web/src/ui/stepfunctions/MachineList.tsx`,
   loaded with import() on first open by `LazyMachineList.tsx`, pure side `web/src/lib/machineList.ts`; the address is
   `machines` because the View has no command of that name), Lambda's function list its model: route in `sfn_routes.py`,

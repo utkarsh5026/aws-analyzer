@@ -164,6 +164,7 @@ def _scheduled(step: StepRun, event: dict[str, Any], details: dict[str, Any]) ->
     resource_type = details.get("resourceType")
     if resource_type:
         step.resource = f"{resource_type}:{resource}"
+        step.parameters = details.get("parameters") or ""
         parameters = loads(details.get("parameters")) or {}
         if resource_type == "lambda" and isinstance(parameters, dict) and isinstance(parameters.get("FunctionName"),
                                                                                      str):

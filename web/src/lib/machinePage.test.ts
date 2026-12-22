@@ -5,7 +5,6 @@ import {
   arrowed,
   BY_EXECUTION,
   BY_FAILURES,
-  calleeRoute,
   clampZoom,
   colouringOf,
   DEFINITION_TAB,
@@ -34,7 +33,6 @@ import {
   statusWords,
   usedMarks,
 } from "./machinePage";
-import { functionPage } from "./pages";
 
 function node(name: string, parent = "", inner: string[] = []): FlowNode {
   return {
@@ -85,6 +83,7 @@ function state(name: string, parent = "", extra: Partial<StateLine> = {}): State
     tone: "",
     why: "",
     source: "{}",
+    calls: [],
     ...extra,
   };
 }
@@ -156,6 +155,7 @@ function page(unsuccessful: number, started: number, keepsHistory = true): Machi
     monthly: null,
     transitions: 0,
     cost_note: "",
+    callees: [],
     definition: "{}",
     notes: [],
     errors: {},
@@ -262,15 +262,7 @@ describe("machineVerdictLinks", () => {
   });
 });
 
-describe("callees and executions", () => {
-  it("opens a Lambda task on its function's page and a child workflow on its own", () => {
-    expect(calleeRoute(state("Load", "", { function: "orders-etl" }))).toBe(functionPage("orders-etl"));
-    expect(calleeRoute(state("Run", "", { child: "arn:aws:states:us-east-1:1:stateMachine:refunds" }))).toBe(
-      "#/stepfunctions/@machine/refunds",
-    );
-    expect(calleeRoute(state("Wait"))).toBeNull();
-  });
-
+describe("executions", () => {
   it("reads a name from an ARN and keeps a name", () => {
     expect(machineName("arn:aws:states:us-east-1:1:stateMachine:orders")).toBe("orders");
     expect(machineName("orders")).toBe("orders");

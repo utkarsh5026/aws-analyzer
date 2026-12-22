@@ -108,6 +108,38 @@ export interface NextStep {
   kind: string;
 }
 
+/** One thing a state calls, by name, whatever its service (stepfunctions/analysis/callees.py). */
+export interface Callee {
+  /** 'dynamodb', 'lambda', 'states' ... */
+  service: string;
+  /** 'DynamoDB table', or the service's name when the call names nothing. */
+  title: string;
+  /** 'table', 'queue', 'function' ..., '' when only the service is known. */
+  kind: string;
+  /** What the call does: 'updateItem'. */
+  action: string;
+  /** '' when it's chosen at run time or not named. */
+  name: string;
+  reference: string;
+  /** The expression that picks it at run time: '$.table'. */
+  chosen_by: string;
+  region: string;
+  account: string;
+  /** Another region than the state machine's, or 'account 1234...', '' when it's beside it. */
+  elsewhere: string;
+  /** Its AWS console page, '' for a kind without one. */
+  console: string;
+  /** The ARN of the execution a step started, '' for anything else. */
+  execution: string;
+}
+
+/** One thing a state machine calls, once, with what its states do to it and which states. */
+export interface MachineCallee {
+  callee: Callee;
+  actions: string[];
+  states: string[];
+}
+
 export interface StateLine {
   name: string;
   type: string;
@@ -134,6 +166,7 @@ export interface StateLine {
   why: string;
   /** Its own Amazon States Language, pretty-printed. */
   source: string;
+  calls: Callee[];
 }
 
 export interface PageExecution {
@@ -168,6 +201,7 @@ export interface MachinePage {
   transitions: number;
   cost_note: string;
   definition: string;
+  callees: MachineCallee[];
   notes: string[];
   errors: Record<string, string>;
 }
@@ -303,6 +337,8 @@ export interface StepDetail {
   error: string;
   cause: string;
   items: number | null;
+  /** What it called, by the names the history recorded. */
+  calls: Callee[];
 }
 
 export interface ExecutionCommand {

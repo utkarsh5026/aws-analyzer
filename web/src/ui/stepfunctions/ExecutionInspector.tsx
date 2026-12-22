@@ -12,6 +12,7 @@ import type { ExecutionView, FlowLayout, PageExecution, StepDetail } from "../..
 import { CopyButton } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
 import { lambdaRunRoute } from "../../lib/apiTabs";
+import { startedExecutionRoute } from "../../lib/callees";
 import { EXECUTION_VIEWS, pickedStep, retriesOf, toneOf, tookSeconds } from "../../lib/executions";
 import { secondsWords } from "../../lib/machinePage";
 import { pageRoute } from "../../lib/route";
@@ -21,6 +22,7 @@ import { RunLog } from "../lambda/RunLog";
 import { B_NOTE, GHOST, QUIET, SEG, STATUS } from "../look";
 import { Fixes, GROUP, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
+import { CalleeName } from "./CalleeName";
 import { DataBox, PartHead, StatusPill } from "./ExecutionParts";
 import { FlowGraph } from "./FlowGraph";
 import { WaterfallRows } from "./Waterfall";
@@ -41,6 +43,8 @@ const WHY = [
 ].join(" ");
 
 interface Picks {
+  /** The page's days, which its links to other pages keep. */
+  days: number;
   view: string;
   step: string;
   set: (change: { view?: string; step?: string; execution?: string }) => void;
@@ -201,13 +205,44 @@ function LambdaRun({ view, step }: { view: ExecutionView; step: StepDetail }) {
   );
 }
 
+function WhatItCalled({ step, days }: { step: StepDetail; days: number }) {
+  const shown = step.calls.filter((callee) => callee.kind !== "function" || callee.name !== step.function);
+  if (!shown.length) return null;
+  return (
+    <div class="aa-sfn-called">
+      <PartHead title="What it called" />
+      <ul class="tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-1.5">
+        {shown.map((callee) => {
+          const started = startedExecutionRoute(callee, days);
+          return (
+            <li
+              key={`${callee.kind}|${callee.reference}|${callee.chosen_by}`}
+              class="tw:flex tw:items-center tw:gap-2.5 tw:flex-wrap"
+            >
+              <CalleeName callee={callee} days={days} />
+              <span class="tw:text-[.76rem] tw:text-muted">
+                {[callee.name ? callee.title : "", callee.action].filter(Boolean).join(" · ")}
+              </span>
+              {started ? (
+                <a class={GHOST} href={started}>
+                  Open the execution it started
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function whyWords(step: StepDetail): string {
   if (!step.cause) return step.error;
   if (!step.error || step.cause.startsWith(step.error)) return step.cause;
   return `${step.error}: ${step.cause}`;
 }
 
-function StepCard({ view, step }: { view: ExecutionView; step: StepDetail }) {
+function StepCard({ view, step, days }: { view: ExecutionView; step: StepDetail; days: number }) {
   const retries = retriesOf(step);
   return (
     <section class={STEP_CARD} aria-label={`The step ${step.name}`}>
@@ -229,6 +264,7 @@ function StepCard({ view, step }: { view: ExecutionView; step: StepDetail }) {
       {step.error || step.cause ? <p class={WHY}>{whyWords(step)}</p> : null}
       <Tries step={step} />
       <LambdaRun view={view} step={step} />
+      <WhatItCalled step={step} days={days} />
       <div class="tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] tw:gap-3.5">
         <DataBox title="Input" text={step.input} cut={step.cut} empty="The history kept no input for it." />
         <DataBox
@@ -263,7 +299,7 @@ function StepsView({ view, picks }: { view: ExecutionView; picks: Picks }) {
       {view.steps_left_out ? (
         <p class={QUIET}>{`The first ${view.steps.length} steps are listed; ${view.steps_left_out} more aren't.`}</p>
       ) : null}
-      {step ? <StepCard view={view} step={step} /> : null}
+      {step ? <StepCard view={view} step={step} days={picks.days} /> : null}
     </>
   );
 }
@@ -325,12 +361,16 @@ function Body(props: { view: ExecutionView; graph: FlowLayout; picks: Picks }) {
   return <StepsView view={view} picks={picks} />;
 }
 
-function verdictLinks(view: ExecutionView): { label: string; href: string; isPrimary: boolean }[] {
-  const step = view.marks.failed_step;
-  if (step?.function && step.request_id) {
-    return [{ label: "Open the Lambda run", href: lambdaRunRoute(step.function, step.request_id), isPrimary: true }];
+function verdictLinks(view: ExecutionView, days: number): { label: string; href: string; isPrimary: boolean }[] {
+  const failed = view.marks.failed_step;
+  if (failed?.function && failed.request_id) {
+    return [
+      { label: "Open the Lambda run", href: lambdaRunRoute(failed.function, failed.request_id), isPrimary: true },
+    ];
   }
-  return [];
+  const step = failed ? view.steps.findLast((each) => each.name === failed.state) : undefined;
+  const started = step?.calls.map((callee) => startedExecutionRoute(callee, days)).find(Boolean);
+  return started ? [{ label: "Open the execution it started", href: started, isPrimary: true }] : [];
 }
 
 /** The execution picked in the list, read whole. */
@@ -362,7 +402,7 @@ export function ExecutionInspector(props: {
         >
           <Head view={view} before={before} after={after} picks={picks} />
           <Facts view={view} />
-          <VerdictPanel verdict={view.verdict} links={verdictLinks(view)} />
+          <VerdictPanel verdict={view.verdict} links={verdictLinks(view, picks.days)} />
           {view.partial ? (
             <p class={`${B_NOTE} aa-b-warn`}>
               {`Its history was read up to ${view.events.toLocaleString("en-US")} events, so later steps may be missing.`}

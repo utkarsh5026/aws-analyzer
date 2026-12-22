@@ -12,6 +12,7 @@ stepfunctions/analysis/machine_overview.py:
     states    each state as its panel shows it: what it does, where it goes, its retries and catches, its limits, its
               own Amazon States Language
     recent    the newest executions, for the side column and the graph's "one execution" colouring
+    callees   everything its states call, whatever the service, each once with the states that call it
     findings  machine_findings, worst first; `passing`, the checks it passed
 
 What colours the graph comes separately (GET .../marks?by=failures|timings|execution), since each reads executions'
@@ -38,6 +39,7 @@ from ..stepfunctions.analysis import (
     MachineDay, MachineVerdict, StateLine, failure_marks, flow_layout, machine_overview, monthly_cost, path_marks,
     timing_marks, transitions_per_execution, waterfall,
 )
+from ..stepfunctions.analysis.callees import MachineCallee, machine_callees
 from ..stepfunctions.analysis.cost import free_tier_note
 from ..stepfunctions.analysis.layout import FlowLayout, FlowMarks, inner_failure_marks, inner_path_marks, \
     inner_timing_marks
@@ -141,6 +143,7 @@ class MachinePage:
     transitions: int
     cost_note: str
     definition: str
+    callees: list[MachineCallee] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
 
@@ -314,11 +317,12 @@ def machine_page(read: MachineRead, prices: dict[str, float], read_at: datetime,
         findings=page_findings(overview.findings), passing=overview.passing,
         monthly=monthly_cost(machine, numbers, prices), transitions=transitions_per_execution(machine),
         cost_note="" if machine.is_express else free_tier_note(), definition=_pretty(machine.definition),
+        callees=machine_callees(machine),
         notes=notes, errors={**machine.errors, **read_errors},
     )
 
 
-def _merged(top: FlowMarks, inner: FlowMarks) -> tuple[dict[str, str], dict[str, str]]:
+def _with_inner(top: FlowMarks, inner: FlowMarks) -> tuple[dict[str, str], dict[str, str]]:
     return {**inner.states, **top.states}, {**inner.notes, **top.notes}
 
 
@@ -334,7 +338,7 @@ def execution_marks(layout: FlowLayout, detail: ExecutionDetail) -> PageMarks:
     machine = detail.machine
     top = path_marks(layout, detail)
     inner = inner_path_marks(machine, detail) if machine is not None else FlowMarks()
-    states, notes = _merged(top, inner)
+    states, notes = _with_inner(top, inner)
     story = waterfall(detail)
     rows = [PageStepRow(row.name, row.depth, row.type, row.does,
                         [PageSegment(segment.start, segment.width, segment.kind, segment.label)
@@ -353,7 +357,7 @@ def failures_marks(layout: FlowLayout, report: FailureReport) -> PageMarks:
     they fall in.
     """
     top = failure_marks(layout, report)
-    states, notes = _merged(top, inner_failure_marks(report.machine, report))
+    states, notes = _with_inner(top, inner_failure_marks(report.machine, report))
     groups = [PageGroup(group.state, group.error, group.cause, group.count,
                         group.newest.name if group.newest else "", group.function, group.request_id)
               for group in report.groups]
@@ -367,7 +371,7 @@ def timings_marks(layout: FlowLayout, report: TimingReport) -> PageMarks:
     Where the time goes in the succeeded executions read (pure): each state shaded by its share, and its numbers.
     """
     top = timing_marks(layout, report)
-    states, notes = _merged(top, inner_timing_marks(report.machine, report))
+    states, notes = _with_inner(top, inner_timing_marks(report.machine, report))
     timings = [PageTiming(state.name, state.depth, state.runs, state.median, state.longest, state.share,
                           state.tries / state.tried_runs if state.tried_runs else None, state.retry_error)
                for state in report.states]

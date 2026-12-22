@@ -74,6 +74,7 @@ const DOT_FILL: Record<string, string> = {
 };
 
 interface Picks {
+  days: number;
   view: string;
   step: string;
   set: (change: { view?: string; step?: string; execution?: string }) => void;
@@ -391,6 +392,7 @@ function Body(props: { tab: Tab; page: MachinePage; args: Record<string, string>
   const pick = (execution: PageExecution) => go({ execution: execution.name, step: "" });
   useSteppingKeys(kept, picked, pick);
   const picks: Picks = {
+    days: tab.days,
     view: args.view || "steps",
     step: args.step ?? "",
     set: (change) => go(Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined))),

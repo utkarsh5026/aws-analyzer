@@ -56,6 +56,7 @@ function step(index: number, status: string, settings: Partial<StepDetail> = {})
     error: "",
     cause: "",
     items: null,
+    calls: [],
     ...settings,
   };
 }

@@ -12,6 +12,7 @@ from typing import Any
 
 from ..helpers import lambda_name, loads, machine_name
 from ..models import Execution, StateDef, StateMachine
+from .callees import is_expression, state_callees
 
 
 LAMBDA_INVOKE = "arn:aws:states:::lambda:invoke"
@@ -36,7 +37,7 @@ def _function_of(resource: str, parameters: dict[str, Any]) -> str:
     """
     if resource.startswith(LAMBDA_INVOKE):
         name = parameters.get("FunctionName")
-        return lambda_name(name) if isinstance(name, str) else ""
+        return lambda_name(name) if isinstance(name, str) and not is_expression(name) else ""
     if resource.startswith("arn:aws:lambda:"):
         return lambda_name(resource)
     return ""
@@ -143,7 +144,7 @@ def _child_of(resource: str, parameters: dict[str, Any]) -> str:
     if ":states:startExecution" not in resource:
         return ""
     arn = parameters.get("StateMachineArn")
-    return arn if isinstance(arn, str) else ""
+    return arn if isinstance(arn, str) and not is_expression(arn) else ""
 
 
 def _state(name: str, body: dict[str, Any], path: str, depth: int, branch: int = 0) -> StateDef:
@@ -169,6 +170,7 @@ def _state(name: str, body: dict[str, Any], path: str, depth: int, branch: int =
         max_concurrency=body.get("MaxConcurrency") if isinstance(body.get("MaxConcurrency"), int) else None,
         distributed=_is_distributed(body),
         child=_child_of(resource, parameters if isinstance(parameters, dict) else {}),
+        calls=state_callees(body),
     )
 
 
