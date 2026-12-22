@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🔀 **Step Functions: open one execution in a tab of its own** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+- 🔀 **Step Functions: open one execution in a tab of its own** ([#446](https://github.com/utkarsh5026/aws-analyzer/pull/446))
   - *Own tab* on the Executions tab (or press `o`) puts one execution on a wide page: the path it took beside where its time went, and the step you pick with its tries, log, input and output side by side.
   - Click a state or a row for its step, or use `j` and `k`; the address keeps the step, so a link opens on it.
   - An execution started by another one opens this way too, however long ago it ran.
