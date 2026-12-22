@@ -105,7 +105,16 @@ describe("the commands a service's menus list", () => {
   });
 
   it("leaves out Bedrock chat's conversation and settings commands, which the Chat page does", () => {
-    const chat = service("bedrock_chat", ["ask", "retrieve", "new_chat", "transcript", "last", "settings", "set", "ask_all"]);
+    const chat = service("bedrock_chat", [
+      "ask",
+      "retrieve",
+      "new_chat",
+      "transcript",
+      "last",
+      "settings",
+      "set",
+      "ask_all",
+    ]);
     expect(listedCommands(chat).map((each) => each.name)).toEqual(["ask_all"]);
   });
 

@@ -547,6 +547,13 @@ def _sources_json(a: Answer, ranks: dict[int, int]) -> list[dict[str, Any]]:
     return [_source_json(p.rank, p, terms, top=top, cited_as=ranks.get(p.rank)) for p in a.sources]
 
 
+def marked_text(answer: Answer) -> str:
+    """
+    An answer's markdown with its [n] citations written in, as the browser's Chat page downloads it.
+    """
+    return _with_markers(answer.text, answer.citations)
+
+
 def written_so_far(text: str) -> list[dict[str, Any]]:
     """
     An answer still being written, as the nodes the web page draws: its markdown laid out, with no citations yet.

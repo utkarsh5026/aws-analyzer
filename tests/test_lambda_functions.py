@@ -5290,7 +5290,9 @@ def test_function_settings_reads_each_setting_in_words_and_tones_only_what_a_fin
     settings = lfmod.function_settings(detail, status)
     rows = {row.key: row for group in settings.groups for row in group.rows}
 
-    assert settings.verdict.headline.startswith("A python3.9 function with 1 GB and a 60 s timeout, inside vpc-1")
+    assert settings.verdict.headline.endswith("settings worth changing")
+    assert settings.verdict.detail.startswith("Its runtime is out of support, ")
+    assert "A python3.9 function with 1 GB and a 60 s timeout, inside vpc-1" in settings.verdict.detail
     assert settings.verdict.tone == "bad"
     assert rows["runtime"].tone == "bad" and "--runtime python3.14" in rows["runtime"].command
     assert rows["variables"].marked == ["DB_PASSWORD"] and rows["variables"].tone == "warn"
@@ -5306,7 +5308,7 @@ def test_function_settings_of_a_tidy_function_says_nothing_to_change():
     fn = lfmod.Function("tidy", runtime="python3.13", handler="app.handler", role="arn:aws:iam::1:role/r")
     detail = lfmod.FunctionDetail(fn, log_group=lfmod.LogGroup("/aws/lambda/tidy", retention_days=30, stored_bytes=10))
     settings = lfmod.function_settings(detail, lfmod.runtime_status("python3.13", today=date(2026, 12, 5)))
-    assert settings.verdict.tone == "ok" and settings.verdict.detail == "Nothing in its settings to change."
+    assert settings.verdict.tone == "ok" and settings.verdict.headline == "Nothing in its settings to change"
     assert not [row for group in settings.groups for row in group.rows if row.tone]
 
 

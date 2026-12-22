@@ -481,18 +481,21 @@ VPC. The scene plays for as long as that service is being read, then rests; poin
 make it jump.
 { .gist }
 
-Nim's weather says how things went before you read the words:
+In a suit and tie for work, Nim's weather says how things went before you read the words, at the top of a service's page and beside the sentence that
+opens a function's, table's or API's own page. Click it there to cheer it up for a moment. At rest it blinks, glances about
+or stretches now and then, and is still in between:
 
 | Nim | What it means |
 | --- | --- |
-| Asleep under the moon | The service's check found nothing to do |
-| Drizzle, or a storm | The check found warnings, or problems; a storm is also any error with no weather of its own |
+| Asleep in its nightcap | Nothing needs doing |
+| A hard hat and gears | It's working on what you asked |
+| A teary blue cloud, or a purple storm | There are warnings, or problems; a storm is also any error with no weather of its own |
 | Sun and confetti | The function you invoked, or the question you asked, came out well |
 | Fog and a question mark | Nothing matches your search, or the thing isn't there |
 | A padlock | AWS said no: the message names the permission |
 | A pulled plug | The page can't reach its server: check `aws-analyzer serve` is still running |
-| A clock and a yawn | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
-| A tumbleweed | There's nothing here: an empty folder, no runs in the time you picked |
+| Heavy eyes beside an hourglass | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
+| An empty box and a moth | There's nothing here: an empty folder, no runs in the time you picked |
 
 **Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks Nim along the
 path it took. It stays on each state for as long as that ran, stumbles when a try failed, waits out each back-off, and
@@ -883,8 +886,8 @@ Each question goes with what the page shows, listed under **Looking at**: the fu
 Bedrock chat's **Chat** page asks a knowledge base questions and writes each answer in as Bedrock streams it, then shows which passages it cites.
 { .gist }
 
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up] to [3], the note Nothing to look at: the answer is grounded in what its sources say, and a Sources table of refund-policy.pdf, warranty.pdf and digital-goods.pdf with each passage; the question box below holds the next question; beside it the Settings panel with Passages 5, Temperature 0.2 and Max answer tokens 2048, each with its help, and buttons to add Search type, Metadata filter, Reranker, Top P and Prompt template](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up] to [3], the note Nothing to look at: the answer is grounded in what its sources say, and a Sources table of refund-policy.pdf, warranty.pdf and digital-goods.pdf with each passage; the question box below holds the next question; beside it the Settings panel with Passages 5, Temperature 0.2 and Max answer tokens 2048, each with its help, and buttons to add Search type, Metadata filter, Reranker, Top P and Prompt template](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A click on a citation opens the passage behind it, beside the answer.
 { .muted }

@@ -146,7 +146,7 @@ function useStretch(): Stretch {
 /**
  * What a page shows while it reads a service: the service's scene at work, and what's being read in words. The scene
  * comes after a moment, its room kept, so a read that's done at once never builds one; a read that goes on and on has
- * Nim yawning beside a clock instead, and says it's still going.
+ * Nim dozing beside an hourglass instead, and says it's still going.
  */
 export function Waiting({ service, children }: { service: string; children: ComponentChildren }) {
   const stretch = useStretch();

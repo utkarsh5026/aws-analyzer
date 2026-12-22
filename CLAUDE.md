@@ -1892,8 +1892,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   badges of the services it reads, `parts.tsx`'s `ServiceBadge`: an architecture icon, else a Lucide drawing on its AWS
   category's colour, with what it did, its time and what it found, opening to what it read and returned), live while it
   works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,
-  What to do as a numbered list and one line of numbers; and the model (`ModelPanel.tsx`). Its icon is `ui/AgentIcon.ts` (an answer with a footnote mark, a Lucide icon made with
-  `createLucideIcon`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
+  What to do as a numbered list and one line of numbers; and the model (`ModelPanel.tsx`). Its mark is Nim (`parts.tsx`'s `AgentMark`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
   **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, or its button
   in the corner while shut; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
   bucket's or knowledge base's, and the S3 browser). `lib/askFocus.ts` (pure) reads the address into a `PageFocus`

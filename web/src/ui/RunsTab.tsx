@@ -481,7 +481,21 @@ function readNote(page: RunsPage, count: number, shown: number): string {
   return `${base}${kept}.`;
 }
 
+/** Whether the function has no log group: Lambda makes it on the first run, so there's nothing that failed to be read. */
+function hasNoLogGroup(page: RunsPage): boolean {
+  return page.errors.logs === "ResourceNotFoundException";
+}
+
 function EmptyNote({ page }: { page: RunsPage }) {
+  if (hasNoLogGroup(page))
+    return (
+      <Nothing>
+        <p class={QUIET}>
+          No logs yet: this function has no log group. Lambda makes one on the first run, as long as the function's role
+          may write logs.
+        </p>
+      </Nothing>
+    );
   const latest = page.latest ? ` Its newest line was at ${clock(page.latest)}: pick a longer time above.` : "";
   const what = page.search ? `holding ${page.search}` : "";
   return (
@@ -606,7 +620,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
           {groups.length ? (
             <GroupTable by={page.group_by ?? ""} groups={groups} picked={pickedGroup} onPick={setPickedGroup} />
           ) : null}
-          {Object.entries(page.errors).map(([part, code]) => (
+          {Object.entries(hasNoLogGroup(page) ? {} : page.errors).map(([part, code]) => (
             <p key={part} class={`${STATUS} aa-bad`}>{`Couldn't read its ${part}: ${code}.`}</p>
           ))}
           {runs.length ? (

@@ -47,7 +47,7 @@ import { catalog } from "../../state";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, RUN, SPIN, SR } from "../look";
-import { Nim } from "../nim/Nim";
+import { LiveNim } from "../nim/LiveNim";
 import { Nothing } from "../nim/Said";
 import { Waiting } from "../scenes/Scene";
 import { ArrivalPanel, ClipBar, ComingIn, DropVeil } from "./arrivals/ArrivalPanel";
@@ -521,7 +521,7 @@ function Problem({ listing }: { listing: Listing }) {
   if (listing.error) {
     return (
       <div class={S3_PROBLEM} role="alert">
-        <Nim mood={moodOfError(`${listing.error} ${listing.explanation}`)} size={76} />
+        <LiveNim mood={moodOfError(`${listing.error} ${listing.explanation}`)} size={76} />
         <div>
           <p class={S3_PROBLEM_HEAD}>{`Couldn't list ${listing.uri || "the buckets"}`}</p>
           <p>{listing.explanation}</p>
@@ -535,7 +535,7 @@ function Problem({ listing }: { listing: Listing }) {
   if (listing.failure && !listing.entries.length) {
     return (
       <div class={S3_PROBLEM} role="alert">
-        <Nim mood="offline" size={76} />
+        <LiveNim mood="offline" size={76} />
         <div>
           <p class={S3_PROBLEM_HEAD}>Couldn't reach the server</p>
           <p>{listing.failure}</p>

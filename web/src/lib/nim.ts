@@ -38,6 +38,25 @@ export function moodOfError(message: string): Mood {
   return TROUBLES.find(([words]) => words.test(message))?.[1] ?? "flopped";
 }
 
+/** How far Nim's eyes move at most, in % of its size, and how far off a pointer turns them all the way, in pixels. */
+const GAZE_MOST = 3.5;
+const GAZE_FULL_AT = 260;
+
+/** Where Nim's eyes go, in % of its size, for a pointer that many pixels right of it and below it. */
+export function gazeTowards(right: number, below: number): { x: number; y: number } {
+  const distance = Math.hypot(right, below);
+  if (!distance) return { x: 0, y: 0 };
+  const reach = (Math.min(distance, GAZE_FULL_AT) / GAZE_FULL_AT) * GAZE_MOST;
+  return { x: (right / distance) * reach, y: (below / distance) * reach };
+}
+
+const TONE_MOODS: Record<string, Mood> = { bad: "flopped", warn: "worried", ok: "napping" };
+
+/** Nim's mood for a verdict's tone: a storm, drizzle, asleep because nothing needs doing, or calm for one with none. */
+export function moodOfTone(tone: string): Mood {
+  return TONE_MOODS[tone] ?? "";
+}
+
 /** The weather over a service: what its check found, '' while it hasn't been checked. */
 export function moodOfCheck(check: { attention: Attention | undefined; checking: boolean; error: string }): Mood {
   const { attention, checking, error } = check;
@@ -49,4 +68,35 @@ export function moodOfCheck(check: { attention: Attention | undefined; checking:
   if (worst === "bad") return "flopped";
   if (worst === "warn") return "worried";
   return worst ? "" : "napping";
+}
+
+/** The small things Nim does while it rests (ui/nim/idle.ts). */
+export type Gesture = "blink" | "glance" | "peer" | "hop" | "tilt" | "sigh";
+
+/** What suits each mood; one that never rests (working, thinking, waiting) has none, and shut eyes don't blink. */
+const GESTURES: Partial<Record<Mood, Gesture[]>> = {
+  "": ["blink", "glance", "peer", "hop"],
+  asking: ["blink", "tilt"],
+  napping: ["sigh", "tilt"],
+  cheering: ["hop", "tilt"],
+  worried: ["blink", "glance", "sigh"],
+  flopped: ["sigh", "tilt"],
+  puzzled: ["glance", "peer", "tilt"],
+  empty: ["blink", "glance", "peer"],
+  locked: ["blink", "tilt"],
+  offline: ["blink", "sigh"],
+};
+
+/** The gesture for a mood, picked by `chance` (0 up to 1); undefined for a mood that never rests. */
+export function pickGesture(mood: Mood, chance: number): Gesture | undefined {
+  const gestures = GESTURES[mood] ?? [];
+  return gestures[Math.floor(chance * gestures.length)];
+}
+
+const IDLE_LEAST_MS = 6_000;
+const IDLE_MOST_MS = 13_000;
+
+/** How long Nim rests before its next gesture, by `chance` (0 to 1): never an even beat. */
+export function idleWait(chance: number): number {
+  return IDLE_LEAST_MS + chance * (IDLE_MOST_MS - IDLE_LEAST_MS);
 }

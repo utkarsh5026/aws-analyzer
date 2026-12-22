@@ -469,16 +469,17 @@ def _describe(fn: Function) -> str:
 
 def settings_verdict(fn: Function, groups: list[SettingGroup]) -> Verdict:
     """
-    What the function is in one sentence, and the settings worth changing ('3 settings worth changing: its runtime
-    is out of support, ...'), toned by the worst of them.
+    How many settings are worth changing and what's wrong with each ('3 settings worth changing', then 'Its runtime
+    is out of support, ...'), toned by the worst of them, then what the function is in one sentence.
     """
     toned = [row for group in groups for row in group.rows if row.tone]
     if not toned:
-        return Verdict(_describe(fn), "Nothing in its settings to change.", "ok")
+        return Verdict("Nothing in its settings to change", f"{_describe(fn)}.", "ok")
     noun = "setting" if len(toned) == 1 else "settings"
     problems = ", ".join(row.problem for row in toned)
     tone = "bad" if any(row.tone == "bad" for row in toned) else "warn"
-    return Verdict(_describe(fn), f"{len(toned)} {noun} worth changing: {problems}.", tone)
+    detail = f"{problems[:1].upper()}{problems[1:]}. {_describe(fn)}."
+    return Verdict(f"{len(toned)} {noun} worth changing", detail, tone)
 
 
 def function_settings(detail: FunctionDetail, status: RuntimeStatus,
