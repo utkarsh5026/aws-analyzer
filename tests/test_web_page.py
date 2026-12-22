@@ -20,7 +20,7 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1438,6 +1438,18 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
 
 
+OLDEST_LOG_DAYS = 30 * 34
+
+
+def _oldest_log_name() -> str:
+    """
+    The name of demo.py's oldest log file in logs/app/, which it names by the month it was 34 months of 30 days ago,
+    so the name moves on as the days do.
+    """
+    oldest = datetime.now(timezone.utc) - timedelta(days=OLDEST_LOG_DAYS)
+    return f"{oldest:%Y-%m}.log.gz"
+
+
 def test_the_largest_newest_and_oldest_files_are_drawn_by_the_page(page, served):
     _open(page, served, "#/s3/largest?uri=s3%3A%2F%2Fdemo-lake%2F&run=1")
     ranked = page.locator(".aa-ranked")
@@ -1454,8 +1466,9 @@ def test_the_largest_newest_and_oldest_files_are_drawn_by_the_page(page, served)
     expect(page.locator(".aa-ranked-row", has_text="tmp/empty.txt")).to_contain_text("unfinished?")
     _open(page, served, "#/s3/oldest?uri=s3%3A%2F%2Fdemo-lake%2F&run=1")
     expect(page.locator(".aa-ranked-group").first).to_contain_text("Over 3 years")
-    page.locator(".aa-ranked-row", has_text="2024-02.log.gz").locator("a").click()
-    expect(page.locator(".aa-s3-panel-name")).to_contain_text("2024-02.log.gz")
+    oldest_log = _oldest_log_name()
+    page.locator(".aa-ranked-row", has_text=oldest_log).locator("a").click()
+    expect(page.locator(".aa-s3-panel-name")).to_contain_text(oldest_log)
 
 
 def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, served):
