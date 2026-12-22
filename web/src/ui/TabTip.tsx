@@ -11,6 +11,7 @@ import { Database, MousePointerClick } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { TipFact } from "../lib/tabTips";
+import { AgentMark } from "./agent/parts";
 import { Icon } from "./Icon";
 
 const TIP_HEAD = [
@@ -71,6 +72,8 @@ export interface TipCard {
   /** A line drawing, or a picture (a service's icon), before the title. */
   icon?: LucideIcon | undefined;
   picture?: string | undefined;
+  /** The agent's own mark (Nim) in place of either. */
+  isAgent?: boolean | undefined;
   /** A word beside the title: 'Open now', 'Showing'. */
   badge?: string | undefined;
   /** What kind of place it is, above the rest. */
@@ -128,6 +131,7 @@ function CardBody({ card }: { card: TipCard }) {
     <>
       <div class={TIP_HEAD}>
         {card.picture ? <img src={card.picture} alt="" width={18} height={18} /> : null}
+        {card.isAgent ? <AgentMark size={24} /> : null}
         {card.icon ? <Icon of={card.icon} size={16} /> : null}
         <strong>{card.title}</strong>
         {card.badge ? <span class={TIP_BADGE}>{card.badge}</span> : null}

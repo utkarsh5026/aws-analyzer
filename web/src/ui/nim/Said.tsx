@@ -6,7 +6,7 @@
 import type { ComponentChildren } from "preact";
 import { type Mood, moodOfError } from "../../lib/nim";
 import { STATUS } from "../look";
-import { Nim } from "./Nim";
+import { LiveNim } from "./LiveNim";
 
 const TROUBLE_SIZE = 76;
 const NOTHING_SIZE = 88;
@@ -15,7 +15,7 @@ const NOTHING_SIZE = 88;
 export function Trouble({ children }: { children: string }) {
   return (
     <div class="aa-trouble tw:flex tw:items-center tw:gap-5 tw:py-5 tw:px-3" role="alert">
-      <Nim mood={moodOfError(children)} size={TROUBLE_SIZE} />
+      <LiveNim mood={moodOfError(children)} size={TROUBLE_SIZE} />
       <p class={`${STATUS} aa-bad tw:m-0! tw:max-w-[70ch]`}>{children}</p>
     </div>
   );
@@ -25,7 +25,7 @@ export function Trouble({ children }: { children: string }) {
 export function Nothing({ mood = "empty", children }: { mood?: Mood; children: ComponentChildren }) {
   return (
     <div class="aa-nothing tw:flex tw:flex-col tw:items-center tw:gap-3.5 tw:py-5 tw:px-4 tw:text-center">
-      <Nim mood={mood} size={NOTHING_SIZE} />
+      <LiveNim mood={mood} size={NOTHING_SIZE} />
       <div>{children}</div>
     </div>
   );

@@ -12,8 +12,8 @@ import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { AGENT_PAGE } from "../lib/agent";
 import { progressText } from "../lib/progress";
 import { catalog, currentRoute, finderOpen } from "../state";
-import { AgentIcon } from "./AgentIcon";
 import { AppearanceMenu } from "./Appearance";
+import { AgentMark } from "./agent/parts";
 import { Icon } from "./Icon";
 import { GHOST, SPIN } from "./look";
 import { OpenTabs, ReadyTabs } from "./OpenTabs";
@@ -94,7 +94,7 @@ function AskAgent() {
   const isHere = currentRoute().service === AGENT_PAGE;
   return (
     <a class={`${ASK}${isHere ? " aa-here" : ""}`} href={`#/${AGENT_PAGE}`} aria-current={isHere ? "page" : undefined}>
-      <AgentIcon size={15} strokeWidth={2} aria-hidden="true" />
+      <AgentMark size={22} />
       <span>Ask the agent</span>
     </a>
   );

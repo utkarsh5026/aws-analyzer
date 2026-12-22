@@ -151,7 +151,7 @@ export interface SettingGroup {
   rows: SettingRow[];
 }
 
-/** The Settings tab: what the function is in one sentence, how many settings are worth changing, and the groups. */
+/** The Settings tab: how many settings are worth changing and why, what the function is, and the groups. */
 export interface SettingsPage {
   verdict: OverviewVerdict;
   groups: SettingGroup[];

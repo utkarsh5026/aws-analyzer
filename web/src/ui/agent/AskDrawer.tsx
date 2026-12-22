@@ -19,7 +19,6 @@ import { commandsFor } from "../../lib/agentCommands";
 import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
 import { clampAskWidth, KEY_STEP, widthAt } from "../../lib/askWidth";
 import { askWidth, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
-import { AgentIcon } from "../AgentIcon";
 import { LOADING } from "../look";
 import { Answered } from "./Answer";
 import { AskNext, useFollowUps } from "./AskNext";
@@ -88,7 +87,7 @@ function askedOf(focus: PageFocus): AskedFocus {
 export function AskButton({ focus }: { focus: PageFocus }) {
   return (
     <button type="button" class={OPEN_BUTTON} onClick={() => toggleAsk(true)} title="Ask the agent about this page">
-      <AgentIcon size={16} strokeWidth={2} class="tw:text-accent" aria-hidden="true" />
+      <AgentMark size={24} />
       <span class="tw:truncate">Ask about {focus.title}</span>
     </button>
   );

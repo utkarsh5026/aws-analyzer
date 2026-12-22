@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ☁️ **Browser: Nim dressed for work, with a face for everything** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
+  - A suit and tie, and a colour, a face and a prop per mood: tears for warnings, a hard hat at work, an hourglass on a long read, a moth in an empty box.
+  - It stands beside the sentence that opens a page, follows your pointer, laughs when you click it and stirs now and then.
+  - *Ask the agent* and the agent's tab wear its face too.
 - 🛜 **VPC: every VPC at a glance in the browser**
   - *VPC › VPCs* lists the region's VPCs, the ones where something can't get out first, in place of the old report.
   - Each line shows what runs inside, a square per subnet (green gets out, red can't), its NAT traffic and its cost a month.
@@ -60,6 +64,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Answers read as text, laid out while they're written; click a citation to read its whole passage beside the answer and open its file.
   - The question box grows as you type and holds Answer or Search only; a question that fails keeps its words, with Try again.
   - A new chat offers questions to start with and your earlier chats, kept for 6 hours while the server runs.
+
+### Fixed
+
+- ☁️ **Browser: a function that never ran no longer shows an error in Logs** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
+  - It says there are no logs yet, and when Lambda makes the log group.
+- ☁️ **Browser: a function's Settings tab opens with what's wrong** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
+  - "3 settings worth changing", then each one, before what the function is.
 
 ## [0.85.0] - 2026-12-22
 

@@ -751,7 +751,8 @@ def test_the_form_folds_away_under_a_report(page, served):
 
 def test_a_functions_settings_tab_reads_each_setting_in_words(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=settings")
-    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("A python3.9 function with 1 GB")
+    expect(page.locator(".aa-ov-verdict-head")).to_have_text("5 settings worth changing")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("A python3.9 function with 1 GB")
     expect(page.locator(".aa-st-nav a")).to_contain_text(["What it runs", "Memory, time and room", "Network"])
     runtime = page.locator('[data-setting="runtime"]')
     expect(runtime).to_contain_text("python3.9")
@@ -2498,6 +2499,55 @@ def test_a_tables_schema_shows_what_each_kind_of_item_holds(page, served):
     page.get_by_role("link", name="See the odd items").click()
     expect(page.locator(".aa-ddb-row")).to_have_count(1)
     expect(page.get_by_label("How the filter compares")).to_have_value("type")
+
+
+def test_a_resting_nim_stirs_now_and_then(page, served):
+    page.add_init_script("""
+        window.stirred = 0;
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (frames, options) {
+            if (options?.id === "aa-nim-idle") window.stirred += 1;
+            return animate.call(this, frames, options);
+        };
+    """)
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-verdict .aa-nim.aa-is-flopped")).to_be_visible(timeout=20_000)
+    assert page.evaluate("window.stirred") == 0
+    page.wait_for_timeout(14_000)
+    assert page.evaluate("window.stirred") >= 1
+
+
+def test_a_function_that_never_ran_has_no_logs_yet_rather_than_an_error(page, served):
+    _open(page, served, "#/lambda_functions/@function/feature-backfill?tab=logs")
+    expect(page.locator(".aa-nothing")).to_contain_text("No logs yet", timeout=20_000)
+    expect(page.get_by_text("Couldn't read its logs")).to_have_count(0)
+
+
+def test_the_settings_tab_opens_with_what_to_change(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=settings")
+    verdict = page.locator(".aa-ov-verdict")
+    expect(verdict).to_contain_text("settings worth changing", timeout=20_000)
+    expect(verdict).to_contain_text("Its runtime is out of support")
+
+
+def test_the_agents_tab_card_wears_its_face(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-ask-agent").click()
+    page.locator(".aa-tabs a", has_text="gent").first.hover()
+    expect(page.locator(".aa-tip.aa-tip-on .aa-nim")).to_be_visible()
+
+
+def test_a_verdicts_nim_laughs_when_petted_and_keeps_its_weather(page, served):
+    """
+    A click on the Nim beside a verdict makes it laugh for a moment; its storm stays, since the function still fails.
+    """
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    nim = page.locator(".aa-ov-verdict .aa-nim.aa-is-flopped")
+    expect(nim).to_be_visible()
+    page.locator(".aa-ov-verdict .aa-live-nim").click()
+    expect(page.locator(".aa-ov-verdict .aa-nim.aa-is-flopped.aa-petted")).to_be_visible()
+    expect(page.locator(".aa-ov-verdict .aa-petted")).to_have_count(0)
+    expect(nim).to_be_visible()
 
 
 def test_nim_has_the_weather_of_what_was_found(page, served):

@@ -35,9 +35,9 @@
 .aa-trip-lane > b { position: absolute; left: calc(50% - 14px); top: -8px; width: 28px; height: 28px; transform-origin: 50% 85%; }
 
 /* A token takes the colour of how it went, as the states and statuses beside it do. */
-:is(.aa-mood-cheer, .aa-tone-ok) > .aa-nim.aa-nim { --nim-body: color-mix(in srgb, var(--ok) 68%, #fff); --nim-shade: var(--ok); --nim-shine: color-mix(in srgb, var(--ok) 32%, #fff); }
-:is(.aa-mood-stumble, .aa-mood-fallen, .aa-tone-bad) > .aa-nim.aa-nim { --nim-body: color-mix(in srgb, var(--bad) 68%, #fff); --nim-shade: var(--bad); --nim-shine: color-mix(in srgb, var(--bad) 32%, #fff); }
-:is(.aa-mood-wait, .aa-tone-warn) > .aa-nim.aa-nim { --nim-body: color-mix(in srgb, var(--warn) 68%, #fff); --nim-shade: var(--warn); --nim-shine: color-mix(in srgb, var(--warn) 32%, #fff); }
+:is(.aa-mood-cheer, .aa-tone-ok) > .aa-nim.aa-small { --nim-body: color-mix(in srgb, var(--ok) 68%, #fff); --nim-shade: var(--ok); --nim-shine: color-mix(in srgb, var(--ok) 32%, #fff); }
+:is(.aa-mood-stumble, .aa-mood-fallen, .aa-tone-bad) > .aa-nim.aa-small { --nim-body: color-mix(in srgb, var(--bad) 68%, #fff); --nim-shade: var(--bad); --nim-shine: color-mix(in srgb, var(--bad) 32%, #fff); }
+:is(.aa-mood-wait, .aa-tone-warn) > .aa-nim.aa-small { --nim-body: #ffc857; --nim-shade: #f79f1f; --nim-shine: #ffedc2; }
 
 .aa-traffic { position: absolute; inset: 0; pointer-events: none; }
 .aa-traffic > i {

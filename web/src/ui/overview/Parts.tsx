@@ -11,12 +11,16 @@ import { Prose } from "../../blocks/actions";
 import { Commands, RunButtons } from "../../blocks/Findings";
 import { cliCommands, findingImpact, runnableCalls } from "../../blocks/findingParts";
 import type { Action } from "../../blocks/types";
+import { type Mood, moodOfTone } from "../../lib/nim";
 import { fixGroups } from "../../lib/overviewCharts";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER } from "../look";
+import { LiveNim } from "../nim/LiveNim";
 import { useCountUp } from "../useCountUp";
 
 const WIRE_HEIGHT = 26;
+/** Nim's size beside a verdict: the smallest its weather still reads at. */
+const VERDICT_NIM = 72;
 
 export const VERDICT = [
   "aa-ov-verdict tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:gap-3.5 tw:items-center tw:py-4 tw:px-4.5",
@@ -25,12 +29,6 @@ export const VERDICT = [
   "tw:[&.aa-tone-bad]:[background:linear-gradient(100deg,var(--bad-soft),var(--surface)_70%)]",
   "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:[background:linear-gradient(100deg,var(--warn-soft),var(--surface)_70%)]",
   "tw:[&.aa-tone-ok]:[background:linear-gradient(100deg,color-mix(in_srgb,var(--ok)_9%,var(--surface)),var(--surface)_70%)]",
-].join(" ");
-export const BEACON = [
-  "aa-ov-beacon tw:relative tw:w-2.5 tw:h-2.5 tw:rounded-full tw:bg-muted tw:[.aa-tone-bad_&]:bg-bad",
-  "tw:[.aa-tone-warn_&]:bg-warn tw:[.aa-tone-ok_&]:bg-ok tw:after:absolute tw:after:-inset-1.5 tw:after:rounded-full",
-  "tw:after:border-2 tw:after:border-current tw:after:opacity-0 tw:[.aa-tone-bad_&]:text-bad",
-  "tw:[.aa-tone-bad_&]:after:motion-safe:[animation:aa-ping_2.4s_ease-out_1s_infinite]",
 ].join(" ");
 export const BUTTON = [
   "aa-ov-go tw:inline-flex tw:items-center tw:gap-1.5 tw:py-1.5 tw:px-3 tw:rounded-lg tw:border tw:border-line-2",
@@ -323,20 +321,22 @@ export interface VerdictLink {
 }
 
 /**
- * The verdict that opens an Overview: a dot in its tone (pinging when bad), the sentence in bold, the numbers behind
- * it, and one or two buttons for what to do next, the first filled.
+ * The verdict that opens an Overview: Nim with the weather of its tone (or the mood given), the sentence in bold, the
+ * numbers behind it, and one or two buttons for what to do next, the first filled.
  */
 export function VerdictPanel({
   verdict,
   links,
+  mood = moodOfTone(verdict.tone),
 }: {
   verdict: { headline: string; detail: string; tone: string };
   links: VerdictLink[];
+  mood?: Mood;
 }) {
   const tone = verdict.tone ? ` aa-tone-${verdict.tone}` : "";
   return (
     <section class={`${VERDICT}${tone} ${OV_ENTER}`} role="status" aria-label="Verdict">
-      <span class={BEACON} aria-hidden="true" />
+      <LiveNim key={mood} mood={mood} size={VERDICT_NIM} />
       <div class="tw:min-w-0">
         <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.08rem] tw:font-semibold tw:leading-snug">{verdict.headline}</h2>
         {verdict.detail ? (
