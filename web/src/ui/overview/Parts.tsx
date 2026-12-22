@@ -15,12 +15,12 @@ import { type Mood, moodOfTone } from "../../lib/nim";
 import { fixGroups } from "../../lib/overviewCharts";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER } from "../look";
-import { Nim } from "../nim/Nim";
+import { LiveNim } from "../nim/LiveNim";
 import { useCountUp } from "../useCountUp";
 
 const WIRE_HEIGHT = 26;
 /** Nim's size beside a verdict: the smallest its weather still reads at. */
-const VERDICT_NIM = 56;
+const VERDICT_NIM = 72;
 
 export const VERDICT = [
   "aa-ov-verdict tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:gap-3.5 tw:items-center tw:py-4 tw:px-4.5",
@@ -336,7 +336,7 @@ export function VerdictPanel({
   const tone = verdict.tone ? ` aa-tone-${verdict.tone}` : "";
   return (
     <section class={`${VERDICT}${tone} ${OV_ENTER}`} role="status" aria-label="Verdict">
-      <Nim key={mood} mood={mood} size={VERDICT_NIM} />
+      <LiveNim key={mood} mood={mood} size={VERDICT_NIM} />
       <div class="tw:min-w-0">
         <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.08rem] tw:font-semibold tw:leading-snug">{verdict.headline}</h2>
         {verdict.detail ? (

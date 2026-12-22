@@ -682,17 +682,21 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **A service's scene** (`drawings.tsx`): it does the service's job. S3: it dives into a bucket for files. Lambda: it
   wakes functions. Step Functions: it hops the states. VPC: it bumps into the wall, then finds the route out.
 - **A mood**, its weather, which says how things went before the words do (`lib/nim.ts`, pure and tested): '' calm,
-  `working` breeze, `thinking` thought bubbles, `waiting` a clock (a read past 12 seconds), `asking` a question to
-  answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` drizzle (warnings), `flopped`
+  `working` a hard hat and gears, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a question to
+  answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` teary in the rain (warnings), `flopped`
   a storm (problems, any other error), `puzzled` fog (no match, not found), `empty` a tumbleweed, `locked` a padlock (no
   permission), `offline` a pulled plug (the server is gone). `moodOfError(words)` picks one for an error and
   `moodOfCheck(check)` for a service.
 - **Where nothing can be shown** (`ui/nim/Said.tsx`): `<Trouble>` for an error in place of a page or a tab, `<Nothing>`
   for a place with nothing in it. A small note beside other content stays a line of text.
-- **Small** (`isSmall`: no weather): the agent's mark, a replay's tokens and a call's trip (`Token.tsx`), which take the
+- **A verdict** (`VerdictPanel`, through `ui/nim/LiveNim.tsx`): `moodOfTone(tone)`'s weather in place of a dot. Its eyes
+  follow the pointer and a click pets it; its weather stays.
+- **Its colours**: warm while things are fine, cool (blue, purple, mint) or red when they aren't, never a duller orange,
+  which is brown.
+- **Small** (`isSmall`: no weather): the agent's mark (its Ask buttons and tab too), a replay's tokens and a call's trip (`Token.tsx`), which take the
   colour of how it went.
 
-It never stands in for words, is `aria-hidden`, appears once per part of a page, and isn't an icon: buttons keep theirs.
+It never stands in for words, is `aria-hidden`, appears once per part of a page, and isn't an icon: buttons keep theirs, but for the agent's, which is Nim.
 
 ### Tailwind port
 

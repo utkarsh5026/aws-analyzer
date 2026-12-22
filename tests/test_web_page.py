@@ -2500,6 +2500,19 @@ def test_a_tables_schema_shows_what_each_kind_of_item_holds(page, served):
     expect(page.get_by_label("How the filter compares")).to_have_value("type")
 
 
+def test_a_verdicts_nim_laughs_when_petted_and_keeps_its_weather(page, served):
+    """
+    A click on the Nim beside a verdict makes it laugh for a moment; its storm stays, since the function still fails.
+    """
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    nim = page.locator(".aa-ov-verdict .aa-nim.aa-is-flopped")
+    expect(nim).to_be_visible()
+    page.locator(".aa-ov-verdict .aa-live-nim").click()
+    expect(page.locator(".aa-ov-verdict .aa-nim.aa-is-flopped.aa-petted")).to_be_visible()
+    expect(page.locator(".aa-ov-verdict .aa-petted")).to_have_count(0)
+    expect(nim).to_be_visible()
+
+
 def test_nim_has_the_weather_of_what_was_found(page, served):
     """
     Nim, the mascot: fog for a function that isn't there and a search with no match, a padlock when AWS says no, and

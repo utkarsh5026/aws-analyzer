@@ -458,17 +458,19 @@ VPC. The scene plays for as long as that service is being read, then rests; poin
 make it jump.
 { .gist }
 
-Nim's weather says how things went before you read the words:
+Nim's weather says how things went before you read the words, at the top of a service's page and beside the sentence that
+opens a function's, table's or API's own page. Click it there to cheer it up for a moment:
 
 | Nim | What it means |
 | --- | --- |
-| Asleep under the moon | The service's check found nothing to do |
-| Drizzle, or a storm | The check found warnings, or problems; a storm is also any error with no weather of its own |
+| Asleep in its nightcap | Nothing needs doing |
+| A hard hat and gears | It's working on what you asked |
+| A teary blue cloud, or a purple storm | There are warnings, or problems; a storm is also any error with no weather of its own |
 | Sun and confetti | The function you invoked, or the question you asked, came out well |
 | Fog and a question mark | Nothing matches your search, or the thing isn't there |
 | A padlock | AWS said no: the message names the permission |
 | A pulled plug | The page can't reach its server: check `aws-analyzer serve` is still running |
-| A clock and a yawn | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
+| Heavy eyes beside an hourglass | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
 | A tumbleweed | There's nothing here: an empty folder, no runs in the time you picked |
 
 **Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks Nim along the

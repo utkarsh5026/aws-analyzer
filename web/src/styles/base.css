@@ -28,8 +28,8 @@
   /* The bar's two rows (48px of controls, 38px of tabs) and its hairline: where sticky parts start. */
   --bar: 87px;
   --rail: 56px;
-  --warn-soft: color-mix(in srgb, var(--warn) 8%, var(--surface));
-  --warn-ring: color-mix(in srgb, var(--warn) 26%, var(--surface));
+  --warn-soft: color-mix(in srgb, #ffb31a 15%, var(--surface));
+  --warn-ring: color-mix(in srgb, #ffb31a 50%, var(--surface));
 }
 
 :root[data-theme="dark"] {

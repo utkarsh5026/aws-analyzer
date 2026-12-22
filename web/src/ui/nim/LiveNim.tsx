@@ -1,0 +1,45 @@
+/**
+ * Nim where it has the answer (a verdict): it drops in, its eyes follow the pointer, and a click pets it, so it laughs
+ * for a moment and then goes back to how things are. Its weather never changes with the petting, since that's what it's
+ * there to say. Nothing moves by itself once it has settled, and under reduced motion only the petted face shows.
+ */
+
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { Mood } from "../../lib/nim";
+import { gazeTowards } from "../../lib/nim";
+import { prefersStillness } from "../stillness";
+import { Nim } from "./Nim";
+
+const PETTED_MS = 1500;
+
+/** Turns the eyes in `box` towards the pointer, wherever on the page it is. */
+function useGaze(box: { current: HTMLElement | null }) {
+  useEffect(() => {
+    if (prefersStillness()) return;
+    const look = (event: PointerEvent) => {
+      if (!box.current) return;
+      const { left, top, width, height } = box.current.getBoundingClientRect();
+      const gaze = gazeTowards(event.clientX - left - width / 2, event.clientY - top - height / 2);
+      box.current.style.setProperty("--aa-gaze-x", `${gaze.x}%`);
+      box.current.style.setProperty("--aa-gaze-y", `${gaze.y}%`);
+    };
+    window.addEventListener("pointermove", look, { passive: true });
+    return () => window.removeEventListener("pointermove", look);
+  }, [box]);
+}
+
+export function LiveNim({ mood, size }: { mood: Mood; size: number }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [isPetted, setPetted] = useState(false);
+  useGaze(box);
+  useEffect(() => {
+    if (!isPetted) return;
+    const calm = window.setTimeout(() => setPetted(false), PETTED_MS);
+    return () => window.clearTimeout(calm);
+  }, [isPetted]);
+  return (
+    <span ref={box} class="aa-live-nim" aria-hidden="true" onPointerDown={() => setPetted(true)}>
+      <Nim mood={mood} size={size} isPetted={isPetted} />
+    </span>
+  );
+}

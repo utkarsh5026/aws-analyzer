@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attention } from "../api/types";
-import { moodOfCheck, moodOfError, moodOfTone } from "./nim";
+import { gazeTowards, moodOfCheck, moodOfError, moodOfTone } from "./nim";
 
 function checked(levels: string[], note = ""): Attention {
   return { concerns: levels.map((level) => ({ level })), note } as unknown as Attention;
@@ -31,6 +31,14 @@ describe("moodOfError", () => {
 
   it("storms at anything else", () => {
     expect(moodOfError("The server answered 500.")).toBe("flopped");
+  });
+});
+
+describe("gazeTowards", () => {
+  it("looks at the pointer, never further than the eyes go", () => {
+    expect(gazeTowards(0, 0)).toEqual({ x: 0, y: 0 });
+    expect(gazeTowards(5000, 0)).toEqual({ x: 3.5, y: 0 });
+    expect(gazeTowards(0, -130)).toEqual({ x: 0, y: -1.75 });
   });
 });
 

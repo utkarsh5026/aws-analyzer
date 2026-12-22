@@ -10,9 +10,16 @@
   --nim-sun: #ffc233;
   --nim-glass: #fff6e8;
   --nim-rain: #4d8fb0;
-  --nim-body: #f0a768;
-  --nim-shade: #d9803f;
-  --nim-shine: #ffd3a6;
+  --nim-body: #ffb574;
+  --nim-shade: #f79049;
+  --nim-shine: #ffe2c2;
+  --nim-rim: #a85a26;
+  --nim-tear: #8fd3ff;
+  --nim-cheek: #ff8a7a;
+  --nim-heart: #ff5d73;
+  --nim-cap: #5b8def;
+  --nim-hat: #ffdb3a;
+  --nim-steel: #7f97b5;
   --aa-rounds: 3;
   position: relative;
   display: inline-block;
@@ -23,13 +30,17 @@
 }
 
 :root[data-theme="dark"] .aa-nim { --nim-rain: #7fbbd8; }
-.aa-nim.aa-is-worried { --nim-body: #dfb48e; --nim-shade: #bb8a62; --nim-shine: #f3d8bd; }
-.aa-nim.aa-is-flopped { --nim-body: #a89a8d; --nim-shade: #857668; --nim-shine: #cfc3b7; --nim-edge: #6b4a33; }
-.aa-nim.aa-is-offline { --nim-body: #d8c8b8; --nim-shade: #b9a693; --nim-shine: #efe4d8; --nim-edge: #8a6a50; }
+/* Warm while things are fine, cool when they aren't. Never a duller orange: that's brown. */
+.aa-nim.aa-is-cheering { --nim-body: #ffcf4a; --nim-shade: #ffae2b; --nim-shine: #fff0b8; --nim-edge: #b8660a; }
+.aa-nim.aa-is-worried { --nim-body: #a9d2f7; --nim-shade: #78b1ea; --nim-shine: #e8f5ff; --nim-edge: #3f6fa6; --nim-cheek: #ff9fb0; }
+.aa-nim.aa-is-puzzled { --nim-body: #a6e0d0; --nim-shade: #6fc3ae; --nim-shine: #e2f8f1; --nim-edge: #2f7d6c; }
+.aa-nim.aa-is-locked { --nim-body: #ffa9a0; --nim-shade: #f47e78; --nim-shine: #ffe0db; --nim-edge: #a63f45; --nim-cheek: #f0525c; }
+.aa-nim.aa-is-flopped { --nim-body: #a99cf0; --nim-shade: #7b6bd6; --nim-shine: #dcd6ff; --nim-edge: #46379a; --nim-cheek: #ff86b0; }
+.aa-nim.aa-is-offline { --nim-body: #d3dce8; --nim-shade: #aab8ca; --nim-shine: #f3f7fb; --nim-edge: #61738c; --nim-cheek: #b9c4d4; }
 
 .aa-nim.aa-endless, .aa-nim:hover, .aa-scene:is(.aa-working, :hover) .aa-nim { --aa-rounds: infinite; }
 
-.aa-nim :is(svg, .aa-nim-self, .aa-nim-blown) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.aa-nim :is(svg, .aa-nim-self, .aa-nim-gaze, .aa-nim-blown, .aa-nim-hourglass) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .aa-nim.aa-small :is(svg) { scale: 1.12; transform-origin: 50% 52%; }
 
 /* Where each layer turns and grows from, on the grid. */
@@ -37,13 +48,22 @@
 .aa-nim-eyes { transform-origin: 50% 51.7%; }
 .aa-nim-mouth { transform-origin: 50% 65%; }
 .aa-nim-lens { transform-origin: 64.2% 51.7%; }
+.aa-nim-gaze { translate: var(--aa-gaze-x, 0) var(--aa-gaze-y, 0); }
+.aa-nim-cap { transform-origin: 50% 28%; }
+.aa-nim-snot { transform-origin: 49% 70%; }
+.aa-nim-heart { transform-origin: 50% 20%; }
+.aa-live-nim { display: inline-grid; cursor: pointer; }
 .aa-nim-sun, .aa-nim-rays { transform-origin: 73.3% 20%; }
 .aa-nim-moon { transform-origin: 25% 13%; }
 .aa-nim-star { transform-origin: 48% 11%; }
 .aa-nim-star + .aa-nim-star { transform-origin: 5% 41%; }
 .aa-nim-thought, .aa-nim-doze { transform-origin: 85% 20%; }
-.aa-nim-clock, .aa-nim-hour, .aa-nim-minute { transform-origin: 83.3% 16.7%; }
-.aa-nim-hour { rotate: 60deg; }
+.aa-nim-hourglass { transform-origin: 86.7% 10%; }
+.aa-nim-sand { transform-origin: 86.7% 9.2%; }
+.aa-nim-sand.aa-below { transform-origin: 86.7% 25.8%; scale: 1 .45; }
+.aa-nim-gear { transform-origin: 5.8% 31.7%; }
+.aa-nim-gear.aa-back { transform-origin: 16.7% 10.8%; }
+.aa-nim-hat { transform-origin: 53% 33%; }
 .aa-nim-bubble { transform-origin: 76% 28%; }
 .aa-nim-wonder { transform-origin: 92% 12%; }
 .aa-nim-lock { transform-origin: 21.7% 72%; }
@@ -70,30 +90,38 @@
     animation-fill-mode: backwards;
   }
 
+  .aa-live-nim { animation: aa-nim-land .75s cubic-bezier(.3, .9, .4, 1) backwards; }
+  .aa-nim-gaze { transition: translate .18s ease-out; }
+
   .aa-nim-self { animation: aa-nim-float 2.6s; }
   .aa-nim-eyes { animation: aa-nim-blink 3.9s; }
   .aa-nim-lens { animation: aa-nim-peer 3.9s; }
 
-  .aa-is-working .aa-nim-self { animation-duration: 1.3s; }
+  .aa-is-working .aa-nim-self { animation: aa-nim-hustle .7s; }
+  .aa-nim-hat { animation: aa-nim-hat .7s; }
+  .aa-nim-gear { animation: aa-nim-turn 2.4s linear; }
+  .aa-nim-gear.aa-back { animation: aa-nim-turn-back 1.75s linear; }
   .aa-is-working .aa-nim-eyes { animation: aa-nim-scan 2.4s; }
   .aa-is-working .aa-nim-lens { animation: aa-nim-search 2.4s; }
-  .aa-nim-wind { animation: aa-nim-wind 1.2s linear; }
 
   .aa-is-thinking .aa-nim-self { animation: aa-nim-ponder 3s; }
   .aa-nim-thought { animation: aa-nim-thought 1.8s; }
 
   .aa-is-waiting .aa-nim-self { animation: aa-nim-breathe 3.2s; }
-  .aa-is-waiting .aa-nim-eyes { animation: aa-nim-drowse 6.4s; }
-  .aa-is-waiting .aa-nim-mouth { animation: aa-nim-yawn 6.4s; }
-  .aa-nim-minute { animation: aa-nim-turn 2.4s linear; }
-  .aa-nim-hour { animation: aa-nim-hour 28.8s linear; }
-  .aa-nim-clock { animation: aa-nim-tick 1.2s; }
+  .aa-is-waiting .aa-nim-eyes { animation: aa-nim-nod-off 4.8s; }
+  .aa-is-waiting .aa-nim-lens { animation: none; }
+  .aa-nim-hourglass { animation: aa-nim-flip 4.8s; }
+  .aa-nim-sand { animation: aa-nim-run-out 4.8s linear; }
+  .aa-nim-sand.aa-below { animation: aa-nim-pile-up 4.8s linear; }
+  .aa-nim-dot { animation: aa-nim-dot 1.5s; }
 
   .aa-is-asking .aa-nim-self { animation: aa-nim-ask 2.6s; }
   .aa-nim-bubble { animation: aa-nim-bubble 2.6s; }
 
   .aa-is-napping .aa-nim-self { animation: aa-nim-breathe 3.4s; }
   .aa-is-napping :is(.aa-nim-eyes, .aa-nim-lens) { animation: none; }
+  .aa-nim-cap { animation: aa-nim-nod 3.4s; }
+  .aa-nim-snot { animation: aa-nim-snot 3.4s; }
   .aa-is-napping .aa-nim-mouth { animation: aa-nim-snore 3.4s; }
   .aa-nim-moon { animation: aa-nim-swing 5.1s; }
   .aa-nim-star { animation: aa-nim-twinkle 1.7s; }
@@ -109,12 +137,18 @@
   .aa-nim-confetti:nth-of-type(even) { animation-delay: .22s; }
 
   .aa-is-worried .aa-nim-self { animation: aa-nim-fret 2.6s; }
+  .aa-is-worried .aa-nim-eyes { animation: aa-nim-glance 2.6s; }
+  .aa-is-worried .aa-nim-mouth { animation: aa-nim-tremble .26s; --aa-rounds: 28; }
+  .aa-nim-sweat { animation: aa-nim-sweat 1.3s; --aa-rounds: 6; }
   .aa-nim-drop { animation: aa-nim-drop 1.2s; }
   .aa-nim-drop.aa-heavy { animation: aa-nim-drop .68s linear; --aa-rounds: 9; }
   .aa-nim:hover .aa-nim-drop.aa-heavy { --aa-rounds: infinite; }
 
   .aa-is-flopped .aa-nim-self { animation: aa-nim-storm 2.4s; }
   .aa-is-flopped .aa-nim-eyes { animation: none; }
+  .aa-is-flopped .aa-nim-mouth { animation: aa-nim-sob .6s; --aa-rounds: 12; }
+  .aa-nim-tear { animation: aa-nim-tear .9s; --aa-tear: -16%; --aa-rounds: 8; }
+  .aa-nim-tear.aa-right { --aa-tear: 16%; }
   .aa-nim-bolt { animation: aa-nim-bolt 2.4s linear; }
 
   .aa-is-puzzled .aa-nim-self { animation: aa-nim-tilt 3s; }
@@ -136,6 +170,10 @@
   .aa-nim-plug { animation: aa-nim-dangle 3.2s; }
   .aa-nim-spit { animation: aa-nim-spit 1.6s linear; }
 
+  .aa-petted.aa-nim .aa-nim-self { animation: aa-nim-giggle .5s; --aa-rounds: 3; }
+  .aa-petted.aa-nim :is(.aa-nim-eyes, .aa-nim-mouth) { animation: none; }
+  .aa-nim-heart { animation: aa-nim-heart 1.3s both; animation-iteration-count: 1; }
+
   .aa-small .aa-nim-self { animation-duration: 1.1s; }
   .aa-small:not(.aa-endless, .aa-is-cheering, .aa-is-flopped) .aa-nim-self { animation: none; }
 }
@@ -150,15 +188,18 @@
   50% { translate: 4% 0; rotate: -14deg; scale: 1.08; }
   75% { translate: 1% -3%; rotate: -4deg; }
 }
-@keyframes aa-nim-wind { 0% { translate: 26% 0; opacity: 0; } 25%, 60% { opacity: 1; } 100% { translate: -26% 0; opacity: 0; } }
 @keyframes aa-nim-ponder { 0%, 100% { rotate: -3deg; } 50% { rotate: 4deg; translate: 0 -3%; } }
 @keyframes aa-nim-thought { 0% { opacity: 0; scale: .3; } 25%, 70% { opacity: 1; scale: 1; } 85%, 100% { opacity: 0; scale: 1.1; } }
 @keyframes aa-nim-breathe { 0%, 100% { scale: 1 1; } 50% { scale: 1.035 .945; } }
-@keyframes aa-nim-drowse { 0%, 44%, 62%, 100% { scale: 1 1; } 47%, 59% { scale: 1 .15; } }
-@keyframes aa-nim-yawn { 0%, 42%, 64%, 100% { scale: 1 1; } 48%, 58% { scale: .9 5; } }
 @keyframes aa-nim-turn { to { rotate: 360deg; } }
-@keyframes aa-nim-hour { from { rotate: 60deg; } to { rotate: 420deg; } }
-@keyframes aa-nim-tick { 0%, 100% { rotate: -3deg; } 50% { rotate: 3deg; } }
+@keyframes aa-nim-turn-back { to { rotate: -360deg; } }
+@keyframes aa-nim-hustle { 0%, 100% { translate: 0 0; scale: 1.04 .95; } 50% { translate: 0 -6%; scale: .97 1.04; } }
+@keyframes aa-nim-hat { 0%, 100% { translate: 0 1%; } 60% { translate: 0 -4%; rotate: 3deg; } }
+@keyframes aa-nim-nod-off { 0%, 100% { translate: 0 0; scale: 1 1; } 15%, 48% { translate: 3% -1%; scale: 1 1; } 60%, 74% { translate: 0 2%; scale: 1 .3; } 80% { translate: 0 0; scale: 1 1.1; } }
+@keyframes aa-nim-flip { 0%, 84% { rotate: 0deg; } 96%, 100% { rotate: 180deg; } }
+@keyframes aa-nim-run-out { 0% { scale: 1; } 80%, 100% { scale: 0; } }
+@keyframes aa-nim-pile-up { 0% { scale: 1 0; } 80%, 100% { scale: 1 1; } }
+@keyframes aa-nim-dot { 0%, 100% { translate: 0 0; opacity: .35; } 35% { translate: 0 -6%; opacity: 1; } }
 @keyframes aa-nim-ask { 0%, 30%, 100% { translate: 0 0; } 10% { translate: 0 -7%; scale: .96 1.05; } 18% { scale: 1.05 .94; } 24% { scale: 1; } }
 @keyframes aa-nim-bubble { 0% { scale: 0; rotate: -20deg; } 14% { scale: 1.14; rotate: 5deg; } 20%, 92% { scale: 1; rotate: 0deg; } 56% { rotate: 5deg; } 100% { scale: 1; } }
 @keyframes aa-nim-snore { 0%, 100% { scale: 1 1; } 50% { scale: 1.7 1.8; } }
@@ -182,7 +223,23 @@
   45% { translate: calc(var(--nim) * var(--aa-x) / 100) calc(var(--nim) * var(--aa-y) / 100); opacity: 1; rotate: 200deg; animation-timing-function: ease-in; }
   100% { translate: calc(var(--nim) * var(--aa-x) / 90) calc(var(--nim) * (var(--aa-y) + 78) / 100); opacity: 0; rotate: 520deg; }
 }
-@keyframes aa-nim-fret { 0%, 100% { translate: -2.5% 0; rotate: -2deg; } 50% { translate: 2.5% -1%; rotate: 2deg; } }
+@keyframes aa-nim-land {
+  0% { translate: 0 -60%; opacity: 0; }
+  45% { translate: 0 0; scale: 1.18 .76; opacity: 1; }
+  68% { translate: 0 -10%; scale: .93 1.1; }
+  86% { translate: 0 0; scale: 1.05 .95; }
+  100% { translate: 0 0; scale: 1; }
+}
+@keyframes aa-nim-giggle { 0%, 100% { rotate: 0deg; scale: 1; } 25% { rotate: -9deg; translate: 0 -6%; scale: .97 1.05; } 75% { rotate: 9deg; translate: 0 -6%; scale: .97 1.05; } }
+@keyframes aa-nim-heart { 0% { opacity: 0; scale: .3; translate: 0 22%; } 25% { opacity: 1; scale: 1.15; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 -20%; scale: 1; } }
+@keyframes aa-nim-nod { 0%, 100% { rotate: 0deg; } 50% { rotate: 4deg; translate: 0 3%; } }
+@keyframes aa-nim-snot { 0% { scale: .25; } 62% { scale: 1.5; } 80% { scale: 1.35; } 86% { scale: 1.7; opacity: 1; } 88%, 94% { scale: .2; opacity: 0; } 100% { scale: 1; opacity: 1; } }
+@keyframes aa-nim-glance { 0%, 20% { translate: -3.5% 0; } 28%, 60% { translate: 3.5% 0; } 66% { translate: 0 0; scale: 1 1; } 70% { scale: 1 .1; } 74%, 100% { translate: 0 0; scale: 1 1; } }
+@keyframes aa-nim-tremble { 0%, 100% { translate: -.7% 0; } 50% { translate: .7% .5%; } }
+@keyframes aa-nim-sweat { 0% { translate: 0 -8%; scale: .4; opacity: 0; } 30% { scale: 1; opacity: 1; } 80% { translate: -2% 12%; opacity: 1; } 100% { translate: -3% 20%; opacity: 0; } }
+@keyframes aa-nim-sob { 0%, 100% { scale: 1 1; } 50% { scale: 1.08 .82; } }
+@keyframes aa-nim-tear { 0% { translate: 0 0; scale: .4; opacity: 0; } 20% { opacity: 1; scale: 1; } 45% { translate: calc(var(--aa-tear) * .7) -7%; } 100% { translate: var(--aa-tear) 24%; opacity: 0; } }
+@keyframes aa-nim-fret { 0%, 100% { translate: -2.5% 0; rotate: -3deg; } 50% { translate: 2.5% -1%; rotate: 3deg; } }
 @keyframes aa-nim-drop { 0% { translate: 0 -9%; opacity: 0; scale: .8; } 25% { opacity: 1; } 75% { opacity: 1; } 100% { translate: 0 13%; opacity: 0; } }
 @keyframes aa-nim-storm {
   0%, 18%, 100% { translate: 0 0; rotate: 0deg; scale: 1; }

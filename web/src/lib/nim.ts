@@ -38,6 +38,18 @@ export function moodOfError(message: string): Mood {
   return TROUBLES.find(([words]) => words.test(message))?.[1] ?? "flopped";
 }
 
+/** How far Nim's eyes move at most, in % of its size, and how far off a pointer turns them all the way, in pixels. */
+const GAZE_MOST = 3.5;
+const GAZE_FULL_AT = 260;
+
+/** Where Nim's eyes go, in % of its size, for a pointer that many pixels right of it and below it. */
+export function gazeTowards(right: number, below: number): { x: number; y: number } {
+  const distance = Math.hypot(right, below);
+  if (!distance) return { x: 0, y: 0 };
+  const reach = (Math.min(distance, GAZE_FULL_AT) / GAZE_FULL_AT) * GAZE_MOST;
+  return { x: (right / distance) * reach, y: (below / distance) * reach };
+}
+
 const TONE_MOODS: Record<string, Mood> = { bad: "flopped", warn: "worried", ok: "napping" };
 
 /** Nim's mood for a verdict's tone: a storm, drizzle, asleep because nothing needs doing, or calm for one with none. */
