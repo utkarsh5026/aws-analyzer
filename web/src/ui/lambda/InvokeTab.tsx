@@ -45,7 +45,8 @@ import { ERRORS_TAB, functionPage, LOGS_TAB, pageForAction } from "../../lib/pag
 import { dollars } from "../../lib/performance";
 import { mergeRuns, runTime } from "../../lib/runs";
 import { Icon } from "../Icon";
-import { B_NOTE, CHIP, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR, STATUS } from "../look";
+import { B_NOTE, CHIP, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
+import { Trouble } from "../nim/Said";
 import {
   BUTTON,
   Counted,
@@ -728,7 +729,7 @@ export function InvokeTab({ service, name }: { service: Service; name: string })
   const read = useRead<InvokeSetup>(setupAddress(name));
   return (
     <div class={`${OV} aa-iv`}>
-      {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read what it runs: ${read.error}`}</p> : null}
+      {read.error ? <Trouble>{`Couldn't read what it runs: ${read.error}`}</Trouble> : null}
       {!read.data && read.reading ? (
         <Waiting service="lambda_functions">Reading its versions, aliases and recent runs…</Waiting>
       ) : null}

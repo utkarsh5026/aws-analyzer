@@ -26,6 +26,7 @@ import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, STATUS } from "../look";
+import { Trouble } from "../nim/Said";
 import { GROW_RIGHT, Fixes as SharedFixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { askWhenOpened, CodeEditor } from "./CodeEditor";
@@ -266,7 +267,7 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
   useGoToKey(name, args);
   if (!page) {
     return read.error ? (
-      <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}'s code: ${read.error}`}</p>
+      <Trouble>{`Couldn't read ${name}'s code: ${read.error}`}</Trouble>
     ) : (
       <p class={QUIET}>Downloading its package from the link Lambda gives…</p>
     );

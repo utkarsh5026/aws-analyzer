@@ -43,6 +43,7 @@ import { Icon } from "./Icon";
 import { RunLog } from "./lambda/RunLog";
 import { FieldsList, GroupTable, RunsMenu } from "./lambda/RunsQuery";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
+import { Nothing, Trouble } from "./nim/Said";
 import { Waiting } from "./scenes/Scene";
 import { TimePicker } from "./TimePicker";
 
@@ -483,7 +484,11 @@ function readNote(page: RunsPage, count: number, shown: number): string {
 function EmptyNote({ page }: { page: RunsPage }) {
   const latest = page.latest ? ` Its newest line was at ${clock(page.latest)}: pick a longer time above.` : "";
   const what = page.search ? `holding ${page.search}` : "";
-  return <p class={QUIET}>{`No runs ${what} ${readWhen(page)}.${latest}`}</p>;
+  return (
+    <Nothing mood={page.search ? "puzzled" : "empty"}>
+      <p class={QUIET}>{`No runs ${what} ${readWhen(page)}.${latest}`}</p>
+    </Nothing>
+  );
 }
 
 /**
@@ -583,7 +588,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
         onLive={() => setLiveRound(isLive ? 0 : liveRound + 1)}
       />
       {isLive ? <LiveLine live={live} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
-      {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read the runs: ${error}`}</p> : null}
+      {error ? <Trouble>{`Couldn't read the runs: ${error}`}</Trouble> : null}
       {!page && reading ? <Waiting service="lambda_functions">Reading its log lines…</Waiting> : null}
       {page ? (
         <>

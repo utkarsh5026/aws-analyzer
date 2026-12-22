@@ -19,7 +19,8 @@ import { kbVerdictLinks, waitingWords } from "../../lib/kbOverview";
 import { BEDROCK_KB, kbActionRoute, kbPageForAction } from "../../lib/kbPages";
 import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
-import { B_NOTE, GHOST, OV, OV_ENTER, QUIET, STATUS } from "../look";
+import { B_NOTE, GHOST, OV, OV_ENTER, QUIET } from "../look";
+import { Trouble } from "../nim/Said";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
@@ -168,7 +169,7 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
             See it as a report
           </a>
         </div>
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="bedrock_kb">
             Reading its settings, syncs, Bedrock's list of its files and the bucket beside it…

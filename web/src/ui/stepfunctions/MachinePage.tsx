@@ -68,6 +68,7 @@ import {
   STATUS,
 } from "../look";
 import { useGlide } from "../motion";
+import { Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { ReportTab } from "../ReportTab";
@@ -616,7 +617,7 @@ export function MachinePage({ service, route }: { service: Service; route: Route
           reading={read.reading}
           onRead={() => setReadings(readings + 1)}
         />
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="stepfunctions">
             Reading its definition, CloudWatch's numbers and its newest executions…

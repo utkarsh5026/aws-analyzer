@@ -50,9 +50,9 @@ import {
   PAGETABS,
   PAGETITLE,
   QUIET,
-  STATUS,
 } from "../look";
 import { useGlide } from "../motion";
+import { Trouble } from "../nim/Said";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { ReportTab } from "../ReportTab";
@@ -432,7 +432,7 @@ export function ApiPage({ service, route }: { service: Service; route: Route }) 
       <TabBar place={{ name, stage: asked, days }} picked={tab} />
       <div class={`${OV} aa-api`}>
         <Controls page={page} tab={tab} reading={read.reading} onRead={() => setReadings(readings + 1)} />
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="apigateway">
             Reading its routes, stages, CloudWatch's numbers and a day of its access log…

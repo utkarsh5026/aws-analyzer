@@ -33,8 +33,9 @@ import {
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { Sparkline } from "../lambda/OverviewCharts";
-import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET, STATUS } from "../look";
+import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { useGlide } from "../motion";
+import { Trouble } from "../nim/Said";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
@@ -297,7 +298,7 @@ export function VpcPage({ service, route }: { service: Service; route: Route }) 
       <TabBar name={name} picked={tab} days={days} />
       <div class={`${OV} aa-vpc`}>
         <Controls page={page} reading={read.reading} onRead={() => setReadings(readings + 1)} />
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="vpc">
             Reading its subnets, route tables, gateways, endpoints and the NAT gateways' traffic…

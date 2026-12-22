@@ -28,6 +28,7 @@ import type { Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PAGETITLE, QUIET, STATUS } from "../look";
+import { Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
@@ -351,7 +352,7 @@ export function ExecutionPage({ service, route }: { service: Service; route: Rou
             Executions tab.
           </p>
         )}
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${route.name}: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read ${route.name}: ${read.error}`}</Trouble> : null}
         {!view && read.reading ? <Waiting service="stepfunctions">Reading its history, step by step…</Waiting> : null}
         {view ? <Body key={view.read_at} view={view} route={route} offered={actions.offered} /> : null}
       </div>

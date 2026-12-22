@@ -13,6 +13,7 @@
 
 @import "./base.css" layer(base);
 @import "./schemes.css" layer(base);
+@import "./nim.css" layer(base);
 @import "./scenes.css" layer(base);
 @import "./motion.css" layer(base);
 @import "./living.css" layer(base);

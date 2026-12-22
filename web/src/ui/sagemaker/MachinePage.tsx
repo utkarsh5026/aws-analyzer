@@ -21,7 +21,8 @@ import { costNow, hostVerdictLinks, SAGEMAKER, uptimeWords } from "../../lib/thi
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { Sparkline } from "../lambda/OverviewCharts";
-import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PAGETITLE, QUIET, STATUS } from "../look";
+import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PAGETITLE, QUIET } from "../look";
+import { Trouble } from "../nim/Said";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { MachineChart } from "./MachineChart";
@@ -370,7 +371,7 @@ export function MachinePage({ service, args }: { service: Service; args: Record<
     <ActionsContext.Provider value={actions}>
       <Head service={service} live={live} now={now} />
       <div class={`${OV} aa-mx`}>
-        {live.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read this machine: ${live.error}`}</p> : null}
+        {live.error ? <Trouble>{`Couldn't read this machine: ${live.error}`}</Trouble> : null}
         {live.ended ? <p class={QUIET}>{`${live.ended} Resume to follow it again.`}</p> : null}
         {!page && live.reading ? (
           <Waiting service="sagemaker_env">

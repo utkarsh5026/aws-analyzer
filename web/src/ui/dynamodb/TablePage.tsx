@@ -27,8 +27,9 @@ import {
 } from "../../lib/tablePage";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
-import { CRUMBS, GHOST, HEAD, OV, PAGETABS, PAGETITLE, QUIET, STATUS } from "../look";
+import { CRUMBS, GHOST, HEAD, OV, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { useGlide } from "../motion";
+import { Trouble } from "../nim/Said";
 import { RegionTag } from "../RegionPicker";
 import { ReportTab } from "../ReportTab";
 import { Waiting } from "../scenes/Scene";
@@ -165,7 +166,7 @@ export function TablePage({ service, route }: { service: Service; route: Route }
       />
       <TabBar name={name} picked={tab} />
       <div class={`${OV} aa-ddb`}>
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="dynamodb">Reading its keys, indexes and settings, and the last day's traffic…</Waiting>
         ) : null}

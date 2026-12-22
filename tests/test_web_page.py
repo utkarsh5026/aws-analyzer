@@ -2419,3 +2419,21 @@ def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, ser
     page.reload()
     expect(page.get_by_label("pk, a string")).to_have_value("USER#1")
     expect(rows.first).to_contain_text("USER#1")
+
+
+def test_nim_has_the_weather_of_what_was_found(page, served):
+    """
+    Nim, the mascot: fog for a function that isn't there and a search with no match, a padlock when AWS says no, and
+    the weather of a service's worst finding on its page.
+    """
+    _open(page, served, "#/lambda_functions/@function/no-such-function")
+    expect(page.locator(".aa-trouble .aa-nim.aa-is-puzzled")).to_be_visible()
+    denied = {"status": 502, "json": {"message": "AccessDeniedException: not authorized to perform lambda:GetFunction"}}
+    page.route("**/api/lambda_functions/functions/locked-out**", lambda route: route.fulfill(**denied))
+    page.evaluate("location.hash = '#/lambda_functions/@function/locked-out'")
+    expect(page.locator(".aa-trouble .aa-nim.aa-is-locked")).to_be_visible()
+    page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/'")
+    page.locator(".aa-s3-search input").first.fill("nothing-like-this")
+    expect(page.locator(".aa-s3-empty .aa-nim.aa-is-puzzled")).to_be_visible()
+    page.evaluate("location.hash = '#/lambda_functions'")
+    expect(page.locator(".aa-head .aa-scene.aa-moody .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()

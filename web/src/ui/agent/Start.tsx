@@ -11,7 +11,7 @@ import type { AgentCommandInfo, AgentSetup, Suggestion } from "../../api/agent";
 import { servicesWords } from "../../lib/agent";
 import { RegionTag } from "../RegionPicker";
 import { Scene } from "../scenes/Scene";
-import { AgentMark, ServiceBadges } from "./parts";
+import { ServiceBadges } from "./parts";
 
 const START = "aa-ag-start tw:w-full tw:max-w-[760px] tw:mx-auto tw:pt-[clamp(8px,5vh,56px)] tw:pb-10";
 const META = "aa-ag-meta tw:flex tw:flex-col tw:items-start tw:gap-1.5 tw:text-[.84rem] tw:text-muted";
@@ -128,7 +128,6 @@ export function Start({
         <Scene service="agent" />
       </div>
       <div class="tw:flex tw:items-center tw:gap-3.5 tw:mt-4 tw:mb-5">
-        <AgentMark size={40} />
         <h1 class={`${TITLE} tw:[&]:mb-0`}>What do you want to know about this account?</h1>
       </div>
       {composer}

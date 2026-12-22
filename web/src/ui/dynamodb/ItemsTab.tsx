@@ -12,7 +12,8 @@ import { CopyButton } from "../../blocks/actions";
 import type { Route } from "../../lib/route";
 import { type ItemsQuery, itemsAddress, itemsQueryOf, itemsRoute, readWords, unitsWords } from "../../lib/tablePage";
 import { Icon } from "../Icon";
-import { B_NOTE, GHOST, QUIET, STATUS } from "../look";
+import { B_NOTE, GHOST, QUIET } from "../look";
+import { Trouble } from "../nim/Said";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { ItemPanel } from "./ItemPanel";
@@ -213,7 +214,7 @@ export function ItemsTab({ page, route }: { page: TablePage; route: Route }) {
   return (
     <>
       <ItemsQueryBar key={asked} paths={page.paths} query={query} columns={columnsOf(pages)} onAsk={ask} />
-      {first.error ? <p class={`${STATUS} aa-bad`}>{first.error}</p> : null}
+      {first.error ? <Trouble>{first.error}</Trouble> : null}
       {!first.data && first.reading ? <Waiting service="dynamodb">{`Reading ${name}'s items…`}</Waiting> : null}
       {first.data ? (
         <div class="aa-ddb-found tw:flex tw:flex-col tw:gap-2.5">
