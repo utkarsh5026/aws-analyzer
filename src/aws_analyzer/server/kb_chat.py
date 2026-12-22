@@ -6,7 +6,7 @@ module serves:
 - GET /api/bedrock_chat/choices: the knowledge bases in the region and the text models to answer with, from the
   analyzer's cached ListKnowledgeBases and ListFoundationModels (`choices`).
 - POST /api/bedrock_chat/ask: a question, as a job (jobs.py) whose events are 'text' (the answer so far, while
-  RetrieveAndGenerateStream writes it), 'turn' (the answer as the page draws it: `turn_json`), 'note' and 'done'.
+  RetrieveAndGenerateStream writes it, as text and as its markdown's tree), 'turn' (the answer as the page draws it: `turn_json`), 'note' and 'done'.
   DELETE /api/jobs/<id> stops it, at the next piece of text.
 - GET /api/bedrock_chat/chats/<id>: a conversation's turns so far, so a reloaded page draws it again.
 - GET /api/bedrock_chat/settings: every setting this boto3 can send with RetrieveAndGenerate (the analyzer's
@@ -198,13 +198,15 @@ class _TextSender:
         self.sent_at = 0.0
 
     def seen(self, text: str) -> None:
+        from ..bedrock_chat.blocks import written_so_far
+
         if self.job.stop.is_set():
             raise JobStopped
         now = time.monotonic()
         if now - self.sent_at < TEXT_EVERY:
             return
         self.sent_at = now
-        self.job.add("text", {"text": text})
+        self.job.add("text", {"text": text, "blocks": written_so_far(text)})
 
 
 class KbChats:

@@ -1852,8 +1852,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
 - `kb_chat.py`: Bedrock chat's Chat page (`#/bedrock_chat/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
   (knowledge bases and models), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
   /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,
-  `turn_json`) and `GET /api/bedrock_chat/chats/<id>`. `KbChats` keeps each conversation on a View of its own
+  `turn_json`) and `GET /api/bedrock_chat/chats/<id>`. A `text` event holds the answer so far as text and as `_markdown_tree` blocks. `KbChats` keeps each conversation on a View of its own
   (`ReportRunner.view_beside`), one question at a time; settings are checked by `settings_of` before the job starts.
+  On the page, `useChat.ts` holds the conversation (earlier chats in localStorage, `aa-kb-chats`; a 404 means the server
+  forgot one), `Composer.tsx` the question box, `Turn.tsx` a question and its answer, `SidePanel.tsx` the sources or
+  the settings beside it and `Start.tsx` an empty chat; pure side `lib/chat.ts`.
 - `agent_chat.py`: the agent's page (`#/agent`, `web/src/ui/agent/`, pure side `lib/agent.ts`; not a catalog service, so
   `App.tsx` routes it by `AGENT_PAGE`, and the bar's *Ask the agent* opens it): `GET /api/agent/setup` (the model,
   the toolkits, `_SUGGESTIONS`, the conversation and the question running), `POST /api/agent/ask` (a question as a

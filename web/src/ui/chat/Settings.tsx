@@ -19,7 +19,7 @@ import {
   withValue,
 } from "../../lib/settings";
 import { Icon } from "../Icon";
-import { CHIP, GHOST } from "../look";
+import { CHIP } from "../look";
 
 const SETTING = [
   "aa-setting tw:flex tw:flex-col tw:gap-[5px] tw:pt-2.5 tw:px-0 tw:pb-0 tw:border-t tw:border-t-line",
@@ -70,14 +70,7 @@ const SETTING_FOUND = [
   "tw:[&_button:hover]:border-accent",
 ].join(" ");
 const SETTING_GROUP = "aa-setting-group tw:[.aa-setting-found_&]:text-muted tw:[.aa-setting-found_&]:text-[.72rem]";
-const CHAT_SETTINGS = [
-  "aa-chat-settings tw:sticky tw:top-3 tw:flex tw:flex-col tw:gap-2.5 tw:max-h-[calc(100vh_-_140px)]",
-  "tw:overflow-auto tw:p-3.5 tw:border tw:border-line tw:rounded-xl tw:bg-surface",
-].join(" ");
-const CHAT_SETTINGS_HEAD = [
-  "aa-chat-settings-head tw:flex tw:items-center tw:justify-between tw:[&_h2]:m-0",
-  "tw:[&:is(html_*)_h2]:text-[1rem] tw:[&:is(html_*)_h2]:font-semibold",
-].join(" ");
+const CHAT_SETTINGS = "aa-chat-settings tw:flex tw:flex-col tw:gap-3 tw:p-4";
 
 const LONG_ROWS = 6;
 const SHORT_ROWS = 3;
@@ -87,7 +80,6 @@ interface SettingsProps {
   values: SettingValues;
   busy: boolean;
   onChange: (values: SettingValues) => void;
-  onReset: () => void;
 }
 
 /** Whether a setting's key is a short name set() takes ('temperature'), not a path into the request. */
@@ -282,17 +274,11 @@ function Adding({
   );
 }
 
-/** The Settings panel beside the conversation. */
-export function Settings({ fields, values, busy, onChange, onReset }: SettingsProps) {
+/** What the Settings panel beside the conversation holds. */
+export function Settings({ fields, values, busy, onChange }: SettingsProps) {
   const inUse = fieldsInUse(fields, values);
   return (
-    <aside class={CHAT_SETTINGS} aria-label="Settings">
-      <div class={CHAT_SETTINGS_HEAD}>
-        <h2>Settings</h2>
-        <button class={GHOST} type="button" disabled={busy} onClick={onReset}>
-          Reset
-        </button>
-      </div>
+    <div class={CHAT_SETTINGS}>
       <p class={SETTING_DOC}>Sent with every question. Change one and ask again to see what it does.</p>
       {inUse.length ? null : <p class={SETTING_DOC}>None: Bedrock's own defaults are used.</p>}
       {inUse.map((field) => (
@@ -311,6 +297,6 @@ export function Settings({ fields, values, busy, onChange, onReset }: SettingsPr
         busy={busy}
         onAdd={(field) => onChange(withValue(values, field.key, startValue(field)))}
       />
-    </aside>
+    </div>
   );
 }

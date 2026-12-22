@@ -179,7 +179,8 @@ function SourceName({ name, url }: { name: string; url: string }) {
   );
 }
 
-function ScoreBar({ share }: { share: number | null }) {
+/** A passage's score against the best one's, as a small bar. */
+export function ScoreBar({ share }: { share: number | null }) {
   if (share === null) return null;
   return (
     <span class={BK_BAR} aria-hidden="true">

@@ -1,9 +1,13 @@
 /**
  * The Chat page's pure side: what it keeps in the browser between visits (the conversation, knowledge base and
- * model), which knowledge base and model it starts on, and the line of facts under each answer.
+ * model, and the earlier conversations the server still holds), which knowledge base and model it starts on, what a
+ * turn is made of (its answer, its sources, anything else worth saying), and the facts under each answer.
  */
 
 import type { ChatTurn, KbChoice, ModelChoice } from "../api/chat";
+import type { ReportBlocks } from "../api/types";
+import type { AnswerBlock, Source, SourcesBlock } from "../blocks/bedrockTypes";
+import type { FindingsBlock } from "../blocks/types";
 
 /** What the page keeps between visits: the conversation's ID ('' for none yet), its knowledge base and model. */
 export interface ChatPlace {
@@ -64,3 +68,87 @@ export function turnFacts(turn: ChatTurn): string[] {
 export function isSendKey(event: { key: string; shiftKey: boolean; isComposing: boolean }): boolean {
   return event.key === "Enter" && !event.shiftKey && !event.isComposing;
 }
+
+/** A conversation to go back to: its ID, first question, knowledge base, model, questions asked and when last. */
+export interface KeptChat {
+  id: string;
+  title: string;
+  kb: string;
+  kbName: string;
+  model: string;
+  questions: number;
+  /** When it was last asked, in ISO 8601. */
+  at: string;
+}
+
+/** The server forgets a conversation this long after its last question (server/kb_chat.py's CHAT_HOURS). */
+export const CHAT_HOURS = 6;
+const CHATS_KEPT = 12;
+const HOUR_MS = 3_600_000;
+
+function isKeptChat(value: unknown): value is KeptChat {
+  if (typeof value !== "object" || value === null) return false;
+  const read = value as Record<string, unknown>;
+  const hasWords = ["id", "title", "kb", "kbName", "model", "at"].every((key) => typeof read[key] === "string");
+  return hasWords && typeof read.questions === "number";
+}
+
+/** The kept conversations read back, newest first, without the ones the server has forgotten by `now`. */
+export function chatsFromText(text: string | null, now: number): KeptChat[] {
+  if (!text) return [];
+  try {
+    const read: unknown = JSON.parse(text);
+    if (!Array.isArray(read)) return [];
+    return read.filter(isKeptChat).filter((chat) => now - Date.parse(chat.at) < CHAT_HOURS * HOUR_MS);
+  } catch {
+    return [];
+  }
+}
+
+/** The kept conversations with one put first, in place of what was kept of it. */
+export function withChat(chats: KeptChat[], chat: KeptChat): KeptChat[] {
+  return [chat, ...withoutChat(chats, chat.id)].slice(0, CHATS_KEPT);
+}
+
+export function withoutChat(chats: KeptChat[], id: string): KeptChat[] {
+  return chats.filter((chat) => chat.id !== id);
+}
+
+/** A turn's parts: its answer (null for a search), its sources, and the rest (warnings, notes) as a report. */
+export interface TurnParts {
+  answer: AnswerBlock | null;
+  sources: Source[];
+  rest: ReportBlocks;
+}
+
+/** Takes a turn's report apart. The panel that only says every check passed is left out: the facts say it. */
+export function turnParts(report: ReportBlocks): TurnParts {
+  const answer = report.blocks.find((block) => block.kind === "answer") as AnswerBlock | undefined;
+  const sources = report.blocks.find((block) => block.kind === "sources") as SourcesBlock | undefined;
+  const isSaid = (block: ReportBlocks["blocks"][number]) => {
+    if (block.kind === "findings") return (block as unknown as FindingsBlock).items.length > 0;
+    return block.kind !== "answer" && block.kind !== "sources";
+  };
+  return {
+    answer: answer ?? null,
+    sources: sources?.sources ?? [],
+    rest: { ...report, blocks: report.blocks.filter(isSaid) },
+  };
+}
+
+/** The sources an answer's marker names: '[1]' -> [1], '[1][3]' -> [1, 3]. */
+export function citedNumbers(mark: string): number[] {
+  return [...mark.matchAll(/\d+/g)].map((found) => Number(found[0]));
+}
+
+/** Where a source is, in a line: 'refund-policy.pdf · p.3'. */
+export function sourceName(source: Pick<Source, "name" | "page">): string {
+  return source.page === null ? source.name : `${source.name} · p.${source.page}`;
+}
+
+/** What to ask a knowledge base nothing has been asked of: questions that suit any documents. */
+export const FIRST_QUESTIONS = [
+  "What do these documents cover?",
+  "List the main topics, with the document each one comes from",
+  "What should someone new to this read first?",
+];
