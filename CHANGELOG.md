@@ -73,6 +73,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- ☁️ **Browser: tabs closed quickly stay closed** ([#457](https://github.com/utkarsh5026/aws-analyzer/pull/457))
+  - Closing two in a row (Alt+W twice) could bring the first one back.
+- 💬 **Bedrock chat: Esc always closes the panel beside the chat** ([#457](https://github.com/utkarsh5026/aws-analyzer/pull/457))
+  - One pressed just as the panel opened was lost.
 - ☁️ **Browser: a function that never ran no longer shows an error in Logs** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
   - It says there are no logs yet, and when Lambda makes the log group.
 - ☁️ **Browser: a function's Settings tab opens with what's wrong** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))

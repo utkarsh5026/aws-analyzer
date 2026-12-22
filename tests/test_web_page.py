@@ -1385,6 +1385,20 @@ def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere
     expect(page).not_to_have_title(re.compile(r"^\("))
 
 
+def test_two_tabs_closed_at_once_both_stay_closed(page, served):
+    _open(page, served, "#/s3/ls")
+    _command_link(page, "summary").click()
+    expect(page.locator(".aa-tab")).to_have_count(3)
+    page.evaluate("""() => {
+        const altW = () => new KeyboardEvent("keydown", {code: "KeyW", altKey: true, bubbles: true});
+        document.body.dispatchEvent(altW());
+        document.body.dispatchEvent(altW());
+    }""")
+    page.wait_for_function("location.hash === '#/'")
+    page.wait_for_timeout(300)
+    expect(page.locator(".aa-tab")).to_have_count(1)
+
+
 def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page, served):
     _open(page, served, "#/s3/ls")
     _command_link(page, "summary").click()
