@@ -99,9 +99,11 @@ def test_where_a_callee_is_decides_its_console_page():
         callees_of("glue:startJobRun", {"JobName": "a b"})
         + callees_of("sns:publish", {"TopicArn": "arn:aws:sns:eu-west-1:123456789012:t"})
         + callees_of("sns:publish", {"TopicArn": "arn:aws:sns:us-east-1:999999999999:t"}), HOME)
-    assert here.elsewhere == "" and "us-east-1.console.aws.amazon.com/gluestudio" in here.console
-    assert "a%20b" in here.console
-    assert far.elsewhere == "eu-west-1" and far.console.startswith("https://eu-west-1.console")
+    assert (here.elsewhere, here.console) == (
+        "", "https://us-east-1.console.aws.amazon.com/gluestudio/home?region=us-east-1#/editor/job/a%20b/runs")
+    assert (far.elsewhere, far.console) == (
+        "eu-west-1", "https://eu-west-1.console.aws.amazon.com/sns/v3/home?region=eu-west-1"
+                     "#/topic/arn:aws:sns:eu-west-1:123456789012:t")
     assert (other.elsewhere, other.console) == ("account 999999999999", "")
 
 
