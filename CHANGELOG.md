@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ☁️ **Browser: Nim dressed for work, with a face for everything**
+  - A suit and tie, and a colour, a face and a prop per mood: tears for warnings, a hard hat at work, an hourglass on a long read, a moth in an empty box.
+  - It stands beside the sentence that opens a page, follows your pointer, laughs when you click it and stirs now and then.
+  - *Ask the agent* and the agent's tab wear its face too.
 - 🛜 **VPC: every VPC at a glance in the browser**
   - *VPC › VPCs* lists the region's VPCs, the ones where something can't get out first, in place of the old report.
   - Each line shows what runs inside, a square per subnet (green gets out, red can't), its NAT traffic and its cost a month.
@@ -49,10 +53,24 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🔀 **Step Functions: a state machine's Failures tab redesigned** ([#455](https://github.com/utkarsh5026/aws-analyzer/pull/455))
+  - It opens on the failure to start with, then shows when each execution failed, a line per cause, with the deploys between them.
+  - Pick a cause for what to do step by step, a Retry rule to paste when one would help, the Lambda run behind it and the commands that redrive its executions.
+- 🔀 **Step Functions: a state machine's Definition tab redesigned** ([#455](https://github.com/utkarsh5026/aws-analyzer/pull/455))
+  - Its JSON in colour with line numbers, to fold, search and wrap, and with dashes and accents as you wrote them, not as `\u2014`.
+  - A list of its states beside it: click one to go to its lines, see what it calls and where it goes, copy its JSON or open it on the graph.
+  - A state that risks something is marked on its line, with why.
 - 💬 **Bedrock chat: the browser's Chat page redesigned**
   - Answers read as text, laid out while they're written; click a citation to read its whole passage beside the answer and open its file.
   - The question box grows as you type and holds Answer or Search only; a question that fails keeps its words, with Try again.
   - A new chat offers questions to start with and your earlier chats, kept for 6 hours while the server runs.
+
+### Fixed
+
+- ☁️ **Browser: a function that never ran no longer shows an error in Logs**
+  - It says there are no logs yet, and when Lambda makes the log group.
+- ☁️ **Browser: a function's Settings tab opens with what's wrong**
+  - "3 settings worth changing", then each one, before what the function is.
 
 ## [0.85.0] - 2026-12-22
 

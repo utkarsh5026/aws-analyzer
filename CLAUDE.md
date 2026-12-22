@@ -1737,7 +1737,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   a day, `state_lines` (each state as its panel shows it, its own ASL); `layout.py`'s `flow_layout` for the graph)
   and `.../marks?by=failures|timings|execution&execution=` (`PageMarks`: what colours the graph, from `failures()`,
   `timings()` or one `execution()` with its path and steps). `ui/stepfunctions/FlowGraph.tsx` draws the laid-out graph
-  in SVG with pan, zoom and fit; a state opens `StatePanel.tsx`; Failures is the View's report. Executions is
+  in SVG with pan, zoom and fit; a state opens `StatePanel.tsx`. Failures is
+  `sfn_failures.py`'s `GET /api/stepfunctions/failures/<machine>?days=` (`FailuresTab`, read and kept by
+  `ExecutionReads`): `failures()` through the pure `stepfunctions/analysis/failure_cases.py` (`failure_cases`, a case per
+  state and error with what changed before it, what to do, a Retry rule and the redrive commands to copy;
+  `failures_verdict`, `window_changes`), drawn by `FailuresTab.tsx` (a lane of dots per cause under CloudWatch's days,
+  the picked one in the address's `cause=`; pure side `lib/failures.ts`; the look it shares with an API's Errors tab is
+  `ui/overview/causeLook.ts`). Definition is `DefinitionTab.tsx` (pure side `lib/definition.ts`): the page's `definition`
+  in the Code tab's `CodeView` beside a list of the states, each `StateLine`'s `first_line` / `last_line` from the pure
+  `stepfunctions/analysis/source_lines.py` (`pretty_definition`, `state_spans`); the editor's cursor is the one record of
+  the state picked. Executions is
   `sfn_executions.py`'s `GET /api/stepfunctions/executions/<machine>?days=` (`ExecutionsTab`) and
   `GET /api/stepfunctions/execution?machine=&ref=&started=` (`ExecutionView`), kept by `ExecutionReads` for `KEPT`,
   worked out by the pure `stepfunctions/analysis/inspection.py` (`executions_verdict`, `step_details`,
@@ -1882,8 +1891,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   badges of the services it reads, `parts.tsx`'s `ServiceBadge`: an architecture icon, else a Lucide drawing on its AWS
   category's colour, with what it did, its time and what it found, opening to what it read and returned), live while it
   works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,
-  What to do as a numbered list and one line of numbers; and the model (`ModelPanel.tsx`). Its icon is `ui/AgentIcon.ts` (an answer with a footnote mark, a Lucide icon made with
-  `createLucideIcon`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
+  What to do as a numbered list and one line of numbers; and the model (`ModelPanel.tsx`). Its mark is Nim (`parts.tsx`'s `AgentMark`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
   **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, or its button
   in the corner while shut; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
   bucket's or knowledge base's, and the S3 browser). `lib/askFocus.ts` (pure) reads the address into a `PageFocus`

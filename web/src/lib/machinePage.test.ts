@@ -15,7 +15,6 @@ import {
   fitZoom,
   LEAST_ZOOM,
   MOST_ZOOM,
-  machineCommandArguments,
   machineLabelFor,
   machineName,
   machinePage,
@@ -83,6 +82,8 @@ function state(name: string, parent = "", extra: Partial<StateLine> = {}): State
     tone: "",
     why: "",
     source: "{}",
+    first_line: 0,
+    last_line: 0,
     calls: [],
     ...extra,
   };
@@ -209,16 +210,6 @@ describe("marksAddress", () => {
     expect(marksAddress("my flow", BY_EXECUTION, 7, "run 1")).toBe(
       "api/stepfunctions/machines/my%20flow/marks?by=execution&days=7&execution=run+1",
     );
-  });
-});
-
-describe("machineCommandArguments", () => {
-  it("gives the days to the commands that take since=", () => {
-    expect(machineCommandArguments("orders", machineTabOf({ tab: "failures" }), 30)).toEqual({
-      name: "orders",
-      since: "30d",
-    });
-    expect(machineCommandArguments("orders", machineTabOf({}), 30)).toEqual({ name: "orders" });
   });
 });
 

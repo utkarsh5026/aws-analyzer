@@ -166,6 +166,9 @@ export interface StateLine {
   why: string;
   /** Its own Amazon States Language, pretty-printed. */
   source: string;
+  /** The lines it takes up in the page's `definition`, from 1; 0 when it isn't there. */
+  first_line: number;
+  last_line: number;
   calls: Callee[];
 }
 
@@ -372,4 +375,68 @@ export interface ExecutionView {
   errors: Record<string, string>;
   /** Its state machine's flow, laid out; null when the definition couldn't be read. */
   graph: FlowLayout | null;
+}
+
+/** One execution behind a kind of failure; `redrive` is the command that redrives it, '' when it can't be any more. */
+export interface FailedExecution {
+  name: string;
+  arn: string;
+  status: string;
+  start: string | null;
+  seconds: number | null;
+  redrive: string;
+}
+
+/** A deploy or an update of the definition over the window; `suspect_of` is the case that began just after it. */
+export interface ChangeMark {
+  when: string;
+  words: string;
+  /** 'function' or 'definition'. */
+  kind: string;
+  name: string;
+  suspect_of: string;
+}
+
+/** One kind of failure: where executions stopped and the error, when, what to do, and the executions behind it. */
+export interface FailureCase {
+  key: string;
+  state: string;
+  error: string;
+  title: string;
+  cause: string;
+  count: number;
+  /** Of the failures read, 0 to 1. */
+  share: number;
+  /** When each started, newest first. */
+  times: string[];
+  /** One failed in the last day. */
+  is_recent: boolean;
+  steps: string[];
+  /** A Retry rule to paste, '' when none would help. */
+  retry_rule: string;
+  function: string;
+  request_id: string;
+  executions: FailedExecution[];
+}
+
+/** A state machine's Failures tab (GET /api/stepfunctions/failures/<machine>?days=). */
+export interface FailuresTab {
+  machine: string;
+  days: number;
+  since: string;
+  read_at: string;
+  verdict: MachineVerdict;
+  cases: FailureCase[];
+  /** Executions that didn't succeed: CloudWatch's count, or the ones read when it counts fewer. */
+  unsuccessful: number;
+  /** Failed executions read, which the cases are made from. */
+  failed: number;
+  redrivable: number;
+  truncated: boolean;
+  /** Executions started, from CloudWatch; null when it couldn't be read. */
+  started: number | null;
+  daily: MachineDay[];
+  changes: ChangeMark[];
+  source: string;
+  notes: string[];
 }

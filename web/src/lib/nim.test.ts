@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attention } from "../api/types";
-import { gazeTowards, moodOfCheck, moodOfError, moodOfTone } from "./nim";
+import { gazeTowards, idleWait, MOODS, moodOfCheck, moodOfError, moodOfTone, pickGesture } from "./nim";
 
 function checked(levels: string[], note = ""): Attention {
   return { concerns: levels.map((level) => ({ level })), note } as unknown as Attention;
@@ -70,5 +70,22 @@ describe("moodOfCheck", () => {
   it("says why a check couldn't run", () => {
     expect(mood(checked([], "AccessDenied: s3:ListAllMyBuckets"))).toBe("locked");
     expect(mood(undefined, { error: "Failed to fetch" })).toBe("offline");
+  });
+});
+
+describe("pickGesture", () => {
+  it("has one for every mood that comes to rest", () => {
+    const restless = ["working", "thinking", "waiting"];
+    for (const mood of MOODS) expect(Boolean(pickGesture(mood, 0.99)), mood).toBe(!restless.includes(mood));
+  });
+
+  it("never blinks with its eyes shut", () => {
+    for (const chance of [0, 0.3, 0.6, 0.99]) expect(pickGesture("napping", chance)).not.toBe("blink");
+  });
+});
+
+describe("idleWait", () => {
+  it("rests for 6 to 13 seconds", () => {
+    expect([idleWait(0), idleWait(1)]).toEqual([6_000, 13_000]);
   });
 });

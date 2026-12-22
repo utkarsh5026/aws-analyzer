@@ -10,7 +10,7 @@ stepfunctions/analysis/machine_overview.py:
     daily     executions started and the ones that didn't succeed a UTC day, for the chart
     graph     the state machine laid out the way the console draws it (flow_layout), for the page to draw
     states    each state as its panel shows it: what it does, where it goes, its retries and catches, its limits, its
-              own Amazon States Language
+              own Amazon States Language and the lines it takes up in the definition
     recent    the newest executions, for the side column and the graph's "one execution" colouring
     callees   everything its states call, whatever the service, each once with the states that call it
     findings  machine_findings, worst first; `passing`, the checks it passed
@@ -24,7 +24,6 @@ the state machine: every fix is a command to copy.
 
 from __future__ import annotations
 
-import json
 import threading
 import time
 from dataclasses import dataclass, field
@@ -43,6 +42,7 @@ from ..stepfunctions.analysis.callees import MachineCallee, machine_callees
 from ..stepfunctions.analysis.cost import free_tier_note
 from ..stepfunctions.analysis.layout import FlowLayout, FlowMarks, inner_failure_marks, inner_path_marks, \
     inner_timing_marks
+from ..stepfunctions.analysis.source_lines import pretty_definition
 from ..stepfunctions.models import (
     Execution, ExecutionDetail, ExecutionPage, FailureReport, MachineNumbers, StateMachine, TimingReport,
 )
@@ -274,16 +274,6 @@ def page_execution(execution: Execution) -> PageExecution:
                          execution.seconds, execution.error, execution.cause, execution.redrive_count)
 
 
-def _pretty(definition: str) -> str:
-    """
-    The definition as it reads best: indented JSON, or as it came when it isn't JSON.
-    """
-    try:
-        return json.dumps(json.loads(definition), indent=2)
-    except ValueError:
-        return definition
-
-
 @dataclass(frozen=True)
 class MachineRead:
     """
@@ -316,7 +306,7 @@ def machine_page(read: MachineRead, prices: dict[str, float], read_at: datetime,
         recent_from=recent.source if recent is not None else "", recent_note=recent.note if recent is not None else "",
         findings=page_findings(overview.findings), passing=overview.passing,
         monthly=monthly_cost(machine, numbers, prices), transitions=transitions_per_execution(machine),
-        cost_note="" if machine.is_express else free_tier_note(), definition=_pretty(machine.definition),
+        cost_note="" if machine.is_express else free_tier_note(), definition=pretty_definition(machine.definition),
         callees=machine_callees(machine),
         notes=notes, errors={**machine.errors, **read_errors},
     )

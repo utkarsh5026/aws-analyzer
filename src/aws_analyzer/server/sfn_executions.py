@@ -31,6 +31,7 @@ from ..stepfunctions.models import ExecutionDetail, ExecutionPage
 from .page_parts import PageFinding, page_findings
 from .runner import ReportRunner
 from .runs import run_json
+from .sfn_failures import FAILURES_READ, FailuresTab, failures_tab
 from .sfn_pages import PageExecution, PageMarks, execution_marks, page_execution
 
 SERVICE = "stepfunctions"
@@ -189,8 +190,8 @@ def _started(text: str) -> datetime | None:
 
 class ExecutionReads:
     """
-    The tab's reads, on the service's analyzer (ReportRunner.core): a state machine's executions and one execution,
-    each kept for KEPT seconds, one read at a time.
+    The tabs' reads, on the service's analyzer (ReportRunner.core): a state machine's executions, one execution, and
+    why its executions fail (the Failures tab, sfn_failures.py), each kept for KEPT seconds, one read at a time.
     """
 
     def __init__(self, runner: ReportRunner) -> None:
@@ -219,6 +220,18 @@ class ExecutionReads:
             return executions_tab(page, days=days, now=_utcnow())
 
         return self._kept_or_read(("list", name, days), refresh, read)
+
+    def failures(self, name: str, *, days: int = 7, refresh: bool = False) -> FailuresTab:
+        """
+        Why the state machine's executions failed over the last `days` days (1 to MOST_DAYS).
+        """
+        _check_days(days)
+
+        def read() -> FailuresTab:
+            report = self.runner.core(SERVICE).failures(name, since=f"{days}d", limit=FAILURES_READ)
+            return failures_tab(report, days=days, now=_utcnow())
+
+        return self._kept_or_read(("failures", name, days), refresh, read)
 
     def execution(self, machine: str, ref: str, *, started: str = "", refresh: bool = False) -> ExecutionView:
         """
