@@ -103,7 +103,7 @@ function lastSegment(text: string): string {
 }
 
 /**
- * Where a box of the diagram links: another function's page, a queue's, topic's or rule's report, a bucket in S3's
+ * Where a box of the diagram links: another function's page, a queue's, topic's or rule's report, a table's page, a bucket in S3's
  * browser, this function's Logs tab for its logs; '' for one with no page (a role, an API, an account).
  */
 export function wireTarget(node: WireNode, functionName: string): string {
@@ -118,6 +118,7 @@ export function wireTarget(node: WireNode, functionName: string): string {
   if (service === "events" && resource.startsWith("rule/")) {
     return openRoute("messaging", "rule_info", { name: lastSegment(resource) });
   }
+  if (service === "dynamodb") return openRoute("dynamodb", "table_info", { table: resource.split("/")[1] ?? "" });
   if (service === "s3") return browseRoute({ uri: `s3://${resource}/` });
   return "";
 }

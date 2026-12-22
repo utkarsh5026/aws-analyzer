@@ -12,6 +12,7 @@ import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { machinePage, STEPFUNCTIONS } from "./machinePage";
 import { pageRoute, routeFor } from "./route";
+import { DYNAMODB, tablePage, tablePageForAction } from "./tablePage";
 import { VPC, vpcPage } from "./vpcPage";
 
 export const LAMBDA = "lambda_functions";
@@ -32,7 +33,8 @@ export const INVOKE_TAB = "invoke";
  * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
  * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
  * about the function opens its tab). API Gateway's API list (#/apigateway/apis) is apis() and more. Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
- * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about.
+ * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. A DynamoDB
+ * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search.
  */
 const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   [LAMBDA]: new Set([
@@ -47,6 +49,7 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
     "how_it_works",
   ]),
   apigateway: new Set(["apis"]),
+  dynamodb: new Set(["table_info", "scan", "query", "more", "get"]),
   messaging: new Set(["overview", "dead_letters", "queue_info", "topic_info", "rule_info", "follow"]),
 };
 
@@ -222,7 +225,7 @@ export function pageForAction(name: string, action: Action): string | null {
 /**
  * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
  * knowledge base -> its page, bucket_info's for a bucket -> its page, vpc_info's for a VPC -> its page, api_info's
- * for an API -> its page.
+ * for an API -> its page, table_info's for a DynamoDB table -> its page.
  */
 export function pageForCommand(service: string, command: string, args: Record<string, string>): string | null {
   const isFunctionInfo = service === LAMBDA && command === "function_info" && Boolean(args.name);
@@ -235,6 +238,8 @@ export function pageForCommand(service: string, command: string, args: Record<st
   if (isApiInfo) return apiPage(args.name as string, "", args.stage ?? "");
   const isMachineInfo = service === STEPFUNCTIONS && command === "state_machine" && Boolean(args.name);
   if (isMachineInfo) return machinePage(args.name as string);
+  const isTableInfo = service === DYNAMODB && command === "table_info" && Boolean(args.table);
+  if (isTableInfo) return tablePage(args.table as string);
   const isBucketInfo = service === S3 && command === "bucket_info" && Boolean(args.bucket);
   return isBucketInfo ? bucketPage(bucketOf(args.bucket as string)) : null;
 }
@@ -242,4 +247,12 @@ export function pageForCommand(service: string, command: string, args: Record<st
 /** Where a link to a thing goes: its own page when it has one, else its command's report, run when opened. */
 export function openRoute(service: string, command: string, args: Record<string, string>): string {
   return pageForCommand(service, command, args) ?? routeFor(service, command, { ...args, run: "1" });
+}
+
+/**
+ * The page a DynamoDB call in a report opens instead of running: table_info('orders') -> the table's page,
+ * query('orders', 'USER#1') -> those items on it; null for a call that has none, or another service's.
+ */
+export function pageForCall(service: string, action: Action): string | null {
+  return service === DYNAMODB ? tablePageForAction(action) : null;
 }

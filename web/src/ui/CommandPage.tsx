@@ -8,15 +8,16 @@ import { ChevronDown, Code, Play, RefreshCw, Settings2 } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Command, Parameter, Service } from "../api/types";
 import { RowFilterContext } from "../blocks/Table";
+import type { Action } from "../blocks/types";
 import { callText } from "../lib/call";
 import { matchingCommands, optionsLabel, splitParameters } from "../lib/commandBar";
 import { byGroup } from "../lib/find";
 import { isModelsCommand } from "../lib/models";
-import { listedCommands } from "../lib/pages";
+import { listedCommands, pageForCall } from "../lib/pages";
 import { isRankingCommand } from "../lib/ranked";
 import { commandArgs, FILTER_ARG, parseRoute, type Route, routeFor } from "../lib/route";
 import { countRows, filterWords } from "../lib/rowFilter";
-import { catalog } from "../state";
+import { catalog, openInNewTab } from "../state";
 import { Crumbs } from "./bits";
 import { GroupName } from "./GroupName";
 import { Icon } from "./Icon";
@@ -408,6 +409,12 @@ export function CommandPage({ service, command, route }: PageProps) {
     else runForm(true);
   };
 
+  const onAction = (action: Action) => {
+    const page = pageForCall(service.key, action);
+    if (page) openInNewTab(page);
+    else runCall(action.call);
+  };
+
   const field = (parameter: Parameter) => (
     <Field
       key={parameter.name}
@@ -491,7 +498,7 @@ export function CommandPage({ service, command, route }: PageProps) {
           ranking={command.name}
           args={route.args}
           again={askedAgain}
-          onAction={(action) => runCall(action.call)}
+          onAction={onAction}
         />
       ) : (
         <>
@@ -504,13 +511,7 @@ export function CommandPage({ service, command, route }: PageProps) {
             />
           ) : null}
           <RowFilterContext.Provider value={words}>
-            <Result
-              shown={shown}
-              service={service}
-              onAgain={() => runForm(true)}
-              onStop={stop}
-              onAction={(action) => runCall(action.call)}
-            />
+            <Result shown={shown} service={service} onAgain={() => runForm(true)} onStop={stop} onAction={onAction} />
           </RowFilterContext.Provider>
         </>
       )}

@@ -154,6 +154,20 @@ class _Tone:
 
 
 @dataclass(frozen=True)
+class _NamedCell:
+    """
+    A table cell naming a thing with a page of its own: its name in a notebook, and in the web page a link to what
+    `call` shows ("table_info('orders')").
+    """
+
+    text: str
+    call: str
+
+    def __str__(self) -> str:
+        return self.text
+
+
+@dataclass(frozen=True)
 class _Report:
     """
     One report being drawn: what each block's drawing function gets besides the block.

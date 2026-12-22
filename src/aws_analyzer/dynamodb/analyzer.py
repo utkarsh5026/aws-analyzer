@@ -11,7 +11,7 @@ import math
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Iterable, Iterator
 
@@ -25,7 +25,7 @@ from .._kit.fmt import _as_count, _as_int, _plural, _utcnow
 from .prices import DYNAMODB_PRICES
 from .helpers import _number, from_dynamo_item, item_size, to_dynamo
 from .models import ItemPage, ReadStats, TableInfo, TableMetrics, TableProfile, TableReport, ValueCounts
-from .analysis import _condition, _expression_params, build_filter, count_values, parse_table, profile_items
+from .analysis import _condition, _expression_params, build_filter, count_values, parse_table, profile_items, units_per_hour
 
 
 _FROM_RE = re.compile(
@@ -236,18 +236,22 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
             for i, name in enumerate(names)
         ]
         now = _utcnow()
+        start = now - timedelta(hours=hours)
+        points: dict[str, list[tuple[datetime, float]]] = {name: [] for name in names}
         values: dict[str, list[float]] = {name: [] for name in names}
         for page in (
             self._cloudwatch()
             .get_paginator("get_metric_data")
             .paginate(
                 MetricDataQueries=queries,
-                StartTime=now - timedelta(hours=hours),
+                StartTime=start,
                 EndTime=now,
             )
         ):
             for series in page["MetricDataResults"]:
-                values[names[int(series["Id"][1:])]] += series.get("Values", [])
+                name = names[int(series["Id"][1:])]
+                values[name] += series.get("Values", [])
+                points[name] += zip(series.get("Timestamps", []), series.get("Values", []))
         reads, writes = (
             values["ConsumedReadCapacityUnits"],
             values["ConsumedWriteCapacityUnits"],
@@ -262,6 +266,8 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
             peak_writes=max(writes) / period if writes else None,
             read_throttles=int(sum(values["ReadThrottleEvents"])),
             write_throttles=int(sum(values["WriteThrottleEvents"])),
+            hourly_reads=units_per_hour(points["ConsumedReadCapacityUnits"], start, hours),
+            hourly_writes=units_per_hour(points["ConsumedWriteCapacityUnits"], start, hours),
         )
 
     # -------------------------------------------------------------------- keys
