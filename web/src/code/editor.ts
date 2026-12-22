@@ -10,11 +10,16 @@
 import { defaultKeymap } from "@codemirror/commands";
 import {
   ensureSyntaxTree,
+  foldable,
+  foldEffect,
+  foldedRanges,
   foldGutter,
   foldKeymap,
   type LanguageSupport,
   syntaxHighlighting,
   syntaxTree,
+  unfoldAll,
+  unfoldEffect,
 } from "@codemirror/language";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import {
@@ -84,9 +89,15 @@ export interface ViewerHandlers {
   onCursor: (line: number, column: number) => void;
 }
 
-/** A viewer the page holds: show another look, open the search panel, its file's outline, and close it. */
+/**
+ * A viewer the page holds: show another look, go to a line (at the top, unfolded), fold what starts on each of some
+ * lines or unfold everything, open the search panel, its file's outline, and close it.
+ */
 export interface Viewer {
   show: (look: ViewerLook) => Promise<void>;
+  goTo: (line: number) => void;
+  foldLines: (lines: number[]) => void;
+  unfoldAll: () => void;
   find: () => void;
   outline: () => OutlineItem[];
   destroy: () => void;
@@ -112,6 +123,7 @@ const NAME_NODES = new Set([
 ]);
 const NOTE_KINDS = new Set(["warn", "info"]);
 const OUTLINE_PARSE_MS = 300;
+const TOP_MARGIN_PX = 8;
 const GUTTER_ORDER: LineMark["kind"][] = ["warn", "aws", "info"];
 const BLANK_LOOK: Omit<ViewerLook, "text" | "language" | "label" | "wrap"> = { line: 0, needle: "", marks: [] };
 
@@ -193,6 +205,7 @@ function marksByLine(marks: LineMark[], lines: number): Map<number, LineMark[]> 
   return byLine;
 }
 
+/** The look as decorations; a note goes before the next line rather than after its own, so folding its line hides it. */
 function lookDecorations(state: EditorState, look: Look): DecorationSet {
   const doc = state.doc;
   const ranges = [];
@@ -209,8 +222,9 @@ function lookDecorations(state: EditorState, look: Look): DecorationSet {
   for (const [line, marks] of marksByLine(look.marks, doc.lines)) {
     const notes = marks.filter((mark) => NOTE_KINDS.has(mark.kind));
     if (!notes.length) continue;
-    const widget = Decoration.widget({ widget: new NotesWidget(notes), block: true, side: 1 });
-    ranges.push(widget.range(doc.line(line).to));
+    const isLast = line === doc.lines;
+    const widget = Decoration.widget({ widget: new NotesWidget(notes), block: true, side: isLast ? 1 : -1 });
+    ranges.push(widget.range(isLast ? doc.line(line).to : doc.line(line + 1).from));
   }
   return Decoration.set(ranges, true);
 }
@@ -322,6 +336,28 @@ function goToLine(view: EditorView, line: number): void {
   });
 }
 
+/** Moves the cursor to a line at the top of the view, unfolding what's folded on it or around it. */
+function openLine(view: EditorView, number: number): void {
+  if (number < 1 || number > view.state.doc.lines) return;
+  const line = view.state.doc.line(number);
+  const effects: StateEffect<unknown>[] = [];
+  foldedRanges(view.state).between(line.from, line.to, (from, to) => {
+    effects.push(unfoldEffect.of({ from, to }));
+  });
+  effects.push(EditorView.scrollIntoView(line.from, { y: "start", yMargin: TOP_MARGIN_PX }));
+  view.dispatch({ selection: EditorSelection.cursor(line.from), effects });
+}
+
+function foldLines(view: EditorView, lines: number[]): void {
+  ensureSyntaxTree(view.state, view.state.doc.length, OUTLINE_PARSE_MS);
+  const effects = lines.flatMap((number) => {
+    const line = view.state.doc.line(number);
+    const range = foldable(view.state, line.from, line.to);
+    return range ? [foldEffect.of(range)] : [];
+  });
+  view.dispatch({ effects });
+}
+
 /** A read-only editor in `parent` showing `look`, telling `handlers` what the reader does in it. */
 export async function createViewer(parent: HTMLElement, look: ViewerLook, handlers: ViewerHandlers): Promise<Viewer> {
   const languageSlot = new Compartment();
@@ -379,6 +415,11 @@ export async function createViewer(parent: HTMLElement, look: ViewerLook, handle
   goToLine(view, look.line);
   return {
     show,
+    goTo: (line) => openLine(view, line),
+    foldLines: (lines) => foldLines(view, lines),
+    unfoldAll: () => {
+      unfoldAll(view);
+    },
     find: () => {
       openSearchPanel(view);
     },

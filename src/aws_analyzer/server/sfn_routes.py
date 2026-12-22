@@ -4,7 +4,9 @@ state machine list read in two steps (sfn_list.py), GET /api/stepfunctions/machi
 a state machine's page, and GET .../marks?by=failures|timings|execution[&execution=<name or ARN>][&days=7]
 [&refresh=true], what colours its graph (sfn_pages.py), GET /api/stepfunctions/executions/<machine>?days= and GET
 /api/stepfunctions/execution?machine=&ref=[&started=], its Executions tab's list and one execution inspected
-(sfn_executions.py). sfn_list, sfn_pages and sfn_executions, and the stepfunctions analyzer with them, are imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
+(sfn_executions.py), and GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py). sfn_list,
+sfn_pages and sfn_executions, and the stepfunctions analyzer with them, are imported the first time they're asked for,
+so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -83,20 +85,39 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
         raise HTTPException(status_code=_AWS_REFUSED, detail=words) from exc
 
 
-def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    The region's state machines as a list read in two steps (see sfn_list.py), one state machine as one page of data,
-    what colours its graph (see sfn_pages.py), and its executions listed and inspected (see sfn_executions.py). The state machine is the rest of the path, so an ARN, with its
-    colons, arrives whole; a path ending in /marks asks for the colouring.
+    A state machine's executions listed and inspected (see sfn_executions.py), and why they fail (see
+    sfn_failures.py), all from one ExecutionReads made the first time one is asked for.
     """
-    pages = _LazyPages(runner)
-    lister: list[Any] = []
     reads: list[Any] = []
 
     def kept_reads() -> Any:
         if not reads:
             reads.append(_sfn_executions().ExecutionReads(runner))
         return reads[0]
+
+    @app.get(f"/api/{SERVICE}/executions/{{machine:path}}", dependencies=[Depends(check_token)])
+    def execution_list(machine: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().executions(machine, days=days, refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/failures/{{machine:path}}", dependencies=[Depends(check_token)])
+    def failure_cases(machine: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().failures(machine, days=days, refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
+    def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().execution(machine, ref, started=started, refresh=refresh))
+
+
+def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+    """
+    The region's state machines as a list read in two steps (see sfn_list.py), one state machine as one page of data,
+    what colours its graph (see sfn_pages.py), and its executions (_add_execution_routes). The state machine is the
+    rest of the path, so an ARN, with its colons, arrives whole; a path ending in /marks asks for the colouring.
+    """
+    pages = _LazyPages(runner)
+    lister: list[Any] = []
 
     def kept_lister() -> Any:
         if not lister:
@@ -115,10 +136,4 @@ def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
             return _answer(lambda: pages.get().marks(name, by=by, execution=execution, days=days, refresh=refresh))
         return _answer(lambda: pages.get().page(machine, days=days, refresh=refresh))
 
-    @app.get(f"/api/{SERVICE}/executions/{{machine:path}}", dependencies=[Depends(check_token)])
-    def execution_list(machine: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: kept_reads().executions(machine, days=days, refresh=refresh))
-
-    @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
-    def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: kept_reads().execution(machine, ref, started=started, refresh=refresh))
+    _add_execution_routes(app, runner, check_token)

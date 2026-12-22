@@ -5,12 +5,13 @@
  * executions a day, then its flow as a graph the way the console draws it, coloured by where executions stop, where the
  * time goes or the path one execution took (each read when picked: GET .../marks), with the state picked beside it,
  * what to fix, numbered, and its newest executions, what it calls and what it costs. Executions lists every execution
- * over the page's days beside the one picked, inspected whole (ExecutionsTab); Failures is the notebook's report;
- * Definition is its Amazon States Language.
+ * over the page's days beside the one picked, inspected whole (ExecutionsTab); Failures works through each
+ * kind of failure (FailuresTab);
+ * Definition is its Amazon States Language beside a list of its states (DefinitionTab).
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Copy, FileCode, LayoutDashboard, List, ListChecks, RotateCw, TriangleAlert } from "lucide-preact";
+import { FileCode, LayoutDashboard, List, ListChecks, RotateCw, TriangleAlert } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { MachinePage as Page, PageMarks } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
@@ -26,10 +27,10 @@ import {
   DEFINITION_TAB,
   defaultColouring,
   drawnBox,
+  FAILURES_TAB,
   MACHINE_TABS,
   MARK_WORDS,
   type MachineTab,
-  machineCommandArguments,
   machineLabelFor,
   machinePage,
   machinePageForAction,
@@ -53,7 +54,6 @@ import { Icon } from "../Icon";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
 import {
   B_NOTE,
-  B_PRE,
   CRUMBS,
   GHOST,
   HEAD,
@@ -71,11 +71,12 @@ import { useGlide } from "../motion";
 import { Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
-import { ReportTab } from "../ReportTab";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
+import { DefinitionTab } from "./DefinitionTab";
 import { ExecutionsTab } from "./ExecutionsTab";
+import { FailuresTab } from "./FailuresTab";
 import { FlowGraph } from "./FlowGraph";
 import { OverviewSide } from "./OverviewSide";
 import { StatePanel } from "./StatePanel";
@@ -89,7 +90,7 @@ const DAY_CHOICES = [1, 7, 30];
 const TAB_ICONS: Record<string, LucideIcon> = {
   [OVERVIEW_TAB]: LayoutDashboard,
   executions: List,
-  failures: TriangleAlert,
+  [FAILURES_TAB]: TriangleAlert,
   [DEFINITION_TAB]: FileCode,
 };
 
@@ -422,27 +423,7 @@ function OverviewBody(props: { page: Page; names: string[]; offered: Set<string>
   );
 }
 
-function DefinitionBody({ page }: { page: Page }) {
-  return (
-    <section class={`${OV_PANEL} aa-sfn-definition`} aria-label="Its definition">
-      <div class={OV_PANEL_HEAD}>
-        <h2>Amazon States Language</h2>
-        <button type="button" class={GHOST} onClick={() => copyText(page.definition)}>
-          <Icon of={Copy} />
-          Copy
-        </button>
-      </div>
-      {page.machine.description ? <p class="tw:mt-0 tw:text-[.86rem]">{page.machine.description}</p> : null}
-      <div class={B_PRE}>
-        <pre class="tw:text-[.78rem] tw:max-h-[70vh]">{page.definition}</pre>
-      </div>
-      <p class={QUIET}>{`Role ${page.machine.role || "not read"}`}</p>
-    </section>
-  );
-}
-
 function TabBody(props: {
-  service: Service;
   tab: MachineTab;
   page: Page;
   names: string[];
@@ -451,7 +432,7 @@ function TabBody(props: {
   args: Record<string, string>;
   readings: number;
 }) {
-  const { service, tab, page, names, offered, colouring } = props;
+  const { tab, page, names, offered, colouring } = props;
   if (tab.key === EXECUTIONS_TAB) {
     return (
       <ExecutionsTab
@@ -466,15 +447,15 @@ function TabBody(props: {
   }
   if (tab.key === OVERVIEW_TAB)
     return <OverviewBody page={page} names={names} offered={offered} colouring={colouring} />;
-  if (tab.key === DEFINITION_TAB) return <DefinitionBody page={page} />;
-  const command = service.commands.find((each) => each.name === tab.command);
-  if (!command) return <p class={QUIET}>{`This page can't run ${tab.command}().`}</p>;
+  if (tab.key === FAILURES_TAB) return <FailuresTab page={page} args={props.args} readings={props.readings} />;
   return (
-    <ReportTab
-      service={service}
-      command={command}
-      formTexts={machineCommandArguments(page.machine.name, tab, page.days)}
-      pageFor={(action) => machinePageForAction(names, action, page.days)}
+    <DefinitionTab
+      page={page}
+      args={props.args}
+      onGraph={(name) => {
+        colouring.set({ picked: name });
+        location.hash = machinePage(page.machine.name, OVERVIEW_TAB, page.days);
+      }}
     />
   );
 }
@@ -625,7 +606,6 @@ export function MachinePage({ service, route }: { service: Service; route: Route
         ) : null}
         {page ? (
           <TabBody
-            service={service}
             tab={tab}
             page={page}
             names={names}

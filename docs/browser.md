@@ -260,6 +260,29 @@ On a state machine's *Executions* tab, pick an execution and click **Own tab**, 
 
 Click a state or a bar to pick its step, or press `j` and `k` to go through them. The step is in the address, so a bookmark opens on it. An execution another one started opens on this page too.
 
+## Why a state machine fails { #failures }
+
+A state machine's *Failures* tab names the failure to start with, then says what to do about each one.
+{ .gist }
+
+- **When they failed**: a line per cause with a dot per execution, under CloudWatch's count of every execution a day. A dashed line is a deploy, so a cause that began right after one stands out.
+- **Why they failed**: each state and error that stopped an execution, the last day's first. Pick one to see its error and what to do, step by step, with a Retry rule to paste when a Retry would help.
+- **Behind it**: the Lambda run of the newest one, the executions themselves, and the commands that redrive them, to copy. Nothing is redriven for you.
+
+It reads the newest 50 failed executions, and says so when there were more. An Express workflow's failures come from its log group, so it needs logging on.
+
+## What a state machine says { #definition }
+
+A state machine's *Definition* tab shows its Amazon States Language as coloured JSON beside a list of its states.
+{ .gist }
+
+- **Pick a state**, or find it by name, kind or what it calls, to go to its lines. Clicking in the text works the other way: the list and the strip above follow the cursor.
+- **The strip** says what the state is, links to what it calls, and names the states it goes to, each a click away. *Copy state* copies its JSON alone, and *On the graph* opens it on the Overview.
+- **Fold states** leaves one line per state, so a long workflow fits on a screen; *Find* (or Ctrl F) searches the text, and *Wrap* wraps long lines.
+- **An amber mark** on a line is a state that risks something, with why under it.
+
+The state you pick is in the address, so a bookmark opens on it.
+
 ## Every API, at a glance { #apis }
 
 API Gateway's *APIs* page lists every REST, HTTP and WebSocket API in the region, the failing and open ones first, with how close each comes to its time limit.

@@ -49,6 +49,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🔀 **Step Functions: a state machine's Failures tab redesigned** ([#455](https://github.com/utkarsh5026/aws-analyzer/pull/455))
+  - It opens on the failure to start with, then shows when each execution failed, a line per cause, with the deploys between them.
+  - Pick a cause for what to do step by step, a Retry rule to paste when one would help, the Lambda run behind it and the commands that redrive its executions.
+- 🔀 **Step Functions: a state machine's Definition tab redesigned** ([#455](https://github.com/utkarsh5026/aws-analyzer/pull/455))
+  - Its JSON in colour with line numbers, to fold, search and wrap, and with dashes and accents as you wrote them, not as `\u2014`.
+  - A list of its states beside it: click one to go to its lines, see what it calls and where it goes, copy its JSON or open it on the graph.
+  - A state that risks something is marked on its line, with why.
 - 💬 **Bedrock chat: the browser's Chat page redesigned**
   - Answers read as text, laid out while they're written; click a citation to read its whole passage beside the answer and open its file.
   - The question box grows as you type and holds Answer or Search only; a question that fails keeps its words, with Try again.

@@ -8,7 +8,7 @@
 import { ArrowRight, Copy, CornerDownRight, TriangleAlert, X } from "lucide-preact";
 import type { MachinePage, PageMarks, StateLine } from "../../api/stepfunctions";
 import { copyText } from "../../blocks/actions";
-import { enclosing, MARK_WORDS, secondsWords, shareWords } from "../../lib/machinePage";
+import { DEFINITION_TAB, enclosing, MARK_WORDS, machinePage, secondsWords, shareWords } from "../../lib/machinePage";
 import { Icon } from "../Icon";
 import { B_PRE, GHOST, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { CalleeName } from "./CalleeName";
@@ -195,6 +195,11 @@ export function StatePanel({ page, state, marks, onPick, onClose }: StatePanelPr
             </button>
             <pre class="tw:text-[.76rem] tw:max-h-72">{state.source}</pre>
           </div>
+          <p class="tw:mt-1.5 tw:mb-0 tw:text-[.8rem]">
+            <a href={machinePage(page.machine.name, DEFINITION_TAB, page.days, { state: state.name })}>
+              See it in the whole definition
+            </a>
+          </p>
         </details>
       ) : (
         <p class={QUIET}>Its definition couldn't be read as JSON.</p>

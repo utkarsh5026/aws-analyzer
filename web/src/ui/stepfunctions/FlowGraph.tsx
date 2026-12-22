@@ -31,7 +31,7 @@ import {
 } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { FlowEdge, FlowLayout, FlowNode, PageMarks, StateMark } from "../../api/stepfunctions";
+import type { FlowEdge, FlowLayout, FlowNode, PageMarks, StateLine, StateMark } from "../../api/stepfunctions";
 import { arrowed, clampZoom, fitZoom, MARK_WORDS, neighbours, roundedPath } from "../../lib/machinePage";
 import { Icon } from "../Icon";
 import { GHOST } from "../look";
@@ -111,6 +111,7 @@ const PAINTS: Record<StateMark, Paint> = {
   t3: { fill: mixed("var(--accent)", 42), stroke: "var(--accent)", dashed: false, faint: false },
 };
 
+const BADGE_PX = 20;
 const PLAIN_PAINT: Paint = { fill: "var(--surface)", stroke: "var(--line-2)", dashed: false, faint: false };
 
 const STATUS_PATHS: Partial<Record<StateMark, string>> = {
@@ -153,6 +154,16 @@ function StateIcon({ icon, x, y, size }: { icon: string; x: number; y: number; s
         </text>
       )}
     </g>
+  );
+}
+
+/** A state's icon as the graph draws it, small enough for a list. */
+export function StateBadge({ layout, state }: { layout: FlowLayout; state: StateLine }) {
+  const icon = layout.nodes.find((node) => node.name === state.name)?.icon ?? "service";
+  return (
+    <svg class="tw:flex-none" width={BADGE_PX} height={BADGE_PX} aria-hidden="true">
+      <StateIcon icon={icon} x={0} y={0} size={BADGE_PX} />
+    </svg>
   );
 }
 
