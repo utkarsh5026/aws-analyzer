@@ -254,15 +254,35 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   ),
   empty: (
     <>
-      <Layer name="ground">
-        <path d="M-6 118 H126" stroke="var(--line-2)" stroke-width="3" {...LINE} />
+      <Layer name="box">
+        <path d="M22 96 L10 88 L4 98 L18 105 M86 96 L98 88 L104 98 L90 105" fill="var(--nim-box-lid)" />
+        <path
+          d="M22 96 L10 88 L4 98 L18 105 M86 96 L98 88 L104 98 L90 105"
+          stroke="var(--nim-box-edge)"
+          stroke-width="3"
+          {...LINE}
+        />
+        <path
+          d="M20 96 H88 L85 125 H23Z"
+          fill="var(--nim-box)"
+          stroke="var(--nim-box-edge)"
+          stroke-width="3"
+          stroke-linejoin="round"
+        />
+        <path d="M48 96 h12 v12 h-12z" fill="var(--nim-box-lid)" />
       </Layer>
-      <span class="aa-nim-blown">
-        <Layer name="weed">
-          <g stroke={EDGE} stroke-width="2.2" {...LINE}>
-            <circle cx="60" cy="60" r="11" />
-            <path d="M50 56 q10 -9 20 6 M52 67 q4 -14 16 -13 M56 50 q-3 13 9 20 M50 61 q11 5 20 -4" />
-          </g>
+      <span class="aa-nim-moth">
+        <Layer name="wings">
+          <path
+            d="M12 26 C2 10 -8 16 -4 26 C-6 34 4 38 12 28 C20 38 30 34 28 26 C32 16 22 10 12 26Z"
+            fill="var(--nim-moth)"
+            stroke="var(--nim-box-edge)"
+            stroke-width="2.4"
+            stroke-linejoin="round"
+          />
+        </Layer>
+        <Layer name="bug">
+          <path d="M12 22 V33 M11 20 L7 14 M13 20 L17 14" stroke="var(--nim-box-edge)" stroke-width="3" {...LINE} />
         </Layer>
       </span>
     </>
@@ -292,7 +312,18 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   ),
 };
 
-type Look = "open" | "shut" | "glad" | "starry" | "squeezed" | "uneven" | "tired" | "teary" | "cross" | "up";
+type Look =
+  | "open"
+  | "shut"
+  | "glad"
+  | "starry"
+  | "squeezed"
+  | "uneven"
+  | "tired"
+  | "teary"
+  | "cross"
+  | "up"
+  | "surprised";
 
 const LOOKS: Partial<Record<Mood, Look>> = {
   napping: "shut",
@@ -304,6 +335,7 @@ const LOOKS: Partial<Record<Mood, Look>> = {
   worried: "teary",
   locked: "cross",
   thinking: "up",
+  empty: "surprised",
 };
 
 function Eye({ x, y = EYES_AT, r = 7.5 }: { x: number; y?: number; r?: number }) {
@@ -383,6 +415,15 @@ function Eyes({ look }: { look: Look }) {
       </>
     );
   }
+  if (look === "surprised") {
+    return (
+      <>
+        <Eye x={LEFT_EYE} r={8.5} />
+        <Eye x={RIGHT_EYE} r={8.5} />
+        <Brows path="M36 46 q8 -7 16 -2 M70 36 q8 -4 14 2" />
+      </>
+    );
+  }
   if (look === "tired") {
     return (
       <>
@@ -407,7 +448,6 @@ const MOUTHS: Partial<Record<Mood, string>> = {
   locked: "M49 86 Q56 77 63 85",
   offline: "M48 82 q3 -4 6 0 t6 0",
   puzzled: "M50 84 q4 -5 7 -1 t7 -3",
-  empty: "M52 82 h9",
   waiting: "M51 82 q5 4 10 0",
 };
 
@@ -435,6 +475,7 @@ function Mouth({ mood, isGlad }: { mood: Mood; isGlad: boolean }) {
     );
   }
   if (mood === "flopped") return <OpenMouth {...WAIL} />;
+  if (mood === "empty") return <ellipse cx="56" cy="82" rx="4" ry="5" fill={INK} />;
   if (mood === "napping" || mood === "thinking") return <ellipse cx="57" cy="82" rx="3.2" ry="2.8" fill={INK} />;
   return <path d={MOUTHS[mood] ?? SMILE} stroke={INK} stroke-width="3.8" {...LINE} />;
 }

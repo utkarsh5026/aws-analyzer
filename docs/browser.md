@@ -471,7 +471,7 @@ opens a function's, table's or API's own page. Click it there to cheer it up for
 | A padlock | AWS said no: the message names the permission |
 | A pulled plug | The page can't reach its server: check `aws-analyzer serve` is still running |
 | Heavy eyes beside an hourglass | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
-| A tumbleweed | There's nothing here: an empty folder, no runs in the time you picked |
+| An empty box and a moth | There's nothing here: an empty folder, no runs in the time you picked |
 
 **Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks Nim along the
 path it took. It stays on each state for as long as that ran, stumbles when a try failed, waits out each back-off, and

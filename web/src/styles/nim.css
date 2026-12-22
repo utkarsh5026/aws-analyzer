@@ -20,6 +20,10 @@
   --nim-cap: #5b8def;
   --nim-hat: #ffdb3a;
   --nim-steel: #7f97b5;
+  --nim-box: #7cc0f5;
+  --nim-box-lid: #b8dfff;
+  --nim-box-edge: #35679c;
+  --nim-moth: #e6d6ff;
   --aa-rounds: 3;
   position: relative;
   display: inline-block;
@@ -34,13 +38,14 @@
 .aa-nim.aa-is-cheering { --nim-body: #ffcf4a; --nim-shade: #ffae2b; --nim-shine: #fff0b8; --nim-edge: #b8660a; }
 .aa-nim.aa-is-worried { --nim-body: #a9d2f7; --nim-shade: #78b1ea; --nim-shine: #e8f5ff; --nim-edge: #3f6fa6; --nim-cheek: #ff9fb0; }
 .aa-nim.aa-is-puzzled { --nim-body: #a6e0d0; --nim-shade: #6fc3ae; --nim-shine: #e2f8f1; --nim-edge: #2f7d6c; }
+.aa-nim.aa-is-empty { --nim-body: #ffe0a3; --nim-shade: #ffc56b; --nim-shine: #fff6df; --nim-edge: #c27a1c; }
 .aa-nim.aa-is-locked { --nim-body: #ffa9a0; --nim-shade: #f47e78; --nim-shine: #ffe0db; --nim-edge: #a63f45; --nim-cheek: #f0525c; }
 .aa-nim.aa-is-flopped { --nim-body: #a99cf0; --nim-shade: #7b6bd6; --nim-shine: #dcd6ff; --nim-edge: #46379a; --nim-cheek: #ff86b0; }
 .aa-nim.aa-is-offline { --nim-body: #d3dce8; --nim-shade: #aab8ca; --nim-shine: #f3f7fb; --nim-edge: #61738c; --nim-cheek: #b9c4d4; }
 
 .aa-nim.aa-endless, .aa-nim:hover, .aa-scene:is(.aa-working, :hover) .aa-nim { --aa-rounds: infinite; }
 
-.aa-nim :is(svg, .aa-nim-self, .aa-nim-gaze, .aa-nim-blown, .aa-nim-hourglass) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.aa-nim :is(svg, .aa-nim-self, .aa-nim-gaze, .aa-nim-moth, .aa-nim-hourglass) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .aa-nim.aa-small :is(svg) { scale: 1.12; transform-origin: 50% 52%; }
 
 /* Where each layer turns and grows from, on the grid. */
@@ -63,6 +68,8 @@
 .aa-nim-sand.aa-below { transform-origin: 86.7% 25.8%; scale: 1 .45; }
 .aa-nim-gear { transform-origin: 5.8% 31.7%; }
 .aa-nim-gear.aa-back { transform-origin: 16.7% 10.8%; }
+.aa-nim-box { transform-origin: 45% 104%; }
+.aa-nim-wings { transform-origin: 10% 22%; }
 .aa-nim-hat { transform-origin: 53% 33%; }
 .aa-nim-bubble { transform-origin: 76% 28%; }
 .aa-nim-wonder { transform-origin: 92% 12%; }
@@ -70,8 +77,6 @@
 .aa-nim-plug { transform-origin: 48% 78%; }
 .aa-nim-spit { transform-origin: 18% 84%; }
 .aa-nim-bolt { transform-origin: 53% 79%; }
-.aa-nim-blown { translate: 44% 38%; }
-.aa-nim-weed { transform-origin: 50% 50%; }
 .aa-nim-confetti {
   position: absolute;
   left: 50%;
@@ -157,11 +162,14 @@
   .aa-nim-fog.aa-back { animation-name: aa-nim-fog-back; }
   .aa-nim-wonder { animation: aa-nim-wonder 1.5s; }
 
-  .aa-is-empty .aa-nim-eyes { animation: aa-nim-follow 4.2s; }
-  .aa-is-empty .aa-nim-lens { animation: aa-nim-follow-lens 4.2s; }
-  .aa-nim-blown { animation: aa-nim-blown 4.2s linear; }
-  .aa-nim-weed { animation: aa-nim-turn 1.05s linear; --aa-rounds: 12; }
-  .aa-nim:hover .aa-nim-weed { --aa-rounds: infinite; }
+
+  .aa-is-empty .aa-nim-self { animation: aa-nim-look-in 4.8s; }
+  .aa-is-empty .aa-nim-eyes { animation: aa-nim-watch 4.8s; }
+  .aa-is-empty .aa-nim-lens { animation: aa-nim-peep 4.8s; }
+  .aa-nim-box { animation: aa-nim-shake 4.8s; }
+  .aa-nim-moth { animation: aa-nim-flutter 4.8s; }
+  .aa-nim-wings { animation: aa-nim-flap .24s; --aa-rounds: 60; }
+  .aa-nim:hover .aa-nim-wings { --aa-rounds: infinite; }
 
   .aa-is-locked .aa-nim-self { animation: aa-nim-tug 2.8s; }
   .aa-nim-lock { animation: aa-nim-rattle 2.8s; }
@@ -260,17 +268,32 @@
 @keyframes aa-nim-fog { 0%, 100% { translate: -5% 0; } 50% { translate: 8% 0; } }
 @keyframes aa-nim-fog-back { 0%, 100% { translate: 6% 0; } 50% { translate: -9% 0; } }
 @keyframes aa-nim-wonder { 0%, 100% { rotate: -12deg; } 50% { rotate: 12deg; translate: 0 -4%; } }
-@keyframes aa-nim-follow { 0% { translate: 4% 1%; } 45% { translate: -4% 2.5%; } 60%, 88% { translate: -4% 0; scale: 1 1; } 72% { translate: -4% 0; scale: 1 .1; } 100% { translate: 4% 1%; } }
-@keyframes aa-nim-follow-lens { 0% { rotate: -12deg; } 45%, 88% { rotate: 14deg; } 100% { rotate: -12deg; } }
-@keyframes aa-nim-blown {
-  0% { translate: 78% 38%; opacity: 0; }
-  8% { opacity: 1; }
-  20% { translate: 44% 20%; }
-  32% { translate: 14% 38%; }
-  44% { translate: -14% 24%; }
-  56% { translate: -44% 38%; opacity: 1; }
-  66%, 100% { translate: -70% 32%; opacity: 0; }
+@keyframes aa-nim-look-in {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  10%, 26% { translate: 0 6%; rotate: 5deg; }
+  34% { translate: 0 -9%; rotate: -3deg; scale: .95 1.07; }
+  42%, 80% { translate: 0 0; rotate: -3deg; scale: 1 1; }
 }
+@keyframes aa-nim-watch {
+  0%, 100% { translate: 0 0; scale: 1 1; }
+  10%, 26% { translate: 1% 4%; }
+  40% { translate: -2% 1%; }
+  62%, 80% { translate: -4% -3%; scale: 1 1; }
+  85% { scale: 1 .1; }
+  90% { scale: 1 1; }
+}
+@keyframes aa-nim-peep { 0%, 34%, 100% { rotate: 0deg; } 10%, 26% { rotate: 14deg; translate: -2% 3%; } }
+@keyframes aa-nim-shake { 0%, 24%, 36%, 100% { rotate: 0deg; } 27%, 33% { rotate: -3deg; } 30% { rotate: 3deg; } }
+@keyframes aa-nim-flutter {
+  0%, 30% { translate: 34% 62%; scale: .3; opacity: 0; }
+  36% { translate: 26% 44%; scale: .8; opacity: 1; }
+  46% { translate: -4% 34%; scale: 1; }
+  56% { translate: 6% 14%; }
+  68% { translate: -4% 2%; }
+  80% { translate: 3% -4%; }
+  90%, 100% { translate: 0 0; scale: 1; opacity: 1; }
+}
+@keyframes aa-nim-flap { 0%, 100% { scale: 1 1; } 50% { scale: .35 1; } }
 @keyframes aa-nim-tug {
   0%, 46%, 100% { translate: 0 0; scale: 1; }
   8%, 24% { translate: 0 -5%; scale: .95 1.08; }

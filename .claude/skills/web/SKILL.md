@@ -684,7 +684,7 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **A mood**, its weather, which says how things went before the words do (`lib/nim.ts`, pure and tested): '' calm,
   `working` a hard hat and gears, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a question to
   answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` teary in the rain (warnings), `flopped`
-  a storm (problems, any other error), `puzzled` fog (no match, not found), `empty` a tumbleweed, `locked` a padlock (no
+  a storm (problems, any other error), `puzzled` fog (no match, not found), `empty` an empty box and a moth, `locked` a padlock (no
   permission), `offline` a pulled plug (the server is gone). `moodOfError(words)` picks one for an error and
   `moodOfCheck(check)` for a service.
 - **Where nothing can be shown** (`ui/nim/Said.tsx`): `<Trouble>` for an error in place of a page or a tab, `<Nothing>`
