@@ -622,6 +622,7 @@ def test_the_chat_answers_over_the_jobs_websocket(page, served):
     _open(page, served, "#/bedrock_chat/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
+    expect(page.get_by_role("button", name="Ask", exact=True)).to_be_enabled()
     box.press("Enter")
     expect(page.locator(".aa-chat-answer .aa-bk-answer").first).to_contain_text("Refunds are issued", timeout=20_000)
     assert any("/socket?after=" in url for url in sockets)
