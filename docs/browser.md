@@ -260,6 +260,17 @@ On a state machine's *Executions* tab, pick an execution and click **Own tab**, 
 
 Click a state or a bar to pick its step, or press `j` and `k` to go through them. The step is in the address, so a bookmark opens on it. An execution another one started opens on this page too.
 
+## Why a state machine fails { #failures }
+
+A state machine's *Failures* tab names the failure to start with, then says what to do about each one.
+{ .gist }
+
+- **When they failed**: a line per cause with a dot per execution, under CloudWatch's count of every execution a day. A dashed line is a deploy, so a cause that began right after one stands out.
+- **Why they failed**: each state and error that stopped an execution, the last day's first. Pick one to see its error and what to do, step by step, with a Retry rule to paste when a Retry would help.
+- **Behind it**: the Lambda run of the newest one, the executions themselves, and the commands that redrive them, to copy. Nothing is redriven for you.
+
+It reads the newest 50 failed executions, and says so when there were more. An Express workflow's failures come from its log group, so it needs logging on.
+
 ## Every API, at a glance { #apis }
 
 API Gateway's *APIs* page lists every REST, HTTP and WebSocket API in the region, the failing and open ones first, with how close each comes to its time limit.

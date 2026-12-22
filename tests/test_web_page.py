@@ -2516,3 +2516,19 @@ def test_nim_has_the_weather_of_what_was_found(page, served):
     expect(page.locator(".aa-s3-empty .aa-nim.aa-is-puzzled")).to_be_visible()
     page.evaluate("location.hash = '#/lambda_functions'")
     expect(page.locator(".aa-head .aa-scene.aa-moody .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()
+
+
+def test_a_state_machines_failures_are_worked_through_a_cause_at_a_time(page, served):
+    page.goto(f"{served}/?token={TOKEN}#/stepfunctions/@machine/order-pipeline?tab=failures")
+    detail = page.locator(".aa-sfn-cause-detail")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("LoadOrders fails with KeyError in orders-etl")
+    expect(detail).to_contain_text("orders-etl version 2 was published")
+    expect(detail.locator(".aa-sfn-failed")).to_have_count(3)
+    page.locator(".aa-sfn-cause", has_text="ChargeCard").click()
+    expect(detail).to_contain_text("A Retry rule for ChargeCard")
+    assert "cause=ChargeCard" in page.url
+    page.locator(".aa-sfn-lane", has_text="LoadOrders").click()
+    expect(detail).to_contain_text("KeyError: 'customer_id'")
+    detail.locator(".aa-sfn-failed").first.click()
+    page.wait_for_selector(".aa-sfn-bench")
+    assert "@execution/ord-7f3a" in page.url

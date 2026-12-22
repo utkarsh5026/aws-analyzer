@@ -1737,7 +1737,13 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   a day, `state_lines` (each state as its panel shows it, its own ASL); `layout.py`'s `flow_layout` for the graph)
   and `.../marks?by=failures|timings|execution&execution=` (`PageMarks`: what colours the graph, from `failures()`,
   `timings()` or one `execution()` with its path and steps). `ui/stepfunctions/FlowGraph.tsx` draws the laid-out graph
-  in SVG with pan, zoom and fit; a state opens `StatePanel.tsx`; Failures is the View's report. Executions is
+  in SVG with pan, zoom and fit; a state opens `StatePanel.tsx`. Failures is
+  `sfn_failures.py`'s `GET /api/stepfunctions/failures/<machine>?days=` (`FailuresTab`, read and kept by
+  `ExecutionReads`): `failures()` through the pure `stepfunctions/analysis/failure_cases.py` (`failure_cases`, a case per
+  state and error with what changed before it, what to do, a Retry rule and the redrive commands to copy;
+  `failures_verdict`, `window_changes`), drawn by `FailuresTab.tsx` (a lane of dots per cause under CloudWatch's days,
+  the picked one in the address's `cause=`; pure side `lib/failures.ts`; the look it shares with an API's Errors tab is
+  `ui/overview/causeLook.ts`). Executions is
   `sfn_executions.py`'s `GET /api/stepfunctions/executions/<machine>?days=` (`ExecutionsTab`) and
   `GET /api/stepfunctions/execution?machine=&ref=&started=` (`ExecutionView`), kept by `ExecutionReads` for `KEPT`,
   worked out by the pure `stepfunctions/analysis/inspection.py` (`executions_verdict`, `step_details`,

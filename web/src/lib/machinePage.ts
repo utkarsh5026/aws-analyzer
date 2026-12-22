@@ -1,7 +1,5 @@
 /**
- * A Step Functions state machine's own page (`#/stepfunctions/@machine/order-pipeline`): its tabs (Overview and
- * Definition, drawn from the page's data, and the notebook's reports for the rest, each its command run over the
- * page's days), what colours its graph and where those colours are read, where a call in a finding goes on it, the
+ * A Step Functions state machine's own page (`#/stepfunctions/@machine/order-pipeline`): its tabs, what colours its graph and where those colours are read, where a call in a finding goes on it, the
  * verdict's buttons, the graph's lines and arrowheads, and the words the page puts on numbers and outcomes.
  */
 
@@ -14,6 +12,7 @@ export const STEPFUNCTIONS = "stepfunctions";
 export const MACHINE_KIND = "machine";
 export const OVERVIEW_TAB = "overview";
 export const DEFINITION_TAB = "definition";
+export const FAILURES_TAB = "failures";
 export const PLAIN = "plain";
 export const BY_EXECUTION = "execution";
 export const BY_FAILURES = "failures";
@@ -34,7 +33,7 @@ const FIT_MARGIN = 24;
 export interface MachineTab {
   key: string;
   label: string;
-  /** The command the tab runs, and whose calls open it; Overview and Definition are drawn from the page's data. */
+  /** The command whose calls open it, '' for none. */
   command: string;
   about: string;
   shows: string[];
@@ -63,11 +62,15 @@ export const MACHINE_TABS: MachineTab[] = [
     reads: "ListExecutions and one execution's history, or an Express workflow's log group",
   },
   {
-    key: "failures",
+    key: FAILURES_TAB,
     label: "Failures",
     command: "failures",
     about: "Where do executions stop, and why?",
-    shows: ["Failed executions grouped by state and error", "The Lambda run behind each group", "What changed before"],
+    shows: [
+      "When each execution failed, a line per cause, with the deploys between them",
+      "Each cause with what to do about it, and a Retry rule when one would help",
+      "The Lambda run behind it, and the commands that redrive its executions",
+    ],
     reads: "Each failed execution's history, and the deploys around them",
   },
   {
@@ -106,7 +109,6 @@ const TAB_OF_COMMAND = new Map<string, string>([
   ...MACHINE_TABS.filter((tab) => tab.command).map((tab): [string, string] => [tab.command, tab.key]),
   ["graph", OVERVIEW_TAB],
 ]);
-const TAKES_SINCE = new Set(["executions", "failures"]);
 const FAILED_STATUSES = new Set(["FAILED", "TIMED_OUT", "ABORTED"]);
 
 /** The tab an address names, the Overview when it names none or one there isn't. */
@@ -138,13 +140,6 @@ export function marksAddress(name: string, by: string, days: number, execution =
   const query = new URLSearchParams({ by, days: String(days) });
   if (by === BY_EXECUTION) query.set("execution", execution);
   return `api/${STEPFUNCTIONS}/machines/${encodeURIComponent(name)}/marks?${query.toString()}`;
-}
-
-/** A tab's command's form texts: the state machine, and how far back to read when the command takes it. */
-export function machineCommandArguments(name: string, tab: MachineTab, days: number): Record<string, string> {
-  const texts: Record<string, string> = { name };
-  if (TAKES_SINCE.has(tab.command)) texts.since = `${days}d`;
-  return texts;
 }
 
 function namedMachine(action: Action): string {
@@ -189,7 +184,7 @@ export function machineVerdictLinks(page: MachinePage): { label: string; href: s
   const at = (tab: string) => machinePage(name, tab, page.days);
   if (page.numbers?.unsuccessful) {
     return [
-      { label: "See why executions fail", href: at("failures"), isPrimary: true },
+      { label: "See why executions fail", href: at(FAILURES_TAB), isPrimary: true },
       { label: "Latest executions", href: at("executions"), isPrimary: false },
     ];
   }

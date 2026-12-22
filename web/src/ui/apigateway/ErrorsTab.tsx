@@ -14,6 +14,7 @@ import { apiPage } from "../../lib/apiPage";
 import { apiTabPage, clock, lambdaRunRoute, timeShare, timeTicks, wholePercent } from "../../lib/apiTabs";
 import { Icon } from "../Icon";
 import { OV_ENTER } from "../look";
+import { CAUSE, LAMBDA, RANK, RUN, STATE } from "../overview/causeLook";
 import { BUTTON, Counted, GROUP, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { useWidth } from "../useWidth";
 import {
@@ -45,28 +46,6 @@ const SPARK_HEIGHT = 26;
 const SPARK_WIDTH = 200;
 const PERCENT = 100;
 
-const CAUSE = [
-  "aa-ag-cause tw:grid tw:grid-cols-[26px_46px_minmax(0,1fr)_auto] tw:gap-2.5 tw:items-center tw:w-full",
-  "tw:py-2.5 tw:px-3 tw:rounded-[10px] tw:border tw:border-transparent tw:bg-transparent tw:text-left tw:text-ink",
-  "tw:[font:inherit] tw:cursor-pointer tw:hover:bg-paper tw:[&+&]:mt-1 tw:[&.aa-on]:bg-accent-soft",
-  "tw:[&.aa-on]:[border-color:color-mix(in_srgb,var(--accent)_30%,transparent)]",
-].join(" ");
-const RANK = [
-  "tw:w-[22px] tw:h-[22px] tw:rounded-full tw:grid tw:place-items-center tw:text-[.74rem] tw:font-semibold",
-  "tw:bg-paper-2 tw:text-muted tw:[&.aa-live]:bg-bad-soft tw:[&.aa-live]:text-bad",
-].join(" ");
-const STATE = [
-  "tw:inline-block tw:ml-1.5 tw:px-1.5 tw:rounded-full tw:text-[.7rem] tw:font-semibold tw:align-[1px]",
-  "tw:bg-paper-2 tw:text-muted tw:[&.aa-live]:bg-bad-soft tw:[&.aa-live]:text-bad",
-].join(" ");
-const RUN = [
-  "aa-ag-run tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:gap-3 tw:items-center tw:mt-3.5 tw:p-3",
-  "tw:rounded-[10px] tw:bg-paper tw:border tw:border-line",
-].join(" ");
-const LAMBDA = [
-  "tw:w-[34px] tw:h-[34px] tw:rounded-lg tw:grid tw:place-items-center tw:font-semibold",
-  "tw:[background:color-mix(in_srgb,var(--accent)_14%,var(--surface))] tw:text-accent-deep",
-].join(" ");
 const NEWEST = [
   "tw:grid tw:grid-cols-[64px_56px_minmax(0,1fr)_auto] tw:gap-2.5 tw:py-[7px] tw:border-b tw:border-line",
   "tw:text-[.8rem] tw:items-center",
@@ -309,7 +288,12 @@ function CauseLine({
 }) {
   const live = isLive(cause);
   return (
-    <button type="button" class={`${CAUSE}${isOn ? " aa-on" : ""}`} aria-pressed={isOn} onClick={onPick}>
+    <button
+      type="button"
+      class={`aa-ag-cause tw:grid-cols-[26px_46px_minmax(0,1fr)_auto] ${CAUSE}${isOn ? " aa-on" : ""}`}
+      aria-pressed={isOn}
+      onClick={onPick}
+    >
       <span class={`${RANK}${live ? " aa-live" : ""}`}>{rank}</span>
       <StatusPill status={cause.status} />
       <span class="tw:min-w-0">
@@ -332,7 +316,7 @@ function CauseLine({
 function RunBox({ cause }: { cause: FailureCase }) {
   if (!cause.function || !cause.lambda_request) return null;
   return (
-    <div class={RUN}>
+    <div class={`aa-ag-run ${RUN}`}>
       <span class={LAMBDA} aria-hidden="true">
         λ
       </span>

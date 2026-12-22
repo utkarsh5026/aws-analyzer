@@ -49,6 +49,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🔀 **Step Functions: a state machine's Failures tab redesigned**
+  - It opens on the failure to start with, then shows when each execution failed, a line per cause, with the deploys between them.
+  - Pick a cause for what to do step by step, a Retry rule to paste when one would help, the Lambda run behind it and the commands that redrive its executions.
 - 💬 **Bedrock chat: the browser's Chat page redesigned**
   - Answers read as text, laid out while they're written; click a citation to read its whole passage beside the answer and open its file.
   - The question box grows as you type and holds Answer or Search only; a question that fails keeps its words, with Try again.
