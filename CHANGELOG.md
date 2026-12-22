@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🗂️ **DynamoDB: each table has its own page in the browser** ([#446](https://github.com/utkarsh5026/aws-analyzer/pull/446))
+- 🗂️ **DynamoDB: each table has its own page in the browser** ([#447](https://github.com/utkarsh5026/aws-analyzer/pull/447))
   - `#/dynamodb/@table/<name>` opens with a verdict, reads and writes by the hour, its key and indexes with what each lets you ask, and what to fix.
   - *Items* browses the table 50 items at a time, from the start or by key, on the table or an index, with filters; click a row for the whole item.
   - Table names in *Every table* are links to it, and it takes the place of the `table_info`, `scan`, `query` and `get` forms.
