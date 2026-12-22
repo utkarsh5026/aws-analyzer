@@ -47,6 +47,27 @@ def _vpc_filter(vpc_id: str) -> list[dict[str, Any]]:
     return [{"Name": "vpc-id", "Values": [vpc_id]}]
 
 
+def _by_vpc(items: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """
+    EC2's answers grouped by the VPC they're in: by VpcId, by each attachment for an internet gateway, and by the
+    resource a flow log records.
+    """
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        attached = [a.get("VpcId", "") for a in item.get("Attachments") or []]
+        owners = [item["VpcId"]] if item.get("VpcId") else attached or [item.get("ResourceId", "")]
+        for owner in owners:
+            grouped.setdefault(owner, []).append(item)
+    return grouped
+
+
+def _still_there(parts: list[Any]) -> list[Any]:
+    """
+    The NAT gateways or endpoints that aren't deleted or on their way out.
+    """
+    return [part for part in parts if part.state not in ("deleted", "deleting")]
+
+
 def permission_for(section: str) -> str:
     """
     The IAM permission a section of the read needs.
@@ -228,15 +249,60 @@ class VPCAnalyzer(_BaseAnalyzer):
         errors: dict[str, str] = {}
         facts = VpcFacts(self.region, found, **self._parts(found.id, errors), days=days, errors=errors)
         mark_own_interfaces(facts.interfaces, facts.nat_gateways, facts.endpoints)
-        running = [nat for nat in facts.nat_gateways if nat.state == "available"]
-        if running and traffic:
-            try:
-                facts.nat_bytes, facts.nat_daily = self.nat_traffic(running, days=days)
-            except ClientError as error:
-                errors["metrics"] = _error_code(error)
-            except BotoCoreError as error:
-                errors["metrics"] = type(error).__name__
+        if traffic:
+            self.add_traffic(facts)
         return facts
+
+    def add_traffic(self, facts: VpcFacts) -> None:
+        """
+        Adds what the VPC's running NAT gateways carried over its `days` to facts already read, or CloudWatch's error
+        code to its errors ('metrics'). A VPC with none running asks nothing.
+        """
+        running = [nat for nat in facts.nat_gateways if nat.state == "available"]
+        if not running:
+            return
+        try:
+            facts.nat_bytes, facts.nat_daily = self.nat_traffic(running, days=facts.days)
+        except ClientError as error:
+            facts.errors["metrics"] = _error_code(error)
+        except BotoCoreError as error:
+            facts.errors["metrics"] = type(error).__name__
+
+    def read_all(self, *, days: int = DEFAULT_DAYS) -> list[VpcFacts]:
+        """
+        Every VPC in the region with its parts, as read() gives one, from one Describe call per kind of part however
+        many VPCs there are. The NAT gateways' traffic isn't read: add_traffic() adds it to each.
+        """
+        vpcs = [parse_vpc(item) for item in self._describe("describe_vpcs", "Vpcs")]
+        errors: dict[str, str] = {}
+
+        def read(part: tuple[str, str, str]) -> dict[str, list[dict[str, Any]]]:
+            section, operation, key = part
+            return _by_vpc(self._section(errors, section, lambda: self._describe(operation, key)))
+
+        subnets, tables, nats, gateways, endpoints, groups, interfaces, logs = self._map(read, [
+            ("subnets", "describe_subnets", "Subnets"), ("routes", "describe_route_tables", "RouteTables"),
+            ("nat", "describe_nat_gateways", "NatGateways"),
+            ("gateways", "describe_internet_gateways", "InternetGateways"),
+            ("endpoints", "describe_vpc_endpoints", "VpcEndpoints"),
+            ("groups", "describe_security_groups", "SecurityGroups"),
+            ("interfaces", "describe_network_interfaces", "NetworkInterfaces"),
+            ("flow_logs", "describe_flow_logs", "FlowLogs")])
+        found = []
+        for vpc in vpcs:
+            facts = VpcFacts(
+                self.region, vpc, days=days, errors=dict(errors),
+                subnets=[parse_subnet(item) for item in subnets.get(vpc.id, [])],
+                route_tables=[parse_route_table(item) for item in tables.get(vpc.id, [])],
+                nat_gateways=_still_there([parse_nat_gateway(item) for item in nats.get(vpc.id, [])]),
+                internet_gateways=[parse_internet_gateway(item) for item in gateways.get(vpc.id, [])],
+                endpoints=_still_there([parse_endpoint(item) for item in endpoints.get(vpc.id, [])]),
+                security_groups=[parse_security_group(item) for item in groups.get(vpc.id, [])],
+                interfaces=[parse_interface(item) for item in interfaces.get(vpc.id, [])],
+                flow_logs=[parse_flow_log(item) for item in logs.get(vpc.id, [])])
+            mark_own_interfaces(facts.interfaces, facts.nat_gateways, facts.endpoints)
+            found.append(facts)
+        return found
 
     def nat_traffic(self, nats: list[NatGateway], *, days: int = DEFAULT_DAYS) -> tuple[dict[str, float],
                                                                                         list[DayBytes]]:

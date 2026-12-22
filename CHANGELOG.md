@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🛜 **VPC: every VPC at a glance in the browser**
+  - *VPC › VPCs* lists the region's VPCs, the ones where something can't get out first, in place of the old report.
+  - Each line shows what runs inside, a square per subnet (green gets out, red can't), its NAT traffic and its cost a month.
+  - Search it, narrow it to *Can't get out* or *Empty*, sort by a column, and click a line for the VPC's page.
 - ☁️ **Browser: meet Nim, the cloud with a magnifying glass** ([#450](https://github.com/utkarsh5026/aws-analyzer/pull/450))
   - Nim plays the lead in every service's animation, and is the agent's face.
   - Its weather says how things went: a storm for an error, a padlock for a missing permission, fog when nothing matches, a nap when nothing needs doing.

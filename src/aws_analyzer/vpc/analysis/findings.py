@@ -116,7 +116,10 @@ def gateway_endpoint_findings(facts: VpcFacts, ways: list[SubnetWay], prices: di
                     f"is on their route tables, and one carries it free. Add it: {commands}")]
 
 
-def _is_tight(way: SubnetWay) -> bool:
+def is_tight(way: SubnetWay) -> bool:
+    """
+    Whether something runs in the subnet and it's almost out of addresses.
+    """
     subnet = way.subnet
     share = subnet.free_ips / subnet.size if subnet.size else 1.0
     return bool(way.residents) and (subnet.free_ips < FEW_FREE_IPS or share < FEW_FREE_SHARE)
@@ -128,7 +131,7 @@ def address_findings(facts: VpcFacts, ways: list[SubnetWay]) -> list[tuple[str, 
     """
     found = []
     for way in ways:
-        if not _is_tight(way):
+        if not is_tight(way):
             continue
         subnet = way.subnet
         command = (f"aws ec2 create-subnet --vpc-id {facts.vpc.id} --availability-zone {subnet.zone} "
