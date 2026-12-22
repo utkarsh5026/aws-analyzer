@@ -75,6 +75,16 @@ def test_the_map_puts_senders_queues_and_readers_in_columns(core):
     assert _box(found, "refunds-handler").tone == "bad"
 
 
+def test_the_map_says_how_much_went_along_each_wire(core):
+    found = region_map(core.overview())
+    busy = {(wire.source, wire.target): wire.messages for wire in found.wires}
+    topic, queue, reader = (_box(found, name).key for name in ("orders-events", "audit-events", "orders-etl"))
+    orders, dead, quiet = (_box(found, name) for name in ("orders", "orders-dlq", "s3-upload"))
+    assert busy[(topic, queue)] == 18_400 and busy[(orders.key, reader)] == 31_000
+    assert busy[(orders.key, dead.key)] == dead.stuck == 42 and orders.stuck == 0
+    assert {wire.messages for wire in found.wires if wire.source == quiet.key} == {0}
+
+
 def test_the_page_holds_the_strip_side_column_and_tabs(client):
     answer = _get(client)
     assert answer.status_code == 200

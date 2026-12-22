@@ -442,8 +442,22 @@ for. On Home, on the service's own page and on the agent's it plays a few rounds
 again, or click it to make it jump.
 { .gist }
 
+The characters have moods. One naps when its service's check found nothing to do, looks puzzled when a search finds
+nothing, and cheers or flinches at how a function you invoked came out.
+
+**Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks a token along the
+path it took. It stays on each state for as long as that ran, stumbles when a try failed, waits out each back-off, and
+cheers at the end or falls over where it stopped. On an API Gateway call, **Replay the call** sends a dot to the backend
+and back; when API Gateway gave up first, the caller gets its 504 while the function's dot is still at work. Long
+stretches are shortened so any replay takes seconds, and the clock beside the slider shows the real time. Drag the
+slider to stop at any moment.
+
+**The dots on a map are its traffic.** On the VPC, API Gateway and messaging maps, dots go the way things go: more on a
+busier wire, red ones bouncing off where they're refused, and a dead-letter queue's messages piled on its box. They go
+for a few rounds, then rest; point at the map to see them again.
+
 To stop all of it, turn on "reduce motion" in your system's accessibility settings: the page follows it, and the
-scenes become still pictures.
+scenes become still pictures, the maps carry no dots, and a replay goes from state to state without gliding.
 
 ## Run a command { #run }
 

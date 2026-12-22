@@ -2,8 +2,9 @@
  * Where each private subnet's internet traffic goes, as the server worked it out (vpc/analysis/routing.py): the
  * subnets on the left, a card each under its zone with what runs there; the ways out in the middle (NAT and internet
  * gateways, endpoints, and the S3 endpoint that's missing); where they lead on the right. A subnet that gets out has a
- * wire of moving dashes, one that can't a red dotted wire with a cross where it's refused, and what lies beyond a way
- * out a faint one. The cards are HTML; the wires are one SVG over them, drawn between the cards as they're laid out.
+ * green wire, one that can't a red dotted wire with a cross where it's refused, and what lies beyond a way out a faint
+ * one. Dots go from each subnet where something runs, out through its gateway, or bounce off the cross. The cards are
+ * HTML; the wires are one SVG over them, drawn between the cards as they're laid out.
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -11,6 +12,7 @@ import { Box, Cloud, Database, Globe, Network, Server } from "lucide-preact";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Exit, PageSubnet, Resident, VpcPage } from "../../api/vpc";
+import { type Curve, dotsFor, type Flow, wirePath } from "../../lib/traffic";
 import {
   exitOf,
   gbWords,
@@ -23,6 +25,7 @@ import {
 } from "../../lib/vpcPage";
 import { Icon } from "../Icon";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { TRAFFIC_WORDS, Traffic } from "../Traffic";
 
 const MOST_RESIDENTS = 4;
 const CROSS_RADIUS = 7;
@@ -75,7 +78,7 @@ const END = [
 const ZONE = "aa-vpc-zone tw:text-[.66rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.08em] tw:text-muted";
 const WIRE = "aa-vpc-wire tw:fill-none";
 const WIRE_LOOKS: Record<string, string> = {
-  ok: "tw:stroke-[color-mix(in_srgb,var(--ok)_70%,var(--line))] tw:[stroke-dasharray:5_7] tw:motion-safe:[animation:aa-march_1.2s_linear_infinite]",
+  ok: "tw:stroke-[color-mix(in_srgb,var(--ok)_70%,var(--line))] tw:[stroke-dasharray:5_7]",
   bad: "aa-bad tw:stroke-bad tw:[stroke-dasharray:3_4]",
   quiet: "aa-quiet tw:stroke-line-2 tw:[stroke-dasharray:2_5]",
 };
@@ -267,12 +270,50 @@ function Cross({ x, y }: { x: number; y: number }) {
   );
 }
 
+function curveOf(from: Rect, to: Rect): Curve {
+  return { startX: from.right, startY: from.middle, endX: to.left - 3, endY: to.middle };
+}
+
+const DOTS_FROM_A_SUBNET = 2;
+
+/**
+ * What moves on the map: from each subnet where something runs to its way out, turned away where there is none, then on
+ * from each gateway something got to, more dots from one that carried more.
+ */
+export function wayFlows(subnets: PageSubnet[], exits: Exit[], rects: Map<string, Rect>): Flow[] {
+  const isLivedIn = new Set(subnets.filter((subnet) => subnet.residents.length).map(subnetKey));
+  const links = mapLinks(subnets, exits);
+  const reached = new Set(
+    links.filter((link) => link.tone === "ok" && isLivedIn.has(link.from)).map((link) => link.to),
+  );
+  const busiest = Math.max(0, ...exits.map((exit) => exit.gb ?? 0));
+  const amounts = new Map(exits.map((exit) => [exitKey(exit), exit.gb]));
+  return links.flatMap((link) => {
+    const from = rects.get(link.from);
+    const to = rects.get(link.to);
+    const isOnward = reached.has(link.from);
+    const isFromSubnet = isLivedIn.has(link.from) && link.tone !== "quiet";
+    if (!(from && to) || !(isOnward || isFromSubnet)) return [];
+    const carried = amounts.get(link.from) ?? null;
+    const dots = isFromSubnet ? DOTS_FROM_A_SUBNET : carried === null ? 1 : dotsFor(carried, busiest);
+    return [
+      {
+        key: `${link.from}>${link.to}`,
+        curve: curveOf(from, to),
+        dots,
+        refused: link.tone === "bad" ? dots : 0,
+        stopsBefore: CROSS_BEFORE + CROSS_RADIUS,
+        leg: isOnward ? 1 : 0,
+      },
+    ];
+  });
+}
+
 function Wire({ link, from, to }: { link: Link; from: Rect; to: Rect }) {
-  const startX = from.right;
-  const endX = to.left - 3;
-  const middle = (startX + endX) / 2;
+  const curve = curveOf(from, to);
+  const { endX } = curve;
   const look = WIRE_LOOKS[link.tone];
-  const path = `M${startX} ${from.middle}C${middle} ${from.middle} ${middle} ${to.middle} ${endX} ${to.middle}`;
+  const path = wirePath(curve);
   return (
     <>
       <path class={`${WIRE} ${look}`} stroke-width={link.tone === "bad" ? 1.8 : 1.6} d={path} />
@@ -368,6 +409,7 @@ function Legend() {
           {words}
         </span>
       ))}
+      <span>{TRAFFIC_WORDS}</span>
     </p>
   );
 }
@@ -406,6 +448,7 @@ function Canvas({ page }: { page: VpcPage }) {
       <Subnets subnets={subnets} />
       <Exits exits={exits} />
       <Ends hasEndpoints={hasEndpoints} />
+      <Traffic flows={wayFlows(subnets, exits, rects)} />
     </div>
   );
 }

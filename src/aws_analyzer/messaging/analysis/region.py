@@ -42,7 +42,7 @@ class MapBox:
     One thing on the map: its column (SENDS, LANDS or READS) and place in it (`row`, from 0, fractional where it sits
     between the things it links), what it is (`kind`, in words) and its name, one line about it, its tone ('bad',
     'warn', 'quiet' or ''), and the command that opens it (`opens`: service, command and arguments; empty for
-    something the page can't open, such as an HTTPS endpoint).
+    something the page can't open, such as an HTTPS endpoint). `stuck` counts the messages a dead-letter queue holds.
     """
 
     key: str
@@ -53,19 +53,22 @@ class MapBox:
     detail: str
     tone: str = ""
     opens: dict[str, Any] = field(default_factory=dict)
+    stuck: int = 0
 
 
 @dataclass
 class MapWire:
     """
     A link between two boxes: 'bad' when every message on it fails, 'quiet' when nothing went along it in the window,
-    with a few words on it when it only carries some messages (a filter) or failures (after N tries).
+    with a few words on it when it only carries some messages (a filter) or failures (after N tries). `messages` is how
+    many went along it in the window, at most, since a filter's own count isn't known; None when it wasn't read.
     """
 
     source: str
     target: str
     tone: str = ""
     label: str = ""
+    messages: int | None = None
 
 
 @dataclass
@@ -229,14 +232,14 @@ class _RegionBuilder:
             self.boxes[key] = make(key)
         return key
 
-    def wire(self, source: str, target: str, *, tone: str = "", label: str = "") -> None:
+    def wire(self, source: str, target: str, *, tone: str = "", label: str = "", messages: int | None = None) -> None:
         if not any(w.source == source and w.target == target for w in self.wires):
-            self.wires.append(MapWire(source, target, tone, label))
+            self.wires.append(MapWire(source, target, tone, label, messages))
 
     def queue_box(self, column: int, queue: Queue) -> str:
         def make(key: str) -> MapBox:
             return MapBox(key, column, 0, *_queue_face(self.overview, queue),
-                          opens=_opens("queue_info", name=queue.name))
+                          opens=_opens("queue_info", name=queue.name), stuck=queue.messages if queue.is_dlq else 0)
         return self.box(column, queue.arn, make)
 
     def function_box(self, column: int, arn: str, detail: str) -> str:
@@ -331,36 +334,44 @@ def _is_kept_out(builder: _RegionBuilder, receiver: str, allowed: bool | None) -
 def _add_topic(builder: _RegionBuilder, topic: Topic) -> None:
     face = _topic_face(builder.overview, topic)
     source = builder.box(SENDS, topic.arn, lambda key: replace(face, key=key))
+    numbers = builder.overview.topic_numbers.get(topic.arn)
+    published = numbers.published if numbers else None
     for subscription in topic.subscriptions:
         detail, tone = _subscriber_line(subscription.pending, subscription.dlq_arn)
         target = builder.receiver(subscription.endpoint, kind=subscription.kind, name=subscription.target,
                                   detail=detail, tone=tone)
         allowed = subscriber_allowed(subscription, queues=builder.queues, functions=builder.overview.functions)
         tone = "bad" if _is_kept_out(builder, subscription.endpoint, allowed) else ("quiet" if face.tone == "quiet" else "")
-        builder.wire(source, target, tone=tone, label="filtered" if subscription.filter_policy else "")
+        builder.wire(source, target, tone=tone, label="filtered" if subscription.filter_policy else "",
+                     messages=published)
 
 
 def _add_rule(builder: _RegionBuilder, rule: Rule) -> None:
     face = _rule_face(builder.overview, rule)
     source = builder.box(SENDS, rule.arn, lambda key: replace(face, key=key))
+    numbers = builder.overview.rule_numbers.get(rule.arn)
     for target in rule.targets:
         receiver = builder.receiver(target.arn, kind=target.kind, name=target.name,
                                     detail=_subscriber_line(False, target.dlq_arn)[0])
         allowed = target_allowed(rule, target, queues=builder.queues, functions=builder.overview.functions)
         tone = "bad" if _is_kept_out(builder, target.arn, allowed) else ("quiet" if face.tone == "quiet" else "")
-        builder.wire(source, receiver, tone=tone)
+        builder.wire(source, receiver, tone=tone, messages=numbers.matched if numbers else None)
 
 
 def _add_readers(builder: _RegionBuilder, queue: Queue) -> None:
     source = builder.queue_box(LANDS, queue)
+    numbers = builder.overview.queue_numbers.get(queue.arn)
+    arrived = numbers.sent if numbers else None
     for consumer in queue.consumers:
         reader = builder.function_box(READS, consumer.function_arn, f"reads it · batch {consumer.batch_size or 1}")
-        builder.wire(source, reader, tone="" if consumer.is_enabled else "quiet")
+        builder.wire(source, reader, tone="" if consumer.is_enabled else "quiet",
+                     messages=arrived if consumer.is_enabled else 0)
     dlq = builder.queues.get(queue.redrive.dlq_arn) if queue.redrive else None
     if dlq is not None:
         target = builder.queue_box(READS, dlq)
         tone = "" if dlq.messages else "quiet"
-        builder.wire(source, target, tone=tone, label=f"after {_tries(queue.redrive.max_receives)}")
+        builder.wire(source, target, tone=tone, label=f"after {_tries(queue.redrive.max_receives)}",
+                     messages=dlq.messages)
 
 
 def _mark_refused(builder: _RegionBuilder) -> None:

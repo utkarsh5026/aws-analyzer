@@ -72,6 +72,7 @@ import {
   SKEL,
 } from "../listLook";
 import { B_NOTE, GHOST, HEAD, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "../look";
+import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 
 /** The list read this session, kept so coming back to the page shows it at once. */
@@ -672,7 +673,13 @@ export function ApiList({ service }: { service: Service; args: Record<string, st
                 </ul>
               </div>
             ) : (
-              <p class={FL_EMPTY}>{emptyWords(listing, text, chip)}</p>
+              <div class={FL_EMPTY}>
+                {text ? (
+                  <Puzzled service="apigateway">{emptyWords(listing, text, chip)}</Puzzled>
+                ) : (
+                  emptyWords(listing, text, chip)
+                )}
+              </div>
             )}
           </div>
           {apis.length ? (

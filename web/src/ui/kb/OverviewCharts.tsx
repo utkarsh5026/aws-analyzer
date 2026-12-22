@@ -142,7 +142,7 @@ const DOT = [
 ].join(" ");
 const WAITING_RING = [
   "aa-kbo-waiting tw:fill-none tw:stroke-warn tw:[stroke-width:2] tw:[stroke-dasharray:3_2]",
-  "tw:motion-safe:[animation:aa-march_1.4s_linear_infinite]",
+  "tw:motion-safe:[animation:aa-march_1.4s_linear_7]",
 ].join(" ");
 
 interface LaneGeometry {

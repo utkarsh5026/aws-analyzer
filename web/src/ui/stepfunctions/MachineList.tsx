@@ -86,6 +86,7 @@ import {
   SKEL,
 } from "../listLook";
 import { B_NOTE, GHOST, HEAD, QUIET, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "../look";
+import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
@@ -755,7 +756,13 @@ export function MachineList({ service }: { service: Service; args: Record<string
                 </ul>
               </div>
             ) : (
-              <p class={FL_EMPTY}>{emptyWords(listing, text, chip)}</p>
+              <div class={FL_EMPTY}>
+                {text ? (
+                  <Puzzled service="stepfunctions">{emptyWords(listing, text, chip)}</Puzzled>
+                ) : (
+                  emptyWords(listing, text, chip)
+                )}
+              </div>
             )}
             {open ? (
               <MachinePanel

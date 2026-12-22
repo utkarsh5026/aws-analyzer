@@ -401,6 +401,51 @@ def test_a_page_at_rest_stops_moving(page, served):
     assert all(count != float("inf") for count in page.evaluate(rounds))
 
 
+REPLAYED = "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-7f3a"
+
+
+def test_an_execution_can_be_watched_walking_its_graph(page, served):
+    """
+    Replay opens the graph and plays: a token walks it, pausing holds it, and the end falls over where it failed.
+    """
+    _open(page, served, REPLAYED)
+    page.locator(".aa-sfn-inspector button", has_text="Replay").click()
+    expect(page.locator(".aa-rp-token")).to_have_count(1)
+    expect(page.locator(".aa-player-says")).to_contain_text("ValidateOrder")
+    page.locator(".aa-player-button").click()
+    expect(page.locator(".aa-player-button")).to_have_text("Play")
+    page.locator(".aa-player-slider").press("End")
+    expect(page.locator(".aa-player-says")).to_have_text("It ends without succeeding, at OrderFailed")
+    expect(page.locator(".aa-mood-fallen")).to_have_count(1)
+    expect(page.locator(".aa-player-button")).to_have_text("Play again")
+
+
+def test_a_call_makes_its_trip_and_a_504_leaves_the_backend_working(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=calls")
+    expect(page.locator(".aa-trip-station")).to_have_count(4)
+    page.locator(".aa-player-slider").press("Home")
+    expect(page.locator(".aa-player-says")).to_have_text("API Gateway takes the call")
+    page.locator(".aa-player-slider").press("End")
+    expect(page.locator(".aa-player-says")).to_contain_text("The caller gets 504 after 29 s")
+    expect(page.locator(".aa-trip-lane")).to_have_count(2)
+
+
+def test_a_maps_traffic_goes_a_few_rounds_then_rests(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api")
+    expect(page.locator(".aa-traffic > i").first).to_be_attached()
+    expect(page.locator(".aa-traffic > .aa-refused")).to_have_count(1)
+    rounds = """document.querySelector('.aa-traffic').getAnimations({subtree: true})
+        .map((each) => each.effect.getComputedTiming().iterations)"""
+    assert page.evaluate(rounds) and all(count != float("inf") for count in page.evaluate(rounds))
+
+
+def test_a_maps_dots_are_left_out_when_less_motion_is_asked_for(page, served):
+    page.emulate_media(reduced_motion="reduce")
+    _open(page, served, "#/apigateway/@api/orders-api")
+    expect(page.locator(".aa-traffic")).to_be_attached()
+    expect(page.locator(".aa-traffic > i")).to_have_count(0)
+
+
 def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, served):
     _open(page, served)
     page.locator(".aa-appearance-button").click()
@@ -578,6 +623,7 @@ def test_the_chat_answers_over_the_jobs_websocket(page, served):
     _open(page, served, "#/bedrock_chat/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
+    expect(page.get_by_role("button", name="Ask", exact=True)).to_be_enabled()
     box.press("Enter")
     expect(page.locator(".aa-chat-answer .aa-bk-answer").first).to_contain_text("Refunds are issued", timeout=20_000)
     assert any("/socket?after=" in url for url in sockets)
