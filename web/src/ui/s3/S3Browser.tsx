@@ -16,6 +16,7 @@ import {
   Pencil,
   RotateCw,
   Settings,
+  Upload,
 } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../../api/client";
@@ -41,10 +42,14 @@ import {
 import { typeOfName } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
+import { catalog } from "../../state";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, RUN, SPIN, SR } from "../look";
 import { Puzzled, Waiting } from "../scenes/Scene";
+import { ArrivalPanel, ClipBar, ComingIn, DropVeil } from "./arrivals/ArrivalPanel";
+import { landedIn } from "./arrivals/transfers";
+import { useArrivals } from "./arrivals/useArrivals";
 import { FileList, type ListProps, type Sorting } from "./FileList";
 import { FilePanel } from "./FilePanel";
 import { FolderPanel } from "./FolderPanel";
@@ -285,13 +290,14 @@ interface AddressProps {
   deep: boolean;
   listing: Listing | null;
   onRefresh: () => void;
+  onUpload: () => void;
 }
 
 /**
  * One line for where you are and what you can do about it: up, refresh, the path as links (a click on its empty end,
  * or the pencil, turns it into a box to type or paste a path), subfolders on or off, and a menu for the rest.
  */
-function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
+function AddressBar({ uri, deep, listing, onRefresh, onUpload }: AddressProps) {
   const [isEditing, setEditing] = useState(false);
   const [notice, setNotice] = useState("");
   const bucket = /^s3:\/\/([^/]+)\//.exec(uri)?.[1] ?? "";
@@ -351,6 +357,15 @@ function AddressBar({ uri, deep, listing, onRefresh }: AddressProps) {
             Bucket
           </a>
         ) : null}
+        <button
+          type="button"
+          class={`${GHOST} aa-s3-upload tw:[&:is(html_*)]:border-accent tw:[&:is(html_*)]:text-accent`}
+          title="Add files, folders or a zip to S3"
+          onClick={onUpload}
+        >
+          <Icon of={Upload} />
+          Upload
+        </button>
         <MoreMenu uri={uri} listing={listing} />
       </div>
       {notice ? (
@@ -620,12 +635,35 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
     }
     setChecked(next);
   };
-  const hasFolderPanel = Boolean(bucket && listing && !listing.error && !place.file && !search);
+  const canWrite = catalog.value?.uploads ?? false;
+  const picks = [...checked.values()];
+  const arrivals = useArrivals({
+    uri: place.uri,
+    checked: canWrite ? picks : [],
+    onShow: () => {
+      if (place.file) location.hash = browseRoute({ ...place, file: "" });
+    },
+  });
+  const [coming, setComing] = useState<string[]>([]);
+  const isArriving = Boolean(arrivals.arriving);
+  const comesHere = arrivals.arriving?.kind === "upload" && arrivals.arriving.text === place.uri;
+  const landed = landedIn.value;
+  useEffect(() => {
+    if (landed.at && place.uri && landed.uri.startsWith(place.uri)) setRefreshed((times) => times + 1);
+  }, [landed]);
+  const isFolderShown = Boolean(bucket && listing && !listing.error && !place.file && !search);
+  const hasFolderPanel = isFolderShown && !isArriving;
 
   return (
     <div class={S3_CLASS}>
       <h1 class={SR}>{titleOf(place.uri)}</h1>
-      <AddressBar uri={place.uri} deep={place.deep} listing={listing} onRefresh={() => setRefreshed(refreshed + 1)} />
+      <AddressBar
+        uri={place.uri}
+        deep={place.deep}
+        listing={listing}
+        onRefresh={() => setRefreshed(refreshed + 1)}
+        onUpload={arrivals.openUpload}
+      />
       {listing ? (
         <>
           <Problem listing={listing} />
@@ -644,31 +682,43 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
           <Waiting service="s3">{place.uri ? `Listing ${place.uri}…` : "Listing the buckets…"}</Waiting>
         </div>
       )}
-      <div class={`${S3_BODY}${place.file || hasFolderPanel ? " aa-with-file" : ""}`}>
+      <div class={`${S3_BODY}${place.file || hasFolderPanel || isArriving ? " aa-with-file" : ""}`}>
         {listing && !listing.error ? (
-          <ListPart
-            listing={listing}
-            text={text}
-            scope={scope}
-            search={search}
-            wider={scopes.find((each) => each.scope !== "here")}
-            onScope={setScope}
-            list={{
-              entries: shown,
-              prefix: listPrefix,
-              deep: place.deep || isWide,
-              marked: text,
-              picked: place.file,
-              sorting,
-              onSort: (column) => setSorting(nextSorting(sorting, column)),
-              hrefOf,
-              fresh,
-              checked: new Set(checked.keys()),
-              onCheck: check,
-              onCheckAll: checkAll,
-              bar: checked.size ? <Picks picks={[...checked.values()]} onClear={() => setChecked(new Map())} /> : null,
-            }}
-          />
+          <div class="tw:min-w-0">
+            <ClipBar arrivals={arrivals} uri={place.uri} />
+            {comesHere ? <ComingIn names={coming} /> : null}
+            <ListPart
+              listing={listing}
+              text={text}
+              scope={scope}
+              search={search}
+              wider={scopes.find((each) => each.scope !== "here")}
+              onScope={setScope}
+              list={{
+                entries: shown,
+                prefix: listPrefix,
+                deep: place.deep || isWide,
+                marked: text,
+                picked: place.file,
+                sorting,
+                onSort: (column) => setSorting(nextSorting(sorting, column)),
+                hrefOf,
+                fresh,
+                checked: new Set(checked.keys()),
+                onCheck: check,
+                onCheckAll: checkAll,
+                bar: checked.size ? (
+                  <Picks
+                    picks={picks}
+                    onClear={() => setChecked(new Map())}
+                    onCopy={canWrite ? () => arrivals.openCopy(picks, place.uri) : undefined}
+                  />
+                ) : null,
+                picks,
+                onDropRows: canWrite ? arrivals.openCopy : undefined,
+              }}
+            />
+          </div>
         ) : null}
         {hasFolderPanel && listing ? (
           <FolderPanel listing={listing} bucket={bucket} prefix={prefix} changes={changes} />
@@ -682,7 +732,15 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
             close={browseRoute({ ...place, file: "" })}
           />
         ) : null}
+        <ArrivalPanel
+          arrivals={arrivals}
+          canWrite={canWrite}
+          onScreen={place.uri}
+          isHidden={Boolean(place.file)}
+          onComing={setComing}
+        />
       </div>
+      {arrivals.isOver ? <DropVeil uri={canWrite ? place.uri : ""} /> : null}
     </div>
   );
 }

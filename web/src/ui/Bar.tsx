@@ -6,7 +6,7 @@
  * with the list of every tab (ui/OpenTabs.tsx) at its end.
  */
 
-import { Lock, Search, Square } from "lucide-preact";
+import { Lock, Search, Square, Upload } from "lucide-preact";
 import { VERSION } from "../api/client";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { AGENT_PAGE } from "../lib/agent";
@@ -102,17 +102,21 @@ function AskAgent() {
 
 const WHERE_SEP = "aa-where-sep tw:w-px tw:h-4 tw:bg-line";
 
-/** Where the page reads: the server's region with its flag and place, its profile, and that it's read-only. */
+/** Where the page reads: the server's region with its flag and place, its profile, and whether it only reads. */
 function Where() {
   if (!catalog.value) return null;
-  const { region, profile } = catalog.value;
+  const { region, profile, uploads } = catalog.value;
   return (
     <>
       {region ? <RegionTag code={region} /> : "boto3's default region"}
       {profile ? <span>{`profile ${profile}`}</span> : null}
       <span class={WHERE_SEP} aria-hidden="true" />
-      <Icon of={Lock} size={14} />
-      read-only
+      <Icon of={uploads ? Upload : Lock} size={14} />
+      <span
+        title={uploads ? "It can upload and copy files in S3, and changes nothing else" : "It changes nothing in AWS"}
+      >
+        {uploads ? "uploads on" : "read-only"}
+      </span>
     </>
   );
 }

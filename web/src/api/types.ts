@@ -53,6 +53,8 @@ export interface Catalog {
   version: string;
   region: string;
   profile: string;
+  /** Whether the server was started with --allow-uploads. */
+  uploads: boolean;
   services: Service[];
 }
 

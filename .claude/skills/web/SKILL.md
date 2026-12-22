@@ -119,8 +119,9 @@ notebook-only View blocks and their tests can be removed, in a pull request of t
 These come on top of CLAUDE.md's product goal and hard constraints, which still apply to every page.
 
 - **Read-only, like the notebook.** No endpoint runs a View's `_CHANGES` command, and no endpoint calls a write
-  operation. If a write ever comes to the web (Lambda's `invoke()` is the only candidate), it needs the user's say-so
-  first (see "Open decisions"), a confirm dialog showing exactly what will run, and a POST of its own.
+  operation, with two exceptions the user asked for: running a Lambda function once (`lambda_invoke.py`), and, only
+  under `serve --allow-uploads`, uploading files to S3 and copying them there (`s3_uploads.py`, `s3_copies.py`). Another
+  write needs the user's say-so first, a page that shows exactly what will happen, and a POST of its own.
 - **AWS data is untrusted.** A name, tag, log line or knowledge-base passage can hold HTML or script. Insert it with
   `textContent` or the framework's escaping, never `innerHTML`. The one exception is the server-rendered HTML of the
   blocks with no component yet (and charts), which the Views escape, inserted only by `web/src/blocks/Html.tsx`. It
@@ -625,6 +626,7 @@ vendor. Prefer small, dependency-free libraries, and check each against the size
 | Ship the build | Commit `server/static/dist/`, with a freshness test | The alternative, a hatch build hook running Node at release, keeps the repo smaller but makes releases need Node |
 | Push transport | Server-Sent Events, built in Phase 3 (see its notes); a notebook instance's proxy holds SSE back and passes WebSockets, so jobs, chat and the live streams go over a WebSocket (`/api/jobs/<id>/socket`, `/api/live/<service>/<feed>/socket`), jobs falling back to SSE and live streams to a JSON long poll (`.../poll?after=`) | Depends on real SageMaker |
 | `invoke()` on the web | Leave it in the notebook | The only write; a deliberate product choice |
+| S3 uploads and copies | Decided and built, December 2026: opt-in with `--allow-uploads`, no move, no delete, a taken name never replaced unless picked. Open: files on the notebook's own disk as a source | It writes to the account |
 | Bundle budget | 300 KB gzipped first load | Trades start-up speed against features on the first page |
 | Chart library | Decided: Recharts, lazy-loaded (123 KB gz; Vega-Lite measured 283 KB) | Settled with the user after a spike, November 2026 |
 | CSS | Decided and done: Tailwind v4, prefixed `tw:`, no Preflight, the whole page ported | The user's call, December 2026 |

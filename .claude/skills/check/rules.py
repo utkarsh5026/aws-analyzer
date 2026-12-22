@@ -21,7 +21,8 @@ Errors (exit 1):
     analyzer that is a package, like agent/: one concern per module there, and one of them has the View)
   - an AWS operation that isn't read-only (Put*, Delete*, Create*, ...) - nothing may write; the one exception is
     RUNS_ON_REQUEST (Lambda's Invoke, for LambdaView.invoke()), and only on a client call marked
-    `# runs-on-request: <why>`
+    `# runs-on-request: <why>`; and S3_WRITES (uploads and copies, never a delete), only in s3/writer.py, for
+    `aws-analyzer serve --allow-uploads`, on a client call marked `# writes-on-request: <why>`
   - a public View method without @_friendly_errors (a companion's window: @_window_errors) or a docstring
     (help() lists the docstring's first line), or one that prints / displays directly instead of building blocks
     for self._show()
@@ -93,6 +94,10 @@ PARTIQL = {"ExecuteStatement", "BatchExecuteStatement", "ExecuteTransaction"}
 PRAGMA = "# read-only:"
 RUNS_PRAGMA = "# runs-on-request:"
 RUNS_ON_REQUEST = {"Invoke"}
+WRITES_PRAGMA = "# writes-on-request:"
+S3_WRITER = ("s3", "writer.py")
+S3_WRITES = {"PutObject", "CopyObject", "CreateMultipartUpload", "UploadPart", "UploadPartCopy",
+             "CompleteMultipartUpload", "AbortMultipartUpload"}
 REGEX_METHODS = {"search", "match", "fullmatch", "findall", "finditer", "sub", "subn", "split"}
 
 # IAM action for operations whose permission isn't simply <service>:<OperationName>.
@@ -100,6 +105,8 @@ IAM_ACTION = {
     "s3:ListObjectsV2": "s3:ListBucket", "s3:ListObjects": "s3:ListBucket", "s3:HeadBucket": "s3:ListBucket",
     "s3:ListObjectVersions": "s3:ListBucketVersions", "s3:ListMultipartUploads": "s3:ListBucketMultipartUploads",
     "s3:ListParts": "s3:ListMultipartUploadParts", "s3:HeadObject": "s3:GetObject",
+    "s3:CopyObject": "s3:PutObject", "s3:CreateMultipartUpload": "s3:PutObject", "s3:UploadPart": "s3:PutObject",
+    "s3:UploadPartCopy": "s3:PutObject", "s3:CompleteMultipartUpload": "s3:PutObject",
     "s3:SelectObjectContent": "s3:GetObject", "s3:ListBuckets": "s3:ListAllMyBuckets",
     "s3:GetBucketLifecycleConfiguration": "s3:GetLifecycleConfiguration",
     "s3:GetBucketReplication": "s3:GetReplicationConfiguration",
@@ -612,10 +619,23 @@ def check_file(path: Path, report: Report, readme: str, apis: dict[str, set[str]
             if RUNS_PRAGMA not in lines[lineno - 1]:
                 report.error(where, f"{name} ({candidates[0]}) runs a function; only LambdaView.invoke() may, on a "
                                     f"line marked `{RUNS_PRAGMA} <why>`")
+        elif _is_s3_upload(path, ops[name]):
+            if WRITES_PRAGMA not in lines[lineno - 1]:
+                report.error(where, f"{name} ({candidates[0]}) writes to a bucket; mark the line "
+                                    f"`{WRITES_PRAGMA} <why>`")
         elif not op.startswith(READ_PREFIXES) and not acknowledged:
             report.error(where, f"{name} ({candidates[0]}) is not a read-only operation; nothing may write to AWS")
         if not documented:
             report.warn(where, f"{name} needs `{' or '.join(a for a in actions if a)}`, which README.md's IAM permissions don't list")
+
+
+def _is_s3_upload(path: Path, candidates: list[tuple[str, str]]) -> bool:
+    """
+    Whether an operation is one of the S3 writes the user can turn on (S3_WRITES) and is called from the one module
+    that may, s3/writer.py.
+    """
+    is_the_writer = (path.parent.name, path.name) == S3_WRITER
+    return is_the_writer and any(service == "s3" and op in S3_WRITES for service, op in candidates)
 
 
 def _runs_on_request(candidates: list[tuple[str, str]]) -> bool:

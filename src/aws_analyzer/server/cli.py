@@ -49,6 +49,9 @@ def _parser() -> argparse.ArgumentParser:
     serve.add_argument("--region", help="the AWS region to read (default: boto3's, the notebook's own on SageMaker)")
     serve.add_argument("--profile", help="the AWS profile to read with (default: boto3's)")
     serve.add_argument("--max-rows", type=int, default=100, help="the most rows a table shows (default 100)")
+    serve.add_argument("--allow-uploads", action="store_true",
+                       help="let the page upload files to S3 and copy files inside it (off by default: the page only "
+                            "reads). It never deletes or moves one, and asks before replacing one")
     serve.add_argument("--quiet", action="store_true",
                        help="don't write a line for each request the browser sends and each AWS call it makes")
     url = commands.add_parser("url", help="print the address of the server already running here",
@@ -105,6 +108,12 @@ def ping_link(url: str) -> str:
     return f"{base}ping?{query}" if query else f"{base}ping"
 
 
+def _what_it_may_do(settings: Settings) -> str:
+    if settings.allow_uploads:
+        return "and may upload and copy S3 files (--allow-uploads): never delete or move one."
+    return "read-only, as the notebook does."
+
+
 def welcome(link: PageLink, settings: Settings, host: str, *, moved_from: int | None = None,
             logs_requests: bool = False) -> str:
     """
@@ -122,9 +131,10 @@ def welcome(link: PageLink, settings: Settings, host: str, *, moved_from: int | 
         lines += [f"  On this machine: {link.local}"]
         lines += ["", f"  Checking the proxy for live updates: {ping_link(link.url)}"]
     profile = f" with the profile {settings.profile}" if settings.profile else ""
-    lines += ["", f"  Reads AWS in {_region_in_use(settings)}{profile}, read-only, as the notebook does."]
+    lines += ["", f"  Reads AWS in {_region_in_use(settings)}{profile}, {_what_it_may_do(settings)}"]
     if host not in LOOPBACK:
-        lines += [f"  Listening on {host}: anyone who can reach it and has the link can read what it reads."]
+        writes = ", and add files to S3" if settings.allow_uploads else ""
+        lines += [f"  Listening on {host}: anyone who can reach it and has the link can read what it reads{writes}."]
     lines += ["  Keep the link to yourself: its token is what lets a browser in.",
               "  Lost it under the log? `aws-analyzer url` in another terminal prints it again.", "", "Ctrl+C stops it."]
     if logs_requests:
@@ -142,7 +152,8 @@ def _logged(app: Any) -> RequestLog:
 
 
 def serve(args: argparse.Namespace) -> int:
-    settings = Settings(region=args.region, profile=args.profile, max_rows=args.max_rows)
+    settings = Settings(region=args.region, profile=args.profile, max_rows=args.max_rows,
+                        allow_uploads=args.allow_uploads)
     port = free_port(args.host, args.port)
     token = secrets.token_urlsafe(24)
     runner = ReportRunner(settings)

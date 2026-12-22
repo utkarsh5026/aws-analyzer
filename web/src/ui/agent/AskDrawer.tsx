@@ -76,7 +76,7 @@ const OPEN_BUTTON = [
   "aa-ask-open tw:fixed tw:right-5 tw:bottom-5 tw:z-6 tw:inline-flex tw:items-center tw:gap-2 tw:py-2 tw:px-3.5",
   "tw:rounded-full tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:cursor-pointer tw:font-medium",
   "tw:[box-shadow:0_10px_28px_-14px_rgba(43,38,34,.45)] tw:hover:border-accent tw:[font:inherit]",
-  "tw:text-[.88rem] tw:max-w-[320px]",
+  "tw:text-[.88rem] tw:max-w-[320px] tw:[body:has(.aa-ar)_&]:hidden",
 ].join(" ");
 
 /** The focus as the server takes it: the page's, without the drawer's own words. */

@@ -14,7 +14,8 @@ streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with e
 (bedrock_models.py), GET and POST /api/agent/... the agent, its steps streamed as it works (agent_chat.py),
 GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overview SQS, SNS and EventBridge's page
-(messaging_pages.py, its route in messaging_routes.py), GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, its
+(messaging_pages.py, its route in messaging_routes.py), with --allow-uploads the uploads and copies to S3
+(s3_uploads.py, s3_copies.py; 403 without it), GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, its
 route in vpc_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
 its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
 GET /ping, a check of what the notebook's proxy passes (ping.py).
@@ -46,6 +47,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
@@ -77,6 +79,8 @@ from .s3_details import S3Details, add_s3_details_route
 from .s3_files import S3Files, add_s3_file_routes
 from .s3_plans import S3Plans, add_s3_plan_routes
 from .s3_ranked import S3Ranked, add_s3_ranked_route
+from .s3_copies import S3Copies, add_copy_routes
+from .s3_uploads import S3Uploads, add_upload_routes
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
 from .runs import CantReadRuns, RunsAsked, read_runs
 from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, WRONG_TOKEN, Said, last_seen,
@@ -153,7 +157,7 @@ def _catalog(runner: ReportRunner) -> dict[str, Any]:
                  "commands": [asdict(command) for command in runner.commands(service.key)]} for service in SERVICES]
     settings = runner.settings
     return {"version": __version__, "region": settings.region or "", "profile": settings.profile or "",
-            "services": services}
+            "uploads": settings.allow_uploads, "services": services}
 
 
 def _page_response(request: Request, token: str, cookie: str) -> Response:
@@ -219,6 +223,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_s3_details_route(app, S3Details(runner), check_token)
     add_s3_plan_routes(app, S3Plans(runner), check_token)
     add_s3_ranked_route(app, S3Ranked(runner), check_token)
+    add_copy_routes(app, S3Copies(runner), check_token)
     add_chat_routes(app, KbChats(runner), check_token)
     add_models_route(app, BedrockModels(runner), check_token)
     add_kb_routes(app, runner, check_token)
@@ -664,11 +669,13 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
     made from the runner's settings when the page first asks).
     """
     hub = LiveHub(runner)
+    uploads = S3Uploads(runner)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
         runner.jobs.shutdown()
+        await run_in_threadpool(uploads.drop_all)
         await hub.close()
 
     app = FastAPI(title="aws-analyzer", version=__version__, docs_url=None, redoc_url=None, openapi_url=None,
@@ -693,6 +700,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
                     is_token=lambda given: _is_token(given, token),
                     header=TOKEN_HEADER)
     add_s3_file_routes(app, S3Files(runner), lambda request, given: _check_stream_token(request, given, token))
+    add_upload_routes(app, uploads, lambda request: _is_token(request.headers.get(TOKEN_HEADER), token))
     add_ping_routes(app, token=token, cookie=cookie, is_token=lambda given: _is_token(given, token), header=TOKEN_HEADER)
     app.mount("/static", GZipMiddleware(StaticFiles(directory=STATIC), minimum_size=SMALLEST_COMPRESSED), name="static")
     return app
