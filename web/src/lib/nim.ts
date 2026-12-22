@@ -38,6 +38,13 @@ export function moodOfError(message: string): Mood {
   return TROUBLES.find(([words]) => words.test(message))?.[1] ?? "flopped";
 }
 
+const TONE_MOODS: Record<string, Mood> = { bad: "flopped", warn: "worried", ok: "napping" };
+
+/** Nim's mood for a verdict's tone: a storm, drizzle, asleep because nothing needs doing, or calm for one with none. */
+export function moodOfTone(tone: string): Mood {
+  return TONE_MOODS[tone] ?? "";
+}
+
 /** The weather over a service: what its check found, '' while it hasn't been checked. */
 export function moodOfCheck(check: { attention: Attention | undefined; checking: boolean; error: string }): Mood {
   const { attention, checking, error } = check;

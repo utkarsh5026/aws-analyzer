@@ -59,7 +59,7 @@ import {
   VerdictPanel,
   whole,
 } from "../overview/Parts";
-import { Scene, Waiting } from "../scenes/Scene";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { RunLog } from "./RunLog";
 
@@ -621,14 +621,12 @@ function Result(props: {
   const { name, page } = props;
   return (
     <>
-      <div class="tw:flex tw:items-center tw:gap-4.5 tw:[&>section]:flex-1">
-        <VerdictPanel verdict={page.verdict} links={verdictLinks(name, page)} />
-        <Scene
-          key={page.request_id || page.verdict.headline}
-          service="lambda_functions"
-          mood={page.ok ? "cheering" : "flopped"}
-        />
-      </div>
+      <VerdictPanel
+        key={page.request_id || page.verdict.headline}
+        verdict={page.verdict}
+        links={verdictLinks(name, page)}
+        mood={page.ok ? "cheering" : "flopped"}
+      />
       {page.dry_run ? null : (
         <>
           <Strip page={page} />

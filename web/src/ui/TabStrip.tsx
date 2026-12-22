@@ -34,6 +34,7 @@ import { OVERVIEW_TAB, VPC_KIND, vpcTabOf } from "../lib/vpcPage";
 import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentIcon } from "./AgentIcon";
+import { AgentMark } from "./agent/parts";
 import { Icon } from "./Icon";
 import { SPIN, STROKES } from "./look";
 import { useFlip } from "./motion";
@@ -202,7 +203,7 @@ function HomeMark() {
 }
 
 function FaceMark({ face }: { face: TabFace }) {
-  if (face.agent) return <AgentIcon class="tw:text-accent" size={15} strokeWidth={2} aria-hidden="true" />;
+  if (face.agent) return <AgentMark size={20} />;
   return face.icon ? <img src={`static/icons/${face.icon}.svg`} alt="" width={16} height={16} /> : <HomeMark />;
 }
 

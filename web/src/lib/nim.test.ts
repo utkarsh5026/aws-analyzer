@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attention } from "../api/types";
-import { moodOfCheck, moodOfError } from "./nim";
+import { moodOfCheck, moodOfError, moodOfTone } from "./nim";
 
 function checked(levels: string[], note = ""): Attention {
   return { concerns: levels.map((level) => ({ level })), note } as unknown as Attention;
@@ -31,6 +31,12 @@ describe("moodOfError", () => {
 
   it("storms at anything else", () => {
     expect(moodOfError("The server answered 500.")).toBe("flopped");
+  });
+});
+
+describe("moodOfTone", () => {
+  it("is the verdict's weather, calm for a tone that says nothing", () => {
+    expect(["bad", "warn", "ok", ""].map(moodOfTone)).toEqual(["flopped", "worried", "napping", ""]);
   });
 });
 
