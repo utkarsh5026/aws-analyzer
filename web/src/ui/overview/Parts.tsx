@@ -169,7 +169,7 @@ export function Wire({ isBad }: { isBad: boolean }) {
         stroke-width="2"
         stroke-linecap="round"
         stroke-dasharray="2 10"
-        class={`aa-ov-flow ${isBad ? "aa-bad tw:motion-safe:[animation:aa-march_.7s_linear_infinite]" : "tw:motion-safe:[animation:aa-march_1.1s_linear_infinite]"}`}
+        class={`aa-ov-flow ${isBad ? "aa-bad tw:motion-safe:[animation:aa-march_.7s_linear_14]" : "tw:motion-safe:[animation:aa-march_1.1s_linear_9]"}`}
       />
     </svg>
   );

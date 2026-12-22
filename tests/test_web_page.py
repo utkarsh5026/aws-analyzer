@@ -29,6 +29,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_stepfunctions
 
 from aws_analyzer._kit.blocks import _Title
 from aws_analyzer.agent import AgentView
@@ -42,6 +43,7 @@ from aws_analyzer.server.app import create_app
 from aws_analyzer.server.catalog import SERVICES
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
+from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / ".claude" / "skills" / "demo" / "demo.py"
@@ -165,6 +167,15 @@ def _apigateway_view() -> APIGatewayView:
     return APIGatewayView(APIGatewayAnalyzer(region="us-east-1", **seeded), mode="html", progress="off")
 
 
+def _stepfunctions_view() -> StepFunctionsView:
+    """
+    Step Functions' View over acme's state machines, their executions and CloudWatch numbers, all fake clients, so
+    the Lambda scene the other tests count on stays as it is.
+    """
+    clients = fake_stepfunctions.clients(datetime.now(timezone.utc).replace(microsecond=0))
+    return StepFunctionsView(StepFunctionsAnalyzer(region="us-east-1", clients=clients), mode="html", progress="off")
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -176,6 +187,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS.update(_demo_views())
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
         SERVED_VIEWS["apigateway"] = _apigateway_view()
+        SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -386,6 +398,51 @@ def test_a_page_at_rest_stops_moving(page, served):
     rounds = """[...document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true})]
         .map((each) => each.effect.getComputedTiming().iterations)"""
     assert all(count != float("inf") for count in page.evaluate(rounds))
+
+
+REPLAYED = "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-7f3a"
+
+
+def test_an_execution_can_be_watched_walking_its_graph(page, served):
+    """
+    Replay opens the graph and plays: a token walks it, pausing holds it, and the end falls over where it failed.
+    """
+    _open(page, served, REPLAYED)
+    page.locator(".aa-sfn-inspector button", has_text="Replay").click()
+    expect(page.locator(".aa-rp-token")).to_have_count(1)
+    expect(page.locator(".aa-player-says")).to_contain_text("ValidateOrder")
+    page.locator(".aa-player-button").click()
+    expect(page.locator(".aa-player-button")).to_have_text("Play")
+    page.locator(".aa-player-slider").press("End")
+    expect(page.locator(".aa-player-says")).to_have_text("It ends without succeeding, at OrderFailed")
+    expect(page.locator(".aa-mood-fallen")).to_have_count(1)
+    expect(page.locator(".aa-player-button")).to_have_text("Play again")
+
+
+def test_a_call_makes_its_trip_and_a_504_leaves_the_backend_working(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=calls")
+    expect(page.locator(".aa-trip-station")).to_have_count(4)
+    page.locator(".aa-player-slider").press("Home")
+    expect(page.locator(".aa-player-says")).to_have_text("API Gateway takes the call")
+    page.locator(".aa-player-slider").press("End")
+    expect(page.locator(".aa-player-says")).to_contain_text("The caller gets 504 after 29 s")
+    expect(page.locator(".aa-trip-lane")).to_have_count(2)
+
+
+def test_a_maps_traffic_goes_a_few_rounds_then_rests(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api")
+    expect(page.locator(".aa-traffic > i").first).to_be_attached()
+    expect(page.locator(".aa-traffic > .aa-refused")).to_have_count(1)
+    rounds = """document.querySelector('.aa-traffic').getAnimations({subtree: true})
+        .map((each) => each.effect.getComputedTiming().iterations)"""
+    assert page.evaluate(rounds) and all(count != float("inf") for count in page.evaluate(rounds))
+
+
+def test_a_maps_dots_are_left_out_when_less_motion_is_asked_for(page, served):
+    page.emulate_media(reduced_motion="reduce")
+    _open(page, served, "#/apigateway/@api/orders-api")
+    expect(page.locator(".aa-traffic")).to_be_attached()
+    expect(page.locator(".aa-traffic > i")).to_have_count(0)
 
 
 def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, served):

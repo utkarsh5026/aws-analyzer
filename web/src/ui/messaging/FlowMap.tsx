@@ -2,13 +2,16 @@
  * Where messages go in the region, as the server laid it out (messaging/analysis/region.py's region_map): what sends
  * in the left column, the queues, functions and endpoints it lands in in the middle, what reads each queue and the
  * dead-letter queue that catches its failures on the right. Each box opens its page or report; a wire every message
- * on fails is red and dotted with a cross where it's refused, one nothing went along in the window is faint, and the
- * rest carry moving dashes. The boxes are links laid over one SVG of the wires.
+ * on fails is red and dotted with a cross where it's refused, one nothing went along in the window is faint, and dots
+ * go along the rest, more on a busier one, the refused ones bouncing off the cross. The messages a dead-letter queue
+ * holds stand on its box. The boxes are links laid over one SVG of the wires.
  */
 
 import type { MapBox, MapWire, MessagingPage } from "../../api/messaging";
 import { boxRoute, MESSAGING_TABS } from "../../lib/messagingPage";
+import { type Curve, dotsFor, type Flow, wirePath } from "../../lib/traffic";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { TRAFFIC_WORDS, Traffic } from "../Traffic";
 import { useWidth } from "../useWidth";
 
 const ROW_HEIGHT = 54;
@@ -22,6 +25,9 @@ const CROSS_RADIUS = 7;
 const CROSS_ARM = 3;
 const CROSS_BEFORE = 22;
 const LABEL_BEFORE = 8;
+const MOST_PILED = 6;
+const PILED_ENOUGH = 40;
+const PILE_ABOVE = 8;
 const COLUMN_HEADS = ["Sends", "Lands in", "Read by, or fails to"];
 
 const NODE = [
@@ -47,7 +53,7 @@ const HEAD = [
 ].join(" ");
 const WIRE = "aa-mx-wire tw:fill-none";
 const WIRE_LOOKS: Record<string, string> = {
-  "": "tw:stroke-[color-mix(in_srgb,var(--accent)_55%,var(--line))] tw:[stroke-dasharray:5_7] tw:motion-safe:[animation:aa-march_1.2s_linear_infinite]",
+  "": "tw:stroke-[color-mix(in_srgb,var(--accent)_55%,var(--line))] tw:[stroke-dasharray:5_7]",
   bad: "aa-bad tw:stroke-bad tw:[stroke-dasharray:3_4]",
   quiet: "aa-quiet tw:stroke-line-2 tw:[stroke-dasharray:2_5]",
 };
@@ -129,20 +135,63 @@ function Cross({ x, y }: { x: number; y: number }) {
   );
 }
 
+function curveOf(from: Place, to: Place): Curve {
+  return {
+    startX: from.left + from.width,
+    startY: from.top + BOX_HEIGHT / 2,
+    endX: to.left - 3,
+    endY: to.top + BOX_HEIGHT / 2,
+  };
+}
+
+/** What moves along each wire: nothing on one that's quiet, and every message on a failing one turned away. */
+export function messageFlows(map: MessagingPage["map"], places: Map<string, Place>): Flow[] {
+  const busiest = Math.max(0, ...map.wires.map((wire) => wire.messages ?? 0));
+  const columns = new Map(map.boxes.map((box) => [box.key, box.column]));
+  return map.wires.flatMap((wire) => {
+    const from = places.get(wire.source);
+    const to = places.get(wire.target);
+    if (!(from && to) || wire.tone === "quiet") return [];
+    const dots = wire.messages === null ? 1 : dotsFor(wire.messages, busiest);
+    const isRefused = wire.tone === "bad";
+    return [
+      {
+        key: `${wire.source}>${wire.target}`,
+        curve: curveOf(from, to),
+        dots,
+        refused: isRefused ? dots : 0,
+        stopsBefore: CROSS_BEFORE + CROSS_RADIUS,
+        leg: columns.get(wire.source) ?? 0,
+      },
+    ];
+  });
+}
+
+/** How many of a dead-letter queue's messages stand on its box: a few for a few, a full row for many. */
+export function pileOf(stuck: number): number {
+  if (stuck <= 0) return 0;
+  return Math.max(1, Math.round(MOST_PILED * Math.min(1, Math.sqrt(stuck / PILED_ENOUGH))));
+}
+
+function Pile({ box, place }: { box: MapBox; place: Place }) {
+  const piled = pileOf(box.stuck);
+  if (!piled) return null;
+  return (
+    <span class="aa-pile" style={{ left: px(place.left + 12), top: px(place.top - PILE_ABOVE) }} aria-hidden="true">
+      {Array.from({ length: piled }, (_, index) => (
+        <i key={index} style={{ "--aa-step": index }} />
+      ))}
+    </span>
+  );
+}
+
 function Wire({ wire, from, to }: { wire: MapWire; from: Place; to: Place }) {
-  const startX = from.left + from.width;
-  const startY = from.top + BOX_HEIGHT / 2;
-  const endX = to.left - 3;
-  const endY = to.top + BOX_HEIGHT / 2;
-  const middle = (startX + endX) / 2;
+  const curve = curveOf(from, to);
+  const { endY } = curve;
   const look = WIRE_LOOKS[wire.tone] ?? WIRE_LOOKS[""];
   return (
     <>
-      <path
-        class={`${WIRE} ${look}`}
-        stroke-width={wire.tone === "bad" ? 1.8 : 1.6}
-        d={`M${startX} ${startY}C${middle} ${startY} ${middle} ${endY} ${endX} ${endY}`}
-      />
+      <path class={`${WIRE} ${look}`} stroke-width={wire.tone === "bad" ? 1.8 : 1.6} d={wirePath(curve)} />
       {wire.tone === "bad" ? <Cross x={to.left - CROSS_BEFORE} y={endY} /> : null}
       {wire.label ? (
         <text x={to.left - LABEL_BEFORE} y={endY - 8} text-anchor="end" class="tw:fill-muted tw:text-[.66rem]">
@@ -192,6 +241,7 @@ function Legend({ days }: { days: number }) {
           {words}
         </span>
       ))}
+      <span>{TRAFFIC_WORDS}</span>
     </p>
   );
 }
@@ -225,6 +275,10 @@ function Canvas({ map }: { map: MessagingPage["map"] }) {
           {map.boxes.map((each, index) => (
             <Box key={each.key} box={each} place={places.get(each.key) as Place} step={4 + Math.min(index, 12) / 2} />
           ))}
+          {map.boxes.map((each) => (
+            <Pile key={each.key} box={each} place={places.get(each.key) as Place} />
+          ))}
+          <Traffic flows={messageFlows(map, places)} />
         </>
       ) : null}
     </div>

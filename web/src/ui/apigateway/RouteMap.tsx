@@ -2,7 +2,8 @@
  * Where each route sends a call, as the server worked it out (apigateway/analysis/overview.py): the routes on the left,
  * a card each with its method, who may call it and its numbers; the backends they call on the right, a Lambda function
  * opening its page. A route that fails has a red wire, and one whose backend outlasts what API Gateway waits ends at a
- * box that says so. The wires are one SVG over the cards, as thick as the route is busy, drawn as the cards are laid out.
+ * box that says so. The wires are one SVG over the cards, as thick as the route is busy, drawn as the cards are laid out;
+ * dots go along them, more on a busier one, the share that fails red and turned back at the backend.
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -11,8 +12,10 @@ import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ApiPage, Backend, RouteLine } from "../../api/apigateway";
 import { backendRoute, mappedBackends, mappedRoutes, routeNumbersWords } from "../../lib/apiPage";
+import { type Curve, dotsFor, type Flow, wirePath } from "../../lib/traffic";
 import { Icon } from "../Icon";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { TRAFFIC_WORDS, Traffic } from "../Traffic";
 
 const THINNEST = 1.4;
 const THICKEST = 4;
@@ -56,8 +59,8 @@ const BACKEND_NAME = [
 ].join(" ");
 const WIRE = "aa-api-wire tw:fill-none";
 const WIRE_LOOKS: Record<string, string> = {
-  ok: "tw:stroke-[color-mix(in_srgb,var(--accent)_55%,var(--line))] tw:[stroke-dasharray:5_7] tw:motion-safe:[animation:aa-march_1.2s_linear_infinite]",
-  bad: "aa-bad tw:stroke-bad tw:[stroke-dasharray:5_5] tw:motion-safe:[animation:aa-march_.7s_linear_infinite]",
+  ok: "tw:stroke-[color-mix(in_srgb,var(--accent)_55%,var(--line))] tw:[stroke-dasharray:5_7]",
+  bad: "aa-bad tw:stroke-bad tw:[stroke-dasharray:5_5]",
   quiet: "aa-quiet tw:stroke-line-2 tw:[stroke-dasharray:2_5]",
 };
 
@@ -181,13 +184,31 @@ function BackendBox({ backend, step }: { backend: Backend; step: number }) {
   );
 }
 
+function curveOf(from: Rect, to: Rect): Curve {
+  return { startX: from.right, startY: from.middle, endX: to.left - 2, endY: to.middle };
+}
+
+/** What moves along each route's wire: dots by its calls, the share that fails turned back (one at least when it fails). */
+export function callFlows(routes: RouteLine[], rects: Map<string, Rect>): Flow[] {
+  const busiest = Math.max(0, ...routes.map((route) => route.calls ?? 0));
+  return routes.flatMap((route) => {
+    const from = rects.get(routeKey(route));
+    const to = rects.get(backendKey(route.backend));
+    if (!(from && to)) return [];
+    const isFailing = route.tone === "bad" && Boolean(route.errors_5xx);
+    const dots = Math.max(isFailing ? 2 : 0, dotsFor(route.calls, busiest));
+    const refused = isFailing ? Math.max(1, Math.round(dots * (route.rate_5xx ?? 0))) : 0;
+    return [{ key: route.key, curve: curveOf(from, to), dots, refused, stopsBefore: 4 }];
+  });
+}
+
 function Wire({ route, from, to, busiest }: { route: RouteLine; from: Rect; to: Rect; busiest: number }) {
-  const startX = from.right;
-  const endX = to.left - 2;
-  const middle = (startX + endX) / 2;
-  const path = `M${startX} ${from.middle}C${middle} ${from.middle} ${middle} ${to.middle} ${endX} ${to.middle}`;
   return (
-    <path class={`${WIRE} ${WIRE_LOOKS[wireTone(route)]}`} stroke-width={wireWidth(route.calls, busiest)} d={path} />
+    <path
+      class={`${WIRE} ${WIRE_LOOKS[wireTone(route)]}`}
+      stroke-width={wireWidth(route.calls, busiest)}
+      d={wirePath(curveOf(from, to))}
+    />
   );
 }
 
@@ -228,6 +249,7 @@ function Canvas({ routes, backends }: { routes: RouteLine[]; backends: Backend[]
           <BackendBox key={backend.key} backend={backend} step={5 + Math.min(index, 8) / 2} />
         ))}
       </div>
+      <Traffic flows={callFlows(routes, rects)} />
     </div>
   );
 }
@@ -246,7 +268,12 @@ export function RouteMap({ page, more }: { page: ApiPage; more: string }) {
         <span>{`${note} · a function opens its page`}</span>
       </div>
       {shown.length ? (
-        <Canvas routes={shown} backends={backends} />
+        <>
+          <Canvas routes={shown} backends={backends} />
+          {page.routes_from ? (
+            <p class="tw:mt-2.5 tw:mb-0 tw:text-muted tw:text-[.76rem]">{`${TRAFFIC_WORDS}, the red ones fail`}</p>
+          ) : null}
+        </>
       ) : (
         <p class={QUIET}>This API has no routes yet: nothing can be called.</p>
       )}

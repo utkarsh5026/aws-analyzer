@@ -3,11 +3,12 @@
  * server/sfn_executions.py): its status and name with ‹ › to the executions beside it in the list, a verdict that
  * says where it failed and why (or where it is now, or how it went), its numbers in one line, then four views:
  * Steps (its waterfall, a row per state, and the step picked: its tries, error, input and output, and for a failed
- * Lambda step that run's log), Graph (the path it took through the flow, a state opening its step), Input & output
+ * Lambda step that run's log), Graph (the path it took through the flow, which Replay plays, a state opening its step), Input & output
  * (the execution's own) and Commands (redrive it, start it again, read its history: to copy, never run here).
  */
 
-import { ChevronLeft, ChevronRight, ExternalLink, Footprints, Repeat, Timer, Workflow } from "lucide-preact";
+import { ChevronLeft, ChevronRight, ExternalLink, Footprints, Play, Repeat, Timer, Workflow } from "lucide-preact";
+import { useState } from "preact/hooks";
 import type { ExecutionView, FlowLayout, PageExecution, StepDetail } from "../../api/stepfunctions";
 import { CopyButton } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
@@ -24,7 +25,7 @@ import { Fixes, GROUP, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { CalleeName } from "./CalleeName";
 import { DataBox, PartHead, StatusPill } from "./ExecutionParts";
-import { FlowGraph } from "./FlowGraph";
+import { ReplayGraph } from "./ReplayGraph";
 import { WaterfallRows } from "./Waterfall";
 
 const FACTS = [
@@ -126,7 +127,7 @@ function Facts({ view }: { view: ExecutionView }) {
   );
 }
 
-function ViewBar({ view, picks }: { view: ExecutionView; picks: Picks }) {
+function ViewBar({ view, picks, onReplay }: { view: ExecutionView; picks: Picks; onReplay: () => void }) {
   return (
     <div class="tw:flex tw:items-center tw:gap-2 tw:flex-wrap">
       <fieldset class={SEG} aria-label="What to show of the execution">
@@ -143,6 +144,12 @@ function ViewBar({ view, picks }: { view: ExecutionView; picks: Picks }) {
         ))}
       </fieldset>
       <span class="tw:ml-auto tw:inline-flex tw:gap-1.5">
+        {view.steps.length && picks.view !== "graph" ? (
+          <button type="button" class={GHOST} title="Watch it go through its states" onClick={onReplay}>
+            <Icon of={Play} size={12} />
+            Replay
+          </button>
+        ) : null}
         <CopyButton text={view.execution.arn} label="Copy ARN" />
         {view.console ? (
           <a class={GHOST} href={view.console} target="_blank" rel="noreferrer noopener">
@@ -304,22 +311,22 @@ function StepsView({ view, picks }: { view: ExecutionView; picks: Picks }) {
   );
 }
 
-function GraphView(props: { view: ExecutionView; graph: FlowLayout; picks: Picks }) {
-  const { view, graph, picks } = props;
+function GraphView(props: { view: ExecutionView; graph: FlowLayout; picks: Picks; asked: number }) {
+  const { view, graph, picks, asked } = props;
   const step = pickedStep(view.steps, picks.step);
   return (
     <>
-      <p class="tw:m-0 tw:text-[.8rem] tw:text-muted">The path it took, flowing; click a state for its step.</p>
-      <FlowGraph
-        layout={graph}
-        marks={view.marks}
+      <ReplayGraph
+        view={view}
+        graph={graph}
+        asked={asked}
         picked={step?.name ?? ""}
         onPick={(name) => {
           const found = view.steps.find((each) => each.name === name);
           picks.set({ view: "steps", step: found ? String(found.index) : "" });
         }}
-        label={`The path ${view.execution.name} took`}
       />
+      <p class="tw:m-0 tw:text-[.8rem] tw:text-muted">Click a state for its step.</p>
     </>
   );
 }
@@ -353,9 +360,9 @@ function CommandsView({ view }: { view: ExecutionView }) {
   );
 }
 
-function Body(props: { view: ExecutionView; graph: FlowLayout; picks: Picks }) {
-  const { view, graph, picks } = props;
-  if (picks.view === "graph") return <GraphView view={view} graph={graph} picks={picks} />;
+function Body(props: { view: ExecutionView; graph: FlowLayout; picks: Picks; asked: number }) {
+  const { view, graph, picks, asked } = props;
+  if (picks.view === "graph") return <GraphView view={view} graph={graph} picks={picks} asked={asked} />;
   if (picks.view === "data") return <InputOutputView view={view} />;
   if (picks.view === "commands") return <CommandsView view={view} />;
   return <StepsView view={view} picks={picks} />;
@@ -386,6 +393,18 @@ export function ExecutionInspector(props: {
   const { address, graph, before, after, picks, fixPlace } = props;
   const read = useRead<ExecutionView>(address);
   const view = read.data;
+  const [replays, setReplays] = useState({ arn: "", count: 0 });
+  const replayIt = (arn: string) => {
+    setReplays({ arn, count: replays.count + 1 });
+    picks.set({ view: "graph" });
+  };
+  const looking: Picks = {
+    ...picks,
+    set: (change) => {
+      setReplays({ arn: "", count: replays.count });
+      picks.set(change);
+    },
+  };
   return (
     <section class={`${PANEL} aa-sfn-inspector tw:flex tw:flex-col tw:gap-3.5`} aria-label="The execution picked">
       {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read it: ${read.error}`}</p> : null}
@@ -408,8 +427,13 @@ export function ExecutionInspector(props: {
               {`Its history was read up to ${view.events.toLocaleString("en-US")} events, so later steps may be missing.`}
             </p>
           ) : null}
-          <ViewBar view={view} picks={picks} />
-          <Body view={view} graph={graph} picks={picks} />
+          <ViewBar view={view} picks={looking} onReplay={() => replayIt(view.execution.arn)} />
+          <Body
+            view={view}
+            graph={graph}
+            picks={looking}
+            asked={replays.arn === view.execution.arn ? replays.count : 0}
+          />
           {view.findings.length ? <Fixes findings={view.findings} passing={[]} empty="" {...fixPlace} /> : null}
         </div>
       ) : null}

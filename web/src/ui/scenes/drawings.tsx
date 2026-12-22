@@ -23,6 +23,8 @@ export interface Piece {
 }
 
 export interface Drawing {
+  /** Where its character's z's and question marks go, when the spot over its first face is taken. */
+  says?: [number, number];
   behind: ComponentChildren;
   pieces: Piece[];
   front?: ComponentChildren;
@@ -259,6 +261,7 @@ const opensearch: Drawing = {
 
 /** A document is cut into chunks, and one of them leaps into the answer that cites it. */
 const bedrockKb: Drawing = {
+  says: [80, -6],
   behind: (
     <>
       <path d="M8 18 H28 L38 28 V68 H8 Z M28 18 V28 H38" stroke-linejoin="round" />

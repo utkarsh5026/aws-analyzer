@@ -104,6 +104,7 @@ import {
 } from "../listLook";
 import { B_NOTE, GHOST, HEAD, QUIET, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "../look";
 import { RegionPicker, RegionTag } from "../RegionPicker";
+import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
@@ -817,7 +818,13 @@ export function FunctionList({ service, args }: { service: Service; args: Record
                 </ul>
               </div>
             ) : (
-              <p class={FL_EMPTY}>{emptyWords(listing, text, chip)}</p>
+              <div class={FL_EMPTY}>
+                {text ? (
+                  <Puzzled service="lambda_functions">{emptyWords(listing, text, chip)}</Puzzled>
+                ) : (
+                  emptyWords(listing, text, chip)
+                )}
+              </div>
             )}
             {open ? (
               <FunctionPanel

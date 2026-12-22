@@ -29,6 +29,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { FlowEdge, FlowLayout, FlowNode, PageMarks, StateMark } from "../../api/stepfunctions";
 import { arrowed, clampZoom, fitZoom, MARK_WORDS, neighbours, roundedPath } from "../../lib/machinePage";
@@ -345,7 +346,7 @@ function Arrow({
           stroke="var(--surface)"
           stroke-width="1.4"
           stroke-dasharray="4 8"
-          class="tw:motion-safe:[animation:aa-flow_1.2s_linear_infinite]"
+          class="tw:motion-safe:[animation:aa-flow_1.2s_linear_8]"
         />
       ) : null}
       <path d={head} fill={colour} />
@@ -465,10 +466,12 @@ export interface FlowGraphProps {
   picked: string;
   onPick: (name: string) => void;
   label: string;
+  /** What's laid over the graph in its own coordinates (a replay's tokens), given how far it's zoomed. */
+  over?: (zoom: number) => ComponentChildren;
 }
 
 /** The graph, sized to fit its frame first, with its zoom in the corner. */
-export function FlowGraph({ layout, marks, picked, onPick, label }: FlowGraphProps) {
+export function FlowGraph({ layout, marks, picked, onPick, label, over }: FlowGraphProps) {
   const frame = useRef<HTMLDivElement | null>(null);
   const { view, setView, fitView, zoomBy } = useView(layout, frame);
   const drag = useDrag(setView);
@@ -554,6 +557,15 @@ export function FlowGraph({ layout, marks, picked, onPick, label }: FlowGraphPro
           ))}
         </g>
       </svg>
+      {over ? (
+        <div
+          class="tw:absolute tw:top-0 tw:left-0 tw:w-0 tw:h-0 tw:pointer-events-none"
+          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})`, transformOrigin: "0 0" }}
+          aria-hidden="true"
+        >
+          {over(view.zoom)}
+        </div>
+      ) : null}
       <Controls zoom={view.zoom} onZoom={zoomBy} onFit={fitView} />
     </div>
   );

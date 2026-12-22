@@ -1,0 +1,91 @@
+/* What moves over real data: a replay's tokens (ui/stepfunctions/ReplayGraph.tsx, ui/apigateway/CallTrip.tsx) and the
+   traffic on the maps (ui/Traffic.tsx). Where each one is comes from script; how it looks and behaves there is here. */
+
+.aa-rp-token { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: translate; }
+.aa-rp-token > b {
+  position: absolute;
+  left: calc(var(--aa-size) / -2);
+  top: calc(var(--aa-size) * -.92);
+  width: var(--aa-size);
+  height: var(--aa-size);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 calc(var(--aa-size) / 11) var(--surface);
+  transform-origin: 50% 92%;
+  --aa-eye-size: calc(var(--aa-size) / 5.5);
+  --aa-eye-gap: calc(var(--aa-size) / 2.6);
+}
+.aa-rp-token > .aa-mood-cheer { background: var(--ok); }
+.aa-rp-token > :is(.aa-mood-stumble, .aa-mood-fallen) { background: var(--bad); }
+.aa-rp-token > .aa-mood-wait { background: var(--warn); }
+.aa-rp-token > :is(.aa-mood-wait, .aa-mood-sleep)::before { scale: 1 .25; }
+.aa-rp-token > .aa-mood-sleep::after {
+  content: "z";
+  position: absolute;
+  left: 95%;
+  top: -55%;
+  color: var(--muted);
+  font: 600 calc(var(--aa-size) * .6) / 1 var(--sans);
+}
+.aa-rp-token > .aa-mood-fallen { rotate: 84deg; }
+.aa-rp-spark {
+  position: absolute;
+  left: -3px;
+  top: calc(var(--aa-size) / -2);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  opacity: 0;
+}
+
+.aa-trip-lane { position: absolute; left: 0; top: 6px; height: 18px; will-change: translate; }
+.aa-trip-lane > b {
+  position: absolute;
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform-origin: 50% 100%;
+  --aa-eye-size: 3px;
+  --aa-eye-gap: 7px;
+}
+.aa-trip-lane > .aa-tone-ok { background: var(--ok); }
+.aa-trip-lane > .aa-tone-warn { background: var(--warn); }
+.aa-trip-lane > .aa-tone-bad { background: var(--bad); }
+
+.aa-traffic { position: absolute; inset: 0; pointer-events: none; }
+.aa-traffic > i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+}
+.aa-traffic > .aa-refused { background: var(--bad); }
+
+/* The messages stuck in a dead-letter queue, standing on its box. */
+.aa-pile { position: absolute; display: flex; gap: 3px; pointer-events: none; }
+.aa-pile > i { width: 11px; height: 8px; border-radius: 2px; background: var(--bad); }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.aa-rp-token, .aa-trip-lane) > .aa-mood-work { animation: aa-rp-work .62s ease-in-out infinite; }
+  .aa-rp-token > .aa-mood-sleep { animation: aa-rp-breathe 1.6s ease-in-out infinite; }
+  .aa-rp-token > .aa-mood-stumble { animation: aa-rp-stumble .32s ease-in-out; }
+  .aa-paused :is(.aa-mood-work, .aa-mood-sleep) { animation-play-state: paused; }
+  .aa-rp-token > .aa-mood-fallen { animation: aa-rp-fall .6s cubic-bezier(.4, 0, .6, 1); }
+  .aa-rp-token > .aa-mood-cheer { animation: aa-rp-cheer .52s ease-out 2; }
+  .aa-rp-spark { animation: aa-spark .7s .1s cubic-bezier(.1, .7, .3, 1) both; }
+  .aa-pile > i { animation: aa-pile-drop .45s cubic-bezier(.3, 0, .7, 1) calc(1.1s + var(--aa-step) * .12s) both; }
+}
+
+@keyframes aa-rp-work { 0%, 100% { scale: 1 1; } 50% { scale: 1.08 .9; } }
+@keyframes aa-rp-breathe { 0%, 100% { scale: 1 .94; } 50% { scale: 1.03 1; } }
+@keyframes aa-rp-stumble { 25% { rotate: -16deg; translate: -3px 0; } 75% { rotate: 16deg; translate: 3px 0; } }
+@keyframes aa-rp-fall { 0% { rotate: 0deg; } 30% { rotate: -14deg; } 80% { rotate: 92deg; } 100% { rotate: 84deg; } }
+@keyframes aa-rp-cheer { 20% { scale: 1.12 .84; } 50% { scale: .94 1.1; translate: 0 -55%; } 80% { scale: 1.08 .9; translate: 0 0; } }
+@keyframes aa-pile-drop { from { opacity: 0; translate: 0 -16px; } 80% { opacity: 1; translate: 0 0; scale: 1.15 .8; } to { scale: 1; } }
