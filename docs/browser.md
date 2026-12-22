@@ -900,6 +900,14 @@ Each citation is a small number in the text. Click one, or a source's card under
 
 A question follows up on the ones before it, in one Bedrock session, as `ask()` does in a notebook. **New chat** starts over, and so does picking another knowledge base. Earlier chats are listed on the start screen under **Pick up where you left off**: the server keeps each for 6 hours, while it runs.
 
+### See or download the conversation { #chat-download }
+
+**Conversation** at the top opens a panel beside the chat: every question so far, each a click away, and the whole conversation to keep.
+
+- **Markdown** downloads it to read or share: each question, its answer with its citations, and the sources they name.
+- **JSON** downloads it for code: the same, with each passage's text and the settings each question was sent with.
+- **Copy all** copies the Markdown.
+
 ### Settings { #chat-settings }
 
 **Settings** at the top, with how many are set, opens what every question is sent with, beside the conversation. The common ones (passages, search type, metadata filter, reranker, temperature, top P, max answer tokens, prompt template) are a click away. The search box finds any of the others that this boto3 can send with RetrieveAndGenerate. Each setting says what it does and what it takes. A value that can't be sent is reported before anything is asked. Settings are kept in your browser, and **Reset** goes back to the ones a new chat starts with.

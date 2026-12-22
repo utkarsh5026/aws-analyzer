@@ -2,10 +2,11 @@
  * Bedrock chat's page: a conversation with a knowledge base, one column wide. A slim bar says whose documents answer
  * and with which model; the answer is written in as Bedrock streams it, then its citations open the passages beside
  * it (SidePanel). A question follows up on the ones before it, as the notebook's chat does; New chat starts over and
- * keeps the old one to go back to (Start). The settings every question is sent with open in the same panel.
+ * keeps the old one to go back to (Start). The settings every question is sent with open in the same panel, and so does the
+ * conversation so far, to jump around in, copy or download (ConversationPanel).
  */
 
-import { ArrowDown, Plus, SlidersHorizontal } from "lucide-preact";
+import { ArrowDown, MessagesSquare, Plus, SlidersHorizontal } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChatChoices, ChatTurn } from "../../api/chat";
@@ -16,6 +17,7 @@ import { Icon } from "../Icon";
 import { GHOST, LOADING, SR } from "../look";
 import { ChoicePicker, type PickerWords } from "./ChoicePicker";
 import { Composer } from "./Composer";
+import { ConversationPanel, turnId } from "./ConversationPanel";
 import { Settings } from "./Settings";
 import { Passages, SidePanel } from "./SidePanel";
 import { Start } from "./Start";
@@ -65,8 +67,12 @@ const MODEL_WORDS: PickerWords = {
   none: "No text models in this region",
 };
 
-/** What's open beside the conversation: the settings, or a turn's sources with one of them picked. */
-type Beside = { kind: "settings" } | { kind: "sources"; turn: number; source: number } | null;
+/** What's open beside the conversation: the settings, its questions and downloads, or a turn's sources with one of them picked. */
+type Beside =
+  | { kind: "settings" }
+  | { kind: "conversation" }
+  | { kind: "sources"; turn: number; source: number }
+  | null;
 
 /**
  * Keeps the newest words in view while the reader is at the end, and leaves the page where it is once they scroll up;
@@ -153,13 +159,15 @@ export function ChatPage() {
   const isSettingsOpen = beside?.kind === "settings";
   useEffect(() => keep(SETTINGS_OPEN_KEY, isSettingsOpen), [isSettingsOpen]);
 
+  const isConversationOpen = beside?.kind === "conversation" && turns.length > 0;
   const busy = answering !== null;
   const kb = choices?.kbs.find((each) => each.id === place.kb);
   const hasTurns = turns.length > 0 || busy || failed !== null;
   const lastQuestion = failed?.question ?? turns.at(-1)?.question ?? "";
 
   const closeBeside = useCallback(() => setBeside(null), []);
-  const closeSources = () => setBeside((now) => (now?.kind === "sources" ? null : now));
+  /** Closes what's beside a conversation being left: anything but the settings, which every one shares. */
+  const closeItsPanel = () => setBeside((now) => (now?.kind === "settings" ? now : null));
   const ask = (asking: Asking) => {
     toEnd();
     chat.ask(asking);
@@ -169,7 +177,7 @@ export function ChatPage() {
       now?.kind === "sources" && now.turn === turn && now.source === source ? null : { kind: "sources", turn, source },
     );
   const startOver = () => {
-    closeSources();
+    closeItsPanel();
     chat.startOver();
   };
 
@@ -205,12 +213,24 @@ export function ChatPage() {
           place={place}
           busy={busy}
           onKb={(picked) => {
-            closeSources();
+            closeItsPanel();
             chat.pickKb(picked);
           }}
           onModel={chat.pickModel}
         />
         <span class="tw:ml-auto tw:flex tw:items-center tw:gap-2">
+          {turns.length ? (
+            <button
+              type="button"
+              class={TOP_BUTTON}
+              aria-pressed={isConversationOpen}
+              title="Every question so far, and the conversation to copy or download"
+              onClick={() => setBeside(isConversationOpen ? null : { kind: "conversation" })}
+            >
+              <Icon of={MessagesSquare} size={14} />
+              Conversation
+            </button>
+          ) : null}
           <button
             type="button"
             class={TOP_BUTTON}
@@ -239,6 +259,7 @@ export function ChatPage() {
               {turns.map((turn, index) => (
                 <Turn
                   key={index}
+                  id={turnId(index)}
                   turn={turn}
                   picked={beside?.kind === "sources" && beside.turn === index ? beside.source : 0}
                   busy={busy}
@@ -296,6 +317,7 @@ export function ChatPage() {
             )}
           </SidePanel>
         ) : null}
+        {isConversationOpen ? <ConversationPanel turns={turns} onClose={closeBeside} /> : null}
         {besideTurn && beside?.kind === "sources" ? (
           <TurnSources turn={besideTurn} picked={beside.source} onClose={closeBeside} />
         ) : null}

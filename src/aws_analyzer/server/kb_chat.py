@@ -173,8 +173,10 @@ def turn_json(view: Any, answer: Any, number: int, max_rows: int) -> dict[str, A
     """
     One question and its answer as the page draws it: the question, the knowledge base and model it went to, the
     numbers under it (grounded share, sources cited, estimated cost, seconds), whether it was streamed, the settings
-    it was sent with, and the answer's blocks as a report (turn_blocks, drawn by the page's report components).
+    it was sent with, its markdown as written (`text`) and with its [n] citations (`marked`, what a download holds),
+    and the answer's blocks as a report (turn_blocks, drawn by the page's report components).
     """
+    from .._bedrock.markdown import _with_markers
     from ..bedrock_chat.style import _LOOK
 
     report = _report_json(turn_blocks(view, answer), max_rows, _LOOK, theme=_theme_name())
@@ -184,6 +186,7 @@ def turn_json(view: Any, answer: Any, number: int, max_rows: int) -> dict[str, A
             "grounded": None if answer.retrieve_only else round(answer.grounded_share, 3),
             "cited": len(answer.cited), "sources": len(answer.sources), "cost": view._cost_text(answer),
             "seconds": round(answer.seconds, 2), "streamed": answer.streamed, "text": answer.text,
+            "marked": _with_markers(answer.text, answer.citations),
             "settings": {key: json_value(value) for key, value in answer.settings.items()}, "report": report}
 
 

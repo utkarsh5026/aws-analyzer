@@ -124,6 +124,8 @@ function Question({ text }: { text: string }) {
 }
 
 interface TurnProps {
+  /** Its place on the page, which the Conversation panel scrolls to. */
+  id: string;
   turn: ChatTurn;
   /** The source open beside the conversation, 0 for none of this turn's. */
   picked: number;
@@ -133,12 +135,12 @@ interface TurnProps {
 }
 
 /** A question and its answer (or the passages a search found). */
-export function Turn({ turn, picked, busy, onSource, onAsk }: TurnProps) {
+export function Turn({ id, turn, picked, busy, onSource, onAsk }: TurnProps) {
   const { answer, sources, rest } = useMemo(() => turnParts(turn.report), [turn.report]);
   const drawMark = (text: string): ComponentChildren => <Marks text={text} picked={picked} onCite={onSource} />;
   const found = `${sources.length} ${sources.length === 1 ? "passage" : "passages"}, best first`;
   return (
-    <article class={TURN}>
+    <article id={id} class={`${TURN} tw:scroll-mt-[calc(var(--bar)_+_72px)]`}>
       <Question text={turn.question} />
       <div class={REPLY}>
         {answer ? (

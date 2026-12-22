@@ -1873,7 +1873,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`ReportRunner.view_beside`), one question at a time; settings are checked by `settings_of` before the job starts.
   On the page, `useChat.ts` holds the conversation (earlier chats in localStorage, `aa-kb-chats`; a 404 means the server
   forgot one), `Composer.tsx` the question box, `Turn.tsx` a question and its answer, `SidePanel.tsx` the sources or
-  the settings beside it and `Start.tsx` an empty chat; pure side `lib/chat.ts`.
+  the settings beside it, `ConversationPanel.tsx` the questions so far and the whole conversation to copy or download
+  (`lib/chatExport.ts`, pure: Markdown and JSON, made in the page from each turn's `marked` text and sources) and `Start.tsx` an empty chat; pure side `lib/chat.ts`.
 - `agent_chat.py`: the agent's page (`#/agent`, `web/src/ui/agent/`, pure side `lib/agent.ts`; not a catalog service, so
   `App.tsx` routes it by `AGENT_PAGE`, and the bar's *Ask the agent* opens it): `GET /api/agent/setup` (the model,
   the toolkits, `_SUGGESTIONS`, the conversation and the question running), `POST /api/agent/ask` (a question as a

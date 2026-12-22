@@ -68,7 +68,7 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /** Whether a copy just happened, for a button that says "Copied" for a moment. */
-function useCopied(): [boolean, (text: string) => void] {
+export function useCopied(): [boolean, (text: string) => void] {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;

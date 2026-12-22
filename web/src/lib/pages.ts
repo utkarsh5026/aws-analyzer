@@ -34,7 +34,9 @@ export const INVOKE_TAB = "invoke";
  * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
  * about the function opens its tab). API Gateway's API list (#/apigateway/apis) is apis() and more, and the VPC list (#/vpc/vpcs) vpcs(). Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
  * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. A DynamoDB
- * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search.
+ * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), and its
+ * Conversation panel transcript() and last(), to read, copy or download; its Settings panel is settings(), set(), unset() and fields()
+ * (request() and code() show the test runs' setup, not the page's chat, so they'd mislead there).
  */
 const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   [LAMBDA]: new Set([
@@ -51,6 +53,19 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   apigateway: new Set(["apis"]),
   [VPC]: new Set(["vpcs"]),
   dynamodb: new Set(["table_info", "scan", "query", "more", "get"]),
+  bedrock_chat: new Set([
+    "ask",
+    "retrieve",
+    "new_chat",
+    "transcript",
+    "last",
+    "settings",
+    "set",
+    "unset",
+    "fields",
+    "request",
+    "code",
+  ]),
   messaging: new Set(["overview", "dead_letters", "queue_info", "topic_info", "rule_info", "follow"]),
 };
 

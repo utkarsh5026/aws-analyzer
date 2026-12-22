@@ -112,6 +112,7 @@ def test_an_answer_streams_then_comes_as_a_turn_with_its_citations_and_sources(c
     assert turn["question"] == QUESTION and turn["number"] == 1 and turn["streamed"]
     assert turn["kb"]["name"] == "support-docs" and turn["model"] == "Claude Haiku 4.5"
     assert 0 < turn["grounded"] <= 1 and turn["cited"] == 3
+    assert "[1]" in turn["marked"] and "[1]" not in turn["text"]
     blocks = turn["report"]["blocks"]
     assert [block["kind"] for block in blocks] == ["answer", "findings", "sources"]
     assert "html" not in blocks[0]

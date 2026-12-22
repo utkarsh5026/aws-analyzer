@@ -104,6 +104,11 @@ describe("the commands a service's menus list", () => {
     expect(findCommands([lambda], "").map((hit) => hit.command.name)).not.toContain("function_info");
   });
 
+  it("leaves out Bedrock chat's conversation and settings commands, which the Chat page does", () => {
+    const chat = service("bedrock_chat", ["ask", "retrieve", "new_chat", "transcript", "last", "settings", "set", "ask_all"]);
+    expect(listedCommands(chat).map((each) => each.name)).toEqual(["ask_all"]);
+  });
+
   it("lists every command of a service without such pages", () => {
     expect(listedCommands(service("s3", ["ls", "overview"]))).toHaveLength(2);
   });
