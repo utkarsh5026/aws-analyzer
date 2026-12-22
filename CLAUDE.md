@@ -1693,6 +1693,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and the Subnets, Routes, Security groups, Endpoints and Inside tabs as report blocks). `ui/vpc/VpcMap.tsx` draws the
   map as HTML cards with an SVG of wires measured from them. VPCs are in the search (`resources.py`'s
   `vpc_resources`) and checked (`attention.py`'s `vpcs`).
+- `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
+  `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
+  `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,
+  two steps (`VPCAnalyzer.read_all()`, every VPC's parts from one Describe call per kind of part, then
+  `add_traffic()`, the NAT gateways' `DAYS` from CloudWatch), each answering the whole `VpcListing` as far as it's read;
+  `VpcLister` keeps it for `LIST_KEPT`. Each `ListedVpc` comes from `vpc_overview`, as the VPC's page does, and the pure
+  `vpc/analysis/listing.py` (`vpc_status`, `problem_rank`, `list_cost_note`); its `ref` opens its page (its ID when
+  VPCs share a name). The page draws a square per subnet and keeps its last list under `aa-vl:default`.
 - `api_pages.py`: an API Gateway API's page as data (`#/apigateway/@api/<name>`, `web/src/ui/apigateway/`, pure side
   `lib/apiPage.ts`), route in `api_routes.py`, imported on first use: `GET /api/apigateway/apis/<api>?stage=&days=&refresh=`
   (`ApiPage`, kept for `PAGE_KEPT`: `APIGatewayAnalyzer.report()` and, when its stage keeps an access log, `errors()`

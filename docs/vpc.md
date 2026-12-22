@@ -101,7 +101,7 @@ Each marked rule comes with what uses the group and the `aws ec2 revoke-security
 `aws-analyzer serve` gives each VPC a page of its own: a verdict, its numbers, a map of where each private subnet's traffic goes, the fixes, numbered, and the NAT traffic, what runs inside and the cost beside them.
 { .gist }
 
-Search for the VPC's name or ID, or open `vpc_info` from the VPC page. A red dotted wire on the map is a subnet that can't get out; a thing running there opens its own page. The Subnets, Routes, Security groups, Endpoints and Inside tabs are the reports above.
+The [*VPCs* page](browser.md#vpcs) lists every VPC in the region, the ones with a problem first; click one to open it, or search for its name or ID. A red dotted wire on the map is a subnet that can't get out; a thing running there opens its own page. The Subnets, Routes, Security groups, Endpoints and Inside tabs are the reports above.
 
 <p class="part">Reference</p>
 

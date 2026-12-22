@@ -1,6 +1,6 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
+ * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
  * tab (#/messaging/overview, #/messaging/dead_letters, ...), which takes the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
@@ -14,6 +14,7 @@ import { LIST_PAGE } from "../lib/functionList";
 import { MACHINES_PAGE } from "../lib/machineList";
 import { MESSAGING_TABS } from "../lib/messagingPage";
 import { MACHINE_PAGE } from "../lib/thisMachine";
+import { VPC_LIST_PAGE } from "../lib/vpcList";
 import { LazyApiList } from "./apigateway/LazyApiList";
 import { ChatPage } from "./chat/ChatPage";
 import { FunctionList } from "./lambda/FunctionList";
@@ -22,6 +23,7 @@ import { S3Browser } from "./s3/S3Browser";
 import { Why403Page } from "./s3/Why403Page";
 import { MachinePage } from "./sagemaker/MachinePage";
 import { LazyMachineList } from "./stepfunctions/LazyMachineList";
+import { LazyVpcList } from "./vpc/LazyVpcList";
 
 export interface ServicePage {
   /** The address's command part: #/<service>/<name>. */
@@ -71,6 +73,15 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every REST, HTTP and WebSocket API in the region, the failing and open ones first, with how close each comes to its time limit.",
       Page: LazyApiList,
+    },
+  ],
+  vpc: [
+    {
+      name: VPC_LIST_PAGE,
+      title: "VPCs",
+      about:
+        "Every VPC in the region, the ones where something can't get out first, with what runs in each and what it costs.",
+      Page: LazyVpcList,
     },
   ],
   messaging: MESSAGING_TABS.map((tab) => ({

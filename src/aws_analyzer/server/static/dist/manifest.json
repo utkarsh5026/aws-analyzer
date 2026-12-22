@@ -15,8 +15,8 @@
       "_jsxRuntime-Dc6mudAX.js"
     ]
   },
-  "_ProviderLogo-BkvMtU9-.js": {
-    "file": "assets/ProviderLogo-BkvMtU9-.js",
+  "_ProviderLogo-CovaU8r2.js": {
+    "file": "assets/ProviderLogo-CovaU8r2.js",
     "name": "ProviderLogo",
     "imports": [
       "_compat-CPs08Jue.js",
@@ -24,14 +24,15 @@
       "_jsxRuntime-Dc6mudAX.js"
     ]
   },
-  "_Waterfall-D_d_ZnIs.js": {
-    "file": "assets/Waterfall-D_d_ZnIs.js",
+  "_Waterfall-DQT9257r.js": {
+    "file": "assets/Waterfall-DQT9257r.js",
     "name": "Waterfall",
     "imports": [
       "_jsxRuntime-Dc6mudAX.js",
       "_Icon-DcqSVbra.js",
-      "_bits-Zu8PSTCB.js",
-      "_x-D_eq-HHt.js",
+      "_bits-CFQic5B-.js",
+      "_apiPage-Bf1xvxkR.js",
+      "_x-B9L2HdvA.js",
       "_ago-UaUYD0T0.js",
       "_look-DaqcV0dk.js",
       "src/main.tsx"
@@ -45,8 +46,15 @@
       "_Icon-DcqSVbra.js"
     ]
   },
-  "_bits-Zu8PSTCB.js": {
-    "file": "assets/bits-Zu8PSTCB.js",
+  "_apiPage-Bf1xvxkR.js": {
+    "file": "assets/apiPage-Bf1xvxkR.js",
+    "name": "apiPage",
+    "imports": [
+      "_bits-CFQic5B-.js"
+    ]
+  },
+  "_bits-CFQic5B-.js": {
+    "file": "assets/bits-CFQic5B-.js",
     "name": "bits",
     "imports": [
       "_jsxRuntime-Dc6mudAX.js",
@@ -70,8 +78,8 @@
       "_tokens-BzM5W1PY.js"
     ]
   },
-  "_dist-Bf2ktWMv.js": {
-    "file": "assets/dist-Bf2ktWMv.js",
+  "_dist-DpiUcZTN.js": {
+    "file": "assets/dist-DpiUcZTN.js",
     "name": "dist",
     "imports": [
       "src/code/editor.ts"
@@ -127,28 +135,28 @@
       "_Icon-DcqSVbra.js"
     ]
   },
-  "_x-D_eq-HHt.js": {
-    "file": "assets/x-D_eq-HHt.js",
+  "_x-B9L2HdvA.js": {
+    "file": "assets/x-B9L2HdvA.js",
     "name": "x",
     "imports": [
       "_Icon-DcqSVbra.js",
-      "_bits-Zu8PSTCB.js"
+      "_bits-CFQic5B-.js"
     ]
   },
   "node_modules/@codemirror/lang-javascript/dist/index.js": {
-    "file": "assets/dist-BTBvzMZL.js",
+    "file": "assets/dist-CE_EbhiO.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-javascript/dist/index.js",
     "isDynamicEntry": true,
     "imports": [
       "node_modules/@lezer/javascript/dist/index.js",
       "src/code/editor.ts",
-      "_dist-Bf2ktWMv.js",
+      "_dist-DpiUcZTN.js",
       "_tokens-BzM5W1PY.js"
     ]
   },
   "node_modules/@codemirror/lang-json/dist/index.js": {
-    "file": "assets/dist-Oacm9y6E.js",
+    "file": "assets/dist-DzBZAuFn.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-json/dist/index.js",
     "isDynamicEntry": true,
@@ -158,7 +166,7 @@
     ]
   },
   "node_modules/@codemirror/lang-python/dist/index.js": {
-    "file": "assets/dist-CjV47_Qo.js",
+    "file": "assets/dist-AhvsWI0u.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-python/dist/index.js",
     "isDynamicEntry": true,
@@ -166,11 +174,11 @@
       "node_modules/@lezer/python/dist/index.js",
       "src/code/editor.ts",
       "_tokens-BzM5W1PY.js",
-      "_dist-Bf2ktWMv.js"
+      "_dist-DpiUcZTN.js"
     ]
   },
   "node_modules/@codemirror/lang-yaml/dist/index.js": {
-    "file": "assets/dist-vLrDgQ8d.js",
+    "file": "assets/dist-BPoPNAEW.js",
     "name": "dist",
     "src": "node_modules/@codemirror/lang-yaml/dist/index.js",
     "isDynamicEntry": true,
@@ -281,7 +289,7 @@
     "isDynamicEntry": true
   },
   "src/charts/ErrorsChart.tsx": {
-    "file": "assets/ErrorsChart-XnDmE366.js",
+    "file": "assets/ErrorsChart-HePgV5to.js",
     "name": "ErrorsChart",
     "src": "src/charts/ErrorsChart.tsx",
     "isDynamicEntry": true,
@@ -294,7 +302,7 @@
     ]
   },
   "src/charts/RunsChart.tsx": {
-    "file": "assets/RunsChart-DEfbQkbd.js",
+    "file": "assets/RunsChart-DLJ2HRIF.js",
     "name": "RunsChart",
     "src": "src/charts/RunsChart.tsx",
     "isDynamicEntry": true,
@@ -307,7 +315,7 @@
     ]
   },
   "src/code/editor.ts": {
-    "file": "assets/editor-BnZKzhqr.js",
+    "file": "assets/editor-BF5w65dl.js",
     "name": "editor",
     "src": "src/code/editor.ts",
     "isDynamicEntry": true,
@@ -324,7 +332,7 @@
     ]
   },
   "src/code/highlight.ts": {
-    "file": "assets/highlight-Dtn3ycXa.js",
+    "file": "assets/highlight-C1EVD6cl.js",
     "name": "highlight",
     "src": "src/code/highlight.ts",
     "isDynamicEntry": true,
@@ -340,15 +348,16 @@
     ]
   },
   "src/main.tsx": {
-    "file": "assets/main-Dy8-UZ48.js",
+    "file": "assets/main-CIFtaYjo.js",
     "name": "main",
     "src": "src/main.tsx",
     "isEntry": true,
     "imports": [
       "_jsxRuntime-Dc6mudAX.js",
       "_Icon-DcqSVbra.js",
-      "_bits-Zu8PSTCB.js",
-      "_x-D_eq-HHt.js",
+      "_bits-CFQic5B-.js",
+      "_apiPage-Bf1xvxkR.js",
+      "_x-B9L2HdvA.js",
       "_look-DaqcV0dk.js",
       "_ago-UaUYD0T0.js",
       "_useRead-DvmoYWYB.js",
@@ -368,11 +377,12 @@
       "node_modules/docx-preview/dist/docx-preview.mjs",
       "node_modules/hyparquet/src/index.js",
       "src/ui/stepfunctions/MachineList.tsx",
+      "src/ui/vpc/VpcList.tsx",
       "src/ui/stepfunctions/ExecutionPage.tsx",
       "src/ui/stepfunctions/MachinePage.tsx"
     ],
     "css": [
-      "assets/main-CSxK5rW3.css"
+      "assets/main-BD7-t8Ly.css"
     ],
     "assets": [
       "assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
@@ -389,7 +399,7 @@
     ]
   },
   "src/ui/agent/ModelPicker.tsx": {
-    "file": "assets/ModelPicker-CJTqOflt.js",
+    "file": "assets/ModelPicker-B2Xmj4RO.js",
     "name": "ModelPicker",
     "src": "src/ui/agent/ModelPicker.tsx",
     "isDynamicEntry": true,
@@ -397,26 +407,27 @@
       "_Icon-DcqSVbra.js",
       "src/main.tsx",
       "_jsxRuntime-Dc6mudAX.js",
-      "_ProviderLogo-BkvMtU9-.js"
+      "_ProviderLogo-CovaU8r2.js"
     ]
   },
   "src/ui/apigateway/ApiList.tsx": {
-    "file": "assets/ApiList-Df-t4qtc.js",
+    "file": "assets/ApiList-BLWWvSM4.js",
     "name": "ApiList",
     "src": "src/ui/apigateway/ApiList.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_Icon-DcqSVbra.js",
       "src/main.tsx",
-      "_bits-Zu8PSTCB.js",
+      "_bits-CFQic5B-.js",
       "_triangle-exclamation-point-CRdb3vJM.js",
       "_jsxRuntime-Dc6mudAX.js",
       "_ago-UaUYD0T0.js",
+      "_apiPage-Bf1xvxkR.js",
       "_look-DaqcV0dk.js"
     ]
   },
   "src/ui/chat/ModelList.tsx": {
-    "file": "assets/ModelList-DJBGK6m9.js",
+    "file": "assets/ModelList-Be2KnnlO.js",
     "name": "ModelList",
     "src": "src/ui/chat/ModelList.tsx",
     "isDynamicEntry": true,
@@ -428,59 +439,61 @@
       "src/main.tsx",
       "_jsxRuntime-Dc6mudAX.js",
       "_look-DaqcV0dk.js",
-      "_ProviderLogo-BkvMtU9-.js"
+      "_ProviderLogo-CovaU8r2.js"
     ]
   },
   "src/ui/dynamodb/TablePage.tsx": {
-    "file": "assets/TablePage-BEJL9jNc.js",
+    "file": "assets/TablePage-_ZQyzxD_.js",
     "name": "TablePage",
     "src": "src/ui/dynamodb/TablePage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
-      "_bits-Zu8PSTCB.js",
+      "_bits-CFQic5B-.js",
       "_Icon-DcqSVbra.js",
       "_jsxRuntime-Dc6mudAX.js",
       "_ago-UaUYD0T0.js",
-      "_x-D_eq-HHt.js",
+      "_x-B9L2HdvA.js",
       "_look-DaqcV0dk.js",
-      "_useRead-DvmoYWYB.js"
+      "_useRead-DvmoYWYB.js",
+      "_apiPage-Bf1xvxkR.js"
     ]
   },
   "src/ui/stepfunctions/ExecutionPage.tsx": {
-    "file": "assets/ExecutionPage-wIPN9xqO.js",
+    "file": "assets/ExecutionPage-Ct1GPqbe.js",
     "name": "ExecutionPage",
     "src": "src/ui/stepfunctions/ExecutionPage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "src/main.tsx",
       "_useRead-DvmoYWYB.js",
-      "_bits-Zu8PSTCB.js",
+      "_bits-CFQic5B-.js",
       "_jsxRuntime-Dc6mudAX.js",
       "_ago-UaUYD0T0.js",
-      "_Waterfall-D_d_ZnIs.js",
+      "_apiPage-Bf1xvxkR.js",
+      "_Waterfall-DQT9257r.js",
       "_Icon-DcqSVbra.js",
       "_look-DaqcV0dk.js"
     ]
   },
   "src/ui/stepfunctions/MachineList.tsx": {
-    "file": "assets/MachineList-5mNQE8ke.js",
+    "file": "assets/MachineList-DZFsYKg8.js",
     "name": "MachineList",
     "src": "src/ui/stepfunctions/MachineList.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_x-D_eq-HHt.js",
+      "_x-B9L2HdvA.js",
       "_Icon-DcqSVbra.js",
       "src/main.tsx",
       "_useRead-DvmoYWYB.js",
-      "_bits-Zu8PSTCB.js",
+      "_bits-CFQic5B-.js",
       "_jsxRuntime-Dc6mudAX.js",
       "_ago-UaUYD0T0.js",
       "_look-DaqcV0dk.js"
     ]
   },
   "src/ui/stepfunctions/MachinePage.tsx": {
-    "file": "assets/MachinePage-BAdkfJzV.js",
+    "file": "assets/MachinePage-B5gY9Qod.js",
     "name": "MachinePage",
     "src": "src/ui/stepfunctions/MachinePage.tsx",
     "isDynamicEntry": true,
@@ -488,14 +501,30 @@
       "_ago-UaUYD0T0.js",
       "src/main.tsx",
       "_Icon-DcqSVbra.js",
-      "_bits-Zu8PSTCB.js",
+      "_bits-CFQic5B-.js",
       "_triangle-exclamation-point-CRdb3vJM.js",
       "_jsxRuntime-Dc6mudAX.js",
-      "_Waterfall-D_d_ZnIs.js",
+      "_apiPage-Bf1xvxkR.js",
+      "_Waterfall-DQT9257r.js",
       "_look-DaqcV0dk.js",
       "_useRead-DvmoYWYB.js",
       "_useCountUp-B-7zye4l.js",
-      "_x-D_eq-HHt.js"
+      "_x-B9L2HdvA.js"
+    ]
+  },
+  "src/ui/vpc/VpcList.tsx": {
+    "file": "assets/VpcList-Dgb-J0sq.js",
+    "name": "VpcList",
+    "src": "src/ui/vpc/VpcList.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_Icon-DcqSVbra.js",
+      "src/main.tsx",
+      "_bits-CFQic5B-.js",
+      "_triangle-exclamation-point-CRdb3vJM.js",
+      "_jsxRuntime-Dc6mudAX.js",
+      "_ago-UaUYD0T0.js",
+      "_look-DaqcV0dk.js"
     ]
   }
 }

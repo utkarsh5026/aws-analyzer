@@ -32,7 +32,7 @@ export const INVOKE_TAB = "invoke";
  * function_info() and more, with errors(), logs(), performance() and code() as its tabs; diff() and how_it_works() are
  * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
  * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
- * about the function opens its tab). API Gateway's API list (#/apigateway/apis) is apis() and more. Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
+ * about the function opens its tab). API Gateway's API list (#/apigateway/apis) is apis() and more, and the VPC list (#/vpc/vpcs) vpcs(). Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
  * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. A DynamoDB
  * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search.
  */
@@ -49,6 +49,7 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
     "how_it_works",
   ]),
   apigateway: new Set(["apis"]),
+  [VPC]: new Set(["vpcs"]),
   dynamodb: new Set(["table_info", "scan", "query", "more", "get"]),
   messaging: new Set(["overview", "dead_letters", "queue_info", "topic_info", "rule_info", "follow"]),
 };
