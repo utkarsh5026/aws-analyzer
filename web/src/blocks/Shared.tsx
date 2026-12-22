@@ -9,6 +9,7 @@ import { useContext } from "preact/hooks";
 import { Icon } from "../ui/Icon";
 import { B_FOLD, B_H, B_NOTE, B_PRE, B_WRAP } from "../ui/look";
 import { ActionsContext, CopyButton, isRunnable, Prose } from "./actions";
+import { CardValue } from "./arriving";
 import type { CardsBlock, NextBlock, NextStep, NoteBlock, TextBlock, TitleBlock, VerdictBlock } from "./types";
 
 const B_TITLE = [
@@ -80,7 +81,9 @@ export function Cards({ block }: { block: CardsBlock }) {
       {block.items.map((card) => (
         <div key={card.label} class={card.tone ? `${B_CARD} aa-tone-${card.tone}` : B_CARD}>
           <dt>{card.label}</dt>
-          <dd>{card.value}</dd>
+          <dd>
+            <CardValue text={card.value} />
+          </dd>
         </div>
       ))}
     </dl>

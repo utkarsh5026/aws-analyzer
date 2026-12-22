@@ -1,0 +1,67 @@
+/* The app's own small movements, by the parts' names: what's under a button or a menu answers, a report arrives. The
+   hooks that move things between places are in ui/motion.ts, the services' scenes in scenes.css. All of it is off under
+   reduced motion, and all of it is translate, rotate, scale and opacity. */
+
+@keyframes aa-spring { from { opacity: 0; scale: .96; translate: 0 -6px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+@keyframes aa-drain { to { scale: 0 1; } }
+@keyframes aa-ring-bell { 20% { rotate: 16deg; } 40% { rotate: -13deg; } 60% { rotate: 8deg; } 80% { rotate: -4deg; } }
+@keyframes aa-spark { 0% { translate: 0 0; opacity: 1; scale: 1; } 100% { translate: var(--aa-go-x) var(--aa-go-y); opacity: 0; scale: .4; } }
+
+/* What a service's icon does when it's pointed at. */
+@keyframes aa-icon-drop { 0% { translate: 0 -5px; } 45% { translate: 0 0; scale: 1.1 .9; } 100% { scale: 1; } }
+@keyframes aa-icon-zap { 15% { rotate: -9deg; scale: 1.12; } 35% { rotate: 7deg; scale: 1.12; } 55% { rotate: -4deg; } }
+@keyframes aa-icon-step { 33% { translate: 3px 0; } 66% { translate: 3px -3px; } }
+@keyframes aa-icon-scan { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+@keyframes aa-icon-nod { 40% { rotate: 10deg; translate: 0 -1px; } 70% { rotate: -5deg; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.aa-menu, .aa-rp-pop, .aa-tp-pop, .aa-pick-pop, .aa-jobs-list, .aa-appearance-panel),
+  .aa-palette:not([hidden]) .aa-palette-box {
+    animation: aa-spring .2s cubic-bezier(.2, 1.1, .3, 1);
+    transform-origin: 50% 0;
+  }
+  .aa-palette:not([hidden]) { animation: aa-fade-in .15s ease; }
+
+  :is(.aa-ghost, .aa-run, .aa-home-tile, .aa-chip, .aa-seg button, .aa-svc, .aa-ap-choice):active:not(:disabled) {
+    scale: .96;
+  }
+
+  :is(a, button) .lucide { transition: rotate .3s cubic-bezier(.2, .9, .3, 1), translate .2s ease; }
+  button:hover:not(:disabled) > .lucide-rotate-cw { rotate: 180deg; }
+  button:hover > .lucide-x { rotate: 90deg; }
+  :is(a, button):hover > .lucide-arrow-right { translate: 3px 0; }
+  :is(a, button):hover > .lucide-external-link { translate: 1px -1px; }
+  :is(a, button):hover > .lucide-download { translate: 0 2px; }
+  :is(a, button):hover > .lucide-play { translate: 2px 0; }
+  .aa-ready .lucide-bell-dot { animation: aa-ring-bell .7s ease 2; transform-origin: 50% 10%; }
+
+  :is(.aa-svc, .aa-home-tile, .aa-browse a, .aa-otile):hover img { animation: aa-icon-nod .45s ease; }
+  :is(.aa-svc, .aa-home-tile, .aa-browse a):hover img:is([src$="/s3.svg"], [src$="/messaging.svg"]) { animation-name: aa-icon-drop; }
+  :is(.aa-svc, .aa-home-tile, .aa-browse a):hover img[src$="/lambda.svg"] { animation-name: aa-icon-zap; }
+  :is(.aa-svc, .aa-home-tile, .aa-browse a):hover img:is([src$="/stepfunctions.svg"], [src$="/dynamodb.svg"]) { animation-name: aa-icon-step; }
+  :is(.aa-svc, .aa-home-tile, .aa-browse a):hover img:is([src$="/athena.svg"], [src$="/opensearch.svg"], [src$="/apigateway.svg"], [src$="/vpc.svg"]) { animation-name: aa-icon-scan; }
+
+  /* A report just in (blocks/arriving.tsx): its blocks one after another, its first bars growing. */
+  .aa-arriving :is(.aa-b-report, .aa-b-head) > * { animation: aa-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
+  .aa-arriving .aa-b-report > .aa-b-head { animation: none; }
+  .aa-arriving :is(.aa-b-report, .aa-b-head) > :nth-child(2) { animation-delay: 60ms; }
+  .aa-arriving :is(.aa-b-report, .aa-b-head) > :nth-child(3) { animation-delay: 120ms; }
+  .aa-arriving :is(.aa-b-report, .aa-b-head) > :nth-child(4) { animation-delay: 180ms; }
+  .aa-arriving :is(.aa-b-report, .aa-b-head) > :nth-child(n + 5) { animation-delay: 240ms; }
+  .aa-arriving tr:nth-child(-n + 20) .aa-b-bar > span {
+    animation: aa-grow-right .7s .25s cubic-bezier(.2, .8, .2, 1) both;
+    transform-origin: left;
+  }
+
+  .aa-notice-time { animation: aa-drain var(--aa-lasts) linear both; }
+  .aa-passed .lucide { animation: aa-pop .4s cubic-bezier(.2, 1.6, .4, 1) both; }
+  .aa-passed .aa-spark { animation: aa-spark .7s .12s cubic-bezier(.1, .7, .3, 1) both; }
+}
+
+/* The time a notice has left, draining along its foot; the sparks round a clean check, only ever in flight. */
+.aa-notice-time { position: absolute; inset: auto 0 0; height: 2px; background: var(--accent); opacity: .55; transform-origin: left; }
+.aa-spark { position: absolute; left: 6px; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); opacity: 0; }
+
+/* The page's new colours spread from the click over the old ones (ui/motion.ts's revealFrom), taking no clicks. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }

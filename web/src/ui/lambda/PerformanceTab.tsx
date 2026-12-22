@@ -41,6 +41,7 @@ import {
   VerdictPanel,
   whole,
 } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
 import { TimePicker } from "../TimePicker";
 import { useRead } from "../useRead";
 
@@ -460,7 +461,7 @@ export function PerformanceTab({
         </div>
         {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read its runs: ${read.error}`}</p> : null}
         {!read.data && read.reading ? (
-          <p class={QUIET}>{`Reading every run's REPORT line from the ${reading}, and as long again before…`}</p>
+          <Waiting service="lambda_functions">{`Reading every run's REPORT line from the ${reading}, and as long again before…`}</Waiting>
         ) : null}
         {read.data ? <Body name={name} page={read.data} offered={actions.offered} /> : null}
       </div>

@@ -9,6 +9,7 @@ import { createContext } from "preact";
 import { useContext, useState } from "preact/hooks";
 import { rowMatches } from "../lib/rowFilter";
 import { B_FOLD, B_H, GHOST, PILL } from "../ui/look";
+import { useFlip } from "../ui/motion";
 import { Prose } from "./actions";
 import { safeHref } from "./bedrockParts";
 import { HtmlCell } from "./Html";
@@ -172,6 +173,7 @@ function TableBody({ table }: { table: TableBlock }) {
   const [sort, setSort] = useState<SortState>(null);
   const [showAll, setShowAll] = useState(false);
   const words = useContext(RowFilterContext);
+  const scroller = useFlip<HTMLDivElement>(sort ? `${sort.column} ${sort.descending}` : "", "tbody > tr");
   const order = sortedRows(table, sort).filter((row) => rowMatches(table, row, words));
   if (words.length && !order.length && table.rows.length) return <NoRowMatches words={words} />;
   const isCut = table.max_rows > 0 && order.length > table.max_rows && !showAll;
@@ -179,7 +181,10 @@ function TableBody({ table }: { table: TableBlock }) {
   const onSort = (column: number) => setSort(nextSort(sort, column, table.sort_kinds[column]));
   return (
     <>
-      <div class="aa-b-scroll tw:max-h-[640px] tw:overflow-auto tw:border tw:border-line tw:rounded-[9px]">
+      <div
+        ref={scroller}
+        class="aa-b-scroll tw:relative tw:max-h-[640px] tw:overflow-auto tw:border tw:border-line tw:rounded-[9px]"
+      >
         <table class={B_TABLE}>
           <Head table={table} sort={sort} onSort={onSort} />
           <Rows table={table} order={shown} />

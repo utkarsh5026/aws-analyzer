@@ -19,6 +19,7 @@ import { Icon } from "./Icon";
 import { GHOST, LABEL, QUIET, RISE, SHEEN, SHINE, SPIN } from "./look";
 import { openTarget, QuickLook } from "./QuickLook";
 import { RegionTag } from "./RegionPicker";
+import { Scene } from "./scenes/Scene";
 import { useTypedPlaceholder } from "./typing";
 import { useArrival } from "./useArrival";
 
@@ -148,7 +149,7 @@ const HERO_LEDE = [
 const HOME = [
   "aa-home tw:[:where(&)_code]:[font-feature-settings:'calt'_0,'liga'_0]",
   "tw:[:where(&)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit tw:flex tw:flex-col",
-  "tw:gap-4.5 tw:max-w-[1120px] tw:my-0 tw:mx-auto tw:pt-11 tw:px-0 tw:pb-14 tw:[&_kbd]:py-[1px]",
+  "tw:gap-4.5 tw:max-w-[1120px] tw:my-0 tw:mx-auto tw:pt-5 tw:px-0 tw:pb-14 tw:[&_kbd]:py-[1px]",
   "tw:[&_kbd]:px-1.5 tw:[&_kbd]:[border-top-width:1px] tw:[&_kbd]:[border-top-style:solid]",
   "tw:[&_kbd]:border-t-line-2 tw:[&_kbd]:[border-right-width:1px] tw:[&_kbd]:[border-right-style:solid]",
   "tw:[&_kbd]:border-r-line-2 tw:[&_kbd]:[border-bottom-style:solid] tw:[&_kbd]:border-b-line-2",
@@ -474,9 +475,10 @@ function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) 
   );
 }
 
-function Hero({ region }: { region: string }) {
+function Hero({ region, service, isReading }: { region: string; service: string; isReading: boolean }) {
   return (
     <header class="aa-hero tw:flex tw:flex-col tw:items-center tw:gap-2.5 tw:text-center tw:mb-2">
+      <Scene key={service} service={service} isWorking={isReading} />
       <p class="aa-hero-pills tw:flex tw:flex-wrap tw:justify-center tw:gap-2 tw:m-0">
         <span class={HERO_PILL}>
           <Icon of={ShieldCheck} />
@@ -537,7 +539,7 @@ export function Home({ loaded }: { loaded: Catalog }) {
 
   return (
     <div class={HOME}>
-      <Hero region={loaded.region} />
+      <Hero region={loaded.region} service={key} isReading={Boolean(reading && !reading.error)} />
       <SearchBox services={searchable} service={service} query={query} onType={typed} onKey={keys} />
       <ServiceTiles services={searchable} current={key} reading={reading} />
       <div class={`${FOUND}${index && hits[picked] ? " aa-with-look" : ""}`}>

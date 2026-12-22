@@ -11,7 +11,8 @@ import { CopyButton } from "../../blocks/actions";
 import { Findings } from "../../blocks/Shared";
 import { humanSize } from "../../lib/progress";
 import { money, unreadWords } from "../../lib/s3Plans";
-import { B_FOLD, B_H, B_NOTE, B_PRE, B_WRAP, LOADING, PLAN, PLAN_NOTE } from "../look";
+import { B_FOLD, B_H, B_NOTE, B_PRE, B_WRAP, PLAN, PLAN_NOTE } from "../look";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 
 const PLAN_CARDS = [
@@ -149,7 +150,7 @@ export function EmptyTab({ bucket }: { bucket: string }) {
   const read = useRead<EmptyPage>(emptyAddress(bucket));
   return (
     <div class={PLAN}>
-      {read.reading ? <p class={LOADING}>Reading the bucket's size, settings and trails…</p> : null}
+      {read.reading ? <Waiting service="s3">Reading the bucket's size, settings and trails…</Waiting> : null}
       {read.error ? <p class={`${B_NOTE} aa-b-warn`}>{read.error}</p> : null}
       {read.data ? <Plan page={read.data} /> : null}
     </div>

@@ -29,6 +29,7 @@ import type { Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "../look";
+import { useGlide } from "../motion";
 import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { EmptyTab } from "./EmptyTab";
@@ -97,6 +98,7 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
 export function BucketPage({ service, route }: { service: Service; route: Route }) {
   const name = route.name;
   const tab = bucketTabOf(route.args);
+  const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
     <>
       <div class={`${HEAD} aa-pagehead`}>
@@ -130,7 +132,7 @@ export function BucketPage({ service, route }: { service: Service; route: Route 
           <span class={PLAN_READONLY}>Read-only: nothing here changes the bucket</span>
         </p>
       </div>
-      <nav class={PAGETABS} aria-label={`${name}'s tabs`}>
+      <nav ref={bar} class={PAGETABS} aria-label={`${name}'s tabs`}>
         {BUCKET_TABS.map((each) => (
           <TabLink key={each.key} name={name} tab={each} isOn={each.key === tab.key} />
         ))}

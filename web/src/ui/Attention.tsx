@@ -4,7 +4,7 @@
  * so far and says the others haven't been read. Every name a concern points at opens its report.
  */
 
-import { RotateCw } from "lucide-preact";
+import { CircleCheck, RotateCw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Attention, Checked, Concern, Service } from "../api/types";
@@ -15,7 +15,7 @@ import { routeFor } from "../lib/route";
 import { attentions, keepAttention, reports } from "../state";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
-import { GHOST, LABEL, LEVEL, QUIET, SPIN } from "./look";
+import { GHOST, LABEL, LEVEL, QUIET, SHINE, SPIN } from "./look";
 
 const TARGETS = [
   "aa-targets tw:flex tw:flex-wrap tw:gap-1.5 tw:mt-[5px] tw:[&_:is(a,code)]:py-0",
@@ -68,6 +68,16 @@ const CHECKED_LINE = [
 ].join(" ");
 const CHECKED_LEVEL =
   "aa-checked-level tw:[:where(&).aa-checked-bad]:text-bad tw:[:where(&).aa-checked-warn]:text-warn";
+
+const SPARKS = [
+  [0, -24],
+  [18, -17],
+  [25, 2],
+  [16, 19],
+  [-15, 18],
+  [-22, 0],
+  [-16, -18],
+] as const;
 
 const MOST_TARGETS = 6;
 const FIRST_SHOWN = 6;
@@ -159,11 +169,29 @@ function Cards({ attention }: { attention: Attention }) {
   );
 }
 
+/** Every check passed: a tick with a few sparks off it. */
+function Passed({ call }: { call: string }) {
+  return (
+    <p class={`${ATTENTION_NOTE} ${GOOD} aa-passed tw:relative`}>
+      <Icon of={CircleCheck} />
+      {SPARKS.map(([x, y]) => (
+        <span
+          key={`${x}.${y}`}
+          class="aa-spark"
+          style={{ "--aa-go-x": `${x}px`, "--aa-go-y": `${y}px` }}
+          aria-hidden="true"
+        />
+      ))}
+      {`Every check ${call} makes passed.`}
+    </p>
+  );
+}
+
 function Concerns({ service, attention }: { service: Service; attention: Attention }) {
   const [showAll, setShowAll] = useState(false);
   if (attention.note) return <p class={`${ATTENTION_NOTE} aa-bad`}>{attention.note}</p>;
   if (!attention.concerns.length) {
-    return <p class={`${ATTENTION_NOTE} ${GOOD}`}>{`Every check ${attention.call} makes passed.`}</p>;
+    return <Passed call={attention.call} />;
   }
   const shown = showAll ? attention.concerns : attention.concerns.slice(0, FIRST_SHOWN);
   const left = attention.concerns.length - shown.length;
@@ -202,8 +230,8 @@ function CheckedLine({ attention, onAgain }: { attention: Attention; onAgain: ()
 }
 
 /** A service page's first block: "Needs attention in <service>", checked when the page opens. */
-export function NeedsAttention({ service }: { service: Service }) {
-  const { attention, checking, error, checkAgain } = useAttention(service);
+export function NeedsAttention({ service, check }: { service: Service; check: ReturnType<typeof useAttention> }) {
+  const { attention, checking, error, checkAgain } = check;
   if (!service.checkable) return null;
   const counts = attention ? countsText(countLevels(attention.concerns)) : "";
   return (
@@ -215,7 +243,7 @@ export function NeedsAttention({ service }: { service: Service }) {
       {checking ? (
         <p class={ATTENTION_NOTE}>
           <span class={SPIN} aria-hidden="true" />
-          {` Checking ${service.title}… only ${service.title} is read.`}
+          <span class={SHINE}>{`Checking ${service.title}… only ${service.title} is read.`}</span>
         </p>
       ) : null}
       {error && !checking ? <p class={`${ATTENTION_NOTE} aa-bad`}>{error}</p> : null}

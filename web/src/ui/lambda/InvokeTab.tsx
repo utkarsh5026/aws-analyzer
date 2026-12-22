@@ -58,6 +58,7 @@ import {
   VerdictPanel,
   whole,
 } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { RunLog } from "./RunLog";
 
@@ -721,7 +722,9 @@ export function InvokeTab({ service, name }: { service: Service; name: string })
   return (
     <div class={`${OV} aa-iv`}>
       {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read what it runs: ${read.error}`}</p> : null}
-      {!read.data && read.reading ? <p class={QUIET}>Reading its versions, aliases and recent runs…</p> : null}
+      {!read.data && read.reading ? (
+        <Waiting service="lambda_functions">Reading its versions, aliases and recent runs…</Waiting>
+      ) : null}
       {read.data ? (
         <>
           {Object.entries(read.data.errors).map(([part, code]) => (

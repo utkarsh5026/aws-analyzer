@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🧰 **Browser tab: it moves, and each service in its own way** ([#445](https://github.com/utkarsh5026/aws-analyzer/pull/445))
+  - Every service has a small animated scene of what it does (files dropping into a bucket, events waking functions), shown on its page, on Home and while it's being read.
+  - New reports count up into place, tabs and sorted rows glide to their new spot, and a theme spreads out from your click.
+  - Scenes rest after a few rounds, and nothing moves if your system asks for reduced motion.
+
 ## [0.85.0] - 2026-12-22
 
 ### Added

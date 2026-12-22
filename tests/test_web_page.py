@@ -39,6 +39,7 @@ from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
+from aws_analyzer.server.catalog import SERVICES
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
 
@@ -336,14 +337,40 @@ def test_the_theme_switch_is_kept(page, served):
     _open(page, served)
     page.locator(".aa-appearance-button").click()
     page.locator(".aa-modes button", has_text="Dark").click()
-    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     assert page.evaluate("document.body.dataset.jpThemeLight") == "false"
     page.reload()
     page.locator(".aa-home").wait_for()
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     page.locator(".aa-appearance-button").click()
     page.locator(".aa-modes button", has_text="Light").click()
-    assert page.evaluate("document.documentElement.dataset.theme") == "light"
+    expect(page.locator("html")).to_have_attribute("data-theme", "light")
+
+
+def test_each_service_has_a_scene_of_its_own(page, served):
+    _open(page, served)
+    for service in SERVICES:
+        page.evaluate(f"location.hash = '#/{service.key}'")
+        expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
+
+
+def test_nothing_moves_when_the_system_asks_for_less_motion(page, served):
+    page.emulate_media(reduced_motion="reduce")
+    _open(page, served, "#/s3")
+    expect(page.locator(".aa-head .aa-scene-s3")).to_be_visible()
+    moving = "document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true}).length"
+    assert page.evaluate(moving) == 0
+
+
+def test_a_page_at_rest_stops_moving(page, served):
+    """
+    A scene greets with a few rounds and rests, so a page left open costs nothing: every animation on it ends.
+    """
+    _open(page, served, "#/vpc")
+    expect(page.locator(".aa-head .aa-scene-vpc:not(.aa-working)")).to_be_visible()
+    rounds = """[...document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true})]
+        .map((each) => each.effect.getComputedTiming().iterations)"""
+    assert all(count != float("inf") for count in page.evaluate(rounds))
 
 
 def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, served):

@@ -23,6 +23,7 @@ import { Icon } from "../Icon";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PAGETITLE, QUIET, STATUS } from "../look";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
 import { MachineChart } from "./MachineChart";
 import { CostPanel, DiskPanel, PythonPanel } from "./MachineSide";
 import { Processes } from "./Processes";
@@ -372,7 +373,9 @@ export function MachinePage({ service, args }: { service: Service; args: Record<
         {live.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read this machine: ${live.error}`}</p> : null}
         {live.ended ? <p class={QUIET}>{`${live.ended} Resume to follow it again.`}</p> : null}
         {!page && live.reading ? (
-          <p class={QUIET}>Reading this machine, its disk, the notebook's settings and what it costs…</p>
+          <Waiting service="sagemaker_env">
+            Reading this machine, its disk, the notebook's settings and what it costs…
+          </Waiting>
         ) : null}
         {page ? <Body page={page} live={live} now={now} offered={actions.offered} /> : null}
       </div>

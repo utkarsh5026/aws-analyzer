@@ -69,9 +69,11 @@ import {
   SEG,
   STATUS,
 } from "../look";
+import { useGlide } from "../motion";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { ReportTab } from "../ReportTab";
+import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { ExecutionsTab } from "./ExecutionsTab";
@@ -125,8 +127,9 @@ function TabLink({ place, tab, isOn }: { place: Place; tab: MachineTab; isOn: bo
 }
 
 function TabBar({ place, picked }: { place: Place; picked: MachineTab }) {
+  const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
-    <nav class={PAGETABS} aria-label={`${place.name}'s tabs`}>
+    <nav ref={bar} class={PAGETABS} aria-label={`${place.name}'s tabs`}>
       {MACHINE_TABS.map((tab) => (
         <TabLink key={tab.key} place={place} tab={tab} isOn={tab.key === picked.key} />
       ))}
@@ -628,7 +631,9 @@ export function MachinePage({ service, route }: { service: Service; route: Route
         />
         {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
         {!page && read.reading ? (
-          <p class={QUIET}>Reading its definition, CloudWatch's numbers and its newest executions…</p>
+          <Waiting service="stepfunctions">
+            Reading its definition, CloudWatch's numbers and its newest executions…
+          </Waiting>
         ) : null}
         {page ? (
           <TabBody

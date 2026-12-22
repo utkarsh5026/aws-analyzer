@@ -27,6 +27,7 @@ import {
 } from "../../lib/performance";
 import { B_NOTE, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "../look";
 import { Counted, METER, METER_FILL, STRIP, Stat, type VerdictLink, VerdictPanel } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { CostCurve, CurveLegend } from "./CostCharts";
 import { CostSuggestion } from "./CostSuggestion";
@@ -323,7 +324,7 @@ export function CostTab({ name, args }: { name: string; args: Record<string, str
       {functionRead.data ? (
         <Workings page={functionRead.data} />
       ) : (
-        <p class={QUIET}>Reading CloudWatch's numbers for its cost…</p>
+        <Waiting service="lambda_functions">Reading CloudWatch's numbers for its cost…</Waiting>
       )}
       {functionRead.data ? (
         <CostSuggestion

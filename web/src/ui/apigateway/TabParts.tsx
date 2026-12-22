@@ -13,8 +13,9 @@ import { apiLabelFor, apiPageForAction } from "../../lib/apiPage";
 import { apiTabAddress, apiTabPage, tabWindow, windowOptions } from "../../lib/apiTabs";
 import { readArgs, type TimeWindow } from "../../lib/timeWindow";
 import { Icon } from "../Icon";
-import { B_NOTE, GHOST, OV_ENTER, QUIET, STATUS } from "../look";
+import { B_NOTE, GHOST, OV_ENTER, STATUS } from "../look";
 import { Fixes, GROUP, PASSING } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
 import { TimePicker } from "../TimePicker";
 import { type Read, useRead } from "../useRead";
 
@@ -107,7 +108,7 @@ export function ReadAgain({ reading, onRead }: { reading: boolean; onRead: () =>
 /** What a tab says while it's read the first time, or when it couldn't be. */
 export function TabState({ name, read, what }: { name: string; read: Read<unknown>; what: string }) {
   if (read.error) return <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}'s ${what}: ${read.error}`}</p>;
-  if (!read.data && read.reading) return <p class={QUIET}>{`Reading ${what}…`}</p>;
+  if (!read.data && read.reading) return <Waiting service="apigateway">{`Reading ${what}…`}</Waiting>;
   return null;
 }
 
