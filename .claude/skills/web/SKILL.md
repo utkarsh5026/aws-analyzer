@@ -653,8 +653,8 @@ not started, needs the user.
 
 Each service has a scene of what it does (`web/src/ui/scenes/drawings.tsx`, moved by `styles/scenes.css`): `<Scene>` on
 Home and the service's page, a few rounds then rest, and `<Waiting service=...>` in place of a "Reading..." line. A new
-service adds its drawing there, with a character in it (a piece marked `aa-face` has two eyes that blink), and its icon's
-move as an `--aa-gesture` in `styles/motion.css`. The agent has a scene too (`service="agent"`). `ui/motion.ts` has the hooks that move things between places (`useGlide` for a tab bar's
+service adds its drawing there, with where Nim starts and what it does (`aa-lead-<service>` in `scenes.css`, on the
+same `--aa-loop` as its pieces), and its icon's move as an `--aa-gesture` in `styles/motion.css`. The agent has a scene too (`service="agent"`). `ui/motion.ts` has the hooks that move things between places (`useGlide` for a tab bar's
 marker, `useFlip` for keyed items that change order, `usePageEntrance`, `revealFrom` for the theme), `styles/motion.css`
 the small answers (menus, buttons, icons, a report arriving) and `blocks/arriving.tsx` a report's first showing. The
 rules: animate only `translate`, `rotate`, `scale` and `opacity`, which the compositor plays; a scene's moving pieces
@@ -667,8 +667,27 @@ into tokens, colours and a caption at any moment, `lib/callTrip.ts` an API call;
 playhead as a signal, so a frame redraws only what reads it, and `ui/replay/Player.tsx` the bar. **Traffic**: `<Traffic
 flows>` (`ui/Traffic.tsx`, pure side `lib/traffic.ts`) lays dots over a map's wires, at most `MOST_DOTS`, for a few
 rounds and again while the map is pointed at; a map says its flows and never marches its dashes. **Moods**: `<Scene
-mood>` and `<Puzzled>` for a search that finds nothing. Measured on a CPU slowed six times: an open map took 310 to 470
+mood>` and `<Puzzled>` for a search that finds nothing (see Nim, below). Measured on a CPU slowed six times: an open map took 310 to 470
 ms of each second with endless dashes, and takes none at rest now.
+
+**Nim**, a small cloud with a magnifying glass, is the page's mascot, and the only character in its animations: a new
+one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, lens, eyes, mouth, weather), each an
+`<svg>` box on one 120-unit grid, moved by `styles/nim.css`; its colours are its own in every scheme. What it plays in:
+
+- **A service's scene** (`drawings.tsx`): it does the service's job. S3: it dives into a bucket for files. Lambda: it
+  wakes functions. Step Functions: it hops the states. VPC: it bumps into the wall, then finds the route out.
+- **A mood**, its weather, which says how things went before the words do (`lib/nim.ts`, pure and tested): '' calm,
+  `working` breeze, `thinking` thought bubbles, `waiting` a clock (a read past 12 seconds), `asking` a question to
+  answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` drizzle (warnings), `flopped`
+  a storm (problems, any other error), `puzzled` fog (no match, not found), `empty` a tumbleweed, `locked` a padlock (no
+  permission), `offline` a pulled plug (the server is gone). `moodOfError(words)` picks one for an error and
+  `moodOfCheck(check)` for a service.
+- **Where nothing can be shown** (`ui/nim/Said.tsx`): `<Trouble>` for an error in place of a page or a tab, `<Nothing>`
+  for a place with nothing in it. A small note beside other content stays a line of text.
+- **Small** (`isSmall`: no weather): the agent's mark, a replay's tokens and a call's trip (`Token.tsx`), which take the
+  colour of how it went.
+
+It never stands in for words, is `aria-hidden`, appears once per part of a page, and isn't an icon: buttons keep theirs.
 
 ### Tailwind port
 

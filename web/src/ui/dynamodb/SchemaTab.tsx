@@ -28,7 +28,8 @@ import {
   sortCounts,
 } from "../../lib/tableSchema";
 import { Icon } from "../Icon";
-import { B_NOTE, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SEG, STATUS } from "../look";
+import { B_NOTE, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SEG } from "../look";
+import { Nothing, Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, type VerdictLink, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
@@ -315,7 +316,7 @@ export function SchemaTab({ name, route, offered }: { name: string; route: Route
   if (!page)
     return (
       <>
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}'s items: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read ${name}'s items: ${read.error}`}</Trouble> : null}
         {read.reading ? (
           <Waiting service="dynamodb">{`Reading ${view.sample.toLocaleString("en-US")} items spread across it…`}</Waiting>
         ) : null}
@@ -328,7 +329,9 @@ export function SchemaTab({ name, route, offered }: { name: string; route: Route
       {page.sampled ? (
         <SchemaBody table={name} page={page} view={view} offered={offered} />
       ) : (
-        <p class={B_NOTE}>Once the table holds items, their attributes, types and sizes show here.</p>
+        <Nothing>
+          <p class={B_NOTE}>Once the table holds items, their attributes, types and sizes show here.</p>
+        </Nothing>
       )}
     </>
   );

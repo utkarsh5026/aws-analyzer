@@ -1,8 +1,9 @@
 /**
- * What each service's scene is made of: a still drawing (an SVG behind, and for S3 one in front) and the pieces that
- * move over it. A piece is an HTML box, not an SVG shape, because a browser moves boxes on its compositor, so a scene
- * stays smooth while the page is busy reading a report. How each piece moves is in styles/scenes.css, by its name; one
- * marked `aa-face` has a pair of eyes that blink, so every scene has somebody in it.
+ * What each service's scene is made of, on a stage 200 by 110: a still drawing (an SVG behind, and for S3 one in
+ * front), the pieces that move over it, and where Nim (ui/nim/Nim.tsx), who plays the lead in every one, starts from.
+ * A piece is an HTML box, not an SVG shape, because a browser moves boxes on its compositor, so a scene stays smooth
+ * while the page is busy reading a report. How each piece and Nim move is in styles/scenes.css, by their names; Nim
+ * and the pieces it handles share one loop there, so what it does and what happens stay in step.
  */
 
 import type { ComponentChildren } from "preact";
@@ -14,7 +15,6 @@ export interface Piece {
   top: number;
   delay?: number;
   width?: number;
-  height?: number;
   turn?: number;
   /** Which way it goes, for pieces that share one movement: how far it travels. */
   goX?: number;
@@ -23,55 +23,20 @@ export interface Piece {
 }
 
 export interface Drawing {
-  /** Where its character's z's and question marks go, when the spot over its first face is taken. */
-  says?: [number, number];
   behind: ComponentChildren;
   pieces: Piece[];
+  /** Where Nim's box is at the start, and what it carries, by its name in scenes.css. */
+  nim: { left: number; top: number; carries?: string };
   front?: ComponentChildren;
 }
 
-const LAMBDA_ROWS = [3, 30, 57];
-const QUEUE_ROWS = [9, 34, 59];
-const GRID_COLUMNS = [0, 1, 2, 3, 4, 5, 6];
-const GRID_ROWS = [0, 1, 2, 3];
-const FOUND_CELLS = [
-  [1, 2],
-  [2, 0],
-  [4, 3],
-  [5, 1],
-] as const;
-const LOSS = [10, 24, 35, 42, 48, 51, 54, 55, 56];
-const VECTORS = [
-  [14, 18],
-  [28, 62],
-  [38, 30],
-  [44, 70],
-  [50, 10],
-  [96, 12],
-  [112, 66],
-  [120, 24],
-  [134, 48],
-  [18, 42],
-  [104, 74],
-] as const;
-const NEIGHBOURS = [
-  [56, 30],
-  [92, 36],
-  [66, 62],
-  [86, 58],
-] as const;
-
-const AGENT_CARDS = [13, 59, 105];
-const QUESTION_X = 74;
-const QUESTION_Y = 46;
-const LEAN = 0.3;
 const BURST = [
-  [-13, -9],
-  [0, -16],
-  [13, -9],
-  [15, 5],
-  [-15, 5],
-  [0, 13],
+  [-15, -10],
+  [0, -18],
+  [15, -10],
+  [17, 6],
+  [-17, 6],
+  [0, 15],
 ] as const;
 
 /** A few dots thrown out from a point, `delay` seconds into the scene: a finish, or a bump. */
@@ -79,280 +44,366 @@ function burst(x: number, y: number, delay: number, look = ""): Piece[] {
   return BURST.map(([goX, goY]) => ({ name: `burst${look}`, left: x - 2, top: y - 2, delay, goX, goY }));
 }
 
-/** Files drop in and the bucket gulps each one down, then burps. */
+/** Nim dives into the bucket, rummages, and comes up with a file for the pile; three dives and the pile starts over. */
 const s3: Drawing = {
-  behind: <ellipse cx="74" cy="42" rx="28" ry="7" />,
+  behind: (
+    <>
+      <path class="aa-faint" d="M150 103 H192" stroke-linecap="round" />
+      <ellipse cx="88" cy="60" rx="33" ry="8" />
+    </>
+  ),
+  nim: { left: 59, top: 2 },
   pieces: [
-    { name: "file", left: 55, top: 24, delay: 0, turn: -9 },
-    { name: "file aa-two", left: 67, top: 20, delay: 0.7, turn: 3 },
-    { name: "file aa-three", left: 79, top: 25, delay: 1.4, turn: 10 },
-    { name: "eyes aa-face", left: 64, top: 54 },
-    { name: "mouth", left: 70, top: 64 },
-    { name: "burp", left: 98, top: 32, delay: 1.9 },
+    { name: "file", left: 113, top: 22, delay: 0, goX: 44, goY: 60, turn: -8 },
+    { name: "file aa-two", left: 113, top: 22, delay: 3, goX: 54, goY: 59, turn: 5 },
+    { name: "file aa-three", left: 113, top: 22, delay: 6, goX: 49, goY: 50, turn: 14 },
+    ...[-20, -6, 9, 22].map((goX, index) => ({
+      name: "crumb",
+      left: 86,
+      top: 52,
+      delay: index * 0.12,
+      goX,
+      goY: -22 - (index % 2) * 9,
+    })),
   ],
-  front: <path d="M46 42 L53 75 Q74 83 95 75 L102 42 Q74 56 46 42 Z" />,
+  front: <path d="M55 60 L63 98 Q88 107 113 98 L121 60 Q88 77 55 60 Z" />,
 };
 
-/** The functions sleep until an event reaches them; each wakes with a jump, runs and dozes off again. */
+const FUNCTION_TOPS = [8, 41, 74];
+const LAMBDA_STOP_SECONDS = 2;
+
+/** Nim flies from function to function and wakes each with a spark; it jumps, runs, and dozes off again. */
 const lambda: Drawing = {
   behind: (
     <>
-      {LAMBDA_ROWS.map((top) => (
-        <path key={top} class="aa-faint" d={`M38 42 C68 42 70 ${top + 12} 98 ${top + 12}`} />
+      {FUNCTION_TOPS.map((top) => (
+        <path key={top} class="aa-faint" d={`M96 ${top + 14} H138`} stroke-dasharray="1 7" stroke-linecap="round" />
       ))}
-      {LAMBDA_ROWS.map((top) => (
-        <rect key={`box-${top}`} x="100" y={top} width="24" height="24" rx="6" />
+      {FUNCTION_TOPS.map((top) => (
+        <rect key={`box-${top}`} x="146" y={top} width="28" height="28" rx="7" />
       ))}
-      {LAMBDA_ROWS.map((top) => (
-        <path key={`lids-${top}`} class="aa-open" d={`M104.5 ${top + 12} q2.5 3 5 0 M114.5 ${top + 12} q2.5 3 5 0`} />
+      {FUNCTION_TOPS.map((top) => (
+        <path key={`lids-${top}`} class="aa-open" d={`M152 ${top + 14} q3 3.5 6 0 M162 ${top + 14} q3 3.5 6 0`} />
       ))}
-      <circle cx="24" cy="42" r="13" />
-      <path class="aa-solid" d="M26 33 L18 44 H23.5 L22 51 L30 40 H24.5 Z" />
     </>
   ),
-  pieces: LAMBDA_ROWS.flatMap((top, index) => [
-    { name: "event", left: 36, top: 38, delay: index * 0.6, goX: 62, goY: top + 12 - 42 },
-    { name: `lit${index ? " aa-asleep" : ""}`, left: 100, top, delay: index * 0.6, text: "λ" },
-    { name: `snore${index ? " aa-asleep" : ""}`, left: 127, top: top - 4, delay: index * 0.6, text: "z" },
-  ]),
+  nim: { left: 26, top: 27 },
+  pieces: [
+    ...FUNCTION_TOPS.map((top, index) => ({
+      name: "zap",
+      left: 84,
+      top: top + 5,
+      delay: index * LAMBDA_STOP_SECONDS,
+      goX: 52,
+    })),
+    ...FUNCTION_TOPS.map((top, index) => ({
+      name: `lit${index ? " aa-asleep" : ""}`,
+      left: 146,
+      top,
+      delay: index * LAMBDA_STOP_SECONDS,
+      text: "λ",
+    })),
+    ...FUNCTION_TOPS.map((top, index) => ({
+      name: `snore${index ? " aa-asleep" : ""}`,
+      left: 179,
+      top: top - 1,
+      delay: index * LAMBDA_STOP_SECONDS,
+      text: "z",
+    })),
+  ],
 };
 
-/** A token hops through the workflow, by one branch and then the other, and celebrates at the end. */
+const WALK_SECONDS = 8;
+const STATES = [
+  [10, 68, 0, " aa-often"],
+  [83, 44, 0.13, ""],
+  [83, 91, 0.63, ""],
+  [156, 68, 0.28, " aa-often"],
+] as const;
+
+/** Nim hops through a workflow, up one branch, then down the other, and somersaults at the end. */
 const stepfunctions: Drawing = {
   behind: (
     <>
-      <path class="aa-faint" d="M28 42 H46 M68 42 L82 19 M68 42 L82 65 M104 19 L120 42 M104 65 L120 42" />
-      <rect x="6" y="34" width="22" height="16" rx="8" />
-      <rect x="46" y="34" width="22" height="16" rx="4" />
-      <rect x="82" y="11" width="22" height="16" rx="4" />
-      <rect x="82" y="57" width="22" height="16" rx="4" />
-      <rect x="120" y="34" width="22" height="16" rx="8" />
+      <path
+        class="aa-faint"
+        d="M44 77 C64 77 62 53 83 53 M44 77 C64 77 62 100 83 100 M117 53 C138 53 136 77 156 77 M117 100 C138 100 136 77 156 77"
+      />
+      {STATES.map(([x, y]) => (
+        <rect key={`${x}.${y}`} x={x} y={y} width="34" height="18" rx="6" />
+      ))}
     </>
   ),
+  nim: { left: -2, top: 22 },
   pieces: [
-    { name: "state aa-often", left: 6, top: 34, delay: 0 },
-    { name: "state aa-often", left: 46, top: 34, delay: 0.7 },
-    { name: "state", left: 82, top: 11, delay: 1.4 },
-    { name: "state", left: 82, top: 57, delay: 3.4 },
-    { name: "state aa-often", left: 120, top: 34, delay: 2.1 },
-    { name: "token aa-face aa-first", left: 10, top: 35, delay: 0, goY: -23 },
-    { name: "token aa-face", left: 10, top: 35, delay: 2, goY: 23 },
-    ...burst(131, 42, 2.16),
+    ...STATES.map(([left, top, at, often]) => ({ name: `state${often}`, left, top, delay: at * WALK_SECONDS })),
+    ...burst(173, 44, 0.33 * WALK_SECONDS),
   ],
 };
 
-/** The gate lets requests through and answers back, and shakes its head at the one it turns away. */
+/** Nim minds the gate: it lifts the bar for a caller who may come in, and shakes its head at one who may not. */
 const apigateway: Drawing = {
   behind: (
     <>
-      <path class="aa-faint" d="M34 32 H114 M34 46 H114" />
-      <rect x="8" y="24" width="24" height="32" rx="5" />
-      <path class="aa-open" d="M8 32 H32" />
-      <rect x="116" y="24" width="24" height="32" rx="5" />
-      <path d="M122 34 H134 M122 40 H134 M122 46 H130" />
+      <path class="aa-faint" d="M4 94 H196" />
+      <rect x="92" y="50" width="11" height="44" rx="3" />
+      <rect x="156" y="62" width="36" height="32" rx="6" />
+      <path class="aa-open" d="M163 71 H185 M163 78 H185 M163 85 H177" stroke-linecap="round" />
     </>
   ),
+  nim: { left: 68, top: 4 },
   pieces: [
-    { name: "request", left: 34, top: 28, delay: 0, goX: 72 },
-    { name: "answer", left: 34, top: 42, delay: 0, goX: 72 },
-    { name: "request", left: 34, top: 28, delay: 1.2, goX: 72 },
-    { name: "answer", left: 34, top: 42, delay: 1.2, goX: 72 },
-    { name: "refused", left: 34, top: 60, delay: 0.6, goX: 24 },
-    { name: "gate aa-face", left: 65, top: 14, delay: 0.6 },
-    { name: "code", left: 42, top: 72, delay: 0.6, text: "403" },
+    { name: "request", left: 8, top: 74 },
+    { name: "answer", left: 140, top: 74 },
+    { name: "bar", left: 103, top: 54 },
+    { name: "refused", left: 8, top: 74 },
+    { name: "code", left: 48, top: 48, text: "403" },
+    { name: "code aa-good", left: 124, top: 48, text: "200" },
   ],
 };
 
-/** One message published, a copy to every queue, each hopping up its line until its reader eats it. */
+const QUEUE_TOPS = [16, 70];
+
+/** Nim the postman: it takes a message off the pile, drops it at one queue, then the next at the other. */
 const messaging: Drawing = {
   behind: (
     <>
-      <circle cx="22" cy="42" r="13" />
-      <path d="M15.5 38 H28.5 V46.5 H15.5 Z M15.5 38 L22 43 L28.5 38" />
-      {QUEUE_ROWS.map((top) => (
-        <path key={`wire-${top}`} class="aa-faint" d={`M36 42 C58 42 58 ${top + 8} 78 ${top + 8}`} />
-      ))}
-      {QUEUE_ROWS.map((top) => (
+      <path
+        class="aa-faint"
+        d="M62 70 C90 70 96 30 134 30 M62 74 C90 74 100 84 134 84"
+        stroke-dasharray="1 7"
+        stroke-linecap="round"
+      />
+      <rect x="10" y="88" width="42" height="14" rx="3" />
+      <path class="aa-open" d="M14 84 H48 M17 80 H45" stroke-linecap="round" />
+      {QUEUE_TOPS.map((top) => (
         <path
           key={top}
-          d={`M80 ${top} H140 V${top + 16} H80 Z M100 ${top} V${top + 16} M120 ${top} V${top + 16}`}
-          stroke-linejoin="round"
+          class="aa-open"
+          d={`M196 ${top} H144 a4 4 0 0 0 -4 4 v20 a4 4 0 0 0 4 4 H196`}
+          stroke-linecap="round"
         />
       ))}
     </>
   ),
-  pieces: QUEUE_ROWS.flatMap((top, index) => [
-    { name: "message", left: 34, top: 37, delay: index * 0.12, goX: 49, goY: top + 8 - 42 },
-    { name: "message", left: 34, top: 37, delay: index * 0.12 + 1.3, goX: 49, goY: top + 8 - 42 },
-    { name: "reader aa-face", left: 137, top: top + 1, delay: index * 0.12 + 2.1 },
-  ]),
+  nim: { left: 2, top: 34, carries: "letter" },
+  pieces: QUEUE_TOPS.map((top, index) => ({ name: "posted", left: 146, top: top + 8, delay: index * 3 })),
 };
 
-/** A key goes straight to its item, wherever it is in the table, and the item slides out to meet it. */
+const TABLE_TOPS = [11, 34, 57, 80];
+
+/** Nim holds a key up to the table's rows, and the item each key opens slides out. */
 const dynamodb: Drawing = {
   behind: (
     <>
-      <rect x="62" y="8" width="78" height="68" rx="6" />
-      <path d="M62 21 H140 M62 35 H140 M62 49 H140 M62 63 H140 M86 8 V76" />
+      {TABLE_TOPS.map((top) => (
+        <g key={top}>
+          <rect x="74" y={top} width="28" height="18" rx="4" />
+          {[106, 134, 162].map((x) => (
+            <rect key={x} class="aa-cell" x={x} y={top} width="24" height="18" rx="4" />
+          ))}
+        </g>
+      ))}
     </>
   ),
-  pieces: [
-    { name: "item", left: 63, top: 36, delay: 0.55 },
-    { name: "item", left: 63, top: 64, delay: 1.85 },
-    { name: "item", left: 63, top: 22, delay: 3.15 },
-    { name: "key aa-face", left: 11, top: 37, delay: 0 },
-  ],
+  nim: { left: 4, top: 25, carries: "key" },
+  pieces: [1, 3, 0].map((row, index) => ({
+    name: "item",
+    left: 74,
+    top: TABLE_TOPS[row] ?? 0,
+    delay: index * 1.8,
+  })),
 };
 
-/** Athena's owl flies the scan over every column, and what the query asked for pops up behind it. */
+const COLUMNS = [0, 1, 2, 3, 4, 5, 6, 7];
+const ROWS = [0, 1, 2];
+const COLUMN_WIDTH = 22;
+const FOUND_CELLS = [
+  [1, 2],
+  [2, 0],
+  [4, 1],
+  [5, 2],
+  [6, 0],
+] as const;
+const SWEEP_STARTS = 0.25;
+const SWEEP_PER_COLUMN = 0.32;
+
+/** Nim sweeps its light over a table, column by column; the cells the query wants light up, and it's pleased. */
 const athena: Drawing = {
   behind: (
     <>
-      {GRID_COLUMNS.flatMap((column) =>
-        GRID_ROWS.map((row) => (
+      {COLUMNS.map((column) =>
+        ROWS.map((row) => (
           <rect
-            key={`${column}-${row}`}
+            key={`${column}.${row}`}
             class="aa-cell"
-            x={12 + column * 18}
-            y={13 + row * 15}
-            width="15"
-            height="11"
-            rx="2.5"
+            x={14 + column * COLUMN_WIDTH}
+            y={56 + row * 17}
+            width="18"
+            height="13"
+            rx="3"
           />
         )),
       )}
     </>
   ),
-  pieces: [
-    ...FOUND_CELLS.map(([column, row]) => ({
-      name: "found",
-      left: 12 + column * 18,
-      top: 13 + row * 15,
-      delay: 0.2 + column * 0.24,
-    })),
-    { name: "scan", left: 8, top: 6, delay: 0, goX: 120 },
-    { name: "owl", left: 13, top: -9, delay: 0, goX: 120 },
-  ],
+  nim: { left: -9, top: -4, carries: "beam" },
+  pieces: FOUND_CELLS.map(([column, row]) => ({
+    name: "found",
+    left: 14 + column * COLUMN_WIDTH,
+    top: 56 + row * 17,
+    delay: SWEEP_STARTS + column * SWEEP_PER_COLUMN,
+  })),
 };
 
-/** The question lands among the vectors, calls out, and its nearest neighbours light up and lean in. */
+const VECTORS = [
+  [14, 22],
+  [30, 88],
+  [24, 54],
+  [182, 14],
+  [188, 60],
+  [168, 96],
+  [46, 10],
+  [122, 104],
+  [152, 8],
+] as const;
+const NEIGHBOURS = [
+  [54, 40, 8, 4],
+  [140, 34, -9, 6],
+  [62, 84, 8, -7],
+  [138, 80, -8, -6],
+] as const;
+
+/** Nim asks its question into the space around it, and the vectors that are nearest come closer. */
 const opensearch: Drawing = {
   behind: (
     <>
-      {[...VECTORS, ...NEIGHBOURS].map(([x, y]) => (
-        <circle key={`${x}-${y}`} class="aa-cell" cx={x} cy={y} r="3.5" />
+      {VECTORS.map(([x, y]) => (
+        <circle key={`${x}.${y}`} class="aa-cell" cx={x} cy={y} r="4" />
       ))}
     </>
   ),
+  nim: { left: 71, top: 25 },
   pieces: [
-    { name: "ripple", left: 46, top: 18, delay: 0 },
-    { name: "ripple", left: 46, top: 18, delay: 0.5 },
-    ...NEIGHBOURS.map(([x, y], index) => ({
-      name: "near aa-face",
-      left: x - 5,
-      top: y - 5,
-      delay: 0.55 + index * 0.13,
-      goX: Math.round((QUESTION_X - x) * LEAN),
-      goY: Math.round((QUESTION_Y - y) * LEAN),
+    { name: "ripple", left: 60, top: 15 },
+    { name: "ripple", left: 60, top: 15, delay: 0.45 },
+    ...NEIGHBOURS.map(([x, y, goX, goY], index) => ({
+      name: "near",
+      left: x - 6,
+      top: y - 6,
+      delay: 0.5 + index * 0.13,
+      goX,
+      goY,
     })),
-    { name: "question aa-face", left: 67, top: 39, delay: 0 },
   ],
 };
 
-/** A document is cut into chunks, and one of them leaps into the answer that cites it. */
+const CHUNK_TOPS = [8, 34, 60, 86];
+
+/** Nim reads a file's chunks with its glass, finds the passage, and brings it to the answer, where it's cited. */
 const bedrockKb: Drawing = {
-  says: [80, -6],
   behind: (
     <>
-      <path d="M8 18 H28 L38 28 V68 H8 Z M28 18 V28 H38" stroke-linejoin="round" />
-      <path class="aa-faint" d="M14 36 H32 M14 44 H32 M14 52 H28 M14 60 H30" />
-      <rect x="106" y="26" width="36" height="34" rx="8" />
-      <path class="aa-faint" d="M113 36 H135 M113 43 H131" />
+      <path d="M10 26 H34 L46 38 V86 H10 Z M34 26 V38 H46" stroke-linejoin="round" />
+      <path class="aa-faint" d="M17 48 H38 M17 57 H38 M17 66 H32" stroke-linecap="round" />
+      <path d="M150 32 H188 a6 6 0 0 1 6 6 V72 a6 6 0 0 1 -6 6 H164 L154 88 V78 H150 a6 6 0 0 1 -6 -6 V38 a6 6 0 0 1 6 -6 Z" />
+      <path class="aa-faint" d="M153 44 H185 M153 53 H179" stroke-linecap="round" />
     </>
   ),
+  nim: { left: 76, top: -10, carries: "passage" },
   pieces: [
-    { name: "chunk", left: 58, top: 14, delay: 0, goX: -42, goY: 20 },
-    { name: "chunk", left: 58, top: 36, delay: 0.15, goX: -42, goY: 4 },
-    { name: "chunk", left: 58, top: 58, delay: 0.3, goX: -42, goY: -12 },
-    { name: "passage aa-face", left: 58, top: 36, delay: 0, goX: 54, goY: 11 },
-    { name: "cite", left: 112, top: 46, delay: 0, text: "[1]" },
+    ...CHUNK_TOPS.map((top, index) => ({
+      name: `chunk${index === 2 ? " aa-taken" : ""}`,
+      left: 58,
+      top,
+      delay: index * 0.1,
+      goX: -34,
+      goY: 47 - top,
+    })),
+    { name: "cite", left: 170, top: 58, text: "[1]" },
   ],
 };
 
-/** A question, the robot scratching its head, and the answer written out. */
+/** A question arrives; Nim thinks it over and writes its answer, line by line. */
 const bedrockChat: Drawing = {
-  behind: (
-    <>
-      <path d="M96 32 H20 Q12 32 12 40 V66 Q12 74 20 74 H94 L104 80 V40 Q104 32 96 32 Z" stroke-linejoin="round" />
-    </>
-  ),
+  behind: <path class="aa-faint" d="M8 104 H192" stroke-linecap="round" />,
+  nim: { left: 4, top: 45 },
   pieces: [
-    { name: "asked", left: 78, top: 5, delay: 0 },
-    { name: "dot", left: 24, top: 49, delay: 0 },
-    { name: "dot", left: 34, top: 49, delay: 0.12 },
-    { name: "dot", left: 44, top: 49, delay: 0.24 },
-    { name: "line", left: 24, top: 42, delay: 0, width: 66 },
-    { name: "line", left: 24, top: 51, delay: 0.18, width: 58 },
-    { name: "line", left: 24, top: 60, delay: 0.36, width: 38 },
-    { name: "robot aa-face", left: 114, top: 52, delay: 0 },
+    { name: "asked", left: 112, top: 6 },
+    { name: "reply", left: 64, top: 42 },
+    { name: "dot", left: 76, top: 53 },
+    { name: "dot", left: 86, top: 53, delay: 0.12 },
+    { name: "dot", left: 96, top: 53, delay: 0.24 },
+    { name: "line", left: 74, top: 51, width: 88, delay: 0 },
+    { name: "line", left: 74, top: 61, width: 96, delay: 0.3 },
+    { name: "line", left: 74, top: 71, width: 54, delay: 0.6 },
   ],
 };
 
-/** A model training: it rolls down its own loss curve, epoch by epoch, and cheers when the job's bar is full. */
+const EPOCHS = [
+  [24, 44],
+  [48, 64],
+  [72, 77],
+  [97, 84],
+  [121, 89],
+  [146, 92],
+  [170, 94],
+] as const;
+
+/** Nim skis down a training job's loss curve, an epoch at a time, and jumps for joy where it levels out. */
 const sagemaker: Drawing = {
   behind: (
     <>
-      <path class="aa-open" d="M14 6 V66 H138" stroke-linecap="round" stroke-linejoin="round" />
-      <path class="aa-faint" d="M14 26 H138 M14 46 H138" />
+      <path class="aa-faint" d="M10 8 V102 H192" stroke-linecap="round" stroke-linejoin="round" />
+      <path
+        class="aa-open"
+        d={`M${EPOCHS.map(([x, y]) => `${x} ${y}`).join(" L")}`}
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
     </>
   ),
+  nim: { left: -5, top: -2 },
   pieces: [
-    ...LOSS.map((top, index) => ({ name: "epoch", left: 22 + index * 13, top, delay: index * 0.22 })),
-    { name: "training", left: 14, top: 74, delay: 0 },
-    { name: "learner aa-face", left: 19, top: 5, delay: 0 },
-    ...burst(129, 54, 1.8),
+    ...EPOCHS.map(([x, y], index) => ({ name: "epoch", left: x - 3.5, top: y - 3.5, delay: 0.3 + index * 0.36 })),
+    ...burst(172, 58, 2.9),
   ],
 };
 
-/** Packets squeeze through the NAT gateway and out to the internet; one from outside bumps into the wall. */
+/** Nim carries a packet out of a subnet: it bumps into the wall, finds the route through, and gets to the internet. */
 const vpc: Drawing = {
   behind: (
     <>
-      <rect x="6" y="6" width="100" height="72" rx="9" class="aa-dashed" />
-      <rect x="13" y="13" width="36" height="58" rx="5" />
-      <rect x="56" y="13" width="43" height="58" rx="5" />
-      <rect class="aa-cell" x="21" y="21" width="20" height="13" rx="3" />
-      <rect class="aa-cell" x="21" y="50" width="20" height="13" rx="3" />
-      <circle cx="78" cy="42" r="8" />
-      <circle cx="131" cy="42" r="11" />
-      <path class="aa-faint" d="M120 42 H142 M131 31 Q122 42 131 53 Q140 42 131 31" />
+      <rect class="aa-dashed" x="6" y="8" width="112" height="96" rx="9" />
+      <path d="M118 8 V20 M118 50 V104" stroke-width="5" stroke-linecap="round" />
+      <path class="aa-faint" d="M122 35 H146" stroke-dasharray="1 7" stroke-linecap="round" />
+      <circle cx="168" cy="38" r="21" />
+      <path class="aa-faint" d="M147 38 H189 M168 17 C155 27 155 49 168 59 C181 49 181 27 168 17" />
     </>
   ),
-  pieces: [
-    { name: "packet aa-face", left: 25, top: 21, delay: 0, goY: 15 },
-    { name: "packet aa-face", left: 25, top: 50, delay: 1.3, goY: -14 },
-    { name: "stopped aa-face", left: 123, top: 62, delay: 0.6 },
-    ...burst(107, 67, 1.33, " aa-bump"),
-  ],
+  nim: { left: 8, top: 44, carries: "packet" },
+  pieces: [...burst(114, 74, 0.94, " aa-bump"), ...burst(168, 38, 3.6)],
 };
 
-/** The agent looks into one service after another, then writes its answer from what it found. */
+const AGENT_CARDS = [24, 88, 152];
+
+/** Nim looks into one service after another through its glass, then writes the answer from what it found. */
 const agent: Drawing = {
   behind: (
     <>
       {AGENT_CARDS.map((left) => (
-        <rect key={left} x={left} y="22" width="30" height="30" rx="7" />
+        <rect key={left} x={left} y="16" width="34" height="32" rx="7" />
       ))}
-      <path class="aa-faint" d="M21 32 L23.5 44 H32.5 L35 32 M21 32 H35" stroke-linejoin="round" />
-      <path class="aa-faint" d="M68 31 L79 44 M73.5 37.5 L68 44" stroke-linecap="round" />
-      <path class="aa-faint" d="M112 32 H128 M112 37 H128 M112 42 H128" stroke-linecap="round" />
+      <path class="aa-faint" d="M33 26 L35.5 39 H46.5 L49 26 M33 26 H49" stroke-linejoin="round" />
+      <path class="aa-faint" d="M99 25 L111 39 M105 32 L99 39" stroke-linecap="round" />
+      <path class="aa-faint" d="M161 26 H177 M161 32 H177 M161 38 H177" stroke-linecap="round" />
     </>
   ),
+  nim: { left: 4, top: 2 },
   pieces: [
-    ...AGENT_CARDS.map((left, index) => ({ name: "looked", left, top: 22, delay: index * 0.95 })),
-    { name: "wrote", left: 22, top: 64, delay: 0, width: 104 },
-    { name: "wrote", left: 22, top: 73, delay: 0.2, width: 70 },
-    { name: "lens aa-face", left: 17, top: 26, delay: 0 },
+    ...AGENT_CARDS.map((left, index) => ({ name: "looked", left, top: 16, delay: index * 1.15 })),
+    { name: "wrote", left: 24, top: 82, delay: 0, width: 150 },
+    { name: "wrote aa-second", left: 24, top: 95, delay: 0, width: 108 },
   ],
 };
 

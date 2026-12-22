@@ -32,6 +32,7 @@ import {
 import { money } from "../../lib/s3Plans";
 import { Icon } from "../Icon";
 import { GHOST, OV_H, PILL, SPIN, SR, STATUS } from "../look";
+import { Trouble } from "../nim/Said";
 import { useRead } from "../useRead";
 import { FileIcon } from "./FileIcon";
 
@@ -354,7 +355,7 @@ export function RankedFiles({ service, ranking, args, again, onAction }: RankedP
             </>
           ) : null}
         </p>
-        {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't list ${uri}: ${error}`}</p> : null}
+        {error ? <Trouble>{`Couldn't list ${uri}: ${error}`}</Trouble> : null}
         {data ? <RankedBody page={data} /> : null}
       </div>
     </ActionsContext.Provider>

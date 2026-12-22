@@ -51,9 +51,9 @@ import {
   PAGETABS,
   PAGETITLE,
   QUIET,
-  STATUS,
 } from "../look";
 import { useGlide } from "../motion";
+import { Trouble } from "../nim/Said";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
@@ -342,7 +342,7 @@ function MessagingTabPage({
       <TabBar picked={tab} page={page} days={days} />
       <div class={`${OV} aa-mx`}>
         <Controls page={page} reading={read.reading} onRead={() => setReadings(readings + 1)} />
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read the region: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read the region: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="messaging">
             Reading every queue, topic and rule, their CloudWatch numbers and what Lambda reads…

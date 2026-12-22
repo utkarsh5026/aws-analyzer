@@ -28,6 +28,7 @@ import { type SettingValues, startingValues, valuesFromText } from "../../lib/se
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
 import { GHOST, RUN } from "../look";
+import { Nothing } from "../nim/Said";
 import { ChoicePicker, type PickerWords } from "./ChoicePicker";
 import { Settings } from "./Settings";
 
@@ -249,17 +250,21 @@ function Writing({ answering, onStop }: { answering: Answering; onStop: () => vo
 function Empty({ choices }: { choices: ChatChoices }) {
   if (!choices.kbs.length) {
     return (
-      <p class={CHAT_EMPTY}>
-        There are no knowledge bases in {choices.region || "this region"}. They're regional: start aws-analyzer serve
-        with --region to look in another.
-      </p>
+      <div class={CHAT_EMPTY}>
+        <Nothing mood="empty">
+          There are no knowledge bases in {choices.region || "this region"}. They're regional: start aws-analyzer serve
+          with --region to look in another.
+        </Nothing>
+      </div>
     );
   }
   return (
-    <p class={CHAT_EMPTY}>
-      Ask the knowledge base a question. Its answer cites the passages it used; follow-up questions keep the
-      conversation, and Search only shows the passages a question finds, without an answer.
-    </p>
+    <div class={CHAT_EMPTY}>
+      <Nothing mood="asking">
+        Ask the knowledge base a question. Its answer cites the passages it used; follow-up questions keep the
+        conversation, and Search only shows the passages a question finds, without an answer.
+      </Nothing>
+    </div>
   );
 }
 

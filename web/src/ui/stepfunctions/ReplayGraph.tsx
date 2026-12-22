@@ -8,12 +8,34 @@ import { useComputed } from "@preact/signals";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 import type { ExecutionView, FlowLayout } from "../../api/stepfunctions";
 import { secondsWords } from "../../lib/machinePage";
-import { beatAt, captionAt, marksAt, type Replay, replayedSeconds, replayOf, tokensAt } from "../../lib/replay";
+import type { Mood } from "../../lib/nim";
+import {
+  beatAt,
+  captionAt,
+  marksAt,
+  type Replay,
+  replayedSeconds,
+  replayOf,
+  type Token,
+  tokensAt,
+} from "../../lib/replay";
+import { NimToken } from "../nim/Token";
 import { Player } from "../replay/Player";
 import { type Playhead, usePlayhead } from "../replay/usePlayhead";
 import { prefersStillness } from "../stillness";
 import { FlowGraph } from "./FlowGraph";
 
+/** Nim's box round a token, which its cloud doesn't fill. */
+const WITH_ROOM = 1.25;
+const FACES: Record<Token["mood"], Mood> = {
+  go: "",
+  work: "working",
+  sleep: "napping",
+  wait: "waiting",
+  stumble: "flopped",
+  fallen: "flopped",
+  cheer: "cheering",
+};
 const TOKEN_SIZE = 24;
 const LARGEST_TOKEN = 44;
 const CHEERS = [
@@ -37,7 +59,9 @@ function Tokens({ replay, head, zoom }: { replay: Replay; head: Playhead; zoom: 
     <div class={head.isPlaying.value ? "" : "aa-paused"} style={{ "--aa-size": `${size}px` }}>
       {tokensAt(replay, head.at.value, !prefersStillness()).map((token) => (
         <span key={token.key} class="aa-rp-token" style={{ translate: `${token.x}px ${token.y}px` }}>
-          <b class={`aa-face aa-mood-${token.mood}`} />
+          <b class={`aa-mood-${token.mood}`}>
+            <NimToken mood={FACES[token.mood]} size={size * WITH_ROOM} />
+          </b>
           {token.mood === "cheer" ? <Cheers /> : null}
         </span>
       ))}

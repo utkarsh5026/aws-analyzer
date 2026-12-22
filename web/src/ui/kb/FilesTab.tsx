@@ -27,6 +27,7 @@ import {
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "../look";
+import { Trouble } from "../nim/Said";
 import { Waiting } from "../scenes/Scene";
 import { FilePanel } from "./FilePanel";
 
@@ -310,7 +311,7 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
   return (
     <ActionsContext.Provider value={actions}>
       <section class={`${RUNS} ${KB}`} aria-label="Files">
-        {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read the files: ${error}`}</p> : null}
+        {error ? <Trouble>{`Couldn't read the files: ${error}`}</Trouble> : null}
         {!page && reading ? (
           <Waiting service="bedrock_kb">Listing its files in S3 and in Bedrock's document list…</Waiting>
         ) : null}

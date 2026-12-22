@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ☁️ **Browser: meet Nim, the cloud with a magnifying glass** ([#450](https://github.com/utkarsh5026/aws-analyzer/pull/450))
+  - Nim plays the lead in every service's animation, and is the agent's face.
+  - Its weather says how things went: a storm for an error, a padlock for a missing permission, fog when nothing matches, a nap when nothing needs doing.
+  - Everything stays still when your system asks for reduced motion.
 - 🪣 **S3: upload files in the browser, and see where they'll land first** ([#449](https://github.com/utkarsh5026/aws-analyzer/pull/449))
   - Drop files, folders or a zip on S3 › Browse: the page checks the path as you type, lays the files out as a tree and says which names are taken, before anything is sent.
   - A zip, .tar or .tar.gz opens to its files, to unpack or keep as one; big files go in pieces, with Pause and Stop.

@@ -34,6 +34,7 @@ import { KbPage } from "./kb/KbPage";
 import { LOADING } from "./look";
 import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
+import { Trouble } from "./nim/Said";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
@@ -113,10 +114,10 @@ function Main() {
     <main ref={main} class={MAIN} id="main" tabindex={-1}>
       {loaded ? (
         <Page loaded={loaded} />
+      ) : loadError.value ? (
+        <Trouble>{`Couldn't load the services: ${loadError.value}`}</Trouble>
       ) : (
-        <p class={loadError.value ? "aa-loading tw:text-bad tw:p-6" : LOADING}>
-          {loadError.value ? `Couldn't load the services: ${loadError.value}` : "Loading the services…"}
-        </p>
+        <p class={LOADING}>Loading the services…</p>
       )}
     </main>
   );

@@ -1,12 +1,13 @@
 /**
  * Small pieces the Agent page's parts share: a service's badge (its AWS architecture icon; else its line drawing on
  * its AWS category's colour, as the notebook's chat window badges CloudWatch and its Logs; else its letters on a grey
- * tile), a row of them, and the agent's own mark: its icon on a tinted tile.
+ * tile), a row of them, and the agent's own mark: Nim.
  */
 
 import { ChartLine, Cpu, KeyRound, type LucideIcon, Network, Plug, ScrollText } from "lucide-preact";
 import { distinctServices, type ServiceDrawing, serviceLook } from "../../lib/agent";
-import { AgentIcon } from "../AgentIcon";
+import type { Mood } from "../../lib/nim";
+import { Nim } from "../nim/Nim";
 
 const BADGE = [
   "aa-ag-badge tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-[4px] tw:overflow-hidden",
@@ -62,16 +63,11 @@ export function ServiceBadges({ codes, size = 18 }: { codes: string[]; size?: nu
   );
 }
 
-const MARK = [
-  "aa-ag-mark tw:inline-grid tw:place-items-center tw:flex-none tw:rounded-[8px] tw:text-accent",
-  "tw:bg-accent-soft",
-].join(" ");
-
-/** The agent's mark: its icon on a tinted tile. */
-export function AgentMark({ size = 26, isWorking = false }: { size?: number; isWorking?: boolean }) {
+/** The agent's mark: Nim, whose face says how the question beside it is going. */
+export function AgentMark({ size = 26, mood = "" }: { size?: number; mood?: Mood }) {
   return (
-    <span class={`${MARK}${isWorking ? " aa-ag-busy" : ""}`} style={{ width: `${size}px`, height: `${size}px` }}>
-      <AgentIcon size={Math.round(size * 0.6)} strokeWidth={2} aria-hidden="true" />
+    <span class="aa-ag-mark tw:inline-grid tw:place-items-center tw:flex-none">
+      <Nim mood={mood} size={size} isSmall />
     </span>
   );
 }

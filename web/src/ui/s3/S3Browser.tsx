@@ -39,6 +39,7 @@ import {
   sortEntries,
   totalsOf,
 } from "../../lib/folder";
+import { type Mood, moodOfError } from "../../lib/nim";
 import { typeOfName } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
@@ -46,7 +47,9 @@ import { catalog } from "../../state";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, RUN, SPIN, SR } from "../look";
-import { Puzzled, Waiting } from "../scenes/Scene";
+import { Nim } from "../nim/Nim";
+import { Nothing } from "../nim/Said";
+import { Waiting } from "../scenes/Scene";
 import { ArrivalPanel, ClipBar, ComingIn, DropVeil } from "./arrivals/ArrivalPanel";
 import { landedIn } from "./arrivals/transfers";
 import { useArrivals } from "./arrivals/useArrivals";
@@ -108,7 +111,7 @@ const S3_LINE = [
   "tw:[.aa-s3-search_&]:text-right",
 ].join(" ");
 const S3_PROBLEM = [
-  "aa-s3-problem tw:mt-2 tw:mx-0 tw:mb-3.5 tw:py-3 tw:px-4 tw:border tw:border-line tw:border-l-3",
+  "aa-s3-problem tw:flex tw:items-center tw:gap-5 tw:mt-2 tw:mx-0 tw:mb-3.5 tw:py-3 tw:px-4 tw:border tw:border-line tw:border-l-3",
   "tw:border-l-bad tw:rounded-[10px] tw:bg-surface tw:[&_p]:my-1 tw:[&_p]:mx-0",
 ].join(" ");
 const S3_PROBLEM_HEAD = "aa-s3-problem-head tw:font-semibold";
@@ -518,19 +521,25 @@ function Problem({ listing }: { listing: Listing }) {
   if (listing.error) {
     return (
       <div class={S3_PROBLEM} role="alert">
-        <p class={S3_PROBLEM_HEAD}>{`Couldn't list ${listing.uri || "the buckets"}`}</p>
-        <p>{listing.explanation}</p>
-        <p class={QUIET}>
-          <code>{listing.error}</code>
-        </p>
+        <Nim mood={moodOfError(`${listing.error} ${listing.explanation}`)} size={76} />
+        <div>
+          <p class={S3_PROBLEM_HEAD}>{`Couldn't list ${listing.uri || "the buckets"}`}</p>
+          <p>{listing.explanation}</p>
+          <p class={QUIET}>
+            <code>{listing.error}</code>
+          </p>
+        </div>
       </div>
     );
   }
   if (listing.failure && !listing.entries.length) {
     return (
       <div class={S3_PROBLEM} role="alert">
-        <p class={S3_PROBLEM_HEAD}>Couldn't reach the server</p>
-        <p>{listing.failure}</p>
+        <Nim mood="offline" size={76} />
+        <div>
+          <p class={S3_PROBLEM_HEAD}>Couldn't reach the server</p>
+          <p>{listing.failure}</p>
+        </div>
       </div>
     );
   }
@@ -551,6 +560,11 @@ function emptyWords(listing: Listing, text: string, scope: Scope, search: WideSe
   return `No match ${scopePlace(listing.uri, "here")}.`;
 }
 
+function emptyMood(listing: Listing, text: string, search: WideSearch | null): Mood {
+  if (search?.searching) return "working";
+  return text.trim() && (search || listing.entries.length) ? "puzzled" : "empty";
+}
+
 interface ListPartProps {
   listing: Listing;
   text: string;
@@ -564,14 +578,11 @@ interface ListPartProps {
 
 function ListPart({ listing, text, scope, search, wider, onScope, list }: ListPartProps) {
   if (list.entries.length) return <FileList {...list} />;
+  if (listing.failure && !listing.entries.length) return null;
   const offerWider = Boolean(text.trim() && !search && wider && listing.entries.length);
   return (
     <div class={S3_EMPTY}>
-      {text.trim() && !search?.searching && listing.entries.length ? (
-        <Puzzled service="s3">{emptyWords(listing, text, scope, search)}</Puzzled>
-      ) : (
-        <p class="tw:m-0">{emptyWords(listing, text, scope, search)}</p>
-      )}
+      <Nothing mood={emptyMood(listing, text, search)}>{emptyWords(listing, text, scope, search)}</Nothing>
       {offerWider && wider ? (
         <p class="tw:mt-2.5 tw:mb-0">
           <button type="button" class={GHOST} onClick={() => onScope(wider.scope)}>

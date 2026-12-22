@@ -8,17 +8,9 @@
   top: calc(var(--aa-size) * -.92);
   width: var(--aa-size);
   height: var(--aa-size);
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 calc(var(--aa-size) / 11) var(--surface);
   transform-origin: 50% 92%;
-  --aa-eye-size: calc(var(--aa-size) / 5.5);
-  --aa-eye-gap: calc(var(--aa-size) / 2.6);
 }
-.aa-rp-token > .aa-mood-cheer { background: var(--ok); }
-.aa-rp-token > :is(.aa-mood-stumble, .aa-mood-fallen) { background: var(--bad); }
-.aa-rp-token > .aa-mood-wait { background: var(--warn); }
-.aa-rp-token > :is(.aa-mood-wait, .aa-mood-sleep)::before { scale: 1 .25; }
+.aa-rp-token .aa-nim { left: 50%; top: 50%; translate: -50% -50%; }
 .aa-rp-token > .aa-mood-sleep::after {
   content: "z";
   position: absolute;
@@ -27,7 +19,7 @@
   color: var(--muted);
   font: 600 calc(var(--aa-size) * .6) / 1 var(--sans);
 }
-.aa-rp-token > .aa-mood-fallen { rotate: 84deg; }
+.aa-rp-token > .aa-mood-fallen { rotate: 24deg; }
 .aa-rp-spark {
   position: absolute;
   left: -3px;
@@ -40,20 +32,12 @@
 }
 
 .aa-trip-lane { position: absolute; left: 0; top: 6px; height: 18px; will-change: translate; }
-.aa-trip-lane > b {
-  position: absolute;
-  left: calc(50% - 9px);
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--accent);
-  transform-origin: 50% 100%;
-  --aa-eye-size: 3px;
-  --aa-eye-gap: 7px;
-}
-.aa-trip-lane > .aa-tone-ok { background: var(--ok); }
-.aa-trip-lane > .aa-tone-warn { background: var(--warn); }
-.aa-trip-lane > .aa-tone-bad { background: var(--bad); }
+.aa-trip-lane > b { position: absolute; left: calc(50% - 14px); top: -8px; width: 28px; height: 28px; transform-origin: 50% 85%; }
+
+/* A token takes the colour of how it went, as the states and statuses beside it do. */
+:is(.aa-mood-cheer, .aa-tone-ok) > .aa-nim.aa-nim { --nim-body: color-mix(in srgb, var(--ok) 68%, #fff); --nim-shade: var(--ok); --nim-shine: color-mix(in srgb, var(--ok) 32%, #fff); }
+:is(.aa-mood-stumble, .aa-mood-fallen, .aa-tone-bad) > .aa-nim.aa-nim { --nim-body: color-mix(in srgb, var(--bad) 68%, #fff); --nim-shade: var(--bad); --nim-shine: color-mix(in srgb, var(--bad) 32%, #fff); }
+:is(.aa-mood-wait, .aa-tone-warn) > .aa-nim.aa-nim { --nim-body: color-mix(in srgb, var(--warn) 68%, #fff); --nim-shade: var(--warn); --nim-shine: color-mix(in srgb, var(--warn) 32%, #fff); }
 
 .aa-traffic { position: absolute; inset: 0; pointer-events: none; }
 .aa-traffic > i {
@@ -86,6 +70,6 @@
 @keyframes aa-rp-work { 0%, 100% { scale: 1 1; } 50% { scale: 1.08 .9; } }
 @keyframes aa-rp-breathe { 0%, 100% { scale: 1 .94; } 50% { scale: 1.03 1; } }
 @keyframes aa-rp-stumble { 25% { rotate: -16deg; translate: -3px 0; } 75% { rotate: 16deg; translate: 3px 0; } }
-@keyframes aa-rp-fall { 0% { rotate: 0deg; } 30% { rotate: -14deg; } 80% { rotate: 92deg; } 100% { rotate: 84deg; } }
+@keyframes aa-rp-fall { 0% { rotate: 0deg; } 30% { rotate: -14deg; } 80% { rotate: 32deg; } 100% { rotate: 24deg; } }
 @keyframes aa-rp-cheer { 20% { scale: 1.12 .84; } 50% { scale: .94 1.1; translate: 0 -55%; } 80% { scale: 1.08 .9; translate: 0 0; } }
 @keyframes aa-pile-drop { from { opacity: 0; translate: 0 -16px; } 80% { opacity: 1; translate: 0 0; scale: 1.15 .8; } to { scale: 1; } }

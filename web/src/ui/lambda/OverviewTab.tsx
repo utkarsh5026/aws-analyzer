@@ -20,7 +20,8 @@ import { hasFailures } from "../../lib/overviewCharts";
 import { functionPage, LAMBDA, PERFORMANCE_TAB, pageForAction } from "../../lib/pages";
 import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
-import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "../look";
+import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { Trouble } from "../nim/Said";
 import {
   Counted,
   METER,
@@ -233,7 +234,7 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
             See it as a report
           </a>
         </div>
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
+        {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="lambda_functions">
             Reading its settings, what calls it and CloudWatch's last 30 days…

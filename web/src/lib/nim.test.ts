@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import type { Attention } from "../api/types";
+import { moodOfCheck, moodOfError } from "./nim";
+
+function checked(levels: string[], note = ""): Attention {
+  return { concerns: levels.map((level) => ({ level })), note } as unknown as Attention;
+}
+
+function mood(attention: Attention | undefined, rest: { checking?: boolean; error?: string } = {}) {
+  return moodOfCheck({ attention, checking: false, error: "", ...rest });
+}
+
+describe("moodOfError", () => {
+  it("knows a server that's gone", () => {
+    expect(moodOfError("Couldn't read orders-etl: Failed to fetch")).toBe("offline");
+  });
+
+  it("knows when AWS said no", () => {
+    expect(moodOfError("AccessDeniedException: User is not authorized to perform lambda:GetFunction")).toBe("locked");
+    expect(moodOfError("ExpiredToken: The security token included in the request is expired")).toBe("locked");
+  });
+
+  it("knows a request that should wait", () => {
+    expect(moodOfError("ThrottlingException: Rate exceeded")).toBe("waiting");
+  });
+
+  it("knows a thing that isn't there", () => {
+    expect(moodOfError("ResourceNotFoundException: Function not found")).toBe("puzzled");
+    expect(moodOfError("There's no function called ordrs")).toBe("puzzled");
+  });
+
+  it("storms at anything else", () => {
+    expect(moodOfError("The server answered 500.")).toBe("flopped");
+  });
+});
+
+describe("moodOfCheck", () => {
+  it("is calm until the service is checked", () => {
+    expect(mood(undefined)).toBe("");
+    expect(mood(checked(["bad"]), { checking: true })).toBe("");
+  });
+
+  it("has the weather of the worst thing found", () => {
+    expect(mood(checked(["info", "bad", "warn"]))).toBe("flopped");
+    expect(mood(checked(["info", "warn"]))).toBe("worried");
+  });
+
+  it("goes about its business over notes alone", () => {
+    expect(mood(checked(["info"]))).toBe("");
+  });
+
+  it("naps when nothing needs doing", () => {
+    expect(mood(checked([]))).toBe("napping");
+  });
+
+  it("says why a check couldn't run", () => {
+    expect(mood(checked([], "AccessDenied: s3:ListAllMyBuckets"))).toBe("locked");
+    expect(mood(undefined, { error: "Failed to fetch" })).toBe("offline");
+  });
+});

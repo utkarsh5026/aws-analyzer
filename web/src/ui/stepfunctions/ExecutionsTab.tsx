@@ -36,7 +36,8 @@ import {
 import { machinePage, secondsWords, shareWords, statusWords } from "../../lib/machinePage";
 import { openInNewTab } from "../../state";
 import { Icon } from "../Icon";
-import { CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "../look";
+import { CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { Trouble } from "../nim/Said";
 import { Counted, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
@@ -480,7 +481,7 @@ export function ExecutionsTab(props: {
   }
   return (
     <>
-      {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read its executions: ${read.error}`}</p> : null}
+      {read.error ? <Trouble>{`Couldn't read its executions: ${read.error}`}</Trouble> : null}
       {!tab && read.reading ? <Waiting service="stepfunctions">Reading its executions…</Waiting> : null}
       {tab ? (
         <>

@@ -25,7 +25,8 @@ import {
   startingMemory,
   type WhatIf,
 } from "../../lib/performance";
-import { B_NOTE, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "../look";
+import { B_NOTE, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { Trouble } from "../nim/Said";
 import { Counted, METER, METER_FILL, STRIP, Stat, type VerdictLink, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
@@ -316,7 +317,7 @@ export function CostTab({ name, args }: { name: string; args: Record<string, str
   const error = functionRead.error || runsRead.error;
   return (
     <div class={OV}>
-      {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${error}`}</p> : null}
+      {error ? <Trouble>{`Couldn't read ${name}: ${error}`}</Trouble> : null}
       {functionRead.data?.cost_verdict ? (
         <VerdictPanel verdict={functionRead.data.cost_verdict} links={verdictLinks(name, functionRead.data)} />
       ) : null}

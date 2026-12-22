@@ -18,6 +18,7 @@ import { pageForCall } from "../lib/pages";
 import { duration, progressShare, progressText } from "../lib/progress";
 import { Icon } from "./Icon";
 import { GHOST, SHEEN, SPIN, SR, STATUS, STROKES } from "./look";
+import { Trouble } from "./nim/Said";
 import { Scene } from "./scenes/Scene";
 import { useTyped } from "./typing";
 import type { Shown, Status } from "./useRuns";
@@ -159,7 +160,7 @@ function StatusLine({ status, service, hasReport, onAgain, onStop }: LineProps) 
   if (status.kind === "running")
     return <RunningLine status={status} service={service} hasReport={hasReport} onStop={onStop} />;
   if (status.kind === "failed") {
-    return <div class={`${STATUS} aa-bad`}>{`Couldn't run ${status.call}: ${status.message}`}</div>;
+    return <Trouble>{`Couldn't run ${status.call}: ${status.message}`}</Trouble>;
   }
   const said = status.kind === "stopped" ? ` · stopped after ${duration(status.seconds)} · ` : ` · ${status.when} · `;
   return (

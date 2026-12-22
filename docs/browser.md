@@ -437,20 +437,29 @@ The palette button at the right of the top bar opens the Appearance menu, where 
 
 ### What moves, and how to stop it { #motion }
 
-Each service has a small scene of what it does, with somebody in it: a bucket gulps down files for S3, functions sleep
-until an event wakes them for Lambda, a token hops through a workflow for Step Functions, an owl flies the scan over the
-columns for Athena. It plays for as long as that service is being read, so you can tell at a glance what you're waiting
-for. On Home, on the service's own page and on the agent's it plays a few rounds, then rests; point at it to see it
-again, or click it to make it jump.
+Nim, a small cloud with a magnifying glass, does each service's job while you wait: it dives into a bucket for files on
+S3, wakes sleeping functions on Lambda, hops through a workflow on Step Functions and finds the way out of a subnet on
+VPC. The scene plays for as long as that service is being read, then rests; point at it to see it again, or click it to
+make it jump.
 { .gist }
 
-The characters have moods. One naps when its service's check found nothing to do, looks puzzled when a search finds
-nothing, and cheers or flinches at how a function you invoked came out.
+Nim's weather says how things went before you read the words:
 
-**Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks a token along the
+| Nim | What it means |
+| --- | --- |
+| Asleep under the moon | The service's check found nothing to do |
+| Drizzle, or a storm | The check found warnings, or problems; a storm is also any error with no weather of its own |
+| Sun and confetti | The function you invoked, or the question you asked, came out well |
+| Fog and a question mark | Nothing matches your search, or the thing isn't there |
+| A padlock | AWS said no: the message names the permission |
+| A pulled plug | The page can't reach its server: check `aws-analyzer serve` is still running |
+| A clock and a yawn | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
+| A tumbleweed | There's nothing here: an empty folder, no runs in the time you picked |
+
+**Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks Nim along the
 path it took. It stays on each state for as long as that ran, stumbles when a try failed, waits out each back-off, and
-cheers at the end or falls over where it stopped. On an API Gateway call, **Replay the call** sends a dot to the backend
-and back; when API Gateway gave up first, the caller gets its 504 while the function's dot is still at work. Long
+cheers at the end or falls over where it stopped. On an API Gateway call, **Replay the call** sends Nim to the backend
+and back; when API Gateway gave up first, the caller gets its 504 while a second Nim stays at the function, still at work. Long
 stretches are shortened so any replay takes seconds, and the clock beside the slider shows the real time. Drag the
 slider to stop at any moment.
 
