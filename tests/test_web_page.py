@@ -2421,6 +2421,25 @@ def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, ser
     expect(rows.first).to_contain_text("USER#1")
 
 
+def test_a_tables_schema_shows_what_each_kind_of_item_holds(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=schema")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("'amount' is a number in 366 items but a string in 1")
+    rows = page.locator(".aa-ddb-attr")
+    expect(rows).to_have_count(16)
+    page.locator(".aa-ddb-kind", has_text="PROFILE").click()
+    expect(rows).to_have_count(9)
+    page.get_by_label("Find an attribute").fill("city")
+    expect(rows).to_have_count(1)
+    rows.first.click()
+    panel = page.get_by_label("Attribute", exact=True)
+    expect(panel).to_contain_text("In 40 of 408 items")
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+    page.get_by_role("link", name="See the odd items").click()
+    expect(page.locator(".aa-ddb-row")).to_have_count(1)
+    expect(page.get_by_label("How the filter compares")).to_have_value("type")
+
+
 def test_nim_has_the_weather_of_what_was_found(page, served):
     """
     Nim, the mascot: fog for a function that isn't there and a search with no match, a padlock when AWS says no, and

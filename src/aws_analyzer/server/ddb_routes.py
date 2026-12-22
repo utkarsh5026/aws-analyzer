@@ -1,8 +1,8 @@
 """
 The routes of a DynamoDB table's page: GET /api/dynamodb/tables/<table>[?refresh=true] (ddb_pages.py, its Overview),
 GET /api/dynamodb/items/<table>[?index=&partition=&op=&sort=&descending=&where=&start=] (ddb_items.py, a page of its
-items) and GET /api/dynamodb/item/<table>?key= (one item whole). Both modules, and the dynamodb analyzer with them, are
-imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
+items), GET /api/dynamodb/item/<table>?key= (one item whole) and GET /api/dynamodb/schema/<table>[?n=] (ddb_schema.py,
+what a sample of its items looks like). The modules, and the dynamodb analyzer with them, are imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from .page_parts import page_json
 from .runner import ReportRunner
 
 SERVICE = "dynamodb"
+USUAL_SAMPLE = 1_000
 _NOT_FOUND = 404
 _AWS_REFUSED = 502
 _MISSING_TABLE = "ResourceNotFoundException"
@@ -33,6 +34,12 @@ def _ddb_items() -> ModuleType:
     from . import ddb_items
 
     return ddb_items
+
+
+def _ddb_schema() -> ModuleType:
+    from . import ddb_schema
+
+    return ddb_schema
 
 
 def _answer(read: Callable[[], Any]) -> dict[str, Any]:
@@ -61,7 +68,8 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 
 def add_ddb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    One table's page (see ddb_pages.py), its items a page at a time and one item whole (see ddb_items.py).
+    One table's page (see ddb_pages.py), its items a page at a time and one item whole (see ddb_items.py), and what a
+    sample of them looks like (see ddb_schema.py).
     """
     kept: list[Any] = []
 
@@ -89,3 +97,7 @@ def add_ddb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
     @app.get(f"/api/{SERVICE}/item/{{table}}", dependencies=[Depends(check_token)])
     def one_item(table: str, key: str) -> dict[str, Any]:
         return _answer(lambda: _ddb_items().item_page(runner.core(SERVICE), table, key))
+
+    @app.get(f"/api/{SERVICE}/schema/{{table}}", dependencies=[Depends(check_token)])
+    def table_schema(table: str, n: int = USUAL_SAMPLE) -> dict[str, Any]:
+        return _answer(lambda: _ddb_schema().schema_page(runner.core(SERVICE), table, n))

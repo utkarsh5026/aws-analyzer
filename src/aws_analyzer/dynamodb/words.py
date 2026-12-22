@@ -5,10 +5,10 @@ what an index copies. The reports, the explorer window and the web page all say 
 
 from __future__ import annotations
 
-from .._kit.fmt import _count
+from .._kit.fmt import _count, _plural
 
-from .helpers import TYPE_NAMES
-from .models import IndexInfo, TableInfo
+from .helpers import TYPE_NAMES, format_value
+from .models import AttributeProfile, IndexInfo, TableInfo
 
 
 def _keys_label(info: TableInfo | IndexInfo, types: dict[str, str]) -> str:
@@ -54,3 +54,18 @@ def _projection_label(idx: IndexInfo) -> str:
     return {"ALL": "all attributes", "KEYS_ONLY": "keys only"}.get(
         idx.projection, idx.projection
     )
+
+
+def _range_label(attr: AttributeProfile) -> str:
+    """
+    What an attribute's values span: '5 … 900' for numbers, '3 - 40 chars' for the others.
+    """
+    if attr.low is not None:
+        low, high = format_value(attr.low, 24), format_value(attr.high, 24)
+        return low if low == high else f"{low} … {high}"
+    if attr.min_len is not None:
+        unit = {"S": "char", "B": "byte", "M": "field"}.get(attr.main_type, "element")
+        if attr.min_len == attr.max_len:
+            return _plural(attr.min_len, unit)
+        return f"{attr.min_len:,} - {attr.max_len:,} {unit}s"
+    return ""

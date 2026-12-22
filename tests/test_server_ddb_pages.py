@@ -16,7 +16,8 @@ from fastapi.testclient import TestClient
 from moto import mock_aws
 
 from aws_analyzer.dynamodb import (
-    DYNAMODB_PRICES, DynamoDBAnalyzer, DynamoDBView, TableInfo, TableMetrics, table_overview, to_dynamo,
+    DYNAMODB_PRICES, DynamoDBAnalyzer, DynamoDBView, TableInfo, TableMetrics, item_kinds, table_overview, table_shape,
+    to_dynamo,
 )
 from aws_analyzer.dynamodb.analysis import units_per_hour
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
@@ -226,3 +227,76 @@ def test_units_are_added_up_by_hour():
               (start + timedelta(hours=3), 7.0)]
     assert units_per_hour(points, start, 3) == [5.0, 0.0, 7.0]
     assert units_per_hour([], start, 3) == []
+
+
+def test_the_schema_tab_shows_what_each_kind_of_item_holds(client):
+    _put("orders", {"pk": "USER#3", "sk": "ORDER#900", "status": "paid", "note": "", "total": "free"})
+    page = _get(client, "schema", "orders").json()
+    assert page["sampled"] == ORDERS + 2 and page["is_whole"] and page["read_units"] > 0
+    assert page["verdict"]["tone"] == "warn"
+    assert page["verdict"]["headline"] == "'total' is a number in 60 items but a string in 1"
+    assert [(kind["label"], kind["items"]) for kind in page["kinds"]] == [("ORDER#<number>", 61), ("PROFILE", 1)]
+    assert page["kinds"][0]["conditions"] == [{"attribute": "sk", "op": "begins_with", "value": "ORDER#"}]
+    assert page["kinds"][1]["conditions"] == [{"attribute": "sk", "op": "=", "value": "PROFILE"}]
+
+    found = {attribute["path"]: attribute for attribute in page["attributes"]}
+    assert found["pk"]["roles"] == ["partition key"] and found["pk"]["by_kind"] == [61, 1]
+    assert found["status"]["roles"] == ["by-status key"] and found["status"]["by_kind"] == [61, 0]
+    assert found["status"]["values"][0] == {"text": "paid", "items": 58}
+    assert found["note"]["empty"] == 1 and found["status"]["empty"] == 0
+    assert found["address.city"]["by_kind"] == [0, 1] and found["address.city"]["depth"] == 1
+    assert found["expires"]["roles"] == ["expiry"] and found["expires"]["span"].startswith("2030-03-17")
+    assert [each["code"] for each in found["total"]["types"]] == ["N", "S"]
+
+    opened = _get(client, "item", "orders", key=page["largest"][0]["key"]).json()
+    assert opened["fields"][1]["value"] == "PROFILE"
+    assert page["call"] == "ui.schema('orders')"
+
+
+def test_the_items_a_schema_points_at_are_found_by_their_type(client):
+    _put("orders", {"pk": "USER#3", "sk": "ORDER#900", "total": "free"})
+    for named in ("S", "string"):
+        page = _items(client, where=json.dumps([["total", "type", named]]))
+        assert _sort_keys(page) == ["ORDER#900"]
+        assert page["call"] == "ui.scan('orders', where={'total': ('type', 'S')})"
+    answer = _get(client, "items", "orders", where=json.dumps([["total", "type", "money"]]))
+    assert answer.status_code == 400 and "no type 'money'" in answer.text
+
+
+def test_a_schema_of_a_smaller_sample_or_an_empty_table_says_so(client):
+    page = _get(client, "schema", "orders", n=5).json()
+    assert page["sampled"] == 5 and not page["is_whole"]
+    assert "a sample spread across the table" in page["verdict"]["detail"]
+    assert page["call"] == "ui.schema('orders', 5)"
+    assert _get(client, "schema", "orders", n=0).status_code == 400
+    assert _get(client, "schema", "gone").status_code == 404
+    boto3.client("dynamodb", REGION).delete_item(TableName="counters", Key={"id": {"N": "7"}})
+    empty = _get(client, "schema", "counters").json()
+    assert empty["verdict"] == {"headline": "There are no items to look at", "detail": "The table is empty.", "tone": ""}
+    assert empty["kinds"] == [] and empty["attributes"] == [] and empty["passing"] == []
+
+
+def test_kinds_of_item_come_from_words_in_the_keys_not_from_data():
+    def kinds(rows: list[tuple], keys: list[str]) -> list[tuple[str, int]]:
+        found, places = item_kinds([dict(zip(keys, row)) for row in rows], keys)
+        assert len(places) == len(rows)
+        return [(kind.label, kind.items) for kind in found]
+
+    assert kinds([("a1",), ("zz",), ("77",)], ["id"]) == [("every item", 3)]
+    assert kinds([(f"T{chr(65 + n)}",) for n in range(20)], ["ticker"]) == [("every item", 20)]
+    both = [("USER#1", "PROFILE"), ("ORG#1", "PROFILE"), ("ORG#2", "PROFILE"), ("ORG#2", "2026-01-01")]
+    assert kinds(both, ["pk", "sk"]) == [("ORG#<number> + PROFILE", 2), ("USER#<number> + PROFILE", 1),
+                                        ("ORG#<number> + any other sk", 1)]
+    many = [(f"{word}#1",) for word in ("AA", "BB", "CC", "DD", "EE", "FF", "GG")]
+    assert kinds(many, ["pk"])[-1] == ("other kinds", 3)
+    found, _ = item_kinds([dict(zip(["pk", "sk"], row)) for row in both], ["pk", "sk"])
+    assert found[2].conditions == []
+
+
+def test_a_schema_verdict_says_the_largest_item_is_near_the_limit():
+    info = TableInfo(name="docs", partition_key="id")
+    shape = table_shape([{"id": "a", "body": "x" * 320 * 1024}, {"id": "b", "body": "y"}], info)
+    assert shape.verdict.tone == "warn" and "close to the 400 KB limit" in shape.verdict.headline
+    assert "No item near the 400 KB limit" not in shape.passing
+    calm = table_shape([{"id": "a"}, {"id": "b"}], info)
+    assert calm.verdict.headline == "Every attribute keeps to one type" and calm.verdict.tone == "ok"

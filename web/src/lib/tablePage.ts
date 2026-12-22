@@ -52,7 +52,11 @@ export const TABLE_TABS: TableTab[] = [
     key: SCHEMA_TAB,
     label: "Schema",
     about: "What do its items look like?",
-    shows: ["Every attribute, its types and how often it's there", "Example values", "What looks off"],
+    shows: [
+      "The kinds of item in it, and which attributes each has",
+      "The values an attribute takes",
+      "What looks off",
+    ],
     reads: "a sample of items, which uses the table's read units",
   },
 ];
@@ -113,6 +117,7 @@ export const FILTER_OPERATORS: Record<string, string> = {
   "<=": "≤",
   ">": ">",
   ">=": "≥",
+  type: "is of type",
   exists: "is there",
   not_exists: "is missing",
 };
@@ -243,6 +248,14 @@ function indexOf(kwargs: Record<string, unknown>): string {
   return typeof kwargs.index === "string" ? kwargs.index : "";
 }
 
+/** schema('orders', 5000) -> the Schema tab on that sample; null with options the tab hasn't got. */
+function schemaRouteOf(table: string, action: Action): string | null {
+  const { n: named, ...others } = action.kwargs ?? {};
+  if (Object.keys(others).length) return null;
+  const sample = action.args?.[1] ?? named;
+  return tablePage(table, SCHEMA_TAB, typeof sample === "number" ? { n: String(sample) } : {});
+}
+
 const ITEM_COMMANDS = new Set(["scan", "query", "get"]);
 
 /**
@@ -253,7 +266,7 @@ export function tablePageForAction(action: Action): string | null {
   const table = action.args?.[0];
   if (action.cli || !action.command || typeof table !== "string") return null;
   if (action.command === "table_info") return tablePage(table);
-  if (action.command === "schema") return Object.keys(action.kwargs ?? {}).length ? null : tablePage(table, SCHEMA_TAB);
+  if (action.command === "schema") return schemaRouteOf(table, action);
   return ITEM_COMMANDS.has(action.command) ? itemsRouteOf(table, action) : null;
 }
 
