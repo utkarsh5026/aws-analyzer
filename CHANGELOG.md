@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 💬 **Bedrock chat: see and download the conversation in the browser** ([#457](https://github.com/utkarsh5026/aws-analyzer/pull/457))
+  - *Conversation* at the top of the Chat page lists every question so far; click one to go to it.
+  - Download it all as Markdown (answers, citations, sources) or JSON (with each passage's text), or copy it.
 - ☁️ **Browser: Nim dressed for work, with a face for everything** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
   - A suit and tie, and a colour, a face and a prop per mood: tears for warnings, a hard hat at work, an hourglass on a long read, a moth in an empty box.
   - It stands beside the sentence that opens a page, follows your pointer, laughs when you click it and stirs now and then.
@@ -53,6 +56,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 💬 **Bedrock chat: a shorter menu in the browser** ([#457](https://github.com/utkarsh5026/aws-analyzer/pull/457))
+  - The Chat page takes the place of the *Chat* and *Settings* commands (`ask`, `new_chat`, `transcript`, `last`, `set`, ...) in the side menu and Ctrl K.
+  - They all still work in a notebook, and an old link to one still opens.
 - 🔀 **Step Functions: a state machine's Failures tab redesigned** ([#455](https://github.com/utkarsh5026/aws-analyzer/pull/455))
   - It opens on the failure to start with, then shows when each execution failed, a line per cause, with the deploys between them.
   - Pick a cause for what to do step by step, a Retry rule to paste when one would help, the Lambda run behind it and the commands that redrive its executions.

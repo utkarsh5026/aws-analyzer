@@ -72,6 +72,8 @@ export interface ChatTurn {
   seconds: number;
   streamed: boolean;
   text: string;
+  /** The answer's markdown with [n] after each span that cites source n. */
+  marked: string;
   settings: Record<string, unknown>;
   report: ReportBlocks;
 }

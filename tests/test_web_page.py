@@ -12,6 +12,7 @@ on the machine can be named with AWS_ANALYZER_TEST_CHROMIUM (its executable's pa
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import socket
@@ -1955,6 +1956,41 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     page.get_by_role("button", name="New chat").click()
     expect(page.locator(".aa-chat-question")).to_have_count(0)
     expect(page.locator(".aa-chat-empty h1")).to_have_text("Ask support-docs a question")
+
+
+def test_the_conversation_opens_beside_the_chat_and_downloads(page, served, tmp_path):
+    _open(page, served, "#/bedrock_chat/chat")
+    side = page.locator("#side")
+    expect(side.get_by_role("link", name="Ask test questions")).to_be_visible()
+    for gone in ("Start a new chat", "The conversation so far", "The last answer in full", "Change a setting"):
+        expect(side.get_by_text(gone)).to_have_count(0)
+    toggle = page.get_by_role("button", name="Conversation", exact=True)
+    expect(toggle).to_have_count(0)
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    toggle.click(timeout=20_000)
+    page.get_by_role("button", name="All passages found").click()
+    panel = page.get_by_role("complementary", name="Conversation")
+    expect(panel.locator(".aa-chat-outline")).to_have_count(2)
+    panel.locator(".aa-chat-outline").first.click()
+    expect(page.locator(".aa-chat-question").first).to_be_in_viewport()
+
+    with page.expect_download() as waiting:
+        panel.get_by_role("button", name="Markdown").click()
+    waiting.value.save_as(tmp_path / "chat.md")
+    saved = (tmp_path / "chat.md").read_text(encoding="utf-8")
+    assert waiting.value.suggested_filename.startswith("support-docs-chat-")
+    assert "> How do refunds work?" in saved and "Refunds are issued" in saved and "[1] refund-policy.pdf" in saved
+    with page.expect_download() as waiting:
+        panel.get_by_role("button", name="JSON").click()
+    waiting.value.save_as(tmp_path / "chat.json")
+    turns = json.loads((tmp_path / "chat.json").read_text(encoding="utf-8"))["turns"]
+    assert [turn["kind"] for turn in turns] == ["answer", "search"]
+    assert all(source["text"] for source in turns[1]["sources"])
+
+    page.get_by_role("button", name="New chat").click()
+    expect(panel).to_have_count(0)
 
 
 def test_a_citation_opens_its_passage_beside_the_answer_and_an_old_chat_can_be_picked_up_again(page, served):

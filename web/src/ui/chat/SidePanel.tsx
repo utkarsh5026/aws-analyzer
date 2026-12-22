@@ -14,6 +14,7 @@ import { sourceName } from "../../lib/chat";
 import { browseRoute, parentUri } from "../../lib/folder";
 import { openInNewTab } from "../../state";
 import { Icon } from "../Icon";
+import { useEscape } from "../useEscape";
 
 const PANEL = [
   "aa-chat-side tw:sticky tw:top-[calc(var(--bar)_+_68px)] tw:flex tw:flex-col tw:min-w-0",
@@ -61,13 +62,7 @@ export function SidePanel({
   onClose: () => void;
   children: ComponentChildren;
 }) {
-  useEffect(() => {
-    const keyed = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onClose();
-    };
-    window.addEventListener("keydown", keyed);
-    return () => window.removeEventListener("keydown", keyed);
-  }, [onClose]);
+  useEscape(onClose);
   return (
     <aside class={PANEL} aria-label={title}>
       <div class={HEAD}>

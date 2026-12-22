@@ -886,8 +886,8 @@ Each question goes with what the page shows, listed under **Looking at**: the fu
 Bedrock chat's **Chat** page asks a knowledge base questions and writes each answer in as Bedrock streams it, then shows which passages it cites.
 { .gist }
 
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up] to [3], the note Nothing to look at: the answer is grounded in what its sources say, and a Sources table of refund-policy.pdf, warranty.pdf and digital-goods.pdf with each passage; the question box below holds the next question; beside it the Settings panel with Passages 5, Temperature 0.2 and Max answer tokens 2048, each with its help, and buttons to add Search type, Metadata filter, Reranker, Top P and Prompt template](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up] to [3], the note Nothing to look at: the answer is grounded in what its sources say, and a Sources table of refund-policy.pdf, warranty.pdf and digital-goods.pdf with each passage; the question box below holds the next question; beside it the Settings panel with Passages 5, Temperature 0.2 and Max answer tokens 2048, each with its help, and buttons to add Search type, Metadata filter, Reranker, Top P and Prompt template](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A click on a citation opens the passage behind it, beside the answer.
 { .muted }
@@ -902,6 +902,14 @@ Each citation is a small number in the text. Click one, or a source's card under
 - **↑** in an empty box brings back your last question.
 
 A question follows up on the ones before it, in one Bedrock session, as `ask()` does in a notebook. **New chat** starts over, and so does picking another knowledge base. Earlier chats are listed on the start screen under **Pick up where you left off**: the server keeps each for 6 hours, while it runs.
+
+### See or download the conversation { #chat-download }
+
+**Conversation** at the top opens a panel beside the chat: every question so far, each a click away, and the whole conversation to keep.
+
+- **Markdown** downloads it to read or share: each question, its answer with its citations, and the sources they name.
+- **JSON** downloads it for code: the same, with each passage's text and the settings each question was sent with.
+- **Copy all** copies the Markdown.
 
 ### Settings { #chat-settings }
 

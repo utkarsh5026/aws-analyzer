@@ -39,6 +39,7 @@ function turn(more: Partial<ChatTurn>): ChatTurn {
     seconds: 2.29,
     streamed: true,
     text: "",
+    marked: "",
     settings: {},
     report: { box_class: "", badge: "", rules: [], blocks: [] },
     ...more,
