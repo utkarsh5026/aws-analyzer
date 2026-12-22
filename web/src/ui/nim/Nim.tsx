@@ -257,21 +257,21 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   empty: (
     <>
       <Layer name="box">
-        <path d="M22 96 L10 88 L4 98 L18 105 M91 96 L103 88 L109 98 L95 105" fill="var(--nim-box-lid)" />
+        <path d="M22 113 L10 105 L4 115 L18 122 M91 113 L103 105 L109 115 L95 122" fill="var(--nim-box-lid)" />
         <path
-          d="M22 96 L10 88 L4 98 L18 105 M91 96 L103 88 L109 98 L95 105"
+          d="M22 113 L10 105 L4 115 L18 122 M91 113 L103 105 L109 115 L95 122"
           stroke="var(--nim-box-edge)"
           stroke-width="3"
           {...LINE}
         />
         <path
-          d="M20 96 H92 L88 132 H24Z"
+          d="M20 113 H92 L89 141 H23Z"
           fill="var(--nim-box)"
           stroke="var(--nim-box-edge)"
           stroke-width="3"
           stroke-linejoin="round"
         />
-        <path d="M48 96 h12 v12 h-12z" fill="var(--nim-box-lid)" />
+        <path d="M50 113 h12 v10 h-12z" fill="var(--nim-box-lid)" />
       </Layer>
       <span class="aa-nim-moth">
         <Layer name="wings">
@@ -570,18 +570,20 @@ function Suit({ hasLegs }: { hasLegs: boolean }) {
   );
 }
 
-/** All of the suit a mark has room for: the bow tie. */
-function BowTie() {
+/** The suit where Nim is drawn small: a portrait's shoulders, with a shirt and tie broad enough to read at 20 pixels. */
+function Bust() {
   return (
-    <Layer name="bow">
+    <Layer name="bust">
       <path
-        d="M56 95 L39 86 V106 Z M56 95 L73 86 V106 Z"
+        d="M20 125 Q19 97 42 90 H78 Q101 97 100 125Z"
         fill={SUIT}
         stroke={SUIT_EDGE}
-        stroke-width="3"
+        stroke-width="4"
         stroke-linejoin="round"
       />
-      <circle cx="56" cy="96" r="5" fill="var(--nim-lapel)" stroke={SUIT_EDGE} stroke-width="2.6" />
+      <path d="M41 88 H79 L60 124Z" fill="#fff" />
+      <path d="M54 92 h12 l-2 7 5 17 -9 9 -9 -9 5 -17z" fill="var(--nim-tie)" />
+      <path d="M40 90 L58 124 M80 90 L62 124" stroke="var(--nim-lapel)" stroke-width="4.5" {...LINE} />
     </Layer>
   );
 }
@@ -687,9 +689,9 @@ export function Nim({ mood = "", size = 96, isSmall = false, isPetted = false, i
     <span class={looks.filter(Boolean).join(" ")} style={{ "--nim": `${size}px` }} aria-hidden="true">
       {isSmall ? null : SKIES[mood]}
       <span class="aa-nim-self">
-        {isSmall ? null : <Suit hasLegs={mood !== "empty"} />}
+        {isSmall ? <Bust /> : <Suit hasLegs={mood !== "empty"} />}
         <Cloud />
-        {isSmall ? <BowTie /> : <FreeArm mood={mood} />}
+        {isSmall ? null : <FreeArm mood={mood} />}
         <Lens isHeld={!isSmall} />
         <span class="aa-nim-gaze">
           <Layer name="eyes">

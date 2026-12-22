@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- ☁️ **Browser: Nim dressed for work, with a face for everything**
+- ☁️ **Browser: Nim dressed for work, with a face for everything** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
   - A suit and tie, and a colour, a face and a prop per mood: tears for warnings, a hard hat at work, an hourglass on a long read, a moth in an empty box.
   - It stands beside the sentence that opens a page, follows your pointer, laughs when you click it and stirs now and then.
   - *Ask the agent* and the agent's tab wear its face too.
@@ -67,9 +67,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- ☁️ **Browser: a function that never ran no longer shows an error in Logs**
+- ☁️ **Browser: a function that never ran no longer shows an error in Logs** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
   - It says there are no logs yet, and when Lambda makes the log group.
-- ☁️ **Browser: a function's Settings tab opens with what's wrong**
+- ☁️ **Browser: a function's Settings tab opens with what's wrong** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
   - "3 settings worth changing", then each one, before what the function is.
 
 ## [0.85.0] - 2026-12-22

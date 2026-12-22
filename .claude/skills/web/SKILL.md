@@ -693,7 +693,8 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
   follow the pointer and a click pets it; its weather stays. At rest it makes a small gesture every 6 to 13 seconds (`ui/nim/idle.ts`:
   a timer, not a CSS loop, none in a tab at the back or under reduced motion); errors and empty places use it too.
 - **Its suit**: jacket, tie, trousers and shoes at full size, one hand on the glass and the other posed by mood
-  (`POSES`); a small one has room only for a bow tie.
+  (`POSES`); a small one is a portrait, head and
+  shoulders (`Bust`). Never draw the cloud without it: a bare orange cloud reads as something else.
 - **Its colours**: warm while things are fine, cool (blue, purple, mint) or red when they aren't, never a duller orange,
   which is brown.
 - **Small** (`isSmall`: no weather): the agent's mark (its Ask buttons and tab too), a replay's tokens and a call's trip (`Token.tsx`), which take the

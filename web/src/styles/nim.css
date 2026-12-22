@@ -51,7 +51,7 @@
 .aa-nim.aa-endless, .aa-nim:hover, .aa-scene:is(.aa-working, :hover) .aa-nim { --aa-rounds: infinite; }
 
 .aa-nim :is(svg, .aa-nim-self, .aa-nim-gaze, .aa-nim-moth, .aa-nim-hourglass) { position: absolute; inset: 0; width: 100%; height: var(--nim); overflow: visible; }
-.aa-nim.aa-small :is(svg) { scale: 1.12; transform-origin: 50% 52%; }
+.aa-nim.aa-small :is(svg) { scale: 1.1; transform-origin: 50% 62%; }
 
 /* Where each layer turns and grows from, on the grid. */
 :root[data-theme="dark"] .aa-nim { --nim-suit: #4d6bab; --nim-suit-edge: #8ba6de; --nim-lapel: #b5c8f2; --nim-trousers: #3f5a94; }
@@ -81,7 +81,7 @@
 .aa-nim-sand.aa-below { transform-origin: 86.7% 25.8%; scale: 1 .45; }
 .aa-nim-gear { transform-origin: 5.8% 31.7%; }
 .aa-nim-gear.aa-back { transform-origin: 16.7% 10.8%; }
-.aa-nim-box { transform-origin: 45% 104%; }
+.aa-nim-box { transform-origin: 45% 116%; }
 .aa-nim-wings { transform-origin: 10% 22%; }
 .aa-nim-hat { transform-origin: 53% 33%; }
 .aa-nim-bubble { transform-origin: 76% 28%; }
