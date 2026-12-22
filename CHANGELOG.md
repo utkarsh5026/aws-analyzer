@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🔀 **Step Functions: open one execution in a tab of its own** ([#446](https://github.com/utkarsh5026/aws-analyzer/pull/446))
+  - *Own tab* on the Executions tab (or press `o`) puts one execution on a wide page: the path it took beside where its time went, and the step you pick with its tries, log, input and output side by side.
+  - Click a state or a row for its step, or use `j` and `k`; the address keeps the step, so a link opens on it.
+  - An execution started by another one opens this way too, however long ago it ran.
 - 🗂️ **DynamoDB: each table has its own page in the browser** ([#447](https://github.com/utkarsh5026/aws-analyzer/pull/447))
   - `#/dynamodb/@table/<name>` opens with a verdict, reads and writes by the hour, its key and indexes with what each lets you ask, and what to fix.
   - *Items* browses the table 50 items at a time, from the start or by key, on the table or an index, with filters; click a row for the whole item.

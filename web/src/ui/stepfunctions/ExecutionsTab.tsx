@@ -3,15 +3,16 @@
  * server/sfn_executions.py): how its executions went in one sentence, their numbers in one strip, every execution as
  * a dot by when it started and how long it took (a log scale, so a 200 ms run and a 2 hour one both show), then the
  * list beside the execution picked, inspected whole (ExecutionInspector). Chips by outcome and a search narrow the
- * list; j and k step through it. The execution (execution=), its view (view=), its step (step=), the chip (status=)
+ * list; j and k step through it, o opens the one picked in a tab of its own. The execution (execution=), its view (view=), its step (step=), the chip (status=)
  * and the search (q=) are in the address, so a link opens on the same execution and step.
  */
 
 import { Search } from "lucide-preact";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { MachinePage, PageExecution, ExecutionsTab as Tab } from "../../api/stepfunctions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
+import { executionPage } from "../../lib/executionPage";
 import {
   chartDots,
   chipCounts,
@@ -33,6 +34,7 @@ import {
   yOfSeconds,
 } from "../../lib/executions";
 import { machinePage, secondsWords, shareWords, statusWords } from "../../lib/machinePage";
+import { openInNewTab } from "../../state";
 import { Icon } from "../Icon";
 import { CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, STATUS } from "../look";
 import { Counted, STRIP, Stat, VerdictPanel } from "../overview/Parts";
@@ -354,12 +356,22 @@ function List(props: {
   );
 }
 
-function useSteppingKeys(list: PageExecution[], picked: PageExecution | undefined, pick: (e: PageExecution) => void) {
-  useEffect(() => {
+function useSteppingKeys(
+  list: PageExecution[],
+  picked: PageExecution | undefined,
+  pick: (execution: PageExecution) => void,
+  open: (execution: PageExecution) => void,
+) {
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isTyping = target?.closest("input, textarea, select, [contenteditable]");
       if (isTyping || event.metaKey || event.ctrlKey || event.altKey || !picked) return;
+      if (event.key === "o") {
+        event.preventDefault();
+        open(picked);
+        return;
+      }
       const by = event.key === "j" ? 1 : event.key === "k" ? -1 : 0;
       const next = by ? stepThrough(list, picked, by) : undefined;
       if (next) {
@@ -391,7 +403,9 @@ function Body(props: { tab: Tab; page: MachinePage; args: Record<string, string>
     location.replace(machinePage(page.machine.name, EXECUTIONS_TAB, page.days, filled));
   };
   const pick = (execution: PageExecution) => go({ execution: execution.name, step: "" });
-  useSteppingKeys(kept, picked, pick);
+  useSteppingKeys(kept, picked, pick, (execution) =>
+    openInNewTab(executionPage(page.machine.name, execution, args.step, page.days)),
+  );
   const picks: Picks = {
     days: tab.days,
     view: args.view || "steps",

@@ -244,6 +244,20 @@ It reads in two steps, so the names show at once: first the state machines and t
 - **A click on a line** shows it at a glance beside the list: what's wrong in a sentence, how its unsuccessful executions split, its type, states, logging, when it was made, its runs and cost, and the functions and state machines it calls, each opening its page. Its name opens its own page.
 - **Analyze** reads its page (its definition, 7 days of numbers and its newest executions), then lists what's worth fixing, a line each that opens the tab about it.
 
+## One execution, in a tab of its own { #execution }
+
+*Own tab* puts one Step Functions execution on a page made for a wide screen, with nothing hidden behind a view to switch.
+{ .gist }
+
+On a state machine's *Executions* tab, pick an execution and click **Own tab**, or press `o`. The list stays open in its own tab, so you can open two executions and go from one to the other.
+
+- **At the top**: what happened in a sentence, with the Lambda run that broke it a click away, then how long it took, its steps, its retries and its slowest step.
+- **On the left**: the path it took through the flow, which stays in view as you scroll.
+- **On the right**: where its time went, a bar per state, and under it the step picked: its tries, error and log beside its input and output.
+- **Below**: what to know, the execution's own input and output, and the commands to redrive it or start it again, to copy.
+
+Click a state or a bar to pick its step, or press `j` and `k` to go through them. The step is in the address, so a bookmark opens on it. An execution another one started opens on this page too.
+
 ## Every API, at a glance { #apis }
 
 API Gateway's *APIs* page lists every REST, HTTP and WebSocket API in the region, the failing and open ones first, with how close each comes to its time limit.

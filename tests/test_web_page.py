@@ -29,6 +29,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_stepfunctions
 
 from aws_analyzer._kit.blocks import _Title
 from aws_analyzer.agent import AgentView
@@ -42,6 +43,7 @@ from aws_analyzer.server.app import create_app
 from aws_analyzer.server.catalog import SERVICES
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
+from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / ".claude" / "skills" / "demo" / "demo.py"
@@ -166,6 +168,15 @@ def _apigateway_view() -> APIGatewayView:
     return APIGatewayView(APIGatewayAnalyzer(region="us-east-1", **seeded), mode="html", progress="off")
 
 
+def _stepfunctions_view() -> StepFunctionsView:
+    """
+    Step Functions' View over acme's state machines and their executions, without the Lambda functions behind them.
+    """
+    fakes = fake_stepfunctions.clients(datetime.now(timezone.utc).replace(microsecond=0))
+    core = StepFunctionsAnalyzer(region="us-east-1", clients=fakes)
+    return StepFunctionsView(core, mode="html", progress="off")
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -177,6 +188,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS.update(_demo_views())
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
         SERVED_VIEWS["apigateway"] = _apigateway_view()
+        SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -2301,6 +2313,27 @@ def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page,
     page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Stages").first.click()
     expect(page.locator(".aa-ov-verdict")).to_contain_text("dev has 3 settings to change")
     expect(page.locator(".aa-ag-stages")).to_contain_text("X-Ray tracing")
+
+
+def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page, served):
+    listed = "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-7f3a"
+    page.goto(f"{served}/?token={TOKEN}{listed}")
+    page.locator(".aa-sfn-own-tab").click()
+    page.wait_for_selector(".aa-sfn-bench")
+    assert "#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline" in page.url
+    assert page.locator(".aa-tab", has_text="order-pipeline").count() == 1
+    assert page.locator(".aa-tab", has_text="ord-7f3a").count() == 1
+    assert "Failed at LoadOrders" in page.locator(".aa-ov-verdict").inner_text()
+    picked = page.locator(".aa-sfn-picked")
+    assert "LoadOrders" in picked.inner_text() and "KeyError" in picked.inner_text()
+    for part in (".aa-sfn-graph", ".aa-sfn-time", ".aa-sfn-io", ".aa-sfn-commands"):
+        assert page.locator(part).is_visible()
+    page.locator(".aa-sfn-path .aa-sfn-box", has_text="ChargeCard").last.click()
+    picked.get_by_text("3 tries").wait_for()
+    page.keyboard.press("j")
+    picked.locator("h4", has_text="LoadOrders").wait_for()
+    page.reload()
+    picked.locator("h4", has_text="LoadOrders").wait_for()
 
 
 def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, served):
