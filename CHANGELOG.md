@@ -9,30 +9,40 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.85.0] - 2026-12-22
+
 ### Added
 
-- 🪜 **Step Functions: open whatever a state calls**
+- 🔀 **Step Functions: each state machine has its own page in the browser** ([#425](https://github.com/utkarsh5026/aws-analyzer/pull/425))
+  - `#/stepfunctions/@machine/<name>` opens with a verdict, its numbers in one strip, executions a day and its flow as a graph you can pan and zoom.
+  - Colour the graph by where executions stop, where the time goes or the path one execution took; click a state for its retries, catches, limits and ASL.
+  - A Lambda task opens the function's page and a child workflow its own; Executions, Failures and Definition are tabs of it.
+- 🔀 **Step Functions: a list of every state machine in the browser** ([#427](https://github.com/utkarsh5026/aws-analyzer/pull/427))
+  - Step Functions › State machines lists every state machine in the region, the failing ones first, the way Lambda › Functions lists functions.
+  - Each line has its status, executions, the share that didn't succeed, average run time and cost a month; search, sort and views for Worth a look, Healthy, Express, Logging off and Not run.
+  - Click one to see it at a glance with the functions it calls; Analyze reads its page and lists what to fix.
+- 🔀 **Step Functions: open whatever a state calls** ([#442](https://github.com/utkarsh5026/aws-analyzer/pull/442))
   - A state machine's page lists everything it calls (tables, queues, topics, buckets, jobs ...), each a link to its page.
   - A thing the app has no page for, or in another region, opens in the AWS console.
   - An execution's steps link what they really called, and the execution a child state machine ran.
-- 🪜 **Step Functions: inspect every execution in the browser** ([#442](https://github.com/utkarsh5026/aws-analyzer/pull/442))
+- 🔀 **Step Functions: inspect every execution in the browser** ([#442](https://github.com/utkarsh5026/aws-analyzer/pull/442))
   - A state machine's Executions tab charts every execution by when it started and how long it took, beside a list you filter by status or search by name or error.
   - Pick one to see why it failed, where its time went step by step with each try, its input and output, its path on the graph, and the Lambda run behind a failed step.
   - The commands to redrive it, start it again or read its history are there to copy; nothing is run.
 - 🧰 **Browser tab: `aws-analyzer url` prints the link again** ([#441](https://github.com/utkarsh5026/aws-analyzer/pull/441))
   - Run it in another terminal once `serve`'s request log has scrolled the link away; `--plain` prints only the link.
   - `serve` keeps it in `~/.cache/aws-analyzer/servers/` (yours only) while it runs; `AWS_ANALYZER_SERVERS=off` turns that off.
-- 🪣 **Browser tab: S3 search looks here first, then wider, in parallel**
+- 🪣 **Browser tab: S3 search looks here first, then wider, in parallel** ([#434](https://github.com/utkarsh5026/aws-analyzer/pull/434))
   - Typing in S3's browser searches this folder first; a switch widens it to *And subfolders* or *Whole bucket*, read on the server with the matches arriving as they're found, and Stop.
   - Folders are listed on 16 threads at once, each page of names read about three times faster, up to 50,000 names; the best matches come first with the matching part marked.
-- 🪣 **Browser tab: S3 search by size, date, type and regex**
+- 🪣 **Browser tab: S3 search by size, date, type and regex** ([#434](https://github.com/utkarsh5026/aws-analyzer/pull/434))
   - One box takes `>100MB`, `newer:7d`, `before:2026-01-01`, `.csv`, `class:glacier`, `is:file`, `in:2026/`, `/regex/` and `-word`, here and across subfolders or the bucket.
   - Each term shows as a chip in words with an ✕; one it can't read says what's wrong and finds everything.
   - *Filters* holds the choices (type, size, changed, storage) and the list of terms, so the row above the list stays one box.
-- 🪣 **Browser tab: S3 lists big folders about three times faster**
+- 🪣 **Browser tab: S3 lists big folders about three times faster** ([#435](https://github.com/utkarsh5026/aws-analyzer/pull/435))
   - Pages of names are read in worker processes beside the server, so every processor helps: about 48,000 names a second where threads alone read 17,000.
   - `AWS_ANALYZER_LISTING_PROCESSES` sets how many (one fewer than the processors by default, at most 8); `off` turns them off.
-- ⚡ **Browser tab: a function's VPC opens its page**
+- ⚡ **Browser tab: a function's VPC opens its page** ([#433](https://github.com/utkarsh5026/aws-analyzer/pull/433))
   - A Lambda function's Settings tab has Open the VPC's page beside its VPC: its subnets, routes, ways out and what to fix.
 - ⚡ **Browser tab: invoke with a JSON file** ([#431](https://github.com/utkarsh5026/aws-analyzer/pull/431))
   - A function's Invoke tab has Upload .json beside Tidy, and takes a file dropped on the event editor.
@@ -52,20 +62,16 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Errors shows each way calls failed as a lane of dots, what it means, what to do and the Lambda run behind it; Performance every call against the time limit and each route's spread.
   - Calls is a searchable list with chips by status, a bar per slice to narrow it and the picked call's time split, IDs and curl to copy.
   - Routes is a tree of who may call each route and where it goes; Stages puts the stages side by side with the commands that set the rest up.
-- 🪜 **Step Functions: a list of every state machine in the browser** ([#427](https://github.com/utkarsh5026/aws-analyzer/pull/427))
-  - Step Functions › State machines lists every state machine in the region, the failing ones first, the way Lambda › Functions lists functions.
-  - Each line has its status, executions, the share that didn't succeed, average run time and cost a month; search, sort and views for Worth a look, Healthy, Express, Logging off and Not run.
-  - Click one to see it at a glance with the functions it calls; Analyze reads its page and lists what to fix.
 
 ### Fixed
 
-- 🧰 **Browser: S3 files changed minutes ago no longer say "just now"**
+- 🧰 **Browser: S3 files changed minutes ago no longer say "just now"** ([#432](https://github.com/utkarsh5026/aws-analyzer/pull/432))
   - A file's age counts minutes under an hour ("12 min ago"), where anything less than an hour old read "just now".
   - The ages in the S3 browser move on each minute while the page stays open.
 - 🧰 **Browser on SageMaker: Lambda's Live logs follow the function again** ([#426](https://github.com/utkarsh5026/aws-analyzer/pull/426))
   - Live on a function's Logs tab said "The lines stream needs name." when the notebook's proxy dropped the WebSocket address's `?name=`.
   - The page now sends the function's name in the socket's first message too, so Live reads its log group whatever the proxy keeps.
-- 🧰 **Browser on SageMaker: S3's Download .zip works again**
+- 🧰 **Browser on SageMaker: S3's Download .zip works again** ([#440](https://github.com/utkarsh5026/aws-analyzer/pull/440))
   - Download .zip in S3's browser showed SageMaker's "Invalid origin" page instead of saving the .zip.
   - The page's form posts now say which address they come from, which SageMaker's notebook proxy checks; other sites still never see the page's address.
 
@@ -73,10 +79,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🪜 **Step Functions: each state machine has its own page in the browser** ([#425](https://github.com/utkarsh5026/aws-analyzer/pull/425))
-  - `#/stepfunctions/@machine/<name>` opens with a verdict, its numbers in one strip, executions a day and its flow as a graph you can pan and zoom.
-  - Colour the graph by where executions stop, where the time goes or the path one execution took; click a state for its retries, catches, limits and ASL.
-  - A Lambda task opens the function's page and a child workflow its own; Executions, Failures and Definition are tabs of it.
 - 🚪 **API Gateway: each API has its own page in the browser** ([#422](https://github.com/utkarsh5026/aws-analyzer/pull/422))
   - `#/apigateway/@api/<name>` opens with a verdict, its numbers in one strip, server errors a day and a map of where each route sends a call.
   - Fixes are numbered beside why calls failed, where their time goes and what it costs; one timeout reads as one fix.
@@ -2138,7 +2140,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.84.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.85.0...HEAD
+[0.85.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.84.0...v0.85.0
 [0.84.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.83.0...v0.84.0
 [0.83.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.82.0...v0.83.0
 [0.82.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.81.0...v0.82.0
