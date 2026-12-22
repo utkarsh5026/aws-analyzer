@@ -3,6 +3,7 @@
  * job (its answer streamed as 'text' events, then a 'turn'), and a conversation's turns so far.
  */
 
+import type { MarkdownNode } from "../blocks/bedrockTypes";
 import { api, apiDelete } from "./client";
 import type { JobSummary, ReportBlocks } from "./types";
 
@@ -85,6 +86,12 @@ export interface ChatTurns {
 export interface Asked {
   chat: string;
   job: JobSummary;
+}
+
+/** The answer so far, while it's written: its text, and its markdown laid out. */
+export interface WrittenSoFar {
+  text: string;
+  blocks: MarkdownNode[];
 }
 
 /** What a question goes with: the conversation it follows up on, the knowledge base, the model, and its kind. */

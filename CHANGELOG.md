@@ -47,6 +47,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - API Gateway: a call replays its trip to the backend and back, and a 504 shows the function still working after the caller got its answer.
   - VPC, API Gateway and messaging maps carry dots, more on a busier wire, that bounce off where something is refused; a dead-letter queue's messages pile up on its box. An open map now rests instead of redrawing for ever.
 
+### Changed
+
+- 💬 **Bedrock chat: the browser's Chat page redesigned**
+  - Answers read as text, laid out while they're written; click a citation to read its whole passage beside the answer and open its file.
+  - The question box grows as you type and holds Answer or Search only; a question that fails keeps its words, with Try again.
+  - A new chat offers questions to start with and your earlier chats, kept for 6 hours while the server runs.
+
 ## [0.85.0] - 2026-12-22
 
 ### Added

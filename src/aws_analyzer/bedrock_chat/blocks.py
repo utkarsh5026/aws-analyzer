@@ -547,6 +547,13 @@ def _sources_json(a: Answer, ranks: dict[int, int]) -> list[dict[str, Any]]:
     return [_source_json(p.rank, p, terms, top=top, cited_as=ranks.get(p.rank)) for p in a.sources]
 
 
+def written_so_far(text: str) -> list[dict[str, Any]]:
+    """
+    An answer still being written, as the nodes the web page draws: its markdown laid out, with no citations yet.
+    """
+    return _markdown_tree(text)
+
+
 def _exchange_json(a: Answer, meta: str, findings: list[tuple[str, str]], ranks: dict[int, int]) -> dict[str, Any]:
     """
     A question and what came back, as the page draws it: who answered and the numbers beside it ('meta' split as the

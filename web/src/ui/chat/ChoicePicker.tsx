@@ -1,11 +1,13 @@
 /**
- * A picker for the Chat page's knowledge base and model: a field showing the one picked (its name and ID) that opens a
- * short list under it, searched by name or ID as you type. ↑ ↓ move, Enter picks, Esc or a click outside closes. While
+ * A picker for the Chat page's knowledge base and model: a small field naming the one picked (its ID is its tooltip) that
+ * opens a short list under it, searched by name or ID as you type. ↑ ↓ move, Enter picks, Esc or a click outside closes. While
  * the choices are read, when they couldn't be, when there are none and when nothing matches, it says so.
  */
 
+import { Check, ChevronDown } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Choice, rankChoices, stepTo } from "../../lib/choices";
+import { Icon } from "../Icon";
 
 const PICK_LINE = [
   "aa-pick-line tw:flex tw:items-start tw:gap-2 tw:py-[7px] tw:px-2 tw:rounded-[7px] tw:cursor-pointer",
@@ -27,17 +29,18 @@ const PICK_ID = [
 ].join(" ");
 const PICK_EMPTY = "aa-pick-empty tw:flex-1 tw:text-muted tw:text-[.88rem]";
 const PICK_FIELD = [
-  "aa-pick-field tw:flex tw:items-center tw:gap-2.5 tw:w-full tw:min-h-12 tw:pt-1.5 tw:pr-2.5 tw:pb-1.5",
-  "tw:pl-3 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink tw:text-left",
-  "tw:cursor-pointer tw:[box-shadow:var(--shadow)] tw:[&:hover:not(:disabled)]:border-accent",
-  "tw:[.aa-pick.aa-open_&]:border-accent tw:disabled:cursor-default tw:disabled:opacity-75",
+  "aa-pick-field tw:flex tw:items-center tw:gap-1.5 tw:max-w-[300px] tw:h-8.5 tw:py-0 tw:px-2.5 tw:border",
+  "tw:border-transparent tw:rounded-lg tw:[background:none] tw:text-ink tw:text-left tw:cursor-pointer",
+  "tw:[transition:background-color_.12s_ease] tw:motion-reduce:[transition:none]",
+  "tw:[&:hover:not(:disabled)]:bg-paper-2 tw:[.aa-pick.aa-open_&]:bg-paper-2",
+  "tw:disabled:cursor-default tw:disabled:opacity-75",
 ].join(" ");
 const PICK_CARET = [
-  "aa-pick-caret tw:ml-auto tw:text-muted tw:text-[.8rem] tw:[transition:transform_.12s]",
-  "tw:[.aa-pick.aa-open_&]:[transform:rotate(180deg)]",
+  "aa-pick-caret tw:flex-none tw:grid tw:text-muted tw:[transition:transform_.12s]",
+  "tw:motion-reduce:[transition:none] tw:[.aa-pick.aa-open_&]:[transform:rotate(180deg)]",
 ].join(" ");
 const PICK_POP = [
-  "aa-pick-pop tw:absolute tw:top-[100%] tw:left-0 tw:z-30 tw:flex tw:flex-col tw:w-[max(100%,380px)]",
+  "aa-pick-pop tw:absolute tw:top-[100%] tw:left-0 tw:z-30 tw:flex tw:flex-col tw:w-[380px]",
   "tw:max-w-[calc(100vw_-_32px)] tw:mt-1.5 tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-surface",
   "tw:[box-shadow:0_10px_28px_rgba(20,16,12,.16)] tw:overflow-hidden",
 ].join(" ");
@@ -131,7 +134,7 @@ function ChoiceLine({
         class="aa-pick-tick tw:flex-none tw:w-[1em] tw:text-accent tw:text-[.85rem] tw:leading-[1.35]"
         aria-hidden="true"
       >
-        {isPicked ? "✓" : ""}
+        {isPicked ? <Icon of={Check} alone size={14} /> : null}
       </span>
       <span class={PICK_TEXT}>
         <span class={PICK_NAME}>
@@ -164,15 +167,9 @@ function FaceText({
   if (!choices.length) return <span class={PICK_EMPTY}>{words.none}</span>;
   if (!picked) return <span class={PICK_EMPTY}>Pick a {words.one}</span>;
   return (
-    <span class={PICK_TEXT}>
-      <span class={PICK_NAME}>
-        {picked.name}
-        {picked.note ? <span class={PICK_NOTE}>{picked.note}</span> : null}
-      </span>
-      <span class={PICK_ID}>
-        <code>{picked.id}</code>
-        {picked.about ? <span> · {picked.about}</span> : null}
-      </span>
+    <span class={PICK_NAME}>
+      <span class="tw:truncate">{picked.name}</span>
+      {picked.note ? <span class={PICK_NOTE}>{picked.note}</span> : null}
     </span>
   );
 }
@@ -259,11 +256,8 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
   };
 
   return (
-    <div
-      class={`aa-pick tw:relative tw:flex tw:flex-col tw:gap-1 tw:w-[min(100%,380px)] ${isOpen ? " aa-open" : ""}`}
-      ref={box}
-    >
-      <span class="aa-pick-label tw:text-muted tw:text-[.8rem]" id={`${listId}-label`}>
+    <div class={`aa-pick tw:relative tw:flex tw:items-center tw:min-w-0 ${isOpen ? " aa-open" : ""}`} ref={box}>
+      <span class="aa-pick-label tw:flex-none tw:text-muted tw:text-[.8rem]" id={`${listId}-label`}>
         {words.label}
       </span>
       <button
@@ -281,7 +275,7 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
       >
         <FaceText words={words} choices={choices} problem={problem} picked={picked} />
         <span class={PICK_CARET} aria-hidden="true">
-          ▾
+          <ChevronDown size={14} />
         </span>
       </button>
       {isOpen ? (

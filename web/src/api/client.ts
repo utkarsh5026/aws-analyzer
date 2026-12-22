@@ -12,6 +12,16 @@ function pageMeta(name: string): string {
 /** The version of aws-analyzer serving the page, from its <meta>. */
 export const VERSION = pageMeta("aws-analyzer-version");
 
+/** What the server refused or couldn't do, in its words, with the HTTP status it answered. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 interface ServerError {
   message?: string;
 }
@@ -27,7 +37,7 @@ async function answerOf(response: Response): Promise<unknown> {
 async function answered<T>(response: Response): Promise<T> {
   const answer = await answerOf(response);
   if (!response.ok) {
-    throw new Error((answer as ServerError).message || `The server answered ${response.status}.`);
+    throw new ApiError((answer as ServerError).message || `The server answered ${response.status}.`, response.status);
   }
   return answer as T;
 }

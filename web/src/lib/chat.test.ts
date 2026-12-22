@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { ChatTurn } from "../api/chat";
-import { isSendKey, NO_PLACE, placeFromText, startingKb, startingModel, turnFacts } from "./chat";
+import {
+  chatsFromText,
+  citedNumbers,
+  isSendKey,
+  type KeptChat,
+  NO_PLACE,
+  placeFromText,
+  sourceName,
+  startingKb,
+  startingModel,
+  turnFacts,
+  turnParts,
+  withChat,
+  withoutChat,
+} from "./chat";
 
 const kbs = [
   { id: "A", name: "old", status: "FAILED", description: "" },
@@ -78,5 +92,59 @@ describe("isSendKey", () => {
     expect(isSendKey({ key: "Enter", shiftKey: true, isComposing: false })).toBe(false);
     expect(isSendKey({ key: "Enter", shiftKey: false, isComposing: true })).toBe(false);
     expect(isSendKey({ key: "a", shiftKey: false, isComposing: false })).toBe(false);
+  });
+});
+
+const NOON = Date.parse("2026-12-22T12:00:00Z");
+
+function chat(id: string, at = "2026-12-22T11:00:00Z"): KeptChat {
+  return { id, title: `about ${id}`, kb: "B", kbName: "docs", model: "m1", questions: 1, at };
+}
+
+describe("earlier conversations", () => {
+  it("reads back the ones the server still holds and forgives anything else", () => {
+    const text = JSON.stringify([chat("new"), chat("old", "2026-12-22T05:00:00Z"), { id: 3 }, null]);
+    expect(chatsFromText(text, NOON).map((each) => each.id)).toEqual(["new"]);
+    expect(chatsFromText("{}", NOON)).toEqual([]);
+    expect(chatsFromText("not json", NOON)).toEqual([]);
+    expect(chatsFromText(null, NOON)).toEqual([]);
+  });
+  it("puts the latest first, each once, and keeps a dozen", () => {
+    const many = Array.from({ length: 15 }, (_, index) => chat(String(index)));
+    const kept = many.reduce<KeptChat[]>(withChat, []);
+    expect(kept).toHaveLength(12);
+    expect(kept[0]?.id).toBe("14");
+    expect(withChat([chat("a"), chat("b")], { ...chat("b"), questions: 2 }).map((each) => each.id)).toEqual(["b", "a"]);
+    expect(withoutChat([chat("a"), chat("b")], "a").map((each) => each.id)).toEqual(["b"]);
+  });
+});
+
+describe("turnParts", () => {
+  const answer = { kind: "answer", text: "Yes", blocks: [] };
+  const sources = { kind: "sources", retrieve_only: false, sources: [{ number: 1, name: "a.pdf" }] };
+  const passed = { kind: "findings", items: [], empty: "Nothing to look at" };
+  const warned = { kind: "findings", items: [{ level: "warn", message: "m", headline: [], points: [] }], empty: "" };
+  const report = (blocks: unknown[]) => ({ box_class: "", badge: "", rules: [], blocks }) as ChatTurn["report"];
+
+  it("takes the answer and sources out, and keeps only what's worth saying", () => {
+    const parts = turnParts(report([answer, passed, sources]));
+    expect(parts.answer?.text).toBe("Yes");
+    expect(parts.sources).toHaveLength(1);
+    expect(parts.rest.blocks).toEqual([]);
+    expect(turnParts(report([answer, warned])).rest.blocks).toEqual([warned]);
+  });
+  it("has no answer for a search", () => {
+    expect(turnParts(report([sources])).answer).toBeNull();
+  });
+});
+
+describe("sources", () => {
+  it("reads the numbers a marker names", () => {
+    expect(citedNumbers("[1]")).toEqual([1]);
+    expect(citedNumbers("[1][12]")).toEqual([1, 12]);
+  });
+  it("names a source with its page when it has one", () => {
+    expect(sourceName({ name: "a.pdf", page: 3 })).toBe("a.pdf · p.3");
+    expect(sourceName({ name: "a.txt", page: null })).toBe("a.txt");
   });
 });

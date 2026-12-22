@@ -12,7 +12,7 @@ export const CHIP = [
   "tw:[&_img]:w-4 tw:[&_img]:h-4 tw:[&_img]:rounded-[3px] tw:hover:border-accent tw:[&.aa-on]:bg-ink",
   "tw:[&:is(html_*).aa-on]:border-ink tw:[&.aa-on]:text-page tw:[.aa-s3-search_&]:py-[3px]",
   "tw:[.aa-s3-search_&]:px-2.5 tw:[.aa-s3-search_&]:[font:.78rem_var(--mono)]",
-  "tw:[.aa-setting-common_&]:[font:.76rem_var(--mono)]",
+  "tw:[.aa-setting-common_&]:text-[.8rem]",
   "tw:[:where(&):is(html_*).aa-kb-chip-bad:not(.aa-on)]:border-bad",
   "tw:[:where(&).aa-kb-chip-bad:not(.aa-on)]:text-bad",
   "tw:[:where(&):is(html_*).aa-kb-chip-warn:not(.aa-on)]:border-warn",
@@ -43,8 +43,8 @@ export const GHOST = [
   "tw:[.aa-s3-actions_&:has(>_.aa-icon-alone:only-child)]:p-0 tw:[.aa-s3-steps_&]:inline-flex",
   "tw:[.aa-s3-steps_&]:items-center tw:[.aa-s3-steps_&]:justify-center tw:[.aa-s3-steps_&]:w-7",
   "tw:[.aa-s3-steps_&]:h-7 tw:[.aa-s3-steps_&]:p-0 tw:[.aa-s3-picks_&]:py-[3px]",
-  "tw:[.aa-s3-picks_&]:px-2.5 tw:[.aa-chat-head_&]:ml-auto tw:[.aa-chat-head_&:disabled]:opacity-50",
-  "tw:[.aa-chat-head_&:disabled]:cursor-default tw:[.aa-pf-stretch_&]:py-0.5 tw:[.aa-pf-stretch_&]:px-2",
+  "tw:[.aa-s3-picks_&]:px-2.5",
+  "tw:[.aa-pf-stretch_&]:py-0.5 tw:[.aa-pf-stretch_&]:px-2",
   "tw:[.aa-pf-stretch_&]:text-[.78rem] tw:[.aa-plan-card_>_&]:[align-self:flex-start]",
 ].join(" ");
 

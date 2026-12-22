@@ -105,6 +105,7 @@ def test_an_answer_streams_then_comes_as_a_turn_with_its_citations_and_sources(c
     assert kinds.count("text") >= 2
     assert kinds[-2:] == ["turn", "done"]
     texts = [data["text"] for kind, data in events if kind == "text"]
+    assert all(data["blocks"][0]["t"] == "p" for kind, data in events if kind == "text")
     assert all(later.startswith(earlier) for earlier, later in zip(texts, texts[1:]))
     turn = events[-2][1]["turn"]
     assert events[-2][1]["chat"] == asked["chat"]
