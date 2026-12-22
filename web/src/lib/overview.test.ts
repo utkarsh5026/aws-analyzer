@@ -87,6 +87,9 @@ describe("the Overview tab", () => {
     expect(wireTarget(node("S3 bucket", "arn:aws:s3:::acme-uploads"), "etl")).toBe(
       "#/s3/browse?uri=s3%3A%2F%2Facme-uploads%2F",
     );
+    expect(wireTarget(node("Stream", "arn:aws:dynamodb:us-east-1:1:table/orders/stream/2026-12-01"), "etl")).toBe(
+      "#/dynamodb/@table/orders",
+    );
     expect(wireTarget(node("On failure", "arn:aws:lambda:us-east-1:1:function:dlq-reader"), "etl")).toBe(
       "#/lambda_functions/@function/dlq-reader",
     );

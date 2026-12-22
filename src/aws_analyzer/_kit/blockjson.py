@@ -29,6 +29,7 @@ from .blocks import (
     _JSON,
     _Cards,
     _Findings,
+    _NamedCell,
     _Next,
     _Note,
     _Report,
@@ -212,12 +213,14 @@ def _next_json(block: _Next, report: _Report) -> dict[str, Any]:
 
 def _cell_json(cell: Any) -> Any:
     """
-    A table cell as JSON: its value as it is (text, a number), a _Tone as {text, tone}, a cell of a type with a JSON
-    drawing (bedrock_kb's _Link) as {text, ...} with what that adds ({"link": url}), and one with only its own HTML
-    (Lambda's _Spark) as {text, html}.
+    A table cell as JSON: its value as it is (text, a number), a _Tone as {text, tone}, a _NamedCell as {text, action}, a
+    cell of a type with a JSON drawing (bedrock_kb's _Link) as {text, ...} with what that adds ({"link": url}), and one
+    with only its own HTML (Lambda's _Spark) as {text, html}.
     """
     if isinstance(cell, _Tone):
         return {"text": cell.text, "tone": cell.tone}
+    if isinstance(cell, _NamedCell):
+        return {"text": cell.text, "action": _action(cell.call)}
     as_json = _drawer(_CELL_JSON, cell)
     if as_json is not None:
         text = str(cell)

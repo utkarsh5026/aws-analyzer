@@ -14,6 +14,7 @@ import { OverviewContext } from "../blocks/Findings";
 import { isOverviewCommand } from "../blocks/findingParts";
 import { ReportView } from "../blocks/Report";
 import type { Action } from "../blocks/types";
+import { pageForCall } from "../lib/pages";
 import { duration, progressShare, progressText } from "../lib/progress";
 import { Icon } from "./Icon";
 import { GHOST, SHEEN, SPIN, SR, STATUS, STROKES } from "./look";
@@ -184,6 +185,7 @@ export function ReportBox({ report, waiting, service, onAction }: ReportProps) {
   const actions = {
     offered: new Set(service.commands.map((command) => command.name)),
     run: onAction,
+    pageFor: (action: Action) => pageForCall(service.key, action),
     titles: new Map(service.commands.map((command) => [command.name, command.title])),
   };
   const isArriving = useFirstShown(report);

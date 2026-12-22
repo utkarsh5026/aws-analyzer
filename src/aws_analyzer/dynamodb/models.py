@@ -125,7 +125,8 @@ class TableInfo:
 @dataclass
 class TableMetrics:
     """
-    CloudWatch usage of a table (not its indexes) over the last `hours`, in `period`-second buckets.
+    CloudWatch usage of a table (not its indexes) over the last `hours`, in `period`-second buckets. `hourly_reads` and
+    `hourly_writes` are the units consumed each hour, the oldest first.
     """
 
     table: str
@@ -139,6 +140,8 @@ class TableMetrics:
     peak_writes: float | None = None
     read_throttles: int = 0
     write_throttles: int = 0
+    hourly_reads: list[float] = field(default_factory=list)
+    hourly_writes: list[float] = field(default_factory=list)
 
     @property
     def has_data(self) -> bool:

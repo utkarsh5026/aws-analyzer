@@ -93,8 +93,8 @@ export interface TextBlock {
 }
 
 /**
- * A table cell: its value, a coloured status, a link (its address '' when it doesn't open over http(s)), or a cell
- * the server draws as HTML (one with no JSON drawing yet).
+ * A table cell: its value, a coloured status, a link (its address '' when it doesn't open over http(s)), a cell the
+ * server draws as HTML (one with no JSON drawing yet), or a thing's name with the call about it, a link to its page.
  */
 export type Cell =
   | string
@@ -103,7 +103,8 @@ export type Cell =
   | null
   | { text: string; tone: Tone }
   | { text: string; link: string }
-  | { text: string; html: string };
+  | { text: string; html: string }
+  | { text: string; action: Action };
 
 /** How a column's first sort goes, as the server read its cells. */
 export type SortKind = "number" | "age" | "date" | "text";
