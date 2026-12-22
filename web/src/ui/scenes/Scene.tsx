@@ -1,14 +1,34 @@
 /**
  * A service's own small animation, about what the service does: files dropping into a bucket for S3, events waking
  * functions for Lambda, a token walking a workflow for Step Functions (drawings.tsx). It plays for as long as the
- * service is being read, a few rounds where it only greets (a service's page, Home), and again when it's pointed at.
- * Under reduced motion it's a still picture. It says nothing the words beside it don't, so screen readers skip it.
+ * service is being read, a few rounds where it only greets (a service's page, Home), and again when it's pointed at;
+ * a click makes it jump. Under reduced motion it's a still picture. It says nothing the words beside it don't, so screen readers skip it.
  */
 
 import type { ComponentChildren } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { QUIET, SHINE } from "../look";
+import { prefersStillness } from "../stillness";
 import { DRAWINGS, type Piece } from "./drawings";
 
+const POKE_SPARKS = [
+  [-52, -26],
+  [-26, -42],
+  [0, -48],
+  [26, -42],
+  [52, -26],
+  [58, 12],
+  [-58, 12],
+] as const;
+const JUMP: Keyframe[] = [
+  { scale: "1 1", translate: "0 0" },
+  { scale: "1.08 .88", translate: "0 0", offset: 0.18 },
+  { scale: ".95 1.08", translate: "0 -14px", offset: 0.45 },
+  { scale: "1.06 .92", translate: "0 0", offset: 0.75 },
+  { scale: "1 1", translate: "0 0" },
+];
+const JUMP_MS = 520;
+const WORTH_A_SCENE_MS = 250;
 const PIECE_NAME = /^(\S+)(.*)$/;
 
 function pieceClass(name: string): string {
@@ -42,6 +62,13 @@ function Layer({ children, isFront = false }: { children: ComponentChildren; isF
   );
 }
 
+/** The sparks a poked scene throws, a new set for each poke. */
+function PokeSparks() {
+  return POKE_SPARKS.map(([x, y]) => (
+    <i key={`${x}.${y}`} class="aa-sc-poke" style={{ "--aa-go-x": `${x}px`, "--aa-go-y": `${y}px` }} />
+  ));
+}
+
 interface SceneProps {
   /** The service's key in the catalog. */
   service: string;
@@ -51,10 +78,20 @@ interface SceneProps {
 
 /** The service's scene, or nothing for a service that has none. */
 export function Scene({ service, isWorking = false }: SceneProps) {
+  const [pokes, setPokes] = useState(0);
   const drawing = DRAWINGS[service];
   if (!drawing) return null;
+  const poke = (event: PointerEvent) => {
+    if (prefersStillness() || !(event.currentTarget instanceof HTMLElement)) return;
+    event.currentTarget.animate(JUMP, { duration: JUMP_MS, easing: "ease-out" });
+    setPokes(pokes + 1);
+  };
   return (
-    <div class={`aa-scene aa-scene-${service}${isWorking ? " aa-working" : ""}`} aria-hidden="true">
+    <div
+      class={`aa-scene aa-scene-${service}${isWorking ? " aa-working" : ""}`}
+      aria-hidden="true"
+      onPointerDown={poke}
+    >
       <Layer>{drawing.behind}</Layer>
       {drawing.pieces.map((piece, index) => (
         <span key={index} class={pieceClass(piece.name)} style={pieceStyle(piece)}>
@@ -62,15 +99,24 @@ export function Scene({ service, isWorking = false }: SceneProps) {
         </span>
       ))}
       {drawing.front ? <Layer isFront>{drawing.front}</Layer> : null}
+      {pokes ? <PokeSparks key={`poke-${pokes}`} /> : null}
     </div>
   );
 }
 
-/** What a page shows while it reads a service: the service's scene at work, and what's being read in words. */
+/**
+ * What a page shows while it reads a service: the service's scene at work, and what's being read in words. The scene
+ * comes after a moment, its room kept, so a read that's done at once never builds one.
+ */
 export function Waiting({ service, children }: { service: string; children: ComponentChildren }) {
+  const [isLong, setIsLong] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsLong(true), WORTH_A_SCENE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <div class="aa-waiting-scene tw:flex tw:flex-col tw:items-center tw:gap-3 tw:py-9 tw:px-4 tw:text-center">
-      <Scene service={service} isWorking />
+      <div class="tw:h-[84px]">{isLong ? <Scene service={service} isWorking /> : null}</div>
       <p class={`${QUIET} tw:m-0`}>
         <span class={SHINE}>{children}</span>
       </p>

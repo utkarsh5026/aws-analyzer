@@ -420,10 +420,11 @@ The palette button at the right of the top bar opens the Appearance menu, where 
 
 ### What moves, and how to stop it { #motion }
 
-Each service has a small scene of what it does: files drop into a bucket for S3, events wake functions for Lambda, a
-token walks a workflow for Step Functions, a scan passes over the columns for Athena. It plays for as long as that
-service is being read, so you can tell at a glance what you're waiting for. On Home and on the service's own page it
-plays a few rounds, then rests; point at it to see it again.
+Each service has a small scene of what it does, with somebody in it: a bucket gulps down files for S3, functions sleep
+until an event wakes them for Lambda, a token hops through a workflow for Step Functions, an owl flies the scan over the
+columns for Athena. It plays for as long as that service is being read, so you can tell at a glance what you're waiting
+for. On Home, on the service's own page and on the agent's it plays a few rounds, then rests; point at it to see it
+again, or click it to make it jump.
 { .gist }
 
 To stop all of it, turn on "reduce motion" in your system's accessibility settings: the page follows it, and the

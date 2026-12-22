@@ -354,6 +354,21 @@ def test_each_service_has_a_scene_of_its_own(page, served):
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
 
 
+def test_a_service_s_icon_has_a_move_of_its_own_when_pointed_at(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/s3'")
+    page.locator(".aa-svc", has_text="Athena").hover()
+    icon = page.locator(".aa-svc img[src$='/athena.svg']")
+    expect(icon).to_have_css("animation-name", "aa-icon-owl")
+
+
+def test_the_agent_has_a_scene_that_jumps_when_clicked(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/agent'")
+    page.locator(".aa-scene-agent").click()
+    expect(page.locator(".aa-scene-agent .aa-sc-poke")).to_have_count(7)
+
+
 def test_nothing_moves_when_the_system_asks_for_less_motion(page, served):
     page.emulate_media(reduced_motion="reduce")
     _open(page, served, "#/s3")
@@ -378,7 +393,7 @@ def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, se
     page.locator(".aa-appearance-button").click()
     expect(page.locator(".aa-tiles button")).to_have_count(11)
     page.locator(".aa-tiles button", has_text="Deep teal").click()
-    assert page.evaluate("document.documentElement.dataset.scheme") == "teal"
+    expect(page.locator("html")).to_have_attribute("data-scheme", "teal")
     expect(page.locator(".aa-tiles button", has_text="Deep teal")).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".aa-appearance-about")).to_contain_text("Calm and technical")
     page.keyboard.press("Escape")

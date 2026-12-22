@@ -10,9 +10,15 @@
 /* What a service's icon does when it's pointed at. */
 @keyframes aa-icon-drop { 0% { translate: 0 -5px; } 45% { translate: 0 0; scale: 1.1 .9; } 100% { scale: 1; } }
 @keyframes aa-icon-zap { 15% { rotate: -9deg; scale: 1.12; } 35% { rotate: 7deg; scale: 1.12; } 55% { rotate: -4deg; } }
-@keyframes aa-icon-step { 33% { translate: 3px 0; } 66% { translate: 3px -3px; } }
-@keyframes aa-icon-scan { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
+@keyframes aa-icon-pull { 30% { translate: -3px 0; } 60% { translate: 4px 0; } }
+@keyframes aa-icon-step { 25% { translate: 3px -5px; } 50% { translate: 5px 0; scale: 1.1 .9; } 75% { translate: 2px -4px; } }
+@keyframes aa-icon-swing { 25% { scale: .1 1; } 50% { scale: 1.1 1; } 75% { scale: .5 1; } }
+@keyframes aa-icon-send { 35% { translate: 9px -9px; scale: .5; opacity: 0; } 36% { translate: -9px 9px; scale: .5; opacity: 0; } 75% { translate: 1px -1px; scale: 1.06; opacity: 1; } }
+@keyframes aa-icon-guard { 20%, 60% { translate: -2px 0; } 40%, 80% { translate: 2px 0; } }
+@keyframes aa-icon-owl { 25%, 45% { rotate: -20deg; } 65%, 85% { rotate: 20deg; } }
+@keyframes aa-icon-seek { 25% { translate: 4px -3px; } 50% { translate: 0 -5px; scale: 1.08; } 75% { translate: -4px -3px; } }
 @keyframes aa-icon-nod { 40% { rotate: 10deg; translate: 0 -1px; } 70% { rotate: -5deg; } }
+@keyframes aa-icon-learn { 20% { scale: .85; } 40% { scale: 1; } 55% { scale: .95; } 75% { scale: 1.16; } }
 
 @media (prefers-reduced-motion: no-preference) {
   :is(.aa-menu, .aa-rp-pop, .aa-tp-pop, .aa-pick-pop, .aa-jobs-list, .aa-appearance-panel),
@@ -35,11 +41,20 @@
   :is(a, button):hover > .lucide-play { translate: 2px 0; }
   .aa-ready .lucide-bell-dot { animation: aa-ring-bell .7s ease 2; transform-origin: 50% 10%; }
 
-  :is(.aa-svc, .aa-home-tile, .aa-browse a, .aa-otile):hover img { animation: aa-icon-nod .45s ease; }
-  :is(.aa-svc, .aa-home-tile, .aa-browse a):hover img:is([src$="/s3.svg"], [src$="/messaging.svg"]) { animation-name: aa-icon-drop; }
-  :is(.aa-svc, .aa-home-tile, .aa-browse a):hover img[src$="/lambda.svg"] { animation-name: aa-icon-zap; }
-  :is(.aa-svc, .aa-home-tile, .aa-browse a):hover img:is([src$="/stepfunctions.svg"], [src$="/dynamodb.svg"]) { animation-name: aa-icon-step; }
-  :is(.aa-svc, .aa-home-tile, .aa-browse a):hover img:is([src$="/athena.svg"], [src$="/opensearch.svg"], [src$="/apigateway.svg"], [src$="/vpc.svg"]) { animation-name: aa-icon-scan; }
+  img[src$="/s3.svg"] { --aa-gesture: aa-icon-drop; }
+  img[src$="/lambda.svg"] { --aa-gesture: aa-icon-zap; }
+  img[src$="/dynamodb.svg"] { --aa-gesture: aa-icon-pull; }
+  img[src$="/stepfunctions.svg"] { --aa-gesture: aa-icon-step; }
+  img[src$="/apigateway.svg"] { --aa-gesture: aa-icon-swing; }
+  img[src$="/messaging.svg"] { --aa-gesture: aa-icon-send; }
+  img[src$="/vpc.svg"] { --aa-gesture: aa-icon-guard; }
+  img[src$="/athena.svg"] { --aa-gesture: aa-icon-owl; }
+  img[src$="/opensearch.svg"] { --aa-gesture: aa-icon-seek; }
+  img[src$="/sagemaker.svg"] { --aa-gesture: aa-icon-learn; }
+  :is(.aa-svc, .aa-home-tile, .aa-browse a, .aa-otile, .aa-tab, .aa-pagetitle):hover img[src*="static/icons/"] {
+    animation: var(--aa-gesture, aa-icon-nod) .55s ease;
+  }
+  .aa-ag-busy .lucide { animation: aa-icon-nod 1.1s ease infinite; }
 
   /* A report just in (blocks/arriving.tsx): its blocks one after another, its first bars growing. */
   .aa-arriving :is(.aa-b-report, .aa-b-head) > * { animation: aa-rise .45s cubic-bezier(.2, .8, .2, 1) both; }
