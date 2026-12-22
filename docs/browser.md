@@ -458,7 +458,7 @@ VPC. The scene plays for as long as that service is being read, then rests; poin
 make it jump.
 { .gist }
 
-Nim's weather says how things went before you read the words, at the top of a service's page and beside the sentence that
+In a suit and tie for work, Nim's weather says how things went before you read the words, at the top of a service's page and beside the sentence that
 opens a function's, table's or API's own page. Click it there to cheer it up for a moment:
 
 | Nim | What it means |

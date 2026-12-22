@@ -691,6 +691,8 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
   for a place with nothing in it. A small note beside other content stays a line of text.
 - **A verdict** (`VerdictPanel`, through `ui/nim/LiveNim.tsx`): `moodOfTone(tone)`'s weather in place of a dot. Its eyes
   follow the pointer and a click pets it; its weather stays.
+- **Its suit**: jacket, tie, trousers and shoes at full size, one hand on the glass and the other posed by mood
+  (`POSES`); a small one has room only for a bow tie.
 - **Its colours**: warm while things are fine, cool (blue, purple, mint) or red when they aren't, never a duller orange,
   which is brown.
 - **Small** (`isSmall`: no weather): the agent's mark (its Ask buttons and tab too), a replay's tokens and a call's trip (`Token.tsx`), which take the

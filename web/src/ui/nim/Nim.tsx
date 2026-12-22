@@ -20,6 +20,8 @@ const RAIN = "var(--nim-rain)";
 const TEAR = "var(--nim-tear)";
 const CHEEK = "var(--nim-cheek)";
 const RIM = "var(--nim-rim)";
+const SUIT = "var(--nim-suit)";
+const SUIT_EDGE = "var(--nim-suit-edge)";
 const LINE = { "stroke-linecap": "round", "stroke-linejoin": "round", fill: "none" } as const;
 
 const LEFT_EYE = 45;
@@ -214,7 +216,7 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   ),
   worried: (
     <>
-      <Drops xs={[34, 58, 84]} />
+      <Drops xs={[6, 20, 108]} />
       <Layer name="sweat">
         <path d="M17 30 q-9 14 0 17 q9 -3 0 -17z" fill={TEAR} stroke={EDGE} stroke-width="2.2" />
       </Layer>
@@ -222,7 +224,7 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   ),
   flopped: (
     <>
-      <Drops xs={[22, 38, 80, 94]} heavy />
+      <Drops xs={[2, 14, 26, 94]} heavy />
       {["M27 66 q-13 7 -8 12 q7 3 8 -12z", "M99 66 q13 7 8 12 q-7 3 -8 -12z"].map((path, index) => (
         <Layer key={path} name={index ? "tear aa-right" : "tear"} at={index * 0.3}>
           <path d={path} fill={TEAR} stroke={EDGE} stroke-width="2" />
@@ -230,7 +232,7 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
       ))}
       <Layer name="bolt">
         <path
-          d="M63 95 L50 112 H60 L55 126 L74 106 H64 L71 95Z"
+          d="M115 97 L102 114 H112 L107 128 L126 108 H116 L123 97Z"
           fill="var(--nim-sun)"
           stroke={EDGE}
           stroke-width="2"
@@ -255,15 +257,15 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   empty: (
     <>
       <Layer name="box">
-        <path d="M22 96 L10 88 L4 98 L18 105 M86 96 L98 88 L104 98 L90 105" fill="var(--nim-box-lid)" />
+        <path d="M22 96 L10 88 L4 98 L18 105 M91 96 L103 88 L109 98 L95 105" fill="var(--nim-box-lid)" />
         <path
-          d="M22 96 L10 88 L4 98 L18 105 M86 96 L98 88 L104 98 L90 105"
+          d="M22 96 L10 88 L4 98 L18 105 M91 96 L103 88 L109 98 L95 105"
           stroke="var(--nim-box-edge)"
           stroke-width="3"
           {...LINE}
         />
         <path
-          d="M20 96 H88 L85 125 H23Z"
+          d="M20 96 H92 L88 132 H24Z"
           fill="var(--nim-box)"
           stroke="var(--nim-box-edge)"
           stroke-width="3"
@@ -289,24 +291,24 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   ),
   locked: (
     <Layer name="lock">
-      <path d="M17 101 v-6 a9 9 0 0 1 18 0 v6" stroke={EDGE} stroke-width="4.5" {...LINE} />
-      <rect x="10" y="100" width="32" height="24" rx="5" fill={GOLD} stroke={EDGE} stroke-width="3" />
-      <path d="M26 110 v5" stroke={INK} stroke-width="4" {...LINE} />
+      <path d="M9 107 v-6 a9 9 0 0 1 18 0 v6" stroke={EDGE} stroke-width="4.5" {...LINE} />
+      <rect x="2" y="106" width="32" height="24" rx="5" fill={GOLD} stroke={EDGE} stroke-width="3" />
+      <path d="M18 116 v5" stroke={INK} stroke-width="4" {...LINE} />
     </Layer>
   ),
   offline: (
     <>
       <Layer name="socket">
-        <path d="M-8 110 H8" stroke={EDGE} stroke-width="4" {...LINE} />
-        <rect x="6" y="101" width="13" height="18" rx="3.5" fill={GLASS} stroke={EDGE} stroke-width="3" />
+        <path d="M-24 110 H-10" stroke={EDGE} stroke-width="4" {...LINE} />
+        <rect x="-12" y="101" width="13" height="18" rx="3.5" fill={GLASS} stroke={EDGE} stroke-width="3" />
       </Layer>
       <Layer name="plug">
-        <path d="M58 94 q0 16 -10 16 h-4" stroke={EDGE} stroke-width="4" {...LINE} />
-        <path d="M31 106 h-6 M31 114 h-6" stroke={EDGE} stroke-width="3" {...LINE} />
-        <rect x="31" y="102" width="13" height="16" rx="3.5" fill={GOLD} stroke={EDGE} stroke-width="3" />
+        <path d="M26 110 q8 2 5 13 q-3 12 -16 12 h-12" stroke={EDGE} stroke-width="4" {...LINE} />
+        <path d="M13 106 h-6 M13 114 h-6" stroke={EDGE} stroke-width="3" {...LINE} />
+        <rect x="13" y="102" width="13" height="16" rx="3.5" fill={GOLD} stroke={EDGE} stroke-width="3" />
       </Layer>
       <Layer name="spit">
-        <path d="M22 97 l3 -6 M26 99 l6 -4 M20 96 l-2 -5" stroke={GOLD} stroke-width="2.5" {...LINE} />
+        <path d="M4 97 l3 -6 M8 99 l6 -4 M2 96 l-2 -5" stroke={GOLD} stroke-width="2.5" {...LINE} />
       </Layer>
     </>
   ),
@@ -480,6 +482,110 @@ function Mouth({ mood, isGlad }: { mood: Mood; isGlad: boolean }) {
   return <path d={MOUTHS[mood] ?? SMILE} stroke={INK} stroke-width="3.8" {...LINE} />;
 }
 
+type Pose = "down" | "up" | "chin" | "held";
+
+const POSES: Partial<Record<Mood, Pose>> = {
+  cheering: "up",
+  asking: "up",
+  thinking: "chin",
+  empty: "chin",
+  worried: "chin",
+  offline: "held",
+  locked: "held",
+};
+
+/** Where the free arm goes from the shoulder, and its hand, for each pose. */
+const ARMS: Record<Pose, { sleeve: string; hand: [number, number] }> = {
+  down: { sleeve: "M40 101 Q31 105 30 112", hand: [29.5, 117] },
+  up: { sleeve: "M40 102 Q22 108 11 98", hand: [7, 93] },
+  chin: { sleeve: "M39 103 Q24 108 32 98", hand: [36, 93] },
+  held: { sleeve: "M40 102 Q32 106 29 104", hand: [25, 103] },
+};
+
+function Sleeve({ path }: { path: string }) {
+  return (
+    <>
+      <path d={path} stroke={SUIT_EDGE} stroke-width="13.5" {...LINE} />
+      <path d={path} stroke={SUIT} stroke-width="8.5" {...LINE} />
+    </>
+  );
+}
+
+function Hand({ x, y }: { x: number; y: number }) {
+  return <circle cx={x} cy={y} r="5.8" fill="var(--nim-body)" stroke={EDGE} stroke-width="2.6" />;
+}
+
+/** The arm that isn't holding the glass, posed for the mood. */
+function FreeArm({ mood }: { mood: Mood }) {
+  const { sleeve, hand } = ARMS[POSES[mood] ?? "down"];
+  return (
+    <Layer name="arm">
+      <Sleeve path={sleeve} />
+      <Hand x={hand[0]} y={hand[1]} />
+    </Layer>
+  );
+}
+
+/** One trouser leg and its shoe, `x` the middle of the leg. */
+function Leg({ x, side }: { x: number; side: 1 | -1 }) {
+  return (
+    <Layer name={side < 0 ? "leg" : "leg aa-right"}>
+      <path d={`M${x - 8.5} 114 h17 l-1 17 h-15z`} fill="var(--nim-trousers)" stroke={SUIT_EDGE} stroke-width="2.6" />
+      <path
+        d={`M${x - 7.5 * side} 130 h${15 * side} q${6 * side} 1 ${6 * side} 7.5 h${-21 * side}z`}
+        fill={SUIT_EDGE}
+        stroke={SUIT_EDGE}
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+    </Layer>
+  );
+}
+
+/** What Nim wears to work: a jacket over a shirt and tie, trousers and shoes. */
+function Suit({ hasLegs }: { hasLegs: boolean }) {
+  return (
+    <>
+      {hasLegs ? <Leg x={49} side={-1} /> : null}
+      {hasLegs ? <Leg x={71} side={1} /> : null}
+      <Layer name="jacket">
+        <path
+          d="M42 90 H78 Q88 92 87 103 L84 121 H36 L33 103 Q32 92 42 90Z"
+          fill={SUIT}
+          stroke={SUIT_EDGE}
+          stroke-width="2.8"
+          stroke-linejoin="round"
+        />
+        <path d="M49 90 H71 L60 113Z" fill="#fff" />
+        <path d="M56.5 95 h7 l-1.5 4 2.5 9 -4.5 5 -4.5 -5 2.5 -9z" fill="var(--nim-tie)" />
+        <path
+          d="M49 91 L43 102 L49 103 L60 114 M71 91 L77 102 L71 103 L60 114 V121"
+          stroke="var(--nim-lapel)"
+          stroke-width="2.6"
+          {...LINE}
+        />
+        <circle cx="56" cy="117.5" r="1.4" fill="var(--nim-sun)" />
+      </Layer>
+    </>
+  );
+}
+
+/** All of the suit a mark has room for: the bow tie. */
+function BowTie() {
+  return (
+    <Layer name="bow">
+      <path
+        d="M56 95 L39 86 V106 Z M56 95 L73 86 V106 Z"
+        fill={SUIT}
+        stroke={SUIT_EDGE}
+        stroke-width="3"
+        stroke-linejoin="round"
+      />
+      <circle cx="56" cy="96" r="5" fill="var(--nim-lapel)" stroke={SUIT_EDGE} stroke-width="2.6" />
+    </Layer>
+  );
+}
+
 /** The nightcap Nim sleeps in. */
 function Nightcap() {
   return (
@@ -542,11 +648,14 @@ function Cloud() {
   );
 }
 
-function Lens() {
+/** The magnifying glass, in Nim's hand when it has one. */
+function Lens({ isHeld }: { isHeld: boolean }) {
   return (
     <Layer name="lens">
+      {isHeld ? <Sleeve path="M80 103 Q93 109 100 100" /> : null}
       <path d="M88 77 L103 95" stroke={RIM} stroke-width="11" {...LINE} />
       <path d="M88 77 L103 95" stroke={GOLD} stroke-width="6" {...LINE} />
+      {isHeld ? <Hand x={102} y={95} /> : null}
       <circle cx="77" cy="62" r="17" fill={GLASS} stroke={RIM} stroke-width="8" />
       <circle cx="77" cy="62" r="17" fill="none" stroke={GOLD} stroke-width="4.5" />
     </Layer>
@@ -570,6 +679,7 @@ export function Nim({ mood = "", size = 96, isSmall = false, isPetted = false, i
     "aa-nim",
     mood ? `aa-is-${mood}` : "aa-is-calm",
     isSmall ? "aa-small" : "",
+    isSmall ? "" : "aa-dressed",
     isPetted ? "aa-petted" : "",
     isEndless || ONGOING.has(mood) ? "aa-endless" : "",
   ];
@@ -577,8 +687,10 @@ export function Nim({ mood = "", size = 96, isSmall = false, isPetted = false, i
     <span class={looks.filter(Boolean).join(" ")} style={{ "--nim": `${size}px` }} aria-hidden="true">
       {isSmall ? null : SKIES[mood]}
       <span class="aa-nim-self">
+        {isSmall ? null : <Suit hasLegs={mood !== "empty"} />}
         <Cloud />
-        <Lens />
+        {isSmall ? <BowTie /> : <FreeArm mood={mood} />}
+        <Lens isHeld={!isSmall} />
         <span class="aa-nim-gaze">
           <Layer name="eyes">
             <Eyes look={isPetted ? "glad" : (LOOKS[mood] ?? "open")} />
