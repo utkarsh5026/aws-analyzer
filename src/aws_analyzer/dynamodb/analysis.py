@@ -11,6 +11,7 @@ import heapq
 import math
 import re
 from collections import Counter, defaultdict
+from datetime import datetime
 from typing import Any, Iterable, Iterator
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, ConditionExpressionBuilder, Key
@@ -399,6 +400,22 @@ def parse_table(desc: dict[str, Any]) -> TableInfo:
                 )
             )
     return info
+
+
+_HOUR_SECONDS = 3600
+
+
+def units_per_hour(points: list[tuple[datetime, float]], start: datetime, hours: int) -> list[float]:
+    """
+    CloudWatch's points (when, units) added up into the `hours` hours after `start`, the oldest first; [] without any.
+    """
+    if not points:
+        return []
+    totals = [0.0] * hours
+    for moment, units in points:
+        hour = int((moment - start).total_seconds() // _HOUR_SECONDS)
+        totals[min(max(hour, 0), hours - 1)] += units
+    return totals
 
 
 def table_monthly_cost(

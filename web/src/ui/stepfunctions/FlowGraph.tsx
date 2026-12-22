@@ -466,12 +466,14 @@ export interface FlowGraphProps {
   picked: string;
   onPick: (name: string) => void;
   label: string;
+  /** The frame's height in CSS; by default as tall as the graph, up to VIEW_HEIGHT. */
+  height?: string | undefined;
   /** What's laid over the graph in its own coordinates (a replay's tokens), given how far it's zoomed. */
   over?: (zoom: number) => ComponentChildren;
 }
 
 /** The graph, sized to fit its frame first, with its zoom in the corner. */
-export function FlowGraph({ layout, marks, picked, onPick, label, over }: FlowGraphProps) {
+export function FlowGraph({ layout, marks, picked, onPick, label, height, over }: FlowGraphProps) {
   const frame = useRef<HTMLDivElement | null>(null);
   const { view, setView, fitView, zoomBy } = useView(layout, frame);
   const drag = useDrag(setView);
@@ -514,7 +516,7 @@ export function FlowGraph({ layout, marks, picked, onPick, label, over }: FlowGr
       ref={frame}
       class="aa-sfn-graph tw:relative tw:overflow-hidden tw:rounded-xl tw:border tw:border-line tw:bg-paper tw:cursor-grab tw:active:cursor-grabbing tw:select-none tw:focus-visible:outline-2 tw:focus-visible:outline-focus tw:[touch-action:none]"
       style={{
-        height: `${Math.min(VIEW_HEIGHT, Math.max(320, layout.height + 48))}px`,
+        height: height ?? `${Math.min(VIEW_HEIGHT, Math.max(320, layout.height + 48))}px`,
         backgroundImage: "radial-gradient(var(--line) 1px, transparent 1px)",
         backgroundSize: `${18 * view.zoom}px ${18 * view.zoom}px`,
         backgroundPosition: `${view.x}px ${view.y}px`,

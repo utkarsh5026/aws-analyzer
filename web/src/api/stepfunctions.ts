@@ -370,4 +370,6 @@ export interface ExecutionView {
   lambda_run: RunInfo | null;
   lambda_note: string;
   errors: Record<string, string>;
+  /** Its state machine's flow, laid out; null when the definition couldn't be read. */
+  graph: FlowLayout | null;
 }

@@ -11,11 +11,18 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🔀 **Step Functions: open one execution in a tab of its own** ([#446](https://github.com/utkarsh5026/aws-analyzer/pull/446))
+  - *Own tab* on the Executions tab (or press `o`) puts one execution on a wide page: the path it took beside where its time went, and the step you pick with its tries, log, input and output side by side.
+  - Click a state or a row for its step, or use `j` and `k`; the address keeps the step, so a link opens on it.
+  - An execution started by another one opens this way too, however long ago it ran.
+- 🗂️ **DynamoDB: each table has its own page in the browser** ([#447](https://github.com/utkarsh5026/aws-analyzer/pull/447))
+  - `#/dynamodb/@table/<name>` opens with a verdict, reads and writes by the hour, its key and indexes with what each lets you ask, and what to fix.
+  - *Items* browses the table 50 items at a time, from the start or by key, on the table or an index, with filters; click a row for the whole item.
+  - Table names in *Every table* are links to it, and it takes the place of the `table_info`, `scan`, `query` and `get` forms.
 - 🧰 **Browser tab: it moves, and each service in its own way** ([#445](https://github.com/utkarsh5026/aws-analyzer/pull/445))
   - All 12 services and the agent have a small animated character of what they do (a bucket that gulps files, functions that sleep until an event wakes them), shown on their page and while they're being read; click one and it jumps.
   - Each service's icon has a move of its own when you point at it, new reports count up into place, tabs and sorted rows glide to their new spot, and a theme spreads out from your click.
   - Scenes rest after a few rounds, and nothing moves if your system asks for reduced motion.
-
 - 🧰 **Browser tab: watch what happened, on the page itself** ([#448](https://github.com/utkarsh5026/aws-analyzer/pull/448))
   - Step Functions: Replay on an execution walks a token through its graph, waiting where it waited, stumbling on each failed try and falling where it stopped; drag the slider to any moment, with the real time beside it.
   - API Gateway: a call replays its trip to the backend and back, and a 504 shows the function still working after the caller got its answer.

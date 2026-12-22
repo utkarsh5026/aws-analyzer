@@ -103,6 +103,7 @@ def _demo_views() -> dict:
     """
     demo = _demo_module()
     demo.seed_s3()
+    demo.seed_dynamodb()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
     SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
@@ -169,11 +170,11 @@ def _apigateway_view() -> APIGatewayView:
 
 def _stepfunctions_view() -> StepFunctionsView:
     """
-    Step Functions' View over acme's state machines, their executions and CloudWatch numbers, all fake clients, so
-    the Lambda scene the other tests count on stays as it is.
+    Step Functions' View over acme's state machines and their executions, without the Lambda functions behind them.
     """
-    clients = fake_stepfunctions.clients(datetime.now(timezone.utc).replace(microsecond=0))
-    return StepFunctionsView(StepFunctionsAnalyzer(region="us-east-1", clients=clients), mode="html", progress="off")
+    fakes = fake_stepfunctions.clients(datetime.now(timezone.utc).replace(microsecond=0))
+    core = StepFunctionsAnalyzer(region="us-east-1", clients=fakes)
+    return StepFunctionsView(core, mode="html", progress="off")
 
 
 @pytest.fixture(scope="module")
@@ -2358,3 +2359,63 @@ def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page,
     page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Stages").first.click()
     expect(page.locator(".aa-ov-verdict")).to_contain_text("dev has 3 settings to change")
     expect(page.locator(".aa-ag-stages")).to_contain_text("X-Ray tracing")
+
+
+def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page, served):
+    listed = "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-7f3a"
+    page.goto(f"{served}/?token={TOKEN}{listed}")
+    page.locator(".aa-sfn-own-tab").click()
+    page.wait_for_selector(".aa-sfn-bench")
+    assert "#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline" in page.url
+    assert page.locator(".aa-tab", has_text="order-pipeline").count() == 1
+    assert page.locator(".aa-tab", has_text="ord-7f3a").count() == 1
+    assert "Failed at LoadOrders" in page.locator(".aa-ov-verdict").inner_text()
+    picked = page.locator(".aa-sfn-picked")
+    assert "LoadOrders" in picked.inner_text() and "KeyError" in picked.inner_text()
+    for part in (".aa-sfn-graph", ".aa-sfn-time", ".aa-sfn-io", ".aa-sfn-commands"):
+        assert page.locator(part).is_visible()
+    page.locator(".aa-sfn-path .aa-sfn-box", has_text="ChargeCard").last.click()
+    picked.get_by_text("3 tries").wait_for()
+    page.keyboard.press("j")
+    picked.locator("h4", has_text="LoadOrders").wait_for()
+    page.reload()
+    picked.locator("h4", has_text="LoadOrders").wait_for()
+
+
+def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, served):
+    _open(page, served, "#/dynamodb/tables")
+    page.locator(".aa-b-named", has_text="orders").click()
+    assert _hash(page) == "#/dynamodb/@table/orders"
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Point-in-time recovery is off")
+    paths = page.locator(".aa-ddb-path")
+    expect(paths).to_have_count(2)
+    expect(paths.nth(1)).to_contain_text("Give a status to get its items in created order")
+    paths.nth(1).get_by_role("link").click()
+    expect(page.locator(".aa-chip.aa-on")).to_have_text("by-status")
+
+
+def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=items")
+    rows = page.locator(".aa-ddb-row")
+    expect(rows).to_have_count(50)
+    page.get_by_role("button", name="More items").click()
+    expect(rows).to_have_count(100)
+    page.get_by_label("pk, a string").fill("USER#1")
+    page.get_by_label("How sk compares").select_option("begins_with")
+    page.get_by_label("sk value").fill("ORDER#")
+    page.keyboard.press("Enter")
+    expect(rows).to_have_count(12)
+    page.get_by_role("button", name="Add a filter").click()
+    page.get_by_label("Attribute to filter by").fill("status")
+    page.get_by_label("Value to filter by").fill("failed")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-ddb-read")).to_contain_text("of 12 read")
+    rows.first.click()
+    item = page.get_by_label("Item", exact=True)
+    expect(item).to_contain_text("partition key, string")
+    expect(item).to_contain_text("All with status = failed")
+    page.keyboard.press("Escape")
+    expect(item).to_have_count(0)
+    page.reload()
+    expect(page.get_by_label("pk, a string")).to_have_value("USER#1")
+    expect(rows.first).to_contain_text("USER#1")

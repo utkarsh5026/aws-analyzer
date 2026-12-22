@@ -5,27 +5,36 @@
  * Steps (its waterfall, a row per state, and the step picked: its tries, error, input and output, and for a failed
  * Lambda step that run's log), Graph (the path it took through the flow, which Replay plays, a state opening its step), Input & output
  * (the execution's own) and Commands (redrive it, start it again, read its history: to copy, never run here).
+ * "Own tab" opens the same execution in a tab of its own, everything on one wide page (ExecutionPage).
  */
 
-import { ChevronLeft, ChevronRight, ExternalLink, Footprints, Play, Repeat, Timer, Workflow } from "lucide-preact";
+import {
+  AppWindow,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Footprints,
+  Play,
+  Repeat,
+  Timer,
+  Workflow,
+} from "lucide-preact";
 import { useState } from "preact/hooks";
-import type { ExecutionView, FlowLayout, PageExecution, StepDetail } from "../../api/stepfunctions";
+import type { ExecutionView, FlowLayout, PageExecution } from "../../api/stepfunctions";
 import { CopyButton } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
-import { lambdaRunRoute } from "../../lib/apiTabs";
-import { startedExecutionRoute } from "../../lib/callees";
-import { EXECUTION_VIEWS, pickedStep, retriesOf, toneOf, tookSeconds } from "../../lib/executions";
+import { executionPage } from "../../lib/executionPage";
+import { EXECUTION_VIEWS, noOutputWords, pickedStep, stepNamed, tookSeconds } from "../../lib/executions";
 import { secondsWords } from "../../lib/machinePage";
-import { pageRoute } from "../../lib/route";
-import { Command, PANEL } from "../apigateway/TabParts";
+import { openInNewTab } from "../../state";
+import { PANEL } from "../apigateway/TabParts";
 import { Icon } from "../Icon";
-import { RunLog } from "../lambda/RunLog";
 import { B_NOTE, GHOST, QUIET, SEG, STATUS } from "../look";
-import { Fixes, GROUP, VerdictPanel } from "../overview/Parts";
+import { Fixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
-import { CalleeName } from "./CalleeName";
 import { DataBox, PartHead, StatusPill } from "./ExecutionParts";
 import { ReplayGraph } from "./ReplayGraph";
+import { CommandsView, StepCard, verdictLinks } from "./StepCard";
 import { WaterfallRows } from "./Waterfall";
 
 const FACTS = [
@@ -33,16 +42,6 @@ const FACTS = [
   "tw:[&_b]:text-ink tw:[&_b]:font-semibold tw:[&_b]:[font-variant-numeric:tabular-nums]",
   "tw:[&>span]:inline-flex tw:[&>span]:items-center tw:[&>span]:gap-1.5",
 ].join(" ");
-const TRY = [
-  "aa-sfn-try tw:flex tw:items-start tw:gap-2.5 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:text-[.8rem]",
-  "tw:[&+&]:mt-1 tw:bg-paper tw:[&.aa-t-bad]:bg-bad-soft",
-].join(" ");
-const STEP_CARD = "aa-sfn-step tw:mt-3 tw:pt-3.5 tw:border-t tw:border-line tw:flex tw:flex-col tw:gap-3.5";
-const WHY = [
-  "aa-sfn-why tw:m-0 tw:py-2 tw:px-3 tw:rounded-lg tw:bg-bad-soft tw:text-bad tw:text-[.82rem]",
-  "tw:font-mono tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]",
-].join(" ");
-
 interface Picks {
   /** The page's days, which its links to other pages keep. */
   days: number;
@@ -66,11 +65,25 @@ function Head(props: {
 }) {
   const { view, before, after, picks } = props;
   const execution = view.execution;
+  const ownPage = executionPage(view.machine, execution, picks.step, picks.days);
   return (
     <div class="aa-sfn-ins-head tw:flex tw:items-center tw:gap-2.5 tw:flex-wrap">
       <StatusPill status={execution.status} />
       <h3 class="tw:m-0 tw:font-mono tw:text-[1.02rem] tw:font-semibold tw:min-w-0 tw:break-all">{execution.name}</h3>
       <span class="tw:ml-auto tw:inline-flex tw:gap-1">
+        <a
+          class={`${GHOST} aa-sfn-own-tab`}
+          href={ownPage}
+          title="Open this execution in a tab of its own, everything on one page (o)"
+          onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+            event.preventDefault();
+            openInNewTab(ownPage);
+          }}
+        >
+          <Icon of={AppWindow} />
+          Own tab
+        </a>
         <button
           type="button"
           class={GHOST}
@@ -162,138 +175,13 @@ function ViewBar({ view, picks, onReplay }: { view: ExecutionView; picks: Picks;
   );
 }
 
-function Tries({ step }: { step: StepDetail }) {
-  if (!step.attempts.length) return null;
-  return (
-    <div>
-      <PartHead title={step.attempts.length > 1 ? `${step.attempts.length} tries` : "1 try"} />
-      {step.attempts.map((attempt) => {
-        const tone = toneOf(attempt.outcome === "timed out" ? "TIMED_OUT" : attempt.outcome);
-        return (
-          <div key={attempt.number} class={`${TRY} aa-t-${tone}`}>
-            <b class="tw:w-12 tw:shrink-0 tw:font-semibold">{`Try ${attempt.number}`}</b>
-            <span class="tw:w-24 tw:shrink-0 tw:text-muted tw:[font-variant-numeric:tabular-nums]">
-              {`+${secondsWords(attempt.offset)}`}
-            </span>
-            <span class="tw:w-16 tw:shrink-0 tw:[font-variant-numeric:tabular-nums]">
-              {secondsWords(attempt.seconds)}
-            </span>
-            <span class={`tw:min-w-0 tw:flex-1 ${tone === "bad" ? "tw:text-bad" : "tw:text-muted"}`}>
-              {attempt.error ? <code class="tw:font-semibold">{attempt.error}</code> : attempt.outcome}
-              {attempt.cause ? <span class="tw:block tw:text-[.76rem] tw:break-all">{attempt.cause}</span> : null}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function LambdaRun({ view, step }: { view: ExecutionView; step: StepDetail }) {
-  const isFailed = view.marks.failed_step?.state === step.name;
-  if (!step.function) return null;
-  const route = step.request_id
-    ? lambdaRunRoute(step.function, step.request_id)
-    : pageRoute("lambda_functions", "function", step.function);
-  return (
-    <div>
-      <PartHead title={`${step.function}'s run`}>
-        <a class={GHOST} href={route}>
-          {step.request_id ? "Open in Logs" : "Open the function"}
-          <Icon of={ExternalLink} size={12} />
-        </a>
-      </PartHead>
-      {isFailed && view.lambda_run ? <RunLog run={view.lambda_run} /> : null}
-      {isFailed && !view.lambda_run && view.lambda_note ? (
-        <p class={QUIET}>{`Its log lines couldn't be shown here: ${view.lambda_note}.`}</p>
-      ) : null}
-      {!isFailed && step.request_id ? <p class={QUIET}>{`Request ID ${step.request_id}`}</p> : null}
-    </div>
-  );
-}
-
-function WhatItCalled({ step, days }: { step: StepDetail; days: number }) {
-  const shown = step.calls.filter((callee) => callee.kind !== "function" || callee.name !== step.function);
-  if (!shown.length) return null;
-  return (
-    <div class="aa-sfn-called">
-      <PartHead title="What it called" />
-      <ul class="tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-1.5">
-        {shown.map((callee) => {
-          const started = startedExecutionRoute(callee, days);
-          return (
-            <li
-              key={`${callee.kind}|${callee.reference}|${callee.chosen_by}`}
-              class="tw:flex tw:items-center tw:gap-2.5 tw:flex-wrap"
-            >
-              <CalleeName callee={callee} days={days} />
-              <span class="tw:text-[.76rem] tw:text-muted">
-                {[callee.name ? callee.title : "", callee.action].filter(Boolean).join(" · ")}
-              </span>
-              {started ? (
-                <a class={GHOST} href={started}>
-                  Open the execution it started
-                </a>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
-function whyWords(step: StepDetail): string {
-  if (!step.cause) return step.error;
-  if (!step.error || step.cause.startsWith(step.error)) return step.cause;
-  return `${step.error}: ${step.cause}`;
-}
-
-function StepCard({ view, step, days }: { view: ExecutionView; step: StepDetail; days: number }) {
-  const retries = retriesOf(step);
-  return (
-    <section class={STEP_CARD} aria-label={`The step ${step.name}`}>
-      <div class="tw:flex tw:items-center tw:gap-2.5 tw:flex-wrap">
-        <StatusPill status={step.status} />
-        <h4 class="tw:m-0 tw:font-mono tw:text-[.92rem] tw:font-semibold">{step.name}</h4>
-        <span class="tw:text-muted tw:text-[.8rem]">
-          {[
-            step.type,
-            `entered at +${secondsWords(step.offset)}`,
-            `took ${secondsWords(step.seconds)}`,
-            retries ? `${retries} ${retries === 1 ? "retry" : "retries"}` : "",
-            step.items !== null ? `${step.items.toLocaleString("en-US")} items` : "",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-      </div>
-      {step.error || step.cause ? <p class={WHY}>{whyWords(step)}</p> : null}
-      <Tries step={step} />
-      <LambdaRun view={view} step={step} />
-      <WhatItCalled step={step} days={days} />
-      <div class="tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] tw:gap-3.5">
-        <DataBox title="Input" text={step.input} cut={step.cut} empty="The history kept no input for it." />
-        <DataBox
-          title="Output"
-          text={step.output}
-          cut={step.cut}
-          empty={step.status === "running" ? "Still running." : "No output: it didn't finish with one."}
-        />
-      </div>
-    </section>
-  );
-}
-
 function StepsView({ view, picks }: { view: ExecutionView; picks: Picks }) {
   const step = pickedStep(view.steps, picks.step);
   if (!view.marks.steps.length && !view.steps.length) {
     return <p class={QUIET}>No step has started yet: its history holds only its start.</p>;
   }
   const pickByName = (name: string) => {
-    const matching = view.steps.filter((each) => each.name === name);
-    const failed = matching.filter((each) => each.status === "failed");
-    const chosen = failed.at(-1) ?? matching[0];
+    const chosen = stepNamed(view.steps, name);
     if (chosen) picks.set({ step: String(chosen.index) });
   };
   return (
@@ -306,7 +194,11 @@ function StepsView({ view, picks }: { view: ExecutionView; picks: Picks }) {
       {view.steps_left_out ? (
         <p class={QUIET}>{`The first ${view.steps.length} steps are listed; ${view.steps_left_out} more aren't.`}</p>
       ) : null}
-      {step ? <StepCard view={view} step={step} days={picks.days} /> : null}
+      {step ? (
+        <div class="tw:mt-3 tw:pt-3.5 tw:border-t tw:border-line">
+          <StepCard view={view} step={step} days={picks.days} />
+        </div>
+      ) : null}
     </>
   );
 }
@@ -339,23 +231,8 @@ function InputOutputView({ view }: { view: ExecutionView }) {
         title="Its output"
         text={view.output.text}
         cut={view.output.cut}
-        empty={view.execution.status === "SUCCEEDED" ? "It ended with no output." : "No output: it didn't succeed."}
+        empty={noOutputWords(view.execution.status)}
       />
-    </div>
-  );
-}
-
-function CommandsView({ view }: { view: ExecutionView }) {
-  return (
-    <div class="tw:flex tw:flex-col tw:gap-3.5">
-      {view.commands.map((command) => (
-        <div key={command.label}>
-          <h4 class={GROUP}>{command.label}</h4>
-          <p class="tw:mt-0 tw:mb-1.5 tw:text-[.82rem] tw:text-muted">{command.about}</p>
-          <Command text={command.command} />
-        </div>
-      ))}
-      <p class={QUIET}>None of these is run from here: copy one into a terminal with the permission it needs.</p>
     </div>
   );
 }
@@ -366,18 +243,6 @@ function Body(props: { view: ExecutionView; graph: FlowLayout; picks: Picks; ask
   if (picks.view === "data") return <InputOutputView view={view} />;
   if (picks.view === "commands") return <CommandsView view={view} />;
   return <StepsView view={view} picks={picks} />;
-}
-
-function verdictLinks(view: ExecutionView, days: number): { label: string; href: string; isPrimary: boolean }[] {
-  const failed = view.marks.failed_step;
-  if (failed?.function && failed.request_id) {
-    return [
-      { label: "Open the Lambda run", href: lambdaRunRoute(failed.function, failed.request_id), isPrimary: true },
-    ];
-  }
-  const step = failed ? view.steps.findLast((each) => each.name === failed.state) : undefined;
-  const started = step?.calls.map((callee) => startedExecutionRoute(callee, days)).find(Boolean);
-  return started ? [{ label: "Open the execution it started", href: started, isPrimary: true }] : [];
 }
 
 /** The execution picked in the list, read whole. */

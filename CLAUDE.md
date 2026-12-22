@@ -1701,6 +1701,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `CallsTab`, `RoutesTab`, `StagesTab`) over `api_reads.py`'s `ApiReads` (the report and access log, kept `READ_KEPT`),
   worked out by the pure `apigateway/analysis/failures.py`, `timing.py`, `routing.py` and `stages.py`; drawn by
   `ui/apigateway/*Tab.tsx` on `TabParts.tsx`, pure side `lib/apiTabs.ts`.
+- `ddb_pages.py`: a DynamoDB table's page as data (`#/dynamodb/@table/<name>`, `web/src/ui/dynamodb/`, loaded with
+  import() on first open, pure side `lib/tablePage.ts`), routes in `ddb_routes.py`, imported on first use: `GET
+  /api/dynamodb/tables/<table>?refresh=` (`TablePage`, kept for `PAGE_KEPT`: `describe()` and a day of
+  `table_metrics()`, no item read, then the pure `dynamodb/overview.py`'s `table_overview`: the verdict, the
+  `AccessPath`s its items can be asked by, findings with throttles first, passing checks, cost parts). The Items tab is
+  `ddb_items.py`: `GET /api/dynamodb/items/<table>?index=&partition=&op=&sort=&descending=&where=&start=`
+  (`ItemsPage`: a Query with a partition key, else a Scan, `ITEMS_PER_PAGE` items, a filtered read stopping after
+  `SCAN_LIMIT`; `where` is JSON `[[attribute, op, value], ...]`, a value compared as a number and as text) and `GET
+  /api/dynamodb/item/<table>?key=` (`OneItem`, a GetItem by the key its row carries); Schema is a report tab. The page
+  takes the place of `table_info()`, `scan()`, `query()`, `more()` and `get()` in the menus (`DONE_BY_PAGES`), and a
+  report's calls to them open it (`lib/pages.ts`'s `pageForCall`). A table cell that names a thing with a page is a
+  `_kit` `_NamedCell(text, call)`: plain text in a notebook, a link in the page (tables()'s names).
 - `sfn_pages.py`: a Step Functions state machine's page as data (`#/stepfunctions/@machine/<name>`,
   `web/src/ui/stepfunctions/`, loaded with import() on first open, pure side `lib/machinePage.ts`), route in
   `sfn_routes.py`, imported on first use: `GET /api/stepfunctions/machines/<machine>?days=&refresh=` (`MachinePage`,
@@ -1713,7 +1725,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `sfn_executions.py`'s `GET /api/stepfunctions/executions/<machine>?days=` (`ExecutionsTab`) and
   `GET /api/stepfunctions/execution?machine=&ref=&started=` (`ExecutionView`), kept by `ExecutionReads` for `KEPT`,
   worked out by the pure `stepfunctions/analysis/inspection.py` (`executions_verdict`, `step_details`,
-  `execution_verdict`, `execution_commands`); `ExecutionsTab.tsx` charts and lists them beside `ExecutionInspector.tsx`.
+  `execution_verdict`, `execution_commands`); `ExecutionsTab.tsx` charts and lists them beside `ExecutionInspector.tsx`, whose Own tab opens `ExecutionPage.tsx` (`#/stepfunctions/@execution/<name>?machine=<machine>`, an Express one also `ref=` its ARN and `started=`; `lib/executionPage.ts`, pure): the same read (`ExecutionView`, with its `graph`) on one wide page, the path sticky beside the waterfall and `StepCard.tsx`, laid out by container queries.
   What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),

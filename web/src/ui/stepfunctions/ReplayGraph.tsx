@@ -51,10 +51,12 @@ interface ReplayGraphProps {
   picked: string;
   onPick: (name: string) => void;
   /** Counts how often it was asked to play from outside; 0 leaves it on how things ended. */
-  asked: number;
+  asked?: number;
+  /** The graph's height in CSS, as FlowGraph takes it. */
+  height?: string;
 }
 
-function Replayed({ replay, view, graph, picked, onPick, asked }: ReplayGraphProps & { replay: Replay }) {
+function Replayed({ replay, view, graph, picked, onPick, asked = 0, height }: ReplayGraphProps & { replay: Replay }) {
   const head = usePlayhead(replay.length);
   const stage = useRef<HTMLDivElement>(null);
   const beat = useComputed(() => (head.hasBegun.value ? beatAt(replay, head.at.value) : replay.beats.length)).value;
@@ -87,6 +89,7 @@ function Replayed({ replay, view, graph, picked, onPick, asked }: ReplayGraphPro
         picked={picked}
         onPick={onPick}
         label={`The path ${view.execution.name} took`}
+        height={height}
         over={(zoom) => <Tokens replay={replay} head={head} zoom={zoom} />}
       />
     </div>
@@ -95,7 +98,7 @@ function Replayed({ replay, view, graph, picked, onPick, asked }: ReplayGraphPro
 
 /** The graph with its replay, or on its own when no step of the execution was read. */
 export function ReplayGraph(props: ReplayGraphProps) {
-  const { view, graph, picked, onPick } = props;
+  const { view, graph, picked, onPick, height } = props;
   const replay = useMemo(() => replayOf(view, graph), [view, graph]);
   if (replay) return <Replayed key={`${view.execution.arn}${view.read_at}`} {...props} replay={replay} />;
   return (
@@ -105,6 +108,7 @@ export function ReplayGraph(props: ReplayGraphProps) {
       picked={picked}
       onPick={onPick}
       label={`The path ${view.execution.name} took`}
+      height={height}
     />
   );
 }

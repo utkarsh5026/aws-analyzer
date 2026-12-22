@@ -17,6 +17,7 @@ import { KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
+import { TABLE_KIND, tableTabOf } from "../lib/tablePage";
 import { type TabStatus, tabStatus } from "../lib/tabStatus";
 import {
   closeOthers,
@@ -147,6 +148,10 @@ function pageLabel(route: Route): string {
   if (route.command === `@${MACHINE_KIND}`) {
     const machineTab = machineTabOf(route.args);
     return machineTab.key === OVERVIEW_TAB ? name : `${name} · ${machineTab.label.toLowerCase()}`;
+  }
+  if (route.command === `@${TABLE_KIND}`) {
+    const tableTab = tableTabOf(route.args);
+    return tableTab.key === OVERVIEW_TAB ? name : `${name} · ${tableTab.label.toLowerCase()}`;
   }
   const tab = route.command === `@${KB_KIND}` ? kbTabOf(route.args) : tabOf(route.args);
   return tab.key === FIRST_TAB ? name : `${name} · ${tab.label.toLowerCase()}`;

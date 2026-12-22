@@ -1,0 +1,360 @@
+/**
+ * One execution on a page of its own (`#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline`), for a tab beside
+ * the list it came from, laid out for a wide screen: the verdict and its numbers across the top, then the path it
+ * took through the flow, which stays in view on the left, beside where its time went and the step picked (its tries
+ * and log next to its input and output), then what to know and the execution's own input and output beside the
+ * commands to copy. Nothing is behind a view to switch: a click on a state or a row picks its step, j and k go through the steps,
+ * and the step (step=) is in the address. It reads what the Executions tab's inspector reads, by the same address.
+ */
+
+import { ChevronLeft, ChevronRight, ExternalLink, List, RotateCw } from "lucide-preact";
+import { useLayoutEffect, useState } from "preact/hooks";
+import type { ExecutionView, StepDetail } from "../../api/stepfunctions";
+import type { Service } from "../../api/types";
+import { ActionsContext, CopyButton, copyText } from "../../blocks/actions";
+import { readAgo } from "../../lib/ago";
+import { daysOf } from "../../lib/apiPage";
+import { executionReadAddress, onStep, runWords, slowestStep, stepBeside } from "../../lib/executionPage";
+import { noOutputWords, pickedStep, startedWords, stepNamed, tookSeconds } from "../../lib/executions";
+import {
+  executionRoute,
+  machineLabelFor,
+  machinePage,
+  machinePageForAction,
+  secondsWords,
+  shareWords,
+} from "../../lib/machinePage";
+import type { Route } from "../../lib/route";
+import { ServiceIcon } from "../bits";
+import { Icon } from "../Icon";
+import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PAGETITLE, QUIET, STATUS } from "../look";
+import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
+import { useRead } from "../useRead";
+import { DataBox, StatusPill } from "./ExecutionParts";
+import { ReplayGraph } from "./ReplayGraph";
+import { CommandsView, StepCard, verdictLinks } from "./StepCard";
+import { useMachineActions } from "./useMachineActions";
+import { WaterfallRows } from "./Waterfall";
+
+const GRAPH_HEIGHT = "clamp(420px, calc(100vh - 262px), 860px)";
+
+const BENCH = [
+  "aa-sfn-bench tw:grid tw:grid-cols-[clamp(340px,30%,540px)_minmax(0,1fr)] tw:gap-4.5 tw:items-start",
+  "tw:@max-[900px]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
+const PATH = `${OV_PANEL} aa-sfn-path tw:sticky tw:top-3 tw:@max-[900px]:static`;
+const HALVES = [
+  "aa-sfn-halves tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] tw:gap-4.5 tw:items-start",
+  "tw:@max-[900px]:grid-cols-[minmax(0,1fr)]",
+].join(" ");
+
+interface StepPick {
+  step: StepDetail | undefined;
+  pick: (step: StepDetail | undefined) => void;
+}
+
+function Head({ service, route, view }: { service: Service; route: Route; view: ExecutionView | null }) {
+  const machine = view?.machine ?? route.args.machine ?? "";
+  const days = daysOf(route.args);
+  const reference = route.args.ref || `${machine}/${route.name}`;
+  return (
+    <div class={`${HEAD} aa-pagehead`}>
+      <p class={CRUMBS}>
+        <a href="#/">Services</a>
+        {" › "}
+        <a href={`#/${service.key}`}>{service.title}</a>
+        {machine ? (
+          <>
+            {" › "}
+            <a href={machinePage(machine, "", days)}>{machine}</a>
+          </>
+        ) : null}
+        {" › one execution"}
+      </p>
+      <h1 class={PAGETITLE}>
+        <ServiceIcon service={service} />
+        <code class="tw:min-w-0 tw:[overflow-wrap:anywhere]">{route.name}</code>
+        {view ? <StatusPill status={view.execution.status} /> : null}
+        <button
+          class={GHOST}
+          type="button"
+          title="Copy the call that shows this execution in a notebook cell"
+          onClick={() => copyText(`ui.execution('${reference}')`)}
+        >
+          Copy as cell
+        </button>
+      </h1>
+    </div>
+  );
+}
+
+function Controls(props: { route: Route; view: ExecutionView | null; reading: boolean; onRead: () => void }) {
+  const { route, view, reading, onRead } = props;
+  const machine = view?.machine ?? route.args.machine ?? "";
+  const listed = route.args.ref || route.name;
+  return (
+    <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+      {machine ? (
+        <a class={GHOST} href={executionRoute(machine, listed, daysOf(route.args))}>
+          <Icon of={List} />
+          {`${machine}'s executions`}
+        </a>
+      ) : null}
+      {view ? <CopyButton text={view.execution.arn} label="Copy ARN" /> : null}
+      {view?.console ? (
+        <a class={GHOST} href={view.console} target="_blank" rel="noreferrer noopener">
+          Console
+          <Icon of={ExternalLink} size={12} />
+        </a>
+      ) : null}
+      <span class="tw:ml-auto" />
+      {view ? <span class={QUIET}>{`Read ${readAgo(view.read_at)}`}</span> : null}
+      <button type="button" class={GHOST} disabled={reading} onClick={onRead}>
+        {reading ? (
+          "Reading…"
+        ) : (
+          <>
+            <Icon of={RotateCw} />
+            Read again
+          </>
+        )}
+      </button>
+    </div>
+  );
+}
+
+function Strip({ view }: { view: ExecutionView }) {
+  const execution = view.execution;
+  const took = tookSeconds(execution, Date.parse(view.read_at));
+  const slowest = slowestStep(view.steps);
+  return (
+    <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
+      <Stat label={execution.status === "RUNNING" ? "Running for" : "Took"}>
+        <dd>{secondsWords(took)}</dd>
+      </Stat>
+      <Stat label="Steps">
+        <dd>
+          <Counted value={view.steps_taken} format={whole} />
+          <small>entered</small>
+        </dd>
+      </Stat>
+      <Stat label="Retries">
+        <dd>
+          <Counted value={view.retries} format={whole} />
+        </dd>
+      </Stat>
+      {slowest && took ? (
+        <Stat label={`Slowest step, ${slowest.name}`}>
+          <dd>
+            {secondsWords(slowest.seconds)}
+            <small>{shareWords((slowest.seconds ?? 0) / took)}</small>
+          </dd>
+        </Stat>
+      ) : null}
+      <Stat label="Started">
+        <dd>
+          {startedWords(execution.start)}
+          <small>{execution.start ? readAgo(execution.start) : ""}</small>
+        </dd>
+      </Stat>
+      {execution.redrives ? (
+        <Stat label="Redriven">
+          <dd>{`${execution.redrives}×`}</dd>
+        </Stat>
+      ) : null}
+    </dl>
+  );
+}
+
+function PathPanel({ view, picks }: { view: ExecutionView; picks: StepPick }) {
+  if (!view.graph?.nodes.length) return null;
+  return (
+    <section class={`${PATH} tw:flex tw:flex-col tw:gap-2.5`} aria-label="The path it took">
+      <div class={OV_PANEL_HEAD}>
+        <h2>The path it took</h2>
+        <span>click a state for its step</span>
+      </div>
+      <ReplayGraph
+        view={view}
+        graph={view.graph}
+        picked={picks.step?.name ?? ""}
+        onPick={(name) => picks.pick(stepNamed(view.steps, name))}
+        height={GRAPH_HEIGHT}
+      />
+    </section>
+  );
+}
+
+function TimePanel({ view, picks }: { view: ExecutionView; picks: StepPick }) {
+  return (
+    <section class={`${OV_PANEL} aa-sfn-time`} aria-label="Where its time went">
+      <div class={OV_PANEL_HEAD}>
+        <h2>Where its time went</h2>
+        <span>{`${secondsWords(view.marks.seconds)} · click a row for its step`}</span>
+      </div>
+      <WaterfallRows
+        marks={view.marks}
+        picked={picks.step?.name ?? ""}
+        onPick={(name) => picks.pick(stepNamed(view.steps, name))}
+      />
+      <p class="tw:m-0 tw:mt-1 tw:text-[.74rem] tw:text-muted">
+        green ran · red failed · amber a try that was retried · hatched waiting to retry · orange still running
+      </p>
+      {view.steps_left_out ? (
+        <p class={QUIET}>{`The first ${view.steps.length} steps are listed; ${view.steps_left_out} more aren't.`}</p>
+      ) : null}
+    </section>
+  );
+}
+
+function StepPanel({ view, picks, days }: { view: ExecutionView; picks: StepPick; days: number }) {
+  const step = picks.step;
+  if (!step) return null;
+  const earlier = stepBeside(view.steps, step, -1);
+  const later = stepBeside(view.steps, step, 1);
+  const place = view.steps.findIndex((each) => each.index === step.index) + 1;
+  const words = [`Step ${place} of ${view.steps.length}`, runWords(view.steps, step)].filter(Boolean).join(" · ");
+  return (
+    <section class={`${OV_PANEL} aa-sfn-picked`} aria-label="The step picked">
+      <div class="tw:flex tw:items-center tw:gap-1 tw:mb-2.5">
+        <h2 class="tw:m-0 tw:mr-auto tw:text-[.78rem] tw:font-normal tw:text-muted">{words}</h2>
+        <button
+          type="button"
+          class={GHOST}
+          disabled={!earlier}
+          aria-label="The step before"
+          title="The step before (k)"
+          onClick={() => picks.pick(earlier)}
+        >
+          <Icon of={ChevronLeft} alone />
+        </button>
+        <button
+          type="button"
+          class={GHOST}
+          disabled={!later}
+          aria-label="The step after"
+          title="The step after (j)"
+          onClick={() => picks.pick(later)}
+        >
+          <Icon of={ChevronRight} alone />
+        </button>
+      </div>
+      <StepCard view={view} step={step} days={days} />
+    </section>
+  );
+}
+
+function DataPanel({ view }: { view: ExecutionView }) {
+  return (
+    <section class={`${OV_PANEL} aa-sfn-io ${HALVES}`} aria-label="The execution's input and output">
+      <DataBox
+        title="The execution's input"
+        text={view.input.text}
+        cut={view.input.cut}
+        empty="It started with no input."
+      />
+      <DataBox
+        title="The execution's output"
+        text={view.output.text}
+        cut={view.output.cut}
+        empty={noOutputWords(view.execution.status)}
+      />
+    </section>
+  );
+}
+
+function useStepKeys(steps: StepDetail[], picks: StepPick) {
+  useLayoutEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isTyping = target?.closest("input, textarea, select, [contenteditable]");
+      if (isTyping || event.metaKey || event.ctrlKey || event.altKey || !picks.step) return;
+      const by = event.key === "j" ? 1 : event.key === "k" ? -1 : 0;
+      const next = by ? stepBeside(steps, picks.step, by) : undefined;
+      if (next) {
+        event.preventDefault();
+        picks.pick(next);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [steps, picks.step]);
+}
+
+function Body({ view, route, offered }: { view: ExecutionView; route: Route; offered: Set<string> }) {
+  const days = daysOf(route.args);
+  const names = [view.machine];
+  const picks: StepPick = {
+    step: pickedStep(view.steps, route.args.step ?? ""),
+    pick: (step) => {
+      if (step) location.replace(onStep(route, String(step.index)));
+    },
+  };
+  useStepKeys(view.steps, picks);
+  return (
+    <div class="tw:@container tw:flex tw:flex-col tw:gap-4.5">
+      <VerdictPanel verdict={view.verdict} links={verdictLinks(view, days)} />
+      <Strip view={view} />
+      {view.partial ? (
+        <p class={`${B_NOTE} aa-b-warn`}>
+          {`Its history was read up to ${view.events.toLocaleString("en-US")} events, so later steps may be missing.`}
+        </p>
+      ) : null}
+      {view.steps.length ? (
+        <div class={view.graph?.nodes.length ? BENCH : ""}>
+          <PathPanel view={view} picks={picks} />
+          <div class="tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
+            <TimePanel view={view} picks={picks} />
+            <StepPanel view={view} picks={picks} days={days} />
+          </div>
+        </div>
+      ) : null}
+      <div class={HALVES}>
+        <div class="tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
+          {view.findings.length ? (
+            <Fixes
+              findings={view.findings}
+              passing={[]}
+              empty=""
+              offered={offered}
+              pageFor={(action) => machinePageForAction(names, action, days)}
+              labelFor={machineLabelFor}
+            />
+          ) : null}
+          <DataPanel view={view} />
+        </div>
+        <section class={`${OV_PANEL} aa-sfn-commands`} aria-label="Commands to copy">
+          <CommandsView view={view} />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** The page of the execution `route` names. */
+export function ExecutionPage({ service, route }: { service: Service; route: Route }) {
+  const [readings, setReadings] = useState(0);
+  const base = executionReadAddress(route);
+  const read = useRead<ExecutionView>(base && readings ? `${base}&refresh=true&n=${readings}` : base);
+  const view = read.data;
+  const machine = view?.machine ?? route.args.machine ?? "";
+  const actions = useMachineActions(service, [machine], daysOf(route.args));
+  return (
+    <ActionsContext.Provider value={actions}>
+      <Head service={service} route={route} view={view} />
+      <div class={`${OV} aa-sfn aa-sfn-execution`}>
+        <Controls route={route} view={view} reading={read.reading} onRead={() => setReadings(readings + 1)} />
+        {base ? null : (
+          <p class={`${STATUS} aa-bad`}>
+            This address doesn't say which state machine the execution is of: open it from the state machine's
+            Executions tab.
+          </p>
+        )}
+        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${route.name}: ${read.error}`}</p> : null}
+        {!view && read.reading ? <Waiting service="stepfunctions">Reading its history, step by step…</Waiting> : null}
+        {view ? <Body key={view.read_at} view={view} route={route} offered={actions.offered} /> : null}
+      </div>
+    </ActionsContext.Provider>
+  );
+}

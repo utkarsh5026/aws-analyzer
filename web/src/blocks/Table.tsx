@@ -10,11 +10,11 @@ import { useContext, useState } from "preact/hooks";
 import { rowMatches } from "../lib/rowFilter";
 import { B_FOLD, B_H, GHOST, PILL } from "../ui/look";
 import { useFlip } from "../ui/motion";
-import { Prose } from "./actions";
+import { ActionsContext, Prose } from "./actions";
 import { safeHref } from "./bedrockParts";
 import { HtmlCell } from "./Html";
 import { cellText, nextSort, type SortState, sortedRows, splitPath } from "./table";
-import type { Cell, TableBlock } from "./types";
+import type { Action, Cell, TableBlock } from "./types";
 
 const B_NUM = "aa-b-num tw:[.aa-b-table_&]:text-right tw:[.aa-b-table_&]:whitespace-nowrap";
 const B_SORT = [
@@ -100,6 +100,17 @@ function LinkCell({ text, url }: { text: string; url: string }) {
   );
 }
 
+/** A thing's name, a link to its page when it has one. */
+function NamedCell({ text, action }: { text: string; action: Action }) {
+  const page = useContext(ActionsContext).pageFor?.(action);
+  if (!page) return <>{text}</>;
+  return (
+    <a class="aa-b-named tw:text-accent tw:font-medium" href={page} title={`Open ${text}`}>
+      {text}
+    </a>
+  );
+}
+
 function PathCell({ text }: { text: string }) {
   const { folder, name } = splitPath(text);
   return (
@@ -124,6 +135,8 @@ function CellContent({ table, cell, row, column }: CellProps) {
     return <span class={`${PILL} aa-tone-${cell.tone}`}>{cell.text}</span>;
   }
   if (cell !== null && typeof cell === "object" && "link" in cell) return <LinkCell text={cell.text} url={cell.link} />;
+  if (cell !== null && typeof cell === "object" && "action" in cell)
+    return <NamedCell text={cell.text} action={cell.action} />;
   if (cell !== null && typeof cell === "object" && "html" in cell) return <HtmlCell html={cell.html} />;
   const text = cellText(cell);
   if (table.path_cols.includes(column)) return <PathCell text={text} />;
