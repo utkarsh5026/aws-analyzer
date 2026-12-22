@@ -33,7 +33,10 @@ from .analysis import (
 from .analyzer import _FROM_RE, DynamoDBAnalyzer
 from .datasets import items_data, schema_data, table_info_data, tables_data, value_counts_data
 from .style import _render_html
-from .words import _STREAM_VIEWS, _TABLE_CLASSES, _TTL_STATES, _billing_label, _capacity_label, _keys_label, _projection_label
+from .words import (
+    _STREAM_VIEWS, _TABLE_CLASSES, _TTL_STATES, _billing_label, _capacity_label, _keys_label, _projection_label,
+    _range_label,
+)
 
 
 def _target(table: str, index: str | None) -> str:
@@ -72,18 +75,6 @@ def _distinct_label(attr: AttributeProfile) -> str:
     if attr.count > 1 and attr.distinct == attr.count:
         return "all unique"
     return f"{attr.distinct:,}"
-
-
-def _range_label(attr: AttributeProfile) -> str:
-    if attr.low is not None:
-        low, high = format_value(attr.low, 24), format_value(attr.high, 24)
-        return low if low == high else f"{low} … {high}"
-    if attr.min_len is not None:
-        unit = {"S": "char", "B": "byte", "M": "field"}.get(attr.main_type, "element")
-        if attr.min_len == attr.max_len:
-            return _plural(attr.min_len, unit)
-        return f"{attr.min_len:,} - {attr.max_len:,} {unit}s"
-    return ""
 
 
 def _item_rows(

@@ -55,6 +55,7 @@ from .analysis import (
 )
 from .analyzer import DynamoDBAnalyzer
 from .overview import AccessPath, TableOverview, TableVerdict, access_paths, table_overview, table_verdict
+from .shapes import ItemKind, SchemaAttribute, TableShape, item_kinds, schema_verdict, table_shape
 from .datasets import (
     items_data,
     plain_value,
@@ -90,14 +91,17 @@ __all__ = [
     "DynamoDBExplorer",
     "DynamoDBView",
     "IndexInfo",
+    "ItemKind",
     "ItemPage",
     "ReadStats",
+    "SchemaAttribute",
     "Stat",
     "TableInfo",
     "TableMetrics",
     "TableOverview",
     "TableProfile",
     "TableReport",
+    "TableShape",
     "TableVerdict",
     "ValueCounts",
     "access_paths",
@@ -116,6 +120,7 @@ __all__ = [
     "human_age",
     "human_money",
     "human_size",
+    "item_kinds",
     "item_size",
     "items_table",
     "items_to_df",
@@ -125,9 +130,11 @@ __all__ = [
     "profile_items",
     "read_units",
     "request_cost",
+    "schema_verdict",
     "table_findings",
     "table_monthly_cost",
     "table_overview",
+    "table_shape",
     "table_verdict",
     "to_dynamo",
     "to_json",

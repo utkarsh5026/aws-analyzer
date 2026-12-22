@@ -781,7 +781,17 @@ One customer's orders, the failed one open.
 - **A click on a row** opens the whole item beside the list: every attribute with its type, nested ones to unfold, its JSON to copy, when it expires, and links to the other items that share its keys.
 - **The line above the list** says what the read cost in read units. The address holds what you asked for, so a reload or a bookmark shows the same items.
 
-**Schema** is `schema()`'s report on a sample of items: every attribute, its types and how often it's there.
+![The orders table's Schema tab: the verdict that amount is a number in 366 items but a string in 1, with See the odd items; 408 items read for 120 read units; 3 kinds of item, 14 attributes, the largest item 330 KB; a grid of each attribute's type and which of ORDER, PROFILE and EXPORT items have it; beside it status open, its values shipped 54%, paid 33%, refunded 6% and failed 5%](images/browser-schema-light.webp#only-light){ width="984" height="738" loading=lazy }
+![The orders table's Schema tab: the verdict that amount is a number in 366 items but a string in 1, with See the odd items; 408 items read for 120 read units; 3 kinds of item, 14 attributes, the largest item 330 KB; a grid of each attribute's type and which of ORDER, PROFILE and EXPORT items have it; beside it status open, its values shipped 54%, paid 33%, refunded 6% and failed 5%](images/browser-schema-dark.webp#only-dark){ width="984" height="738" loading=lazy }
+
+The kinds of item in the orders table, with status open.
+{ .muted }
+
+**Schema** says what the items look like, from a sample of about 1,000 spread across the table (200 or 5,000 with a click; the line under the verdict says what it cost).
+
+- **A column per kind of item.** Tables often keep different things side by side, told apart by their keys: `ORDER#1`, `PROFILE`. The grid shows which attributes each kind has, and in how many of its items. Click a kind to keep only its attributes.
+- **What will trip up a query** comes first: an attribute that's a number in some items and text in others, since a filter matches one type and skips the rest. *See the odd items* opens them in Items.
+- **A click on an attribute** shows its types and its commonest values, each a link to the items that hold it, and the items that lack it.
 
 ## A knowledge base's page { #kb }
 

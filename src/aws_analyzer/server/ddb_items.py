@@ -175,6 +175,17 @@ def _typed_values(text: str) -> list[Any]:
     return [_number(text), text] if _NUMBER_RE.fullmatch(text) else [text]
 
 
+def _type_code(text: str) -> str:
+    """
+    A type as DynamoDB names it, from its code or in words: 'string' -> 'S', 'n' -> 'N'.
+    """
+    codes = {name: code for code, name in TYPE_NAMES.items()}
+    code = codes.get(text.strip().lower(), text.strip().upper())
+    if code not in TYPE_NAMES:
+        raise ValueError(f"There's no type {text!r}: use one of {', '.join(codes)}.")
+    return code
+
+
 def _one_condition(name: str, op: str, text: str) -> ConditionBase:
     attribute = Attr(name)
     if op == "exists":
@@ -183,6 +194,8 @@ def _one_condition(name: str, op: str, text: str) -> ConditionBase:
         return attribute.not_exists()
     if op == "begins_with":
         return attribute.begins_with(text)
+    if op == "type":
+        return attribute.attribute_type(_type_code(text))
     values = _typed_values(text)
     if op in _ORDER:
         return getattr(attribute, _ORDER[op])(values[0])
@@ -211,6 +224,12 @@ def filter_of(where: str) -> ConditionBase | None:
     return functools.reduce(lambda a, b: a & b, [_one_condition(*each) for each in filters])
 
 
+def _written_value(op: str, text: str) -> Any:
+    if op == "type":
+        return _type_code(text)
+    return text if op == "begins_with" else _typed_values(text)[0]
+
+
 def _filters_written(where: str) -> dict[str, Any] | None:
     """
     The tab's filters as scan()'s where= takes them, each value in its likeliest type; None when one attribute has two,
@@ -219,7 +238,7 @@ def _filters_written(where: str) -> dict[str, Any] | None:
     filters = json.loads(where) if where else []
     written: dict[str, Any] = {}
     for name, op, text in filters:
-        value = text if op == "begins_with" else _typed_values(text)[0]
+        value = _written_value(op, text)
         written[name] = value if op == "=" else (op,) if op in ("exists", "not_exists") else (op, value)
     return written if len(written) == len(filters) else None
 

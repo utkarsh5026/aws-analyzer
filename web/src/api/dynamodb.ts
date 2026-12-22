@@ -1,6 +1,7 @@
 /**
  * What a DynamoDB table's page reads: the table (GET /api/dynamodb/tables/<table>, server/ddb_pages.py), a page of its
- * items (GET /api/dynamodb/items/<table>) and one item whole (GET /api/dynamodb/item/<table>, server/ddb_items.py).
+ * items (GET /api/dynamodb/items/<table>), one item whole (GET /api/dynamodb/item/<table>, server/ddb_items.py) and what a
+ * sample of its items looks like (GET /api/dynamodb/schema/<table>, server/ddb_schema.py).
  */
 
 import type { PageFinding } from "./errors";
@@ -109,5 +110,54 @@ export interface OneItem {
   /** The other items that share a key value with this one, on the table ('') or an index. */
   paths: { index: string; attribute: string; value: string }[];
   json: string;
+  call: string;
+}
+
+/** Items whose keys have the same shape ('ORDER#<number>'), and the conditions that find them (none when nothing can). */
+export interface ItemKind {
+  label: string;
+  items: number;
+  size: number;
+  conditions: { attribute: string; op: string; value: string }[];
+}
+
+/** One attribute, or a field of a map (`path` 'address.city', `depth` 1), across the sampled items. */
+export interface SchemaAttribute {
+  path: string;
+  name: string;
+  depth: number;
+  /** What it does for the table: 'partition key', 'by-status key', 'expiry'. */
+  roles: string[];
+  /** Its types, the most common first: 'S', 'string', and in how many items. */
+  types: { code: string; name: string; items: number }[];
+  items: number;
+  /** How many items of each kind have it, in the kinds' order. */
+  by_kind: number[];
+  distinct: number;
+  is_distinct_capped: boolean;
+  /** Its most common values, when it takes few of them; else see `examples`. */
+  values: { text: string; items: number }[];
+  examples: string[];
+  span: string;
+  empty: number;
+}
+
+export interface SchemaPage {
+  read_at: string;
+  sampled: number;
+  items_about: number | null;
+  is_whole: boolean;
+  read_units: number;
+  cost: number | null;
+  average_size: number;
+  largest_size: number;
+  verdict: { headline: string; detail: string; tone: string };
+  kinds: ItemKind[];
+  attributes: SchemaAttribute[];
+  attributes_total: number;
+  sizes: { label: string; items: number }[];
+  largest: { name: string; key: string; size: number }[];
+  findings: PageFinding[];
+  passing: string[];
   call: string;
 }

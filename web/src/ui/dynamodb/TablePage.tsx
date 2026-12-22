@@ -1,7 +1,7 @@
 /**
  * A DynamoDB table's own page (`#/dynamodb/@table/orders`): Overview, from the table read once (GET
  * /api/dynamodb/tables/<table>, server/ddb_pages.py), which reads none of its items; Items, the table's data, asked for
- * by key or from the start; and Schema, the schema() report on a sample of items.
+ * by key or from the start; and Schema, what a sample of its items looks like (SchemaTab).
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -30,12 +30,12 @@ import { Icon } from "../Icon";
 import { CRUMBS, GHOST, HEAD, OV, PAGETABS, PAGETITLE, QUIET, STATUS } from "../look";
 import { useGlide } from "../motion";
 import { RegionTag } from "../RegionPicker";
-import { ReportTab } from "../ReportTab";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { ItemsTab } from "./ItemsTab";
 import { OverviewTab } from "./OverviewTab";
+import { SchemaTab } from "./SchemaTab";
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [OVERVIEW_TAB]: LayoutDashboard,
@@ -126,12 +126,6 @@ function Head({ service, name, page, isReading, onRead }: HeadProps) {
   );
 }
 
-function SchemaTab({ service, name }: { service: Service; name: string }) {
-  const command = service.commands.find((each) => each.name === "schema");
-  if (!command) return null;
-  return <ReportTab service={service} command={command} formTexts={{ table: name }} pageFor={tablePageForAction} />;
-}
-
 function useActions(service: Service) {
   const offered = new Set(service.commands.map((command) => command.name));
   const run = (action: Action) => {
@@ -171,7 +165,7 @@ export function TablePage({ service, route }: { service: Service; route: Route }
         ) : null}
         {page && tab.key === OVERVIEW_TAB ? <OverviewTab page={page} offered={actions.offered} /> : null}
         {page && tab.key === ITEMS_TAB ? <ItemsTab page={page} route={route} /> : null}
-        {page && tab.key === SCHEMA_TAB ? <SchemaTab service={service} name={name} /> : null}
+        {page && tab.key === SCHEMA_TAB ? <SchemaTab name={name} route={route} offered={actions.offered} /> : null}
       </div>
     </ActionsContext.Provider>
   );

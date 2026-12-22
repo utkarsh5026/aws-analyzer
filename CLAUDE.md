@@ -1713,7 +1713,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ddb_items.py`: `GET /api/dynamodb/items/<table>?index=&partition=&op=&sort=&descending=&where=&start=`
   (`ItemsPage`: a Query with a partition key, else a Scan, `ITEMS_PER_PAGE` items, a filtered read stopping after
   `SCAN_LIMIT`; `where` is JSON `[[attribute, op, value], ...]`, a value compared as a number and as text) and `GET
-  /api/dynamodb/item/<table>?key=` (`OneItem`, a GetItem by the key its row carries); Schema is a report tab. The page
+  /api/dynamodb/item/<table>?key=` (`OneItem`, a GetItem by the key its row carries); the Schema tab is
+  `ddb_schema.py`: `GET /api/dynamodb/schema/<table>?n=` (`SchemaPage`: one `sample()`, then the pure
+  `dynamodb/shapes.py`'s `table_shape`: `item_kinds` tells items apart by the words in their keys' shapes, each
+  `SchemaAttribute` counted `by_kind` with its commonest values, `schema_verdict`), drawn by `SchemaTab.tsx`,
+  `AttributeGrid.tsx` and `AttributePanel.tsx`, pure side `lib/tableSchema.ts`. The page
   takes the place of `table_info()`, `scan()`, `query()`, `more()` and `get()` in the menus (`DONE_BY_PAGES`), and a
   report's calls to them open it (`lib/pages.ts`'s `pageForCall`). A table cell that names a thing with a page is a
   `_kit` `_NamedCell(text, call)`: plain text in a notebook, a link in the page (tables()'s names).
