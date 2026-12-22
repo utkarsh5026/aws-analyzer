@@ -14,7 +14,18 @@ import {
 } from "./messagingPage";
 
 function box(more: Partial<MapBox>): MapBox {
-  return { key: "k", column: 0, row: 0, kind: "Queue", name: "orders", detail: "", tone: "", opens: {}, ...more };
+  return {
+    key: "k",
+    column: 0,
+    row: 0,
+    kind: "Queue",
+    name: "orders",
+    detail: "",
+    tone: "",
+    opens: {},
+    stuck: 0,
+    ...more,
+  };
 }
 
 function page(more: { dead?: number; unread?: number; boxes?: MapBox[] } = {}): MessagingPage {

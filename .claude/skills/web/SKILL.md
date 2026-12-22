@@ -661,6 +661,15 @@ rules: animate only `translate`, `rotate`, `scale` and `opacity`, which the comp
 are HTML boxes, since Chrome doesn't composite SVG children; no endless loop on a page at rest; read layout at most once
 per change; no animation library; everything off under reduced motion (`ui/stillness.ts`).
 
+Three things move over real data (`styles/living.css`). **Replays**: `lib/playback.ts` turns real moments into playing
+time (long stretches shortened, time standing still while something travels), `lib/replay.ts` a Step Functions execution
+into tokens, colours and a caption at any moment, `lib/callTrip.ts` an API call; `ui/replay/usePlayhead.ts` is the
+playhead as a signal, so a frame redraws only what reads it, and `ui/replay/Player.tsx` the bar. **Traffic**: `<Traffic
+flows>` (`ui/Traffic.tsx`, pure side `lib/traffic.ts`) lays dots over a map's wires, at most `MOST_DOTS`, for a few
+rounds and again while the map is pointed at; a map says its flows and never marches its dashes. **Moods**: `<Scene
+mood>` and `<Puzzled>` for a search that finds nothing. Measured on a CPU slowed six times: an open map took 310 to 470
+ms of each second with endless dashes, and takes none at rest now.
+
 ### Tailwind port
 
 Done (December 2026): every part of the old `app.css` is utilities in its components, `ui/look.ts` holds the shared

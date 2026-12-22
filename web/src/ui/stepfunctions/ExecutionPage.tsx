@@ -32,12 +32,12 @@ import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Pa
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { DataBox, StatusPill } from "./ExecutionParts";
-import { FlowGraph } from "./FlowGraph";
+import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
 import { useMachineActions } from "./useMachineActions";
 import { WaterfallRows } from "./Waterfall";
 
-const GRAPH_HEIGHT = "clamp(420px, calc(100vh - 190px), 860px)";
+const GRAPH_HEIGHT = "clamp(420px, calc(100vh - 262px), 860px)";
 
 const BENCH = [
   "aa-sfn-bench tw:grid tw:grid-cols-[clamp(340px,30%,540px)_minmax(0,1fr)] tw:gap-4.5 tw:items-start",
@@ -170,17 +170,16 @@ function Strip({ view }: { view: ExecutionView }) {
 function PathPanel({ view, picks }: { view: ExecutionView; picks: StepPick }) {
   if (!view.graph?.nodes.length) return null;
   return (
-    <section class={PATH} aria-label="The path it took">
+    <section class={`${PATH} tw:flex tw:flex-col tw:gap-2.5`} aria-label="The path it took">
       <div class={OV_PANEL_HEAD}>
         <h2>The path it took</h2>
         <span>click a state for its step</span>
       </div>
-      <FlowGraph
-        layout={view.graph}
-        marks={view.marks}
+      <ReplayGraph
+        view={view}
+        graph={view.graph}
         picked={picks.step?.name ?? ""}
         onPick={(name) => picks.pick(stepNamed(view.steps, name))}
-        label={`The path ${view.execution.name} took`}
         height={GRAPH_HEIGHT}
       />
     </section>

@@ -55,6 +55,8 @@ export interface MapBox {
   tone: string;
   /** Empty for something the page can't open (an HTTPS endpoint). */
   opens: Opens | Record<string, never>;
+  /** The messages a dead-letter queue holds, 0 for anything else. */
+  stuck: number;
 }
 
 export interface MapWire {
@@ -63,6 +65,8 @@ export interface MapWire {
   /** 'bad' when every message on it fails, 'quiet' when nothing went along it, else ''. */
   tone: string;
   label: string;
+  /** How many went along it in the window, at most; null when it wasn't read. */
+  messages: number | null;
 }
 
 export interface RegionMap {

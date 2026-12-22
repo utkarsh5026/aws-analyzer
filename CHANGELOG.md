@@ -30,6 +30,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - All 12 services and the agent have a small animated character of what they do (a bucket that gulps files, functions that sleep until an event wakes them), shown on their page and while they're being read; click one and it jumps.
   - Each service's icon has a move of its own when you point at it, new reports count up into place, tabs and sorted rows glide to their new spot, and a theme spreads out from your click.
   - Scenes rest after a few rounds, and nothing moves if your system asks for reduced motion.
+- 🧰 **Browser tab: watch what happened, on the page itself** ([#448](https://github.com/utkarsh5026/aws-analyzer/pull/448))
+  - Step Functions: Replay on an execution walks a token through its graph, waiting where it waited, stumbling on each failed try and falling where it stopped; drag the slider to any moment, with the real time beside it.
+  - API Gateway: a call replays its trip to the backend and back, and a 504 shows the function still working after the caller got its answer.
+  - VPC, API Gateway and messaging maps carry dots, more on a busier wire, that bounce off where something is refused; a dead-letter queue's messages pile up on its box. An open map now rests instead of redrawing for ever.
 
 ## [0.85.0] - 2026-12-22
 

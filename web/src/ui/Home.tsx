@@ -19,7 +19,7 @@ import { Icon } from "./Icon";
 import { GHOST, LABEL, QUIET, RISE, SHEEN, SHINE, SPIN } from "./look";
 import { openTarget, QuickLook } from "./QuickLook";
 import { RegionTag } from "./RegionPicker";
-import { Scene } from "./scenes/Scene";
+import { Puzzled, Scene } from "./scenes/Scene";
 import { useTypedPlaceholder } from "./typing";
 import { useArrival } from "./useArrival";
 
@@ -382,8 +382,12 @@ function Results({ service, index, reading, hits, picked, query, onPick, onAgain
           onPick={() => onPick(position)}
         />
       ))}
-      {hits.length ? null : (
-        <p class={RESULTS_NOTE}>{query ? `Nothing in ${service.title} matches “${query}”.` : "Nothing here."}</p>
+      {hits.length ? null : query ? (
+        <Puzzled service={service.key}>
+          <p class={RESULTS_NOTE}>{`Nothing in ${service.title} matches “${query}”.`}</p>
+        </Puzzled>
+      ) : (
+        <p class={RESULTS_NOTE}>Nothing here.</p>
       )}
     </section>
   );

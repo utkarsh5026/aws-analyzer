@@ -3,7 +3,7 @@
  * stage's access log recorded over the window, newest first. A search box and chips by how calls ended (with a route
  * and a user menu) narrow them, a bar per slice of the window shows when they came, answered, refused and failed, and
  * a click on a bar keeps that slice. A call picked opens beside the list: how long it took against the time limit,
- * where that time went, why it failed, its IDs, the Lambda run behind it and the command that calls its route again.
+ * where that time went, its trip to the backend and back to replay, why it failed, its IDs, the Lambda run behind it and the command that calls its route again.
  * The window (since=, until=), the chip (status=) and the search (q=) are in the address.
  */
 
@@ -28,6 +28,7 @@ import {
 import { Icon } from "../Icon";
 import { CHIP, GHOST, OV_ENTER, QUIET } from "../look";
 import { BUTTON, GROUP } from "../overview/Parts";
+import { CallTrip } from "./CallTrip";
 import {
   Command,
   LogNote,
@@ -294,6 +295,7 @@ function CallDetail({ call, command }: { call: ListedCall; command: string }) {
         </span>
       </p>
       <Split call={call} />
+      <CallTrip call={call} />
       {call.why ? <p class={WHY}>{call.why}</p> : null}
       <dl class={FACTS}>
         <dt>Request ID</dt>

@@ -254,7 +254,19 @@
   rotate: 45deg;
 }
 
+/* Moods (Scene's `mood`): the character stops what it does, its eyes shut for a nap, and says so over its head. */
+.aa-scene:is(.aa-napping, .aa-puzzled) > :is(span, svg) { animation: none; }
+.aa-scene.aa-napping > .aa-face::before { animation: none; scale: 1 .25; }
+.aa-sc-said { color: var(--muted); font: 600 13px/1 var(--sans); pointer-events: none; z-index: 2; }
+.aa-napping > .aa-sc-said:nth-of-type(2) { translate: 7px -8px; font-size: 11px; }
+.aa-napping > .aa-sc-said:nth-of-type(3) { translate: 13px -15px; font-size: 9px; }
+.aa-puzzled > .aa-sc-said { color: var(--accent); font-size: 20px; }
+.aa-flopped > .aa-sc-said { color: var(--bad); font-size: 18px; }
+
 @media (prefers-reduced-motion: no-preference) {
+  .aa-napping > .aa-sc-said { animation: aa-sc-doze 2.4s var(--aa-wait) var(--aa-rounds) both; }
+  .aa-puzzled > .aa-sc-said { animation: aa-sc-wonder 1.4s ease-in-out var(--aa-rounds); }
+  .aa-flopped > .aa-sc-said { animation: aa-pop .4s cubic-bezier(.2, 1.6, .4, 1) both; }
   .aa-scene { animation: aa-fade-in .3s ease both; }
   .aa-waiting-scene { animation: aa-fade-in .3s ease .15s both; }
 
@@ -322,6 +334,8 @@
   .aa-sc-wrote { animation: aa-sc-wrote 3.8s; }
 }
 
+@keyframes aa-sc-doze { 0% { opacity: 0; scale: .5; } 35%, 65% { opacity: 1; scale: 1; } 100% { opacity: .75; } }
+@keyframes aa-sc-wonder { 0%, 100% { rotate: 0deg; } 25% { rotate: -14deg; translate: 0 -3px; } 75% { rotate: 14deg; } }
 @keyframes aa-sc-blink { 0%, 44%, 50%, 90%, 100% { scale: 1 1; } 47%, 95% { scale: 1 .1; } }
 @keyframes aa-sc-burst {
   0% { translate: 0 0; opacity: 0; }

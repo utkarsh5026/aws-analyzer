@@ -46,7 +46,7 @@ import { catalog } from "../../state";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, RUN, SPIN, SR } from "../look";
-import { Waiting } from "../scenes/Scene";
+import { Puzzled, Waiting } from "../scenes/Scene";
 import { ArrivalPanel, ClipBar, ComingIn, DropVeil } from "./arrivals/ArrivalPanel";
 import { landedIn } from "./arrivals/transfers";
 import { useArrivals } from "./arrivals/useArrivals";
@@ -567,7 +567,11 @@ function ListPart({ listing, text, scope, search, wider, onScope, list }: ListPa
   const offerWider = Boolean(text.trim() && !search && wider && listing.entries.length);
   return (
     <div class={S3_EMPTY}>
-      <p class="tw:m-0">{emptyWords(listing, text, scope, search)}</p>
+      {text.trim() && !search?.searching && listing.entries.length ? (
+        <Puzzled service="s3">{emptyWords(listing, text, scope, search)}</Puzzled>
+      ) : (
+        <p class="tw:m-0">{emptyWords(listing, text, scope, search)}</p>
+      )}
       {offerWider && wider ? (
         <p class="tw:mt-2.5 tw:mb-0">
           <button type="button" class={GHOST} onClick={() => onScope(wider.scope)}>
