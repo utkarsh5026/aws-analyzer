@@ -26,7 +26,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - `#/dynamodb/@table/<name>` opens with a verdict, reads and writes by the hour, its key and indexes with what each lets you ask, and what to fix.
   - *Items* browses the table 50 items at a time, from the start or by key, on the table or an index, with filters; click a row for the whole item.
   - Table names in *Every table* are links to it, and it takes the place of the `table_info`, `scan`, `query` and `get` forms.
-- 🗂️ **DynamoDB: a table's Schema tab shows what each kind of item holds**
+- 🗂️ **DynamoDB: a table's Schema tab shows what each kind of item holds** ([#452](https://github.com/utkarsh5026/aws-analyzer/pull/452))
   - It opens with what would trip up a query, such as an attribute that's a number in some items and text in others, with a link to the odd ones.
   - A grid shows which attributes each kind of item (`ORDER#…`, `PROFILE`) has; click one for its values, types and the items without it.
   - Pick a sample of 200, 1,000 or 5,000 items; Items' filters can now ask for a type too.
