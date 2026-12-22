@@ -76,6 +76,7 @@ Using it
 -   [What will getting archived files back cost?](#bucket-restore) <span class="how">its Archive restore tab</span>
 -   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
 -   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
+-   [What's in a DynamoDB table, and how do I find an item?](#table) <span class="how">its Items tab</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
@@ -244,6 +245,20 @@ It reads in two steps, so the names show at once: first the state machines and t
 - **The search** keeps the state machines with every word you type in their name, description, type or the Lambda functions they call.
 - **A click on a line** shows it at a glance beside the list: what's wrong in a sentence, how its unsuccessful executions split, its type, states, logging, when it was made, its runs and cost, and the functions and state machines it calls, each opening its page. Its name opens its own page.
 - **Analyze** reads its page (its definition, 7 days of numbers and its newest executions), then lists what's worth fixing, a line each that opens the tab about it.
+
+## One execution, in a tab of its own { #execution }
+
+*Own tab* puts one Step Functions execution on a page made for a wide screen, with nothing hidden behind a view to switch.
+{ .gist }
+
+On a state machine's *Executions* tab, pick an execution and click **Own tab**, or press `o`. The list stays open in its own tab, so you can open two executions and go from one to the other.
+
+- **At the top**: what happened in a sentence, with the Lambda run that broke it a click away, then how long it took, its steps, its retries and its slowest step.
+- **On the left**: the path it took through the flow, which stays in view as you scroll.
+- **On the right**: where its time went, a bar per state, and under it the step picked: its tries, error and log beside its input and output.
+- **Below**: what to know, the execution's own input and output, and the commands to redrive it or start it again, to copy.
+
+Click a state or a bar to pick its step, or press `j` and `k` to go through them. The step is in the address, so a bookmark opens on it. An execution another one started opens on this page too.
 
 ## Every API, at a glance { #apis }
 
@@ -420,6 +435,18 @@ Opening something from Home adds a tab; moving inside a tab (a next step, anothe
 
 The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). These choices are kept in your browser.
 
+### What moves, and how to stop it { #motion }
+
+Each service has a small scene of what it does, with somebody in it: a bucket gulps down files for S3, functions sleep
+until an event wakes them for Lambda, a token hops through a workflow for Step Functions, an owl flies the scan over the
+columns for Athena. It plays for as long as that service is being read, so you can tell at a glance what you're waiting
+for. On Home, on the service's own page and on the agent's it plays a few rounds, then rests; point at it to see it
+again, or click it to make it jump.
+{ .gist }
+
+To stop all of it, turn on "reduce motion" in your system's accessibility settings: the page follows it, and the
+scenes become still pictures.
+
 ## Run a command { #run }
 
 Open a service under *Every command, by service*, then a command; fill in its form and press Run, or type the call as you would in a cell.
@@ -530,10 +557,10 @@ Back and forward go between the reports you've opened, and show each again witho
 Ctrl K (⌘K on a Mac) finds a name already read, or any command of any service, without asking AWS.
 { .gist }
 
-![Ctrl K open over a report: orders typed, and the function orders-etl first, read earlier by the search, then DynamoDB's sql, query and get commands, each with its service's icon and what it shows](images/browser-find-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Ctrl K open over a report: orders typed, and the function orders-etl first, read earlier by the search, then DynamoDB's sql, query and get commands, each with its service's icon and what it shows](images/browser-find-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Ctrl K open over a function's page: orders typed, and the functions orders-etl and orders-read first, then DynamoDB's sql command, each with its service's icon and what it shows](images/browser-find-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Ctrl K open over a function's page: orders typed, and the functions orders-etl and orders-read first, then DynamoDB's sql command, each with its service's icon and what it shows](images/browser-find-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-Ctrl K with *orders* typed: the function the search read earlier comes first, then the commands about it.
+Ctrl K with *orders* typed: the functions read earlier come first, then the commands about it.
 { .muted }
 
 ## Browse S3 { #s3 }
@@ -711,6 +738,36 @@ Open it from S3's page or a bucket's page. Type the file (or folder) that failed
 As you, the request is tried once (one byte of the file, or one key of the folder), and an upload is never tried. Every check only reads: STS, the bucket's settings, IAM's simulator (`iam:SimulatePrincipalPolicy`) and the key's policy (`kms:GetKeyPolicy`). Session policies, permission boundaries and VPC endpoint policies can't be read from here, and the page says when one of them is all that's left.
 
 <p class="part">Reference</p>
+
+## A DynamoDB table's page { #table }
+
+Each DynamoDB table has a page of its own: whether it's healthy, how you can ask it for items, and the items themselves.
+{ .gist }
+
+![A DynamoDB table's page in the browser, sessions on its Overview tab: the verdict that 12 requests were throttled in the last 24 hours, with Schema and Browse items; a strip of its 200 items, the units read and written with a line by the hour, 4% of its capacity used at its busiest, 12 throttled requests and $33.21 a month; how you can ask it for items, by session_id; the throttles as the first thing to fix, and beside it how the table is set up](images/browser-table-light.webp#only-light){ width="984" height="738" loading=lazy }
+![A DynamoDB table's page in the browser, sessions on its Overview tab: the verdict that 12 requests were throttled in the last 24 hours, with Schema and Browse items; a strip of its 200 items, the units read and written with a line by the hour, 4% of its capacity used at its busiest, 12 throttled requests and $33.21 a month; how you can ask it for items, by session_id; the throttles as the first thing to fix, and beside it how the table is set up](images/browser-table-dark.webp#only-dark){ width="984" height="738" loading=lazy }
+
+The sessions table's Overview, throttled although its capacity is mostly unused.
+{ .muted }
+
+Open one from DynamoDB's *Every table* (each name is a link), from the search, or from whatever uses it, such as a state machine's step.
+
+**Overview** says in a sentence what matters most, then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
+
+![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](images/browser-items-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](images/browser-items-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+One customer's orders, the failed one open.
+{ .muted }
+
+**Items** shows what's in the table, 50 items at a time.
+
+- **Leave the key empty** to read from the start (a Scan), or give a partition key to read only its items (a Query), narrowed by the sort key if you like. The chips above switch between the table's key and an index's.
+- **Add a filter** keeps the items whose other attributes match. DynamoDB filters after it reads, so a filtered page stops after 5,000 items read and says how many it read; *More items* carries on.
+- **A click on a row** opens the whole item beside the list: every attribute with its type, nested ones to unfold, its JSON to copy, when it expires, and links to the other items that share its keys.
+- **The line above the list** says what the read cost in read units. The address holds what you asked for, so a reload or a bookmark shows the same items.
+
+**Schema** is `schema()`'s report on a sample of items: every attribute, its types and how often it's there.
 
 ## A knowledge base's page { #kb }
 

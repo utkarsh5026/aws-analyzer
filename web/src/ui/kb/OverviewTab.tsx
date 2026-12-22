@@ -21,6 +21,7 @@ import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV, OV_ENTER, QUIET, STATUS } from "../look";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { FilesPanel, SyncLanes, widthOf } from "./OverviewCharts";
 import { OverviewSide } from "./OverviewSide";
@@ -169,7 +170,9 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
         </div>
         {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
         {!page && read.reading ? (
-          <p class={QUIET}>Reading its settings, syncs, Bedrock's list of its files and the bucket beside it…</p>
+          <Waiting service="bedrock_kb">
+            Reading its settings, syncs, Bedrock's list of its files and the bucket beside it…
+          </Waiting>
         ) : null}
         {page ? <Body page={page} name={name} offered={offered} /> : null}
       </div>

@@ -12,7 +12,8 @@ import type { Service } from "../../api/types";
 import { CopyButton } from "../../blocks/actions";
 import { why403Page } from "../../lib/bucketPages";
 import { unreadWords } from "../../lib/s3Plans";
-import { B_NOTE, B_PRE, HEAD, LOADING, PLAN, PLAN_NOTE, RUN } from "../look";
+import { B_NOTE, B_PRE, HEAD, PLAN, PLAN_NOTE, RUN } from "../look";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 
 const PLAN_FORM = [
@@ -180,7 +181,9 @@ export function Why403Page({ args }: { service: Service; args: Record<string, st
         </p>
       </div>
       <Ask key={JSON.stringify(args)} args={args} />
-      {read.reading ? <p class={LOADING}>Checking who you are, the bucket, its policies and the key…</p> : null}
+      {read.reading ? (
+        <Waiting service="s3">Checking who you are, the bucket, its policies and the key…</Waiting>
+      ) : null}
       {read.error ? <p class={`${B_NOTE} aa-b-warn`}>{read.error}</p> : null}
       {read.data ? <Report page={read.data} /> : null}
     </div>

@@ -64,6 +64,7 @@ from .kb_chat import KbChats, add_chat_routes
 from .invoke_routes import add_invoke_routes
 from .kb_routes import add_kb_routes
 from .api_routes import add_api_routes
+from .ddb_routes import add_ddb_routes
 from .sfn_routes import add_sfn_routes
 from .messaging_routes import add_messaging_routes
 from .vpc_routes import add_vpc_routes
@@ -231,6 +232,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_machine_routes(app, runner, check_token)
     add_api_routes(app, runner, check_token)
     add_sfn_routes(app, runner, check_token)
+    add_ddb_routes(app, runner, check_token)
     chats = AgentChats(runner, agent)
     add_agent_routes(app, chats, check_token, lambda request: _is_token(request.cookies.get(cookie), token))
     add_agent_models_route(app, AgentModels(lambda: chats.view), check_token)

@@ -52,6 +52,7 @@ import { OverviewTab } from "./lambda/OverviewTab";
 import { PerformanceTab } from "./lambda/PerformanceTab";
 import { SettingsTab } from "./lambda/SettingsTab";
 import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "./look";
+import { useGlide } from "./motion";
 import { ReportTab } from "./ReportTab";
 import { RunsTab } from "./RunsTab";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
@@ -125,8 +126,9 @@ function PageTabLink({ name, tab, isOn }: { name: string; tab: PageTab; isOn: bo
 }
 
 function TabBar({ name, picked }: { name: string; picked: PageTab }) {
+  const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
-    <nav class={PAGETABS} aria-label={`${name}'s tabs`}>
+    <nav ref={bar} class={PAGETABS} aria-label={`${name}'s tabs`}>
       {FUNCTION_TABS.map((tab) => (
         <PageTabLink key={tab.key} name={name} tab={tab} isOn={tab.key === picked.key} />
       ))}

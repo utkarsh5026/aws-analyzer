@@ -5,10 +5,12 @@
  */
 
 import { API_KIND, apiTabOf } from "./apiPage";
+import { EXECUTION_KIND } from "./executionPage";
 import { KB_KIND, kbTabOf } from "./kbPages";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
+import { TABLE_KIND, tableTabOf } from "./tablePage";
 import { VPC_KIND, vpcTabOf } from "./vpcPage";
 
 export interface TipFact {
@@ -29,6 +31,8 @@ const PAGE_KINDS: Record<string, string> = {
   [VPC_KIND]: "VPC",
   [API_KIND]: "API",
   [MACHINE_KIND]: "State machine",
+  [EXECUTION_KIND]: "Execution",
+  [TABLE_KIND]: "DynamoDB table",
 };
 
 const PLACES: Record<string, string> = {
@@ -37,7 +41,7 @@ const PLACES: Record<string, string> = {
 };
 
 /** What only the page reads, or what the kind already says. */
-const UNSAID = new Set(["run", "tab"]);
+const UNSAID = new Set(["run", "tab", "ref", "started", "step"]);
 
 function pageKind(route: Route): string {
   const kind = route.command.slice(1);
@@ -47,6 +51,7 @@ function pageKind(route: Route): string {
   if (kind === VPC_KIND) return `${thing} · ${vpcTabOf(route.args).label} tab`;
   if (kind === API_KIND) return `${thing} · ${apiTabOf(route.args).label} tab`;
   if (kind === MACHINE_KIND) return `${thing} · ${machineTabOf(route.args).label} tab`;
+  if (kind === TABLE_KIND) return `${thing} · ${tableTabOf(route.args).label} tab`;
   return `${thing} page`;
 }
 

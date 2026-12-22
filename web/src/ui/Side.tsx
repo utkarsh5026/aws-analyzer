@@ -13,6 +13,7 @@ import { catalog, currentRoute, openInNewTab, openSide, sideFolded, toggleSide }
 import { ServiceIcon } from "./bits";
 import { GroupName } from "./GroupName";
 import { SR } from "./look";
+import { useGlide } from "./motion";
 import { pagesOf } from "./pages";
 
 const CMD = [
@@ -69,7 +70,10 @@ const SVC = [
   "tw:w-10 tw:h-10 tw:rounded-[9px] tw:text-ink tw:no-underline tw:[&_img]:w-6 tw:[&_img]:h-6",
   "tw:[&:is(html_*)_img]:rounded-sm tw:[&_img]:flex-none tw:hover:bg-paper-2",
   "tw:[&:is(html_*).aa-on]:bg-surface",
-  "tw:[&.aa-on]:[box-shadow:var(--shadow),inset_0_0_0_1px_var(--line-2)]",
+  "tw:[&.aa-on]:[box-shadow:var(--shadow),inset_0_0_0_1px_var(--line-2)] tw:relative",
+  "tw:[&.aa-on::after]:absolute tw:[&.aa-on::after]:[content:''] tw:[&.aa-on::after]:-left-2",
+  "tw:[&.aa-on::after]:top-2 tw:[&.aa-on::after]:bottom-2 tw:[&.aa-on::after]:w-[3px]",
+  "tw:[&.aa-on::after]:rounded-full tw:[&.aa-on::after]:bg-accent",
 ].join(" ");
 const PANEL = [
   "aa-panel tw:flex-1 tw:min-w-0 tw:pt-3 tw:px-2.5 tw:pb-10 tw:overflow-y-auto",
@@ -170,13 +174,14 @@ function FoldButton({ folded }: { folded: boolean }) {
 }
 
 export function Side() {
+  const rail = useGlide<HTMLDivElement>();
   const route = currentRoute();
   const services = catalog.value?.services ?? [];
   const folded = sideFolded.value;
   const open = services.find((service) => service.key === route.service);
   return (
     <nav class={`${SIDE}${folded ? " aa-folded" : ""}`} id="side" aria-label="Services">
-      <div class={RAIL}>
+      <div ref={rail} class={RAIL}>
         {folded ? <FoldButton folded /> : null}
         {services.map((service) => (
           <a

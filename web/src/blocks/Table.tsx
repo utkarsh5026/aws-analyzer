@@ -9,11 +9,12 @@ import { createContext } from "preact";
 import { useContext, useState } from "preact/hooks";
 import { rowMatches } from "../lib/rowFilter";
 import { B_FOLD, B_H, GHOST, PILL } from "../ui/look";
-import { Prose } from "./actions";
+import { useFlip } from "../ui/motion";
+import { ActionsContext, Prose } from "./actions";
 import { safeHref } from "./bedrockParts";
 import { HtmlCell } from "./Html";
 import { cellText, nextSort, type SortState, sortedRows, splitPath } from "./table";
-import type { Cell, TableBlock } from "./types";
+import type { Action, Cell, TableBlock } from "./types";
 
 const B_NUM = "aa-b-num tw:[.aa-b-table_&]:text-right tw:[.aa-b-table_&]:whitespace-nowrap";
 const B_SORT = [
@@ -99,6 +100,17 @@ function LinkCell({ text, url }: { text: string; url: string }) {
   );
 }
 
+/** A thing's name, a link to its page when it has one. */
+function NamedCell({ text, action }: { text: string; action: Action }) {
+  const page = useContext(ActionsContext).pageFor?.(action);
+  if (!page) return <>{text}</>;
+  return (
+    <a class="aa-b-named tw:text-accent tw:font-medium" href={page} title={`Open ${text}`}>
+      {text}
+    </a>
+  );
+}
+
 function PathCell({ text }: { text: string }) {
   const { folder, name } = splitPath(text);
   return (
@@ -123,6 +135,8 @@ function CellContent({ table, cell, row, column }: CellProps) {
     return <span class={`${PILL} aa-tone-${cell.tone}`}>{cell.text}</span>;
   }
   if (cell !== null && typeof cell === "object" && "link" in cell) return <LinkCell text={cell.text} url={cell.link} />;
+  if (cell !== null && typeof cell === "object" && "action" in cell)
+    return <NamedCell text={cell.text} action={cell.action} />;
   if (cell !== null && typeof cell === "object" && "html" in cell) return <HtmlCell html={cell.html} />;
   const text = cellText(cell);
   if (table.path_cols.includes(column)) return <PathCell text={text} />;
@@ -172,6 +186,7 @@ function TableBody({ table }: { table: TableBlock }) {
   const [sort, setSort] = useState<SortState>(null);
   const [showAll, setShowAll] = useState(false);
   const words = useContext(RowFilterContext);
+  const scroller = useFlip<HTMLDivElement>(sort ? `${sort.column} ${sort.descending}` : "", "tbody > tr");
   const order = sortedRows(table, sort).filter((row) => rowMatches(table, row, words));
   if (words.length && !order.length && table.rows.length) return <NoRowMatches words={words} />;
   const isCut = table.max_rows > 0 && order.length > table.max_rows && !showAll;
@@ -179,7 +194,10 @@ function TableBody({ table }: { table: TableBlock }) {
   const onSort = (column: number) => setSort(nextSort(sort, column, table.sort_kinds[column]));
   return (
     <>
-      <div class="aa-b-scroll tw:max-h-[640px] tw:overflow-auto tw:border tw:border-line tw:rounded-[9px]">
+      <div
+        ref={scroller}
+        class="aa-b-scroll tw:relative tw:max-h-[640px] tw:overflow-auto tw:border tw:border-line tw:rounded-[9px]"
+      >
         <table class={B_TABLE}>
           <Head table={table} sort={sort} onSort={onSort} />
           <Rows table={table} order={shown} />

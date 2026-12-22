@@ -17,6 +17,7 @@ import { KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
+import { TABLE_KIND, tableTabOf } from "../lib/tablePage";
 import { type TabStatus, tabStatus } from "../lib/tabStatus";
 import {
   closeOthers,
@@ -35,6 +36,7 @@ import { unseen } from "../tabActivity";
 import { AgentIcon } from "./AgentIcon";
 import { Icon } from "./Icon";
 import { SPIN, STROKES } from "./look";
+import { useFlip } from "./motion";
 import { type MenuItem, openMenu } from "./TabMenu";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
 
@@ -88,7 +90,7 @@ const TGROUP_DOT = [
 ].join(" ");
 const TABS = [
   "aa-tabs tw:[flex:1_1_auto] tw:min-w-0 tw:self-stretch tw:flex tw:items-end tw:gap-0.5",
-  "tw:overflow-x-auto tw:[scrollbar-width:none] tw:-mb-[1px]",
+  "tw:relative tw:overflow-x-auto tw:[scrollbar-width:none] tw:-mb-[1px]",
 ].join(" ");
 const TGROUP = "aa-tgroup tw:flex tw:items-end tw:gap-0.5 tw:flex-none";
 
@@ -146,6 +148,10 @@ function pageLabel(route: Route): string {
   if (route.command === `@${MACHINE_KIND}`) {
     const machineTab = machineTabOf(route.args);
     return machineTab.key === OVERVIEW_TAB ? name : `${name} · ${machineTab.label.toLowerCase()}`;
+  }
+  if (route.command === `@${TABLE_KIND}`) {
+    const tableTab = tableTabOf(route.args);
+    return tableTab.key === OVERVIEW_TAB ? name : `${name} · ${tableTab.label.toLowerCase()}`;
   }
   const tab = route.command === `@${KB_KIND}` ? kbTabOf(route.args) : tabOf(route.args);
   return tab.key === FIRST_TAB ? name : `${name} · ${tab.label.toLowerCase()}`;
@@ -437,8 +443,9 @@ export function TabStrip() {
       />
     );
   };
+  const strip = useFlip<HTMLDivElement>(hashes.join(" "), ".aa-tab, .aa-tgroup-chip", true);
   return (
-    <div class={TABS} role="tablist" aria-label="Open tabs">
+    <div ref={strip} class={TABS} role="tablist" aria-label="Open tabs">
       <OpenTab key={home} target={home} index={0} isOn={active === 0} face={tabFace(home, loaded)} />
       {tabGroups(hashes).map((group) => {
         const indexes = Array.from({ length: group.count }, (_, offset) => group.first + offset);

@@ -15,12 +15,10 @@ import { useState } from "preact/hooks";
 import type { MachinePage as Page, PageMarks } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
-import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
 import { daysOf } from "../../lib/apiPage";
 import { EXECUTIONS_TAB } from "../../lib/executions";
 import { monthlyMoney } from "../../lib/functionList";
-import { formTextsOf } from "../../lib/kbPages";
 import {
   BY_EXECUTION,
   COLOURINGS,
@@ -49,7 +47,7 @@ import {
   usedMarks,
 } from "../../lib/machinePage";
 import type { ChartDay } from "../../lib/overview";
-import { type Route, routeFor } from "../../lib/route";
+import type { Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
@@ -69,15 +67,18 @@ import {
   SEG,
   STATUS,
 } from "../look";
+import { useGlide } from "../motion";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { ReportTab } from "../ReportTab";
+import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { ExecutionsTab } from "./ExecutionsTab";
 import { FlowGraph } from "./FlowGraph";
 import { OverviewSide } from "./OverviewSide";
 import { StatePanel } from "./StatePanel";
+import { useMachineActions } from "./useMachineActions";
 import { Waterfall } from "./Waterfall";
 
 const PERCENT = 100;
@@ -125,8 +126,9 @@ function TabLink({ place, tab, isOn }: { place: Place; tab: MachineTab; isOn: bo
 }
 
 function TabBar({ place, picked }: { place: Place; picked: MachineTab }) {
+  const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
-    <nav class={PAGETABS} aria-label={`${place.name}'s tabs`}>
+    <nav ref={bar} class={PAGETABS} aria-label={`${place.name}'s tabs`}>
       {MACHINE_TABS.map((tab) => (
         <TabLink key={tab.key} place={place} tab={tab} isOn={tab.key === picked.key} />
       ))}
@@ -564,18 +566,6 @@ function Head({ service, name, page }: { service: Service; name: string; page: P
   );
 }
 
-function useActions(service: Service, names: string[], days: number) {
-  const offered = new Set(service.commands.map((command) => command.name));
-  const run = (action: Action) => {
-    const onPage = machinePageForAction(names, action, days);
-    const command = service.commands.find((each) => each.name === action.command);
-    const texts = command ? formTextsOf(command, action) : null;
-    const route = onPage ?? (command && texts ? routeFor(STEPFUNCTIONS, command.name, { ...texts, run: "1" }) : null);
-    if (route) location.hash = route;
-  };
-  return { offered, run };
-}
-
 function useColouring(
   name: string,
   tab: MachineTab,
@@ -611,7 +601,7 @@ export function MachinePage({ service, route }: { service: Service; route: Route
   const read = useRead<Page>(readings ? `${base}&refresh=true&n=${readings}` : base);
   const page = read.data;
   const names = page ? [name, page.machine.name, page.machine.arn].filter(Boolean) : [name];
-  const actions = useActions(service, names, days);
+  const actions = useMachineActions(service, names, days);
   const colouring = useColouring(name, tab, days, route.args, page);
   return (
     <ActionsContext.Provider value={actions}>
@@ -628,7 +618,9 @@ export function MachinePage({ service, route }: { service: Service; route: Route
         />
         {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
         {!page && read.reading ? (
-          <p class={QUIET}>Reading its definition, CloudWatch's numbers and its newest executions…</p>
+          <Waiting service="stepfunctions">
+            Reading its definition, CloudWatch's numbers and its newest executions…
+          </Waiting>
         ) : null}
         {page ? (
           <TabBody

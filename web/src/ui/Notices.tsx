@@ -6,12 +6,12 @@
 import { ArrowRight, X } from "lucide-preact";
 import { duration } from "../lib/progress";
 import { catalog } from "../state";
-import { dismissNotice, type Notice, notices } from "../tabActivity";
+import { dismissNotice, NOTICE_SECONDS, type Notice, notices } from "../tabActivity";
 import { Icon } from "./Icon";
 import { GHOST } from "./look";
 
 const NOTICE = [
-  "aa-notice tw:flex tw:items-start tw:gap-2.5 tw:py-[11px] tw:px-3 tw:[pointer-events:auto] tw:border",
+  "aa-notice tw:relative tw:overflow-hidden tw:flex tw:items-start tw:gap-2.5 tw:py-[11px] tw:px-3 tw:[pointer-events:auto] tw:border",
   "tw:border-line tw:border-l-3 tw:border-l-accent tw:rounded-[10px] tw:bg-surface",
   "tw:[box-shadow:0_10px_28px_rgba(43,38,34,.14)] tw:[animation:aa-notice-in_.25s_ease_both]",
   "tw:[:root[data-theme='dark']_&]:[box-shadow:0_10px_28px_rgba(0,0,0,.45)] tw:[&.aa-bad]:border-l-bad",
@@ -52,6 +52,7 @@ function NoticeCard({ notice }: { notice: Notice }) {
       <button type="button" class={GHOST} aria-label="Dismiss" onClick={() => dismissNotice(notice.id)}>
         <Icon of={X} alone />
       </button>
+      <span class="aa-notice-time" style={{ "--aa-lasts": `${NOTICE_SECONDS}s` }} aria-hidden="true" />
     </li>
   );
 }

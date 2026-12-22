@@ -8,10 +8,11 @@
 import { signal } from "@preact/signals";
 import { ArrowRight } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { Block } from "../api/types";
 import { Icon } from "../ui/Icon";
 import { GHOST } from "../ui/look";
+import { useGlide } from "../ui/motion";
 import type { Section } from "./sections";
 
 const B_VIEWSWITCH = [
@@ -28,8 +29,11 @@ const B_PARTLIST = [
   "tw:[&_button]:[font-style:inherit] tw:[&_button]:[font-variant:inherit]",
   "tw:[&_button]:[font-weight:inherit] tw:[&_button]:[font-family:inherit] tw:[&_button]:text-[.88rem]",
   "tw:[&_button]:leading-[1.35] tw:[&_button]:whitespace-nowrap tw:[&_button]:cursor-pointer",
-  "tw:[&_button:hover]:text-ink tw:[&_button.aa-on]:border-b-accent tw:[&_button.aa-on]:text-ink",
-  "tw:[&_button.aa-on]:font-semibold",
+  "tw:[&_button:hover]:text-ink tw:[&_button]:relative tw:[&_button.aa-on]:text-ink",
+  "tw:[&_button.aa-on::after]:absolute tw:[&_button.aa-on::after]:[content:'']",
+  "tw:[&_button.aa-on::after]:inset-x-0 tw:[&_button.aa-on::after]:-bottom-0.5",
+  "tw:[&_button.aa-on::after]:h-0.5 tw:[&_button.aa-on::after]:bg-accent",
+  "tw:[&_button.aa-on::after]:[transform-origin:0_0] tw:[&_button.aa-on]:font-semibold",
 ].join(" ");
 const B_PARTWARN = [
   "aa-b-partwarn tw:flex-none tw:min-w-5 tw:py-0 tw:px-1.5 tw:border tw:border-warn tw:rounded-full",
@@ -47,6 +51,8 @@ const B_NEXTPART = [
   "aa-b-nextpart tw:block tw:[&:is(html_*)]:mt-4 tw:[&:is(html_*)]:mr-0 tw:[&:is(html_*)]:mb-1",
   "tw:[&:is(html_*)]:ml-auto",
 ].join(" ");
+
+const PART_IN = "tw:motion-safe:[animation:aa-rise_.28s_cubic-bezier(.2,.8,.2,1)]";
 
 const VIEW_KEY = "aa-report-view";
 
@@ -90,7 +96,7 @@ interface ListProps {
 }
 
 function PartList({ sections, picked, onPick }: ListProps) {
-  const list = useRef<HTMLDivElement>(null);
+  const list = useGlide<HTMLDivElement>();
   const move = (event: KeyboardEvent) => {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
     if (step === undefined) return;
@@ -140,7 +146,7 @@ export function Parts({ sections, next, draw }: PartsProps) {
         <ViewSwitch mode="parts" />
       </nav>
       <div class={B_PART}>
-        <div role="tabpanel" aria-label={section?.label}>
+        <div key={section?.key} class={PART_IN} role="tabpanel" aria-label={section?.label}>
           {section ? draw(section.blocks) : null}
         </div>
         {following ? (

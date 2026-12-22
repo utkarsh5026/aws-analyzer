@@ -68,9 +68,9 @@ const MARK = [
 ].join(" ");
 
 /** The agent's mark: its icon on a tinted tile. */
-export function AgentMark({ size = 26 }: { size?: number }) {
+export function AgentMark({ size = 26, isWorking = false }: { size?: number; isWorking?: boolean }) {
   return (
-    <span class={MARK} style={{ width: `${size}px`, height: `${size}px` }}>
+    <span class={`${MARK}${isWorking ? " aa-ag-busy" : ""}`} style={{ width: `${size}px`, height: `${size}px` }}>
       <AgentIcon size={Math.round(size * 0.6)} strokeWidth={2} aria-hidden="true" />
     </span>
   );

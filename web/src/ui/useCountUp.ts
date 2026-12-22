@@ -4,13 +4,10 @@
  */
 
 import { useEffect, useState } from "preact/hooks";
+import { prefersStillness } from "./stillness";
 
 const COUNT_MS = 1100;
 const EASE_POWER = 3;
-
-function prefersStillness(): boolean {
-  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
 
 /** `value` as it counts up from 0 over about a second (the value itself under reduced motion). */
 export function useCountUp(value: number): number {

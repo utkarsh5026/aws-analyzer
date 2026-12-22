@@ -26,7 +26,7 @@ describe("where a callee opens", () => {
   it.each([
     ["function", "orders-etl", "#/lambda_functions/@function/orders-etl"],
     ["state_machine", "refunds", "#/stepfunctions/@machine/refunds"],
-    ["table", "inventory", "#/dynamodb/table_info?table=inventory&run=1"],
+    ["table", "inventory", "#/dynamodb/@table/inventory"],
     ["queue", "approvals", "#/messaging/queue_info?name=approvals&run=1"],
     ["topic", "order-updates", "#/messaging/topic_info?name=order-updates&run=1"],
     ["rule", "nightly", "#/messaging/rule_info?name=nightly&run=1"],
@@ -69,7 +69,7 @@ describe("the execution a step started", () => {
     const standard = "arn:aws:states:us-east-1:1:execution:refunds:r-1";
     const express = "arn:aws:states:us-east-1:1:express:refunds:r-1:id";
     const route = (execution: string) => startedExecutionRoute(callee("state_machine", "refunds", { execution }), DAYS);
-    expect(route(standard)).toBe("#/stepfunctions/@machine/refunds?tab=executions&execution=r-1");
+    expect(route(standard)).toBe("#/stepfunctions/@execution/r-1?machine=refunds");
     expect(route(express)).toContain(encodeURIComponent(express));
     expect(route("")).toBeNull();
   });

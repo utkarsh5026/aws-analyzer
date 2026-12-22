@@ -34,8 +34,10 @@ import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET, STATUS } from "../look";
+import { useGlide } from "../motion";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
+import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { OverviewSide } from "./OverviewSide";
@@ -82,8 +84,9 @@ function TabLink({ name, tab, days, isOn }: { name: string; tab: VpcTab; days: n
 }
 
 function TabBar({ name, picked, days }: { name: string; picked: VpcTab; days: number }) {
+  const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
-    <nav class={PAGETABS} aria-label={`${name}'s tabs`}>
+    <nav ref={bar} class={PAGETABS} aria-label={`${name}'s tabs`}>
       {VPC_TABS.map((tab) => (
         <TabLink key={tab.key} name={name} tab={tab} days={days} isOn={tab.key === picked.key} />
       ))}
@@ -296,7 +299,9 @@ export function VpcPage({ service, route }: { service: Service; route: Route }) 
         <Controls page={page} reading={read.reading} onRead={() => setReadings(readings + 1)} />
         {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read ${name}: ${read.error}`}</p> : null}
         {!page && read.reading ? (
-          <p class={QUIET}>Reading its subnets, route tables, gateways, endpoints and the NAT gateways' traffic…</p>
+          <Waiting service="vpc">
+            Reading its subnets, route tables, gateways, endpoints and the NAT gateways' traffic…
+          </Waiting>
         ) : null}
         {page ? <TabBody tab={tab} page={page} names={names} offered={actions.offered} /> : null}
       </div>

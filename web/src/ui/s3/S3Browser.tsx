@@ -46,6 +46,7 @@ import { catalog } from "../../state";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, RUN, SPIN, SR } from "../look";
+import { Waiting } from "../scenes/Scene";
 import { ArrivalPanel, ClipBar, ComingIn, DropVeil } from "./arrivals/ArrivalPanel";
 import { landedIn } from "./arrivals/transfers";
 import { useArrivals } from "./arrivals/useArrivals";
@@ -673,10 +674,9 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
           )}
         </>
       ) : (
-        <p class={S3_LINE} role="status">
-          <span class={SPIN} aria-hidden="true" />
-          {place.uri ? `Listing ${place.uri}…` : "Listing the buckets…"}
-        </p>
+        <div role="status">
+          <Waiting service="s3">{place.uri ? `Listing ${place.uri}…` : "Listing the buckets…"}</Waiting>
+        </div>
       )}
       <div class={`${S3_BODY}${place.file || hasFolderPanel || isArriving ? " aa-with-file" : ""}`}>
         {listing && !listing.error ? (

@@ -27,6 +27,7 @@ import { rankWords } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { GHOST, PILL, QUIET, STATUS } from "../look";
+import { Waiting } from "../scenes/Scene";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 
@@ -360,7 +361,7 @@ export function FilePanel({ kb, listed, question, previous, next, onOpen, onAsk 
       <Facts file={file} />
       <div class={KB_PANEL_BODY}>
         {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read it: ${error}`}</p> : null}
-        {reading && !data ? <p class={QUIET}>Reading its chunks and its metadata file…</p> : null}
+        {reading && !data ? <Waiting service="bedrock_kb">Reading its chunks and its metadata file…</Waiting> : null}
         {data ? <Body page={data} question={question} onAsk={onAsk} kb={kb} /> : null}
       </div>
     </aside>

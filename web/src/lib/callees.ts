@@ -7,8 +7,9 @@
 import type { Callee } from "../api/stepfunctions";
 import { apiPage } from "./apiPage";
 import { bucketPage } from "./bucketPages";
+import { executionOfArn, executionPage } from "./executionPage";
 import { kbPage } from "./kbPages";
-import { executionRoute, machinePage } from "./machinePage";
+import { machinePage } from "./machinePage";
 import { messagingPage } from "./messagingPage";
 import { functionPage, openRoute } from "./pages";
 import { routeFor } from "./route";
@@ -77,10 +78,8 @@ export function serviceLink(callee: Callee): { href: string; title: string } | n
   return service ? { href: `#/${service.key}`, title: service.title } : null;
 }
 
-/** The execution a startExecution step started, on its state machine's Executions tab; null for anything else. */
+/** The execution a startExecution step started, on its own page; null for anything else. */
 export function startedExecutionRoute(callee: Callee, days: number): string | null {
   if (!callee.execution || !callee.name || callee.elsewhere) return null;
-  const isExpress = callee.execution.includes(":express:");
-  const execution = isExpress ? callee.execution : (callee.execution.split(":").at(-1) ?? "");
-  return executionRoute(callee.name, execution, days);
+  return executionPage(callee.name, executionOfArn(callee.execution), "", days);
 }

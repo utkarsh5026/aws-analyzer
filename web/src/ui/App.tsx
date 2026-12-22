@@ -11,10 +11,12 @@ import { API_KIND, APIGATEWAY } from "../lib/apiPage";
 import { pageFocus } from "../lib/askFocus";
 import { clampAskWidth } from "../lib/askWidth";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
+import { EXECUTION_KIND } from "../lib/executionPage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
+import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
 import { titleCount } from "../lib/tabStatus";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
 import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
@@ -24,11 +26,13 @@ import { AskButton, AskDrawer } from "./agent/AskDrawer";
 import { ApiPage } from "./apigateway/ApiPage";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
+import { LazyTablePage } from "./dynamodb/LazyTablePage";
 import { Finder } from "./Finder";
 import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
 import { KbPage } from "./kb/KbPage";
 import { LOADING } from "./look";
+import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
@@ -36,6 +40,7 @@ import { Side } from "./Side";
 import { Tray } from "./s3/arrivals/Tray";
 import { transfers } from "./s3/arrivals/transfers";
 import { BucketPage } from "./s3/BucketPage";
+import { LazyExecutionPage } from "./stepfunctions/LazyExecutionPage";
 import { LazyMachinePage } from "./stepfunctions/LazyMachinePage";
 import { VpcPage } from "./vpc/VpcPage";
 
@@ -69,7 +74,9 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isVpcPage = service?.key === VPC && isPage(route) && route.command === `@${VPC_KIND}`;
   const isApiPage = service?.key === APIGATEWAY && isPage(route) && route.command === `@${API_KIND}`;
   const isMachinePage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${MACHINE_KIND}`;
-  const isThingPage = isFunctionPage || isKbPage || isBucketPage || isVpcPage || isApiPage || isMachinePage;
+  const isExecutionPage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${EXECUTION_KIND}`;
+  const isTablePage = service?.key === DYNAMODB && isPage(route) && route.command === `@${TABLE_KIND}`;
+  const isThingPage = Boolean(service) && isPage(route);
 
   const waiting = unseen.value.size;
   const isAgent = route.service === AGENT_PAGE;
@@ -90,6 +97,8 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isVpcPage) return <VpcPage service={service} route={route} />;
   if (service && isApiPage) return <ApiPage service={service} route={route} />;
   if (service && isMachinePage) return <LazyMachinePage service={service} route={route} />;
+  if (service && isExecutionPage) return <LazyExecutionPage service={service} route={route} />;
+  if (service && isTablePage) return <LazyTablePage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;
@@ -97,9 +106,11 @@ function Page({ loaded }: { loaded: Catalog }) {
 }
 
 function Main() {
+  const { service, command, name } = currentRoute();
+  const main = usePageEntrance([service, command, name].join("/"));
   const loaded = catalog.value;
   return (
-    <main class={MAIN} id="main" tabindex={-1}>
+    <main ref={main} class={MAIN} id="main" tabindex={-1}>
       {loaded ? (
         <Page loaded={loaded} />
       ) : (

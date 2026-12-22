@@ -22,7 +22,8 @@ import { bucketPage, RESTORE_TAB } from "../../lib/bucketPages";
 import { humanSize } from "../../lib/progress";
 import { CLASS_NAMES, money, restoreStateWords, scriptName } from "../../lib/s3Plans";
 import { Icon } from "../Icon";
-import { B_NOTE, B_PRE, B_WRAP, GHOST, LOADING, PLAN, PLAN_NOTE, RUN } from "../look";
+import { B_NOTE, B_PRE, B_WRAP, GHOST, PLAN, PLAN_NOTE, RUN } from "../look";
+import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { saveText } from "./saveText";
 
@@ -261,7 +262,7 @@ export function RestoreTab({ bucket, args }: { bucket: string; args: Record<stri
   return (
     <div class={PLAN}>
       <Folder key={`${args.prefix}|${args.days}`} bucket={bucket} args={args} />
-      {read.reading ? <p class={LOADING}>Listing the folder and pricing each speed…</p> : null}
+      {read.reading ? <Waiting service="s3">Listing the folder and pricing each speed…</Waiting> : null}
       {read.error ? <p class={`${B_NOTE} aa-b-warn`}>{read.error}</p> : null}
       {read.data ? <Plan bucket={bucket} args={args} page={read.data} /> : null}
     </div>

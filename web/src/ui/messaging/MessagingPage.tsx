@@ -53,8 +53,10 @@ import {
   QUIET,
   STATUS,
 } from "../look";
+import { useGlide } from "../motion";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
+import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { FlowMap } from "./FlowMap";
@@ -106,8 +108,9 @@ function TabLink({ tab, page, days, isOn }: { tab: MessagingTab; page: Page | nu
 }
 
 function TabBar({ picked, page, days }: { picked: MessagingTab; page: Page | null; days: number }) {
+  const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
-    <nav class={PAGETABS} aria-label="Messaging's tabs">
+    <nav ref={bar} class={PAGETABS} aria-label="Messaging's tabs">
       {MESSAGING_TABS.map((tab) => (
         <TabLink key={tab.key} tab={tab} page={page} days={days} isOn={tab.key === picked.key} />
       ))}
@@ -341,7 +344,9 @@ function MessagingTabPage({
         <Controls page={page} reading={read.reading} onRead={() => setReadings(readings + 1)} />
         {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read the region: ${read.error}`}</p> : null}
         {!page && read.reading ? (
-          <p class={QUIET}>Reading every queue, topic and rule, their CloudWatch numbers and what Lambda reads…</p>
+          <Waiting service="messaging">
+            Reading every queue, topic and rule, their CloudWatch numbers and what Lambda reads…
+          </Waiting>
         ) : null}
         {page ? <TabBody tab={tab} page={page} offered={actions.offered} /> : null}
       </div>

@@ -10,6 +10,7 @@ import { SCHEMES, type Scheme, type SwatchColours } from "../lib/scheme";
 import { THEME_CHOICES, type ThemeChoice } from "../lib/theme";
 import { chooseScheme, chooseTheme, scheme, themeChoice } from "../state";
 import { Icon } from "./Icon";
+import { revealFrom } from "./motion";
 import { useEscape } from "./useEscape";
 
 type Half = "light" | "dark";
@@ -50,7 +51,7 @@ function ModeCard({ choice }: { choice: ThemeChoice }) {
       type="button"
       class={`aa-ap-choice${isOn ? " aa-on" : ""}`}
       aria-pressed={isOn}
-      onClick={() => chooseTheme(choice)}
+      onClick={(event) => revealFrom(event, () => chooseTheme(choice))}
     >
       <span class="aa-ap-pic aa-mode-pic" aria-hidden="true">
         {face.halves.map((half, index) => (
@@ -80,7 +81,7 @@ function SchemeTile({ choice }: { choice: Scheme }) {
       class={`aa-ap-choice${isOn ? " aa-on" : ""}`}
       aria-pressed={isOn}
       title={choice.about}
-      onClick={() => chooseScheme(choice.key)}
+      onClick={(event) => revealFrom(event, () => chooseScheme(choice.key))}
     >
       <span class="aa-ap-pic aa-tile" style={swatchStyle(choice)} aria-hidden="true">
         <span class="aa-tile-bar" />

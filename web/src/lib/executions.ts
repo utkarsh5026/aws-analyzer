@@ -97,6 +97,18 @@ export function pickedStep(steps: StepDetail[], index: string): StepDetail | und
   return failed.at(-1) ?? steps.find((step) => step.status === "failed") ?? unfinished.at(-1) ?? steps[0];
 }
 
+/** Why an execution shows no output, by how it stands. */
+export function noOutputWords(status: string): string {
+  if (status === "SUCCEEDED") return "It ended with no output.";
+  return isUnsuccessful(status) ? "No output: it didn't succeed." : "No output yet: it hasn't ended.";
+}
+
+/** The step a state's row or box opens: its last failed run when it has one, else its first. */
+export function stepNamed(steps: StepDetail[], name: string): StepDetail | undefined {
+  const matching = steps.filter((step) => step.name === name);
+  return matching.findLast((step) => step.status === "failed") ?? matching[0];
+}
+
 /** The execution before or after one in a list (`by` -1 or 1), or undefined at its ends. */
 export function stepThrough(list: PageExecution[], current: PageExecution, by: number): PageExecution | undefined {
   const at = list.findIndex((execution) => execution.arn === current.arn);

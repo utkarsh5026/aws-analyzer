@@ -29,6 +29,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_stepfunctions
 
 from aws_analyzer._kit.blocks import _Title
 from aws_analyzer.agent import AgentView
@@ -39,8 +40,10 @@ from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
+from aws_analyzer.server.catalog import SERVICES
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
+from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / ".claude" / "skills" / "demo" / "demo.py"
@@ -100,6 +103,7 @@ def _demo_views() -> dict:
     """
     demo = _demo_module()
     demo.seed_s3()
+    demo.seed_dynamodb()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
     SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
@@ -164,6 +168,15 @@ def _apigateway_view() -> APIGatewayView:
     return APIGatewayView(APIGatewayAnalyzer(region="us-east-1", **seeded), mode="html", progress="off")
 
 
+def _stepfunctions_view() -> StepFunctionsView:
+    """
+    Step Functions' View over acme's state machines and their executions, without the Lambda functions behind them.
+    """
+    fakes = fake_stepfunctions.clients(datetime.now(timezone.utc).replace(microsecond=0))
+    core = StepFunctionsAnalyzer(region="us-east-1", clients=fakes)
+    return StepFunctionsView(core, mode="html", progress="off")
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -175,6 +188,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS.update(_demo_views())
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
         SERVED_VIEWS["apigateway"] = _apigateway_view()
+        SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -336,14 +350,55 @@ def test_the_theme_switch_is_kept(page, served):
     _open(page, served)
     page.locator(".aa-appearance-button").click()
     page.locator(".aa-modes button", has_text="Dark").click()
-    assert page.evaluate("document.documentElement.dataset.theme") == "dark"
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     assert page.evaluate("document.body.dataset.jpThemeLight") == "false"
     page.reload()
     page.locator(".aa-home").wait_for()
     assert page.evaluate("document.documentElement.dataset.theme") == "dark"
     page.locator(".aa-appearance-button").click()
     page.locator(".aa-modes button", has_text="Light").click()
-    assert page.evaluate("document.documentElement.dataset.theme") == "light"
+    expect(page.locator("html")).to_have_attribute("data-theme", "light")
+
+
+def test_each_service_has_a_scene_of_its_own(page, served):
+    _open(page, served)
+    for service in SERVICES:
+        page.evaluate(f"location.hash = '#/{service.key}'")
+        expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
+
+
+def test_a_service_s_icon_has_a_move_of_its_own_when_pointed_at(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/s3'")
+    page.locator(".aa-svc", has_text="Athena").hover()
+    icon = page.locator(".aa-svc img[src$='/athena.svg']")
+    expect(icon).to_have_css("animation-name", "aa-icon-owl")
+
+
+def test_the_agent_has_a_scene_that_jumps_when_clicked(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/agent'")
+    page.locator(".aa-scene-agent").click()
+    expect(page.locator(".aa-scene-agent .aa-sc-poke")).to_have_count(7)
+
+
+def test_nothing_moves_when_the_system_asks_for_less_motion(page, served):
+    page.emulate_media(reduced_motion="reduce")
+    _open(page, served, "#/s3")
+    expect(page.locator(".aa-head .aa-scene-s3")).to_be_visible()
+    moving = "document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true}).length"
+    assert page.evaluate(moving) == 0
+
+
+def test_a_page_at_rest_stops_moving(page, served):
+    """
+    A scene greets with a few rounds and rests, so a page left open costs nothing: every animation on it ends.
+    """
+    _open(page, served, "#/vpc")
+    expect(page.locator(".aa-head .aa-scene-vpc:not(.aa-working)")).to_be_visible()
+    rounds = """[...document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true})]
+        .map((each) => each.effect.getComputedTiming().iterations)"""
+    assert all(count != float("inf") for count in page.evaluate(rounds))
 
 
 def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, served):
@@ -351,7 +406,7 @@ def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, se
     page.locator(".aa-appearance-button").click()
     expect(page.locator(".aa-tiles button")).to_have_count(11)
     page.locator(".aa-tiles button", has_text="Deep teal").click()
-    assert page.evaluate("document.documentElement.dataset.scheme") == "teal"
+    expect(page.locator("html")).to_have_attribute("data-scheme", "teal")
     expect(page.locator(".aa-tiles button", has_text="Deep teal")).to_have_attribute("aria-pressed", "true")
     expect(page.locator(".aa-appearance-about")).to_contain_text("Calm and technical")
     page.keyboard.press("Escape")
@@ -2258,3 +2313,63 @@ def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page,
     page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Stages").first.click()
     expect(page.locator(".aa-ov-verdict")).to_contain_text("dev has 3 settings to change")
     expect(page.locator(".aa-ag-stages")).to_contain_text("X-Ray tracing")
+
+
+def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page, served):
+    listed = "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-7f3a"
+    page.goto(f"{served}/?token={TOKEN}{listed}")
+    page.locator(".aa-sfn-own-tab").click()
+    page.wait_for_selector(".aa-sfn-bench")
+    assert "#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline" in page.url
+    assert page.locator(".aa-tab", has_text="order-pipeline").count() == 1
+    assert page.locator(".aa-tab", has_text="ord-7f3a").count() == 1
+    assert "Failed at LoadOrders" in page.locator(".aa-ov-verdict").inner_text()
+    picked = page.locator(".aa-sfn-picked")
+    assert "LoadOrders" in picked.inner_text() and "KeyError" in picked.inner_text()
+    for part in (".aa-sfn-graph", ".aa-sfn-time", ".aa-sfn-io", ".aa-sfn-commands"):
+        assert page.locator(part).is_visible()
+    page.locator(".aa-sfn-path .aa-sfn-box", has_text="ChargeCard").last.click()
+    picked.get_by_text("3 tries").wait_for()
+    page.keyboard.press("j")
+    picked.locator("h4", has_text="LoadOrders").wait_for()
+    page.reload()
+    picked.locator("h4", has_text="LoadOrders").wait_for()
+
+
+def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, served):
+    _open(page, served, "#/dynamodb/tables")
+    page.locator(".aa-b-named", has_text="orders").click()
+    assert _hash(page) == "#/dynamodb/@table/orders"
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Point-in-time recovery is off")
+    paths = page.locator(".aa-ddb-path")
+    expect(paths).to_have_count(2)
+    expect(paths.nth(1)).to_contain_text("Give a status to get its items in created order")
+    paths.nth(1).get_by_role("link").click()
+    expect(page.locator(".aa-chip.aa-on")).to_have_text("by-status")
+
+
+def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=items")
+    rows = page.locator(".aa-ddb-row")
+    expect(rows).to_have_count(50)
+    page.get_by_role("button", name="More items").click()
+    expect(rows).to_have_count(100)
+    page.get_by_label("pk, a string").fill("USER#1")
+    page.get_by_label("How sk compares").select_option("begins_with")
+    page.get_by_label("sk value").fill("ORDER#")
+    page.keyboard.press("Enter")
+    expect(rows).to_have_count(12)
+    page.get_by_role("button", name="Add a filter").click()
+    page.get_by_label("Attribute to filter by").fill("status")
+    page.get_by_label("Value to filter by").fill("failed")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-ddb-read")).to_contain_text("of 12 read")
+    rows.first.click()
+    item = page.get_by_label("Item", exact=True)
+    expect(item).to_contain_text("partition key, string")
+    expect(item).to_contain_text("All with status = failed")
+    page.keyboard.press("Escape")
+    expect(item).to_have_count(0)
+    page.reload()
+    expect(page.get_by_label("pk, a string")).to_have_value("USER#1")
+    expect(rows.first).to_contain_text("USER#1")

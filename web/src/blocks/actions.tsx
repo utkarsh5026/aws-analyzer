@@ -46,6 +46,8 @@ export interface ReportActions {
   run: (action: Action) => void;
   /** Each offered command's few plain words ('Errors by cause'), for a button that runs it. */
   titles?: Map<string, string>;
+  /** The page a call opens (table_info('orders') -> the table's), or null for one that has none. */
+  pageFor?: (action: Action) => string | null;
 }
 
 export const ActionsContext = createContext<ReportActions>({ offered: new Set(), run: () => undefined });
