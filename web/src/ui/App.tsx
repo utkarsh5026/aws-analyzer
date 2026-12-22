@@ -11,6 +11,7 @@ import { API_KIND, APIGATEWAY } from "../lib/apiPage";
 import { pageFocus } from "../lib/askFocus";
 import { clampAskWidth } from "../lib/askWidth";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
+import { EXECUTION_KIND } from "../lib/executionPage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
@@ -35,6 +36,7 @@ import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
 import { BucketPage } from "./s3/BucketPage";
+import { LazyExecutionPage } from "./stepfunctions/LazyExecutionPage";
 import { LazyMachinePage } from "./stepfunctions/LazyMachinePage";
 import { VpcPage } from "./vpc/VpcPage";
 
@@ -68,7 +70,9 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isVpcPage = service?.key === VPC && isPage(route) && route.command === `@${VPC_KIND}`;
   const isApiPage = service?.key === APIGATEWAY && isPage(route) && route.command === `@${API_KIND}`;
   const isMachinePage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${MACHINE_KIND}`;
-  const isThingPage = isFunctionPage || isKbPage || isBucketPage || isVpcPage || isApiPage || isMachinePage;
+  const isExecutionPage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${EXECUTION_KIND}`;
+  const isStatesPage = isMachinePage || isExecutionPage;
+  const isThingPage = isFunctionPage || isKbPage || isBucketPage || isVpcPage || isApiPage || isStatesPage;
 
   const waiting = unseen.value.size;
   const isAgent = route.service === AGENT_PAGE;
@@ -89,6 +93,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isVpcPage) return <VpcPage service={service} route={route} />;
   if (service && isApiPage) return <ApiPage service={service} route={route} />;
   if (service && isMachinePage) return <LazyMachinePage service={service} route={route} />;
+  if (service && isExecutionPage) return <LazyExecutionPage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;

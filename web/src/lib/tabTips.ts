@@ -5,6 +5,7 @@
  */
 
 import { API_KIND, apiTabOf } from "./apiPage";
+import { EXECUTION_KIND } from "./executionPage";
 import { KB_KIND, kbTabOf } from "./kbPages";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
@@ -29,6 +30,7 @@ const PAGE_KINDS: Record<string, string> = {
   [VPC_KIND]: "VPC",
   [API_KIND]: "API",
   [MACHINE_KIND]: "State machine",
+  [EXECUTION_KIND]: "Execution",
 };
 
 const PLACES: Record<string, string> = {
@@ -37,7 +39,7 @@ const PLACES: Record<string, string> = {
 };
 
 /** What only the page reads, or what the kind already says. */
-const UNSAID = new Set(["run", "tab"]);
+const UNSAID = new Set(["run", "tab", "ref", "started", "step"]);
 
 function pageKind(route: Route): string {
   const kind = route.command.slice(1);

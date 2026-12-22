@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🔀 **Step Functions: open one execution in a tab of its own** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - *Own tab* on the Executions tab (or press `o`) puts one execution on a wide page: the path it took beside where its time went, and the step you pick with its tries, log, input and output side by side.
+  - Click a state or a row for its step, or use `j` and `k`; the address keeps the step, so a link opens on it.
+  - An execution started by another one opens this way too, however long ago it ran.
 - 🧰 **Browser tab: it moves, and each service in its own way** ([#445](https://github.com/utkarsh5026/aws-analyzer/pull/445))
   - All 12 services and the agent have a small animated character of what they do (a bucket that gulps files, functions that sleep until an event wakes them), shown on their page and while they're being read; click one and it jumps.
   - Each service's icon has a move of its own when you point at it, new reports count up into place, tabs and sorted rows glide to their new spot, and a theme spreads out from your click.

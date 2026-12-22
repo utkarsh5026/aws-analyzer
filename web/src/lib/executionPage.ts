@@ -1,0 +1,75 @@
+/**
+ * One execution's own page (`#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline`), pure: its address, where
+ * it's read, and the steps beside the one picked. An Express execution can't be found by its name, so its address
+ * also holds its ARN (ref=) and when it started, which is where its log lines are.
+ */
+
+import type { StepDetail } from "../api/stepfunctions";
+import { DEFAULT_DAYS } from "./apiPage";
+import { STEPFUNCTIONS } from "./machinePage";
+import { pageRoute, type Route } from "./route";
+
+export const EXECUTION_KIND = "execution";
+
+const EXPRESS_MARK = ":express:";
+
+/** What an address needs to know of an execution: a listed one has it all, one a step started only its ARN. */
+export interface ExecutionRef {
+  name: string;
+  arn: string;
+  start?: string | null;
+}
+
+/** The execution an ARN names ('...:execution:refunds:r-1', '...:express:refunds:r-1:<id>' -> 'r-1'). */
+export function executionOfArn(arn: string): ExecutionRef {
+  const parts = arn.split(":");
+  return { name: parts.at(arn.includes(EXPRESS_MARK) ? -2 : -1) ?? arn, arn };
+}
+
+/** An execution's own page, on a step (by index) when one is picked; `days` is for its link back to the list. */
+export function executionPage(machine: string, execution: ExecutionRef, step = "", days = DEFAULT_DAYS): string {
+  const isExpress = execution.arn.includes(EXPRESS_MARK);
+  return pageRoute(STEPFUNCTIONS, EXECUTION_KIND, execution.name, {
+    machine,
+    ref: isExpress ? execution.arn : "",
+    started: isExpress ? (execution.start ?? "") : "",
+    days: days === DEFAULT_DAYS ? "" : String(days),
+    step,
+  });
+}
+
+/** The same page on another step. */
+export function onStep(route: Route, step: string): string {
+  return pageRoute(route.service, EXECUTION_KIND, route.name, { ...route.args, step });
+}
+
+/** Where the page's execution is read; null when its address names no state machine. */
+export function executionReadAddress(route: Route): string | null {
+  const { machine, ref, started } = route.args;
+  if (!machine) return null;
+  const query = new URLSearchParams({ machine, ref: ref || route.name });
+  if (started) query.set("started", started);
+  return `api/${STEPFUNCTIONS}/execution?${query.toString()}`;
+}
+
+/** The step entered before or after one (`by` -1 or 1), or undefined at the ends. */
+export function stepBeside(steps: StepDetail[], step: StepDetail, by: number): StepDetail | undefined {
+  const at = steps.findIndex((each) => each.index === step.index);
+  return at < 0 ? undefined : steps[at + by];
+}
+
+/** The step that took longest, among those not inside a Map or Parallel; undefined when none has ended. */
+export function slowestStep(steps: StepDetail[]): StepDetail | undefined {
+  const timed = steps.filter((step) => step.depth === 0 && step.seconds !== null);
+  return timed.reduce<StepDetail | undefined>(
+    (slowest, step) => ((step.seconds ?? 0) > (slowest?.seconds ?? 0) ? step : slowest),
+    undefined,
+  );
+}
+
+/** Which of a state's runs a step is, when it ran more than once ('run 2 of 3'), else ''. */
+export function runWords(steps: StepDetail[], step: StepDetail): string {
+  const runs = steps.filter((each) => each.name === step.name);
+  if (runs.length < 2) return "";
+  return `run ${runs.findIndex((each) => each.index === step.index) + 1} of ${runs.length}`;
+}

@@ -5,8 +5,9 @@ in the window when there are more), with a verdict and their outcomes at a glanc
 /api/stepfunctions/execution?machine=&ref= reads one execution whole (execution(), its history with each step's input
 and output, and the Lambda run behind a failed Lambda step) into what its inspector draws: a verdict, the path it took
 on the graph and its waterfall (sfn_pages' execution_marks), each step with its tries, input and output, the
-execution's own input and output, its findings and the commands to redrive it or start it again. The pure side is
-stepfunctions/analysis/inspection.py. What was read is kept for KEPT seconds. Nothing here starts, stops or redrives an
+execution's own input and output, its findings and the commands to redrive it or start it again, and its state
+machine's graph, which the execution's own page (#/stepfunctions/@execution/<name>) draws without reading the state
+machine's. The pure side is stepfunctions/analysis/inspection.py. What was read is kept for KEPT seconds. Nothing here starts, stops or redrives an
 execution: every command is to copy.
 """
 
@@ -24,6 +25,7 @@ from ..stepfunctions.analysis.inspection import (
     ExecutionCommand, StatusCount, StepDetail, execution_commands, execution_console, execution_notes, execution_verdict,
     executions_summary, executions_verdict, pretty_data, step_details,
 )
+from ..stepfunctions.analysis.layout import FlowLayout
 from ..stepfunctions.analysis.machine_overview import MachineVerdict
 from ..stepfunctions.models import ExecutionDetail, ExecutionPage
 from .page_parts import PageFinding, page_findings
@@ -92,7 +94,7 @@ class ExecutionView:
     many steps it took and retries it needed, how many history events were read and whether that was all of them,
     the graph's colouring and its waterfall, each step, how many steps were left out, its input and output, its
     findings worst first, the commands to copy, its console page, the Lambda run behind a failed Lambda step (as the
-    Logs tab draws a run) and how it was found.
+    Logs tab draws a run), how it was found, and the state machine's flow laid out (None when it couldn't be read).
     """
 
     machine: str
@@ -115,6 +117,7 @@ class ExecutionView:
     lambda_run: dict[str, Any] | None = None
     lambda_note: str = ""
     errors: dict[str, str] = field(default_factory=dict)
+    graph: FlowLayout | None = None
 
 
 def executions_tab(page: ExecutionPage, *, days: int, now: datetime) -> ExecutionsTab:
@@ -151,8 +154,8 @@ def execution_view(detail: ExecutionDetail, *, machine_arn: str, now: datetime) 
     """
     machine = detail.machine
     drawn = _drawn_until_now(detail, now)
-    marks = execution_marks(flow_layout(machine), drawn) if machine is not None else PageMarks("execution", "", {},
-                                                                                                 {}, [])
+    graph = flow_layout(machine) if machine is not None else None
+    marks = execution_marks(graph, drawn) if graph is not None else PageMarks("execution", "", {}, {}, [])
     steps, left_out = step_details(detail)
     execution = detail.execution
     shown_input, input_cut = pretty_data(execution.input)
@@ -165,7 +168,7 @@ def execution_view(detail: ExecutionDetail, *, machine_arn: str, now: datetime) 
         output=ExecutionData(shown_output, output_cut), findings=page_findings(execution_notes(detail, now)),
         commands=execution_commands(detail, machine_arn, now), console=execution_console(detail),
         source=detail.source, lambda_run=run_json(detail.lambda_run) if detail.lambda_run is not None else None,
-        lambda_note=detail.lambda_note,
+        lambda_note=detail.lambda_note, graph=graph,
     )
 
 

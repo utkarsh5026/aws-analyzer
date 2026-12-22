@@ -97,6 +97,7 @@ def test_a_failed_execution_says_where_and_why_and_how_to_redrive_it(client):
     assert labels == ["Redrive it", "Start it again", "Read its history", "Describe it"]
     assert "redrive-execution" in view["commands"][0]["command"]
     assert view["marks"]["steps"]
+    assert {node["name"] for node in view["graph"]["nodes"]} >= {"ChargeCard", "LoadOrders", "OrderFailed"}
     assert view["console"].startswith("https://")
 
 
