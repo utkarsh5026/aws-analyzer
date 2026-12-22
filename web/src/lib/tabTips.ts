@@ -10,6 +10,7 @@ import { KB_KIND, kbTabOf } from "./kbPages";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
+import { TABLE_KIND, tableTabOf } from "./tablePage";
 import { VPC_KIND, vpcTabOf } from "./vpcPage";
 
 export interface TipFact {
@@ -31,6 +32,7 @@ const PAGE_KINDS: Record<string, string> = {
   [API_KIND]: "API",
   [MACHINE_KIND]: "State machine",
   [EXECUTION_KIND]: "Execution",
+  [TABLE_KIND]: "DynamoDB table",
 };
 
 const PLACES: Record<string, string> = {
@@ -49,6 +51,7 @@ function pageKind(route: Route): string {
   if (kind === VPC_KIND) return `${thing} · ${vpcTabOf(route.args).label} tab`;
   if (kind === API_KIND) return `${thing} · ${apiTabOf(route.args).label} tab`;
   if (kind === MACHINE_KIND) return `${thing} · ${machineTabOf(route.args).label} tab`;
+  if (kind === TABLE_KIND) return `${thing} · ${tableTabOf(route.args).label} tab`;
   return `${thing} page`;
 }
 

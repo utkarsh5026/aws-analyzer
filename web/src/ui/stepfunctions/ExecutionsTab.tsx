@@ -8,7 +8,7 @@
  */
 
 import { Search } from "lucide-preact";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { MachinePage, PageExecution, ExecutionsTab as Tab } from "../../api/stepfunctions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
@@ -362,7 +362,7 @@ function useSteppingKeys(
   pick: (execution: PageExecution) => void,
   open: (execution: PageExecution) => void,
 ) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isTyping = target?.closest("input, textarea, select, [contenteditable]");

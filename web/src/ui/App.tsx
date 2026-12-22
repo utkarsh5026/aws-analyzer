@@ -16,6 +16,7 @@ import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
 import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
 import { isPage } from "../lib/route";
+import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
 import { titleCount } from "../lib/tabStatus";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
 import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
@@ -25,6 +26,7 @@ import { AskButton, AskDrawer } from "./agent/AskDrawer";
 import { ApiPage } from "./apigateway/ApiPage";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
+import { LazyTablePage } from "./dynamodb/LazyTablePage";
 import { Finder } from "./Finder";
 import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
@@ -71,8 +73,8 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isApiPage = service?.key === APIGATEWAY && isPage(route) && route.command === `@${API_KIND}`;
   const isMachinePage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${MACHINE_KIND}`;
   const isExecutionPage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${EXECUTION_KIND}`;
-  const isStatesPage = isMachinePage || isExecutionPage;
-  const isThingPage = isFunctionPage || isKbPage || isBucketPage || isVpcPage || isApiPage || isStatesPage;
+  const isTablePage = service?.key === DYNAMODB && isPage(route) && route.command === `@${TABLE_KIND}`;
+  const isThingPage = Boolean(service) && isPage(route);
 
   const waiting = unseen.value.size;
   const isAgent = route.service === AGENT_PAGE;
@@ -94,6 +96,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isApiPage) return <ApiPage service={service} route={route} />;
   if (service && isMachinePage) return <LazyMachinePage service={service} route={route} />;
   if (service && isExecutionPage) return <LazyExecutionPage service={service} route={route} />;
+  if (service && isTablePage) return <LazyTablePage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;

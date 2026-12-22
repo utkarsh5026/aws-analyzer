@@ -54,6 +54,7 @@ from .analysis import (
     key_pattern, parse_table, profile_findings, profile_items, request_cost, table_findings, table_monthly_cost,
 )
 from .analyzer import DynamoDBAnalyzer
+from .overview import AccessPath, TableOverview, TableVerdict, access_paths, table_overview, table_verdict
 from .datasets import (
     items_data,
     plain_value,
@@ -83,6 +84,7 @@ __all__ = [
     "TARGET_USE",
     "TB",
     "TYPE_NAMES",
+    "AccessPath",
     "AttributeProfile",
     "DynamoDBAnalyzer",
     "DynamoDBExplorer",
@@ -93,9 +95,12 @@ __all__ = [
     "Stat",
     "TableInfo",
     "TableMetrics",
+    "TableOverview",
     "TableProfile",
     "TableReport",
+    "TableVerdict",
     "ValueCounts",
+    "access_paths",
     "build_filter",
     "capacity_cost",
     "count_values",
@@ -122,6 +127,8 @@ __all__ = [
     "request_cost",
     "table_findings",
     "table_monthly_cost",
+    "table_overview",
+    "table_verdict",
     "to_dynamo",
     "to_json",
     "value_size",

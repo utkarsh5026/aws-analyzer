@@ -1,0 +1,318 @@
+"""
+A DynamoDB table's items for its page's Items tab, read-only:
+
+    items_page  a page of items (GET /api/dynamodb/items/<table>): Query when a partition key value is given, its sort
+                key narrowed with one condition, else Scan from the start; on the table or an index, filtered by
+                `where`, and carried on from the last page's `next`. A filter is applied after DynamoDB has read (and
+                billed) an item, so a filtered page stops after SCAN_LIMIT items read and says so.
+    item_page   one item whole (GET /api/dynamodb/item/<table>?key=), read with GetItem by the key its row carries, so
+                a row of an index that copies only some attributes still opens to all of them.
+
+A cell is cut to CELL_CHARS, since an item can be 400 KB: the page asks for the item it opens. Keys travel as DynamoDB
+JSON ({"pk": {"S": "USER#1"}}), binary ones as base64.
+"""
+
+from __future__ import annotations
+
+import base64
+import functools
+import json
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from boto3.dynamodb.conditions import Attr, ConditionBase
+
+from .._kit.render import _call
+from ..dynamodb.analysis import request_cost
+from ..dynamodb.analyzer import DynamoDBAnalyzer
+from ..dynamodb.helpers import (
+    TYPE_NAMES, _number, _plain, dynamo_type, format_value, from_dynamo_item, item_size, to_dynamo, to_json,
+)
+from ..dynamodb.models import ItemPage, TableInfo, items_table
+
+ITEMS_PER_PAGE = 50
+SCAN_LIMIT = 5_000
+CELL_CHARS = 160
+MOST_FILTERS = 10
+LARGEST_EXACT = 2**53
+
+_NUMBER_RE = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?")
+_QUOTES = ("'", '"')
+_BOOLEANS = {"true": True, "false": False}
+_SORT_OPERATORS = ("=", "begins_with", "<", "<=", ">", ">=")
+_EITHER = {"=": "eq", "contains": "contains"}
+_ORDER = {"<": "lt", "<=": "lte", ">": "gt", ">=": "gte"}
+
+
+@dataclass(frozen=True)
+class ItemsAsked:
+    """
+    What the Items tab asks for, as its address holds it: `partition` '' reads from the start, `op` and `sort` narrow
+    the sort key, `where` is JSON ([["status", "=", "failed"], ...]) and `start` the last page's `next`.
+    """
+
+    table: str
+    index: str = ""
+    partition: str = ""
+    op: str = "="
+    sort: str = ""
+    descending: bool = False
+    where: str = ""
+    start: str = ""
+
+
+@dataclass
+class ItemCell:
+    """
+    One attribute of a row: its type ('S', 'N', 'M' ...) and its value as text, cut to CELL_CHARS.
+    """
+
+    type: str
+    text: str
+
+
+@dataclass
+class ItemRow:
+    """
+    One item: its key as DynamoDB JSON (what opens it), its size and its cells by attribute.
+    """
+
+    key: str
+    size: int
+    cells: dict[str, ItemCell]
+
+
+@dataclass
+class ItemsPage:
+    """
+    A page of items: the key attributes, which come first in `columns`, what the read did ('scan' or 'query'), read
+    and cost, `next` to carry on with ('' at the end), and the same read as a call for a notebook cell.
+    """
+
+    operation: str
+    keys: list[str]
+    columns: list[str]
+    rows: list[ItemRow]
+    scanned: int
+    read_units: float
+    cost: float | None
+    next: str
+    call: str
+
+
+@dataclass
+class ItemField:
+    """
+    One attribute of an open item: its type in words, its part in the table's key ('partition key', 'sort key' or
+    '') and its value as JSON.
+    """
+
+    name: str
+    type: str
+    role: str
+    value: Any
+
+
+@dataclass
+class ItemPath:
+    """
+    The other items that share a key value with an open item: on the table or an index, by which attribute and value.
+    """
+
+    index: str
+    attribute: str
+    value: str
+
+
+@dataclass
+class OneItem:
+    """
+    An item whole: its attributes with the key's first, its size, what reading it took, the item collections it's in,
+    its JSON, and the call that shows it in a notebook cell.
+    """
+
+    size: int
+    fields: list[ItemField]
+    paths: list[ItemPath]
+    json: str
+    call: str
+
+
+def key_text(key: dict[str, dict[str, Any]]) -> str:
+    """
+    A key as DynamoDB gives it ({'pk': {'S': 'USER#1'}}) -> JSON text, binary values as base64.
+    """
+
+    def plain(value: Any) -> Any:
+        return base64.b64encode(bytes(value)).decode() if isinstance(value, (bytes, bytearray)) else value
+
+    return json.dumps({name: {kind: plain(value) for kind, value in typed.items()} for name, typed in key.items()},
+                      separators=(",", ":"))
+
+
+def read_key(text: str) -> dict[str, dict[str, Any]]:
+    """
+    key_text() back: the key DynamoDB takes. Raises ValueError for text that isn't one.
+    """
+    try:
+        key = json.loads(text)
+        return {name: {kind: base64.b64decode(value) if kind == "B" else str(value) for kind, value in typed.items()}
+                for name, typed in key.items()}
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError("That isn't a key this page made: open the item from the list again.") from exc
+
+
+def _typed_values(text: str) -> list[Any]:
+    """
+    What a filter's text could mean: '42' -> [42, '42'], 'true' -> [True, 'true'], "'42'" -> ['42'], 'paid' ->
+    ['paid']. DynamoDB compares one type at a time, and the reader shouldn't have to know which one an attribute holds.
+    """
+    if len(text) > 1 and text[0] in _QUOTES and text[-1] == text[0]:
+        return [text[1:-1]]
+    if text.lower() in _BOOLEANS:
+        return [_BOOLEANS[text.lower()], text]
+    return [_number(text), text] if _NUMBER_RE.fullmatch(text) else [text]
+
+
+def _one_condition(name: str, op: str, text: str) -> ConditionBase:
+    attribute = Attr(name)
+    if op == "exists":
+        return attribute.exists()
+    if op == "not_exists":
+        return attribute.not_exists()
+    if op == "begins_with":
+        return attribute.begins_with(text)
+    values = _typed_values(text)
+    if op in _ORDER:
+        return getattr(attribute, _ORDER[op])(values[0])
+    if op == "!=":
+        return functools.reduce(lambda a, b: a & b, [attribute.ne(value) for value in values])
+    if op in _EITHER:
+        return functools.reduce(lambda a, b: a | b, [getattr(attribute, _EITHER[op])(value) for value in values])
+    raise ValueError(f"A filter can't use {op!r}.")
+
+
+def filter_of(where: str) -> ConditionBase | None:
+    """
+    The tab's filters ([["total", ">", "300"], ["status", "=", "failed"]] as JSON), which must all match, as a boto3
+    condition; None without any.
+    """
+    if not where:
+        return None
+    try:
+        filters = [(str(name), str(op), str(text)) for name, op, text in json.loads(where)]
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Those filters can't be read: each is an attribute, a comparison and a value.") from exc
+    if len(filters) > MOST_FILTERS:
+        raise ValueError(f"At most {MOST_FILTERS} filters at a time.")
+    if not filters:
+        return None
+    return functools.reduce(lambda a, b: a & b, [_one_condition(*each) for each in filters])
+
+
+def _filters_written(where: str) -> dict[str, Any] | None:
+    """
+    The tab's filters as scan()'s where= takes them, each value in its likeliest type; None when one attribute has two,
+    which a dict can't hold.
+    """
+    filters = json.loads(where) if where else []
+    written: dict[str, Any] = {}
+    for name, op, text in filters:
+        value = text if op == "begins_with" else _typed_values(text)[0]
+        written[name] = value if op == "=" else (op,) if op in ("exists", "not_exists") else (op, value)
+    return written if len(written) == len(filters) else None
+
+
+def _call_of(asked: ItemsAsked) -> str:
+    """
+    The same read as a call for a notebook cell, or '' when a call can't say it.
+    """
+    where = _filters_written(asked.where)
+    if where is None:
+        return ""
+    options: dict[str, Any] = {}
+    if asked.sort:
+        options["sort"] = asked.sort if asked.op == "=" else (asked.op, asked.sort)
+    if where:
+        options["where"] = where
+    if asked.index:
+        options["index"] = asked.index
+    if not asked.partition:
+        return f"ui.{_call('scan', asked.table, **options)}"
+    if asked.descending:
+        options["descending"] = True
+    return f"ui.{_call('query', asked.table, asked.partition, **options)}"
+
+
+def _read(core: DynamoDBAnalyzer, asked: ItemsAsked) -> ItemPage:
+    options = {"where": filter_of(asked.where), "index": asked.index or None,
+               "start_key": read_key(asked.start) if asked.start else None, "scan_limit": SCAN_LIMIT}
+    if not asked.partition:
+        if asked.sort:
+            raise ValueError("A sort key only narrows one partition key: fill in the partition key too.")
+        return core.scan(asked.table, ITEMS_PER_PAGE, **options)
+    if asked.op not in _SORT_OPERATORS:
+        raise ValueError(f"A sort key can't be compared with {asked.op!r}: use one of {', '.join(_SORT_OPERATORS)}.")
+    sort = (asked.op, asked.sort) if asked.sort else None
+    return core.query(asked.table, asked.partition, sort, n=ITEMS_PER_PAGE, descending=asked.descending, **options)
+
+
+def _row(item: dict[str, Any], key_names: list[str]) -> ItemRow:
+    key = {name: to_dynamo(item[name]) for name in key_names if name in item}
+    cells = {name: ItemCell(dynamo_type(value), format_value(value, CELL_CHARS)) for name, value in item.items()}
+    return ItemRow(key_text(key), item_size(item), cells)
+
+
+def items_page(core: DynamoDBAnalyzer, asked: ItemsAsked) -> ItemsPage:
+    """
+    One page of a table's items (see the module's docstring), its rows in the order DynamoDB gives them.
+    """
+    info = core.table(asked.table)
+    page = _read(core, asked)
+    columns, _ = items_table(page.items, page.keys, flatten=False)
+    cost = request_cost(page.stats.read_units, 0.0, core.prices) if info.on_demand else None
+    return ItemsPage(page.operation, page.keys, columns, [_row(item, info.keys) for item in page.items],
+                     page.stats.scanned, page.stats.read_units, cost, key_text(page.last_key) if page.last_key else "",
+                     _call_of(asked))
+
+
+def _exact(value: Any) -> Any:
+    """
+    JSON a browser reads exactly: a whole number past 2^53, which JavaScript would round, goes as text.
+    """
+    if isinstance(value, dict):
+        return {name: _exact(each) for name, each in value.items()}
+    if isinstance(value, list):
+        return [_exact(each) for each in value]
+    is_too_large = isinstance(value, int) and not isinstance(value, bool) and abs(value) > LARGEST_EXACT
+    return str(value) if is_too_large else value
+
+
+def _item_paths(info: TableInfo, item: dict[str, Any]) -> list[ItemPath]:
+    """
+    The item collections an item is in: its partition on the table, when partitions hold several items, and on each
+    index it's in.
+    """
+    sources = [("", info)] if info.sort_key else []
+    sources += [(index.name, index) for index in info.indexes if all(key in item for key in index.keys)]
+    return [ItemPath(name, source.partition_key, str(item[source.partition_key])) for name, source in sources
+            if dynamo_type(item[source.partition_key]) in ("S", "N")]
+
+
+def item_page(core: DynamoDBAnalyzer, table: str, key: str) -> OneItem:
+    """
+    One item whole, by the key its row carries. LookupError when it's gone (deleted or expired since it was listed).
+    """
+    info = core.table(table)
+    primary = from_dynamo_item(read_key(key))
+    item = core.get(table, primary)
+    if item is None:
+        raise LookupError("That item isn't there any more: it was deleted or it expired since the list was read.")
+    roles = dict(zip(info.keys, ("partition key", "sort key")))
+    names = [name for name in info.keys if name in item] + [name for name in item if name not in roles]
+    fields = [ItemField(name, TYPE_NAMES.get(dynamo_type(item[name]), dynamo_type(item[name])), roles.get(name, ""),
+                        _exact(_plain(item[name]))) for name in names]
+    call = f"ui.{_call('get', table, *[primary[name] for name in info.keys if name in primary])}"
+    ordered = {name: item[name] for name in names}
+    return OneItem(item_size(item), fields, _item_paths(info, item), to_json(ordered, indent=2), call)

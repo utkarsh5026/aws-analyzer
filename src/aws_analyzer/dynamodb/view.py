@@ -12,7 +12,7 @@ from typing import Any, Callable, Iterable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from .._kit.blocks import _Cards, _Findings, _Next, _Note, _Table, _Text, _Title, _Tone
+from .._kit.blocks import _Cards, _Findings, _NamedCell, _Next, _Note, _Table, _Text, _Title, _Tone
 from .._kit.deps import _require
 from .._kit.errors import _Hint, _error_name, _why
 from .._kit.fmt import _as_count, _as_int, _count, _fmt_dt, _plural, _share, human_age, human_money, human_size
@@ -33,60 +33,17 @@ from .analysis import (
 from .analyzer import _FROM_RE, DynamoDBAnalyzer
 from .datasets import items_data, schema_data, table_info_data, tables_data, value_counts_data
 from .style import _render_html
+from .words import _STREAM_VIEWS, _TABLE_CLASSES, _TTL_STATES, _billing_label, _capacity_label, _keys_label, _projection_label
 
 
 def _target(table: str, index: str | None) -> str:
     return f"{table} (index {index})" if index else table
 
 
-def _keys_label(info: TableInfo | IndexInfo, types: dict[str, str]) -> str:
-    """
-    'pk (string) + sk (number)'.
-    """
-    return (
-        " + ".join(
-            f"{k} ({TYPE_NAMES.get(types.get(k, ''), '?')})" for k in info.keys if k
-        )
-        or "-"
-    )
-
-
-def _capacity_label(read: int | None, write: int | None) -> str:
-    return f"{_count(read)} read / {_count(write)} write units"
-
-
-def _billing_label(info: TableInfo) -> str:
-    if info.on_demand:
-        return "on-demand"
-    return "provisioned: " + _capacity_label(info.read_capacity, info.write_capacity)
-
-
-_TABLE_CLASSES = {
-    "STANDARD": "standard",
-    "STANDARD_INFREQUENT_ACCESS": "standard-infrequent access (cheaper storage)",
-}
-
-_STREAM_VIEWS = {
-    "KEYS_ONLY": "on: keys only",
-    "NEW_IMAGE": "on: new item",
-    "OLD_IMAGE": "on: old item",
-    "NEW_AND_OLD_IMAGES": "on: old and new item",
-}
-
-_TTL_STATES = {"DISABLED": "off", "ENABLING": "turning on", "DISABLING": "turning off"}
-
 _NO_MATCH = (
     "No items matched. Values are typed: '100' (text) doesn't match 100 (a number); "
     "schema() shows each attribute's type."
 )
-
-
-def _projection_label(idx: IndexInfo) -> str:
-    if idx.projection == "INCLUDE":
-        return "keys + " + ", ".join(idx.projected)
-    return {"ALL": "all attributes", "KEYS_ONLY": "keys only"}.get(
-        idx.projection, idx.projection
-    )
 
 
 def _query_hint(info: TableInfo, idx: IndexInfo | None) -> str:
@@ -443,7 +400,7 @@ class DynamoDBView(_DataCommands, _BaseView):
                 )
             rows.append(
                 [
-                    t.name,
+                    _NamedCell(t.name, _call("table_info", t.name)),
                     _Tone(t.status or "?", "" if t.status == "ACTIVE" else "warn"),
                     _count(t.item_count),
                     human_size(t.size_bytes),

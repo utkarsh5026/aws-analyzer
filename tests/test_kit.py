@@ -26,7 +26,8 @@ from aws_analyzer._kit.analyzer import _BaseAnalyzer
 from aws_analyzer._kit.charts import (
     _Bars, _Dots, _Meter, _Part, _Point, _Split, _Treemap, _fold_parts, _squarified,
 )
-from aws_analyzer._kit.blocks import _Next, _Note, _Tabs, _Text, _Title
+from aws_analyzer._kit.blockjson import _cell_json
+from aws_analyzer._kit.blocks import _NamedCell, _Next, _Note, _Tabs, _Text, _Title
 from aws_analyzer._kit.errors import _Hint
 from aws_analyzer._kit.fmt import _fmt_dt, _tz_label, parse_time
 from aws_analyzer._kit.focus import Focus, FocusPart
@@ -80,6 +81,13 @@ def test_a_block_made_from_another_is_drawn_like_it():
     assert _report_html([_Loud("Careful", "warn")], 0, _Look("", "ddb", "")) == (
         '<div class="ddb"><div class="note warn">Careful</div></div>')
     assert _render_text([_Loud("Careful", "warn")], 0) == "[!] Careful"
+
+
+def test_a_name_with_a_page_is_text_in_a_notebook_and_carries_its_call_to_the_page():
+    cell = _NamedCell("orders", "table_info('orders')")
+    assert str(cell) == "orders"
+    assert _cell_json(cell) == {"text": "orders", "action": {
+        "call": "table_info('orders')", "command": "table_info", "args": ["orders"], "kwargs": {}}}
 
 
 def test_code_to_copy_has_a_copy_button():

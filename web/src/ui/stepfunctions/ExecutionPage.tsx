@@ -8,7 +8,7 @@
  */
 
 import { ChevronLeft, ChevronRight, ExternalLink, List, RotateCw } from "lucide-preact";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { ExecutionView, StepDetail } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
 import { ActionsContext, CopyButton, copyText } from "../../blocks/actions";
@@ -266,7 +266,7 @@ function DataPanel({ view }: { view: ExecutionView }) {
 }
 
 function useStepKeys(steps: StepDetail[], picks: StepPick) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const isTyping = target?.closest("input, textarea, select, [contenteditable]");
