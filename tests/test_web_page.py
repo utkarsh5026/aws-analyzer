@@ -432,6 +432,14 @@ def test_a_call_makes_its_trip_and_a_504_leaves_the_backend_working(page, served
     expect(page.locator(".aa-trip-lane")).to_have_count(2)
 
 
+def test_the_slowest_calls_time_is_drawn_from_data(page, served):
+    _open(page, served, "#/apigateway/performance?name=orders-api&run=1")
+    page.locator("main").get_by_text("Where the slowest call").first.click()
+    expect(page.locator(".aa-split-row")).to_have_count(3)
+    expect(page.locator(".aa-split-row").nth(1)).to_contain_text("The backend")
+    expect(page.locator("main .aa-b-html")).to_have_count(0)
+
+
 def test_a_maps_traffic_goes_a_few_rounds_then_rests(page, served):
     _open(page, served, "#/apigateway/@api/orders-api")
     expect(page.locator(".aa-traffic > i").first).to_be_attached()

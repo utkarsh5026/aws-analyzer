@@ -28,6 +28,7 @@ from aws_analyzer.apigateway import (
 from aws_analyzer.apigateway.explorer.frame import _window_text
 from aws_analyzer.apigateway.explorer.routes import _route_tree
 from aws_analyzer.lambda_functions import LambdaAnalyzer
+from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer import set_theme
 from aws_analyzer._kit.themes import _theme_css
 from test_lambda_functions import html_widgets
@@ -374,6 +375,19 @@ def test_routes_and_stages(ui, capsys):
     assert "Lambda 4" in out and "HTTP 2" in out
     stages = run(capsys, ui.stages, "orders-api")
     assert "prod's access log format" in stages and "$context.requestId" in stages
+
+
+def test_performance_goes_to_the_page_as_data(core):
+    runner = ReportRunner(Settings(region="us-east-1"),
+                          views={"apigateway": APIGatewayView(core, mode="html", progress="off")})
+    blocks = runner.run_call("apigateway", "performance('orders-api')").reports[0]["blocks"]
+    sent_as_html = {b["block"] for b in blocks if b["kind"] == "html"}
+    assert sent_as_html <= {"Options", "DataGuide"}
+    split = next(b for b in blocks if b["kind"] == "time_split")
+    assert [p["part"] for p in split["parts"]] == ["authorizer", "integration", "API Gateway"]
+    assert [p["tone"] for p in split["parts"]] == ["", "bad", ""]
+    assert split["parts"][1]["start_ms"] == split["parts"][0]["ms"]
+    assert split["total_text"] == "29s" and "29s limit" in split["notes"][0][0]["text"]
 
 
 def test_calls_errors_and_performance(ui, capsys):

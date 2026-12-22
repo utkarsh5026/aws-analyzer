@@ -1003,7 +1003,8 @@ How the View layer works:
   the windows' kit like `StepFunctionsExplorer`. The stage menu (`stage_pick`) reopens the API on another stage; the
   Overview, Performance and Stages tabs draw the View's `_api_blocks`, `_performance_blocks` and `_stages_blocks`.
   Its own blocks (`blocks.py`): `_Path` (where a route sends a request, box by box) and `_TimeSplit` (where a call's
-  time went: authorizer, integration, API Gateway).
+  time went: authorizer, integration, API Gateway), which goes to the web page as data (`time_split`, drawn by
+  `web/src/blocks/ApiGateway.tsx`), so no API Gateway report sends HTML; a new block needs its `"json"` drawing too.
 - `opensearch`'s explorer window, `OpenSearchExplorer` (`opensearch/explorer/`: `window.py` with `explore()`, composed
   of `_StoresTab` (`stores.py`, every domain and collection: `overview()`'s cards above the list, its Serverless
   capacity and warnings below, `_split_overview`), `_IndexesTab` (`indexes.py`, the store's indexes beside the one

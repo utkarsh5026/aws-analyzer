@@ -8,6 +8,8 @@
 
 import { useState } from "preact/hooks";
 import type { Block, ReportBlocks } from "../api/types";
+import { TimeSplitView } from "./ApiGateway";
+import type { TimeSplitBlock } from "./apiGatewayTypes";
 import {
   AnswerView,
   ChunksView,
@@ -154,7 +156,7 @@ function BedrockView({ block, boxClass }: { block: Block; boxClass: string }) {
   }
 }
 
-/** The S3 blocks (s3Types.ts), and the server's HTML for a block with no component yet. */
+/** The S3 blocks (s3Types.ts), API Gateway's (apiGatewayTypes.ts), and the server's HTML for a block with no component yet. */
 function S3View({ block, boxClass }: { block: Block; boxClass: string }) {
   switch (block.kind) {
     case "image":
@@ -175,6 +177,8 @@ function S3View({ block, boxClass }: { block: Block; boxClass: string }) {
       return <PolicyStatementsView block={block as unknown as PolicyStatementsBlock} />;
     case "access_grid":
       return <AccessGridView block={block as unknown as AccessGridBlock} />;
+    case "time_split":
+      return <TimeSplitView block={block as unknown as TimeSplitBlock} />;
     default:
       return <HtmlBlock html={(block as unknown as HtmlBlockShape).html ?? ""} boxClass={boxClass} />;
   }

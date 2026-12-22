@@ -7,7 +7,9 @@ call's time went: the authorizer, the integration and API Gateway itself, as bar
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
+from .._kit.blockjson import _prose_parts
 from .._kit.blocks import _Report, _draws
 from .._kit.fmt import _duration
 from .._kit.text import _esc
@@ -98,6 +100,22 @@ def _split_html(block: _TimeSplit, report: _Report) -> str:
     title = f'<div class="tt">{_esc(block.title)}</div>' if block.title else ""
     notes = "".join(f'<div class="tsn">{_esc(note)}</div>' for note in block.notes)
     return f'{title}<div class="ts">{"".join(rows)}{notes}</div>'
+
+
+@_draws(_TimeSplit, "json")
+def _split_json(block: _TimeSplit, report: _Report) -> dict[str, Any]:
+    """
+    The split for the web page: each part with its milliseconds, as text too, when it began, and its tone; no parts
+    when the call's time isn't known.
+    """
+    parts, start = [], 0.0
+    if block.total_ms > 0:
+        for part, ms in block.parts:
+            tone = block.tone if part == "integration" else ""
+            parts.append({"part": part, "ms": ms, "text": _ms(ms), "start_ms": start, "tone": tone})
+            start += ms
+    return {"kind": "time_split", "title": block.title, "label": block.title, "total_ms": block.total_ms,
+            "total_text": _ms(block.total_ms), "parts": parts, "notes": [_prose_parts(note) for note in block.notes]}
 
 
 @_draws(_TimeSplit, "text")

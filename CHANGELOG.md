@@ -56,6 +56,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🚪 **API Gateway: where the slowest call's time went, redrawn in the browser**
+  - *How long calls take* shows the authorizer, the backend and API Gateway itself, each with its time and share of the call.
+  - It follows the page's colours, light and dark.
 - 💬 **Bedrock chat: a shorter menu in the browser** ([#457](https://github.com/utkarsh5026/aws-analyzer/pull/457))
   - The Chat page takes the place of the *Chat* and *Settings* commands (`ask`, `new_chat`, `transcript`, `last`, `set`, ...) in the side menu and Ctrl K.
   - They all still work in a notebook, and an old link to one still opens.
