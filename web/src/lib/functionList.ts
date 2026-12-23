@@ -7,6 +7,7 @@
 
 import type { FunctionList, ListedFunction, ListStep } from "../api/functions";
 import { changedAgo } from "./ago";
+import { matchesTyped } from "./pasted";
 import { EVERY_REGION } from "./regions";
 import { routeFor } from "./route";
 
@@ -99,14 +100,12 @@ export function chipCounts(functions: ListedFunction[]): Record<string, number> 
 }
 
 function searchedText(fn: ListedFunction): string {
-  return [fn.name, fn.description, fn.runtime_label, fn.region, ...fn.triggers].join(" ").toLowerCase();
+  return [fn.name, fn.description, fn.runtime_label, fn.region, ...fn.triggers].join(" ");
 }
 
 /** Whether every word of `text` is in the function's name, description, runtime, region or triggers. */
 export function matchesSearch(fn: ListedFunction, text: string): boolean {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const searched = searchedText(fn);
-  return words.every((word) => searched.includes(word));
+  return matchesTyped({ service: LAMBDA, names: [fn.name], region: fn.region, text: searchedText(fn) }, text);
 }
 
 /** The columns a click sorts by. */

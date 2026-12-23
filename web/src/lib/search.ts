@@ -1,6 +1,6 @@
 /**
- * Searching one service's resources, as plain data: ranking names against what's typed, and reading a pasted
- * `s3://` path, ARN or console link as the service and name it points at.
+ * Searching one service's resources, as plain data: ranking names against what's typed. A pasted `s3://` path, ARN or
+ * console link is read by `pasted.ts`.
  */
 
 import type { Resource } from "../api/types";
@@ -76,7 +76,8 @@ export function nameParts(name: string, query: string): NamePart[] {
 function wordScore(resource: Resource, word: string): number {
   const score = nameScore(resource.name, word);
   if (score) return score;
-  return `${resource.kind} ${resource.detail}`.toLowerCase().includes(word) ? IN_DETAIL : 0;
+  const id = resource.facts.find((fact) => fact.label === "ID")?.value ?? "";
+  return `${resource.kind} ${resource.detail} ${id}`.toLowerCase().includes(word) ? IN_DETAIL : 0;
 }
 
 /** How well a resource matches every word typed: 0 when one of them doesn't match. */
@@ -101,69 +102,6 @@ export function rankResources(resources: Resource[], query: string, most = MOST_
     .filter((each) => each.score > 0);
   scored.sort((a, b) => b.score - a.score || a.resource.name.localeCompare(b.resource.name));
   return scored.slice(0, most).map((each) => each.resource);
-}
-
-/** What a pasted address points at: the service and the name to search for. */
-export interface Pasted {
-  service: string;
-  name: string;
-}
-
-const ARN_SERVICES: Record<string, string> = {
-  lambda: "lambda_functions",
-  s3: "s3",
-  dynamodb: "dynamodb",
-  states: "stepfunctions",
-  apigateway: "apigateway",
-  "execute-api": "apigateway",
-  sqs: "messaging",
-  sns: "messaging",
-};
-
-const CONSOLE_SERVICES: [RegExp, string][] = [
-  [/\/lambda\//, "lambda_functions"],
-  [/\/s3\//, "s3"],
-  [/\/dynamodbv2\//, "dynamodb"],
-  [/\/states\//, "stepfunctions"],
-  [/\/apigateway\//, "apigateway"],
-  [/\/sqs\//, "messaging"],
-  [/\/sns\//, "messaging"],
-];
-
-function lastPart(text: string): string {
-  return text.split(/[:/]/).filter(Boolean).pop() ?? "";
-}
-
-function fromArn(text: string): Pasted | null {
-  const [, , service = "", , , ...rest] = text.split(":");
-  const key = ARN_SERVICES[service];
-  if (!key) return null;
-  const resource = rest.join(":");
-  const name = key === "lambda_functions" ? (resource.split(":")[1] ?? "") : lastPart(resource);
-  return { service: key, name };
-}
-
-function fromConsole(text: string): Pasted | null {
-  const url = new URL(text);
-  const found = CONSOLE_SERVICES.find(([pattern]) => pattern.test(url.pathname));
-  if (!found) return null;
-  const route = url.hash.replace(/^#/, "");
-  const named = route.match(/(?:functions|tables|statemachines|queues|topics|buckets)\/([^/?#]+)/i);
-  const fromQuery = url.searchParams.get("name") ?? url.searchParams.get("bucket") ?? "";
-  return { service: found[1], name: decodeURIComponent(named?.[1] ?? fromQuery) };
-}
-
-/** The service and name a pasted `s3://` path, ARN or AWS console link points at, else null. */
-export function readPasted(text: string): Pasted | null {
-  const trimmed = text.trim();
-  if (trimmed.startsWith("s3://")) return { service: "s3", name: trimmed.slice(5).split("/")[0] ?? "" };
-  if (trimmed.startsWith("arn:aws")) return fromArn(trimmed);
-  if (!/^https:\/\/[^/]*console\.aws\.amazon\.com\//.test(trimmed)) return null;
-  try {
-    return fromConsole(trimmed);
-  } catch {
-    return null;
-  }
 }
 
 /** What the search box takes, a phrase each, for its placeholder to type in turn: names, then what can be pasted

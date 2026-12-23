@@ -63,6 +63,8 @@ import {
   tookWords,
 } from "../../lib/functionList";
 import { functionPage, pageForAction } from "../../lib/pages";
+import { readPasted } from "../../lib/pasted";
+import { regionWords } from "../../lib/regions";
 import { catalog } from "../../state";
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
@@ -739,6 +741,10 @@ function emptyWords(listing: Listing, text: string, chip: string): string {
   if (!listing.functions.length) {
     const where = listing.region === EVERY_REGION ? "any region" : (listing.regions[0] ?? "this region");
     return `No Lambda functions in ${where}.`;
+  }
+  const pasted = readPasted(text);
+  if (pasted?.region && listing.region !== EVERY_REGION && !listing.regions.includes(pasted.region)) {
+    return `That address is in ${regionWords(pasted.region)}, which this list hasn't read: pick it in the region menu.`;
   }
   if (text) return `No function matches '${text}'${chip === "all" ? "" : " in this view"}.`;
   if (chip === OLD_RUNTIME_CHIP) return "No function is on a runtime past or near end of support.";

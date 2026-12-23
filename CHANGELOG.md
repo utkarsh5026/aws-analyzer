@@ -24,6 +24,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 - 🧰 **Browser: tabs closed quickly stay closed** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
   - Closing two tabs in a row, with a middle click or Alt W, could bring the first one back.
+- 🧰 **Browser: a whole ARN finds its resource in every search box** ([#475](https://github.com/utkarsh5026/aws-analyzer/pull/475))
+  - Ctrl K and each service's list found nothing for a pasted ARN; they now find what it names, Ctrl K reading its service first if needed.
+  - The home page also reads ARNs of knowledge bases, OpenSearch, log groups, Glue tables, VPCs, APIs, S3 objects and table indexes.
+  - An ARN from another region says so, instead of just finding nothing.
 
 ## [0.87.0] - 2026-12-23
 

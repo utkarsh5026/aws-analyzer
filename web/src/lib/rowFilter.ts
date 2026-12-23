@@ -6,10 +6,11 @@
 import type { Block, ReportBlocks } from "../api/types";
 import { cellText } from "../blocks/table";
 import type { Part, TableBlock, TabsBlock } from "../blocks/types";
+import { typedWords } from "./pasted";
 
-/** The words typed, lowercase: a row is kept when it holds every one, in any cell. */
+/** The words typed, lowercase (a pasted ARN is the name in it): a row is kept when it holds every one, in any cell. */
 export function filterWords(text: string): string[] {
-  return text.toLowerCase().split(/\s+/).filter(Boolean);
+  return typedWords(text);
 }
 
 function partText(part: Part): string {

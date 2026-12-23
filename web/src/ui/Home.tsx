@@ -11,7 +11,11 @@ import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Catalog, Resource, ResourceIndex, Service } from "../api/types";
 import { readAgo } from "../lib/ago";
-import { nameParts, rankResources, readPasted, searchHints } from "../lib/search";
+import { listPage } from "../lib/functionList";
+import { functionPage, LAMBDA } from "../lib/pages";
+import { type Pasted, readPasted, withoutQuotes } from "../lib/pasted";
+import { regionWords } from "../lib/regions";
+import { nameParts, rankResources, searchHints } from "../lib/search";
 import { chooseSearchService, indexes, keepIndex, openInNewTab, searchService } from "../state";
 import { CheckedSoFar } from "./Attention";
 import { ServiceIcon } from "./bits";
@@ -507,11 +511,39 @@ function Hero({ region, service, isReading }: { region: string; service: string;
   );
 }
 
+/** Where Lambda shows what a pasted address of another region points at: an ARN's function, else that region's list. */
+function lambdaElsewhere(address: string, pasted: Pasted): { label: string; href: string } {
+  const arn = withoutQuotes(address);
+  return arn.startsWith("arn:")
+    ? { label: `Open ${pasted.name} there`, href: functionPage(arn) }
+    : { label: "Open that region's functions", href: listPage(pasted.region) };
+}
+
+/** Said when the address pasted is in another region than the one the names were read from. */
+function ElsewhereNote({ address, service, region }: { address: string; service: string; region: string }) {
+  const pasted = readPasted(address);
+  if (!pasted?.region || pasted.service !== service || !region || pasted.region === region) return null;
+  const link = service === LAMBDA ? lambdaElsewhere(address, pasted) : null;
+  return (
+    <p class={`aa-elsewhere ${RESULTS_NOTE}`} role="status">
+      <span>{`What you pasted is in ${regionWords(pasted.region)}; these names are from ${regionWords(region)}.`}</span>
+      {link ? (
+        <a class="tw:text-accent" href={link.href}>
+          {link.label}
+        </a>
+      ) : (
+        <span>{`To search there, start aws-analyzer serve with --region ${pasted.region}.`}</span>
+      )}
+    </p>
+  );
+}
+
 export function Home({ loaded }: { loaded: Catalog }) {
   const searchable = loaded.services.filter((service) => service.searchable);
   const service = searchable.find((each) => each.key === searchService.value) ?? searchable[0];
   const key = service?.key ?? "";
   const [query, setQuery] = useState("");
+  const [address, setAddress] = useState("");
   const [picked, setPicked] = useState(0);
   const [enterWaiting, setEnterWaiting] = useState(false);
   const { reading, readAgain } = useIndex(key);
@@ -528,12 +560,10 @@ export function Home({ loaded }: { loaded: Catalog }) {
 
   const typed = (text: string) => {
     const pasted = readPasted(text);
-    if (pasted && searchable.some((each) => each.key === pasted.service)) {
-      chooseSearchService(pasted.service);
-      setQuery(pasted.name);
-    } else {
-      setQuery(text);
-    }
+    const isAddress = Boolean(pasted?.name) && searchable.some((each) => each.key === pasted?.service);
+    if (pasted && isAddress) chooseSearchService(pasted.service);
+    setQuery(pasted && isAddress ? pasted.name : text);
+    setAddress(isAddress ? text : "");
     setPicked(0);
     setEnterWaiting(false);
   };
@@ -554,6 +584,7 @@ export function Home({ loaded }: { loaded: Catalog }) {
       <WatchHomeLine />
       <Hero region={loaded.region} service={key} isReading={Boolean(reading && !reading.error)} />
       <SearchBox services={searchable} service={service} query={query} onType={typed} onKey={keys} />
+      <ElsewhereNote address={address} service={key} region={loaded.region} />
       <ServiceTiles services={searchable} current={key} reading={reading} />
       <div class={`${FOUND}${index && hits[picked] ? " aa-with-look" : ""}`}>
         <Results

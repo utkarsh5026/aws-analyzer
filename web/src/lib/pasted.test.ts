@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { matchesTyped, readPasted, typedWords } from "./pasted";
+
+const HOME = "us-east-1:123456789012";
+
+describe("readPasted", () => {
+  it("reads an s3:// path as the bucket", () => {
+    expect(readPasted("s3://acme-raw/incoming/2026/")).toEqual({ service: "s3", name: "acme-raw", region: "" });
+  });
+
+  it.each([
+    [`arn:aws:lambda:${HOME}:function:orders-etl`, "lambda_functions", "orders-etl"],
+    [`arn:aws:lambda:${HOME}:function:orders-etl:prod`, "lambda_functions", "orders-etl"],
+    [`arn:aws:states:${HOME}:stateMachine:report-flow`, "stepfunctions", "report-flow"],
+    [`arn:aws:states:${HOME}:execution:report-flow:run-1`, "stepfunctions", "report-flow"],
+    [`arn:aws:dynamodb:${HOME}:table/orders`, "dynamodb", "orders"],
+    [`arn:aws:dynamodb:${HOME}:table/orders/index/by-day`, "dynamodb", "orders"],
+    [`arn:aws:sqs:${HOME}:orders-dlq`, "messaging", "orders-dlq"],
+    [`arn:aws:sns:${HOME}:alerts:0f1e2d3c`, "messaging", "alerts"],
+    ["arn:aws:apigateway:us-east-1::/restapis/a1b2c3/stages/prod", "apigateway", "a1b2c3"],
+    [`arn:aws:execute-api:${HOME}:a1b2c3/prod/GET/orders`, "apigateway", "a1b2c3"],
+    [`arn:aws:bedrock:${HOME}:knowledge-base/KB12345678`, "bedrock_kb", "KB12345678"],
+    [`arn:aws:es:${HOME}:domain/docs`, "opensearch", "docs"],
+    [`arn:aws:aoss:${HOME}:collection/abc123`, "opensearch", "abc123"],
+    [`arn:aws:logs:${HOME}:log-group:/aws/lambda/orders-etl:*`, "cloudwatch_logs", "/aws/lambda/orders-etl"],
+    [`arn:aws:glue:${HOME}:table/sales/orders`, "athena", "sales.orders"],
+    [`arn:aws:ec2:${HOME}:vpc/vpc-0a1b`, "vpc", "vpc-0a1b"],
+  ])("reads %s", (arn, service, name) => {
+    expect(readPasted(arn)).toEqual({ service, name, region: "us-east-1" });
+  });
+
+  it("reads an S3 object's ARN as its bucket, and other partitions", () => {
+    expect(readPasted("arn:aws:s3:::acme-raw/incoming/a.csv")).toEqual({ service: "s3", name: "acme-raw", region: "" });
+    expect(readPasted("arn:aws-cn:sqs:cn-north-1:123:jobs")?.name).toBe("jobs");
+  });
+
+  it("reads an ARN copied with its quotes, comma and spaces", () => {
+    expect(readPasted(` "arn:aws:lambda:${HOME}:function:orders-etl", `)?.name).toBe("orders-etl");
+  });
+
+  it("leaves alone an ARN of something it can't search, or one half typed", () => {
+    expect(readPasted(`arn:aws:ec2:${HOME}:instance/i-1`)).toBeNull();
+    expect(readPasted(`arn:aws:iam::123456789012:role/etl`)).toBeNull();
+    expect(readPasted(`arn:aws:lambda:${HOME}:function:`)).toBeNull();
+    expect(readPasted("arn:aws:lambda:")).toBeNull();
+  });
+
+  it("reads console links, and leaves other text alone", () => {
+    const link = "https://us-east-1.console.aws.amazon.com/lambda/home?region=us-east-1#/functions/orders-etl?tab=code";
+    expect(readPasted(link)).toEqual({ service: "lambda_functions", name: "orders-etl", region: "us-east-1" });
+    expect(readPasted("https://example.com/lambda/")).toBeNull();
+    expect(readPasted("orders")).toBeNull();
+  });
+});
+
+describe("matchesTyped", () => {
+  const line = {
+    service: "lambda_functions",
+    names: ["orders-etl"],
+    region: "us-east-1",
+    text: "orders-etl Python 3.12 orders-queue",
+  };
+
+  it("finds the one thing an ARN of its service names, in its region", () => {
+    expect(matchesTyped(line, `arn:aws:lambda:${HOME}:function:orders-etl`)).toBe(true);
+    expect(matchesTyped(line, `arn:aws:lambda:${HOME}:function:orders`)).toBe(false);
+    expect(matchesTyped(line, "arn:aws:lambda:eu-west-1:123456789012:function:orders-etl")).toBe(false);
+  });
+
+  it("looks for another service's ARN by its name, and for every word typed", () => {
+    expect(matchesTyped(line, `arn:aws:sqs:${HOME}:orders-queue`)).toBe(true);
+    expect(matchesTyped(line, "python ETL")).toBe(true);
+    expect(matchesTyped(line, "python zzz")).toBe(false);
+    expect(matchesTyped(line, "")).toBe(true);
+  });
+});
+
+describe("typedWords", () => {
+  it("is the name in an ARN, else the words", () => {
+    expect(typedWords(`arn:aws:glue:${HOME}:table/sales/Orders`)).toEqual(["sales.orders"]);
+    expect(typedWords(" Orders  etl ")).toEqual(["orders", "etl"]);
+  });
+});
