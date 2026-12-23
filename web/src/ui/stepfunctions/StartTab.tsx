@@ -24,6 +24,7 @@ import {
   startSetupAddress,
 } from "../../lib/startExecution";
 import { Icon } from "../Icon";
+import { JsonEditor } from "../JsonEditor";
 import { B_NOTE, CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
 import { Trouble } from "../nim/Said";
 import { BUTTON, VerdictPanel } from "../overview/Parts";
@@ -39,11 +40,6 @@ const NOT_FOUND = 404;
 
 const COMPOSER = `${OV_PANEL} aa-sfn-start tw:grid tw:grid-cols-[minmax(0,1fr)_250px] tw:gap-4.5`;
 const INPUTS = "aa-sfn-start-inputs tw:border-0 tw:p-0 tw:m-0 tw:mb-2.5 tw:flex tw:flex-wrap tw:gap-1.5";
-const EDITOR = [
-  "aa-sfn-start-input tw:block tw:w-full tw:min-h-[240px] tw:max-h-[50vh] tw:resize-y tw:box-border tw:py-2.5 tw:px-3",
-  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper tw:text-ink tw:[font:.82rem/1.55_var(--mono)]",
-  "tw:focus:outline-none tw:focus:border-accent tw:[tab-size:2] tw:[&.aa-bad]:border-bad",
-].join(" ");
 const NAME = [
   "aa-sfn-start-name tw:w-full tw:box-border tw:py-1.5 tw:px-2 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:text-ink tw:[font:.82rem_var(--mono)] tw:focus:outline-none tw:focus:border-accent tw:[&.aa-bad]:border-bad",
@@ -201,15 +197,13 @@ function Composer({ setup, days }: { setup: StartSetup; days: number }) {
               </button>
             ))}
           </fieldset>
-          <textarea
-            class={`${EDITOR}${check.ok ? "" : " aa-bad"}`}
-            spellcheck={false}
-            aria-label="The input to start with, as JSON"
+          <JsonEditor
+            hook="aa-sfn-start-input"
+            label="The input to start with, as JSON"
             value={input}
-            onInput={(event) => setInput(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if ((event.ctrlKey || event.metaKey) && event.key === "Enter") go();
-            }}
+            isBad={!check.ok}
+            onChange={setInput}
+            onSubmit={go}
           />
           <p class="tw:flex tw:items-center tw:gap-2 tw:mt-1.5 tw:mb-0 tw:text-[.8rem] tw:text-muted">
             {check.ok ? (

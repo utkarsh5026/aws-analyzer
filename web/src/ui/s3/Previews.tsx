@@ -28,6 +28,7 @@ import {
   separatorOf,
 } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
+import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, S3_READING, SEG, SPIN, STATUS } from "../look";
 import { useEscape } from "../useEscape";
@@ -339,7 +340,9 @@ function JsonView({ value, source }: JsonViewProps) {
       {look === "tree" ? (
         <JsonTree key={drawn} value={value} openLevels={levels} />
       ) : (
-        <pre class={PV_TEXT}>{source.isCut ? source.text : JSON.stringify(value, null, 2)}</pre>
+        <pre class={PV_TEXT}>
+          <JsonText text={source.isCut ? source.text : JSON.stringify(value, null, 2)} />
+        </pre>
       )}
     </div>
   );
