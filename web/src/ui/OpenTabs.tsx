@@ -10,7 +10,7 @@ import { catalog, changeTabs, switchToTab, tabs } from "../state";
 import { unseen } from "../tabActivity";
 import { Icon } from "./Icon";
 import { GHOST } from "./look";
-import { isPlainClick, statusOf, TabDot, TabMark, tabFace } from "./TabStrip";
+import { groupLabel, isPlainClick, statusOf, TabDot, TabMark, tabFace } from "./TabStrip";
 import { useDetailsMenu } from "./useDetailsMenu";
 
 const OTAB = "aa-otab tw:flex tw:items-center tw:rounded-[7px] tw:hover:bg-paper-2 tw:[&.aa-on]:bg-paper-2";
@@ -110,7 +110,7 @@ export function OpenTabs() {
       <div class={`${JOBS_LIST} ${OTABS}`}>
         {tabGroups(hashes).map((group) => {
           const service = catalog.value?.services.find((each) => each.key === group.service);
-          const title = service?.title ?? group.service;
+          const title = groupLabel(group.service, catalog.value);
           const indexes = Array.from({ length: group.count }, (_, offset) => group.first + offset);
           return (
             <section key={group.service} aria-label={`${title} tabs`}>

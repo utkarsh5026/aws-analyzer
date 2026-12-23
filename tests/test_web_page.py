@@ -32,6 +32,7 @@ from moto import mock_aws
 import fake_apigateway
 import fake_stepfunctions
 
+from aws_analyzer import __version__
 from aws_analyzer._kit.blocks import _Title
 from aws_analyzer.agent import AgentView
 from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView
@@ -2641,3 +2642,66 @@ def test_a_state_machines_failures_are_worked_through_a_cause_at_a_time(page, se
     detail.locator(".aa-sfn-failed").first.click()
     page.wait_for_selector(".aa-sfn-bench")
     assert "@execution/ord-7f3a" in page.url
+
+
+def _came_back_from(page: Page, served: str, seen: str | None) -> None:
+    """
+    The page as someone who used it before opens it: with the version last seen here, or None for a browser that used
+    a release from before versions were kept.
+    """
+    _open(page, served)
+    page.evaluate("""seen => {
+        localStorage.setItem("aa-search-service", "lambda_functions");
+        if (seen === null) localStorage.removeItem("aa-version-seen");
+        else localStorage.setItem("aa-version-seen", seen);
+    }""", seen)
+    page.reload()
+    page.locator(".aa-home").wait_for()
+
+
+def test_someone_new_isnt_told_about_an_upgrade_but_can_open_whats_new(page, served):
+    _open(page, served)
+    expect(page.locator(".aa-news-card")).to_have_count(0)
+    expect(page.locator(".aa-news-dot")).to_have_count(0)
+    assert page.evaluate("localStorage.getItem('aa-version-seen')") == __version__
+    page.locator(".aa-news-button").click()
+    expect(page.locator(".aa-news-page h1")).to_have_text("What's new")
+    expect(page.locator(".aa-news-page")).to_contain_text(f"You're running aws-analyzer {__version__}.")
+    expect(page.locator(".aa-news-badge")).to_have_count(0)
+    assert page.title() == "What's new · aws-analyzer"
+
+
+def test_an_upgrade_is_told_once_with_what_came_since_the_version_before(page, served):
+    _came_back_from(page, served, "0.83.0")
+    card = page.locator(".aa-news-card")
+    expect(card).to_contain_text(f"Updated to {__version__}")
+    expect(card).to_contain_text("since 0.83.0")
+    expect(card.locator("li")).to_have_count(3)
+    card.locator("a", has_text="See what's new").click()
+    expect(page.locator(".aa-news-page")).to_contain_text(f"You went from 0.83.0 to {__version__}")
+    expect(page.locator(".aa-news-release.aa-new h2", has_text="0.84.0")).to_be_visible()
+    expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text("0.83.0")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("What's new")
+    expect(card).to_have_count(0)
+    page.reload()
+    expect(page.locator(".aa-news-release.aa-new h2", has_text="0.84.0")).to_be_visible()
+    expect(page.locator(".aa-news-dot")).to_have_count(0)
+
+
+def test_a_browser_from_before_versions_were_kept_is_told_and_closing_the_card_is_enough(page, served):
+    _came_back_from(page, served, None)
+    card = page.locator(".aa-news-card")
+    expect(card).to_contain_text("in this version")
+    card.locator("button[aria-label='Dismiss']").click()
+    expect(card).to_have_count(0)
+    page.reload()
+    page.locator(".aa-home").wait_for()
+    expect(card).to_have_count(0)
+
+
+def test_earlier_releases_open_below(page, served):
+    page.goto(f"{served}/?token={TOKEN}#/whats-new")
+    releases = page.locator(".aa-news-release")
+    expect(releases).to_have_count(5)
+    page.locator("button", has_text="Show earlier releases").click()
+    expect(releases).to_have_count(10)

@@ -19,6 +19,7 @@ import { isPage } from "../lib/route";
 import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
 import { titleCount } from "../lib/tabStatus";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
+import { WHATS_NEW_PAGE } from "../lib/whatsNew";
 import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentPage } from "./agent/AgentPage";
@@ -34,6 +35,7 @@ import { KbPage } from "./kb/KbPage";
 import { LOADING } from "./look";
 import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
+import { WhatsNewPage } from "./news/WhatsNewPage";
 import { Trouble } from "./nim/Said";
 import { pageFor } from "./pages";
 import { ServicePage } from "./ServicePage";
@@ -81,16 +83,19 @@ function Page({ loaded }: { loaded: Catalog }) {
 
   const waiting = unseen.value.size;
   const isAgent = route.service === AGENT_PAGE;
+  const isWhatsNew = route.service === WHATS_NEW_PAGE;
   useEffect(() => {
     const count = titleCount(waiting);
     if (isAgent) document.title = `${count}Agent · ${TITLE}`;
+    else if (isWhatsNew) document.title = `${count}What's new · ${TITLE}`;
     else if (isThingPage) document.title = `${count}${route.name} · ${service?.title} · ${TITLE}`;
     else if (page && service) document.title = `${count}${page.title} · ${service.title} · ${TITLE}`;
     else if (command && service) document.title = `${count}${command.name} · ${service.title} · ${TITLE}`;
     else document.title = `${count}${service ? `${service.title} · ${TITLE}` : TITLE}`;
-  }, [service, command, route.name, page, waiting, isAgent]);
+  }, [service, command, route.name, page, waiting, isAgent, isWhatsNew]);
 
   if (isAgent) return <AgentPage />;
+  if (isWhatsNew) return <WhatsNewPage />;
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;

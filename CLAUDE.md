@@ -1602,6 +1602,12 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `checkable`) and `GET /api/attention` (the checks kept, `ReportRunner.checked`, nothing read);
   the API needs the token in the `X-AWS-Analyzer-Token` header (another site can't add it), and every answer has
   `SECURITY_HEADERS`, a Content-Security-Policy that runs only the server's own scripts.
+- `whats_new.py` (pure but for its route): `GET /api/whats-new?since=&count=`, CHANGELOG.md read into `Release`s
+  (`read_changelog`: groups, each `Change` with its service from its emoji in `SERVICE_BY_EMOJI`, headline and points as
+  `Part`s, pull requests), those newer than `since` marked `is_new`. The wheel carries the changelog as
+  `server/CHANGELOG.md` (`force-include` in pyproject.toml); a checkout reads its own. A new service's changelog emoji
+  goes in `SERVICE_BY_EMOJI`. The page is `web/src/ui/news/` (pure side `lib/whatsNew.ts`): `#/whats-new?since=`, the
+  bar's gift button, and a card after an upgrade, when `__version__` is newer than the browser's `aa-version-seen`.
 - `lambda_list.py`: Lambda's function list (`#/lambda_functions/list`, `web/src/ui/lambda/FunctionList.tsx`, pure side `web/src/lib/functionList.ts`; the address is `list` because the View has a `functions` command): `GET /api/lambda_functions/functions?region=&step=list|numbers|extras`, the explorer's three steps (`overview(metrics=False, details=False)`, `overview_numbers()`, `overview_extras()`), each answering the whole `FunctionList` as far as it's read; `FunctionLister` keeps each region's `Overview` for `LIST_KEPT` and its steps done, a later step asked first making the earlier ones. Each `ListedFunction` comes from `lambda_functions/analysis/listing.py` (pure, shared with the explorer's Functions tab: `function_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `function_findings`; the page reads the steps in turn (a tracker of them, skeleton rows until the first answers, the region's last list from localStorage, `aa-fl:<region>`, shown meanwhile) and filters, sorts and opens the panel itself. `overview()` reads a region's functions and `_region_sections` at once (`_scan_region`), and `overview_numbers()` its regions and GetMetricData batches side by side.
 - `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
   in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`

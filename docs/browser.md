@@ -58,6 +58,7 @@ Using it
 -   [What's in its code, and where is something used?](#code) <span class="how">its Code tab</span>
 -   [Read several of its files side by side?](#code-editor) <span class="how">Open in editor, or Ctrl P</span>
 -   [Can I keep several open?](#tabs) <span class="how">tabs</span>
+-   [What did the upgrade bring?](#whats-new) <span class="how">the gift button</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
 -   [What's running in Lambda right now?](#live) <span class="how">Lambda's page</span>
@@ -463,6 +464,15 @@ Below them, what happened to the failed events (lost, kept in a dead-letter queu
 ??? more "What it reads"
 
     `GET /api/lambda_functions/functions/<name>/errors?since=24h` (or `since=` and `until=` moments): the same reads as `errors()` (CloudWatch Logs' error lines, CloudWatch's numbers and what calls the function), plus the function's published versions for the deploys. The failing line comes from `.../source?file=&line=`, which reads the deployment package once, as `code()` does, and a run's lines from the Logs tab's read. The chart is drawn with [Recharts](https://recharts.org), loaded only when the tab opens.
+
+## What's new after an upgrade { #whats-new }
+
+After `pip install -U aws-analyzer`, the page says what the new version brought.
+{ .gist }
+
+Start `aws-analyzer serve` again after the upgrade and open its link: a card at the top right says which version you're now on, how many changes came since the one you had, and names the first few. **See what's new** opens them all in a tab, release by release, with the ones that are new to you marked. Opening it or closing the card is enough for the page not to mention that upgrade again.
+
+The gift button beside Appearance opens the same page whenever you like. The notes come with the package, so nothing is fetched from the internet. The version you last saw is kept in your browser, so another browser, or one whose site data was cleared, doesn't know which version you had.
 
 ## Tabs, and light or dark { #tabs }
 

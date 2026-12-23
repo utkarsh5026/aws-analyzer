@@ -3,11 +3,12 @@
  * whether the finder is open, the reports already run (by the hash that shows them, so back and forward don't run
  * them again) and the services' resources already read (so searching a service again, or Ctrl K, asks nothing).
  * The tabs, the theme and colour scheme, the service last searched, whether the side list is folded and whether the
- * Ask drawer is open (and how wide it was dragged) are kept in the browser, so they come back on reload; what each
+ * Ask drawer is open (and how wide it was dragged), and the version whose news was last looked at, are kept in the browser, so they come back on reload; what each
  * service's check found is kept here and by the server, which hands it back after a reload.
  */
 
 import { signal } from "@preact/signals";
+import { VERSION } from "./api/client";
 import type { Attention, Catalog, Report, ResourceIndex } from "./api/types";
 import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
@@ -15,6 +16,7 @@ import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
 import { afterNavigation, duplicateTab, type IsKept, normalHash, showTab, type Tabs, tabsFromText } from "./lib/tabs";
 import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
+import { type Update, updateFrom } from "./lib/whatsNew";
 
 const TABS_KEY = "aa-tabs";
 const THEME_KEY = "aa-theme";
@@ -23,6 +25,9 @@ const SEARCH_KEY = "aa-search-service";
 const SIDE_KEY = "aa-side";
 const ASK_KEY = "aa-ask";
 const ASK_WIDTH_KEY = "aa-ask-width";
+const VERSION_KEY = "aa-version-seen";
+/** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
+const USED_KEYS = [TABS_KEY, THEME_KEY, SCHEME_KEY, SEARCH_KEY, SIDE_KEY, ASK_KEY];
 
 function kept(key: string): string | null {
   try {
@@ -57,6 +62,19 @@ function startsFolded(choice: string | null): boolean {
 }
 
 export const sideFolded = signal(startsFolded(kept(SIDE_KEY)));
+
+const hasUsedPage = USED_KEYS.some((key) => kept(key) !== null);
+
+/** The upgrade to tell about, until it's been looked at. */
+export const update = signal<Update | null>(updateFrom(kept(VERSION_KEY), VERSION, hasUsedPage));
+
+/** Remembers that this version's news was looked at or closed, so only the next upgrade is told. */
+export function sawUpdate() {
+  update.value = null;
+  keep(VERSION_KEY, VERSION);
+}
+
+if (!update.value && kept(VERSION_KEY) === null) sawUpdate();
 
 /** Whether the Ask drawer is open beside a thing's page (kept, so it stays open from one page to the next). */
 export const askOpen = signal(kept(ASK_KEY) === "open");
