@@ -9,11 +9,15 @@ import {
   duplicateTab,
   HOME,
   MOST_TABS,
+  placeBeside,
+  shownHash,
   showTab,
   startingTabs,
   type Tabs,
   tabGroups,
   tabsFromText,
+  WATCH,
+  WATCH_PLACE,
 } from "./tabs";
 
 const FUNCTION = "#/lambda_functions/function_info?name=orders-etl&run=1";
@@ -166,5 +170,32 @@ describe("tabsFromText", () => {
     expect(tabsFromText(null)).toEqual(startingTabs());
     expect(tabsFromText("{not json")).toEqual(startingTabs());
     expect(tabsFromText('{"a": 1}')).toEqual(startingTabs());
+  });
+});
+
+describe("the Watch tab, pinned beside Home", () => {
+  const open = { hashes: [HOME, "#/s3/ls", "#/s3/browse"], active: 1 };
+  const watching = { ...open, active: WATCH_PLACE };
+
+  it("is shown without taking a tab, and leaving it opens one", () => {
+    expect(afterNavigation(open, WATCH)).toEqual(watching);
+    expect(shownHash(watching)).toBe(WATCH);
+    expect(afterNavigation(watching, WATCH)).toBe(watching);
+    expect(afterNavigation(watching, "#/s3/ls").active).toBe(1);
+    expect(afterNavigation(watching, "#/messaging/queue_info").hashes).toHaveLength(4);
+    expect(afterNavigation(watching, HOME).active).toBe(0);
+  });
+
+  it("stays shown while other tabs close, and is never kept as one of them", () => {
+    expect(closeTab(watching, 1)).toEqual({ hashes: [HOME, "#/s3/browse"], active: WATCH_PLACE });
+    expect(closeWhere(watching, () => true)).toEqual({ hashes: [HOME], active: WATCH_PLACE });
+    expect(tabsFromText(JSON.stringify([HOME, WATCH, "#/s3/ls"])).hashes).toEqual([HOME, "#/s3/ls"]);
+  });
+
+  it("comes between Home and the rest when stepping along the tabs", () => {
+    expect(placeBeside({ ...open, active: 0 }, 1)).toBe(WATCH_PLACE);
+    expect(placeBeside(watching, 1)).toBe(1);
+    expect(placeBeside(open, -1)).toBe(WATCH_PLACE);
+    expect(placeBeside({ ...open, active: 2 }, 1)).toBe(0);
   });
 });

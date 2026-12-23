@@ -24,6 +24,7 @@ os.environ.pop("AWS_ANALYZER_THEME", None)
 os.environ["AWS_ANALYZER_HISTORY"] = "off"
 os.environ["AWS_ANALYZER_MCP"] = "off"
 os.environ["AWS_ANALYZER_SERVERS"] = "off"
+os.environ["AWS_ANALYZER_WATCHES"] = "off"
 os.environ["AWS_ANALYZER_COMMANDS"] = "off"
 os.environ["AWS_ANALYZER_MODEL_FILE"] = "off"
 os.environ["AWS_ANALYZER_LISTING_PROCESSES"] = "off"

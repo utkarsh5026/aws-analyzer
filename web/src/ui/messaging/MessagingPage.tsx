@@ -33,6 +33,7 @@ import {
   messagingTabOf,
   messagingVerdictLinks,
   OVERVIEW_TAB,
+  queuePageFor,
   tabCount,
 } from "../../lib/messagingPage";
 import { routeFor } from "../../lib/route";
@@ -317,7 +318,7 @@ function useActions(service: Service, days: number) {
     const route = onPage ?? (command && texts ? routeFor(MESSAGING, command.name, { ...texts, run: "1" }) : null);
     if (route) location.hash = route;
   };
-  return { offered, run };
+  return { offered, run, pageFor: queuePageFor };
 }
 
 function MessagingTabPage({

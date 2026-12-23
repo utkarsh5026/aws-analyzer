@@ -74,6 +74,7 @@ import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
+import { WatchPageButton } from "../watch/WatchButton";
 import { DefinitionTab } from "./DefinitionTab";
 import { ExecutionsTab } from "./ExecutionsTab";
 import { FailuresTab } from "./FailuresTab";
@@ -519,7 +520,8 @@ function Controls(props: {
   );
 }
 
-function Head({ service, name, page }: { service: Service; name: string; page: Page | null }) {
+function Head({ service, route, page }: { service: Service; route: Route; page: Page | null }) {
+  const name = route.name;
   return (
     <div class={`${HEAD} aa-pagehead`}>
       <p class={CRUMBS}>
@@ -532,6 +534,7 @@ function Head({ service, name, page }: { service: Service; name: string; page: P
         <ServiceIcon service={service} />
         <code>{page?.machine.name ?? name}</code>
         {page ? <RegionTag code={page.machine.region} /> : null}
+        <WatchPageButton route={route} />
         <button
           class={GHOST}
           type="button"
@@ -587,7 +590,7 @@ export function MachinePage({ service, route }: { service: Service; route: Route
   const colouring = useColouring(name, tab, days, route.args, page);
   return (
     <ActionsContext.Provider value={actions}>
-      <Head service={service} name={name} page={page} />
+      <Head service={service} route={route} page={page} />
       <TabBar place={{ name, days }} picked={tab} />
       <div class={`${OV} aa-sfn`}>
         <Controls

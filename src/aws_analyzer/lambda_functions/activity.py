@@ -1,5 +1,6 @@
 """
-What LambdaAnalyzer reads for the explorer's Live tab: each function's last minutes from CloudWatch, minute by minute.
+What LambdaAnalyzer reads for the explorer's Live tab and the web page's Watch: each function's last minutes from
+CloudWatch, minute by minute, and the causes of its latest errors.
 """
 
 from __future__ import annotations
@@ -13,11 +14,14 @@ from botocore.exceptions import BotoCoreError, ClientError
 from .._kit.errors import _error_code
 from .._kit.fmt import _utcnow
 
-from .models import Activity, Function
+from .models import Activity, ErrorGroup, Function, LogEvent
+from .analysis.errors import ERROR_PATTERN, group_errors
 from .analysis.live import LIVE_WINDOW_MINUTES, minute_values
 
 
 _MINUTE = 60
+
+_RECENT_ERROR_LINES = 200
 
 _ACTIVITY_METRICS = (("calls", "Invocations", "Sum"), ("errors", "Errors", "Sum"),
                      ("concurrency", "ConcurrentExecutions", "Maximum"))
@@ -45,6 +49,7 @@ class _ActivityReads:
 
     region: str | None
     _metric_data: Callable[..., dict[str, dict[datetime, float]]]
+    _filter: Callable[..., tuple[list[LogEvent], bool, datetime | None]]
 
     def activity(
         self, functions: list[Function], *, minutes: int = LIVE_WINDOW_MINUTES, until: datetime | None = None
@@ -79,3 +84,15 @@ class _ActivityReads:
                           for j in range(len(_ACTIVITY_METRICS))]
                 found[fn.arn] = Activity(*values)
         return found, read, errors
+
+    def recent_causes(
+        self, fn: Function, *, minutes: int = LIVE_WINDOW_MINUTES, until: datetime | None = None
+    ) -> list[ErrorGroup]:
+        """
+        What the function's error lines of the last `minutes` minutes say, grouped by cause, the most frequent first:
+        only its log group is read, its newest lines.
+        """
+        end = until or _utcnow()
+        start = end - timedelta(minutes=minutes)
+        events = self._filter(fn.log_group, fn.region, start, end, ERROR_PATTERN, _RECENT_ERROR_LINES)[0]
+        return group_errors(events)
