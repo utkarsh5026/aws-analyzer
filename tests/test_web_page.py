@@ -2046,6 +2046,52 @@ def test_a_citation_opens_its_passage_beside_the_answer_and_an_old_chat_can_be_p
     expect(box).to_have_value("How do refunds work?")
 
 
+def test_a_source_opens_its_document_beside_the_answer_at_the_passage(page, served):
+    _open(page, served, "#/bedrock_chat/chat")
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    page.locator(".aa-chat-source").first.click(timeout=20_000)
+    page.get_by_role("button", name="See it in the document").first.click()
+    panel = page.get_by_role("complementary", name="Document")
+    expect(panel.locator(".aa-chat-document-where")).to_contain_text("page 3")
+    expect(panel.locator("iframe")).to_have_attribute("src", re.compile(r"refund-policy\.pdf.*#page=3&"))
+    page.locator(".aa-chat-answer .aa-md-mark").nth(1).click()
+    expect(panel.locator("h3")).to_contain_text("warranty.pdf")
+    expect(panel.locator("iframe")).to_have_attribute("src", re.compile(r"warranty\.pdf.*#page=6&"))
+
+    box.fill("What does error E1234 mean?")
+    box.press("Enter")
+    page.locator(".aa-chat-source", has_text="E1234").click(timeout=20_000)
+    expect(panel.locator(".aa-chat-document-where")).to_have_text("The passage is marked in the file.")
+    marked = "() => [...CSS.highlights.get('aa-passage')].map((range) => range.toString()).join()"
+    assert page.evaluate(marked).startswith("Error E1234 means the card issuer declined")
+    panel.get_by_role("button", name="Full screen").click()
+    assert page.locator(".aa-pv-full").bounding_box()["width"] == page.viewport_size["width"]
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-pv-full")).to_have_count(0)
+    expect(panel).to_be_visible()
+    panel.get_by_role("button", name="All passages").click()
+    expect(page.get_by_role("complementary", name="Sources").locator(".aa-chat-passage")).to_have_count(2)
+
+
+def test_a_document_that_cant_be_read_says_why_and_can_be_tried_again(page, served):
+    _open(page, served, "#/bedrock_chat/chat")
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    page.locator(".aa-chat-source").first.click(timeout=20_000)
+    page.route("**/api/s3/object?*", lambda route: route.fulfill(
+        status=403, content_type="application/json", body='{"message": "Your AWS role can\'t read it"}'))
+    page.get_by_role("button", name="See it in the document").first.click()
+    panel = page.get_by_role("complementary", name="Document")
+    expect(panel.locator(".aa-chat-problem")).to_contain_text("Couldn't open the file. Your AWS role can't read it")
+    expect(panel.locator("iframe")).to_have_count(0)
+    page.unroute("**/api/s3/object?*")
+    panel.get_by_role("button", name="Try again").click()
+    expect(panel.locator("iframe")).to_have_count(1)
+
+
 def test_a_question_that_fails_keeps_its_words_and_can_be_asked_again(page, served):
     _open(page, served, "#/bedrock_chat/chat")
     expect(page.locator(".aa-chat-empty h1")).to_have_text("Ask support-docs a question")

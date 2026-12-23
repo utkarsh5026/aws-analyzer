@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 💬 **Bedrock chat: see the document behind an answer, in the browser**
+  - *See it in the document*, under a cited passage, opens the S3 file itself beside the answer.
+  - A PDF opens at the cited page; text, Markdown, Word and table files open with the passage marked.
+  - Needs `s3:GetObject` on the knowledge base's bucket, and says so when the file can't be read.
+
 - 🪵 **CloudWatch Logs: every log group's lines in one place, in the browser** ([#469](https://github.com/utkarsh5026/aws-analyzer/pull/469))
   - *CloudWatch Logs* shows the newest lines of the region's busiest log groups together: Lambda, ECS, API Gateway, RDS or your own.
   - Search them all for a word or a request ID, see the same error counted once, and turn on *Live* to follow new lines.

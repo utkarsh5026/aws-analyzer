@@ -1,7 +1,8 @@
 /**
  * Bedrock chat's page: a conversation with a knowledge base, one column wide. A slim bar says whose documents answer
  * and with which model; the answer is written in as Bedrock streams it, then its citations open the passages beside
- * it (SidePanel). A question follows up on the ones before it, as the notebook's chat does; New chat starts over and
+ * it (SidePanel), and each passage its file, open where the passage is (SourceDocument): once a file is shown, the
+ * next citations open theirs. A question follows up on the ones before it, as the notebook's chat does; New chat starts over and
  * keeps the old one to go back to (Start). The settings every question is sent with open in the same panel, and so does the
  * conversation so far, to jump around in, copy or download (ConversationPanel).
  */
@@ -10,7 +11,7 @@ import { ArrowDown, MessagesSquare, Plus, SlidersHorizontal } from "lucide-preac
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChatChoices, ChatTurn } from "../../api/chat";
-import { type ChatPlace, turnParts } from "../../lib/chat";
+import { type ChatPlace, isInS3, turnParts } from "../../lib/chat";
 import { kbChoices, modelChoices } from "../../lib/choices";
 import { fieldsInUse } from "../../lib/settings";
 import { Icon } from "../Icon";
@@ -20,6 +21,7 @@ import { Composer } from "./Composer";
 import { ConversationPanel, turnId } from "./ConversationPanel";
 import { Settings } from "./Settings";
 import { Passages, SidePanel } from "./SidePanel";
+import { SourceDocument } from "./SourceDocument";
 import { Start } from "./Start";
 import { Trouble, Turn, Unanswered, Writing } from "./Turn";
 import { type Asking, keep, kept, useChat, useSettings } from "./useChat";
@@ -38,6 +40,7 @@ const TOP_BUTTON = `${GHOST} tw:inline-flex tw:items-center tw:whitespace-nowrap
 const BODY = [
   "aa-chat-body tw:grid tw:flex-1 tw:grid-cols-[minmax(0,1fr)] tw:gap-7 tw:items-start",
   "tw:[&.aa-beside]:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]",
+  "tw:[&:has(.aa-chat-document)]:grid-cols-[minmax(0,1fr)_minmax(420px,1.1fr)]",
 ].join(" ");
 const MAIN = "aa-chat-main tw:flex tw:flex-col tw:min-w-0 tw:h-full tw:w-full tw:max-w-[760px] tw:mx-auto";
 const DOCK = [
@@ -137,11 +140,33 @@ function Pickers({
   );
 }
 
-function TurnSources({ turn, picked, onClose }: { turn: ChatTurn; picked: number; onClose: () => void }) {
-  const { sources } = turnParts(turn.report);
+interface TurnSourcesProps {
+  turn: ChatTurn;
+  picked: number;
+  /** Whether the picked source's file is shown rather than its passage. */
+  isDocument: boolean;
+  onDocument: (isDocument: boolean) => void;
+  onPick: (number: number) => void;
+  onClose: () => void;
+}
+
+function TurnSources({ turn, picked, isDocument, onDocument, onPick, onClose }: TurnSourcesProps) {
+  const sources = useMemo(() => turnParts(turn.report).sources, [turn.report]);
+  const source = sources.find((each) => each.number === picked);
+  if (isDocument && source && isInS3(source.uri)) {
+    return (
+      <SidePanel title="Document" onClose={onClose}>
+        <SourceDocument source={source} sources={sources} onPick={onPick} onPassages={() => onDocument(false)} />
+      </SidePanel>
+    );
+  }
+  const showDocument = (number: number) => {
+    onPick(number);
+    onDocument(true);
+  };
   return (
     <SidePanel title={turn.retrieve_only ? "Passages" : "Sources"} onClose={onClose}>
-      <Passages sources={sources} picked={picked} />
+      <Passages sources={sources} picked={picked} onDocument={showDocument} />
     </SidePanel>
   );
 }
@@ -154,6 +179,7 @@ export function ChatPage({ args }: { args: Record<string, string> }) {
   const [beside, setBeside] = useState<Beside>(() =>
     kept(SETTINGS_OPEN_KEY) === "true" ? { kind: "settings" } : null,
   );
+  const [isDocument, setDocument] = useState(false);
   const [retrieveOnly, setRetrieveOnly] = useState(false);
   const { choices, problem, place, turns, answering, failed, note } = chat;
   const { end, isAtEnd, toEnd } = useFollowEnd([turns.length, answering?.written, failed, note]);
@@ -323,7 +349,14 @@ export function ChatPage({ args }: { args: Record<string, string> }) {
         ) : null}
         {isConversationOpen ? <ConversationPanel turns={turns} onClose={closeBeside} /> : null}
         {besideTurn && beside?.kind === "sources" ? (
-          <TurnSources turn={besideTurn} picked={beside.source} onClose={closeBeside} />
+          <TurnSources
+            turn={besideTurn}
+            picked={beside.source}
+            isDocument={isDocument}
+            onDocument={setDocument}
+            onPick={(source) => setBeside({ ...beside, source })}
+            onClose={closeBeside}
+          />
         ) : null}
       </div>
     </section>

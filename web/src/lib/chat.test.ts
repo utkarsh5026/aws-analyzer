@@ -3,6 +3,7 @@ import type { ChatTurn } from "../api/chat";
 import {
   chatsFromText,
   citedNumbers,
+  isInS3,
   isSendKey,
   type KeptChat,
   NO_PLACE,
@@ -12,6 +13,7 @@ import {
   startingModel,
   turnFacts,
   turnParts,
+  whereOpened,
   withChat,
   withoutChat,
 } from "./chat";
@@ -149,5 +151,21 @@ describe("sources", () => {
   it("names a source with its page when it has one", () => {
     expect(sourceName({ name: "a.pdf", page: 3 })).toBe("a.pdf · p.3");
     expect(sourceName({ name: "a.txt", page: null })).toBe("a.txt");
+  });
+});
+
+describe("a source's document", () => {
+  it("is shown here only when it's in S3", () => {
+    expect(isInS3("s3://docs/policies/refunds.pdf")).toBe(true);
+    expect(isInS3("https://acme.example/refunds")).toBe(false);
+    expect(isInS3("")).toBe(false);
+  });
+
+  it("says where it's open", () => {
+    expect(whereOpened("pdf", 3, null)).toContain("page 3");
+    expect(whereOpened("pdf", null, null)).toContain("open at its start");
+    expect(whereOpened("text", null, "whole")).toContain("marked in the file");
+    expect(whereOpened("word", null, "none")).toContain("changed since its last sync");
+    expect(whereOpened("image", null, null)).toBe("");
   });
 });
