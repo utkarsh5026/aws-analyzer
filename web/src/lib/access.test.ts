@@ -12,7 +12,6 @@ describe("what the server may do", () => {
   });
 
   it("names the one thing a service's page does besides reading", () => {
-    expect(serviceAccess("lambda_functions", false)).toContain("except Invoke");
     expect(serviceAccess("stepfunctions", false)).toContain("except Start execution");
     expect(serviceAccess("s3", true)).toContain("upload or copy");
     expect(serviceAccess("s3", false)).toBe("Everything here only reads.");

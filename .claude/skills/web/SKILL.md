@@ -73,7 +73,9 @@ commands that read them. What was decided, in order of how much it shapes the co
   `MOST_TABS` (20) a tab you've looked at makes room, never one running or waiting.
 - **Picking a result: a quick look, then a tab.** A click (or ↑ ↓) shows a preview beside the results from what the
   search already read; Enter or Open opens it in a tab.
-- **Needs attention is per service.** Each service's page opens with "Needs attention in <service>", checked when the
+- **No page in between.** A service whose list says it all opens on that list, with no menu beside it (`isWholeService`
+  in `ui/pages.ts`: Lambda, knowledge bases, OpenSearch, ...): click Lambda, see the functions, click one, explore it.
+- **Needs attention is per service.** Each other service's page opens with "Needs attention in <service>", checked when the
   service is opened ("only Lambda was read", ↻ Check again). Home shows only "Checked so far": the services already
   opened and their counts, and says the others haven't been read.
 - **Resource pages.** A thing's page leads with the verdict and a few cards, then the notebook commands as tabs
@@ -389,7 +391,7 @@ How the rest was built (blocks, jobs and live, one pull request):
   catalog is drawn, so a reloaded command page picks its job up rather than run it again; matched by `isSameRoute`);
   `useRuns` runs commands as jobs and draws the reports as they come, `Result.tsx` the progress line
   (`lib/progress.ts`) and ■ Stop, `Bar.tsx` the *N running* list; `api/events.ts` follows a stream; Lambda's
-  service page has `LiveActivity` (`lib/live.ts`). The page still inserts the reports' HTML: drawing `reports` with
+  function list has `LiveActivity` (`lib/live.ts`). The page still inserts the reports' HTML: drawing `reports` with
   components is Phase 5's.
 - Tests: `tests/test_server_jobs.py` (blocks, jobs with a held command, Stop, a second View, the hub, the feeds on
   demo.py's Lambda) and three page tests in `test_web_page.py` (`held_summary`).
