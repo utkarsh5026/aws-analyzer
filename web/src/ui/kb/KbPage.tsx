@@ -1,13 +1,14 @@
 /**
  * A Bedrock knowledge base's own page (`#/bedrock_kb/@kb/support-docs`): its name and what the search already knows
  * about it, then its tabs. Files (FilesTab: every file next to Bedrock's record of it, one open beside the list with
- * its chunks) and Overview (OverviewTab: the verdict, its files as squares, what to fix) are the page's own; Syncs is
- * its command's report (syncs), run once when its tab opens. A call in a report about this knowledge base opens its
- * place here: file(...) opens that file.
+ * its chunks), Overview (OverviewTab: the verdict, its files as squares, what to fix), Syncs (SyncsTab: what each
+ * sync did, and the command for the next) and Search (SearchTab) asks it a question, compares search
+ * settings and checks test questions, are drawn from data, each opening
+ * with its verdict. Chat with it opens the Chat page on it. A call in a finding opens its place here: file(...) opens that file.
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Files, LayoutDashboard, RefreshCw } from "lucide-preact";
+import { Files, LayoutDashboard, MessagesSquare, RefreshCw, Search } from "lucide-preact";
 import type { Resource, Service } from "../../api/types";
 import { copyText } from "../../blocks/actions";
 import {
@@ -16,21 +17,23 @@ import {
   KB_FIRST_TAB,
   KB_TABS,
   type KbTab,
-  kbCommandArguments,
+  kbChatPage,
   kbPage,
-  kbPageForAction,
   kbTabOf,
+  SYNCS_TAB,
 } from "../../lib/kbPages";
+import { SEARCH_TAB } from "../../lib/kbSearch";
 import type { Route } from "../../lib/route";
 import { indexes } from "../../state";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
-import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "../look";
+import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE } from "../look";
 import { useGlide } from "../motion";
-import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FilesTab } from "./FilesTab";
 import { OverviewTab } from "./OverviewTab";
+import { SearchTab } from "./SearchTab";
+import { SyncsTab } from "./SyncsTab";
 
 const PAGEFACTS = [
   "aa-pagefacts tw:flex tw:flex-wrap tw:gap-[6px_22px] tw:mt-2 tw:mx-0 tw:mb-0 tw:[&_div]:flex",
@@ -64,7 +67,8 @@ function Facts({ name }: { name: string }) {
 const TAB_ICONS: Record<string, LucideIcon> = {
   [KB_FIRST_TAB]: LayoutDashboard,
   [FILES_TAB]: Files,
-  syncs: RefreshCw,
+  [SYNCS_TAB]: RefreshCw,
+  [SEARCH_TAB]: Search,
 };
 
 function KbTabLink({ name, tab, isOn }: { name: string; tab: KbTab; isOn: boolean }) {
@@ -108,18 +112,17 @@ function TabBar({ name, picked }: { name: string; picked: KbTab }) {
 
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: KbTab }) {
   if (tab.key === KB_FIRST_TAB) return <OverviewTab key={route.name} service={service} name={route.name} />;
-  if (!tab.command) return <FilesTab key={route.name} service={service} name={route.name} args={route.args} />;
-  const command = service.commands.find((each) => each.name === tab.command);
-  if (!command) return <p class={QUIET}>{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
-  return (
-    <ReportTab
-      key={`${tab.key}|${JSON.stringify(route.args)}`}
-      service={service}
-      command={command}
-      formTexts={kbCommandArguments(route.name, route.args)}
-      pageFor={(action) => kbPageForAction(route.name, action)}
-    />
-  );
+  if (tab.key === SEARCH_TAB)
+    return (
+      <SearchTab
+        key={`${route.name}|${JSON.stringify(route.args)}`}
+        service={service}
+        name={route.name}
+        args={route.args}
+      />
+    );
+  if (tab.key === SYNCS_TAB) return <SyncsTab key={route.name} service={service} name={route.name} />;
+  return <FilesTab key={route.name} service={service} name={route.name} args={route.args} />;
 }
 
 export function KbPage({ service, route }: { service: Service; route: Route }) {
@@ -137,14 +140,24 @@ export function KbPage({ service, route }: { service: Service; route: Route }) {
         <h1 class={PAGETITLE}>
           <ServiceIcon service={service} />
           <code>{name}</code>
-          <button
-            class={GHOST}
-            type="button"
-            title="Copy the call that shows this knowledge base in a notebook cell"
-            onClick={() => copyText(`ui.kb_info('${name}')`)}
-          >
-            Copy as cell
-          </button>
+          <span class="tw:ml-auto tw:flex tw:gap-2">
+            <button
+              class={GHOST}
+              type="button"
+              title="Copy the call that shows this knowledge base in a notebook cell"
+              onClick={() => copyText(`ui.kb_info('${name}')`)}
+            >
+              Copy as cell
+            </button>
+            <a
+              class={GHOST}
+              href={kbChatPage(name)}
+              title="Ask it questions on the Chat page, answers with their sources"
+            >
+              <Icon of={MessagesSquare} />
+              Chat with it
+            </a>
+          </span>
         </h1>
         <Facts name={name} />
       </div>

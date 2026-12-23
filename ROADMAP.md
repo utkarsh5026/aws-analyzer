@@ -82,7 +82,7 @@ Each of these was seen in the running app. Size: S is one small pull request, M 
 | 0.10 | **The same finding repeats.** DynamoDB lists "Point-in-time recovery is off" three times, once per table. S3 already groups its findings with the names under one line. | Group equal findings everywhere, as S3 does | S |
 | 0.11 | **AWS commands are buried in grey sentences** in Needs attention: they wrap over two lines and have no Copy button. | A Copy button beside every command now; a Fix button in [feature 3](#3-fix-it-the-button-after-the-finding) | S |
 | 0.12 | **Times in the log view are UTC**, so "when did it fail?" needs arithmetic. | Your own time zone by default, UTC on hover and as a setting. CloudWatch's daily totals stay in UTC days and say so. | M |
-| 0.13 | **Four services can't be searched from Home**: Athena, OpenSearch, SageMaker and Bedrock chat have no tile there. | Listers for the first three; Bedrock chat needs none | M |
+| 0.13 | **Two services can't be searched from Home**: SageMaker and Bedrock chat have no tile there. | A lister for SageMaker; Bedrock chat needs none | S |
 | 0.14 | **The side panel is nearly empty** on finished services: Lambda's holds one word, and takes 245 px on every page. | Use it for your pinned and recent things, or fold it when it has under three entries | S |
 
 ### The rule for everything after this
@@ -329,7 +329,8 @@ click-through pages exist for most boxes.
 **The missing services.** To be useful to *anyone* on AWS, not only serverless and data teams, the gaps matter more
 than more depth:
 
-1. **CloudWatch Logs and alarms**, for any log group. Useful to everybody, and it extends Watch beyond our services.
+1. **CloudWatch alarms.** Logs are done (*CloudWatch Logs*, every log group's lines in one list); alarms would extend
+   Watch beyond our services.
 2. **ECS**: why did my task stop, what's deploying.
 3. **RDS**: is it full, slow, or out of connections.
 4. **EC2**: what's running, idle, reachable.

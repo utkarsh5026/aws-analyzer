@@ -1,9 +1,10 @@
 """
-The routes of a Bedrock knowledge base's page (kb_pages.py): GET /api/bedrock_kb/kbs/<kb>/overview[?refresh=true]
-(kb_overview.py), .../files[?refresh=true],
-.../file?uri= and .../probe?uri=&question=, where <kb> is a knowledge base's name, ID or ARN. kb_pages, and the
-bedrock_kb analyzer with it, is imported the first time one is asked for, so `aws_analyzer.server.app` alone loads no
-analyzer.
+The routes of the Bedrock knowledge base pages: GET /api/bedrock_kb/kbs[?step=list|details][&refresh=true], the
+region's knowledge base list read in two steps (kb_list.py), and a knowledge base's page (kb_pages.py):
+GET /api/bedrock_kb/kbs/<kb>/overview[?refresh=true] (kb_overview.py), .../files[?refresh=true], .../file?uri= and
+.../probe?uri=&question=, .../syncs[?refresh=true] (kb_syncs.py), .../search?question=, .../compare?question= and
+.../check?cases=[[question, file], ...] (kb_search.py), where <kb> is a knowledge base's name, ID or ARN. These modules, and the bedrock_kb analyzer
+with them, are imported the first time one is asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -33,6 +34,24 @@ def _kb_overview() -> ModuleType:
     from . import kb_overview
 
     return kb_overview
+
+
+def _kb_syncs() -> ModuleType:
+    from . import kb_syncs
+
+    return kb_syncs
+
+
+def _kb_search() -> ModuleType:
+    from . import kb_search
+
+    return kb_search
+
+
+def _kb_list() -> ModuleType:
+    from . import kb_list
+
+    return kb_list
 
 
 class _LazyPages:
@@ -77,10 +96,21 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 
 def add_kb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    A knowledge base's Overview, its files, one file and a question asked of it, as data (see the module's docstring).
+    The region's knowledge bases as a list, and a knowledge base's Overview, its files, one file and a question asked
+    of it, its syncs and its searches, as data (see the module's docstring).
     """
     pages = _LazyPages(runner)
+    lister: list[Any] = []
     base = f"/api/{SERVICE}/kbs/{{kb}}"
+
+    def kept_lister() -> Any:
+        if not lister:
+            lister.append(_kb_list().KbLister())
+        return lister[0]
+
+    @app.get(f"/api/{SERVICE}/kbs", dependencies=[Depends(check_token)])
+    def kb_listing(step: str = "list", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
 
     @app.get(f"{base}/overview", dependencies=[Depends(check_token)])
     def overview(kb: str, refresh: bool = False) -> dict[str, Any]:
@@ -97,3 +127,35 @@ def add_kb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...,
     @app.get(f"{base}/probe", dependencies=[Depends(check_token)])
     def probe(kb: str, uri: str, question: str = "") -> dict[str, Any]:
         return _answer(lambda: pages.get().probe_page(kb, uri, question))
+
+    @app.get(f"{base}/syncs", dependencies=[Depends(check_token)])
+    def syncs(kb: str, refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: _kb_syncs().syncs_page(pages.get(), kb, refresh=refresh))
+
+    _add_search_routes(app, pages, base, check_token)
+
+
+def _how(n: int = 5, search_type: str = "", source: str = "", where: str = "", rerank: bool = False) -> Any:
+    """
+    How to search, from the address (kb_search.py's How).
+    """
+    return _kb_search().How(n, search_type, source, where, rerank)
+
+
+def _add_search_routes(app: FastAPI, pages: _LazyPages, base: str, check_token: Callable[..., None]) -> None:
+    """
+    A question searched for, the same question under several settings, and test questions checked, each GET answered by
+    Bedrock's Retrieve alone.
+    """
+
+    @app.get(f"{base}/search", dependencies=[Depends(check_token)])
+    def search(kb: str, question: str = "", how: Any = Depends(_how)) -> dict[str, Any]:
+        return _answer(lambda: _kb_search().search_page(pages.get(), kb, question, how))
+
+    @app.get(f"{base}/compare", dependencies=[Depends(check_token)])
+    def compare(kb: str, question: str = "", how: Any = Depends(_how)) -> dict[str, Any]:
+        return _answer(lambda: _kb_search().compare_page(pages.get(), kb, question, how))
+
+    @app.get(f"{base}/check", dependencies=[Depends(check_token)])
+    def check(kb: str, cases: str = "", how: Any = Depends(_how)) -> dict[str, Any]:
+        return _answer(lambda: _kb_search().check_page(pages.get(), kb, cases, how))

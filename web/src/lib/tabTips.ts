@@ -5,11 +5,14 @@
  */
 
 import { API_KIND, apiTabOf } from "./apiPage";
+import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "./athenaPage";
 import { EXECUTION_KIND } from "./executionPage";
 import { KB_KIND, kbTabOf } from "./kbPages";
+import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
+import { STORE_KIND, storeTabOf } from "./storePage";
 import { TABLE_KIND, tableTabOf } from "./tablePage";
 import { VPC_KIND, vpcTabOf } from "./vpcPage";
 import { WHATS_NEW_PAGE } from "./whatsNew";
@@ -34,11 +37,17 @@ const PAGE_KINDS: Record<string, string> = {
   [MACHINE_KIND]: "State machine",
   [EXECUTION_KIND]: "Execution",
   [TABLE_KIND]: "DynamoDB table",
+  [STORE_KIND]: "OpenSearch",
+  [GLUE_TABLE_KIND]: "Glue Data Catalog table",
 };
 
 const PLACES: Record<string, string> = {
   "s3/browse": "Buckets and files to click through",
   "lambda_functions/list": "Every function in a region",
+  ...Object.fromEntries(ATHENA_TABS.map((tab) => [`${ATHENA}/${tab.key}`, `Athena & Glue · ${tab.label} tab`])),
+  ...Object.fromEntries(
+    LOGS_TABS.map((tab) => [`${CLOUDWATCH_LOGS}/${tab.key}`, `CloudWatch Logs · ${tab.label} tab`]),
+  ),
 };
 
 /** What only the page reads, or what the kind already says. */
@@ -53,6 +62,7 @@ function pageKind(route: Route): string {
   if (kind === API_KIND) return `${thing} · ${apiTabOf(route.args).label} tab`;
   if (kind === MACHINE_KIND) return `${thing} · ${machineTabOf(route.args).label} tab`;
   if (kind === TABLE_KIND) return `${thing} · ${tableTabOf(route.args).label} tab`;
+  if (kind === STORE_KIND) return `${thing} · ${storeTabOf(route.args).label} tab`;
   return `${thing} page`;
 }
 

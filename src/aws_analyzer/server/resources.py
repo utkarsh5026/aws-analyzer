@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
 
+from botocore.exceptions import BotoCoreError, ClientError
+
 from .._kit.fmt import human_size
 
 NAMES_KEPT = 3600
@@ -207,6 +209,57 @@ def vpc_resources(core: Any) -> list[Resource]:
     return found
 
 
+def cloudwatch_logs_resources(core: Any) -> list[Resource]:
+    """
+    The region's log groups (DescribeLogGroups), each opening its lines on the Logs page.
+    """
+    found = []
+    for group in core.groups().groups:
+        kept = f"{group.retention_days} days" if group.retention_days else "for ever"
+        facts = _facts(("From", group.kind.label), ("Keeps lines", kept), ("Stored", human_size(group.stored_bytes)))
+        found.append(Resource("log group", group.name, f"Log group · {group.kind.label}", "lines",
+                              {"groups": group.name}, facts))
+    return found
+
+
+def athena_resources(core: Any) -> list[Resource]:
+    """
+    The Glue Data Catalog's tables (GetDatabases, then GetTables per database), each opening table_info().
+    """
+    found = []
+    for table in (table for database in core.databases() for table in database.tables):
+        kind = "View" if table.is_view else "Table"
+        facts = _facts(("Format", table.format), ("Partitioned by", ", ".join(key.name for key in table.partition_keys)),
+                       ("Columns", str(len(table.columns))), ("Folder", table.location_uri))
+        found.append(Resource("table", table.full_name, f"{kind}{f' · {table.format}' if table.format else ''}",
+                              "table_info", {"table": table.full_name}, facts))
+    return found
+
+
+def opensearch_resources(core: Any) -> list[Resource]:
+    """
+    The region's Serverless collections (ListCollections) and domains (ListDomainNames), each opening indexes(). A kind
+    this role can't list is left out, unless neither can be.
+    """
+    found: list[Resource] = []
+    refused: list[Exception] = []
+    try:
+        found += [Resource("collection", each["name"], "Serverless collection", "indexes", {"target": each["name"]},
+                           _facts(("Status", str(each.get("status", "")).capitalize()), ("ID", str(each.get("id", ""))),
+                                  ("ARN", str(each.get("arn", "")))))
+                  for each in core.collection_summaries()]
+    except (ClientError, BotoCoreError) as exc:
+        refused.append(exc)
+    try:
+        found += [Resource("domain", name, "OpenSearch domain", "indexes", {"target": name})
+                  for name in core.domain_names()]
+    except (ClientError, BotoCoreError) as exc:
+        refused.append(exc)
+    if len(refused) > 1:
+        raise refused[0]
+    return found
+
+
 LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "lambda_functions": lambda_resources,
     "s3": s3_resources,
@@ -216,6 +269,9 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "messaging": messaging_resources,
     "bedrock_kb": bedrock_kb_resources,
     "vpc": vpc_resources,
+    "cloudwatch_logs": cloudwatch_logs_resources,
+    "opensearch": opensearch_resources,
+    "athena": athena_resources,
 }
 
 

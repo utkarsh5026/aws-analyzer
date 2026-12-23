@@ -13,10 +13,12 @@ import type { Catalog } from "../api/types";
 import { trackedJobs } from "../jobs";
 import { AGENT_PAGE } from "../lib/agent";
 import { API_KIND, apiTabOf } from "../lib/apiPage";
+import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "../lib/athenaPage";
 import { KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
+import { STORE_KIND, storeTabOf } from "../lib/storePage";
 import { TABLE_KIND, tableTabOf } from "../lib/tablePage";
 import { type TabStatus, tabStatus } from "../lib/tabStatus";
 import {
@@ -114,6 +116,12 @@ const MAIN_PAGES = new Set([
 const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   "s3/browse": (serviceTitle) => `${serviceTitle} · buckets`,
   "lambda_functions/list": (serviceTitle) => `${serviceTitle} · functions`,
+  "athena/overview": (serviceTitle) => serviceTitle,
+  ...Object.fromEntries(
+    ATHENA_TABS.slice(1).map((tab) => [`${ATHENA}/${tab.key}`, () => `Athena · ${tab.label.toLowerCase()}`]),
+  ),
+  "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
+  "cloudwatch_logs/groups": () => "Log groups",
   "sagemaker_env/machine": () => "This machine",
 };
 const MIDDLE_BUTTON = 1;
@@ -143,6 +151,7 @@ function shortName(value: string): string {
 /** 'orders-etl' on a function's main page, 'orders-etl · errors' on another of its commands, else the command. */
 function pageLabel(route: Route): string {
   const name = shortName(route.name);
+  if (route.command === `@${GLUE_TABLE_KIND}`) return name;
   if (route.command === `@${VPC_KIND}`) {
     const vpcTab = vpcTabOf(route.args);
     return vpcTab.key === OVERVIEW_TAB ? name : `${name} · ${vpcTab.label.toLowerCase()}`;
@@ -158,6 +167,10 @@ function pageLabel(route: Route): string {
   if (route.command === `@${TABLE_KIND}`) {
     const tableTab = tableTabOf(route.args);
     return tableTab.key === OVERVIEW_TAB ? name : `${name} · ${tableTab.label.toLowerCase()}`;
+  }
+  if (route.command === `@${STORE_KIND}`) {
+    const storeTab = storeTabOf(route.args);
+    return storeTab.key === OVERVIEW_TAB ? name : `${name} · ${storeTab.label.toLowerCase()}`;
   }
   const tab = route.command === `@${KB_KIND}` ? kbTabOf(route.args) : tabOf(route.args);
   return tab.key === FIRST_TAB ? name : `${name} · ${tab.label.toLowerCase()}`;

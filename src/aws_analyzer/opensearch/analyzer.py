@@ -29,7 +29,7 @@ from .._kit.errors import _error_code, _error_name, _why
 from .._kit.fmt import _as_int, _utcnow
 from .._kit.text import _clip
 
-from .prices import EMBEDDING_MODELS, OPENSEARCH_PRICES, _EMBEDDING_ALIASES
+from .prices import EMBEDDING_MODELS, OPENSEARCH_PRICES, _EMBEDDING_ALIASES, usual_model
 from .helpers import _ARN_RE, _int, endpoint_service, parse_location, values_at, vector_norm
 from .models import (
     ClusterHealth, Collection, Domain, Embedding, Endpoint, Hit, IndexInfo, KnnStats, Overview, Sample, SearchResult,
@@ -339,6 +339,19 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
             result.domains = self.list_domains(names, progress=progress)
         except (ClientError, BotoCoreError) as exc:
             result.errors["domains"] = _error_name(exc)
+        self._add_serverless(result, wanted, metrics=metrics)
+        return result
+
+    def serverless(self, *, metrics: bool = True) -> Overview:
+        """
+        overview()'s Serverless half, with no domain read: every collection in the region, the account's capacity
+        limits, and with metrics=True the OCUs used in the last 24 hours.
+        """
+        result = Overview(region=self.region)
+        self._add_serverless(result, lambda name: True, metrics=metrics)
+        return result
+
+    def _add_serverless(self, result: Overview, wanted: Callable[[str], bool], *, metrics: bool) -> None:
         try:
             result.collections = [c for c in self.list_collections() if wanted(c.name)]
         except (ClientError, BotoCoreError) as exc:
@@ -353,7 +366,6 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
                     result.ocus = self.serverless_ocus(result.hours)
                 except (ClientError, BotoCoreError) as exc:
                     result.errors["usage"] = _error_name(exc)
-        return result
 
     def resolve(self, target: Any) -> Domain | Collection | Endpoint:
         """
@@ -770,8 +782,8 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
         """
         if model:
             model_id = _EMBEDDING_ALIASES.get(model.lower(), model)
-        elif dimension in (256, 512, 1024):
-            model_id = "amazon.titan-embed-text-v2:0"
+        elif usual := usual_model(dimension):
+            model_id = usual
         else:
             fits = [mid for mid, spec in EMBEDDING_MODELS.items() if dimension in spec[2]]
             options = " or ".join(f"model={mid!r}" for mid in fits) or "model='<Bedrock model ID>'"
@@ -795,6 +807,22 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
         cost = tokens * price / 1e6 if tokens is not None and price is not None else None
         return Embedding([float(x) for x in _embedding_from(payload)], model_id, tokens, cost)
 
+    def document(self, target: Any, index: str, doc_id: str) -> tuple[IndexInfo, dict[str, Any]]:
+        """
+        One document whole, by its ID, with '_id' among its fields, and the index it's in (without its counts).
+        ValueError when the index holds no document of that ID.
+        """
+        store = self.resolve(target)
+        info = self.index(store, index, counts=False)
+        return info, self._document(store, info, str(doc_id))
+
+    def _document(self, store: Any, info: IndexInfo, doc_id: str) -> dict[str, Any]:
+        resp = self._search(store, info.name, {"size": 1, "query": {"ids": {"values": [doc_id]}}})
+        hits = (resp.get("hits") or {}).get("hits") or []
+        if not hits:
+            raise ValueError(f"No document {doc_id!r} in {info.name}. sample() shows some document IDs.")
+        return {"_id": hits[0].get("_id"), **(hits[0].get("_source") or {})}
+
     def doc_vector(self, target: Any, index: str, doc_id: str, field: str | None = None) -> list[float]:
         """
         The vector a document holds in a vector field (the index's first one by default).
@@ -804,11 +832,8 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
         return self._doc_vector(store, info, str(doc_id), info.vector(field))
 
     def _doc_vector(self, store: Any, info: IndexInfo, doc_id: str, vf: VectorField) -> list[float]:
-        resp = self._search(store, info.name, {"size": 1, "query": {"ids": {"values": [doc_id]}}})
-        hits = (resp.get("hits") or {}).get("hits") or []
-        if not hits:
-            raise ValueError(f"No document {doc_id!r} in {info.name}. sample() shows some document IDs.")
-        vectors = [v for v in values_at(hits[0].get("_source") or {}, vf.path) if isinstance(v, list)]
+        doc = self._document(store, info, doc_id)
+        vectors = [v for v in values_at(doc, vf.path) if isinstance(v, list)]
         if not vectors:
             raise ValueError(
                 f"Document {doc_id!r} has no '{vf.path}' in what OpenSearch returns (it has no vector, or the "

@@ -6,6 +6,7 @@
 
 import type { Callee } from "../api/stepfunctions";
 import { apiPage } from "./apiPage";
+import { athenaPage, CRAWLERS_TAB, QUERIES_TAB, TABLES_TAB } from "./athenaPage";
 import { bucketPage } from "./bucketPages";
 import { executionOfArn, executionPage } from "./executionPage";
 import { kbPage } from "./kbPages";
@@ -13,6 +14,7 @@ import { machinePage } from "./machinePage";
 import { messagingPage } from "./messagingPage";
 import { functionPage, openRoute } from "./pages";
 import { routeFor } from "./route";
+import { storePage } from "./storePage";
 import { vpcPage } from "./vpcPage";
 
 export interface CalleeLink {
@@ -32,16 +34,16 @@ const PAGE_OF_KIND: Record<string, (name: string) => string> = {
   rule: (name) => openRoute("messaging", "rule_info", { name }),
   bus: () => messagingPage("rules"),
   bucket: (name) => bucketPage(name),
-  workgroup: (workgroup) => routeFor("athena", "queries", { workgroup, ...RUN }),
-  database: (database) => openRoute("athena", "catalog", { database }),
-  crawler: () => routeFor("athena", "crawlers", RUN),
+  workgroup: (workgroup) => athenaPage(QUERIES_TAB, { workgroup }),
+  database: (database) => athenaPage(TABLES_TAB, { database }),
+  crawler: (crawler) => athenaPage(CRAWLERS_TAB, { crawler }),
   training_job: (name) => openRoute("sagemaker_env", "training_job", { name }),
   endpoint: () => routeFor("sagemaker_env", "endpoints", RUN),
   pipeline: (pipeline) => openRoute("sagemaker_env", "pipeline_run", { pipeline }),
   kb: (name) => kbPage(name),
   model: (name) => routeFor("bedrock_kb", "models", { q: name.replace(GEOGRAPHY, "") }),
   api: (name) => apiPage(name),
-  domain: (target) => openRoute("opensearch", "indexes", { target }),
+  domain: (name) => storePage(name),
   vpc: (name) => vpcPage(name),
 };
 

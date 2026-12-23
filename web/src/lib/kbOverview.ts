@@ -5,7 +5,7 @@
  */
 
 import type { FileSquare, KbOverview, KbSync, StateCount } from "../api/kb";
-import { FILES_TAB, kbPage } from "./kbPages";
+import { FILES_TAB, kbPage, SYNCS_TAB } from "./kbPages";
 
 const DAY_MS = 86_400_000;
 const SMALLEST_DOT = 4;
@@ -31,7 +31,7 @@ export function kbVerdictLinks(page: KbOverview, name: string): KbLink[] {
   if (page.tally.waiting) links.push({ label: "Files to sync", href: kbPage(name, FILES_TAB) });
   const syncFailed = page.sources.some((source) => source.last_status === FAILED);
   const neverSynced = !page.last_sync && page.sources.length > 0;
-  if (links.length < 2 && (syncFailed || neverSynced)) links.push({ label: "Syncs", href: kbPage(name, "syncs") });
+  if (links.length < 2 && (syncFailed || neverSynced)) links.push({ label: "Syncs", href: kbPage(name, SYNCS_TAB) });
   return links.map((link, index) => ({ ...link, isPrimary: index === links.length - 1 }));
 }
 

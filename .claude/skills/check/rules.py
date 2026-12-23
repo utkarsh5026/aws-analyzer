@@ -79,6 +79,7 @@ ALIASES = {"s3_explorer": "s3"}
 # analyzers that import it don't define its names again.
 SHARED = {"_bedrock": {"bedrock_kb", "bedrock_chat", "agent"}}  # the agent shows its answers with _bedrock's _Answer
 FRONTENDS = {"server"}
+PAGES_ONLY = {"cloudwatch_logs"}
 TOP_LEVEL_BY_OWNER = {"agent": AGENT_TOP_LEVEL, "server": SERVER_TOP_LEVEL}
 # An analyzer can be a package (agent/): its modules are checked like an analyzer's file, as one analyzer.
 PACKAGES = {p.parent.name for p in ANALYZERS.glob("*/__init__.py") if not p.parent.name.startswith("_")} - FRONTENDS
@@ -712,7 +713,7 @@ def check_package(package: str, report: Report) -> None:
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 defined_in.setdefault(node.name, []).append(f"{rel}:{node.lineno}")
-    if not has_view:
+    if not has_view and package not in PAGES_ONLY:
         report.error(f"src/{PACKAGE}/{package}/", "no <Service>View class in any of its modules")
     for name, places in sorted(defined_in.items()):
         if len(places) > 1:

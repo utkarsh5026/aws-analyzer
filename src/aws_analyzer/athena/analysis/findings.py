@@ -296,7 +296,10 @@ def catalog_findings(catalog: Catalog, history: QueryHistory | None,
     return findings
 
 
-def _is_stalled(crawler: Crawler, now: datetime) -> bool:
+def is_stalled(crawler: Crawler, now: datetime) -> bool:
+    """
+    Whether a scheduled crawler has stopped running: its last crawl is more than two of its periods and a day old.
+    """
     period = schedule_period(crawler.schedule)
     if period is None or crawler.schedule_state != "SCHEDULED" or crawler.last_start is None:
         return False
@@ -313,7 +316,7 @@ def _one_crawler(crawler: Crawler, now: datetime) -> tuple[str, str] | None:
         return ("warn", f"Crawler {crawler.name}'s schedule is paused, so new folders aren't added as partitions "
                         f"(last ran {human_age(crawler.last_start, now)}): aws glue start-crawler-schedule "
                         f"--crawler-name {crawler.name}")
-    if _is_stalled(crawler, now):
+    if is_stalled(crawler, now):
         return ("warn", f"Crawler {crawler.name} is scheduled ({crawler.schedule}) but last ran "
                         f"{human_age(crawler.last_start, now)}: it has stopped running, so new data isn't in its "
                         f"tables. Run it with {start}, and check its schedule")

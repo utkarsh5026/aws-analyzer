@@ -19,7 +19,7 @@
 .aa-scene-lambda_functions, .aa-scene-messaging, .aa-scene-vpc, .aa-scene-bedrock_kb { --aa-loop: 6s; }
 .aa-scene-stepfunctions { --aa-loop: 8s; }
 .aa-scene-apigateway, .aa-scene-dynamodb { --aa-loop: 5.4s; }
-.aa-scene-athena, .aa-scene-sagemaker_env { --aa-loop: 4.4s; }
+.aa-scene-athena, .aa-scene-sagemaker_env, .aa-scene-cloudwatch_logs { --aa-loop: 4.4s; }
 .aa-scene-opensearch { --aa-loop: 3.2s; }
 .aa-scene-bedrock_chat { --aa-loop: 5s; }
 .aa-scene-agent { --aa-loop: 7s; }
@@ -181,6 +181,10 @@
 .aa-sc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0; }
 :is(.aa-sc-line, .aa-sc-wrote) { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, transparent); transform-origin: left; }
 
+/* CloudWatch Logs */
+.aa-sc-logline { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 70%, var(--surface)); transform-origin: left; }
+.aa-sc-logline.aa-failed { background: var(--bad); }
+
 /* SageMaker */
 .aa-sc-epoch { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
@@ -217,6 +221,7 @@
   .aa-scene-bedrock_chat > .aa-sc-lead { animation-name: aa-lead-bedrock_chat; }
   .aa-scene-sagemaker_env > .aa-sc-lead { animation-name: aa-lead-sagemaker_env; }
   .aa-scene-vpc > .aa-sc-lead { animation-name: aa-lead-vpc; }
+  .aa-scene-cloudwatch_logs > .aa-sc-lead { animation-name: aa-lead-cloudwatch-logs; }
   .aa-scene-agent > .aa-sc-lead { animation-name: aa-lead-agent; }
 
   .aa-sc-front { animation: aa-sc-jiggle var(--aa-loop) ease-in-out var(--aa-rounds); transform-origin: 44% 95%; }
@@ -235,6 +240,7 @@
   .aa-sc-posted { animation-name: aa-sc-posted; }
   .aa-sc-item { animation-name: aa-sc-item; }
   .aa-sc-found { animation-name: aa-sc-found; }
+  .aa-sc-logline { animation-name: aa-sc-logline; }
   .aa-sc-ripple { animation-name: aa-sc-ripple; }
   .aa-sc-near { animation-name: aa-sc-near; }
   .aa-sc-chunk { animation-name: aa-sc-chunk; }
@@ -589,6 +595,18 @@
   100% { translate: 146px 50px; opacity: 0; }
 }
 @keyframes aa-sc-epoch { 0% { scale: 0; opacity: 1; } 5% { scale: 1.7; } 9%, 36% { scale: 1; opacity: 1; } 44%, 100% { scale: 1; opacity: 0; } }
+
+/* CloudWatch Logs: down the lines as each is written, a start at the failed one, and back up. */
+@keyframes aa-lead-cloudwatch-logs {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  12% { translate: 0 6px; rotate: 6deg; }
+  34% { translate: 2px 34px; rotate: 6deg; }
+  40% { translate: 12px 40px; scale: 1.08 .9; rotate: 0deg; }
+  46% { translate: 12px 32px; scale: .95 1.08; }
+  52%, 72% { translate: 10px 38px; scale: 1; }
+  88% { translate: 0 4px; rotate: -5deg; }
+}
+@keyframes aa-sc-logline { 0% { scale: 0 1; opacity: 1; } 12%, 78% { scale: 1; opacity: 1; } 88%, 100% { scale: 1; opacity: 0; } }
 
 /* VPC: into the wall at 15%, through the route by 42%, the packet delivered at 60%, home again. */
 @keyframes aa-lead-vpc {

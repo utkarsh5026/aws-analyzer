@@ -36,7 +36,9 @@ export function placeFromText(text: string | null): ChatPlace {
 }
 
 /** The knowledge base to start on: the one kept when it's still there, else the first active one, else the first. */
-export function startingKb(kbs: KbChoice[], kept: string): string {
+export function startingKb(kbs: KbChoice[], kept: string, asked = ""): string {
+  const named = kbs.find((kb) => kb.id === asked || kb.name === asked);
+  if (named) return named.id;
   if (kbs.some((kb) => kb.id === kept)) return kept;
   return (kbs.find((kb) => kb.status === ACTIVE) ?? kbs[0])?.id ?? "";
 }

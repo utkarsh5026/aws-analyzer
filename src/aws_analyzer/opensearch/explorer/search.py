@@ -14,7 +14,7 @@ from ..._kit.text import _clip, _esc
 from ..._kit.window import _class_if, _skeleton
 
 from ..models import SearchResult
-from ..view import _hit_text
+from ..analysis.words import _hit_text
 from .widgets import _Line
 
 if TYPE_CHECKING:

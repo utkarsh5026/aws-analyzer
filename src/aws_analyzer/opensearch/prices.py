@@ -249,3 +249,13 @@ _EMBEDDING_ALIASES = {
     "cohere-multilingual": "cohere.embed-multilingual-v3",
     "cohere-v4": "cohere.embed-v4:0",
 }
+
+_USUAL_MODEL = "amazon.titan-embed-text-v2:0"
+
+
+def usual_model(dimension: int | None) -> str:
+    """
+    The model a question is embedded with when none is named: Titan Text Embeddings V2 for the sizes it makes (256, 512
+    and 1,024 dimensions), '' for any other, where guessing would compare vectors from two different models.
+    """
+    return _USUAL_MODEL if dimension in EMBEDDING_MODELS[_USUAL_MODEL][2] else ""

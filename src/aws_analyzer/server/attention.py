@@ -45,10 +45,10 @@ CHECKS: dict[str, Check] = {
     "stepfunctions": Check("overview", opens=("state_machine", "name")),
     "apigateway": Check("apis", opens=("api_info", "name")),
     "messaging": Check("overview"),
-    "athena": Check("overview"),
+    "athena": Check("overview", opens=("table_info", "table")),
     "bedrock_kb": Check("kbs", opens=("kb_info", "kb")),
     "bedrock_chat": Check("kbs"),
-    "opensearch": Check("overview", opens=("indexes", "name")),
+    "opensearch": Check("overview", opens=("indexes", "target")),
     "sagemaker_env": Check("running"),
     "vpc": Check("vpcs", opens=("vpc_info", "vpc")),
 }

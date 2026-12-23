@@ -13,6 +13,8 @@ service's analyzer, the same reads the explorer windows' live tabs make:
                                reads it too, from the moment its call was sent
     messaging/queue            one SQS queue's counts (GetQueueAttributes; never ReceiveMessage) and which way its
                                backlog is going, every QUEUE_SECONDS
+    cloudwatch_logs/lines      the new lines of many log groups (FilterLogEvents) that match a search: the ones named, else
+                               the FOLLOWED_GROUPS busiest of a kind, every FOLLOW_SECONDS
     sagemaker_env/machine      this machine's CPU, memory, disks, GPUs and processes (local files only, and the Jupyter
                                server's sessions), from the machine watch the page shares, every MACHINE_SECONDS
 """
@@ -32,6 +34,9 @@ ACTIVITY_SECONDS = 60.0
 LINES_SECONDS = 5.0
 QUEUE_SECONDS = 5.0
 MACHINE_SECONDS = 5.0
+FOLLOW_SECONDS = 10.0
+FOLLOWED_GROUPS = 10
+FIRST_FOLLOWED = timedelta(minutes=5)
 FUNCTIONS_KEPT = 300.0
 FIRST_LINES = 1_000
 NEW_LINES = 2_000
@@ -191,6 +196,44 @@ def _queue(core: Any, params: dict[str, str]) -> Reader:
     return read
 
 
+def _region_lines(core: Any, params: dict[str, str]) -> Reader:
+    """
+    The new lines of many log groups since the last read (the first time the last FIRST_FOLLOWED), newest first, at
+    most LINES_SENT of them sent. The groups are picked once, when the stream starts; each read starts LINES_OVERLAP
+    before the last one ended, and a line already sent isn't sent again.
+    """
+    from .logs_pages import LogsPages, page_line
+    from .logs_routes import group_names
+
+    names = group_names(params.get("groups", ""))
+    if len(names) > FOLLOWED_GROUPS:
+        raise FeedProblem(f"Live follows at most {FOLLOWED_GROUPS} log groups at a time; {len(names)} are picked.")
+    try:
+        groups = LogsPages(lambda: core).picked(core, params.get("kind", ""), names, most=FOLLOWED_GROUPS)
+    except ValueError as exc:
+        raise FeedProblem(str(exc)) from exc
+    errors_only = params.get("errors") == "true"
+    sent: dict[str, datetime] = {}
+    ended: dict[str, datetime] = {}
+
+    def read() -> dict[str, Any]:
+        end = _utcnow()
+        start = ended["at"] - LINES_OVERLAP if ended else end - FIRST_FOLLOWED
+        reads = core.read_lines(groups, start, end, search=params.get("q", ""), errors_only=errors_only)
+        lines = sorted((line for each in reads for line in each.lines), key=lambda line: line.time, reverse=True)
+        pages = [page_line(line) for line in lines]
+        new = [page for page in pages if page.id not in sent]
+        for old in [key for key, moment in sent.items() if moment < start - LINES_OVERLAP]:
+            del sent[old]
+        sent.update((page.id, page.time) for page in new)
+        ended["at"] = end
+        return {"read_at": _stamp(), "groups": [group.label for group in groups],
+                "lines": [json_value(asdict(page)) for page in new[:LINES_SENT]], "cut": max(0, len(new) - LINES_SENT),
+                "failed": [each.group for each in reads if each.error]}
+
+    return read
+
+
 def _machine(core: Any, params: dict[str, str]) -> Reader:
     """
     This machine now, from the machine watch the page shares (machine_watch.py): the newest reading whole (CPU,
@@ -220,6 +263,8 @@ FEEDS = {
              _lambda_lines, ("name", "since"), 1),
         Feed("messaging", "queue", QUEUE_SECONDS, "one SQS queue's messages and which way its backlog is going",
              _queue, ("name",), 1),
+        Feed("cloudwatch_logs", "lines", FOLLOW_SECONDS, "the new lines of many log groups that match a search",
+             _region_lines, ("groups", "kind", "q", "errors")),
         Feed("sagemaker_env", "machine", MACHINE_SECONDS, "this machine's CPU, memory, disks, GPUs and processes", _machine),
     )
 }

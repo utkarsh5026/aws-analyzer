@@ -17,7 +17,8 @@ package too) for Athena's past queries, what they cost and why they failed, and 
 crawlers (see "Athena" under "Hard constraints"), and `messaging/` (a package too) for SQS queues, SNS topics and
 EventBridge rules read as one map (where did my message go?), and `vpc/` (a package too) for VPCs: whether each
 subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda function behind an internet gateway
-stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. The code they
+stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
+View; see `logs_pages.py` under "The web page"). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1690,8 +1691,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `probe_file()`) and `.../overview` (`kb_overview.py`'s `OverviewPage`: `bedrock_kb/analysis/overview.py`'s
   `overview_verdict`, `tally_files` and `passing_checks`, a `Square` per file up to `SQUARES_MOST`, the syncs of the
   last `SYNC_DAYS`, how it's built and the cost; drawn by `ui/kb/OverviewTab.tsx` on the parts both Overviews share,
-  `ui/overview/Parts.tsx`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Syncs is a
-  report tab (`ui/ReportTab.tsx`, shared with Lambda's page); `kbPageForAction` sends `file()`, `files()`,
+  `ui/overview/Parts.tsx`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Its Files and Syncs tabs open with
+  a verdict too (`FilesPage.verdict`; `kb_syncs.py`'s `.../syncs`, `SyncsPage`, over the pure
+  `bedrock_kb/analysis/syncs.py`: `syncs_verdict`, `sync_outcome`, `sync_totals`), and no tab draws a report; `kbPageForAction` sends `file()`, `files()`,
   `search_file()`, `syncs()` and `kb_info()` calls to their place on the page. `page_parts.py` holds what the pages
   share (`PageFinding`, `page_findings`, `page_json`). Knowledge bases are in the search (`resources.py`'s
   `bedrock_kb_resources`, ListKnowledgeBases without describing each).
@@ -1703,6 +1705,43 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `{text, link}`, and `web/src/blocks/Bedrock.tsx` / `Markdown.tsx` draw them (`bedrockTypes.ts`, pure side
   `bedrockParts.ts`: `safeHref` opens only http(s) and mailto); `tests/test_bedrock_blocks_json.py` fails on any
   Bedrock report that sends HTML.
+- `kb_list.py`: the knowledge base list (`#/bedrock_kb/kbs`, `web/src/ui/kb/KbList.tsx`, loaded with import() on first
+  open by `LazyKbList.tsx`, pure side `web/src/lib/kbList.ts`; the page takes the place of the `kbs()` report,
+  `DONE_BY_PAGES`), the state machine list its model: route in `kb_routes.py`, `GET
+  /api/bedrock_kb/kbs?step=list|details&refresh=`, two steps (ListKnowledgeBases, then every one described side by side,
+  `list_knowledge_bases()`), each answering the whole `KbListing` as far as it's read; `KbLister` keeps it for
+  `LIST_KEPT`. Each `ListedKb` comes from the pure `bedrock_kb/analysis/listing.py` (`kb_status`, `leading_warning`,
+  `problem_rank`) and `kb_findings`; its counts are the last syncs', no file is listed. Its panel's Analyze reads the
+  knowledge base's `.../overview`, and the page keeps its last list under `aa-kl:default`. It's all Bedrock knowledge
+  bases have here (`isWholeService` in `ui/pages.ts`): `#/bedrock_kb` opens it, the side is the rail alone
+  (`wholePageOf`), and every command is in `DONE_BY_PAGES`, done by the knowledge base's page: its Search tab
+  (`ui/kb/SearchTab.tsx`, pure side `lib/kbSearch.ts`) is `search()`, `compare()` and `evaluate()` as data
+  (`kb_search.py`'s `.../search?question=`, `.../compare?question=` and `.../check?cases=[[question, file], ...]`, each
+  with a verdict from the pure `bedrock_kb/analysis/search_story.py`; drawn by `ui/kb/SearchResults.tsx`), and *Chat with it* the Chat page (`?kb=` picks the knowledge base, `question=` fills the box, not sent).
+  `kbPageForAction` sends a report's call to its place. A new command needs a place there.
+- `os_list.py`, `os_pages.py`, `os_documents.py`, `os_search.py`: OpenSearch's list and a domain's or collection's page as
+  data (`#/opensearch/stores` and `#/opensearch/@store/<name>`, `web/src/ui/opensearch/`, loaded with import() on first
+  open, pure side `lib/storeList.ts` and `lib/storePage.ts`), routes in `os_routes.py`, imported on first use. The store
+  is a query parameter (`store=`), because it may be an address (`https://localhost:9200`). `GET
+  /api/opensearch/stores?step=list|details&refresh=` (`StoreLister`, the knowledge base list its model: the names, then
+  settings and `ServerlessCapacity`), `/store` (`StorePages`, kept a while: the indexes read once) and `/index`,
+  `/documents?where=` (a sample and how each vector looks), `/document?id=` and `/search?question=` or `like=`. What they
+  say is pure, in `opensearch/analysis/`: `listing`, `capacity`, `overview` (`store_verdict`, `index_verdict`),
+  `documents` (`document_states`, `sample_verdict`, `search_verdict`), `filter_text` (`parse_where`, the filter box's
+  language), `refusals` (a refused request in words, shared with the View) and `words` (labels the View shares). A
+  question with no `usual_model` (`prices.py`) isn't sent until its model is picked (`whyNoQuestion`). It's all
+  OpenSearch has here (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address moves to its
+  page (`App.tsx`'s `Moved`). A new command needs a place there.
+- `athena_pages.py`, `athena_details.py`: Athena and the Glue Data Catalog's page as data (`#/athena/overview`, `queries`,
+  `costs`, `failures`, `tables`, `crawlers` and `price` as pages per tab, and a table's own at
+  `#/athena/@glue_table/<database.table>`; `web/src/ui/athena/`, loaded with import() on first open, pure side
+  `lib/athenaPage.ts` and `lib/sql.ts`, which colours SQL), routes in `athena_routes.py`, imported on first use. `GET
+  /api/athena/overview?since=&until=&refresh=` (`AthenaPages`, kept for `OVERVIEW_KEPT`) reads the region once for every
+  tab, each opening with its own verdict (`AthenaPage.verdicts`); `/query/<id>`, `/tables/<name>` and `POST /plan`
+  (`plan_page`: what a query would read and cost, never run). What they say is pure, in `athena/analysis/`: `listing`
+  (how each table and crawler stands), `region` (`region_verdict`, `tab_verdicts`, `failure_causes`, `cheaper_steps`),
+  `table_story` and `cost`'s `cost_days`. It's all Athena has here (`isWholeService`): every command is in
+  `DONE_BY_PAGES`, and an old command address moves to its page. A new command needs a place there.
 - `vpc_pages.py`: a VPC's page as data (`#/vpc/@vpc/<name>`, `web/src/ui/vpc/`, pure side `lib/vpcPage.ts`), route in
   `vpc_routes.py`, imported on first use: `GET /api/vpc/vpcs/<vpc>?days=&refresh=` (`VpcPage`, kept for `PAGE_KEPT`:
   `VPCAnalyzer.read()` once, then the pure `vpc/analysis/overview.py`'s `vpc_overview`: the verdict, the strip's
@@ -1711,6 +1750,21 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and the Subnets, Routes, Security groups, Endpoints and Inside tabs as report blocks). `ui/vpc/VpcMap.tsx` draws the
   map as HTML cards with an SVG of wires measured from them. VPCs are in the search (`resources.py`'s
   `vpc_resources`) and checked (`attention.py`'s `vpcs`).
+- `logs_pages.py`: CloudWatch Logs' pages, every log group's lines in one list (`#/cloudwatch_logs/lines` and `groups`,
+  `web/src/ui/logs/`, loaded with import() on first open, pure side `lib/logsPage.ts`), routes in `logs_routes.py`,
+  imported on first use. Its core, `src/aws_analyzer/cloudwatch_logs/`, is the first service with no notebook UI: no
+  View (`PAGES_ONLY` in `rules.py`), and `Service(pages_only=True)` in the catalog, whose `PagesOnlyView` only holds its
+  analyzer. `GET /api/cloudwatch_logs/lines?since=&until=&q=&errors=&kind=&groups=` (`LinesPage`: the groups named, or
+  the `SEARCHED_MOST` busiest by a week of `IncomingLogEvents`), `.../groups?step=list|activity&refresh=` (`GroupsPage`,
+  kept for `GROUPS_KEPT`) and `.../around?group=&stream=&at=`; Live is `feeds.py`'s `cloudwatch_logs/lines`.
+  `CloudWatchLogsAnalyzer.read_lines` reads each group with `FilterLogEvents`, back from the end in slices sized by the
+  group's pace, within a budget of requests and a deadline; a read cut short says so (`GroupRead.cut_short`,
+  `covered_from`). `analysis/` is pure: `search` (`parse_line_query`: words, "phrases", `-word`, OR; the longest word
+  of each side sent as an any-case regular expression, since CloudWatch's patterns are case-sensitive, and every line
+  checked again here), `lines` (`read_line`: level, body, fields, request; `signature_of`, two lines of one problem),
+  `story` (buckets, problems, `lines_verdict`) and `groups` (`busiest_groups`, costs, `group_findings`). It never starts
+  a Logs Insights query or Live Tail, which cost money. `tests/fake_logs.py`'s `seed(now)` makes acme's groups in moto;
+  demo.py's `seed_cloudwatch_logs()` uses it.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
   `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
   `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,

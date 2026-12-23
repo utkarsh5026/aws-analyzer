@@ -48,7 +48,7 @@ Or in a browser tab, with more room: `aws-analyzer serve` in a terminal (or `pyt
 the address to open; on SageMaker it's the notebook's own address with /proxy/8765/ after it (aws_analyzer.server).
 
 Modules: s3, s3_explorer, dynamodb, bedrock_kb, bedrock_chat, sagemaker_env, opensearch, lambda_functions,
-stepfunctions, apigateway, athena, messaging, vpc, agent, server.
+stepfunctions, apigateway, athena, messaging, vpc, cloudwatch_logs, agent, server.
 Importing this package loads none of them; each loads the first time one of its names is used.
 """
 
@@ -71,6 +71,7 @@ if TYPE_CHECKING:
     from .dynamodb import DynamoDBAnalyzer, DynamoDBExplorer, DynamoDBView
     from .lambda_functions import LambdaAnalyzer, LambdaExplorer, LambdaView
     from .messaging import MessagingAnalyzer, MessagingExplorer, MessagingView
+    from .cloudwatch_logs import CloudWatchLogsAnalyzer
     from .vpc import VPCAnalyzer, VPCView
     from .opensearch import OpenSearchAnalyzer, OpenSearchExplorer, OpenSearchView
     from .s3 import S3Analyzer, S3Explorer, S3Navigator, S3View
@@ -114,6 +115,7 @@ __all__ = [
     "MessagingAnalyzer",
     "MessagingView",
     "MessagingExplorer",
+    "CloudWatchLogsAnalyzer",
     "VPCAnalyzer",
     "VPCView",
     "AgentAnalyzer",
@@ -158,6 +160,7 @@ _EXPORTS = {  # name -> the module it comes from
     "MessagingAnalyzer": "messaging",
     "MessagingView": "messaging",
     "MessagingExplorer": "messaging",
+    "CloudWatchLogsAnalyzer": "cloudwatch_logs",
     "VPCAnalyzer": "vpc",
     "VPCView": "vpc",
     "AgentAnalyzer": "agent",
@@ -169,7 +172,8 @@ _EXPORTS = {  # name -> the module it comes from
     "clean_up": "_kit.housekeeping",
 }
 _MODULES = ("s3", "s3_explorer", "dynamodb", "bedrock_kb", "bedrock_chat", "sagemaker_env", "opensearch",
-            "lambda_functions", "stepfunctions", "apigateway", "athena", "messaging", "vpc", "agent", "server")
+            "lambda_functions", "stepfunctions", "apigateway", "athena", "messaging", "vpc", "cloudwatch_logs",
+            "agent", "server")
 
 
 def __getattr__(name: str) -> Any:

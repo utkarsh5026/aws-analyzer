@@ -26,7 +26,8 @@ AGENT = "agent"
 SERVICE_BY_EMOJI = {
     "🪣": "s3", "🧭": "s3", "📊": "dynamodb", "🗂️": "dynamodb", "📚": "bedrock_kb", "💬": "bedrock_chat",
     "🧪": "sagemaker_env", "🔎": "opensearch", "⚡": "lambda_functions", "🔀": "stepfunctions", "🚪": "apigateway",
-    "🏛️": "athena", "📨": "messaging", "🛜": "vpc", "🤖": AGENT,
+    "🏛️": "athena", "📨": "messaging", "🛜": "vpc", "🪵": "cloudwatch_logs",
+    "🤖": AGENT,
 }
 
 _RELEASE = re.compile(r"## \[(?P<version>[^\]]+)\](?: - (?P<date>\d{4}-\d{2}-\d{2}))?\s*$")

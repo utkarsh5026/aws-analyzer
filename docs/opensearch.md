@@ -306,6 +306,8 @@ ui.explore("vectors-prod/support-docs")           # straight to one index
 
 The [OpenSearch explorer guide](opensearch_explorer.md) covers every tab, with its own video tour.
 
+Rather a browser tab? `aws-analyzer serve` lists every collection and domain, and gives each a page with its indexes, documents and search ([the browser guide](browser.md#opensearch)).
+
 <p class="part"><strong>That's the guide.</strong> Everything below is reference for when you need it: the data in Python, cost, permissions, troubleshooting and every command.</p>
 
 ## Use the data in Python { #python }

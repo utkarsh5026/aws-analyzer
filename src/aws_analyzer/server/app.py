@@ -12,13 +12,17 @@ GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page an
 errors as data (lambda_pages.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with every way to call each
 (bedrock_models.py), GET and POST /api/agent/... the agent, its steps streamed as it works (agent_chat.py),
-GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
+GET /api/bedrock_kb/kbs the knowledge base list in two steps (kb_list.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overview SQS, SNS and EventBridge's page
 (messaging_pages.py, its route in messaging_routes.py), GET, POST and DELETE /api/watch the things watched all
-at once (watch/), with --allow-uploads the uploads and copies to S3
+at once (watch/), GET /api/athena/overview, /query/<id> and /tables/<name>
+and POST /api/athena/plan Athena and the Glue catalog's pages (athena_routes.py), with --allow-uploads the uploads and copies to S3
 (s3_uploads.py, s3_copies.py; 403 without it), GET /api/vpc/vpcs the VPC list in two steps (vpc_list.py) and
-GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
-its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
+GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.py), GET /api/cloudwatch_logs/lines,
+/groups and /around the region's logs (logs_pages.py, their routes in logs_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
+its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/opensearch/... the domain and Serverless collection list,
+one's page, its indexes, documents and search (os_list.py, os_pages.py, os_documents.py, os_search.py, their routes in
+os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
 GET /api/whats-new what each release changed (whats_new.py) and GET /ping, a check of what the notebook's proxy passes
 (ping.py).
 
@@ -66,10 +70,13 @@ from .kb_chat import KbChats, add_chat_routes
 from .invoke_routes import add_invoke_routes
 from .kb_routes import add_kb_routes
 from .api_routes import add_api_routes
+from .athena_routes import add_athena_routes
 from .ddb_routes import add_ddb_routes
+from .os_routes import add_os_routes
 from .sfn_routes import add_sfn_routes
 from .messaging_routes import add_messaging_routes
 from .vpc_routes import add_vpc_routes
+from .logs_routes import add_logs_routes
 from .machine_routes import add_machine_routes
 from .live import LiveHub, add_live_routes
 from .watch.routes import LazyWatcher, add_watch_routes
@@ -243,10 +250,13 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_kb_routes(app, runner, check_token)
     add_messaging_routes(app, runner, check_token)
     add_vpc_routes(app, runner, check_token)
+    add_logs_routes(app, runner, check_token)
     add_machine_routes(app, runner, check_token)
     add_api_routes(app, runner, check_token)
     add_sfn_routes(app, runner, check_token)
     add_ddb_routes(app, runner, check_token)
+    add_athena_routes(app, runner, check_token)
+    add_os_routes(app, runner, check_token)
     chats = AgentChats(runner, agent)
     add_agent_routes(app, chats, check_token, lambda request: _is_token(request.cookies.get(cookie), token))
     add_agent_models_route(app, AgentModels(lambda: chats.view), check_token)

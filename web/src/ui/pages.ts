@@ -1,7 +1,7 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
- * tab (#/messaging/overview, #/messaging/dead_letters, ...), which takes the place of the commands of those names. Each is drawn by the page itself from
+ * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
+ * tab (#/messaging/overview, #/athena/queries, ...), which take the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
  */
@@ -9,16 +9,24 @@
 import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
 import { API_LIST_PAGE } from "../lib/apiList";
+import { ATHENA_TABS, OVERVIEW_TAB } from "../lib/athenaPage";
 import { WHY403_PAGE } from "../lib/bucketPages";
 import { LIST_PAGE } from "../lib/functionList";
+import { KB_LIST_PAGE } from "../lib/kbList";
+import { CLOUDWATCH_LOGS, LINES_TAB, LOGS_TABS } from "../lib/logsPage";
 import { MACHINES_PAGE } from "../lib/machineList";
 import { MESSAGING_TABS } from "../lib/messagingPage";
+import { STORE_LIST_PAGE } from "../lib/storePage";
 import { MACHINE_PAGE } from "../lib/thisMachine";
 import { VPC_LIST_PAGE } from "../lib/vpcList";
 import { LazyApiList } from "./apigateway/LazyApiList";
+import { athenaTabPage } from "./athena/LazyAthena";
 import { ChatPage } from "./chat/ChatPage";
+import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
+import { logsTabPage } from "./logs/LazyLogs";
 import { messagingTabPage } from "./messaging/MessagingPage";
+import { LazyStoreList } from "./opensearch/LazyStoreList";
 import { S3Browser } from "./s3/S3Browser";
 import { Why403Page } from "./s3/Why403Page";
 import { MachinePage } from "./sagemaker/MachinePage";
@@ -31,6 +39,8 @@ export interface ServicePage {
   title: string;
   about: string;
   Page: ComponentType<{ service: Service; args: Record<string, string> }>;
+  /** Whether it's all the service has here: its address (#/<service>) opens it, with no menu beside it. */
+  isWholeService?: boolean;
 }
 
 const PAGES: Record<string, ServicePage[]> = {
@@ -84,11 +94,45 @@ const PAGES: Record<string, ServicePage[]> = {
       Page: LazyVpcList,
     },
   ],
+  bedrock_kb: [
+    {
+      name: KB_LIST_PAGE,
+      title: "Knowledge bases",
+      about:
+        "Every knowledge base in the region, the failing ones first. Pick one to see it at a glance; Analyze says what to fix.",
+      Page: LazyKbList,
+      isWholeService: true,
+    },
+  ],
+  opensearch: [
+    {
+      name: STORE_LIST_PAGE,
+      title: "Collections and domains",
+      about:
+        "Every Serverless collection and domain in the region, the ones open to anyone or in trouble first, with what they cost.",
+      Page: LazyStoreList,
+      isWholeService: true,
+    },
+  ],
   messaging: MESSAGING_TABS.map((tab) => ({
     name: tab.key,
     title: tab.label,
     about: tab.about,
     Page: messagingTabPage(tab.key),
+  })),
+  athena: ATHENA_TABS.map((tab) => ({
+    name: tab.key,
+    title: tab.label,
+    about: tab.about,
+    Page: athenaTabPage(tab.key),
+    isWholeService: tab.key === OVERVIEW_TAB,
+  })),
+  [CLOUDWATCH_LOGS]: LOGS_TABS.map((tab) => ({
+    name: tab.key,
+    title: tab.label,
+    about: tab.about,
+    Page: logsTabPage(tab.key),
+    isWholeService: tab.key === LINES_TAB,
   })),
   sagemaker_env: [
     {
@@ -114,7 +158,12 @@ export function pagesOf(service: string): ServicePage[] {
   return PAGES[service] ?? [];
 }
 
+/** The page that is all a service has (Bedrock knowledge bases' list), which its own address opens. */
+export function wholePageOf(service: string): ServicePage | undefined {
+  return pagesOf(service).find((page) => page.isWholeService);
+}
+
 /** The page an address names, when it names one rather than a command. */
 export function pageFor(service: string, name: string): ServicePage | undefined {
-  return pagesOf(service).find((page) => page.name === name);
+  return name ? pagesOf(service).find((page) => page.name === name) : wholePageOf(service);
 }

@@ -67,7 +67,12 @@ const KB_ASK = [
 ].join(" ");
 const KB_PANEL = [
   "aa-kb-panel tw:[&_h3]:mt-0 tw:[&_h3]:mx-0 tw:[&_h3]:mb-1.5 tw:[&_h3]:text-[.9rem]",
-  "tw:[&_h3]:font-semibold tw:overflow-auto",
+  "tw:[&_h3]:font-semibold tw:flex tw:flex-col tw:gap-3 tw:min-w-0 tw:sticky tw:top-3 tw:max-h-[calc(100vh-24px)]",
+  "tw:overflow-auto tw:py-4 tw:px-4.5 tw:border tw:border-line tw:rounded-xl tw:bg-surface",
+  "tw:[box-shadow:0_1px_2px_rgba(43,38,34,.04),0_8px_24px_rgba(43,38,34,.05)]",
+  "tw:[&_.aa-run-panel-head]:flex tw:[&_.aa-run-panel-head]:flex-wrap tw:[&_.aa-run-panel-head]:items-center",
+  "tw:[&_.aa-run-panel-head]:gap-2 tw:[&_.aa-run-panel-nav]:ml-auto tw:[&_.aa-run-panel-nav]:flex",
+  "tw:[&_.aa-run-panel-nav]:gap-1.5",
 ].join(" ");
 const RUN_ERROR = [
   "aa-run-error tw:m-0 tw:py-1.5 tw:px-2.5 tw:border-l-3 tw:border-l-bad tw:bg-bad-soft tw:text-bad",

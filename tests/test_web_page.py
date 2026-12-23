@@ -32,6 +32,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_logs
 import fake_stepfunctions
 
 from aws_analyzer import __version__
@@ -41,6 +42,8 @@ from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView
 from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
+from aws_analyzer.athena import AthenaAnalyzer, AthenaView
+from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
@@ -59,7 +62,7 @@ CHROMIUM = os.environ.get("AWS_ANALYZER_TEST_CHROMIUM")
 SERVER_START_SECONDS = 20
 WAIT_MS = 15_000
 FAILED_REQUEST = "Failed to load resource"
-DEMO_BUCKETS = 6
+DEMO_BUCKETS = 9
 OPEN_TABS = ".aa-tab:not(.aa-tab-watch)"
 
 pytestmark = pytest.mark.xdist_group("web_page")
@@ -105,7 +108,7 @@ SERVED_AGENT: dict = {}
 def _demo_views() -> dict:
     """
     Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running, and on its fake Bedrock (whose
-    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three and theirs).
+    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three, theirs and Athena's).
     """
     demo = _demo_module()
     demo.seed_s3()
@@ -183,6 +186,22 @@ def _stepfunctions_view() -> StepFunctionsView:
     return StepFunctionsView(core, mode="html", progress="off")
 
 
+def _opensearch_view() -> OpenSearchView:
+    """
+    OpenSearch's View over acme's domains and Serverless collections, each answered by an in-memory OpenSearch.
+    """
+    core = OpenSearchAnalyzer(region="us-east-1", **_demo_module().seed_opensearch())
+    return OpenSearchView(core, mode="html", progress="off")
+
+
+def _athena_view() -> AthenaView:
+    """
+    Athena's View over acme's workgroups, a week of queries and the Glue catalog, its tables' folders in moto.
+    """
+    core = AthenaAnalyzer(region="us-east-1", **_demo_module().seed_athena())
+    return AthenaView(core, mode="html", progress="off")
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -196,6 +215,9 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
         SERVED_VIEWS["apigateway"] = _apigateway_view()
         SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
+        SERVED_VIEWS["opensearch"] = _opensearch_view()
+        SERVED_VIEWS["athena"] = _athena_view()
+        _demo_module().seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -370,6 +392,8 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
+        if service.key in ("athena", "bedrock_kb", "cloudwatch_logs", "opensearch"):
+            continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
 
@@ -815,7 +839,7 @@ KB_FILES = "#/bedrock_kb/@kb/support-docs?tab=files"
 def test_a_knowledge_bases_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/bedrock_kb/@kb/support-docs")
     expect(page.locator(".aa-pagetitle code")).to_have_text("support-docs")
-    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs"])
+    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs", "Search"])
     expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index", timeout=20_000)
     page.locator(".aa-pagetabs a", has_text="Files").click()
     expect(page.locator(".aa-kb-file").first).to_contain_text("Failed")
@@ -845,15 +869,13 @@ def test_a_knowledge_base_with_no_files_to_list_draws_its_syncs_instead(page, se
     expect(page.locator(".aa-ov-verdict")).to_contain_text("FAILED", timeout=20_000)
     expect(page.locator(".aa-kbo-squares")).to_have_count(0)
     expect(page.locator(".aa-kbo-syncs")).to_contain_text("No sync in the last 30 days")
-    page.locator("a", has_text="See it as a report").click()
-    _wait_for_report(page)
-    expect(page.locator(".aa-report")).to_contain_text("Knowledge base legacy-faq")
 
 
 def test_the_files_tab_lists_problems_first_and_narrows_with_chips_and_the_search(page, served):
     _open(page, served, KB_FILES)
     expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
-    expect(page.locator(".aa-b-findings")).to_contain_text("failed to index")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index")
+    expect(page.locator(".aa-kb-file").first).to_be_in_viewport()
     page.locator(".aa-chip", has_text="Failed").click()
     expect(page.locator(".aa-kb-file")).to_have_count(2)
     assert "state=failed" in page.url
@@ -868,6 +890,9 @@ def test_a_file_opens_beside_the_list_with_its_steps_chunks_and_metadata(page, s
     page.locator(".aa-kb-file", has_text="warranty.pdf").click()
     panel = page.locator(".aa-kb-panel")
     expect(panel.locator(".aa-kb-step").first).to_contain_text("Stored in S3")
+    listed, opened = page.locator(".aa-kb-files").bounding_box(), panel.bounding_box()
+    assert opened["x"] >= listed["x"] + listed["width"]
+    assert opened["y"] < listed["y"] + listed["height"]
     expect(panel.locator(".aa-kb-bar")).to_have_count(5)
     panel.locator(".aa-kb-bar").nth(1).click()
     expect(panel.locator("#aa-kb-chunk-2 .aa-kb-repeat")).to_be_visible()
@@ -1110,9 +1135,9 @@ def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
 
 
 def test_a_tab_and_its_commands_page_share_one_report(page, served):
-    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=syncs")
+    _open(page, served, "#/s3/@bucket/demo-lake")
     _wait_for_report(page)
-    page.evaluate("location.hash = '#/bedrock_kb/syncs?kb=support-docs&run=1'")
+    page.evaluate("location.hash = '#/s3/bucket_info?bucket=demo-lake&run=1'")
     expect(_status(page)).to_contain_text("shown from earlier")
 
 
@@ -2444,6 +2469,82 @@ def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, se
     assert _hash(page) == "#/vpc/@vpc/acme-prod"
 
 
+def test_bedrock_knowledge_bases_open_on_their_list_with_no_menu_beside_it(page, served):
+    _open(page, served, "#/bedrock_kb")
+    expect(page.locator(".aa-fl-row")).to_have_count(4)
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    expect(page.locator(".aa-side-fold")).to_have_count(0)
+    page.locator(".aa-side .aa-svc[title=Lambda]").click()
+    expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
+
+
+def test_a_knowledge_bases_search_tab_searches_compares_and_checks_test_questions(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=search")
+    page.get_by_label("Question to search for").fill("How long do refunds take?")
+    page.get_by_label("Question to search for").press("Enter")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("refund-policy.pdf, page 3 matches best")
+    expect(page.locator(".aa-kbs-passage")).to_have_count(5)
+    expect(page.locator(".aa-kbs-passage mark").first).to_have_text("Refunds")
+    expect(page.locator(".aa-report")).to_have_count(0)
+    assert _hash(page) == "#/bedrock_kb/@kb/support-docs?tab=search&question=How+long+do+refunds+take?"
+    page.get_by_role("button", name="Compare settings").click()
+    page.get_by_role("button", name="Compare", exact=True).click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Both searches find the same passages")
+    expect(page.locator(".aa-kbs-matrix tbody tr")).to_have_count(10)
+    page.get_by_role("button", name="Test questions").click()
+    box = page.locator(".aa-kbs-form textarea")
+    box.fill("How long do refunds take?")
+    page.get_by_role("button", name="Check them").click()
+    expect(page.locator(".aa-kbs-problem")).to_contain_text("Line 1")
+    box.fill("How long do refunds take? | refund-policy.pdf")
+    page.get_by_role("button", name="Check them").click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("The question found its file")
+    expect(page.locator(".aa-kbs-case")).to_contain_text("#1")
+
+
+def test_a_passage_opens_its_file_on_the_files_tab(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=search&question=refunds")
+    page.locator(".aa-kbs-passage a", has_text="refund-policy.pdf").first.click()
+    expect(page.locator(".aa-kb-panel")).to_contain_text("refund-policy.pdf")
+
+
+def test_the_syncs_tab_says_how_they_went_what_each_did_and_how_to_start_the_next(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=syncs")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("The last sync of docs-s3 left 2 files out")
+    expect(page.locator(".aa-kby-sync")).to_have_count(6)
+    expect(page.locator(".aa-kby-sync", has_text="nothing indexed")).to_contain_text("s3:GetObject")
+    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-report")).to_have_count(0)
+    page.locator(".aa-ov-verdict a", has_text="Failed files").click()
+    expect(page.locator(".aa-kb-file")).to_have_count(2)
+
+
+def test_chat_with_it_opens_the_chat_on_that_knowledge_base(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/hr-policies")
+    page.get_by_role("link", name="Chat with it").click()
+    expect(page.get_by_role("button", name="Knowledge base")).to_contain_text("hr-policies")
+
+
+def test_the_knowledge_base_list_leads_with_the_failed_one_and_opens_one(page, served):
+    _open(page, served, "#/bedrock_kb/kbs")
+    rows = page.locator(".aa-fl-row")
+    expect(rows).to_have_count(4)
+    expect(rows.first).to_contain_text("legacy-faq")
+    expect(rows.first).to_contain_text("Failed")
+    expect(rows.nth(1)).to_contain_text("Files failed")
+    expect(rows.last).to_contain_text("hr-policies")
+    page.locator(".aa-fl-views button", has_text="Nothing to search").click()
+    expect(rows).to_have_count(2)
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.get_by_label("Search the knowledge bases").fill("opensearch")
+    expect(rows).to_have_count(1)
+    rows.first.locator(".aa-fl-open").click()
+    page.locator(".aa-fl-analyze-go").click()
+    expect(page.locator(".aa-fl-fixes")).to_contain_text("2 files failed to index")
+    rows.first.get_by_text("support-docs", exact=True).click()
+    page.wait_for_function("location.hash.startsWith('#/bedrock_kb/@kb/support-docs')")
+
+
 def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page, served):
     _open(page, served, "#/apigateway/@api/orders-api?tab=errors&stage=prod")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("POST /orders")
@@ -2801,3 +2902,216 @@ def test_a_line_of_the_functions_list_is_watched_without_opening_it(page, served
     row.locator(".aa-watch").click()
     expect(row.locator(".aa-watch")).to_have_text("Watching")
     assert page.url.endswith("#/lambda_functions/list")
+
+
+def test_opensearch_opens_on_its_list_with_no_menu_beside_it_the_open_domain_first(page, served):
+    _open(page, served, "#/opensearch")
+    rows = page.locator(".aa-fl-row")
+    expect(rows).to_have_count(6)
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    expect(rows.first).to_contain_text("search-legacy")
+    expect(rows.first).to_contain_text("Open to anyone")
+    expect(page.locator(".aa-ol-capacity")).to_contain_text("5 OCU are billed with no traffic at all")
+    page.locator(".aa-fl-views button", has_text="Serverless").click()
+    expect(rows).to_have_count(3)
+    page.get_by_label("Search the collections and domains").fill("kb-support")
+    expect(rows).to_have_count(1)
+    rows.first.locator(".aa-fl-open").click()
+    page.locator(".aa-fl-analyze-go").click()
+    expect(page.locator(".aa-fl-panel, aside").first).to_contain_text("show nothing worth fixing")
+    rows.first.get_by_text("kb-support", exact=True).click()
+    expect(page.locator(".aa-os-indexes")).to_be_visible()
+    assert _hash(page) == "#/opensearch/@store/kb-support"
+
+
+def test_an_opensearch_page_says_whats_wrong_and_its_fix_opens_the_documents(page, served):
+    _open(page, served, "#/opensearch/@store/vectors-prod")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Its vectors need more memory than its nodes have")
+    expect(page.locator(".aa-os-index")).to_have_count(4)
+    expect(page.locator(".aa-report")).to_have_count(0)
+    page.locator(".aa-ov-verdict a", has_text="See the ones without a vector").click()
+    expect(page.locator(".aa-os-doc").first).to_contain_text("No vector")
+    expect(page.locator(".aa-os-form input")).to_have_value("embedding is missing")
+    page.locator(".aa-os-open").first.click()
+    expect(page.locator(".aa-os-document")).to_contain_text("No vector came back with it")
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-os-document")).to_have_count(0)
+
+
+def test_an_opensearch_index_shows_its_vector_field_filters_and_a_search_to_copy(page, served):
+    _open(page, served, "#/opensearch/@store/vectors-prod?tab=indexes")
+    page.locator(".aa-os-line", has_text="legacy-faq").click()
+    expect(page.locator(".aa-os-vector")).to_contain_text("nmslib")
+    expect(page.locator(".aa-os-detail")).to_contain_text("Fields to filter on")
+    expect(page.locator(".aa-os-detail pre")).to_contain_text("client.search(index='legacy-faq'")
+    page.locator(".aa-ov-verdict a", has_text="Documents").click()
+    expect(page.locator(".aa-os-doc").first).to_be_visible()
+    assert "index=legacy-faq" in _hash(page)
+
+
+def test_an_opensearch_search_ranks_documents_and_finds_more_like_one(page, served):
+    _open(page, served, "#/opensearch/@store/kb-support?tab=search")
+    page.get_by_label("Question to search for").fill("How long do refunds take?")
+    page.get_by_label("Question to search for").press("Enter")
+    expect(page.locator(".aa-os-hit")).to_have_count(10)
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("is the nearest match")
+    expect(page.get_by_label("Question to search for")).to_have_value("How long do refunds take?")
+    page.locator(".aa-os-hit a", has_text="More like this").first.click()
+    expect(page.locator(".aa-os-like")).to_be_visible()
+    expect(page.locator(".aa-os-hit").first).to_be_visible()
+    page.locator(".aa-os-hit a").first.click()
+    expect(page.locator(".aa-os-document")).to_contain_text("dimensions, length")
+
+
+def test_a_question_no_model_can_embed_says_so_and_offers_the_documents(page, served):
+    _open(page, served, "#/opensearch/@store/vectors-prod?tab=search&index=legacy-faq&question=refunds")
+    expect(page.locator(".aa-os-why")).to_contain_text("No Bedrock text model makes 768-dimension vectors")
+    page.locator(".aa-os-why a").click()
+    page.locator(".aa-os-open").first.click()
+    page.locator(".aa-os-document a", has_text="Nearest documents").click()
+    expect(page.locator(".aa-os-hit").first).to_be_visible()
+
+
+def test_an_old_opensearch_address_opens_the_store_and_a_wrong_name_says_so(page, served):
+    _open(page, served, "#/opensearch/indexes?target=vectors-prod&run=1")
+    expect(page.locator(".aa-os-vector").first).to_be_visible()
+    assert _hash(page).startswith("#/opensearch/@store/vectors-prod?tab=indexes")
+    _open(page, served, "#/opensearch/@store/vectors-prd")
+    expect(page.locator("main")).to_contain_text("vectors-prod")
+
+
+def test_athena_opens_on_its_page_and_the_verdict_leads_to_why_queries_failed(page, served):
+    _open(page, served, "#/athena")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("8 of 52 queries failed")
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    expect(page.locator(".aa-report")).to_have_count(0)
+    page.locator(".aa-ov-verdict a").first.click()
+    expect(page.locator(".aa-at-cause").first).to_contain_text("Table not found")
+    assert _hash(page).startswith("#/athena/failures")
+    page.locator(".aa-at-cause", has_text="Bad data").click()
+    expect(page.locator(".aa-at-cause-detail .aa-at-error")).to_contain_text("HIVE_BAD_DATA")
+
+
+def test_an_athena_query_is_found_filtered_and_read_beside_the_list(page, served):
+    _open(page, served, "#/athena/queries")
+    rows = page.locator(".aa-at-query")
+    expect(rows.first).to_be_visible()
+    page.locator(".aa-at-search input, input.aa-at-search").first.fill("customer_id")
+    expect(rows.first).to_contain_text("customer_id")
+    rows.first.click()
+    expect(page.locator(".aa-at-detail")).to_contain_text("GROUP BY")
+    assert "query=" in _hash(page)
+
+
+def test_athena_s_costs_say_what_to_change_and_open_the_table(page, served):
+    _open(page, served, "#/athena/costs")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("90% of what queries cost")
+    detail = page.locator(".aa-at-kind-detail")
+    expect(detail).to_contain_text("Partition sales.events")
+    page.locator(".aa-at-kind").nth(1).click()
+    expect(detail).not_to_contain_text("Partition sales.events")
+    page.locator(".aa-at-kind").first.click()
+    detail.locator("a", has_text="sales.events").first.click()
+    expect(page.locator(".aa-at-tablepage .aa-ov-verdict")).to_be_visible()
+    assert _hash(page).startswith("#/athena/@glue_table/sales.events")
+
+
+def test_a_glue_table_s_page_says_why_it_answers_nothing_and_gives_the_sql(page, served):
+    _open(page, served, "#/athena/tables")
+    page.locator(".aa-at-table", has_text="sales.clicks").first.click()
+    expect(page.locator(".aa-at-tablepage .aa-ov-verdict")).to_contain_text("none of its partitions")
+    expect(page.locator(".aa-at-snippets")).to_contain_text("MSCK REPAIR TABLE")
+    expect(page.locator(".aa-at-columns")).to_be_visible()
+
+
+def test_a_crawler_that_failed_says_why(page, served):
+    _open(page, served, "#/athena/crawlers")
+    page.locator(".aa-at-crawler", has_text="events-crawler").click()
+    expect(page.locator(".aa-at-crawler-detail")).to_contain_text("is not authorized to perform")
+    expect(page.locator(".aa-at-crawler-detail")).to_contain_text("aws glue start-crawler --name events-crawler")
+
+
+def test_a_query_is_priced_on_the_page_and_never_run(page, served):
+    _open(page, served, "#/athena/price")
+    page.get_by_label("The SQL to price").fill("SELECT * FROM sales.orders")
+    page.locator(".aa-at-price button.aa-primary").click()
+    expect(page.locator(".aa-ov-verdict")).to_be_visible()
+    expect(page.get_by_label("What it reads")).to_contain_text("sales.orders")
+
+
+def test_an_old_athena_address_opens_the_page_that_took_its_place(page, served):
+    _open(page, served, "#/athena/table_info?table=sales.orders&run=1")
+    expect(page.locator(".aa-at-tablepage")).to_be_visible()
+    _open(page, served, "#/athena/expensive?run=1")
+    expect(page.locator(".aa-at-kind").first).to_be_visible()
+    assert _hash(page).startswith("#/athena/costs")
+    _open(page, served, "#/athena/@glue_table/sales.order")
+    expect(page.locator("main")).to_contain_text("sales.orders")
+
+
+LINE = ".aa-lg-line"
+
+
+def test_cloudwatch_logs_shows_every_group_s_newest_lines_together(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs'")
+    page.locator(LINE).first.wait_for()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("error lines in")
+    places = page.locator(".aa-lg-group")
+    expect(places.filter(has_text="orders-etl")).to_be_visible()
+    expect(places.filter(has_text="checkout-api")).to_be_visible()
+    problem = page.locator(".aa-lg-problem").first
+    problem.click()
+    expect(problem).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(f"{LINE}:not(.aa-error)")).to_have_count(0)
+    page.get_by_role("button", name="Show them all").click()
+    expect(page.locator(f"{LINE}:not(.aa-error)").first).to_be_visible()
+
+
+def test_a_request_id_is_followed_through_every_log_group(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs/lines?since=24h'")
+    page.locator(LINE).first.wait_for()
+    page.fill(".aa-lg-search input", fake_logs.FAILED_REQUEST)
+    page.keyboard.press("Enter")
+    expect(page.locator(LINE)).to_have_count(3)
+    assert f"q={fake_logs.FAILED_REQUEST}" in _hash(page)
+    expect(page.locator(LINE, has_text="checkout-api").first).to_be_visible()
+    expect(page.locator(f"{LINE} mark").first).to_have_text(fake_logs.FAILED_REQUEST)
+    page.locator(LINE).first.locator(".aa-lg-face").click()
+    page.get_by_role("button", name="Lines around it").click()
+    expect(page.locator(".aa-lg-around .aa-this")).to_contain_text(fake_logs.FAILED_REQUEST)
+
+
+def test_a_lambda_line_opens_its_whole_run(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs/lines?since=24h&groups=/aws/lambda/orders-etl&q=REPORT'")
+    page.locator(".aa-lg-face").first.click()
+    page.get_by_role("link", name="The whole run").click()
+    page.locator(".aa-pagetitle", has_text="orders-etl").wait_for()
+    assert "tab=logs" in _hash(page) and "request=" in _hash(page)
+
+
+def test_live_follows_the_log_groups_until_it_s_turned_off(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs'")
+    live = page.get_by_role("button", name="Live")
+    live.click()
+    expect(page.locator(".aa-lg-live")).to_contain_text("following")
+    live.click()
+    expect(page.locator(".aa-lg-live")).to_have_count(0)
+
+
+def test_log_groups_picked_are_read_together(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs/groups'")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("a month across")
+    checkout = page.locator("li", has_text="/ecs/checkout-api").last
+    checkout.get_by_role("button", name="What to do about").click()
+    expect(page.locator(".aa-lg-findings")).to_contain_text("aws logs put-retention-policy")
+    for name in ("/ecs/checkout-api", "/ecs/payments-worker"):
+        page.get_by_role("checkbox", name=f"Read {name}").check()
+    page.locator(".aa-lg-picked a").click()
+    page.locator(LINE).first.wait_for()
+    expect(page.locator(".aa-lg-group")).to_have_count(2)
+    assert "groups=/ecs/checkout-api,/ecs/payments-worker" in _hash(page)

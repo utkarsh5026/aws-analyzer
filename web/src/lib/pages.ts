@@ -8,11 +8,13 @@
 import type { Command, Service } from "../api/types";
 import type { Action } from "../blocks/types";
 import { APIGATEWAY, apiPage } from "./apiPage";
+import { ATHENA, athenaPage, athenaPageForAction } from "./athenaPage";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { machinePage, STEPFUNCTIONS } from "./machinePage";
 import { MESSAGING, queuePageFor } from "./messagingPage";
 import { pageRoute, routeFor } from "./route";
+import { OPENSEARCH, STORE_LIST_PAGE, storePageForAction } from "./storePage";
 import { DYNAMODB, tablePage, tablePageForAction } from "./tablePage";
 import { VPC, vpcPage } from "./vpcPage";
 
@@ -33,8 +35,13 @@ export const INVOKE_TAB = "invoke";
  * function_info() and more, with errors(), logs(), performance() and code() as its tabs; diff() and how_it_works() are
  * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
  * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
- * about the function opens its tab). API Gateway's API list (#/apigateway/apis) is apis() and more, and the VPC list (#/vpc/vpcs) vpcs(). Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
- * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. A DynamoDB
+ * about the function opens its tab). API Gateway's API list (#/apigateway/apis) is apis() and more, and the VPC list (#/vpc/vpcs) vpcs(). The knowledge base list (#/bedrock_kb/kbs) is kbs(), and a
+ * knowledge base's page the rest: kb_info(), files(), syncs(), search(), compare() and evaluate() as tabs, and the Chat
+ * page ask(), follow_up() and models(); so Bedrock knowledge bases have no commands beside them at all. Nor has OpenSearch: its list
+ * (#/opensearch/stores) is overview(), and a domain's or collection's page indexes(), index_info(), sample() and search(). Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
+ * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. Nor has Athena: its
+ * page (ui/athena/) is overview(), queries(), query(), expensive(), failures(), catalog(), crawlers() and query_code()
+ * as tabs, and a catalog table's page table_info(). A DynamoDB
  * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), and its
  * Conversation panel transcript() and last(), to read, copy or download; its Settings panel is settings(), set(), unset() and fields()
  * (request() and code() show the test runs' setup, not the page's chat, so they'd mislead there).
@@ -53,6 +60,26 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   ]),
   apigateway: new Set(["apis"]),
   [VPC]: new Set(["vpcs"]),
+  [BEDROCK_KB]: new Set([
+    "kbs",
+    "use",
+    "kb_info",
+    "files",
+    "file",
+    "search_file",
+    "syncs",
+    "documents",
+    "unsynced",
+    "search",
+    "chunk",
+    "link",
+    "ask",
+    "follow_up",
+    "models",
+    "compare",
+    "evaluate",
+  ]),
+  [OPENSEARCH]: new Set(["overview", "use", "indexes", "index_info", "sample", "search"]),
   dynamodb: new Set(["table_info", "scan", "query", "more", "get"]),
   bedrock_chat: new Set([
     "ask",
@@ -66,6 +93,17 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
     "fields",
     "request",
     "code",
+  ]),
+  [ATHENA]: new Set([
+    "overview",
+    "queries",
+    "query",
+    "query_code",
+    "expensive",
+    "failures",
+    "catalog",
+    "table_info",
+    "crawlers",
   ]),
   messaging: new Set(["overview", "dead_letters", "queue_info", "topic_info", "rule_info", "follow"]),
 };
@@ -242,7 +280,8 @@ export function pageForAction(name: string, action: Action): string | null {
 /**
  * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
  * knowledge base -> its page, bucket_info's for a bucket -> its page, vpc_info's for a VPC -> its page, api_info's
- * for an API -> its page, table_info's for a DynamoDB table -> its page.
+ * for an API -> its page, table_info's for a DynamoDB table -> its page, an OpenSearch command's -> its store's,
+ * or the list when it names none, and an Athena command's -> its tab or its table's page.
  */
 export function pageForCommand(service: string, command: string, args: Record<string, string>): string | null {
   const isFunctionInfo = service === LAMBDA && command === "function_info" && Boolean(args.name);
@@ -257,6 +296,9 @@ export function pageForCommand(service: string, command: string, args: Record<st
   if (isMachineInfo) return machinePage(args.name as string);
   const isTableInfo = service === DYNAMODB && command === "table_info" && Boolean(args.table);
   if (isTableInfo) return tablePage(args.table as string);
+  if (service === OPENSEARCH)
+    return storePageForAction({ call: command, command, kwargs: args }) ?? routeFor(OPENSEARCH, STORE_LIST_PAGE);
+  if (service === ATHENA) return athenaPageForAction({ call: command, command, kwargs: args }) ?? athenaPage();
   const isBucketInfo = service === S3 && command === "bucket_info" && Boolean(args.bucket);
   return isBucketInfo ? bucketPage(bucketOf(args.bucket as string)) : null;
 }
@@ -268,9 +310,13 @@ export function openRoute(service: string, command: string, args: Record<string,
 
 /**
  * The page a DynamoDB call in a report opens instead of running: table_info('orders') -> the table's page,
- * query('orders', 'USER#1') -> those items on it; null for a call that has none, or another service's.
+ * query('orders', 'USER#1') -> those items on it, an OpenSearch call -> its place on its store's page, an Athena
+ * one -> its tab; null for a call
+ * that has none, or another service's.
  */
 export function pageForCall(service: string, action: Action): string | null {
   if (service === MESSAGING) return queuePageFor(action);
+  if (service === OPENSEARCH) return storePageForAction(action);
+  if (service === ATHENA) return athenaPageForAction(action);
   return service === DYNAMODB ? tablePageForAction(action) : null;
 }

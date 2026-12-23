@@ -59,6 +59,8 @@ describe("startingKb", () => {
   it("keeps the one kept, else the first active one", () => {
     expect(startingKb(kbs, "A")).toBe("A");
     expect(startingKb(kbs, "gone")).toBe("B");
+    expect(startingKb(kbs, "B", kbs.find((kb) => kb.id === "A")?.name)).toBe("A");
+    expect(startingKb(kbs, "A", "gone")).toBe("A");
     expect(startingKb([], "")).toBe("");
   });
 });

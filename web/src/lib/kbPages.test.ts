@@ -6,7 +6,6 @@ import {
   filesShown,
   formTextsOf,
   kbActionRoute,
-  kbCommandArguments,
   kbPage,
   kbPageForAction,
   kbTabOf,
@@ -65,15 +64,8 @@ describe("a knowledge base's page", () => {
   });
 
   it("reads its tab from the address, the first for one there isn't", () => {
-    expect(kbTabOf({ tab: "syncs" }).command).toBe("syncs");
+    expect(kbTabOf({ tab: "syncs" }).key).toBe("syncs");
     expect(kbTabOf({ tab: "nope" }).key).toBe("overview");
-  });
-
-  it("gives a report tab its knowledge base and options, not what only the page reads", () => {
-    expect(kbCommandArguments("support-docs", { tab: "syncs", n: "20", file: "a.pdf" })).toEqual({
-      kb: "support-docs",
-      n: "20",
-    });
   });
 
   it("is where kb_info opens", () => {
@@ -98,13 +90,39 @@ describe("a call on a knowledge base's page", () => {
     );
   });
 
+  it("asks a search, a comparison and test questions on the Search tab, and ask() on the Chat page", () => {
+    const page = "#/bedrock_kb/@kb/support-docs?tab=search";
+    expect(kbPageForAction("support-docs", call("search", ["refunds", 10], { search_type: "HYBRID" }))).toBe(
+      `${page}&question=refunds&n=10&type=HYBRID`,
+    );
+    expect(kbPageForAction("support-docs", call("compare", ["refunds"], { kb: "support-docs" }))).toBe(
+      `${page}&mode=compare&question=refunds`,
+    );
+    expect(kbPageForAction("support-docs", call("evaluate", [[["Why?", "a.md"]]]))).toBe(
+      `${page}&mode=questions&cases=Why%3F+%7C+a.md`,
+    );
+    expect(kbPageForAction("support-docs", call("search", ["refunds"], { where: { team: "x" } }))).toBeNull();
+    expect(kbPageForAction("support-docs", call("ask", ["refunds?"]))).toBe(
+      "#/bedrock_chat/chat?kb=support-docs&question=refunds%3F",
+    );
+  });
+
+  it("opens Files for documents() and unsynced()", () => {
+    expect(kbPageForAction("support-docs", call("documents", [], { status: "FAILED" }))).toBe(
+      "#/bedrock_kb/@kb/support-docs?tab=files&state=failed",
+    );
+    expect(kbPageForAction("support-docs", call("unsynced", ["support-docs"]))).toBe(
+      "#/bedrock_kb/@kb/support-docs?tab=files",
+    );
+  });
+
   it("leaves for elsewhere when it's about another knowledge base or has no place here", () => {
     expect(kbPageForAction("support-docs", call("syncs", [], { kb: "hr-policies" }))).toBeNull();
-    expect(kbPageForAction("support-docs", call("search", ["refunds"]))).toBeNull();
+    expect(kbPageForAction("support-docs", call("chunk", [1]))).toBeNull();
     expect(kbPageForAction("support-docs", { call: "aws bedrock-agent ...", cli: true })).toBeNull();
   });
 
-  it("runs another command on its own page, its arguments as form texts", () => {
+  it("runs a command with no place here on its own page, its arguments as form texts", () => {
     const search: Command = {
       name: "search",
       signature: "",
@@ -118,9 +136,8 @@ describe("a call on a knowledge base's page", () => {
     } as unknown as Command;
     expect(formTextsOf(search, call("search", ["refunds"], { n: 3 }))).toEqual({ question: "refunds", n: "3" });
     expect(formTextsOf(search, call("search", [["a"]]))).toBeNull();
-    expect(kbActionRoute("support-docs", call("search", ["refunds"]), [search])).toBe(
-      "#/bedrock_kb/search?question=refunds&run=1",
-    );
+    const chunk = { ...search, name: "chunk", parameters: [{ ...search.parameters[0], name: "rank" }] } as Command;
+    expect(kbActionRoute("support-docs", call("chunk", [2]), [chunk])).toBe("#/bedrock_kb/chunk?rank=2&run=1");
   });
 });
 

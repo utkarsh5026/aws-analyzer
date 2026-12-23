@@ -16,11 +16,45 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Press *Watch* on any of them, on its page or in a list. The wall says what reading CloudWatch costs.
   - A notice tells you on any page when one starts failing, and when it recovers.
 
+- 🪵 **CloudWatch Logs: every log group's lines in one place, in the browser** ([#469](https://github.com/utkarsh5026/aws-analyzer/pull/469))
+  - *CloudWatch Logs* shows the newest lines of the region's busiest log groups together: Lambda, ECS, API Gateway, RDS or your own.
+  - Search them all for a word or a request ID, see the same error counted once, and turn on *Live* to follow new lines.
+  - *Log groups* says what each one costs and how long it keeps lines. Reading needs `logs:DescribeLogGroups` and `logs:GetLogEvents` too.
+
+- 🏛️ **Athena & Glue: what queries cost and why they fail, in the browser**
+  - *Athena & Glue* opens with what's wrong first, what queries cost a day, and what to fix, over any stretch of time you pick.
+  - *Queries*, *Costs*, *Failures*, *Tables* and *Crawlers* each say how they stand, with the details beside the list; every Glue table has a page.
+  - *Price a query* says what your SQL would read and cost without running it. Old report links open these pages.
+
+- 🔎 **OpenSearch: every collection and domain in the browser**
+  - *OpenSearch* lists the region's Serverless collections and domains, problems first, with what Serverless bills even when idle.
+  - Click a name for its page: *Overview* says what to fix, *Indexes* the vector fields and filters, *Documents* the ones without a vector.
+  - *Search* there ranks the documents nearest to a question, or to another document. Old report links open these pages.
+
+- 📚 **Bedrock: every knowledge base at a glance in the browser** ([#464](https://github.com/utkarsh5026/aws-analyzer/pull/464))
+  - *Bedrock knowledge bases* lists the region's, the ones with a problem first, in place of the old report.
+  - Each line shows its status, vector store, files read and failed at the last sync, and what it costs a month when idle.
+  - Search it, narrow it, sort by a column, and click a line for a panel that says what's wrong and checks its files.
+
+- 📚 **Bedrock: try a knowledge base's search in the browser** ([#465](https://github.com/utkarsh5026/aws-analyzer/pull/465))
+  - A knowledge base's new *Search* tab shows the passages a question finds and the files they come from, with no model.
+  - *Compare settings* tries the same question four ways; *Test questions* checks a list against the files that should answer them.
+  - *Chat with it* opens the Chat page on that knowledge base.
+
 ### Changed
 
+- 📚 **Bedrock: one list and one page per knowledge base, no menu of reports** ([#465](https://github.com/utkarsh5026/aws-analyzer/pull/465))
+  - *Bedrock knowledge bases* opens the list right away, with the full width; click one and everything about it is in its tabs.
+  - *Files*, *Syncs* and *Search* each open with one sentence saying how things stand, then the numbers and what to do.
+  - Old links to a report still work, and nothing changes in a notebook.
 - 🧰 **Browser: Nim wears an AWS cap**
   - The cloud mascot has a navy cap with an orange brim, wherever it appears.
   - It still puts on its hard hat to work and its nightcap to sleep.
+
+### Fixed
+
+- 📚 **Bedrock: a file opens beside the list again** ([#465](https://github.com/utkarsh5026/aws-analyzer/pull/465))
+  - On a knowledge base's *Files* tab, a file you clicked opened under the whole list, out of sight.
 
 ## [0.86.0] - 2026-12-23
 

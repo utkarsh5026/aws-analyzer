@@ -79,6 +79,14 @@ Using it
 -   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
 -   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
 -   [What's in a DynamoDB table, and how do I find an item?](#table) <span class="how">its Items tab</span>
+-   [Which knowledge base needs attention?](#kbs) <span class="how">Bedrock › Knowledge bases</span>
+-   [Which OpenSearch collection is open to anyone, or billed for nothing?](#opensearch) <span class="how">OpenSearch</span>
+-   [Which documents does vector search never find?](#store) <span class="how">its Documents tab</span>
+-   [What did everything I run just log, and what keeps failing?](#logs) <span class="how">CloudWatch Logs</span>
+-   [Where did this request go?](#logs) <span class="how">search its ID there</span>
+-   [What do my logs cost?](#log-groups) <span class="how">its Log groups tab</span>
+-   [What do my Athena queries cost, and why do they fail?](#athena) <span class="how">Athena & Glue</span>
+-   [Why does a table return no rows?](#glue-table) <span class="how">its page</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
@@ -345,6 +353,153 @@ The VPC list on demo data, acme-prod first.
 A line per VPC: its name and range, its status in a word or two (Can't get out, Open to the internet, Low on addresses, Idle NAT gateway, Worth fixing, Empty or Healthy), what runs inside by kind, and a square per subnet, grouped by zone: green gets out through a NAT gateway, red has no way out, grey is public or reaches only endpoints, and an outline means nothing runs there. Then what its NAT gateways carried a day over the last 30 days, and what it costs a month.
 
 The views and the search narrow the list, a column header sorts it, and a click on a line opens the [VPC's page](vpc.md#browser).
+
+## Every knowledge base, at a glance { #kbs }
+
+Bedrock knowledge bases, in the browser, is one list of every one in the region, the ones that can't answer first, with how its last sync went.
+{ .gist }
+
+![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+The knowledge base list on demo data, support-docs picked and analyzed.
+{ .muted }
+
+A line per knowledge base: its name, vector store and data sources, its status in a word or two (Failed, Sync failed, Files failed, Never synced, Empty, Worth a look, Healthy), how many files its last sync read and couldn't index, when it last synced, and what its vector store costs a month when no one asks it anything.
+
+It reads in two steps, so the names show at once: first the knowledge bases, then each one's settings, data sources and latest syncs. The files are counted by those syncs, not listed from S3, so a file added since then shows only on the knowledge base's own page. The server keeps what it read for 5 minutes; *Read again* reads it afresh.
+
+- **The views** show all of them, those worth a look, the healthy ones and those with nothing to search yet.
+- **The search** looks in names, IDs, descriptions, embedding models, vector stores and data sources, buckets included.
+- **A click on a line** opens a panel beside the list. *Analyze* there compares its files with S3 and lists what to fix.
+- **A click on a name** opens the [knowledge base's page](#kb).
+
+## OpenSearch: every collection and domain, at a glance { #opensearch }
+
+OpenSearch, in the browser, is one list of the region's Serverless collections and domains, the ones open to anyone or in trouble first, with what they cost.
+{ .gist }
+
+![The OpenSearch list in the browser: 3 collections and 3 domains in us-east-1; what Serverless bills, $1,068.72 a month for 6.1 OCU with a limit of 20; a search box and the views All, Worth a look, Serverless and Domains; a line each with its status, what it runs on and who can reach it, search-legacy Open to anyone first; vectors-prod picked, with a panel of its facts and 3 things worth fixing](images/browser-stores-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The OpenSearch list in the browser: 3 collections and 3 domains in us-east-1; what Serverless bills, $1,068.72 a month for 6.1 OCU with a limit of 20; a search box and the views All, Worth a look, Serverless and Domains; a line each with its status, what it runs on and who can reach it, search-legacy Open to anyone first; vectors-prod picked, with a panel of its facts and 3 things worth fixing](images/browser-stores-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+The OpenSearch list on demo data, vectors-prod picked and analyzed.
+{ .muted }
+
+Over the list, what Serverless bills in the region: the OCUs it charges with no traffic at all, what it used over the last day, and your account's limit. Then a line each: its status, what it runs on, who can reach it, when it was made and what it costs a month.
+
+- **The views** keep the ones worth a look, the Serverless collections or the domains; the search looks in names, IDs, kinds and who can reach them.
+- **A click on a line** opens a panel beside the list. *Analyze* there reads its indexes and lists what to fix.
+- **A click on a name** opens its page. An address typed in the search box (`https://localhost:9200`), then Enter, opens that one's.
+
+## An OpenSearch collection's or domain's page { #store }
+
+Everything about one collection or domain, in four tabs: is it healthy, how is each index set up, what's in it, and what does it find.
+{ .gist }
+
+![The page of the vectors-prod domain: the verdict that its vectors need more memory than its nodes have, 15.7 GB against 12.0 GB; documents, documents without a vector, size on disk, memory and cost; then its four indexes, each with its vector field, documents, size and status](images/browser-store-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The page of the vectors-prod domain: the verdict that its vectors need more memory than its nodes have, 15.7 GB against 12.0 GB; documents, documents without a vector, size on disk, memory and cost; then its four indexes, each with its vector field, documents, size and status](images/browser-store-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+The vectors-prod domain on demo data.
+{ .muted }
+
+- **Overview** says how it stands in one sentence, then its numbers, its indexes, what to fix first with the command for each, how it's set up and what it costs.
+- **Indexes** shows each index's vector field, the memory it needs, the fields to filter on and a search to copy as Python.
+- **Documents** looks at a sample and marks the documents with no vector, one that's all zeros, or a repeat of another's. *Without a vector* shows only those search never finds.
+- **Search** asks a question and ranks the documents nearest to it. *More like this* finds the ones nearest to a document instead.
+
+![The Documents tab of vectors-prod on the support-docs index, narrowed to lang = de: the verdict, how many documents have a vector, their dimensions, length and repeats; a list of documents, each with its text, fields and how its vector looks; and one open beside the list with its source, text, vector and fields](images/browser-store-documents-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Documents tab of vectors-prod on the support-docs index, narrowed to lang = de: the verdict, how many documents have a vector, their dimensions, length and repeats; a list of documents, each with its text, fields and how its vector looks; and one open beside the list with its source, text, vector and fields](images/browser-store-documents-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+The Documents tab, one document open beside the list.
+{ .muted }
+
+The filter boxes take plain conditions with `;` between them: `lang = en; year >= 2024; title contains refund; embedding is missing`. Everything asked is in the address, so a link or a reload shows the same.
+
+!!! tip "Worth knowing"
+    A question has to be embedded by the model that embedded the documents, which costs a fraction of a cent on Amazon Bedrock. When several models fit the index, the page asks which; when none does, *Nearest documents* on a document still works, with no model.
+
+??? more "What it can read"
+    The list and the Overview's settings need only AWS's own read permissions. Reading inside an index also needs the domain's access policy, or the collection's data access policy, to let you in, and a network path to it: a VPC-only one can be read only from that VPC. When it can't be read, the page says why and shows the rest. See [OpenSearch's permissions](opensearch.md#permissions).
+
+## CloudWatch Logs: every log in one place { #logs }
+
+*CloudWatch Logs* shows what everything you run just wrote, in one list, whatever wrote it.
+{ .gist }
+
+![CloudWatch Logs in the browser, on its Lines tab: a search box, the last hour, Live, and chips for Errors only and each kind of log group; a verdict that counts the error lines, the log groups they're in and the problems behind them; the numbers of lines, errors, different errors and log groups; a bar for each slice of the hour with its errors in red; then the lines of orders-etl, checkout-api, report-api and others in one list, beside What keeps failing](images/browser-logs-light.webp#only-light){ width="1280" height="1200" loading=lazy }
+![CloudWatch Logs in the browser, on its Lines tab: a search box, the last hour, Live, and chips for Errors only and each kind of log group; a verdict that counts the error lines, the log groups they're in and the problems behind them; the numbers of lines, errors, different errors and log groups; a bar for each slice of the hour with its errors in red; then the lines of orders-etl, checkout-api, report-api and others in one list, beside What keeps failing](images/browser-logs-dark.webp#only-dark){ width="1280" height="1200" loading=lazy }
+
+The last hour of every busy log group, on demo data.
+{ .muted }
+
+Everything on AWS that writes a log writes it to CloudWatch, but each function, container and API gets a **log group** of its own, and AWS's console opens one at a time. When an order fails somewhere between an API, a function and a container, the lines that explain it are in three places. This page reads them side by side and puts them in one list, newest first, each line with its log group's name and colour.
+
+- **The search** looks in every log group at once, in any case. All the words must be in a line; `"a phrase"` keeps words together, `-word` leaves lines out, and `a OR b` takes either. Paste a **request ID** to follow one request through everything that logged it.
+- **What keeps failing** counts the same error once, however many times it was logged: IDs, times and numbers don't make two errors different. Click one to see only its lines.
+- **The bars** show when lines were written, errors in red. Click one to see that slice.
+- **A click on a line** opens the whole message, its JSON fields, and the lines around it in its own stream. A Lambda line also opens its run on the [function's page](#function).
+- **Live** adds new lines as they're written, every 10 seconds, from up to 10 log groups, for 15 minutes.
+
+Without a choice, it reads the 25 log groups that were sent the most lines this week. Narrow it to a kind (Lambda, ECS, RDS...), or tick the ones you want in *Log groups*. The search, the time and the log groups are in the address, so a link brings back the same view.
+
+??? more "What it reads, and what it can miss"
+
+    It asks CloudWatch's `FilterLogEvents` for each log group's newest lines, a slice of time at a time, going back until it has the whole time or enough lines. A busy log group can hold more than that: the page then says which ones were cut short, and how far back each was read, and a log group that couldn't be read says why. The counts are of the lines read, so for a cut-short log group they're a minimum.
+
+    `FilterLogEvents` and `GetLogEvents` cost nothing. It doesn't use Logs Insights, which bills each GB it scans, or Live Tail, which bills by the minute. Log groups in the Infrequent Access class (now called Essentials) can't be read this way; they're listed, with their cost, and marked.
+
+    A line counts as an error by its level (`ERROR`, `"level": "error"`), an exception's name, a timeout, or an HTTP 5xx status.
+
+### What logs cost { #log-groups }
+
+The *Log groups* tab says what each log group keeps, for how long, and what that costs, the dearest first.
+{ .gist }
+
+![The Log groups tab: a verdict that says what logs cost a month and that 9 log groups keep every line for ever; the number of log groups, what they store and cost; a line per log group with how long it keeps lines, its size, a week of lines and its cost, /ecs/checkout-api opened on the aws logs put-retention-policy command that deletes old ones](images/browser-log-groups-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Log groups tab: a verdict that says what logs cost a month and that 9 log groups keep every line for ever; the number of log groups, what they store and cost; a line per log group with how long it keeps lines, its size, a week of lines and its cost, /ecs/checkout-api opened on the aws logs put-retention-policy command that deletes old ones](images/browser-log-groups-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+The log groups on demo data, the dearest one open.
+{ .muted }
+
+A log group keeps every line for ever unless it's told not to, so its bill only grows. Each one that does has the `aws logs put-retention-policy` command to copy, which deletes lines older than the days you give; the page never runs it. The cost is an estimate from us-east-1 list prices: storage, plus what a week of new lines comes to in a month. The week's numbers are CloudWatch metrics, two for each log group, which cost $0.01 per 1,000 to read.
+
+## Athena & Glue: what queries cost, and why they fail { #athena }
+
+One page for a region's Athena queries and its Glue tables and crawlers: what's broken, what costs most, and what to change.
+{ .gist }
+
+![The Athena and Glue page in the browser: the verdict that 8 of 52 queries failed, 3 of them with table not found; queries, failed ones, cost, tables that answer nothing and crawlers that need a look; and what queries cost a day, a colour for each kind of query](images/browser-athena-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Athena and Glue page in the browser: the verdict that 8 of 52 queries failed, 3 of them with table not found; queries, failed ones, cost, tables that answer nothing and crawlers that need a look; and what queries cost a day, a colour for each kind of query](images/browser-athena-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+Athena & Glue on demo data, over the last 7 days.
+{ .muted }
+
+- **Queries** lists every query run in the time you pick. Click one for its whole SQL, what it read and cost, its first rows or its error, and the Python to run it again.
+- **Costs** puts queries that differ only in their values together, and says what would make each kind cheaper.
+- **Failures** groups the failed ones by cause, each with what it means, how to fix it and when it happened.
+- **Tables** and **Crawlers** show the ones that need a look first.
+
+![The Costs tab: the verdict that one query is 90% of what queries cost, $22.56 over 21 runs; cost, data scanned, the dearest query's share and the workgroups with no scan limit; and what queries cost a day](images/browser-athena-costs-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Costs tab: the verdict that one query is 90% of what queries cost, $22.56 over 21 runs; cost, data scanned, the dearest query's share and the workgroups with no scan limit; and what queries cost a day](images/browser-athena-costs-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+The Costs tab: one dashboard query makes most of the bill.
+{ .muted }
+
+!!! tip "Worth knowing"
+    **Price a query** tells you what your SQL would read and cost before you run it. It works that out from the catalog and the size of each table's folder; nothing here ever starts a query.
+
+### A Glue table's page { #glue-table }
+
+A click on a table's name opens its page: whether it returns anything, how big it is, its columns and partitions, the queries that read it, and SQL to copy.
+
+![The page of the table sales.clicks: the verdict that every query on it returns no rows because the catalog has none of its partitions; its size, partitions, queries and cost; the fix; its columns, and the SQL that loads its partitions](images/browser-athena-table-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The page of the table sales.clicks: the verdict that every query on it returns no rows because the catalog has none of its partitions; its size, partitions, queries and cost; the fix; its columns, and the SQL that loads its partitions](images/browser-athena-table-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+`sales.clicks` has files but no partitions in the catalog, so queries on it return nothing.
+{ .muted }
+
+??? more "What it reads"
+    Only what [Athena's permissions](athena.md#permissions) list. Athena keeps 45 days of query history, so an older stretch of time shows nothing. Sizes come from listing each table's folder in S3, up to a limit, and costs are list prices.
 
 ## A function's page { #function }
 
@@ -891,9 +1046,35 @@ A knowledge base's page shows every file next to Bedrock's record of it, and ope
 support-docs's files, problems first, with warranty.pdf open beside them.
 { .muted }
 
-Search Bedrock knowledge bases on Home and open one. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs; **See it as a report** shows `kb_info()`'s. **Syncs** is `syncs()`'s report. **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
+Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and the command that starts the next one. **Chat with it** opens the [Chat page](#chat) on this knowledge base. **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
 
 Click a file to open it beside the list, ‹ › to step through, Esc to close. You see what its state means, how it went from S3 into the vector store a step at a time, and its chunks in document order: a bar per chunk by size (click one to read it), each with its page and the text it repeats from the one before marked. Its metadata file is checked too. Type a question it should answer and press **Ask** to see its own best passages and where it ranks among the whole knowledge base's. The file and the question go in the address, so you can link to them.
+
+### How its syncs went { #kb-syncs }
+
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Syncs tab: a dot per sync, as big as what it changed.
+{ .muted }
+
+Under the chart are what to fix, the command that starts the next sync, to copy, and every sync with what it did.
+
+### Try its search { #kb-search }
+
+![support-docs's Search tab in the browser: Search picked beside Compare settings and Test questions, the question How long do refunds take?, the options Passages 5, Search Bedrock decides, Data source All of them, Metadata and Rerank, then the answer, refund-policy.pdf, page 3 matches best, with 5 passages from 4 files, the best score 0.80, and the passages with the question's words marked beside the files they come from](images/browser-kb-search-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Search tab in the browser: Search picked beside Compare settings and Test questions, the question How long do refunds take?, the options Passages 5, Search Bedrock decides, Data source All of them, Metadata and Rerank, then the answer, refund-policy.pdf, page 3 matches best, with 5 passages from 4 files, the best score 0.80, and the passages with the question's words marked beside the files they come from](images/browser-kb-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Search tab, asked how long refunds take.
+{ .muted }
+
+**Search** asks the knowledge base without a model, so you see what an answer would be written from. Three ways to try it:
+
+- **Search** says which file matches best, then shows the passages, best first, each with its score and your words marked. A file's name opens it on the Files tab.
+- **Compare settings** asks the same question by meaning, and by meaning with keywords, 5 and 10 passages each, and shows where each passage ranks under each setting, and what a setting adds.
+- **Test questions** takes a line per question, `How long do refunds take? | refund-policy.pdf`, and says how many find the right file and where it ranks, the ones that miss first.
+
+Narrow any of them to one data source, or to files whose metadata matches (`team = billing; year >= 2024`). The question is in the address, so a link asks it again.
 
 !!! tip "Worth knowing"
     Opening a file reads its chunks with one Retrieve, and asking it a question costs two. The file list is kept for five minutes, so stepping through files reads only each file.
@@ -993,6 +1174,7 @@ DELETE /api/jobs/<id>                  stop it at its next step
 GET    /api/live                       the live streams there are
 GET    /api/live/lambda_functions/activity?token=...
 GET    /api/live/lambda_functions/lines?name=orders-etl&token=...
+GET    /api/live/cloudwatch_logs/lines?q=timeout&token=...
 GET    /api/live/messaging/queue?name=orders&token=...
 GET    /api/live/sagemaker_env/machine?token=...
 WS     /api/live/lambda_functions/lines/socket?name=orders-etl    the same over a WebSocket; send {"token": "..."} first
@@ -1015,7 +1197,7 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
-The page runs the same Views as the notebook, so it needs the same read-only permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+The page runs the same Views as the notebook, so it needs the same read-only permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 
 What it never does: it never writes to AWS (the commands that do aren't offered, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams and Watch read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
 

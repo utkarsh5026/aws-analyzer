@@ -4,7 +4,6 @@ OpenSearchView: the notebook UI, which renders what OpenSearchAnalyzer returns a
 
 from __future__ import annotations
 
-import difflib
 import json
 import re
 from collections import Counter
@@ -27,7 +26,7 @@ from .helpers import _format_value, parse_location, values_at, vector_summary
 from .models import (
     Collection, Domain, Endpoint, IndexInfo, KnnStats, Overview, Sample, SearchResult, StoreReport, VectorField,
 )
-from .analysis.parsing import _BEST, _SPACE_NAMES, _TEXT_TYPES, score_meaning, similarity_name, source_field, source_of
+from .analysis.parsing import _BEST, _SPACE_NAMES, score_meaning, similarity_name, source_field, source_of
 from .analysis.vectors import domain_knn_memory, index_vector_memory, vector_count, vector_memory
 from .analysis.cost import _key_label, domain_monthly_cost, ocu_monthly_cost, serverless_minimum
 from .analysis.queries import describe_filter, describe_vector_field, knn_query, query_python
@@ -35,15 +34,17 @@ from .analysis.findings import (
     _is_serverless, collection_findings, domain_findings, index_findings, knn_findings, search_findings,
     store_findings, vector_findings,
 )
+from .analysis.filter_text import filterable_fields
+from .analysis.refusals import explain_request
+from .analysis.words import (
+    _COLLECTION_KINDS, _NETWORK, _compression_label, _flat, _hit_text, _metadata_columns, _method_settings,
+    _node_label, _shards_label, _state_tone, _storage_label, _target_arg, _vectors_summarized,
+)
 from .http import OpenSearchError
 from .embeddings import _base_model
 from .analyzer import OpenSearchAnalyzer
 from .style import _render_html
 
-
-_COLLECTION_KINDS = {"VECTORSEARCH": "vector search", "SEARCH": "search", "TIMESERIES": "time series"}
-
-_NETWORK = {"public": "public", "vpc": "VPC endpoints", "aws services": "AWS services only"}
 
 _FILTER_EXAMPLES = {  # mapping type -> a where= example for index_info's table of fields
     "keyword": "'<value>'",
@@ -66,55 +67,8 @@ _FILTER_EXAMPLES = {  # mapping type -> a where= example for index_info's table 
 }
 
 
-def _state_tone(status: str) -> str:
-    """
-    '' for a healthy status, 'bad' for a failed one, 'warn' for anything in between.
-    """
-    lowered = (status or "").lower()
-    if lowered in ("active", "green", "open", ""):
-        return ""
-    return "bad" if lowered in ("failed", "red", "update_failed", "isolated") else "warn"
-
-
-def _target_arg(store: Any) -> str:
-    """
-    What to pass to a command to name this domain, collection or endpoint.
-    """
-    return store.url if isinstance(store, Endpoint) else store.name
-
-
 def _same(a: Any, b: Any) -> bool:
     return type(a) is type(b) and getattr(a, "name", None) == getattr(b, "name", None)
-
-
-def _node_label(domain: Domain) -> str:
-    """
-    '3 × r6g.large.search' (+ masters and UltraWarm).
-    """
-    parts = [f"{domain.instance_count} × {domain.instance_type or '?'}"]
-    if domain.master_type:
-        parts.append(f"{domain.master_count} masters")
-    if domain.warm_type:
-        parts.append(f"{domain.warm_count} UltraWarm")
-    return "\n".join(parts)
-
-
-def _storage_label(domain: Domain) -> str:
-    if not domain.volume_type:
-        return "instance disks"
-    return f"{domain.volume_gb:,} GB {domain.volume_type} × {domain.instance_count}"
-
-
-def _shards_label(info: IndexInfo) -> str:
-    """
-    '3 primaries, 1 replica each' / '1 primary, no replicas'.
-    """
-    if not info.shards:
-        return "-"
-    primaries = f"{info.shards} primar{'y' if info.shards == 1 else 'ies'}"
-    if info.replicas is None:
-        return primaries
-    return primaries + (f", {_plural(info.replicas, 'replica')} each" if info.replicas else ", no replicas")
 
 
 def _vector_label(info: IndexInfo) -> str:
@@ -137,100 +91,16 @@ def _with_vector_cell(info: IndexInfo) -> Any:
     return _Tone(text, "warn" if have < total else "")
 
 
-def _method_settings(vf: VectorField) -> str:
-    """
-    'm=16 · ef_construction=512 · ef_search=100', defaults marked.
-    """
-    if vf.model_id:
-        return f"trained model {vf.model_id}"
-    if vf.algorithm == "ivf":
-        return f"nlist={vf.nlist or 4}" + ("" if vf.nlist else " (default)")
-    parts = []
-    for name, value, default in (("m", vf.m, 16), ("ef_construction", vf.ef_construction, 100),
-                                 ("ef_search", vf.ef_search, 100)):
-        parts.append(f"{name}={value}" if value else f"{name}={default} (default)")
-    return " · ".join(parts)
-
-
-def _compression_label(vf: VectorField) -> str:
-    factor = vf.compression_factor
-    parts = []
-    if vf.mode == "on_disk":
-        parts.append("on disk")
-    if vf.data_type != "float":
-        parts.append(f"{vf.data_type} vectors")
-    if vf.encoder:
-        parts.append(vf.encoder)
-    label = ", ".join(parts) or "none (32-bit floats)"
-    return label + (f", {factor:g}x smaller" if factor > 1 else "")
-
-
-def _hit_text(source: dict[str, Any], text_field: str | None, width: int = 300) -> str:
-    values = values_at(source, text_field) if text_field else []
-    value = values[0] if values else ""
-    return _clip(" ".join(str(value).split()), width) if value not in (None, "") else ""
-
-
-def _flat(doc: dict[str, Any], prefix: str = "") -> dict[str, Any]:
-    """
-    A document with its objects spread into dotted fields ('metadata.page'); lists stay values.
-    """
-    flat: dict[str, Any] = {}
-    for key, value in doc.items():
-        if isinstance(value, dict) and value:
-            flat.update(_flat(value, f"{prefix}{key}."))
-        else:
-            flat[f"{prefix}{key}"] = value
-    return flat
-
-
-def _metadata_columns(docs: list[dict[str, Any]], skip: set[str], limit: int) -> list[str]:
-    """
-    The fields most documents have (objects spread into dotted fields), besides the text, source and vectors.
-    """
-    counts: Counter = Counter()
-    for doc in docs:
-        counts.update(k for k in _flat(doc) if k not in skip and not k.startswith("_"))
-    return [name for name, _ in counts.most_common(limit or None)]
-
-
-def _vectors_summarized(value: Any, paths: list[str], prefix: str = "") -> Any:
-    """
-    A document's fields with each vector (at one of `paths`, nested documents too) replaced by its summary
-    ('[0.0123, -0.0441, …] 1,024 dims · length 1.00'), so a tree of the fields isn't a thousand numbers long.
-    """
-    if isinstance(value, list):
-        return [_vectors_summarized(item, paths, prefix) for item in value]
-    if not isinstance(value, dict):
-        return value
-    summarized: dict[str, Any] = {}
-    for key, item in value.items():
-        path = f"{prefix}{key}"
-        if path in paths and isinstance(item, (list, tuple)):
-            summarized[key] = vector_summary(item)
-        else:
-            summarized[key] = _vectors_summarized(item, paths, f"{path}.")
-    return summarized
-
-
 def _filter_rows(info: IndexInfo) -> list[list[str]]:
     """
     Fields a where= filter can use, with an example for each.
     """
-    vectors = {vf.path for vf in info.vectors}
     rows = []
-    for path, kind in info.fields.items():
-        parent = path.rsplit(".", 1)[0] if "." in path else ""
-        if path in vectors or kind in ("object", "nested", "knn_vector", "") or info.fields.get(parent) in _TEXT_TYPES:
-            continue  # sub-fields such as title.keyword are used through their parent
-        if path in info.unindexed:
-            continue
-        example = _FILTER_EXAMPLES.get(kind)
-        if example is None:
-            continue
-        if kind in ("text", "match_only_text") and info.fields.get(f"{path}.keyword") == "keyword":
+    for each in filterable_fields(info):
+        example, kind = _FILTER_EXAMPLES[each.kind], each.kind
+        if each.has_exact:
             example, kind = "'<exact value>'", f"{kind} (+ keyword)"
-        rows.append([path, kind, f"where={{{path!r}: {example}}}"])
+        rows.append([each.path, kind, f"where={{{each.path!r}: {example}}}"])
     return rows
 
 
@@ -328,49 +198,16 @@ class OpenSearchView(_BaseView):
         """
         A failed REST request in words, with what to change.
         """
-        store, status = exc.store, exc.status
-        where = store.label
-        reason = exc.reason.rstrip(".")
-        if status is None:
-            if isinstance(store, Domain) and store.vpc:
-                return (f"Couldn't reach {where} ({exc.kind}). It only answers inside VPC {store.vpc}: run this "
-                        "notebook in that VPC, and allow HTTPS (port 443) from it in the domain's security group.")
-            if isinstance(store, Collection) and store.network in ("vpc", "aws services"):
-                return (f"Couldn't reach {where} ({exc.kind}): its network policy {store.network_policy} only lets "
-                        f"{_NETWORK[store.network]} in. Run the notebook where the policy allows, or allow it there.")
-            return (f"Couldn't reach {store.url} ({exc.kind}: {reason}). Check the address, and that this notebook "
-                    "can reach it (VPC, security groups, proxy).")
-        if status == 401:
-            return (f"{where} asked for a user name and password ({reason}): with fine-grained access control's "
-                    "internal users, pass OpenSearchView(OpenSearchAnalyzer(auth=('user', 'password'))).")
-        if status == 403:
-            if _is_serverless(store):
-                index = f"index/{store.name}/*" if isinstance(store, Collection) else "index/<collection>/*"
-                return (f"{where} refused the request ({reason}). Two policies must allow it: an IAM policy with "
-                        f"aoss:APIAccessAll, and a data access policy that gives your role aoss:DescribeIndex and "
-                        f"aoss:ReadDocument on {index} (Serverless console, Data access policies).")
-            if isinstance(store, Domain) or getattr(store, "service", None) == "es":
-                arn = f"{store.arn}/*" if isinstance(store, Domain) and store.arn else "the domain's ARN/*"
-                fgac = (" Fine-grained access control is on, so also map your role to an OpenSearch role that can "
-                        "read, such as the built-in readall_and_monitor (OpenSearch Dashboards: Security, Roles)."
-                        if isinstance(store, Domain) and store.fine_grained else "")
-                return (f"{where} refused the request ({reason}). Your role needs es:ESHttpGet and es:ESHttpPost on "
-                        f"{arn}, allowed by the domain's access policy too.{fgac}")
-            return f"{where} refused the request ({reason}). If it uses basic authentication, pass auth=('user', 'password')."
-        if status == 404 and exc.kind == "index_not_found_exception":
-            missing = re.search(r"\[([^\]]+)\]", reason)
-            name = missing.group(1) if missing else exc.path.strip("/").split("/")[0]
-            try:
-                names = [i.name for i in self.core.cat_indices(store) if not i.name.startswith(".")]
-            except (OpenSearchError, ValueError, BotoCoreError):
-                names = []
-            close = difflib.get_close_matches(name, names, n=3)
-            hint = f" Did you mean {' or '.join(map(repr, close))}?" if close else ""
-            return f"No index {name!r} in {where}.{hint} indexes({_target_arg(store)!r}) lists them."
-        if status == 429:
-            return f"{where} is busy ({reason}): wait a few seconds and retry."
-        kind = "" if exc.kind.startswith("HTTP ") else f" {exc.kind}"
-        return f"{where} answered {status}{kind}: {reason} ({exc.path})."
+        return explain_request(exc, self._index_names)
+
+    def _index_names(self, store: Any) -> list[str]:
+        """
+        The store's own indexes, for the closest names to one that isn't there; [] when they can't be listed.
+        """
+        try:
+            return [info.name for info in self.core.cat_indices(store) if not info.name.startswith(".")]
+        except (OpenSearchError, ValueError, BotoCoreError):
+            return []
 
     def _extra_note(self, exc: Exception, command: str) -> _Note | None:
         """

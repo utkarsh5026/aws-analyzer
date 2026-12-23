@@ -44,6 +44,8 @@ interface ComposerProps {
   placeholder: string;
   /** The question asked last, for ↑ ('' for none). */
   last: string;
+  /** What the box starts with ('' for nothing). */
+  draft?: string;
   /** Larger, for the start of a conversation. */
   large?: boolean;
   retrieveOnly: boolean;
@@ -57,13 +59,14 @@ export function Composer({
   disabled,
   placeholder,
   last,
+  draft = "",
   large = false,
   retrieveOnly,
   onMode,
   onSend,
   onStop,
 }: ComposerProps) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft);
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
