@@ -10,6 +10,7 @@
 import type { ApiList, ApiListStep, ListedApi } from "../api/apiList";
 import { APIGATEWAY, apiPage, apiPageForAction } from "./apiPage";
 import { monthlyMoney, runTime, type StepState, shortCount, tookWords } from "./functionList";
+import { matchesTyped } from "./pasted";
 import { routeFor } from "./route";
 
 export type { StepState };
@@ -98,16 +99,12 @@ export function worthALook(apis: ListedApi[]): number {
 }
 
 function searchedText(api: ListedApi): string {
-  return [api.name, api.id, api.kind_label, api.description, api.auth, ...api.stages, ...api.functions]
-    .join(" ")
-    .toLowerCase();
+  return [api.name, api.id, api.kind_label, api.description, api.auth, ...api.stages, ...api.functions].join(" ");
 }
 
 /** Whether every word of `text` is in the name, ID, kind, description, stages, who may call it or its functions. */
 export function matchesSearch(api: ListedApi, text: string): boolean {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const searched = searchedText(api);
-  return words.every((word) => searched.includes(word));
+  return matchesTyped({ service: APIGATEWAY, names: [api.name, api.id], text: searchedText(api) }, text);
 }
 
 /** The columns a click sorts by. */

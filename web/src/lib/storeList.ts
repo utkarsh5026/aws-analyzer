@@ -8,6 +8,7 @@
 import type { ListedStore, ServerlessCapacity, StoreListing, StoreListStep } from "../api/opensearch";
 import { changedAgo } from "./ago";
 import { type GlanceFact, monthlyMoney, type StepState, shortCount, tookWords } from "./functionList";
+import { matchesTyped } from "./pasted";
 import { OPENSEARCH, storeAddress } from "./storePage";
 
 export { monthlyMoney, shortCount, tookWords };
@@ -51,11 +52,16 @@ export function storeStatus(store: ListedStore): { label: string; tone: string }
 
 /** Whether every word of `text` is in its name, ID, kind, description, status, or who can reach it. */
 export function matchesSearch(store: ListedStore, text: string): boolean {
-  const searched = [store.name, store.id, store.kind, store.kind_words, store.description, store.status, store.reach]
-    .join(" ")
-    .toLowerCase();
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.every((word) => searched.includes(word));
+  const searched = [
+    store.name,
+    store.id,
+    store.kind,
+    store.kind_words,
+    store.description,
+    store.status,
+    store.reach,
+  ].join(" ");
+  return matchesTyped({ service: OPENSEARCH, names: [store.name, store.id], text: searched }, text);
 }
 
 /** The address of an OpenSearch typed in the search box ('https://localhost:9200'), or '' when it isn't one. */

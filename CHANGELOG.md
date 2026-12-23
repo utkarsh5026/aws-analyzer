@@ -16,6 +16,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Look at its files or syncs while it answers: the conversation is there when you come back.
   - The knowledge base list's panel has a *Chat* button too.
 
+### Fixed
+
+- 🧰 **Browser: a whole ARN finds its resource in every search box** ([#475](https://github.com/utkarsh5026/aws-analyzer/pull/475))
+  - Ctrl K and each service's list found nothing for a pasted ARN; they now find what it names, Ctrl K reading its service first if needed.
+  - The home page also reads ARNs of knowledge bases, OpenSearch, log groups, Glue tables, VPCs, APIs, S3 objects and table indexes.
+  - An ARN from another region says so, instead of just finding nothing.
+
 ## [0.87.0] - 2026-12-23
 
 ### Added
