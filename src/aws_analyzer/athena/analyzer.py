@@ -440,15 +440,16 @@ class AthenaAnalyzer(_BaseAnalyzer):
         table.partitions = min(len(values), cap)
         table.newest_partitions = sorted(values)[-_NEWEST_PARTITIONS:][::-1]
 
-    def table_report(self, ref: str, *, since: Any = "7d", limit: Any = 2_000,
+    def table_report(self, ref: str, *, since: Any = "7d", until: Any = None, limit: Any = 2_000,
                      progress: Callable[..., None] | None = None) -> TableReport:
         """
-        One table in detail (table()) and the queries since `since` that read it, from every workgroup's history.
+        One table in detail (table()) and the queries from `since` to `until` (now) that read it, from every
+        workgroup's history.
         """
         report = TableReport(self.table(ref))
         report.s3_requests = report.table.location.requests if report.table.location else 0
         try:
-            report.history = self.history(since, limit=limit, progress=progress)
+            report.history = self.history(since, until=until, limit=limit, progress=progress)
         except (ClientError, BotoCoreError) as exc:
             report.errors["queries"] = _code(exc)
             return report
@@ -471,10 +472,11 @@ class AthenaAnalyzer(_BaseAnalyzer):
                 missing[name] = _error_code(exc)
         return found, missing
 
-    def overview(self, *, days: int = 7, progress: Callable[..., None] | None = None) -> Overview:
+    def overview(self, *, days: int = 7, since: Any = None, until: Any = None,
+                 progress: Callable[..., None] | None = None) -> Overview:
         """
-        Athena in the region: the workgroups, the queries of the last `days` days, and the Data Catalog with each
-        table's folder checked and the crawlers. Parts that couldn't be read are in errors.
+        Athena in the region: the workgroups, the queries of the last `days` days (or from `since` to `until`), and
+        the Data Catalog with each table's folder checked and the crawlers. Parts that couldn't be read are in errors.
         """
         overview = Overview(region=self.region, days=days)
         try:
@@ -482,7 +484,7 @@ class AthenaAnalyzer(_BaseAnalyzer):
         except (ClientError, BotoCoreError) as exc:
             overview.errors["workgroups"] = _code(exc)
         try:
-            overview.history = self.history(timedelta(days=days), progress=progress)
+            overview.history = self.history(since or timedelta(days=days), until=until, progress=progress)
         except (ClientError, BotoCoreError) as exc:
             overview.errors["queries"] = _code(exc)
         overview.catalog = self.catalog()

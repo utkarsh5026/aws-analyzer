@@ -396,7 +396,7 @@ def test_each_service_lists_its_things_with_the_report_that_opens_them():
     assert [(each.kind, each.name, each.command) for each in found] == [
         ("queue", "orders-dlq.fifo", "queue_info"), ("topic", "order-events", "topic_info")]
     assert found[0].facts[0].value == "FIFO queue" and found[1].facts[0].value == "Standard topic"
-    assert is_searchable("s3") and not is_searchable("athena")
+    assert is_searchable("s3") and is_searchable("athena") and not is_searchable("sagemaker_env")
 
 
 def test_a_service_is_listed_once_then_kept_until_asked_again(runner, aws):
@@ -412,8 +412,8 @@ def test_a_service_is_listed_once_then_kept_until_asked_again(runner, aws):
 
 
 def test_a_service_that_cant_be_listed_says_why(runner, monkeypatch):
-    with pytest.raises(CantList, match="Searching Athena & Glue isn't ready yet"):
-        runner.resources("athena")
+    with pytest.raises(CantList, match="isn't ready yet"):
+        runner.resources("sagemaker_env")
     with pytest.raises(CantRun, match="no service called 'ec2'"):
         runner.resources("ec2")
 
@@ -435,7 +435,7 @@ def test_resources_from_the_page(client):
     assert body["service"] == "s3" and body["resources"][0]["name"] == BUCKET and body["read_at"]
     assert client.get("/api/resources/s3", headers=headers).json()["from_memory"] is True
     assert client.get("/api/resources/s3", params={"refresh": "true"}, headers=headers).json()["from_memory"] is False
-    assert client.get("/api/resources/athena", headers=headers).status_code == 422
+    assert client.get("/api/resources/sagemaker_env", headers=headers).status_code == 422
     assert client.get("/api/resources/ec2", headers=headers).status_code == 400
     assert client.get("/api/resources/s3").status_code == 403
     services = client.get("/api/catalog", headers=headers).json()["services"]

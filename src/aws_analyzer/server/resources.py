@@ -209,6 +209,20 @@ def vpc_resources(core: Any) -> list[Resource]:
     return found
 
 
+def athena_resources(core: Any) -> list[Resource]:
+    """
+    The Glue Data Catalog's tables (GetDatabases, then GetTables per database), each opening table_info().
+    """
+    found = []
+    for table in (table for database in core.databases() for table in database.tables):
+        kind = "View" if table.is_view else "Table"
+        facts = _facts(("Format", table.format), ("Partitioned by", ", ".join(key.name for key in table.partition_keys)),
+                       ("Columns", str(len(table.columns))), ("Folder", table.location_uri))
+        found.append(Resource("table", table.full_name, f"{kind}{f' · {table.format}' if table.format else ''}",
+                              "table_info", {"table": table.full_name}, facts))
+    return found
+
+
 def opensearch_resources(core: Any) -> list[Resource]:
     """
     The region's Serverless collections (ListCollections) and domains (ListDomainNames), each opening indexes(). A kind
@@ -243,6 +257,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "bedrock_kb": bedrock_kb_resources,
     "vpc": vpc_resources,
     "opensearch": opensearch_resources,
+    "athena": athena_resources,
 }
 
 

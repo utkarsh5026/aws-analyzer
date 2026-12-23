@@ -6,10 +6,13 @@ shows what it costs in all.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
 from typing import Any
 
+from ..._kit.fmt import _in_zone
 from ..helpers import MB, TB
-from ..models import Query, QueryShape
+from ..models import Query, QueryHistory, QueryShape
 from .sql import normalize_sql, selects_every_column
 
 
@@ -18,6 +21,24 @@ _BILLED_STATES = ("SUCCEEDED", "CANCELLED")
 _FREE_STATEMENTS = ("DDL", "UTILITY")
 
 DAYS_PER_MONTH = 30
+
+_SCHEDULE_SHARE = 0.8
+
+_FEWEST_DAYS_FOR_A_SCHEDULE = 3
+
+
+@dataclass
+class DayOfQueries:
+    """
+    One day (in the zone reports show times in): the queries submitted, how many didn't finish, and what they cost,
+    split between the kinds of query cost_days() was given (`by_kind`, one amount per kind) and the rest.
+    """
+
+    day: str
+    queries: int = 0
+    failed: int = 0
+    cost: float = 0.0
+    by_kind: list[float] = field(default_factory=list)
 
 
 def billed_bytes(query: Query, prices: dict[str, Any]) -> int:
@@ -85,3 +106,48 @@ def costliest(queries: list[Query], prices: dict[str, Any], top: int = 10) -> li
     """
     billed = [q for q in queries if billed_bytes(q, prices)]
     return sorted(billed, key=lambda q: -query_cost(q, prices))[:top]
+
+
+def _day_of(moment: datetime) -> date:
+    return _in_zone(moment).date()
+
+
+def cost_days(history: QueryHistory, kinds: list[QueryShape], prices: dict[str, Any]) -> list[DayOfQueries]:
+    """
+    The window a day at a time, days without a query included, with each day's cost split between `kinds`.
+    """
+    first, last = _day_of(history.since), _day_of(history.until)
+    places = {normalize_sql(kind.sql): place for place, kind in enumerate(kinds)}
+    days = {first + timedelta(days=offset): DayOfQueries("", by_kind=[0.0] * len(kinds))
+            for offset in range((last - first).days + 1)}
+    for day, counted in days.items():
+        counted.day = day.isoformat()
+    for query in history.queries:
+        counted = days.get(_day_of(query.submitted)) if query.submitted else None
+        if counted is None:
+            continue
+        cost = query_cost(query, prices)
+        counted.queries += 1
+        counted.failed += query.failed
+        counted.cost += cost
+        place = places.get(normalize_sql(query.sql))
+        if place is not None:
+            counted.by_kind[place] += cost
+    return list(days.values())
+
+
+def schedule_note(history: QueryHistory, sql: str) -> str:
+    """
+    What to say when the kind of query `sql` is ran on most days with queries: likely a schedule, so making it
+    cheaper once saves every day; '' when it didn't.
+    """
+    shape = normalize_sql(sql)
+    days = {_day_of(q.submitted) for q in history.queries if q.submitted}
+    ran_on = {_day_of(q.submitted) for q in history.queries if q.submitted and normalize_sql(q.sql) == shape}
+    is_a_schedule = len(days) >= _FEWEST_DAYS_FOR_A_SCHEDULE and len(ran_on) >= len(days) * _SCHEDULE_SHARE
+    if not is_a_schedule:
+        return ""
+    how_often = (f"on every one of the {len(days)} days" if len(ran_on) == len(days)
+                 else f"on {len(ran_on)} of the {len(days)} days")
+    return (f"The costliest ran {how_often} with queries, so it's likely a schedule: making it cheaper once saves "
+            "every day.")
