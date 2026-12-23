@@ -12,45 +12,50 @@ service adds shows here with no change.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Callable, Iterable
 
+from .._kit.blockjson import _prose_parts
 from .._kit.blocks import _Cards, _Findings, _Note, _Table, _Tone, _Verdict
-from .._kit.render import _split_lead
+from .._kit.render import _prose_sentences, _split_lead
 
 ATTENTION_KEPT = 900
 _LEVEL_ORDER = {"bad": 0, "warn": 1, "info": 2}
 _WARNINGS_TITLE = "warnings"
 _SHORTEST_NAME = 3
 _ACCOUNT_KIND = "account"
+_NOTHING_CARD = re.compile(r"(none|-|\$?0(\.0+)?)( .*)?")
 
 
 @dataclass(frozen=True)
 class Check:
     """
-    How a service is checked: the command whose report says what needs attention, its arguments, and the command
-    and parameter that open one of the resources a finding names (a bucket's bucket_info(bucket=...)).
+    How a service is checked: the command whose report says what needs attention, what to say when the report has
+    nothing in it ('No Lambda functions'), its arguments, the command and parameter that open one of the resources a
+    finding names (a bucket's bucket_info(bucket=...)), and whether another region may hold some.
     """
 
     command: str
+    nothing: str
     kwargs: dict[str, Any] = field(default_factory=dict)
     opens: tuple[str, str] = ("", "")
+    is_regional: bool = True
 
 
 CHECKS: dict[str, Check] = {
-    "s3": Check("overview", opens=("bucket_info", "bucket")),
-    "lambda_functions": Check("functions", opens=("function_info", "name")),
-    "dynamodb": Check("tables", opens=("table_info", "table")),
-    "stepfunctions": Check("overview", opens=("state_machine", "name")),
-    "apigateway": Check("apis", opens=("api_info", "name")),
-    "messaging": Check("overview"),
-    "athena": Check("overview", opens=("table_info", "table")),
-    "bedrock_kb": Check("kbs", opens=("kb_info", "kb")),
-    "bedrock_chat": Check("kbs"),
-    "opensearch": Check("overview", opens=("indexes", "target")),
-    "sagemaker_env": Check("running"),
-    "vpc": Check("vpcs", opens=("vpc_info", "vpc")),
+    "s3": Check("overview", "No buckets", opens=("bucket_info", "bucket"), is_regional=False),
+    "lambda_functions": Check("functions", "No Lambda functions", opens=("function_info", "name")),
+    "dynamodb": Check("tables", "No DynamoDB tables", opens=("table_info", "table")),
+    "stepfunctions": Check("overview", "No state machines", opens=("state_machine", "name")),
+    "apigateway": Check("apis", "No APIs", opens=("api_info", "name")),
+    "messaging": Check("overview", "No queues, topics or rules"),
+    "athena": Check("overview", "No Athena queries in 7 days, and no tables or crawlers", opens=("table_info", "table")),
+    "bedrock_kb": Check("kbs", "No knowledge bases", opens=("kb_info", "kb")),
+    "bedrock_chat": Check("kbs", "No knowledge bases"),
+    "opensearch": Check("overview", "No domains or collections", opens=("indexes", "target")),
+    "sagemaker_env": Check("running", "Nothing running"),
+    "vpc": Check("vpcs", "No VPCs", opens=("vpc_info", "vpc")),
 }
 
 
@@ -66,24 +71,40 @@ class Target:
 
 
 @dataclass(frozen=True)
+class ConcernCase:
+    """
+    What a concern says about one of its resources alone: its name ('' when the concern has a single case), the
+    sentences only it has, as _prose_parts, and the AWS CLI commands that fix it, whole.
+    """
+
+    name: str
+    parts: list[dict[str, Any]]
+    commands: list[str]
+
+
+@dataclass(frozen=True)
 class Concern:
     """
     One thing that needs attention: how bad ('bad', 'warn' or 'info'), what's wrong (the sentence's lead), the
-    rest (why it matters, what to do), and the resources it's about.
+    rest (why it matters, what to do), and the resources it's about. `parts` is the detail as _prose_parts, only what
+    holds for every resource, and `cases` what differs between them (a price, each one's command).
     """
 
     level: str
     headline: str
     detail: str
     targets: list[Target] = field(default_factory=list)
+    parts: list[dict[str, Any]] = field(default_factory=list)
+    cases: list[ConcernCase] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class Attention:
     """
     What one check of a service found: the call it ran, the report's verdict and cards, the concerns worst first,
-    a note when the report couldn't be read (a missing permission), when, how long it took, and whether it came
-    from what the server kept.
+    a note when the report couldn't be read (a missing permission), when, how long it took, whether it came
+    from what the server kept, and, when the service has nothing in it, that ('No Lambda functions') and whether
+    another region may hold some.
     """
 
     service: str
@@ -97,6 +118,8 @@ class Attention:
     checked_at: datetime
     seconds: float
     from_memory: bool = False
+    nothing: str = ""
+    is_regional: bool = True
 
 
 def check_for(key: str) -> Check | None:
@@ -197,22 +220,73 @@ def _with_names(concern: Concern, names: list[str]) -> Concern:
     if concern.targets or not names:
         return concern
     mentioned = _mentioned(f"{concern.headline} {concern.detail}", names)
-    return Concern(concern.level, concern.headline, concern.detail, [Target(name) for name in mentioned])
+    return replace(concern, targets=[Target(name) for name in mentioned])
+
+
+def _cli_commands(parts: list[dict[str, Any]]) -> list[str]:
+    return [part["call"] for part in parts if "call" in part and part["action"].get("cli")]
+
+
+def _without_arguments(parts: list[dict[str, Any]]) -> str:
+    """
+    A sentence with each AWS CLI command cut to its first three words, as the page shows it: the same for two
+    resources when only their commands' arguments differ.
+    """
+    pieces = []
+    for part in parts:
+        text = str(part.get("text") or part.get("money") or part.get("call"))
+        is_command = "call" in part and part["action"].get("cli")
+        pieces.append(" ".join(text.split()[:3]) if is_command else text)
+    return "".join(pieces)
+
+
+def _joined(sentences: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    parts: list[dict[str, Any]] = []
+    for sentence in sentences:
+        parts += [{"text": " "}, *sentence] if parts else sentence
+    return parts
+
+
+def _capitalised(concern: Concern) -> str:
+    """
+    A finding's rest, written to follow its lead's colon, as a sentence of its own. One that starts with a name, a
+    call or a command keeps it as it's typed.
+    """
+    detail = concern.detail
+    first_word = re.match(r"([a-z']+)[ ,]", detail)
+    is_name = first_word and first_word[1] in {"aws", *(target.name for target in concern.targets)}
+    return detail[:1].upper() + detail[1:] if first_word and not is_name else detail
+
+
+def _grouped(alike: list[Concern]) -> Concern:
+    """
+    Concerns with the same headline as one, naming all their resources: the sentences they share once, and a case per
+    resource for the rest and for its own commands.
+    """
+    sentences = [[_prose_parts(each) for each in _prose_sentences(_capitalised(concern))] for concern in alike]
+    said = [{_without_arguments(sentence) for sentence in each} for each in sentences]
+    shared = set.intersection(*said)
+    cases = []
+    for concern, own in zip(alike, sentences):
+        name = ", ".join(target.name for target in concern.targets) if len(alike) > 1 else ""
+        differs = [sentence for sentence in own if _without_arguments(sentence) not in shared]
+        commands = [command for sentence in own for command in _cli_commands(sentence)]
+        if differs or commands:
+            cases.append(ConcernCase(name, _joined(differs), list(dict.fromkeys(commands))))
+    common = [sentence for sentence in sentences[0] if _without_arguments(sentence) in shared]
+    targets = {target.name: target for concern in alike for target in concern.targets}
+    return replace(alike[0], targets=list(targets.values()), parts=_joined(common), cases=cases)
 
 
 def _same_merged(concerns: list[Concern]) -> list[Concern]:
     """
     The same finding for several resources as one concern naming them all, worst first, in the report's order.
     """
-    merged: dict[tuple[str, str, str], Concern] = {}
+    alike: dict[tuple[str, str], list[Concern]] = {}
     for concern in concerns:
-        key = (concern.level, concern.headline, concern.detail)
-        if key in merged:
-            earlier = merged[key]
-            merged[key] = Concern(earlier.level, earlier.headline, earlier.detail, [*earlier.targets, *concern.targets])
-        else:
-            merged[key] = concern
-    return sorted(merged.values(), key=lambda concern: _LEVEL_ORDER.get(concern.level, len(_LEVEL_ORDER)))
+        alike.setdefault((concern.level, concern.headline), []).append(concern)
+    merged = [_grouped(group) for group in alike.values()]
+    return sorted(merged, key=lambda concern: _LEVEL_ORDER.get(concern.level, len(_LEVEL_ORDER)))
 
 
 def concerns_of(reports: list[list[Any]], names: list[str] | None = None) -> list[Concern]:
@@ -261,6 +335,28 @@ def note_of(reports: list[list[Any]]) -> str:
     return notes[0] if notes else ""
 
 
+def _holds_nothing(block: Any) -> bool:
+    """
+    Whether a block shows nothing of the service's: a card of zeros, a table without a row, an ordinary note.
+    """
+    if isinstance(block, _Cards):
+        return all(_NOTHING_CARD.fullmatch(_cell_text(card[1])) for card in block.items)
+    if isinstance(block, _Table):
+        return not block.rows
+    return not (isinstance(block, _Note) and block.level == "warn")
+
+
+def nothing_of(reports: list[list[Any]], concerns: list[Concern], check: Check) -> str:
+    """
+    What to say when the service has nothing in it ('No Lambda functions'), rather than that every check passed; ''
+    when it has something, or when part of it couldn't be read.
+    """
+    blocks = [block for report in reports for block in report]
+    if concerns or not blocks or not all(_holds_nothing(block) for block in blocks):
+        return ""
+    return check.nothing
+
+
 def opened(concerns: list[Concern], check: Check, kept: dict[str, Any]) -> list[Concern]:
     """
     The concerns with each resource's opening command: the one its search entry names when the search has read it
@@ -278,5 +374,5 @@ def opened(concerns: list[Concern], check: Check, kept: dict[str, Any]) -> list[
                 targets.append(Target(target.name, command, {parameter: target.name}))
             else:
                 targets.append(target)
-        result.append(Concern(concern.level, concern.headline, concern.detail, targets))
+        result.append(replace(concern, targets=targets))
     return result

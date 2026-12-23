@@ -44,6 +44,7 @@ import { WhatsNewPage } from "./news/WhatsNewPage";
 import { Trouble } from "./nim/Said";
 import { LazyStorePage } from "./opensearch/LazyStorePage";
 import { pageFor, wholePageOf } from "./pages";
+import { RegionGate } from "./RegionGate";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
 import { Tray } from "./s3/arrivals/Tray";
@@ -114,8 +115,9 @@ function Page({ loaded }: { loaded: Catalog }) {
     else document.title = `${count}${service ? `${service.title} · ${TITLE}` : TITLE}`;
   }, [service, command, route.name, page, waiting, isAgent, isWhatsNew, isWatch]);
 
-  if (isAgent) return <AgentPage />;
   if (isWhatsNew) return <WhatsNewPage />;
+  if (!loaded.region) return <RegionGate />;
+  if (isAgent) return <AgentPage />;
   if (isWatch) return <LazyWatchPage />;
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
@@ -153,8 +155,14 @@ function Main() {
   );
 }
 
+/** Whether the server can read AWS: the catalog is loaded, and it knows which region to read. */
+function canRead(): boolean {
+  return Boolean(catalog.value?.region);
+}
+
 /** Whether the address names a service the catalog has: its commands go down the side. */
 function isServicePage(): boolean {
+  if (!canRead()) return false;
   const key = currentRoute().service;
   return Boolean(key) && Boolean(catalog.value?.services.some((service) => service.key === key));
 }
@@ -177,10 +185,13 @@ function askStyle(isAsking: boolean) {
 
 export function App() {
   useWatchKey();
-  useEffect(followWall, []);
+  const isReady = canRead();
+  useEffect(() => {
+    if (isReady) followWall();
+  }, [isReady]);
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
-      if (!isFinderKey(event) || !catalog.value) return;
+      if (!isFinderKey(event) || !canRead()) return;
       event.preventDefault();
       finderOpen.value = true;
     };

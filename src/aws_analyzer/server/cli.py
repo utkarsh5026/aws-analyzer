@@ -17,7 +17,6 @@ import sys
 from functools import partial
 from typing import Any
 
-import boto3
 import uvicorn
 from botocore.exceptions import BotoCoreError
 
@@ -27,6 +26,7 @@ from .app import create_app
 from .machine_routes import watch_on_sagemaker
 from .console_log import LevelColours, RequestLog, console_log, install_aws_log
 from .links import PageLink, notebook_instance_address, page_link
+from .region import region_in_use
 from .runner import ReportRunner, Settings
 from .running import RunningServer, forget_server, now_iso, record_server, running_servers, servers_folder
 
@@ -88,16 +88,13 @@ def free_port(host: str, wanted: int) -> int:
 
 def _region_in_use(settings: Settings) -> str:
     """
-    The region the Views will read: --region, else the one boto3 finds (AWS_DEFAULT_REGION, the profile's, the
-    notebook's own on SageMaker). Nothing is asked of AWS.
+    The region the Views will read, or that there's none and what to do about it. Nothing is asked of AWS.
     """
-    if settings.region:
-        return settings.region
     try:
-        found = boto3.Session(profile_name=settings.profile).region_name
+        found = region_in_use(settings)
     except BotoCoreError as exc:
         raise SystemExit(f"Can't read AWS with these settings: {exc}") from exc
-    return found or "no region (boto3 found none: pass --region us-east-1, or set AWS_DEFAULT_REGION)"
+    return found or "no region yet (the page asks for one; --region us-east-1 or AWS_DEFAULT_REGION sets it)"
 
 
 def ping_link(url: str) -> str:

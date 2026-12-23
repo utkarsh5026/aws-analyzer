@@ -315,11 +315,8 @@ function StatusLine({ reading }: { reading: Reading }) {
   return (
     <p class={FL_LINE} title={cost}>
       <span>{count(listing.functions.length, "function")}</span>
-      {worth ? (
-        <span class="aa-fl-worth tw:text-bad tw:font-medium">{`${worth} worth a look`}</span>
-      ) : (
-        <span>all healthy</span>
-      )}
+      {worth ? <span class="aa-fl-worth tw:text-bad tw:font-medium">{`${worth} worth a look`}</span> : null}
+      {!worth && listing.functions.length ? <span>all healthy</span> : null}
       <span>{`read ${readAgo(listing.read_at)}`}</span>
     </p>
   );

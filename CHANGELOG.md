@@ -24,8 +24,20 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Look at its files or syncs while it answers: the conversation is there when you come back.
   - The knowledge base list's panel has a *Chat* button too.
 
+### Changed
+
+- 🧰 **Browser: one line per problem, with a Copy button for each fix**
+  - A warning several tables or buckets share is one line, not one each, with every one's AWS command under it.
+  - A service with nothing in it says so, and where else to look, instead of "every check passed".
+- 🧰 **Browser: news of an upgrade stays out of the way**
+  - The gift button gets a dot; the card that covered the buttons under it is gone.
+
 ### Fixed
 
+- 🧰 **Browser: it asks which region to read when none is set**
+  - Home answered "The server answered 500" and other pages showed notebook code. Now you pick a region and carry on.
+- 🧰 **Browser: what the server may do is said the same everywhere**
+  - With `--allow-uploads`, Home still said "Read-only". Lambda's page now mentions Invoke too.
 - 🧰 **Browser: tabs closed quickly stay closed** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
   - Closing two tabs in a row, with a middle click or Alt W, could bring the first one back.
 - 🧰 **Browser: a whole ARN finds its resource in every search box** ([#475](https://github.com/utkarsh5026/aws-analyzer/pull/475))

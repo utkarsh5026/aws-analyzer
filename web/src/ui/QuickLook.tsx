@@ -105,7 +105,12 @@ function WhatTheCheckSaid({ service, resource }: { service: Service; resource: R
       <p class={LABEL}>{`What ${attention.call} found`}</p>
       <ul class="aa-concerns tw:mt-3 tw:mx-0 tw:mb-0 tw:p-0 tw:list-none aa-concerns-small tw:[&]:m-0">
         {shown.map((concern) => (
-          <ConcernLine key={`${concern.level}.${concern.headline}`} service={service} concern={concern} />
+          <ConcernLine
+            key={`${concern.level}.${concern.headline}`}
+            service={service}
+            concern={concern}
+            only={resource.name}
+          />
         ))}
       </ul>
       {left > 0 ? <a href={`#/${service.key}`}>{`${left} more on ${service.title}'s page`}</a> : null}
