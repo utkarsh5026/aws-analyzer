@@ -6,6 +6,7 @@
 
 import type { Callee } from "../api/stepfunctions";
 import { apiPage } from "./apiPage";
+import { athenaPage, CRAWLERS_TAB, QUERIES_TAB, TABLES_TAB } from "./athenaPage";
 import { bucketPage } from "./bucketPages";
 import { executionOfArn, executionPage } from "./executionPage";
 import { kbPage } from "./kbPages";
@@ -33,9 +34,9 @@ const PAGE_OF_KIND: Record<string, (name: string) => string> = {
   rule: (name) => openRoute("messaging", "rule_info", { name }),
   bus: () => messagingPage("rules"),
   bucket: (name) => bucketPage(name),
-  workgroup: (workgroup) => routeFor("athena", "queries", { workgroup, ...RUN }),
-  database: (database) => openRoute("athena", "catalog", { database }),
-  crawler: () => routeFor("athena", "crawlers", RUN),
+  workgroup: (workgroup) => athenaPage(QUERIES_TAB, { workgroup }),
+  database: (database) => athenaPage(TABLES_TAB, { database }),
+  crawler: (crawler) => athenaPage(CRAWLERS_TAB, { crawler }),
   training_job: (name) => openRoute("sagemaker_env", "training_job", { name }),
   endpoint: () => routeFor("sagemaker_env", "endpoints", RUN),
   pipeline: (pipeline) => openRoute("sagemaker_env", "pipeline_run", { pipeline }),

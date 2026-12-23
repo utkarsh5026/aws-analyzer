@@ -8,7 +8,7 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from .._kit.charts import _Bars, _Part, _Split, _fold_parts
 from .._kit.blocks import _Cards, _Findings, _Next, _Note, _Table, _Text, _Title, _Tone
@@ -19,14 +19,16 @@ from .._kit.render import _call
 from .._kit.view import _BaseView, _friendly_errors
 
 from .analysis import (
-    catalog_findings, code_findings, costliest, crawler_findings, ctas_sql, detail_findings, did_not_finish,
+    catalog_findings, code_findings, costliest, crawler_findings, detail_findings, did_not_finish,
     group_failures, monthly, overview_findings, pandas_code, query_cost, query_findings, query_shapes,
-    repair_sql, run_code, sample_sql, scan_cost, table_findings, tables_in_sql, total_cost,
+    run_code, sample_sql, scan_cost, table_findings, tables_in_sql, total_cost,
 )
 from .analysis.findings import COSTLY
 from .analyzer import AthenaAnalyzer
-from .helpers import STATE_TONES, is_columnar, one_line, schedule_period
-from .analysis.sql import normalize_sql
+from .analysis.cost import schedule_note
+from .analysis.listing import schedule_words
+from .analysis.table_story import table_snippets
+from .helpers import STATE_TONES, is_columnar, one_line
 from .models import Catalog, Crawler, Overview, Query, QueryDetail, QueryHistory, Table, TableReport, Workgroup
 from .style import _render_html
 
@@ -36,9 +38,6 @@ _SQL_WIDTH = 80
 _TOP_SHAPES = 5
 _BILL_PARTS = 4
 _MOST_DAYS = 45
-_SCHEDULE_SHARE = 0.8
-_FEWEST_DAYS_FOR_A_SCHEDULE = 3
-
 _COLUMNS_SHOWN = 40
 
 _PERMISSIONS = {
@@ -83,16 +82,6 @@ def _partition_cell(table: Table) -> str:
         return "-"
     keys = ", ".join(k.name for k in table.partition_keys)
     return f"{keys} (projected)" if table.projection else keys
-
-
-def _schedule_text(crawler: Crawler) -> str:
-    if not crawler.schedule:
-        return "on demand"
-    period = schedule_period(crawler.schedule)
-    words = {1: "hourly", 24: "daily", 168: "weekly", 744: "monthly"}
-    word = words.get(int(period.total_seconds() // 3600), "") if period else ""
-    paused = " · paused" if crawler.schedule_state == "PAUSED" else ""
-    return f"{word or crawler.schedule}{paused}"
 
 
 def _crawl_status(crawler: Crawler) -> Any:
@@ -140,30 +129,6 @@ def _pointing_here(findings: list[tuple[str, str]], table: Table) -> list[tuple[
     return here
 
 
-def _day_of(moment: datetime) -> str:
-    """
-    The day a moment falls on, in the zone reports show times in.
-    """
-    return _in_zone(moment).strftime("%Y-%m-%d")
-
-
-def _schedule_note(history: QueryHistory, sql: str) -> str:
-    """
-    What to say when the kind of query `sql` is ran on most days with queries: likely a schedule, so making it
-    cheaper once saves every day.
-    """
-    shape = normalize_sql(sql)
-    days = {_day_of(q.submitted) for q in history.queries if q.submitted}
-    ran_on = {_day_of(q.submitted) for q in history.queries if q.submitted and normalize_sql(q.sql) == shape}
-    is_a_schedule = len(days) >= _FEWEST_DAYS_FOR_A_SCHEDULE and len(ran_on) >= len(days) * _SCHEDULE_SHARE
-    if not is_a_schedule:
-        return ""
-    how_often = (f"on every one of the {len(days)} days" if len(ran_on) == len(days)
-                 else f"on {len(ran_on)} of the {len(days)} days")
-    return (f"The costliest ran {how_often} with queries, so it's likely a schedule: making it cheaper once saves "
-            "every day.")
-
-
 def _bill_split(history: QueryHistory, prices: dict[str, float]) -> _Split | None:
     """
     The bill as one bar of the kinds of query that make it, the costliest few named and the rest folded into one.
@@ -174,7 +139,7 @@ def _bill_split(history: QueryHistory, prices: dict[str, float]) -> _Split | Non
     parts = [_Part(one_line(shape.sql, _SQL_WIDTH), shape.cost, human_money(shape.cost)) for shape in shapes]
     total = sum(shape.cost for shape in shapes)
     return _Split(_fold_parts(parts, _BILL_PARTS, human_money), human_money(total),
-                  title="Where the bill goes, by kind of query", note=_schedule_note(history, shapes[0].sql))
+                  title="Where the bill goes, by kind of query", note=schedule_note(history, shapes[0].sql))
 
 
 def _cost_by_day(history: QueryHistory, prices: dict[str, float]) -> _Bars | None:
@@ -640,7 +605,7 @@ class AthenaView(_BaseView):
         return blocks
 
     def _crawlers_table(self, crawlers: list[Crawler]) -> _Table:
-        rows = [[c.name, c.database or "-", _schedule_text(c), human_age(c.last_start), _crawl_status(c),
+        rows = [[c.name, c.database or "-", schedule_words(c), human_age(c.last_start), _crawl_status(c),
                  _changes(c), _duration(c.last_runtime_s) if c.last_runtime_s else "-", ", ".join(c.targets) or "-"]
                 for c in crawlers]
         return _Table(["Crawler", "Database", "Runs", "Last crawl", "Status", "Tables +/~/-", "Took", "Crawls"],
@@ -723,7 +688,7 @@ class AthenaView(_BaseView):
             blocks.append(_Note(f"Its folder holds more than the {location.files:,} files listed: the size is at "
                                 "least what's shown. Pass file_limit= to core.table() for a full count."))
         blocks += self._table_detail(table, report)
-        blocks += self._table_sql(table, findings)
+        blocks += [_Text(each.sql, title=each.title, code=True) for each in table_snippets(table, findings)]
         blocks.append(_Next(self._table_next(table)))
         return blocks
 
@@ -749,20 +714,6 @@ class AthenaView(_BaseView):
         elif report.history is not None:
             blocks.append(_Note(f"No query read it since {_fmt_dt(report.history.since, zone=True)} (read from "
                                 "the SQL, so a query through a view isn't counted)."))
-        return blocks
-
-    def _table_sql(self, table: Table, findings: list[tuple[str, str]]) -> list[Any]:
-        if table.is_view:
-            return []
-        blocks: list[Any] = [_Text(sample_sql(table, table.newest_partitions[0] if table.newest_partitions else
-                                              None), title="A first query (reads one partition)" if
-                                   table.is_partitioned else "A first query", code=True)]
-        if _has_warning(findings, "the catalog has no partitions"):
-            blocks.append(_Text(repair_sql(table), title="Load its partitions from its folder", code=True))
-        wants_copy = any(w in text for _, text in findings for w in ("CREATE TABLE AS", "stored as"))
-        if wants_copy:
-            blocks.append(_Text(ctas_sql(table), title="Copy it to Parquet, partitioned (run it in Athena)",
-                                code=True))
         return blocks
 
     def _table_next(self, table: Table) -> list[tuple[str, str]]:

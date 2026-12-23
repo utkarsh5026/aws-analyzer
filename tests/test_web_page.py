@@ -39,6 +39,7 @@ from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView
 from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
+from aws_analyzer.athena import AthenaAnalyzer, AthenaView
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
@@ -57,7 +58,7 @@ CHROMIUM = os.environ.get("AWS_ANALYZER_TEST_CHROMIUM")
 SERVER_START_SECONDS = 20
 WAIT_MS = 15_000
 FAILED_REQUEST = "Failed to load resource"
-DEMO_BUCKETS = 6
+DEMO_BUCKETS = 9
 
 pytestmark = pytest.mark.xdist_group("web_page")
 
@@ -102,7 +103,7 @@ SERVED_AGENT: dict = {}
 def _demo_views() -> dict:
     """
     Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running, and on its fake Bedrock (whose
-    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three and theirs).
+    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three, theirs and Athena's).
     """
     demo = _demo_module()
     demo.seed_s3()
@@ -188,6 +189,14 @@ def _opensearch_view() -> OpenSearchView:
     return OpenSearchView(core, mode="html", progress="off")
 
 
+def _athena_view() -> AthenaView:
+    """
+    Athena's View over acme's workgroups, a week of queries and the Glue catalog, its tables' folders in moto.
+    """
+    core = AthenaAnalyzer(region="us-east-1", **_demo_module().seed_athena())
+    return AthenaView(core, mode="html", progress="off")
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -202,6 +211,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["apigateway"] = _apigateway_view()
         SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
         SERVED_VIEWS["opensearch"] = _opensearch_view()
+        SERVED_VIEWS["athena"] = _athena_view()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -376,7 +386,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        if service.key in ("bedrock_kb", "opensearch"):
+        if service.key in ("athena", "bedrock_kb", "opensearch"):
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
@@ -2871,3 +2881,72 @@ def test_an_old_opensearch_address_opens_the_store_and_a_wrong_name_says_so(page
     assert _hash(page).startswith("#/opensearch/@store/vectors-prod?tab=indexes")
     _open(page, served, "#/opensearch/@store/vectors-prd")
     expect(page.locator("main")).to_contain_text("vectors-prod")
+
+
+def test_athena_opens_on_its_page_and_the_verdict_leads_to_why_queries_failed(page, served):
+    _open(page, served, "#/athena")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("8 of 52 queries failed")
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    expect(page.locator(".aa-report")).to_have_count(0)
+    page.locator(".aa-ov-verdict a").first.click()
+    expect(page.locator(".aa-at-cause").first).to_contain_text("Table not found")
+    assert _hash(page).startswith("#/athena/failures")
+    page.locator(".aa-at-cause", has_text="Bad data").click()
+    expect(page.locator(".aa-at-cause-detail .aa-at-error")).to_contain_text("HIVE_BAD_DATA")
+
+
+def test_an_athena_query_is_found_filtered_and_read_beside_the_list(page, served):
+    _open(page, served, "#/athena/queries")
+    rows = page.locator(".aa-at-query")
+    expect(rows.first).to_be_visible()
+    page.locator(".aa-at-search input, input.aa-at-search").first.fill("customer_id")
+    expect(rows.first).to_contain_text("customer_id")
+    rows.first.click()
+    expect(page.locator(".aa-at-detail")).to_contain_text("GROUP BY")
+    assert "query=" in _hash(page)
+
+
+def test_athena_s_costs_say_what_to_change_and_open_the_table(page, served):
+    _open(page, served, "#/athena/costs")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("90% of what queries cost")
+    detail = page.locator(".aa-at-kind-detail")
+    expect(detail).to_contain_text("Partition sales.events")
+    page.locator(".aa-at-kind").nth(1).click()
+    expect(detail).not_to_contain_text("Partition sales.events")
+    page.locator(".aa-at-kind").first.click()
+    detail.locator("a", has_text="sales.events").first.click()
+    expect(page.locator(".aa-at-tablepage .aa-ov-verdict")).to_be_visible()
+    assert _hash(page).startswith("#/athena/@glue_table/sales.events")
+
+
+def test_a_glue_table_s_page_says_why_it_answers_nothing_and_gives_the_sql(page, served):
+    _open(page, served, "#/athena/tables")
+    page.locator(".aa-at-table", has_text="sales.clicks").first.click()
+    expect(page.locator(".aa-at-tablepage .aa-ov-verdict")).to_contain_text("none of its partitions")
+    expect(page.locator(".aa-at-snippets")).to_contain_text("MSCK REPAIR TABLE")
+    expect(page.locator(".aa-at-columns")).to_be_visible()
+
+
+def test_a_crawler_that_failed_says_why(page, served):
+    _open(page, served, "#/athena/crawlers")
+    page.locator(".aa-at-crawler", has_text="events-crawler").click()
+    expect(page.locator(".aa-at-crawler-detail")).to_contain_text("is not authorized to perform")
+    expect(page.locator(".aa-at-crawler-detail")).to_contain_text("aws glue start-crawler --name events-crawler")
+
+
+def test_a_query_is_priced_on_the_page_and_never_run(page, served):
+    _open(page, served, "#/athena/price")
+    page.get_by_label("The SQL to price").fill("SELECT * FROM sales.orders")
+    page.locator(".aa-at-price button.aa-primary").click()
+    expect(page.locator(".aa-ov-verdict")).to_be_visible()
+    expect(page.get_by_label("What it reads")).to_contain_text("sales.orders")
+
+
+def test_an_old_athena_address_opens_the_page_that_took_its_place(page, served):
+    _open(page, served, "#/athena/table_info?table=sales.orders&run=1")
+    expect(page.locator(".aa-at-tablepage")).to_be_visible()
+    _open(page, served, "#/athena/expensive?run=1")
+    expect(page.locator(".aa-at-kind").first).to_be_visible()
+    assert _hash(page).startswith("#/athena/costs")
+    _open(page, served, "#/athena/@glue_table/sales.order")
+    expect(page.locator("main")).to_contain_text("sales.orders")

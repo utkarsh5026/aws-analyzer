@@ -1719,6 +1719,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   question with no `usual_model` (`prices.py`) isn't sent until its model is picked (`whyNoQuestion`). It's all
   OpenSearch has here (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address moves to its
   page (`App.tsx`'s `Moved`). A new command needs a place there.
+- `athena_pages.py`, `athena_details.py`: Athena and the Glue Data Catalog's page as data (`#/athena/overview`, `queries`,
+  `costs`, `failures`, `tables`, `crawlers` and `price` as pages per tab, and a table's own at
+  `#/athena/@glue_table/<database.table>`; `web/src/ui/athena/`, loaded with import() on first open, pure side
+  `lib/athenaPage.ts` and `lib/sql.ts`, which colours SQL), routes in `athena_routes.py`, imported on first use. `GET
+  /api/athena/overview?since=&until=&refresh=` (`AthenaPages`, kept for `OVERVIEW_KEPT`) reads the region once for every
+  tab, each opening with its own verdict (`AthenaPage.verdicts`); `/query/<id>`, `/tables/<name>` and `POST /plan`
+  (`plan_page`: what a query would read and cost, never run). What they say is pure, in `athena/analysis/`: `listing`
+  (how each table and crawler stands), `region` (`region_verdict`, `tab_verdicts`, `failure_causes`, `cheaper_steps`),
+  `table_story` and `cost`'s `cost_days`. It's all Athena has here (`isWholeService`): every command is in
+  `DONE_BY_PAGES`, and an old command address moves to its page. A new command needs a place there.
 - `vpc_pages.py`: a VPC's page as data (`#/vpc/@vpc/<name>`, `web/src/ui/vpc/`, pure side `lib/vpcPage.ts`), route in
   `vpc_routes.py`, imported on first use: `GET /api/vpc/vpcs/<vpc>?days=&refresh=` (`VpcPage`, kept for `PAGE_KEPT`:
   `VPCAnalyzer.read()` once, then the pure `vpc/analysis/overview.py`'s `vpc_overview`: the verdict, the strip's

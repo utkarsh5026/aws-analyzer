@@ -197,6 +197,8 @@ athena.explore()                         # or explore(tab="costs", since="30d"),
 
 The [Athena explorer guide](athena_explorer.md) covers every tab, with its own video tour.
 
+Rather a browser tab? `aws-analyzer serve` shows what queries cost, why they fail and how each table and crawler stands ([the browser guide](browser.md#athena)).
+
 <p class="part"><strong>That's the guide.</strong> Everything below is reference for when you need it: the data in Python, cost, permissions, troubleshooting and every command.</p>
 
 ## Use the data in Python { #python }

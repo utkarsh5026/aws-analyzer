@@ -1,7 +1,7 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
- * tab (#/messaging/overview, #/messaging/dead_letters, ...), which takes the place of the commands of those names. Each is drawn by the page itself from
+ * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
+ * tab (#/messaging/overview, #/athena/queries, ...), which take the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
  */
@@ -9,6 +9,7 @@
 import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
 import { API_LIST_PAGE } from "../lib/apiList";
+import { ATHENA_TABS, OVERVIEW_TAB } from "../lib/athenaPage";
 import { WHY403_PAGE } from "../lib/bucketPages";
 import { LIST_PAGE } from "../lib/functionList";
 import { KB_LIST_PAGE } from "../lib/kbList";
@@ -18,6 +19,7 @@ import { STORE_LIST_PAGE } from "../lib/storePage";
 import { MACHINE_PAGE } from "../lib/thisMachine";
 import { VPC_LIST_PAGE } from "../lib/vpcList";
 import { LazyApiList } from "./apigateway/LazyApiList";
+import { athenaTabPage } from "./athena/LazyAthena";
 import { ChatPage } from "./chat/ChatPage";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
@@ -115,6 +117,13 @@ const PAGES: Record<string, ServicePage[]> = {
     title: tab.label,
     about: tab.about,
     Page: messagingTabPage(tab.key),
+  })),
+  athena: ATHENA_TABS.map((tab) => ({
+    name: tab.key,
+    title: tab.label,
+    about: tab.about,
+    Page: athenaTabPage(tab.key),
+    isWholeService: tab.key === OVERVIEW_TAB,
   })),
   sagemaker_env: [
     {

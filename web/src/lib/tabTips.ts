@@ -5,6 +5,7 @@
  */
 
 import { API_KIND, apiTabOf } from "./apiPage";
+import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "./athenaPage";
 import { EXECUTION_KIND } from "./executionPage";
 import { KB_KIND, kbTabOf } from "./kbPages";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
@@ -36,11 +37,13 @@ const PAGE_KINDS: Record<string, string> = {
   [EXECUTION_KIND]: "Execution",
   [TABLE_KIND]: "DynamoDB table",
   [STORE_KIND]: "OpenSearch",
+  [GLUE_TABLE_KIND]: "Glue Data Catalog table",
 };
 
 const PLACES: Record<string, string> = {
   "s3/browse": "Buckets and files to click through",
   "lambda_functions/list": "Every function in a region",
+  ...Object.fromEntries(ATHENA_TABS.map((tab) => [`${ATHENA}/${tab.key}`, `Athena & Glue · ${tab.label} tab`])),
 };
 
 /** What only the page reads, or what the kind already says. */

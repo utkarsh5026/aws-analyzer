@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🏛️ **Athena & Glue: what queries cost and why they fail, in the browser**
+  - *Athena & Glue* opens with what's wrong first, what queries cost a day, and what to fix, over any stretch of time you pick.
+  - *Queries*, *Costs*, *Failures*, *Tables* and *Crawlers* each say how they stand, with the details beside the list; every Glue table has a page.
+  - *Price a query* says what your SQL would read and cost without running it. Old report links open these pages.
+
 - 🔎 **OpenSearch: every collection and domain in the browser**
   - *OpenSearch* lists the region's Serverless collections and domains, problems first, with what Serverless bills even when idle.
   - Click a name for its page: *Overview* says what to fix, *Indexes* the vector fields and filters, *Documents* the ones without a vector.

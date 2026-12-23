@@ -10,6 +10,7 @@ import { AGENT_PAGE } from "../lib/agent";
 import { API_KIND, APIGATEWAY } from "../lib/apiPage";
 import { pageFocus } from "../lib/askFocus";
 import { clampAskWidth } from "../lib/askWidth";
+import { ATHENA, GLUE_TABLE_KIND } from "../lib/athenaPage";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { EXECUTION_KIND } from "../lib/executionPage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
@@ -26,6 +27,7 @@ import { unseen } from "../tabActivity";
 import { AgentPage } from "./agent/AgentPage";
 import { AskButton, AskDrawer } from "./agent/AskDrawer";
 import { ApiPage } from "./apigateway/ApiPage";
+import { LazyGlueTablePage } from "./athena/LazyAthena";
 import { Bar } from "./Bar";
 import { CommandPage } from "./CommandPage";
 import { LazyTablePage } from "./dynamodb/LazyTablePage";
@@ -66,9 +68,11 @@ const SHELL = [
   "tw:[--ask:clamp(360px,30vw,460px)]",
 ].join(" ");
 
+/** Services whose pages took the place of every report. */
+const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA]);
 const TITLE = "aws-analyzer";
 
-/** An OpenSearch report's address, from before its pages: it opens the page that took its place. */
+/** An OpenSearch or Athena report's address, from before its pages: it opens the page that took its place. */
 function Moved({ target }: { target: string }) {
   useEffect(() => location.replace(target), [target]);
   return <p class={LOADING}>Opening its page…</p>;
@@ -88,6 +92,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isExecutionPage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${EXECUTION_KIND}`;
   const isTablePage = service?.key === DYNAMODB && isPage(route) && route.command === `@${TABLE_KIND}`;
   const isStorePage = service?.key === OPENSEARCH && isPage(route) && route.command === `@${STORE_KIND}`;
+  const isGlueTablePage = service?.key === ATHENA && isPage(route) && route.command === `@${GLUE_TABLE_KIND}`;
   const isThingPage = Boolean(service) && isPage(route);
 
   const waiting = unseen.value.size;
@@ -115,9 +120,10 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isExecutionPage) return <LazyExecutionPage service={service} route={route} />;
   if (service && isTablePage) return <LazyTablePage service={service} route={route} />;
   if (service && isStorePage) return <LazyStorePage service={service} route={route} />;
+  if (service && isGlueTablePage) return <LazyGlueTablePage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
-  if (service && command && service.key === OPENSEARCH)
-    return <Moved target={pageForCommand(service.key, command.name, route.args) ?? `#/${OPENSEARCH}`} />;
+  if (service && command && HAS_NO_REPORTS.has(service.key))
+    return <Moved target={pageForCommand(service.key, command.name, route.args) ?? `#/${service.key}`} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;
   return <Home loaded={loaded} />;

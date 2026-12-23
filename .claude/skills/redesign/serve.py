@@ -47,6 +47,7 @@ def main() -> None:
         page_tests.SERVED_VIEWS["stepfunctions"] = StepFunctionsView(
             StepFunctionsAnalyzer(region="us-east-1", **demo.seed_stepfunctions()), mode="html", progress="off")
         page_tests.SERVED_VIEWS["opensearch"] = page_tests._opensearch_view()
+        page_tests.SERVED_VIEWS["athena"] = page_tests._athena_view()
         runner = ReportRunner(Settings(region="us-east-1", allow_uploads=True), views=page_tests.SERVED_VIEWS)
         app = create_app(runner, page_tests.TOKEN, cookie=f"aws_analyzer_{PORT}",
                          agent=page_tests.SERVED_AGENT["view"])
