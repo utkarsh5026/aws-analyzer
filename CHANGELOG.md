@@ -9,6 +9,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-24
+
 ### Added
 
 - 🧰 **Browser: watch several things at once** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
@@ -23,6 +25,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A knowledge base's new *Chat* tab, in place of the *Chat with it* button, answers from its files, with sources, follow-ups and settings.
   - Look at its files or syncs while it answers: the conversation is there when you come back.
   - The knowledge base list's panel has a *Chat* button too.
+- 🧰 **Browser: turn the cloud mascot off** ([#472](https://github.com/utkarsh5026/aws-analyzer/pull/472))
+  - *Appearance*, the palette button at the top right, has a *Cloud mascot* switch; off, plain icons say how things went.
+  - Its animations go too, and a replay moves a dot instead. The choice is kept in your browser; it's on until you turn it off.
 
 ### Fixed
 
@@ -36,10 +41,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 ## [0.87.0] - 2026-12-23
 
 ### Added
-
-- 🧰 **Browser: turn the cloud mascot off** ([#472](https://github.com/utkarsh5026/aws-analyzer/pull/472))
-  - *Appearance*, the palette button at the top right, has a *Cloud mascot* switch; off, plain icons say how things went.
-  - Its animations go too, and a replay moves a dot instead. The choice is kept in your browser; it's on until you turn it off.
 
 - 🪵 **CloudWatch Logs: every log group's lines in one place, in the browser** ([#469](https://github.com/utkarsh5026/aws-analyzer/pull/469))
   - *CloudWatch Logs* shows the newest lines of the region's busiest log groups together: Lambda, ECS, API Gateway, RDS or your own.
@@ -2278,7 +2279,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.87.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.88.0...HEAD
+[0.88.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.87.0...v0.88.0
 [0.87.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.86.0...v0.87.0
 [0.86.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.85.0...v0.86.0
 [0.85.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.84.0...v0.85.0
