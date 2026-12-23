@@ -9,27 +9,21 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-23
+
 ### Added
 
-- 🧰 **Browser: see what's new after you upgrade**
+- 🧰 **Browser: see what's new after you upgrade** ([#459](https://github.com/utkarsh5026/aws-analyzer/pull/459))
   - The first time you open the page on a newer version, a card names what came since the version you had.
   - *What's new*, the gift button at the top right, lists every release with what it added, changed and fixed.
   - Each upgrade is told once; it reads the notes that came with the package, never the internet.
 - 💬 **Bedrock chat: see and download the conversation in the browser** ([#457](https://github.com/utkarsh5026/aws-analyzer/pull/457))
   - *Conversation* at the top of the Chat page lists every question so far; click one to go to it.
   - Download it all as Markdown (answers, citations, sources) or JSON (with each passage's text), or copy it.
-- ☁️ **Browser: Nim dressed for work, with a face for everything** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
-  - A suit and tie, and a colour, a face and a prop per mood: tears for warnings, a hard hat at work, an hourglass on a long read, a moth in an empty box.
-  - It stands beside the sentence that opens a page, follows your pointer, laughs when you click it and stirs now and then.
-  - *Ask the agent* and the agent's tab wear its face too.
-- 🛜 **VPC: every VPC at a glance in the browser**
+- 🛜 **VPC: every VPC at a glance in the browser** ([#453](https://github.com/utkarsh5026/aws-analyzer/pull/453))
   - *VPC › VPCs* lists the region's VPCs, the ones where something can't get out first, in place of the old report.
   - Each line shows what runs inside, a square per subnet (green gets out, red can't), its NAT traffic and its cost a month.
   - Search it, narrow it to *Can't get out* or *Empty*, sort by a column, and click a line for the VPC's page.
-- ☁️ **Browser: meet Nim, the cloud with a magnifying glass** ([#450](https://github.com/utkarsh5026/aws-analyzer/pull/450))
-  - Nim plays the lead in every service's animation, and is the agent's face.
-  - Its weather says how things went: a storm for an error, a padlock for a missing permission, fog when nothing matches, a nap when nothing needs doing.
-  - Everything stays still when your system asks for reduced motion.
 - 🪣 **S3: upload files in the browser, and see where they'll land first** ([#449](https://github.com/utkarsh5026/aws-analyzer/pull/449))
   - Drop files, folders or a zip on S3 › Browse: the page checks the path as you type, lays the files out as a tree and says which names are taken, before anything is sent.
   - A zip, .tar or .tar.gz opens to its files, to unpack or keep as one; big files go in pieces, with Pause and Stop.
@@ -49,10 +43,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - It opens with what would trip up a query, such as an attribute that's a number in some items and text in others, with a link to the odd ones.
   - A grid shows which attributes each kind of item (`ORDER#…`, `PROFILE`) has; click one for its values, types and the items without it.
   - Pick a sample of 200, 1,000 or 5,000 items; Items' filters can now ask for a type too.
+- 🧰 **Browser: meet Nim, the cloud with a magnifying glass** ([#450](https://github.com/utkarsh5026/aws-analyzer/pull/450), [#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
+  - Nim plays the lead in every service's animation, follows your pointer, and is the agent's face.
+  - Its look says how things went: a storm for an error, a padlock for a missing permission, fog when nothing matches, a nap when nothing needs doing.
 - 🧰 **Browser tab: it moves, and each service in its own way** ([#445](https://github.com/utkarsh5026/aws-analyzer/pull/445))
-  - All 12 services and the agent have a small animated character of what they do (a bucket that gulps files, functions that sleep until an event wakes them), shown on their page and while they're being read; click one and it jumps.
-  - Each service's icon has a move of its own when you point at it, new reports count up into place, tabs and sorted rows glide to their new spot, and a theme spreads out from your click.
-  - Scenes rest after a few rounds, and nothing moves if your system asks for reduced motion.
+  - Each service has its own animation while it's being read, and its icon a move of its own when you point at it.
+  - New reports count up into place, tabs and sorted rows glide to their new spot, and a theme spreads out from your click.
+  - Animations rest after a few rounds, and nothing moves if your system asks for reduced motion.
 - 🧰 **Browser tab: watch what happened, on the page itself** ([#448](https://github.com/utkarsh5026/aws-analyzer/pull/448))
   - Step Functions: Replay on an execution walks a token through its graph, waiting where it waited, stumbling on each failed try and falling where it stopped; drag the slider to any moment, with the real time beside it.
   - API Gateway: a call replays its trip to the backend and back, and a 504 shows the function still working after the caller got its answer.
@@ -70,16 +67,16 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Its JSON in colour with line numbers, to fold, search and wrap, and with dashes and accents as you wrote them, not as `\u2014`.
   - A list of its states beside it: click one to go to its lines, see what it calls and where it goes, copy its JSON or open it on the graph.
   - A state that risks something is marked on its line, with why.
-- 💬 **Bedrock chat: the browser's Chat page redesigned**
+- 💬 **Bedrock chat: the browser's Chat page redesigned** ([#454](https://github.com/utkarsh5026/aws-analyzer/pull/454))
   - Answers read as text, laid out while they're written; click a citation to read its whole passage beside the answer and open its file.
   - The question box grows as you type and holds Answer or Search only; a question that fails keeps its words, with Try again.
   - A new chat offers questions to start with and your earlier chats, kept for 6 hours while the server runs.
 
 ### Fixed
 
-- ☁️ **Browser: a function that never ran no longer shows an error in Logs** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
+- ⚡ **Browser: a function that never ran no longer shows an error in Logs** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
   - It says there are no logs yet, and when Lambda makes the log group.
-- ☁️ **Browser: a function's Settings tab opens with what's wrong** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
+- ⚡ **Browser: a function's Settings tab opens with what's wrong** ([#456](https://github.com/utkarsh5026/aws-analyzer/pull/456))
   - "3 settings worth changing", then each one, before what the function is.
 
 ## [0.85.0] - 2026-12-22
@@ -2213,7 +2210,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.85.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.86.0...HEAD
+[0.86.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.85.0...v0.86.0
 [0.85.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.84.0...v0.85.0
 [0.84.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.83.0...v0.84.0
 [0.83.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.82.0...v0.83.0
