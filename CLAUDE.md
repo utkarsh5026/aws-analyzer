@@ -17,7 +17,8 @@ package too) for Athena's past queries, what they cost and why they failed, and 
 crawlers (see "Athena" under "Hard constraints"), and `messaging/` (a package too) for SQS queues, SNS topics and
 EventBridge rules read as one map (where did my message go?), and `vpc/` (a package too) for VPCs: whether each
 subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda function behind an internet gateway
-stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. The code they
+stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
+View; see `logs_pages.py` under "The web page"). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1737,6 +1738,21 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and the Subnets, Routes, Security groups, Endpoints and Inside tabs as report blocks). `ui/vpc/VpcMap.tsx` draws the
   map as HTML cards with an SVG of wires measured from them. VPCs are in the search (`resources.py`'s
   `vpc_resources`) and checked (`attention.py`'s `vpcs`).
+- `logs_pages.py`: CloudWatch Logs' pages, every log group's lines in one list (`#/cloudwatch_logs/lines` and `groups`,
+  `web/src/ui/logs/`, loaded with import() on first open, pure side `lib/logsPage.ts`), routes in `logs_routes.py`,
+  imported on first use. Its core, `src/aws_analyzer/cloudwatch_logs/`, is the first service with no notebook UI: no
+  View (`PAGES_ONLY` in `rules.py`), and `Service(pages_only=True)` in the catalog, whose `PagesOnlyView` only holds its
+  analyzer. `GET /api/cloudwatch_logs/lines?since=&until=&q=&errors=&kind=&groups=` (`LinesPage`: the groups named, or
+  the `SEARCHED_MOST` busiest by a week of `IncomingLogEvents`), `.../groups?step=list|activity&refresh=` (`GroupsPage`,
+  kept for `GROUPS_KEPT`) and `.../around?group=&stream=&at=`; Live is `feeds.py`'s `cloudwatch_logs/lines`.
+  `CloudWatchLogsAnalyzer.read_lines` reads each group with `FilterLogEvents`, back from the end in slices sized by the
+  group's pace, within a budget of requests and a deadline; a read cut short says so (`GroupRead.cut_short`,
+  `covered_from`). `analysis/` is pure: `search` (`parse_line_query`: words, "phrases", `-word`, OR; the longest word
+  of each side sent as an any-case regular expression, since CloudWatch's patterns are case-sensitive, and every line
+  checked again here), `lines` (`read_line`: level, body, fields, request; `signature_of`, two lines of one problem),
+  `story` (buckets, problems, `lines_verdict`) and `groups` (`busiest_groups`, costs, `group_findings`). It never starts
+  a Logs Insights query or Live Tail, which cost money. `tests/fake_logs.py`'s `seed(now)` makes acme's groups in moto;
+  demo.py's `seed_cloudwatch_logs()` uses it.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
   `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
   `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,

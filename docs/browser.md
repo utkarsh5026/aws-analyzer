@@ -81,6 +81,9 @@ Using it
 -   [Which knowledge base needs attention?](#kbs) <span class="how">Bedrock › Knowledge bases</span>
 -   [Which OpenSearch collection is open to anyone, or billed for nothing?](#opensearch) <span class="how">OpenSearch</span>
 -   [Which documents does vector search never find?](#store) <span class="how">its Documents tab</span>
+-   [What did everything I run just log, and what keeps failing?](#logs) <span class="how">CloudWatch Logs</span>
+-   [Where did this request go?](#logs) <span class="how">search its ID there</span>
+-   [What do my logs cost?](#log-groups) <span class="how">its Log groups tab</span>
 -   [What do my Athena queries cost, and why do they fail?](#athena) <span class="how">Athena & Glue</span>
 -   [Why does a table return no rows?](#glue-table) <span class="how">its page</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
@@ -390,6 +393,48 @@ The filter boxes take plain conditions with `;` between them: `lang = en; year >
 
 ??? more "What it can read"
     The list and the Overview's settings need only AWS's own read permissions. Reading inside an index also needs the domain's access policy, or the collection's data access policy, to let you in, and a network path to it: a VPC-only one can be read only from that VPC. When it can't be read, the page says why and shows the rest. See [OpenSearch's permissions](opensearch.md#permissions).
+
+## CloudWatch Logs: every log in one place { #logs }
+
+*CloudWatch Logs* shows what everything you run just wrote, in one list, whatever wrote it.
+{ .gist }
+
+![CloudWatch Logs in the browser, on its Lines tab: a search box, the last hour, Live, and chips for Errors only and each kind of log group; a verdict that counts the error lines, the log groups they're in and the problems behind them; the numbers of lines, errors, different errors and log groups; a bar for each slice of the hour with its errors in red; then the lines of orders-etl, checkout-api, report-api and others in one list, beside What keeps failing](images/browser-logs-light.webp#only-light){ width="1280" height="1200" loading=lazy }
+![CloudWatch Logs in the browser, on its Lines tab: a search box, the last hour, Live, and chips for Errors only and each kind of log group; a verdict that counts the error lines, the log groups they're in and the problems behind them; the numbers of lines, errors, different errors and log groups; a bar for each slice of the hour with its errors in red; then the lines of orders-etl, checkout-api, report-api and others in one list, beside What keeps failing](images/browser-logs-dark.webp#only-dark){ width="1280" height="1200" loading=lazy }
+
+The last hour of every busy log group, on demo data.
+{ .muted }
+
+Everything on AWS that writes a log writes it to CloudWatch, but each function, container and API gets a **log group** of its own, and AWS's console opens one at a time. When an order fails somewhere between an API, a function and a container, the lines that explain it are in three places. This page reads them side by side and puts them in one list, newest first, each line with its log group's name and colour.
+
+- **The search** looks in every log group at once, in any case. All the words must be in a line; `"a phrase"` keeps words together, `-word` leaves lines out, and `a OR b` takes either. Paste a **request ID** to follow one request through everything that logged it.
+- **What keeps failing** counts the same error once, however many times it was logged: IDs, times and numbers don't make two errors different. Click one to see only its lines.
+- **The bars** show when lines were written, errors in red. Click one to see that slice.
+- **A click on a line** opens the whole message, its JSON fields, and the lines around it in its own stream. A Lambda line also opens its run on the [function's page](#function).
+- **Live** adds new lines as they're written, every 10 seconds, from up to 10 log groups, for 15 minutes.
+
+Without a choice, it reads the 25 log groups that were sent the most lines this week. Narrow it to a kind (Lambda, ECS, RDS...), or tick the ones you want in *Log groups*. The search, the time and the log groups are in the address, so a link brings back the same view.
+
+??? more "What it reads, and what it can miss"
+
+    It asks CloudWatch's `FilterLogEvents` for each log group's newest lines, a slice of time at a time, going back until it has the whole time or enough lines. A busy log group can hold more than that: the page then says which ones were cut short, and how far back each was read, and a log group that couldn't be read says why. The counts are of the lines read, so for a cut-short log group they're a minimum.
+
+    `FilterLogEvents` and `GetLogEvents` cost nothing. It doesn't use Logs Insights, which bills each GB it scans, or Live Tail, which bills by the minute. Log groups in the Infrequent Access class (now called Essentials) can't be read this way; they're listed, with their cost, and marked.
+
+    A line counts as an error by its level (`ERROR`, `"level": "error"`), an exception's name, a timeout, or an HTTP 5xx status.
+
+### What logs cost { #log-groups }
+
+The *Log groups* tab says what each log group keeps, for how long, and what that costs, the dearest first.
+{ .gist }
+
+![The Log groups tab: a verdict that says what logs cost a month and that 9 log groups keep every line for ever; the number of log groups, what they store and cost; a line per log group with how long it keeps lines, its size, a week of lines and its cost, /ecs/checkout-api opened on the aws logs put-retention-policy command that deletes old ones](images/browser-log-groups-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Log groups tab: a verdict that says what logs cost a month and that 9 log groups keep every line for ever; the number of log groups, what they store and cost; a line per log group with how long it keeps lines, its size, a week of lines and its cost, /ecs/checkout-api opened on the aws logs put-retention-policy command that deletes old ones](images/browser-log-groups-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+The log groups on demo data, the dearest one open.
+{ .muted }
+
+A log group keeps every line for ever unless it's told not to, so its bill only grows. Each one that does has the `aws logs put-retention-policy` command to copy, which deletes lines older than the days you give; the page never runs it. The cost is an estimate from us-east-1 list prices: storage, plus what a week of new lines comes to in a month. The week's numbers are CloudWatch metrics, two for each log group, which cost $0.01 per 1,000 to read.
 
 ## Athena & Glue: what queries cost, and why they fail { #athena }
 
@@ -1102,6 +1147,7 @@ DELETE /api/jobs/<id>                  stop it at its next step
 GET    /api/live                       the live streams there are
 GET    /api/live/lambda_functions/activity?token=...
 GET    /api/live/lambda_functions/lines?name=orders-etl&token=...
+GET    /api/live/cloudwatch_logs/lines?q=timeout&token=...
 GET    /api/live/messaging/queue?name=orders&token=...
 GET    /api/live/sagemaker_env/machine?token=...
 WS     /api/live/lambda_functions/lines/socket?name=orders-etl    the same over a WebSocket; send {"token": "..."} first
@@ -1124,7 +1170,7 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
-The page runs the same Views as the notebook, so it needs the same read-only permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+The page runs the same Views as the notebook, so it needs the same read-only permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 
 What it never does: it never writes to AWS (the commands that do aren't offered, and the Views only read), never saves files, and never sends anything off the machine except to AWS and to your browser. The live streams read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
 

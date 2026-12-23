@@ -192,8 +192,7 @@ def _service_named(key: str) -> Service:
 
 
 def _view_class(key: str) -> type:
-    service = _service_named(key)
-    return getattr(service.module(), service.view_name)
+    return _service_named(key).view_class()
 
 
 def _look_of(view_class: type) -> _Look:
@@ -206,8 +205,10 @@ def _look_of(view_class: type) -> _Look:
 def style_of(key: str) -> str:
     """
     A service's stylesheet and the theme's rules as CSS, what its reports' <style> elements hold: the page puts it in
-    once, for the reports it draws from their blocks.
+    once, for the reports it draws from their blocks. One with pages only has no reports, so no stylesheet.
     """
+    if _service_named(key).pages_only:
+        return ""
     return _look_css(_look_of(_view_class(key)), _theme_name())
 
 
@@ -243,8 +244,7 @@ class ReportRunner:
         module = service.module()
         options = {"region": self.settings.region, "profile": self.settings.profile}
         core = getattr(module, service.analyzer_name)(**{k: v for k, v in options.items() if v})
-        view_class = getattr(module, service.view_name)
-        return view_class(core, mode="html", max_rows=self.settings.max_rows, progress="off")
+        return service.view_class()(core, mode="html", max_rows=self.settings.max_rows, progress="off")
 
     def _view_beside(self, main: Any) -> Any:
         """

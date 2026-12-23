@@ -2775,6 +2775,23 @@ def seed_vpc() -> dict:
     return {}
 
 
+def seed_cloudwatch_logs() -> dict:
+    """
+    acme's log groups from tests/fake_logs.py, in moto (a checkout API and the payments worker behind it, Postgres, a
+    nightly import, a build), for the web page's CloudWatch Logs. Seed the other services first: their log groups get
+    the CloudWatch numbers that make them count as busy.
+    """
+    from datetime import datetime, timezone
+
+    sys.path.insert(0, str(ROOT / "tests"))
+    from fake_logs import count_other_lines, seed
+
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    seed(now)
+    count_other_lines(now)
+    return {}
+
+
 SEEDERS = {"s3": seed_s3, "dynamodb": seed_dynamodb, "bedrock_kb": seed_bedrock_kb, "bedrock_chat": seed_bedrock_kb,
            "sagemaker_env": seed_sagemaker_env, "opensearch": seed_opensearch,
            "lambda_functions": seed_lambda_functions, "stepfunctions": seed_stepfunctions,
