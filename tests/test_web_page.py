@@ -1472,6 +1472,25 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(1)
 
 
+def test_tabs_closed_in_quick_succession_stay_closed(page, served):
+    """
+    Both closes come before the browser tells the page its address changed, so the first one's news is late.
+    """
+    _open(page, served, "#/s3/ls")
+    _command_link(page, "summary").click()
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
+    page.evaluate(
+        """() => {
+            const close = () => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", altKey: true }));
+            close();
+            close();
+            return new Promise((done) => setTimeout(done, 300));
+        }"""
+    )
+    expect(page.locator(OPEN_TABS)).to_have_count(1)
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("Home")
+
+
 def test_a_tab_duplicates_from_its_menu_and_each_copy_can_be_picked(page, served):
     _open(page, served, "#/s3/ls")
     _command_link(page, "summary").click()

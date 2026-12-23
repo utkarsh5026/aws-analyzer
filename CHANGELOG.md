@@ -20,6 +20,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Look at its files or syncs while it answers: the conversation is there when you come back.
   - The knowledge base list's panel has a *Chat* button too.
 
+### Fixed
+
+- 🧰 **Browser: tabs closed quickly stay closed** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
+  - Closing two tabs in a row, with a middle click or Alt W, could bring the first one back.
+
 ## [0.87.0] - 2026-12-23
 
 ### Added
