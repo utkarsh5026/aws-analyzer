@@ -30,7 +30,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 💬 **Browser: Bedrock is one place, and its chat keeps everything in the question box** (PRLINK)
+- 💬 **Browser: Bedrock is one place, and its chat keeps everything in the question box** ([#479](https://github.com/utkarsh5026/aws-analyzer/pull/479))
   - Bedrock chat is now a page of Bedrock, beside *Knowledge bases*, *Test* and *Models*. Old links still open.
   - Knowledge base, model, answer or search only, and settings are in the question box; only an answer's sources open beside it.
   - *History* holds the questions so far, the downloads and your earlier chats.
