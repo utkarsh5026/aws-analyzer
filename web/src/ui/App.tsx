@@ -11,6 +11,7 @@ import { API_KIND, APIGATEWAY } from "../lib/apiPage";
 import { pageFocus } from "../lib/askFocus";
 import { clampAskWidth } from "../lib/askWidth";
 import { ATHENA, GLUE_TABLE_KIND } from "../lib/athenaPage";
+import { BEDROCK_CHAT, homeOf, movedTo, tabOfCommand } from "../lib/bedrock";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { EXECUTION_KIND } from "../lib/executionPage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
@@ -32,6 +33,7 @@ import { AskButton, AskDrawer } from "./agent/AskDrawer";
 import { ApiPage } from "./apigateway/ApiPage";
 import { LazyGlueTablePage } from "./athena/LazyAthena";
 import { Bar } from "./Bar";
+import { BedrockTabs } from "./bedrock/BedrockTabs";
 import { CommandPage } from "./CommandPage";
 import { LazyTablePage } from "./dynamodb/LazyTablePage";
 import { Finder } from "./Finder";
@@ -79,7 +81,7 @@ const SHELL = [
 const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA]);
 const TITLE = "aws-analyzer";
 
-/** An OpenSearch or Athena report's address, from before its pages: it opens the page that took its place. */
+/** A report's address from before its pages (OpenSearch's, Athena's, Bedrock chat's): it opens the page that took its place. */
 function Moved({ target }: { target: string }) {
   useEffect(() => location.replace(target), [target]);
   return <p class={LOADING}>Opening its page…</p>;
@@ -134,10 +136,20 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isTablePage) return <LazyTablePage service={service} route={route} />;
   if (service && isStorePage) return <LazyStorePage service={service} route={route} />;
   if (service && isGlueTablePage) return <LazyGlueTablePage service={service} route={route} />;
+  const moved = movedTo(route);
+  if (moved) return <Moved target={moved} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command && HAS_NO_REPORTS.has(service.key))
     return <Moved target={pageForCommand(service.key, command.name, route.args) ?? `#/${service.key}`} />;
-  if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
+  if (service && command)
+    return (
+      <>
+        {service.key === BEDROCK_CHAT ? <BedrockTabs on={tabOfCommand(command.name)} /> : null}
+        <div class={service.key === BEDROCK_CHAT ? "tw:pt-6" : undefined}>
+          <CommandPage key={hash.value} service={service} command={command} route={route} />
+        </div>
+      </>
+    );
   if (service) return <ServicePage service={service} />;
   return <Home loaded={loaded} />;
 }
@@ -208,7 +220,7 @@ export function App() {
   const shell = [
     SHELL,
     isServicePage() ? "" : " aa-wide",
-    sideFolded.value || wholePageOf(currentRoute().service) ? " aa-side-folded" : "",
+    sideFolded.value || wholePageOf(homeOf(currentRoute().service)) ? " aa-side-folded" : "",
     isAsking ? " aa-asking" : "",
   ].join("");
   return (

@@ -1734,8 +1734,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `list_knowledge_bases()`), each answering the whole `KbListing` as far as it's read; `KbLister` keeps it for
   `LIST_KEPT`. Each `ListedKb` comes from the pure `bedrock_kb/analysis/listing.py` (`kb_status`, `leading_warning`,
   `problem_rank`) and `kb_findings`; its counts are the last syncs', no file is listed. Its panel's Analyze reads the
-  knowledge base's `.../overview`, and the page keeps its last list under `aa-kl:default`. It's all Bedrock knowledge
-  bases have here (`isWholeService` in `ui/pages.ts`): `#/bedrock_kb` opens it, the side is the rail alone
+  knowledge base's `.../overview`, and the page keeps its last list under `aa-kl:default`. Bedrock has pages
+  only (`isWholeService` in `ui/pages.ts`): `#/bedrock_kb` opens this one, the side is the rail alone
   (`wholePageOf`), and every command is in `DONE_BY_PAGES`, done by the knowledge base's page: its Search tab
   (`ui/kb/SearchTab.tsx`, pure side `lib/kbSearch.ts`) is `search()`, `compare()` and `evaluate()` as data
   (`kb_search.py`'s `.../search?question=`, `.../compare?question=` and `.../check?cases=[[question, file], ...]`, each
@@ -1977,18 +1977,26 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `s3/analysis/ranking.py` (`ranking_verdict`, `ranking_findings`, `leading_folder`, `stale_in_standard`,
   `looks_unfinished`) into a `RankedPage` with `next_steps`. The command page draws it itself instead of the report
   (`lib/ranked.ts`'s `isRankingCommand`, `ui/s3/RankedFiles.tsx`; Run on the same address reads it again).
-- `kb_chat.py`: Bedrock chat's Chat page (`#/bedrock_chat/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
+- `kb_chat.py`: Bedrock's Chat page (`#/bedrock_kb/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
   (knowledge bases and models), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
   /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,
   `turn_json`) and `GET /api/bedrock_chat/chats/<id>` (its turns, and `asking`, the job of a question
   still being answered, which a page that comes back follows). A `text` event holds the answer so far as text and as `_markdown_tree` blocks. `KbChats` keeps each conversation on a View of its own
   (`ReportRunner.view_beside`), one question at a time; settings are checked by `settings_of` before the job starts.
   On the page, `useChat.ts` holds the conversation (earlier chats in localStorage, `aa-kb-chats`; a 404 means the server
-  forgot one), `Composer.tsx` the question box, `Turn.tsx` a question and its answer, `SidePanel.tsx` the sources or
-  the settings beside it, `SourceDocument.tsx` a source's own S3 file there (the S3 browser's `PagePreview` with a
+  forgot one), `Composer.tsx` the question box, `Turn.tsx` a question and its answer, `SidePanel.tsx` the sources
+  beside it (the only thing that opens there), `SourceDocument.tsx` a source's own S3 file there (the S3 browser's `PagePreview` with a
   `PreviewAim`: a PDF at its page, else the passage found by `lib/locate.ts`, pure, letters and digits only, and marked
-  by `markPassage.ts` with `CSS.highlights`), `ConversationPanel.tsx` the questions so far and the whole conversation to copy or download
-  (`lib/chatExport.ts`, pure: Markdown and JSON, made in the page from each turn's `marked` text and sources) and `Start.tsx` an empty chat; pure side `lib/chat.ts`.
+  by `markPassage.ts` with `CSS.highlights`), `History.tsx` the questions so far, the earlier chats and the whole conversation to copy or download
+  (`lib/chatExport.ts`, pure: Markdown and JSON, made in the page from each turn's `marked` text and sources) and `Start.tsx` an empty chat; pure side `lib/chat.ts`. The question box holds what a question is asked
+  with, each a button over a `Popup.tsx` box or a list: `ChoicePicker` (knowledge base, model), `ModeMenu` (an answer
+  or only a search) and `SettingsPopup`.
+- **Bedrock is one service on the page**, over two in the catalog (`bedrock_kb` and `bedrock_chat`, whose View and
+  routes stay): `web/src/lib/bedrock.ts` (pure) says so: `ownServices` and `homeOf` fold `bedrock_chat` into `bedrock_kb`
+  in the rail, Home and tabs, `BEDROCK_TABS` are its pages, drawn by `ui/bedrock/BedrockTabs.tsx` (Knowledge bases,
+  Chat, Test, `ui/bedrock/TestPage.tsx`, the cards of the test commands in `TEST_GROUPS`, each still a command page
+  under `#/bedrock_chat/`, and Models, `ui/bedrock/ModelsPage.tsx`), and `movedTo` sends the old addresses on. A new
+  `bedrock_chat` command goes in `TEST_GROUPS` or `DONE_BY_PAGES`.
 - `agent_chat.py`: the agent's page (`#/agent`, `web/src/ui/agent/`, pure side `lib/agent.ts`; not a catalog service, so
   `App.tsx` routes it by `AGENT_PAGE`, and the bar's *Ask the agent* opens it): `GET /api/agent/setup` (the model,
   the toolkits, `_SUGGESTIONS`, the conversation and the question running), `POST /api/agent/ask` (a question as a

@@ -78,8 +78,8 @@ SERVICES = (
     Service("messaging", "SQS, SNS & EventBridge", "Messaging", "messaging"),
     Service("vpc", "VPC", "VPC", "vpc"),
     Service("athena", "Athena & Glue", "Athena", "athena"),
-    Service("bedrock_kb", "Bedrock knowledge bases", "BedrockKB", "bedrock"),
-    Service("bedrock_chat", "Bedrock chat", "BedrockChat", "bedrock"),
+    Service("bedrock_kb", "Bedrock", "BedrockKB", "bedrock"),
+    Service("bedrock_chat", "Bedrock", "BedrockChat", "bedrock"),
     Service("opensearch", "OpenSearch", "OpenSearch", "opensearch"),
     Service("sagemaker_env", "SageMaker", "SageMaker", "sagemaker"),
 )

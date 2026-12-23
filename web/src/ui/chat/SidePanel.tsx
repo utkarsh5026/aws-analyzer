@@ -1,7 +1,7 @@
 /**
- * What opens beside the Chat page's conversation, one thing at a time: a turn's sources, each passage whole with the
- * question's words marked and the one picked in view, or its file itself (SourceDocument.tsx), or the settings. Closed until it's asked for, so an answer has
- * the page's width; ✕ or Esc closes it.
+ * What opens beside the Chat page's conversation: a turn's sources, each passage whole with the question's words
+ * marked and the one picked in view, or its file itself (SourceDocument.tsx). Closed until it's asked for, so an answer
+ * has the page's width; ✕ or Esc closes it.
  */
 
 import { ExternalLink, FileSearch, FolderOpen, X } from "lucide-preact";
@@ -18,10 +18,10 @@ import { GHOST } from "../look";
 import { useEscape } from "../useEscape";
 
 const PANEL = [
-  "aa-chat-side tw:sticky tw:top-[calc(var(--chat-top)_+_68px)] tw:flex tw:flex-col tw:min-w-0",
-  "tw:max-h-[calc(100vh_-_var(--chat-top)_-_88px)] tw:border tw:border-line tw:rounded-2xl tw:bg-surface",
+  "aa-chat-side tw:sticky tw:top-[calc(var(--chat-top)_+_16px)] tw:mt-4 tw:flex tw:flex-col tw:min-w-0",
+  "tw:max-h-[calc(100vh_-_var(--chat-top)_-_36px)] tw:border tw:border-line tw:rounded-2xl tw:bg-surface",
   "tw:[&:has(.aa-pv-full)]:z-60 tw:overflow-hidden tw:motion-safe:[animation:aa-rise_.25s_cubic-bezier(.2,.8,.2,1)_backwards]",
-  "tw:[&:has(.aa-chat-document)]:h-[calc(100vh_-_var(--chat-top)_-_88px)]",
+  "tw:[&:has(.aa-chat-document)]:h-[calc(100vh_-_var(--chat-top)_-_36px)]",
 ].join(" ");
 const HEAD = [
   "aa-chat-side-head tw:flex tw:items-center tw:gap-2 tw:py-2.5 tw:pl-4 tw:pr-2.5 tw:border-b tw:border-line",
@@ -60,12 +60,10 @@ function isFullScreen(): boolean {
 
 export function SidePanel({
   title,
-  actions,
   onClose,
   children,
 }: {
   title: string;
-  actions?: ComponentChildren;
   onClose: () => void;
   children: ComponentChildren;
 }) {
@@ -77,7 +75,6 @@ export function SidePanel({
       <div class={HEAD}>
         <h2>{title}</h2>
         <span class="tw:ml-auto tw:flex tw:items-center tw:gap-1.5">
-          {actions}
           <button type="button" class={CLOSE} aria-label={`Close ${title.toLowerCase()}`} onClick={onClose}>
             <Icon of={X} alone />
           </button>

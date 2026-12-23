@@ -6,8 +6,9 @@
 
 import { API_KIND, apiTabOf } from "./apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "./athenaPage";
+import { BEDROCK_TABS } from "./bedrock";
 import { EXECUTION_KIND } from "./executionPage";
-import { KB_KIND, kbTabOf } from "./kbPages";
+import { BEDROCK_KB, KB_KIND, kbTabOf } from "./kbPages";
 import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
@@ -47,6 +48,7 @@ const PLACES: Record<string, string> = {
   "s3/browse": "Buckets and files to click through",
   "lambda_functions/": "Every function in a region",
   "lambda_functions/list": "Every function in a region",
+  ...Object.fromEntries(BEDROCK_TABS.map((tab) => [`${BEDROCK_KB}/${tab.key}`, `Bedrock · ${tab.label} page`])),
   ...Object.fromEntries(ATHENA_TABS.map((tab) => [`${ATHENA}/${tab.key}`, `Athena & Glue · ${tab.label} tab`])),
   ...Object.fromEntries(
     LOGS_TABS.map((tab) => [`${CLOUDWATCH_LOGS}/${tab.key}`, `CloudWatch Logs · ${tab.label} tab`]),
