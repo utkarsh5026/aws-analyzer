@@ -383,6 +383,7 @@ _WINDOW_WORDS = [(re.compile(pattern), plain) for pattern, plain in (  # a comma
     (r"\bdata_source= or where=", "a data source or metadata filter"),
     (r"\bwithout data_source=", "with no data source picked"),
     (r"\bwhere= filters\b", "metadata filters"),
+    (r"\bfilter with where=\{'(\w+)': '(\w+)'\}", r"filter on \1 = \2"),
     (r"\bwhere=", "a metadata filter"),
     (r"\bsearch_type='HYBRID'", "hybrid search"),
     (r"\ba larger n=", "more passages"),

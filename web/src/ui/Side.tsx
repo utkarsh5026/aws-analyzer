@@ -2,7 +2,7 @@
  * The side: a rail of the services' icons (each name its tooltip), and beside it the open service's pages and commands
  * by group, each called by its plain title with the method name a notebook types beside it, each opening in a tab of
  * its own. Its button folds the commands away, leaving the rail, and opens them again, as does a click on a service's
- * icon in the folded rail. The agent's ready-made checks aren't here: the Ask drawer beside a thing's page offers them.
+ * icon in the folded rail. A service whose one page is all it has (Bedrock knowledge bases) shows the rail alone. The agent's ready-made checks aren't here: the Ask drawer beside a thing's page offers them.
  */
 
 import type { Service } from "../api/types";
@@ -14,7 +14,7 @@ import { ServiceIcon } from "./bits";
 import { GroupName } from "./GroupName";
 import { SR } from "./look";
 import { useGlide } from "./motion";
-import { pagesOf } from "./pages";
+import { pagesOf, wholePageOf } from "./pages";
 
 const CMD = [
   "aa-cmd tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
@@ -177,19 +177,20 @@ export function Side() {
   const rail = useGlide<HTMLDivElement>();
   const route = currentRoute();
   const services = catalog.value?.services ?? [];
-  const folded = sideFolded.value;
+  const hasMenu = !wholePageOf(route.service);
+  const folded = sideFolded.value || !hasMenu;
   const open = services.find((service) => service.key === route.service);
   return (
     <nav class={`${SIDE}${folded ? " aa-folded" : ""}`} id="side" aria-label="Services">
       <div ref={rail} class={RAIL}>
-        {folded ? <FoldButton folded /> : null}
+        {folded && hasMenu ? <FoldButton folded /> : null}
         {services.map((service) => (
           <a
             key={service.key}
             class={`${SVC}${service.key === route.service ? " aa-on" : ""}`}
             href={`#/${service.key}`}
             title={service.title}
-            onClick={folded ? openSide : undefined}
+            onClick={sideFolded.value ? openSide : undefined}
           >
             <ServiceIcon service={service} />
             <span class={SR}>{service.title}</span>

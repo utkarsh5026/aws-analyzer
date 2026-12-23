@@ -37,7 +37,7 @@ import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
 import { WhatsNewPage } from "./news/WhatsNewPage";
 import { Trouble } from "./nim/Said";
-import { pageFor } from "./pages";
+import { pageFor, wholePageOf } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
 import { Tray } from "./s3/arrivals/Tray";
@@ -166,7 +166,7 @@ export function App() {
   const shell = [
     SHELL,
     isServicePage() ? "" : " aa-wide",
-    sideFolded.value ? " aa-side-folded" : "",
+    sideFolded.value || wholePageOf(currentRoute().service) ? " aa-side-folded" : "",
     isAsking ? " aa-asking" : "",
   ].join("");
   return (

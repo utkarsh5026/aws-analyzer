@@ -322,11 +322,11 @@ The views and the search narrow the list, a column header sorts it, and a click 
 
 ## Every knowledge base, at a glance { #kbs }
 
-Bedrock knowledge bases' *Knowledge bases* page lists every one in the region, the ones that can't answer first, with how its last sync went.
+Bedrock knowledge bases, in the browser, is one list of every one in the region, the ones that can't answer first, with how its last sync went.
 { .gist }
 
-![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-light.webp#only-light){ width="1360" height="800" loading=lazy }
-![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-dark.webp#only-dark){ width="1360" height="800" loading=lazy }
+![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
 
 The knowledge base list on demo data, support-docs picked and analyzed.
 { .muted }
@@ -885,9 +885,35 @@ A knowledge base's page shows every file next to Bedrock's record of it, and ope
 support-docs's files, problems first, with warranty.pdf open beside them.
 { .muted }
 
-Search Bedrock knowledge bases on Home and open one. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs; **See it as a report** shows `kb_info()`'s. **Syncs** is `syncs()`'s report. **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
+Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and the command that starts the next one. **Chat with it** opens the [Chat page](#chat) on this knowledge base. **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
 
 Click a file to open it beside the list, ‹ › to step through, Esc to close. You see what its state means, how it went from S3 into the vector store a step at a time, and its chunks in document order: a bar per chunk by size (click one to read it), each with its page and the text it repeats from the one before marked. Its metadata file is checked too. Type a question it should answer and press **Ask** to see its own best passages and where it ranks among the whole knowledge base's. The file and the question go in the address, so you can link to them.
+
+### How its syncs went { #kb-syncs }
+
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Syncs tab: a dot per sync, as big as what it changed.
+{ .muted }
+
+Under the chart are what to fix, the command that starts the next sync, to copy, and every sync with what it did.
+
+### Try its search { #kb-search }
+
+![support-docs's Search tab in the browser: Search picked beside Compare settings and Test questions, the question How long do refunds take?, the options Passages 5, Search Bedrock decides, Data source All of them, Metadata and Rerank, then the answer, refund-policy.pdf, page 3 matches best, with 5 passages from 4 files, the best score 0.80, and the passages with the question's words marked beside the files they come from](images/browser-kb-search-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Search tab in the browser: Search picked beside Compare settings and Test questions, the question How long do refunds take?, the options Passages 5, Search Bedrock decides, Data source All of them, Metadata and Rerank, then the answer, refund-policy.pdf, page 3 matches best, with 5 passages from 4 files, the best score 0.80, and the passages with the question's words marked beside the files they come from](images/browser-kb-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Search tab, asked how long refunds take.
+{ .muted }
+
+**Search** asks the knowledge base without a model, so you see what an answer would be written from. Three ways to try it:
+
+- **Search** says which file matches best, then shows the passages, best first, each with its score and your words marked. A file's name opens it on the Files tab.
+- **Compare settings** asks the same question by meaning, and by meaning with keywords, 5 and 10 passages each, and shows where each passage ranks under each setting, and what a setting adds.
+- **Test questions** takes a line per question, `How long do refunds take? | refund-policy.pdf`, and says how many find the right file and where it ranks, the ones that miss first.
+
+Narrow any of them to one data source, or to files whose metadata matches (`team = billing; year >= 2024`). The question is in the address, so a link asks it again.
 
 !!! tip "Worth knowing"
     Opening a file reads its chunks with one Retrieve, and asking it a question costs two. The file list is kept for five minutes, so stepping through files reads only each file.

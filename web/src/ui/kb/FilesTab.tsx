@@ -1,6 +1,6 @@
 /**
- * A knowledge base's Files tab, drawn from GET /api/bedrock_kb/kbs/<kb>/files: what needs doing (the findings, and
- * the command that syncs each data source that needs it, to copy), then every file next to Bedrock's record of it,
+ * A knowledge base's Files tab, drawn from GET /api/bedrock_kb/kbs/<kb>/files: the verdict on its files
+ * (what to fix is the Overview's), the command that syncs each data source that needs it, to copy, then every file next to Bedrock's record of it,
  * problems first, a chip per state and a search that narrow the list in the page with no new read. A click opens the
  * file beside the list (FilePanel), ‹ › stepping through the files shown. The address holds the chip, the search,
  * the order and the file open, so any of them can be linked to.
@@ -9,36 +9,21 @@
 import { RotateCw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api/client";
-import { type FilesPage, filesAddress, type KbFile, type StateCount, type SyncStep } from "../../api/kb";
+import { type FilesPage, filesAddress, type KbFile, type StateCount } from "../../api/kb";
 import type { Service } from "../../api/types";
-import { ActionsContext, CopyButton } from "../../blocks/actions";
-import { Findings } from "../../blocks/Shared";
+import { ActionsContext } from "../../blocks/actions";
 import { changedAgo, readAgo } from "../../lib/ago";
-import {
-  ALL_STATES,
-  chipCounts,
-  FILE_SORTS,
-  FILES_TAB,
-  filesShown,
-  kbActionRoute,
-  kbPage,
-  stepFile,
-} from "../../lib/kbPages";
+import { ALL_STATES, chipCounts, FILE_SORTS, FILES_TAB, filesShown, kbPage, stepFile } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "../look";
 import { Trouble } from "../nim/Said";
+import { type VerdictLink, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { FilePanel } from "./FilePanel";
+import { kbActions } from "./kbActions";
+import { SyncCommands } from "./SyncCommands";
 
-const KB_SYNCS = [
-  "aa-kb-syncs tw:py-2.5 tw:px-3.5 tw:border tw:border-line tw:border-l-3 tw:border-l-warn",
-  "tw:rounded-[10px] tw:bg-surface tw:[&_p]:mt-0 tw:[&_p]:mx-0 tw:[&_p]:mb-2 tw:[&_ul]:flex",
-  "tw:[&_ul]:flex-col tw:[&_ul]:gap-1.5 tw:[&_ul]:m-0 tw:[&_ul]:p-0 tw:[&_ul]:list-none tw:[&_li]:flex",
-  "tw:[&_li]:flex-wrap tw:[&_li]:items-center tw:[&_li]:gap-2 tw:[&_code]:[flex:1_1_360px]",
-  "tw:[&_code]:min-w-0 tw:[&_code]:py-1 tw:[&_code]:px-2 tw:[&_code]:rounded-md tw:[&_code]:bg-paper",
-  "tw:[&_code]:[font:.78rem_var(--mono)] tw:[&_code]:[overflow-wrap:anywhere]",
-].join(" ");
 const RUNS_SEARCH = [
   "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface",
   "tw:[flex:1_1_320px] tw:min-w-0",
@@ -54,7 +39,7 @@ const KB_FILE = [
   "tw:cursor-pointer tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
   "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)]",
   "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:-2px]",
-  "tw:[.aa-with-panel_&]:grid-cols-[10.5em_minmax(0,1fr)_5.5em]",
+  "tw:[.aa-with-panel_&]:grid-cols-[10.5em_minmax(0,1fr)_4.8em]",
 ].join(" ");
 const KB_FILE_NAME = [
   "aa-kb-file-name tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap",
@@ -75,6 +60,11 @@ const RUNS = [
   "tw:[&_:is(button,select,input):focus-visible]:rounded-md",
 ].join(" ");
 const KB = "aa-kb tw:[&_h2]:mt-0 tw:[&_h2]:mx-0 tw:[&_h2]:mb-1.5 tw:[&_h2]:text-[.9rem] tw:[&_h2]:font-semibold";
+/** The list, and the file open beside it. */
+const BODY = [
+  "aa-runs-body tw:grid tw:grid-cols-[minmax(0,1fr)] tw:gap-4 tw:items-start",
+  "tw:[&.aa-with-panel]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]",
+].join(" ");
 const RUN_LIST = [
   "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
   "tw:[&_>_li_+_li]:border-t tw:[&_>_li_+_li]:border-t-line",
@@ -134,27 +124,6 @@ function go(name: string, place: Place, replace = false): void {
   const address = kbPage(name, FILES_TAB, { ...place });
   if (replace) history.replaceState(null, "", address);
   else location.hash = address;
-}
-
-function Syncs({ syncs }: { syncs: SyncStep[] }) {
-  if (!syncs.length) return null;
-  return (
-    <section class={KB_SYNCS} aria-label="To sync">
-      <h2>To sync</h2>
-      <p class={QUIET}>
-        This page never starts a sync: a sync changes the index. Run the command for each data source that needs one.
-      </p>
-      <ul>
-        {syncs.map((sync) => (
-          <li key={sync.data_source_id}>
-            <span class="aa-kb-sync-name tw:min-w-[8em] tw:font-semibold tw:text-[.86rem]">{sync.data_source}</span>
-            <code>{sync.command}</code>
-            <CopyButton text={sync.command} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 interface ChipsProps {
@@ -284,6 +253,11 @@ function Problems({ page }: { page: FilesPage }) {
   );
 }
 
+/** The verdict's button: the Overview's numbered fixes, when there are any. */
+function overviewLinks(page: FilesPage, name: string): VerdictLink[] {
+  return page.findings.length ? [{ label: "What to fix", href: kbPage(name), isPrimary: true }] : [];
+}
+
 /** The Files tab: what needs doing, then the files and the one open. */
 export function FilesTab({ service, name, args }: { service: Service; name: string; args: Record<string, string> }) {
   const { page, error, reading, readAgain } = useFiles(name);
@@ -297,19 +271,12 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
     setSearch(words);
     go(name, { ...place, search: words }, true);
   };
-  const actions = {
-    offered: new Set(service.commands.map((command) => command.name)),
-    run: (action: Parameters<typeof kbActionRoute>[1]) => {
-      const route = kbActionRoute(name, action, service.commands);
-      if (route) location.hash = route;
-    },
-  };
   const shown = page ? filesShown(page.files, place) : [];
   const open = page?.files.find((file) => file.uri === place.file || file.key === place.file) ?? null;
   const openFile = (file: KbFile | null) => move({ file: file?.key ?? "", ask: "" });
 
   return (
-    <ActionsContext.Provider value={actions}>
+    <ActionsContext.Provider value={kbActions(name, service)}>
       <section class={`${RUNS} ${KB}`} aria-label="Files">
         {error ? <Trouble>{`Couldn't read the files: ${error}`}</Trouble> : null}
         {!page && reading ? (
@@ -317,10 +284,10 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
         ) : null}
         {page ? (
           <>
-            <Findings
-              block={{ kind: "findings", items: page.findings, empty: "Every file is indexed and up to date with S3." }}
-            />
-            <Syncs syncs={page.syncs} />
+            <div class="tw:flex tw:flex-col tw:gap-3 tw:mb-1">
+              <VerdictPanel verdict={page.verdict} links={overviewLinks(page, name)} />
+              <SyncCommands steps={page.syncs} />
+            </div>
             <Problems page={page} />
             <Controls
               place={place}
@@ -331,7 +298,7 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
             />
             <Chips page={page} place={place} onPick={(state) => move({ state })} />
             <p class={`${QUIET} aa-runs-note tw:m-0`}>{readNote(page, shown.length)}</p>
-            <div class={`aa-runs-body${open ? " aa-with-panel" : ""}`}>
+            <div class={`${BODY}${open ? " aa-with-panel" : ""}`}>
               {shown.length ? (
                 <ol class={`${RUN_LIST} aa-kb-files`}>
                   {shown.map((file) => (

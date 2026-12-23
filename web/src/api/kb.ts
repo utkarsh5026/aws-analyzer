@@ -55,6 +55,8 @@ export interface SyncStep {
 
 export interface FilesPage {
   kb: KbSummary;
+  /** The one sentence that opens the tab, and its tone. */
+  verdict: KbVerdict;
   /** Problems first. */
   files: KbFile[];
   counts: StateCount[];
@@ -258,4 +260,33 @@ export interface KbOverview {
   errors: Record<string, string>;
   read_at: string;
   from_memory: boolean;
+}
+
+/** A sync as the Syncs tab lists it. */
+export interface ListedSync extends KbSync {
+  id: string;
+  /** 'Done', '2 files left out', 'Failed', 'Running', ... */
+  outcome: string;
+  tone: Tone;
+  seconds: number | null;
+}
+
+/** A knowledge base's Syncs tab (server/kb_syncs.py). */
+export interface KbSyncsPage {
+  kb: KbSummary;
+  verdict: KbVerdict;
+  /** The syncs of the last `sync_days` added up. */
+  totals: { ran: number; failed: number; changed: number; typical_seconds: number | null };
+  /** Every sync read, newest first, at most `most`. */
+  history: ListedSync[];
+  /** Those of the last `sync_days`, oldest first. */
+  syncs: ListedSync[];
+  newest_sync: ListedSync | null;
+  sync_days: number;
+  most: number;
+  sources: KbSource[];
+  waiting: number;
+  findings: PageFinding[];
+  sync_steps: SyncStep[];
+  read_at: string;
 }

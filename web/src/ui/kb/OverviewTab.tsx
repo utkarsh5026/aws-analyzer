@@ -4,7 +4,7 @@
  * verdict in one sentence with where to go next, its numbers in one strip, then the chart that tells its story (every
  * file as a square in its state's colour, a click opening that file; with no files to list, its syncs on a lane per
  * data source), then what to fix, numbered, beside the knowledge base at a glance (its syncs, how it's built, its
- * cost), and the checks it passed. The notebook's report is one click away (See it as a report).
+ * cost), and the checks it passed.
  */
 
 import { RotateCw } from "lucide-preact";
@@ -12,18 +12,17 @@ import { useState } from "preact/hooks";
 import type { KbOverview } from "../../api/kb";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
-import type { Action } from "../../blocks/types";
 import { changedAgo, readAgo } from "../../lib/ago";
 import { monthlyMoney } from "../../lib/functionList";
 import { kbVerdictLinks, waitingWords } from "../../lib/kbOverview";
-import { BEDROCK_KB, kbActionRoute, kbPageForAction } from "../../lib/kbPages";
-import { routeFor } from "../../lib/route";
+import { BEDROCK_KB, kbPageForAction } from "../../lib/kbPages";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV, OV_ENTER, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
+import { kbActions, kbFixLabel } from "./kbActions";
 import { FilesPanel, SyncLanes, widthOf } from "./OverviewCharts";
 import { OverviewSide } from "./OverviewSide";
 
@@ -107,10 +106,6 @@ function Unread({ page }: { page: KbOverview }) {
   return <p class={`${B_NOTE} aa-b-warn`}>{`Couldn't read ${said}, so the page says less about them.`}</p>;
 }
 
-function fixLabel(action: Action): string {
-  return action.command === "syncs" ? "Open Syncs" : "Open Files";
-}
-
 function Body({ page, name, offered }: { page: KbOverview; name: string; offered: Set<string> }) {
   const hasFiles = page.tally.total > 0;
   return (
@@ -125,7 +120,7 @@ function Body({ page, name, offered }: { page: KbOverview; name: string; offered
           passing={page.passing}
           empty="No problems found in its settings, syncs or files."
           pageFor={(action) => kbPageForAction(name, action)}
-          labelFor={fixLabel}
+          labelFor={kbFixLabel}
           offered={offered}
         />
         <OverviewSide page={page} withSyncs={hasFiles} />
@@ -140,14 +135,7 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
   const base = `api/${BEDROCK_KB}/kbs/${encodeURIComponent(name)}/overview`;
   const read = useRead<KbOverview>(readings ? `${base}?refresh=true&n=${readings}` : base);
   const page = read.data;
-  const offered = new Set(service.commands.map((command) => command.name));
-  const actions = {
-    offered,
-    run: (action: Action) => {
-      const route = kbActionRoute(name, action, service.commands);
-      if (route) location.hash = route;
-    },
-  };
+  const actions = kbActions(name, service);
   return (
     <ActionsContext.Provider value={actions}>
       <div class={`${OV} aa-kbo`}>
@@ -165,9 +153,6 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
               </>
             )}
           </button>
-          <a class={GHOST} href={routeFor(BEDROCK_KB, "kb_info", { kb: name, run: "1" })}>
-            See it as a report
-          </a>
         </div>
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
@@ -175,7 +160,7 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
             Reading its settings, syncs, Bedrock's list of its files and the bucket beside it…
           </Waiting>
         ) : null}
-        {page ? <Body page={page} name={name} offered={offered} /> : null}
+        {page ? <Body page={page} name={name} offered={actions.offered} /> : null}
       </div>
     </ActionsContext.Provider>
   );

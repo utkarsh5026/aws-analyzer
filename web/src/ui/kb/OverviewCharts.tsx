@@ -214,8 +214,11 @@ function dayLabel(daysAgo: number, now: number): string {
   return day.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 }
 
+/** What the lanes are drawn from: an Overview, or the Syncs tab's page. */
+type LanesPage = Pick<KbOverview, "sources" | "syncs" | "newest_sync" | "sync_days" | "read_at">;
+
 /** The syncs of the last `sync_days` as dots on a lane per data source. */
-export function SyncLanes({ page, small = false }: { page: KbOverview; small?: boolean }) {
+export function SyncLanes({ page, small = false }: { page: LanesPage; small?: boolean }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const now = Date.parse(page.read_at);
   const lanes = syncLanes(page);

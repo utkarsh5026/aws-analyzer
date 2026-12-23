@@ -146,9 +146,11 @@ function TurnSources({ turn, picked, onClose }: { turn: ChatTurn; picked: number
   );
 }
 
-export function ChatPage() {
+/** The Chat page; the address's kb= picks the knowledge base, and question= is written in the box, not sent. */
+export function ChatPage({ args }: { args: Record<string, string> }) {
   const settings = useSettings();
-  const chat = useChat(settings.values);
+  const chat = useChat(settings.values, args.kb ?? "");
+  const [draft, setDraft] = useState(args.question ?? "");
   const [beside, setBeside] = useState<Beside>(() =>
     kept(SETTINGS_OPEN_KEY) === "true" ? { kind: "settings" } : null,
   );
@@ -170,6 +172,7 @@ export function ChatPage() {
   const closeItsPanel = () => setBeside((now) => (now?.kind === "settings" ? now : null));
   const ask = (asking: Asking) => {
     toEnd();
+    setDraft("");
     chat.ask(asking);
   };
   const showSource = (turn: number, source: number) =>
@@ -191,6 +194,7 @@ export function ChatPage() {
   const composer = (large: boolean) => (
     <Composer
       large={large}
+      draft={draft}
       busy={busy}
       disabled={!place.kb}
       placeholder={large ? "What do you want to know?" : "Ask a follow-up…"}
