@@ -22,5 +22,5 @@ export function LazyExecutionPage(props: ExecutionPageProps) {
   }, []);
   if (!page) return <p class={QUIET}>Opening the execution…</p>;
   const Page = page;
-  return <Page {...props} />;
+  return <Page key={`${props.route.args.machine}|${props.route.name}`} {...props} />;
 }

@@ -27,6 +27,7 @@ from .prices import STEPFUNCTIONS_PRICES
 from .changes import _ChangeReads
 from .comparing import _CompareReads
 from .express import _ExpressReads
+from .following import ExecutionFollower
 from .analysis import fill_detail, group_failures, parse_execution, parse_state_machine
 from .analysis.story import ExecutionStory, LogLine, StoryRun, lambda_steps, merge_log, step_lines
 from .analysis.timing import timing_report
@@ -478,6 +479,52 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _BaseAna
                                                    includeExecutionData=True)
         return answer.get("events", [])
 
+
+    def history_since(self, arn: str, after: int) -> list[dict[str, Any]]:
+        """
+        An execution's events after the one numbered `after` (0: every one, as many as Step Functions keeps), read
+        from the newest back, so a history already read costs one request however long it is.
+        """
+        events: list[dict[str, Any]] = []
+        params: dict[str, Any] = {"executionArn": arn, "maxResults": 1000 if not after else _TAIL_EVENTS,
+                                  "reverseOrder": True, "includeExecutionData": True}
+        while True:
+            answer = self.client.get_execution_history(**params)
+            page = answer.get("events", [])
+            events += [event for event in page if event["id"] > after]
+            has_reached = any(event["id"] <= after for event in page)
+            if has_reached or not answer.get("nextToken"):
+                return events
+            params["nextToken"] = answer["nextToken"]
+
+    def follow(self, ref: str, *, machine: str | None = None, started: datetime | None = None) -> ExecutionFollower:
+        """
+        An execution to watch while it runs: each .look() reads what's new in its history and in the logs of the
+        Lambda functions it called, and returns its steps with the Lambda run behind each try. It reads only when
+        look() is called, and nothing once the execution has ended and its last lines are in.
+        """
+        return ExecutionFollower(self, ref, machine=machine, started=started)
+
+    def function_lines(self, function: str, since: datetime, until: datetime, *, region: str | None = None,
+                       limit: int | None = _TIME_MATCH_LINES) -> tuple[Any, str]:
+        """
+        What a Lambda function logged from since to until (a LogPage from aws_analyzer.lambda_functions) and '', or
+        (None, why) when it can't be read.
+        """
+        try:
+            page = self.lambda_core.log_events(function, since=since, until=until, limit=limit, region=region)
+            _raise_log_error(page)
+        except _Hint as exc:
+            return None, str(exc)
+        except ClientError as exc:
+            return None, _log_failure(exc, function)
+        return page, ""
+
+    def split_log_runs(self, events: list[Any]) -> list[Any]:
+        """
+        Lambda log lines grouped into the runs they belong to (LogRuns), the ones with a request ID.
+        """
+        return [run for run in _lambda_module().split_runs(events) if run.request_id]
 
     def lambda_run(self, step: StepRun) -> tuple[Any, str]:
         """

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { Resource, ResourceIndex } from "../../api/types";
 import type { WatchedKind } from "../../api/watch";
+import { readPasted } from "../../lib/pasted";
 import { rankResources } from "../../lib/search";
 import { catalog, indexes, keepIndex } from "../../state";
 import { unwatch, wall, watchedAs, watchThing } from "../../watch";
@@ -99,17 +100,19 @@ function NameLine({ resource, kind }: { resource: Resource; kind: WatchedKind })
   );
 }
 
-/** The names that match, of the kinds that can be watched. */
+/** The names that match, of the kinds that can be watched; a pasted ARN or console link finds what it points at. */
 function matching(kinds: WatchedKind[], query: string): { resource: Resource; kind: WatchedKind }[] {
+  const pasted = readPasted(query);
   const byKind = new Map(kinds.map((kind) => [`${kind.service} ${kind.kind}`, kind]));
   const known = new Map<Resource, WatchedKind>();
   for (const service of new Set(kinds.map((kind) => kind.service))) {
+    if (pasted && pasted.service !== service) continue;
     for (const resource of indexes.value.get(service)?.resources ?? []) {
       const kind = byKind.get(`${service} ${resource.kind}`);
       if (kind) known.set(resource, kind);
     }
   }
-  const found = rankResources([...known.keys()], query);
+  const found = rankResources([...known.keys()], pasted?.name || query);
   return found.flatMap((resource) => {
     const kind = known.get(resource);
     return kind ? [{ resource, kind }] : [];

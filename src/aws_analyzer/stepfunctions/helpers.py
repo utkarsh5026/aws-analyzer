@@ -116,10 +116,14 @@ def loads(text: Any) -> Any:
         return None
 
 
+_REQUEST_PREFIX_RE = re.compile(r"\bRequestId: [\w-]+ (?:Error: )?")
+
+
 def short_cause(cause: str, width: int = 160) -> str:
     """
     An error's cause in one line: a Lambda error payload as 'KeyError: 'customer_id'', an AWS API error without its
-    '(Service: ...; Request ID: ...)' tail, other text on one line.
+    '(Service: ...; Request ID: ...)' tail, other text on one line. The request ID a crashed run's message starts
+    with is left out: 'Runtime.ExitError: Runtime exited with error: signal: killed'.
     """
     payload = loads(cause)
     if isinstance(payload, dict) and ("errorMessage" in payload or "errorType" in payload):
@@ -127,6 +131,7 @@ def short_cause(cause: str, width: int = 160) -> str:
         text = f"{kind}: {message}" if kind and message else kind or message
     else:
         text = " ".join(str(cause or "").split()).split(" (Service: ")[0]
+    text = _REQUEST_PREFIX_RE.sub("", text)
     return text if len(text) <= width else text[: width - 1] + "…"
 
 

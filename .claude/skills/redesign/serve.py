@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -22,9 +22,11 @@ os.environ["AWS_ANALYZER_HISTORY"] = "off"
 os.environ["AWS_ANALYZER_WATCHES"] = "off"
 os.environ.setdefault("AWS_ANALYZER_DEMO_INVOKE_SECONDS", "6")
 
+import boto3  # noqa: E402
 import uvicorn  # noqa: E402
 from moto import mock_aws  # noqa: E402
 
+import fake_live_execution  # noqa: E402
 import test_web_page as page_tests  # noqa: E402
 from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView  # noqa: E402
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView  # noqa: E402
@@ -32,6 +34,22 @@ from aws_analyzer.server.app import create_app  # noqa: E402
 from aws_analyzer.server.runner import ReportRunner, Settings  # noqa: E402
 from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView  # noqa: E402
 from fake_watch import seed_minutes  # noqa: E402
+
+
+LIVE_EVERY = timedelta(seconds=40)
+LIVE_EXECUTIONS = 45
+LIVE_ENDED = 3
+
+
+def _live_executions() -> dict[str, tuple[str, datetime]]:
+    """
+    Executions of order-fulfilment to watch as they run: ord-live-0, ord-live-1, ... one every LIVE_EVERY, of each kind
+    in turn (one that retries, one that fails, one with 200 items); LIVE_ENDED begin before now.
+    """
+    begins = datetime.now(timezone.utc).replace(microsecond=0) - LIVE_ENDED * LIVE_EVERY
+    kinds = fake_live_execution.KINDS[1:]
+    return {f"ord-live-{number}": (kinds[number % len(kinds)], begins + number * LIVE_EVERY)
+            for number in range(LIVE_EXECUTIONS)}
 
 
 def main() -> None:
@@ -48,8 +66,10 @@ def main() -> None:
         sagemaker = SageMakerAnalyzer(region="us-east-1", **demo.seed_sagemaker_env())
         page_tests.SERVED_VIEWS["sagemaker_env"] = SageMakerView(sagemaker, mode="html", progress="off")
         demo.fill_machine_history(sagemaker).ask()
+        stepfunctions = demo.seed_stepfunctions()
+        fake_live_execution.seed_live(stepfunctions["clients"], boto3.client("logs"), _live_executions())
         page_tests.SERVED_VIEWS["stepfunctions"] = StepFunctionsView(
-            StepFunctionsAnalyzer(region="us-east-1", **demo.seed_stepfunctions()), mode="html", progress="off")
+            StepFunctionsAnalyzer(region="us-east-1", **stepfunctions), mode="html", progress="off")
         page_tests.SERVED_VIEWS["opensearch"] = page_tests._opensearch_view()
         page_tests.SERVED_VIEWS["athena"] = page_tests._athena_view()
         demo.seed_cloudwatch_logs()
