@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 📚 **Bedrock: every knowledge base at a glance in the browser** ([#464](https://github.com/utkarsh5026/aws-analyzer/pull/464))
+  - *Bedrock knowledge bases › Knowledge bases* lists the region's, the ones with a problem first, in place of the old report.
+  - Each line shows its status, vector store, files read and failed at the last sync, and what it costs a month when idle.
+  - Search it, narrow it, sort by a column, and click a line for a panel that says what's wrong and checks its files.
+
 ### Changed
 
 - 🧰 **Browser: Nim wears an AWS cap**

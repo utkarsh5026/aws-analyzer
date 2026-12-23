@@ -78,6 +78,7 @@ Using it
 -   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
 -   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
 -   [What's in a DynamoDB table, and how do I find an item?](#table) <span class="how">its Items tab</span>
+-   [Which knowledge base needs attention?](#kbs) <span class="how">Bedrock › Knowledge bases</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
@@ -318,6 +319,26 @@ The VPC list on demo data, acme-prod first.
 A line per VPC: its name and range, its status in a word or two (Can't get out, Open to the internet, Low on addresses, Idle NAT gateway, Worth fixing, Empty or Healthy), what runs inside by kind, and a square per subnet, grouped by zone: green gets out through a NAT gateway, red has no way out, grey is public or reaches only endpoints, and an outline means nothing runs there. Then what its NAT gateways carried a day over the last 30 days, and what it costs a month.
 
 The views and the search narrow the list, a column header sorts it, and a click on a line opens the [VPC's page](vpc.md#browser).
+
+## Every knowledge base, at a glance { #kbs }
+
+Bedrock knowledge bases' *Knowledge bases* page lists every one in the region, the ones that can't answer first, with how its last sync went.
+{ .gist }
+
+![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-light.webp#only-light){ width="1360" height="800" loading=lazy }
+![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-dark.webp#only-dark){ width="1360" height="800" loading=lazy }
+
+The knowledge base list on demo data, support-docs picked and analyzed.
+{ .muted }
+
+A line per knowledge base: its name, vector store and data sources, its status in a word or two (Failed, Sync failed, Files failed, Never synced, Empty, Worth a look, Healthy), how many files its last sync read and couldn't index, when it last synced, and what its vector store costs a month when no one asks it anything.
+
+It reads in two steps, so the names show at once: first the knowledge bases, then each one's settings, data sources and latest syncs. The files are counted by those syncs, not listed from S3, so a file added since then shows only on the knowledge base's own page. The server keeps what it read for 5 minutes; *Read again* reads it afresh.
+
+- **The views** show all of them, those worth a look, the healthy ones and those with nothing to search yet.
+- **The search** looks in names, IDs, descriptions, embedding models, vector stores and data sources, buckets included.
+- **A click on a line** opens a panel beside the list. *Analyze* there compares its files with S3 and lists what to fix.
+- **A click on a name** opens the [knowledge base's page](#kb).
 
 ## A function's page { #function }
 

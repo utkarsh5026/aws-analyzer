@@ -12,7 +12,7 @@ GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page an
 errors as data (lambda_pages.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with every way to call each
 (bedrock_models.py), GET and POST /api/agent/... the agent, its steps streamed as it works (agent_chat.py),
-GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
+GET /api/bedrock_kb/kbs the knowledge base list in two steps (kb_list.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overview SQS, SNS and EventBridge's page
 (messaging_pages.py, its route in messaging_routes.py), with --allow-uploads the uploads and copies to S3
 (s3_uploads.py, s3_copies.py; 403 without it), GET /api/vpc/vpcs the VPC list in two steps (vpc_list.py) and
