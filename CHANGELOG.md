@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🔀 **Step Functions: start an execution from the browser**
+  - *Start again* on an execution opens the state machine's new *Start* tab with its input filled in, to edit and run; or start one with your own input.
+  - The new execution is followed there, step by step, until it ends.
+  - Nothing starts until you click *Start execution*. It runs for real and needs `states:StartExecution`.
+
 - 🪵 **CloudWatch Logs: every log group's lines in one place, in the browser** ([#469](https://github.com/utkarsh5026/aws-analyzer/pull/469))
   - *CloudWatch Logs* shows the newest lines of the region's busiest log groups together: Lambda, ECS, API Gateway, RDS or your own.
   - Search them all for a word or a request ID, see the same error counted once, and turn on *Live* to follow new lines.

@@ -2201,6 +2201,28 @@ def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served)
     assert "request=" in _hash(page)
 
 
+def test_start_again_opens_the_start_tab_with_its_input_and_follows_the_new_execution(page, served):
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-5d21")
+    page.locator(".aa-sfn-inspector .aa-sfn-again").click()
+    editor = page.locator(".aa-sfn-start-input")
+    expect(editor).to_have_value(re.compile('"order_id": "88219"'), timeout=20_000)
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Start")
+    go = page.locator(".aa-sfn-start-go")
+    editor.fill("{order_id: ")
+    expect(go).to_be_disabled()
+    editor.fill('{"order_id": "42"}')
+    page.locator(".aa-sfn-start-name").fill("ord again")
+    expect(go).to_be_disabled()
+    page.locator(".aa-sfn-start-name").fill("ord-again")
+    expect(page.locator(".aa-sfn-started")).to_have_count(0)
+    go.dblclick()
+    expect(page.locator(".aa-sfn-started")).to_contain_text("ord-again")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Succeeded", timeout=20_000)
+    expect(page.locator(".aa-note, .aa-b-warn")).to_have_count(0)
+    page.locator(".aa-pagetabs a", has_text="Executions").click()
+    expect(page.locator(".aa-sfn-exec", has_text="ord-again")).to_have_count(1)
+
+
 def test_the_invoke_tab_takes_its_event_from_a_json_file(page, served, tmp_path):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=invoke")
     expect(page.locator(".aa-iv-event", has_text="SQS message")).to_be_visible(timeout=20_000)

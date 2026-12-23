@@ -319,8 +319,9 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   the explorer's Logs tab has it as ▶ Invoke, `explorer/invoke.py`'s `_InvokeBox`: an event box, the run merged into
   the runs first and opened (`_mine`, request ID -> Invoked; `_with_mine`, `_mine_first`, the You ran chip), what was
   sent and returned above its lines (`_mine_html`), ▶ Invoke with this event under a run whose event is known;
-  the client call carries `# runs-on-request:`, which `rules.py` accepts for Lambda's Invoke only
-  (`RUNS_ON_REQUEST`); it's in the View's `_CHANGES`, so `next()` never runs it, and in the agent's
+  the client call carries `# runs-on-request:`, which `rules.py` accepts for Lambda's Invoke and Step Functions'
+  StartExecution only (`RUNS_ON_REQUEST`; the second only in `stepfunctions/start.py`'s `ExecutionStarter`, for the web
+  page's Start tab, a class of its own so the View and the agent have no way to start one); it's in the View's `_CHANGES`, so `next()` never runs it, and in the agent's
   `_NOT_SUGGESTED`, whose guard refuses Invoke anyway); its `filter_log_events` call lines carry `# read-only:`
   comments (`FilterLogEvents` isn't a Get/List/Describe name), and `code()` and `download()` download the deployment
   package with urllib from the short-lived S3 link `GetFunction` returns (`LambdaAnalyzer._download`, https only),
@@ -431,7 +432,8 @@ anyway, but don't reformat files you aren't otherwise touching.
   - the `# ====` section banners in an analyzer file,
   - the `# read-only:` markers `rules.py` reads on `Converse`, `InvokeModel` and `filter_log_events` call lines,
   - the `# writes-on-request:` markers on `s3/writer.py`'s write calls,
-  - the `# runs-on-request:` marker on the one `invoke` call line (`lambda_functions/invoke.py`),
+  - the `# runs-on-request:` markers on the one `invoke` call line (`lambda_functions/invoke.py`) and the one
+    `start_execution` call line (`stepfunctions/start.py`),
   - tool directives: `# noqa: ...`, `# type: ignore[...]`, `# pragma: no cover`.
 - **Docstrings open and close on their own lines**, the text between them, even when it's one sentence:
 
@@ -1811,6 +1813,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `GET /api/stepfunctions/execution?machine=&ref=&started=` (`ExecutionView`), kept by `ExecutionReads` for `KEPT`,
   worked out by the pure `stepfunctions/analysis/inspection.py` (`executions_verdict`, `step_details`,
   `execution_verdict`, `execution_commands`); `ExecutionsTab.tsx` charts and lists them beside `ExecutionInspector.tsx`, whose Own tab opens `ExecutionPage.tsx` (`#/stepfunctions/@execution/<name>?machine=<machine>`, an Express one also `ref=` its ARN and `started=`; `lib/executionPage.ts`, pure): the same read (`ExecutionView`, with its `graph`) on one wide page, the path sticky beside the waterfall and `StepCard.tsx`, laid out by container queries.
+  Start is `sfn_start.py`'s `GET /api/stepfunctions/start/<machine>?execution=&started=` (`StartSetup`: the inputs to
+  start from, the one of the execution to start again first) and `POST` of the same path (one StartExecution per click,
+  through `stepfunctions/start.py`'s `ExecutionStarter`, on a client that never retries; 409 for a name that's taken),
+  drawn by `StartTab.tsx` (pure side `lib/startExecution.ts`), which then follows the execution by reading it every 3 s;
+  *Start again* on an execution opens it. `FakeStepFunctions` answers StartExecution, the run ending after `run_seconds`.
   What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
