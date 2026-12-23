@@ -188,7 +188,7 @@ Only the service you pick is read, with the one listing call its report would ma
 - **Services already read** carry a green dot on their tile with how many names they hold, and their matches show under the results as *from memory · no new reads*.
 - **Services not read yet** say so on their tile: reading one is always a click you chose.
 - **What you typed** is highlighted in each name found.
-- **Pasting** an `s3://` path, an ARN or a console link picks its service and searches for its name.
+- **Pasting** an `s3://` path, an ARN or a console link picks its service and searches for its name. When it's in another region than the one being read, a line says so. A whole ARN works in Ctrl K and in each service's list too.
 - **↑ ↓ and Enter** open a match from the keyboard, even when pressed before the names have arrived. A Lambda function opens its own page ([below](#function)); anything else, until it has a page of its own, opens its service's main report for it (`bucket_info`, `table_info`, ...).
 
 Search covers Lambda, S3, DynamoDB, Step Functions, API Gateway, and SQS queues and SNS topics. The other services' commands are under *Every command, by service*, at the bottom of the page.
@@ -255,9 +255,34 @@ It reads in two steps, so the names show at once: first the state machines and t
 - **A click on a line** shows it at a glance beside the list: what's wrong in a sentence, how its unsuccessful executions split, its type, states, logging, when it was made, its runs and cost, and the functions and state machines it calls, each opening its page. Its name opens its own page.
 - **Analyze** reads its page (its definition, 7 days of numbers and its newest executions), then lists what's worth fixing, a line each that opens the tab about it.
 
+## Watch an execution live, with its logs { #execution-logs }
+
+An execution's *Logs* tab shows what every step wrote, on one clock, as it happens. Branches that run together have their logs side by side.
+{ .gist }
+
+A running execution opens on it. For one that has ended, click **Logs** on the *Executions* tab, or the *Logs* tab on its own page.
+
+- **What it's doing** is one sentence at the top: which branch the others wait for, how many items are done, what is being tried again. Once it has ended, it says how it went, and **Show the line** goes to the log line behind a failure.
+- **The flow** fills in from left to right. A Map is a square per item, and a step that takes much longer than it usually does turns amber.
+- **The log** splits into a lane per branch or item when the execution does, and joins again after it. Lines on one row happened at the same moment. A Map that works on more than four items at once shows three of them, and any other that goes wrong in the fourth lane.
+- **One stream** puts every line in time order instead, with a coloured rail per lane.
+- **The track** goes back: drag it, or pause and play from there. The execution runs on meanwhile, and **Live** returns to it.
+
+Click a step for its tries, input and output, and the link to its Lambda run. **Find** searches every step's lines, and **Problems** keeps the errors and warnings.
+
+??? more "Keys, and where the lines come from"
+
+    `1` and `2` switch the layout, `/` finds, space pauses, `l` goes back to live, and `Esc` closes the step.
+
+    The history is read every 2 seconds and the logs every 4, while the page is open. CloudWatch Logs hands lines over a few seconds after they're written, so the newest ones arrive a little late. *Logs read 2 s ago* says how fresh they are.
+
+    Step Functions gives a try's request ID once it ends. Until then its lines are found by the item they name, or by when they started, so two tries that began together can swap lanes for a moment. The step's panel says which way was used.
+
+    A distributed Map's items run as executions of their own, which this log doesn't follow. Only Lambda functions have lines here; another service's step says what it was asked for.
+
 ## One execution, in a tab of its own { #execution }
 
-*Own tab* puts one Step Functions execution on a page made for a wide screen, with nothing hidden behind a view to switch.
+*Own tab* puts one Step Functions execution on a page made for a wide screen. Its *Steps* tab has everything about each step in one view.
 { .gist }
 
 On a state machine's *Executions* tab, pick an execution and click **Own tab**, or press `o`. The list stays open in its own tab, so you can open two executions and go from one to the other.

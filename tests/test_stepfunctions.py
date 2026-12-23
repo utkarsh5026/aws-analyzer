@@ -93,6 +93,9 @@ def test_names_from_arns_and_causes():
     assert lambda_name("orders-etl:prod") == "orders-etl"
     payload = '{"errorType": "KeyError", "errorMessage": "\'customer_id\'", "requestId": "r1"}'
     assert short_cause(payload) == "KeyError: 'customer_id'"
+    crashed = {"errorType": "Runtime.ExitError",
+               "errorMessage": "RequestId: 1f-2 Error: Runtime exited with error: signal: killed"}
+    assert short_cause(json.dumps(crashed)) == "Runtime.ExitError: Runtime exited with error: signal: killed"
     assert short_cause("Rate   Exceeded.\n(Service: AWSLambda; Request ID: x)") == "Rate Exceeded."
     assert request_id_of_cause(payload) == "r1" and request_id_of_cause("Rate Exceeded. Request ID: x") == ""
     assert request_id_of_output('{"SdkResponseMetadata": {"RequestId": "r2"}}') == "r2"

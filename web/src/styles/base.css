@@ -150,6 +150,11 @@ body {
 
 @keyframes aa-grow-right { from { scale: 0 1; } to { scale: 1 1; } }
 
+/* An execution's live logs (ui/stepfunctions/live/): the line gone to lights up, and the step picked slides in. */
+@keyframes aa-lit { 0%, 40% { background-color: var(--code-found); } }
+
+@keyframes aa-slide-in { from { opacity: 0; translate: 24px 0; } to { opacity: 1; translate: 0 0; } }
+
 @keyframes aa-march { to { stroke-dashoffset: -12; } }
 
 @keyframes aa-ping { 0% { opacity: .5; scale: .4; } 80%, 100% { opacity: 0; scale: 1.6; } }

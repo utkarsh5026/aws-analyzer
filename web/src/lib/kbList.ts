@@ -9,6 +9,7 @@ import type { KbListing, KbListStep, ListedKb } from "../api/kbList";
 import { changedAgo } from "./ago";
 import { type GlanceFact, monthlyMoney, type StepState, shortCount, tookWords } from "./functionList";
 import { BEDROCK_KB } from "./kbPages";
+import { matchesTyped } from "./pasted";
 
 export { monthlyMoney, shortCount, tookWords };
 
@@ -67,11 +68,8 @@ export function matchesSearch(kb: ListedKb, text: string): boolean {
     kb.vector_store,
     kb.embedding_model,
     ...kb.sources.map((source) => `${source.name} ${source.kind} ${source.location}`),
-  ]
-    .join(" ")
-    .toLowerCase();
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.every((word) => searched.includes(word));
+  ].join(" ");
+  return matchesTyped({ service: BEDROCK_KB, names: [kb.name, kb.id], text: searched }, text);
 }
 
 /** The columns a click sorts by. */

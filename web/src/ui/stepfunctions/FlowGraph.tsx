@@ -157,14 +157,18 @@ function StateIcon({ icon, x, y, size }: { icon: string; x: number; y: number; s
   );
 }
 
-/** A state's icon as the graph draws it, small enough for a list. */
-export function StateBadge({ layout, state }: { layout: FlowLayout; state: StateLine }) {
-  const icon = layout.nodes.find((node) => node.name === state.name)?.icon ?? "service";
+/** A state's icon by its kind ('lambda', 'database', ...), on its own. */
+export function IconBadge({ icon, size = BADGE_PX }: { icon: string; size?: number }) {
   return (
-    <svg class="tw:flex-none" width={BADGE_PX} height={BADGE_PX} aria-hidden="true">
-      <StateIcon icon={icon} x={0} y={0} size={BADGE_PX} />
+    <svg class="tw:flex-none" width={size} height={size} aria-hidden="true">
+      <StateIcon icon={icon} x={0} y={0} size={size} />
     </svg>
   );
+}
+
+/** A state's icon as the graph draws it, small enough for a list. */
+export function StateBadge({ layout, state }: { layout: FlowLayout; state: StateLine }) {
+  return <IconBadge icon={layout.nodes.find((node) => node.name === state.name)?.icon ?? "service"} />;
 }
 
 function StatusBadge({ mark, x, y }: { mark: StateMark | undefined; x: number; y: number }) {

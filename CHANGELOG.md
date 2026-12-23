@@ -15,10 +15,21 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *See it in the document*, under a cited passage, opens the S3 file itself beside the answer.
   - A PDF opens at the cited page; text, Markdown, Word and table files open with the passage marked.
   - Needs `s3:GetObject` on the knowledge base's bucket, and says so when the file can't be read.
+- 🔀 **Step Functions: watch an execution live, its logs side by side** ([#476](https://github.com/utkarsh5026/aws-analyzer/pull/476))
+  - A running execution opens on *Logs*: what it's doing now in a sentence, its flow filling in, and every step's log lines as they come.
+  - Parallel branches and a Map's items each get a lane on one clock; *One stream* puts every line in time order instead.
+  - Pause or drag back to any moment, search every step's lines, or show only the problems. It works on a finished one too.
 - 💬 **Bedrock: chat with a knowledge base on its own page** ([#473](https://github.com/utkarsh5026/aws-analyzer/pull/473))
   - A knowledge base's new *Chat* tab, in place of the *Chat with it* button, answers from its files, with sources, follow-ups and settings.
   - Look at its files or syncs while it answers: the conversation is there when you come back.
   - The knowledge base list's panel has a *Chat* button too.
+
+### Fixed
+
+- 🧰 **Browser: a whole ARN finds its resource in every search box** ([#475](https://github.com/utkarsh5026/aws-analyzer/pull/475))
+  - Ctrl K and each service's list found nothing for a pasted ARN; they now find what it names, Ctrl K reading its service first if needed.
+  - The home page also reads ARNs of knowledge bases, OpenSearch, log groups, Glue tables, VPCs, APIs, S3 objects and table indexes.
+  - An ARN from another region says so, instead of just finding nothing.
 
 ## [0.87.0] - 2026-12-23
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Resource } from "../api/types";
-import { matchScore, nameParts, rankResources, readPasted, searchHints } from "./search";
+import { matchScore, nameParts, rankResources, searchHints } from "./search";
 
 function fn(name: string, detail = "python3.12"): Resource {
   return { kind: "function", name, detail, command: "function_info", arguments: { name }, facts: [] };
@@ -32,6 +32,13 @@ describe("rankResources", () => {
   });
 });
 
+describe("matchScore", () => {
+  it("finds a resource by the ID its listing gave, which an ARN may hold instead of its name", () => {
+    const collection = { ...fn("docs", "Serverless collection"), facts: [{ label: "ID", value: "abc123xyz" }] };
+    expect(matchScore(collection, "abc123xyz")).toBeGreaterThan(0);
+  });
+});
+
 describe("nameParts", () => {
   it("marks each word typed where it appears, ignoring case", () => {
     expect(nameParts("Orders-ETL", "etl ord")).toEqual([
@@ -44,33 +51,6 @@ describe("nameParts", () => {
   it("leaves the name whole when nothing typed is in it", () => {
     expect(nameParts("orders-etl", "")).toEqual([{ text: "orders-etl", isMatch: false }]);
     expect(nameParts("orders-etl", "oet")).toEqual([{ text: "orders-etl", isMatch: false }]);
-  });
-});
-
-describe("readPasted", () => {
-  it("reads an s3:// path as the bucket", () => {
-    expect(readPasted("s3://acme-raw/incoming/2026/")).toEqual({ service: "s3", name: "acme-raw" });
-  });
-
-  it("reads ARNs of each service", () => {
-    expect(readPasted("arn:aws:lambda:us-east-1:123456789012:function:orders-etl:prod")).toEqual({
-      service: "lambda_functions",
-      name: "orders-etl",
-    });
-    expect(readPasted("arn:aws:states:us-east-1:123:stateMachine:report-flow")).toEqual({
-      service: "stepfunctions",
-      name: "report-flow",
-    });
-    expect(readPasted("arn:aws:dynamodb:us-east-1:123:table/orders")).toEqual({ service: "dynamodb", name: "orders" });
-    expect(readPasted("arn:aws:sqs:us-east-1:123:orders-dlq")).toEqual({ service: "messaging", name: "orders-dlq" });
-    expect(readPasted("arn:aws:ec2:us-east-1:123:instance/i-1")).toBeNull();
-  });
-
-  it("reads console links, and leaves other text alone", () => {
-    const link = "https://us-east-1.console.aws.amazon.com/lambda/home?region=us-east-1#/functions/orders-etl?tab=code";
-    expect(readPasted(link)).toEqual({ service: "lambda_functions", name: "orders-etl" });
-    expect(readPasted("https://example.com/lambda/")).toBeNull();
-    expect(readPasted("orders")).toBeNull();
   });
 });
 
