@@ -4,13 +4,15 @@
  * for as long as the service is being read, a few rounds where it only greets (a service's page, Home), and again when
  * it's pointed at; a click makes it jump. Given a mood, it's Nim alone with the weather of what the page found
  * (lib/nim.ts). Under reduced motion it's a still picture. It says nothing the words beside it don't, so screen
- * readers skip it.
+ * readers skip it. With the mascot off there are no scenes: a wait turns a ring and says what's being read.
  */
 
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Mood } from "../../lib/nim";
+import { mascotShown } from "../../state";
 import { QUIET, SHINE } from "../look";
+import { MoodIcon } from "../nim/MoodIcon";
 import { Nim } from "../nim/Nim";
 import { prefersStillness } from "../stillness";
 import { DRAWINGS, type Drawing, type Piece } from "./drawings";
@@ -105,11 +107,11 @@ interface SceneProps {
   mood?: Mood;
 }
 
-/** The service's scene, or nothing for a service that has none. */
+/** The service's scene, or nothing for a service that has none or with the mascot off. */
 export function Scene({ service, isWorking = false, mood = "" }: SceneProps) {
   const [pokes, setPokes] = useState(0);
   const drawing = DRAWINGS[service];
-  if (!drawing) return null;
+  if (!drawing || !mascotShown.value) return null;
   const poke = (event: PointerEvent) => {
     if (prefersStillness() || !(event.currentTarget instanceof HTMLElement)) return;
     event.currentTarget.animate(JUMP, { duration: JUMP_MS, easing: "ease-out" });
@@ -143,6 +145,19 @@ function useStretch(): Stretch {
   return stretch;
 }
 
+/** What's drawn over a wait's words: the service's scene, or an icon in its place, once there's been time for one. */
+function WaitPicture({ service, stretch }: { service: string; stretch: Stretch }) {
+  const isLong = stretch === "long";
+  if (!mascotShown.value) {
+    return <div class="tw:h-11">{stretch === "short" ? null : <MoodIcon mood={isLong ? "waiting" : "working"} />}</div>;
+  }
+  return (
+    <div class="tw:h-[110px]">
+      {stretch === "short" ? null : <Scene key={stretch} service={service} isWorking mood={isLong ? "waiting" : ""} />}
+    </div>
+  );
+}
+
 /**
  * What a page shows while it reads a service: the service's scene at work, and what's being read in words. The scene
  * comes after a moment, its room kept, so a read that's done at once never builds one; a read that goes on and on has
@@ -150,18 +165,13 @@ function useStretch(): Stretch {
  */
 export function Waiting({ service, children }: { service: string; children: ComponentChildren }) {
   const stretch = useStretch();
-  const isLong = stretch === "long";
   return (
     <div class="aa-waiting-scene tw:flex tw:flex-col tw:items-center tw:gap-3 tw:py-9 tw:px-4 tw:text-center">
-      <div class="tw:h-[110px]">
-        {stretch === "short" ? null : (
-          <Scene key={stretch} service={service} isWorking mood={isLong ? "waiting" : ""} />
-        )}
-      </div>
+      <WaitPicture service={service} stretch={stretch} />
       <p class={`${QUIET} tw:m-0`}>
         <span class={SHINE}>{children}</span>
       </p>
-      {isLong ? (
+      {stretch === "long" ? (
         <p class={`${QUIET} aa-still-going tw:m-0`}>Still reading: some of AWS's answers take a while.</p>
       ) : null}
     </div>
@@ -172,7 +182,7 @@ export function Waiting({ service, children }: { service: string; children: Comp
 export function Puzzled({ service, children }: { service: string; children: ComponentChildren }) {
   return (
     <div class="aa-puzzled-box tw:flex tw:flex-col tw:items-center tw:gap-2 tw:py-4 tw:text-center">
-      <Scene service={service} mood="puzzled" />
+      {mascotShown.value ? <Scene service={service} mood="puzzled" /> : <MoodIcon mood="puzzled" />}
       <div>{children}</div>
     </div>
   );

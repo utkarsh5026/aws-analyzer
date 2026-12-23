@@ -9,10 +9,14 @@
  * Each layer is an <svg> box of its own on the same 120-unit grid, because a browser moves boxes on its compositor and
  * not the shapes in one. How they move is in styles/nim.css, by their names; a layer's own place is where it rests, so
  * a still Nim is a whole picture. It says nothing the words beside it don't, so screen readers skip it.
+ *
+ * Someone who has turned the mascot off (the Appearance menu) gets a plain icon in its place (MoodIcon.tsx).
  */
 
 import type { ComponentChildren } from "preact";
 import type { Mood } from "../../lib/nim";
+import { mascotShown } from "../../state";
+import { MoodIcon } from "./MoodIcon";
 
 const INK = "var(--nim-ink)";
 const EDGE = "var(--nim-edge)";
@@ -737,7 +741,7 @@ interface NimProps {
   isEndless?: boolean;
 }
 
-export function Nim({ mood = "", size = 96, isSmall = false, isPetted = false, isEndless = false }: NimProps) {
+function Cloudy({ mood = "", size = 96, isSmall = false, isPetted = false, isEndless = false }: NimProps) {
   const looks = [
     "aa-nim",
     mood ? `aa-is-${mood}` : "aa-is-calm",
@@ -768,4 +772,10 @@ export function Nim({ mood = "", size = 96, isSmall = false, isPetted = false, i
       {isPetted ? <Hearts /> : null}
     </span>
   );
+}
+
+export function Nim(props: NimProps) {
+  if (mascotShown.value) return <Cloudy {...props} />;
+  const { mood = "", size = 96, isSmall = false } = props;
+  return <MoodIcon mood={mood} isBare={isSmall} size={size} />;
 }
