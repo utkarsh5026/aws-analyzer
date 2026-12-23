@@ -2,7 +2,7 @@
  * The Chat page's conversation: which one is open and with what (the knowledge base, model and settings, kept in the
  * browser), its turns, the question being answered, and the earlier conversations the server still holds. Asking
  * follows the question's job; one that ends without a turn (an error, Stop) stays as `failed`, with what was written
- * of it, so it can be asked again.
+ * of it, so it can be asked again. A conversation opened while it's still answering follows that answer to its end.
  */
 
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -24,11 +24,13 @@ import {
   type ChatPlace,
   chatsFromText,
   type KeptChat,
+  kbNamed,
   placeFromText,
   startingKb,
   startingModel,
   withChat,
   withoutChat,
+  withTurn,
 } from "../../lib/chat";
 import { type SettingValues, startingValues, valuesFromText } from "../../lib/settings";
 
@@ -123,8 +125,16 @@ function isGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === GONE;
 }
 
-/** `askedKb` is the knowledge base the address names ('' for none): a kept conversation on another one isn't opened. */
-export function useChat(settings: SettingValues, askedKb = "") {
+/** Which knowledge base a chat opens on: one the address asks for, or the only one it's about; '' for neither. */
+export interface OpensOn {
+  asked?: string;
+  /** The knowledge base whose page the chat is on: no other is asked in its place when it isn't there. */
+  pinned?: string;
+}
+
+/** A kept conversation on another knowledge base than the one asked for, or pinned, isn't opened. */
+export function useChat(settings: SettingValues, { asked = "", pinned = "" }: OpensOn = {}) {
+  const askedKb = pinned || asked;
   const [choices, setChoices] = useState<ChatChoices | null>(null);
   const [problem, setProblem] = useState("");
   const [place, setPlace] = useState<ChatPlace>(() => placeFromText(kept(PLACE_KEY)));
@@ -147,6 +157,10 @@ export function useChat(settings: SettingValues, askedKb = "") {
       const read = await readChat(chat);
       setTurns(read.turns);
       setPlace((now) => ({ ...now, ...on, chat }));
+      if (read.asking) {
+        const asking = { question: read.asking.question, retrieveOnly: read.asking.retrieve_only };
+        follow(asking, read.asking.job, read.turns);
+      }
     } catch (error) {
       setPlace((now) => ({ ...now, chat: "" }));
       if (isGone(error)) earlier.drop(chat);
@@ -160,7 +174,7 @@ export function useChat(settings: SettingValues, askedKb = "") {
     readChoices()
       .then((read) => {
         setChoices(read);
-        const kb = startingKb(read.kbs, place.kb, askedKb);
+        const kb = pinned ? kbNamed(read.kbs, pinned) : startingKb(read.kbs, place.kb, askedKb);
         const leavesChat = askedKb !== "" && kb !== place.kb;
         if (askedKb && place.chat && !leavesChat) open(place.chat);
         else if (askedKb) setOpening(false);
@@ -194,22 +208,21 @@ export function useChat(settings: SettingValues, askedKb = "") {
   const pickModel = (model: string) => setPlace((now) => ({ ...now, model }));
 
   const keepTurn = ({ chat, turn }: TurnEvent, before: ChatTurn[]) => {
-    setTurns([...before, turn]);
+    const after = withTurn(before, turn);
+    setTurns(after);
     earlier.put({
       id: chat,
-      title: before[0]?.question ?? turn.question,
+      title: after[0]?.question ?? turn.question,
       kb: turn.kb.id,
       kbName: turn.kb.name,
       model: place.model,
-      questions: before.length + 1,
+      questions: after.length,
       at: new Date().toISOString(),
     });
   };
 
-  const ask = async ({ question, retrieveOnly }: Asking): Promise<void> => {
-    if (answering) return;
-    const asking: Asking = { question, retrieveOnly };
-    const before = place.chat ? turns : [];
+  /** Draws a question's answer as its job writes it, after the turns `before` it. */
+  const follow = (asking: Asking, job: string, before: ChatTurn[]) => {
     const said: string[] = [];
     let written: MarkdownNode[] = [];
     let isAnswered = false;
@@ -218,36 +231,44 @@ export function useChat(settings: SettingValues, askedKb = "") {
       if (isAnswered) setNote(why);
       else setFailed({ ...asking, why: why || "It ended without an answer.", written });
     };
+    setAnswering({ ...asking, written, job });
+    following.current = followJobEvents(
+      job,
+      {
+        text: (data) => {
+          written = (data as WrittenSoFar).blocks;
+          setAnswering((now) => (now ? { ...now, written } : now));
+        },
+        turn: (data) => {
+          isAnswered = true;
+          keepTurn(data as TurnEvent, before);
+        },
+        note: (data) => said.push((data as NoteEvent).text),
+        done: () => end(said.join(" ")),
+      },
+      () => end("Lost the connection to the server while it answered."),
+    );
+  };
+
+  const ask = async ({ question, retrieveOnly }: Asking): Promise<void> => {
+    if (answering) return;
+    const asking: Asking = { question, retrieveOnly };
+    const before = place.chat ? turns : [];
     setTurns(before);
     setFailed(null);
     setNote("");
-    setAnswering({ ...asking, written, job: "" });
+    setAnswering({ ...asking, written: [], job: "" });
     try {
       const asked = await askQuestion(question, { ...place, retrieveOnly, settings });
       setPlace((now) => ({ ...now, chat: asked.chat }));
-      setAnswering({ ...asking, written, job: asked.job.id });
-      following.current = followJobEvents(
-        asked.job.id,
-        {
-          text: (data) => {
-            written = (data as WrittenSoFar).blocks;
-            setAnswering((now) => (now ? { ...now, written } : now));
-          },
-          turn: (data) => {
-            isAnswered = true;
-            keepTurn(data as TurnEvent, before);
-          },
-          note: (data) => said.push((data as NoteEvent).text),
-          done: () => end(said.join(" ")),
-        },
-        () => end("Lost the connection to the server while it answered."),
-      );
+      follow(asking, asked.job.id, before);
     } catch (error) {
       if (isGone(error)) {
         earlier.drop(place.chat);
         setPlace((now) => ({ ...now, chat: "" }));
       }
-      end((error as Error).message);
+      setAnswering(null);
+      setFailed({ ...asking, why: (error as Error).message, written: [] });
     }
   };
 

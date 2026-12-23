@@ -15,27 +15,35 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *See it in the document*, under a cited passage, opens the S3 file itself beside the answer.
   - A PDF opens at the cited page; text, Markdown, Word and table files open with the passage marked.
   - Needs `s3:GetObject` on the knowledge base's bucket, and says so when the file can't be read.
+- 💬 **Bedrock: chat with a knowledge base on its own page** ([#473](https://github.com/utkarsh5026/aws-analyzer/pull/473))
+  - A knowledge base's new *Chat* tab, in place of the *Chat with it* button, answers from its files, with sources, follow-ups and settings.
+  - Look at its files or syncs while it answers: the conversation is there when you come back.
+  - The knowledge base list's panel has a *Chat* button too.
+
+## [0.87.0] - 2026-12-23
+
+### Added
+
+- 🧰 **Browser: turn the cloud mascot off** ([#472](https://github.com/utkarsh5026/aws-analyzer/pull/472))
+  - *Appearance*, the palette button at the top right, has a *Cloud mascot* switch; off, plain icons say how things went.
+  - Its animations go too, and a replay moves a dot instead. The choice is kept in your browser; it's on until you turn it off.
 
 - 🪵 **CloudWatch Logs: every log group's lines in one place, in the browser** ([#469](https://github.com/utkarsh5026/aws-analyzer/pull/469))
   - *CloudWatch Logs* shows the newest lines of the region's busiest log groups together: Lambda, ECS, API Gateway, RDS or your own.
   - Search them all for a word or a request ID, see the same error counted once, and turn on *Live* to follow new lines.
   - *Log groups* says what each one costs and how long it keeps lines. Reading needs `logs:DescribeLogGroups` and `logs:GetLogEvents` too.
-
-- 🏛️ **Athena & Glue: what queries cost and why they fail, in the browser**
+- 🏛️ **Athena & Glue: what queries cost and why they fail, in the browser** ([#468](https://github.com/utkarsh5026/aws-analyzer/pull/468))
   - *Athena & Glue* opens with what's wrong first, what queries cost a day, and what to fix, over any stretch of time you pick.
   - *Queries*, *Costs*, *Failures*, *Tables* and *Crawlers* each say how they stand, with the details beside the list; every Glue table has a page.
   - *Price a query* says what your SQL would read and cost without running it. Old report links open these pages.
-
-- 🔎 **OpenSearch: every collection and domain in the browser**
+- 🔎 **OpenSearch: every collection and domain in the browser** ([#467](https://github.com/utkarsh5026/aws-analyzer/pull/467))
   - *OpenSearch* lists the region's Serverless collections and domains, problems first, with what Serverless bills even when idle.
   - Click a name for its page: *Overview* says what to fix, *Indexes* the vector fields and filters, *Documents* the ones without a vector.
   - *Search* there ranks the documents nearest to a question, or to another document. Old report links open these pages.
-
 - 📚 **Bedrock: every knowledge base at a glance in the browser** ([#464](https://github.com/utkarsh5026/aws-analyzer/pull/464))
   - *Bedrock knowledge bases* lists the region's, the ones with a problem first, in place of the old report.
   - Each line shows its status, vector store, files read and failed at the last sync, and what it costs a month when idle.
   - Search it, narrow it, sort by a column, and click a line for a panel that says what's wrong and checks its files.
-
 - 📚 **Bedrock: try a knowledge base's search in the browser** ([#465](https://github.com/utkarsh5026/aws-analyzer/pull/465))
   - A knowledge base's new *Search* tab shows the passages a question finds and the files they come from, with no model.
   - *Compare settings* tries the same question four ways; *Test questions* checks a list against the files that should answer them.
@@ -47,7 +55,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Bedrock knowledge bases* opens the list right away, with the full width; click one and everything about it is in its tabs.
   - *Files*, *Syncs* and *Search* each open with one sentence saying how things stand, then the numbers and what to do.
   - Old links to a report still work, and nothing changes in a notebook.
-- 🧰 **Browser: Nim wears an AWS cap**
+- 🧰 **Browser: Nim wears an AWS cap** ([#462](https://github.com/utkarsh5026/aws-analyzer/pull/462))
   - The cloud mascot has a navy cap with an orange brim, wherever it appears.
   - It still puts on its hard hat to work and its nightcap to sleep.
 
@@ -2257,7 +2265,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.86.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.87.0...HEAD
+[0.87.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.86.0...v0.87.0
 [0.86.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.85.0...v0.86.0
 [0.85.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.84.0...v0.85.0
 [0.84.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.83.0...v0.84.0

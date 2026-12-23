@@ -18,10 +18,10 @@ import { GHOST } from "../look";
 import { useEscape } from "../useEscape";
 
 const PANEL = [
-  "aa-chat-side tw:sticky tw:top-[calc(var(--bar)_+_68px)] tw:flex tw:flex-col tw:min-w-0",
-  "tw:max-h-[calc(100vh_-_var(--bar)_-_88px)] tw:border tw:border-line tw:rounded-2xl tw:bg-surface",
+  "aa-chat-side tw:sticky tw:top-[calc(var(--chat-top)_+_68px)] tw:flex tw:flex-col tw:min-w-0",
+  "tw:max-h-[calc(100vh_-_var(--chat-top)_-_88px)] tw:border tw:border-line tw:rounded-2xl tw:bg-surface",
   "tw:[&:has(.aa-pv-full)]:z-60 tw:overflow-hidden tw:motion-safe:[animation:aa-rise_.25s_cubic-bezier(.2,.8,.2,1)_backwards]",
-  "tw:[&:has(.aa-chat-document)]:h-[calc(100vh_-_var(--bar)_-_88px)]",
+  "tw:[&:has(.aa-chat-document)]:h-[calc(100vh_-_var(--chat-top)_-_88px)]",
 ].join(" ");
 const HEAD = [
   "aa-chat-side-head tw:flex tw:items-center tw:gap-2 tw:py-2.5 tw:pl-4 tw:pr-2.5 tw:border-b tw:border-line",

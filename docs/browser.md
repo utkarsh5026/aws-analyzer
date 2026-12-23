@@ -636,7 +636,7 @@ What you open stays open in a tab along the top, and the tabs come back when you
 
 Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home is always the first. Past twelve tabs, the oldest closes to make room.
 
-The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). These choices are kept in your browser.
+The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). The *Cloud mascot* switch under them [turns Nim off](#mascot). These choices are kept in your browser.
 
 ### What moves, and how to stop it { #motion }
 
@@ -661,6 +661,10 @@ or stretches now and then, and is still in between:
 | A pulled plug | The page can't reach its server: check `aws-analyzer serve` is still running |
 | Heavy eyes beside an hourglass | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
 | An empty box and a moth | There's nothing here: an empty folder, no runs in the time you picked |
+
+<span id="mascot"></span>**Rather not have a mascot?** Open the Appearance menu (the palette button at the top right) and turn off
+*Cloud mascot*. Plain icons in the same colours say how things went, the services' scenes go, a wait shows a turning
+ring, the agent gets a plain mark, and a replay moves a dot. Your browser remembers it; turn it back on in the same place.
 
 **Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks Nim along the
 path it took. It stays on each state for as long as that ran, stumbles when a try failed, waits out each back-off, and
@@ -1019,7 +1023,7 @@ A knowledge base's page shows every file next to Bedrock's record of it, and ope
 support-docs's files, problems first, with warranty.pdf open beside them.
 { .muted }
 
-Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and the command that starts the next one. **Chat with it** opens the [Chat page](#chat) on this knowledge base. **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
+Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and the command that starts the next one. **Search** [tries its search](#kb-search), and **Chat** [asks it questions](#kb-chat). **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
 
 Click a file to open it beside the list, ‹ › to step through, Esc to close. You see what its state means, how it went from S3 into the vector store a step at a time, and its chunks in document order: a bar per chunk by size (click one to read it), each with its page and the text it repeats from the one before marked. Its metadata file is checked too. Type a question it should answer and press **Ask** to see its own best passages and where it ranks among the whole knowledge base's. The file and the question go in the address, so you can link to them.
 
@@ -1048,6 +1052,16 @@ support-docs's Search tab, asked how long refunds take.
 - **Test questions** takes a line per question, `How long do refunds take? | refund-policy.pdf`, and says how many find the right file and where it ranks, the ones that miss first.
 
 Narrow any of them to one data source, or to files whose metadata matches (`team = billing; year >= 2024`). The question is in the address, so a link asks it again.
+
+### Chat with it { #kb-chat }
+
+![support-docs's Chat tab in the browser: the model Claude Haiku 4.5 with Conversation, Settings and New chat under the page's tabs; the question How do refunds work? and its answer with citations 1 to 3, a card for each source, and how much is grounded, the cost and the time; citation 1 is picked, so the Sources panel beside it shows refund-policy.pdf's passage whole; the question box waits at the bottom for a follow-up](images/browser-kb-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Chat tab in the browser: the model Claude Haiku 4.5 with Conversation, Settings and New chat under the page's tabs; the question How do refunds work? and its answer with citations 1 to 3, a card for each source, and how much is grounded, the cost and the time; citation 1 is picked, so the Sources panel beside it shows refund-policy.pdf's passage whole; the question box waits at the bottom for a follow-up](images/browser-kb-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Chat tab: a click on a citation opens the passage behind it.
+{ .muted }
+
+**Chat** is the whole [Chat page](#chat) on this knowledge base: answers written as you watch, citations, follow-up questions, the model and the settings. Look at another tab while it answers and come back: the conversation is still there, and so is the answer. The list's panel has a **Chat** button that opens it, and **Ask it in the chat** on the Search tab puts your question in its box.
 
 !!! tip "Worth knowing"
     Opening a file reads its chunks with one Retrieve, and asking it a question costs two. The file list is kept for five minutes, so stepping through files reads only each file.

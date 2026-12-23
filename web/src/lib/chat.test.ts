@@ -6,6 +6,7 @@ import {
   isInS3,
   isSendKey,
   type KeptChat,
+  kbNamed,
   NO_PLACE,
   placeFromText,
   sourceName,
@@ -16,6 +17,7 @@ import {
   whereOpened,
   withChat,
   withoutChat,
+  withTurn,
 } from "./chat";
 
 const kbs = [
@@ -167,5 +169,19 @@ describe("a source's document", () => {
     expect(whereOpened("text", null, "whole")).toContain("marked in the file");
     expect(whereOpened("word", null, "none")).toContain("changed since its last sync");
     expect(whereOpened("image", null, null)).toBe("");
+  });
+});
+
+describe("a chat on one knowledge base's page", () => {
+  it("finds it by ID or name, and no other in its place", () => {
+    expect(kbNamed(kbs, "docs")).toBe("B");
+    expect(kbNamed(kbs, "A")).toBe("A");
+    expect(kbNamed(kbs, "gone")).toBe("");
+  });
+
+  it("puts an answer last once, though it was read meanwhile", () => {
+    const [first, second] = [turn({ number: 1 }), turn({ number: 2 })];
+    expect(withTurn([first], second)).toEqual([first, second]);
+    expect(withTurn([first, second], second)).toEqual([first, second]);
   });
 });

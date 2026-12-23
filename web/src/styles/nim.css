@@ -74,6 +74,14 @@
 .aa-nim-snot { transform-origin: 49% 70%; }
 .aa-nim-heart { transform-origin: 50% 20%; }
 .aa-live-nim { display: inline-grid; cursor: pointer; }
+
+/* What stands in Nim's place when the mascot is off (ui/nim/MoodIcon.tsx): an icon in the colour of the news. */
+.aa-mood-icon { --news: var(--muted); display: inline-grid; place-items: center; flex: none; color: var(--news); }
+.aa-mood-icon.aa-tiled { border-radius: 12px; background: color-mix(in srgb, var(--news) 12%, transparent); }
+.aa-mood-icon.aa-news-ok { --news: var(--ok); }
+.aa-mood-icon.aa-news-warn { --news: var(--warn); }
+.aa-mood-icon.aa-news-bad { --news: var(--bad); }
+.aa-mood-icon.aa-news-accent { --news: var(--accent); }
 .aa-nim-sun, .aa-nim-rays { transform-origin: 80.8% 18.3%; }
 .aa-nim-moon { transform-origin: 25% 13%; }
 .aa-nim-star { transform-origin: 48% 11%; }
@@ -111,6 +119,7 @@
     animation-fill-mode: backwards;
   }
 
+  .aa-mood-icon:is(.aa-is-working, .aa-is-thinking) > svg { animation: aa-turn 1s linear infinite; }
   .aa-live-nim { animation: aa-nim-land .75s cubic-bezier(.3, .9, .4, 1) backwards; }
   .aa-nim-gaze { transition: translate .18s ease-out; }
 
@@ -332,3 +341,5 @@
 @keyframes aa-nim-sink { 0%, 100% { translate: 0 0; } 50% { translate: 0 3%; scale: 1.03 .95; rotate: 2deg; } }
 @keyframes aa-nim-dangle { 0%, 100% { translate: 0 0; } 30% { translate: -5% 0; } 36% { translate: 3% -1%; } 50% { translate: 1% 0; } }
 @keyframes aa-nim-spit { 0%, 58%, 100% { opacity: 0; scale: .5; } 62%, 70%, 78% { opacity: 1; scale: 1.1; } 66%, 74% { opacity: .2; } }
+
+@keyframes aa-turn { to { rotate: 360deg; } }

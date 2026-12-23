@@ -485,6 +485,32 @@ def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, se
     expect(page.locator(".aa-appearance-panel")).to_have_count(0)
 
 
+def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
+    """
+    The Appearance menu's switch takes Nim off every page, a plain icon saying how things went, and a reload keeps it.
+    """
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    page.locator(".aa-appearance-button").click()
+    switch = page.get_by_role("switch", name="Cloud mascot")
+    expect(switch).to_have_attribute("aria-checked", "true")
+    switch.click()
+    expect(switch).to_have_attribute("aria-checked", "false")
+    expect(page.locator(".aa-nim")).to_have_count(0)
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible()
+    expect(page.locator(".aa-ask-agent .aa-mood-icon")).to_be_visible()
+
+    page.reload()
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
+    page.evaluate("location.hash = '#/lambda_functions'")
+    expect(page.locator(".aa-page-cards")).to_be_visible()
+    expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
+
+    page.locator(".aa-appearance-button").click()
+    page.get_by_role("switch", name="Cloud mascot").click()
+    expect(page.locator(".aa-head .aa-scene .aa-nim")).to_be_visible()
+
+
 def test_ctrl_k_finds_names_already_read(page, served):
     _open(page, served)
     expect(page.locator(".aa-results-head")).to_contain_text("in Lambda")
@@ -835,7 +861,7 @@ KB_FILES = "#/bedrock_kb/@kb/support-docs?tab=files"
 def test_a_knowledge_bases_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/bedrock_kb/@kb/support-docs")
     expect(page.locator(".aa-pagetitle code")).to_have_text("support-docs")
-    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs", "Search"])
+    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs", "Search", "Chat"])
     expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index", timeout=20_000)
     page.locator(".aa-pagetabs a", has_text="Files").click()
     expect(page.locator(".aa-kb-file").first).to_contain_text("Failed")
@@ -2561,10 +2587,48 @@ def test_the_syncs_tab_says_how_they_went_what_each_did_and_how_to_start_the_nex
     expect(page.locator(".aa-kb-file")).to_have_count(2)
 
 
-def test_chat_with_it_opens_the_chat_on_that_knowledge_base(page, served):
-    _open(page, served, "#/bedrock_kb/@kb/hr-policies")
-    page.get_by_role("link", name="Chat with it").click()
-    expect(page.get_by_role("button", name="Knowledge base")).to_contain_text("hr-policies")
+def test_a_knowledge_bases_chat_tab_answers_from_it_and_keeps_the_conversation_between_tabs(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs")
+    tabs = page.locator(".aa-pagetabs")
+    tabs.get_by_role("link", name="Chat").click()
+    expect(page.locator(".aa-chat-empty h2")).to_have_text("Ask support-docs a question")
+    expect(page.get_by_role("button", name="Knowledge base")).to_have_count(0)
+    expect(page.get_by_role("button", name="Model")).to_contain_text("Claude Haiku 4.5")
+    expect(page.locator(".aa-pagetitle")).to_be_in_viewport()
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    expect(page.get_by_role("button", name="Stop", exact=True)).to_be_visible()
+    tabs.get_by_role("link", name="Files").click()
+    expect(page.locator(".aa-kb-file").first).to_be_visible(timeout=20_000)
+    tabs.get_by_role("link", name="Chat").click()
+    answer = page.locator(".aa-chat-answer .aa-bk-answer")
+    expect(answer).to_contain_text("Refunds are issued", timeout=20_000)
+    expect(page.locator(".aa-chat-facts")).to_have_count(1, timeout=20_000)
+    answer.locator(".aa-md-mark").first.click()
+    expect(page.get_by_role("complementary", name="Sources")).to_be_visible()
+    expect(tabs).to_be_in_viewport()
+
+    page.evaluate("location.hash = '#/bedrock_kb/@kb/hr-policies?tab=chat'")
+    expect(page.locator(".aa-chat-empty h2")).to_have_text("Ask hr-policies a question")
+    expect(page.locator(".aa-chat-earlier")).to_have_count(0)
+    page.evaluate("location.hash = '#/bedrock_kb/@kb/support-docs?tab=chat'")
+    page.locator(".aa-chat-earlier").first.click()
+    expect(page.locator(".aa-chat-question")).to_have_text("How do refunds work?")
+
+
+def test_a_question_in_the_address_waits_in_the_chat_tabs_box(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=search&question=How+long+do+refunds+take?")
+    page.get_by_role("link", name="Ask it in the chat").click()
+    expect(page.get_by_label("Your question")).to_have_value("How long do refunds take?")
+    expect(page.locator(".aa-pagetabs .aa-on")).to_have_text("Chat")
+    expect(page.locator(".aa-chat-question")).to_have_count(0)
+
+
+def test_the_chat_tab_of_a_knowledge_base_that_isnt_there_says_so_and_asks_no_other(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/no-such-kb?tab=chat")
+    expect(page.locator(".aa-chat")).to_contain_text("There's no knowledge base called no-such-kb")
+    expect(page.get_by_label("Your question")).to_be_disabled()
 
 
 def test_the_knowledge_base_list_leads_with_the_failed_one_and_opens_one(page, served):
@@ -2581,6 +2645,8 @@ def test_the_knowledge_base_list_leads_with_the_failed_one_and_opens_one(page, s
     page.get_by_label("Search the knowledge bases").fill("opensearch")
     expect(rows).to_have_count(1)
     rows.first.locator(".aa-fl-open").click()
+    chat = page.locator(".aa-fl-analyze").get_by_role("link", name="Chat")
+    expect(chat).to_have_attribute("href", "#/bedrock_kb/@kb/support-docs?tab=chat")
     page.locator(".aa-fl-analyze-go").click()
     expect(page.locator(".aa-fl-fixes")).to_contain_text("2 files failed to index")
     rows.first.get_by_text("support-docs", exact=True).click()
@@ -2819,20 +2885,29 @@ def test_someone_new_isnt_told_about_an_upgrade_but_can_open_whats_new(page, ser
     assert page.title() == "What's new · aws-analyzer"
 
 
+def _released_versions():
+    """
+    Every released version in CHANGELOG.md, newest first.
+    """
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    return re.findall(r"^## \[(\d+\.\d+\.\d+)\]", changelog, flags=re.MULTILINE)
+
+
 def test_an_upgrade_is_told_once_with_what_came_since_the_version_before(page, served):
-    _came_back_from(page, served, "0.83.0")
+    newer, before = _released_versions()[1:3]
+    _came_back_from(page, served, before)
     card = page.locator(".aa-news-card")
     expect(card).to_contain_text(f"Updated to {__version__}")
-    expect(card).to_contain_text("since 0.83.0")
+    expect(card).to_contain_text(f"since {before}")
     expect(card.locator("li")).to_have_count(3)
     card.locator("a", has_text="See what's new").click()
-    expect(page.locator(".aa-news-page")).to_contain_text(f"You went from 0.83.0 to {__version__}")
-    expect(page.locator(".aa-news-release.aa-new h2", has_text="0.84.0")).to_be_visible()
-    expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text("0.83.0")
+    expect(page.locator(".aa-news-page")).to_contain_text(f"You went from {before} to {__version__}")
+    expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
+    expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text(before)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("What's new")
     expect(card).to_have_count(0)
     page.reload()
-    expect(page.locator(".aa-news-release.aa-new h2", has_text="0.84.0")).to_be_visible()
+    expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
     expect(page.locator(".aa-news-dot")).to_have_count(0)
 
 

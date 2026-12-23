@@ -36,10 +36,15 @@ export function placeFromText(text: string | null): ChatPlace {
   }
 }
 
+/** The ID of the knowledge base a page names, by its ID or its name; '' when the region has none called that. */
+export function kbNamed(kbs: KbChoice[], asked: string): string {
+  return kbs.find((kb) => kb.id === asked || kb.name === asked)?.id ?? "";
+}
+
 /** The knowledge base to start on: the one kept when it's still there, else the first active one, else the first. */
 export function startingKb(kbs: KbChoice[], kept: string, asked = ""): string {
-  const named = kbs.find((kb) => kb.id === asked || kb.name === asked);
-  if (named) return named.id;
+  const named = kbNamed(kbs, asked);
+  if (named) return named;
   if (kbs.some((kb) => kb.id === kept)) return kept;
   return (kbs.find((kb) => kb.status === ACTIVE) ?? kbs[0])?.id ?? "";
 }
@@ -111,6 +116,11 @@ export function chatsFromText(text: string | null, now: number): KeptChat[] {
 /** The kept conversations with one put first, in place of what was kept of it. */
 export function withChat(chats: KeptChat[], chat: KeptChat): KeptChat[] {
   return [chat, ...withoutChat(chats, chat.id)].slice(0, CHATS_KEPT);
+}
+
+/** The turns with one put last, in place of the same turn (by its number) when it was read already. */
+export function withTurn(turns: ChatTurn[], turn: ChatTurn): ChatTurn[] {
+  return [...turns.filter((each) => each.number < turn.number), turn];
 }
 
 export function withoutChat(chats: KeptChat[], id: string): KeptChat[] {

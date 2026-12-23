@@ -2,7 +2,7 @@
  * What the whole page shares: the catalog once it's loaded, where the page is (the hash), the tabs, the theme and colour scheme,
  * whether the finder is open, the reports already run (by the hash that shows them, so back and forward don't run
  * them again) and the services' resources already read (so searching a service again, or Ctrl K, asks nothing).
- * The tabs, the theme and colour scheme, the service last searched, whether the side list is folded and whether the
+ * The tabs, the theme and colour scheme, whether the mascot is shown, the service last searched, whether the side list is folded and whether the
  * Ask drawer is open (and how wide it was dragged), and the version whose news was last looked at, are kept in the browser, so they come back on reload; what each
  * service's check found is kept here and by the server, which hands it back after a reload.
  */
@@ -12,6 +12,7 @@ import { VERSION } from "./api/client";
 import type { Attention, Catalog, Report, ResourceIndex } from "./api/types";
 import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
+import { mascotShownFrom } from "./lib/nim";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
 import { afterNavigation, duplicateTab, type IsKept, normalHash, showTab, type Tabs, tabsFromText } from "./lib/tabs";
@@ -21,13 +22,14 @@ import { type Update, updateFrom } from "./lib/whatsNew";
 const TABS_KEY = "aa-tabs";
 const THEME_KEY = "aa-theme";
 const SCHEME_KEY = "aa-scheme";
+const MASCOT_KEY = "aa-mascot";
 const SEARCH_KEY = "aa-search-service";
 const SIDE_KEY = "aa-side";
 const ASK_KEY = "aa-ask";
 const ASK_WIDTH_KEY = "aa-ask-width";
 const VERSION_KEY = "aa-version-seen";
 /** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
-const USED_KEYS = [TABS_KEY, THEME_KEY, SCHEME_KEY, SEARCH_KEY, SIDE_KEY, ASK_KEY];
+const USED_KEYS = [TABS_KEY, THEME_KEY, SCHEME_KEY, MASCOT_KEY, SEARCH_KEY, SIDE_KEY, ASK_KEY];
 
 function kept(key: string): string | null {
   try {
@@ -52,6 +54,8 @@ export const finderOpen = signal(false);
 export const tabs = signal<Tabs>(afterNavigation(tabsFromText(kept(TABS_KEY)), hash.value));
 export const themeChoice = signal<ThemeChoice>(themeChoiceFrom(kept(THEME_KEY)));
 export const scheme = signal(schemeFrom(kept(SCHEME_KEY)));
+/** Whether Nim, the mascot, is drawn; plain icons take its place when it isn't. */
+export const mascotShown = signal(mascotShownFrom(kept(MASCOT_KEY)));
 export const searchService = signal(kept(SEARCH_KEY) ?? "lambda_functions");
 /** Where the services' side starts folded when nobody has chosen: a phone's width, where it would fill the screen. */
 const NARROW_SCREEN = "(max-width: 820px)";
@@ -188,6 +192,12 @@ export function chooseScheme(key: string) {
   scheme.value = schemeFrom(key);
   keep(SCHEME_KEY, scheme.value);
   applyTheme();
+}
+
+/** Shows Nim, the mascot, or puts plain icons in its place, and remembers which. */
+export function showMascot(isShown: boolean) {
+  mascotShown.value = isShown;
+  keep(MASCOT_KEY, isShown ? "on" : "off");
 }
 
 /** Folds the services' list to a rail of icons, or opens it again, and remembers which. */
