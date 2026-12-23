@@ -142,6 +142,7 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _BaseAna
         self._clients: dict[str, Any] = dict(clients or {})
         if client is not None:
             self._clients["stepfunctions"] = client
+        self.given_client = self._clients.get("stepfunctions")
         self._lock = threading.Lock()
         self.max_workers = 8
         self._lambda_core = lambda_core

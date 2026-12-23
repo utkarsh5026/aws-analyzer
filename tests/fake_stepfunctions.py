@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -278,10 +280,12 @@ class _Checked:
 
 class FakeStepFunctions(_Checked):
     """
-    Step Functions' read operations over `machines` (name -> (type, definition, logging)) and `runs`.
+    Step Functions' read operations over `machines` (name -> (type, definition, logging)) and `runs`, and
+    StartExecution: a run it starts is RUNNING for `run_seconds` of real time, then has succeeded.
     """
 
     service = "stepfunctions"
+    run_seconds = 4.0
 
     def __init__(self, machines: dict[str, dict[str, Any]], runs: list[FakeRun], region: str = REGION, *,
                  updated: dict[str, datetime] | None = None):
@@ -289,6 +293,34 @@ class FakeStepFunctions(_Checked):
         self.machines = machines
         self.runs = runs
         self.updated = dict(updated or {})
+        self.finishing: dict[str, tuple[float, FakeRun]] = {}
+
+    def _start_execution(self, stateMachineArn: str, input: str = "{}",  # noqa: A002
+                         name: str | None = None) -> dict[str, Any]:
+        machine = stateMachineArn.rsplit(":", 1)[-1]
+        name = name or str(uuid.uuid4())
+        start = datetime.now(timezone.utc)
+        if self.machines[machine].get("type") == "EXPRESS":
+            return {"executionArn": f"{machine_arn(machine).replace('stateMachine', 'express')}:{name}:{uuid.uuid4()}",
+                    "startDate": start}
+        data = json.loads(input)
+        taken = next((run for run in self.runs if run.machine == machine and run.name == name), None)
+        if taken is not None and taken.status == "RUNNING" and taken.history.input == data:
+            return {"executionArn": taken.arn, "startDate": taken.history.start}
+        if taken is not None:
+            raise self._missing("ExecutionAlreadyExists", f"Execution Already Exists: '{taken.arn}'", "StartExecution")
+        run = FakeRun(machine, name, "RUNNING", History(start, data))
+        ended = _good_order(start, 500) if machine == "order-pipeline" else History(start, data).succeed()
+        ended.input = data
+        self.runs.append(run)
+        self.finishing[run.arn] = (time.monotonic() + self.run_seconds, FakeRun(machine, name, "SUCCEEDED", ended))
+        return {"executionArn": run.arn, "startDate": start}
+
+    def _finish_due(self) -> None:
+        for arn, (due, ended) in list(self.finishing.items()):
+            if time.monotonic() >= due:
+                self.runs = [ended if run.arn == arn else run for run in self.runs]
+                del self.finishing[arn]
 
     def _missing(self, code: str, message: str, operation: str) -> ClientError:
         return ClientError({"Error": {"Code": code, "Message": message}}, operation)
@@ -330,6 +362,7 @@ class FakeStepFunctions(_Checked):
         return answer
 
     def _run(self, arn: str, operation: str) -> FakeRun:
+        self._finish_due()
         found = next((r for r in self.runs if r.arn == arn), None)
         if found is None:
             raise self._missing("ExecutionDoesNotExist", f"Execution Does Not Exist: '{arn}'", operation)

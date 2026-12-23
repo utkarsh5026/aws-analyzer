@@ -25,6 +25,7 @@ import { Findings } from "../../blocks/Shared";
 import { changedAgo } from "../../lib/ago";
 import { rankWords } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
+import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
 import { GHOST, PILL, QUIET, STATUS } from "../look";
 import { Waiting } from "../scenes/Scene";
@@ -244,7 +245,9 @@ function Metadata({ metadata }: { metadata: KbMetadata }) {
       )}
       <details class={KB_RAW}>
         <summary>As written</summary>
-        <pre>{metadata.text}</pre>
+        <pre>
+          <JsonText text={metadata.text} />
+        </pre>
       </details>
     </section>
   );

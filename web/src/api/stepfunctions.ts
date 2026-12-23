@@ -377,6 +377,36 @@ export interface ExecutionView {
   graph: FlowLayout | null;
 }
 
+/** An input the Start tab can start from: `kind` is 'asked', 'failed', 'succeeded' or 'empty'. */
+export interface StartingInput {
+  label: string;
+  kind: string;
+  input: string;
+  execution: string;
+}
+
+/** What the Start tab starts from (GET /api/stepfunctions/start/<machine>, server/sfn_start.py). */
+export interface StartSetup {
+  machine: string;
+  arn: string;
+  type: string;
+  region: string;
+  /** Whether its executions can be read once started. */
+  keeps_history: boolean;
+  inputs: StartingInput[];
+  max_input_bytes: number;
+  max_name_chars: number;
+  notes: string[];
+}
+
+/** An execution just started; `was_running` when one with the same name and input already was, so none is new. */
+export interface StartedExecution {
+  arn: string;
+  name: string;
+  start: string;
+  was_running: boolean;
+}
+
 /** One execution behind a kind of failure; `redrive` is the command that redrives it, '' when it can't be any more. */
 export interface FailedExecution {
   name: string;

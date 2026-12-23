@@ -8,7 +8,7 @@
  * and the step (step=) is in the address. It reads what the Executions tab's inspector reads, by the same address.
  */
 
-import { ChevronLeft, ChevronRight, ExternalLink, List, RotateCw } from "lucide-preact";
+import { ChevronLeft, ChevronRight, ExternalLink, List, RotateCcw, RotateCw } from "lucide-preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { ExecutionView, StepDetail } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
@@ -36,6 +36,7 @@ import {
   shareWords,
 } from "../../lib/machinePage";
 import type { Route } from "../../lib/route";
+import { startPage } from "../../lib/startExecution";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import {
@@ -147,6 +148,16 @@ function Controls(props: { route: Route; view: ExecutionView | null; reading: bo
         <a class={GHOST} href={executionRoute(machine, listed, daysOf(route.args))}>
           <Icon of={List} />
           {`${machine}'s executions`}
+        </a>
+      ) : null}
+      {view ? (
+        <a
+          class={`${GHOST} aa-sfn-again`}
+          href={startPage(view.machine, view.execution, daysOf(route.args))}
+          title="Start a new execution with this one's input: you see and edit it first"
+        >
+          <Icon of={RotateCcw} />
+          Start again
         </a>
       ) : null}
       {view ? <CopyButton text={view.execution.arn} label="Copy ARN" /> : null}

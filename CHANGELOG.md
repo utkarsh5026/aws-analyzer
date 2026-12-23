@@ -11,6 +11,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🌐 **JSON in colour, everywhere in the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
+  - The boxes for a Lambda event and an execution's input colour the JSON as you type, match brackets and indent for you.
+  - So do a state's definition, a DynamoDB item, a formatted JSON file in S3 and a knowledge base's metadata file, to read.
+- 🔀 **Step Functions: start an execution from the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
+  - *Start again* on an execution opens the state machine's new *Start* tab with its input filled in, to edit and run; or start one with your own input.
+  - The new execution is followed there, step by step, until it ends.
+  - Nothing starts until you click *Start execution*. It runs for real and needs `states:StartExecution`.
 - 💬 **Bedrock chat: see the document behind an answer, in the browser** ([#474](https://github.com/utkarsh5026/aws-analyzer/pull/474))
   - *See it in the document*, under a cited passage, opens the S3 file itself beside the answer.
   - A PDF opens at the cited page; text, Markdown, Word and table files open with the passage marked.

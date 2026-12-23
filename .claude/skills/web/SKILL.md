@@ -122,7 +122,8 @@ notebook-only View blocks and their tests can be removed, in a pull request of t
 These come on top of CLAUDE.md's product goal and hard constraints, which still apply to every page.
 
 - **Read-only, like the notebook.** No endpoint runs a View's `_CHANGES` command, and no endpoint calls a write
-  operation, with two exceptions the user asked for: running a Lambda function once (`lambda_invoke.py`), and, only
+  operation, with three exceptions the user asked for: running a Lambda function once (`lambda_invoke.py`), starting a
+  Step Functions execution (`sfn_start.py`), and, only
   under `serve --allow-uploads`, uploading files to S3 and copying them there (`s3_uploads.py`, `s3_copies.py`). Another
   write needs the user's say-so first, a page that shows exactly what will happen, and a POST of its own.
 - **AWS data is untrusted.** A name, tag, log line or knowledge-base passage can hold HTML or script. Insert it with
