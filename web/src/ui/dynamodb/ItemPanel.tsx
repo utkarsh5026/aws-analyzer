@@ -10,6 +10,7 @@ import { CopyButton } from "../../blocks/actions";
 import { JsonTree } from "../../blocks/JsonTree";
 import { humanSize } from "../../lib/progress";
 import { expiryWords, itemAddress, itemsRoute, NO_QUERY } from "../../lib/tablePage";
+import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
 import { B_PRE, B_WRAP, GHOST, OV_PANEL, QUIET, SEG, STATUS } from "../look";
 import { useEscape } from "../useEscape";
@@ -113,7 +114,9 @@ export function ItemPanel({ table, ttlAttribute, itemKey, onClose }: ItemPanelPr
           </div>
           {showsJson ? (
             <div class={B_PRE}>
-              <pre class={B_WRAP}>{item.json}</pre>
+              <pre class={B_WRAP}>
+                <JsonText text={item.json} />
+              </pre>
             </div>
           ) : (
             <dl class="tw:m-0">

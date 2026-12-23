@@ -7,8 +7,9 @@ and output, and the Lambda run behind a failed Lambda step) into what its inspec
 on the graph and its waterfall (sfn_pages' execution_marks), each step with its tries, input and output, the
 execution's own input and output, its findings and the commands to redrive it or start it again, and its state
 machine's graph, which the execution's own page (#/stepfunctions/@execution/<name>) draws without reading the state
-machine's. The pure side is stepfunctions/analysis/inspection.py. What was read is kept for KEPT seconds. Nothing here starts, stops or redrives an
-execution: every command is to copy.
+machine's. The pure side is stepfunctions/analysis/inspection.py. What was read is kept for KEPT seconds. Nothing here
+starts, stops or redrives an execution: every command is to copy, and starting one is the Start tab's (sfn_start.py),
+after which the lists kept are forgotten.
 """
 
 from __future__ import annotations
@@ -207,6 +208,13 @@ class ExecutionReads:
             value = read()
             self._kept[key] = _Kept(value, time.monotonic())
             return value
+
+    def forget_lists(self) -> None:
+        """
+        Drops the lists kept, so the next read has the execution just started.
+        """
+        with self._lock:
+            self._kept = {key: kept for key, kept in self._kept.items() if key[0] != "list"}
 
     def executions(self, name: str, *, days: int = 7, refresh: bool = False) -> ExecutionsTab:
         """

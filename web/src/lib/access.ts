@@ -1,11 +1,13 @@
 /**
  * What this server may do in the account, in one place, so the bar, Home and each service's page all say the same
  * (pure). It reads; it uploads and copies S3 files only when started with --allow-uploads; and it runs a Lambda
- * function only when someone presses Invoke.
+ * function or starts an execution only when someone presses the button that says so.
  */
 
 import { S3 } from "./bucketPages";
 import { LAMBDA } from "./pages";
+
+const STEP_FUNCTIONS = "stepfunctions";
 
 export interface Access {
   /** The pill's words. */
@@ -20,12 +22,13 @@ export function accessOf(uploads: boolean): Access {
     return {
       label: "Uploads on",
       about:
-        "It reads AWS, uploads and copies S3 files when you ask, and runs a Lambda function when you press Invoke.",
+        "It reads AWS, uploads and copies S3 files when you ask, and runs a Lambda function or a state machine when you press Invoke or Start execution.",
     };
   }
   return {
     label: "Read-only",
-    about: "It changes nothing in AWS. A Lambda function runs only when you press Invoke on its page.",
+    about:
+      "It only reads AWS. A Lambda function or a state machine runs only when you press Invoke or Start execution on its page.",
   };
 }
 
@@ -33,6 +36,8 @@ export function accessOf(uploads: boolean): Access {
 export function serviceAccess(service: string, uploads: boolean): string {
   if (service === LAMBDA)
     return "Everything here only reads, except Invoke, which runs your function when you press it.";
+  if (service === STEP_FUNCTIONS)
+    return "Everything here only reads, except Start execution, which runs your state machine when you press it.";
   if (service === S3 && uploads) return "Everything here only reads, except the files you choose to upload or copy.";
   return "Everything here only reads.";
 }

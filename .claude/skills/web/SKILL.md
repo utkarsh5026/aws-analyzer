@@ -122,7 +122,8 @@ notebook-only View blocks and their tests can be removed, in a pull request of t
 These come on top of CLAUDE.md's product goal and hard constraints, which still apply to every page.
 
 - **Read-only, like the notebook.** No endpoint runs a View's `_CHANGES` command, and no endpoint calls a write
-  operation, with two exceptions the user asked for: running a Lambda function once (`lambda_invoke.py`), and, only
+  operation, with three exceptions the user asked for: running a Lambda function once (`lambda_invoke.py`), starting a
+  Step Functions execution (`sfn_start.py`), and, only
   under `serve --allow-uploads`, uploading files to S3 and copying them there (`s3_uploads.py`, `s3_copies.py`). Another
   write needs the user's say-so first, a page that shows exactly what will happen, and a POST of its own.
 - **AWS data is untrusted.** A name, tag, log line or knowledge-base passage can hold HTML or script. Insert it with
@@ -578,6 +579,10 @@ How `bedrock_chat`'s conversation is built (the first pull request, #317):
   panel beside it (`SidePanel.tsx`, which the settings share), laid out while it streams (a `text` event carries
   `_markdown_tree` blocks), a question box that grows and can be typed in meanwhile, Try again on a question that
   failed, and a start screen with first questions and earlier chats.
+- A passage opens its S3 file in the same panel (`SourceDocument.tsx`): the S3 browser's `PagePreview`, a PDF at the
+  passage's page in the browser's own viewer, the kinds the page draws itself with the passage marked
+  (`lib/locate.ts`, `markPassage.ts`). Next: the passage marked on the PDF's page too, which needs pdf.js in place of
+  the browser's viewer.
 
 ### Phase 7: a workspace, not just pages
 

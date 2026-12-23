@@ -8,6 +8,7 @@ import type { ChatTurn, KbChoice, ModelChoice } from "../api/chat";
 import type { ReportBlocks } from "../api/types";
 import type { AnswerBlock, Source, SourcesBlock } from "../blocks/bedrockTypes";
 import type { FindingsBlock } from "../blocks/types";
+import type { PreviewKind } from "./preview";
 
 /** What the page keeps between visits: the conversation's ID ('' for none yet), its knowledge base and model. */
 export interface ChatPlace {
@@ -156,6 +157,31 @@ export function citedNumbers(mark: string): number[] {
 /** Where a source is, in a line: 'refund-policy.pdf · p.3'. */
 export function sourceName(source: Pick<Source, "name" | "page">): string {
   return source.page === null ? source.name : `${source.name} · p.${source.page}`;
+}
+
+/** Whether a source is a file in S3, which the page can show; a web page or a wiki's opens where it lives. */
+export function isInS3(uri: string): boolean {
+  return uri.startsWith("s3://");
+}
+
+/** How much of a passage was marked in the file shown: null when the browser shows the file, not the page. */
+export type Marked = "whole" | "parts" | "none" | null;
+
+const MARKED_WORDS: Record<Exclude<Marked, null>, string> = {
+  whole: "The passage is marked in the file.",
+  parts: "The sentences of the passage found in the file are marked.",
+  none: "The passage's words aren't in what's shown here: they're past it, or the file changed since its last sync.",
+};
+
+/**
+ * Where the document shown is open, in a sentence: at the passage, marked, or at a PDF's page, which Bedrock records
+ * for most PDFs; '' when there's nothing to say (a picture).
+ */
+export function whereOpened(kind: PreviewKind, page: number | null, marked: Marked): string {
+  if (marked) return MARKED_WORDS[marked];
+  if (kind !== "pdf") return "";
+  if (page !== null) return `Open at page ${page}, the one the passage comes from.`;
+  return "Bedrock didn't record the passage's page, so the file is open at its start.";
 }
 
 /** What to ask a knowledge base nothing has been asked of: questions that suit any documents. */

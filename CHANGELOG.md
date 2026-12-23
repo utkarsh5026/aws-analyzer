@@ -11,6 +11,17 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🌐 **JSON in colour, everywhere in the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
+  - The boxes for a Lambda event and an execution's input colour the JSON as you type, match brackets and indent for you.
+  - So do a state's definition, a DynamoDB item, a formatted JSON file in S3 and a knowledge base's metadata file, to read.
+- 🔀 **Step Functions: start an execution from the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
+  - *Start again* on an execution opens the state machine's new *Start* tab with its input filled in, to edit and run; or start one with your own input.
+  - The new execution is followed there, step by step, until it ends.
+  - Nothing starts until you click *Start execution*. It runs for real and needs `states:StartExecution`.
+- 💬 **Bedrock chat: see the document behind an answer, in the browser** ([#474](https://github.com/utkarsh5026/aws-analyzer/pull/474))
+  - *See it in the document*, under a cited passage, opens the S3 file itself beside the answer.
+  - A PDF opens at the cited page; text, Markdown, Word and table files open with the passage marked.
+  - Needs `s3:GetObject` on the knowledge base's bucket, and says so when the file can't be read.
 - 🧰 **Browser: watch several things at once** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
   - The new *Watch* tab keeps the Lambda functions, SQS queues and Step Functions state machines you pick current, what needs attention first.
   - Press *Watch* on any of them, on its page or in a list. The wall says what reading CloudWatch costs.
@@ -37,7 +48,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🧰 **Browser: it asks which region to read when none is set**
   - Home answered "The server answered 500" and other pages showed notebook code. Now you pick a region and carry on.
 - 🧰 **Browser: what the server may do is said the same everywhere**
-  - With `--allow-uploads`, Home still said "Read-only". Lambda's page now mentions Invoke too.
+  - With `--allow-uploads`, Home still said "Read-only". Lambda's and Step Functions' pages also name the button that runs something.
 - 🧰 **Browser: tabs closed quickly stay closed** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
   - Closing two tabs in a row, with a middle click or Alt W, could bring the first one back.
 - 🧰 **Browser: a whole ARN finds its resource in every search box** ([#475](https://github.com/utkarsh5026/aws-analyzer/pull/475))

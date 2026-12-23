@@ -28,6 +28,7 @@ import {
   separatorOf,
 } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
+import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, S3_READING, SEG, SPIN, STATUS } from "../look";
 import { useEscape } from "../useEscape";
@@ -98,54 +99,66 @@ type Reading = { state: "reading" } | { state: "read"; shown: Shown } | { state:
 
 const kept = new Map<string, Shown>();
 
-function compressedWords(isCut: boolean, size: string): string {
+/** What a preview opened for something inside the file needs (a passage of it): where to open, how far to read. */
+export interface PreviewAim {
+  /** The page a PDF opens at, from 1. */
+  page?: number | null;
+  /** The most bytes to read of a file read as text, when what's looked for may be past the usual start. */
+  most?: number;
+  /** Called each time the file's words are drawn afresh, Full screen included: never for what the browser shows. */
+  onDrawn?: () => void;
+}
+
+function compressedWords(isCut: boolean, size: string, most: number): string {
   const compressed = size ? ` (${size} compressed)` : "";
   if (!isCut) return `The whole file${compressed}.`;
-  return `The first ${humanSize(READ_BYTES)} once uncompressed${compressed}; a preview reads no more.`;
+  return `The first ${humanSize(most)} once uncompressed${compressed}; a preview reads no more.`;
 }
 
-function readWords(isCut: boolean, entry: BrowsedEntry): string {
+function readWords(isCut: boolean, entry: BrowsedEntry, most: number): string {
   const size = entry.size === null ? "" : humanSize(entry.size);
-  if (isGzipped(entry.name)) return compressedWords(isCut, size);
+  if (isGzipped(entry.name)) return compressedWords(isCut, size, most);
   if (!isCut) return size ? `The whole file, ${size}.` : "The whole file.";
-  return `The first ${humanSize(READ_BYTES)}${size ? ` of ${size}` : ""}; a preview reads no more.`;
+  return `The first ${humanSize(most)}${size ? ` of ${size}` : ""}; a preview reads no more.`;
 }
 
-async function readTable(entry: BrowsedEntry): Promise<Shown> {
-  const { text, isCut } = await firstText(entry.uri, READ_BYTES, isGzipped(entry.name));
+async function readTable(entry: BrowsedEntry, most: number): Promise<Shown> {
+  const { text, isCut } = await firstText(entry.uri, most, isGzipped(entry.name));
   const rows = parseDelimited(text, separatorOf(entry.type), MOST_ROWS, isCut);
   return {
     kind: "rows",
     rows,
-    said: `${rows.rows.length.toLocaleString("en-US")} rows. ${readWords(isCut, entry)}`,
+    said: `${rows.rows.length.toLocaleString("en-US")} rows. ${readWords(isCut, entry, most)}`,
     source: { text, isCut },
   };
 }
 
-function jsonLinesShown(text: string, isCut: boolean, entry: BrowsedEntry): Shown {
+function jsonLinesShown(text: string, isCut: boolean, entry: BrowsedEntry, most: number): Shown {
   const rows = rowsOfObjects(parseJsonLines(text, MOST_ROWS, isCut));
-  const said = `${rows.rows.length.toLocaleString("en-US")} lines. ${readWords(isCut, entry)}`;
+  const said = `${rows.rows.length.toLocaleString("en-US")} lines. ${readWords(isCut, entry, most)}`;
   return { kind: "rows", rows, said, source: { text, isCut } };
 }
 
-async function readJsonLines(entry: BrowsedEntry): Promise<Shown> {
-  const { text, isCut } = await firstText(entry.uri, READ_BYTES, isGzipped(entry.name));
-  return jsonLinesShown(text, isCut, entry);
+async function readJsonLines(entry: BrowsedEntry, most: number): Promise<Shown> {
+  const { text, isCut } = await firstText(entry.uri, most, isGzipped(entry.name));
+  return jsonLinesShown(text, isCut, entry, most);
 }
 
-async function readJson(entry: BrowsedEntry): Promise<Shown> {
-  const { text, isCut } = await firstText(entry.uri, READ_BYTES, isGzipped(entry.name));
+async function readJson(entry: BrowsedEntry, most: number): Promise<Shown> {
+  const { text, isCut } = await firstText(entry.uri, most, isGzipped(entry.name));
   const source = { text, isCut };
   const reading = jsonReading(text, isCut);
-  if (reading.kind === "value") return { kind: "json", value: reading.value, said: readWords(false, entry), source };
-  if (reading.kind === "lines") return jsonLinesShown(text, isCut, entry);
-  if (isCut) return { kind: "text", text, said: `Too long to fold as JSON here. ${readWords(isCut, entry)}`, source };
+  if (reading.kind === "value")
+    return { kind: "json", value: reading.value, said: readWords(false, entry, most), source };
+  if (reading.kind === "lines") return jsonLinesShown(text, isCut, entry, most);
+  if (isCut)
+    return { kind: "text", text, said: `Too long to fold as JSON here. ${readWords(isCut, entry, most)}`, source };
   return { kind: "text", text, said: "It isn't valid JSON, so here it is as text.", source };
 }
 
-async function readText(entry: BrowsedEntry): Promise<Shown> {
-  const { text, isCut } = await firstText(entry.uri, READ_BYTES, isGzipped(entry.name));
-  return { kind: "text", text, said: readWords(isCut, entry), source: { text, isCut } };
+async function readText(entry: BrowsedEntry, most: number): Promise<Shown> {
+  const { text, isCut } = await firstText(entry.uri, most, isGzipped(entry.name));
+  return { kind: "text", text, said: readWords(isCut, entry, most), source: { text, isCut } };
 }
 
 function groupBytes(metadata: { row_groups: { columns: { meta_data?: { total_compressed_size: bigint } }[] }[] }) {
@@ -173,7 +186,7 @@ async function readParquet(entry: BrowsedEntry): Promise<Shown> {
   };
 }
 
-const READERS: Partial<Record<PreviewKind, (entry: BrowsedEntry) => Promise<Shown>>> = {
+const READERS: Partial<Record<PreviewKind, (entry: BrowsedEntry, most: number) => Promise<Shown>>> = {
   table: readTable,
   jsonl: readJsonLines,
   json: readJson,
@@ -181,28 +194,29 @@ const READERS: Partial<Record<PreviewKind, (entry: BrowsedEntry) => Promise<Show
   parquet: readParquet,
 };
 
-function useShown(entry: BrowsedEntry, kind: PreviewKind, again: number): Reading {
+function useShown(entry: BrowsedEntry, kind: PreviewKind, again: number, most: number): Reading {
   const [reading, setReading] = useState<Reading>({ state: "reading" });
   useEffect(() => {
     const read = READERS[kind];
     if (!read) return;
     let isCurrent = true;
-    const known = kept.get(entry.uri);
+    const place = `${most}|${entry.uri}`;
+    const known = kept.get(place);
     if (known && !again) {
       setReading({ state: "read", shown: known });
       return;
     }
     setReading({ state: "reading" });
-    read(entry)
+    read(entry, most)
       .then((shown) => {
-        kept.set(entry.uri, shown);
+        kept.set(place, shown);
         if (isCurrent) setReading({ state: "read", shown });
       })
       .catch((error) => isCurrent && setReading({ state: "failed", message: String(error?.message ?? error) }));
     return () => {
       isCurrent = false;
     };
-  }, [entry.uri, kind, again]);
+  }, [entry.uri, kind, again, most]);
   return reading;
 }
 
@@ -339,7 +353,9 @@ function JsonView({ value, source }: JsonViewProps) {
       {look === "tree" ? (
         <JsonTree key={drawn} value={value} openLevels={levels} />
       ) : (
-        <pre class={PV_TEXT}>{source.isCut ? source.text : JSON.stringify(value, null, 2)}</pre>
+        <pre class={PV_TEXT}>
+          <JsonText text={source.isCut ? source.text : JSON.stringify(value, null, 2)} />
+        </pre>
       )}
     </div>
   );
@@ -361,6 +377,7 @@ interface FrameProps {
   entry: BrowsedEntry;
   said?: string | undefined;
   source?: Source | undefined;
+  onDrawn?: (() => void) | undefined;
   children: ComponentChildren;
 }
 
@@ -368,8 +385,11 @@ interface FrameProps {
  * A preview with its tools above it: what was read, Copy, and Full screen, which lays the preview over the whole
  * page (its own scrolling, no height limit) until Esc or the button again.
  */
-function PreviewFrame({ entry, said, source, children }: FrameProps) {
+function PreviewFrame({ entry, said, source, onDrawn, children }: FrameProps) {
   const [isFull, setFull] = useState(false);
+  useEffect(() => {
+    if (said) onDrawn?.();
+  }, [said, isFull]);
   return (
     <section class={isFull ? `${PV} ${PV_FULL}` : PV} aria-label={`Preview of ${entry.name}`}>
       <div class="aa-pv-bar tw:flex tw:flex-wrap tw:items-center tw:gap-2">
@@ -393,8 +413,14 @@ function PreviewFrame({ entry, said, source, children }: FrameProps) {
   );
 }
 
-function ReadPreview({ entry, kind, again }: { entry: BrowsedEntry; kind: PreviewKind; again: number }) {
-  const reading = useShown(entry, kind, again);
+interface PartProps {
+  entry: BrowsedEntry;
+  again: number;
+  aim: PreviewAim;
+}
+
+function ReadPreview({ entry, kind, again, aim }: PartProps & { kind: PreviewKind }) {
+  const reading = useShown(entry, kind, again, aim.most ?? READ_BYTES);
   if (reading.state === "reading") {
     return (
       <p class={S3_READING} role="status">
@@ -408,26 +434,27 @@ function ReadPreview({ entry, kind, again }: { entry: BrowsedEntry; kind: Previe
   }
   const { shown } = reading;
   return (
-    <PreviewFrame entry={entry} said={shown.said} source={shown.source}>
+    <PreviewFrame entry={entry} said={shown.said} source={shown.source} onDrawn={aim.onDrawn}>
       <ShownPart shown={shown} />
     </PreviewFrame>
   );
 }
 
-function BrowserShown({ entry, kind }: { entry: BrowsedEntry; kind: PreviewKind }) {
+function BrowserShown({ entry, kind, page }: { entry: BrowsedEntry; kind: PreviewKind; page: number | null }) {
   const address = objectAddress(entry.uri);
   if (kind === "image") return <img class={PV_IMAGE} src={address} alt={entry.name} />;
   // biome-ignore lint/a11y/useMediaCaption: a file in S3 comes with no captions to offer
   if (kind === "audio") return <audio class={PV_MEDIA} src={address} controls preload="metadata" />;
   // biome-ignore lint/a11y/useMediaCaption: a file in S3 comes with no captions to offer
   if (kind === "video") return <video class={PV_MEDIA} src={address} controls preload="metadata" />;
-  return <iframe class={PV_PDF} src={address} title={entry.name} />;
+  const atPage = page === null ? address : `${address}#page=${page}&navpanes=0&view=FitH`;
+  return <iframe key={atPage} class={PV_PDF} src={atPage} title={entry.name} />;
 }
 
-function WordPreview({ entry, again }: { entry: BrowsedEntry; again: number }) {
+function WordPreview({ entry, again, aim }: PartProps) {
   const [said, setSaid] = useState("");
   return (
-    <PreviewFrame entry={entry} said={said}>
+    <PreviewFrame entry={entry} said={said} onDrawn={aim.onDrawn}>
       <WordPages entry={entry} again={again} said={setSaid} />
     </PreviewFrame>
   );
@@ -448,15 +475,15 @@ export function NoPagePreview({ entry }: { entry: BrowsedEntry }) {
   );
 }
 
-/** The file's preview drawn in the page (`again` reads it afresh). */
-export function PagePreview({ entry, again }: { entry: BrowsedEntry; again: number }) {
+/** The file's preview drawn in the page (`again` reads it afresh; `aim` opens it at something inside it). */
+export function PagePreview({ entry, again, aim = {} }: { entry: BrowsedEntry; again: number; aim?: PreviewAim }) {
   const kind = previewKind(entry.type, entry.name);
-  if (READERS[kind]) return <ReadPreview entry={entry} kind={kind} again={again} />;
-  if (kind === "word") return <WordPreview entry={entry} again={again} />;
+  if (READERS[kind]) return <ReadPreview entry={entry} kind={kind} again={again} aim={aim} />;
+  if (kind === "word") return <WordPreview entry={entry} again={again} aim={aim} />;
   if (kind === "report") return <NoPagePreview entry={entry} />;
   return (
     <PreviewFrame entry={entry}>
-      <BrowserShown entry={entry} kind={kind} />
+      <BrowserShown entry={entry} kind={kind} page={aim.page ?? null} />
     </PreviewFrame>
   );
 }

@@ -13,6 +13,7 @@ export const MACHINE_KIND = "machine";
 export const OVERVIEW_TAB = "overview";
 export const DEFINITION_TAB = "definition";
 export const FAILURES_TAB = "failures";
+export const START_TAB = "start";
 export const PLAIN = "plain";
 export const BY_EXECUTION = "execution";
 export const BY_FAILURES = "failures";
@@ -84,6 +85,18 @@ export const MACHINE_TABS: MachineTab[] = [
       "One state's JSON to copy, or the whole of it",
     ],
     reads: "DescribeStateMachine",
+  },
+  {
+    key: START_TAB,
+    label: "Start",
+    command: "",
+    about: "Can I run it again, or with another input?",
+    shows: [
+      "An input to edit: an earlier execution's, or your own",
+      "A new execution started when you click, and its steps as they run",
+      "It's for real: whatever its states write or send happens",
+    ],
+    reads: "The inputs of its latest executions; starting one needs states:StartExecution",
   },
 ];
 

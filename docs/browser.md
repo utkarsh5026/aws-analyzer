@@ -79,6 +79,7 @@ Using it
 -   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
 -   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
 -   [What's in a DynamoDB table, and how do I find an item?](#table) <span class="how">its Items tab</span>
+-   [Can I start a state machine again?](#start) <span class="how">its Start tab</span>
 -   [Which knowledge base needs attention?](#kbs) <span class="how">Bedrock › Knowledge bases</span>
 -   [Which OpenSearch collection is open to anyone, or billed for nothing?](#opensearch) <span class="how">OpenSearch</span>
 -   [Which documents does vector search never find?](#store) <span class="how">its Documents tab</span>
@@ -322,9 +323,27 @@ On a state machine's *Executions* tab, pick an execution and click **Own tab**, 
 - **At the top**: what happened in a sentence, with the Lambda run that broke it a click away, then how long it took, its steps, its retries and its slowest step.
 - **On the left**: the path it took through the flow, which stays in view as you scroll.
 - **On the right**: where its time went, a bar per state, and under it the step picked: its tries, error and log beside its input and output.
-- **Below**: what to know, the execution's own input and output, and the commands to redrive it or start it again, to copy.
+- **Below**: what to know, the execution's own input and output, a **Start again** link that opens the [Start tab](#start) on its input, and the commands to redrive it, to copy.
 
 Click a state or a bar to pick its step, or press `j` and `k` to go through them. The step is in the address, so a bookmark opens on it. An execution another one started opens on this page too.
+
+## Start an execution, or start one again { #start }
+
+A state machine's *Start* tab starts a new execution from here, with an earlier one's input or your own.
+{ .gist }
+
+On an execution, click **Start again**: the tab opens with that execution's input, ready to send or edit. From the *Start* tab itself, pick the input of the last one that failed or succeeded, or type your own JSON. Then click **Start execution**.
+
+The page follows the new execution as it runs, a bar per state, and says how it ended. *Open the execution* puts it on its own page.
+
+!!! warning ""
+
+    This runs for real: whatever its states write, send or charge happens again, and it's billed. It starts from the first state, with the state machine as it's defined now.
+
+- **Its name** is picked for you, or type one. A name can be used only once in 90 days, and the page says so when it's taken.
+- **One click starts one execution.** The request is never sent twice, and a double click counts once. If the connection drops, the page says it may have started, so look at *Executions* before you try again.
+- **To go on from the state that failed** instead of the beginning, copy the redrive command on the *Failures* tab. The page doesn't redrive for you.
+- **It needs** `states:StartExecution` on the state machine. Without it, the tab says which permission is missing and everything else works.
 
 ## Why a state machine fails { #failures }
 
@@ -1148,15 +1167,15 @@ Each question goes with what the page shows, listed under **Looking at**: the fu
 Bedrock chat's **Chat** page asks a knowledge base questions and writes each answer in as Bedrock streams it, then shows which passages it cites.
 { .gist }
 
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, each with a button to see it in its document; the question box waits at the bottom for a follow-up](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, each with a button to see it in its document; the question box waits at the bottom for a follow-up](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A click on a citation opens the passage behind it, beside the answer.
 { .muted }
 
 Pick the knowledge base and the model at the top, type a question and press Enter (Shift+Enter starts a new line). The answer is laid out while it's being written, and you can already type the next question. The round button stops it.
 
-Each citation is a small number in the text. Click one, or a source's card under the answer, to read the whole passage beside it, with **Open the file** for the S3 file it came from. Under the cards: the model, how much of the answer is grounded in its sources, the estimated cost and the time. A note appears when something is worth checking, such as an answer that isn't grounded.
+Each citation is a small number in the text. Click one, or a source's card under the answer, to read the whole passage beside it. Under the cards: the model, how much of the answer is grounded in its sources, the estimated cost and the time. A note appears when something is worth checking, such as an answer that isn't grounded.
 
 - **Answer** or **Search only**, in the question box: Search only asks Retrieve, for every passage the question finds, with no answer.
 - **All passages found**, under an answer, searches for the same question, to see what the answer left out. **Answer it**, under a search, does the opposite.
@@ -1164,6 +1183,24 @@ Each citation is a small number in the text. Click one, or a source's card under
 - **↑** in an empty box brings back your last question.
 
 A question follows up on the ones before it, in one Bedrock session, as `ask()` does in a notebook. **New chat** starts over, and so does picking another knowledge base. Earlier chats are listed on the start screen under **Pick up where you left off**: the server keeps each for 6 hours, while it runs.
+
+### See the document behind an answer { #chat-document }
+
+**See it in the document**, under a passage, opens the file itself beside the answer, at the place the passage comes from.
+{ .gist }
+
+![Bedrock chat's page with a source's document open beside the answer: the question How do refunds work? and its answer on the left, citation 1 picked; on the right the Document panel with a number per source, refund-policy.pdf, page 3, links to open it in S3 and download it, the cited passage, and the PDF itself open at page 3](images/browser-chat-document-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock chat's page with a source's document open beside the answer: the question How do refunds work? and its answer on the left, citation 1 picked; on the right the Document panel with a number per source, refund-policy.pdf, page 3, links to open it in S3 and download it, the cited passage, and the PDF itself open at page 3](images/browser-chat-document-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+The PDF an answer cites, open at the page the passage is on.
+{ .muted }
+
+- **A PDF** opens at the passage's page, when Bedrock recorded one. The passage isn't marked on the page, so it stays above the file to compare.
+- **Text, Markdown, Word and table files** open with the passage marked and scrolled to. If its words aren't there, the panel says so: often the file changed since the knowledge base last synced it.
+- **The numbers** at the top step through the answer's other sources. Once a document is open, the next citation you click opens its document too, and **All passages** goes back.
+- **Open in S3** shows it in its folder, and **Download** saves it. A source that isn't in S3, such as a web page, has **Open the page** instead.
+
+The file is read from S3 with your own role, so this needs `s3:GetObject` on the knowledge base's bucket.
 
 ### See or download the conversation { #chat-download }
 
@@ -1241,9 +1278,11 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
-The page runs the same Views as the notebook, so it needs the same read-only permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 
-What it never does: it never writes to AWS (the commands that do aren't offered, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams and Watch read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
+Two tabs run something in your account, each only when you click its button: a function's *Invoke* tab (`lambda:InvokeFunction`) and a state machine's [*Start* tab](#start) (`states:StartExecution`). Leave those permissions out of the role and the page can only read.
+
+What it never does: it never changes or deletes anything in AWS by itself (the commands that do are shown to copy, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
 
 ## Troubleshooting { #troubleshooting }
 
