@@ -3,7 +3,7 @@
  * that ask for its changes, and the few changes worth naming first.
  */
 
-import type { Change, Release, WhatsNew } from "../api/whatsNew";
+import type { Release, WhatsNew } from "../api/whatsNew";
 
 /** The What's new page's place in the address, #/whats-new: not a catalog service, so the page names it itself. */
 export const WHATS_NEW_PAGE = "whats-new";
@@ -11,7 +11,6 @@ export const WHATS_NEW_PAGE = "whats-new";
 /** How many releases the page shows at first, and how many more each press of Show earlier adds. */
 export const RELEASES_AT_ONCE = 5;
 
-const HIGHLIGHTS = 3;
 const VERSION = /^\d+(\.\d+)*/;
 
 /** An upgrade not looked at yet; `since` is the version before it, '' when the browser never kept one. */
@@ -64,22 +63,6 @@ export function releasesBrought(news: WhatsNew): Release[] {
 /** How many changes some releases hold. */
 export function countChanges(releases: Release[]): number {
   return releases.flatMap((release) => release.groups).reduce((total, group) => total + group.changes.length, 0);
-}
-
-/** The first change about each service, then the others, each in the order given. */
-function variedFirst(changes: Change[]): Change[] {
-  const isFirst = (change: Change, place: number) =>
-    changes.findIndex((each) => each.service === change.service) === place;
-  return [...changes.filter(isFirst), ...changes.filter((change, place) => !isFirst(change, place))];
-}
-
-/** The changes to name first: what was added, a different service each while there are some, then the rest. */
-export function highlights(releases: Release[], most = HIGHLIGHTS): Change[] {
-  const groups = releases.flatMap((release) => release.groups);
-  const added = groups.filter((group) => group.title === "Added");
-  const others = groups.filter((group) => group.title !== "Added");
-  const changesOf = (some: typeof groups) => variedFirst(some.flatMap((group) => group.changes));
-  return [...changesOf(added), ...changesOf(others)].slice(0, most);
 }
 
 /** '2026-12-22' as '22 December 2026'. */

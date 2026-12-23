@@ -69,6 +69,7 @@ export function moodOfCheck(check: { attention: Attention | undefined; checking:
   if (error) return moodOfError(error);
   if (!attention) return "";
   if (attention.note) return moodOfError(attention.note);
+  if (attention.nothing) return "empty";
   const worst = worstLevel(attention);
   if (worst === "bad") return "flopped";
   if (worst === "warn") return "worried";

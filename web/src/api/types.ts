@@ -5,6 +5,8 @@
  * samples (GET /api/live/...).
  */
 
+import type { Part } from "../blocks/types";
+
 /** One of a command's parameters as its form shows it (server/catalog.py's Parameter). */
 export interface Parameter {
   name: string;
@@ -51,6 +53,7 @@ export interface Service {
 
 export interface Catalog {
   version: string;
+  /** The region it reads, '' when neither --region nor boto3 gives one: the page asks for it first. */
   region: string;
   profile: string;
   /** Whether the server was started with --allow-uploads. */
@@ -206,6 +209,15 @@ export interface Target {
 }
 
 /** One thing that needs attention (server/attention.py's Concern). */
+/** What a concern says about one of its resources alone (server/attention.py's ConcernCase). */
+export interface ConcernCase {
+  /** The resource, '' when the concern has a single case. */
+  name: string;
+  parts: Part[];
+  /** The AWS CLI commands that fix it, whole. */
+  commands: string[];
+}
+
 export interface Concern {
   level: Level;
   /** What's wrong, the sentence's lead. */
@@ -213,6 +225,10 @@ export interface Concern {
   /** Why it matters and what to do. */
   detail: string;
   targets: Target[];
+  /** The detail as parts: only what holds for every resource. */
+  parts: Part[];
+  /** What differs between the resources, and each one's commands. */
+  cases: ConcernCase[];
 }
 
 /** What one check of a service found (server/attention.py's Attention). */
@@ -231,6 +247,10 @@ export interface Attention {
   checked_at: string;
   seconds: number;
   from_memory: boolean;
+  /** 'No Lambda functions', when the service has nothing in it; else ''. */
+  nothing: string;
+  /** Whether another region may hold some. */
+  is_regional: boolean;
 }
 
 /** Where a traceback says the function's own code failed (server/runs.py's `failing`): its path in the package. */

@@ -16,6 +16,7 @@ import { ConcernLine } from "./Attention";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, QUIET, RUN } from "./look";
+import { isCheckedWhenOpened } from "./pages";
 
 const FACTS = [
   "aa-facts tw:grid tw:grid-cols-[max-content_minmax(0,1fr)] tw:gap-[4px_14px] tw:m-0 tw:text-[.85rem]",
@@ -83,6 +84,7 @@ function Facts({ resource }: { resource: Resource }) {
 function WhatTheCheckSaid({ service, resource }: { service: Service; resource: Resource }) {
   if (!service.checkable) return null;
   const attention = attentions.value.get(service.key);
+  if (!attention && !isCheckedWhenOpened(service)) return null;
   if (!attention) {
     return (
       <p class={`${LOOK_CHECK} ${QUIET}`}>
@@ -105,7 +107,12 @@ function WhatTheCheckSaid({ service, resource }: { service: Service; resource: R
       <p class={LABEL}>{`What ${attention.call} found`}</p>
       <ul class="aa-concerns tw:mt-3 tw:mx-0 tw:mb-0 tw:p-0 tw:list-none aa-concerns-small tw:[&]:m-0">
         {shown.map((concern) => (
-          <ConcernLine key={`${concern.level}.${concern.headline}`} service={service} concern={concern} />
+          <ConcernLine
+            key={`${concern.level}.${concern.headline}`}
+            service={service}
+            concern={concern}
+            only={resource.name}
+          />
         ))}
       </ul>
       {left > 0 ? <a href={`#/${service.key}`}>{`${left} more on ${service.title}'s page`}</a> : null}
