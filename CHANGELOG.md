@@ -37,7 +37,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- ⚡ **Browser: Lambda opens on its functions** ([#479](https://github.com/utkarsh5026/aws-analyzer/pull/479))
+- ⚡ **Browser: Lambda opens on its functions** ([#481](https://github.com/utkarsh5026/aws-analyzer/pull/481))
   - Click Lambda and you see every function; click one and you're on its page. The page and side menu in between are gone.
   - What's running now is a button above the list, and reads CloudWatch only once you press it.
 
