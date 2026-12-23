@@ -14,6 +14,9 @@ otherwise). `ideas` means: pick from "Things JavaScript can do here" with the us
 Read CLAUDE.md first, its "The web page (`server/`)" section above all. Everything there still holds; this plan relaxes
 none of it except where it says so.
 
+What to build after these phases, and why (watching several things at once, a Home that says what happened since you
+left, fixes you can apply), is proposed in `ROADMAP.md` at the repo root.
+
 ## Why
 
 In a notebook everything has to fit in a cell. A report is HTML with no JavaScript (Jupyter strips scripts from a saved
