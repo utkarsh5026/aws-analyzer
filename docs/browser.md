@@ -79,6 +79,7 @@ Using it
 -   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
 -   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
 -   [What's in a DynamoDB table, and how do I find an item?](#table) <span class="how">its Items tab</span>
+-   [Can I start a state machine again?](#start) <span class="how">its Start tab</span>
 -   [Which knowledge base needs attention?](#kbs) <span class="how">Bedrock › Knowledge bases</span>
 -   [Which OpenSearch collection is open to anyone, or billed for nothing?](#opensearch) <span class="how">OpenSearch</span>
 -   [Which documents does vector search never find?](#store) <span class="how">its Documents tab</span>
@@ -318,9 +319,27 @@ On a state machine's *Executions* tab, pick an execution and click **Own tab**, 
 - **At the top**: what happened in a sentence, with the Lambda run that broke it a click away, then how long it took, its steps, its retries and its slowest step.
 - **On the left**: the path it took through the flow, which stays in view as you scroll.
 - **On the right**: where its time went, a bar per state, and under it the step picked: its tries, error and log beside its input and output.
-- **Below**: what to know, the execution's own input and output, and the commands to redrive it or start it again, to copy.
+- **Below**: what to know, the execution's own input and output, a **Start again** link that opens the [Start tab](#start) on its input, and the commands to redrive it, to copy.
 
 Click a state or a bar to pick its step, or press `j` and `k` to go through them. The step is in the address, so a bookmark opens on it. An execution another one started opens on this page too.
+
+## Start an execution, or start one again { #start }
+
+A state machine's *Start* tab starts a new execution from here, with an earlier one's input or your own.
+{ .gist }
+
+On an execution, click **Start again**: the tab opens with that execution's input, ready to send or edit. From the *Start* tab itself, pick the input of the last one that failed or succeeded, or type your own JSON. Then click **Start execution**.
+
+The page follows the new execution as it runs, a bar per state, and says how it ended. *Open the execution* puts it on its own page.
+
+!!! warning ""
+
+    This runs for real: whatever its states write, send or charge happens again, and it's billed. It starts from the first state, with the state machine as it's defined now.
+
+- **Its name** is picked for you, or type one. A name can be used only once in 90 days, and the page says so when it's taken.
+- **One click starts one execution.** The request is never sent twice, and a double click counts once. If the connection drops, the page says it may have started, so look at *Executions* before you try again.
+- **To go on from the state that failed** instead of the beginning, copy the redrive command on the *Failures* tab. The page doesn't redrive for you.
+- **It needs** `states:StartExecution` on the state machine. Without it, the tab says which permission is missing and everything else works.
 
 ## Why a state machine fails { #failures }
 
@@ -1255,9 +1274,11 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
-The page runs the same Views as the notebook, so it needs the same read-only permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 
-What it never does: it never writes to AWS (the commands that do aren't offered, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams and Watch read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
+Two tabs run something in your account, each only when you click its button: a function's *Invoke* tab (`lambda:InvokeFunction`) and a state machine's [*Start* tab](#start) (`states:StartExecution`). Leave those permissions out of the role and the page can only read.
+
+What it never does: it never changes or deletes anything in AWS by itself (the commands that do are shown to copy, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
 
 ## Troubleshooting { #troubleshooting }
 

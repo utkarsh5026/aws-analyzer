@@ -28,7 +28,7 @@ import {
   TriangleAlert,
 } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import type {
   Advice,
   BrowsedEntry,
@@ -42,8 +42,8 @@ import type {
 } from "../../api/types";
 import { CopyButton } from "../../blocks/actions";
 import { changedAgo } from "../../lib/ago";
-import { type Piece, plainLines } from "../../lib/codeTree";
 import { dateTimeWords, fileFacts, untilWords } from "../../lib/fileDetails";
+import { useCodeLines } from "../Coloured";
 import { S3_READING, SPIN, STATUS } from "../look";
 import { useMinuteClock } from "../useClock";
 import { useRead } from "../useRead";
@@ -186,32 +186,6 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   "How S3 keeps it": Database,
   "How it's protected": Lock,
 };
-
-type Highlighter = typeof import("../../code/highlight");
-
-let highlighterLoading: Promise<Highlighter> | null = null;
-
-/** Python in colour once the highlighter is in (import(), shared with the Code tab); shell lines stay plain. */
-function useCodeLines(code: string, language: string): Piece[][] {
-  const [highlighter, setHighlighter] = useState<{ module: Highlighter; parser: unknown } | null>(null);
-  useEffect(() => {
-    if (language !== "python") return;
-    let isCurrent = true;
-    highlighterLoading ??= import("../../code/highlight");
-    highlighterLoading.then(async (module) => {
-      const parser = await module.loadParser("python");
-      if (isCurrent) setHighlighter({ module, parser });
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [language]);
-  return useMemo(() => {
-    if (!highlighter || language !== "python") return plainLines(code);
-    const parser = highlighter.parser as Parameters<Highlighter["highlightLines"]>[1];
-    return highlighter.module.highlightLines(code, parser);
-  }, [highlighter, code, language]);
-}
 
 function CodeBlock({ code, language }: { code: string; language: string }) {
   const lines = useCodeLines(code, language);

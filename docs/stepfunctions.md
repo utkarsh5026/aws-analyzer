@@ -376,7 +376,7 @@ Costs are estimates at us-east-1 list prices (`STEPFUNCTIONS_PRICES`): $0.025 pe
 
 ## Permissions { #permissions }
 
-Everything is read-only. Anything the notebook's role can't read shows up as a note instead of an error. This policy covers every command:
+Everything in the notebook is read-only (the browser page's [Start tab](browser.md#start) also needs `states:StartExecution`). Anything the notebook's role can't read shows up as a note instead of an error. This policy covers every command:
 
 ```json title="IAM policy"
 {

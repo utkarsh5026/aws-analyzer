@@ -176,7 +176,10 @@ export function CommandsView({ view }: { view: ExecutionView }) {
           <Command text={command.command} />
         </div>
       ))}
-      <p class={QUIET}>None of these is run from here: copy one into a terminal with the permission it needs.</p>
+      <p class={QUIET}>
+        None of these is run from here: copy one into a terminal with the permission it needs. Start again, above,
+        starts a new one from the page.
+      </p>
     </div>
   );
 }
