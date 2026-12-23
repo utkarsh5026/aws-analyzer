@@ -5,6 +5,7 @@ import {
   citedNumbers,
   isSendKey,
   type KeptChat,
+  kbNamed,
   NO_PLACE,
   placeFromText,
   sourceName,
@@ -14,6 +15,7 @@ import {
   turnParts,
   withChat,
   withoutChat,
+  withTurn,
 } from "./chat";
 
 const kbs = [
@@ -149,5 +151,19 @@ describe("sources", () => {
   it("names a source with its page when it has one", () => {
     expect(sourceName({ name: "a.pdf", page: 3 })).toBe("a.pdf · p.3");
     expect(sourceName({ name: "a.txt", page: null })).toBe("a.txt");
+  });
+});
+
+describe("a chat on one knowledge base's page", () => {
+  it("finds it by ID or name, and no other in its place", () => {
+    expect(kbNamed(kbs, "docs")).toBe("B");
+    expect(kbNamed(kbs, "A")).toBe("A");
+    expect(kbNamed(kbs, "gone")).toBe("");
+  });
+
+  it("puts an answer last once, though it was read meanwhile", () => {
+    const [first, second] = [turn({ number: 1 }), turn({ number: 2 })];
+    expect(withTurn([first], second)).toEqual([first, second]);
+    expect(withTurn([first, second], second)).toEqual([first, second]);
   });
 });

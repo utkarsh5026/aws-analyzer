@@ -34,7 +34,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 📚 **Bedrock: try a knowledge base's search in the browser** ([#465](https://github.com/utkarsh5026/aws-analyzer/pull/465))
   - A knowledge base's new *Search* tab shows the passages a question finds and the files they come from, with no model.
   - *Compare settings* tries the same question four ways; *Test questions* checks a list against the files that should answer them.
-  - *Chat with it* opens the Chat page on that knowledge base.
+
+- 💬 **Bedrock: chat with a knowledge base on its own page** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - A knowledge base's new *Chat* tab answers your questions from its files, with sources, follow-ups and settings.
+  - Look at its files or syncs while it answers: the conversation is there when you come back.
+  - The knowledge base list's panel has a *Chat* button too.
 
 ### Changed
 

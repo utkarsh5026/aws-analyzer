@@ -60,6 +60,7 @@ function Earlier({ chats, onOpen }: { chats: KeptChat[]; onOpen: (chat: KeptChat
 export function Start({
   choices,
   kb,
+  heading: Heading,
   earlier,
   composer,
   notes,
@@ -68,6 +69,8 @@ export function Start({
 }: {
   choices: ChatChoices | null;
   kb: KbChoice | undefined;
+  /** "h2" on a page that has a title of its own. */
+  heading: "h1" | "h2";
   earlier: KeptChat[];
   composer: ComponentChildren;
   /** What went wrong, if anything, under the box. */
@@ -91,7 +94,7 @@ export function Start({
       <div class="tw:flex tw:justify-center">
         <Scene service="bedrock_chat" />
       </div>
-      <h1 class={TITLE}>{kb ? `Ask ${kb.name} a question` : "Ask a knowledge base a question"}</h1>
+      <Heading class={TITLE}>{kb ? `Ask ${kb.name} a question` : "Ask a knowledge base a question"}</Heading>
       <p class={ABOUT}>
         {kb?.description ? `${kb.description.replace(/\.$/, "")}. ` : ""}
         Answers come from its documents, and link to the passages they cite.
