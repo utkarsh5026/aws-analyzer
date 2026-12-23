@@ -91,8 +91,8 @@ class Caller:
 @dataclass
 class Stop:
     """
-    A place the run's code goes: what it is ('S3 GetObject', 'warehouse.insert'), the call as written, its file and line,
-    how far the run got there ('ran', 'maybe', 'stopped', 'not reached') and whether it changes something.
+    A place the run's code goes: what it is ('S3 GetObject', 'warehouse.insert'), the call as written, its file and
+    line, how far the run got there ('ran', 'maybe', 'stopped', 'not reached') and whether it changes something.
     """
 
     name: str

@@ -20,14 +20,15 @@ _LOG_METHODS = frozenset({"debug", "info", "warning", "warn", "error", "exceptio
 _LEAST_LITERAL = 5
 
 _ALWAYS_WRITES = frozenset({
-    "commit", "execute", "executemany", "insert_one", "insert_many", "publish", "save", "send_message", "upload_file",
+    "commit", "execute", "executemany", "insert_one", "insert_many", "publish", "save", "upload_file",
     "upload_fileobj", "put_item", "put_object", "bulk_write", "to_sql",
 })
 
 _WRITES_ON_A_STORE = frozenset({"insert", "update", "delete", "write", "send", "create", "put", "post", "patch"})
 
 _STORE_NAME_RE = re.compile(
-    r"(?:^|_)(db|database|conn|connection|cur|cursor|session|client|table|repo|store|queue|warehouse|api|http|requests)$",
+    r"(?:^|_)(db|database|conn|connection|cur|cursor|session|client|table|repo|store|"
+    r"queue|warehouse|api|http|requests)$",
     re.IGNORECASE)
 
 _ONLY_READS_RE = re.compile(r"\s*(select|show|describe|explain|with)\b", re.IGNORECASE)
@@ -62,7 +63,7 @@ class RunPath:
     writes: list[WriteCall] = field(default_factory=list)
 
 
-def _holds(node: ast.AST, line: int) -> bool:
+def _spans_line(node: ast.AST, line: int) -> bool:
     return node.lineno <= line <= (node.end_lineno or node.lineno)
 
 
@@ -141,7 +142,7 @@ class _Marker:
         for node in statements:
             if is_past:
                 self._fill(node, after)
-            elif _holds(node, self.line):
+            elif _spans_line(node, self.line):
                 self._inside(node, in_loop, after)
                 is_past = True
             else:
@@ -168,7 +169,7 @@ def _function_holding(tree: ast.Module, line: int) -> ast.FunctionDef | ast.Asyn
     """
     The innermost function `line` is in; None for code outside any.
     """
-    holding = [node for node in ast.walk(tree) if isinstance(node, _FUNCTIONS) and _holds(node, line)]
+    holding = [node for node in ast.walk(tree) if isinstance(node, _FUNCTIONS) and _spans_line(node, line)]
     return min(holding, key=lambda node: node.end_lineno - node.lineno) if holding else None
 
 
@@ -190,7 +191,7 @@ def _write_calls(function: ast.AST) -> list[WriteCall]:
     return [WriteCall(call.lineno, ast.unparse(call)) for call in sorted(calls, key=lambda call: call.lineno)]
 
 
-def _parsed(source: str) -> ast.Module | None:
+def _parsed_module(source: str) -> ast.Module | None:
     try:
         return ast.parse(source)
     except (SyntaxError, ValueError):
@@ -203,7 +204,7 @@ def run_path(source: str, line: int, *, stopped: bool = False, last_seen: bool =
     `last_seen` that the line is only the last one known to have run (its log line is the run's last), so what's after
     may have run; neither, that the run finished. None when the file doesn't parse or the line is in no function.
     """
-    tree = _parsed(source)
+    tree = _parsed_module(source)
     function = _function_holding(tree, line) if tree is not None else None
     if function is None:
         return None
@@ -261,7 +262,7 @@ def logging_lines(source: str, near: int, texts: Iterable[str]) -> list[int | No
     message it matches. None for a text no call matches, or more than one.
     """
     logged = list(texts)
-    tree = _parsed(source)
+    tree = _parsed_module(source)
     function = _function_holding(tree, near) if tree is not None else None
     if function is None:
         return [None] * len(logged)

@@ -19,7 +19,7 @@ from .._kit.fmt import _utcnow
 from .analysis.codemap.marks import line_marks
 from .analysis.codemap.model import CodeMap
 from .analysis.logs import LogRun
-from .analysis.run_code import CodeNotes, RunCodeLine, code_lines, logged_lines, run_paths
+from .analysis.run_code import CodeNotes, RunCodeLine, logged_lines, run_code_lines, run_paths
 from .analysis.run_compare import RunComparison, compare_run
 from .analysis.run_story import RunStory, StoryFacts, added_lines, failing_spot, run_frames, run_story
 from .analysis.runs import RunRow, run_table
@@ -237,13 +237,13 @@ class _RunReads:
         changed = version == _LATEST and fn.last_modified is not None and fn.last_modified > run.start
         shown = RunCode(read.file, failing, [], version, changed, read.since_version)
         if failing > len(source.splitlines()):
-            shown.note = (f"Line {failing} isn't in {read.file} as it is now: "
-                          + ("the code was changed after this run." if changed else "it may be built from other files."))
+            why = "the code was changed after this run" if changed else "it may be built from other files"
+            shown.note = f"Line {failing} isn't in {read.file} as it is now: {why}."
             return shown
         line = failing or (path.start if path is not None else _handler_start(read))
         marks = [mark for mark in (line_marks(read.cmap) if read.cmap is not None else []) if mark.file == read.file]
         notes = CodeNotes(line, read.added.get(read.file, set()), marks, logged_lines(run, source, line))
-        shown.lines = code_lines(source, path, notes)
+        shown.lines = run_code_lines(source, path, notes)
         return shown
 
     def runs_around(self, fn: Function, run: LogRun) -> RunsAround:

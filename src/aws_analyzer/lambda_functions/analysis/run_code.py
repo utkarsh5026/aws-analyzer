@@ -39,7 +39,7 @@ class RunCodeLine:
     logged_at: list[float] = field(default_factory=list)
 
 
-def _own_lines(run: LogRun) -> list[tuple[float, str]]:
+def _timed_lines(run: LogRun) -> list[tuple[float, str]]:
     """
     (seconds from the start, text) of each line the run's code logged, Lambda's and errors aside.
     """
@@ -52,7 +52,7 @@ def logged_lines(run: LogRun, source: str, near: int) -> dict[int, list[float]]:
     """
     When each line of the function holding line `near` logged something in this run, by line number.
     """
-    own = _own_lines(run)
+    own = _timed_lines(run)
     found: dict[int, list[float]] = {}
     for (at, _), line in zip(own, logging_lines(source, near, [text for _, text in own])):
         if line is not None:
@@ -124,7 +124,7 @@ class CodeNotes:
     logged: dict[int, list[float]] = field(default_factory=dict)
 
 
-def code_lines(source: str, path: RunPath | None, notes: CodeNotes) -> list[RunCodeLine]:
+def run_code_lines(source: str, path: RunPath | None, notes: CodeNotes) -> list[RunCodeLine]:
     """
     The lines of one file to show for a run, each with what's known about it.
     """

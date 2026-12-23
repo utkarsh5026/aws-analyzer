@@ -165,8 +165,8 @@ def test_new_lines_are_read_from_the_diff():
 
 
 def test_text_lines_give_fields_to_compare():
-    run = a_run("a", (0.1, "loading 4,812 rows from s3://acme/orders/b-1.json"), (0.2, "source=mobile-v3 took 12 seconds"),
-                (0.3, key_error()))
+    run = a_run("a", (0.1, "loading 4,812 rows from s3://acme/orders/b-1.json"),
+                (0.2, "source=mobile-v3 took 12 seconds"), (0.3, key_error()))
     assert text_fields(run) == {"file": "s3://acme/orders/b-1.json", "folder": "s3://acme/orders/", "rows": 4812.0,
                                 "source": "mobile-v3"}
 
@@ -260,8 +260,8 @@ def test_the_caller_is_told_by_the_event_the_code_or_being_the_only_one():
 def a_story(run: LogRun, trigger: Trigger | None = None, **detail):
     fn = Function("etl", timeout=60, memory=1024)
     path = run_path(ETL, 9, stopped=True)
-    facts = StoryFacts(fn, FunctionDetail(fn, triggers=[trigger] if trigger else [], **detail), CodeMap(fn, "etl.handler"),
-                       {"etl.py": [path]}, new_since="3")
+    wired = FunctionDetail(fn, triggers=[trigger] if trigger else [], **detail)
+    facts = StoryFacts(fn, wired, CodeMap(fn, "etl.handler"), {"etl.py": [path]}, new_since="3")
     return run_story(run, facts)
 
 

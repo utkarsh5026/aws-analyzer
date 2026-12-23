@@ -48,7 +48,7 @@ _S3_PATH_RE = re.compile(r"s3://[^\s\"'<>,)]+")
 
 _PAIR_RE = re.compile(r"(?<![\w?&/.])([A-Za-z_][\w.-]{1,40})=([^\s,;&]+)")
 
-_COUNT_RE = re.compile(r"(?<![\w.:/-])(\d[\d,]*) ([a-z]{3,20})\b")
+_COUNTED_THING_RE = re.compile(r"(?<![\w.:/-])(\d[\d,]*) ([a-z]{3,20})\b")
 
 _NOT_COUNTED = frozenset({"seconds", "second", "sec", "secs", "minutes", "minute", "min", "mins", "hours", "hour",
                           "days", "day", "bytes", "millis", "and", "for", "from", "the"})
@@ -161,7 +161,7 @@ def text_fields(run: LogRun) -> dict[str, Any]:
             found.setdefault("folder", folder + "/")
         for key, value in _PAIR_RE.findall(parts.text):
             found.setdefault(key, _number(value))
-        for count, word in _COUNT_RE.findall(parts.text):
+        for count, word in _COUNTED_THING_RE.findall(parts.text):
             if word not in _NOT_COUNTED:
                 found.setdefault(word, _number(count))
     return found
@@ -183,7 +183,7 @@ def _input_fields(run: LogRun, timeout: int) -> dict[str, Any]:
     return {name: value for name, value in fields.items() if value is not None}
 
 
-def _label(name: str) -> str:
+def _field_label(name: str) -> str:
     return _LABELS.get(name, name)
 
 
@@ -206,7 +206,7 @@ def _is_number(value: Any) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
 
-def _share(fields: list[dict[str, Any]], name: str, passes: Callable[[Any], bool]) -> float:
+def _share_passing(fields: list[dict[str, Any]], name: str, passes: Callable[[Any], bool]) -> float:
     held = [one.get(name) for one in fields]
     return sum(1 for value in held if value is not None and passes(value)) / len(held)
 
@@ -222,11 +222,11 @@ def _test_of(name: str, value: Any, like: list[dict[str, Any]],
         ours = [one[name] for one in like if one.get(name) is not None]
         theirs = [one[name] for one in good if one.get(name) is not None]
         if not theirs or min(ours) >= (percentile(theirs, 50) or 0):
-            return f"{_label(name)} ≥ {_words(name, min(ours))}", lambda each, least=min(ours): each >= least
-        return f"{_label(name)} ≤ {_words(name, max(ours))}", lambda each, most=max(ours): each <= most
+            return f"{_field_label(name)} ≥ {_words(name, min(ours))}", lambda each, least=min(ours): each >= least
+        return f"{_field_label(name)} ≤ {_words(name, max(ours))}", lambda each, most=max(ours): each <= most
     if name == "cold":
         return "cold start" if value else "warm start", lambda each: each == value
-    return f"{_label(name)} = {_words(name, value)}", lambda each: each == value
+    return f"{_field_label(name)} = {_words(name, value)}", lambda each: each == value
 
 
 def _gap_first(share: FieldShare) -> float:
@@ -245,17 +245,17 @@ def field_shares(mine: dict[str, Any], like: list[dict[str, Any]], good: list[di
     shares = []
     for name, value in mine.items():
         test, passes = _test_of(name, value, like, good)
-        ours, theirs = _share(like, name, passes), _share(good, name, passes)
+        ours, theirs = _share_passing(like, name, passes), _share_passing(good, name, passes)
         if ours * len(like) <= 1:
             continue
-        shares.append(FieldShare(_label(name), test, ours, theirs, ours - theirs >= DIFFERS_FROM))
+        shares.append(FieldShare(_field_label(name), test, ours, theirs, ours - theirs >= DIFFERS_FROM))
     shares.sort(key=lambda share: (not share.differs, _gap_first(share)))
     differing = [share for share in shares if share.differs][:MOST_FIELDS]
     alike = [share for share in shares if not share.differs][:_MOST_ALIKE]
     return differing + alike
 
 
-def _cause(run: LogRun) -> tuple[Any, ...] | None:
+def _failure_cause(run: LogRun) -> tuple[Any, ...] | None:
     """
     What made a run fail, to tell runs that failed the same way: the kind of error, its message without numbers and IDs,
     and the line of its own code it failed on, so the same error from two places counts as two.
@@ -273,9 +273,9 @@ def _groups(rows: list[RunRow], run: LogRun) -> tuple[str, list[LogRun], list[Lo
     for one that's like the others.
     """
     worked = [row.run for row in rows if row.run.status == "ok"]
-    cause = _cause(run)
+    cause = _failure_cause(run)
     if cause is not None:
-        return "failed this way", [row.run for row in rows if _cause(row.run) == cause], worked
+        return "failed this way", [row.run for row in rows if _failure_cause(row.run) == cause], worked
     typical = percentile([each.duration for each in worked if each.duration is not None], 50)
     if run.status == "ok" and typical and run.duration and run.duration >= SLOW_TIMES * typical:
         limit = SLOW_TIMES * typical
@@ -294,7 +294,7 @@ def _nearest(run: LogRun, good: list[LogRun], timeout: int) -> NearRun | None:
     near = min(others, key=lambda each: abs(each.start - run.start))
     here, there = _input_fields(run, timeout), _input_fields(near, timeout)
     names = [name for name in dict.fromkeys([*here, *there]) if name in here or name in _LAMBDA_FIELDS]
-    fields = [SideField(_label(name), _words(name, here.get(name)), _words(name, there.get(name)),
+    fields = [SideField(_field_label(name), _words(name, here.get(name)), _words(name, there.get(name)),
                         here.get(name) != there.get(name)) for name in names]
     fields.sort(key=lambda each: not each.differs)
     return NearRun(near.request_id or "", near.start, [
