@@ -24,6 +24,7 @@ import type { BrowsedEntry, OpenedPath, Service } from "../../api/types";
 import { bucketPage } from "../../lib/bucketPages";
 import {
   browseRoute,
+  fileFromUri,
   filterEntries,
   isSearching,
   lookupWord,
@@ -40,7 +41,6 @@ import {
   totalsOf,
 } from "../../lib/folder";
 import { type Mood, moodOfError } from "../../lib/nim";
-import { typeOfName } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { catalog } from "../../state";
@@ -143,23 +143,6 @@ function count(amount: number, word: string): string {
 function titleOf(uri: string): string {
   if (!uri) return "All buckets";
   return uri.replace(/\/$/, "").split("/").at(-1) || uri;
-}
-
-function fileFromUri(uri: string): BrowsedEntry {
-  const key = uri.replace(/^s3:\/\/[^/]+\//, "");
-  const name = key.split("/").at(-1) ?? key;
-  return {
-    kind: "file",
-    name,
-    key,
-    uri,
-    size: null,
-    modified: null,
-    storage_class: "STANDARD",
-    archived: false,
-    type: typeOfName(name),
-    types: [],
-  };
 }
 
 interface PathFormProps {

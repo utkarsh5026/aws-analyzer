@@ -578,6 +578,10 @@ How `bedrock_chat`'s conversation is built (the first pull request, #317):
   panel beside it (`SidePanel.tsx`, which the settings share), laid out while it streams (a `text` event carries
   `_markdown_tree` blocks), a question box that grows and can be typed in meanwhile, Try again on a question that
   failed, and a start screen with first questions and earlier chats.
+- A passage opens its S3 file in the same panel (`SourceDocument.tsx`): the S3 browser's `PagePreview`, a PDF at the
+  passage's page in the browser's own viewer, the kinds the page draws itself with the passage marked
+  (`lib/locate.ts`, `markPassage.ts`). Next: the passage marked on the PDF's page too, which needs pdf.js in place of
+  the browser's viewer.
 
 ### Phase 7: a workspace, not just pages
 

@@ -7,6 +7,7 @@
 
 import type { BrowsedEntry } from "../api/types";
 import { isAsking, markedWords, matchesQuery, parseQuery, type QueryTerm } from "./nameQuery";
+import { typeOfName } from "./preview";
 import { routeFor } from "./route";
 
 export type SortColumn = "name" | "size" | "modified";
@@ -34,6 +35,24 @@ const naturalOrder = new Intl.Collator("en", { numeric: true, sensitivity: "base
 
 function isFolder(entry: BrowsedEntry): boolean {
   return entry.kind !== "file";
+}
+
+/** A file known only by its path, such as one an address or a source names, as the browser lists files. */
+export function fileFromUri(uri: string): BrowsedEntry {
+  const key = uri.replace(/^s3:\/\/[^/]+\//, "");
+  const name = key.split("/").at(-1) ?? key;
+  return {
+    kind: "file",
+    name,
+    key,
+    uri,
+    size: null,
+    modified: null,
+    storage_class: "STANDARD",
+    archived: false,
+    type: typeOfName(name),
+    types: [],
+  };
 }
 
 /** The entries the search box's text keeps, its times counted back from `now`. */

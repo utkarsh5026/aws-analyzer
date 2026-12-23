@@ -242,6 +242,12 @@ body {
   text-decoration: underline wavy var(--bad);
 }
 
+/* A chat source's passage in its file (ui/chat/markPassage.ts): a highlight, so it takes no class. */
+::highlight(aa-passage) {
+  background-color: color-mix(in srgb, var(--accent) 26%, var(--surface));
+  color: var(--ink);
+}
+
 :root {
   --brand-mark: url("../../../src/aws_analyzer/server/static/icons/favicon.svg");
   --char-25b8: "▸";
