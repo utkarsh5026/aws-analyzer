@@ -28,7 +28,8 @@ export interface Route {
 
 /** The route an address's hash names ('#/s3/ls?uri=s3://acme/' -> s3, ls, {uri}). */
 export function parseRoute(hash: string): Route {
-  const [path = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
+  const [path = "", ...asked] = hash.replace(/^#\/?/, "").split("?");
+  const query = asked.join("?");
   const [service = "", command = "", ...rest] = path.split("/").map(decodeURIComponent);
   const name = command.startsWith(PAGE_MARK) ? rest.join("/") : "";
   return { service, command, name, args: Object.fromEntries(new URLSearchParams(query)) };

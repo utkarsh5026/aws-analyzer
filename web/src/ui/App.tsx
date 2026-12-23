@@ -14,8 +14,9 @@ import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { EXECUTION_KIND } from "../lib/executionPage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
-import { FUNCTION_KIND, LAMBDA } from "../lib/pages";
+import { FUNCTION_KIND, LAMBDA, pageForCommand } from "../lib/pages";
 import { isPage } from "../lib/route";
+import { OPENSEARCH, STORE_KIND } from "../lib/storePage";
 import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
 import { titleCount } from "../lib/tabStatus";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
@@ -37,6 +38,7 @@ import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
 import { WhatsNewPage } from "./news/WhatsNewPage";
 import { Trouble } from "./nim/Said";
+import { LazyStorePage } from "./opensearch/LazyStorePage";
 import { pageFor, wholePageOf } from "./pages";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
@@ -66,6 +68,12 @@ const SHELL = [
 
 const TITLE = "aws-analyzer";
 
+/** An OpenSearch report's address, from before its pages: it opens the page that took its place. */
+function Moved({ target }: { target: string }) {
+  useEffect(() => location.replace(target), [target]);
+  return <p class={LOADING}>Opening its page…</p>;
+}
+
 function Page({ loaded }: { loaded: Catalog }) {
   const route = currentRoute();
   const service = loaded.services.find((each) => each.key === route.service);
@@ -79,6 +87,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isMachinePage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${MACHINE_KIND}`;
   const isExecutionPage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${EXECUTION_KIND}`;
   const isTablePage = service?.key === DYNAMODB && isPage(route) && route.command === `@${TABLE_KIND}`;
+  const isStorePage = service?.key === OPENSEARCH && isPage(route) && route.command === `@${STORE_KIND}`;
   const isThingPage = Boolean(service) && isPage(route);
 
   const waiting = unseen.value.size;
@@ -105,7 +114,10 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isMachinePage) return <LazyMachinePage service={service} route={route} />;
   if (service && isExecutionPage) return <LazyExecutionPage service={service} route={route} />;
   if (service && isTablePage) return <LazyTablePage service={service} route={route} />;
+  if (service && isStorePage) return <LazyStorePage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
+  if (service && command && service.key === OPENSEARCH)
+    return <Moved target={pageForCommand(service.key, command.name, route.args) ?? `#/${OPENSEARCH}`} />;
   if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
   if (service) return <ServicePage service={service} />;
   return <Home loaded={loaded} />;

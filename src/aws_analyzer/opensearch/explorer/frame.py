@@ -18,7 +18,7 @@ from ..helpers import values_at
 from ..models import Collection, Domain, IndexInfo
 from ..analysis.parsing import source_of
 from ..analysis.queries import describe_vector_field
-from ..view import _COLLECTION_KINDS, _NETWORK, _hit_text, _node_label, _state_tone
+from ..analysis.words import _COLLECTION_KINDS, _NETWORK, _hit_text, _node_label, _state_tone
 
 
 _EXPLORER_TABS = (

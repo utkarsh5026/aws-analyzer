@@ -10,6 +10,7 @@ import { KB_KIND, kbTabOf } from "./kbPages";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
+import { STORE_KIND, storeTabOf } from "./storePage";
 import { TABLE_KIND, tableTabOf } from "./tablePage";
 import { VPC_KIND, vpcTabOf } from "./vpcPage";
 import { WHATS_NEW_PAGE } from "./whatsNew";
@@ -34,6 +35,7 @@ const PAGE_KINDS: Record<string, string> = {
   [MACHINE_KIND]: "State machine",
   [EXECUTION_KIND]: "Execution",
   [TABLE_KIND]: "DynamoDB table",
+  [STORE_KIND]: "OpenSearch",
 };
 
 const PLACES: Record<string, string> = {
@@ -53,6 +55,7 @@ function pageKind(route: Route): string {
   if (kind === API_KIND) return `${thing} · ${apiTabOf(route.args).label} tab`;
   if (kind === MACHINE_KIND) return `${thing} · ${machineTabOf(route.args).label} tab`;
   if (kind === TABLE_KIND) return `${thing} · ${tableTabOf(route.args).label} tab`;
+  if (kind === STORE_KIND) return `${thing} · ${storeTabOf(route.args).label} tab`;
   return `${thing} page`;
 }
 

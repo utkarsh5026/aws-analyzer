@@ -39,6 +39,7 @@ from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView
 from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
+from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
@@ -179,6 +180,14 @@ def _stepfunctions_view() -> StepFunctionsView:
     return StepFunctionsView(core, mode="html", progress="off")
 
 
+def _opensearch_view() -> OpenSearchView:
+    """
+    OpenSearch's View over acme's domains and Serverless collections, each answered by an in-memory OpenSearch.
+    """
+    core = OpenSearchAnalyzer(region="us-east-1", **_demo_module().seed_opensearch())
+    return OpenSearchView(core, mode="html", progress="off")
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -192,6 +201,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["sagemaker_env"] = _sagemaker_view()
         SERVED_VIEWS["apigateway"] = _apigateway_view()
         SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
+        SERVED_VIEWS["opensearch"] = _opensearch_view()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -366,7 +376,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        if service.key == "bedrock_kb":
+        if service.key in ("bedrock_kb", "opensearch"):
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
@@ -2785,3 +2795,79 @@ def test_earlier_releases_open_below(page, served):
     expect(releases).to_have_count(5)
     page.locator("button", has_text="Show earlier releases").click()
     expect(releases).to_have_count(10)
+
+
+def test_opensearch_opens_on_its_list_with_no_menu_beside_it_the_open_domain_first(page, served):
+    _open(page, served, "#/opensearch")
+    rows = page.locator(".aa-fl-row")
+    expect(rows).to_have_count(6)
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    expect(rows.first).to_contain_text("search-legacy")
+    expect(rows.first).to_contain_text("Open to anyone")
+    expect(page.locator(".aa-ol-capacity")).to_contain_text("5 OCU are billed with no traffic at all")
+    page.locator(".aa-fl-views button", has_text="Serverless").click()
+    expect(rows).to_have_count(3)
+    page.get_by_label("Search the collections and domains").fill("kb-support")
+    expect(rows).to_have_count(1)
+    rows.first.locator(".aa-fl-open").click()
+    page.locator(".aa-fl-analyze-go").click()
+    expect(page.locator(".aa-fl-panel, aside").first).to_contain_text("show nothing worth fixing")
+    rows.first.get_by_text("kb-support", exact=True).click()
+    expect(page.locator(".aa-os-indexes")).to_be_visible()
+    assert _hash(page) == "#/opensearch/@store/kb-support"
+
+
+def test_an_opensearch_page_says_whats_wrong_and_its_fix_opens_the_documents(page, served):
+    _open(page, served, "#/opensearch/@store/vectors-prod")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Its vectors need more memory than its nodes have")
+    expect(page.locator(".aa-os-index")).to_have_count(4)
+    expect(page.locator(".aa-report")).to_have_count(0)
+    page.locator(".aa-ov-verdict a", has_text="See the ones without a vector").click()
+    expect(page.locator(".aa-os-doc").first).to_contain_text("No vector")
+    expect(page.locator(".aa-os-form input")).to_have_value("embedding is missing")
+    page.locator(".aa-os-open").first.click()
+    expect(page.locator(".aa-os-document")).to_contain_text("No vector came back with it")
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-os-document")).to_have_count(0)
+
+
+def test_an_opensearch_index_shows_its_vector_field_filters_and_a_search_to_copy(page, served):
+    _open(page, served, "#/opensearch/@store/vectors-prod?tab=indexes")
+    page.locator(".aa-os-line", has_text="legacy-faq").click()
+    expect(page.locator(".aa-os-vector")).to_contain_text("nmslib")
+    expect(page.locator(".aa-os-detail")).to_contain_text("Fields to filter on")
+    expect(page.locator(".aa-os-detail pre")).to_contain_text("client.search(index='legacy-faq'")
+    page.locator(".aa-ov-verdict a", has_text="Documents").click()
+    expect(page.locator(".aa-os-doc").first).to_be_visible()
+    assert "index=legacy-faq" in _hash(page)
+
+
+def test_an_opensearch_search_ranks_documents_and_finds_more_like_one(page, served):
+    _open(page, served, "#/opensearch/@store/kb-support?tab=search")
+    page.get_by_label("Question to search for").fill("How long do refunds take?")
+    page.get_by_label("Question to search for").press("Enter")
+    expect(page.locator(".aa-os-hit")).to_have_count(10)
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("is the nearest match")
+    expect(page.get_by_label("Question to search for")).to_have_value("How long do refunds take?")
+    page.locator(".aa-os-hit a", has_text="More like this").first.click()
+    expect(page.locator(".aa-os-like")).to_be_visible()
+    expect(page.locator(".aa-os-hit").first).to_be_visible()
+    page.locator(".aa-os-hit a").first.click()
+    expect(page.locator(".aa-os-document")).to_contain_text("dimensions, length")
+
+
+def test_a_question_no_model_can_embed_says_so_and_offers_the_documents(page, served):
+    _open(page, served, "#/opensearch/@store/vectors-prod?tab=search&index=legacy-faq&question=refunds")
+    expect(page.locator(".aa-os-why")).to_contain_text("No Bedrock text model makes 768-dimension vectors")
+    page.locator(".aa-os-why a").click()
+    page.locator(".aa-os-open").first.click()
+    page.locator(".aa-os-document a", has_text="Nearest documents").click()
+    expect(page.locator(".aa-os-hit").first).to_be_visible()
+
+
+def test_an_old_opensearch_address_opens_the_store_and_a_wrong_name_says_so(page, served):
+    _open(page, served, "#/opensearch/indexes?target=vectors-prod&run=1")
+    expect(page.locator(".aa-os-vector").first).to_be_visible()
+    assert _hash(page).startswith("#/opensearch/@store/vectors-prod?tab=indexes")
+    _open(page, served, "#/opensearch/@store/vectors-prd")
+    expect(page.locator("main")).to_contain_text("vectors-prod")

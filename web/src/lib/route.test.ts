@@ -16,6 +16,10 @@ describe("the address", () => {
     expect(parseRoute("#/s3")).toEqual({ service: "s3", command: "", name: "", args: {} });
   });
 
+  it("keeps a question mark typed in an address", () => {
+    expect(parseRoute("#/s3/ls?uri=how+long?").args).toEqual({ uri: "how long?" });
+  });
+
   it("leaves empty boxes out and comes back as it went in", () => {
     const hash = routeFor("s3", "ls", { uri: "s3://acme lake/raw/", limit: "", run: "1" });
     expect(hash).toBe("#/s3/ls?uri=s3%3A%2F%2Facme+lake%2Fraw%2F&run=1");

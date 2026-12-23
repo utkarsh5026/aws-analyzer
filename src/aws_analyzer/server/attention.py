@@ -48,7 +48,7 @@ CHECKS: dict[str, Check] = {
     "athena": Check("overview"),
     "bedrock_kb": Check("kbs", opens=("kb_info", "kb")),
     "bedrock_chat": Check("kbs"),
-    "opensearch": Check("overview", opens=("indexes", "name")),
+    "opensearch": Check("overview", opens=("indexes", "target")),
     "sagemaker_env": Check("running"),
     "vpc": Check("vpcs", opens=("vpc_info", "vpc")),
 }

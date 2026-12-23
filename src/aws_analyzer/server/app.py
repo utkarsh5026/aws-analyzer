@@ -17,7 +17,9 @@ asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overvi
 (messaging_pages.py, its route in messaging_routes.py), with --allow-uploads the uploads and copies to S3
 (s3_uploads.py, s3_copies.py; 403 without it), GET /api/vpc/vpcs the VPC list in two steps (vpc_list.py) and
 GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
-its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
+its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/opensearch/... the domain and Serverless collection list,
+one's page, its indexes, documents and search (os_list.py, os_pages.py, os_documents.py, os_search.py, their routes in
+os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
 GET /api/whats-new what each release changed (whats_new.py) and GET /ping, a check of what the notebook's proxy passes
 (ping.py).
 
@@ -66,6 +68,7 @@ from .invoke_routes import add_invoke_routes
 from .kb_routes import add_kb_routes
 from .api_routes import add_api_routes
 from .ddb_routes import add_ddb_routes
+from .os_routes import add_os_routes
 from .sfn_routes import add_sfn_routes
 from .messaging_routes import add_messaging_routes
 from .vpc_routes import add_vpc_routes
@@ -236,6 +239,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_api_routes(app, runner, check_token)
     add_sfn_routes(app, runner, check_token)
     add_ddb_routes(app, runner, check_token)
+    add_os_routes(app, runner, check_token)
     chats = AgentChats(runner, agent)
     add_agent_routes(app, chats, check_token, lambda request: _is_token(request.cookies.get(cookie), token))
     add_agent_models_route(app, AgentModels(lambda: chats.view), check_token)
