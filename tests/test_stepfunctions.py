@@ -197,6 +197,15 @@ def test_group_failures_and_redrive():
     assert not can_redrive(fresh, NOW)
 
 
+@pytest.fixture(autouse=True)
+def _never_the_real_aws():
+    """
+    Clients a test doesn't pass in (the Lambda analyzer's, for a failed step's log lines) answer from moto, not AWS.
+    """
+    with mock_aws():
+        yield
+
+
 @pytest.fixture
 def fakes():
     return clients(NOW)
