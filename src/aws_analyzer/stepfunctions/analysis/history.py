@@ -5,6 +5,7 @@ left, each try of a task, the Lambda run behind each Lambda try, and the step wh
 
 from __future__ import annotations
 
+import re
 from typing import Any, Callable
 
 from ..helpers import arn_region, lambda_name, loads, short_cause
@@ -28,6 +29,8 @@ _EXECUTION_ENDS = {"ExecutionFailed": "executionFailedEventDetails", "ExecutionT
                    "executionTimedOutEventDetails", "ExecutionAborted": "executionAbortedEventDetails"}
 
 _SUCCEEDED = "ExecutionSucceeded"
+
+_RUN_ENDED_RE = re.compile(r"(?P<id>[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) (?:Error: Runtime exited|Task timed out)")
 
 
 def _details(event: dict[str, Any]) -> dict[str, Any]:
@@ -54,10 +57,14 @@ def request_id_of_output(output: str) -> str:
 def request_id_of_cause(cause: str) -> str:
     """
     The Lambda request ID in a failed Lambda task's cause: the error payload Lambda returned ({"errorType": ...,
-    "requestId": ...}), or ''. A throttle's cause names the API request, not a run, so it gives ''.
+    "requestId": ...}), or in its message for a run Lambda itself ended ('RequestId: ... Error: Runtime exited', '...
+    Task timed out after 30.00 seconds'), or ''. A throttle's cause names the API request, not a run, so it gives ''.
     """
     payload = loads(cause)
-    return str(payload.get("requestId") or "") if isinstance(payload, dict) else ""
+    if not isinstance(payload, dict):
+        return ""
+    ended_by_lambda = _RUN_ENDED_RE.search(str(payload.get("errorMessage") or ""))
+    return str(payload.get("requestId") or (ended_by_lambda["id"] if ended_by_lambda else ""))
 
 
 class _HistoryReader:
@@ -96,17 +103,29 @@ class _HistoryReader:
             self.owners[event_id] = found
         return found
 
-    def depth_of(self, event: dict[str, Any]) -> int:
+    def place(self, step: StepRun, event: dict[str, Any]) -> None:
         """
-        How deep a newly entered state sits: one below the Map or Parallel whose start led to it.
+        Where a newly entered state sits: one below the Map or Parallel whose start led to it (on the item its
+        iteration worked on), else beside the state before it.
         """
         previous = self.by_id.get(event.get("previousEventId"))
-        if previous is None:
-            return 0
-        parent = self.steps.get(self.owner_id(previous) or -1)
-        if parent is None:
-            return 0
-        return parent.depth + (1 if previous.get("type") in _NESTING_EVENTS else 0)
+        before = self.steps.get(self.owner_id(previous) or -1) if previous is not None else None
+        if previous is None or before is None:
+            return
+        if previous.get("type") in _NESTING_EVENTS:
+            step.depth, step.parent = before.depth + 1, before.id
+            step.iteration = _details(previous).get("index", before.iteration)
+        else:
+            step.depth, step.parent, step.iteration = before.depth, before.parent, before.iteration
+
+    def nesting_of(self, event: dict[str, Any]) -> int:
+        """
+        The open Map or Parallel one of their own events belongs to: the innermost one with the Map's name when the
+        event gives it (two Maps can run side by side in a Parallel), else the innermost.
+        """
+        name = _details(event).get("name")
+        named = [each for each in self.open_nesting if name and self.steps[each].name == name]
+        return (named or self.open_nesting)[-1]
 
     def read(self) -> list[StepRun]:
         for event in self.events:
@@ -128,9 +147,10 @@ class _HistoryReader:
             self.enter(event, kind[: -len(_ENTERED)])
             return
         if kind.startswith(_NESTING_KINDS) and self.open_nesting:
-            self.owners[event["id"]] = self.open_nesting[-1]
+            nesting = self.nesting_of(event)
+            self.owners[event["id"]] = nesting
             if kind.endswith(_EXITED):
-                self.open_nesting.pop()
+                self.open_nesting.remove(nesting)
         step = self.steps.get(self.owner_id(event) or -1)
         if step is None:
             return
@@ -141,7 +161,8 @@ class _HistoryReader:
     def enter(self, event: dict[str, Any], state_type: str) -> None:
         details = _details(event)
         step = StepRun(name=details.get("name", "?"), type=state_type, entered=event["timestamp"],
-                       input=details.get("input", ""), depth=self.depth_of(event))
+                       input=details.get("input", ""), id=event["id"])
+        self.place(step, event)
         if state_type in _END_STATES:
             step.status = "ended"
             step.exited = event["timestamp"]

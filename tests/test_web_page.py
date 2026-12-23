@@ -25,11 +25,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
+import boto3
 import pytest
 import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_live_execution
 import fake_logs
 import fake_stepfunctions
 
@@ -2680,6 +2682,48 @@ def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page
     picked.locator("h4", has_text="LoadOrders").wait_for()
     page.reload()
     picked.locator("h4", has_text="LoadOrders").wait_for()
+
+
+@pytest.fixture
+def live_order(served) -> Iterator[str]:
+    """
+    An execution of order-fulfilment that began 9 seconds ago and fails 12 seconds from now, as its page's address.
+    """
+    clients = SERVED_VIEWS["stepfunctions"].core._clients
+    states = clients["stepfunctions"]
+    began = datetime.now(timezone.utc) - timedelta(seconds=9)
+    logs = boto3.client("logs", region_name="us-east-1")
+    fake_live_execution.seed_live(clients, logs, {"ord-live": ("fails", began)})
+    yield "#/stepfunctions/@execution/ord-live?machine=order-fulfilment"
+    states.machines.pop(fake_live_execution.MACHINE)
+    states.runs[:] = [run for run in states.runs if run.machine != fake_live_execution.MACHINE]
+
+
+def test_a_running_execution_is_watched_with_its_logs_side_by_side(page, served, live_order):
+    _open(page, served, live_order)
+    expect(page.locator(".aa-pagetabs .aa-on", has_text="Logs")).to_be_visible()
+    expect(page.locator(".aa-lx-live")).to_have_text("Live")
+    lanes = page.locator(".aa-lx-section", has_text="Prepare").locator(".aa-lx-lane")
+    expect(lanes).to_have_count(3)
+    expect(page.locator(".aa-lx-log")).to_contain_text("payment authorised")
+    page.locator(".aa-lx-play").click()
+    expect(page.locator(".aa-lx-live")).to_contain_text("Back to live")
+    page.keyboard.press("l")
+    expect(page.locator(".aa-lx-live")).to_have_text("Live")
+    expect(page.locator(".aa-lx-headline")).to_contain_text("Failed at ResizeImage", timeout=30_000)
+    page.get_by_text("Show the line").click()
+    expect(page.locator(".aa-lx-line.aa-lit")).to_contain_text("signal: killed")
+    page.locator(".aa-lx-item.aa-bad").click()
+    drawer = page.locator(".aa-lx-drawer")
+    expect(drawer).to_contain_text("2 tries")
+    expect(drawer).to_contain_text("image-07.png")
+    page.keyboard.press("Escape")
+    expect(drawer).to_have_count(0)
+    page.locator(".aa-lx-find input").fill("warehouses")
+    expect(page.locator(".aa-lx-section")).to_have_count(1)
+    page.locator(".aa-lx-find input").fill("")
+    page.get_by_role("button", name="One stream").click()
+    expect(page.locator(".aa-lx-row").first).to_be_visible()
 
 
 def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, served):
