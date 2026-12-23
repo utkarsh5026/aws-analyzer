@@ -94,6 +94,10 @@ path = "src/aws_analyzer/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/aws_analyzer"]
 
+# The web page's What's new reads the changelog (server/whats_new.py), so the wheel carries it.
+[tool.hatch.build.targets.wheel.force-include]
+"CHANGELOG.md" = "aws_analyzer/server/CHANGELOG.md"
+
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/tests", "/README.md", "/CHANGELOG.md", "/LICENSE", "/requirements-dev.txt"]
 

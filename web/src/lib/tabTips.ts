@@ -12,6 +12,7 @@ import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
 import { TABLE_KIND, tableTabOf } from "./tablePage";
 import { VPC_KIND, vpcTabOf } from "./vpcPage";
+import { WHATS_NEW_PAGE } from "./whatsNew";
 
 export interface TipFact {
   label: string;
@@ -58,6 +59,7 @@ function pageKind(route: Route): string {
 function kindOf(route: Route): string {
   if (!route.service) return "Search every service";
   if (isPage(route)) return pageKind(route);
+  if (route.service === WHATS_NEW_PAGE) return "What each release changed";
   if (!route.command) return "Service page: its commands and what needs attention";
   return PLACES[`${route.service}/${route.command}`] ?? `Report: ${route.command}()`;
 }

@@ -18,7 +18,8 @@ asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overvi
 (s3_uploads.py, s3_copies.py; 403 without it), GET /api/vpc/vpcs the VPC list in two steps (vpc_list.py) and
 GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
 its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
-GET /ping, a check of what the notebook's proxy passes (ping.py).
+GET /api/whats-new what each release changed (whats_new.py) and GET /ping, a check of what the notebook's proxy passes
+(ping.py).
 
 Every request but the page's own files needs the token the terminal printed: the page's address carries it once
 (?token=...), the server keeps it in a cookie for that address, and the page sends it back with each API call in a
@@ -73,6 +74,7 @@ from .live import LiveHub, add_live_routes
 from .ping import add_ping_routes
 from .attention import check_for
 from .resources import is_searchable
+from .whats_new import add_whats_new_route
 from .s3_browse import S3Browser, add_s3_routes
 from .s3_listing import S3Listings, add_listing_routes
 from .s3_details import S3Details, add_s3_details_route
@@ -206,6 +208,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return asdict(report)
 
+    add_whats_new_route(app, check_token)
     _add_style_route(app, check_token)
     _add_data_routes(app, runner, check_token)
     _add_resource_routes(app, runner, check_token)

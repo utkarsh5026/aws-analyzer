@@ -7,7 +7,7 @@
  * Alt+W closes the tab shown and Alt+[ / Alt+] move between tabs.
  */
 
-import { House, X } from "lucide-preact";
+import { Gift, House, type LucideIcon, X } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { trackedJobs } from "../jobs";
@@ -31,6 +31,7 @@ import {
 } from "../lib/tabs";
 import { openTabAbout } from "../lib/tabTips";
 import { OVERVIEW_TAB, VPC_KIND, vpcTabOf } from "../lib/vpcPage";
+import { WHATS_NEW_PAGE } from "../lib/whatsNew";
 import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentMark } from "./agent/parts";
@@ -127,6 +128,8 @@ export interface TabFace {
   icon: string | null;
   /** Whether it's the agent's page, marked with its spark. */
   agent?: boolean;
+  /** The line icon of a page that's about no service (What's new). */
+  drawing?: LucideIcon;
 }
 
 function shortName(value: string): string {
@@ -170,9 +173,16 @@ function tabLabel(route: Route, serviceTitle: string): string {
 export function tabFace(target: string, loaded: Catalog | null): TabFace {
   const route = parseRoute(target);
   if (route.service === AGENT_PAGE) return { label: "Agent", service: "", icon: null, agent: true };
+  if (route.service === WHATS_NEW_PAGE) return { label: "What's new", service: "", icon: null, drawing: Gift };
   const service = loaded?.services.find((each) => each.key === route.service);
   if (!service) return { label: route.service ? route.service : "Home", service: "", icon: null };
   return { label: tabLabel(route, service.title), service: service.title, icon: service.icon };
+}
+
+/** What a group of tabs is called: its service's title, or its page's name when it's about no service. */
+export function groupLabel(service: string, loaded: Catalog | null): string {
+  const face = tabFace(`#/${service}`, loaded);
+  return face.service || face.label;
 }
 
 /** What each tab's command is doing now. */
@@ -203,6 +213,7 @@ function HomeMark() {
 
 function FaceMark({ face }: { face: TabFace }) {
   if (face.agent) return <AgentMark size={20} />;
+  if (face.drawing) return <Icon of={face.drawing} alone />;
   return face.icon ? <img src={`static/icons/${face.icon}.svg`} alt="" width={16} height={16} /> : <HomeMark />;
 }
 
@@ -303,7 +314,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
   const card: TipCard = {
     title: isHome ? "Home" : face.label,
     picture: face.icon ? `static/icons/${face.icon}.svg` : undefined,
-    icon: face.icon || face.agent ? undefined : House,
+    icon: face.icon || face.agent ? undefined : (face.drawing ?? House),
     isAgent: face.agent,
     badge: STATUS_BADGES[status.kind] ?? (isOn ? "Open now" : undefined),
     kind: withService ? `${face.service} · ${about.kind}` : about.kind,
@@ -365,8 +376,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
 
 /** A group's label: the service, how many tabs it holds, and a dot while one runs or waits to be looked at. */
 function GroupChip({ group }: { group: TabGroup }) {
-  const service = catalog.value?.services.find((each) => each.key === group.service);
-  const title = service?.title ?? group.service;
+  const title = groupLabel(group.service, catalog.value);
   const isFolded = foldedGroups.value.has(group.service);
   const members = tabs.value.hashes.slice(group.first, group.first + group.count).map(statusOf);
   const isRunning = members.some((status) => status.kind === "running");

@@ -28,7 +28,8 @@ def test_wheel_ships_the_package_and_exports_every_analyzer():
     import tomllib
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     wheel = config["tool"]["hatch"]["build"]["targets"]["wheel"]
-    assert wheel["packages"] == ["src/aws_analyzer"] and "force-include" not in wheel
+    assert wheel["packages"] == ["src/aws_analyzer"]
+    assert wheel["force-include"] == {"CHANGELOG.md": "aws_analyzer/server/CHANGELOG.md"}
     modules = _modules()
     init = (PACKAGE / "__init__.py").read_text(encoding="utf-8")
     listed = re.search(r"^_MODULES = \(([^)]*)\)", init, re.M | re.S)  # what `aws_analyzer.<module>` can load

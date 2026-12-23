@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser: see what's new after you upgrade**
+  - The first time you open the page on a newer version, a card names what came since the version you had.
+  - *What's new*, the gift button at the top right, lists every release with what it added, changed and fixed.
+  - Each upgrade is told once; it reads the notes that came with the package, never the internet.
 - 💬 **Bedrock chat: see and download the conversation in the browser** ([#457](https://github.com/utkarsh5026/aws-analyzer/pull/457))
   - *Conversation* at the top of the Chat page lists every question so far; click one to go to it.
   - Download it all as Markdown (answers, citations, sources) or JSON (with each passage's text), or copy it.
