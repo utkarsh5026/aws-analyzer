@@ -2,7 +2,7 @@
  * The side: a rail of the services' icons (each name its tooltip), and beside it the open service's pages and commands
  * by group, each called by its plain title with the method name a notebook types beside it, each opening in a tab of
  * its own. Its button folds the commands away, leaving the rail, and opens them again, as does a click on a service's
- * icon in the folded rail. A service whose one page is all it has (Bedrock knowledge bases) shows the rail alone. The agent's ready-made checks aren't here: the Ask drawer beside a thing's page offers them.
+ * icon in the folded rail, when it has commands to show. A service whose one page is all it has (Lambda's functions, Bedrock knowledge bases) shows the rail alone. The agent's ready-made checks aren't here: the Ask drawer beside a thing's page offers them.
  */
 
 import type { Service } from "../api/types";
@@ -190,7 +190,7 @@ export function Side() {
             class={`${SVC}${service.key === route.service ? " aa-on" : ""}`}
             href={`#/${service.key}`}
             title={service.title}
-            onClick={sideFolded.value ? openSide : undefined}
+            onClick={sideFolded.value && !wholePageOf(service.key) ? openSide : undefined}
           >
             <ServiceIcon service={service} />
             <span class={SR}>{service.title}</span>

@@ -5,7 +5,6 @@
  */
 
 import { S3 } from "./bucketPages";
-import { LAMBDA } from "./pages";
 
 const STEP_FUNCTIONS = "stepfunctions";
 
@@ -34,8 +33,6 @@ export function accessOf(uploads: boolean): Access {
 
 /** What a service's page says of itself: that it only reads, and the one thing it does when asked, if there is one. */
 export function serviceAccess(service: string, uploads: boolean): string {
-  if (service === LAMBDA)
-    return "Everything here only reads, except Invoke, which runs your function when you press it.";
   if (service === STEP_FUNCTIONS)
     return "Everything here only reads, except Start execution, which runs your state machine when you press it.";
   if (service === S3 && uploads) return "Everything here only reads, except the files you choose to upload or copy.";

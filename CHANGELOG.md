@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- λ **Lambda: a page for one run** ([#482](https://github.com/utkarsh5026/aws-analyzer/pull/482))
+- ⚡ **Lambda: a page for one run** ([#482](https://github.com/utkarsh5026/aws-analyzer/pull/482))
   - *Open this run's page*, in the Logs and Errors tabs, says why the run failed, what most likely called it, and what it had already written.
   - Its code sits beside its log: the lines that ran, the line it stopped on, and whether that line is new.
   - *Why this run and not the others?* compares it with the runs that worked, and *Copy for my coding agent* copies it all as text.
@@ -41,6 +41,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- ⚡ **Browser: Lambda opens on its functions** ([#481](https://github.com/utkarsh5026/aws-analyzer/pull/481))
+  - Click Lambda and you see every function; click one and you're on its page. The page and side menu in between are gone.
+  - What's running now is a button above the list, and reads CloudWatch only once you press it.
 - 🧰 **Browser: one line per problem, with a Copy button for each fix** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
   - A warning several tables or buckets share is one line, not one each, with every one's AWS command under it.
   - A service with nothing in it says so, and where else to look, instead of "every check passed".
