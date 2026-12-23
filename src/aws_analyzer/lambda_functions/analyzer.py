@@ -48,7 +48,7 @@ from .analysis.functions import (
     _unqualified, parse_event_source_mapping, parse_function, parse_policy, parse_version,
 )
 from .analysis.overview import Overview
-from .analysis.errors import _filter_pattern, classify_error, group_errors, request_id_of
+from .analysis.errors import ERROR_PATTERN, _filter_pattern, classify_error, group_errors, request_id_of
 from .analysis.logs import LogPage, LogRun, split_runs
 from .analysis.runs import RunTable, run_table
 from .analysis.word_search import runs_matching, search_hits, word_search
@@ -62,13 +62,6 @@ from .analysis.codemap.mapping import map_package
 # Error codes from a region the account hasn't turned on (opt-in regions): skipped, not reported as a failure.
 _NOT_ENABLED = {"UnrecognizedClientException", "InvalidClientTokenId", "AuthFailure", "OptInRequired",
                 "InvalidSignatureException"}
-
-# CloudWatch Logs filter patterns. The service narrows the lines down; classify_error() and parse_report() then
-# decide, so a pattern that lets a few extra lines through costs nothing but reading them.
-_ERROR_PATTERN = (
-    '?ERROR ?Error ?error ?Exception ?exception ?Traceback ?FATAL ?CRITICAL ?panic ?errorType ?"Task timed out" '
-    '?timeout ?"Runtime exited" ?"signal: killed"'
-)
 
 _PACKAGES_KEPT = 2
 
@@ -1235,7 +1228,7 @@ class LambdaAnalyzer(
         """
         try:
             events, report.truncated, report.covered_from = self._filter(
-                fn.log_group, fn.region, start, end, _ERROR_PATTERN, limit, progress=progress)
+                fn.log_group, fn.region, start, end, ERROR_PATTERN, limit, progress=progress)
         except ClientError as exc:
             report.errors["logs"] = _error_code(exc)
             return []

@@ -1,7 +1,7 @@
 /**
  * The page: the bar with its tabs, the page the address names (the search home, or a service's commands down the side
  * beside the page), the Ask drawer on the right of a thing's page (or its button, while it's shut), the finder over
- * it all, and the notices of commands that finished on another tab.
+ * it all, and the notices of commands that finished on another tab and of watched things that need attention.
  */
 
 import { useEffect } from "preact/hooks";
@@ -19,9 +19,11 @@ import { isPage } from "../lib/route";
 import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
 import { titleCount } from "../lib/tabStatus";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
+import { failingTiles, WATCH_PAGE } from "../lib/watch";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
 import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
 import { unseen } from "../tabActivity";
+import { followWall, wall } from "../watch";
 import { AgentPage } from "./agent/AgentPage";
 import { AskButton, AskDrawer } from "./agent/AskDrawer";
 import { ApiPage } from "./apigateway/ApiPage";
@@ -46,6 +48,8 @@ import { BucketPage } from "./s3/BucketPage";
 import { LazyExecutionPage } from "./stepfunctions/LazyExecutionPage";
 import { LazyMachinePage } from "./stepfunctions/LazyMachinePage";
 import { VpcPage } from "./vpc/VpcPage";
+import { LazyWatchPage } from "./watch/LazyWatchPage";
+import { useWatchKey } from "./watch/WatchButton";
 
 const MAIN = [
   "aa-main tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline:2px_solid_var(--focus)]",
@@ -81,21 +85,24 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isTablePage = service?.key === DYNAMODB && isPage(route) && route.command === `@${TABLE_KIND}`;
   const isThingPage = Boolean(service) && isPage(route);
 
-  const waiting = unseen.value.size;
+  const waiting = unseen.value.size + failingTiles(wall.value).length;
   const isAgent = route.service === AGENT_PAGE;
   const isWhatsNew = route.service === WHATS_NEW_PAGE;
+  const isWatch = route.service === WATCH_PAGE;
   useEffect(() => {
     const count = titleCount(waiting);
     if (isAgent) document.title = `${count}Agent · ${TITLE}`;
+    else if (isWatch) document.title = `${count}Watch · ${TITLE}`;
     else if (isWhatsNew) document.title = `${count}What's new · ${TITLE}`;
     else if (isThingPage) document.title = `${count}${route.name} · ${service?.title} · ${TITLE}`;
     else if (page && service) document.title = `${count}${page.title} · ${service.title} · ${TITLE}`;
     else if (command && service) document.title = `${count}${command.name} · ${service.title} · ${TITLE}`;
     else document.title = `${count}${service ? `${service.title} · ${TITLE}` : TITLE}`;
-  }, [service, command, route.name, page, waiting, isAgent, isWhatsNew]);
+  }, [service, command, route.name, page, waiting, isAgent, isWhatsNew, isWatch]);
 
   if (isAgent) return <AgentPage />;
   if (isWhatsNew) return <WhatsNewPage />;
+  if (isWatch) return <LazyWatchPage />;
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;
@@ -151,6 +158,8 @@ function askStyle(isAsking: boolean) {
 }
 
 export function App() {
+  useWatchKey();
+  useEffect(followWall, []);
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
       if (!isFinderKey(event) || !catalog.value) return;

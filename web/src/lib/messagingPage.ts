@@ -113,6 +113,13 @@ export function messagingPageForAction(action: Action, days = DEFAULT_DAYS): str
   return action.command === "overview" ? messagingPage(OVERVIEW_TAB, days) : null;
 }
 
+/** The report a queue's name in a table opens: queue_info('orders') -> orders' own; null for any other call. */
+export function queuePageFor(action: Action): string | null {
+  const queue = action.args?.[0];
+  if (action.cli || action.command !== "queue_info" || typeof queue !== "string") return null;
+  return openRoute(MESSAGING, "queue_info", { name: queue });
+}
+
 /** What a link to a finding's place on the page says. */
 export function messagingLabelFor(action: Action): string {
   return action.command === "dead_letters" ? "Open Dead letters" : "Open the overview";

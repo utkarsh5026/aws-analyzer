@@ -23,6 +23,7 @@ import { RegionTag } from "./RegionPicker";
 import { Puzzled, Scene } from "./scenes/Scene";
 import { useTypedPlaceholder } from "./typing";
 import { useArrival } from "./useArrival";
+import { WatchHomeLine } from "./watch/WatchMarks";
 
 const HIT = [
   "aa-hit tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
@@ -550,6 +551,7 @@ export function Home({ loaded }: { loaded: Catalog }) {
 
   return (
     <div class={HOME}>
+      <WatchHomeLine />
       <Hero region={loaded.region} service={key} isReading={Boolean(reading && !reading.error)} />
       <SearchBox services={searchable} service={service} query={query} onType={typed} onKey={keys} />
       <ServiceTiles services={searchable} current={key} reading={reading} />

@@ -53,6 +53,15 @@ _THROTTLED_RE = re.compile(r"Throttl|TooManyRequests|Rate exceeded|SlowDown|Prov
 
 _CONNECT_RE = re.compile(r"ConnectTimeout|EndpointConnectionError|ETIMEDOUT|ECONNREFUSED|Connect timeout|timed out")
 
+ERROR_PATTERN = (
+    '?ERROR ?Error ?error ?Exception ?exception ?Traceback ?FATAL ?CRITICAL ?panic ?errorType ?"Task timed out" '
+    '?timeout ?"Runtime exited" ?"signal: killed"'
+)
+"""
+The CloudWatch Logs filter that narrows a log group down to lines that may report an error; classify_error() decides,
+so a pattern that lets a few extra lines through costs nothing but reading them.
+"""
+
 _LOAD_ERRORS = ("Runtime.ImportModuleError", "Runtime.HandlerNotFound", "Runtime.UserCodeSyntaxError")
 
 

@@ -14,7 +14,16 @@ import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
-import { afterNavigation, duplicateTab, type IsKept, normalHash, showTab, type Tabs, tabsFromText } from "./lib/tabs";
+import {
+  afterNavigation,
+  duplicateTab,
+  type IsKept,
+  normalHash,
+  shownHash,
+  showTab,
+  type Tabs,
+  tabsFromText,
+} from "./lib/tabs";
 import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
 import { type Update, updateFrom } from "./lib/whatsNew";
 
@@ -155,7 +164,7 @@ export function openAgent(target: string) {
 export function changeTabs(change: (tabs: Tabs) => Tabs) {
   const next = change(tabs.value);
   setTabs(next);
-  const shown = next.hashes[next.active] ?? "#/";
+  const shown = shownHash(next);
   if (shown !== hash.value) location.hash = shown;
 }
 

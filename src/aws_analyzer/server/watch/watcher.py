@@ -1,0 +1,365 @@
+"""
+The watcher: one thread that reads everything watched, together, for as long as something is watched. Every
+LOOK_SECONDS it takes each thing's own cheap look (a queue's counts); once a minute it asks CloudWatch for every
+thing's metrics in one call per region (planner.py), and for what's behind each failure. A thing just added is read
+right away.
+
+It goes on with the page closed, so what started failing meanwhile is there on coming back, but not for ever: after
+UNSEEN_HOURS without any page asking for the wall it stops reading, and goes on when one does, so a forgotten server
+doesn't bill CloudWatch for weeks. It reads and never changes anything.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections import deque
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import Any
+
+from botocore.exceptions import BotoCoreError, ClientError
+
+from ..._kit.errors import _error_code
+from ..._kit.fmt import _utcnow
+from ..runner import ReportRunner
+from .alerts import Known, next_known
+from .kinds import NotFound, WatchKind, built_in_kinds
+from .model import BAD, READING, UNREAD, Event, Found, Reading, Seen, Tile, Wall, Watch
+from .planner import Batch, by_minute, chart_window, plan_batches, watching_cost
+from .store import WatchStore
+
+LOOK_SECONDS = 20.0
+METRIC_SECONDS = 58.0
+FOUND_KEPT_SECONDS = 600.0
+UNSEEN_HOURS = 12
+LOOKS_KEPT = 180
+EVENTS_KEPT = 30
+MOST_WATCHES = 30
+COST_HOURS = 8
+READERS = 8
+
+log = logging.getLogger("aws_analyzer.server")
+
+
+class TooMany(ValueError):
+    """
+    One thing more than a wall holds.
+    """
+
+
+@dataclass
+class _Held:
+    """
+    One watched thing and everything kept about it between reads.
+    """
+
+    watch: Watch
+    kind: WatchKind
+    found: Found | None = None
+    found_at: float = 0.0
+    series: dict[str, list[float | None]] = field(default_factory=dict)
+    metrics_at: float = 0.0
+    looks: deque[tuple[datetime, Any]] = field(default_factory=lambda: deque(maxlen=LOOKS_KEPT))
+    cause: Any = None
+    reading: Reading = field(default_factory=lambda: Reading(READING, "Reading…"))
+    known: Known = field(default_factory=Known)
+    read_at: datetime | None = None
+    problem: str = ""
+
+
+def refusal_words(exc: Exception) -> str:
+    """
+    An AWS refusal in a few words.
+    """
+    if isinstance(exc, ClientError):
+        message = exc.response.get("Error", {}).get("Message", "")
+        return f"AWS refused it ({_error_code(exc)}): {message}".rstrip(": ")
+    if isinstance(exc, BotoCoreError):
+        return f"AWS couldn't be reached ({type(exc).__name__})"
+    return str(exc)
+
+
+class Watcher:
+    """
+    What's watched and what's known of it. `kinds` are the kinds it can watch (every built-in one), `store` where
+    the list is kept; `starts` False never starts the thread (tests call read() themselves).
+    """
+
+    def __init__(self, runner: ReportRunner, store: WatchStore, *, kinds: dict[str, WatchKind] | None = None,
+                 starts: bool = True) -> None:
+        self.runner = runner
+        self.store = store
+        self.kinds = built_in_kinds() if kinds is None else kinds
+        self.starts = starts
+        self.events: deque[Event] = deque(maxlen=EVENTS_KEPT)
+        self.problem = ""
+        self._held: dict[str, _Held] = {}
+        self._others: list[Watch] = []
+        self._clients: dict[str, Any] = {}
+        self._lock = threading.RLock()
+        self._reading = threading.Lock()
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._asked_at = time.monotonic()
+        for watch in store.load():
+            self._hold(watch)
+
+    def _hold(self, watch: Watch) -> None:
+        """
+        Holds a watch from the file; one of a kind this version doesn't know is kept in the file, unread.
+        """
+        kind = self.kinds.get(watch.kind)
+        if kind is None:
+            self._others.append(watch)
+            return
+        self._held[watch.id] = _Held(watch, kind)
+
+    def _save(self) -> None:
+        self.store.save([held.watch for held in self._held.values()] + self._others)
+
+    def add(self, kind_key: str, name: str) -> None:
+        """
+        Watches one more thing, once it's found in the account; one already watched stays as it is.
+        """
+        kind = self.kinds.get(kind_key)
+        if kind is None:
+            raise NotFound(f"A {kind_key or 'thing without a kind'} can't be watched yet.")
+        watch = Watch(kind_key, name.strip())
+        if not watch.name:
+            raise NotFound(f"Say which {kind.title} to watch.")
+        with self._lock:
+            if watch.id in self._held:
+                return
+            self._check_room()
+        found = kind.find(self.runner.core(kind.service), watch.name)
+        with self._lock:
+            if self._is_held(kind_key, found):
+                return
+            self._check_room()
+            self._held[watch.id] = _Held(watch, kind, found, time.monotonic())
+            self._save()
+        self._go()
+
+    def _is_held(self, kind_key: str, found: Found) -> bool:
+        """
+        Whether this very thing is watched already, whichever way it was named (its name, its ARN).
+        """
+        return any(held.watch.kind == kind_key and held.found is not None and held.found.name == found.name
+                   and held.found.region == found.region for held in self._held.values())
+
+    def _check_room(self) -> None:
+        if len(self._held) >= MOST_WATCHES:
+            raise TooMany(f"The wall holds {MOST_WATCHES} things: stop watching one first.")
+
+    def remove(self, watch_id: str) -> None:
+        """
+        Stops watching a thing.
+        """
+        with self._lock:
+            if self._held.pop(watch_id, None) is not None:
+                self._save()
+
+    def wall(self) -> Wall:
+        """
+        Everything as it's known now. Nothing is read here; asking keeps the watcher going.
+        """
+        self._asked_at = time.monotonic()
+        self._go(wakes=False)
+        with self._lock:
+            held = list(self._held.values())
+            return Wall(tiles=[self._tile(each) for each in held], events=list(self.events),
+                        kinds=[kind.offered() for kind in self.kinds.values()], most=MOST_WATCHES,
+                        cost=watching_cost(sum(self._metric_count(each) for each in held), COST_HOURS),
+                        cost_hours=COST_HOURS, problem=self.problem,
+                        read_at=max((each.read_at for each in held if each.read_at), default=None))
+
+    def _metric_count(self, held: _Held) -> int:
+        return len(held.kind.metrics(held.found)) if held.found else 0
+
+    def _tile(self, held: _Held) -> Tile:
+        reading = Reading(UNREAD, "Couldn't read it", held.problem) if held.problem else held.reading
+        found = held.found
+        return Tile(id=held.watch.id, kind=held.watch.kind, name=held.watch.name,
+                    shown=found.name if found else held.watch.name, service=held.kind.service, title=held.kind.title,
+                    region=found.region if found else "", href=held.kind.page(held.watch.name), reading=reading,
+                    since=held.known.since, read_at=held.read_at)
+
+    def _go(self, *, wakes: bool = True) -> None:
+        """
+        Starts the thread when something is watched and it isn't running, or wakes it to read at once.
+        """
+        if not self.starts or not self._held or self._stop.is_set():
+            return
+        if wakes:
+            self._wake.set()
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._thread = threading.Thread(target=self._run, name="aws-analyzer-watch", daemon=True)
+            self._thread.start()
+
+    def stop(self) -> None:
+        """
+        Ends the thread, when the server stops.
+        """
+        self._stop.set()
+        self._wake.set()
+
+    def _is_wanted(self) -> bool:
+        return bool(self._held) and time.monotonic() - self._asked_at < UNSEEN_HOURS * 3600
+
+    def _run(self) -> None:
+        while not self._stop.is_set() and self._is_wanted():
+            self._wake.clear()
+            try:
+                self.read()
+            except Exception:  # noqa: BLE001
+                log.exception("Watch couldn't finish a read; it tries again in %.0f seconds", LOOK_SECONDS)
+            self._wake.wait(LOOK_SECONDS)
+
+    def read(self, now: datetime | None = None) -> None:
+        """
+        One round: finds what isn't found yet, looks at what has a look of its own, reads the metrics that are due,
+        and says what each thing's numbers mean.
+        """
+        with self._reading:
+            with self._lock:
+                held = list(self._held.values())
+            moment = now or _utcnow()
+            with ThreadPoolExecutor(max_workers=READERS, thread_name_prefix="aws-analyzer-watch") as pool:
+                list(pool.map(lambda each: self._find_and_look(each, moment), held))
+                fresh = self._read_metrics([each for each in held if self._is_due(each)], moment)
+                list(pool.map(lambda each: self._judge(each, moment, is_fresh=each.watch.id in fresh), held))
+
+    def _is_due(self, held: _Held) -> bool:
+        return held.found is not None and time.monotonic() - held.metrics_at >= METRIC_SECONDS
+
+    def _guarded(self, held: _Held, read: Callable[[], Any]) -> Any:
+        """
+        What read() returns, or None with the reason kept as the thing's problem.
+        """
+        try:
+            result = read()
+        except (ClientError, BotoCoreError, ValueError) as exc:
+            held.problem = refusal_words(exc)
+            return None
+        held.problem = ""
+        return result
+
+    def _find_and_look(self, held: _Held, now: datetime) -> None:
+        """
+        Finds the thing again every FOUND_KEPT_SECONDS (its timeout, its last deploy), then takes its look.
+        """
+        core = self.runner.core(held.kind.service)
+        if held.found is None or time.monotonic() - held.found_at > FOUND_KEPT_SECONDS:
+            found = self._guarded(held, lambda: held.kind.find(core, held.watch.name))
+            if found is None:
+                return
+            held.found, held.found_at = found, time.monotonic()
+        if held.kind.look is None:
+            return
+        look = self._guarded(held, lambda: held.kind.look(core, held.found))
+        if look is not None:
+            held.looks.append((now, look))
+
+    def _client(self, region: str, held: _Held) -> Any:
+        """
+        CloudWatch's client in a region, made once on the session of the first thing watched there.
+        """
+        if region not in self._clients:
+            core = self.runner.core(held.kind.service)
+            self._clients[region] = core.session.client("cloudwatch", region_name=region or None, config=core._config)
+        return self._clients[region]
+
+    def _read_metrics(self, due: list[_Held], now: datetime) -> set[str]:
+        """
+        Every due thing's metrics, together, and the IDs of those read.
+        """
+        by_id = {each.watch.id: each for each in due}
+        batches = plan_batches([(each.watch.id, each.found.region, each.kind.metrics(each.found)) for each in due])
+        fresh: set[str] = set()
+        problem = ""
+        for batch in batches:
+            try:
+                self._read_batch(batch, by_id, now)
+            except (ClientError, BotoCoreError) as exc:
+                problem = refusal_words(exc)
+                continue
+            fresh.update(asked.tile_id for asked in batch.asked)
+        if batches:
+            self.problem = problem
+        return fresh
+
+    def _read_batch(self, batch: Batch, by_id: dict[str, _Held], now: datetime) -> None:
+        since, until = chart_window(now)
+        client = self._client(batch.region, by_id[batch.asked[0].tile_id])
+        points: dict[str, dict[datetime, float]] = {}
+        params: dict[str, Any] = {"MetricDataQueries": batch.queries(), "StartTime": since, "EndTime": until}
+        while True:
+            answer = client.get_metric_data(**params)
+            for result in answer.get("MetricDataResults", []):
+                moments = [moment.astimezone(timezone.utc) for moment in result.get("Timestamps", [])]
+                points.setdefault(result["Id"], {}).update(zip(moments, result.get("Values", [])))
+            if not answer.get("NextToken"):
+                break
+            params["NextToken"] = answer["NextToken"]
+        for place, asked in enumerate(batch.asked):
+            held = by_id[asked.tile_id]
+            held.series[asked.metric.key] = by_minute(points.get(f"m{place}", {}), since)
+            held.metrics_at = time.monotonic()
+
+    def _seen(self, held: _Held, now: datetime) -> Seen:
+        return Seen(held.found, now, dict(held.series), list(held.looks), held.cause)
+
+    def _judge(self, held: _Held, now: datetime, *, is_fresh: bool) -> None:
+        """
+        What the thing's numbers say now and whether that's news; what's behind a failure is looked up once its
+        metrics are fresh. Nothing is said before anything was read.
+        """
+        if held.found is None:
+            return
+        if not (held.series or held.looks):
+            if self.problem:
+                held.reading = Reading(UNREAD, "Couldn't read it", self.problem)
+            return
+        reading = held.kind.read(self._seen(held, now), held.watch.name)
+        if reading.state != BAD:
+            held.cause = None
+        elif is_fresh and held.kind.dig is not None:
+            core = self.runner.core(held.kind.service)
+            held.cause = self._dig(held, core, now)
+            reading = held.kind.read(self._seen(held, now), held.watch.name)
+        with self._lock:
+            held.reading, held.read_at = reading, now
+            if is_fresh or held.kind.look is not None:
+                self._tell(held, reading, now)
+
+    def _dig(self, held: _Held, core: Any, now: datetime) -> Any:
+        """
+        What's behind a failure, or what was known of it when AWS doesn't let it be read: the tile says it's failing
+        all the same.
+        """
+        try:
+            return held.kind.dig(core, self._seen(held, now))
+        except (ClientError, BotoCoreError) as exc:
+            log.info("Watch couldn't read what's behind %s: %s", held.watch.name, refusal_words(exc))
+            return held.cause
+
+    def _tell(self, held: _Held, reading: Reading, now: datetime) -> None:
+        held.known, news = next_known(held.known, reading.state, now)
+        if news and held.watch.id in self._held:
+            self.events.append(Event(what=news, tile_id=held.watch.id, shown=held.found.name,
+                                     service=held.kind.service, says=reading.says, more=reading.more, at=now))
+
+
+def watch_place(runner: ReportRunner) -> str:
+    """
+    Whose watches these are in the file: the profile and region the server was started with.
+    """
+    settings = runner.settings
+    return f"{settings.profile or 'default'}|{settings.region or 'default'}"

@@ -11,6 +11,7 @@ import { APIGATEWAY, apiPage } from "./apiPage";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { machinePage, STEPFUNCTIONS } from "./machinePage";
+import { MESSAGING, queuePageFor } from "./messagingPage";
 import { pageRoute, routeFor } from "./route";
 import { DYNAMODB, tablePage, tablePageForAction } from "./tablePage";
 import { VPC, vpcPage } from "./vpcPage";
@@ -270,5 +271,6 @@ export function openRoute(service: string, command: string, args: Record<string,
  * query('orders', 'USER#1') -> those items on it; null for a call that has none, or another service's.
  */
 export function pageForCall(service: string, action: Action): string | null {
+  if (service === MESSAGING) return queuePageFor(action);
   return service === DYNAMODB ? tablePageForAction(action) : null;
 }

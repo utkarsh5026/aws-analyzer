@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🧰 **Browser: watch several things at once**
+  - The new *Watch* tab keeps the Lambda functions and SQS queues you pick current, what needs attention first.
+  - Press *Watch* on any of them, on its page or in a list. The wall says what reading CloudWatch costs.
+  - A notice tells you on any page when one starts failing, and when it recovers.
+
 ### Changed
 
 - 🧰 **Browser: Nim wears an AWS cap**

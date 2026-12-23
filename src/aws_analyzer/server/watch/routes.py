@@ -1,0 +1,96 @@
+"""
+Watch's routes: GET /api/watch the wall as it's known now (nothing is read from AWS to answer it, so the page asks
+often), POST /api/watch {kind, name} watches one more thing, DELETE /api/watch?id= stops watching one. Each answers
+the whole wall.
+"""
+
+from __future__ import annotations
+
+import threading
+from typing import Any, Callable
+
+from botocore.exceptions import BotoCoreError, ClientError
+from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
+
+from ..page_parts import page_json
+from ..runner import ReportRunner
+from .kinds import NotFound
+from .store import WatchStore, watches_path
+
+_AWS_REFUSED = 502
+_WALL_FULL = 409
+
+
+class WatchAsked(BaseModel):
+    """
+    The thing to watch: its kind ('function') and its name.
+    """
+
+    kind: str
+    name: str
+
+
+class LazyWatcher:
+    """
+    The runner's Watcher, made the first time the wall is asked for: making one imports the watched services'
+    analyzers.
+    """
+
+    def __init__(self, runner: ReportRunner) -> None:
+        self.runner = runner
+        self._watcher: Any = None
+        self._making = threading.Lock()
+
+    def get(self) -> Any:
+        """
+        The watcher.
+        """
+        from .watcher import Watcher, watch_place
+
+        with self._making:
+            if self._watcher is None:
+                self._watcher = Watcher(self.runner, WatchStore(watches_path(), watch_place(self.runner)))
+            return self._watcher
+
+    def stop(self) -> None:
+        """
+        Ends the watcher's thread, if there's one.
+        """
+        if self._watcher is not None:
+            self._watcher.stop()
+
+
+def _add(watcher: Any, asked: WatchAsked) -> None:
+    from .watcher import TooMany, refusal_words
+
+    try:
+        watcher.add(asked.kind, asked.name)
+    except TooMany as exc:
+        raise HTTPException(status_code=_WALL_FULL, detail=str(exc)) from exc
+    except NotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except (ClientError, BotoCoreError) as exc:
+        raise HTTPException(status_code=_AWS_REFUSED, detail=refusal_words(exc)) from exc
+
+
+def add_watch_routes(app: FastAPI, watcher: LazyWatcher, check_token: Callable[..., None]) -> None:
+    """
+    The wall, and adding to it and taking from it.
+    """
+
+    @app.get("/api/watch", dependencies=[Depends(check_token)])
+    def wall() -> dict[str, Any]:
+        return page_json(watcher.get().wall())
+
+    @app.post("/api/watch", dependencies=[Depends(check_token)])
+    def add(asked: WatchAsked) -> dict[str, Any]:
+        _add(watcher.get(), asked)
+        return page_json(watcher.get().wall())
+
+    @app.delete("/api/watch", dependencies=[Depends(check_token)])
+    def remove(id: str) -> dict[str, Any]:
+        watcher.get().remove(id)
+        return page_json(watcher.get().wall())
