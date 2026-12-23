@@ -1,6 +1,6 @@
 """
-Bedrock chat for the page (the Chat page, #/bedrock_chat/chat): a conversation with a knowledge base, the answer
-streamed as it's written. What the notebook's chat window does through ipywidgets, the page does with what this
+Bedrock chat for the page (the Chat page, #/bedrock_chat/chat, and the Chat tab of a knowledge base's page): a
+conversation with a knowledge base, the answer streamed as it's written. What the notebook's chat window does through ipywidgets, the page does with what this
 module serves:
 
 - GET /api/bedrock_chat/choices: the knowledge bases in the region and the text models to answer with, from the
@@ -8,7 +8,8 @@ module serves:
 - POST /api/bedrock_chat/ask: a question, as a job (jobs.py) whose events are 'text' (the answer so far, while
   RetrieveAndGenerateStream writes it, as text and as its markdown's tree), 'turn' (the answer as the page draws it: `turn_json`), 'note' and 'done'.
   DELETE /api/jobs/<id> stops it, at the next piece of text.
-- GET /api/bedrock_chat/chats/<id>: a conversation's turns so far, so a reloaded page draws it again.
+- GET /api/bedrock_chat/chats/<id>: a conversation's turns so far, and the job of the question it's still answering, so a
+  reloaded page, or a knowledge base's Chat tab come back to, draws it again and follows the answer.
 - GET /api/bedrock_chat/settings: every setting this boto3 can send with RetrieveAndGenerate (the analyzer's
   request_schema(), as the notebook's Settings tab offers them), each with its plain-English help, and the ones a
   question starts with. A question carries the page's settings, checked before it's sent (`settings_of`).
@@ -88,13 +89,24 @@ class Question:
 class Conversation:
     """
     One conversation: its ID, its View (answers, session, settings), the lock that keeps it to one question at a
-    time, and when it was last asked.
+    time, when it was last asked, and the job answering its question, None between questions.
     """
 
     view: Any
     id: str = field(default_factory=lambda: secrets.token_urlsafe(9))
     lock: threading.Lock = field(default_factory=threading.Lock)
     used: float = field(default_factory=time.monotonic)
+    job: Job | None = None
+
+
+def _asking_json(job: Job | None) -> dict[str, Any] | None:
+    """
+    The question being answered, for a page that opens its conversation meanwhile: its job to follow, its words and
+    whether it only searches; None when nothing is.
+    """
+    if job is None:
+        return None
+    return {"job": job.id, "question": job.arguments["question"], "retrieve_only": job.command == "retrieve"}
 
 
 def _kb_json(kb: Any) -> dict[str, Any]:
@@ -261,13 +273,16 @@ class KbChats:
 
     def turns(self, chat_id: str) -> dict[str, Any]:
         """
-        A conversation's turns so far, oldest first; CantAsk when it's gone.
+        A conversation's turns so far, oldest first, and the question it's still answering (read first, so an answer
+        that comes in meanwhile is in one or the other); CantAsk when it's gone.
         """
         chat = self._chat(chat_id)
+        asking = _asking_json(chat.job)
         view = chat.view
         turns = [turn_json(view, answer, number, self.runner.settings.max_rows)
                  for number, answer in enumerate(view.answers, 1)]
-        return {"chat": chat.id, "kb": view.kb or "", "model": view.model or "", "turns": turns}
+        return {"chat": chat.id, "kb": view.kb or "", "model": view.model or "", "turns": turns,
+                "asking": asking}
 
     def ask(self, question: Question) -> tuple[Conversation, Job]:
         """
@@ -285,10 +300,13 @@ class KbChats:
         if not chat.lock.acquire(blocking=False):
             raise ChatBusy("This conversation is still answering: wait for it, or press Stop.")
         chat.used = time.monotonic()
-        job = Job(SERVICE, "retrieve" if question.retrieve_only else "ask", f"ask({text!r})", {"question": text})
+        job = Job(SERVICE, "retrieve" if question.retrieve_only else "ask", f"ask({text!r})", {"question": text},
+                  shown=False)
+        chat.job = job
         try:
             self.runner.jobs.start(job, lambda started: self._answer(started, chat, question, text, settings))
         except BaseException:
+            chat.job = None
             chat.lock.release()
             raise
         return chat, job
@@ -358,6 +376,7 @@ class KbChats:
             job.add("note", {"text": f"The question stopped with {type(exc).__name__}: {exc}. The details are in the "
                                      "terminal running aws-analyzer serve.", "level": "warn"})
         finally:
+            chat.job = None
             chat.lock.release()
             job.finish(state)
 
