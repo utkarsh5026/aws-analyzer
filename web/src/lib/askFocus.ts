@@ -11,6 +11,7 @@ import { BUCKET_KIND, BUCKET_TABS, S3 } from "./bucketPages";
 import { BEDROCK_KB, KB_KIND, KB_TABS } from "./kbPages";
 import { FIRST_TAB, FUNCTION_KIND, FUNCTION_TABS, LAMBDA } from "./pages";
 import { parseRoute, type Route } from "./route";
+import { RUN_KIND, shortRun } from "./runPage";
 
 const BROWSE_PAGE = "browse";
 
@@ -106,6 +107,14 @@ function functionFocus(route: Route): PageFocus {
   };
 }
 
+/** One run's page: about its function, with the run picked. */
+function runFocus(route: Route): PageFocus {
+  const name = route.args.function ?? "";
+  const parts = [part("function", name), ...regionParts(route.args)];
+  parts.push(part("request_id", route.name, `run ${shortRun(route.name)}`));
+  return { service: LAMBDA, kind: "run", region: route.args.region ?? "", parts, target: name, title: "this run" };
+}
+
 function bucketFocus(route: Route): PageFocus {
   const tab = BUCKET_TABS.find((each) => each.key === route.args.tab) ?? BUCKET_TABS[0];
   const parts = [part("folder", `${S3_PREFIX}${route.name}/`, route.name)];
@@ -155,6 +164,7 @@ export function pageFocus(route: Route): PageFocus | null {
   if (!route.name && route.service === S3 && route.command === BROWSE_PAGE) return browseFocus(route);
   if (!route.name) return null;
   if (route.service === LAMBDA && route.command === `@${FUNCTION_KIND}`) return functionFocus(route);
+  if (route.service === LAMBDA && route.command === `@${RUN_KIND}` && route.args.function) return runFocus(route);
   if (route.service === S3 && route.command === `@${BUCKET_KIND}`) return bucketFocus(route);
   if (route.service === BEDROCK_KB && route.command === `@${KB_KIND}`) return kbFocus(route);
   return null;

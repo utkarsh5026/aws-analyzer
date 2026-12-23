@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- λ **Lambda: a page for one run** ([#482](https://github.com/utkarsh5026/aws-analyzer/pull/482))
+  - *Open this run's page*, in the Logs and Errors tabs, says why the run failed, what most likely called it, and what it had already written.
+  - Its code sits beside its log: the lines that ran, the line it stopped on, and whether that line is new.
+  - *Why this run and not the others?* compares it with the runs that worked, and *Copy for my coding agent* copies it all as text.
 - 🌐 **JSON in colour, everywhere in the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
   - The boxes for a Lambda event and an execution's input colour the JSON as you type, match brackets and indent for you.
   - So do a state's definition, a DynamoDB item, a formatted JSON file in S3 and a knowledge base's metadata file, to read.

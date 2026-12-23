@@ -38,6 +38,7 @@ from .network_reads import _NetworkReads
 from .suggestion_reads import _SuggestionReads
 from .clients import client_makers
 from .performance_reads import _PerformanceReads
+from .run_reads import _RunReads
 from .helpers import MB, _midnight, _pages, parse_function_ref, parse_qualifier, runtime_family
 from .models import (
     AccountLimits, CodePackage, CodeSearch, DailyUsage, ErrorReport, Function, FunctionDetail,
@@ -192,7 +193,7 @@ def _qualifier(arn: str | None) -> str:
 
 class LambdaAnalyzer(
     _ActivityReads, _CallerReads, _DetailReads, _FateReads, _NetworkReads, _PerformanceReads, _SuggestionReads,
-    _InvokeRuns, _BaseAnalyzer,
+    _RunReads, _InvokeRuns, _BaseAnalyzer,
 ):
     """
     Pure-logic Lambda analysis: every method returns data and nothing is printed. Every method only reads, but

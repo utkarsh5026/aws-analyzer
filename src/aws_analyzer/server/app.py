@@ -9,7 +9,8 @@ search (resources.py), GET /api/attention/<service> what needs attention in one 
 GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
 Logs tab (runs.py), GET /api/lambda_functions/functions the function list in three steps (lambda_list.py),
 GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
-errors as data (lambda_pages.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
+errors as data (lambda_pages.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py),
+GET .../runs/<request id>[/story|/compare] one run's page (lambda_run.py, its routes in run_routes.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with every way to call each
 (bedrock_models.py), GET and POST /api/agent/... the agent, its steps streamed as it works (agent_chat.py),
 GET /api/bedrock_kb/kbs the knowledge base list in two steps (kb_list.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
@@ -68,6 +69,7 @@ from .agent_chat import AgentChats, add_agent_routes
 from .agent_models import AgentModels, add_agent_models_route
 from .kb_chat import KbChats, add_chat_routes
 from .invoke_routes import add_invoke_routes
+from .run_routes import add_run_routes
 from .kb_routes import add_kb_routes
 from .api_routes import add_api_routes
 from .athena_routes import add_athena_routes
@@ -241,6 +243,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     _add_code_routes(app, runner, check_token)
     _add_check_routes(app, runner, check_token)
     add_invoke_routes(app, runner, check_token)
+    add_run_routes(app, runner, check_token, _page_answer)
     browser = S3Browser(runner)
     add_s3_routes(app, browser, check_token)
     add_listing_routes(app, S3Listings(browser), check_token)

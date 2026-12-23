@@ -12,6 +12,7 @@ import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
+import { RUN_KIND } from "./runPage";
 import { STORE_KIND, storeTabOf } from "./storePage";
 import { TABLE_KIND, tableTabOf } from "./tablePage";
 import { VPC_KIND, vpcTabOf } from "./vpcPage";
@@ -31,6 +32,7 @@ export interface OpenTabAbout {
 
 const PAGE_KINDS: Record<string, string> = {
   [FUNCTION_KIND]: "Lambda function",
+  [RUN_KIND]: "One Lambda run",
   [KB_KIND]: "Knowledge base",
   [VPC_KIND]: "VPC",
   [API_KIND]: "API",
@@ -51,7 +53,7 @@ const PLACES: Record<string, string> = {
 };
 
 /** What only the page reads, or what the kind already says. */
-const UNSAID = new Set(["run", "tab", "ref", "started", "step"]);
+const UNSAID = new Set(["run", "tab", "ref", "started", "step", "at"]);
 
 function pageKind(route: Route): string {
   const kind = route.command.slice(1);

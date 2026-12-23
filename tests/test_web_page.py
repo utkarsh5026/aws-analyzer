@@ -1051,6 +1051,36 @@ def test_a_causes_run_opens_in_the_logs_tab(page, served):
     assert _hash(page).startswith("#/lambda_functions/@function/orders-etl?tab=logs&request=")
 
 
+def test_a_runs_own_page_shows_its_trip_code_log_and_the_other_runs(page, served):
+    _errors_tab(page, served)
+    page.locator(".aa-err-links a", has_text="Open this run's page").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("It needed 'customer_id'")
+    assert _hash(page).startswith("#/lambda_functions/@run/")
+    trip = page.locator(".aa-run-trip")
+    expect(trip).to_contain_text("orders-queue")
+    expect(trip.locator(".aa-tone-bad .aa-ov-node-kind")).to_have_text("Stopped here")
+    expect(page.locator(".aa-run-next")).to_contain_text("orders-dlq")
+    expect(page.locator(".aa-run-code-line.aa-stopped")).to_contain_text("table.put_item")
+    expect(page.locator(".aa-run-code-note")).to_contain_text("new since version 1")
+    expect(page.locator(".aa-run-code .tok-keyword").first).to_be_visible()
+    expect(page.locator(".aa-log-silence")).to_contain_text("Nothing logged for")
+    compare = page.locator(".aa-run-compare")
+    compare.get_by_role("button", name="All runs").click()
+    expect(compare.locator(".aa-run-field").first).to_be_visible()
+    compare.get_by_role("button", name="Nearest good run").click()
+    compare.locator("th a").click()
+    expect(page.locator(".aa-pagetitle .aa-pill")).to_have_text("ok")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("It worked")
+
+
+def test_a_run_opens_on_its_own_page_from_the_logs_tab(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    page.locator(".aa-run-row").first.click()
+    page.locator(".aa-run-page-link").first.click()
+    expect(page.locator(".aa-run-log .aa-log-line").first).to_be_visible()
+    expect(page.locator(".aa-run-compare")).to_be_visible()
+
+
 def test_the_logs_tab_keeps_the_failed_runs_and_opens_them_in_place(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
     rows = page.locator(".aa-run-row")

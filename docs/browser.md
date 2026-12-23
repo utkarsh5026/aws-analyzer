@@ -567,6 +567,24 @@ Every other tab opens the same way: one sentence that says what it found, with a
 
 A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the time and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
 
+### One run, start to finish { #run }
+
+A run has a page of its own: what happened, where in the code, and why this run and not the others.
+{ .gist }
+
+Click **Open this run's page** under a run in **Logs**, or beside a cause in **Errors**.
+
+- **The verdict** says what went wrong in a sentence, and whether the line that failed is new since the last published version.
+- **The trip** goes box by box: what most likely called the function, then each place its code goes, marked *Ran*, *Stopped here*, *Not reached* or *May have run*. Under it is what happens to the event next: tried again, moved to a dead-letter queue, or dropped.
+- **The code beside the log**: shaded lines ran, faded ones weren't reached, and the red one is where it stopped. A long silence between two log lines is marked with how long it lasted.
+- **What to do** has the steps, and warns when the run wrote something before it failed, which a retry may write again.
+- **Why this run and not the others?** compares it with the function's other runs that day: a field most failing runs share and few good ones do, or this run beside the nearest one that worked.
+
+*Copy for my coding agent* copies all of it as text. A log can hold customer data, so read it before you paste it.
+
+??? more "How it knows, and what it can't know"
+    Lambda records a run's log, not its caller or the calls it made. The page works those out from the traceback, the log lines and the function's code, and says *most likely* or *may have run* when it isn't sure. Shared fields are a lead, not proof. Lines are marked for Python; other languages show the failing line. The more a function logs as JSON fields, the more the comparison can say. It only reads: `GetFunction`, `FilterLogEvents` and the settings the Overview reads.
+
 ### Pick the time to read { #time }
 
 One button on the Errors, Logs and Performance tabs says what's read, "Last 24 hours" over its exact times in UTC, and a click opens the time picker.
