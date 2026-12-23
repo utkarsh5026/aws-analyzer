@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Attention } from "../api/types";
-import { gazeTowards, idleWait, MOODS, moodOfCheck, moodOfError, moodOfTone, pickGesture } from "./nim";
+import {
+  gazeTowards,
+  idleWait,
+  MOODS,
+  mascotShownFrom,
+  moodOfCheck,
+  moodOfError,
+  moodOfTone,
+  pickGesture,
+} from "./nim";
 
 function checked(levels: string[], note = ""): Attention {
   return { concerns: levels.map((level) => ({ level })), note } as unknown as Attention;
@@ -87,5 +96,13 @@ describe("pickGesture", () => {
 describe("idleWait", () => {
   it("rests for 6 to 13 seconds", () => {
     expect([idleWait(0), idleWait(1)]).toEqual([6_000, 13_000]);
+  });
+});
+
+describe("mascotShownFrom", () => {
+  it("shows Nim until someone turns it off", () => {
+    expect(mascotShownFrom(null)).toBe(true);
+    expect(mascotShownFrom("on")).toBe(true);
+    expect(mascotShownFrom("off")).toBe(false);
   });
 });
