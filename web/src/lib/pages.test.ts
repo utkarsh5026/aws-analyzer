@@ -104,8 +104,11 @@ describe("the commands a service's menus list", () => {
     expect(findCommands([lambda], "").map((hit) => hit.command.name)).not.toContain("function_info");
   });
 
-  it("leaves out Bedrock chat's conversation and settings commands, which the Chat page does", () => {
+  it("leaves out Bedrock chat's conversation and settings commands, which Bedrock's pages do", () => {
     const chat = service("bedrock_chat", [
+      "use",
+      "kbs",
+      "models",
       "ask",
       "retrieve",
       "new_chat",

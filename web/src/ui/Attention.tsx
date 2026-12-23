@@ -10,6 +10,7 @@ import { api } from "../api/client";
 import type { Attention, Checked, Concern, Service } from "../api/types";
 import { readAgo } from "../lib/ago";
 import { countLevels, countsText, levelWord, worstLevel } from "../lib/attention";
+import { ownServices } from "../lib/bedrock";
 import { openRoute } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { attentions, keepAttention, reports } from "../state";
@@ -275,7 +276,7 @@ function useKeptChecks() {
 /** Home's "Checked so far": the services already checked and what they found; the others haven't been read. */
 export function CheckedSoFar({ services }: { services: Service[] }) {
   useKeptChecks();
-  const checkable = services.filter((service) => service.checkable);
+  const checkable = ownServices(services).filter((service) => service.checkable);
   const checked = checkable.filter((service) => attentions.value.has(service.key));
   const waiting = checkable.filter((service) => !attentions.value.has(service.key));
   return (

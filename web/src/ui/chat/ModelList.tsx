@@ -1,15 +1,15 @@
 /**
- * Bedrock chat's models, drawn by the page from GET /api/bedrock_chat/models rather than as the notebook's one long
+ * Bedrock's models, drawn by the page from GET /api/bedrock_chat/models rather than as the notebook's one long
  * table: the companies one under another, each with its logo, how many models it has and its lowest price, then its
  * models (each family's newest first) with a tag for each way to call it and the cheapest price. A model opens to
  * every way to call it: the ID to pass as model= with Copy, on demand or which inference profile, where it sends
  * requests and what it costs, the one in use and the cheapest marked. A search box and a chip per company narrow it in
- * the page. It reads the analyzer's cached model and profile lists and changes nothing. Loaded with import() by the
- * command page, so react-icons isn't in the first load.
+ * the page. It reads the analyzer's cached model and profile lists and changes nothing. Loaded with import() by
+ * Bedrock's Models page, so react-icons isn't in the first load.
  */
 
 import { Check, ChevronDown, ChevronRight, Copy, RefreshCw, Search } from "lucide-preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { ModelRoute, ModelsPage, PageModel, Provider } from "../../api/models";
 import { Cards } from "../../blocks/Shared";
 import type { Card } from "../../blocks/types";
@@ -98,14 +98,6 @@ const COPY = [
 const HINT = "aa-ml-hint tw:m-0 tw:py-2 tw:px-3 tw:border-t tw:border-t-line tw:text-muted tw:text-[.84rem]";
 const NOTE = "aa-ml-note tw:m-0 tw:text-muted tw:text-[.86rem] tw:[&_code]:font-mono tw:[&_code]:text-ink";
 const COPIED_MS = 1500;
-
-interface ModelListProps {
-  args: Record<string, string>;
-  /** Grows by one each time the form asks for the models again, so they're listed afresh. */
-  again: number;
-  /** What the search box starts with (the address's q=, or a link's match=). */
-  query: string;
-}
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -360,17 +352,11 @@ function ModelsBody({ page, startQuery }: { page: ModelsPage; startQuery: string
   );
 }
 
-/** The models a command page shows in place of the notebook's report. */
-export default function ModelList({ args, again, query }: ModelListProps) {
+/** The models, the search box starting with `query` (the address's q=, or an old link's match=). */
+export default function ModelList({ query }: { query: string }) {
   const [refreshing, setRefreshing] = useState(false);
-  const { data, error, reading, readAgain } = useRead<ModelsPage>(modelsAddress(args.match, refreshing));
+  const { data, error, reading, readAgain } = useRead<ModelsPage>(modelsAddress(refreshing));
   const listAgain = () => (refreshing ? readAgain() : setRefreshing(true));
-  const asked = useRef(again);
-  useEffect(() => {
-    if (again === asked.current) return;
-    asked.current = again;
-    listAgain();
-  }, [again]);
   return (
     <div class={PAGE}>
       <p class={STATUS} role="status">
