@@ -485,6 +485,32 @@ def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, se
     expect(page.locator(".aa-appearance-panel")).to_have_count(0)
 
 
+def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
+    """
+    The Appearance menu's switch takes Nim off every page, a plain icon saying how things went, and a reload keeps it.
+    """
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    page.locator(".aa-appearance-button").click()
+    switch = page.get_by_role("switch", name="Cloud mascot")
+    expect(switch).to_have_attribute("aria-checked", "true")
+    switch.click()
+    expect(switch).to_have_attribute("aria-checked", "false")
+    expect(page.locator(".aa-nim")).to_have_count(0)
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible()
+    expect(page.locator(".aa-ask-agent .aa-mood-icon")).to_be_visible()
+
+    page.reload()
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
+    page.evaluate("location.hash = '#/lambda_functions'")
+    expect(page.locator(".aa-page-cards")).to_be_visible()
+    expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
+
+    page.locator(".aa-appearance-button").click()
+    page.get_by_role("switch", name="Cloud mascot").click()
+    expect(page.locator(".aa-head .aa-scene .aa-nim")).to_be_visible()
+
+
 def test_ctrl_k_finds_names_already_read(page, served):
     _open(page, served)
     expect(page.locator(".aa-results-head")).to_contain_text("in Lambda")

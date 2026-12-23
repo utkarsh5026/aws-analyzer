@@ -13,6 +13,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser: turn the cloud mascot off** ([#472](https://github.com/utkarsh5026/aws-analyzer/pull/472))
+  - *Appearance*, the palette button at the top right, has a *Cloud mascot* switch; off, plain icons say how things went.
+  - Its animations go too, and a replay moves a dot instead. The choice is kept in your browser; it's on until you turn it off.
+
 - 🪵 **CloudWatch Logs: every log group's lines in one place, in the browser** ([#469](https://github.com/utkarsh5026/aws-analyzer/pull/469))
   - *CloudWatch Logs* shows the newest lines of the region's busiest log groups together: Lambda, ECS, API Gateway, RDS or your own.
   - Search them all for a word or a request ID, see the same error counted once, and turn on *Live* to follow new lines.

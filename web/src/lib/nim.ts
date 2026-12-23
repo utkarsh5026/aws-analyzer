@@ -25,6 +25,11 @@ export const MOODS = [
 
 export type Mood = (typeof MOODS)[number];
 
+/** Whether Nim is drawn, from the choice kept in the browser: it is until someone turns it off. */
+export function mascotShownFrom(text: string | null): boolean {
+  return text !== "off";
+}
+
 /** What an error's words say went wrong, the first that fits: a server that's gone may mention anything else too. */
 const TROUBLES: [RegExp, Mood][] = [
   [/failed to fetch|networkerror|load failed|could ?n.t connect|connection (was )?(lost|refused|closed)/i, "offline"],
