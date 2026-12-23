@@ -1,6 +1,6 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
+ * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
  * tab (#/messaging/overview, #/athena/queries, ...), which take the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
@@ -65,6 +65,7 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every function in the region, the ones worth a look first. Pick one to see it at a glance; Analyze says what to fix.",
       Page: FunctionList,
+      isWholeService: true,
     },
   ],
   stepfunctions: [
@@ -153,12 +154,20 @@ const PAGES: Record<string, ServicePage[]> = {
   ],
 };
 
+/**
+ * Whether opening a service checks it for what needs attention: its own page leads with the check, and a service whose
+ * list is its page (Lambda's functions) says on each line what the check would.
+ */
+export function isCheckedWhenOpened(service: Service): boolean {
+  return service.checkable && !wholePageOf(service.key);
+}
+
 /** The pages a service has, besides its commands. */
 export function pagesOf(service: string): ServicePage[] {
   return PAGES[service] ?? [];
 }
 
-/** The page that is all a service has (Bedrock knowledge bases' list), which its own address opens. */
+/** The page that is all a service has (Lambda's function list), which its own address opens. */
 export function wholePageOf(service: string): ServicePage | undefined {
   return pagesOf(service).find((page) => page.isWholeService);
 }

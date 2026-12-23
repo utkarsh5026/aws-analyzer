@@ -16,6 +16,7 @@ import { attentions, keepAttention, reports } from "../state";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, LEVEL, QUIET, SHINE, SPIN } from "./look";
+import { isCheckedWhenOpened } from "./pages";
 
 const TARGETS = [
   "aa-targets tw:flex tw:flex-wrap tw:gap-1.5 tw:mt-[5px] tw:[&_:is(a,code)]:py-0",
@@ -275,7 +276,7 @@ function useKeptChecks() {
 /** Home's "Checked so far": the services already checked and what they found; the others haven't been read. */
 export function CheckedSoFar({ services }: { services: Service[] }) {
   useKeptChecks();
-  const checkable = services.filter((service) => service.checkable);
+  const checkable = services.filter(isCheckedWhenOpened);
   const checked = checkable.filter((service) => attentions.value.has(service.key));
   const waiting = checkable.filter((service) => !attentions.value.has(service.key));
   return (

@@ -1,9 +1,8 @@
 /**
- * A service's page: what needs attention in it (checked when the page opens, only this service read), what's live in
- * it (Lambda: what's running now), then its commands by group, each a card that opens its form.
+ * A service's page: what needs attention in it (checked when the page opens, only this service read),
+ * then its commands by group, each a card that opens its form. A service whose list is its page (Lambda) has none.
  */
 
-import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
 import { byGroup } from "../lib/find";
 import { moodOfCheck } from "../lib/nim";
@@ -12,7 +11,6 @@ import { routeFor } from "../lib/route";
 import { NeedsAttention, useAttention } from "./Attention";
 import { Crumbs } from "./bits";
 import { GroupName } from "./GroupName";
-import { LiveActivity } from "./LiveActivity";
 import { HEAD } from "./look";
 import { pagesOf } from "./pages";
 import { Scene } from "./scenes/Scene";
@@ -43,8 +41,6 @@ const GROUP = [
   "tw:[.aa-live-head_&]:items-center tw:[.aa-live-head_&]:gap-2",
 ].join(" ");
 
-const LIVE_PANELS: Record<string, ComponentType> = { lambda_functions: LiveActivity };
-
 /** What the page's lede says of its commands: how many, or, when its own pages do them all, that it only reads. */
 function commandsLede(count: number, viewName: string): string {
   if (!count) return "Everything here only reads.";
@@ -54,7 +50,6 @@ function commandsLede(count: number, viewName: string): string {
 export function ServicePage({ service }: { service: Service }) {
   const viewName = service.title === "S3" ? "S3View" : "its View";
   const check = useAttention(service);
-  const Live = LIVE_PANELS[service.key];
   return (
     <>
       <div class={`${HEAD} tw:flex tw:items-center tw:justify-between tw:gap-8 tw:mb-4 tw:max-w-[60rem]`}>
@@ -80,7 +75,6 @@ export function ServicePage({ service }: { service: Service }) {
         </div>
       ) : null}
       <NeedsAttention service={service} check={check} />
-      {Live ? <Live /> : null}
       {[...byGroup(listedCommands(service))].map(([group, commands]) => [
         <h2 key={`${group}-title`} class={GROUP}>
           <GroupName group={group} />

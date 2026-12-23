@@ -35,6 +35,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Look at its files or syncs while it answers: the conversation is there when you come back.
   - The knowledge base list's panel has a *Chat* button too.
 
+### Changed
+
+- ⚡ **Browser: Lambda opens on its functions** ([#479](https://github.com/utkarsh5026/aws-analyzer/pull/479))
+  - Click Lambda and you see every function; click one and you're on its page. The page and side menu in between are gone.
+  - What's running now is a button above the list, and reads CloudWatch only once you press it.
+
 ### Fixed
 
 - 🧰 **Browser: tabs closed quickly stay closed** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))

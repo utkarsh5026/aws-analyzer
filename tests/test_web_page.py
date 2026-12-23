@@ -428,7 +428,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        if service.key in ("athena", "bedrock_kb", "cloudwatch_logs", "opensearch"):
+        if service.key in ("athena", "bedrock_kb", "cloudwatch_logs", "lambda_functions", "opensearch"):
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
@@ -542,7 +542,7 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
 
     page.reload()
     expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
-    page.evaluate("location.hash = '#/lambda_functions'")
+    page.evaluate("location.hash = '#/stepfunctions'")
     expect(page.locator(".aa-page-cards")).to_be_visible()
     expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
 
@@ -595,9 +595,9 @@ def test_a_service_icon_in_the_folded_side_opens_it(page, served):
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
-    side.locator(".aa-svc[title=Lambda]").click()
+    side.locator(".aa-svc[title='Step Functions']").click()
     expect(side).not_to_have_class(re.compile(r"\baa-folded\b"))
-    expect(side.locator(".aa-svc.aa-on")).to_contain_text("Lambda")
+    expect(side.locator(".aa-svc.aa-on")).to_contain_text("Step Functions")
     expect(side.locator(".aa-cmds")).to_be_visible()
 
 
@@ -813,15 +813,23 @@ def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
     expect(page.locator(".aa-switch h1")).to_contain_text("Old versions")
 
 
-def test_lambda_lists_its_pages_and_none_of_the_commands_they_do(page, served):
-    _open(page, served, "#/lambda_functions")
-    expect(page.locator(".aa-cmds a.aa-page-link", has_text="Functions")).to_be_visible()
-    expect(page.locator(".aa-cmds a.aa-cmd:not(.aa-page-link)")).to_have_count(0)
-    expect(page.locator("h1", has_text="Lambda").locator("xpath=following::p[1]")).to_have_text(
-        "Everything here only reads.")
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl")
-    page.locator(".aa-switch h1 button").click()
-    expect(page.locator(".aa-switch-items a")).to_have_count(0)
+def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, served):
+    """
+    Lambda, its functions, then one of them: two clicks from S3's page to a function's, with no page in between. The
+    side folded on S3's page stays folded, since Lambda has no commands to unfold it for.
+    """
+    _open(page, served, "#/s3/ls")
+    side = page.locator(".aa-side")
+    side.locator(".aa-side-fold").click()
+    side.locator(".aa-svc[title=Lambda]").click()
+    expect(page.locator(".aa-head h1")).to_have_text("Functions")
+    assert _hash(page) == "#/lambda_functions"
+    expect(side.locator(".aa-cmds, .aa-side-fold")).to_have_count(0)
+    page.locator(".aa-fl-name a", has_text="orders-etl").click()
+    expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
+    expect(side.locator(".aa-cmds")).to_have_count(0)
+    _open(page, served, "#/s3/ls")
+    expect(side).to_have_class(re.compile(r"\baa-folded\b"))
 
 
 def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):
@@ -1485,8 +1493,8 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     page.locator(".aa-tab", has_text="Home").click()
-    page.evaluate("location.hash = '#/lambda_functions'")
-    page.locator('.aa-cmds a.aa-page-link[href$="/list"]').click()
+    page.evaluate("location.hash = '#/stepfunctions'")
+    page.locator('.aa-cmds a.aa-page-link[href$="/machines"]').click()
     expect(page.locator(OPEN_TABS)).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
@@ -1547,15 +1555,23 @@ def test_a_tab_duplicates_from_its_menu_and_each_copy_can_be_picked(page, served
     expect(page.locator(OPEN_TABS)).to_have_count(3)
 
 
-def test_lambdas_page_shows_whats_running_now_pushed_by_the_server(page, served):
+def test_the_function_list_shows_whats_running_now_when_asked(page, served):
     _open(page, served, "#/lambda_functions")
     live = page.locator(".aa-live")
+    expect(page.locator(".aa-fl-row").first).to_be_visible()
+    expect(live).to_have_count(0)
+    page.get_by_role("button", name="Running now").click()
     expect(live.locator("h2")).to_have_text("Running now")
     expect(live.locator(".aa-live-headline")).to_have_text(re.compile(r"ran in the last 10 minutes|Nothing ran"))
     expect(live.locator(".aa-live-foot")).to_contain_text("CloudWatch metrics a read")
     live.locator("button", has_text="Pause").click()
     expect(live.locator("button")).to_have_text("Watch again")
     expect(page.locator(".aa-live-dot.aa-on")).to_have_count(0)
+    page.get_by_role("button", name="Hide running now").click()
+    expect(live).to_have_count(0)
+    page.evaluate("location.hash = '#/lambda_functions/list?region=eu-west-1'")
+    expect(page.get_by_role("button", name="Read again")).to_be_visible(timeout=20_000)
+    expect(page.get_by_role("button", name="Running now")).to_have_count(0)
 
 
 def test_the_result_picked_has_a_quick_look_from_what_the_search_read(page, served):
@@ -1573,25 +1589,30 @@ def test_the_result_picked_has_a_quick_look_from_what_the_search_read(page, serv
 
 
 def test_a_service_page_says_what_needs_attention_and_home_remembers_it(page, served):
-    _open(page, served, "#/lambda_functions")
+    _open(page, served, "#/s3")
     block = page.locator(".aa-attention")
-    expect(block.locator("h2")).to_have_text("Needs attention in Lambda")
-    expect(block.locator(".aa-verdict")).to_contain_text("need you")
-    failing = block.locator(".aa-concern", has_text="Started failing after a change")
-    expect(failing.locator(".aa-targets a", has_text="orders-etl")).to_have_attribute(
-        "href", "#/lambda_functions/@function/orders-etl")
-    expect(block.locator(".aa-attention-meta")).to_contain_text("From functions()")
+    expect(block.locator("h2")).to_have_text("Needs attention in S3")
+    unencrypted = block.locator(".aa-concern", has_text="Turn on default encryption")
+    expect(unencrypted.locator(".aa-targets a", has_text="demo-lake")).to_have_attribute(
+        "href", "#/s3/@bucket/demo-lake")
+    expect(block.locator(".aa-attention-meta")).to_contain_text("From overview()")
     block.locator("a", has_text="See the whole report").click()
     _wait_for_report(page)
     expect(_status(page)).to_contain_text("shown from earlier")
 
     page.goto(f"{served}/?token={TOKEN}#/")
     checked = page.locator(".aa-checked")
-    expect(checked.locator(".aa-checked-line", has_text="Lambda")).to_contain_text("warning")
-    expect(checked.locator(".aa-checked-line", has_text="S3")).to_have_count(0)
+    expect(checked.locator(".aa-checked-line", has_text="S3")).to_contain_text("warning")
+    page.locator(".aa-home-tile", has_text="S3").click()
+    page.fill("#search", "demo-lake")
+    expect(page.locator(".aa-look-check")).to_contain_text("What overview() found")
+
+
+def test_home_sends_no_one_to_lambda_for_a_check_its_list_doesnt_run(page, served):
+    _open(page, served)
     page.fill("#search", "orders-etl")
-    expect(page.locator(".aa-look-check")).to_contain_text("What functions() found")
-    expect(page.locator(".aa-look-check")).to_contain_text("Started failing after a change")
+    expect(page.locator(".aa-look .aa-look-name")).to_have_text("orders-etl")
+    expect(page.locator(".aa-look")).not_to_contain_text("hasn't been checked")
 
 
 def _browser_rows(page: Page):
@@ -2425,7 +2446,7 @@ def test_a_share_link_says_how_long_it_really_works(page, served):
 
 
 def test_the_side_leaves_the_agents_checks_to_the_ask_drawer(page, served):
-    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline")
     page.locator(".aa-side .aa-page-link, .aa-side .aa-cmd").first.wait_for()
 
     expect(page.locator(".aa-side")).not_to_contain_text("Ask the agent")
@@ -2625,7 +2646,7 @@ def test_bedrock_knowledge_bases_open_on_their_list_with_no_menu_beside_it(page,
     expect(page.locator(".aa-fl-row")).to_have_count(4)
     expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
     expect(page.locator(".aa-side-fold")).to_have_count(0)
-    page.locator(".aa-side .aa-svc[title=Lambda]").click()
+    page.locator(".aa-side .aa-svc[title='Step Functions']").click()
     expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
 
 
@@ -2940,7 +2961,7 @@ def test_nim_has_the_weather_of_what_was_found(page, served):
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/'")
     page.locator(".aa-s3-search input").first.fill("nothing-like-this")
     expect(page.locator(".aa-s3-empty .aa-nim.aa-is-puzzled")).to_be_visible()
-    page.evaluate("location.hash = '#/lambda_functions'")
+    page.evaluate("location.hash = '#/stepfunctions'")
     expect(page.locator(".aa-head .aa-scene.aa-moody .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()
 
 

@@ -7,7 +7,7 @@ description: "How to open aws-analyzer in a browser tab from a SageMaker noteboo
 
 # Find anything in your account, and keep it open in a tab
 
-Start one command in JupyterLab's terminal and open the link it prints. Search one service at a time for a function, bucket, table or queue, see what needs attention in a service as you open it, open what you find in a tab, and read the same reports a cell draws, with room to read them. Long commands show their progress and stop when you ask, and Lambda's page shows what's running now.
+Start one command in JupyterLab's terminal and open the link it prints. Search one service at a time for a function, bucket, table or queue, see what needs attention in a service as you open it, open what you find in a tab, and read the same reports a cell draws, with room to read them. Long commands show their progress and stop when you ask, and Lambda's list shows what's running now.
 { .lede }
 
 <ul class="pills">
@@ -49,7 +49,7 @@ Using it
 -   [Can I keep an eye on several things at once?](#watch) <span class="how">the Watch tab</span>
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
--   [Which of my functions need me?](#functions) <span class="how">Lambda › Functions</span>
+-   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
 -   [Which of my APIs are failing or open to anyone?](#apis) <span class="how">API Gateway › APIs</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
 -   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
@@ -62,7 +62,7 @@ Using it
 -   [What did the upgrade bring?](#whats-new) <span class="how">the gift button</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
--   [What's running in Lambda right now?](#live) <span class="how">Lambda's page</span>
+-   [What's running in Lambda right now?](#live) <span class="how">Lambda › Running now</span>
 -   [Is my notebook's disk, memory or GPU in trouble right now?](#machine) <span class="how">SageMaker › This machine</span>
 -   [A report is long: can I skip to a part?](#parts) <span class="how">the list of parts beside it</span>
 -   [Can I run a report's next step?](#next) <span class="how">▶ Run beside it</span>
@@ -204,22 +204,22 @@ Click a line, or move with ↑ ↓, and the quick look shows what the listing sa
 
 ## What needs attention, per service { #attention }
 
-Opening a service's page checks it, and only it: the page leads with what needs attention there.
+Opening a service's page checks it, and only it: the page leads with what needs attention there. Lambda, Bedrock knowledge bases, OpenSearch, Athena and CloudWatch Logs open straight on a page of their own that says it.
 { .gist }
 
-![Lambda's page: the tabs Home, demo-lake and Lambda; its commands down the side; and first on the page, Needs attention in Lambda, 7 warnings and 5 notes: the verdict 4 of 5 functions need you, cards for 5 functions, 1 failing, 3 needing a fix, 192,496 calls in 30 days, 0.3% failed, $93.80 a month; then each warning with what it means and the functions it names: started failing after a change (orders-etl), open to anyone (report-api), paying for capacity nobody uses (churn-scoring), calls failing (orders-etl)](images/browser-attention-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Lambda's page: the tabs Home, demo-lake and Lambda; its commands down the side; and first on the page, Needs attention in Lambda, 7 warnings and 5 notes: the verdict 4 of 5 functions need you, cards for 5 functions, 1 failing, 3 needing a fix, 192,496 calls in 30 days, 0.3% failed, $93.80 a month; then each warning with what it means and the functions it names: started failing after a change (orders-etl), open to anyone (report-api), paying for capacity nobody uses (churn-scoring), calls failing (orders-etl)](images/browser-attention-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![S3's page: its pages and commands down the side; Browse and Why 403? as cards; then Needs attention in S3, 3 warnings: none of the buckets open to the internet, 9 of 9 need attention, 678.5 KB stored, under $0.01 a month; then each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](images/browser-attention-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's page: its pages and commands down the side; Browse and Why 403? as cards; then Needs attention in S3, 3 warnings: none of the buckets open to the internet, 9 of 9 need attention, 678.5 KB stored, under $0.01 a month; then each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](images/browser-attention-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-Lambda's page leads with what its check found; each function's name opens its page.
+S3's page says what its check found; each bucket's name opens its page.
 { .muted }
 
-The check is the service's own overview, the report you'd run first in a notebook: Lambda's `functions()`, S3's `overview()`, DynamoDB's `tables()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
+The check is the service's own overview, the report you'd run first in a notebook: S3's `overview()`, DynamoDB's `tables()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
 
 Home's *Checked so far* lists the services checked and what each found, and says how many haven't been checked: nothing is read until you open a service.
 
 ??? more "What a check reads, and what it costs"
 
-    The same as the overview it runs, in a notebook: Lambda's reads each function's CloudWatch numbers, S3's each bucket's settings and size. CloudWatch's GetMetricData is the one call that costs anything, a fraction of a cent for most accounts; each report's note says how many metrics it read.
+    The same as the overview it runs, in a notebook: S3's reads each bucket's settings and size, Step Functions' each state machine's CloudWatch numbers. CloudWatch's GetMetricData is the one call that costs anything, a fraction of a cent for most accounts; each report's note says how many metrics it read.
 
 ## Watch several things at once { #watch }
 
@@ -250,11 +250,11 @@ When something starts needing attention, a notice says so on whatever page you'r
 
 ## Every function, at a glance { #functions }
 
-Lambda's *Functions* page lists every function in the region, the ones worth a look first, and shows more only when you ask.
+Click Lambda and you're on the list of every function in the region, the ones worth a look first. Click a function's name and you're on its page.
 { .gist }
 
-![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 worth a look, read just now; a search box and the views All 5, Worth a look 4 and Healthy 1; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, feature-backfill Runtime ended, support-agent-actions Healthy; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 worth a look, read just now; a search box and the views All 5, Worth a look 4 and Healthy 1; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, feature-backfill Runtime ended, support-agent-actions Healthy; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Lambda's page, its function list, with only the services' icons beside it: the region menu set to us-east-1, Running now and Read again, and 9 functions, 8 worth a look, read just now; a banner saying 3 of 9 functions are on a runtime past end of support; a search box and the views All, Worth a look, Healthy, Old runtime and Can save; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, support-agent-actions Healthy, charge-card Not used; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Lambda's page, its function list, with only the services' icons beside it: the region menu set to us-east-1, Running now and Read again, and 9 functions, 8 worth a look, read just now; a banner saying 3 of 9 functions are on a runtime past end of support; a search box and the views All, Worth a look, Healthy, Old runtime and Can save; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, support-agent-actions Healthy, charge-card Not used; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The function list, orders-etl picked and analyzed beside it.
 { .muted }
@@ -809,16 +809,16 @@ Move to another page, or reload, and the command goes on: *N running* in the top
 
 ## What's running now in Lambda { #live }
 
-Lambda's page shows which functions ran in the last 10 minutes, kept up to date while the page is open.
+*Running now*, above Lambda's function list, shows which functions ran in the last 10 minutes and keeps it up to date while it's open.
 { .gist }
 
-![Lambda's page below Needs attention: Running now, 4 functions ran in the last 10 minutes; report-api, 884 calls, 5 failed, up to 6 at once, called this minute; orders-etl, 218 calls, 21 failed, up to 2 at once; churn-scoring, 22 calls; support-agent-actions, 21 calls, last called 2 min ago; each with a bar a minute; under them, read just now, every 60 s, for up to 15 minutes, 15 CloudWatch metrics a read, under $0.01 an hour](images/browser-live-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Lambda's page below Needs attention: Running now, 4 functions ran in the last 10 minutes; report-api, 884 calls, 5 failed, up to 6 at once, called this minute; orders-etl, 218 calls, 21 failed, up to 2 at once; churn-scoring, 22 calls; support-agent-actions, 21 calls, last called 2 min ago; each with a bar a minute; under them, read just now, every 60 s, for up to 15 minutes, 15 CloudWatch metrics a read, under $0.01 an hour](images/browser-live-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Lambda's function list with Running now open above it: 2 functions ran in the last 10 minutes; report-api, 183 calls; orders-etl, 76 calls, 35 failed; each with a bar a minute, the failed part in red; under them, read just now, every 60 s, for up to 15 minutes, 27 CloudWatch metrics a read, about $0.02 an hour; then the list of functions](images/browser-live-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Lambda's function list with Running now open above it: 2 functions ran in the last 10 minutes; report-api, 183 calls; orders-etl, 76 calls, 35 failed; each with a bar a minute, the failed part in red; under them, read just now, every 60 s, for up to 15 minutes, 27 CloudWatch metrics a read, about $0.02 an hour; then the list of functions](images/browser-live-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-*Running now* on Lambda's page: a line per function that ran, its calls a minute, the failed part in red.
+*Running now*: a line per function that ran, its calls a minute, the failed part in red.
 { .muted }
 
-Each line is a function's calls, failed calls and most runs at once in the last 10 minutes, from CloudWatch, which publishes each minute a minute or two late. A name opens its page. The server reads once a minute however many tabs are open, and stops after 15 minutes so a forgotten tab doesn't read CloudWatch all day: *Watch again* goes on, and Pause stops it sooner. The line under the list says what reading costs.
+Each line is a function's calls, failed calls and most runs at once in the last 10 minutes, from CloudWatch, which publishes each minute a minute or two late. A name opens its page. It reads the region `aws-analyzer serve` runs in, so the button isn't there while you look at another one, and nothing is read until you press it. The server reads once a minute however many tabs are open, and stops after 15 minutes so a forgotten tab doesn't read CloudWatch all day: *Watch again* goes on, and Pause stops it sooner. The line under the list says what reading costs.
 
 ## This machine, live { #machine }
 
