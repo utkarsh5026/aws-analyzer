@@ -695,6 +695,9 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **Its suit**: jacket, tie, trousers and shoes at full size, one hand on the glass and the other posed by mood
   (`POSES`); a small one is a portrait, head and
   shoulders (`Bust`). Never draw the cloud without it: a bare orange cloud reads as something else.
+- **Its hat** (`Headwear`): the navy AWS cap (`BaseballCap`) in every mood but `working` (the hard hat) and `napping`
+  (the nightcap, at full size). A small Nim's cap has only the smile, since letters don't read there. Weather that sits
+  beside the head starts right of the cap, about 100 on the grid.
 - **Its colours**: warm while things are fine, cool (blue, purple, mint) or red when they aren't, never a duller orange,
   which is brown.
 - **Small** (`isSmall`: no weather): the agent's mark (its Ask buttons and tab too), a replay's tokens and a call's trip (`Token.tsx`), which take the

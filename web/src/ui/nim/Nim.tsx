@@ -4,6 +4,8 @@
  * weather, so a mood reads before its face does: sun when something worked, a storm when it failed, fog when nothing
  * was found, a padlock when AWS said no, a pulled plug when the server is gone (lib/nim.ts picks the mood).
  *
+ * It wears a navy AWS cap, but for the hard hat it works in and the nightcap it sleeps in.
+ *
  * Each layer is an <svg> box of its own on the same 120-unit grid, because a browser moves boxes on its compositor and
  * not the shapes in one. How they move is in styles/nim.css, by their names; a layer's own place is where it rests, so
  * a still Nim is a whole picture. It says nothing the words beside it don't, so screen readers skip it.
@@ -91,8 +93,8 @@ const SKIES: Partial<Record<Mood, ComponentChildren>> = {
         {RAYS.map((turn) => (
           <path
             key={turn}
-            d="M88 -8 V0"
-            transform={`rotate(${turn} 88 24)`}
+            d="M97 -10 V-2"
+            transform={`rotate(${turn} 97 22)`}
             stroke={GOLD}
             stroke-width="5.5"
             {...LINE}
@@ -100,7 +102,7 @@ const SKIES: Partial<Record<Mood, ComponentChildren>> = {
         ))}
       </Layer>
       <Layer name="sun">
-        <circle cx="88" cy="24" r="20" fill="var(--nim-sun)" />
+        <circle cx="97" cy="22" r="20" fill="var(--nim-sun)" />
       </Layer>
     </>
   ),
@@ -134,9 +136,9 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   thinking: (
     <>
       {[
-        [98, 34, 3.5],
-        [106, 22, 5],
-        [116, 6, 7.5],
+        [105, 33, 3.5],
+        [113, 21, 5],
+        [122, 5, 7.5],
       ].map(([x, y, r], index) => (
         <Layer key={x} name="thought" at={index * 0.28}>
           <circle cx={x} cy={y} r={r} fill="var(--nim-body)" stroke={EDGE} stroke-width="2" />
@@ -153,22 +155,22 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
       ))}
       <span class="aa-nim-hourglass">
         <Layer name="glass">
-          <path d="M92 -8 h24 q0 13 -10 20 q10 7 10 20 h-24 q0 -13 10 -20 q-10 -7 -10 -20z" fill={GLASS} />
+          <path d="M102 -8 h24 q0 13 -10 20 q10 7 10 20 h-24 q0 -13 10 -20 q-10 -7 -10 -20z" fill={GLASS} />
         </Layer>
         <Layer name="sand">
-          <path d="M94.5 0 h19 q-2 6 -9.5 11 q-7.5 -5 -9.5 -11z" fill="var(--nim-sun)" />
+          <path d="M104.5 0 h19 q-2 6 -9.5 11 q-7.5 -5 -9.5 -11z" fill="var(--nim-sun)" />
         </Layer>
         <Layer name="sand aa-below">
-          <path d="M94 31 q2 -8 10 -11 q8 3 10 11z" fill="var(--nim-sun)" />
+          <path d="M104 31 q2 -8 10 -11 q8 3 10 11z" fill="var(--nim-sun)" />
         </Layer>
         <Layer name="glass">
           <path
-            d="M92 -8 h24 q0 13 -10 20 q10 7 10 20 h-24 q0 -13 10 -20 q-10 -7 -10 -20z"
+            d="M102 -8 h24 q0 13 -10 20 q10 7 10 20 h-24 q0 -13 10 -20 q-10 -7 -10 -20z"
             stroke={EDGE}
             stroke-width="3"
             {...LINE}
           />
-          <path d="M88 -8 h32 M88 32 h32" stroke={EDGE} stroke-width="6" {...LINE} />
+          <path d="M98 -8 h32 M98 32 h32" stroke={EDGE} stroke-width="6" {...LINE} />
         </Layer>
       </span>
     </>
@@ -176,14 +178,14 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
   asking: (
     <Layer name="bubble">
       <path
-        d="M88 -6 h28 a7 7 0 0 1 7 7 v18 a7 7 0 0 1 -7 7 h-14 l-9 9 v-9 h-5 a7 7 0 0 1 -7 -7 v-18 a7 7 0 0 1 7 -7z"
+        d="M100 -6 h28 a7 7 0 0 1 7 7 v18 a7 7 0 0 1 -7 7 h-14 l-9 9 v-9 h-5 a7 7 0 0 1 -7 -7 v-18 a7 7 0 0 1 7 -7z"
         fill={GLASS}
         stroke={EDGE}
         stroke-width="3"
         stroke-linejoin="round"
       />
       <path
-        d="M96.5 6 q0 -6 5.8 -6 q5.7 0 5.7 5 q0 3.5 -5.5 6 v2 M102.5 18.5 v.2"
+        d="M108.5 6 q0 -6 5.8 -6 q5.7 0 5.7 5 q0 3.5 -5.5 6 v2 M114.5 18.5 v.2"
         stroke={INK}
         stroke-width="3.4"
         {...LINE}
@@ -618,6 +620,65 @@ function HardHat() {
   );
 }
 
+/** What the cap says: "aws" over a smile, or a broad smile alone where Nim is too small for letters. */
+function CapMark({ isSmall }: { isSmall: boolean }) {
+  if (isSmall) {
+    return <path d="M49 10 Q65 25 80 12 M70 7.5 L82 9 L79 20" stroke={GOLD} stroke-width="6" {...LINE} />;
+  }
+  return (
+    <g transform="translate(0 -1.8)">
+      <path
+        d="M54.5 8 a4.4 4.6 0 1 0 0 6 M55 6 V16 M59.5 6 L62.1 15.5 L65 7.5 L67.9 15.5 L70.5 6 M81 7.5 Q78 5 75.8 7 Q74.2 9.4 78 10.7 Q82 12 80.2 14.7 Q77.8 16.6 74.4 14.5"
+        stroke="#fff"
+        stroke-width="2.9"
+        {...LINE}
+      />
+      <path d="M50.5 20.5 Q65 28.5 79 21.5 M75 19.2 L80.6 19.8 L79 25" stroke={GOLD} stroke-width="2.8" {...LINE} />
+    </g>
+  );
+}
+
+/** The navy AWS cap Nim wears unless its mood has a hat of its own. */
+function BaseballCap({ isSmall }: { isSmall: boolean }) {
+  return (
+    <Layer name="ballcap">
+      <g transform="rotate(-4 64 30)">
+        <path
+          d="M35 35 C32 9 46 -4 65 -4 C85 -4 97 8 95 32 Q65 23 35 35Z"
+          fill="var(--nim-ballcap)"
+          stroke="var(--nim-ballcap-edge)"
+          stroke-width="3"
+          stroke-linejoin="round"
+        />
+        {isSmall ? null : (
+          <path
+            d="M43 6 Q39 16 40 29 M87 6 Q91 16 90 27"
+            stroke="var(--nim-ballcap-seam)"
+            stroke-width="1.8"
+            {...LINE}
+          />
+        )}
+        <ellipse cx="65" cy="-5" rx="5" ry="2.8" fill={GOLD} stroke="var(--nim-ballcap-edge)" stroke-width="2.4" />
+        <CapMark isSmall={isSmall} />
+        <path
+          d="M33 35 Q65 20 97 32 Q106 40 98 43 Q66 32 33 45 Q23 43 33 35Z"
+          fill={GOLD}
+          stroke="var(--nim-ballcap-edge)"
+          stroke-width="3"
+          stroke-linejoin="round"
+        />
+      </g>
+    </Layer>
+  );
+}
+
+/** What's on Nim's head: a hat for its mood, else its cap. */
+function Headwear({ mood, isSmall }: { mood: Mood; isSmall: boolean }) {
+  if (mood === "working") return <HardHat />;
+  if (mood === "napping" && !isSmall) return <Nightcap />;
+  return <BaseballCap isSmall={isSmall} />;
+}
+
 /** Two hearts that float up from a Nim that's petted. */
 function Hearts() {
   return [
@@ -701,8 +762,7 @@ export function Nim({ mood = "", size = 96, isSmall = false, isPetted = false, i
         <Layer name="mouth">
           <Mouth mood={mood} isGlad={isPetted} />
         </Layer>
-        {mood === "working" ? <HardHat /> : null}
-        {mood === "napping" && !isSmall ? <Nightcap /> : null}
+        <Headwear mood={mood} isSmall={isSmall} />
       </span>
       {isSmall ? null : WEATHERS[mood]}
       {isPetted ? <Hearts /> : null}

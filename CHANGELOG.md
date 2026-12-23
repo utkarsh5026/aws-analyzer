@@ -9,6 +9,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🧰 **Browser: Nim wears an AWS cap**
+  - The cloud mascot has a navy cap with an orange brim, wherever it appears.
+  - It still puts on its hard hat to work and its nightcap to sleep.
+
 ## [0.86.0] - 2026-12-23
 
 ### Added

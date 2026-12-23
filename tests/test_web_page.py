@@ -2583,6 +2583,7 @@ def test_a_verdicts_nim_laughs_when_petted_and_keeps_its_weather(page, served):
     expect(nim).to_be_visible()
     page.locator(".aa-ov-verdict .aa-live-nim").click()
     expect(page.locator(".aa-ov-verdict .aa-nim.aa-is-flopped.aa-petted")).to_be_visible()
+    expect(page.locator(".aa-ov-verdict .aa-nim-ballcap")).to_be_visible()
     expect(page.locator(".aa-ov-verdict .aa-petted")).to_have_count(0)
     expect(nim).to_be_visible()
 

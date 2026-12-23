@@ -491,7 +491,7 @@ VPC. The scene plays for as long as that service is being read, then rests; poin
 make it jump.
 { .gist }
 
-In a suit and tie for work, Nim's weather says how things went before you read the words, at the top of a service's page and beside the sentence that
+In a suit, a tie and a navy AWS cap for work, Nim's weather says how things went before you read the words, at the top of a service's page and beside the sentence that
 opens a function's, table's or API's own page. Click it there to cheer it up for a moment. At rest it blinks, glances about
 or stretches now and then, and is still in between:
 
