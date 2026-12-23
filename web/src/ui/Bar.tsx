@@ -9,6 +9,7 @@
 import { Lock, Search, Square, Upload } from "lucide-preact";
 import { VERSION } from "../api/client";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
+import { accessOf } from "../lib/access";
 import { AGENT_PAGE } from "../lib/agent";
 import { progressText } from "../lib/progress";
 import { catalog, currentRoute, finderOpen } from "../state";
@@ -103,21 +104,18 @@ function AskAgent() {
 
 const WHERE_SEP = "aa-where-sep tw:w-px tw:h-4 tw:bg-line";
 
-/** Where the page reads: the server's region with its flag and place, its profile, and whether it only reads. */
+/** Where the page reads: the server's region with its flag and place, its profile, and what it may do. */
 function Where() {
   if (!catalog.value) return null;
   const { region, profile, uploads } = catalog.value;
+  const access = accessOf(uploads);
   return (
     <>
-      {region ? <RegionTag code={region} /> : "boto3's default region"}
+      {region ? <RegionTag code={region} /> : "no region yet"}
       {profile ? <span>{`profile ${profile}`}</span> : null}
       <span class={WHERE_SEP} aria-hidden="true" />
       <Icon of={uploads ? Upload : Lock} size={14} />
-      <span
-        title={uploads ? "It can upload and copy files in S3, and changes nothing else" : "It changes nothing in AWS"}
-      >
-        {uploads ? "uploads on" : "read-only"}
-      </span>
+      <span title={access.about}>{access.label}</span>
     </>
   );
 }
@@ -175,7 +173,7 @@ function RunningJobs() {
 
 export function Bar() {
   const openFinder = () => {
-    if (catalog.value) finderOpen.value = true;
+    if (catalog.value?.region) finderOpen.value = true;
   };
   return (
     <header class={BAR}>

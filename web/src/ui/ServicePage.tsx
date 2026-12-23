@@ -5,10 +5,12 @@
 
 import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
+import { serviceAccess } from "../lib/access";
 import { byGroup } from "../lib/find";
 import { moodOfCheck } from "../lib/nim";
 import { listedCommands } from "../lib/pages";
 import { routeFor } from "../lib/route";
+import { catalog } from "../state";
 import { NeedsAttention, useAttention } from "./Attention";
 import { Crumbs } from "./bits";
 import { GroupName } from "./GroupName";
@@ -45,10 +47,12 @@ const GROUP = [
 
 const LIVE_PANELS: Record<string, ComponentType> = { lambda_functions: LiveActivity };
 
-/** What the page's lede says of its commands: how many, or, when its own pages do them all, that it only reads. */
-function commandsLede(count: number, viewName: string): string {
-  if (!count) return "Everything here only reads.";
-  return `${count} ${count === 1 ? "command" : "commands"} from ${viewName} in a notebook. Each one only reads.`;
+/** What the page's lede says: how many commands it has, when its own pages don't do them all, and what they may do. */
+function commandsLede(service: Service, viewName: string): string {
+  const count = listedCommands(service).length;
+  const access = serviceAccess(service.key, Boolean(catalog.value?.uploads));
+  if (!count) return access;
+  return `${count} ${count === 1 ? "command" : "commands"} from ${viewName} in a notebook. ${access}`;
 }
 
 export function ServicePage({ service }: { service: Service }) {
@@ -61,7 +65,7 @@ export function ServicePage({ service }: { service: Service }) {
         <div>
           <Crumbs service={service} />
           <h1>{service.title}</h1>
-          <p class={LEDE}>{commandsLede(listedCommands(service).length, viewName)}</p>
+          <p class={LEDE}>{commandsLede(service, viewName)}</p>
         </div>
         <Scene service={service.key} isWorking={check.checking} mood={moodOfCheck(check)} />
       </div>

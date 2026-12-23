@@ -140,12 +140,14 @@ It runs in JupyterLab's terminal, on the same machine as your notebook, with the
 
 </div>
 
+The page needs to know which region to read. On SageMaker it's the notebook's own. Anywhere else, when neither `--region` nor your AWS settings name one, the page asks first, and reads the one you pick until the server stops.
+
 ??? more "Options, and running it without the command on PATH"
 
     | Option | What it does |
     |---|---|
     | `--port 8800` | The port to listen on (8765 by default; the next free one when it's taken, and it says so) |
-    | `--region eu-west-1` | The region to read (the notebook's own by default) |
+    | `--region eu-west-1` | The region to read (the notebook's own by default; with none set, the page asks) |
     | `--profile dev` | An AWS profile from `~/.aws/config` |
     | `--max-rows 200` | The most rows a table shows (100 by default) |
     | `--host 0.0.0.0` | Listen beyond this machine (it warns you); SageMaker's proxy only needs the default, `127.0.0.1` |
@@ -214,6 +216,8 @@ Lambda's page leads with what its check found; each function's name opens its pa
 { .muted }
 
 The check is the service's own overview, the report you'd run first in a notebook: Lambda's `functions()`, S3's `overview()`, DynamoDB's `tables()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
+
+A warning that several resources share is one line, with each one's AWS command under it and a Copy button beside each. A service with nothing in it says so ("No DynamoDB tables in N. Virginia"), and where else to look, rather than that its checks passed.
 
 Home's *Checked so far* lists the services checked and what each found, and says how many haven't been checked: nothing is read until you open a service.
 
@@ -697,9 +701,9 @@ Below them, what happened to the failed events (lost, kept in a dead-letter queu
 After `pip install -U aws-analyzer`, the page says what the new version brought.
 { .gist }
 
-Start `aws-analyzer serve` again after the upgrade and open its link: a card at the top right says which version you're now on, how many changes came since the one you had, and names the first few. **See what's new** opens them all in a tab, release by release, with the ones that are new to you marked. Opening it or closing the card is enough for the page not to mention that upgrade again.
+Start `aws-analyzer serve` again after the upgrade and open its link: the gift button at the top right has a dot. It opens *What's new* in a tab, which says how many changes came since the version you had and lists them release by release, the ones new to you marked. Opening it takes the dot away; nothing pops up over what you came for.
 
-The gift button beside Appearance opens the same page whenever you like. The notes come with the package, so nothing is fetched from the internet. The version you last saw is kept in your browser, so another browser, or one whose site data was cleared, doesn't know which version you had.
+The gift button opens the same page whenever you like. The notes come with the package, so nothing is fetched from the internet. The version you last saw is kept in your browser, so another browser, or one whose site data was cleared, doesn't know which version you had.
 
 ## Tabs, and light or dark { #tabs }
 

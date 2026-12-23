@@ -92,6 +92,7 @@ from .s3_plans import S3Plans, add_s3_plan_routes
 from .s3_ranked import S3Ranked, add_s3_ranked_route
 from .s3_copies import S3Copies, add_copy_routes
 from .s3_uploads import S3Uploads, add_upload_routes
+from .region import add_region_route, region_shown
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
 from .runs import CantReadRuns, RunsAsked, read_runs
 from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, WRONG_TOKEN, Said, last_seen,
@@ -160,14 +161,15 @@ def _overview_command(service: str) -> str:
 
 def _catalog(runner: ReportRunner) -> dict[str, Any]:
     """
-    Every service and the commands the page offers for it (read from the View classes: nothing from AWS).
+    Every service and the commands the page offers for it (read from the View classes: nothing from AWS), but for the
+    region, which can be picked while the server runs.
     """
     services = [{"key": service.key, "title": service.title, "icon": service.icon, "data": gives_data(service.key),
                  "searchable": is_searchable(service.key), "checkable": check_for(service.key) is not None,
                  "overview": _overview_command(service.key),
                  "commands": [asdict(command) for command in runner.commands(service.key)]} for service in SERVICES]
     settings = runner.settings
-    return {"version": __version__, "region": settings.region or "", "profile": settings.profile or "",
+    return {"version": __version__, "profile": settings.profile or "",
             "uploads": settings.allow_uploads, "services": services}
 
 
@@ -213,7 +215,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     def services() -> dict[str, Any]:
         if not catalog:
             catalog.update(_catalog(runner))
-        return catalog
+        return {**catalog, "region": region_shown(runner.settings)}
 
     @app.post("/api/run", dependencies=[Depends(check_token)])
     def run(asked: RunRequest) -> dict[str, Any]:
@@ -227,6 +229,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
         return asdict(report)
 
     add_whats_new_route(app, check_token)
+    add_region_route(app, runner, check_token)
     _add_style_route(app, check_token)
     _add_data_routes(app, runner, check_token)
     _add_resource_routes(app, runner, check_token)

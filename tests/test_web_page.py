@@ -321,7 +321,7 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
-    expect(page.locator("#where")).to_have_text("N. Virginia us-east-1read-only")
+    expect(page.locator("#where")).to_have_text("N. Virginia us-east-1Read-only")
     expect(page.locator(".aa-ver")).not_to_be_empty()
     assert page.title() == "aws-analyzer"
 
@@ -818,7 +818,7 @@ def test_lambda_lists_its_pages_and_none_of_the_commands_they_do(page, served):
     expect(page.locator(".aa-cmds a.aa-page-link", has_text="Functions")).to_be_visible()
     expect(page.locator(".aa-cmds a.aa-cmd:not(.aa-page-link)")).to_have_count(0)
     expect(page.locator("h1", has_text="Lambda").locator("xpath=following::p[1]")).to_have_text(
-        "Everything here only reads.")
+        "Everything here only reads, except Invoke, which runs your function when you press it.")
     _open(page, served, "#/lambda_functions/errors?name=orders-etl")
     page.locator(".aa-switch h1 button").click()
     expect(page.locator(".aa-switch-items a")).to_have_count(0)
@@ -3018,33 +3018,29 @@ def _released_versions():
     return re.findall(r"^## \[(\d+\.\d+\.\d+)\]", changelog, flags=re.MULTILINE)
 
 
-def test_an_upgrade_is_told_once_with_what_came_since_the_version_before(page, served):
+def test_an_upgrade_is_a_dot_that_covers_nothing_until_whats_new_is_opened(page, served):
     newer, before = _released_versions()[1:3]
     _came_back_from(page, served, before)
-    card = page.locator(".aa-news-card")
-    expect(card).to_contain_text(f"Updated to {__version__}")
-    expect(card).to_contain_text(f"since {before}")
-    expect(card.locator("li")).to_have_count(3)
-    card.locator("a", has_text="See what's new").click()
+    dot = page.locator(".aa-news-dot")
+    expect(dot).to_be_visible()
+    expect(page.locator(".aa-news-card")).to_have_count(0)
+    page.locator(".aa-news-button").click()
     expect(page.locator(".aa-news-page")).to_contain_text(f"You went from {before} to {__version__}")
     expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
     expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text(before)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("What's new")
-    expect(card).to_have_count(0)
+    expect(dot).to_have_count(0)
     page.reload()
     expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
-    expect(page.locator(".aa-news-dot")).to_have_count(0)
+    expect(dot).to_have_count(0)
 
 
-def test_a_browser_from_before_versions_were_kept_is_told_and_closing_the_card_is_enough(page, served):
+def test_a_browser_from_before_versions_were_kept_gets_the_dot_too(page, served):
     _came_back_from(page, served, None)
-    card = page.locator(".aa-news-card")
-    expect(card).to_contain_text("in this version")
-    card.locator("button[aria-label='Dismiss']").click()
-    expect(card).to_have_count(0)
-    page.reload()
-    page.locator(".aa-home").wait_for()
-    expect(card).to_have_count(0)
+    expect(page.locator(".aa-news-dot")).to_be_visible()
+    page.locator(".aa-news-button").click()
+    expect(page.locator(".aa-news-page h1")).to_have_text("What's new")
+    expect(page.locator(".aa-news-dot")).to_have_count(0)
 
 
 def test_earlier_releases_open_below(page, served):
@@ -3053,6 +3049,80 @@ def test_earlier_releases_open_below(page, served):
     expect(releases).to_have_count(5)
     page.locator("button", has_text="Show earlier releases").click()
     expect(releases).to_have_count(10)
+
+
+def _answer_from(page, path, changed):
+    """
+    Has the server's answer to `path` changed before the page gets it.
+    """
+    def answer(route):
+        response = route.fetch()
+        route.fulfill(response=response, json=changed(response.json()))
+
+    page.route(f"**/{path}", answer)
+
+
+def test_a_server_without_a_region_asks_for_one_then_opens_the_page_asked_for(page, served):
+    asked = []
+
+    def pick(route):
+        asked.append(route.request.post_data_json)
+        route.fulfill(json={"region": "us-east-1"})
+
+    _answer_from(page, "api/catalog", lambda catalog: {**catalog, "region": ""})
+    page.route("**/api/region", pick)
+    page.goto(f"{served}/?token={TOKEN}#/dynamodb")
+    gate = page.locator(".aa-region-gate")
+    expect(gate.locator("h1")).to_have_text("Which region is your stuff in?")
+    expect(page.locator(".aa-side")).to_have_count(0)
+    gate.locator(".aa-rp-field").click()
+    page.keyboard.type("virginia")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-attention h2")).to_have_text("Needs attention in DynamoDB")
+    expect(gate).to_have_count(0)
+    expect(page.locator("#where")).to_contain_text("us-east-1")
+    assert asked == [{"region": "us-east-1"}]
+
+
+def test_uploads_on_is_said_the_same_on_the_bar_home_and_s3(page, served):
+    _answer_from(page, "api/catalog", lambda catalog: {**catalog, "uploads": True})
+    _open(page, served)
+    expect(page.locator("#where")).to_contain_text("Uploads on")
+    expect(page.locator(".aa-access")).to_have_text("Uploads on")
+    page.goto(f"{served}/?token={TOKEN}#/s3")
+    expect(page.locator(".aa-main")).to_contain_text("except the files you choose to upload or copy")
+
+
+def test_a_finding_many_tables_share_is_one_line_with_a_command_to_copy_for_each(page, served):
+    parts = [{"text": "a bad write can't be undone."}]
+    cases = [{"name": name, "parts": [], "commands": [f"aws dynamodb update-continuous-backups --table-name {name}"]}
+             for name in ("counters", "orders", "sessions", "users")]
+    concern = {"level": "warn", "headline": "Point-in-time recovery is off", "detail": "", "parts": parts,
+               "cases": cases, "targets": [{"name": "orders", "command": "table_info",
+                                            "arguments": {"table": "orders"}}]}
+    _answer_from(page, "api/attention/dynamodb", lambda checked: {
+        **checked, "attention": {**checked["attention"], "concerns": [concern], "nothing": "", "note": ""}})
+    page.goto(f"{served}/?token={TOKEN}#/dynamodb")
+    shown = page.locator(".aa-concern")
+    expect(shown).to_have_count(1)
+    expect(shown.locator(".aa-concern-case")).to_have_count(3)
+    expect(shown.locator(".aa-copy")).to_have_count(3)
+    shown.locator(".aa-more-cases").click()
+    expect(shown.locator(".aa-concern-case").last).to_contain_text("--table-name users")
+
+
+def test_an_empty_service_says_so_and_where_else_to_look(page, served):
+    def emptied(checked):
+        return {**checked, "attention": {**checked["attention"], "concerns": [], "note": "", "verdict": "",
+                                         "nothing": "No Lambda functions", "is_regional": True}}
+
+    _answer_from(page, "api/attention/lambda_functions", emptied)
+    page.goto(f"{served}/?token={TOKEN}#/lambda_functions")
+    block = page.locator(".aa-attention")
+    expect(block).to_contain_text("No Lambda functions in N. Virginia")
+    expect(block).not_to_contain_text("passed")
+    block.locator("a", has_text="Look in every region").click()
+    expect(page).to_have_url(re.compile("region=all"))
 
 
 WATCHED_QUEUE = "refunds-failed"

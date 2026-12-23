@@ -1601,16 +1601,24 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   carries `facts`, what the listing already returned, for the page's quick look), `GET /api/attention/<service>[?refresh=true]`
   (`attention.py`: `CHECKS`, the overview each service is checked with; `ReportRunner.attention` runs it like any
   command and `concerns_of` reads its blocks, `_Findings`, a "Warnings" `_Table`, Lambda's `_Todo` and S3's `_Fixes`,
-  into `Concern`s worst first with the `Target`s they name; kept for `ATTENTION_KEPT` with its `Report`; the catalog's
+  into `Concern`s worst first with the `Target`s they name, those with the same headline as one (`_grouped`: the
+  sentences they share as `parts`, and a `ConcernCase` per resource with what differs and its commands); `nothing_of`
+  tells an empty service, `Check.nothing`, from one whose checks passed; kept for `ATTENTION_KEPT` with its `Report`; the catalog's
   `checkable`) and `GET /api/attention` (the checks kept, `ReportRunner.checked`, nothing read);
   the API needs the token in the `X-AWS-Analyzer-Token` header (another site can't add it), and every answer has
   `SECURITY_HEADERS`, a Content-Security-Policy that runs only the server's own scripts.
+- `region.py`: which region the server reads (`region_in_use`: `--region`, else boto3's), sent as the catalog's
+  `region`. When it's empty the page shows `ui/RegionGate.tsx` in place of every page but What's new, and nothing reads
+  AWS; `POST /api/region` sets it (`ReportRunner.read_region`), once: 409 when there is one, because every page keeps
+  what it read. What the server may do is said by `web/src/lib/access.ts` alone (`accessOf`, `serviceAccess`), on the
+  bar, Home and each service's page.
 - `whats_new.py` (pure but for its route): `GET /api/whats-new?since=&count=`, CHANGELOG.md read into `Release`s
   (`read_changelog`: groups, each `Change` with its service from its emoji in `SERVICE_BY_EMOJI`, headline and points as
   `Part`s, pull requests), those newer than `since` marked `is_new`. The wheel carries the changelog as
   `server/CHANGELOG.md` (`force-include` in pyproject.toml); a checkout reads its own. A new service's changelog emoji
-  goes in `SERVICE_BY_EMOJI`. The page is `web/src/ui/news/` (pure side `lib/whatsNew.ts`): `#/whats-new?since=`, the
-  bar's gift button, and a card after an upgrade, when `__version__` is newer than the browser's `aa-version-seen`.
+  goes in `SERVICE_BY_EMOJI`. The page is `web/src/ui/news/` (pure side `lib/whatsNew.ts`): `#/whats-new?since=`, and
+  the bar's gift button, with a dot after an upgrade, when `__version__` is newer than the browser's `aa-version-seen`
+  (nothing opens by itself).
 - `watch/`: the Watch tab (`#/watch`), several things kept current at once. `watcher.py`'s `Watcher` reads on one
   thread of its own, however many pages are open: each thing's cheap look every `LOOK_SECONDS`, and every thing's
   CloudWatch metrics once a minute in shared GetMetricData requests (`planner.py`, pure), until no page has asked for
