@@ -77,7 +77,7 @@ class ExecutionLook:
     settled: bool = False
 
 
-def _window(steps: list[StepRun], now: datetime) -> tuple[datetime, datetime]:
+def _lines_window(steps: list[StepRun], now: datetime) -> tuple[datetime, datetime]:
     """
     When a function's lines for these steps were written: from its first try to its last one's end, and a while
     after, since lines arrive late.
@@ -170,7 +170,7 @@ class ExecutionFollower:
         due = []
         for (name, region), steps in kept:
             lines = self.functions.setdefault((name, region), FunctionLines(name, region))
-            start, end = _window(steps, now)
+            start, end = _lines_window(steps, now)
             if lines.read_until is None or lines.read_until < end:
                 due.append((lines, start, end))
         is_early = self.logs_read_at is not None and (now - self.logs_read_at).total_seconds() < LOG_SECONDS
@@ -178,7 +178,7 @@ class ExecutionFollower:
             self.core._map(lambda each: self._read_function(*each), due)
             self.logs_read_at = now
         is_waiting = any(end >= now or self.functions[key].read_until != end
-                         for key, end in ((key, _window(steps, now)[1]) for key, steps in kept))
+                         for key, end in ((key, _lines_window(steps, now)[1]) for key, steps in kept))
         return len(called) - len(kept), is_waiting
 
     def _read_function(self, lines: FunctionLines, start: datetime, end: datetime) -> None:

@@ -180,7 +180,7 @@ def match_runs(steps: Iterable[StepRun], runs: dict[str, list[Any]]) -> dict[Run
             if (step.id, number) in matched:
                 continue
             during = _started_during(attempt, free.get(step.function, []))
-            run = next((each for each in during if how == BY_TIME or _names(each, item_label(step.input))), None)
+            run = next((each for each in during if how == BY_TIME or _lines_name(each, item_label(step.input))), None)
             if run is not None:
                 free[step.function].remove(run)
                 matched[step.id, number] = (run, how)
@@ -197,7 +197,7 @@ def _started_during(attempt: Attempt, runs: list[Any]) -> list[Any]:
             and (attempt.ended is None or run.start <= attempt.ended)]
 
 
-def _names(run: Any, label: str) -> bool:
+def _lines_name(run: Any, label: str) -> bool:
     """
     Whether a run's lines name what a try was given: a label too short to tell one from another never counts.
     """
