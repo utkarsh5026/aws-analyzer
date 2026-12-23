@@ -636,7 +636,7 @@ What you open stays open in a tab along the top, and the tabs come back when you
 
 Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home is always the first. Past twelve tabs, the oldest closes to make room.
 
-The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). These choices are kept in your browser.
+The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). The *Cloud mascot* switch under them [turns Nim off](#mascot). These choices are kept in your browser.
 
 ### What moves, and how to stop it { #motion }
 
@@ -661,6 +661,10 @@ or stretches now and then, and is still in between:
 | A pulled plug | The page can't reach its server: check `aws-analyzer serve` is still running |
 | Heavy eyes beside an hourglass | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
 | An empty box and a moth | There's nothing here: an empty folder, no runs in the time you picked |
+
+<span id="mascot"></span>**Rather not have a mascot?** Open the Appearance menu (the palette button at the top right) and turn off
+*Cloud mascot*. Plain icons in the same colours say how things went, the services' scenes go, a wait shows a turning
+ring, the agent gets a plain mark, and a replay moves a dot. Your browser remembers it; turn it back on in the same place.
 
 **Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks Nim along the
 path it took. It stays on each state for as long as that ran, stumbles when a try failed, waits out each back-off, and

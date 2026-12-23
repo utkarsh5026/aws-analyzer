@@ -287,6 +287,27 @@
 .aa-ap-choice.aa-on .aa-ap-name { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .aa-ap-pic { transition: none; } }
 
+.aa-ap-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; box-sizing: border-box; width: 100%;
+  margin: 14px 0 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--line); background: none;
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.aa-ap-switch-name { display: block; font-size: .85rem; font-weight: 600; }
+.aa-ap-switch-about { display: block; margin-top: 2px; color: var(--muted); font-size: .78rem; }
+.aa-ap-track {
+  position: relative; flex: none; box-sizing: border-box; width: 36px; height: 20px; border-radius: 10px;
+  background: var(--muted); transition: background-color .15s ease;
+}
+.aa-ap-track::after {
+  content: ""; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--surface); transition: translate .15s ease;
+}
+.aa-ap-switch[aria-checked="true"] .aa-ap-track { background: var(--accent); }
+.aa-ap-switch[aria-checked="true"] .aa-ap-track::after { translate: 16px 0; }
+.aa-ap-switch:focus-visible { outline: none; }
+.aa-ap-switch:focus-visible .aa-ap-track { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .aa-ap-track, .aa-ap-track::after { transition: none; } }
+
 .aa-mode-half { display: flex; flex: 1; background: var(--sw-page); }
 .aa-mode-left { padding: 8px 0 0 8px; }
 .aa-mode-right { padding: 8px 8px 0 0; }

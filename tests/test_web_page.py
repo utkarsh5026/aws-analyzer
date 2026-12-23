@@ -485,6 +485,32 @@ def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, se
     expect(page.locator(".aa-appearance-panel")).to_have_count(0)
 
 
+def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
+    """
+    The Appearance menu's switch takes Nim off every page, a plain icon saying how things went, and a reload keeps it.
+    """
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    page.locator(".aa-appearance-button").click()
+    switch = page.get_by_role("switch", name="Cloud mascot")
+    expect(switch).to_have_attribute("aria-checked", "true")
+    switch.click()
+    expect(switch).to_have_attribute("aria-checked", "false")
+    expect(page.locator(".aa-nim")).to_have_count(0)
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible()
+    expect(page.locator(".aa-ask-agent .aa-mood-icon")).to_be_visible()
+
+    page.reload()
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
+    page.evaluate("location.hash = '#/lambda_functions'")
+    expect(page.locator(".aa-page-cards")).to_be_visible()
+    expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
+
+    page.locator(".aa-appearance-button").click()
+    page.get_by_role("switch", name="Cloud mascot").click()
+    expect(page.locator(".aa-head .aa-scene .aa-nim")).to_be_visible()
+
+
 def test_ctrl_k_finds_names_already_read(page, served):
     _open(page, served)
     expect(page.locator(".aa-results-head")).to_contain_text("in Lambda")
@@ -2813,20 +2839,29 @@ def test_someone_new_isnt_told_about_an_upgrade_but_can_open_whats_new(page, ser
     assert page.title() == "What's new · aws-analyzer"
 
 
+def _released_versions():
+    """
+    Every released version in CHANGELOG.md, newest first.
+    """
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    return re.findall(r"^## \[(\d+\.\d+\.\d+)\]", changelog, flags=re.MULTILINE)
+
+
 def test_an_upgrade_is_told_once_with_what_came_since_the_version_before(page, served):
-    _came_back_from(page, served, "0.83.0")
+    newer, before = _released_versions()[1:3]
+    _came_back_from(page, served, before)
     card = page.locator(".aa-news-card")
     expect(card).to_contain_text(f"Updated to {__version__}")
-    expect(card).to_contain_text("since 0.83.0")
+    expect(card).to_contain_text(f"since {before}")
     expect(card.locator("li")).to_have_count(3)
     card.locator("a", has_text="See what's new").click()
-    expect(page.locator(".aa-news-page")).to_contain_text(f"You went from 0.83.0 to {__version__}")
-    expect(page.locator(".aa-news-release.aa-new h2", has_text="0.84.0")).to_be_visible()
-    expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text("0.83.0")
+    expect(page.locator(".aa-news-page")).to_contain_text(f"You went from {before} to {__version__}")
+    expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
+    expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text(before)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("What's new")
     expect(card).to_have_count(0)
     page.reload()
-    expect(page.locator(".aa-news-release.aa-new h2", has_text="0.84.0")).to_be_visible()
+    expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
     expect(page.locator(".aa-news-dot")).to_have_count(0)
 
 

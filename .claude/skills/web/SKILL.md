@@ -706,6 +706,10 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **Small** (`isSmall`: no weather): the agent's mark (its Ask buttons and tab too), a replay's tokens and a call's trip (`Token.tsx`), which take the
   colour of how it went.
 
+- **Off** (`state.ts`'s `mascotShown`, kept as `aa-mascot`, the Appearance menu's switch): `Nim` and `LiveNim` draw `ui/nim/MoodIcon.tsx`
+  instead, a Lucide icon per mood, `Scene` draws nothing and a token is a dot. So draw Nim only through these; a new
+  mood needs its icon there, and a new scene must leave the page whole without it.
+
 It never stands in for words, is `aria-hidden`, appears once per part of a page, and isn't an icon: buttons keep theirs, but for the agent's, which is Nim.
 
 ### Tailwind port
