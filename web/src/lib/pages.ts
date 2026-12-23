@@ -9,6 +9,7 @@ import type { Command, Service } from "../api/types";
 import type { Action } from "../blocks/types";
 import { APIGATEWAY, apiPage } from "./apiPage";
 import { ATHENA, athenaPage, athenaPageForAction } from "./athenaPage";
+import { BEDROCK_CHAT } from "./bedrock";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { machinePage, STEPFUNCTIONS } from "./machinePage";
@@ -42,9 +43,10 @@ export const INVOKE_TAB = "invoke";
  * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. Nor has Athena: its
  * page (ui/athena/) is overview(), queries(), query(), expensive(), failures(), catalog(), crawlers() and query_code()
  * as tabs, and a catalog table's page table_info(). A DynamoDB
- * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), and its
- * Conversation panel transcript() and last(), to read, copy or download; its Settings panel is settings(), set(), unset() and fields()
- * (request() and code() show the test runs' setup, not the page's chat, so they'd mislead there).
+ * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), its
+ * History transcript() and last(), to read, copy or download, and its settings popup settings(), set(), unset() and fields();
+ * its Models page is models(). Its Test page (ui/bedrock/TestPage.tsx) lists the rest, with use() and set(), which pick
+ * what the test runs ask (request() and code() show the test runs' setup too, not the page's chat).
  */
 const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   [LAMBDA]: new Set([
@@ -81,7 +83,11 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   ]),
   [OPENSEARCH]: new Set(["overview", "use", "indexes", "index_info", "sample", "search"]),
   dynamodb: new Set(["table_info", "scan", "query", "more", "get"]),
-  bedrock_chat: new Set([
+  [BEDROCK_CHAT]: new Set([
+    "use",
+    "kbs",
+    "files",
+    "models",
     "ask",
     "retrieve",
     "new_chat",

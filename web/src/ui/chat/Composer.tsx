@@ -1,15 +1,17 @@
 /**
- * Where a question is typed on the Chat page: a box that grows with it, whether it's answered or only searched, and a
- * round button that sends, or stops the answer being written. Enter sends, Shift+Enter starts a new line, and ↑ in
+ * Where a question is typed on the Chat page: a box that grows with it, what it's asked with along its foot (the
+ * knowledge base, the model, what comes back and the settings, `children`), and a round button that sends, or stops
+ * the answer being written. Enter sends, Shift+Enter starts a new line, and ↑ in
  * the empty box brings back the last question to change. The next question can be typed while one is answered.
  */
 
 import { ArrowUp, Square } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { isSendKey } from "../../lib/chat";
 
 const BOX = [
-  "aa-chat-composer tw:flex tw:flex-col tw:gap-1 tw:w-full tw:pt-3 tw:pr-2.5 tw:pb-2.5 tw:pl-4.5 tw:border",
+  "aa-chat-composer tw:relative tw:flex tw:flex-col tw:gap-1 tw:w-full tw:pt-3 tw:pr-2.5 tw:pb-2.5 tw:pl-4.5 tw:border",
   "tw:border-line-2 tw:rounded-2xl tw:bg-surface tw:cursor-text",
   "tw:[box-shadow:0_12px_32px_-20px_rgba(43,38,34,.35)]",
   "tw:[transition:border-color_.15s_ease,box-shadow_.2s_ease] tw:motion-reduce:[transition:none]",
@@ -21,12 +23,6 @@ const AREA = [
   "tw:font-sans tw:text-[1rem] tw:leading-[1.55] tw:text-ink tw:placeholder:text-muted",
   "tw:placeholder:opacity-80 tw:[&:is(html_*):focus-visible]:[outline:none]",
   "tw:[.aa-large_&]:min-h-13",
-].join(" ");
-const MODES = "aa-chat-modes tw:inline-flex tw:gap-0.5 tw:m-0 tw:-ml-2 tw:p-0 tw:border-0";
-const MODE = [
-  "aa-chat-mode tw:py-1 tw:px-2.5 tw:border-0 tw:rounded-full tw:[background:none] tw:font-sans tw:text-[.82rem]",
-  "tw:text-muted tw:cursor-pointer tw:hover:text-ink tw:[&.aa-on]:bg-accent-soft tw:[&.aa-on]:text-accent-deep",
-  "tw:[&.aa-on]:font-medium",
 ].join(" ");
 const SEND = [
   "aa-chat-send tw:grid tw:place-items-center tw:flex-none tw:ml-auto tw:w-9 tw:h-9 tw:border-0 tw:rounded-full",
@@ -48,10 +44,12 @@ interface ComposerProps {
   draft?: string;
   /** Larger, for the start of a conversation. */
   large?: boolean;
+  /** Whether it only searches, which the send button says. */
   retrieveOnly: boolean;
-  onMode: (retrieveOnly: boolean) => void;
   onSend: (question: string) => void;
   onStop: () => void;
+  /** What the question is asked with, along the box's foot. */
+  children: ComponentChildren;
 }
 
 export function Composer({
@@ -62,9 +60,9 @@ export function Composer({
   draft = "",
   large = false,
   retrieveOnly,
-  onMode,
   onSend,
   onStop,
+  children,
 }: ComposerProps) {
   const [text, setText] = useState(draft);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -114,27 +112,8 @@ export function Composer({
         onInput={(event) => setText(event.currentTarget.value)}
         onKeyDown={keyed}
       />
-      <div class="tw:flex tw:items-center tw:gap-3">
-        <fieldset class={MODES} aria-label="What comes back">
-          <button
-            type="button"
-            class={`${MODE}${retrieveOnly ? "" : " aa-on"}`}
-            aria-pressed={!retrieveOnly}
-            title="The model writes an answer from the passages it finds, and cites them"
-            onClick={() => onMode(false)}
-          >
-            Answer
-          </button>
-          <button
-            type="button"
-            class={`${MODE}${retrieveOnly ? " aa-on" : ""}`}
-            aria-pressed={retrieveOnly}
-            title="Every passage the question finds, best first, with no model and no answer"
-            onClick={() => onMode(true)}
-          >
-            Search only
-          </button>
-        </fieldset>
+      <div class="tw:flex tw:items-center tw:gap-1 tw:mt-1.5 tw:-ml-2">
+        {children}
         {busy ? (
           <button key="stop" class={SEND} type="button" aria-label="Stop" title="Stop" onClick={onStop}>
             <Square size={13} fill="currentColor" strokeWidth={0} aria-hidden="true" />

@@ -12,6 +12,7 @@ import { api } from "../api/client";
 import type { Catalog, Resource, ResourceIndex, Service } from "../api/types";
 import { accessOf } from "../lib/access";
 import { readAgo } from "../lib/ago";
+import { ownServices } from "../lib/bedrock";
 import { listPage } from "../lib/functionList";
 import { functionPage, LAMBDA } from "../lib/pages";
 import { type Pasted, readPasted, withoutQuotes } from "../lib/pasted";
@@ -411,7 +412,7 @@ function Commands({ services }: { services: Service[] }) {
     <section class={`${HOME_CARD} ${BROWSE}`} aria-label="Every command, by service">
       <p class={LABEL}>Every command, by service</p>
       <div class="aa-browse-grid tw:grid tw:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] tw:gap-[2px_8px]">
-        {services.map((service) => (
+        {ownServices(services).map((service) => (
           <a key={service.key} href={`#/${service.key}`}>
             <ServiceIcon service={service} />
             {service.title}

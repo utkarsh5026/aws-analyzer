@@ -1,13 +1,16 @@
 /**
- * A picker for the Chat page's knowledge base and model: a small field naming the one picked (its ID is its tooltip) that
- * opens a short list under it, searched by name or ID as you type. ↑ ↓ move, Enter picks, Esc or a click outside closes. While
+ * A picker for the Chat page's knowledge base and model, in the question box: a small field naming the one picked (its
+ * ID is its tooltip) that opens a short list beside it, searched by name or ID as you type. ↑ ↓ move, Enter picks, Esc or a click outside closes. While
  * the choices are read, when they couldn't be, when there are none and when nothing matches, it says so.
  */
 
-import { Check, ChevronDown } from "lucide-preact";
+import { Check, ChevronDown, type LucideIcon } from "lucide-preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Choice, rankChoices, stepTo } from "../../lib/choices";
 import { Icon } from "../Icon";
+import { SR } from "../look";
+import { useOutsidePress } from "../useOutsidePress";
+import { BOX_BUTTON, POP } from "./Popup";
 
 const PICK_LINE = [
   "aa-pick-line tw:flex tw:items-start tw:gap-2 tw:py-[7px] tw:px-2 tw:rounded-[7px] tw:cursor-pointer",
@@ -15,7 +18,8 @@ const PICK_LINE = [
 ].join(" ");
 const PICK_TEXT = "aa-pick-text tw:flex tw:flex-col tw:gap-[1px] tw:min-w-0 tw:flex-1";
 const PICK_NAME = [
-  "aa-pick-name tw:flex tw:items-center tw:gap-1.5 tw:min-w-0 tw:text-[.9rem] tw:font-medium",
+  "aa-pick-name tw:flex tw:items-center tw:gap-1.5 tw:min-w-0",
+  "tw:[.aa-pick-line_&]:text-[.9rem] tw:[.aa-pick-line_&]:font-medium",
   "tw:overflow-hidden tw:whitespace-nowrap tw:text-ellipsis",
   "tw:[.aa-pick-line.aa-picked_&]:text-accent-deep tw:[.aa-pick-line.aa-picked_&]:font-semibold",
 ].join(" ");
@@ -29,21 +33,15 @@ const PICK_ID = [
 ].join(" ");
 const PICK_EMPTY = "aa-pick-empty tw:flex-1 tw:text-muted tw:text-[.88rem]";
 const PICK_FIELD = [
-  "aa-pick-field tw:flex tw:items-center tw:gap-1.5 tw:max-w-[300px] tw:h-8.5 tw:py-0 tw:px-2.5 tw:border",
-  "tw:border-transparent tw:rounded-lg tw:[background:none] tw:text-ink tw:text-left tw:cursor-pointer",
-  "tw:[transition:background-color_.12s_ease] tw:motion-reduce:[transition:none]",
-  "tw:[&:hover:not(:disabled)]:bg-paper-2 tw:[.aa-pick.aa-open_&]:bg-paper-2",
-  "tw:disabled:cursor-default tw:disabled:opacity-75",
+  `aa-pick-field ${BOX_BUTTON} tw:max-w-[230px] tw:min-w-0 tw:text-left`,
+  "tw:[&.aa-leading]:bg-accent-soft tw:[&.aa-leading]:text-accent-deep tw:[&.aa-leading]:font-medium",
+  "tw:[&.aa-leading:hover:not(:disabled)]:bg-accent-soft",
 ].join(" ");
 const PICK_CARET = [
   "aa-pick-caret tw:flex-none tw:grid tw:text-muted tw:[transition:transform_.12s]",
   "tw:motion-reduce:[transition:none] tw:[.aa-pick.aa-open_&]:[transform:rotate(180deg)]",
 ].join(" ");
-const PICK_POP = [
-  "aa-pick-pop tw:absolute tw:top-[100%] tw:left-0 tw:z-30 tw:flex tw:flex-col tw:w-[380px]",
-  "tw:max-w-[calc(100vw_-_32px)] tw:mt-1.5 tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-surface",
-  "tw:[box-shadow:0_10px_28px_rgba(20,16,12,.16)] tw:overflow-hidden",
-].join(" ");
+const PICK_POP = `aa-pick-pop ${POP} tw:left-0 tw:flex tw:flex-col tw:w-[380px] tw:max-w-[calc(100vw_-_32px)] tw:overflow-hidden`;
 const PICK_SEARCH = [
   "aa-pick-search tw:m-2 tw:py-[7px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-paper",
   "tw:text-ink tw:text-[.88rem] tw:[.aa-chat_&:focus-visible]:[outline:none]",
@@ -76,6 +74,11 @@ export interface PickerWords {
 
 interface PickerProps {
   words: PickerWords;
+  icon: LucideIcon;
+  /** Whether it's the box's first thing to look at: whose documents answer. */
+  isLeading?: boolean;
+  /** Whether its list opens over the box rather than under it. */
+  opensUp: boolean;
   /** The lines to pick from; null while they're read. */
   choices: Choice[] | null;
   /** Why they couldn't be read ('' when they were). */
@@ -174,22 +177,9 @@ function FaceText({
   );
 }
 
-/** Closes the list on a press anywhere outside `box` while it's open. */
-function useOutsideClick(box: { current: HTMLElement | null }, isOpen: boolean, onOutside: () => void): void {
-  const latest = useRef(onOutside);
-  latest.current = onOutside;
-  useEffect(() => {
-    if (!isOpen) return;
-    const pressed = (event: PointerEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) latest.current();
-    };
-    document.addEventListener("pointerdown", pressed);
-    return () => document.removeEventListener("pointerdown", pressed);
-  }, [isOpen, box]);
-}
-
 /** A field that picks one of `choices`, searched by name or ID. */
-export function ChoicePicker({ words, choices, problem, value, disabled, onPick }: PickerProps) {
+export function ChoicePicker(props: PickerProps) {
+  const { words, icon, isLeading = false, opensUp, choices, problem, value, disabled, onPick } = props;
   const [isOpen, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [marked, setMarked] = useState(-1);
@@ -224,7 +214,7 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
     close(true);
   };
 
-  useOutsideClick(box, isOpen, () => close(false));
+  useOutsidePress(box, isOpen, () => close(false));
   useLayoutEffect(() => {
     if (isOpen) search.current?.focus();
   }, [isOpen]);
@@ -257,12 +247,12 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
 
   return (
     <div class={`aa-pick tw:relative tw:flex tw:items-center tw:min-w-0 ${isOpen ? " aa-open" : ""}`} ref={box}>
-      <span class="aa-pick-label tw:flex-none tw:text-muted tw:text-[.8rem]" id={`${listId}-label`}>
+      <span class={SR} id={`${listId}-label`}>
         {words.label}
       </span>
       <button
         ref={field}
-        class={PICK_FIELD}
+        class={`${PICK_FIELD}${isLeading ? " aa-leading" : ""}`}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -273,13 +263,14 @@ export function ChoicePicker({ words, choices, problem, value, disabled, onPick 
         onClick={() => (isOpen ? close(false) : open())}
         onKeyDown={fieldKeyed}
       >
+        <Icon of={icon} alone size={15} />
         <FaceText words={words} choices={choices} problem={problem} picked={picked} />
         <span class={PICK_CARET} aria-hidden="true">
           <ChevronDown size={14} />
         </span>
       </button>
       {isOpen ? (
-        <div class={PICK_POP}>
+        <div class={`${PICK_POP} ${opensUp ? "tw:bottom-[calc(100%_+_18px)]" : "tw:top-[calc(100%_+_18px)]"}`}>
           <input
             ref={search}
             class={PICK_SEARCH}

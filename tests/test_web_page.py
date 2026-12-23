@@ -428,7 +428,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        if service.key in ("athena", "bedrock_kb", "cloudwatch_logs", "lambda_functions", "opensearch"):
+        if service.key in ("athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "lambda_functions", "opensearch"):
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
@@ -645,13 +645,13 @@ def test_a_list_runs_as_soon_as_its_opened_with_a_filter_box_in_place_of_match(p
 
 
 def test_a_lists_match_from_a_link_fills_the_filter_and_the_whole_list_is_read(page, served):
-    _open(page, served, "#/bedrock_chat/kbs?match=support")
+    _open(page, served, "#/bedrock_chat/inference_profiles?match=support")
     _wait_for_report(page)
     expect(page.locator(".aa-list-filter input")).to_have_value("support")
-    expect(_status(page).locator("code")).to_have_text("kbs()")
+    expect(_status(page).locator("code")).to_have_text("inference_profiles()")
     expect(page.locator(".aa-report tbody tr")).to_have_count(1)
     page.fill(".aa-list-filter input", "")
-    expect(page.locator(".aa-report tbody tr")).to_have_count(4)
+    expect(page.locator(".aa-report tbody tr")).to_have_count(11)
 
 
 def test_a_command_that_needs_nothing_but_isnt_a_list_still_waits_for_run(page, served):
@@ -713,7 +713,7 @@ def test_a_report_comes_over_the_jobs_websocket(page, served):
 
 def test_the_chat_answers_over_the_jobs_websocket(page, served):
     sockets = _without_job_streams(page)
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     expect(page.get_by_role("button", name="Ask", exact=True)).to_be_enabled()
@@ -2053,7 +2053,7 @@ def test_chat_code_comes_in_colour_and_copies_as_written(page, served):
 
 
 def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back_after_a_reload(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     expect(page.get_by_role("button", name="Knowledge base")).to_contain_text("support-docs")
     expect(page.get_by_role("button", name="Model")).to_contain_text("Claude Haiku 4.5")
     box = page.get_by_label("Your question")
@@ -2074,40 +2074,44 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     expect(page.locator(".aa-chat-facts")).to_have_count(2)
     page.reload()
     expect(page.locator(".aa-chat-question")).to_have_count(2)
-    page.get_by_role("button", name=re.compile("^Settings")).click()
+    settings = page.get_by_role("button", name=re.compile("^Settings"))
+    settings.click()
     expect(page.get_by_role("spinbutton", name="Passages")).to_have_value("5")
     page.locator(".aa-setting-common .aa-chip", has_text="Temperature").click()
     page.get_by_label("Find a setting").fill("latency")
     page.get_by_label("Find a setting").press("Enter")
     expect(page.locator(".aa-setting-head label")).to_have_text(["Passages", "Temperature", "Latency"])
     page.reload()
+    expect(settings).to_have_attribute("aria-label", "Settings, 3 in use")
+    settings.click()
     expect(page.locator(".aa-setting-head label")).to_have_text(["Passages", "Temperature", "Latency"])
     page.get_by_role("button", name="Stop sending Latency").click()
     page.get_by_role("button", name="Reset").click()
     expect(page.locator(".aa-setting-head label")).to_have_text(["Passages"])
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-setting-head")).to_have_count(0)
     page.get_by_role("button", name="New chat").click()
     expect(page.locator(".aa-chat-question")).to_have_count(0)
     expect(page.locator(".aa-chat-empty h1")).to_have_text("Ask support-docs a question")
 
 
-def test_the_conversation_opens_beside_the_chat_and_downloads(page, served, tmp_path):
-    _open(page, served, "#/bedrock_chat/chat")
-    side = page.locator("#side")
-    expect(side.get_by_role("link", name="Ask test questions")).to_be_visible()
-    for gone in ("Start a new chat", "The conversation so far", "The last answer in full", "Change a setting"):
-        expect(side.get_by_text(gone)).to_have_count(0)
-    toggle = page.get_by_role("button", name="Conversation", exact=True)
+def test_the_history_jumps_to_a_question_and_downloads_the_chat(page, served, tmp_path):
+    _open(page, served, "#/bedrock_kb/chat")
+    toggle = page.get_by_role("button", name="History", exact=True)
     expect(toggle).to_have_count(0)
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
-    toggle.click(timeout=20_000)
-    page.get_by_role("button", name="All passages found").click()
-    panel = page.get_by_role("complementary", name="Conversation")
+    page.get_by_role("button", name="All passages found").click(timeout=20_000)
+    expect(page.locator(".aa-chat-facts")).to_have_count(2)
+    toggle.click()
+    panel = page.get_by_role("dialog", name="History")
     expect(panel.locator(".aa-chat-outline")).to_have_count(2)
     panel.locator(".aa-chat-outline").first.click()
     expect(page.locator(".aa-chat-question").first).to_be_in_viewport()
+    expect(panel).to_have_count(0)
 
+    toggle.click()
     with page.expect_download() as waiting:
         panel.get_by_role("button", name="Markdown").click()
     waiting.value.save_as(tmp_path / "chat.md")
@@ -2121,12 +2125,12 @@ def test_the_conversation_opens_beside_the_chat_and_downloads(page, served, tmp_
     assert [turn["kind"] for turn in turns] == ["answer", "search"]
     assert all(source["text"] for source in turns[1]["sources"])
 
-    page.get_by_role("button", name="New chat").click()
+    page.keyboard.press("Escape")
     expect(panel).to_have_count(0)
 
 
 def test_a_citation_opens_its_passage_beside_the_answer_and_an_old_chat_can_be_picked_up_again(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
@@ -2143,6 +2147,7 @@ def test_a_citation_opens_its_passage_beside_the_answer_and_an_old_chat_can_be_p
     expect(page.locator(".aa-chat-question")).to_have_count(2)
     expect(page.locator(".aa-chat-answer").last).to_contain_text("5 passages, best first")
     page.get_by_role("button", name="New chat").click()
+    page.get_by_role("button", name="History").click()
     earlier = page.locator(".aa-chat-earlier").first
     expect(earlier).to_contain_text("How do refunds work?")
     expect(earlier).to_contain_text("2 questions")
@@ -2153,7 +2158,7 @@ def test_a_citation_opens_its_passage_beside_the_answer_and_an_old_chat_can_be_p
 
 
 def test_a_source_opens_its_document_beside_the_answer_at_the_passage(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
@@ -2168,7 +2173,7 @@ def test_a_source_opens_its_document_beside_the_answer_at_the_passage(page, serv
 
     box.fill("What does error E1234 mean?")
     box.press("Enter")
-    page.locator(".aa-chat-source", has_text="E1234").click(timeout=20_000)
+    page.locator(".aa-chat-turn").nth(1).locator(".aa-chat-source").nth(1).click(timeout=20_000)
     expect(panel.locator(".aa-chat-document-where")).to_have_text("The passage is marked in the file.")
     marked = "() => [...CSS.highlights.get('aa-passage')].map((range) => range.toString()).join()"
     assert page.evaluate(marked).startswith("Error E1234 means the card issuer declined")
@@ -2182,7 +2187,7 @@ def test_a_source_opens_its_document_beside_the_answer_at_the_passage(page, serv
 
 
 def test_a_document_that_cant_be_read_says_why_and_can_be_tried_again(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
@@ -2199,7 +2204,7 @@ def test_a_document_that_cant_be_read_says_why_and_can_be_tried_again(page, serv
 
 
 def test_a_question_that_fails_keeps_its_words_and_can_be_asked_again(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     expect(page.locator(".aa-chat-empty h1")).to_have_text("Ask support-docs a question")
     page.route("**/api/bedrock_chat/ask", lambda route: route.fulfill(
         status=400, content_type="application/json", body='{"message": "Check the settings: n is too large"}'))
@@ -2213,7 +2218,7 @@ def test_a_question_that_fails_keeps_its_words_and_can_be_asked_again(page, serv
 
 
 def test_the_knowledge_base_picker_searches_by_name_or_id_and_works_from_the_keyboard(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     field = page.get_by_role("button", name="Knowledge base")
     expect(field).to_have_attribute("title", re.compile("K7QJ2M4XNA"))
     field.click()
@@ -2245,6 +2250,52 @@ def test_the_knowledge_base_picker_searches_by_name_or_id_and_works_from_the_key
     field.click()
     page.get_by_role("option", name=re.compile("support-docs")).click()
     expect(field).to_contain_text("support-docs")
+
+
+def test_escape_closes_a_popup_of_the_question_box_before_the_sources(page, served):
+    _open(page, served, "#/bedrock_kb/chat")
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    page.locator(".aa-chat-answer .aa-md-mark").first.click(timeout=20_000)
+    sources = page.get_by_role("complementary", name="Sources")
+    mode = page.get_by_role("button", name="What comes back")
+    mode.click()
+    expect(page.get_by_role("menuitemradio", name=re.compile("^Answer"))).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("menu")).to_have_count(0)
+    expect(sources).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(sources).to_have_count(0)
+    mode.click()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(mode).to_contain_text("Search only")
+    expect(page.get_by_role("button", name="Search", exact=True)).to_be_visible()
+
+
+def test_bedrock_is_one_service_with_its_pages_as_tabs(page, served):
+    _open(page, served, "#/bedrock_chat")
+    expect(page.locator(".aa-chat-empty h1")).to_be_visible()
+    assert _hash(page) == "#/bedrock_kb/chat"
+    expect(page.locator("#side a[title='Bedrock']")).to_have_count(1)
+    expect(page.locator("#side a.aa-on")).to_have_attribute("title", "Bedrock")
+    tabs = page.get_by_role("navigation", name="Bedrock's pages")
+    expect(tabs.get_by_role("link")).to_have_text(["Knowledge bases", "Chat", "Test", "Models"])
+    tabs.get_by_role("link", name="Models").click()
+    expect(page.get_by_placeholder("Search a name, ID, company or profile…")).to_be_visible(timeout=20_000)
+    tabs.get_by_role("link", name="Test").click()
+    page.get_by_role("link", name=re.compile("^Ask test questions")).click()
+    assert _hash(page) == "#/bedrock_chat/ask_all"
+    expect(tabs.locator("[aria-current=page]")).to_have_text("Test")
+    expect(page.locator(".aa-bar-row button[type=submit]")).to_have_text("Run")
+    expect(page.locator("#side a.aa-on")).to_have_attribute("title", "Bedrock")
+
+
+def test_an_old_models_link_opens_the_models_page_with_its_search(page, served):
+    _open(page, served, "#/bedrock_chat/models?match=nova")
+    expect(page.get_by_placeholder("Search a name, ID, company or profile…")).to_have_value("nova", timeout=20_000)
+    assert _hash(page) == "#/bedrock_kb/models?q=nova"
 
 
 def test_the_function_list_fills_in_step_by_step_sorts_filters_and_opens_a_function(page, served):
@@ -2715,8 +2766,9 @@ def test_a_knowledge_bases_chat_tab_answers_from_it_and_keeps_the_conversation_b
 
     page.evaluate("location.hash = '#/bedrock_kb/@kb/hr-policies?tab=chat'")
     expect(page.locator(".aa-chat-empty h2")).to_have_text("Ask hr-policies a question")
-    expect(page.locator(".aa-chat-earlier")).to_have_count(0)
+    expect(page.get_by_role("button", name="History")).to_have_count(0)
     page.evaluate("location.hash = '#/bedrock_kb/@kb/support-docs?tab=chat'")
+    page.get_by_role("button", name="History").click()
     page.locator(".aa-chat-earlier").first.click()
     expect(page.locator(".aa-chat-question")).to_have_text("How do refunds work?")
 

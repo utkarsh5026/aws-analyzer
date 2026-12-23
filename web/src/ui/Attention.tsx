@@ -12,6 +12,7 @@ import { ActionsContext, Prose, type ReportActions } from "../blocks/actions";
 import { Commands } from "../blocks/Findings";
 import { readAgo } from "../lib/ago";
 import { foundText, levelWord, worstLevel } from "../lib/attention";
+import { ownServices } from "../lib/bedrock";
 import { formTextsOf } from "../lib/kbPages";
 import { openRoute, pageForCall } from "../lib/pages";
 import { routeFor } from "../lib/route";
@@ -386,7 +387,7 @@ function useKeptChecks() {
 /** Home's "Checked so far": the services already checked and what they found; the others haven't been read. */
 export function CheckedSoFar({ services }: { services: Service[] }) {
   useKeptChecks();
-  const checkable = services.filter(isCheckedWhenOpened);
+  const checkable = ownServices(services).filter(isCheckedWhenOpened);
   const checked = checkable.filter((service) => attentions.value.has(service.key));
   const waiting = checkable.filter((service) => !attentions.value.has(service.key));
   return (
