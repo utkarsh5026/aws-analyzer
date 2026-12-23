@@ -170,7 +170,7 @@ ui.kb_info()                                 # the default knowledge base
 
 Its findings catch data sources never synced, a sync that failed or left documents out, no metadata files (so `where=` filters match nothing), chunking that's off, and what an OpenSearch Serverless store costs while idle.
 
-Rather a browser tab? `aws-analyzer serve` has the same list, each knowledge base with its status, files and last sync, under Bedrock knowledge bases ([the browser guide](browser.md#kbs)); click one for its files, syncs and a box to [try its search](browser.md#kb-search).
+Rather a browser tab? `aws-analyzer serve` has the same list, each knowledge base with its status, files and last sync, under Bedrock ([the browser guide](browser.md#kbs)); click one for its files, syncs and a box to [try its search](browser.md#kb-search).
 
 ## Syncs and documents { #syncs }
 

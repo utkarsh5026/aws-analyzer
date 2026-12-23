@@ -1,7 +1,7 @@
 /** What a question brings back, picked in the question box: an answer, or only the passages found. */
 
 import { Check, ChevronDown, MessageSquare, Search } from "lucide-preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { stepTo } from "../../lib/choices";
 import { Icon } from "../Icon";
 import { BOX_BUTTON, Popup } from "./Popup";
@@ -33,7 +33,7 @@ interface ModesProps {
 function Modes({ retrieveOnly, onPick }: ModesProps) {
   const list = useRef<HTMLDivElement>(null);
   const lines = () => [...(list.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
-  useEffect(() => lines()[MODES.findIndex((mode) => mode.retrieveOnly === retrieveOnly)]?.focus(), []);
+  useLayoutEffect(() => lines()[MODES.findIndex((mode) => mode.retrieveOnly === retrieveOnly)]?.focus(), []);
   const keyed = (event: KeyboardEvent) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
     event.preventDefault();

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 💬 **Bedrock chat: see the document behind an answer, in the browser** ([#474](https://github.com/utkarsh5026/aws-analyzer/pull/474))
+  - *See it in the document*, under a cited passage, opens the S3 file itself beside the answer.
+  - A PDF opens at the cited page; text, Markdown, Word and table files open with the passage marked.
+  - Needs `s3:GetObject` on the knowledge base's bucket, and says so when the file can't be read.
 - 🧰 **Browser: watch several things at once** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
   - The new *Watch* tab keeps the Lambda functions, SQS queues and Step Functions state machines you pick current, what needs attention first.
   - Press *Watch* on any of them, on its page or in a list. The wall says what reading CloudWatch costs.
@@ -23,6 +27,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A knowledge base's new *Chat* tab, in place of the *Chat with it* button, answers from its files, with sources, follow-ups and settings.
   - Look at its files or syncs while it answers: the conversation is there when you come back.
   - The knowledge base list's panel has a *Chat* button too.
+
+### Changed
+
+- 💬 **Browser: Bedrock is one place, and its chat keeps everything in the question box** (PRLINK)
+  - Bedrock chat is now a page of Bedrock, beside *Knowledge bases*, *Test* and *Models*. Old links still open.
+  - Knowledge base, model, answer or search only, and settings are in the question box; only an answer's sources open beside it.
+  - *History* holds the questions so far, the downloads and your earlier chats.
 
 ### Fixed
 
