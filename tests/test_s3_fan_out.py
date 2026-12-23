@@ -214,7 +214,11 @@ def test_the_rest_of_a_folder_comes_as_a_job_kept_out_of_the_jobs_list(client):
     assert len(_entries(_events(client, after["id"]), "entries")) == 10
 
 
-def test_a_limited_listing_says_where_to_carry_on(client):
+def test_a_limited_listing_says_where_to_carry_on(client, monkeypatch):
+    """
+    With a key a page, the first page of every thread together can't hold the whole folder, so some is always left.
+    """
+    monkeypatch.setattr("aws_analyzer.s3.analyzer.fan_out.PAGE_KEYS", 1)
     job = client.post("/api/s3/listing", json={"uri": f"s3://{BUCKET}/raw/", "deep": True, "most": 1},
                       headers=HEADERS).json()
     listed = next(data for kind, data in _events(client, job["id"]) if kind == "listed")

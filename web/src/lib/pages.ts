@@ -12,6 +12,7 @@ import { ATHENA, athenaPage, athenaPageForAction } from "./athenaPage";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { machinePage, STEPFUNCTIONS } from "./machinePage";
+import { MESSAGING, queuePageFor } from "./messagingPage";
 import { pageRoute, routeFor } from "./route";
 import { OPENSEARCH, STORE_LIST_PAGE, storePageForAction } from "./storePage";
 import { DYNAMODB, tablePage, tablePageForAction } from "./tablePage";
@@ -314,6 +315,7 @@ export function openRoute(service: string, command: string, args: Record<string,
  * that has none, or another service's.
  */
 export function pageForCall(service: string, action: Action): string | null {
+  if (service === MESSAGING) return queuePageFor(action);
   if (service === OPENSEARCH) return storePageForAction(action);
   if (service === ATHENA) return athenaPageForAction(action);
   return service === DYNAMODB ? tablePageForAction(action) : null;

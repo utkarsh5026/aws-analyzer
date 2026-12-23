@@ -1,0 +1,518 @@
+"""
+Watch (src/aws_analyzer/server/watch/): what a function's and a queue's last minutes are said to mean, when something
+started failing and when it recovered, which metrics go in one call, the file that keeps what's watched, the watcher
+on moto, a made-up service that only names its numbers, and the routes the page calls.
+"""
+
+from __future__ import annotations
+
+import json
+import stat
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from typing import Any
+
+import boto3
+import pytest
+from fastapi.testclient import TestClient
+from moto import mock_aws
+
+from aws_analyzer.messaging import MessagingAnalyzer, MessagingView
+from aws_analyzer.messaging.models import Queue
+from aws_analyzer.server.app import TOKEN_HEADER, create_app
+from aws_analyzer.server.runner import ReportRunner, Settings
+from aws_analyzer.server.watch import lambda_kind, machine_kind, queue_kind
+from aws_analyzer.server.watch.alerts import RECOVERED, STARTED, Known, next_known
+from aws_analyzer.server.watch.kinds import NotFound, WatchKind, built_in_kinds
+from aws_analyzer.server.watch.model import (
+    BAD, CHART_MINUTES, OK, QUIET, READING, UNREAD, WARN, Found, Metric, Seen, Watch,
+)
+from aws_analyzer.server.watch.planner import METRICS_PER_CALL, by_minute, chart_window, plan_batches, watching_cost
+from aws_analyzer.server.watch.store import WatchStore
+from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher
+from aws_analyzer.stepfunctions import Execution, FailureGroup, StateMachine, StepFunctionsAnalyzer, StepFunctionsView
+from fake_stepfunctions import clients, machine_arn
+from fake_watch import fail_order_pipeline
+from test_lambda_functions import create, put_logs
+
+NOW = datetime.now(timezone.utc).replace(microsecond=0)
+TOKEN = "t0ken-for-tests"
+REGION = "us-east-1"
+
+
+def hour(**last: float) -> list[float | None]:
+    """
+    An hour of a metric with nothing in it but the minutes named: hour(m0=4, m3=2) is 4 now and 2 three minutes ago.
+    """
+    values: list[float | None] = [None] * CHART_MINUTES
+    for minute, value in last.items():
+        values[-1 - int(minute[1:])] = value
+    return values
+
+
+def function(name: str = "etl", timeout: int = 60, deployed: datetime | None = None) -> Found:
+    return Found(name, REGION, SimpleNamespace(name=name, timeout=timeout, last_modified=deployed))
+
+
+def judged(cause: Any = None, found: Found | None = None, **series: list[float | None]):
+    return lambda_kind.judge(Seen(found or function(), NOW, series, cause=cause), "etl")
+
+
+def test_a_function_that_fails_says_how_many_calls_and_leads_to_the_cause():
+    cause = SimpleNamespace(kind="KeyError", message="'customer_id'", first=NOW - timedelta(minutes=4))
+    reading = judged([cause], function(deployed=NOW - timedelta(minutes=6)), calls=hour(m0=10, m1=11), failed=hour(m0=6, m1=5))
+    assert reading.state == BAD
+    assert reading.says == "Failing: 11 of the last 21 calls"
+    assert reading.more == "KeyError: 'customer_id'. It began 2 minutes after the last deploy"
+    assert reading.links[0].label == "See the cause"
+    assert reading.links[0].href == "#/lambda_functions/@function/etl?tab=errors"
+
+
+def test_a_function_called_once_that_failed_is_failing():
+    assert judged(calls=hour(m2=1), failed=hour(m2=1)).says == "Failing: the last call"
+    assert judged(calls=hour(m2=4), failed=hour(m2=4)).says == "Failing: all of the last 4 calls"
+
+
+def test_a_few_failures_are_a_warning_and_clean_calls_after_them_are_back_to_normal():
+    few = judged(calls=hour(m0=2, m3=90), failed=hour(m3=2))
+    assert (few.state, few.says) == (WARN, "2 of the last 92 calls failed")
+    back = judged(calls=hour(m0=12, m3=20), failed=hour(m3=20))
+    assert (back.state, back.more) == (OK, "Back to normal: the last 12 calls worked")
+
+
+def test_a_function_turned_away_slow_quiet_and_fine():
+    assert judged(calls=hour(m0=9), throttled=hour(m0=3)).says == "3 calls turned away"
+    slow = judged(calls=hour(m0=9), longest=hour(m0=57_000))
+    assert (slow.state, slow.more) == (WARN, "A run took 57s of the 1m 00s it's allowed")
+    assert judged().state == QUIET
+    assert judged(calls=hour(m0=9, m50=9), failed=hour(m50=2)).more == "18 calls in the last hour, 2 failed"
+    fine = judged(calls=hour(m0=9, m30=1))
+    assert (fine.state, fine.more) == (OK, "10 calls in the last hour, none failed")
+
+
+def queue_seen(counts: list[int], *, dead: list[int] | None = None, sources: list[str] | None = None,
+               **series: list[float | None]) -> Seen:
+    """
+    A queue looked at every 30 seconds, holding `counts` at each look, its dead-letter queue `dead`.
+    """
+    start = NOW - timedelta(seconds=30 * (len(counts) - 1))
+    looks = []
+    for place, count in enumerate(counts):
+        queue = Queue("orders", "https://sqs/orders", visible=count)
+        look = queue_kind.QueueLook(queue, dead[place] if dead else None)
+        looks.append((start + timedelta(seconds=30 * place), look))
+    thing = queue_kind.QueueThing(Queue("orders", "https://sqs/orders"), sources or [], "url", "orders-dlq")
+    return Seen(Found("orders", REGION, thing), NOW, series, looks)
+
+
+def test_a_queue_that_empties_says_when():
+    reading = queue_kind.judge(queue_seen([400, 300, 200]), "orders")
+    assert (reading.state, reading.says) == (OK, "Empty in about 1 minute")
+    assert reading.chart.values[-2:] == [400, 200]
+
+
+def test_a_queue_that_falls_behind_is_bad_only_once_its_messages_get_old():
+    growing = queue_kind.judge(queue_seen([100, 150, 200], waiting=hour(m14=20), oldest=hour(m1=40)), "orders")
+    assert (growing.state, growing.says) == (WARN, "Growing")
+    assert growing.more == "200 messages waiting, the oldest for 40 seconds. About 100 more a minute"
+    behind = queue_kind.judge(queue_seen([100, 150, 200], waiting=hour(m14=20), oldest=hour(m1=900)), "orders")
+    assert (behind.state, behind.says) == (BAD, "Falling behind")
+
+
+def test_messages_that_just_failed_are_bad_and_old_ones_are_only_said():
+    failed = queue_kind.judge(queue_seen([0, 0], dead=[2, 5]), "orders")
+    assert (failed.state, failed.says) == (BAD, "3 messages failed")
+    assert failed.links[0].href == "#/messaging/queue_info?name=orders-dlq&run=1"
+    old = queue_kind.judge(queue_seen([0, 0], dead=[2, 2], arrived=hour(m5=9)), "orders")
+    assert (old.state, old.more) == (OK, "9 messages arrived in the last hour. 2 older failures in orders-dlq")
+
+
+def test_a_dead_letter_queue_is_bad_as_soon_as_it_holds_something():
+    assert queue_kind.judge(queue_seen([0], sources=["orders"]), "orders-dlq").says == "Empty"
+    held = queue_kind.judge(queue_seen([2], sources=["orders"], oldest=hour(m1=7200)), "orders-dlq")
+    assert (held.state, held.says) == (BAD, "2 failed messages")
+    assert held.more == "From orders. The oldest has been waiting 2 hours"
+
+
+def test_a_queue_nobody_reads_and_one_about_to_expire():
+    stuck = queue_kind.judge(queue_seen([50, 50], oldest=hour(m1=9000)), "orders")
+    assert (stuck.state, stuck.says) == (WARN, "Not moving")
+    expiring = queue_kind.judge(queue_seen([50, 50], oldest=hour(m1=340_000)), "orders")
+    assert (expiring.state, expiring.says) == (BAD, "About to lose messages")
+
+
+def execution(status: str, ago: timedelta, took: timedelta = timedelta(minutes=4)) -> Execution:
+    """
+    One that ended `ago` after running for `took`, or that started `ago` and still runs.
+    """
+    if status == "RUNNING":
+        return Execution("arn", "run", "nightly", status, start=NOW - ago)
+    return Execution("arn", "run", "nightly", status, start=NOW - ago - took, stop=NOW - ago)
+
+
+def machine_judged(*newest: Execution, kind: str = "STANDARD", cause: Any = None, **series: list[float | None]):
+    machine = StateMachine("nightly", machine_arn("nightly"), type=kind)
+    looks = [(NOW, list(newest))]
+    return machine_kind.judge(Seen(Found("nightly", REGION, machine), NOW, series, looks, cause), "nightly")
+
+
+HOURS = timedelta(hours=1)
+KEY_ERROR = FailureGroup("LoadOrders", "KeyError", cause="{\"errorType\": \"KeyError\", \"errorMessage\": \"'customer_id'\"}")
+
+
+def test_a_nightly_run_that_failed_hours_ago_is_still_failing_and_says_where():
+    reading = machine_judged(execution("FAILED", 5 * HOURS), execution("SUCCEEDED", 29 * HOURS), cause=[KEY_ERROR])
+    assert (reading.state, reading.says) == (BAD, "Failing: the last execution")
+    assert reading.more == "Stopped at LoadOrders: KeyError: 'customer_id'. The last one ended 5h ago"
+    assert reading.links[0].href == "#/stepfunctions/@machine/nightly?tab=failures"
+    twice = machine_judged(execution("TIMED_OUT", 5 * HOURS), execution("FAILED", 29 * HOURS), execution("SUCCEEDED", 50 * HOURS))
+    assert twice.says == "Failing: the last 2 executions"
+
+
+def test_a_state_machine_is_fine_once_one_works_and_one_stopped_by_hand_isnt_a_failure():
+    fine = machine_judged(execution("ABORTED", HOURS), execution("SUCCEEDED", 2 * HOURS), execution("FAILED", 9 * HOURS))
+    assert (fine.state, fine.says, fine.more) == (OK, "Fine", "The last one worked 2h ago, in 4m 00s")
+    running = machine_judged(execution("RUNNING", HOURS / 60), execution("FAILED", 5 * HOURS))
+    assert running.state == BAD
+
+
+def test_a_state_machine_running_quiet_or_unused_for_weeks():
+    waiting = machine_judged(execution("RUNNING", 48 * HOURS))
+    assert (waiting.state, waiting.says, waiting.more) == (OK, "Running 1 now", "Started 2d ago")
+    old = machine_judged(execution("FAILED", 480 * HOURS))
+    assert (old.state, old.more) == (QUIET, "The last one failed 20d ago, in 4m 00s")
+    assert machine_judged().more == "No executions in the last 60 minutes"
+
+
+def test_an_execution_that_runs_far_longer_than_the_others_is_a_warning():
+    worked = [execution("SUCCEEDED", hours * HOURS) for hours in (3, 6, 9)]
+    stuck = machine_judged(execution("RUNNING", 2 * HOURS), *worked)
+    assert (stuck.state, stuck.more) == (WARN, "One has run for 2h 00m; the longest that worked took 4m 00s")
+    assert machine_judged(execution("RUNNING", HOURS / 10), *worked).state == OK
+
+
+def test_a_busy_state_machine_is_judged_by_the_share_that_failed():
+    failing = machine_judged(execution("SUCCEEDED", HOURS / 60), worked=hour(m0=20, m2=20), failed=hour(m1=5), timed_out=hour(m0=3))
+    assert (failing.state, failing.says) == (BAD, "Failing: 8 of the last 48 executions")
+    few = machine_judged(execution("FAILED", HOURS / 60), worked=hour(m0=4, m2=200), failed=hour(m1=2))
+    assert (few.state, few.says) == (WARN, "2 of the last 206 executions failed")
+    calm = machine_judged(kind="EXPRESS", worked=hour(m0=20, m2=20))
+    assert (calm.state, calm.more) == (OK, "40 executions in the last hour, none failed")
+    express = machine_judged(kind="EXPRESS", failed=hour(m1=1))
+    assert (express.state, express.says) == (BAD, "Failing: the last execution")
+    assert machine_judged(kind="EXPRESS", throttled=hour(m1=4)).says == "Held back by Step Functions"
+
+
+def test_a_failure_is_told_once_and_a_recovery_only_after_two_calm_readings():
+    told, known = [], Known()
+    for state in (OK, BAD, BAD, OK, BAD, OK, WARN, OK):
+        known, news = next_known(known, state, NOW)
+        told.append(news)
+    assert told == ["", STARTED, "", "", "", "", RECOVERED, ""]
+
+
+def test_what_was_failing_when_added_isnt_news_and_a_failed_read_changes_nothing():
+    known, news = next_known(Known(), READING, NOW)
+    assert (known, news) == (Known(), "")
+    known, news = next_known(known, BAD, NOW)
+    assert known.is_failing and known.since == NOW and news == ""
+    assert next_known(known, UNREAD, NOW) == (known, "")
+
+
+def test_every_things_metrics_go_in_one_call_per_region():
+    metrics = [Metric("calls", "AWS/Lambda", "Invocations", {"FunctionName": "etl"})] * 4
+    batches = plan_batches([("a", "us-east-1", metrics), ("b", "eu-west-1", metrics), ("c", "us-east-1", metrics)])
+    assert [(batch.region, len(batch.asked)) for batch in batches] == [("us-east-1", 8), ("eu-west-1", 4)]
+    assert [query["Id"] for query in batches[1].queries()] == ["m0", "m1", "m2", "m3"]
+    many = plan_batches([(str(place), "us-east-1", metrics) for place in range(200)])
+    assert [len(batch.asked) for batch in many] == [METRICS_PER_CALL, 300]
+
+
+def test_the_chart_is_the_last_hour_a_value_a_minute():
+    since, until = chart_window(NOW)
+    assert until - since == timedelta(minutes=CHART_MINUTES) and since <= NOW < until
+    values = by_minute({until - timedelta(minutes=1): 3.0, since: 1.0, since - timedelta(minutes=1): 9.0}, since)
+    assert (values[0], values[-1], values.count(None)) == (1.0, 3.0, CHART_MINUTES - 2)
+    assert watching_cost(4, 8) == pytest.approx(0.0192)
+
+
+def test_whats_watched_is_kept_by_account_and_region(tmp_path):
+    path = tmp_path / "watch" / "watches.json"
+    here, there = WatchStore(path, "default|us-east-1"), WatchStore(path, "prod|eu-west-1")
+    assert here.load() == []
+    here.save([Watch("function", "etl"), Watch("queue", "orders")])
+    there.save([Watch("function", "other")])
+    assert here.load() == [Watch("function", "etl"), Watch("queue", "orders")]
+    assert there.load() == [Watch("function", "other")]
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+def test_a_file_that_isnt_watches_is_an_empty_wall(tmp_path):
+    path = tmp_path / "watches.json"
+    path.write_text("not json")
+    assert WatchStore(path, "here").load() == []
+    path.write_text(json.dumps({"here": [{"kind": 1}, "x", {"kind": "queue", "name": "orders"}]}))
+    assert WatchStore(path, "here").load() == [Watch("queue", "orders")]
+    assert WatchStore(None, "here").save([]) is False
+
+
+def put_minutes(name: str, dimension: str, thing: str, values: dict[int, float]) -> None:
+    namespace = "AWS/SQS" if dimension == "QueueName" else "AWS/Lambda"
+    data = [{"MetricName": name, "Dimensions": [{"Name": dimension, "Value": thing}], "Value": value,
+             "Timestamp": datetime.now(timezone.utc) - timedelta(minutes=minute)} for minute, value in values.items()]
+    boto3.client("cloudwatch", region_name=REGION).put_metric_data(Namespace=namespace, MetricData=data)
+
+
+@pytest.fixture
+def account():
+    """
+    An account in moto with a failing function (etl) and a queue (orders) with a dead-letter queue.
+    """
+    with mock_aws():
+        iam = boto3.client("iam", region_name=REGION)
+        create("etl", iam.create_role(RoleName="etl", AssumeRolePolicyDocument="{}")["Role"]["Arn"])
+        put_minutes("Invocations", "FunctionName", "etl", {1: 10, 2: 10, 30: 5})
+        put_minutes("Errors", "FunctionName", "etl", {1: 4})
+        put_logs("/aws/lambda/etl", [(datetime.now(timezone.utc) - timedelta(minutes=1), "[ERROR] KeyError: 'customer_id'")])
+        sqs = boto3.client("sqs", region_name=REGION)
+        dead = sqs.create_queue(QueueName="orders-dlq")["QueueUrl"]
+        arn = sqs.get_queue_attributes(QueueUrl=dead, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
+        redrive = json.dumps({"deadLetterTargetArn": arn, "maxReceiveCount": 3})
+        orders = sqs.create_queue(QueueName="orders", Attributes={"RedrivePolicy": redrive})["QueueUrl"]
+        sqs.send_message(QueueUrl=orders, MessageBody="one")
+        yield SimpleNamespace(sqs=sqs, orders=orders, dead=dead)
+
+
+def runner_here() -> ReportRunner:
+    messaging = MessagingView(MessagingAnalyzer(region=REGION), mode="html", progress="off")
+    return ReportRunner(Settings(region=REGION), views={"messaging": messaging})
+
+
+def watcher_here(path=None, **options) -> Watcher:
+    return Watcher(runner_here(), WatchStore(path, "here"), starts=False, **options)
+
+
+def test_a_function_and_a_queue_are_read_together(account, tmp_path):
+    watcher = watcher_here(tmp_path / "watches.json")
+    watcher.add("function", "etl")
+    watcher.add("queue", "orders")
+    assert [tile.reading.state for tile in watcher.wall().tiles] == [READING, READING]
+    watcher.read()
+    wall = watcher.wall()
+    etl, orders = wall.tiles
+    assert (etl.reading.state, etl.reading.says) == (BAD, "Failing: 4 of the last 20 calls")
+    assert "customer_id" in etl.reading.more
+    assert (orders.reading.state, orders.reading.says) == (OK, "Keeping up")
+    assert wall.cost == pytest.approx(watching_cost(8, 8)) and not wall.problem and not wall.events
+    again = watcher_here(tmp_path / "watches.json")
+    assert [tile.name for tile in again.wall().tiles] == ["etl", "orders"]
+
+
+def test_a_message_that_fails_is_news_and_so_is_its_recovery(account):
+    watcher = watcher_here()
+    watcher.add("queue", "orders-dlq")
+    watcher.read()
+    account.sqs.send_message(QueueUrl=account.dead, MessageBody="failed")
+    watcher.read()
+    watcher.read()
+    account.sqs.purge_queue(QueueUrl=account.dead)
+    watcher.read()
+    watcher.read()
+    assert [(event.what, event.shown) for event in watcher.wall().events] == [(STARTED, "orders-dlq"),
+                                                                              (RECOVERED, "orders-dlq")]
+
+
+@pytest.fixture
+def machines(account):
+    """
+    A watcher over acme's fake state machines, with CloudWatch in moto.
+    """
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    fakes = clients(now)
+    view = StepFunctionsView(StepFunctionsAnalyzer(region=REGION, clients=fakes), mode="html", progress="off")
+    runner = ReportRunner(Settings(region=REGION), views={"stepfunctions": view})
+    return SimpleNamespace(watcher=Watcher(runner, WatchStore(None, "here"), starts=False), now=now,
+                           states=fakes["stepfunctions"])
+
+
+def test_a_state_machine_that_starts_failing_is_news_with_the_state_it_stopped_at(machines):
+    watcher, states = machines.watcher, machines.states
+    watcher.add("state machine", "order-pipeline")
+    watcher.read()
+    calm = watcher.wall().tiles[0]
+    assert (calm.reading.state, calm.reading.says) == (OK, "Running 1 now")
+    assert calm.href == "#/stepfunctions/@machine/order-pipeline"
+    fail_order_pipeline(states, machines.now)
+    watcher._held["state machine|order-pipeline"].metrics_at -= 60
+    watcher.read()
+    reading = watcher.wall().tiles[0].reading
+    assert (reading.state, reading.says) == (BAD, "Failing: the last execution")
+    assert reading.more.startswith("Stopped at LoadOrders: KeyError: 'customer_id'. The last one ended ")
+    assert [event.what for event in watcher.wall().events] == [STARTED]
+    assert not states.called("start_execution")
+
+
+def test_an_express_state_machine_is_read_without_listing_executions(machines):
+    machines.watcher.add("state machine", "image-resize-express")
+    boto3.client("cloudwatch", region_name=REGION).put_metric_data(Namespace="AWS/States", MetricData=[
+        {"MetricName": "ExecutionsFailed", "Value": 4, "Timestamp": datetime.now(timezone.utc) - timedelta(minutes=1),
+         "Dimensions": [{"Name": "StateMachineArn", "Value": machine_arn("image-resize-express")}]}])
+    machines.watcher.read()
+    reading = machines.watcher.wall().tiles[0].reading
+    assert reading.says == "Failing: all of the last 4 executions"
+    assert not machines.states.called("list_executions")
+
+
+def test_a_state_machine_that_isnt_there_or_was_deleted_says_so(machines):
+    with pytest.raises(NotFound, match="no state machine nope"):
+        machines.watcher.add("state machine", "nope")
+    with pytest.raises(NotFound, match="no state machine arn"):
+        machines.watcher.add("state machine", machine_arn("gone"))
+
+
+def test_a_function_by_name_and_by_arn_is_watched_once(account):
+    watcher = watcher_here()
+    watcher.add("function", "etl")
+    watcher.add("function", watcher._held["function|etl"].found.thing.arn)
+    assert [tile.id for tile in watcher.wall().tiles] == ["function|etl"]
+
+
+def test_metrics_nobody_may_read_are_said_on_the_tile(account):
+    from botocore.exceptions import ClientError
+
+    def refuse(**asked):
+        raise ClientError({"Error": {"Code": "AccessDenied", "Message": "no"}}, "GetMetricData")
+
+    watcher = watcher_here()
+    watcher._clients[REGION] = SimpleNamespace(get_metric_data=refuse)
+    watcher.add("function", "etl")
+    watcher.read()
+    reading = watcher.wall().tiles[0].reading
+    assert (reading.state, reading.more) == (UNREAD, "AWS refused it (AccessDenied): no")
+
+
+def test_a_thing_that_isnt_there_and_one_too_many_are_refused(account):
+    watcher = watcher_here()
+    with pytest.raises(NotFound, match="no function nope"):
+        watcher.add("function", "nope")
+    with pytest.raises(NotFound, match="no queue nope"):
+        watcher.add("queue", "nope")
+    with pytest.raises(NotFound, match="can't be watched"):
+        watcher.add("bucket", "acme")
+    watcher._held = {str(place): None for place in range(MOST_WATCHES)}
+    with pytest.raises(TooMany):
+        watcher.add("function", "etl")
+
+
+def test_a_deleted_function_says_so_on_its_tile_and_the_rest_goes_on(account):
+    watcher = watcher_here()
+    watcher.add("function", "etl")
+    watcher.add("queue", "orders")
+    boto3.client("lambda", region_name=REGION).delete_function(FunctionName="etl")
+    watcher._held["function|etl"].found = None
+    watcher.read()
+    etl, orders = watcher.wall().tiles
+    assert (etl.reading.state, etl.reading.more) == (UNREAD, "There's no function etl in that region.")
+    assert orders.reading.state == OK
+
+
+def test_the_metrics_are_read_once_a_minute_however_often_it_looks(account):
+    watcher = watcher_here()
+    watcher.add("function", "etl")
+    watcher.add("queue", "orders")
+    watcher.read()
+    calls = []
+    client = watcher._clients[REGION]
+    watcher._clients[REGION] = SimpleNamespace(get_metric_data=lambda **asked: calls.append(asked) or
+                                               client.get_metric_data(**asked))
+    watcher.read()
+    assert calls == []
+    for held in watcher._held.values():
+        held.metrics_at -= 60
+    watcher.read()
+    assert [len(asked["MetricDataQueries"]) for asked in calls] == [8]
+
+
+def test_a_refused_read_is_said_once_for_the_wall_and_keeps_the_last_reading(account):
+    from botocore.exceptions import ClientError
+
+    def refuse(**asked):
+        raise ClientError({"Error": {"Code": "AccessDenied", "Message": "no cloudwatch:GetMetricData"}}, "GetMetricData")
+
+    watcher = watcher_here()
+    watcher.add("function", "etl")
+    watcher.read()
+    watcher._clients[REGION] = SimpleNamespace(get_metric_data=refuse)
+    watcher._held["function|etl"].metrics_at -= 60
+    watcher.read()
+    assert "AccessDenied" in watcher.wall().problem
+    assert watcher.wall().tiles[0].reading.state == BAD
+
+
+def test_a_service_that_only_names_its_numbers_can_be_watched(account):
+    """
+    The promise Watch makes: a new service is one description, and nothing of the wall changes.
+    """
+    dims = {"TableName": "sessions"}
+    tables = WatchKind(key="table", service="dynamodb", title="DynamoDB table", find=lambda core, name: Found(name, REGION),
+                       metrics=lambda found: [Metric("reads", "AWS/DynamoDB", "Reads", dims, label="Reads", unit="reads")],
+                       page=lambda name: f"#/dynamodb/@table/{name}")
+    data = [{"MetricName": "Reads", "Dimensions": [{"Name": "TableName", "Value": "sessions"}], "Value": 9.0 if m < 5 else 2.0,
+             "Timestamp": datetime.now(timezone.utc) - timedelta(minutes=m)} for m in range(50)]
+    boto3.client("cloudwatch", region_name=REGION).put_metric_data(Namespace="AWS/DynamoDB", MetricData=data)
+    watcher = watcher_here(kinds={"table": tables})
+    watcher.add("table", "sessions")
+    watcher.read()
+    tile = watcher.wall().tiles[0]
+    assert (tile.reading.state, tile.reading.says) == (WARN, "9 reads, more than usual")
+    assert tile.reading.links[0].href == "#/dynamodb/@table/sessions"
+
+
+def test_the_built_in_kinds_name_services_the_page_can_search():
+    from aws_analyzer.server.resources import is_searchable
+
+    assert set(built_in_kinds()) == {"function", "queue", "state machine"}
+    assert all(is_searchable(kind.service) for kind in built_in_kinds().values())
+
+
+def test_the_routes_add_read_and_remove(account):
+    app = create_app(runner_here(), TOKEN, cookie="aws_analyzer_test")
+    headers = {TOKEN_HEADER: TOKEN}
+    with TestClient(app) as client:
+        assert client.get("/api/watch").status_code == 403
+        empty = client.get("/api/watch", headers=headers).json()
+        assert empty["tiles"] == [] and {kind["kind"] for kind in empty["kinds"]} == {"function", "queue", "state machine"}
+        added = client.post("/api/watch", json={"kind": "function", "name": "etl"}, headers=headers)
+        assert added.status_code == 200 and added.json()["tiles"][0]["id"] == "function|etl"
+        missing = client.post("/api/watch", json={"kind": "queue", "name": "nope"}, headers=headers)
+        assert (missing.status_code, missing.json()["message"]) == (404, "There's no queue nope in us-east-1.")
+        left = client.delete("/api/watch", params={"id": "function|etl"}, headers=headers)
+        assert left.json()["tiles"] == []
+
+
+def test_the_server_reads_on_its_own_once_something_is_watched(account):
+    import time
+
+    watcher = Watcher(runner_here(), WatchStore(None, "here"))
+    watcher.add("function", "etl")
+    deadline = time.monotonic() + 20
+    while watcher.wall().tiles[0].reading.state == READING and time.monotonic() < deadline:
+        time.sleep(0.05)
+    watcher.stop()
+    watcher._thread.join(timeout=10)
+    assert watcher.wall().tiles[0].reading.state == BAD
+
+
+def test_a_kind_imports_its_analyzer_only_by_its_package():
+    """
+    The catalog and the wall are asked for at once, on two threads: a module inside a package another thread is still
+    importing can deadlock, the package itself waits.
+    """
+    import re
+    from pathlib import Path
+
+    from aws_analyzer.server import watch
+
+    for path in Path(watch.__file__).parent.glob("*.py"):
+        inside = re.findall(r"^\s*from \.\.\.(?!_kit)\w+\.\S+ import", path.read_text(encoding="utf-8"), re.M)
+        assert not inside, f"{path.name}: {inside}"

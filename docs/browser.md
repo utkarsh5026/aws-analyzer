@@ -46,6 +46,7 @@ Using it
 
 -   [How do I find a function or a bucket?](#search) <span class="how">the search on Home</span>
 -   [Why one service at a time?](#search) <span class="how">only what you pick is read</span>
+-   [Can I keep an eye on several things at once?](#watch) <span class="how">the Watch tab</span>
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">Lambda › Functions</span>
@@ -219,6 +220,33 @@ Home's *Checked so far* lists the services checked and what each found, and says
 ??? more "What a check reads, and what it costs"
 
     The same as the overview it runs, in a notebook: Lambda's reads each function's CloudWatch numbers, S3's each bucket's settings and size. CloudWatch's GetMetricData is the one call that costs anything, a fraction of a cent for most accounts; each report's note says how many metrics it read.
+
+## Watch several things at once { #watch }
+
+Pick the functions, queues and state machines you care about, and one tab keeps them all current: what needs attention is first and largest, with the way to its cause.
+{ .gist }
+
+![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention, updated just now; orders-etl first, failing 35 of the last 76 calls with KeyError: 'customer_id', See the cause and See its runs, beside the last hour's calls a minute with the failed ones in red; then the state machine order-pipeline, whose last execution failed, stopped at LoadOrders with the same KeyError, with See the cause and See its executions; below them report-api and image-resize-express, fine, and email-jobs, keeping up](images/browser-watch-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention, updated just now; orders-etl first, failing 35 of the last 76 calls with KeyError: 'customer_id', See the cause and See its runs, beside the last hour's calls a minute with the failed ones in red; then the state machine order-pipeline, whose last execution failed, stopped at LoadOrders with the same KeyError, with See the cause and See its executions; below them report-api and image-resize-express, fine, and email-jobs, keeping up](images/browser-watch-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+Two of five need attention: the function and the state machine say what they fail with, and the calm ones stay small.
+{ .muted }
+
+Press **Watch** on a function's, a queue's or a state machine's page, or on its line in a list, or press <kbd>W</kbd> on its page; *Watch something* on the tab finds any of them by name. You can watch Lambda functions, SQS queues and Step Functions state machines, up to 30, in any region the thing's address names.
+
+- **A function needs attention** when its calls fail or are throttled, and its tile names the most common error. One a little out of the ordinary, close to its timeout for example, is amber and stays small.
+- **A queue needs attention** when messages wait and nothing takes them, or when it's a dead-letter queue holding any. A queue that's emptying says when it will be done.
+- **A state machine needs attention** when its last execution failed, until one works, so a nightly run that failed is still there in the morning. One that runs many times an hour needs it when a share of its executions fail. The tile names the state it stopped at and the error; an execution running far longer than the others is amber.
+
+When something starts needing attention, a notice says so on whatever page you're on, and the count shows on the Watch tab and in the browser tab's title. It stays until you close it or open the wall. When the thing recovers, a short notice says that too.
+
+??? more "How often it reads, what it costs, and what it keeps"
+
+    `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage) and a Standard state machine's newest executions (ListExecutions) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, and the end of a failed execution's history, are read only while it's failing. The wall says what that costs, about 7 cents for four things over a working day.
+
+    It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
+
+    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names only, no numbers), so it's there next time. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
 
 ## Every function, at a glance { #functions }
 
@@ -678,7 +706,7 @@ The gift button beside Appearance opens the same page whenever you like. The not
 What you open stays open in a tab along the top, and the tabs come back when you reload the page.
 { .gist }
 
-Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home is always the first. Past twelve tabs, the oldest closes to make room.
+Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home and [Watch](#watch) are always there. Past twelve tabs, the oldest closes to make room.
 
 The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). The *Cloud mascot* switch under them [turns Nim off](#mascot). These choices are kept in your browser.
 
@@ -1232,7 +1260,7 @@ The page runs the same Views as the notebook, so it needs the same permissions: 
 
 Two tabs run something in your account, each only when you click its button: a function's *Invoke* tab (`lambda:InvokeFunction`) and a state machine's [*Start* tab](#start) (`states:StartExecution`). Leave those permissions out of the role and the page can only read.
 
-What it never does: it never changes or deletes anything in AWS by itself (the commands that do are shown to copy, and the Views only read), never saves files, and never sends anything off the machine except to AWS and to your browser. The live streams read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
+What it never does: it never changes or deletes anything in AWS by itself (the commands that do are shown to copy, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
 
 ## Troubleshooting { #troubleshooting }
 

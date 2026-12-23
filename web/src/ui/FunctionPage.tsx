@@ -56,6 +56,7 @@ import { useGlide } from "./motion";
 import { ReportTab } from "./ReportTab";
 import { RunsTab } from "./RunsTab";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
+import { WatchPageButton } from "./watch/WatchButton";
 
 const PAGEFACTS = [
   "aa-pagefacts tw:flex tw:flex-wrap tw:gap-[6px_22px] tw:mt-2 tw:mx-0 tw:mb-0 tw:[&_div]:flex",
@@ -175,6 +176,7 @@ export function FunctionPage({ service, route }: { service: Service; route: Rout
         <h1 class={PAGETITLE}>
           <ServiceIcon service={service} />
           <code>{name}</code>
+          <WatchPageButton route={route} />
           <button
             class={GHOST}
             type="button"

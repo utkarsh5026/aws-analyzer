@@ -18,6 +18,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Start again* on an execution opens the state machine's new *Start* tab with its input filled in, to edit and run; or start one with your own input.
   - The new execution is followed there, step by step, until it ends.
   - Nothing starts until you click *Start execution*. It runs for real and needs `states:StartExecution`.
+- 🧰 **Browser: watch several things at once** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
+  - The new *Watch* tab keeps the Lambda functions, SQS queues and Step Functions state machines you pick current, what needs attention first.
+  - Press *Watch* on any of them, on its page or in a list. The wall says what reading CloudWatch costs.
+  - A notice tells you on any page when one starts failing, and when it recovers.
 - 🔀 **Step Functions: watch an execution live, its logs side by side** ([#476](https://github.com/utkarsh5026/aws-analyzer/pull/476))
   - A running execution opens on *Logs*: what it's doing now in a sentence, its flow filling in, and every step's log lines as they come.
   - Parallel branches and a Map's items each get a lane on one clock; *One stream* puts every line in time order instead.
@@ -29,6 +33,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🧰 **Browser: tabs closed quickly stay closed** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
+  - Closing two tabs in a row, with a middle click or Alt W, could bring the first one back.
 - 🧰 **Browser: a whole ARN finds its resource in every search box** ([#475](https://github.com/utkarsh5026/aws-analyzer/pull/475))
   - Ctrl K and each service's list found nothing for a pasted ARN; they now find what it names, Ctrl K reading its service first if needed.
   - The home page also reads ARNs of knowledge bases, OpenSearch, log groups, Glue tables, VPCs, APIs, S3 objects and table indexes.

@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import type { Tile, Wall, WatchEvent, WatchState } from "../api/watch";
+import { parseRoute } from "./route";
+import { costWords, headline, homeLine, minuteWords, newsSince, orderedTiles, thingOf, tileOf } from "./watch";
+
+const KINDS = [
+  { kind: "function", service: "lambda_functions", title: "Lambda function", pages: ["lambda_functions/@function"] },
+  { kind: "queue", service: "messaging", title: "SQS queue", pages: ["messaging/queue_info"] },
+];
+
+function tile(shown: string, state: WatchState, more: Partial<Tile> = {}): Tile {
+  return {
+    id: `function|${shown}`,
+    kind: "function",
+    name: shown,
+    shown,
+    service: "lambda_functions",
+    title: "Lambda function",
+    region: "us-east-1",
+    href: "",
+    reading: { state, says: "", more: "", chart: null, links: [] },
+    since: null,
+    read_at: null,
+    ...more,
+  };
+}
+
+function wall(...tiles: Tile[]): Wall {
+  return { tiles, events: [], kinds: KINDS, most: 30, cost: 0.144, cost_hours: 8, read_at: null, problem: "" };
+}
+
+describe("headline", () => {
+  it("names what needs attention, or counts it", () => {
+    expect(headline(wall(tile("etl", "bad"), tile("api", "ok")))).toBe("etl needs attention");
+    expect(headline(wall(tile("etl", "bad"), tile("api", "bad")))).toBe("etl and api need attention");
+    const three = [tile("a", "bad"), tile("b", "bad"), tile("c", "bad"), tile("d", "ok")];
+    expect(headline(wall(...three))).toBe("3 of 4 need attention");
+  });
+
+  it("says when all is fine, being read, unread or worth a look", () => {
+    expect(headline(wall())).toBe("Nothing watched yet");
+    expect(headline(wall(tile("a", "ok"), tile("b", "quiet")))).toBe("All 2 are fine");
+    expect(headline(wall(tile("a", "ok")))).toBe("a is fine");
+    expect(headline(wall(tile("a", "reading")))).toBe("Reading 1 thing…");
+    expect(headline(wall(tile("a", "warn"), tile("b", "ok")))).toBe("Nothing failing, 1 worth a look");
+    expect(headline(wall(tile("a", "unread"), tile("b", "ok")))).toBe("Couldn't read 1 thing");
+  });
+});
+
+describe("homeLine", () => {
+  it("counts what's watched and what needs attention", () => {
+    expect(homeLine(null)).toBe("");
+    expect(homeLine(wall())).toBe("");
+    expect(homeLine(wall(tile("a", "bad"), tile("b", "ok")))).toBe("Watching 2: 1 needs attention");
+    expect(homeLine(wall(tile("a", "ok"), tile("b", "quiet")))).toBe("Watching 2: all fine");
+    expect(homeLine(wall(tile("a", "warn")))).toBe("Watching 1");
+  });
+});
+
+describe("orderedTiles", () => {
+  it("puts what needs attention first and keeps the rest in order", () => {
+    const tiles = [tile("a", "ok"), tile("b", "warn"), tile("c", "bad")];
+    expect(orderedTiles(tiles).map((each) => each.shown)).toEqual(["c", "a", "b"]);
+  });
+});
+
+describe("thingOf", () => {
+  it("knows the thing an address shows from the kinds' own pages", () => {
+    expect(thingOf(parseRoute("#/lambda_functions/@function/etl?tab=logs"), KINDS)).toEqual({
+      kind: "function",
+      name: "etl",
+    });
+    expect(thingOf(parseRoute("#/messaging/queue_info?name=orders&run=1"), KINDS)).toEqual({
+      kind: "queue",
+      name: "orders",
+    });
+    expect(thingOf(parseRoute("#/messaging/queue_info"), KINDS)).toBeNull();
+    expect(thingOf(parseRoute("#/s3/@bucket/acme"), KINDS)).toBeNull();
+  });
+});
+
+describe("tileOf", () => {
+  it("finds a thing by its name or its ARN, in the right region", () => {
+    const now = wall(tile("etl", "ok"));
+    const arn = "arn:aws:lambda:us-east-1:123456789012:function:etl";
+    expect(tileOf(now, { kind: "function", name: "etl" }, "us-east-1")?.shown).toBe("etl");
+    expect(tileOf(now, { kind: "function", name: arn }, "eu-west-1")?.shown).toBe("etl");
+    expect(tileOf(now, { kind: "function", name: arn.replace("us-east-1", "eu-west-1") }, "")).toBeUndefined();
+    expect(tileOf(now, { kind: "queue", name: "etl" }, "us-east-1")).toBeUndefined();
+    const byArn = wall(tile("etl", "ok", { name: arn }));
+    expect(tileOf(byArn, { kind: "function", name: "etl" }, "us-east-1")?.shown).toBe("etl");
+  });
+});
+
+describe("newsSince", () => {
+  const event = (what: WatchEvent["what"], id: string, minute: number): WatchEvent => ({
+    what,
+    tile_id: id,
+    shown: id,
+    service: "",
+    says: "",
+    more: "",
+    at: `2026-12-22T10:0${minute}:00Z`,
+  });
+
+  it("tells each thing's newest event once", () => {
+    const events = [event("started", "a", 1), event("started", "b", 2), event("recovered", "a", 3)];
+    expect(newsSince(events, "").map((each) => [each.tile_id, each.what])).toEqual([
+      ["b", "started"],
+      ["a", "recovered"],
+    ]);
+    expect(newsSince(events, "2026-12-22T10:02:00Z").map((each) => each.tile_id)).toEqual(["a"]);
+    expect(newsSince(events, "2026-12-22T10:03:00Z")).toEqual([]);
+  });
+});
+
+describe("words", () => {
+  it("says a minute of the chart and what watching costs", () => {
+    const chart = { shape: "bars" as const, values: [null, 1200, 11], label: "", bad: [0, 0, 6] };
+    expect([0, 1, 2].map((place) => minuteWords(chart, place))).toEqual([
+      "2 min ago: nothing",
+      "1 min ago: 1,200",
+      "This minute: 11, 6 failed",
+    ]);
+    expect(costWords(wall())).toBe("about $0.14 for 8 hours");
+    expect(costWords({ ...wall(), cost: 0.004 })).toBe("under $0.01 for 8 hours");
+  });
+});

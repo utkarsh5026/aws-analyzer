@@ -43,7 +43,7 @@ export function tabShowing(target: string, hashes: string[]): string | undefined
   return hashes.find((hash) => isSameRoute(hash, target));
 }
 
-/** '(2) ' before the page's title while two tabs hold a result not looked at yet. */
+/** '(2) ' before the page's title while two things wait: a tab's result not looked at, a watched thing in trouble. */
 export function titleCount(waiting: number): string {
   return waiting > 0 ? `(${waiting}) ` : "";
 }

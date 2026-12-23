@@ -1,6 +1,6 @@
 /**
  * The tabs along the top, in a row of their own under the bar's controls, kept as a code editor keeps them: Home
- * first, then each service's tabs together behind a small label naming the service (a click folds the group, a right-click closes it). A tab shows what its command is doing:
+ * first and the Watch tab pinned beside it, then each service's tabs together behind a small label naming the service (a click folds the group, a right-click closes it). A tab shows what its command is doing:
  * a spinner and a bar while it runs, a dot when it finished, or failed, while you were on another tab. A right-click
  * on a tab duplicates it or closes it, the others, those to its right, its service's or the finished ones; a middle
  * click closes it; a tab is picked by its place, since a duplicate shows the same address as its original;
@@ -27,9 +27,11 @@ import {
   closeTab,
   closeToTheRight,
   closeWhere,
+  placeBeside,
   serviceOf,
   type TabGroup,
   tabGroups,
+  WATCH_PLACE,
 } from "../lib/tabs";
 import { openTabAbout } from "../lib/tabTips";
 import { OVERVIEW_TAB, VPC_KIND, vpcTabOf } from "../lib/vpcPage";
@@ -42,6 +44,7 @@ import { SPIN, STROKES } from "./look";
 import { useFlip } from "./motion";
 import { type MenuItem, openMenu } from "./TabMenu";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
+import { WatchTab } from "./watch/WatchMarks";
 
 const TAB_DOT = "aa-tab-dot tw:w-2 tw:h-2 tw:rounded-[50%] tw:bg-accent tw:flex-none tw:[&.aa-bad]:bg-bad";
 const TAB_BAR = [
@@ -426,14 +429,14 @@ function useTabKeys() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) return;
-      const { hashes, active } = tabs.value;
+      const { active } = tabs.value;
       if (event.code === "KeyW" && active > 0) {
         event.preventDefault();
         changeTabs((now) => closeTab(now, now.active));
       } else if (event.code === "BracketLeft" || event.code === "BracketRight") {
         event.preventDefault();
         const step = event.code === "BracketLeft" ? -1 : 1;
-        switchToTab((active + step + hashes.length) % hashes.length);
+        switchToTab(placeBeside(tabs.value, step));
       }
     };
     document.addEventListener("keydown", onKey);
@@ -471,6 +474,7 @@ export function TabStrip() {
   return (
     <div ref={strip} class={TABS} role="tablist" aria-label="Open tabs">
       <OpenTab key={home} target={home} index={0} isOn={active === 0} face={tabFace(home, loaded)} />
+      <WatchTab isOn={active === WATCH_PLACE} />
       {tabGroups(hashes).map((group) => {
         const indexes = Array.from({ length: group.count }, (_, offset) => group.first + offset);
         if (group.count < 2) return indexes.map(drawTab);

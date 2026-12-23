@@ -26,6 +26,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import boto3
+import httpx
 import pytest
 import uvicorn
 from moto import mock_aws
@@ -50,6 +51,7 @@ from aws_analyzer.server.app import create_app
 from aws_analyzer.server.catalog import SERVICES
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
+from aws_analyzer.server.watch import watcher as watcher_module
 from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,6 +64,7 @@ SERVER_START_SECONDS = 20
 WAIT_MS = 15_000
 FAILED_REQUEST = "Failed to load resource"
 DEMO_BUCKETS = 9
+OPEN_TABS = ".aa-tab:not(.aa-tab-watch)"
 
 pytestmark = pytest.mark.xdist_group("web_page")
 
@@ -387,11 +390,11 @@ def test_a_result_opens_in_a_tab_that_comes_back_after_a_reload(page, served):
     assert _hash(page) == "#/lambda_functions/@function/orders-etl"
     tab = page.locator(".aa-tab.aa-on")
     expect(tab).to_contain_text("orders-etl")
-    expect(page.locator(".aa-tab")).to_have_count(2)
+    expect(page.locator(OPEN_TABS)).to_have_count(2)
     page.reload()
-    expect(page.locator(".aa-tab")).to_have_count(2)
+    expect(page.locator(OPEN_TABS)).to_have_count(2)
     page.locator(".aa-tab-close").click()
-    expect(page.locator(".aa-tab")).to_have_count(1)
+    expect(page.locator(OPEN_TABS)).to_have_count(1)
     expect(page.locator(".aa-home-title")).to_be_visible()
 
 
@@ -404,7 +407,7 @@ def test_enter_opens_the_picked_result_and_new_tab_keeps_the_one_open(page, serv
     page.fill("#search", "orders-etl")
     page.locator(".aa-hit").first.hover()
     page.locator(".aa-hit-tab").first.click()
-    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("orders-etl")
 
 
@@ -1452,7 +1455,7 @@ def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere
     expect(page.locator(".aa-tab.aa-on .aa-tab-spin")).to_be_visible()
     expect(page.locator(".aa-tab.aa-on .aa-tab-bar")).to_be_visible()
     _command_link(page, "ls").click()
-    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     expect(page.locator(".aa-tgroup-chip")).to_contain_text("S3")
     expect(page.locator(".aa-tgroup-chip .aa-tgroup-count")).to_have_text("2")
@@ -1477,14 +1480,14 @@ def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere
 def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page, served):
     _open(page, served, "#/s3/ls")
     _command_link(page, "summary").click()
-    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
     _command_link(page, "ls").click()
-    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     page.locator(".aa-tab", has_text="Home").click()
     page.evaluate("location.hash = '#/lambda_functions'")
     page.locator('.aa-cmds a.aa-page-link[href$="/list"]').click()
-    expect(page.locator(".aa-tab")).to_have_count(5)
+    expect(page.locator(OPEN_TABS)).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
     page.mouse.click(5, 880)
@@ -1497,18 +1500,37 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     menu = page.locator(".aa-menu")
     expect(menu).to_contain_text("Close all S3 tabs (2)")
     menu.locator("button", has_text="Close all S3 tabs").click()
-    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab", has_text="summary")).to_have_count(0)
     page.locator(".aa-tab.aa-on .aa-tab-link").click(button="middle")
-    expect(page.locator(".aa-tab")).to_have_count(2)
+    expect(page.locator(OPEN_TABS)).to_have_count(2)
     page.keyboard.press("Alt+KeyW")
-    expect(page.locator(".aa-tab")).to_have_count(1)
+    expect(page.locator(OPEN_TABS)).to_have_count(1)
+
+
+def test_tabs_closed_in_quick_succession_stay_closed(page, served):
+    """
+    Both closes come before the browser tells the page its address changed, so the first one's news is late.
+    """
+    _open(page, served, "#/s3/ls")
+    _command_link(page, "summary").click()
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
+    page.evaluate(
+        """() => {
+            const close = () => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW", altKey: true }));
+            close();
+            close();
+            return new Promise((done) => setTimeout(done, 300));
+        }"""
+    )
+    expect(page.locator(OPEN_TABS)).to_have_count(1)
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("Home")
 
 
 def test_a_tab_duplicates_from_its_menu_and_each_copy_can_be_picked(page, served):
     _open(page, served, "#/s3/ls")
     _command_link(page, "summary").click()
-    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
     page.locator(".aa-tab", has_text="summary").locator(".aa-tab-link").click(button="right")
     page.locator(".aa-menu button", has_text="Duplicate").click()
     copies = page.locator(".aa-tab", has_text="summary")
@@ -1519,10 +1541,10 @@ def test_a_tab_duplicates_from_its_menu_and_each_copy_can_be_picked(page, served
     expect(links.nth(0)).to_have_attribute("aria-selected", "true")
     expect(links.nth(1)).to_have_attribute("aria-selected", "false")
     page.reload()
-    expect(page.locator(".aa-tab")).to_have_count(4)
+    expect(page.locator(OPEN_TABS)).to_have_count(4)
     copies.nth(1).locator(".aa-tab-close").click()
     expect(copies).to_have_count(1)
-    expect(page.locator(".aa-tab")).to_have_count(3)
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
 
 
 def test_lambdas_page_shows_whats_running_now_pushed_by_the_server(page, served):
@@ -2985,6 +3007,117 @@ def test_earlier_releases_open_below(page, served):
     expect(releases).to_have_count(5)
     page.locator("button", has_text="Show earlier releases").click()
     expect(releases).to_have_count(10)
+
+
+WATCHED_QUEUE = "refunds-failed"
+WATCH_LOOK_SECONDS = 0.3
+
+
+@pytest.fixture
+def watched_queue(served, monkeypatch) -> Iterator[str]:
+    """
+    An empty dead-letter queue to watch, looked at more often than every 20 seconds; whatever a test watched is
+    forgotten after it.
+    """
+    monkeypatch.setattr(watcher_module, "LOOK_SECONDS", WATCH_LOOK_SECONDS)
+    sqs = boto3.client("sqs", region_name="us-east-1")
+    dead = sqs.create_queue(QueueName=WATCHED_QUEUE)["QueueUrl"]
+    redrive = {"deadLetterTargetArn": f"arn:aws:sqs:us-east-1:123456789012:{WATCHED_QUEUE}", "maxReceiveCount": "3"}
+    source = sqs.create_queue(QueueName="refunds", Attributes={"RedrivePolicy": json.dumps(redrive)})["QueueUrl"]
+    yield dead
+    headers = {"X-AWS-Analyzer-Token": TOKEN}
+    for tile in httpx.get(f"{served}/api/watch", headers=headers).json()["tiles"]:
+        httpx.delete(f"{served}/api/watch", params={"id": tile["id"]}, headers=headers)
+    for url in (dead, source):
+        sqs.delete_queue(QueueUrl=url)
+
+
+def _ask_for_the_wall(page: Page) -> None:
+    """
+    Makes the page ask for the wall now, as it does when its browser tab comes back, instead of within 15 seconds.
+    """
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+
+
+def test_watching_a_queue_from_the_empty_wall(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/watch")
+    expect(page.locator(".aa-nothing")).to_contain_text("Keep an eye on what matters")
+    page.locator("button", has_text="Watch something").click()
+    page.locator(".aa-watch-search input").fill("refunds-f")
+    page.locator(".aa-watch-name", has_text=WATCHED_QUEUE).click()
+    expect(page.locator(".aa-watch-name.aa-on")).to_contain_text(WATCHED_QUEUE)
+    page.keyboard.press("Escape")
+    tile = page.locator(".aa-watch-tile")
+    expect(tile).to_contain_text(WATCHED_QUEUE)
+    expect(page.locator(".aa-watch-head h1")).to_have_text(f"{WATCHED_QUEUE} is fine")
+    expect(page.locator(".aa-tab-watch .aa-watch-dot")).to_have_class(re.compile("aa-is-ok"))
+    page.reload()
+    expect(tile).to_contain_text(WATCHED_QUEUE)
+    tile.locator(".aa-watch-drop").click()
+    expect(page.locator(".aa-nothing")).to_be_visible()
+
+
+def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/messaging/queue_info?name={WATCHED_QUEUE}")
+    button = page.locator(".aa-bar-row .aa-watch")
+    expect(button).to_have_text("Watch")
+    button.click()
+    expect(button).to_have_text("Watching")
+    expect(page.locator(".aa-tab-watch .aa-watch-dot")).to_have_class(re.compile("aa-is-ok"))
+    boto3.client("sqs", region_name="us-east-1").send_message(QueueUrl=watched_queue, MessageBody="{}")
+    page.wait_for_timeout(4 * WATCH_LOOK_SECONDS * 1000)
+    _ask_for_the_wall(page)
+    notice = page.locator(".aa-watch-notice")
+    expect(notice).to_contain_text(f"{WATCHED_QUEUE}: 1 failed message")
+    expect(page.locator(".aa-watch-count")).to_have_text("1")
+    assert page.title().startswith("(1) ")
+    notice.locator("a", has_text="Open Watch").click()
+    expect(page.locator(".aa-watch-head h1")).to_have_text(f"{WATCHED_QUEUE} needs attention")
+    expect(notice).to_have_count(0)
+    page.locator(".aa-tab a", has_text="Home").click()
+    expect(page.locator(".aa-watch-home")).to_contain_text("Watching 1: 1 needs attention")
+
+
+def test_w_watches_a_function_on_its_page_but_not_while_typing(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/lambda_functions/@function/orders-etl")
+    button = page.locator(".aa-pagetitle .aa-watch")
+    expect(button).to_have_text("Watch")
+    page.keyboard.press("w")
+    expect(button).to_have_text("Watching")
+    page.keyboard.press("w")
+    expect(button).to_have_text("Watch")
+    page.keyboard.press("Control+k")
+    page.keyboard.type("w")
+    expect(button).to_have_text("Watch")
+
+
+def test_a_state_machine_is_watched_from_its_list_and_its_page(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/stepfunctions/machines")
+    row = page.locator(".aa-fl-row", has_text="order-pipeline")
+    row.hover()
+    row.locator(".aa-watch").click()
+    expect(row.locator(".aa-watch")).to_have_text("Watching")
+    row.get_by_text("order-pipeline", exact=True).click()
+    expect(page.locator(".aa-pagetitle .aa-watch")).to_have_text("Watching")
+    page.locator(".aa-tab-watch a").click()
+    tile = page.locator(".aa-watch-tile")
+    expect(tile).to_contain_text("order-pipeline")
+    expect(tile).to_contain_text(re.compile("Running (1 now|longer than usual)"))
+    page.locator("button", has_text="Watch something").click()
+    page.locator(".aa-watch-search input").fill("image-resize")
+    expect(page.locator(".aa-watch-name")).to_contain_text("Step Functions state machine · Express")
+    page.locator(".aa-watch-search input").fill("arn:aws:states:us-east-1:123456789012:stateMachine:order-pipeline")
+    expect(page.locator(".aa-watch-name")).to_have_count(1)
+    expect(page.locator(".aa-watch-name")).to_contain_text("order-pipeline")
+
+
+def test_a_line_of_the_functions_list_is_watched_without_opening_it(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/lambda_functions/list")
+    row = page.locator(".aa-fl-row", has_text="orders-etl")
+    row.hover()
+    row.locator(".aa-watch").click()
+    expect(row.locator(".aa-watch")).to_have_text("Watching")
+    assert page.url.endswith("#/lambda_functions/list")
 
 
 def test_opensearch_opens_on_its_list_with_no_menu_beside_it_the_open_domain_first(page, served):

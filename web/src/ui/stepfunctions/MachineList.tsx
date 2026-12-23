@@ -90,6 +90,7 @@ import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
+import { WatchLineButton } from "../watch/WatchButton";
 
 /** The list read this session, kept so coming back to the page shows it at once. */
 let kept: Listing | null = null;
@@ -469,6 +470,7 @@ function Row({ machine, isOpen, arrivingAt, onOpen }: RowProps) {
       <span class={FL_WHO}>
         <span class={FL_NAME}>
           <a href={machinePage(machine.name)}>{machine.name}</a>
+          <WatchLineButton href={machinePage(machine.name)} />
         </span>
         <span class={`${FL_RT}${machine.describe_error ? " aa-tone-bad" : ""}`}>{kindLine(machine)}</span>
       </span>

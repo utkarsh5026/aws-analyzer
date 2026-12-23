@@ -14,7 +14,8 @@ streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with e
 (bedrock_models.py), GET and POST /api/agent/... the agent, its steps streamed as it works (agent_chat.py),
 GET /api/bedrock_kb/kbs the knowledge base list in two steps (kb_list.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overview SQS, SNS and EventBridge's page
-(messaging_pages.py, its route in messaging_routes.py), GET /api/athena/overview, /query/<id> and /tables/<name>
+(messaging_pages.py, its route in messaging_routes.py), GET, POST and DELETE /api/watch the things watched all
+at once (watch/), GET /api/athena/overview, /query/<id> and /tables/<name>
 and POST /api/athena/plan Athena and the Glue catalog's pages (athena_routes.py), with --allow-uploads the uploads and copies to S3
 (s3_uploads.py, s3_copies.py; 403 without it), GET /api/vpc/vpcs the VPC list in two steps (vpc_list.py) and
 GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.py), GET /api/cloudwatch_logs/lines,
@@ -78,6 +79,7 @@ from .vpc_routes import add_vpc_routes
 from .logs_routes import add_logs_routes
 from .machine_routes import add_machine_routes
 from .live import LiveHub, add_live_routes
+from .watch.routes import LazyWatcher, add_watch_routes
 from .ping import add_ping_routes
 from .attention import check_for
 from .resources import is_searchable
@@ -186,11 +188,20 @@ def _page_response(request: Request, token: str, cookie: str) -> Response:
     return response
 
 
-def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, agent: Any = None) -> None:
+def _token_check(token: str) -> Callable[..., None]:
+    """
+    What a route depends on to refuse a request without the page's token in its header.
+    """
     def check_token(given: str | None = Header(default=None, alias=TOKEN_HEADER)) -> None:
         if not _is_token(given, token):
             raise HTTPException(status_code=403, detail="This needs the page's token: open the link the terminal "
                                                         "printed.")
+
+    return check_token
+
+
+def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, agent: Any = None) -> None:
+    check_token = _token_check(token)
 
     @app.get("/", response_class=HTMLResponse)
     def page(request: Request) -> Response:
@@ -683,10 +694,12 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
     """
     hub = LiveHub(runner)
     uploads = S3Uploads(runner)
+    watcher = LazyWatcher(runner)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
+        watcher.stop()
         runner.jobs.shutdown()
         await run_in_threadpool(uploads.drop_all)
         await hub.close()
@@ -709,6 +722,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
                             headers=getattr(exc, "headers", None))
 
     _add_routes(app, runner, token, cookie, agent)
+    add_watch_routes(app, watcher, _token_check(token))
     add_live_routes(app, hub, check=lambda request, given: _check_stream_token(request, given, token),
                     is_token=lambda given: _is_token(given, token),
                     header=TOKEN_HEADER)
