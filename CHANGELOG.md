@@ -13,6 +13,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 💬 **Bedrock chat: see the document behind an answer, in the browser** ([#474](https://github.com/utkarsh5026/aws-analyzer/pull/474))
+  - *See it in the document*, under a cited passage, opens the S3 file itself beside the answer.
+  - A PDF opens at the cited page; text, Markdown, Word and table files open with the passage marked.
+  - Needs `s3:GetObject` on the knowledge base's bucket, and says so when the file can't be read.
 - 🧰 **Browser: watch several things at once** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
   - The new *Watch* tab keeps the Lambda functions, SQS queues and Step Functions state machines you pick current, what needs attention first.
   - Press *Watch* on any of them, on its page or in a list. The wall says what reading CloudWatch costs.

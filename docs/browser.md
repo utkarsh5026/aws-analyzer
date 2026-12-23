@@ -1144,15 +1144,15 @@ Each question goes with what the page shows, listed under **Looking at**: the fu
 Bedrock chat's **Chat** page asks a knowledge base questions and writes each answer in as Bedrock streams it, then shows which passages it cites.
 { .gist }
 
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, with links to open the files; the question box waits at the bottom for a follow-up](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, each with a button to see it in its document; the question box waits at the bottom for a follow-up](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, each with a button to see it in its document; the question box waits at the bottom for a follow-up](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A click on a citation opens the passage behind it, beside the answer.
 { .muted }
 
 Pick the knowledge base and the model at the top, type a question and press Enter (Shift+Enter starts a new line). The answer is laid out while it's being written, and you can already type the next question. The round button stops it.
 
-Each citation is a small number in the text. Click one, or a source's card under the answer, to read the whole passage beside it, with **Open the file** for the S3 file it came from. Under the cards: the model, how much of the answer is grounded in its sources, the estimated cost and the time. A note appears when something is worth checking, such as an answer that isn't grounded.
+Each citation is a small number in the text. Click one, or a source's card under the answer, to read the whole passage beside it. Under the cards: the model, how much of the answer is grounded in its sources, the estimated cost and the time. A note appears when something is worth checking, such as an answer that isn't grounded.
 
 - **Answer** or **Search only**, in the question box: Search only asks Retrieve, for every passage the question finds, with no answer.
 - **All passages found**, under an answer, searches for the same question, to see what the answer left out. **Answer it**, under a search, does the opposite.
@@ -1160,6 +1160,24 @@ Each citation is a small number in the text. Click one, or a source's card under
 - **↑** in an empty box brings back your last question.
 
 A question follows up on the ones before it, in one Bedrock session, as `ask()` does in a notebook. **New chat** starts over, and so does picking another knowledge base. Earlier chats are listed on the start screen under **Pick up where you left off**: the server keeps each for 6 hours, while it runs.
+
+### See the document behind an answer { #chat-document }
+
+**See it in the document**, under a passage, opens the file itself beside the answer, at the place the passage comes from.
+{ .gist }
+
+![Bedrock chat's page with a source's document open beside the answer: the question How do refunds work? and its answer on the left, citation 1 picked; on the right the Document panel with a number per source, refund-policy.pdf, page 3, links to open it in S3 and download it, the cited passage, and the PDF itself open at page 3](images/browser-chat-document-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock chat's page with a source's document open beside the answer: the question How do refunds work? and its answer on the left, citation 1 picked; on the right the Document panel with a number per source, refund-policy.pdf, page 3, links to open it in S3 and download it, the cited passage, and the PDF itself open at page 3](images/browser-chat-document-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+The PDF an answer cites, open at the page the passage is on.
+{ .muted }
+
+- **A PDF** opens at the passage's page, when Bedrock recorded one. The passage isn't marked on the page, so it stays above the file to compare.
+- **Text, Markdown, Word and table files** open with the passage marked and scrolled to. If its words aren't there, the panel says so: often the file changed since the knowledge base last synced it.
+- **The numbers** at the top step through the answer's other sources. Once a document is open, the next citation you click opens its document too, and **All passages** goes back.
+- **Open in S3** shows it in its folder, and **Download** saves it. A source that isn't in S3, such as a web page, has **Open the page** instead.
+
+The file is read from S3 with your own role, so this needs `s3:GetObject` on the knowledge base's bucket.
 
 ### See or download the conversation { #chat-download }
 
