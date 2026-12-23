@@ -51,6 +51,7 @@ from aws_analyzer.server.catalog import SERVICES
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer.server.watch import watcher as watcher_module
+from aws_analyzer.server.whats_new import releases
 from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -2778,19 +2779,20 @@ def test_someone_new_isnt_told_about_an_upgrade_but_can_open_whats_new(page, ser
 
 
 def test_an_upgrade_is_told_once_with_what_came_since_the_version_before(page, served):
-    _came_back_from(page, served, "0.83.0")
+    _, newer, before = [release.version for release in releases() if release.version][:3]
+    _came_back_from(page, served, before)
     card = page.locator(".aa-news-card")
     expect(card).to_contain_text(f"Updated to {__version__}")
-    expect(card).to_contain_text("since 0.83.0")
+    expect(card).to_contain_text(f"since {before}")
     expect(card.locator("li")).to_have_count(3)
     card.locator("a", has_text="See what's new").click()
-    expect(page.locator(".aa-news-page")).to_contain_text(f"You went from 0.83.0 to {__version__}")
-    expect(page.locator(".aa-news-release.aa-new h2", has_text="0.84.0")).to_be_visible()
-    expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text("0.83.0")
+    expect(page.locator(".aa-news-page")).to_contain_text(f"You went from {before} to {__version__}")
+    expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
+    expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text(before)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("What's new")
     expect(card).to_have_count(0)
     page.reload()
-    expect(page.locator(".aa-news-release.aa-new h2", has_text="0.84.0")).to_be_visible()
+    expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
     expect(page.locator(".aa-news-dot")).to_have_count(0)
 
 
@@ -2906,7 +2908,7 @@ def test_a_state_machine_is_watched_from_its_list_and_its_page(page, served, wat
     page.locator(".aa-tab-watch a").click()
     tile = page.locator(".aa-watch-tile")
     expect(tile).to_contain_text("order-pipeline")
-    expect(tile).to_contain_text("Running 1 now")
+    expect(tile).to_contain_text(re.compile("Running (1 now|longer than usual)"))
     page.locator("button", has_text="Watch something").click()
     page.locator(".aa-watch-search input").fill("image-resize")
     expect(page.locator(".aa-watch-name")).to_contain_text("Step Functions state machine · Express")

@@ -327,10 +327,12 @@ def machines(account):
     """
     A watcher over acme's fake state machines, with CloudWatch in moto.
     """
-    fakes = clients(NOW)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    fakes = clients(now)
     view = StepFunctionsView(StepFunctionsAnalyzer(region=REGION, clients=fakes), mode="html", progress="off")
     runner = ReportRunner(Settings(region=REGION), views={"stepfunctions": view})
-    return SimpleNamespace(watcher=Watcher(runner, WatchStore(None, "here"), starts=False), states=fakes["stepfunctions"])
+    return SimpleNamespace(watcher=Watcher(runner, WatchStore(None, "here"), starts=False), now=now,
+                           states=fakes["stepfunctions"])
 
 
 def test_a_state_machine_that_starts_failing_is_news_with_the_state_it_stopped_at(machines):
@@ -340,7 +342,7 @@ def test_a_state_machine_that_starts_failing_is_news_with_the_state_it_stopped_a
     calm = watcher.wall().tiles[0]
     assert (calm.reading.state, calm.reading.says) == (OK, "Running 1 now")
     assert calm.href == "#/stepfunctions/@machine/order-pipeline"
-    fail_order_pipeline(states, NOW)
+    fail_order_pipeline(states, machines.now)
     watcher._held["state machine|order-pipeline"].metrics_at -= 60
     watcher.read()
     reading = watcher.wall().tiles[0].reading
