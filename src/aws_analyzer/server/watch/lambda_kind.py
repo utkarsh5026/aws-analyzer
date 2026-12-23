@@ -15,13 +15,11 @@ from botocore.exceptions import ClientError
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _duration, _plural
 from ..._kit.text import _clip
+from .failing import CLEAN_RUNS, is_failing, since_failure
 from .kinds import NotFound, WatchKind
 from .model import BAD, CHART_MINUTES, OK, QUIET, WARN, Chart, Found, Link, Metric, Reading, Seen
 
 RECENT_MINUTES = 10
-FEWEST_FAILED = 3
-FAILING_SHARE = 0.05
-CLEAN_CALLS = 10
 JUST_NOW_MINUTES = 30
 NEAR_TIMEOUT = 0.9
 CAUSE_CHARS = 110
@@ -51,20 +49,6 @@ def _metrics(found: Found) -> list[Metric]:
     return [Metric("calls", "AWS/Lambda", "Invocations", whose), Metric("failed", "AWS/Lambda", "Errors", whose),
             Metric("throttled", "AWS/Lambda", "Throttles", whose),
             Metric("longest", "AWS/Lambda", "Duration", whose, "Maximum")]
-
-
-def calls_since_failure(calls: list[float], failed: list[float]) -> int | None:
-    """
-    How many calls came after the last minute with a failed one, None when no minute has one.
-    """
-    failing = [place for place, count in enumerate(failed) if count]
-    return round(sum(calls[failing[-1] + 1:])) if failing else None
-
-
-def _is_failing(calls: float, failed: float, clean: int | None) -> bool:
-    if not failed or (clean or 0) >= CLEAN_CALLS:
-        return False
-    return failed >= calls or (failed >= FEWEST_FAILED and failed / max(calls, 1) >= FAILING_SHARE)
 
 
 def _after_deploy(first: datetime, deployed: datetime | None) -> str:
@@ -121,8 +105,8 @@ def judge(seen: Seen, name: str) -> Reading:
     calls, failed = seen.values("calls"), seen.values("failed")
     chart = Chart("bars", seen.series.get("calls", []), "calls a minute, failed ones in red", failed)
     recent, wrong = sum(calls[-RECENT_MINUTES:]), sum(failed[-RECENT_MINUTES:])
-    clean = calls_since_failure(calls, failed)
-    if _is_failing(recent, wrong, clean):
+    clean = since_failure(calls, failed)
+    if is_failing(recent, wrong, clean):
         return _failing(seen, name, chart)
     throttled = seen.total("throttled", RECENT_MINUTES)
     if throttled:
@@ -131,7 +115,7 @@ def judge(seen: Seen, name: str) -> Reading:
     slow = _slow(seen, name, chart)
     if slow is not None:
         return slow
-    if wrong and clean is not None and clean < CLEAN_CALLS:
+    if wrong and clean is not None and clean < CLEAN_RUNS:
         return Reading(WARN, f"{wrong:,.0f} of the last {_plural(round(recent), 'call')} failed",
                        "Watching whether it goes on", chart, [Link("See the cause", function_page(name, "errors"))])
     if not sum(calls):

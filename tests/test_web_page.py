@@ -2895,6 +2895,23 @@ def test_w_watches_a_function_on_its_page_but_not_while_typing(page, served, wat
     expect(button).to_have_text("Watch")
 
 
+def test_a_state_machine_is_watched_from_its_list_and_its_page(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/stepfunctions/machines")
+    row = page.locator(".aa-fl-row", has_text="order-pipeline")
+    row.hover()
+    row.locator(".aa-watch").click()
+    expect(row.locator(".aa-watch")).to_have_text("Watching")
+    row.get_by_text("order-pipeline", exact=True).click()
+    expect(page.locator(".aa-pagetitle .aa-watch")).to_have_text("Watching")
+    page.locator(".aa-tab-watch a").click()
+    tile = page.locator(".aa-watch-tile")
+    expect(tile).to_contain_text("order-pipeline")
+    expect(tile).to_contain_text("Running 1 now")
+    page.locator("button", has_text="Watch something").click()
+    page.locator(".aa-watch-search input").fill("image-resize")
+    expect(page.locator(".aa-watch-name")).to_contain_text("Step Functions state machine · Express")
+
+
 def test_a_line_of_the_functions_list_is_watched_without_opening_it(page, served, watched_queue):
     page.goto(f"{served}/?token={TOKEN}#/lambda_functions/list")
     row = page.locator(".aa-fl-row", has_text="orders-etl")

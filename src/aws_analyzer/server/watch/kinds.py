@@ -24,7 +24,7 @@ from typing import Any
 
 from .model import OK, QUIET, WARN, Chart, Found, KindOffered, Link, Metric, Reading, Seen
 
-KIND_MODULES = ("lambda_kind", "queue_kind")
+KIND_MODULES = ("lambda_kind", "queue_kind", "machine_kind")
 
 RECENT_MINUTES = 5
 OFF_RATIO = 3.0

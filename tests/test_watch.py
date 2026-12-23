@@ -21,7 +21,7 @@ from aws_analyzer.messaging import MessagingAnalyzer, MessagingView
 from aws_analyzer.messaging.models import Queue
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
-from aws_analyzer.server.watch import lambda_kind, queue_kind
+from aws_analyzer.server.watch import lambda_kind, machine_kind, queue_kind
 from aws_analyzer.server.watch.alerts import RECOVERED, STARTED, Known, next_known
 from aws_analyzer.server.watch.kinds import NotFound, WatchKind, built_in_kinds
 from aws_analyzer.server.watch.model import (
@@ -30,6 +30,9 @@ from aws_analyzer.server.watch.model import (
 from aws_analyzer.server.watch.planner import METRICS_PER_CALL, by_minute, chart_window, plan_batches, watching_cost
 from aws_analyzer.server.watch.store import WatchStore
 from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher
+from aws_analyzer.stepfunctions import Execution, FailureGroup, StateMachine, StepFunctionsAnalyzer, StepFunctionsView
+from fake_stepfunctions import clients, machine_arn
+from fake_watch import fail_order_pipeline
 from test_lambda_functions import create, put_logs
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
@@ -136,6 +139,68 @@ def test_a_queue_nobody_reads_and_one_about_to_expire():
     assert (stuck.state, stuck.says) == (WARN, "Not moving")
     expiring = queue_kind.judge(queue_seen([50, 50], oldest=hour(m1=340_000)), "orders")
     assert (expiring.state, expiring.says) == (BAD, "About to lose messages")
+
+
+def execution(status: str, ago: timedelta, took: timedelta = timedelta(minutes=4)) -> Execution:
+    """
+    One that ended `ago` after running for `took`, or that started `ago` and still runs.
+    """
+    if status == "RUNNING":
+        return Execution("arn", "run", "nightly", status, start=NOW - ago)
+    return Execution("arn", "run", "nightly", status, start=NOW - ago - took, stop=NOW - ago)
+
+
+def machine_judged(*newest: Execution, kind: str = "STANDARD", cause: Any = None, **series: list[float | None]):
+    machine = StateMachine("nightly", machine_arn("nightly"), type=kind)
+    looks = [(NOW, list(newest))]
+    return machine_kind.judge(Seen(Found("nightly", REGION, machine), NOW, series, looks, cause), "nightly")
+
+
+HOURS = timedelta(hours=1)
+KEY_ERROR = FailureGroup("LoadOrders", "KeyError", cause="{\"errorType\": \"KeyError\", \"errorMessage\": \"'customer_id'\"}")
+
+
+def test_a_nightly_run_that_failed_hours_ago_is_still_failing_and_says_where():
+    reading = machine_judged(execution("FAILED", 5 * HOURS), execution("SUCCEEDED", 29 * HOURS), cause=[KEY_ERROR])
+    assert (reading.state, reading.says) == (BAD, "Failing: the last execution")
+    assert reading.more == "Stopped at LoadOrders: KeyError: 'customer_id'. The last one ended 5h ago"
+    assert reading.links[0].href == "#/stepfunctions/@machine/nightly?tab=failures"
+    twice = machine_judged(execution("TIMED_OUT", 5 * HOURS), execution("FAILED", 29 * HOURS), execution("SUCCEEDED", 50 * HOURS))
+    assert twice.says == "Failing: the last 2 executions"
+
+
+def test_a_state_machine_is_fine_once_one_works_and_one_stopped_by_hand_isnt_a_failure():
+    fine = machine_judged(execution("ABORTED", HOURS), execution("SUCCEEDED", 2 * HOURS), execution("FAILED", 9 * HOURS))
+    assert (fine.state, fine.says, fine.more) == (OK, "Fine", "The last one worked 2h ago, in 4m 00s")
+    running = machine_judged(execution("RUNNING", HOURS / 60), execution("FAILED", 5 * HOURS))
+    assert running.state == BAD
+
+
+def test_a_state_machine_running_quiet_or_unused_for_weeks():
+    waiting = machine_judged(execution("RUNNING", 48 * HOURS))
+    assert (waiting.state, waiting.says, waiting.more) == (OK, "Running 1 now", "Started 2d ago")
+    old = machine_judged(execution("FAILED", 480 * HOURS))
+    assert (old.state, old.more) == (QUIET, "The last one failed 20d ago, in 4m 00s")
+    assert machine_judged().more == "No executions in the last 60 minutes"
+
+
+def test_an_execution_that_runs_far_longer_than_the_others_is_a_warning():
+    worked = [execution("SUCCEEDED", hours * HOURS) for hours in (3, 6, 9)]
+    stuck = machine_judged(execution("RUNNING", 2 * HOURS), *worked)
+    assert (stuck.state, stuck.more) == (WARN, "One has run for 2h 00m; the longest that worked took 4m 00s")
+    assert machine_judged(execution("RUNNING", HOURS / 10), *worked).state == OK
+
+
+def test_a_busy_state_machine_is_judged_by_the_share_that_failed():
+    failing = machine_judged(execution("SUCCEEDED", HOURS / 60), worked=hour(m0=20, m2=20), failed=hour(m1=5), timed_out=hour(m0=3))
+    assert (failing.state, failing.says) == (BAD, "Failing: 8 of the last 48 executions")
+    few = machine_judged(execution("FAILED", HOURS / 60), worked=hour(m0=4, m2=200), failed=hour(m1=2))
+    assert (few.state, few.says) == (WARN, "2 of the last 206 executions failed")
+    calm = machine_judged(kind="EXPRESS", worked=hour(m0=20, m2=20))
+    assert (calm.state, calm.more) == (OK, "40 executions in the last hour, none failed")
+    express = machine_judged(kind="EXPRESS", failed=hour(m1=1))
+    assert (express.state, express.says) == (BAD, "Failing: the last execution")
+    assert machine_judged(kind="EXPRESS", throttled=hour(m1=4)).says == "Held back by Step Functions"
 
 
 def test_a_failure_is_told_once_and_a_recovery_only_after_two_calm_readings():
@@ -257,6 +322,52 @@ def test_a_message_that_fails_is_news_and_so_is_its_recovery(account):
                                                                               (RECOVERED, "orders-dlq")]
 
 
+@pytest.fixture
+def machines(account):
+    """
+    A watcher over acme's fake state machines, with CloudWatch in moto.
+    """
+    fakes = clients(NOW)
+    view = StepFunctionsView(StepFunctionsAnalyzer(region=REGION, clients=fakes), mode="html", progress="off")
+    runner = ReportRunner(Settings(region=REGION), views={"stepfunctions": view})
+    return SimpleNamespace(watcher=Watcher(runner, WatchStore(None, "here"), starts=False), states=fakes["stepfunctions"])
+
+
+def test_a_state_machine_that_starts_failing_is_news_with_the_state_it_stopped_at(machines):
+    watcher, states = machines.watcher, machines.states
+    watcher.add("state machine", "order-pipeline")
+    watcher.read()
+    calm = watcher.wall().tiles[0]
+    assert (calm.reading.state, calm.reading.says) == (OK, "Running 1 now")
+    assert calm.href == "#/stepfunctions/@machine/order-pipeline"
+    fail_order_pipeline(states, NOW)
+    watcher._held["state machine|order-pipeline"].metrics_at -= 60
+    watcher.read()
+    reading = watcher.wall().tiles[0].reading
+    assert (reading.state, reading.says) == (BAD, "Failing: the last execution")
+    assert reading.more.startswith("Stopped at LoadOrders: KeyError: 'customer_id'. The last one ended ")
+    assert [event.what for event in watcher.wall().events] == [STARTED]
+    assert not states.called("start_execution")
+
+
+def test_an_express_state_machine_is_read_without_listing_executions(machines):
+    machines.watcher.add("state machine", "image-resize-express")
+    boto3.client("cloudwatch", region_name=REGION).put_metric_data(Namespace="AWS/States", MetricData=[
+        {"MetricName": "ExecutionsFailed", "Value": 4, "Timestamp": datetime.now(timezone.utc) - timedelta(minutes=1),
+         "Dimensions": [{"Name": "StateMachineArn", "Value": machine_arn("image-resize-express")}]}])
+    machines.watcher.read()
+    reading = machines.watcher.wall().tiles[0].reading
+    assert reading.says == "Failing: all of the last 4 executions"
+    assert not machines.states.called("list_executions")
+
+
+def test_a_state_machine_that_isnt_there_or_was_deleted_says_so(machines):
+    with pytest.raises(NotFound, match="no state machine nope"):
+        machines.watcher.add("state machine", "nope")
+    with pytest.raises(NotFound, match="no state machine arn"):
+        machines.watcher.add("state machine", machine_arn("gone"))
+
+
 def test_a_function_by_name_and_by_arn_is_watched_once(account):
     watcher = watcher_here()
     watcher.add("function", "etl")
@@ -358,7 +469,7 @@ def test_a_service_that_only_names_its_numbers_can_be_watched(account):
 def test_the_built_in_kinds_name_services_the_page_can_search():
     from aws_analyzer.server.resources import is_searchable
 
-    assert set(built_in_kinds()) == {"function", "queue"}
+    assert set(built_in_kinds()) == {"function", "queue", "state machine"}
     assert all(is_searchable(kind.service) for kind in built_in_kinds().values())
 
 
@@ -368,7 +479,7 @@ def test_the_routes_add_read_and_remove(account):
     with TestClient(app) as client:
         assert client.get("/api/watch").status_code == 403
         empty = client.get("/api/watch", headers=headers).json()
-        assert empty["tiles"] == [] and {kind["kind"] for kind in empty["kinds"]} == {"function", "queue"}
+        assert empty["tiles"] == [] and {kind["kind"] for kind in empty["kinds"]} == {"function", "queue", "state machine"}
         added = client.post("/api/watch", json={"kind": "function", "name": "etl"}, headers=headers)
         assert added.status_code == 200 and added.json()["tiles"][0]["id"] == "function|etl"
         missing = client.post("/api/watch", json={"kind": "queue", "name": "nope"}, headers=headers)

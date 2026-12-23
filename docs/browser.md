@@ -222,25 +222,26 @@ Home's *Checked so far* lists the services checked and what each found, and says
 
 ## Watch several things at once { #watch }
 
-Pick the functions and queues you care about, and one tab keeps them all current: what needs attention is first and largest, with the way to its cause.
+Pick the functions, queues and state machines you care about, and one tab keeps them all current: what needs attention is first and largest, with the way to its cause.
 { .gist }
 
-![The Watch tab beside Home, marked 2: orders-etl and orders-dlq need attention, updated just now; orders-etl first, failing 35 of the last 76 calls with KeyError: 'customer_id', See the cause and See its runs, beside the last hour's calls a minute with the failed ones in red; orders-dlq with 2 failed messages from orders-queue and Open the queue; then report-api, fine, and email-jobs, keeping up](images/browser-watch-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The Watch tab beside Home, marked 2: orders-etl and orders-dlq need attention, updated just now; orders-etl first, failing 35 of the last 76 calls with KeyError: 'customer_id', See the cause and See its runs, beside the last hour's calls a minute with the failed ones in red; orders-dlq with 2 failed messages from orders-queue and Open the queue; then report-api, fine, and email-jobs, keeping up](images/browser-watch-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention, updated just now; orders-etl first, failing 35 of the last 76 calls with KeyError: 'customer_id', See the cause and See its runs, beside the last hour's calls a minute with the failed ones in red; then the state machine order-pipeline, whose last execution failed, stopped at LoadOrders with the same KeyError, with See the cause and See its executions; below them report-api and image-resize-express, fine, and email-jobs, keeping up](images/browser-watch-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention, updated just now; orders-etl first, failing 35 of the last 76 calls with KeyError: 'customer_id', See the cause and See its runs, beside the last hour's calls a minute with the failed ones in red; then the state machine order-pipeline, whose last execution failed, stopped at LoadOrders with the same KeyError, with See the cause and See its executions; below them report-api and image-resize-express, fine, and email-jobs, keeping up](images/browser-watch-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-Two of four need attention: the function says what it fails with, and the calm ones stay small.
+Two of five need attention: the function and the state machine say what they fail with, and the calm ones stay small.
 { .muted }
 
-Press **Watch** on a function's or a queue's page, or on its line in a list, or press <kbd>W</kbd> on its page; *Watch something* on the tab finds any of them by name. You can watch Lambda functions and SQS queues, up to 30, in any region the thing's address names.
+Press **Watch** on a function's, a queue's or a state machine's page, or on its line in a list, or press <kbd>W</kbd> on its page; *Watch something* on the tab finds any of them by name. You can watch Lambda functions, SQS queues and Step Functions state machines, up to 30, in any region the thing's address names.
 
 - **A function needs attention** when its calls fail or are throttled, and its tile names the most common error. One a little out of the ordinary, close to its timeout for example, is amber and stays small.
 - **A queue needs attention** when messages wait and nothing takes them, or when it's a dead-letter queue holding any. A queue that's emptying says when it will be done.
+- **A state machine needs attention** when its last execution failed, until one works, so a nightly run that failed is still there in the morning. One that runs many times an hour needs it when a share of its executions fail. The tile names the state it stopped at and the error; an execution running far longer than the others is amber.
 
 When something starts needing attention, a notice says so on whatever page you're on, and the count shows on the Watch tab and in the browser tab's title. It stays until you close it or open the wall. When the thing recovers, a short notice says that too.
 
 ??? more "How often it reads, what it costs, and what it keeps"
 
-    `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts every 20 seconds (GetQueueAttributes, never ReceiveMessage), and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines are read only when it starts failing. The wall says what that costs, about 7 cents for four things over a working day.
+    `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage) and a Standard state machine's newest executions (ListExecutions) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, and the end of a failed execution's history, are read only while it's failing. The wall says what that costs, about 7 cents for four things over a working day.
 
     It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
 

@@ -12,7 +12,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 ### Added
 
 - 🧰 **Browser: watch several things at once** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
-  - The new *Watch* tab keeps the Lambda functions and SQS queues you pick current, what needs attention first.
+  - The new *Watch* tab keeps the Lambda functions, SQS queues and Step Functions state machines you pick current, what needs attention first.
   - Press *Watch* on any of them, on its page or in a list. The wall says what reading CloudWatch costs.
   - A notice tells you on any page when one starts failing, and when it recovers.
 

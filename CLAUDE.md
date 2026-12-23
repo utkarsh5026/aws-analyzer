@@ -1613,9 +1613,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   thread of its own, however many pages are open: each thing's cheap look every `LOOK_SECONDS`, and every thing's
   CloudWatch metrics once a minute in shared GetMetricData requests (`planner.py`, pure), until no page has asked for
   `UNSEEN_HOURS`. `kinds.py`'s `WatchKind` is what a service gives (`find`, `metrics`, `look`, `judge`, pure, and
-  `dig`, the cause, read only when something starts failing); `lambda_kind.py` and `queue_kind.py` are the two there
-  are, and **another service is a `<service>_kind.py` with `make_kind()`, its name in `KIND_MODULES`** and nothing on
-  the page (a kind names its `pages`, which is where the Watch button shows). A kind imports its analyzer's package,
+  `dig`, the cause, read only when something starts failing); `lambda_kind.py`, `queue_kind.py` and `machine_kind.py` (Step
+  Functions: by share when it runs often, else by its newest executions) are the three there are, and **another service is a `<service>_kind.py` with `make_kind()`, its name in `KIND_MODULES`** and nothing on
+  the wall (a kind names its `pages`, which is where the Watch button shows; a page or list drawn by a component of its
+  own places `WatchPageButton` / `WatchLineButton` itself). A kind imports its analyzer's package,
   never a module inside it (two threads importing at once can deadlock; a test checks). `alerts.py` (pure) says when
   one started and recovered, `store.py` keeps the list in `watches.json`, and `routes.py` answers GET / POST / DELETE
   `/api/watch`, reading nothing from AWS itself. The page is `web/src/ui/watch/`, `web/src/watch.ts` (the wall as a

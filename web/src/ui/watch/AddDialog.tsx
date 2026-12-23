@@ -124,7 +124,6 @@ export function AddDialog({ onClose }: { onClose: () => void }) {
   const { reading, problems } = useNames(kinds);
   const found = matching(kinds, query);
   useEffect(() => dialog.current?.showModal(), []);
-  const what = kinds.map((kind) => `${kind.title}s`).join(" and ");
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Esc is the keyboard's way to close it
     <dialog
@@ -139,7 +138,7 @@ export function AddDialog({ onClose }: { onClose: () => void }) {
         <input
           type="text"
           aria-label="Search names to watch"
-          placeholder={`Search ${what}…`}
+          placeholder="Find something to watch by name…"
           autocomplete="off"
           spellcheck={false}
           value={query}
