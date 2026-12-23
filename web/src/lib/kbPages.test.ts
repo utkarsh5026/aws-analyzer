@@ -90,7 +90,7 @@ describe("a call on a knowledge base's page", () => {
     );
   });
 
-  it("asks a search, a comparison and test questions on the Search tab, and ask() on the Chat page", () => {
+  it("asks a search, a comparison and test questions on the Search tab, and ask() on the Chat tab", () => {
     const page = "#/bedrock_kb/@kb/support-docs?tab=search";
     expect(kbPageForAction("support-docs", call("search", ["refunds", 10], { search_type: "HYBRID" }))).toBe(
       `${page}&question=refunds&n=10&type=HYBRID`,
@@ -103,7 +103,7 @@ describe("a call on a knowledge base's page", () => {
     );
     expect(kbPageForAction("support-docs", call("search", ["refunds"], { where: { team: "x" } }))).toBeNull();
     expect(kbPageForAction("support-docs", call("ask", ["refunds?"]))).toBe(
-      "#/bedrock_chat/chat?kb=support-docs&question=refunds%3F",
+      "#/bedrock_kb/@kb/support-docs?tab=chat&question=refunds%3F",
     );
   });
 

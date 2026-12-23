@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A running execution opens on *Logs*: what it's doing now in a sentence, its flow filling in, and every step's log lines as they come.
   - Parallel branches and a Map's items each get a lane on one clock; *One stream* puts every line in time order instead.
   - Pause or drag back to any moment, search every step's lines, or show only the problems. It works on a finished one too.
+- 💬 **Bedrock: chat with a knowledge base on its own page** ([#473](https://github.com/utkarsh5026/aws-analyzer/pull/473))
+  - A knowledge base's new *Chat* tab, in place of the *Chat with it* button, answers from its files, with sources, follow-ups and settings.
+  - Look at its files or syncs while it answers: the conversation is there when you come back.
+  - The knowledge base list's panel has a *Chat* button too.
 
 ## [0.87.0] - 2026-12-23
 

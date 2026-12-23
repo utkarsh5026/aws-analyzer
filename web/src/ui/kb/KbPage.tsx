@@ -4,7 +4,7 @@
  * its chunks), Overview (OverviewTab: the verdict, its files as squares, what to fix), Syncs (SyncsTab: what each
  * sync did, and the command for the next) and Search (SearchTab) asks it a question, compares search
  * settings and checks test questions, are drawn from data, each opening
- * with its verdict. Chat with it opens the Chat page on it. A call in a finding opens its place here: file(...) opens that file.
+ * with its verdict. Chat is the Chat page's own conversation (ChatPage), on this knowledge base only. A call in a finding opens its place here: file(...) opens that file.
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -13,11 +13,11 @@ import type { Resource, Service } from "../../api/types";
 import { copyText } from "../../blocks/actions";
 import {
   BEDROCK_KB,
+  CHAT_TAB,
   FILES_TAB,
   KB_FIRST_TAB,
   KB_TABS,
   type KbTab,
-  kbChatPage,
   kbPage,
   kbTabOf,
   SYNCS_TAB,
@@ -26,6 +26,7 @@ import { SEARCH_TAB } from "../../lib/kbSearch";
 import type { Route } from "../../lib/route";
 import { indexes } from "../../state";
 import { ServiceIcon } from "../bits";
+import { ChatPage } from "../chat/ChatPage";
 import { Icon } from "../Icon";
 import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE } from "../look";
 import { useGlide } from "../motion";
@@ -69,6 +70,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   [FILES_TAB]: Files,
   [SYNCS_TAB]: RefreshCw,
   [SEARCH_TAB]: Search,
+  [CHAT_TAB]: MessagesSquare,
 };
 
 function KbTabLink({ name, tab, isOn }: { name: string; tab: KbTab; isOn: boolean }) {
@@ -121,6 +123,8 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
         args={route.args}
       />
     );
+  if (tab.key === CHAT_TAB)
+    return <ChatPage key={`${route.name}|${route.args.question ?? ""}`} args={route.args} pinnedKb={route.name} />;
   if (tab.key === SYNCS_TAB) return <SyncsTab key={route.name} service={service} name={route.name} />;
   return <FilesTab key={route.name} service={service} name={route.name} args={route.args} />;
 }
@@ -149,14 +153,6 @@ export function KbPage({ service, route }: { service: Service; route: Route }) {
             >
               Copy as cell
             </button>
-            <a
-              class={GHOST}
-              href={kbChatPage(name)}
-              title="Ask it questions on the Chat page, answers with their sources"
-            >
-              <Icon of={MessagesSquare} />
-              Chat with it
-            </a>
           </span>
         </h1>
         <Facts name={name} />

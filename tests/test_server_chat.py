@@ -207,6 +207,24 @@ def test_a_conversation_answers_one_question_at_a_time(client, held):
     assert "still answering" in busy.json()["message"]
 
 
+def test_a_conversation_opened_while_it_answers_names_the_job_to_follow(client, held):
+    reached, release = held
+    asked = _ask(client, kb=_kb_id(client))
+    assert reached.wait(WAIT_SECONDS)
+
+    address = f"/api/bedrock_chat/chats/{asked['chat']}"
+    meanwhile = client.get(address, headers=HEADERS).json()
+    listed = client.get("/api/jobs", headers=HEADERS).json()["jobs"]
+    release.set()
+    _events(client, asked["job"]["id"])
+    after = client.get(address, headers=HEADERS).json()
+
+    assert meanwhile["asking"] == {"job": asked["job"]["id"], "question": QUESTION, "retrieve_only": False}
+    assert meanwhile["turns"] == []
+    assert listed == [], "the chat follows it, so it isn't announced as a finished command"
+    assert after["asking"] is None and len(after["turns"]) == 1
+
+
 def test_a_question_that_cant_be_asked_says_why(client):
     empty = client.post("/api/bedrock_chat/ask", headers=HEADERS, json={"question": "  "})
     gone = client.post("/api/bedrock_chat/ask", headers=HEADERS, json={"question": "hi", "chat": "nope"})

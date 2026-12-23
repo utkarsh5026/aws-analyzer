@@ -17,8 +17,8 @@ import { Icon } from "../Icon";
 import { useEscape } from "../useEscape";
 
 const PANEL = [
-  "aa-chat-side tw:sticky tw:top-[calc(var(--bar)_+_68px)] tw:flex tw:flex-col tw:min-w-0",
-  "tw:max-h-[calc(100vh_-_var(--bar)_-_88px)] tw:border tw:border-line tw:rounded-2xl tw:bg-surface",
+  "aa-chat-side tw:sticky tw:top-[calc(var(--chat-top)_+_68px)] tw:flex tw:flex-col tw:min-w-0",
+  "tw:max-h-[calc(100vh_-_var(--chat-top)_-_88px)] tw:border tw:border-line tw:rounded-2xl tw:bg-surface",
   "tw:overflow-hidden tw:motion-safe:[animation:aa-rise_.25s_cubic-bezier(.2,.8,.2,1)_both]",
 ].join(" ");
 const HEAD = [
