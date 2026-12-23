@@ -30,6 +30,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_logs
 import fake_stepfunctions
 
 from aws_analyzer import __version__
@@ -212,6 +213,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
         SERVED_VIEWS["opensearch"] = _opensearch_view()
         SERVED_VIEWS["athena"] = _athena_view()
+        _demo_module().seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
@@ -386,7 +388,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        if service.key in ("athena", "bedrock_kb", "opensearch"):
+        if service.key in ("athena", "bedrock_kb", "cloudwatch_logs", "opensearch"):
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
@@ -2950,3 +2952,71 @@ def test_an_old_athena_address_opens_the_page_that_took_its_place(page, served):
     assert _hash(page).startswith("#/athena/costs")
     _open(page, served, "#/athena/@glue_table/sales.order")
     expect(page.locator("main")).to_contain_text("sales.orders")
+
+
+LINE = ".aa-lg-line"
+
+
+def test_cloudwatch_logs_shows_every_group_s_newest_lines_together(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs'")
+    page.locator(LINE).first.wait_for()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("error lines in")
+    places = page.locator(".aa-lg-group")
+    expect(places.filter(has_text="orders-etl")).to_be_visible()
+    expect(places.filter(has_text="checkout-api")).to_be_visible()
+    problem = page.locator(".aa-lg-problem").first
+    problem.click()
+    expect(problem).to_have_attribute("aria-pressed", "true")
+    expect(page.locator(f"{LINE}:not(.aa-error)")).to_have_count(0)
+    page.get_by_role("button", name="Show them all").click()
+    expect(page.locator(f"{LINE}:not(.aa-error)").first).to_be_visible()
+
+
+def test_a_request_id_is_followed_through_every_log_group(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs/lines?since=24h'")
+    page.locator(LINE).first.wait_for()
+    page.fill(".aa-lg-search input", fake_logs.FAILED_REQUEST)
+    page.keyboard.press("Enter")
+    expect(page.locator(LINE)).to_have_count(3)
+    assert f"q={fake_logs.FAILED_REQUEST}" in _hash(page)
+    expect(page.locator(LINE, has_text="checkout-api").first).to_be_visible()
+    expect(page.locator(f"{LINE} mark").first).to_have_text(fake_logs.FAILED_REQUEST)
+    page.locator(LINE).first.locator(".aa-lg-face").click()
+    page.get_by_role("button", name="Lines around it").click()
+    expect(page.locator(".aa-lg-around .aa-this")).to_contain_text(fake_logs.FAILED_REQUEST)
+
+
+def test_a_lambda_line_opens_its_whole_run(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs/lines?since=24h&groups=/aws/lambda/orders-etl&q=REPORT'")
+    page.locator(".aa-lg-face").first.click()
+    page.get_by_role("link", name="The whole run").click()
+    page.locator(".aa-pagetitle", has_text="orders-etl").wait_for()
+    assert "tab=logs" in _hash(page) and "request=" in _hash(page)
+
+
+def test_live_follows_the_log_groups_until_it_s_turned_off(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs'")
+    live = page.get_by_role("button", name="Live")
+    live.click()
+    expect(page.locator(".aa-lg-live")).to_contain_text("following")
+    live.click()
+    expect(page.locator(".aa-lg-live")).to_have_count(0)
+
+
+def test_log_groups_picked_are_read_together(page, served):
+    _open(page, served)
+    page.evaluate("location.hash = '#/cloudwatch_logs/groups'")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("a month across")
+    checkout = page.locator("li", has_text="/ecs/checkout-api").last
+    checkout.get_by_role("button", name="What to do about").click()
+    expect(page.locator(".aa-lg-findings")).to_contain_text("aws logs put-retention-policy")
+    for name in ("/ecs/checkout-api", "/ecs/payments-worker"):
+        page.get_by_role("checkbox", name=f"Read {name}").check()
+    page.locator(".aa-lg-picked a").click()
+    page.locator(LINE).first.wait_for()
+    expect(page.locator(".aa-lg-group")).to_have_count(2)
+    assert "groups=/ecs/checkout-api,/ecs/payments-worker" in _hash(page)

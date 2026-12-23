@@ -209,6 +209,19 @@ def vpc_resources(core: Any) -> list[Resource]:
     return found
 
 
+def cloudwatch_logs_resources(core: Any) -> list[Resource]:
+    """
+    The region's log groups (DescribeLogGroups), each opening its lines on the Logs page.
+    """
+    found = []
+    for group in core.groups().groups:
+        kept = f"{group.retention_days} days" if group.retention_days else "for ever"
+        facts = _facts(("From", group.kind.label), ("Keeps lines", kept), ("Stored", human_size(group.stored_bytes)))
+        found.append(Resource("log group", group.name, f"Log group · {group.kind.label}", "lines",
+                              {"groups": group.name}, facts))
+    return found
+
+
 def athena_resources(core: Any) -> list[Resource]:
     """
     The Glue Data Catalog's tables (GetDatabases, then GetTables per database), each opening table_info().
@@ -256,6 +269,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "messaging": messaging_resources,
     "bedrock_kb": bedrock_kb_resources,
     "vpc": vpc_resources,
+    "cloudwatch_logs": cloudwatch_logs_resources,
     "opensearch": opensearch_resources,
     "athena": athena_resources,
 }

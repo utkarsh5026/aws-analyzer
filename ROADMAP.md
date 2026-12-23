@@ -329,7 +329,8 @@ click-through pages exist for most boxes.
 **The missing services.** To be useful to *anyone* on AWS, not only serverless and data teams, the gaps matter more
 than more depth:
 
-1. **CloudWatch Logs and alarms**, for any log group. Useful to everybody, and it extends Watch beyond our services.
+1. **CloudWatch alarms.** Logs are done (*CloudWatch Logs*, every log group's lines in one list); alarms would extend
+   Watch beyond our services.
 2. **ECS**: why did my task stop, what's deploying.
 3. **RDS**: is it full, slow, or out of connections.
 4. **EC2**: what's running, idle, reachable.

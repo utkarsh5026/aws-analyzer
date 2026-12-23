@@ -407,6 +407,38 @@ const agent: Drawing = {
   ],
 };
 
+const LOG_ROW_TOPS = [20, 36, 52, 68, 84];
+const LOG_ROW_WIDTHS = [70, 54, 78, 46, 66];
+const FAILED_LINE = 3;
+
+/** Nim runs its light down lines from three places as they're written; the one that failed lights up. */
+const cloudwatchLogs: Drawing = {
+  behind: (
+    <>
+      <rect x="82" y="8" width="112" height="94" rx="9" />
+      {LOG_ROW_TOPS.map((top, index) => (
+        <g key={top}>
+          <circle class="aa-cell" cx="94" cy={top + 2} r="3" />
+          <path
+            class="aa-faint"
+            d={`M104 ${top + 2} h${LOG_ROW_WIDTHS[index] ?? 0}`}
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+        </g>
+      ))}
+    </>
+  ),
+  nim: { left: 6, top: 2 },
+  pieces: LOG_ROW_TOPS.map((top, index) => ({
+    name: index === FAILED_LINE ? "logline aa-failed" : "logline",
+    left: 102,
+    top,
+    delay: index * 0.5,
+    width: LOG_ROW_WIDTHS[index] ?? 0,
+  })),
+};
+
 /** The scenes by their service's key in the catalog, and the agent's. */
 export const DRAWINGS: Record<string, Drawing> = {
   s3,
@@ -417,6 +449,7 @@ export const DRAWINGS: Record<string, Drawing> = {
   messaging,
   vpc,
   athena,
+  cloudwatch_logs: cloudwatchLogs,
   bedrock_kb: bedrockKb,
   bedrock_chat: bedrockChat,
   opensearch,

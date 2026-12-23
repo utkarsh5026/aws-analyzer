@@ -13,6 +13,7 @@ import { ATHENA_TABS, OVERVIEW_TAB } from "../lib/athenaPage";
 import { WHY403_PAGE } from "../lib/bucketPages";
 import { LIST_PAGE } from "../lib/functionList";
 import { KB_LIST_PAGE } from "../lib/kbList";
+import { CLOUDWATCH_LOGS, LINES_TAB, LOGS_TABS } from "../lib/logsPage";
 import { MACHINES_PAGE } from "../lib/machineList";
 import { MESSAGING_TABS } from "../lib/messagingPage";
 import { STORE_LIST_PAGE } from "../lib/storePage";
@@ -23,6 +24,7 @@ import { athenaTabPage } from "./athena/LazyAthena";
 import { ChatPage } from "./chat/ChatPage";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
+import { logsTabPage } from "./logs/LazyLogs";
 import { messagingTabPage } from "./messaging/MessagingPage";
 import { LazyStoreList } from "./opensearch/LazyStoreList";
 import { S3Browser } from "./s3/S3Browser";
@@ -124,6 +126,13 @@ const PAGES: Record<string, ServicePage[]> = {
     about: tab.about,
     Page: athenaTabPage(tab.key),
     isWholeService: tab.key === OVERVIEW_TAB,
+  })),
+  [CLOUDWATCH_LOGS]: LOGS_TABS.map((tab) => ({
+    name: tab.key,
+    title: tab.label,
+    about: tab.about,
+    Page: logsTabPage(tab.key),
+    isWholeService: tab.key === LINES_TAB,
   })),
   sagemaker_env: [
     {

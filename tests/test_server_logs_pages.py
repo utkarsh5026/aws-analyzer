@@ -1,0 +1,126 @@
+"""
+The CloudWatch Logs pages' routes on acme's log groups in moto: the lines of the whole region, the log groups, the
+lines beside one and the live stream.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from botocore.exceptions import ClientError
+from fastapi.testclient import TestClient
+from moto import mock_aws
+
+import fake_logs
+from aws_analyzer.cloudwatch_logs import CloudWatchLogsAnalyzer
+from aws_analyzer.server.app import TOKEN_HEADER, create_app
+from aws_analyzer.server.catalog import PagesOnlyView
+from aws_analyzer.server.feeds import FEEDS, FeedProblem
+from aws_analyzer.server.runner import ReportRunner, Settings, style_of
+
+TOKEN = "logs-test-token"
+
+
+@pytest.fixture
+def core():
+    with mock_aws():
+        fake_logs.seed(datetime.now(timezone.utc).replace(microsecond=0))
+        yield CloudWatchLogsAnalyzer(region="us-east-1")
+
+
+@pytest.fixture
+def client(core):
+    runner = ReportRunner(Settings(region="us-east-1"), views={"cloudwatch_logs": PagesOnlyView(core)})
+    return TestClient(create_app(runner, TOKEN, cookie="aws_analyzer_logs"), headers={TOKEN_HEADER: TOKEN})
+
+
+def _get(client: TestClient, path: str, **params: object):
+    return client.get(f"/api/cloudwatch_logs/{path}", params=params)
+
+
+def test_the_regions_lines_and_what_keeps_failing(client):
+    page = _get(client, "lines", since="24h").json()
+    assert page["verdict"]["tone"] == "bad" and page["picked_by"] == "busiest"
+    assert {group["name"] for group in page["groups"]} == set(fake_logs.GROUPS)
+    top = page["problems"][0]
+    assert top["headline"].startswith("Payment provider timed out after") and top["groups"][0][0] == fake_logs.CHECKOUT
+    assert top["count"] == page["groups"][0]["errors"]
+    times = [line["time"] for line in page["lines"]]
+    assert times == sorted(times, reverse=True) and len(times) == 600 < page["totals"]["lines"]
+    assert sum(bucket["lines"] for bucket in page["buckets"]) == page["totals"]["lines"]
+
+
+def test_a_request_id_is_found_in_every_service_that_logged_it(client):
+    page = _get(client, "lines", since="24h", q=fake_logs.FAILED_REQUEST).json()
+    assert page["totals"]["holding"] == 2 and page["words"] == [fake_logs.FAILED_REQUEST]
+    line = next(line for line in page["lines"] if line["group"] == fake_logs.CHECKOUT and line["level"] == "error")
+    assert line["request_id"] == fake_logs.FAILED_REQUEST and ["path", "/checkout"] in line["fields"]
+    beside = _get(client, "around", group=line["group"], stream=line["stream"], at=line["time"]).json()
+    assert line["message"] in [each["message"] for each in beside["lines"]]
+
+
+def test_groups_can_be_named_or_picked_by_kind(client):
+    named = _get(client, "lines", since="24h", groups=f"{fake_logs.IMPORT},/gone", errors=True).json()
+    assert [group["name"] for group in named["groups"]] == [fake_logs.IMPORT, "/gone"]
+    assert named["groups"][1]["problem"] == "There's no log group of this name in the region."
+    assert named["lines"][0]["headline"].startswith("ValueError: could not convert")
+    ecs = _get(client, "lines", kind="ecs").json()
+    assert {group["name"] for group in ecs["groups"]} == {fake_logs.CHECKOUT, fake_logs.PAYMENTS}
+    assert ecs["groups_there"] == 2
+
+
+@pytest.mark.parametrize("asked, words", [
+    ({"kind": "nope"}, "kind= is one of"),
+    ({"since": "1h", "until": "2h"}, "before until="),
+    ({"groups": ",".join(f"/g{n}" for n in range(51))}, "at most 50"),
+])
+def test_what_cannot_be_asked_is_said(client, asked, words):
+    answer = _get(client, "lines", **asked)
+    assert answer.status_code == 400 and words in answer.json()["message"]
+
+
+def test_the_log_groups_in_two_steps(client):
+    first = _get(client, "groups").json()
+    assert first["steps"] == ["list"] and first["metrics_read"] == 0 and first["groups"][0]["lines"] is None
+    second = _get(client, "groups", step="activity").json()
+    assert second["steps"] == ["list", "activity"] and second["read_cost"] == pytest.approx(1e-4)
+    checkout = next(group for group in second["groups"] if group["name"] == fake_logs.CHECKOUT)
+    assert len(checkout["trend"]) == 7 and checkout["monthly_cost"] > checkout["storage_cost"] > 6
+    assert "put-retention-policy" in checkout["findings"][0]["message"]
+    assert _get(client, "groups", step="nope").status_code == 400
+
+
+def test_refusals_name_the_permission(client, core, monkeypatch):
+    def refuse(*_, **__):
+        raise ClientError({"Error": {"Code": "AccessDeniedException"}}, "DescribeLogGroups")
+
+    monkeypatch.setattr(core, "groups", refuse)
+    answer = _get(client, "groups")
+    assert answer.status_code == 502 and "logs:DescribeLogGroups" in answer.json()["message"]
+    assert _get(client, "around", group="/gone", stream="s", at="2026-12-01T00:00:00Z").status_code == 404
+    assert _get(client, "around", group="/gone", stream="s", at="soon").status_code == 400
+    assert client.get("/api/cloudwatch_logs/lines", headers={TOKEN_HEADER: "x"}).status_code == 403
+
+
+def test_live_sends_each_line_once(core):
+    feed = FEEDS[("cloudwatch_logs", "lines")]
+    read = feed.make(core, {"groups": fake_logs.CHECKOUT})
+    first = read()
+    assert first["groups"] == ["/ecs/checkout-api".rsplit("/", 1)[-1]] and first["lines"]
+    assert read()["lines"] == []
+    fake_logs.put_lines(fake_logs.CHECKOUT, "later", [(datetime.now(timezone.utc) - timedelta(seconds=1), "ERROR new")])
+    assert [line["headline"] for line in read()["lines"]] == ["new"]
+    with pytest.raises(FeedProblem, match="at most 10"):
+        feed.make(core, {"groups": ",".join(f"/g{n}" for n in range(11))})
+    with pytest.raises(FeedProblem, match="kind="):
+        feed.make(core, {"kind": "nope"})
+
+
+def test_a_service_with_pages_only_has_no_commands_or_stylesheet(client):
+    services = {each["key"]: each for each in client.get("/api/catalog").json()["services"]}
+    logs = services["cloudwatch_logs"]
+    assert logs["commands"] == [] and logs["searchable"] and not logs["checkable"] and not logs["data"]
+    assert style_of("cloudwatch_logs") == ""
+    found = client.get("/api/resources/cloudwatch_logs").json()["resources"]
+    assert found[0]["command"] == "lines" and found[0]["arguments"] == {"groups": found[0]["name"]}

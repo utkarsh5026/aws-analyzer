@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🪵 **CloudWatch Logs: every log group's lines in one place, in the browser**
+  - *CloudWatch Logs* shows the newest lines of the region's busiest log groups together: Lambda, ECS, API Gateway, RDS or your own.
+  - Search them all for a word or a request ID, see the same error counted once, and turn on *Live* to follow new lines.
+  - *Log groups* says what each one costs and how long it keeps lines. Reading needs `logs:DescribeLogGroups` and `logs:GetLogEvents` too.
+
 - 🏛️ **Athena & Glue: what queries cost and why they fail, in the browser**
   - *Athena & Glue* opens with what's wrong first, what queries cost a day, and what to fix, over any stretch of time you pick.
   - *Queries*, *Costs*, *Failures*, *Tables* and *Crawlers* each say how they stand, with the details beside the list; every Glue table has a page.

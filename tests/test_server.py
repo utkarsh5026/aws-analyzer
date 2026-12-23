@@ -80,9 +80,9 @@ def _run(client: TestClient, **body: object):
 
 def test_every_service_offers_its_report_commands_and_none_that_change_anything():
     for service in SERVICES:
-        view_class = getattr(service.module(), service.view_name)
+        view_class = service.view_class()
         names = served_names(view_class)
-        assert names, service.key
+        assert bool(names) is not service.pages_only, service.key
         assert not set(names) & (NOT_SERVED | set(view_class._CHANGES))
         groups = [command.group for command in view_commands(view_class)]
         known = [*view_class._GROUPS, "Other"]
@@ -93,7 +93,7 @@ def test_every_service_offers_its_report_commands_and_none_that_change_anything(
 
 def test_every_command_the_page_offers_has_a_title_in_plain_words():
     for service in SERVICES:
-        view_class = getattr(service.module(), service.view_name)
+        view_class = service.view_class()
         names = set(served_names(view_class))
         titled = set(TITLES.get(service.key, {}))
         assert names <= titled, f"{service.key} needs a title in server/titles.py for {sorted(names - titled)}"
@@ -106,7 +106,7 @@ def test_every_command_the_page_offers_has_a_title_in_plain_words():
 def test_the_lists_run_on_opening_need_nothing_typed_and_change_nothing():
     for key, names in RUNS_ON_OPEN.items():
         service = next(each for each in SERVICES if each.key == key)
-        view_class = getattr(service.module(), service.view_name)
+        view_class = service.view_class()
         commands = {command.name: command for command in view_commands(view_class, opening=names)}
         assert names <= set(commands), f"{key} doesn't offer {sorted(names - set(commands))}"
         for name in names:
@@ -642,7 +642,7 @@ def test_attention_from_the_page(client):
     assert client.get("/api/attention/ec2", headers=headers).status_code == 400
     assert client.get("/api/attention/s3").status_code == 403
     services = client.get("/api/catalog", headers=headers).json()["services"]
-    assert all(service["checkable"] for service in services)
+    assert {service["key"] for service in services if not service["checkable"]} == {"cloudwatch_logs"}
     overviews = {service["key"]: service["overview"] for service in services}
     assert overviews["s3"] == "overview" and overviews["lambda_functions"] == "functions"
 

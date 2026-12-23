@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from .._kit.render import _signature
-from .._kit.view import _commands
+from .._kit.view import _BaseView, _commands
 from .opening import FILTER_PARAMETER
 
 NOT_SERVED = frozenset({"explore", "app", "next", "data", "help"})
@@ -27,13 +27,15 @@ OTHER_GROUP = "Other"
 class Service:
     """
     A service the page lists: its key (the module, 'lambda_functions'), the name shown, its View and Analyzer
-    classes' names, and its icon (one of AWS's architecture icons in static/icons/).
+    classes' names, and its icon (one of AWS's architecture icons in static/icons/). One that's `pages_only` has no
+    View in the notebook: its pages here read its analyzer, and it has no commands.
     """
 
     key: str
     title: str
     prefix: str
     icon: str
+    pages_only: bool = False
 
     @property
     def view_name(self) -> str:
@@ -49,6 +51,22 @@ class Service:
         """
         return importlib.import_module(f"aws_analyzer.{self.key}")
 
+    def view_class(self) -> type:
+        """
+        The View whose commands the page runs, or the stand-in that only holds the analyzer.
+        """
+        return PagesOnlyView if self.pages_only else getattr(self.module(), self.view_name)
+
+
+class PagesOnlyView(_BaseView):
+    """
+    What the server keeps for a service without a View: its analyzer, and no commands.
+    """
+
+    def __init__(self, core: Any, **options: Any):
+        super().__init__(**options)
+        self.core = core
+
 
 SERVICES = (
     Service("s3", "S3", "S3", "s3"),
@@ -56,6 +74,7 @@ SERVICES = (
     Service("dynamodb", "DynamoDB", "DynamoDB", "dynamodb"),
     Service("stepfunctions", "Step Functions", "StepFunctions", "stepfunctions"),
     Service("apigateway", "API Gateway", "APIGateway", "apigateway"),
+    Service("cloudwatch_logs", "CloudWatch Logs", "CloudWatchLogs", "cloudwatch", pages_only=True),
     Service("messaging", "SQS, SNS & EventBridge", "Messaging", "messaging"),
     Service("vpc", "VPC", "VPC", "vpc"),
     Service("athena", "Athena & Glue", "Athena", "athena"),

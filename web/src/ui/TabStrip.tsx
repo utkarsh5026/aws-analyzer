@@ -117,6 +117,8 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   ...Object.fromEntries(
     ATHENA_TABS.slice(1).map((tab) => [`${ATHENA}/${tab.key}`, () => `Athena · ${tab.label.toLowerCase()}`]),
   ),
+  "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
+  "cloudwatch_logs/groups": () => "Log groups",
   "sagemaker_env/machine": () => "This machine",
 };
 const MIDDLE_BUTTON = 1;

@@ -49,6 +49,7 @@
   img[src$="/messaging.svg"] { --aa-gesture: aa-icon-send; }
   img[src$="/vpc.svg"] { --aa-gesture: aa-icon-guard; }
   img[src$="/athena.svg"] { --aa-gesture: aa-icon-owl; }
+  img[src$="/cloudwatch.svg"] { --aa-gesture: aa-icon-seek; }
   img[src$="/opensearch.svg"] { --aa-gesture: aa-icon-seek; }
   img[src$="/sagemaker.svg"] { --aa-gesture: aa-icon-learn; }
   :is(.aa-svc, .aa-home-tile, .aa-browse a, .aa-otile, .aa-tab, .aa-pagetitle):hover img[src*="static/icons/"] {
