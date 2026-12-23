@@ -1691,6 +1691,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `{text, link}`, and `web/src/blocks/Bedrock.tsx` / `Markdown.tsx` draw them (`bedrockTypes.ts`, pure side
   `bedrockParts.ts`: `safeHref` opens only http(s) and mailto); `tests/test_bedrock_blocks_json.py` fails on any
   Bedrock report that sends HTML.
+- `kb_list.py`: the knowledge base list (`#/bedrock_kb/kbs`, `web/src/ui/kb/KbList.tsx`, loaded with import() on first
+  open by `LazyKbList.tsx`, pure side `web/src/lib/kbList.ts`; the page takes the place of the `kbs()` report,
+  `DONE_BY_PAGES`), the state machine list its model: route in `kb_routes.py`, `GET
+  /api/bedrock_kb/kbs?step=list|details&refresh=`, two steps (ListKnowledgeBases, then every one described side by side,
+  `list_knowledge_bases()`), each answering the whole `KbListing` as far as it's read; `KbLister` keeps it for
+  `LIST_KEPT`. Each `ListedKb` comes from the pure `bedrock_kb/analysis/listing.py` (`kb_status`, `leading_warning`,
+  `problem_rank`) and `kb_findings`; its counts are the last syncs', no file is listed. Its panel's Analyze reads the
+  knowledge base's `.../overview`, and the page keeps its last list under `aa-kl:default`.
 - `vpc_pages.py`: a VPC's page as data (`#/vpc/@vpc/<name>`, `web/src/ui/vpc/`, pure side `lib/vpcPage.ts`), route in
   `vpc_routes.py`, imported on first use: `GET /api/vpc/vpcs/<vpc>?days=&refresh=` (`VpcPage`, kept for `PAGE_KEPT`:
   `VPCAnalyzer.read()` once, then the pure `vpc/analysis/overview.py`'s `vpc_overview`: the verdict, the strip's

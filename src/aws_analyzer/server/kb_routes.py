@@ -1,9 +1,9 @@
 """
-The routes of a Bedrock knowledge base's page (kb_pages.py): GET /api/bedrock_kb/kbs/<kb>/overview[?refresh=true]
-(kb_overview.py), .../files[?refresh=true],
-.../file?uri= and .../probe?uri=&question=, where <kb> is a knowledge base's name, ID or ARN. kb_pages, and the
-bedrock_kb analyzer with it, is imported the first time one is asked for, so `aws_analyzer.server.app` alone loads no
-analyzer.
+The routes of the Bedrock knowledge base pages: GET /api/bedrock_kb/kbs[?step=list|details][&refresh=true], the
+region's knowledge base list read in two steps (kb_list.py), and a knowledge base's page (kb_pages.py):
+GET /api/bedrock_kb/kbs/<kb>/overview[?refresh=true] (kb_overview.py), .../files[?refresh=true], .../file?uri= and
+.../probe?uri=&question=, where <kb> is a knowledge base's name, ID or ARN. These modules, and the bedrock_kb analyzer
+with them, are imported the first time one is asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -33,6 +33,12 @@ def _kb_overview() -> ModuleType:
     from . import kb_overview
 
     return kb_overview
+
+
+def _kb_list() -> ModuleType:
+    from . import kb_list
+
+    return kb_list
 
 
 class _LazyPages:
@@ -77,10 +83,21 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 
 def add_kb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    A knowledge base's Overview, its files, one file and a question asked of it, as data (see the module's docstring).
+    The region's knowledge bases as a list, and a knowledge base's Overview, its files, one file and a question asked
+    of it, as data (see the module's docstring).
     """
     pages = _LazyPages(runner)
+    lister: list[Any] = []
     base = f"/api/{SERVICE}/kbs/{{kb}}"
+
+    def kept_lister() -> Any:
+        if not lister:
+            lister.append(_kb_list().KbLister())
+        return lister[0]
+
+    @app.get(f"/api/{SERVICE}/kbs", dependencies=[Depends(check_token)])
+    def kb_listing(step: str = "list", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
 
     @app.get(f"{base}/overview", dependencies=[Depends(check_token)])
     def overview(kb: str, refresh: bool = False) -> dict[str, Any]:

@@ -2440,6 +2440,26 @@ def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, se
     assert _hash(page) == "#/vpc/@vpc/acme-prod"
 
 
+def test_the_knowledge_base_list_leads_with_the_failed_one_and_opens_one(page, served):
+    _open(page, served, "#/bedrock_kb/kbs")
+    rows = page.locator(".aa-fl-row")
+    expect(rows).to_have_count(4)
+    expect(rows.first).to_contain_text("legacy-faq")
+    expect(rows.first).to_contain_text("Failed")
+    expect(rows.nth(1)).to_contain_text("Files failed")
+    expect(rows.last).to_contain_text("hr-policies")
+    page.locator(".aa-fl-views button", has_text="Nothing to search").click()
+    expect(rows).to_have_count(2)
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.get_by_label("Search the knowledge bases").fill("opensearch")
+    expect(rows).to_have_count(1)
+    rows.first.locator(".aa-fl-open").click()
+    page.locator(".aa-fl-analyze-go").click()
+    expect(page.locator(".aa-fl-fixes")).to_contain_text("2 files failed to index")
+    rows.first.get_by_text("support-docs", exact=True).click()
+    page.wait_for_function("location.hash.startsWith('#/bedrock_kb/@kb/support-docs')")
+
+
 def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page, served):
     _open(page, served, "#/apigateway/@api/orders-api?tab=errors&stage=prod")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("POST /orders")
