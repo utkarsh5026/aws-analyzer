@@ -43,6 +43,43 @@ export function onStep(route: Route, step: string): string {
   return pageRoute(route.service, EXECUTION_KIND, route.name, { ...route.args, step });
 }
 
+/** The page's tabs: its logs as they come, and its steps with their data. */
+export const LOGS_VIEW = "logs";
+export const STEPS_VIEW = "steps";
+
+export const EXECUTION_TABS: { key: string; title: string; about: string }[] = [
+  { key: LOGS_VIEW, title: "Logs", about: "Every step's log lines on one clock, side by side, live while it runs" },
+  { key: STEPS_VIEW, title: "Steps", about: "The path it took, where its time went, each step's input and output" },
+];
+
+/** The tab an address shows: the one it names, else the logs of an execution that's running and the steps of one that
+ *  isn't; '' while that isn't known. */
+export function viewOf(route: Route, status: string | undefined): string {
+  const named = EXECUTION_TABS.find((tab) => tab.key === route.args.view);
+  if (named) return named.key;
+  if (status === undefined) return "";
+  return status === "RUNNING" ? LOGS_VIEW : STEPS_VIEW;
+}
+
+/** The same page on another of its tabs. */
+export function onView(route: Route, view: string): string {
+  return pageRoute(route.service, EXECUTION_KIND, route.name, { ...route.args, view });
+}
+
+/** The logs tab of the page an address opens. */
+export function logsOf(address: string): string {
+  return `${address}${address.includes("?") ? "&" : "?"}view=${LOGS_VIEW}`;
+}
+
+/** The live stream of the page's execution; null when its address names no state machine. */
+export function executionStreamAddress(route: Route): string | null {
+  const { machine, ref, started } = route.args;
+  if (!machine) return null;
+  const query = new URLSearchParams({ machine, ref: ref || route.name });
+  if (started) query.set("started", started);
+  return `api/live/${STEPFUNCTIONS}/execution?${query.toString()}`;
+}
+
 /** Where the page's execution is read; null when its address names no state machine. */
 export function executionReadAddress(route: Route): string | null {
   const { machine, ref, started } = route.args;

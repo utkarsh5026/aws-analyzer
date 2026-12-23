@@ -176,20 +176,24 @@ class LiveHub:
         """
         try:
             while stream.is_wanted():
-                stream.send(*await self._sample(stream))
+                sample = await self._sample(stream)
+                if sample is not None:
+                    stream.send(*sample)
                 await asyncio.sleep(stream.feed.every)
         finally:
             self._streams.pop(key, None)
 
-    async def _sample(self, stream: LiveStream) -> tuple[str, dict[str, Any]]:
+    async def _sample(self, stream: LiveStream) -> tuple[str, dict[str, Any]] | None:
         """
-        One read, on a worker thread, as a 'sample' message, or a 'note' saying why it failed.
+        One read, on a worker thread, as a 'sample' message, or a 'note' saying why it failed; None when the reader
+        has nothing new to say.
         """
         try:
             if stream.reader is None:
                 core = await asyncio.to_thread(self.runner.core, stream.feed.service)
                 stream.reader = await asyncio.to_thread(stream.feed.make, core, stream.params)
-            return "sample", await asyncio.to_thread(stream.reader)
+            sample = await asyncio.to_thread(stream.reader)
+            return None if sample is None else ("sample", sample)
         except (ClientError, BotoCoreError, _Hint, FeedProblem) as exc:
             return "note", {"text": _words(exc), "level": "warn"}
         except Exception as exc:  # noqa: BLE001 - the server's guard: the page gets a note, the log the traceback

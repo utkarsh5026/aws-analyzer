@@ -1811,6 +1811,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `GET /api/stepfunctions/execution?machine=&ref=&started=` (`ExecutionView`), kept by `ExecutionReads` for `KEPT`,
   worked out by the pure `stepfunctions/analysis/inspection.py` (`executions_verdict`, `step_details`,
   `execution_verdict`, `execution_commands`); `ExecutionsTab.tsx` charts and lists them beside `ExecutionInspector.tsx`, whose Own tab opens `ExecutionPage.tsx` (`#/stepfunctions/@execution/<name>?machine=<machine>`, an Express one also `ref=` its ARN and `started=`; `lib/executionPage.ts`, pure): the same read (`ExecutionView`, with its `graph`) on one wide page, the path sticky beside the waterfall and `StepCard.tsx`, laid out by container queries.
+  The page's Logs tab (`view=logs`, what a running execution opens on; `lib/executionPage.ts`'s `viewOf`) follows it live:
+  `server/sfn_live.py`'s feed `stepfunctions/execution` (`LiveExecution`, the whole of it in each sample) over
+  `stepfunctions/following.py`'s `ExecutionFollower` (`StepFunctionsAnalyzer.follow()`: the history's new events every
+  look, each function's new lines every `LOG_SECONDS`, nothing once it's settled) and the pure
+  `stepfunctions/analysis/live.py` (`live_steps`, where each step sits; `match_runs`, the Lambda run behind each try, by
+  request ID, else the item its lines name, else its start; `planned_states`). A reader that answers None sends nothing.
+  Drawn by `ui/stepfunctions/live/` (`LiveLogs.tsx`; `useWatch.ts`'s clock, signals `live` and `view`, so any moment is
+  drawn the same way; `SideBySide.tsx`, `OneStream.tsx`, `LiveFlow.tsx`, `LiveTrack.tsx`, `StepDrawer.tsx`), pure side
+  `lib/liveRun.ts` (sections, lanes, rows) and `lib/liveWords.ts` (every sentence). `tests/fake_live_execution.py` is an
+  execution that runs by the clock, for the tests and `/redesign`'s serve.py (`ord-live-<n>` of order-fulfilment).
   What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
