@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Change, Release, WhatsNew } from "../api/whatsNew";
 import {
   countChanges,
-  highlights,
   isNewer,
   releaseDate,
   releasesBrought,
@@ -34,7 +33,6 @@ const NEWS: WhatsNew = {
     release("0.8.0", false, { Added: ["old"] }),
   ],
 };
-const names = (changes: Change[]) => changes.map((each) => each.headline[0]?.text);
 
 describe("isNewer", () => {
   it("compares numbers, not text", () => {
@@ -66,20 +64,8 @@ describe("the releases an upgrade brought", () => {
   it("are only the one running when the version before it is unknown", () => {
     expect(releasesBrought({ ...NEWS, since: "" }).map((each) => each.version)).toEqual(["0.10.0"]);
   });
-  it("are counted, and named with what was added first", () => {
-    const brought = releasesBrought(NEWS);
-    expect(countChanges(brought)).toBe(3);
-    expect(names(highlights(brought))).toEqual(["one", "two", "a fix"]);
-    expect(names(highlights(brought, 1))).toEqual(["one"]);
-  });
-});
-
-describe("highlights", () => {
-  it("name a different service each before a second change of one", () => {
-    const about = (service: string, text: string) => ({ ...change(text), service });
-    const added = [about("s3", "a"), about("s3", "b"), about("vpc", "c")];
-    const only: Release = { ...release("0.10.0", true, {}), groups: [{ title: "Added", changes: added }] };
-    expect(names(highlights([only]))).toEqual(["a", "c", "b"]);
+  it("are counted", () => {
+    expect(countChanges(releasesBrought(NEWS))).toBe(3);
   });
 });
 

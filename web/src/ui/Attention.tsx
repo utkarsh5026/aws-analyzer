@@ -7,16 +7,20 @@
 import { CircleCheck, RotateCw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
-import type { Attention, Checked, Concern, Service } from "../api/types";
+import type { Attention, Checked, Concern, ConcernCase, Service, Target } from "../api/types";
+import { ActionsContext, Prose, type ReportActions } from "../blocks/actions";
+import { Commands } from "../blocks/Findings";
 import { readAgo } from "../lib/ago";
-import { countLevels, countsText, levelWord, worstLevel } from "../lib/attention";
-import { openRoute } from "../lib/pages";
+import { foundText, levelWord, worstLevel } from "../lib/attention";
+import { formTextsOf } from "../lib/kbPages";
+import { openRoute, pageForCall } from "../lib/pages";
 import { routeFor } from "../lib/route";
-import { attentions, keepAttention, reports } from "../state";
+import { attentions, catalog, keepAttention, reports } from "../state";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, LEVEL, QUIET, SHINE, SPIN } from "./look";
 import { isCheckedWhenOpened } from "./pages";
+import { RegionTag } from "./RegionPicker";
 
 const TARGETS = [
   "aa-targets tw:flex tw:flex-wrap tw:gap-1.5 tw:mt-[5px] tw:[&_:is(a,code)]:py-0",
@@ -70,6 +74,15 @@ const CHECKED_LINE = [
 const CHECKED_LEVEL =
   "aa-checked-level tw:[:where(&).aa-checked-bad]:text-bad tw:[:where(&).aa-checked-warn]:text-warn";
 
+const DETAIL = "tw:m-0 tw:text-muted tw:text-[.88rem] tw:leading-[1.5]";
+const CASE = "aa-concern-case tw:mt-2";
+const NAMED_CASE = [
+  "aa-concern-case tw:grid tw:grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] tw:gap-3 tw:items-center tw:mt-1.5",
+  "tw:[&_.aa-b-command]:mt-0 tw:[.aa-concerns-small_&]:grid-cols-[minmax(0,1fr)] tw:[.aa-concerns-small_&]:gap-1",
+].join(" ");
+const LINK = "tw:[&:is(html_*)]:text-accent";
+const CASE_NAME = "aa-case-name tw:font-mono tw:text-[.8rem] tw:font-medium tw:[overflow-wrap:anywhere]";
+
 const SPARKS = [
   [0, -24],
   [18, -17],
@@ -82,6 +95,8 @@ const SPARKS = [
 
 const MOST_TARGETS = 6;
 const FIRST_SHOWN = 6;
+const FIRST_CASES = 3;
+const EXAMPLE_REGIONS = ["us-west-2", "us-east-1"];
 
 /** Where a service's check report shows, so "See the whole report" opens it without running it again. */
 export function checkReportRoute(attention: Attention): string {
@@ -140,17 +155,93 @@ function TargetLinks({ service, concern }: { service: Service; concern: Concern 
   );
 }
 
-/** One concern: how bad, what's wrong, why and what to do, and the names it's about. */
-export function ConcernLine({ service, concern }: { service: Service; concern: Concern }) {
+/** What a concern says about one resource alone, and its commands whole, each with a Copy button. */
+function CaseLine({ service, each, target }: { service: Service; each: ConcernCase; target: Target | undefined }) {
+  return (
+    <li class={each.name ? NAMED_CASE : CASE}>
+      {each.name ? (
+        target?.command ? (
+          <a class={`${CASE_NAME} ${LINK}`} href={openRoute(service.key, target.command, target.arguments)}>
+            {each.name}
+          </a>
+        ) : (
+          <strong class={CASE_NAME}>{each.name}</strong>
+        )
+      ) : null}
+      <div class="tw:min-w-0">
+        {each.parts.length ? (
+          <p class={DETAIL}>
+            <Prose parts={each.parts} shortCli />
+          </p>
+        ) : null}
+        <Commands actions={each.commands.map((call) => ({ call, cli: true }))} />
+      </div>
+    </li>
+  );
+}
+
+function Cases({ service, concern, cases }: { service: Service; concern: Concern; cases: ConcernCase[] }) {
+  const [showAll, setShowAll] = useState(false);
+  if (!cases.length) return null;
+  const shown = showAll ? cases : cases.slice(0, FIRST_CASES);
+  const left = cases.length - shown.length;
+  return (
+    <>
+      <ul class="aa-concern-cases tw:m-0 tw:p-0 tw:list-none">
+        {shown.map((each) => (
+          <CaseLine
+            key={`${each.name}.${each.commands.join()}`}
+            service={service}
+            each={each}
+            target={concern.targets.find((target) => target.name === each.name)}
+          />
+        ))}
+      </ul>
+      {left > 0 ? (
+        <button type="button" class={`${GHOST} aa-more-cases tw:mt-1.5`} onClick={() => setShowAll(true)}>
+          {`Show ${left} more`}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+/** Whether the cases already name every resource, so their links needn't be listed again. */
+function namesEveryTarget(concern: Concern): boolean {
+  const named = new Set(concern.cases.map((each) => each.name));
+  return concern.targets.every((target) => named.has(target.name));
+}
+
+/** What a concern's calls do: a command the service offers opens (on its thing's page, when it has one). */
+function concernActions(service: Service): ReportActions {
+  return {
+    offered: new Set(service.commands.map((command) => command.name)),
+    run: (action) => {
+      const command = service.commands.find((each) => each.name === action.command);
+      const texts = command ? formTextsOf(command, action) : null;
+      if (command && texts)
+        location.hash = pageForCall(service.key, action) ?? openRoute(service.key, command.name, texts);
+    },
+  };
+}
+
+/** One concern: how bad, what's wrong, why and what to do, the names it's about, and each one's fix to copy. */
+export function ConcernLine({ service, concern, only }: { service: Service; concern: Concern; only?: string }) {
+  const cases = only ? concern.cases.filter((each) => !each.name || each.name === only) : concern.cases;
   return (
     <li class={CONCERN}>
       <LevelPill level={concern.level} />
-      <div>
+      <div class="tw:min-w-0">
         <p class="aa-concern-head tw:font-semibold tw:leading-[1.45]">{concern.headline}</p>
-        {concern.detail ? (
-          <p class="aa-concern-detail tw:text-muted tw:text-[.88rem] tw:leading-[1.5]">{concern.detail}</p>
-        ) : null}
-        <TargetLinks service={service} concern={concern} />
+        <ActionsContext.Provider value={concernActions(service)}>
+          {concern.parts.length ? (
+            <p class={`${DETAIL} aa-concern-detail`}>
+              <Prose parts={concern.parts} shortCli />
+            </p>
+          ) : null}
+          {namesEveryTarget(concern) ? null : <TargetLinks service={service} concern={concern} />}
+          <Cases service={service} concern={concern} cases={cases} />
+        </ActionsContext.Provider>
       </div>
     </li>
   );
@@ -170,8 +261,27 @@ function Cards({ attention }: { attention: Attention }) {
   );
 }
 
+/** The service has nothing in it, and where else to look. */
+function NothingHere({ attention }: { attention: Attention }) {
+  const region = catalog.value?.region ?? "";
+  if (!attention.is_regional) return <p class={`${ATTENTION_NOTE} aa-check-empty`}>{`${attention.nothing} yet.`}</p>;
+  const other = EXAMPLE_REGIONS.find((each) => each !== region);
+  return (
+    <div class="aa-check-empty tw:mt-2.5">
+      <p class="tw:m-0 tw:font-semibold">
+        {`${attention.nothing} in `}
+        <RegionTag code={region} />
+      </p>
+      <p class={DETAIL}>
+        Expected some? They may be in another region: stop the server and start it there, for example:
+      </p>
+      <Commands actions={[{ call: `aws-analyzer serve --region ${other}`, cli: true }]} />
+    </div>
+  );
+}
+
 /** Every check passed: a tick with a few sparks off it. */
-function Passed({ call }: { call: string }) {
+function Passed({ title }: { title: string }) {
   return (
     <p class={`${ATTENTION_NOTE} ${GOOD} aa-passed tw:relative`}>
       <Icon of={CircleCheck} />
@@ -183,7 +293,7 @@ function Passed({ call }: { call: string }) {
           aria-hidden="true"
         />
       ))}
-      {`Every check ${call} makes passed.`}
+      {`Nothing in ${title} needs attention: every check passed.`}
     </p>
   );
 }
@@ -192,7 +302,7 @@ function Concerns({ service, attention }: { service: Service; attention: Attenti
   const [showAll, setShowAll] = useState(false);
   if (attention.note) return <p class={`${ATTENTION_NOTE} aa-bad`}>{attention.note}</p>;
   if (!attention.concerns.length) {
-    return <Passed call={attention.call} />;
+    return attention.nothing ? <NothingHere attention={attention} /> : <Passed title={service.title} />;
   }
   const shown = showAll ? attention.concerns : attention.concerns.slice(0, FIRST_SHOWN);
   const left = attention.concerns.length - shown.length;
@@ -234,7 +344,7 @@ function CheckedLine({ attention, onAgain }: { attention: Attention; onAgain: ()
 export function NeedsAttention({ service, check }: { service: Service; check: ReturnType<typeof useAttention> }) {
   const { attention, checking, error, checkAgain } = check;
   if (!service.checkable) return null;
-  const counts = attention ? countsText(countLevels(attention.concerns)) : "";
+  const counts = attention ? foundText(attention) : "";
   return (
     <section class={`${ATTENTION}${attention ? ` aa-worst-${worstLevel(attention) || "none"}` : ""}`}>
       <div class={ATTENTION_HEAD}>
@@ -253,7 +363,7 @@ export function NeedsAttention({ service, check }: { service: Service; check: Re
           {attention.verdict ? (
             <p class={`${VERDICT} aa-tone-${attention.tone || "warn"}`}>{attention.verdict}</p>
           ) : null}
-          <Cards attention={attention} />
+          {attention.nothing ? null : <Cards attention={attention} />}
           <Concerns service={service} attention={attention} />
           <CheckedLine attention={attention} onAgain={checkAgain} />
         </>
@@ -293,8 +403,8 @@ export function CheckedSoFar({ services }: { services: Service[] }) {
             <ServiceIcon service={service} />
             <span class="aa-checked-name">{service.title}</span>
             <span class="aa-checked-what tw:[grid-column:2] tw:text-muted tw:text-[.78rem]">
-              <span class={worst ? `${CHECKED_LEVEL} aa-checked-${worst}` : GOOD}>
-                {attention.note ? "couldn't read it" : countsText(countLevels(attention.concerns))}
+              <span class={worst ? `${CHECKED_LEVEL} aa-checked-${worst}` : attention.nothing ? "" : GOOD}>
+                {foundText(attention)}
               </span>
               {` · ${readAgo(attention.checked_at)}`}
             </span>

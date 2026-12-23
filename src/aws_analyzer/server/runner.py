@@ -35,10 +35,11 @@ from .._kit.fmt import _utcnow
 from .._kit.render import _call, _Look
 from .._kit.themes import _theme_name
 from .._kit.view import _commands, _parse_call
-from .attention import ATTENTION_KEPT, Attention, cards_of, check_for, concerns_of, note_of, opened, verdict_of
+from .attention import ATTENTION_KEPT, Attention, cards_of, check_for, concerns_of, note_of, nothing_of, opened, verdict_of
 from .catalog import BY_KEY, Parameter, Service, argument_value, served_names, view_commands
 from .jobs import DONE, FAILED, STOPPED, Job, JobBoard, JobStopped, job_progress
 from .opening import runs_on_open
+from .region import NO_REGION, region_shown
 from .resources import LISTERS, NAMES_KEPT, ResourceIndex, sorted_resources
 from .titles import TITLES
 
@@ -231,6 +232,14 @@ class ReportRunner:
         self._making = threading.Lock()
         self.jobs = JobBoard()
 
+    def read_region(self, region: str) -> None:
+        """
+        Sets the region a server started without one reads, and forgets the Views made before it was known.
+        """
+        with self._making:
+            self.settings.region = region
+            self._services.clear()
+
     def _service(self, key: str) -> _Service:
         _service_named(key)
         with self._making:
@@ -387,7 +396,8 @@ class ReportRunner:
         concerns = opened(concerns_of(blocks, list(by_name)), check, by_name)
         verdict, tone = verdict_of(blocks)
         found = Attention(key, report.call, check.command, verdict, tone, cards_of(blocks), concerns, note_of(blocks),
-                          _utcnow(), report.seconds)
+                          _utcnow(), report.seconds, nothing=nothing_of(blocks, concerns, check),
+                          is_regional=check.is_regional)
         with held.names_lock:
             held.attention = _KeptAttention(found, report, time.monotonic())
         return Checked(found, report)
@@ -411,6 +421,10 @@ class ReportRunner:
         except ClientError as exc:
             message = exc.response.get("Error", {}).get("Message", "")
             raise CantList(f"Couldn't list {title}: {_error_code(exc)}. {message}".strip()) from exc
+        except ValueError as exc:
+            if region_shown(self.settings):
+                raise
+            raise CantList(NO_REGION) from exc
         except BotoCoreError as exc:
             self._forget_views(held)
             raise CantList(f"Couldn't list {title}: {str(exc).rstrip('.')}. Check the region (--region) and the AWS "

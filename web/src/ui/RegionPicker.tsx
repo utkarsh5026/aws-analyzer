@@ -171,7 +171,7 @@ function Face({ value, yours }: { value: string; yours: string }) {
     return (
       <>
         <Flag country="" large />
-        <span class={RP_PLACE}>boto3's default</span>
+        <span class={RP_PLACE}>Pick a region</span>
       </>
     );
   }

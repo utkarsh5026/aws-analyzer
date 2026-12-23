@@ -34,6 +34,13 @@ export function countsText(counts: Counts): string {
   return parts.length ? parts.join(" · ") : "nothing needs attention";
 }
 
+/** What a check found in a few words: its counts, that there's nothing in the service, or that it couldn't be read. */
+export function foundText(attention: Attention): string {
+  if (attention.note) return "couldn't read it";
+  if (attention.nothing) return attention.is_regional ? "nothing in this region" : "nothing here yet";
+  return countsText(countLevels(attention.concerns));
+}
+
 /** The worst level a check found, or '' when it found nothing. */
 export function worstLevel(attention: Attention): Level | "" {
   const counts = countLevels(attention.concerns);
