@@ -1706,6 +1706,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`kb_search.py`'s `.../search?question=`, `.../compare?question=` and `.../check?cases=[[question, file], ...]`, each
   with a verdict from the pure `bedrock_kb/analysis/search_story.py`; drawn by `ui/kb/SearchResults.tsx`), and *Chat with it* the Chat page (`?kb=` picks the knowledge base, `question=` fills the box, not sent).
   `kbPageForAction` sends a report's call to its place. A new command needs a place there.
+- `os_list.py`, `os_pages.py`, `os_documents.py`, `os_search.py`: OpenSearch's list and a domain's or collection's page as
+  data (`#/opensearch/stores` and `#/opensearch/@store/<name>`, `web/src/ui/opensearch/`, loaded with import() on first
+  open, pure side `lib/storeList.ts` and `lib/storePage.ts`), routes in `os_routes.py`, imported on first use. The store
+  is a query parameter (`store=`), because it may be an address (`https://localhost:9200`). `GET
+  /api/opensearch/stores?step=list|details&refresh=` (`StoreLister`, the knowledge base list its model: the names, then
+  settings and `ServerlessCapacity`), `/store` (`StorePages`, kept a while: the indexes read once) and `/index`,
+  `/documents?where=` (a sample and how each vector looks), `/document?id=` and `/search?question=` or `like=`. What they
+  say is pure, in `opensearch/analysis/`: `listing`, `capacity`, `overview` (`store_verdict`, `index_verdict`),
+  `documents` (`document_states`, `sample_verdict`, `search_verdict`), `filter_text` (`parse_where`, the filter box's
+  language), `refusals` (a refused request in words, shared with the View) and `words` (labels the View shares). A
+  question with no `usual_model` (`prices.py`) isn't sent until its model is picked (`whyNoQuestion`). It's all
+  OpenSearch has here (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address moves to its
+  page (`App.tsx`'s `Moved`). A new command needs a place there.
 - `vpc_pages.py`: a VPC's page as data (`#/vpc/@vpc/<name>`, `web/src/ui/vpc/`, pure side `lib/vpcPage.ts`), route in
   `vpc_routes.py`, imported on first use: `GET /api/vpc/vpcs/<vpc>?days=&refresh=` (`VpcPage`, kept for `PAGE_KEPT`:
   `VPCAnalyzer.read()` once, then the pure `vpc/analysis/overview.py`'s `vpc_overview`: the verdict, the strip's

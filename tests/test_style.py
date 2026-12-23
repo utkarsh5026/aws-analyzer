@@ -126,7 +126,7 @@ COMMENTS_LEFT = {
     "src/aws_analyzer/opensearch/models.py": 88,
     "src/aws_analyzer/opensearch/prices.py": 25,
     "src/aws_analyzer/opensearch/style.py": 2,
-    "src/aws_analyzer/opensearch/view.py": 13,
+    "src/aws_analyzer/opensearch/view.py": 12,
     "src/aws_analyzer/s3/analysis/bucket.py": 1,
     "src/aws_analyzer/s3/analysis/cost.py": 3,
     "src/aws_analyzer/s3/analysis/details.py": 22,

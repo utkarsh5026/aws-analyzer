@@ -168,7 +168,7 @@ export const FL_CLEAR = [
   "tw:[background:color-mix(in_srgb,var(--ok)_10%,var(--surface))] tw:text-[.88rem]",
 ].join(" ");
 export const FL_DEEPER = [
-  "aa-fl-deeper tw:inline-flex tw:items-center tw:gap-1.5 tw:mt-2 tw:font-medium tw:no-underline",
+  "aa-fl-deeper tw:inline-flex tw:items-center tw:gap-1.5 tw:mt-2 tw:font-medium tw:text-accent tw:no-underline",
   "tw:hover:underline",
 ].join(" ");
 export const FL_PANEL = [

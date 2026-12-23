@@ -13,6 +13,7 @@ import { machinePage } from "./machinePage";
 import { messagingPage } from "./messagingPage";
 import { functionPage, openRoute } from "./pages";
 import { routeFor } from "./route";
+import { storePage } from "./storePage";
 import { vpcPage } from "./vpcPage";
 
 export interface CalleeLink {
@@ -41,7 +42,7 @@ const PAGE_OF_KIND: Record<string, (name: string) => string> = {
   kb: (name) => kbPage(name),
   model: (name) => routeFor("bedrock_kb", "models", { q: name.replace(GEOGRAPHY, "") }),
   api: (name) => apiPage(name),
-  domain: (target) => openRoute("opensearch", "indexes", { target }),
+  domain: (name) => storePage(name),
   vpc: (name) => vpcPage(name),
 };
 

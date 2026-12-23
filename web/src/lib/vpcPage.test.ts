@@ -84,7 +84,7 @@ describe("a VPC's page", () => {
 
   it("opens what runs inside on its own page", () => {
     expect(residentRoute("lambda", "orders-etl")).toBe("#/lambda_functions/@function/orders-etl");
-    expect(residentRoute("opensearch", "search")).toBe("#/opensearch/indexes?name=search&run=1");
+    expect(residentRoute("opensearch", "search")).toBe("#/opensearch/@store/search");
     expect(residentRoute("instance", "i-1")).toBeNull();
   });
 

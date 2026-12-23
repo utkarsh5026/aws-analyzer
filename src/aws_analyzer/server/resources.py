@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
 
+from botocore.exceptions import BotoCoreError, ClientError
+
 from .._kit.fmt import human_size
 
 NAMES_KEPT = 3600
@@ -207,6 +209,30 @@ def vpc_resources(core: Any) -> list[Resource]:
     return found
 
 
+def opensearch_resources(core: Any) -> list[Resource]:
+    """
+    The region's Serverless collections (ListCollections) and domains (ListDomainNames), each opening indexes(). A kind
+    this role can't list is left out, unless neither can be.
+    """
+    found: list[Resource] = []
+    refused: list[Exception] = []
+    try:
+        found += [Resource("collection", each["name"], "Serverless collection", "indexes", {"target": each["name"]},
+                           _facts(("Status", str(each.get("status", "")).capitalize()), ("ID", str(each.get("id", ""))),
+                                  ("ARN", str(each.get("arn", "")))))
+                  for each in core.collection_summaries()]
+    except (ClientError, BotoCoreError) as exc:
+        refused.append(exc)
+    try:
+        found += [Resource("domain", name, "OpenSearch domain", "indexes", {"target": name})
+                  for name in core.domain_names()]
+    except (ClientError, BotoCoreError) as exc:
+        refused.append(exc)
+    if len(refused) > 1:
+        raise refused[0]
+    return found
+
+
 LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "lambda_functions": lambda_resources,
     "s3": s3_resources,
@@ -216,6 +242,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "messaging": messaging_resources,
     "bedrock_kb": bedrock_kb_resources,
     "vpc": vpc_resources,
+    "opensearch": opensearch_resources,
 }
 
 

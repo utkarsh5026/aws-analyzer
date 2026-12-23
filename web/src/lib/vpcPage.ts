@@ -6,7 +6,7 @@
 
 import type { Exit, PageSubnet, Resident, VpcPage, VpcTable, ZoneRow } from "../api/vpc";
 import type { Action } from "../blocks/types";
-import { pageRoute, routeFor } from "./route";
+import { pageRoute } from "./route";
 
 export const VPC = "vpc";
 export const VPC_KIND = "vpc";
@@ -130,11 +130,11 @@ export function vpcLabelFor(action: Action): string {
   return tab ? `Open ${tab.label}` : "Open it";
 }
 
-/** Where a thing running in the VPC opens: a Lambda function's page, an OpenSearch domain's indexes; null otherwise. */
+/** Where a thing running in the VPC opens: a Lambda function's page, an OpenSearch domain's page; null otherwise. */
 export function residentRoute(kind: string, name: string): string | null {
   if (!name) return null;
   if (kind === "lambda") return pageRoute("lambda_functions", "function", name);
-  if (kind === "opensearch") return routeFor("opensearch", "indexes", { name, run: "1" });
+  if (kind === "opensearch") return pageRoute("opensearch", "store", name);
   return null;
 }
 

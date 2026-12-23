@@ -41,7 +41,7 @@ describe("where a callee opens", () => {
     ["kb", "KB12345678", "#/bedrock_kb/@kb/KB12345678"],
     ["model", "us.amazon.nova-pro-v1:0", "#/bedrock_kb/models?q=amazon.nova-pro-v1%3A0"],
     ["api", "a1b2c3", "#/apigateway/@api/a1b2c3"],
-    ["domain", "docs", "#/opensearch/indexes?target=docs&run=1"],
+    ["domain", "docs", "#/opensearch/@store/docs"],
     ["vpc", "vpc-1", "#/vpc/@vpc/vpc-1"],
   ])("opens a %s in the app", (kind, name, href) => {
     expect(calleeLink(callee(kind, name), DAYS)).toEqual({ href, isConsole: false });

@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🔎 **OpenSearch: every collection and domain in the browser**
+  - *OpenSearch* lists the region's Serverless collections and domains, problems first, with what Serverless bills even when idle.
+  - Click a name for its page: *Overview* says what to fix, *Indexes* the vector fields and filters, *Documents* the ones without a vector.
+  - *Search* there ranks the documents nearest to a question, or to another document. Old report links open these pages.
+
 - 📚 **Bedrock: every knowledge base at a glance in the browser** ([#464](https://github.com/utkarsh5026/aws-analyzer/pull/464))
   - *Bedrock knowledge bases* lists the region's, the ones with a problem first, in place of the old report.
   - Each line shows its status, vector store, files read and failed at the last sync, and what it costs a month when idle.

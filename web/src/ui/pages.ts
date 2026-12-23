@@ -1,6 +1,6 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
+ * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page, a page per
  * tab (#/messaging/overview, #/messaging/dead_letters, ...), which takes the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
@@ -14,6 +14,7 @@ import { LIST_PAGE } from "../lib/functionList";
 import { KB_LIST_PAGE } from "../lib/kbList";
 import { MACHINES_PAGE } from "../lib/machineList";
 import { MESSAGING_TABS } from "../lib/messagingPage";
+import { STORE_LIST_PAGE } from "../lib/storePage";
 import { MACHINE_PAGE } from "../lib/thisMachine";
 import { VPC_LIST_PAGE } from "../lib/vpcList";
 import { LazyApiList } from "./apigateway/LazyApiList";
@@ -21,6 +22,7 @@ import { ChatPage } from "./chat/ChatPage";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
 import { messagingTabPage } from "./messaging/MessagingPage";
+import { LazyStoreList } from "./opensearch/LazyStoreList";
 import { S3Browser } from "./s3/S3Browser";
 import { Why403Page } from "./s3/Why403Page";
 import { MachinePage } from "./sagemaker/MachinePage";
@@ -95,6 +97,16 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every knowledge base in the region, the failing ones first. Pick one to see it at a glance; Analyze says what to fix.",
       Page: LazyKbList,
+      isWholeService: true,
+    },
+  ],
+  opensearch: [
+    {
+      name: STORE_LIST_PAGE,
+      title: "Collections and domains",
+      about:
+        "Every Serverless collection and domain in the region, the ones open to anyone or in trouble first, with what they cost.",
+      Page: LazyStoreList,
       isWholeService: true,
     },
   ],

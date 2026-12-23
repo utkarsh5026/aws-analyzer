@@ -18,7 +18,7 @@ from ..models import Collection, Domain
 from ..analysis.cost import domain_monthly_cost
 from ..analysis.findings import collection_findings, domain_findings
 from ..analysis.vectors import domain_knn_memory
-from ..view import _state_tone
+from ..analysis.words import _state_tone
 from .frame import _store_face
 from .widgets import _Line
 
