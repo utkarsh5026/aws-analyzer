@@ -425,7 +425,10 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
         return dead_letters_from(self.overview(days=days))
 
 
-    def _queue_url(self, name: str) -> str:
+    def queue_url(self, name: str) -> str:
+        """
+        A queue's URL from its name, URL or ARN; a _Hint with the closest names when there's no such queue.
+        """
         ref = parse_ref(name)
         self._check_region(ref)
         if ref.kind not in ("", "queue"):
@@ -438,7 +441,10 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
         names = [url.rsplit("/", 1)[-1] for url in self.queue_urls()]
         raise _Hint(f"No queue named {ref.name!r} in {self.region}.{_closest(ref.name, names)} overview() lists them.")
 
-    def _sources(self, queue: Queue) -> list[str]:
+    def sources_of(self, queue: Queue) -> list[str]:
+        """
+        The queues that send this one their failures, by name: it's their dead-letter queue.
+        """
         urls = self._pages(self.client, "list_dead_letter_source_queues", "queueUrls", QueueUrl=queue.url)
         return [url.rsplit("/", 1)[-1] for url in urls]
 
@@ -460,7 +466,7 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
             return
         dlq = self._read_queue_safely(queue_url(queue.redrive.dlq_arn))
         if dlq is not None:
-            dlq.sources = self._safely(report.errors, "dead-letter queue", lambda: self._sources(dlq), [queue.name])
+            dlq.sources = self._safely(report.errors, "dead-letter queue", lambda: self.sources_of(dlq), [queue.name])
         report.dlq = dlq
 
     def queue_report(self, name: str, *, days: int = 7) -> QueueReport:
@@ -468,9 +474,9 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
         One queue in full: its settings and messages, its numbers with a line per day, its dead-letter queue, the
         Lambda functions that read it, and the topics and rules that send to it.
         """
-        queue = self.read_queue(self._queue_url(name))
+        queue = self.read_queue(self.queue_url(name))
         report = QueueReport(queue=queue, days=days)
-        queue.sources = self._safely(report.errors, "dead-letter sources", lambda: self._sources(queue), [])
+        queue.sources = self._safely(report.errors, "dead-letter sources", lambda: self.sources_of(queue), [])
         self._read_dlq(queue, report)
         self._safely(report.errors, "consumers",
                      lambda: self._attach_consumers([queue], self._mappings(queue.arn)), None)

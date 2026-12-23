@@ -1,6 +1,6 @@
 """
 The web page on demo data for /redesign: the same moto scene tests/test_web_page.py serves (demo.py's S3, Lambda, VPC, API Gateway, SageMaker, Step Functions and
-CloudWatch Logs, and the agent on its scripted model),
+CloudWatch Logs, the last hour's minutes for Watch, and the agent on its scripted model),
 on http://127.0.0.1:8765/?token=page-test-token. Run it from the repo root and leave it running in the background.
 Restart it only after a Python change; a `make web` is picked up on reload.
 """
@@ -19,6 +19,7 @@ os.environ.setdefault("AWS_ACCESS_KEY_ID", "testing")
 os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "testing")
 os.environ["AWS_DEFAULT_REGION"] = "us-east-1"
 os.environ["AWS_ANALYZER_HISTORY"] = "off"
+os.environ["AWS_ANALYZER_WATCHES"] = "off"
 os.environ.setdefault("AWS_ANALYZER_DEMO_INVOKE_SECONDS", "6")
 
 import boto3  # noqa: E402
@@ -32,6 +33,7 @@ from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView  # noqa:
 from aws_analyzer.server.app import create_app  # noqa: E402
 from aws_analyzer.server.runner import ReportRunner, Settings  # noqa: E402
 from aws_analyzer.stepfunctions import StepFunctionsAnalyzer, StepFunctionsView  # noqa: E402
+from fake_watch import seed_minutes  # noqa: E402
 
 
 LIVE_EVERY = timedelta(seconds=40)
@@ -58,6 +60,7 @@ def main() -> None:
         page_tests.SERVED_VIEWS.update(page_tests._demo_views())
         demo = page_tests._demo_module()
         demo.seed_vpc()
+        seed_minutes(datetime.now(timezone.utc))
         page_tests.SERVED_VIEWS["apigateway"] = APIGatewayView(
             APIGatewayAnalyzer(region="us-east-1", **demo.seed_apigateway()), mode="html", progress="off")
         sagemaker = SageMakerAnalyzer(region="us-east-1", **demo.seed_sagemaker_env())

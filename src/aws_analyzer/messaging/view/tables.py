@@ -8,8 +8,9 @@ from __future__ import annotations
 from datetime import timezone
 from typing import Any
 
-from ..._kit.blocks import _Table, _Tone
+from ..._kit.blocks import _NamedCell, _Table, _Tone
 from ..._kit.fmt import _count, human_money
+from ..._kit.render import _call
 
 from ..analysis import (
     describe_filter, describe_pattern, move_back_command, queue_monthly, subscriber_allowed, target_allowed,
@@ -68,7 +69,8 @@ def queues_table(overview: Overview, prices: dict[str, float]) -> _Table:
         numbers = overview.queue_numbers.get(queue.arn)
         readers = ", ".join(c.function for c in queue.consumers) or "-"
         rows.append([
-            queue.name, _queue_kind(queue), _waiting_cell(queue), f"{queue.in_flight:,}", _age_cell(queue, numbers),
+            _NamedCell(queue.name, _call("queue_info", queue.name)), _queue_kind(queue), _waiting_cell(queue),
+            f"{queue.in_flight:,}", _age_cell(queue, numbers),
             _count(numbers.sent) if numbers else "-", _count(numbers.deleted) if numbers else "-", readers,
             queue.redrive.dlq_name if queue.redrive else "-",
             human_money(queue_monthly(queue, numbers, overview.days, prices)),

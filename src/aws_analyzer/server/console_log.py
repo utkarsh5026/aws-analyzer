@@ -36,6 +36,7 @@ App = Callable[[Scope, Receive, Send], Awaitable[None]]
 HIDDEN_QUERY = ("token",)
 HIDDEN_VALUE = "hidden"
 QUIET_PREFIXES = ("/assets/", "/static/", "/icons/")
+POLLED = ("GET", "/api/watch")
 SLOW_MS = 1000
 VERY_SLOW_MS = 5000
 NAMED_PARAMS = ("Bucket", "Key", "Prefix", "FunctionName", "TableName", "IndexName", "LogGroupName", "QueueUrl",
@@ -208,7 +209,8 @@ class _Answer:
 class RequestLog:
     """
     ASGI middleware writing a line per HTTP request, once its response is sent, and a line when a WebSocket opens
-    and when it closes. It numbers each request for the AWS calls made while it's answered.
+    and when it closes; the page asking how the watched things are (POLLED), every few seconds and without an AWS call,
+    is left out unless it fails. It numbers each request for the AWS calls made while it's answered.
     """
 
     def __init__(self, app: App, log: ConsoleLog) -> None:
@@ -242,6 +244,8 @@ class RequestLog:
             raise
         finally:
             _request_number.reset(token)
+        if (request.method, request.path) == POLLED and answer.status == 200:
+            return
         self._write(request, answer.status, "stream ended" if answer.is_stream else "")
 
     async def _websocket(self, scope: Scope, receive: Receive, send: Send) -> None:

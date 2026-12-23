@@ -19,7 +19,8 @@ from .._kit.fmt import _as_count, _utcnow, parse_time
 
 from .helpers import EXECUTION_ARN_RE, FAILED_STATUSES, STATE_MACHINE_ARN_RE, execution_arn, parse_execution_ref
 from .models import (
-    Attempt, Execution, ExecutionDetail, ExecutionPage, FailureReport, LambdaSettings, MachineNumbers, Overview,
+    Attempt, Execution, ExecutionDetail, ExecutionPage, FailureGroup, FailureReport, LambdaSettings, MachineNumbers,
+    Overview,
     StateMachine, StepRun, TimingReport,
 )
 from .prices import STEPFUNCTIONS_PRICES
@@ -56,6 +57,7 @@ _QUERIES_PER_CALL = 500
 _TAIL_EVENTS = 200
 
 _LIST_PAGE = 100
+_CAUSES_READ = 5
 
 _LOG_PAD = timedelta(minutes=2)
 
@@ -674,6 +676,23 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _BaseAna
             if progress is not None:
                 progress(len(details), len(failed))
         return details
+
+    def recent_causes(self, machine: StateMachine, *, since: datetime, most: int = _CAUSES_READ) -> list[FailureGroup]:
+        """
+        Why the newest `most` executions that failed or timed out since `since` did, grouped by state and error, the
+        most frequent first: the end of each one's history, or an Express workflow's log group ([] when it doesn't
+        log). Lighter than failures(), which also reads what changed and CloudWatch's numbers.
+        """
+        if not machine.has_executions:
+            return []
+        if machine.is_express:
+            details, _ = self._express_failures(machine, since, most)
+        else:
+            failed = [each for status in ("FAILED", "TIMED_OUT")
+                      for each in self._list_executions(machine, status, since, most)[0]]
+            failed.sort(key=lambda each: each.start or since, reverse=True)
+            details = self._standard_failures(machine, failed[:most], None)
+        return group_failures(details, _utcnow(), express=machine.is_express)
 
     def _failed_executions(self, machine: StateMachine, start: datetime,
                            cap: int | None) -> tuple[list[Execution], bool]:

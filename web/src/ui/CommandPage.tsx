@@ -28,6 +28,7 @@ import { Result } from "./Result";
 import { RankedFiles } from "./s3/RankedFiles";
 import { useEscape } from "./useEscape";
 import { useRuns } from "./useRuns";
+import { WatchPageButton } from "./watch/WatchButton";
 
 const FIELD = [
   "aa-field tw:[.aa-in-bar_&]:flex tw:[.aa-in-bar_&]:[flex:1_1_220px] tw:[.aa-in-bar_&]:items-center",
@@ -434,6 +435,7 @@ export function CommandPage({ service, command, route }: PageProps) {
       <form class={FORM} autocomplete="off" onSubmit={submit}>
         <div class="aa-bar-row tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
           <Switcher service={service} command={command} />
+          <WatchPageButton route={route} />
           {inBar.length ? <div class={`${FIELDS} aa-in-bar`}>{inBar.map(field)}</div> : null}
           {options.length ? (
             <button

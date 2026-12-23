@@ -15,7 +15,16 @@ import { askWidthFrom } from "./lib/askWidth";
 import { mascotShownFrom } from "./lib/nim";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
-import { afterNavigation, duplicateTab, type IsKept, normalHash, showTab, type Tabs, tabsFromText } from "./lib/tabs";
+import {
+  afterNavigation,
+  duplicateTab,
+  type IsKept,
+  normalHash,
+  shownHash,
+  showTab,
+  type Tabs,
+  tabsFromText,
+} from "./lib/tabs";
 import { resolveTheme, type ThemeChoice, themeChoiceFrom } from "./lib/theme";
 import { type Update, updateFrom } from "./lib/whatsNew";
 
@@ -122,6 +131,8 @@ export const runs = { handedOver: { target: "", id: "" } };
 export const foldedGroups = signal<Set<string>>(new Set());
 
 let nextIsNewTab = false;
+/** The addresses changeTabs() set, oldest first, whose hashchange hasn't come yet: the tabs already show them. */
+const addressesSet: string[] = [];
 let isTabKept: IsKept = () => false;
 
 /** Says which tabs must stay open when room is made for a new one (tabActivity.ts: running, or not looked at). */
@@ -159,8 +170,10 @@ export function openAgent(target: string) {
 export function changeTabs(change: (tabs: Tabs) => Tabs) {
   const next = change(tabs.value);
   setTabs(next);
-  const shown = next.hashes[next.active] ?? "#/";
-  if (shown !== hash.value) location.hash = shown;
+  const shown = shownHash(next);
+  if (shown === normalHash(location.hash)) return;
+  location.hash = shown;
+  addressesSet.push(normalHash(location.hash));
 }
 
 /** Shows the tab at `index`, by its place, so of two tabs showing one address the one picked is shown. */
@@ -250,9 +263,16 @@ export function applyTheme() {
 
 systemDark.addEventListener("change", applyTheme);
 
-/** Each change of address is read from its own event, so two in quick succession each land in the right tab. */
+/**
+ * Each change of address is read from its own event, so two in quick succession each land in the right tab. One that
+ * changeTabs() made leaves the tabs alone: its event comes late, when the tab it shows may be closed already.
+ */
 addEventListener("hashchange", (event) => {
   hash.value = normalHash(new URL(event.newURL).hash);
+  if (addressesSet[0] === hash.value) {
+    addressesSet.shift();
+    return;
+  }
   setTabs(afterNavigation(tabs.value, hash.value, nextIsNewTab, isTabKept));
   nextIsNewTab = false;
 });

@@ -3,12 +3,16 @@
  * is always the first and can't be closed. Moving inside a tab replaces its address; leaving Home, or asking for a new
  * tab, adds one, next to the other tabs of its service, so a service's tabs stay together as a group; an address
  * another tab already shows switches to it. A tab can be duplicated, so two tabs may show one address; which one is
- * shown is kept by its place, `active`, never looked up by its address.
+ * shown is kept by its place, `active`, never looked up by its address. The Watch tab is pinned beside Home and isn't
+ * one of the addresses: while it's shown, `active` is WATCH_PLACE.
  */
 
 import { parseRoute } from "./route";
 
 export const HOME = "#/";
+export const WATCH = "#/watch";
+/** Where the Watch tab is: beside Home, outside the tabs that open and close. */
+export const WATCH_PLACE = -1;
 export const MOST_TABS = 20;
 
 export interface Tabs {
@@ -31,6 +35,11 @@ const NOTHING_KEPT: IsKept = () => false;
 /** The address as the tabs keep it: '', '#' and '#/' are all Home. */
 export function normalHash(hash: string): string {
   return hash === "" || hash === "#" ? HOME : hash;
+}
+
+/** The address of the tab shown. */
+export function shownHash(tabs: Tabs): string {
+  return tabs.active === WATCH_PLACE ? WATCH : (tabs.hashes[tabs.active] ?? HOME);
 }
 
 /** Just Home. */
@@ -60,6 +69,7 @@ export function closeWhere(tabs: Tabs, shouldClose: (hash: string, index: number
   if (!closing.some(Boolean)) return tabs;
   const keptPlaces = tabs.hashes.map((_, index) => index).filter((index) => !closing[index]);
   const hashes = tabs.hashes.filter((_, index) => !closing[index]);
+  if (tabs.active === WATCH_PLACE) return { hashes, active: WATCH_PLACE };
   const shownPlace = closing[tabs.active] ? placeAfterClosing(keptPlaces, tabs.active) : tabs.active;
   return { hashes, active: Math.max(0, keptPlaces.indexOf(shownPlace)) };
 }
@@ -118,24 +128,32 @@ export function duplicateTab(tabs: Tabs, index: number, isKept: IsKept = NOTHING
   return { hashes: [...roomy.hashes.slice(0, place), hash, ...roomy.hashes.slice(place)], active: place };
 }
 
-/** The tabs with the one at `index` shown. */
+/** The tabs with the one at `index` shown (WATCH_PLACE for the Watch tab). */
 export function showTab(tabs: Tabs, index: number): Tabs {
-  return index >= 0 && index < tabs.hashes.length ? { hashes: tabs.hashes, active: index } : tabs;
+  return index >= WATCH_PLACE && index < tabs.hashes.length ? { hashes: tabs.hashes, active: index } : tabs;
+}
+
+/** The place `step` tabs along from the one shown, round the ends: Home, Watch, then the rest. */
+export function placeBeside(tabs: Tabs, step: number): number {
+  const places = [0, WATCH_PLACE, ...tabs.hashes.slice(1).map((_, index) => index + 1)];
+  const next = (places.indexOf(tabs.active) + step + places.length) % places.length;
+  return places[next] ?? 0;
 }
 
 /**
  * The tabs once the address became `hash`: the tab shown, when it shows it already (a duplicate stays shown), else
- * the tab that shows it already, else a new tab (from Home, or when
+ * the tab that shows it already, else a new tab (from Home or Watch, or when
  * `asNewTab`), else the active tab now showing it. A new tab goes beside its service's other tabs; past MOST_TABS, a
  * tab that `isKept` doesn't hold makes room.
  */
 export function afterNavigation(tabs: Tabs, hash: string, asNewTab = false, isKept: IsKept = NOTHING_KEPT): Tabs {
   const target = normalHash(hash);
-  if (tabs.hashes[tabs.active] === target) return tabs;
+  if (shownHash(tabs) === target) return tabs;
+  if (target === WATCH) return { hashes: tabs.hashes, active: WATCH_PLACE };
   const already = tabs.hashes.indexOf(target);
   if (already >= 0) return { hashes: tabs.hashes, active: already };
   if (target === HOME) return { hashes: tabs.hashes, active: 0 };
-  if (asNewTab || tabs.active === 0) return withNewTab(tabs, target, isKept);
+  if (asNewTab || tabs.active <= 0) return withNewTab(tabs, target, isKept);
   const hashes = tabs.hashes.map((each, index) => (index === tabs.active ? target : each));
   return { hashes, active: tabs.active };
 }
@@ -169,7 +187,7 @@ export function tabsFromText(text: string | null): Tabs {
     const kept: unknown = JSON.parse(text ?? "");
     if (!Array.isArray(kept)) return startingTabs();
     const hashes = kept.filter((each): each is string => typeof each === "string" && each.startsWith("#/"));
-    const rest = hashes.filter((each) => each !== HOME).slice(0, MOST_TABS - 1);
+    const rest = hashes.filter((each) => each !== HOME && each !== WATCH).slice(0, MOST_TABS - 1);
     return { hashes: [HOME, ...grouped(rest)], active: 0 };
   } catch {
     return startingTabs();

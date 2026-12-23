@@ -1,0 +1,284 @@
+"""
+How a Step Functions state machine is watched. One that runs often is judged like a Lambda function, by the share of its
+executions that failed, a minute at a time from CloudWatch. One that runs a few times a day would look quiet that way
+hours after its nightly run failed, so a Standard one is judged by its newest executions (ListExecutions, every look):
+it's failing from the execution that failed until one succeeds. While it fails, the end of a few failed executions'
+histories says at which state and why. An Express one keeps no history, so it has CloudWatch's numbers, and its log
+group for the cause when it logs.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+from urllib.parse import quote
+
+from botocore.exceptions import ClientError
+
+from ..._kit.errors import _error_code, _Hint
+from ..._kit.fmt import _duration, _plural, human_age
+from ..._kit.text import _clip
+from ...stepfunctions import Execution, FailureGroup, short_cause
+from .failing import CLEAN_RUNS, is_failing, since_failure
+from .kinds import NotFound, WatchKind
+from .model import BAD, CHART_MINUTES, OK, QUIET, WARN, Chart, Found, Link, Metric, Reading, Seen
+
+RECENT_MINUTES = 15
+BUSY_HOUR = 10
+NEWEST_EXECUTIONS = 50
+KNOWN_DAYS = 7
+SLOW_RATIO = 3
+SLOW_LEAST_SECONDS = 300
+FEWEST_TIMED = 3
+CAUSE_CHARS = 110
+WORKED = "SUCCEEDED"
+WENT_WRONG = ("FAILED", "TIMED_OUT")
+RUNNING = "RUNNING"
+
+
+@dataclass(frozen=True)
+class _Newest:
+    """
+    A Standard state machine's newest executions: the ones running, and the ones that succeeded, failed or timed out,
+    the last to end first. One that someone stopped (ABORTED) says nothing about how it works, so it's in neither.
+    """
+
+    running: list[Execution] = field(default_factory=list)
+    ended: list[Execution] = field(default_factory=list)
+
+    @property
+    def failed_in_a_row(self) -> int:
+        """
+        How many of the last to end failed, up to the last one that worked.
+        """
+        worked = (place for place, each in enumerate(self.ended) if each.status == WORKED)
+        return next(worked, len(self.ended))
+
+
+def machine_page(name: str, tab: str = "") -> str:
+    """
+    The address of a state machine's page, on one of its tabs.
+    """
+    return f"#/stepfunctions/@machine/{quote(name, safe='')}{f'?tab={tab}' if tab else ''}"
+
+
+def _not_there(exc: ClientError) -> bool:
+    return _error_code(exc) in ("StateMachineDoesNotExist", "InvalidArn")
+
+
+def _find(core: Any, name: str) -> Found:
+    missing = f"There's no state machine {name} in {core.region}."
+    try:
+        machine = core.state_machine(name)
+    except _Hint as exc:
+        raise NotFound(missing) from exc
+    except ClientError as exc:
+        if _not_there(exc):
+            raise NotFound(missing) from exc
+        raise
+    return Found(machine.name, core.region or "", machine)
+
+
+def _metrics(found: Found) -> list[Metric]:
+    whose = {"StateMachineArn": found.thing.arn}
+    return [Metric("worked", "AWS/States", "ExecutionsSucceeded", whose),
+            Metric("failed", "AWS/States", "ExecutionsFailed", whose),
+            Metric("timed_out", "AWS/States", "ExecutionsTimedOut", whose),
+            Metric("throttled", "AWS/States", "ExecutionThrottled", whose)]
+
+
+def _look(core: Any, found: Found) -> list[Execution]:
+    """
+    A Standard state machine's newest executions in one request; an Express one has none to list.
+    """
+    if found.thing.is_express:
+        return []
+    try:
+        return core.executions(found.thing.arn, since=None, limit=NEWEST_EXECUTIONS).executions
+    except ClientError as exc:
+        if _not_there(exc):
+            raise NotFound(f"There's no state machine {found.name} in {found.region}.") from exc
+        raise
+
+
+def _newest(seen: Seen) -> _Newest:
+    executions: list[Execution] = seen.looks[-1][1] if seen.looks else []
+    ended = [each for each in executions if each.status in (WORKED, *WENT_WRONG) and each.stop is not None]
+    return _Newest([each for each in executions if each.status == RUNNING and each.start is not None],
+                   sorted(ended, key=lambda each: each.stop, reverse=True))
+
+
+def _added(*lines: list[float | None]) -> list[float | None]:
+    """
+    Metrics added up a minute at a time, a minute none of them has staying None.
+    """
+    return [None if all(value is None for value in minute) else sum(value or 0.0 for value in minute)
+            for minute in zip(*lines)]
+
+
+@dataclass(frozen=True)
+class _Hour:
+    """
+    What CloudWatch counted in the last hour, a minute at a time: executions that ended and the ones of them that
+    failed or timed out.
+    """
+
+    ended: list[float]
+    failed: list[float]
+    chart: Chart
+
+    @property
+    def is_busy(self) -> bool:
+        return sum(self.ended) >= BUSY_HOUR
+
+
+def _hour(seen: Seen) -> _Hour:
+    nothing: list[float | None] = [None] * CHART_MINUTES
+    worked, failed, timed_out = (seen.series.get(key) or nothing for key in ("worked", "failed", "timed_out"))
+    wrong = [value or 0.0 for value in _added(failed, timed_out)]
+    ended = _added(worked, failed, timed_out)
+    chart = Chart("bars", ended, "executions ended a minute, failed ones in red", wrong)
+    return _Hour([value or 0.0 for value in ended], wrong, chart)
+
+
+def _is_judged_by_share(seen: Seen, hour: _Hour) -> bool:
+    return hour.is_busy or seen.found.thing.is_express
+
+
+def cause_words(groups: list[FailureGroup] | None) -> str:
+    """
+    The most frequent cause in a line ("Stopped at LoadOrders: KeyError: 'customer_id'"), '' when it isn't known.
+    """
+    if not groups:
+        return ""
+    lead = groups[0]
+    why = _clip(short_cause(lead.cause) or lead.error, CAUSE_CHARS)
+    others = f" and {_plural(len(groups) - 1, 'other cause')}" if len(groups) > 1 else ""
+    words = ": ".join(part for part in (f"Stopped at {lead.state}" if lead.state else "", why) if part)
+    return f"{words}{others}"
+
+
+def _failing(name: str, says: str, more: str, chart: Chart) -> Reading:
+    return Reading(BAD, says, more, chart, [Link("See the cause", machine_page(name, "failures")),
+                                            Link("See its executions", machine_page(name, "executions"))])
+
+
+def _share_words(ended: float, wrong: float) -> str:
+    """
+    'Failing: 4 of the last 20 executions', or that all of them did.
+    """
+    if wrong < ended:
+        return f"Failing: {wrong:,.0f} of the last {_plural(round(ended), 'execution')}"
+    return "Failing: the last execution" if ended <= 1 else f"Failing: all of the last {ended:,.0f} executions"
+
+
+def _judge_often(seen: Seen, name: str, hour: _Hour) -> Reading | None:
+    """
+    The failures of a state machine that runs often: failing, a few failed, or None when it works.
+    """
+    ended, wrong = sum(hour.ended[-RECENT_MINUTES:]), sum(hour.failed[-RECENT_MINUTES:])
+    clean = since_failure(hour.ended, hour.failed)
+    if is_failing(ended, wrong, clean):
+        return _failing(name, _share_words(ended, wrong), cause_words(seen.cause) or f"in the last {RECENT_MINUTES} minutes", hour.chart)
+    if wrong and clean is not None and clean < CLEAN_RUNS:
+        return Reading(WARN, f"{wrong:,.0f} of the last {_plural(round(ended), 'execution')} failed",
+                       "Watching whether it goes on", hour.chart,
+                       [Link("See the cause", machine_page(name, "failures"))])
+    return None
+
+
+def _is_known(moment: datetime, now: datetime) -> bool:
+    return now - moment <= timedelta(days=KNOWN_DAYS)
+
+
+def _judge_last(seen: Seen, name: str, newest: _Newest, chart: Chart) -> Reading | None:
+    """
+    The failures of a state machine that runs now and then: failing when the last execution to end failed.
+    """
+    in_a_row = newest.failed_in_a_row
+    if not in_a_row or not _is_known(newest.ended[0].stop, seen.now):
+        return None
+    says = "Failing: the last execution" if in_a_row == 1 else f"Failing: the last {in_a_row} executions"
+    when = f"The last one ended {human_age(newest.ended[0].stop, seen.now)}"
+    return _failing(name, says, ". ".join(part for part in (cause_words(seen.cause), when) if part), chart)
+
+
+def _judge_slow(seen: Seen, name: str, newest: _Newest, chart: Chart) -> Reading | None:
+    """
+    A warning when an execution has run far longer than any that worked: it may be stuck.
+    """
+    took = [each.seconds for each in newest.ended if each.status == WORKED]
+    if len(took) < FEWEST_TIMED or not newest.running:
+        return None
+    longest = max(took)
+    running = (seen.now - min(each.start for each in newest.running)).total_seconds()
+    if running < max(SLOW_LEAST_SECONDS, SLOW_RATIO * longest):
+        return None
+    return Reading(WARN, "Running longer than usual",
+                   f"One has run for {_duration(running)}; the longest that worked took {_duration(longest)}", chart,
+                   [Link("See what it's doing", machine_page(name, "executions"))])
+
+
+def _last_words(newest: _Newest, now: datetime) -> str:
+    """
+    'The last one worked 5h ago, in 4m 10s', '' when none has ended.
+    """
+    if not newest.ended:
+        return ""
+    last = newest.ended[0]
+    how = "worked" if last.status == WORKED else "failed"
+    return f"The last one {how} {human_age(last.stop, now)}, in {_duration(last.seconds or 0)}"
+
+
+def _calm(seen: Seen, hour: _Hour, newest: _Newest) -> Reading:
+    """
+    A state machine with nothing wrong: what's running, and its hour in numbers or its last execution.
+    """
+    failed = f"{sum(hour.failed):,.0f}" if sum(hour.failed) else "none"
+    counted = f"{_plural(round(sum(hour.ended)), 'execution')} in the last hour, {failed} failed"
+    more = counted if hour.is_busy or not newest.ended else _last_words(newest, seen.now)
+    if newest.running:
+        started = f"Started {human_age(min(each.start for each in newest.running), seen.now)}"
+        count = len(newest.running)
+        return Reading(OK, f"Running {count:,} now", more if newest.ended or hour.is_busy else started, hour.chart)
+    if sum(hour.ended) or (newest.ended and _is_known(newest.ended[0].stop, seen.now)):
+        return Reading(OK, "Fine", more, hour.chart)
+    return Reading(QUIET, "Quiet", _last_words(newest, seen.now) or f"No executions in the last {CHART_MINUTES} minutes",
+                   hour.chart)
+
+
+def judge(seen: Seen, name: str) -> Reading:
+    """
+    What a state machine's last executions mean: failing, throttled, one running far too long, fine or quiet.
+    """
+    hour, newest = _hour(seen), _newest(seen)
+    trouble = (_judge_often(seen, name, hour) if _is_judged_by_share(seen, hour)
+               else _judge_last(seen, name, newest, hour.chart))
+    if trouble is not None:
+        return trouble
+    if seen.total("throttled", RECENT_MINUTES):
+        return Reading(WARN, "Held back by Step Functions", "Its steps are throttled, so executions take longer",
+                       hour.chart, [Link("See its executions", machine_page(name, "executions"))])
+    return _judge_slow(seen, name, newest, hour.chart) or _calm(seen, hour, newest)
+
+
+def _dig(core: Any, seen: Seen) -> list[FailureGroup]:
+    """
+    Why it's failing now: the last hour's failures of one judged by its share, else the ones since an execution last
+    worked, so a cause it recovered from isn't named.
+    """
+    machine, newest = seen.found.thing, _newest(seen)
+    since = seen.now - timedelta(minutes=CHART_MINUTES)
+    if not _is_judged_by_share(seen, _hour(seen)):
+        since = min((each.start for each in newest.ended[:newest.failed_in_a_row]), default=since)
+    return core.recent_causes(machine, since=since)
+
+
+def make_kind() -> WatchKind:
+    """
+    Step Functions state machines, as Watch reads them.
+    """
+    return WatchKind(key="state machine", service="stepfunctions", title="Step Functions state machine", find=_find,
+                     metrics=_metrics, page=machine_page,
+                     pages=("stepfunctions/@machine", "stepfunctions/state_machine"), judge=judge, look=_look, dig=_dig)

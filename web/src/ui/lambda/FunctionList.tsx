@@ -110,6 +110,7 @@ import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
+import { WatchLineButton } from "../watch/WatchButton";
 
 const kept = new Map<string, Listing>();
 const COLUMNS: { column: SortColumn; label: string; title: string }[] = [
@@ -527,6 +528,7 @@ function Row({ fn, isMulti, isOpen, arrivingAt, onOpen }: RowProps) {
         <span class={FL_NAME}>
           <a href={functionPage(pageName(fn, isMulti))}>{fn.name}</a>
           {isMulti ? <RegionTag code={fn.region} codeOnly /> : null}
+          <WatchLineButton href={functionPage(pageName(fn, isMulti))} />
         </span>
         <span class={`${FL_RT} aa-tone-${fn.runtime_tone}`}>{fn.runtime_label}</span>
       </span>

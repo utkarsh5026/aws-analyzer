@@ -10,6 +10,7 @@ import { useContext, useState } from "preact/hooks";
 import { rowMatches } from "../lib/rowFilter";
 import { B_FOLD, B_H, GHOST, PILL } from "../ui/look";
 import { useFlip } from "../ui/motion";
+import { WatchLineButton } from "../ui/watch/WatchButton";
 import { ActionsContext, Prose } from "./actions";
 import { safeHref } from "./bedrockParts";
 import { HtmlCell } from "./Html";
@@ -105,9 +106,12 @@ function NamedCell({ text, action }: { text: string; action: Action }) {
   const page = useContext(ActionsContext).pageFor?.(action);
   if (!page) return <>{text}</>;
   return (
-    <a class="aa-b-named tw:text-accent tw:font-medium" href={page} title={`Open ${text}`}>
-      {text}
-    </a>
+    <span class="tw:inline-flex tw:items-center tw:gap-2">
+      <a class="aa-b-named tw:text-accent tw:font-medium" href={page} title={`Open ${text}`}>
+        {text}
+      </a>
+      <WatchLineButton href={page} />
+    </span>
   );
 }
 
