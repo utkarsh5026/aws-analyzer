@@ -37,17 +37,17 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🧰 **Browser: one line per problem, with a Copy button for each fix**
+- 🧰 **Browser: one line per problem, with a Copy button for each fix** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
   - A warning several tables or buckets share is one line, not one each, with every one's AWS command under it.
   - A service with nothing in it says so, and where else to look, instead of "every check passed".
-- 🧰 **Browser: news of an upgrade stays out of the way**
+- 🧰 **Browser: news of an upgrade stays out of the way** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
   - The gift button gets a dot; the card that covered the buttons under it is gone.
 
 ### Fixed
 
-- 🧰 **Browser: it asks which region to read when none is set**
+- 🧰 **Browser: it asks which region to read when none is set** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
   - Home answered "The server answered 500" and other pages showed notebook code. Now you pick a region and carry on.
-- 🧰 **Browser: what the server may do is said the same everywhere**
+- 🧰 **Browser: what the server may do is said the same everywhere** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
   - With `--allow-uploads`, Home still said "Read-only". Lambda's and Step Functions' pages also name the button that runs something.
 - 🧰 **Browser: tabs closed quickly stay closed** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
   - Closing two tabs in a row, with a middle click or Alt W, could bring the first one back.
