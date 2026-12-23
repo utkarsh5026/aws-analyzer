@@ -2,14 +2,16 @@
  * Nim where it has something to say (a verdict, an error, an empty place): it drops in, its eyes follow the pointer, and a click pets it, so it laughs
  * for a moment and then goes back to how things are. Its weather never changes with the petting, since that's what it's
  * there to say. At rest it makes a small gesture now and then (idle.ts); under reduced motion only the petted face
- * shows.
+ * shows, and with the mascot off a plain icon stands in its place.
  */
 
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Mood } from "../../lib/nim";
 import { gazeTowards } from "../../lib/nim";
+import { mascotShown } from "../../state";
 import { prefersStillness } from "../stillness";
 import { useIdle } from "./idle";
+import { MoodIcon } from "./MoodIcon";
 import { Nim } from "./Nim";
 
 const PETTED_MS = 1500;
@@ -30,7 +32,7 @@ function useGaze(box: { current: HTMLElement | null }) {
   }, [box]);
 }
 
-export function LiveNim({ mood, size }: { mood: Mood; size: number }) {
+function Lively({ mood, size }: { mood: Mood; size: number }) {
   const box = useRef<HTMLSpanElement>(null);
   const [isPetted, setPetted] = useState(false);
   useGaze(box);
@@ -45,4 +47,8 @@ export function LiveNim({ mood, size }: { mood: Mood; size: number }) {
       <Nim mood={mood} size={size} isPetted={isPetted} />
     </span>
   );
+}
+
+export function LiveNim(props: { mood: Mood; size: number }) {
+  return mascotShown.value ? <Lively {...props} /> : <MoodIcon mood={props.mood} />;
 }

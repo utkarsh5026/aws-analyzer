@@ -10,6 +10,7 @@ import type { ListedMachine, MachineList, MachineListStep } from "../api/machine
 import { changedAgo } from "./ago";
 import { type GlanceFact, monthlyMoney, runTime, type StepState, shortCount, tookWords } from "./functionList";
 import { STEPFUNCTIONS } from "./machinePage";
+import { matchesTyped } from "./pasted";
 import { routeFor } from "./route";
 
 export type { GlanceFact, StepState };
@@ -97,16 +98,12 @@ export function machineStatus(machine: ListedMachine): MachineStatus {
 }
 
 function searchedText(machine: ListedMachine): string {
-  return [machine.name, machine.description, machine.type, ...machine.functions, ...machine.children]
-    .join(" ")
-    .toLowerCase();
+  return [machine.name, machine.description, machine.type, ...machine.functions, ...machine.children].join(" ");
 }
 
 /** Whether every word of `text` is in the name, description, type, or the functions or state machines it calls. */
 export function matchesSearch(machine: ListedMachine, text: string): boolean {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const searched = searchedText(machine);
-  return words.every((word) => searched.includes(word));
+  return matchesTyped({ service: STEPFUNCTIONS, names: [machine.name], text: searchedText(machine) }, text);
 }
 
 /** The columns a click sorts by. */

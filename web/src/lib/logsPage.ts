@@ -4,6 +4,7 @@
  */
 
 import type { ListedGroup, PageLine } from "../api/logs";
+import { typedWords } from "./pasted";
 import { pageRoute, routeFor } from "./route";
 import { readArgs, type TimeWindow, windowArgs, windowFromArgs } from "./timeWindow";
 
@@ -211,7 +212,7 @@ export function listedGroups(
   groups: ListedGroup[],
   { words, kind, order }: { words: string; kind: string; order: GroupOrder },
 ): ListedGroup[] {
-  const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
+  const wanted = typedWords(words);
   const found = groups.filter(
     (group) => (!kind || group.kind === kind) && wanted.every((word) => group.name.toLowerCase().includes(word)),
   );

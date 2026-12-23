@@ -470,3 +470,84 @@ export interface FailuresTab {
   source: string;
   notes: string[];
 }
+
+/** One try of a live step: when it began and ended (null: still going), and how its Lambda run was found. */
+export interface LiveTry {
+  number: number;
+  offset: number;
+  end: number | null;
+  /** 'ok', 'failed', 'timed out', 'running', or 'stopped' for one cut off. */
+  outcome: string;
+  error: string;
+  request_id: string;
+  /** 'request' (its request ID), 'item' (its lines name what it was given), 'time' (when it started) or '' (none). */
+  matched: string;
+}
+
+/** A state an execution entered, in seconds after it started (stepfunctions/analysis/live.py's LiveStep). */
+export interface LiveStep {
+  id: number;
+  /** Its place in the execution's steps, as StepDetail's. */
+  index: number;
+  name: string;
+  type: string;
+  /** The id of the Map or Parallel it ran inside, 0 at the top. */
+  parent: number;
+  /** Which of its Map's items, from 0. */
+  iteration: number | null;
+  branch: number;
+  /** What its item is, from its input ('image-07.png'). */
+  label: string;
+  offset: number;
+  end: number | null;
+  /** 'ok', 'failed', 'running', or 'stopped' when what's around it ended first. */
+  status: string;
+  function: string;
+  /** What a step that isn't Lambda's asked for ('DynamoDB updateItem stock'). */
+  calls: string;
+  items: number | null;
+  error: string;
+  cause: string;
+  tries: LiveTry[];
+}
+
+/** A state of the definition, for drawing one not reached yet. */
+export interface PlannedState {
+  name: string;
+  type: string;
+  icon: string;
+  does: string;
+  /** Where it goes when nothing sends it elsewhere; '' at an end or a Choice. */
+  next: string;
+  /** The first state of each branch, or of a Map's items. */
+  inside: string[];
+  distributed: boolean;
+  /** The median seconds its runs take, null when too few were read. */
+  usual: number | null;
+}
+
+/** An execution as it stands: what the live stream stepfunctions/execution sends (server/sfn_live.py). */
+export interface LiveExecution {
+  machine: string;
+  execution: PageExecution;
+  console: string;
+  read_at: string;
+  logs_read_at: string | null;
+  steps: LiveStep[];
+  steps_left_out: number;
+  states: PlannedState[];
+  start_at: string;
+  usual_seconds: number | null;
+  usual_from: number;
+  /** Functions whose logs are missing or cut, and why. */
+  notes: Record<string, string>;
+  functions_left_out: number;
+  /** Nothing more is coming. */
+  settled: boolean;
+  verdict: MachineVerdict | null;
+  /** The command that redrives it, once it has failed. */
+  redrive: string;
+  lines_left_out: number;
+  /** The Lambda run behind each try, by '<step id>.<try>'. */
+  runs: Record<string, RunInfo>;
+}

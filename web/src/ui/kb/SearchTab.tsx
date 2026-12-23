@@ -2,7 +2,7 @@
  * The Search tab of a knowledge base's page: ask it a question and see the passages it finds, the same question under
  * several search settings, or a list of test questions checked at once (lib/kbSearch.ts). The address holds what was
  * asked, so a link or a reload asks it again; nothing is sent while typing. Only Bedrock's Retrieve runs: no model
- * writes an answer here (the Chat page does that).
+ * writes an answer here (the Chat tab does that).
  */
 
 import { Search } from "lucide-preact";

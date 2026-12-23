@@ -7,6 +7,7 @@
 
 import type { AthenaPage, FailureCause, ListedQuery, ListedTable, QueryKind } from "../api/athena";
 import type { Action } from "../blocks/types";
+import { typedWords } from "./pasted";
 import { pageRoute, routeFor } from "./route";
 import { readArgs, type TimeWindow, windowArgs, windowFromArgs } from "./timeWindow";
 
@@ -284,7 +285,7 @@ const MATCHES_TABLE: Record<string, (table: ListedTable) => boolean> = {
 
 /** The tables a chip, a database and the words typed keep, in the page's order (problems first). */
 export function filterTables(tables: ListedTable[], chip: string, database: string, text: string): ListedTable[] {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = typedWords(text);
   const matches = MATCHES_TABLE[chip] ?? (() => true);
   return tables.filter((table) => {
     const searched = [table.name, table.format, table.location, table.status, ...table.keys].join(" ").toLowerCase();

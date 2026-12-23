@@ -42,7 +42,7 @@ import {
   syncedWords,
   tookWords,
 } from "../../lib/kbList";
-import { FILES_TAB, kbPage, kbPageForAction } from "../../lib/kbPages";
+import { FILES_TAB, kbChatPage, kbPage, kbPageForAction } from "../../lib/kbPages";
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
 import {
@@ -502,6 +502,9 @@ function Analysis({ kb }: { kb: ListedKb }) {
         </a>
         <a class={GHOST} href={kbPage(kb.ref, "syncs")}>
           Syncs
+        </a>
+        <a class={GHOST} href={kbChatPage(kb.ref)}>
+          Chat
         </a>
         <p class="aa-fl-hint tw:[flex-basis:100%] tw:mt-0.5 tw:mx-0 tw:mb-0 tw:text-muted tw:text-[.8rem]">
           Compares every file with S3 and reads its settings and syncs, then says what's worth fixing.

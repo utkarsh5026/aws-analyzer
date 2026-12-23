@@ -7,6 +7,8 @@
 import { ChartLine, Cpu, KeyRound, type LucideIcon, Network, Plug, ScrollText } from "lucide-preact";
 import { distinctServices, type ServiceDrawing, serviceLook } from "../../lib/agent";
 import type { Mood } from "../../lib/nim";
+import { mascotShown } from "../../state";
+import { MoodIcon } from "../nim/MoodIcon";
 import { Nim } from "../nim/Nim";
 
 const BADGE = [
@@ -63,11 +65,15 @@ export function ServiceBadges({ codes, size = 18 }: { codes: string[]; size?: nu
   );
 }
 
-/** The agent's mark: Nim, whose face says how the question beside it is going. */
+/** The agent's mark: Nim, whose face says how the question beside it is going, or a plain icon with the mascot off. */
 export function AgentMark({ size = 26, mood = "" }: { size?: number; mood?: Mood }) {
   return (
     <span class="aa-ag-mark tw:inline-grid tw:place-items-center tw:flex-none">
-      <Nim mood={mood} size={size} isSmall />
+      {mascotShown.value ? (
+        <Nim mood={mood} size={size} isSmall />
+      ) : (
+        <MoodIcon mood={mood} size={size} isBare isAgent />
+      )}
     </span>
   );
 }

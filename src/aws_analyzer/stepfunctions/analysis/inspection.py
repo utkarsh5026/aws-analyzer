@@ -315,7 +315,7 @@ def execution_verdict(detail: ExecutionDetail, now: datetime) -> MachineVerdict:
         parts.append(f"{slowest.name} took most of it ({_duration(slowest.seconds or 0)}, {share:.0%})"
                      if share >= 0.5 else f"The slowest step was {slowest.name}, {_duration(slowest.seconds or 0)}")
     if retries:
-        parts.append(f"{_plural(retries, 'retry')} along the way")
+        parts.append(f"{retries:,} {'retry' if retries == 1 else 'retries'} along the way")
     headline = f"Succeeded in {_took(execution, now)}, through {_plural(len(detail.steps), 'step')}"
     return MachineVerdict(headline, ". ".join(parts) + ("." if parts else ""), "warn" if retries else "ok")
 

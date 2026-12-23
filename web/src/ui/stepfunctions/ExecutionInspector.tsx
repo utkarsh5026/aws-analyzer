@@ -18,6 +18,7 @@ import {
   Play,
   Repeat,
   RotateCcw,
+  ScrollText,
   Timer,
   Workflow,
 } from "lucide-preact";
@@ -25,7 +26,7 @@ import { useState } from "preact/hooks";
 import type { ExecutionView, FlowLayout, PageExecution } from "../../api/stepfunctions";
 import { CopyButton } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
-import { executionPage } from "../../lib/executionPage";
+import { executionPage, logsOf } from "../../lib/executionPage";
 import { EXECUTION_VIEWS, noOutputWords, pickedStep, stepNamed, tookSeconds } from "../../lib/executions";
 import { secondsWords } from "../../lib/machinePage";
 import { startPage } from "../../lib/startExecution";
@@ -74,6 +75,14 @@ function Head(props: {
       <StatusPill status={execution.status} />
       <h3 class="tw:m-0 tw:font-mono tw:text-[1.02rem] tw:font-semibold tw:min-w-0 tw:break-all">{execution.name}</h3>
       <span class="tw:ml-auto tw:inline-flex tw:gap-1">
+        <a
+          class={`${GHOST} aa-sfn-logs`}
+          href={logsOf(ownPage)}
+          title="Every step's log lines on one clock, side by side, live while it runs"
+        >
+          <Icon of={ScrollText} />
+          {execution.status === "RUNNING" ? "Watch live" : "Logs"}
+        </a>
         <a
           class={`${GHOST} aa-sfn-own-tab`}
           href={ownPage}

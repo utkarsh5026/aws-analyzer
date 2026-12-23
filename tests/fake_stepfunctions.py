@@ -351,7 +351,8 @@ class FakeStepFunctions(_Checked):
         if self.machines.get(name, {}).get("type") == "EXPRESS":
             raise self._missing("StateMachineTypeNotSupported", "This operation is not supported by this type of "
                                 "state machine", "ListExecutions")
-        runs = sorted((r for r in self.runs if r.machine == name and statusFilter in (None, r.status)),
+        begun = [r for r in self.runs if getattr(r, "has_begun", True)]
+        runs = sorted((r for r in begun if r.machine == name and statusFilter in (None, r.status)),
                       key=lambda r: r.history.start, reverse=True)
         begin = int(nextToken or 0)
         page = runs[begin: begin + maxResults]

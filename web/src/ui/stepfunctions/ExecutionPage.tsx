@@ -1,6 +1,7 @@
 /**
  * One execution on a page of its own (`#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline`), for a tab beside
- * the list it came from, laid out for a wide screen: the verdict and its numbers across the top, then the path it
+ * the list it came from, in two tabs (view=). Logs (live/LiveLogs.tsx) is what everything it called wrote, on one
+ * clock, live while it runs; it's what a running execution opens on. Steps is laid out for a wide screen: the verdict and its numbers across the top, then the path it
  * took through the flow, which stays in view on the left, beside where its time went and the step picked (its tries
  * and log next to its input and output), then what to know and the execution's own input and output beside the
  * commands to copy. Nothing is behind a view to switch: a click on a state or a row picks its step, j and k go through the steps,
@@ -14,7 +15,17 @@ import type { Service } from "../../api/types";
 import { ActionsContext, CopyButton, copyText } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { daysOf } from "../../lib/apiPage";
-import { executionReadAddress, onStep, runWords, slowestStep, stepBeside } from "../../lib/executionPage";
+import {
+  EXECUTION_TABS,
+  executionReadAddress,
+  LOGS_VIEW,
+  onStep,
+  onView,
+  runWords,
+  slowestStep,
+  stepBeside,
+  viewOf,
+} from "../../lib/executionPage";
 import { noOutputWords, pickedStep, startedWords, stepNamed, tookSeconds } from "../../lib/executions";
 import {
   executionRoute,
@@ -28,12 +39,26 @@ import type { Route } from "../../lib/route";
 import { startPage } from "../../lib/startExecution";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
-import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PAGETITLE, QUIET, STATUS } from "../look";
+import {
+  B_NOTE,
+  CRUMBS,
+  GHOST,
+  HEAD,
+  OV,
+  OV_ENTER,
+  OV_PANEL,
+  OV_PANEL_HEAD,
+  PAGETABS,
+  PAGETITLE,
+  QUIET,
+  STATUS,
+} from "../look";
 import { Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { DataBox, StatusPill } from "./ExecutionParts";
+import { LiveLogs } from "./live/LiveLogs";
 import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
 import { useMachineActions } from "./useMachineActions";
@@ -56,7 +81,16 @@ interface StepPick {
   pick: (step: StepDetail | undefined) => void;
 }
 
-function Head({ service, route, view }: { service: Service; route: Route; view: ExecutionView | null }) {
+interface HeadProps {
+  service: Service;
+  route: Route;
+  view: ExecutionView | null;
+  /** Its status by the newest read of either tab. */
+  status: string | undefined;
+  tab: string;
+}
+
+function Head({ service, route, view, status, tab }: HeadProps) {
   const machine = view?.machine ?? route.args.machine ?? "";
   const days = daysOf(route.args);
   const reference = route.args.ref || `${machine}/${route.name}`;
@@ -77,7 +111,7 @@ function Head({ service, route, view }: { service: Service; route: Route; view: 
       <h1 class={PAGETITLE}>
         <ServiceIcon service={service} />
         <code class="tw:min-w-0 tw:[overflow-wrap:anywhere]">{route.name}</code>
-        {view ? <StatusPill status={view.execution.status} /> : null}
+        {status ? <StatusPill status={status} /> : null}
         <button
           class={GHOST}
           type="button"
@@ -87,6 +121,19 @@ function Head({ service, route, view }: { service: Service; route: Route; view: 
           Copy as cell
         </button>
       </h1>
+      <nav class={PAGETABS} aria-label={`${route.name}'s tabs`}>
+        {EXECUTION_TABS.map((each) => (
+          <a
+            key={each.key}
+            class={each.key === tab ? "aa-on" : ""}
+            aria-current={each.key === tab ? "page" : undefined}
+            href={onView(route, each.key)}
+            title={each.about}
+          >
+            {each.title}
+          </a>
+        ))}
+      </nav>
     </div>
   );
 }
@@ -344,28 +391,63 @@ function Body({ view, route, offered }: { view: ExecutionView; route: Route; off
   );
 }
 
+interface StepsProps {
+  route: Route;
+  view: ExecutionView | null;
+  read: { error: string; reading: boolean };
+  offered: Set<string>;
+  onRead: () => void;
+}
+
+function StepsTab({ route, view, read, offered, onRead }: StepsProps) {
+  return (
+    <>
+      <Controls route={route} view={view} reading={read.reading} onRead={onRead} />
+      {read.error ? <Trouble>{`Couldn't read ${route.name}: ${read.error}`}</Trouble> : null}
+      {!view && read.reading ? <Waiting service="stepfunctions">Reading its history, step by step…</Waiting> : null}
+      {view ? <Body key={view.read_at} view={view} route={route} offered={offered} /> : null}
+    </>
+  );
+}
+
 /** The page of the execution `route` names. */
 export function ExecutionPage({ service, route }: { service: Service; route: Route }) {
   const [readings, setReadings] = useState(0);
+  const [liveStatus, setLiveStatus] = useState<string>();
+  const [opened, setOpened] = useState("");
   const base = executionReadAddress(route);
-  const read = useRead<ExecutionView>(base && readings ? `${base}&refresh=true&n=${readings}` : base);
+  const isOnLogs = route.args.view === LOGS_VIEW || (!route.args.view && opened === LOGS_VIEW);
+  const wanted = isOnLogs ? null : base;
+  const read = useRead<ExecutionView>(wanted && readings ? `${wanted}&refresh=true&n=${readings}` : wanted);
   const view = read.data;
+  const status = liveStatus ?? view?.execution.status;
+  const tab = route.args.view ? viewOf(route, status) : opened || viewOf(route, status);
+  useLayoutEffect(() => {
+    if (tab && !opened) setOpened(tab);
+  }, [tab, opened]);
   const machine = view?.machine ?? route.args.machine ?? "";
   const actions = useMachineActions(service, [machine], daysOf(route.args));
   return (
     <ActionsContext.Provider value={actions}>
-      <Head service={service} route={route} view={view} />
+      <Head service={service} route={route} view={view} status={status} tab={tab} />
       <div class={`${OV} aa-sfn aa-sfn-execution`}>
-        <Controls route={route} view={view} reading={read.reading} onRead={() => setReadings(readings + 1)} />
         {base ? null : (
           <p class={`${STATUS} aa-bad`}>
             This address doesn't say which state machine the execution is of: open it from the state machine's
             Executions tab.
           </p>
         )}
-        {read.error ? <Trouble>{`Couldn't read ${route.name}: ${read.error}`}</Trouble> : null}
-        {!view && read.reading ? <Waiting service="stepfunctions">Reading its history, step by step…</Waiting> : null}
-        {view ? <Body key={view.read_at} view={view} route={route} offered={actions.offered} /> : null}
+        {base && tab === LOGS_VIEW ? (
+          <LiveLogs key={route.name} route={route} onStatus={setLiveStatus} />
+        ) : (
+          <StepsTab
+            route={route}
+            view={view}
+            read={read}
+            offered={actions.offered}
+            onRead={() => setReadings(readings + 1)}
+          />
+        )}
       </div>
     </ActionsContext.Provider>
   );

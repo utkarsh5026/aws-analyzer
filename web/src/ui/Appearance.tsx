@@ -1,14 +1,14 @@
 /**
  * The bar's Appearance menu: a palette button that opens a panel of pictures. The three modes are small windows in
  * the scheme in use (light, dark, or half of each for the system's), and each colour scheme is a tiny app window in its
- * own colours, light or dark with the page. It closes on Esc and on a click outside it.
+ * own colours, light or dark with the page. Under them, a switch turns Nim, the mascot, off. It closes on Esc and on a click outside it.
  */
 
 import { Check, Palette } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SCHEMES, type Scheme, type SwatchColours } from "../lib/scheme";
 import { THEME_CHOICES, type ThemeChoice } from "../lib/theme";
-import { chooseScheme, chooseTheme, scheme, themeChoice } from "../state";
+import { chooseScheme, chooseTheme, mascotShown, scheme, showMascot, themeChoice } from "../state";
 import { Icon } from "./Icon";
 import { revealFrom } from "./motion";
 import { useEscape } from "./useEscape";
@@ -101,6 +101,22 @@ function SchemeTile({ choice }: { choice: Scheme }) {
   );
 }
 
+/** The switch for Nim, the mascot: off, the page says how things went with plain icons. */
+function MascotSwitch() {
+  const isOn = mascotShown.value;
+  return (
+    <button type="button" class="aa-ap-switch" role="switch" aria-checked={isOn} onClick={() => showMascot(!isOn)}>
+      <span>
+        <span class="aa-ap-switch-name">Cloud mascot</span>
+        <span class="aa-ap-switch-about">
+          {isOn ? "Turn it off for plain icons and no cartoons" : "Off: plain icons say how things went"}
+        </span>
+      </span>
+      <span class="aa-ap-track" aria-hidden="true" />
+    </button>
+  );
+}
+
 function AppearancePanel({ onClose }: { onClose: () => void }) {
   useEscape(onClose);
   return (
@@ -121,6 +137,7 @@ function AppearancePanel({ onClose }: { onClose: () => void }) {
         ))}
       </fieldset>
       <p class="aa-appearance-about">{currentScheme().about}</p>
+      <MascotSwitch />
     </div>
   );
 }

@@ -1,15 +1,18 @@
 /**
- * Ctrl K: jump to anything already read (the services the search has listed: no AWS call), or to a command. Type
+ * Ctrl K: jump to anything already read (the services the search has listed: no AWS call), or to a command. An ARN or
+ * s3:// path pasted here reads its service's names first when they haven't been. Type
  * words, ↑ ↓ to move, Enter to open, Esc or a click outside to close.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { Resource, Service } from "../api/types";
+import { api } from "../api/client";
+import type { Resource, ResourceIndex, Service } from "../api/types";
 import { type Hit as CommandHit, findCommands } from "../lib/find";
 import { openRoute } from "../lib/pages";
+import { readPasted } from "../lib/pasted";
 import { routeFor } from "../lib/route";
 import { rankResources } from "../lib/search";
-import { catalog, finderOpen, indexes } from "../state";
+import { catalog, finderOpen, indexes, keepIndex } from "../state";
 import { ServiceIcon } from "./bits";
 import { useTypedPlaceholder } from "./typing";
 
@@ -62,15 +65,41 @@ type FinderHit = ResourceHit | ({ type: "command" } & CommandHit);
 
 function resourceHits(services: Service[], query: string): ResourceHit[] {
   if (!query.trim()) return [];
+  const pasted = readPasted(query);
+  const words = pasted?.name || query;
   const found: ResourceHit[] = [];
   for (const service of services) {
     const index = indexes.value.get(service.key);
-    if (!index) continue;
-    for (const resource of rankResources(index.resources, query, RESOURCES_EACH)) {
+    if (!index || (pasted && service.key !== pasted.service)) continue;
+    for (const resource of rankResources(index.resources, words, RESOURCES_EACH)) {
       found.push({ type: "resource", service, resource });
     }
   }
   return found.slice(0, RESOURCES_MOST);
+}
+
+/**
+ * Reads the names of the service a pasted address points at, when they haven't been: pasting one picks its service, as
+ * on the home page. Returns what to say while the address finds nothing ('' when nothing was pasted).
+ */
+function usePastedService(services: Service[], query: string): string {
+  const [failed, setFailed] = useState({ key: "", error: "" });
+  const pasted = readPasted(query);
+  const service = pasted?.name ? services.find((each) => each.searchable && each.key === pasted.service) : undefined;
+  const key = service?.key ?? "";
+  const isRead = indexes.value.has(key);
+
+  useEffect(() => {
+    if (!key || isRead) return;
+    setFailed({ key: "", error: "" });
+    api<ResourceIndex>(`api/resources/${encodeURIComponent(key)}`)
+      .then(keepIndex)
+      .catch((error) => setFailed({ key, error: error instanceof Error ? error.message : String(error) }));
+  }, [key, isRead]);
+
+  if (!pasted || !service) return "";
+  if (isRead) return `Nothing in ${service.title} is named “${pasted.name}”. It may be in another region or account.`;
+  return failed.key === key ? failed.error : `Reading ${service.title}'s names…`;
 }
 
 function targetOf(hit: FinderHit): string {
@@ -131,6 +160,8 @@ export function Finder() {
   const services = catalog.value?.services ?? [];
   const commands: FinderHit[] = findCommands(services, query).map((hit) => ({ type: "command", ...hit }));
   const found: FinderHit[] = [...resourceHits(services, query), ...commands];
+  const pastedNote = usePastedService(services, query);
+  const note = found.length ? "" : pastedNote;
   const shownPick = clamp(picked, found.length - 1);
 
   useLayoutEffect(() => {
@@ -198,7 +229,10 @@ export function Finder() {
               ))
             : null}
         </ul>
-        <p class={PALETTE_HINT}>↑ ↓ to move · Enter to open · Esc to close · names already read, no AWS calls</p>
+        {note ? <p class="aa-palette-note tw:m-0 tw:py-3 tw:px-4.5 tw:text-muted">{note}</p> : null}
+        <p class={PALETTE_HINT}>
+          ↑ ↓ to move · Enter to open · Esc to close · searches names already read; a pasted ARN reads its service
+        </p>
       </div>
     </div>
   );

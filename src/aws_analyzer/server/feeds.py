@@ -15,6 +15,9 @@ service's analyzer, the same reads the explorer windows' live tabs make:
                                backlog is going, every QUEUE_SECONDS
     cloudwatch_logs/lines      the new lines of many log groups (FilterLogEvents) that match a search: the ones named, else
                                the FOLLOWED_GROUPS busiest of a kind, every FOLLOW_SECONDS
+    stepfunctions/execution    one execution as it runs: its steps so far (GetExecutionHistory, only the new events)
+                               and the log lines of the Lambda run behind each try, every EXECUTION_SECONDS
+                               (sfn_live.py)
     sagemaker_env/machine      this machine's CPU, memory, disks, GPUs and processes (local files only, and the Jupyter
                                server's sessions), from the machine watch the page shares, every MACHINE_SECONDS
 """
@@ -33,6 +36,7 @@ from .._kit.fmt import _utcnow
 ACTIVITY_SECONDS = 60.0
 LINES_SECONDS = 5.0
 QUEUE_SECONDS = 5.0
+EXECUTION_SECONDS = 2.0
 MACHINE_SECONDS = 5.0
 FOLLOW_SECONDS = 10.0
 FOLLOWED_GROUPS = 10
@@ -45,7 +49,10 @@ LINES_SENT = 200
 RUNS_SENT = 100
 QUEUE_LOOKS_KEPT = 120
 
-Reader = Callable[[], dict[str, Any]]
+Reader = Callable[[], dict[str, Any] | None]
+"""
+Reads once: what's new as JSON, or None when there's nothing worth sending.
+"""
 
 
 class FeedProblem(LookupError):
@@ -126,18 +133,18 @@ def _touched_runs(runs: list[Any], new: list[Any]) -> list[dict[str, Any]]:
     return [run_json(run) for run in touched[:RUNS_SENT]]
 
 
-def _since_of(params: dict[str, str]) -> datetime | None:
+def _moment_of(params: dict[str, str], name: str) -> datetime | None:
     """
-    The moment the lines feed's first read starts from (`since`, an ISO time; None when it isn't given), checked
-    when the stream starts: FeedProblem when it isn't a time.
+    A moment a stream was asked for (the lines feed's `since`, an ISO time; None when it isn't given), checked when
+    the stream starts: FeedProblem when it isn't a time.
     """
-    since = params.get("since", "")
-    if not since:
+    given = params.get(name, "")
+    if not given:
         return None
     try:
-        moment = datetime.fromisoformat(since.replace("Z", "+00:00"))
+        moment = datetime.fromisoformat(given.replace("Z", "+00:00"))
     except ValueError as exc:
-        raise FeedProblem(f"since={since!r} isn't a time: give it as 2026-12-05T14:02:11Z.") from exc
+        raise FeedProblem(f"{name}={given!r} isn't a time: give it as 2026-12-05T14:02:11Z.") from exc
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
@@ -150,7 +157,7 @@ def _lambda_lines(core: Any, params: dict[str, str]) -> Reader:
     """
     from ..lambda_functions.analysis.live import LIVE_WINDOW_MINUTES, LiveFunction, running_for
 
-    since = _since_of(params)
+    since = _moment_of(params, "since")
     function = core.function(params["name"])
     followed = LiveFunction(function)
     read_until: dict[str, datetime] = {}
@@ -234,6 +241,15 @@ def _region_lines(core: Any, params: dict[str, str]) -> Reader:
     return read
 
 
+def _execution(core: Any, params: dict[str, str]) -> Reader:
+    """
+    One Step Functions execution, `ref` of the state machine `machine`; `started` (an ISO time) finds an Express one.
+    """
+    from .sfn_live import execution_reader
+
+    return execution_reader(core, params["ref"], machine=params["machine"], started=_moment_of(params, "started"))
+
+
 def _machine(core: Any, params: dict[str, str]) -> Reader:
     """
     This machine now, from the machine watch the page shares (machine_watch.py): the newest reading whole (CPU,
@@ -265,6 +281,8 @@ FEEDS = {
              _queue, ("name",), 1),
         Feed("cloudwatch_logs", "lines", FOLLOW_SECONDS, "the new lines of many log groups that match a search",
              _region_lines, ("groups", "kind", "q", "errors")),
+        Feed("stepfunctions", "execution", EXECUTION_SECONDS, "one execution's steps and the log lines of the Lambda "
+             "functions it calls, as it runs", _execution, ("machine", "ref", "started"), 2),
         Feed("sagemaker_env", "machine", MACHINE_SECONDS, "this machine's CPU, memory, disks, GPUs and processes", _machine),
     )
 }
