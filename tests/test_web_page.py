@@ -344,6 +344,41 @@ def test_pasting_an_address_picks_its_service(page, served):
     expect(page.locator(".aa-hit-name").first).to_have_text("demo-lake")
 
 
+def test_a_whole_arn_finds_its_function_in_every_search_box(page, served):
+    arn = "arn:aws:lambda:us-east-1:123456789012:function:orders-etl"
+    _open(page, served)
+    expect(page.locator(".aa-results-head")).to_contain_text("in Lambda")
+    page.fill("#search", f'"{arn}:prod",')
+    expect(page.locator("#search")).to_have_value("orders-etl")
+    expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
+    expect(page.locator(".aa-elsewhere")).to_have_count(0)
+    page.keyboard.press("Control+k")
+    page.fill("#palette-input", arn)
+    expect(page.locator("#palette-list li .aa-t").first).to_have_text("orders-etl · function · Lambda")
+    page.fill("#palette-input", "arn:aws:s3:::demo-lake/raw/a.csv")
+    expect(page.locator("#palette-list li .aa-t").first).to_have_text("demo-lake · bucket · S3")
+    page.fill("#palette-input", "arn:aws:s3:::nobody-has-this")
+    expect(page.locator(".aa-palette-note")).to_contain_text("Nothing in S3 is named")
+    _open(page, served, "#/lambda_functions/list")
+    page.fill("#aa-fl-find", arn)
+    expect(page.locator(".aa-fl-name a")).to_have_text(["orders-etl"])
+
+
+def test_an_arn_from_another_region_says_so(page, served):
+    arn = "arn:aws:lambda:eu-west-1:123456789012:function:orders-etl"
+    _open(page, served)
+    expect(page.locator(".aa-results-head")).to_contain_text("in Lambda")
+    page.fill("#search", arn)
+    elsewhere = page.locator(".aa-elsewhere")
+    expect(elsewhere).to_contain_text("Ireland (eu-west-1)")
+    link = elsewhere.get_by_role("link", name="Open orders-etl there")
+    expect(link).to_have_attribute("href", re.compile("@function/arn.*eu-west-1.*orders-etl"))
+    _open(page, served, "#/lambda_functions/list")
+    expect(page.locator(".aa-fl-name a").first).to_be_visible()
+    page.fill("#aa-fl-find", arn)
+    expect(page.get_by_text("pick it in the region menu")).to_be_visible()
+
+
 def test_a_result_opens_in_a_tab_that_comes_back_after_a_reload(page, served):
     _open(page, served)
     page.fill("#search", "orders-etl")

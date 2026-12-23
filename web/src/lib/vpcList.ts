@@ -7,6 +7,7 @@
 
 import type { ListedSubnet, ListedVpc, VpcListing, VpcListStep } from "../api/vpcList";
 import { monthlyMoney, type StepState, tookWords } from "./functionList";
+import { matchesTyped } from "./pasted";
 import { gbWords, VPC, vpcPage, vpcPageForAction } from "./vpcPage";
 
 export { gbWords, monthlyMoney, tookWords };
@@ -70,11 +71,8 @@ export function matchesSearch(vpc: ListedVpc, text: string): boolean {
     vpc.is_default ? "default" : "",
     ...vpc.things.map((thing) => thing.words),
     ...vpc.subnets.map((subnet) => `${subnet.label} ${subnet.zone}`),
-  ]
-    .join(" ")
-    .toLowerCase();
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.every((word) => searched.includes(word));
+  ].join(" ");
+  return matchesTyped({ service: VPC, names: [vpc.name, vpc.id], text: searched }, text);
 }
 
 /** The columns a click sorts by. */
