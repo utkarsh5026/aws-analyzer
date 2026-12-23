@@ -19,6 +19,9 @@
   --nim-heart: #ff5d73;
   --nim-cap: #5b8def;
   --nim-hat: #ffdb3a;
+  --nim-ballcap: #232f3e;
+  --nim-ballcap-edge: #141c27;
+  --nim-ballcap-seam: #4a5d75;
   --nim-steel: #7f97b5;
   --nim-suit: #3b5488;
   --nim-suit-edge: #1d2a4a;
@@ -54,7 +57,7 @@
 .aa-nim.aa-small :is(svg) { scale: 1.1; transform-origin: 50% 62%; }
 
 /* Where each layer turns and grows from, on the grid. */
-:root[data-theme="dark"] .aa-nim { --nim-suit: #4d6bab; --nim-suit-edge: #8ba6de; --nim-lapel: #b5c8f2; --nim-trousers: #3f5a94; }
+:root[data-theme="dark"] .aa-nim { --nim-suit: #4d6bab; --nim-suit-edge: #8ba6de; --nim-lapel: #b5c8f2; --nim-trousers: #3f5a94; --nim-ballcap: #2c3c50; --nim-ballcap-edge: #7f93ad; --nim-ballcap-seam: #5a7089; }
 
 /* In its suit Nim stands a little taller than its grid, and turns on its feet. */
 .aa-nim.aa-dressed { height: calc(var(--nim) * 1.15); }
@@ -71,20 +74,20 @@
 .aa-nim-snot { transform-origin: 49% 70%; }
 .aa-nim-heart { transform-origin: 50% 20%; }
 .aa-live-nim { display: inline-grid; cursor: pointer; }
-.aa-nim-sun, .aa-nim-rays { transform-origin: 73.3% 20%; }
+.aa-nim-sun, .aa-nim-rays { transform-origin: 80.8% 18.3%; }
 .aa-nim-moon { transform-origin: 25% 13%; }
 .aa-nim-star { transform-origin: 48% 11%; }
 .aa-nim-star + .aa-nim-star { transform-origin: 5% 41%; }
 .aa-nim-thought, .aa-nim-doze { transform-origin: 85% 20%; }
-.aa-nim-hourglass { transform-origin: 86.7% 10%; }
-.aa-nim-sand { transform-origin: 86.7% 9.2%; }
-.aa-nim-sand.aa-below { transform-origin: 86.7% 25.8%; scale: 1 .45; }
+.aa-nim-hourglass { transform-origin: 95% 10%; }
+.aa-nim-sand { transform-origin: 95% 9.2%; }
+.aa-nim-sand.aa-below { transform-origin: 95% 25.8%; scale: 1 .45; }
 .aa-nim-gear { transform-origin: 5.8% 31.7%; }
 .aa-nim-gear.aa-back { transform-origin: 16.7% 10.8%; }
 .aa-nim-box { transform-origin: 45% 116%; }
 .aa-nim-wings { transform-origin: 10% 22%; }
-.aa-nim-hat { transform-origin: 53% 33%; }
-.aa-nim-bubble { transform-origin: 76% 28%; }
+.aa-nim-hat, .aa-nim-ballcap { transform-origin: 53% 33%; }
+.aa-nim-bubble { transform-origin: 86% 28%; }
 .aa-nim-wonder { transform-origin: 92% 12%; }
 .aa-nim-lock { transform-origin: 15% 77%; }
 .aa-nim-plug { transform-origin: 20% 90%; }
@@ -147,6 +150,7 @@
 
   .aa-is-cheering .aa-nim-self { animation: aa-nim-jump .8s; --aa-rounds: 4; }
   .aa-is-cheering:hover .aa-nim-self { --aa-rounds: infinite; }
+  .aa-is-cheering .aa-nim-ballcap { animation: aa-nim-hat .8s; }
   .aa-is-cheering .aa-nim-eyes { animation: none; }
   .aa-is-cheering .aa-nim-lens { animation: aa-nim-wave .8s; }
   .aa-nim .aa-nim-sun { animation: aa-nim-rise .7s cubic-bezier(.2, 1.5, .4, 1); animation-iteration-count: 1; }
