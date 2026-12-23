@@ -1678,8 +1678,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `probe_file()`) and `.../overview` (`kb_overview.py`'s `OverviewPage`: `bedrock_kb/analysis/overview.py`'s
   `overview_verdict`, `tally_files` and `passing_checks`, a `Square` per file up to `SQUARES_MOST`, the syncs of the
   last `SYNC_DAYS`, how it's built and the cost; drawn by `ui/kb/OverviewTab.tsx` on the parts both Overviews share,
-  `ui/overview/Parts.tsx`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Syncs is a
-  report tab (`ui/ReportTab.tsx`, shared with Lambda's page); `kbPageForAction` sends `file()`, `files()`,
+  `ui/overview/Parts.tsx`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Its Files and Syncs tabs open with
+  a verdict too (`FilesPage.verdict`; `kb_syncs.py`'s `.../syncs`, `SyncsPage`, over the pure
+  `bedrock_kb/analysis/syncs.py`: `syncs_verdict`, `sync_outcome`, `sync_totals`), and no tab draws a report; `kbPageForAction` sends `file()`, `files()`,
   `search_file()`, `syncs()` and `kb_info()` calls to their place on the page. `page_parts.py` holds what the pages
   share (`PageFinding`, `page_findings`, `page_json`). Knowledge bases are in the search (`resources.py`'s
   `bedrock_kb_resources`, ListKnowledgeBases without describing each).
@@ -1698,7 +1699,13 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `list_knowledge_bases()`), each answering the whole `KbListing` as far as it's read; `KbLister` keeps it for
   `LIST_KEPT`. Each `ListedKb` comes from the pure `bedrock_kb/analysis/listing.py` (`kb_status`, `leading_warning`,
   `problem_rank`) and `kb_findings`; its counts are the last syncs', no file is listed. Its panel's Analyze reads the
-  knowledge base's `.../overview`, and the page keeps its last list under `aa-kl:default`.
+  knowledge base's `.../overview`, and the page keeps its last list under `aa-kl:default`. It's all Bedrock knowledge
+  bases have here (`isWholeService` in `ui/pages.ts`): `#/bedrock_kb` opens it, the side is the rail alone
+  (`wholePageOf`), and every command is in `DONE_BY_PAGES`, done by the knowledge base's page: its Search tab
+  (`ui/kb/SearchTab.tsx`, pure side `lib/kbSearch.ts`) is `search()`, `compare()` and `evaluate()` as data
+  (`kb_search.py`'s `.../search?question=`, `.../compare?question=` and `.../check?cases=[[question, file], ...]`, each
+  with a verdict from the pure `bedrock_kb/analysis/search_story.py`; drawn by `ui/kb/SearchResults.tsx`), and *Chat with it* the Chat page (`?kb=` picks the knowledge base, `question=` fills the box, not sent).
+  `kbPageForAction` sends a report's call to its place. A new command needs a place there.
 - `vpc_pages.py`: a VPC's page as data (`#/vpc/@vpc/<name>`, `web/src/ui/vpc/`, pure side `lib/vpcPage.ts`), route in
   `vpc_routes.py`, imported on first use: `GET /api/vpc/vpcs/<vpc>?days=&refresh=` (`VpcPage`, kept for `PAGE_KEPT`:
   `VPCAnalyzer.read()` once, then the pure `vpc/analysis/overview.py`'s `vpc_overview`: the verdict, the strip's

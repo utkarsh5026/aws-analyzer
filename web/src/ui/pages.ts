@@ -33,6 +33,8 @@ export interface ServicePage {
   title: string;
   about: string;
   Page: ComponentType<{ service: Service; args: Record<string, string> }>;
+  /** Whether it's all the service has here: its address (#/<service>) opens it, with no menu beside it. */
+  isWholeService?: boolean;
 }
 
 const PAGES: Record<string, ServicePage[]> = {
@@ -93,6 +95,7 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every knowledge base in the region, the failing ones first. Pick one to see it at a glance; Analyze says what to fix.",
       Page: LazyKbList,
+      isWholeService: true,
     },
   ],
   messaging: MESSAGING_TABS.map((tab) => ({
@@ -125,7 +128,12 @@ export function pagesOf(service: string): ServicePage[] {
   return PAGES[service] ?? [];
 }
 
+/** The page that is all a service has (Bedrock knowledge bases' list), which its own address opens. */
+export function wholePageOf(service: string): ServicePage | undefined {
+  return pagesOf(service).find((page) => page.isWholeService);
+}
+
 /** The page an address names, when it names one rather than a command. */
 export function pageFor(service: string, name: string): ServicePage | undefined {
-  return pagesOf(service).find((page) => page.name === name);
+  return name ? pagesOf(service).find((page) => page.name === name) : wholePageOf(service);
 }

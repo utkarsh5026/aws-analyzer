@@ -12,15 +12,29 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 ### Added
 
 - 📚 **Bedrock: every knowledge base at a glance in the browser** ([#464](https://github.com/utkarsh5026/aws-analyzer/pull/464))
-  - *Bedrock knowledge bases › Knowledge bases* lists the region's, the ones with a problem first, in place of the old report.
+  - *Bedrock knowledge bases* lists the region's, the ones with a problem first, in place of the old report.
   - Each line shows its status, vector store, files read and failed at the last sync, and what it costs a month when idle.
   - Search it, narrow it, sort by a column, and click a line for a panel that says what's wrong and checks its files.
 
+- 📚 **Bedrock: try a knowledge base's search in the browser** ([#465](https://github.com/utkarsh5026/aws-analyzer/pull/465))
+  - A knowledge base's new *Search* tab shows the passages a question finds and the files they come from, with no model.
+  - *Compare settings* tries the same question four ways; *Test questions* checks a list against the files that should answer them.
+  - *Chat with it* opens the Chat page on that knowledge base.
+
 ### Changed
 
+- 📚 **Bedrock: one list and one page per knowledge base, no menu of reports** ([#465](https://github.com/utkarsh5026/aws-analyzer/pull/465))
+  - *Bedrock knowledge bases* opens the list right away, with the full width; click one and everything about it is in its tabs.
+  - *Files*, *Syncs* and *Search* each open with one sentence saying how things stand, then the numbers and what to do.
+  - Old links to a report still work, and nothing changes in a notebook.
 - 🧰 **Browser: Nim wears an AWS cap**
   - The cloud mascot has a navy cap with an orange brim, wherever it appears.
   - It still puts on its hard hat to work and its nightcap to sleep.
+
+### Fixed
+
+- 📚 **Bedrock: a file opens beside the list again** ([#465](https://github.com/utkarsh5026/aws-analyzer/pull/465))
+  - On a knowledge base's *Files* tab, a file you clicked opened under the whole list, out of sight.
 
 ## [0.86.0] - 2026-12-23
 

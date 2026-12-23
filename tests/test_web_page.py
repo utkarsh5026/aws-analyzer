@@ -366,6 +366,8 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
+        if service.key == "bedrock_kb":
+            continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
 
@@ -811,7 +813,7 @@ KB_FILES = "#/bedrock_kb/@kb/support-docs?tab=files"
 def test_a_knowledge_bases_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/bedrock_kb/@kb/support-docs")
     expect(page.locator(".aa-pagetitle code")).to_have_text("support-docs")
-    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs"])
+    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs", "Search"])
     expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index", timeout=20_000)
     page.locator(".aa-pagetabs a", has_text="Files").click()
     expect(page.locator(".aa-kb-file").first).to_contain_text("Failed")
@@ -841,15 +843,13 @@ def test_a_knowledge_base_with_no_files_to_list_draws_its_syncs_instead(page, se
     expect(page.locator(".aa-ov-verdict")).to_contain_text("FAILED", timeout=20_000)
     expect(page.locator(".aa-kbo-squares")).to_have_count(0)
     expect(page.locator(".aa-kbo-syncs")).to_contain_text("No sync in the last 30 days")
-    page.locator("a", has_text="See it as a report").click()
-    _wait_for_report(page)
-    expect(page.locator(".aa-report")).to_contain_text("Knowledge base legacy-faq")
 
 
 def test_the_files_tab_lists_problems_first_and_narrows_with_chips_and_the_search(page, served):
     _open(page, served, KB_FILES)
     expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
-    expect(page.locator(".aa-b-findings")).to_contain_text("failed to index")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index")
+    expect(page.locator(".aa-kb-file").first).to_be_in_viewport()
     page.locator(".aa-chip", has_text="Failed").click()
     expect(page.locator(".aa-kb-file")).to_have_count(2)
     assert "state=failed" in page.url
@@ -864,6 +864,9 @@ def test_a_file_opens_beside_the_list_with_its_steps_chunks_and_metadata(page, s
     page.locator(".aa-kb-file", has_text="warranty.pdf").click()
     panel = page.locator(".aa-kb-panel")
     expect(panel.locator(".aa-kb-step").first).to_contain_text("Stored in S3")
+    listed, opened = page.locator(".aa-kb-files").bounding_box(), panel.bounding_box()
+    assert opened["x"] >= listed["x"] + listed["width"]
+    assert opened["y"] < listed["y"] + listed["height"]
     expect(panel.locator(".aa-kb-bar")).to_have_count(5)
     panel.locator(".aa-kb-bar").nth(1).click()
     expect(panel.locator("#aa-kb-chunk-2 .aa-kb-repeat")).to_be_visible()
@@ -1106,9 +1109,9 @@ def test_a_search_in_the_logs_tab_goes_in_the_address(page, served):
 
 
 def test_a_tab_and_its_commands_page_share_one_report(page, served):
-    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=syncs")
+    _open(page, served, "#/s3/@bucket/demo-lake")
     _wait_for_report(page)
-    page.evaluate("location.hash = '#/bedrock_kb/syncs?kb=support-docs&run=1'")
+    page.evaluate("location.hash = '#/s3/bucket_info?bucket=demo-lake&run=1'")
     expect(_status(page)).to_contain_text("shown from earlier")
 
 
@@ -2438,6 +2441,62 @@ def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, se
     page.get_by_label("Search the VPCs").fill("lambda")
     rows.first.locator(".aa-fl-open").click()
     assert _hash(page) == "#/vpc/@vpc/acme-prod"
+
+
+def test_bedrock_knowledge_bases_open_on_their_list_with_no_menu_beside_it(page, served):
+    _open(page, served, "#/bedrock_kb")
+    expect(page.locator(".aa-fl-row")).to_have_count(4)
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    expect(page.locator(".aa-side-fold")).to_have_count(0)
+    page.locator(".aa-side .aa-svc[title=Lambda]").click()
+    expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
+
+
+def test_a_knowledge_bases_search_tab_searches_compares_and_checks_test_questions(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=search")
+    page.get_by_label("Question to search for").fill("How long do refunds take?")
+    page.get_by_label("Question to search for").press("Enter")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("refund-policy.pdf, page 3 matches best")
+    expect(page.locator(".aa-kbs-passage")).to_have_count(5)
+    expect(page.locator(".aa-kbs-passage mark").first).to_have_text("Refunds")
+    expect(page.locator(".aa-report")).to_have_count(0)
+    assert _hash(page) == "#/bedrock_kb/@kb/support-docs?tab=search&question=How+long+do+refunds+take?"
+    page.get_by_role("button", name="Compare settings").click()
+    page.get_by_role("button", name="Compare", exact=True).click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Both searches find the same passages")
+    expect(page.locator(".aa-kbs-matrix tbody tr")).to_have_count(10)
+    page.get_by_role("button", name="Test questions").click()
+    box = page.locator(".aa-kbs-form textarea")
+    box.fill("How long do refunds take?")
+    page.get_by_role("button", name="Check them").click()
+    expect(page.locator(".aa-kbs-problem")).to_contain_text("Line 1")
+    box.fill("How long do refunds take? | refund-policy.pdf")
+    page.get_by_role("button", name="Check them").click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("The question found its file")
+    expect(page.locator(".aa-kbs-case")).to_contain_text("#1")
+
+
+def test_a_passage_opens_its_file_on_the_files_tab(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=search&question=refunds")
+    page.locator(".aa-kbs-passage a", has_text="refund-policy.pdf").first.click()
+    expect(page.locator(".aa-kb-panel")).to_contain_text("refund-policy.pdf")
+
+
+def test_the_syncs_tab_says_how_they_went_what_each_did_and_how_to_start_the_next(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=syncs")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("The last sync of docs-s3 left 2 files out")
+    expect(page.locator(".aa-kby-sync")).to_have_count(6)
+    expect(page.locator(".aa-kby-sync", has_text="nothing indexed")).to_contain_text("s3:GetObject")
+    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-report")).to_have_count(0)
+    page.locator(".aa-ov-verdict a", has_text="Failed files").click()
+    expect(page.locator(".aa-kb-file")).to_have_count(2)
+
+
+def test_chat_with_it_opens_the_chat_on_that_knowledge_base(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/hr-policies")
+    page.get_by_role("link", name="Chat with it").click()
+    expect(page.get_by_role("button", name="Knowledge base")).to_contain_text("hr-policies")
 
 
 def test_the_knowledge_base_list_leads_with_the_failed_one_and_opens_one(page, served):

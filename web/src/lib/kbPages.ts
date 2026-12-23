@@ -1,26 +1,25 @@
 /**
- * A Bedrock knowledge base's own page (`#/bedrock_kb/@kb/support-docs`): its tabs, each the command that draws it or
- * one the page draws itself (Files), where a call goes on it, and the pure side of its Files tab: which files a state
+ * A Bedrock knowledge base's own page (`#/bedrock_kb/@kb/support-docs`): its tabs, where a call goes on it, and the pure side of its Files tab: which files a state
  * chip and the search keep, and in which order.
  */
 
 import type { KbFile, StateCount } from "../api/kb";
 import type { Command } from "../api/types";
 import type { Action } from "../blocks/types";
+import { askOptions, casesText, SEARCH_TAB, type SearchAsk } from "./kbSearch";
 import { pageRoute, routeFor } from "./route";
 
 export const BEDROCK_KB = "bedrock_kb";
 export const KB_KIND = "kb";
 export const KB_FIRST_TAB = "overview";
 export const FILES_TAB = "files";
+export const SYNCS_TAB = "syncs";
 export const ALL_STATES = "";
 
-/** One tab of a knowledge base's page: what the address calls it, what it says, and the command that draws it. */
+/** One tab of a knowledge base's page: what the address calls it, and what it says. */
 export interface KbTab {
   key: string;
   label: string;
-  /** '' for a tab the page draws itself (Files). */
-  command: string;
   /** What the tab answers, in one sentence: its hover card's first line. */
   about: string;
   /** What's on it, a few words each. */
@@ -33,7 +32,6 @@ export const KB_TABS: KbTab[] = [
   {
     key: KB_FIRST_TAB,
     label: "Overview",
-    command: "kb_info",
     about: "Can it answer from all its files, and what should I fix first?",
     shows: [
       "Every file as a square in its state's colour",
@@ -45,7 +43,6 @@ export const KB_TABS: KbTab[] = [
   {
     key: FILES_TAB,
     label: "Files",
-    command: "",
     about: "Which files made it in, and which didn't?",
     shows: [
       "Every file beside Bedrock's record of it",
@@ -55,17 +52,31 @@ export const KB_TABS: KbTab[] = [
     reads: "Bedrock's document list and the bucket",
   },
   {
-    key: "syncs",
+    key: SYNCS_TAB,
     label: "Syncs",
-    command: "syncs",
     about: "When did it last sync, and what did each sync do?",
     shows: ["Each ingestion job, newest first", "Files added, changed, deleted and failed"],
     reads: "Bedrock's ingestion jobs",
   },
+  {
+    key: SEARCH_TAB,
+    label: "Search",
+    about: "Does a question find the right passages?",
+    shows: [
+      "The passages a question finds, best first",
+      "The same question under other search settings",
+      "Test questions checked against the files that should answer them",
+    ],
+    reads: "Bedrock's Retrieve, no model writes an answer",
+  },
 ];
 
-const PAGE_ONLY = new Set(["tab", "file", "state", "search", "ask", "sort"]);
 const FILE_COMMANDS = new Set(["file", "search_file"]);
+const KB_FIRST_COMMANDS = new Set(["kb_info", "syncs", "files", "documents", "unsynced"]);
+const FILES_COMMANDS = new Set(["files", "documents", "unsynced"]);
+const SEARCH_COMMANDS = new Set(["search", "compare", "evaluate"]);
+/** documents()'s statuses as the Files tab's states. */
+const STATE_OF_STATUS: Record<string, string> = { FAILED: "failed", INDEXED: "indexed" };
 
 /** The tab an address names, the first when it names none or one there isn't. */
 export function kbTabOf(args: Record<string, string>): KbTab {
@@ -77,12 +88,6 @@ export function kbPage(name: string, tab = "", options: Record<string, string> =
   return pageRoute(BEDROCK_KB, KB_KIND, name, tab && tab !== KB_FIRST_TAB ? { tab, ...options } : options);
 }
 
-/** A tab's options as its command's form texts: the address's, without what only the page reads. */
-export function kbCommandArguments(name: string, args: Record<string, string>): Record<string, string> {
-  const options = Object.entries(args).filter(([key]) => !PAGE_ONLY.has(key));
-  return { kb: name, ...Object.fromEntries(options) };
-}
-
 /** A call's option as a form box holds it, or null for one a box can't (a list, a dict). */
 export function asText(value: unknown): string | null {
   if (typeof value === "string") return value;
@@ -91,16 +96,17 @@ export function asText(value: unknown): string | null {
   return null;
 }
 
-/** The knowledge base a call names (kb=, or the first argument of kb_info, syncs and files), '' when none. */
+/** The knowledge base a call names (kb=, or the first argument of kb_info, syncs, files and the like), '' when none. */
 function kbNamed(action: Action): string {
   const named = asText(action.kwargs?.kb);
   if (named) return named;
-  const takesKbFirst = !FILE_COMMANDS.has(action.command ?? "");
-  return takesKbFirst ? (asText(action.args?.[0]) ?? "") : "";
+  return KB_FIRST_COMMANDS.has(action.command ?? "") ? (asText(action.args?.[0]) ?? "") : "";
 }
 
 function filesOptions(action: Action): Record<string, string> | null {
   const kwargs = action.kwargs ?? {};
+  if (action.command === "unsynced") return {};
+  if (action.command === "documents") return { state: STATE_OF_STATUS[asText(kwargs.status) ?? ""] ?? "" };
   if (action.command === "files") {
     return { state: asText(kwargs.status) ?? "", search: asText(kwargs.match) ?? "" };
   }
@@ -110,18 +116,50 @@ function filesOptions(action: Action): Record<string, string> | null {
   return { file: path, ask: question };
 }
 
+/** A search(), compare() or evaluate() call as the Search tab asks it, or null for one its form can't hold. */
+function searchAsked(action: Action): SearchAsk | null {
+  const { kb: _kb, ...kwargs } = action.kwargs ?? {};
+  const isPlain = Object.entries(kwargs).every(([key, value]) => key === "cases" || asText(value) !== null);
+  const isTest = action.command === "evaluate";
+  const first = action.args?.[0] ?? kwargs[isTest ? "cases" : "question"];
+  const asked = isTest ? casesText(first) : asText(first);
+  if (!isPlain || !asked) return null;
+  const option = (key: string) => asText(kwargs[key]) ?? "";
+  return {
+    mode: isTest ? "questions" : action.command === "compare" ? "compare" : "search",
+    question: isTest ? "" : asked,
+    cases: isTest ? asked : "",
+    n: asText(action.args?.[1]) ?? option("n"),
+    type: option("search_type"),
+    source: option("data_source"),
+    where: option("where"),
+    rerank: option("rerank"),
+  };
+}
+
+/** The Chat page set to a knowledge base, with a question written in its box (not sent) when there's one. */
+export function kbChatPage(name: string, question = ""): string {
+  return routeFor("bedrock_chat", "chat", { kb: name, question });
+}
+
 /**
- * Where a call goes on `name`'s page: kb_info() -> Overview, syncs() -> Syncs, files(status='failed') -> Files
- * with that chip, file('policies/a.pdf') -> Files with the file open, search_file(path, question) -> the same with the
- * question asked; null for a call about another knowledge base or a command with no place here.
+ * Where a call goes on `name`'s page: kb_info() -> Overview, syncs() -> Syncs, files(status='failed') and
+ * documents(status='FAILED') -> Files with that chip, file('policies/a.pdf') -> Files with the file open,
+ * search_file(path, question) -> the same with the question asked, search(), compare() and evaluate() -> Search,
+ * asked, and ask() -> the Chat page; null for a call about another knowledge base or a command with no place here.
  */
 export function kbPageForAction(name: string, action: Action): string | null {
   const kb = kbNamed(action);
   const isAboutIt = kb === "" || kb === name;
   if (!isAboutIt || !action.command || action.cli) return null;
   if (action.command === "kb_info") return kbPage(name);
-  if (action.command === "syncs") return kbPage(name, "syncs");
-  const isFilesCall = action.command === "files" || FILE_COMMANDS.has(action.command);
+  if (action.command === "syncs") return kbPage(name, SYNCS_TAB);
+  if (action.command === "ask") return kbChatPage(name, asText(action.args?.[0]) ?? "");
+  if (SEARCH_COMMANDS.has(action.command)) {
+    const asked = searchAsked(action);
+    return asked ? kbPage(name, SEARCH_TAB, askOptions(asked)) : null;
+  }
+  const isFilesCall = FILES_COMMANDS.has(action.command) || FILE_COMMANDS.has(action.command);
   if (!isFilesCall) return null;
   const options = filesOptions(action);
   return options ? kbPage(name, FILES_TAB, options) : null;

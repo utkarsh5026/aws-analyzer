@@ -32,7 +32,9 @@ export const INVOKE_TAB = "invoke";
  * function_info() and more, with errors(), logs(), performance() and code() as its tabs; diff() and how_it_works() are
  * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
  * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
- * about the function opens its tab). API Gateway's API list (#/apigateway/apis) is apis() and more, and the VPC list (#/vpc/vpcs) vpcs(), and the knowledge base list (#/bedrock_kb/kbs) kbs(). Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
+ * about the function opens its tab). API Gateway's API list (#/apigateway/apis) is apis() and more, and the VPC list (#/vpc/vpcs) vpcs(). The knowledge base list (#/bedrock_kb/kbs) is kbs(), and a
+ * knowledge base's page the rest: kb_info(), files(), syncs(), search(), compare() and evaluate() as tabs, and the Chat
+ * page ask(), follow_up() and models(); so Bedrock knowledge bases have no commands beside them at all. Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
  * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. A DynamoDB
  * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), and its
  * Conversation panel transcript() and last(), to read, copy or download; its Settings panel is settings(), set(), unset() and fields()
@@ -52,7 +54,25 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   ]),
   apigateway: new Set(["apis"]),
   [VPC]: new Set(["vpcs"]),
-  [BEDROCK_KB]: new Set(["kbs"]),
+  [BEDROCK_KB]: new Set([
+    "kbs",
+    "use",
+    "kb_info",
+    "files",
+    "file",
+    "search_file",
+    "syncs",
+    "documents",
+    "unsynced",
+    "search",
+    "chunk",
+    "link",
+    "ask",
+    "follow_up",
+    "models",
+    "compare",
+    "evaluate",
+  ]),
   dynamodb: new Set(["table_info", "scan", "query", "more", "get"]),
   bedrock_chat: new Set([
     "ask",

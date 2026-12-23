@@ -33,6 +33,7 @@ from .._kit.text import _clip
 from ..bedrock_kb.analysis.files import (
     file_findings, file_state, file_steps, find_files, inventory_findings, probe_findings, sort_files, sync_needed,
 )
+from ..bedrock_kb.analysis.overview import OverviewVerdict, overview_verdict
 from ..bedrock_kb.blocks import _Chunks, _chunks_payload
 from ..bedrock_kb.helpers import file_type, sync_command
 from ..bedrock_kb.models import (
@@ -111,12 +112,13 @@ class SyncStep:
 @dataclass
 class FilesPage:
     """
-    A knowledge base's files, problems first: each as a PageFile, the counts per state (worst first), the findings
+    A knowledge base's files, problems first: the verdict on them, each as a PageFile, the counts per state (worst first), the findings
     about them, the data sources that need a sync with the command for each, the data sources looked at, what
     stopped at the limit (`truncated`: data source ID -> 'documents' or 'files') and what couldn't be read.
     """
 
     kb: dict[str, str]
+    verdict: OverviewVerdict
     files: list[PageFile]
     counts: list[StateCount]
     findings: list[PageFinding]
@@ -368,7 +370,7 @@ class KbPages:
         syncs = [SyncStep(ds_id, inventory.sources.get(ds_id, ds_id), sync_command(kb_id, ds_id, region))
                  for ds_id in sync_needed(inventory)]
         return FilesPage(
-            kb=_kb_json(kept.info, region),
+            kb=_kb_json(kept.info, region), verdict=overview_verdict(kept.info, inventory, 0, _utcnow()),
             files=[_page_file(f, inventory.sources) for f in sort_files(inventory.files, "problems")],
             counts=_state_counts(inventory), findings=page_findings(inventory_findings(inventory)), syncs=syncs,
             sources=dict(inventory.sources), kinds=dict(inventory.kinds), last_sync=_last_syncs(inventory),

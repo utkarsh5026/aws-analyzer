@@ -123,7 +123,8 @@ function isGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === GONE;
 }
 
-export function useChat(settings: SettingValues) {
+/** `askedKb` is the knowledge base the address names ('' for none): a kept conversation on another one isn't opened. */
+export function useChat(settings: SettingValues, askedKb = "") {
   const [choices, setChoices] = useState<ChatChoices | null>(null);
   const [problem, setProblem] = useState("");
   const [place, setPlace] = useState<ChatPlace>(() => placeFromText(kept(PLACE_KEY)));
@@ -159,14 +160,22 @@ export function useChat(settings: SettingValues) {
     readChoices()
       .then((read) => {
         setChoices(read);
+        const kb = startingKb(read.kbs, place.kb, askedKb);
+        const leavesChat = askedKb !== "" && kb !== place.kb;
+        if (askedKb && place.chat && !leavesChat) open(place.chat);
+        else if (askedKb) setOpening(false);
         setPlace((now) => ({
           ...now,
-          kb: startingKb(read.kbs, now.kb),
+          kb,
+          chat: leavesChat ? "" : now.chat,
           model: startingModel(read.models, now.model, read.default_model),
         }));
       })
-      .catch((error: Error) => setProblem(error.message));
-    if (place.chat) open(place.chat);
+      .catch((error: Error) => {
+        setProblem(error.message);
+        if (askedKb) setOpening(false);
+      });
+    if (place.chat && !askedKb) open(place.chat);
     return () => following.current?.close();
   }, []);
 

@@ -347,6 +347,22 @@ def retrieval_findings(r: Retrieval) -> list[tuple[str, str]]:
     """
     What a search result says about the knowledge base, with what to try next -> [(level, message)].
     """
+    found = passage_findings(r)
+    if any(p.score is not None for p in r.passages):
+        found.append(
+            (
+                "info",
+                "Scores are relative: compare them with each other, not against a fixed cutoff. They "
+                "depend on the vector store and the embedding model.",
+            )
+        )
+    return found
+
+
+def passage_findings(r: Retrieval) -> list[tuple[str, str]]:
+    """
+    retrieval_findings without its note on how to read scores, for a page that says it beside them.
+    """
     found: list[tuple[str, str]] = []
     passages = r.passages
     if r.guardrail_action == "INTERVENED":
@@ -456,14 +472,6 @@ def retrieval_findings(r: Retrieval) -> list[tuple[str, str]]:
                 f"{listed} from the question appear{'s' if len(missing) == 1 else ''} in no passage. "
                 "Semantic search matches meaning, not exact codes or names: try search_type='HYBRID', "
                 "which also matches keywords (OpenSearch, Aurora and MongoDB stores support it).",
-            )
-        )
-    if any(p.score is not None for p in passages):
-        found.append(
-            (
-                "info",
-                "Scores are relative: compare them with each other, not against a fixed cutoff. They "
-                "depend on the vector store and the embedding model.",
             )
         )
     return found
