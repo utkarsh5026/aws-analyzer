@@ -3,7 +3,8 @@
  * and with which model; the answer is written in as Bedrock streams it, then its citations open the passages beside
  * it (SidePanel). A question follows up on the ones before it, as the notebook's chat does; New chat starts over and
  * keeps the old one to go back to (Start). The settings every question is sent with open in the same panel, and so does the
- * conversation so far, to jump around in, copy or download (ConversationPanel).
+ * conversation so far, to jump around in, copy or download (ConversationPanel). A knowledge base's own page has the same
+ * chat as a tab, on that knowledge base only (`pinnedKb`), under its row of tabs.
  */
 
 import { ArrowDown, MessagesSquare, Plus, SlidersHorizontal } from "lucide-preact";
@@ -24,14 +25,17 @@ import { Start } from "./Start";
 import { Trouble, Turn, Unanswered, Writing } from "./Turn";
 import { type Asking, keep, kept, useChat, useSettings } from "./useChat";
 
+/** `--chat-top` is where the chat starts once it's scrolled: under the app's bar, or under a page's tabs too. */
+const WHOLE_PAGE = "tw:-mt-7 tw:[--chat-top:var(--bar)]";
+const UNDER_TABS = "tw:[--chat-top:calc(var(--bar)_+_43px)]";
 const PAGE = [
-  "aa-chat tw:flex tw:flex-col tw:-mt-7 tw:-mb-20 tw:min-h-[calc(100vh_-_var(--bar))]",
+  "aa-chat tw:flex tw:flex-col tw:-mb-20 tw:min-h-[calc(100vh_-_var(--chat-top))]",
   "tw:[:where(&)_:is(button,select,textarea,input)]:[font-family:inherit]",
   "tw:[&_:is(button,select,textarea,input):focus-visible]:[outline:2px_solid_var(--focus)]",
   "tw:[&_:is(button,select,textarea,input):focus-visible]:[outline-offset:2px]",
 ].join(" ");
 const TOP = [
-  "aa-chat-head tw:sticky tw:top-[var(--bar)] tw:z-4 tw:flex tw:items-center tw:gap-x-4 tw:py-2.5 tw:bg-page",
+  "aa-chat-head tw:sticky tw:top-[var(--chat-top)] tw:z-4 tw:flex tw:items-center tw:gap-x-4 tw:py-2.5 tw:bg-page",
   "tw:border-b tw:border-line",
 ].join(" ");
 const TOP_BUTTON = `${GHOST} tw:inline-flex tw:items-center tw:whitespace-nowrap tw:disabled:opacity-50 tw:h-8`;
@@ -76,7 +80,7 @@ type Beside =
 
 /**
  * Keeps the newest words in view while the reader is at the end, and leaves the page where it is once they scroll up;
- * `isAtEnd` says which.
+ * `isAtEnd` says which. Before the first question there's no end to follow, and the page stays put.
  */
 function useFollowEnd(changes: unknown[]) {
   const end = useRef<HTMLDivElement>(null);
@@ -100,7 +104,7 @@ function useFollowEnd(changes: unknown[]) {
     window.scrollTo({ top: document.documentElement.scrollHeight });
   }, []);
   useLayoutEffect(() => {
-    if (atEnd.current) toEnd();
+    if (atEnd.current && end.current) toEnd();
   }, changes);
   return { end, isAtEnd, toEnd };
 }
@@ -110,6 +114,7 @@ function Pickers({
   problem,
   place,
   busy,
+  isPinned,
   onKb,
   onModel,
 }: {
@@ -117,6 +122,8 @@ function Pickers({
   problem: string;
   place: ChatPlace;
   busy: boolean;
+  /** Whether the chat is on one knowledge base's page, which then isn't picked. */
+  isPinned: boolean;
   onKb: (kb: string) => void;
   onModel: (model: string) => void;
 }) {
@@ -124,7 +131,9 @@ function Pickers({
   const models = useMemo(() => (choices ? modelChoices(choices.models) : null), [choices]);
   return (
     <>
-      <ChoicePicker words={KB_WORDS} choices={kbs} problem={problem} value={place.kb} disabled={busy} onPick={onKb} />
+      {isPinned ? null : (
+        <ChoicePicker words={KB_WORDS} choices={kbs} problem={problem} value={place.kb} disabled={busy} onPick={onKb} />
+      )}
       <ChoicePicker
         words={MODEL_WORDS}
         choices={models}
@@ -146,10 +155,17 @@ function TurnSources({ turn, picked, onClose }: { turn: ChatTurn; picked: number
   );
 }
 
+interface ChatPageProps {
+  args: Record<string, string>;
+  /** The knowledge base whose page this is a tab of, by name or ID ('' on the Chat page itself). */
+  pinnedKb?: string;
+}
+
 /** The Chat page; the address's kb= picks the knowledge base, and question= is written in the box, not sent. */
-export function ChatPage({ args }: { args: Record<string, string> }) {
+export function ChatPage({ args, pinnedKb = "" }: ChatPageProps) {
+  const isPinned = pinnedKb !== "";
   const settings = useSettings();
-  const chat = useChat(settings.values, args.kb ?? "");
+  const chat = useChat(settings.values, { asked: args.kb ?? "", pinned: pinnedKb });
   const [draft, setDraft] = useState(args.question ?? "");
   const [beside, setBeside] = useState<Beside>(() =>
     kept(SETTINGS_OPEN_KEY) === "true" ? { kind: "settings" } : null,
@@ -165,6 +181,9 @@ export function ChatPage({ args }: { args: Record<string, string> }) {
   const busy = answering !== null;
   const kb = choices?.kbs.find((each) => each.id === place.kb);
   const hasTurns = turns.length > 0 || busy || failed !== null;
+  const isMissing = isPinned && choices !== null && choices.kbs.length > 0 && !kb;
+  const earlier = isPinned ? chat.earlier.filter((each) => each.kb === place.kb) : chat.earlier;
+  const Heading = isPinned ? "h2" : "h1";
   const lastQuestion = failed?.question ?? turns.at(-1)?.question ?? "";
 
   const closeBeside = useCallback(() => setBeside(null), []);
@@ -187,6 +206,7 @@ export function ChatPage({ args }: { args: Record<string, string> }) {
   const troubles: ComponentChildren[] = [
     ...(problem ? [`Couldn't read the knowledge bases and models: ${problem}`] : []),
     ...(choices?.problems ?? []),
+    ...(isMissing ? [`There's no knowledge base called ${pinnedKb} in ${choices.region || "this region"}.`] : []),
     ...(note ? [note] : []),
   ].map((said) => <Trouble key={said}>{said}</Trouble>);
   const notes = troubles.length ? <div class="tw:flex tw:flex-col tw:gap-2">{troubles}</div> : null;
@@ -209,13 +229,14 @@ export function ChatPage({ args }: { args: Record<string, string> }) {
   const inUse = settings.offered ? fieldsInUse(settings.offered.fields, settings.values).length : 0;
 
   return (
-    <section class={PAGE}>
+    <section class={`${PAGE} ${isPinned ? UNDER_TABS : WHOLE_PAGE}`}>
       <header class={TOP}>
         <Pickers
           choices={choices}
           problem={problem}
           place={place}
           busy={busy}
+          isPinned={isPinned}
           onKb={(picked) => {
             closeItsPanel();
             chat.pickKb(picked);
@@ -258,7 +279,7 @@ export function ChatPage({ args }: { args: Record<string, string> }) {
           <p class={LOADING}>Opening the conversation…</p>
         ) : hasTurns ? (
           <div class={MAIN}>
-            <h1 class={SR}>Chat with {kb?.name ?? "a knowledge base"}</h1>
+            <Heading class={SR}>Chat with {kb?.name ?? "a knowledge base"}</Heading>
             <div class="aa-chat-log tw:flex tw:flex-col tw:gap-11 tw:pt-8">
               {turns.map((turn, index) => (
                 <Turn
@@ -290,7 +311,8 @@ export function ChatPage({ args }: { args: Record<string, string> }) {
           <Start
             choices={choices}
             kb={kb}
-            earlier={chat.earlier}
+            earlier={earlier}
+            heading={Heading}
             composer={composer(true)}
             notes={notes}
             onAsk={(question) => ask({ question, retrieveOnly: false })}

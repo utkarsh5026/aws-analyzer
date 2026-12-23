@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The new *Watch* tab keeps the Lambda functions, SQS queues and Step Functions state machines you pick current, what needs attention first.
   - Press *Watch* on any of them, on its page or in a list. The wall says what reading CloudWatch costs.
   - A notice tells you on any page when one starts failing, and when it recovers.
+- 💬 **Bedrock: chat with a knowledge base on its own page** ([#473](https://github.com/utkarsh5026/aws-analyzer/pull/473))
+  - A knowledge base's new *Chat* tab, in place of the *Chat with it* button, answers from its files, with sources, follow-ups and settings.
+  - Look at its files or syncs while it answers: the conversation is there when you come back.
+  - The knowledge base list's panel has a *Chat* button too.
 
 ## [0.87.0] - 2026-12-23
 

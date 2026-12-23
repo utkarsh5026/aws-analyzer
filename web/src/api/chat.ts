@@ -78,11 +78,20 @@ export interface ChatTurn {
   report: ReportBlocks;
 }
 
+/** The question a conversation is still answering, and the job that streams its answer. */
+export interface AskedNow {
+  job: string;
+  question: string;
+  retrieve_only: boolean;
+}
+
 export interface ChatTurns {
   chat: string;
   kb: string;
   model: string;
   turns: ChatTurn[];
+  /** Null when nothing is being answered. */
+  asking: AskedNow | null;
 }
 
 export interface Asked {

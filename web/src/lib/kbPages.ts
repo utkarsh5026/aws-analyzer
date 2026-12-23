@@ -14,6 +14,7 @@ export const KB_KIND = "kb";
 export const KB_FIRST_TAB = "overview";
 export const FILES_TAB = "files";
 export const SYNCS_TAB = "syncs";
+export const CHAT_TAB = "chat";
 export const ALL_STATES = "";
 
 /** One tab of a knowledge base's page: what the address calls it, and what it says. */
@@ -68,6 +69,17 @@ export const KB_TABS: KbTab[] = [
       "Test questions checked against the files that should answer them",
     ],
     reads: "Bedrock's Retrieve, no model writes an answer",
+  },
+  {
+    key: CHAT_TAB,
+    label: "Chat",
+    about: "What does it answer, and from which passages?",
+    shows: [
+      "Answers written as you watch, each citing its sources",
+      "Follow-up questions, and earlier conversations",
+      "The model and the settings every question is sent with",
+    ],
+    reads: "Bedrock's RetrieveAndGenerate, with the model you pick",
   },
 ];
 
@@ -137,16 +149,16 @@ function searchAsked(action: Action): SearchAsk | null {
   };
 }
 
-/** The Chat page set to a knowledge base, with a question written in its box (not sent) when there's one. */
+/** A knowledge base's Chat tab, with a question written in its box (not sent) when there's one. */
 export function kbChatPage(name: string, question = ""): string {
-  return routeFor("bedrock_chat", "chat", { kb: name, question });
+  return kbPage(name, CHAT_TAB, { question });
 }
 
 /**
  * Where a call goes on `name`'s page: kb_info() -> Overview, syncs() -> Syncs, files(status='failed') and
  * documents(status='FAILED') -> Files with that chip, file('policies/a.pdf') -> Files with the file open,
  * search_file(path, question) -> the same with the question asked, search(), compare() and evaluate() -> Search,
- * asked, and ask() -> the Chat page; null for a call about another knowledge base or a command with no place here.
+ * asked, and ask() -> Chat, with the question in its box; null for a call about another knowledge base or a command with no place here.
  */
 export function kbPageForAction(name: string, action: Action): string | null {
   const kb = kbNamed(action);
