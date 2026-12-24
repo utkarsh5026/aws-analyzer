@@ -137,12 +137,21 @@ export interface RegionPickerProps {
   disabled?: boolean | undefined;
 }
 
-/** A region read-only, as a small pill: its flag, place and code (the code alone with `codeOnly`). */
-export function RegionTag({ code, codeOnly = false }: { code: string; codeOnly?: boolean }) {
+/** A region read-only, as a small pill: its flag, place and code (the code alone with `codeOnly`, no tooltip of its own with `plain`). */
+export function RegionTag({
+  code,
+  codeOnly = false,
+  plain = false,
+}: {
+  code: string;
+  codeOnly?: boolean;
+  plain?: boolean;
+}) {
   const region = regionOf(code);
   const isNamed = region.place !== code;
+  const title = isNamed ? `${region.awsName}, ${region.code}` : code;
   return (
-    <span class={REGION_TAG} title={isNamed ? `${region.awsName}, ${region.code}` : code}>
+    <span class={REGION_TAG} title={plain ? undefined : title}>
       <Flag country={region.flag} />
       {isNamed && !codeOnly ? <span class="aa-region-place tw:text-ink">{region.place}</span> : null}
       {isNamed && !codeOnly ? " " : null}

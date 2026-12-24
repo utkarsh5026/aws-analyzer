@@ -356,7 +356,7 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
-    expect(page.locator("#where")).to_have_text("N. Virginia us-east-1Read-only")
+    expect(page.locator("#where")).to_have_text("us-east-1Read-only")
     expect(page.locator(".aa-ver")).not_to_be_empty()
     assert page.title() == "aws-analyzer"
 
@@ -738,15 +738,12 @@ def _expect_side_at_right(page, page_width):
     assert main["x"] + main["width"] == pytest.approx(side["x"], abs=1)
 
 
-def test_the_ask_button_and_drawer_stay_clear_of_a_side_on_the_right(page, served):
+def test_the_ask_drawer_stays_clear_of_a_side_on_the_right(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     page.get_by_role("button", name="Move the sidebar to the right").click()
     expect(page.locator(".aa-side")).to_have_class(SIDE_ON_RIGHT)
     side_starts = page.locator(".aa-side").bounding_box()["x"]
-    button = page.locator(".aa-ask-open")
-    box = button.bounding_box()
-    assert box["x"] + box["width"] < side_starts
-    button.click()
+    page.locator(".aa-ask-agent").click()
     drawer = page.locator("aside.aa-ask").bounding_box()
     assert drawer["x"] + drawer["width"] == pytest.approx(side_starts, abs=1)
 
@@ -1753,8 +1750,7 @@ def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere
     _open_beside(page, "#/s3/find")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("find")
-    expect(page.locator(".aa-tgroup-chip")).to_contain_text("S3")
-    expect(page.locator(".aa-tgroup-chip .aa-tgroup-count")).to_have_text("2")
+    expect(page.locator(".aa-tgroup-chip")).to_have_count(0)
     held = page.locator(".aa-tab", has_text="summary")
     expect(held.locator(".aa-tab-spin")).to_be_visible()
     held_summary.set()
@@ -1802,6 +1798,33 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(2)
     page.keyboard.press("Alt+KeyW")
     expect(page.locator(OPEN_TABS)).to_have_count(1)
+
+
+def test_a_service_s_tabs_fold_into_one_label_and_open_again(page, served):
+    _open(page, served, "#/s3/find")
+    _open_beside(page, "#/s3/summary")
+    page.locator(".aa-tab", has_text="find").locator(".aa-tab-link").click(button="right")
+    page.get_by_role("menuitem", name="Fold the S3 tabs").click()
+    label = page.locator(".aa-tgroup-chip")
+    expect(label).to_contain_text("S3")
+    expect(label.locator(".aa-tgroup-count")).to_have_text("2")
+    expect(page.locator(".aa-tab", has_text="find")).to_have_count(0)
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("summary")
+    label.click()
+    expect(page.locator(".aa-tab", has_text="find")).to_have_count(1)
+
+
+def test_tabs_with_no_room_wait_in_the_list(page, served):
+    page.set_viewport_size({"width": 1000, "height": 800})
+    _open(page, served, "#/s3/find")
+    for command in ("summary", "largest", "newest", "oldest", "versions", "why403"):
+        _open_beside(page, f"#/s3/{command}")
+    expect(page.locator(".aa-opentabs summary")).to_contain_text("more")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("why403")
+    strip = page.locator(".aa-tabs")
+    assert strip.evaluate("box => box.scrollWidth <= box.clientWidth")
+    page.locator(".aa-opentabs summary").click()
+    expect(page.locator(".aa-otab")).to_have_count(7)
 
 
 def test_tabs_closed_in_quick_succession_stay_closed(page, served):
@@ -1956,8 +1979,11 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     panel.locator("a[title='The file before']").click()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
     panel.locator("a[title='Close']").click()
-    expect(page.locator(".aa-s3-panel:not(.aa-fp)")).to_have_count(0)
+    expect(page.locator(".aa-s3-panel")).to_have_count(0)
+    page.locator(".aa-s3-info").click()
     expect(page.locator(".aa-fp")).to_be_visible()
+    page.locator(".aa-s3-info").click()
+    expect(page.locator(".aa-fp")).to_have_count(0)
     page.go_back()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
 
@@ -2110,9 +2136,10 @@ def test_the_largest_newest_and_oldest_files_are_drawn_by_the_page(page, served)
 
 def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
-    page.locator(".aa-s3-actions .aa-s3-deep").click()
+    page.locator(".aa-s3-filters").click()
+    page.locator(".aa-s3-filter-panel a", has_text="With subfolders").click()
     expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
-    expect(page.locator(".aa-s3-actions .aa-s3-deep")).to_have_class(re.compile("aa-pressed"))
+    expect(page.locator(".aa-s3-deep")).to_contain_text("With subfolders")
     page.locator(".aa-s3-search button", has_text="Filters").click()
     page.locator(".aa-s3-filter-panel button", has_text=".parquet").click()
     expect(page.locator("#aa-s3-find")).to_have_value(".parquet")
@@ -2147,6 +2174,7 @@ def test_the_s3_browser_search_reads_sizes_dates_and_regexes(page, served):
     page.locator(".aa-s3-search button", has_text="Filters").click()
     page.locator(".aa-s3-filter-panel button", has_text="Over 1 MB").click()
     expect(page.locator("#aa-s3-find")).to_have_value(">1MB")
+    page.keyboard.press("Escape")
     page.fill("#aa-s3-find", "/[/")
     problem = page.locator(".aa-s3-terms .aa-bad")
     expect(problem).to_contain_text("not a regular expression")
@@ -2180,6 +2208,7 @@ def test_a_name_cut_short_shows_whole_while_pointed_at(page, served):
     page.set_viewport_size({"width": 1280, "height": 800})
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
     expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
+    page.locator(".aa-s3-info").click()
     page.fill("#aa-s3-find", "part-0000.json")
     row = _browser_rows(page).filter(has_text="part-0000.json.gz").first
     expect(row.locator(".aa-s3-full")).to_have_count(0)
@@ -2394,21 +2423,23 @@ def test_the_open_folder_downloads_as_one_zip(page, served):
     import io
     import zipfile
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/")
-    folder = page.locator(".aa-fp")
     with page.expect_download() as saved:
-        folder.locator("button", has_text="Download .zip").click()
+        page.locator(".aa-s3-more > button").click()
+        page.locator(".aa-s3-menu button", has_text="Download .zip").click()
     assert saved.value.suggested_filename == "curated.zip"
     names = zipfile.ZipFile(io.BytesIO(Path(saved.value.path()).read_bytes())).namelist()
     assert "customers.csv" in names and "orders/part-00000.parquet" in names
-    expect(folder.locator(".aa-fz-said")).to_contain_text("as curated.zip")
+    expect(page.locator(".aa-s3-zip-said")).to_contain_text("as curated.zip")
 
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/nothing-here/")
+    page.locator(".aa-s3-info").click()
     page.locator(".aa-fp button", has_text="Download .zip").click()
     expect(page.locator(".aa-fz.aa-bad")).to_contain_text("There are no files")
 
 
 def test_the_folder_says_where_its_space_goes_and_what_changed_since_the_last_visit(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
+    page.locator(".aa-s3-info").click()
     folder = page.locator(".aa-fp")
     expect(folder.locator(".aa-tm-link", has_text="logs/")).to_have_attribute(
         "href", "#/s3/browse?uri=s3%3A%2F%2Fdemo-lake%2Flogs%2F&deep=1")
@@ -2972,7 +3003,7 @@ def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(pa
 def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     SERVED_AGENT["view"].core.new_conversation()
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=code")
-    page.locator(".aa-ask-open").click()
+    page.locator(".aa-ask-agent").click()
 
     drawer = page.locator(".aa-ask")
     drawer.locator(".aa-ask-chip", has_text="Code tab").wait_for()
@@ -2988,7 +3019,7 @@ def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     assert SERVED_AGENT["view"].core.history[-1].focus.value("function") == "orders-etl"
 
     drawer.get_by_role("button", name="Close").click()
-    page.locator(".aa-ask-open").wait_for()
+    page.locator(".aa-ask-agent[aria-expanded=false]").wait_for()
     assert drawer.count() == 0
 
 
@@ -3022,7 +3053,7 @@ def test_an_answer_offers_questions_to_ask_next(page, served):
 def test_the_ask_drawer_offers_short_questions_to_ask_next(page, served):
     SERVED_AGENT["view"].core.new_conversation()
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    page.locator(".aa-ask-open").click()
+    page.locator(".aa-ask-agent").click()
     drawer = page.locator(".aa-ask")
     drawer.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours?")
     drawer.locator(".aa-ag-input").press("Enter")
@@ -3037,7 +3068,7 @@ def test_the_ask_drawer_offers_short_questions_to_ask_next(page, served):
 def test_the_ask_drawer_is_made_wider_by_dragging_its_edge(page, served):
     page.set_viewport_size({"width": 1600, "height": 900})
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    page.locator(".aa-ask-open").click()
+    page.locator(".aa-ask-agent").click()
     drawer = page.locator(".aa-ask")
     edge = drawer.locator(".aa-ask-edge")
     edge.wait_for()
@@ -3605,7 +3636,7 @@ def test_the_settings_tab_opens_with_what_to_change(page, served):
 
 
 def test_the_agents_tab_card_wears_its_face(page, served):
-    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    _open(page, served, "#/lambda_functions")
     page.locator(".aa-ask-agent").click()
     page.locator(".aa-tabs a", has_text="gent").first.hover()
     expect(page.locator(".aa-tip.aa-tip-on .aa-nim")).to_be_visible()

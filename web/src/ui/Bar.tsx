@@ -6,17 +6,19 @@
  * with the list of every tab (ui/OpenTabs.tsx) at its end.
  */
 
-import { Lock, Search, Square, Upload } from "lucide-preact";
+import { Search, Square } from "lucide-preact";
 import { VERSION } from "../api/client";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { accessOf } from "../lib/access";
 import { AGENT_PAGE } from "../lib/agent";
 import { progressText } from "../lib/progress";
-import { catalog, currentRoute, finderOpen } from "../state";
+import { regionOf } from "../lib/regions";
+import { askOpen, catalog, currentRoute, finderOpen, toggleAsk } from "../state";
 import { AppearanceMenu } from "./Appearance";
 import { AgentMark } from "./agent/parts";
+import { shownFocus } from "./agent/shownFocus";
 import { Icon } from "./Icon";
-import { GHOST, SPIN } from "./look";
+import { GHOST, SPIN, SR } from "./look";
 import { UpdateNews } from "./news/UpdateNews";
 import { OpenTabs, ReadyTabs } from "./OpenTabs";
 import { RegionTag } from "./RegionPicker";
@@ -71,28 +73,44 @@ const VER = [
   "tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
 const FIND = [
-  "aa-find tw:flex tw:items-center tw:gap-2.5 tw:[flex:0_1_460px] tw:min-w-[160px] tw:h-8 tw:ml-[30px]",
+  "aa-find tw:flex tw:items-center tw:gap-2.5 tw:[flex:0_1_360px] tw:min-w-[160px] tw:h-8 tw:ml-[30px]",
   "tw:mr-auto tw:pr-1.5 tw:pl-3 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-muted",
-  "tw:text-[.85rem] tw:cursor-pointer tw:text-left tw:hover:border-accent tw:[&>span]:flex-1",
+  "tw:text-[.85rem] tw:cursor-pointer tw:text-left tw:hover:border-accent tw:[&>span]:flex-1 tw:[&>span]:truncate",
   "tw:[&_kbd]:py-0.5 tw:[&_kbd]:px-1.5 tw:[&_kbd]:border tw:[&_kbd]:border-line tw:[&_kbd]:rounded-[5px]",
   "tw:[&_kbd]:bg-paper tw:[&_kbd]:text-[.72rem] tw:[@media(max-width:820px)]:[&_kbd]:hidden",
 ].join(" ");
 const WHERE = [
   "aa-where tw:flex tw:items-center tw:gap-2 tw:h-8 tw:px-2 tw:text-muted tw:text-[.8rem] tw:whitespace-nowrap",
-  "tw:[&_svg]:flex-none tw:[@media(max-width:1180px)]:hidden",
+  "tw:[&_svg]:flex-none tw:[@media(max-width:960px)]:hidden",
   "tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
 
 const ASK = [
   "aa-ask-agent tw:flex tw:flex-none tw:items-center tw:gap-2 tw:h-8 tw:px-3 tw:rounded-lg tw:no-underline",
-  "tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:font-medium tw:text-[.84rem]",
+  "tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:font-medium tw:text-[.84rem] tw:cursor-pointer",
   "tw:[&_svg]:text-accent tw:hover:border-accent tw:[transition:border-color_.15s] tw:motion-reduce:[transition:none]",
   "tw:[&.aa-here]:border-accent tw:[&.aa-here]:bg-accent-soft tw:[&.aa-here]:text-accent-deep",
   "tw:[@media(max-width:820px)]:[&_span]:hidden",
 ].join(" ");
 
-/** The way to the agent, always in the bar. */
+/** The way to the agent, always in the bar: the drawer beside a page it can be asked about, else its own page. */
 function AskAgent() {
+  const focus = shownFocus();
+  if (focus) {
+    const isOpen = askOpen.value;
+    return (
+      <button
+        type="button"
+        class={`${ASK}${isOpen ? " aa-here" : ""}`}
+        aria-expanded={isOpen}
+        title={isOpen ? "Close the agent" : `Ask about ${focus.title}`}
+        onClick={() => toggleAsk()}
+      >
+        <AgentMark size={22} />
+        <span>Ask the agent</span>
+      </button>
+    );
+  }
   const isHere = currentRoute().service === AGENT_PAGE;
   return (
     <a class={`${ASK}${isHere ? " aa-here" : ""}`} href={`#/${AGENT_PAGE}`} aria-current={isHere ? "page" : undefined}>
@@ -102,21 +120,18 @@ function AskAgent() {
   );
 }
 
-const WHERE_SEP = "aa-where-sep tw:w-px tw:h-4 tw:bg-line";
-
-/** Where the page reads: the server's region with its flag and place, its profile, and what it may do. */
+/** Where the page reads: the server's region and its profile; pointing at it says the place and what it may do. */
 function Where() {
   if (!catalog.value) return null;
   const { region, profile, uploads } = catalog.value;
   const access = accessOf(uploads);
+  const place = region ? `${regionOf(region).place} (${region}). ` : "";
   return (
-    <>
-      {region ? <RegionTag code={region} /> : "no region yet"}
+    <span class={WHERE} id="where" title={`${place}${access.label}: ${access.about}`}>
+      {region ? <RegionTag code={region} codeOnly plain /> : "no region yet"}
       {profile ? <span>{`profile ${profile}`}</span> : null}
-      <span class={WHERE_SEP} aria-hidden="true" />
-      <Icon of={uploads ? Upload : Lock} size={14} />
-      <span title={access.about}>{access.label}</span>
-    </>
+      <span class={SR}>{access.label}</span>
+    </span>
   );
 }
 
@@ -182,16 +197,21 @@ export function Bar() {
           <span class={MARK} aria-hidden="true" />
           aws-analyzer <span class={VER}>{VERSION}</span>
         </a>
-        <button class={FIND} type="button" id="find" aria-keyshortcuts="Control+K Meta+K" onClick={openFinder}>
+        <button
+          class={FIND}
+          type="button"
+          id="find"
+          title="Search names, or paste an ARN or s3:// path"
+          aria-keyshortcuts="Control+K Meta+K"
+          onClick={openFinder}
+        >
           <Icon of={Search} />
-          <span>Search names, or paste an ARN or s3:// path</span>
+          <span>Search or paste a path</span>
           <kbd>Ctrl K</kbd>
         </button>
         <RunningJobs />
         <ReadyTabs />
-        <span class={WHERE} id="where">
-          <Where />
-        </span>
+        <Where />
         <AskAgent />
         <UpdateNews />
         <AppearanceMenu />

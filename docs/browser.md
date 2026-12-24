@@ -100,7 +100,7 @@ Using it
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
 -   [Which models can I use, and what's the cheapest way to call each?](#chat-models) <span class="how">Bedrock › Models</span>
 -   [Can I ask the agent a question here?](#agent) <span class="how">Ask the agent, in the bar</span>
--   [Can I ask about the page I'm on?](#ask-drawer) <span class="how">Ask about ..., in the corner</span>
+-   [Can I ask about the page I'm on?](#ask-drawer) <span class="how">Ask the agent, at the top</span>
 -   [Is there a dark mode, or other colours?](#tabs) <span class="how">Light, Dark or Auto, and Colours</span>
 
 </div>
@@ -828,11 +828,15 @@ The gift button opens the same page whenever you like. The notes come with the p
 What you open stays open in a tab along the top, and the tabs come back when you reload the page.
 { .gist }
 
-Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home and [Watch](#watch) are always there. Past twelve tabs, the oldest closes to make room.
+Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home and [Watch](#watch) are always there. Past twenty tabs, the oldest closes to make room.
+
+Tabs narrow as you open more. The ones that still don't fit wait in the list at the end of the row, which says how many (*2 more*) and holds every open tab by service. Right-click a tab to duplicate it, close it or its neighbours, or fold its service's tabs into one label; click the label to open them again.
+
+The top bar names the region the page reads. Point at it to see the region's place and whether uploads are on.
 
 The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). The *Cloud mascot* switch under them [turns Nim off](#mascot). These choices are kept in your browser.
 
-**The sidebar on the other side.** The button at the foot of the sidebar's icons moves it to the right edge of the page, and back to the left. « folds it down to its icons. Your browser remembers both.
+**The sidebar on the other side.** The button at the foot of the sidebar's icons moves it to the right edge of the page, and back to the left. « folds it down to its icons, which are grey but for the service you're in and the one you point at. Your browser remembers both.
 
 ### What moves, and how to stop it { #motion }
 
@@ -1042,15 +1046,15 @@ Ctrl K with *orders* typed: the functions whose names were read earlier.
 S3 opens on your buckets, with no menu beside them: click into folders, search them, look inside a file, and download what you pick. *Analytics*, beside *Files*, looks at the whole folder at once.
 { .gist }
 
-![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Files and Analytics, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
-![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Files and Analytics, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, the path All buckets / demo-lake / curated / orders with Refresh at its end, Files and Analytics, Upload and a menu; under it a search box with Filters inside it, and the folder's counts, 4 files and 282.4 KB; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview, Details, Versions and Share link tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, the path All buckets / demo-lake / curated / orders with Refresh at its end, Files and Analytics, Upload and a menu; under it a search box with Filters inside it, and the folder's counts, 4 files and 282.4 KB; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview, Details, Versions and Share link tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A Parquet file's first rows, read by the page a range at a time.
 { .muted }
 
 Each line's icon says what kind of file it is (a table, a model, an archive, a picture, ...), in that kind's colour, so a folder of mixed files reads at a glance.
 
-The path at the top goes back up a click at a time. Click its empty end (or the pencil) and it becomes a box: paste an `s3://` path, a bucket's name, a console link or an object URL to go there, and a file's path opens its folder with the file beside it. Beside the path, *Files* and *Analytics* switch between the folder's list and what it adds up to, *Subfolders* lists everything below the folder, *Bucket* opens the bucket's own page, and the ⋯ menu has *Why 403?* and the AWS console. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
+The path at the top goes back up a click at a time. Click its empty end and it becomes a box: paste an `s3://` path, a bucket's name, a console link or an object URL to go there, and a file's path opens its folder with the file beside it. Beside the path, *Files* and *Analytics* switch between the folder's list and what it adds up to, and the ⋯ menu has *Download .zip*, *Bucket health and plans* (the bucket's own page), *Why 403?* and the AWS console. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
 
 ### Search a folder { #s3-search }
 
@@ -1089,10 +1093,10 @@ When nothing in the folder matches, the empty list offers *Search the subfolders
 ??? more "What a wide search costs"
     It's ListObjectsV2 calls, a thousand names each, about $0.005 per thousand calls: a million names cost about half a cent. The parallel threads make a few more calls than one thread would (some parts turn out to be empty), still a fraction of a cent. Nothing reads a file.
 
-![Everything in demo-lake with Subfolders on, searched for .csv newer:1y: the box with Filters 2 and 13 matches in demo-lake beside it, under it the chips .csv files and changed in the last year, each with an x; the list sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size and how long ago it changed](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Everything in demo-lake with Subfolders on, searched for .csv newer:1y: the box with Filters 2 and 13 matches in demo-lake beside it, under it the chips .csv files and changed in the last year, each with an x; the list sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size and how long ago it changed](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Everything in demo-lake and its subfolders, searched for .csv newer:1y: the box with Filters 2 inside it and 13 matches in demo-lake beside it, under it the chips With subfolders, .csv files and changed in the last year, each with an x; the list at the page's full width, sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Everything in demo-lake and its subfolders, searched for .csv newer:1y: the box with Filters 2 inside it and 13 matches in demo-lake beside it, under it the chips With subfolders, .csv files and changed in the last year, each with an x; the list at the page's full width, sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-*Subfolders* lists everything below the folder, each name after its folder; here `.csv newer:1y` keeps the .csv files changed in the last year, newest first.
+*With subfolders*, in *Filters*, lists everything below the folder, each name after its folder; here `.csv newer:1y` keeps the .csv files changed in the last year, newest first.
 { .muted }
 
 A name too long for its line shows whole while it's pointed at. ↑ ↓ move through the list, and Enter opens a line.
@@ -1107,15 +1111,15 @@ The line above a preview says how much it read, at most the first 256 KB, beside
 
 ### Where the space goes, and what changed { #s3-folder }
 
-With no file picked, the panel beside the list is the folder's: where its space goes, what changed since your last visit, and when its files last changed.
+The files have the page's full width until you pick one. *Info*, above the list, opens the folder's panel beside them: where its space goes, what changed since your last visit, and when its files last changed.
 
-![demo-lake with Subfolders on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-light.webp#only-light){ width="984" height="615" loading=lazy }
-![demo-lake with Subfolders on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![demo-lake and its subfolders, with Info on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-light.webp#only-light){ width="984" height="615" loading=lazy }
+![demo-lake and its subfolders, with Info on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The whole bucket, two folders picked for a download.
 { .muted }
 
-The treemap shows each subfolder's share once *Subfolders* lists everything below; one level only shows its file types. A tile opens its folder. Your browser keeps each file's size and date from your last visit to a folder (the last 20 folders). The next visit says what's new, gone or changed, and puts a ● on the new lines.
+The treemap shows each subfolder's share once *With subfolders* lists everything below; one level only shows its file types. A tile opens its folder. Your browser keeps each file's size and date from your last visit to a folder (the last 20 folders). The next visit says what's new, gone or changed, and puts a ● on the new lines.
 
 ### Analytics of a folder or a bucket { #s3-analytics }
 
@@ -1461,7 +1465,7 @@ Type `/` in the box for the agent's [ready-made commands](agent.md#commands): �
 
 ### Ask beside a page { #ask-drawer }
 
-On a function's, a bucket's or a knowledge base's page, and on a folder or file in the S3 browser, **Ask about orders-etl** in the bottom corner opens the agent in a panel on the right, so you can ask while you look.
+On a function's, a bucket's or a knowledge base's page, and on a folder or file in the S3 browser, **Ask the agent**, at the top, opens the agent in a panel on the right, so you can ask while you look. Click it again to close the panel.
 { .gist }
 
 Each question goes with what the page shows, listed under **Looking at**: the function and its tab, the file open in Code, the run picked in Logs, the folder or file. So *What does this file do?* on the Code tab needs no name, and untick **send it** to ask without it. Before the first question the panel offers questions about what's on screen and the ready-made checks on this thing, the ones about the tab first (**Explain the code** on Code, **Why is it failing?** on Errors). After each answer the panel offers shorter questions to ask next, in place of the ones about what's on screen, and the box takes them with Tab as in the agent's tab. A link in an answer about this thing opens its tab beside the panel; one about anything else opens a new tab. It's the same conversation as the agent's tab: the arrow at its top opens it there, and the panel stays open from one page to the next until you close it.
