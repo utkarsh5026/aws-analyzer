@@ -116,6 +116,11 @@ describe("mergeRuns", () => {
     expect(merged[0]?.status).toBe("ok");
   });
 
+  it("keeps the run held when only a part of it came again", () => {
+    const whole = run("b", { status: "failed", lines: [LINE, LINE] });
+    expect(mergeRuns([whole], [run("b", { status: "running", lines: [LINE] })])[0]?.status).toBe("failed");
+  });
+
   it("leaves the runs as they were when nothing came", () => {
     const shown = [going, older];
     expect(mergeRuns(shown, [])).toBe(shown);

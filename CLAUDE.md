@@ -1933,7 +1933,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
-  drawn by `CalleeName.tsx` and opened by `web/src/lib/callees.ts` (`PAGE_OF_KIND`: a new kind adds its line in both).
+  drawn by `CalleeName.tsx` and opened by `web/src/lib/callees.ts` (a new kind adds its line here and in `lib/links.ts`).
 - `sfn_list.py`: Step Functions' state machine list (`#/stepfunctions/machines`, `web/src/ui/stepfunctions/MachineList.tsx`,
   loaded with import() on first open by `LazyMachineList.tsx`, pure side `web/src/lib/machineList.ts`; the address is
   `machines` because the View has no command of that name), Lambda's function list its model: route in `sfn_routes.py`,
@@ -1968,7 +1968,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `.../socket` (`_socket_messages`: the token first, `_followed` shared with the SSE stream), which `api/events.ts`'s
   `followLive` opens first (`followSocket`, shared with `followJobEvents`), and as JSON from `GET .../poll?after=<n>`
   (`LiveHub.poll`, a long poll of `POLL_WAIT_SECONDS`, keeping the stream read for `POLL_LEASE_SECONDS`), which it turns
-  to when a socket can't open or says nothing in `FIRST_MESSAGE_MS`.
+  to when a socket can't open or says nothing in `FIRST_MESSAGE_MS`. A stream of new lines loses none: the page keeps
+  the last sample's `read_at` and every connection after it asks with `since=` (`lib/following.ts`'s `resumeAddress`;
+  `followLive` takes a function for its address), `feeds.py`'s `_LogReads` overlaps the reads (every minute 5 minutes
+  back) and sends each line once, what didn't fit is said (`cut`, `runs_cut`, `skipped`), and `ui/Pause.tsx` holds a
+  live list still.
 - `ping.py` (temporary, Phase 0 of `/web`): `GET /ping`, a page (`static/ping.js`, `ping.css`) that checks whether
   the notebook's proxy streams `/api/ping-stream` (Server-Sent Events) and passes `/api/ping-socket` (a WebSocket);
   the terminal prints its link on SageMaker. It goes once the transport is chosen.
@@ -2103,8 +2107,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   category's colour, with what it did, its time and what it found, opening to what it read and returned), live while it
   works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,
   What to do as a numbered list and one line of numbers; and the model (`ModelPanel.tsx`). Its mark is Nim (`parts.tsx`'s `AgentMark`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
-  **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, or its button
-  in the corner while shut; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
+  **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, opened and
+  shut by the bar's *Ask the agent*, `Bar.tsx`, when `agent/shownFocus.ts` has a thing; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
   bucket's or knowledge base's, and the S3 browser). `lib/askFocus.ts` (pure) reads the address into a `PageFocus`
   (the function and tab, the file and line open in Code, the run picked in Logs, a folder or file, a knowledge base and
   its file) and orders the ready-made checks by it (`checksFirst`); each question is sent with it as `/api/agent/ask`'s
@@ -2152,7 +2156,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has Overview
   (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
   with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
-  (`wireTarget`), calls a day with deploys marked and the cost by part, all HTML, no chart library), Performance
+  (`wireTarget`, through `lib/links.ts`: `thingPage(kind, name)` and `arnPage(arn, home)` are the one table of where a thing opens,
+  shared by callees, a knowledge base's connections and the API and VPC maps (messaging's map opens the command its server names), and `lib/arn.ts`'s `readArn` the one reader of ARNs; a new kind of thing adds
+  a line to each), calls a day with deploys marked and the cost by part, all HTML, no chart library), Performance
   (`ui/lambda/PerformanceTab.tsx` on `server/lambda_performance.py`'s `.../performance?since=`: the verdict, cards,
   every run as a dot in `charts/RunsChart.tsx` (Recharts, lazy-loaded; a drag read from the pointer over the chart's
   box through `plotInset`, since a scatter reports no x, narrows `lib/performance.ts`'s `stretchStats`; a dot opens
@@ -2184,7 +2190,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   whole report" doesn't run it again); every address
   opens in a tab (`lib/tabs.ts`: leaving Home or "↗ New tab" adds one, moving inside a tab replaces it, a tab's
   right-click Duplicate (`duplicateTab`) puts a second tab of its address beside it, so tabs are picked by place
-  (`showTab`, `state.ts`'s `switchToTab`), never looked up by address, kept in localStorage as `aa-tabs`; pointing at a tab, an open one or a page's, shows `ui/TabTip.tsx`'s hover card, a manual popover in the top layer: a page's tabs say what they answer, show and read from their `about` / `shows` / `reads` in `FUNCTION_TABS` / `KB_TABS`, an open tab its kind and options from `lib/tabTips.ts`'s `openTabAbout`, so a new tab adds its words there); the Appearance menu (`ui/Appearance.tsx`, behind a palette button: Light / Dark / Match system as pictures of the page,
+  (`showTab`, `state.ts`'s `switchToTab`), never looked up by address; the strip draws `stripItems` as far as they fit, `itemsThatFit`, the rest being in `ui/OpenTabs.tsx`'s list, kept in localStorage as `aa-tabs`; pointing at a tab, an open one or a page's, shows `ui/TabTip.tsx`'s hover card, a manual popover in the top layer: a page's tabs say what they answer, show and read from their `about` / `shows` / `reads` in `FUNCTION_TABS` / `KB_TABS`, an open tab its kind and options from `lib/tabTips.ts`'s `openTabAbout`, so a new tab adds its words there); the Appearance menu (`ui/Appearance.tsx`, behind a palette button: Light / Dark / Match system as pictures of the page,
   and a tile per scheme, a tiny app window drawn from `lib/scheme.ts`'s `swatch` colours, `aa-ap-*` classes; `styles/schemes.css`, `aa-scheme`) sets
   `<html data-scheme>`, which swaps the page's colour variables, and the Light / Dark / Auto switch (`lib/theme.ts`,
   `aa-theme`) sets `<html data-theme>`,

@@ -37,6 +37,7 @@ const SEARCH_KEY = "aa-search-service";
 const SIDE_KEY = "aa-side";
 const SIDE_PLACE_KEY = "aa-side-place";
 const ASK_KEY = "aa-ask";
+const FOLDER_INFO_KEY = "aa-s3-info";
 const ASK_WIDTH_KEY = "aa-ask-width";
 const VERSION_KEY = "aa-version-seen";
 /** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
@@ -107,6 +108,15 @@ export function toggleAsk(open = !askOpen.value) {
   keep(ASK_KEY, open ? "open" : "shut");
 }
 
+/** Whether the S3 browser shows the open folder's panel beside its list (kept; shut until it's asked for). */
+export const folderInfoShown = signal(kept(FOLDER_INFO_KEY) === "shown");
+
+/** Shows the open folder's panel, or puts it away, and remembers which. */
+export function toggleFolderInfo() {
+  folderInfoShown.value = !folderInfoShown.value;
+  keep(FOLDER_INFO_KEY, folderInfoShown.value ? "shown" : "hidden");
+}
+
 /** How wide the Ask drawer was dragged, in pixels; null for its default width (kept, like whether it's open). */
 export const askWidth = signal<number | null>(askWidthFrom(kept(ASK_WIDTH_KEY)));
 
@@ -138,6 +148,9 @@ export const runs = { handedOver: { target: "", id: "" } };
 
 /** The services whose group of tabs is folded to its chip. */
 export const foldedGroups = signal<Set<string>>(new Set());
+
+/** How many tabs (or folded groups) the row has no room for, so the list at its end says so. */
+export const tabsLeftOut = signal(0);
 
 let nextIsNewTab = false;
 /** The addresses changeTabs() set, oldest first, whose hashchange hasn't come yet: the tabs already show them. */

@@ -228,11 +228,6 @@ export function mappedBackends(page: ApiPage): Backend[] {
   );
 }
 
-/** Where a backend opens: a Lambda function's page; null for the others. */
-export function backendRoute(backend: Backend): string | null {
-  return backend.kind === "Lambda" ? pageRoute("lambda_functions", "function", backend.label) : null;
-}
-
 /** A share in words: '2.9%', '0.04%', '0%'. */
 export function percentWords(share: number): string {
   const percent = share * PERCENT;

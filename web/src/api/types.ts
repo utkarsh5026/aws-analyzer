@@ -397,6 +397,10 @@ export interface LinesSample {
   runs: RunInfo[];
   running: RunningNow[];
   cut: number;
+  /** Runs with new lines that weren't sent, because there were too many at once. */
+  runs_cut: number;
+  /** Whether more lines came since the last read than a read takes. */
+  skipped: boolean;
 }
 
 /** A check and the report it was read from (GET /api/attention/<service>). */

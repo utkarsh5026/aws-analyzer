@@ -1,7 +1,7 @@
 /**
- * The S3 browser's search: one box that takes the whole search language (lib/nameQuery.ts), a Filters panel whose
- * choices write terms into it (kind, type, size, when it changed, storage) and a guide to typing them, and under the
- * box, while there's a search, where it looks and each term in words with a ✕. The box is the one record of a search:
+ * The S3 browser's search: one box that takes the whole search language (lib/nameQuery.ts), a Filters panel at its end
+ * whose choices write terms into it (kind, type, size, when it changed, storage), with a guide to typing them and
+ * whether subfolders are listed too, and under the box, while there's a search, where it looks and each term in words with a ✕. The box is the one record of a search:
  * every choice and ✕ only edits its text.
  */
 
@@ -24,7 +24,7 @@ import {
 } from "../../lib/nameQuery";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
-import { CHIP, GHOST, SEG, SR } from "../look";
+import { CHIP, SEG, SR } from "../look";
 import { FileIcon } from "./FileIcon";
 import { useClickAway } from "./useClickAway";
 
@@ -35,22 +35,26 @@ const FIND = [
   "tw:[&:focus-within]:border-accent tw:[&:focus-within]:[outline:2px_solid_var(--accent-soft)]",
   "tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:h-full tw:[&_input]:p-0 tw:[&_input]:border-0",
   "tw:[&_input]:[background:none] tw:[&_input]:text-ink tw:[&_input]:[font:.86rem_var(--mono)]",
-  "tw:[&_input]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&_input]:[outline:none]",
+  "tw:[&_input]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&_input]:[outline:none]!",
   "tw:[&_input::-webkit-search-cancel-button]:hidden",
 ].join(" ");
 const CLEAR = [
   "aa-s3-clear tw:inline-flex tw:items-center tw:justify-center tw:w-6 tw:h-6 tw:p-0 tw:border-0 tw:rounded-md",
   "tw:[background:none] tw:text-muted tw:cursor-pointer tw:hover:text-ink tw:hover:bg-paper-2",
 ].join(" ");
-const FILTERS = "aa-s3-filters tw:inline-flex tw:items-center tw:gap-1.5 tw:h-8 tw:box-border";
+const FILTERS = [
+  "aa-s3-filters tw:inline-flex tw:items-center tw:gap-1.5 tw:h-6 tw:px-2 tw:border-0 tw:rounded-md",
+  "tw:[background:none] tw:text-muted tw:text-[.8rem] tw:cursor-pointer tw:hover:text-ink tw:hover:bg-paper-2",
+  "tw:[&.aa-pressed]:text-accent tw:[&.aa-pressed]:bg-accent-soft",
+].join(" ");
 const COUNT = [
   "aa-s3-filter-count tw:inline-grid tw:place-items-center tw:min-w-[18px] tw:h-[18px] tw:px-1 tw:rounded-full",
   "tw:bg-accent tw:text-surface tw:text-[.7rem] tw:font-semibold",
 ].join(" ");
 const PANEL = [
-  "aa-s3-filter-panel tw:absolute tw:left-0 tw:top-[calc(100%_+_6px)] tw:z-30 tw:w-[420px] tw:max-w-[calc(100vw_-_40px)]",
+  "aa-s3-filter-panel tw:absolute tw:-right-1 tw:top-[calc(100%_+_6px)] tw:z-30 tw:w-[420px] tw:max-w-[calc(100vw_-_40px)]",
   "tw:max-h-[70vh] tw:overflow-auto tw:p-4 tw:border tw:border-line tw:rounded-xl tw:bg-surface",
-  "tw:[box-shadow:var(--shadow)] tw:text-[.84rem]",
+  "tw:[box-shadow:var(--shadow)] tw:text-ink tw:text-[.84rem]",
 ].join(" ");
 const SECTION = "aa-s3-filter-part tw:mb-3.5 tw:last:mb-0";
 const HEADING =
@@ -271,14 +275,44 @@ function Guide({ onExample }: { onExample: (example: string) => void }) {
   );
 }
 
+/** Listing one level or everything below it: the addresses of both, '' where there's no choice (the buckets). */
+export interface Subfolders {
+  deep: boolean;
+  oneLevel: string;
+  everything: string;
+}
+
+function LevelPicks({ subfolders, onPick }: { subfolders: Subfolders; onPick: () => void }) {
+  const { deep, oneLevel, everything } = subfolders;
+  if (!everything) return null;
+  const pick = (isOn: boolean) => ({
+    class: `${PICK} tw:no-underline${isOn ? "" : " tw:text-ink"}${isOn ? " aa-on" : ""}`,
+    "aria-current": isOn ? ("true" as const) : undefined,
+    onClick: onPick,
+  });
+  return (
+    <Part title="List">
+      <div class={PICKS}>
+        <a href={oneLevel} {...pick(!deep)}>
+          This level
+        </a>
+        <a href={everything} title="Everything below this folder too" {...pick(deep)}>
+          With subfolders
+        </a>
+      </div>
+    </Part>
+  );
+}
+
 interface FiltersProps {
   text: string;
   entries: BrowsedEntry[];
   onText: (text: string) => void;
   onExample: (example: string) => void;
+  subfolders: Subfolders;
 }
 
-function Filters({ text, entries, onText, onExample }: FiltersProps) {
+function Filters({ text, entries, onText, onExample, subfolders }: FiltersProps) {
   const [isOpen, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useClickAway(box, isOpen, () => setOpen(false));
@@ -287,7 +321,7 @@ function Filters({ text, entries, onText, onExample }: FiltersProps) {
     <div class="aa-s3-filters-box tw:relative tw:flex-none" ref={box}>
       <button
         type="button"
-        class={`${GHOST} ${FILTERS}${asked ? " aa-pressed" : ""}`}
+        class={`${FILTERS}${asked ? " aa-pressed" : ""}`}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
         title="Narrow the list by kind, type, size, when it changed or storage"
@@ -299,6 +333,7 @@ function Filters({ text, entries, onText, onExample }: FiltersProps) {
       </button>
       {isOpen ? (
         <div class={PANEL} role="dialog" aria-label="Filters">
+          <LevelPicks subfolders={subfolders} onPick={() => setOpen(false)} />
           <Part title="Show">
             <PickRow picks={SHOW_PICKS} group="show" text={text} onText={onText} />
           </Part>
@@ -364,6 +399,18 @@ function TermChip({ term, onRemove }: { term: QueryTerm; onRemove: () => void })
   );
 }
 
+/** Says subfolders are listed too, with a ✕ that goes back to one level. */
+function DeepChip({ href }: { href: string }) {
+  return (
+    <span class={`${TERM} aa-s3-deep`}>
+      With subfolders
+      <a class="tw:inline-flex tw:p-0.5 tw:text-muted tw:hover:text-ink" href={href} aria-label="List this level only">
+        <Icon of={X} size={TERM_ICON_SIZE} alone />
+      </a>
+    </span>
+  );
+}
+
 export interface SearchBarProps {
   text: string;
   entries: BrowsedEntry[];
@@ -371,14 +418,16 @@ export interface SearchBarProps {
   scope: Scope;
   scopes: ScopeChoice[];
   onScope: (scope: Scope) => void;
+  subfolders: Subfolders;
   /** What's listed or found, on the right of the box. */
   children?: ComponentChildren;
 }
 
-export function SearchBar({ text, entries, onText, scope, scopes, onScope, children }: SearchBarProps) {
+export function SearchBar({ text, entries, onText, scope, scopes, onScope, subfolders, children }: SearchBarProps) {
   const input = useRef<HTMLInputElement>(null);
   const terms = chipTerms(text);
   const isTyped = Boolean(text.trim());
+  const hasScopes = isTyped && scopes.length > 1;
   const addExample = (example: string) => {
     onText(`${text.trim()} ${example}`.trim());
     input.current?.focus();
@@ -409,13 +458,14 @@ export function SearchBar({ text, entries, onText, scope, scopes, onScope, child
               <Icon of={X} alone />
             </button>
           ) : null}
+          <Filters text={text} entries={entries} onText={onText} onExample={addExample} subfolders={subfolders} />
         </div>
-        <Filters text={text} entries={entries} onText={onText} onExample={addExample} />
         {children}
       </div>
-      {isTyped && (terms.length || scopes.length > 1) ? (
+      {terms.length || hasScopes || subfolders.deep ? (
         <div class={TERMS}>
-          {scopes.length > 1 ? <ScopeSwitch scope={scope} scopes={scopes} onScope={onScope} /> : null}
+          {hasScopes ? <ScopeSwitch scope={scope} scopes={scopes} onScope={onScope} /> : null}
+          {subfolders.deep ? <DeepChip href={subfolders.oneLevel} /> : null}
           {terms.map((term) => (
             <TermChip key={term.raw} term={term} onRemove={() => onText(withoutTerm(text, term.raw))} />
           ))}

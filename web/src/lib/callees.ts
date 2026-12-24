@@ -1,51 +1,21 @@
 /**
  * Where what a state machine calls opens: a Lambda function, DynamoDB table, SQS queue, S3 bucket, knowledge base ...
- * on its own page or report in this app, a thing the app has no page for (a Glue job, a secret) or in another region
+ * on its page in this app (lib/links.ts), a thing the app has no page for (a Glue job, a secret) or in another region
  * on its AWS console page, and a call whose target is chosen at run time on its service's page.
  */
 
 import type { Callee } from "../api/stepfunctions";
-import { apiPage } from "./apiPage";
-import { athenaPage, CRAWLERS_TAB, QUERIES_TAB, TABLES_TAB } from "./athenaPage";
-import { bucketPage } from "./bucketPages";
+import { isArn, withoutQualifier } from "./arn";
 import { executionOfArn, executionPage } from "./executionPage";
-import { kbPage } from "./kbPages";
+import { thingPage } from "./links";
 import { machinePage } from "./machinePage";
-import { messagingPage } from "./messagingPage";
-import { functionPage, openRoute } from "./pages";
-import { routeFor } from "./route";
-import { ENDPOINTS_TAB, sagemakerPage } from "./sagemakerPage";
-import { storePage } from "./storePage";
-import { vpcPage } from "./vpcPage";
+import { functionPage } from "./pages";
 
 export interface CalleeLink {
   href: string;
   /** Whether it leaves the app, for the AWS console. */
   isConsole: boolean;
 }
-
-const GEOGRAPHY = /^(us|eu|apac|jp|au|ca|us-gov|global)\./;
-
-const PAGE_OF_KIND: Record<string, (name: string) => string> = {
-  function: (name) => functionPage(name),
-  table: (table) => openRoute("dynamodb", "table_info", { table }),
-  queue: (name) => openRoute("messaging", "queue_info", { name }),
-  topic: (name) => openRoute("messaging", "topic_info", { name }),
-  rule: (name) => openRoute("messaging", "rule_info", { name }),
-  bus: () => messagingPage("rules"),
-  bucket: (name) => bucketPage(name),
-  workgroup: (workgroup) => athenaPage(QUERIES_TAB, { workgroup }),
-  database: (database) => athenaPage(TABLES_TAB, { database }),
-  crawler: (crawler) => athenaPage(CRAWLERS_TAB, { crawler }),
-  training_job: (name) => openRoute("sagemaker_env", "training_job", { name }),
-  endpoint: () => sagemakerPage(ENDPOINTS_TAB),
-  pipeline: (pipeline) => openRoute("sagemaker_env", "pipeline_run", { pipeline }),
-  kb: (name) => kbPage(name),
-  model: (name) => routeFor("bedrock_kb", "models", { q: name.replace(GEOGRAPHY, "") }),
-  api: (name) => apiPage(name),
-  domain: (name) => storePage(name),
-  vpc: (name) => vpcPage(name),
-};
 
 const APP_SERVICE: Record<string, { key: string; title: string }> = {
   lambda: { key: "lambda_functions", title: "Lambda" },
@@ -64,14 +34,23 @@ const APP_SERVICE: Record<string, { key: string; title: string }> = {
   aoss: { key: "opensearch", title: "OpenSearch" },
 };
 
+/** Whether it's a Lambda function in another region of this account, whose page reads it there by its ARN. */
+function isFunctionInAnotherRegion(callee: Callee): boolean {
+  const isElsewhere = Boolean(callee.region) && callee.elsewhere === callee.region;
+  return isElsewhere && callee.kind === "function" && isArn(callee.reference);
+}
+
 /** Where a callee with a name opens: its page here, else its console page; null when neither is known. */
 export function calleeLink(callee: Callee, days: number): CalleeLink | null {
   if (!callee.name) return null;
   const onConsole = callee.console ? { href: callee.console, isConsole: true } : null;
+  if (isFunctionInAnotherRegion(callee)) {
+    return { href: functionPage(withoutQualifier(callee.reference)), isConsole: false };
+  }
   if (callee.elsewhere) return onConsole;
   if (callee.kind === "state_machine") return { href: machinePage(callee.name, "", days), isConsole: false };
-  const page = PAGE_OF_KIND[callee.kind];
-  return page ? { href: page(callee.name), isConsole: false } : onConsole;
+  const href = thingPage(callee.kind, callee.name);
+  return href ? { href, isConsole: false } : onConsole;
 }
 
 /** The service's own page, for a call that names nothing or picks its target at run time; null when it has none. */

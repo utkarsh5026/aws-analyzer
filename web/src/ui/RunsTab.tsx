@@ -11,15 +11,17 @@
  * run can be linked to.
  * Live follows the function's new lines as the explorer's Live tab does (GET /api/live/lambda_functions/lines, every
  * few seconds, at most the stream's minutes): the runs they belong to join the list, the new ones marked, while the
- * tab is open, the window runs up to now and no search narrows it.
+ * tab is open, the window runs up to now and no search narrows it. Pause holds the list still while new runs are
+ * collected; stopping Live keeps the runs it brought, and following again goes on from its last read.
  */
 
-import { ChevronRight, FileText, Pause, Radio, RotateCw } from "lucide-preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { ChevronRight, FileText, Radio, RotateCw, Square } from "lucide-preact";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
 import { followLive } from "../api/events";
 import type { LinesSample, LiveStart, NoteEvent, RunField, RunInfo, RunningNow, RunsPage } from "../api/types";
 import { CopyButton } from "../blocks/actions";
+import { leftOutWords, resumeAddress } from "../lib/following";
 import { agoText } from "../lib/live";
 import { functionPage, LOGS_TAB } from "../lib/pages";
 import { runPage } from "../lib/runPage";
@@ -45,6 +47,7 @@ import { RunLog } from "./lambda/RunLog";
 import { FieldsList, GroupTable, RunsMenu } from "./lambda/RunsQuery";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
 import { Nothing, SmallTrouble, Trouble } from "./nim/Said";
+import { PauseButton, type Paused, usePaused } from "./Pause";
 import { Waiting } from "./scenes/Scene";
 import { TimePicker } from "./TimePicker";
 
@@ -169,28 +172,62 @@ interface LiveRuns {
   note: string;
   ended: string;
   readAt: number;
+  /** Runs with new lines that weren't sent, because there were too many at once. */
+  cut: number;
+  /** Whether lines came faster than they could be read. */
+  skipped: boolean;
 }
 
-const NOT_FOLLOWING: LiveRuns = { start: null, runs: [], running: [], note: "", ended: "", readAt: 0 };
+const NOT_FOLLOWING: LiveRuns = {
+  start: null,
+  runs: [],
+  running: [],
+  note: "",
+  ended: "",
+  readAt: 0,
+  cut: 0,
+  skipped: false,
+};
 
-/** The function's live lines while `round` isn't 0, as runs merged as they come: a new round follows afresh. */
-function useLiveRuns(name: string, round: number): LiveRuns {
+/**
+ * The function's live lines while `round` isn't 0, as runs merged as they come. They stay when it stops; a new round,
+ * or a connection that dropped, goes on from the last read (the first one from when `page` was read), as far back as
+ * a run going then may have started.
+ */
+function useLiveRuns(name: string, round: number, page: RunsPage | null): LiveRuns {
   const [live, setLive] = useState<LiveRuns>(NOT_FOLLOWING);
+  const lastRead = useRef({ at: "", timeout: 0 });
+  const listed = useRef(page);
+  listed.current = page;
   useEffect(() => {
+    lastRead.current = { at: "", timeout: 0 };
     setLive(NOT_FOLLOWING);
+  }, [name]);
+  useEffect(() => {
     if (!round) return;
+    setLive((now) => ({ ...now, note: "", ended: "" }));
     const stream = followLive(
-      liveAddress(name),
+      () => {
+        const { at, timeout } = lastRead.current;
+        return resumeAddress(
+          liveAddress(name),
+          at || (listed.current?.until ?? ""),
+          at ? timeout : listed.current?.timeout_s,
+        );
+      },
       {
         start: (data) => setLive((now) => ({ ...now, start: data as LiveStart })),
         sample: (data) => {
           const sample = data as LinesSample;
+          lastRead.current = { at: sample.read_at, timeout: sample.timeout };
           setLive((now) => ({
             ...now,
             runs: mergeRuns(now.runs, sample.runs),
             running: sample.running,
             note: "",
             readAt: Date.now(),
+            cut: now.cut + sample.runs_cut,
+            skipped: now.skipped || sample.skipped,
           }));
         },
         note: (data) => setLive((now) => ({ ...now, note: (data as NoteEvent).text })),
@@ -223,21 +260,24 @@ function liveWords(live: LiveRuns, now: number): string {
 
 interface LiveLineProps {
   live: LiveRuns;
+  paused: Paused<RunInfo>;
   onGoOn: () => void;
 }
 
 /** What Live is doing: when it last read and what's running, a read that failed, or why it stopped. */
-function LiveLine({ live, onGoOn }: LiveLineProps) {
+function LiveLine({ live, paused, onGoOn }: LiveLineProps) {
   const isFollowing = !live.ended;
   const now = useNow(isFollowing);
   return (
     <p class={RUNS_LIVE} role="status">
       <span class={`${LIVE_DOT}${isFollowing ? " aa-on" : ""}`} aria-hidden="true" />
       <span>{live.ended || liveWords(live, now)}</span>
+      {live.cut || live.skipped ? <span>{leftOutWords(live.cut, live.skipped, "run")}</span> : null}
       {live.note ? <span class="aa-bad">{live.note}</span> : null}
+      <PauseButton paused={paused} noun="run" isError={(run) => Boolean(run.error)} />
       {live.ended ? (
         <button type="button" class={GHOST} onClick={onGoOn}>
-          Go on
+          Go on following
         </button>
       ) : null}
     </p>
@@ -289,7 +329,7 @@ function LiveButton({ isLive, why, onLive }: LiveButtonProps) {
       title={why || "Follow its new lines as they arrive"}
       onClick={onLive}
     >
-      <Icon of={isLive ? Pause : Radio} />
+      <Icon of={isLive ? Square : Radio} />
       {isLive ? "Stop live" : "Live"}
     </button>
   );
@@ -578,7 +618,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   const [openKeys, setOpenKeys] = useState<Set<string>>(new Set());
   const liveWhy = liveBlocked(asked, request);
   const [liveRound, setLiveRound] = useState(0);
-  const live = useLiveRuns(name, liveWhy ? 0 : liveRound);
+  const live = useLiveRuns(name, liveWhy ? 0 : liveRound, page);
   const isLive = !liveWhy && liveRound > 0;
 
   useEffect(() => {
@@ -588,7 +628,9 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   useEffect(() => setPickedGroup(""), [address]);
 
   const read = page?.runs ?? [];
-  const runs = isLive ? mergeRuns(read, live.runs) : read;
+  const latest = useMemo(() => (liveWhy ? read : mergeRuns(read, live.runs)), [page, live.runs, liveWhy]);
+  const paused = usePaused(latest, (run) => run.key, isLive, address);
+  const runs = paused.shown;
   const readKeys = new Set(read.map((run) => run.key));
   const groups = page?.groups ?? [];
   const fields = page?.fields ?? [];
@@ -608,7 +650,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
         liveWhy={liveWhy}
         onLive={() => setLiveRound(isLive ? 0 : liveRound + 1)}
       />
-      {isLive ? <LiveLine live={live} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
+      {isLive ? <LiveLine live={live} paused={paused} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
       {error ? <Trouble>{`Couldn't read the runs: ${error}`}</Trouble> : null}
       {!page && reading ? <Waiting service="lambda_functions">Reading its log lines…</Waiting> : null}
       {page ? (
@@ -650,7 +692,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
                 key={run.key}
                 run={run}
                 isOpen={openKeys.has(run.key)}
-                isNew={isLive && !readKeys.has(run.key)}
+                isNew={!readKeys.has(run.key)}
                 isAsked={run.request_id === request}
                 pageAddress={runPage(name, run.request_id, run.start)}
                 onToggle={() => setOpenKeys(toggled(openKeys, run.key))}

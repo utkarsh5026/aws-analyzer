@@ -71,26 +71,9 @@ const ROW = [
   "tw:[background:none] tw:text-left tw:cursor-pointer tw:text-ink tw:hover:bg-surface tw:[font:inherit]",
   "tw:disabled:cursor-default tw:disabled:opacity-50",
 ].join(" ");
-const OPEN_BUTTON = [
-  "aa-ask-open tw:fixed tw:right-[calc(20px_+_var(--right-side))] tw:bottom-5 tw:z-6 tw:inline-flex tw:items-center tw:gap-2 tw:py-2 tw:px-3.5",
-  "tw:rounded-full tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:cursor-pointer tw:font-medium",
-  "tw:[box-shadow:0_10px_28px_-14px_rgba(43,38,34,.45)] tw:hover:border-accent tw:[font:inherit]",
-  "tw:text-[.88rem] tw:max-w-[320px] tw:[body:has(.aa-ar)_&]:hidden",
-].join(" ");
-
 /** The focus as the server takes it: the page's, without the drawer's own words. */
 function askedOf(focus: PageFocus): AskedFocus {
   return { service: focus.service, kind: focus.kind, region: focus.region, parts: focus.parts };
-}
-
-/** The button that opens the drawer, at the page's corner, while it's shut. */
-export function AskButton({ focus }: { focus: PageFocus }) {
-  return (
-    <button type="button" class={OPEN_BUTTON} onClick={() => toggleAsk(true)} title="Ask the agent about this page">
-      <AgentMark size={24} />
-      <span class="tw:truncate">Ask about {focus.title}</span>
-    </button>
-  );
 }
 
 /** The drawer's head: its name, a new conversation, the conversation in the Agent tab, and close. */

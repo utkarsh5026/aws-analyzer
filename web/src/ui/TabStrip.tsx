@@ -1,6 +1,8 @@
 /**
  * The tabs along the top, in a row of their own under the bar's controls, kept as a code editor keeps them: Home
- * first and the Watch tab pinned beside it, then each service's tabs together behind a small label naming the service (a click folds the group, a right-click closes it). A tab shows what its command is doing:
+ * first and the Watch tab pinned beside it, then each service's tabs together, told by its icon. A right-click folds a service's
+ * tabs into one label, which a click opens again. Tabs narrow as more open, and the ones that still don't fit are in
+ * the list at the row's end (ui/OpenTabs.tsx), never cut in half. A tab shows what its command is doing:
  * a spinner and a bar while it runs, a dot when it finished, or failed, while you were on another tab. A right-click
  * on a tab duplicates it or closes it, the others, those to its right, its service's or the finished ones; a middle
  * click closes it; a tab is picked by its place, since a duplicate shows the same address as its original;
@@ -33,8 +35,10 @@ import {
   closeTab,
   closeToTheRight,
   closeWhere,
+  itemsThatFit,
   placeBeside,
   serviceOf,
+  stripItems,
   type TabGroup,
   tabGroups,
   WATCH_PLACE,
@@ -43,7 +47,16 @@ import { openTabAbout } from "../lib/tabTips";
 import { SAGEMAKER } from "../lib/thisMachine";
 import { OVERVIEW_TAB, VPC_KIND, vpcTabOf } from "../lib/vpcPage";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
-import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
+import {
+  catalog,
+  changeTabs,
+  duplicateTabAt,
+  foldedGroups,
+  switchToTab,
+  tabs,
+  tabsLeftOut,
+  toggleGroup,
+} from "../state";
 import { unseen } from "../tabActivity";
 import { AgentMark } from "./agent/parts";
 import { Icon } from "./Icon";
@@ -51,6 +64,7 @@ import { SPIN, STROKES } from "./look";
 import { useFlip } from "./motion";
 import { type MenuItem, openMenu } from "./TabMenu";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
+import { useWidthOf } from "./useWidth";
 import { WatchTab } from "./watch/WatchMarks";
 
 const TAB_DOT = "aa-tab-dot tw:w-2 tw:h-2 tw:rounded-[50%] tw:bg-accent tw:flex-none tw:[&.aa-bad]:bg-bad";
@@ -71,8 +85,8 @@ const HALO_RING = [
 ].join(" ");
 const TAB = [
   "aa-tab tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
-  "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:flex tw:items-center tw:flex-none",
-  "tw:h-[34px] tw:max-w-[230px] tw:border tw:border-transparent tw:border-b-0 tw:[border-radius:8px_8px_0_0]",
+  "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:flex tw:items-center",
+  "tw:[flex:0_1_auto] tw:min-w-0 tw:[&.aa-tab-home]:flex-none tw:h-[34px] tw:max-w-[200px] tw:border tw:border-transparent tw:border-b-0 tw:[border-radius:8px_8px_0_0]",
   "tw:hover:bg-paper-2 tw:[&:is(html_*).aa-on]:bg-page tw:[&.aa-on]:border-line tw:relative",
 ].join(" ");
 const TAB_LINK = [
@@ -80,7 +94,7 @@ const TAB_LINK = [
   "tw:text-muted tw:no-underline tw:text-[.84rem] tw:[.aa-tab.aa-on_&]:text-ink",
   "tw:[.aa-tab.aa-on_&]:font-semibold tw:[&_span]:overflow-hidden tw:[&_span]:text-ellipsis",
   "tw:[&_span]:whitespace-nowrap tw:[&:is(html_*)_img]:rounded-[3px] tw:[&_img]:flex-none",
-  "tw:[.aa-tab:not(:has(.aa-tab-close))_&]:pr-3 tw:[.aa-tab-ready_&]:text-ink",
+  "tw:[.aa-tab:not(.aa-on)_&]:pr-3 tw:[.aa-tab:not(:has(.aa-tab-close))_&]:pr-3 tw:[.aa-tab-ready_&]:text-ink",
   "tw:[.aa-tab-ready_&]:font-semibold tw:[.aa-tab-failed_&]:text-ink",
   "tw:[.aa-tab-failed_&]:font-semibold",
 ].join(" ");
@@ -88,13 +102,14 @@ const TAB_CLOSE = [
   "aa-tab-close tw:mr-1.5 tw:opacity-0 tw:[.aa-tab:is(:hover,:focus-within,.aa-on)_&]:opacity-100",
   "tw:focus-visible:opacity-100 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-muted",
   "tw:text-[1rem] tw:leading-[1.3] tw:cursor-pointer tw:hover:bg-line tw:hover:text-ink tw:grid",
-  "tw:[place-items:center] tw:w-5 tw:h-5 tw:p-0",
+  "tw:[place-items:center] tw:w-5 tw:h-5 tw:p-0 tw:flex-none",
+  "tw:[.aa-tab:not(.aa-on)_&]:absolute tw:[.aa-tab:not(.aa-on)_&]:right-0",
+  "tw:[.aa-tab:not(.aa-on)_&]:bg-paper-2 tw:[.aa-tab:not(.aa-on)_&]:hover:bg-line",
 ].join(" ");
 const TGROUP_CHIP = [
-  "aa-tgroup-chip tw:flex tw:items-center tw:gap-1.5 tw:flex-none tw:h-[34px] tw:mr-0.5 tw:ml-3 tw:px-1.5",
-  "tw:border-0 tw:rounded-md tw:[background:none] tw:text-muted tw:[font:600_.68rem_var(--sans)]",
-  "tw:uppercase tw:tracking-[.08em] tw:cursor-pointer tw:whitespace-nowrap tw:hover:text-ink",
-  "tw:[&.aa-folded]:text-accent-deep tw:[&_.aa-tgroup-count]:tracking-normal",
+  "aa-tgroup-chip tw:flex tw:items-center tw:gap-1.5 tw:flex-none tw:h-[34px] tw:mr-0.5 tw:ml-1 tw:px-2",
+  "tw:border-0 tw:rounded-md tw:[background:none] tw:text-muted tw:[font:500_.84rem_var(--sans)]",
+  "tw:cursor-pointer tw:whitespace-nowrap tw:hover:text-ink",
 ].join(" ");
 const TGROUP_DOT = [
   "aa-tgroup-dot tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-accent",
@@ -105,7 +120,12 @@ const TABS = [
   "aa-tabs tw:[flex:1_1_auto] tw:min-w-0 tw:self-stretch tw:flex tw:items-end tw:gap-0.5",
   "tw:relative tw:overflow-x-auto tw:[scrollbar-width:none] tw:-mb-[1px]",
 ].join(" ");
-const TGROUP = "aa-tgroup tw:flex tw:items-end tw:gap-0.5 tw:flex-none";
+const TAB_NAME =
+  "aa-tab-name tw:flex tw:min-w-0 tw:whitespace-pre tw:[&_.aa-tab-part]:flex-none tw:[&_.aa-tab-part]:whitespace-pre";
+/** The room Home and Watch take, and the narrowest a tab is drawn before one goes to the list instead. */
+const PINNED_WIDTH = 210;
+const NARROWEST_TAB = 150;
+const PART_SEPARATOR = " · ";
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb", "vpc"];
 const MAIN_PAGES = new Set([
@@ -286,6 +306,18 @@ function RunBar({ share }: { share: number | null }) {
   );
 }
 
+/** A tab's name, the part of the page it's on ("· logs") kept whole while a long name before it is cut short. */
+function TabName({ label }: { label: string }) {
+  const at = label.lastIndexOf(PART_SEPARATOR);
+  if (at < 0) return <span>{label}</span>;
+  return (
+    <span class={TAB_NAME}>
+      <span>{label.slice(0, at)}</span>
+      <span class="aa-tab-part">{label.slice(at)}</span>
+    </span>
+  );
+}
+
 /** The menu a right-click on a tab opens. */
 function tabMenuItems(index: number): MenuItem[] {
   const { hashes } = tabs.value;
@@ -306,6 +338,11 @@ function tabMenuItems(index: number): MenuItem[] {
     },
     { divider: true },
     {
+      label: `Fold the ${serviceTitle} tabs`,
+      disabled: sameService < 2 || foldedGroups.value.has(service),
+      act: () => toggleGroup(service),
+    },
+    {
       label: `Close all ${serviceTitle} tabs (${sameService})`,
       act: () => changeTabs((now) => closeService(now, service)),
     },
@@ -320,9 +357,8 @@ function tabMenuItems(index: number): MenuItem[] {
 
 /** The menu a right-click on a group's chip opens. */
 function groupMenuItems(group: TabGroup, title: string): MenuItem[] {
-  const isFolded = foldedGroups.value.has(group.service);
   return [
-    { label: isFolded ? "Show the group" : "Fold the group", act: () => toggleGroup(group.service) },
+    { label: "Show the group", act: () => toggleGroup(group.service) },
     {
       label: `Close the ${title} group (${group.count})`,
       act: () => changeTabs((now) => closeService(now, group.service)),
@@ -384,7 +420,12 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
     event.preventDefault();
     openMenu(menuSpot(event), tabMenuItems(index), `Tab ${face.label}`);
   };
-  const classes = [TAB, isOn ? "aa-on" : "", status.kind !== "quiet" ? `aa-tab-${status.kind}` : ""];
+  const classes = [
+    TAB,
+    isHome ? "aa-tab-home" : "",
+    isOn ? "aa-on" : "",
+    status.kind !== "quiet" ? `aa-tab-${status.kind}` : "",
+  ];
   return (
     <WithTip card={card}>
       {(tip) => (
@@ -401,7 +442,7 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
             onContextMenu={onContextMenu}
           >
             <TabMark face={face} status={status} />
-            <span>{isHome ? "Home" : face.label}</span>
+            <TabName label={isHome ? "Home" : face.label} />
             <TabDot status={status} />
           </a>
           {isHome ? null : (
@@ -416,10 +457,10 @@ function OpenTab({ target, index, isOn, face }: { target: string; index: number;
   );
 }
 
-/** A group's label: the service, how many tabs it holds, and a dot while one runs or waits to be looked at. */
+/** A folded group's label: the service's icon and name, how many tabs it holds, and a dot while one runs or waits to be looked at. */
 function GroupChip({ group }: { group: TabGroup }) {
   const title = groupLabel(group.service, catalog.value);
-  const isFolded = foldedGroups.value.has(group.service);
+  const face = tabFace(`#/${group.service}`, catalog.value);
   const members = tabs.value.hashes.slice(group.first, group.first + group.count).map(statusOf);
   const isRunning = members.some((status) => status.kind === "running");
   const isWaiting = members.some((status) => status.kind === "ready" || status.kind === "failed");
@@ -430,12 +471,13 @@ function GroupChip({ group }: { group: TabGroup }) {
   return (
     <button
       type="button"
-      class={`${TGROUP_CHIP}${isFolded ? " aa-folded" : ""}`}
-      aria-expanded={!isFolded}
-      title={`${isFolded ? "Show" : "Fold"} the ${title} tabs · right-click to close them`}
+      class={TGROUP_CHIP}
+      aria-expanded={false}
+      title={`Show the ${title} tabs · right-click to close them`}
       onClick={() => toggleGroup(group.service)}
       onContextMenu={onContextMenu}
     >
+      <FaceMark face={face} />
       <span>{title}</span>
       <span class="aa-tgroup-count tw:text-muted tw:font-medium">{group.count}</span>
       {isRunning ? <span class={`${TGROUP_DOT} aa-running`} title="A command is running" /> : null}
@@ -480,6 +522,15 @@ function useActiveInSight(active: number) {
 export function TabStrip() {
   useTabKeys();
   const { hashes, active } = tabs.value;
+  const items = stripItems(tabs.value, foldedGroups.value);
+  const strip = useFlip<HTMLDivElement>(hashes.join(" "), ".aa-tab, .aa-tgroup-chip", true);
+  const width = useWidthOf(strip);
+  const room = width ? Math.floor((width - PINNED_WIDTH) / NARROWEST_TAB) : items.length;
+  const shown = itemsThatFit(items, active, room);
+  const leftOut = items.length - shown.length;
+  useEffect(() => {
+    tabsLeftOut.value = leftOut;
+  }, [leftOut]);
   useActiveInSight(active);
   const loaded = catalog.value;
   const home = hashes[0] ?? "#/";
@@ -496,23 +547,17 @@ export function TabStrip() {
       />
     );
   };
-  const strip = useFlip<HTMLDivElement>(hashes.join(" "), ".aa-tab, .aa-tgroup-chip", true);
   return (
     <div ref={strip} class={TABS} role="tablist" aria-label="Open tabs">
       <OpenTab key={home} target={home} index={0} isOn={active === 0} face={tabFace(home, loaded)} />
       <WatchTab isOn={active === WATCH_PLACE} />
-      {tabGroups(hashes).map((group) => {
-        const indexes = Array.from({ length: group.count }, (_, offset) => group.first + offset);
-        if (group.count < 2) return indexes.map(drawTab);
-        const isFolded = foldedGroups.value.has(group.service);
-        const shown = isFolded ? indexes.filter((index) => index === active) : indexes;
-        return (
-          <div key={`group-${group.service}`} class={TGROUP}>
-            <GroupChip group={group} />
-            {shown.map(drawTab)}
-          </div>
-        );
-      })}
+      {shown.map((item) =>
+        item.kind === "tab" ? (
+          drawTab(item.index)
+        ) : (
+          <GroupChip key={`group-${item.group.service}`} group={item.group} />
+        ),
+      )}
     </div>
   );
 }

@@ -221,4 +221,6 @@ export interface LogsSample {
   lines: PageLine[];
   cut: number;
   failed: string[];
+  /** Whether a log group wrote more since the last read than a read takes. */
+  skipped: boolean;
 }
