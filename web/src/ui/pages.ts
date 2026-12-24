@@ -10,7 +10,7 @@ import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
 import { API_LIST_PAGE } from "../lib/apiPage";
 import { ATHENA_TABS, OVERVIEW_TAB } from "../lib/athenaPage";
-import { CHAT_PAGE, MODELS_PAGE, TEST_PAGE } from "../lib/bedrock";
+import { CHAT_PAGE, CONNECTIONS_PAGE, MODELS_PAGE, TEST_PAGE } from "../lib/bedrock";
 import { WHY403_PAGE } from "../lib/bucketPages";
 import { LIST_PAGE } from "../lib/functionList";
 import { KB_LIST_PAGE } from "../lib/kbList";
@@ -28,6 +28,7 @@ import { ModelsPage } from "./bedrock/ModelsPage";
 import { TestPage } from "./bedrock/TestPage";
 import { ChatPage } from "./chat/ChatPage";
 import { LazyTableList } from "./dynamodb/LazyTableList";
+import { LazyRegionConnections } from "./kb/LazyConnections";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
 import { logsTabPage } from "./logs/LazyLogs";
@@ -112,6 +113,12 @@ const PAGES: Record<string, ServicePage[]> = {
         "Every knowledge base in the region, the failing ones first. Pick one to see it at a glance; Analyze says what to fix.",
       Page: LazyKbList,
       isWholeService: true,
+    },
+    {
+      name: CONNECTIONS_PAGE,
+      title: "Connections",
+      about: "Every bucket, knowledge base, vector database and model on one map, and what depends on what.",
+      Page: LazyRegionConnections,
     },
     {
       name: CHAT_PAGE,

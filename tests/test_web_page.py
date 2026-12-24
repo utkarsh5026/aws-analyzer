@@ -1037,7 +1037,7 @@ KB_FILES = "#/bedrock_kb/@kb/support-docs?tab=files"
 def test_a_knowledge_bases_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/bedrock_kb/@kb/support-docs")
     expect(page.locator(".aa-pagetitle code")).to_have_text("support-docs")
-    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Files", "Syncs", "Search", "Chat"])
+    expect(page.locator(".aa-pagetabs a")).to_have_text(["Overview", "Connections", "Files", "Syncs", "Search", "Chat"])
     expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index", timeout=20_000)
     page.locator(".aa-pagetabs a", has_text="Files").click()
     expect(page.locator(".aa-kb-file").first).to_contain_text("Failed")
@@ -1054,6 +1054,53 @@ def test_the_knowledge_base_overview_draws_every_file_as_a_square_that_opens_it(
     page.locator(".aa-kbo-square.aa-sq-failed").first.click()
     expect(page.locator(".aa-kb-panel")).to_be_visible()
     assert "tab=files" in page.url and "file=" in page.url
+
+
+def test_the_connections_tab_lights_a_things_path_and_opens_it(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs")
+    page.locator(".aa-kbo-built a", has_text="See its connections").click()
+    expect(page.locator(".aa-cx h2")).to_contain_text("2 agents ask it", timeout=20_000)
+    expect(page.locator(".aa-cx-store")).to_contain_text("kb-support", timeout=20_000)
+    expect(page.locator(".aa-cx-store")).to_contain_text("13,420 entries")
+    page.locator("[data-key='field:vector']").hover()
+    expect(page.locator("[data-key='field:text']")).to_have_class(re.compile("aa-dim"))
+    expect(page.locator("[data-key='model']")).not_to_have_class(re.compile("aa-dim"))
+    page.locator("[data-key='index']").click()
+    expect(page.locator(".aa-cx-gone")).to_contain_text("every answer stops")
+    assert "pick=index" in page.url
+    page.locator(".aa-cx-opens a", has_text="Look at its documents").click()
+    expect(page.locator(".aa-pagetitle code")).to_have_text("kb-support", timeout=20_000)
+
+
+def test_a_knowledge_bases_role_says_what_it_is_not_allowed(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/legacy-faq?tab=connections")
+    expect(page.locator(".aa-cx-role")).to_contain_text("2 of the 5 things it needs aren't allowed", timeout=20_000)
+    page.locator(".aa-cx-role button").click()
+    expect(page.locator(".aa-cx-checks li", has_text="not allowed")).to_have_count(2)
+
+
+def test_a_file_is_followed_into_the_index_chunk_by_chunk(page, served):
+    _open(page, served, KB_FILES + "&search=warranty.pdf")
+    page.locator(".aa-kb-file").first.click()
+    page.locator(".aa-kb-panel a", has_text="Follow it into the index").click()
+    expect(page.locator(".aa-tr-stop")).to_contain_text("It got all the way", timeout=20_000)
+    expect(page.locator(".aa-tr-chunk")).to_have_count(5)
+    page.locator(".aa-tr-chunk").nth(2).click()
+    expect(page.locator(".aa-tr-entry")).to_contain_text("page 4")
+    assert "chunk=3" in page.url
+    page.go_back()
+    expect(page.locator(".aa-tr-chunk").first).to_have_attribute("aria-pressed", "true")
+
+
+def test_the_regions_connections_show_what_nothing_uses(page, served):
+    _open(page, served, "#/bedrock_kb/connections")
+    expect(page.locator(".aa-cx h1")).to_contain_text("4 knowledge bases and 5 vector databases", timeout=20_000)
+    page.locator(".aa-cx fieldset button", has_text="Unused").click()
+    lit = page.locator(".aa-cx-card:not(.aa-dim)")
+    expect(lit).to_have_count(1)
+    expect(lit).to_contain_text("kb-sandbox")
+    lit.click()
+    expect(page.locator(".aa-cx-panel")).to_contain_text("paid for around the clock")
 
 
 def test_the_overviews_verdict_opens_the_failed_files(page, served):
@@ -2462,7 +2509,7 @@ def test_bedrock_is_one_service_with_its_pages_as_tabs(page, served):
     expect(page.locator("#side a[title='Bedrock']")).to_have_count(1)
     expect(page.locator("#side a.aa-on")).to_have_attribute("title", "Bedrock")
     tabs = page.get_by_role("navigation", name="Bedrock's pages")
-    expect(tabs.get_by_role("link")).to_have_text(["Knowledge bases", "Chat", "Test", "Models"])
+    expect(tabs.get_by_role("link")).to_have_text(["Knowledge bases", "Connections", "Chat", "Test", "Models"])
     tabs.get_by_role("link", name="Models").click()
     expect(page.get_by_placeholder("Search a name, ID, company or profile…")).to_be_visible(timeout=20_000)
     tabs.get_by_role("link", name="Test").click()

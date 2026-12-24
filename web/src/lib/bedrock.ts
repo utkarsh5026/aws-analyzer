@@ -11,6 +11,7 @@ import { FILTER_ARG, type Route, routeFor } from "./route";
 
 export const BEDROCK_CHAT = "bedrock_chat";
 export const CHAT_PAGE = "chat";
+export const CONNECTIONS_PAGE = "connections";
 export const TEST_PAGE = "test";
 export const MODELS_PAGE = "models";
 
@@ -46,6 +47,16 @@ export const BEDROCK_TABS: BedrockTab[] = [
     about: "Which knowledge bases are there, and which can't answer?",
     shows: ["Every one in the region, the failing ones first", "Its files, last sync and vector store"],
     reads: "Bedrock's settings and syncs",
+  },
+  {
+    key: CONNECTIONS_PAGE,
+    label: "Connections",
+    about: "What do the knowledge bases share, and does anything use this database?",
+    shows: [
+      "Every bucket, knowledge base, vector database and model on one map",
+      "What's broken, what's shared and what nothing uses",
+    ],
+    reads: "Bedrock's settings and agents, and OpenSearch Serverless's collections",
   },
   {
     key: CHAT_PAGE,

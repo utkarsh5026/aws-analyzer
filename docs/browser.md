@@ -91,6 +91,8 @@ Using it
 -   [What do my Athena queries cost, and why do they fail?](#athena) <span class="how">Athena & Glue</span>
 -   [Why does a table return no rows?](#glue-table) <span class="how">its page</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
+-   [What is a knowledge base connected to?](#kb-connections) <span class="how">its Connections tab</span>
+-   [Does anything still use this vector database?](#kb-region) <span class="how">Bedrock › Connections</span>
 -   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
 -   [Which models can I use, and what's the cheapest way to call each?](#chat-models) <span class="how">Bedrock › Models</span>
@@ -439,6 +441,16 @@ It reads in two steps, so the names show at once: first the knowledge bases, the
 - **The search** looks in names, IDs, descriptions, embedding models, vector stores and data sources, buckets included.
 - **A click on a line** opens a panel beside the list. *Analyze* there compares its files with S3 and lists what to fix.
 - **A click on a name** opens the [knowledge base's page](#kb).
+
+### What the knowledge bases share { #kb-region }
+
+![Bedrock's Connections page in the browser: 4 knowledge bases and 5 vector databases, 1 of them used by no knowledge base here; the views Everything, What's broken, Unused and Shared; a map of the buckets, the knowledge bases, their vector databases and the models that make their vectors, with titan-embed-text picked and a panel saying which three knowledge bases stop answering without it](images/browser-kb-region-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock's Connections page in the browser: 4 knowledge bases and 5 vector databases, 1 of them used by no knowledge base here; the views Everything, What's broken, Unused and Shared; a map of the buckets, the knowledge bases, their vector databases and the models that make their vectors, with titan-embed-text picked and a panel saying which three knowledge bases stop answering without it](images/browser-kb-region-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+Bedrock's Connections page: what three knowledge bases lose without one model.
+{ .muted }
+
+**Connections**, beside the list, puts the whole region on one map, anything shared drawn once. Look here before you delete something: the panel names the knowledge bases that would stop answering. *Unused* keeps lit the vector collections no knowledge base points at, which are paid for around the clock.
 
 ## OpenSearch: every collection and domain, at a glance { #opensearch }
 
@@ -1211,6 +1223,36 @@ support-docs's files, problems first, with warranty.pdf open beside them.
 Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and the command that starts the next one. **Search** [tries its search](#kb-search), and **Chat** [asks it questions](#kb-chat). **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
 
 Click a file to open it beside the list, ‹ › to step through, Esc to close. You see what its state means, how it went from S3 into the vector store a step at a time, and its chunks in document order: a bar per chunk by size (click one to read it), each with its page and the text it repeats from the one before marked. Its metadata file is checked too. Type a question it should answer and press **Ask** to see its own best passages and where it ranks among the whole knowledge base's. The file and the question go in the address, so you can link to them.
+
+### What it's connected to { #kb-connections }
+
+The **Connections** tab draws everything the knowledge base touches on one map, left to right as a file becomes an answer.
+{ .gist }
+
+![support-docs's Connections tab in the browser: 2 data sources feed OpenSearch Serverless, and 2 agents ask it; a map in four columns, support-docs-bucket and help.acme.example, how each is cut into chunks and titan-embed-text, the collection kb-support holding its index and the three fields inside it, and support-agent, shop-assistant and the Lambda function support-agent-actions; the index is picked, so a panel beside the map shows its 13,420 entries and buttons to open it](images/browser-kb-connections-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Connections tab in the browser: 2 data sources feed OpenSearch Serverless, and 2 agents ask it; a map in four columns, support-docs-bucket and help.acme.example, how each is cut into chunks and titan-embed-text, the collection kb-support holding its index and the three fields inside it, and support-agent, shop-assistant and the Lambda function support-agent-actions; the index is picked, so a panel beside the map shows its 13,420 entries and buttons to open it](images/browser-kb-connections-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Connections tab, its index picked.
+{ .muted }
+
+Point at anything to light up what feeds it and what it feeds. Click it for what it is, what stops if it goes away, and a button that opens it: the bucket in the S3 browser, the index and its documents, the Lambda function and its errors.
+
+- **The vector database** shows the index inside it and each field inside that, with what fills it.
+- **Who asks it** lists the Bedrock agents that search it, and the Lambda functions they run. Code of yours that calls Bedrock directly can't be listed: Bedrock keeps no record of it.
+- **Runs as an IAM role**, under the map, checks whether the role's policies allow what the knowledge base needs. A bucket's own policy, a KMS key or a collection's data access policy can still refuse it.
+
+??? more "What it checks in the index"
+    For OpenSearch, the page also reads the index itself: how many entries it holds, each field's type, and whether the vector field takes as many numbers as the model makes. A mismatch is why every sync fails, so it's shown as a problem. Other vector stores show what Bedrock's settings say about them.
+
+### Follow a file into the index { #kb-follow }
+
+![warranty.pdf followed into the index in the browser: It got all the way; four stages side by side, the file with its folder and size, cut into 5 chunks with the second picked, turned into 1,024 numbers by titan-embed-text, and stored in the index, where the picked chunk's text and metadata show under the names of the fields that hold them](images/browser-kb-follow-light.webp#only-light){ width="984" height="615" loading=lazy }
+![warranty.pdf followed into the index in the browser: It got all the way; four stages side by side, the file with its folder and size, cut into 5 chunks with the second picked, turned into 1,024 numbers by titan-embed-text, and stored in the index, where the picked chunk's text and metadata show under the names of the fields that hold them](images/browser-kb-follow-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+warranty.pdf's way into the index, its second chunk picked.
+{ .muted }
+
+Open a file on the Files tab, then **Follow it into the index**. Pick a chunk to see its own entry: which field holds its text, and what's in its metadata. A file that didn't get all the way stops where it stopped, with the reason, and the sync command to copy when a sync is what it needs.
 
 ### How its syncs went { #kb-syncs }
 

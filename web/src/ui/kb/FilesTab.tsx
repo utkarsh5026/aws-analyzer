@@ -3,7 +3,8 @@
  * (what to fix is the Overview's), the command that syncs each data source that needs it, to copy, then every file next to Bedrock's record of it,
  * problems first, a chip per state and a search that narrow the list in the page with no new read. A click opens the
  * file beside the list (FilePanel), ‹ › stepping through the files shown. The address holds the chip, the search,
- * the order and the file open, so any of them can be linked to.
+ * the order and the file open, so any of them can be linked to;
+ * with follow=1 the file open is followed into the index (FileTrace) in place of the list.
  */
 
 import { RotateCw } from "lucide-preact";
@@ -22,6 +23,7 @@ import { type VerdictLink, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { FilePanel } from "./FilePanel";
 import { kbActions } from "./kbActions";
+import { LazyFileTrace } from "./LazyConnections";
 import { SyncCommands } from "./SyncCommands";
 
 const RUNS_SEARCH = [
@@ -273,8 +275,10 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
   };
   const shown = page ? filesShown(page.files, place) : [];
   const open = page?.files.find((file) => file.uri === place.file || file.key === place.file) ?? null;
+  const steps = { previous: open && stepFile(shown, open.uri, -1), next: open && stepFile(shown, open.uri, 1) };
   const openFile = (file: KbFile | null) => move({ file: file?.key ?? "", ask: "" });
 
+  if (open && args.follow) return <LazyFileTrace kb={name} file={open} args={args} {...steps} />;
   return (
     <ActionsContext.Provider value={kbActions(name, service)}>
       <section class={`${RUNS} ${KB}`} aria-label="Files">
@@ -319,8 +323,7 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
                   kb={name}
                   listed={open}
                   question={place.ask}
-                  previous={stepFile(shown, open.uri, -1)}
-                  next={stepFile(shown, open.uri, 1)}
+                  {...steps}
                   onOpen={openFile}
                   onAsk={(ask) => move({ ask })}
                 />

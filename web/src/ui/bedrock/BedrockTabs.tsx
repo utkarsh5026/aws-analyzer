@@ -1,11 +1,19 @@
 /**
- * The row at the top of each of Bedrock's pages: its name, then Knowledge bases, Chat, Test and Models, and at its
+ * The row at the top of each of Bedrock's pages: its name, then Knowledge bases, Connections, Chat, Test and Models, and at its
  * right what the page puts there (Chat's History and New chat). It stays in view under the app's bar.
  */
 
-import { BookOpen, Cpu, FlaskConical, type LucideIcon, MessageSquare } from "lucide-preact";
+import { BookOpen, Cpu, FlaskConical, type LucideIcon, MessageSquare, Waypoints } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import { BEDROCK_TABS, type BedrockTab, bedrockPage, CHAT_PAGE, MODELS_PAGE, TEST_PAGE } from "../../lib/bedrock";
+import {
+  BEDROCK_TABS,
+  type BedrockTab,
+  bedrockPage,
+  CHAT_PAGE,
+  CONNECTIONS_PAGE,
+  MODELS_PAGE,
+  TEST_PAGE,
+} from "../../lib/bedrock";
 import { KB_LIST_PAGE } from "../../lib/kbList";
 import { Icon } from "../Icon";
 import { useGlide } from "../motion";
@@ -27,6 +35,7 @@ const TABS = [
 ].join(" ");
 const ICONS: Record<string, LucideIcon> = {
   [KB_LIST_PAGE]: BookOpen,
+  [CONNECTIONS_PAGE]: Waypoints,
   [CHAT_PAGE]: MessageSquare,
   [TEST_PAGE]: FlaskConical,
   [MODELS_PAGE]: Cpu,

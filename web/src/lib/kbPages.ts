@@ -13,6 +13,7 @@ export const BEDROCK_KB = "bedrock_kb";
 export const KB_KIND = "kb";
 export const KB_FIRST_TAB = "overview";
 export const FILES_TAB = "files";
+export const CONNECTIONS_TAB = "connections";
 export const SYNCS_TAB = "syncs";
 export const CHAT_TAB = "chat";
 export const ALL_STATES = "";
@@ -40,6 +41,17 @@ export const KB_TABS: KbTab[] = [
       "What to fix first",
     ],
     reads: "Bedrock's settings, syncs and document list, and the bucket",
+  },
+  {
+    key: CONNECTIONS_TAB,
+    label: "Connections",
+    about: "What is it connected to, and what stops if one of them goes away?",
+    shows: [
+      "Its buckets and sites, the model, the vector database",
+      "The index, and what each of its fields holds",
+      "The agents that search it, and the role it runs as",
+    ],
+    reads: "Bedrock's settings and agents, OpenSearch's index, and IAM's policy simulator",
   },
   {
     key: FILES_TAB,
