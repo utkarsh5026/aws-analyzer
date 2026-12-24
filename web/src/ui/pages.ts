@@ -1,7 +1,7 @@
 /**
  * The pages a service has besides its commands: S3's browser with its Analytics, at #/s3 (and #/s3/browse), and Why 403?, at #/s3/why403, Lambda's function list, at
  * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions (and #/stepfunctions/machines), API Gateway's API list, at #/apigateway (and #/apigateway/apis, in place of apis()), the VPC list, at #/vpc (and #/vpc/vpcs, in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), DynamoDB's table list, at #/dynamodb/tables (in place of tables()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, test runs and models, at #/bedrock_kb/chat, test and models, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
- * tab (#/messaging/overview, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Each is drawn by the page itself from
+ * tab (#/messaging/overview, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Amazon ECS's services are at #/ecs (and #/ecs/services). Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
  */
@@ -12,6 +12,7 @@ import { API_LIST_PAGE } from "../lib/apiPage";
 import { ATHENA_TABS, OVERVIEW_TAB } from "../lib/athenaPage";
 import { CHAT_PAGE, CONNECTIONS_PAGE, MODELS_PAGE, TEST_PAGE } from "../lib/bedrock";
 import { WHY403_PAGE } from "../lib/bucketPages";
+import { ECS, SERVICE_LIST_PAGE } from "../lib/ecs";
 import { LIST_PAGE } from "../lib/functionList";
 import { KB_LIST_PAGE } from "../lib/kbList";
 import { CLOUDWATCH_LOGS, LINES_TAB, LOGS_TABS } from "../lib/logsPage";
@@ -29,6 +30,7 @@ import { ModelsPage } from "./bedrock/ModelsPage";
 import { TestPage } from "./bedrock/TestPage";
 import { ChatPage } from "./chat/ChatPage";
 import { LazyTableList } from "./dynamodb/LazyTableList";
+import { LazyEcsList } from "./ecs/LazyEcs";
 import { LazyRegionConnections } from "./kb/LazyConnections";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
@@ -108,6 +110,16 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every VPC in the region, the ones where something can't get out first, with what runs in each and what it costs.",
       Page: LazyVpcList,
+      isWholeService: true,
+    },
+  ],
+  [ECS]: [
+    {
+      name: SERVICE_LIST_PAGE,
+      title: "Services",
+      about:
+        "Every ECS service in every cluster, the ones that are down first, with why their tasks stopped and what they cost.",
+      Page: LazyEcsList,
       isWholeService: true,
     },
   ],

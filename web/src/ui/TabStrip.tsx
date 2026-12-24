@@ -16,6 +16,7 @@ import { API_KIND, apiTabOf } from "../lib/apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "../lib/athenaPage";
 import { BEDROCK_TABS } from "../lib/bedrock";
 import { S3 } from "../lib/bucketPages";
+import { ecsTabOf, SERVICE_KIND } from "../lib/ecs";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
@@ -130,6 +131,7 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   ...Object.fromEntries(
     BEDROCK_TABS.slice(1).map((tab) => [`${BEDROCK_KB}/${tab.key}`, () => `Bedrock · ${tab.label.toLowerCase()}`]),
   ),
+  "ecs/services": () => "ECS services",
   "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
   "cloudwatch_logs/request": () => "Follow a request",
   "cloudwatch_logs/groups": () => "Log groups",
@@ -167,6 +169,10 @@ function pageLabel(route: Route): string {
   if (route.command === `@${VPC_KIND}`) {
     const vpcTab = vpcTabOf(route.args);
     return vpcTab.key === OVERVIEW_TAB ? name : `${name} · ${vpcTab.label.toLowerCase()}`;
+  }
+  if (route.command === `@${SERVICE_KIND}`) {
+    const ecsTab = ecsTabOf(route.args);
+    return ecsTab.key === OVERVIEW_TAB ? name : `${name} · ${ecsTab.label.toLowerCase()}`;
   }
   if (route.command === `@${API_KIND}`) {
     const apiTab = apiTabOf(route.args);

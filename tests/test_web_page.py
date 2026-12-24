@@ -45,11 +45,12 @@ from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.athena import AthenaAnalyzer, AthenaView
+from aws_analyzer.ecs import ECSAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
-from aws_analyzer.server.catalog import SERVICES
+from aws_analyzer.server.catalog import SERVICES, PagesOnlyView
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer.server.watch import watcher as watcher_module
@@ -207,6 +208,13 @@ def _athena_view() -> AthenaView:
     return AthenaView(core, mode="html", progress="off")
 
 
+def _ecs_view() -> PagesOnlyView:
+    """
+    ECS's reads over acme's clusters: it has pages only, so its View just holds its analyzer.
+    """
+    return PagesOnlyView(ECSAnalyzer(region="us-east-1", **_demo_module().seed_ecs()))
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -222,6 +230,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
         SERVED_VIEWS["opensearch"] = _opensearch_view()
         SERVED_VIEWS["athena"] = _athena_view()
+        SERVED_VIEWS["ecs"] = _ecs_view()
         _demo_module().seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
@@ -292,8 +301,13 @@ def _note_console(message, troubles: Troubles) -> None:
 
 @pytest.fixture
 def page(chromium, troubles: Troubles) -> Iterator[Page]:
+    """
+    A new page for the test. A request the test was still changing when it ended (see _answer_from) is let go before
+    the page closes, or its error would fail the next test's setup.
+    """
     page = _page_in(chromium, troubles)
     yield page
+    page.unroute_all(behavior="ignoreErrors")
     page.close()
     assert troubles.errors == []
 
@@ -491,7 +505,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        whole = ("apigateway", "athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "dynamodb",
+        whole = ("apigateway", "athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "dynamodb", "ecs",
                  "lambda_functions", "opensearch", "s3", "sagemaker_env", "stepfunctions", "vpc")
         if service.key in whole:
             continue
@@ -3148,6 +3162,37 @@ def test_api_gateway_and_vpc_open_on_their_lists_with_no_menu_beside_them(page, 
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Security groups")
     page.evaluate("location.hash = '#/vpc/subnets'")
     expect(page.locator(".aa-vl-row").first).to_contain_text("acme-prod")
+
+
+def test_the_ecs_list_leads_with_the_service_thats_down_and_narrows(page, served):
+    _open(page, served, "#/ecs")
+    expect(page.locator(".aa-el-banner")).to_contain_text("prod/search-indexer: ECS can't find room for a task")
+    rows = page.locator(".aa-el-row a")
+    expect(rows).to_have_count(7)
+    expect(rows.first).to_have_text("prod/search-indexer: Down")
+    page.locator(".aa-fl-views button", has_text="Short of tasks").click()
+    expect(rows).to_have_count(2)
+    page.locator("#aa-el-find").fill("arn:aws:ecs:us-east-1:123456789012:service/prod/checkout-api")
+    expect(rows).to_have_count(1)
+    page.locator("#aa-el-find").fill("nothing like it")
+    expect(page.locator(".aa-fl-empty")).to_contain_text("No service matches")
+    failed_job = page.locator(".aa-el-lone .aa-ecs-task", has_text="Crashed (exit code 1)")
+    failed_job.locator("button").first.click()
+    expect(failed_job.locator(".aa-ecs-lines")).to_contain_text("ValueError")
+
+
+def test_an_ecs_services_page_leads_from_its_verdict_to_what_the_task_said_last(page, served):
+    _open(page, served, "#/ecs")
+    page.locator(".aa-el-row a", has_text="prod/checkout-api").click()
+    expect(page).to_have_url(re.compile(r"#/ecs/@service/prod%2Fcheckout-api$"))
+    expect(page.locator("main")).to_contain_text("Only 2 of 4 tasks running: its tasks ran out of memory")
+    expect(page.locator(".aa-ecs-usage svg path").first).to_be_visible()
+    page.get_by_role("link", name="See its last lines").click()
+    expect(page.locator(".aa-ecs-lines")).to_contain_text("price cache holds")
+    page.locator(".aa-pagetabs a", has_text="Events").click()
+    expect(page.locator(".aa-ecs-events li").first).to_be_visible()
+    page.evaluate("location.hash = '#/ecs/@service/prod%2Femail-sender?tab=settings'")
+    expect(page.locator(".aa-ecs-container")).to_contain_text("SMTP_PASSWORD")
 
 
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):

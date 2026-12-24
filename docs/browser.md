@@ -89,6 +89,8 @@ Using it
 -   [What did everything I run just log, and what keeps failing?](#logs) <span class="how">CloudWatch Logs</span>
 -   [Where did this request go?](#logs-request) <span class="how">*Follow a request*, there</span>
 -   [What do my logs cost?](#log-groups) <span class="how">its Log groups tab</span>
+-   [Which ECS service is down, and why?](#ecs) <span class="how">ECS</span>
+-   [Why did this ECS task stop?](#ecs-tasks) <span class="how">its service's Tasks tab</span>
 -   [What do my Athena queries cost, and why do they fail?](#athena) <span class="how">Athena & Glue</span>
 -   [Why does a table return no rows?](#glue-table) <span class="how">its page</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
@@ -581,6 +583,67 @@ The log groups on demo data, the dearest one open.
 { .muted }
 
 A log group keeps every line for ever unless it's told not to, so its bill only grows. Each one that does has the `aws logs put-retention-policy` command to copy, which deletes lines older than the days you give; the page never runs it. The cost is an estimate from us-east-1 list prices: storage, plus what a week of new lines comes to in a month. The week's numbers are CloudWatch metrics, two for each log group, which cost $0.01 per 1,000 to read.
+
+## ECS: which services are down, and why { #ecs }
+
+Every ECS service in the region, whichever cluster it's in, the ones in trouble first.
+{ .gist }
+
+![ECS in the browser: a banner saying prod/search-indexer can't find room for a task; then a line per service, search-indexer down with 0 of 2 tasks, checkout-api short of tasks after running out of memory, staging's checkout-api with a failed deployment, each with its tasks as squares, its CPU and memory at their highest and its cost a month](images/browser-ecs-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![ECS in the browser: a banner saying prod/search-indexer can't find room for a task; then a line per service, search-indexer down with 0 of 2 tasks, checkout-api short of tasks after running out of memory, staging's checkout-api with a failed deployment, each with its tasks as squares, its CPU and memory at their highest and its cost a month](images/browser-ecs-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+The services of two clusters on demo data.
+{ .muted }
+
+An ECS **service** keeps a number of copies of your container running, each copy a **task**. When a task dies, ECS starts another, so a broken service can look busy while nothing works. This page says which services have fewer tasks than they should, and why.
+
+- **Status** says it in a word or two, with the reason under it: *Down, no room for its tasks*, *Short of tasks, ran out of memory*, *Deployment failed, couldn't pull the image*.
+- **Tasks** draws each one as a square: filled is running, dashed is starting, red is missing.
+- **CPU and memory, highest** are the most any hour of the last 7 days reached, as a share of what a task has. Memory at 100% gets a task killed.
+- **$ / month** is Fargate's price for the tasks it wants now, running all month. A service on your own EC2 instances has none: it costs what the instances do.
+- **Tasks run on their own**, under the list, are the ones no service keeps: a scheduled job, a migration. Click one to see how it ended and what it logged.
+
+Click a service to open its page, or paste its ARN or console link in the search.
+
+### A service's page { #ecs-service }
+
+Whether it's up in one sentence, then what to fix first.
+{ .gist }
+
+![The page of the ECS service checkout-api: the verdict that only 2 of 4 tasks run because its tasks ran out of memory; tasks running and failed, memory at 100%, CPU and cost; memory climbing to its limit over 7 days, with a mark where each version began; the fixes beside its versions and what it costs](images/browser-ecs-service-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The page of the ECS service checkout-api: the verdict that only 2 of 4 tasks run because its tasks ran out of memory; tasks running and failed, memory at 100%, CPU and cost; memory climbing to its limit over 7 days, with a mark where each version began; the fixes beside its versions and what it costs](images/browser-ecs-service-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+The Overview of a service whose new version runs out of memory, on demo data.
+{ .muted }
+
+The chart puts CPU and memory against what a task has, with a mark where each version began, so you can see whether a new version changed something. Under it are the fixes, worst first: tasks that fail, a failed deployment, an environment variable that looks like a password in plain text, a container that keeps no logs, or a task bigger than it needs to be, with what a smaller one would save.
+
+*Events* has each deployment and what ECS itself wrote about the service. *Settings* has its containers, images, network and roles, with the names of its environment variables and secrets, never a value.
+
+### Why a task stopped { #ecs-tasks }
+
+Each stopped task says why in plain words, and opens to the last lines it wrote.
+{ .gist }
+
+![The Tasks tab: six tasks that ran out of memory, the newest open on what that means, what to do and the last lines it wrote, a price cache growing to 987 MB; then the two running](images/browser-ecs-tasks-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The Tasks tab: six tasks that ran out of memory, the newest open on what that means, what to do and the last lines it wrote, a price cache growing to 987 MB; then the two running](images/browser-ecs-tasks-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+A task that ran out of memory, and what it logged last, on demo data.
+{ .muted }
+
+ECS's own words ("Essential container in task exited") rarely say what happened, so the page works it out from the exit code and the reason: it ran out of memory, crashed, couldn't pull its image, couldn't read a secret, or failed its health check. Stops that are routine, such as a deployment replacing a task, are listed apart.
+
+!!! tip "Worth knowing"
+
+    ECS forgets a stopped task after about an hour, and keeps a service's last 100 messages. A task that failed last night isn't here, but its lines are still in its log group: *All its logs* opens it in [CloudWatch Logs](#logs).
+
+??? more "What it reads, and what it costs"
+
+    The list reads each cluster's services, their task definitions and the tasks that stopped lately, which is free, then two CloudWatch metrics per service ($0.01 per 1,000). A task's last lines are read only when you open it, from the log group its `awslogs` settings name; a container that sends its logs elsewhere says so.
+
+    Costs are estimates from us-east-1 list prices for vCPU, memory and extra storage. Load balancers, data transfer and public addresses aren't in them, and Fargate Spot is shown at the on-demand price, which is more than you pay.
+
+    It only reads: nothing here starts, stops or changes a service or a task. In a script, `GET /api/ecs/services?step=usage` answers the list, `GET /api/ecs/service?ref=prod/checkout-api` a service's page and `GET /api/ecs/task-log?cluster=prod&task=<id>` a task's last lines.
 
 ## Athena & Glue: what queries cost, and why they fail { #athena }
 
@@ -1574,7 +1637,7 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
-The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. *ECS* is only on the page too, and needs `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTasks`, `ecs:DescribeTasks`, `cloudwatch:GetMetricData` and `logs:GetLogEvents`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 
 <span id="missing-permission"></span>**When a permission is missing**, the page says which one, whose role needs it and on what, with the IAM policy to add. *Just this* allows only what was refused; *Everything for Lambda* (or the service you're on) allows all its pages read, so you ask once. *Copy a message for your admin* puts the policy in a message to send. When another policy blocks it (a service control policy, a permissions boundary), the page says so, because adding a permission isn't enough then.
 

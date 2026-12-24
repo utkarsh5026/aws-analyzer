@@ -172,12 +172,17 @@ def test_a_missing_bucket_is_a_note_and_no_bucket_is_refused(client):
 
 
 def test_a_stopped_or_capped_read_keeps_what_it_read(core, monkeypatch):
+    """
+    Listed by one thread, a page at a time: pages that come back together are all kept, so several threads can go
+    past the limit by the pages already asked for.
+    """
     job = Job("s3", "space", "space", {}, shown=False)
     monkeypatch.setattr(s3_space, "PROGRESS_EVERY", 0)
     monkeypatch.setattr(s3_look_jobs, "PROGRESS_EVERY", 0)
     monkeypatch.setattr("aws_analyzer.s3.analyzer.fan_out.PAGE_KEYS", 1)
+    monkeypatch.setattr("aws_analyzer.s3.analyzer.fan_out._pool_size", lambda client: 1)
     capped, landscape = read_space(core, SpaceAsked(uri=ROOT, limit=2), job)
-    assert capped.truncated and 2 <= capped.object_count < 4
+    assert capped.truncated and capped.object_count == 2
     assert sum(cell.files for cell in landscape.cells.values()) == capped.object_count
     job.stop.set()
     stopped, _ = read_space(core, SpaceAsked(uri=ROOT), job)
