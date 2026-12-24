@@ -62,6 +62,7 @@ REQUIRED = os.environ.get("AWS_ANALYZER_PAGE_TESTS") == "required"
 CHROMIUM = os.environ.get("AWS_ANALYZER_TEST_CHROMIUM")
 SERVER_START_SECONDS = 20
 WAIT_MS = 15_000
+HOME_SHOW_MS = 10_000
 FAILED_REQUEST = "Failed to load resource"
 DEMO_BUCKETS = 9
 OPEN_TABS = ".aa-tab:not(.aa-tab-watch)"
@@ -538,7 +539,7 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
     expect(switch).to_have_attribute("aria-checked", "true")
     switch.click()
     expect(switch).to_have_attribute("aria-checked", "false")
-    expect(page.locator(".aa-nim")).to_have_count(0)
+    expect(page.locator(".aa-nim")).to_have_count(0, timeout=HOME_SHOW_MS)
     expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible()
     expect(page.locator(".aa-ask-agent .aa-mood-icon")).to_be_visible()
 
@@ -550,7 +551,45 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
 
     page.locator(".aa-appearance-button").click()
     page.get_by_role("switch", name="Cloud mascot").click()
-    expect(page.locator(".aa-head .aa-scene .aa-nim")).to_be_visible()
+    expect(page.locator(".aa-head .aa-scene .aa-nim")).to_be_visible(timeout=HOME_SHOW_MS)
+
+
+def test_nim_goes_home_and_comes_back_and_a_second_click_cuts_it_short(page, served):
+    """
+    The switch is kept at once while Nim walks home; clicking it again ends that show and starts the one back, and
+    nothing of either is left on the page.
+    """
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    page.locator(".aa-appearance-button").click()
+    switch = page.get_by_role("switch", name="Cloud mascot")
+    show = page.locator(".aa-home-show")
+    switch.click()
+    expect(show.locator(".aa-nim")).to_have_count(1)
+    expect(switch).to_have_attribute("aria-checked", "false")
+    assert page.evaluate("localStorage.getItem('aa-mascot')") == "off"
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon")).to_have_count(1)
+
+    switch.click()
+    expect(switch).to_have_attribute("aria-checked", "true")
+    expect(show).to_have_count(1)
+    expect(show).to_have_count(0, timeout=HOME_SHOW_MS)
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible()
+    assert page.evaluate("localStorage.getItem('aa-mascot')") == "on"
+
+    page.reload()
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    expect(show).to_have_count(0)
+
+
+def test_the_mascot_goes_at_once_when_less_motion_is_asked_for(page, served):
+    page.emulate_media(reduced_motion="reduce")
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    page.locator(".aa-appearance-button").click()
+    page.get_by_role("switch", name="Cloud mascot").click()
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon")).to_be_visible(timeout=1_000)
+    expect(page.locator(".aa-home-show, .aa-nim")).to_have_count(0)
 
 
 def test_ctrl_k_finds_names_already_read(page, served):

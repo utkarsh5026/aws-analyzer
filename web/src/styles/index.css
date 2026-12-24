@@ -17,6 +17,7 @@
 @import "./scenes.css" layer(base);
 @import "./motion.css" layer(base);
 @import "./living.css" layer(base);
+@import "./home.css" layer(base);
 @import "./reports.css";
 
 /* The angle of the light running round a running report's border (aa-orbit in base.css): registered, so it animates. */

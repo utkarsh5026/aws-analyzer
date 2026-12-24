@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧰 **Browser: the cloud mascot goes home, and comes back** ([#PRNUM](https://github.com/utkarsh5026/aws-analyzer/pull/PRNUM))
+  - Turn *Cloud mascot* off in *Appearance* and it walks into its little house with a suitcase; turn it on and it leaps out into confetti.
+  - The switch works at once, clicks pass through, and a second click on it cuts the show short.
+  - With "reduce motion" on in your system, the change is instant.
 - ⚡ **Lambda: a page for one run** ([#482](https://github.com/utkarsh5026/aws-analyzer/pull/482))
   - *Open this run's page*, in the Logs and Errors tabs, says why the run failed, what most likely called it, and what it had already written.
   - Its code sits beside its log: the lines that ran, the line it stopped on, and whether that line is new.
