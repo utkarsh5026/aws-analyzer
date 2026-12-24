@@ -717,6 +717,38 @@ def test_sql(core):
     assert match and match.groups() == ("orders", None, "by-status")
 
 
+def test_sql_with_a_read_limit_stops_after_one_request(core, monkeypatch):
+    sent = []
+
+    def execute(**params):
+        sent.append(params)
+        return {"Items": [], "NextToken": "more"}
+
+    monkeypatch.setattr(core.client, "execute_statement", execute)
+    page = core.sql('SELECT * FROM "orders"', read_limit=200)
+    assert [params["Limit"] for params in sent] == [200]
+    assert page.last_key == "more" and not page.items
+
+
+def test_a_count_stopped_by_its_progress_keeps_what_it_counted(core):
+    def stop(scanned: int) -> None:
+        raise KeyboardInterrupt
+
+    stats = ddbmod.ReadStats()
+    with pytest.raises(KeyboardInterrupt):
+        core.count(TABLE, progress=stop, stats=stats)
+    assert stats.scanned == 46
+
+
+def test_metrics_are_added_to_reports_made_without_them(core):
+    reports = core.table_reports(metrics=False)
+    unread = ddbmod.TableReport(ddbmod.TableInfo("gone", errors={"describe": "AccessDenied"}))
+    assert all(report.metrics is None for report in reports)
+    core.add_metrics([*reports, unread])
+    assert all(report.metrics is not None for report in reports)
+    assert unread.metrics is None and unread.metrics_error is None
+
+
 def test_count_value_counts_largest(core):
     everything = core.count(TABLE)
     assert everything.matched == everything.scanned == 46 and everything.read_units > 0
