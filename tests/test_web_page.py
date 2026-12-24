@@ -3303,6 +3303,10 @@ def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page
     assert "LoadOrders" in picked.inner_text() and "KeyError" in picked.inner_text()
     for part in (".aa-sfn-graph", ".aa-sfn-time", ".aa-sfn-io", ".aa-sfn-commands"):
         assert page.locator(part).is_visible()
+    expect(picked.locator(".aa-sfn-data")).to_contain_text("order_id")
+    picked.get_by_role("button", name="Output").click()
+    expect(picked.locator(".aa-sfn-data")).to_contain_text("No output: it didn't finish with one.")
+    expect(picked.locator(".aa-sfn-data")).not_to_contain_text("order_id")
     page.locator(".aa-sfn-path .aa-sfn-box", has_text="ChargeCard").last.click()
     picked.get_by_text("3 tries").wait_for()
     page.keyboard.press("j")

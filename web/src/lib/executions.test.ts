@@ -3,6 +3,7 @@ import type { PageExecution, StepDetail } from "../api/stepfunctions";
 import {
   chartDots,
   chipCounts,
+  dataSize,
   dayTicks,
   executionAddress,
   executionsAddress,
@@ -154,6 +155,11 @@ describe("steps", () => {
     expect(jsonOf('{"a": 1}')).toEqual({ a: 1 });
     expect(jsonOf("not json")).toBeUndefined();
     expect(jsonOf("  ")).toBeUndefined();
+    expect(dataSize("")).toBe("none");
+    expect(dataSize('{"a": 1, "b": 2}')).toBe("2 keys");
+    expect(dataSize("[1]")).toBe("1 item");
+    expect(dataSize("null")).toBe("1 value");
+    expect(dataSize('{"a": cut sh')).toBe("text");
   });
 });
 

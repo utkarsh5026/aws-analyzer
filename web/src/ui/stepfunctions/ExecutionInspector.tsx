@@ -37,7 +37,7 @@ import { B_NOTE, GHOST, QUIET, SEG, STATUS } from "../look";
 import { Fixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { CompareView } from "./CompareView";
-import { DataBox, PartHead, StatusPill } from "./ExecutionParts";
+import { InputOutput, PartHead, StatusPill } from "./ExecutionParts";
 import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
 import { WaterfallRows } from "./Waterfall";
@@ -246,20 +246,6 @@ function GraphView(props: { view: ExecutionView; graph: FlowLayout; picks: Picks
   );
 }
 
-function InputOutputView({ view }: { view: ExecutionView }) {
-  return (
-    <div class="tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] tw:gap-3.5">
-      <DataBox title="Its input" text={view.input.text} cut={view.input.cut} empty="It started with no input." />
-      <DataBox
-        title="Its output"
-        text={view.output.text}
-        cut={view.output.cut}
-        empty={noOutputWords(view.execution.status)}
-      />
-    </div>
-  );
-}
-
 interface BodyProps {
   view: ExecutionView;
   graph: FlowLayout;
@@ -283,7 +269,15 @@ function Body({ view, graph, picks, asked, fixPlace }: BodyProps) {
     );
   }
   if (picks.view === "graph") return <GraphView view={view} graph={graph} picks={picks} asked={asked} />;
-  if (picks.view === "data") return <InputOutputView view={view} />;
+  if (picks.view === "data") {
+    return (
+      <InputOutput
+        of={view.execution.name}
+        input={{ ...view.input, empty: "It started with no input." }}
+        output={{ ...view.output, empty: noOutputWords(view.execution.status) }}
+      />
+    );
+  }
   if (picks.view === "commands") return <CommandsView view={view} />;
   return <StepsView view={view} picks={picks} />;
 }

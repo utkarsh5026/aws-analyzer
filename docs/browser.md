@@ -331,7 +331,7 @@ On a state machine's *Executions* tab, pick an execution and click **Own tab**, 
 
 - **At the top**: what happened in a sentence, with the Lambda run that broke it a click away, then how long it took, its steps, its retries and its slowest step.
 - **On the left**: the path it took through the flow, which stays in view as you scroll.
-- **On the right**: where its time went, a bar per state, and under it the step picked: its tries, error and log beside its input and output.
+- **On the right**: where its time went, a bar per state, and under it the step picked: its tries, error and log, then its **Input** or **Output**, one at a time across the panel.
 - **Below**: what to know, the execution's own input and output, a **Start again** link that opens the [Start tab](#start) on its input, and the commands to redrive it, to copy.
 
 Click a state or a bar to pick its step, or press `j` and `k` to go through them. The step is in the address, so a bookmark opens on it. An execution another one started opens on this page too.

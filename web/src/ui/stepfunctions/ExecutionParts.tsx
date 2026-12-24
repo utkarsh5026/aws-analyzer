@@ -1,15 +1,17 @@
 /**
  * What the Executions tab's list, its inspector and the pages' tables share: the tables' look, an execution's or step's status as a pill in its tone (a
  * running one with a pulsing dot), and a piece of data (an input, an output) folded as a JSON tree when it's JSON, as
- * text when it isn't, with Copy and a word when it was cut.
+ * text when it isn't, with Copy and a word when it was cut. An input and its output are shown one at a time, each as
+ * wide as its box, because ARNs and S3 keys break over many lines in half of it.
  */
 
 import type { ComponentChildren } from "preact";
+import { useState } from "preact/hooks";
 import { CopyButton } from "../../blocks/actions";
 import { JsonTree } from "../../blocks/JsonTree";
-import { jsonOf, toneOf } from "../../lib/executions";
+import { dataSize, jsonOf, toneOf } from "../../lib/executions";
 import { statusWords } from "../../lib/machinePage";
-import { QUIET } from "../look";
+import { QUIET, SEG } from "../look";
 
 const PILL = [
   "aa-sfn-status tw:inline-flex tw:items-center tw:gap-1.5 tw:py-px tw:px-2 tw:rounded-full tw:text-[.72rem]",
@@ -73,23 +75,69 @@ export function PartHead({ title, children }: { title: string; children?: Compon
   );
 }
 
-/** A piece of data under its title: a JSON tree to fold when it's JSON, else the text; Copy beside the title. */
-export function DataBox(props: { title: string; text: string; cut?: boolean; empty: string; openLevels?: number }) {
-  const { title, text, cut, empty, openLevels = 2 } = props;
+interface DataProps {
+  text: string;
+  cut?: boolean;
+  empty: string;
+}
+
+/** A piece of data: a JSON tree to fold when it's JSON, else the text. */
+function DataBody({ text, cut, empty }: DataProps) {
   const value = jsonOf(text);
   return (
-    <div class="aa-sfn-data tw:min-w-0">
-      <PartHead title={title}>{text ? <CopyButton text={text} /> : null}</PartHead>
+    <>
       {!text ? (
         <p class={QUIET}>{empty}</p>
       ) : value === undefined ? (
         <pre class={TEXT}>{text}</pre>
       ) : (
-        <JsonTree value={value as never} openLevels={openLevels} />
+        <JsonTree value={value} />
       )}
       {cut ? (
         <p class={`${QUIET} tw:mt-1`}>Cut short: it's longer than the page shows. Copy has what's shown.</p>
       ) : null}
+    </>
+  );
+}
+
+/** A piece of data under its title, with Copy beside it. */
+export function DataBox({ title, ...data }: DataProps & { title: string }) {
+  return (
+    <div class="aa-sfn-data tw:min-w-0">
+      <PartHead title={title}>{data.text ? <CopyButton text={data.text} /> : null}</PartHead>
+      <DataBody {...data} />
+    </div>
+  );
+}
+
+/** An input and its output, one at a time: a button each, saying what it holds, over the one picked. */
+export function InputOutput({ of, input, output }: { of: string; input: DataProps; output: DataProps }) {
+  const [side, setSide] = useState<"input" | "output">("input");
+  const sides = [
+    { key: "input", label: "Input", data: input },
+    { key: "output", label: "Output", data: output },
+  ] as const;
+  const shown = side === "input" ? input : output;
+  return (
+    <div class="aa-sfn-data tw:min-w-0">
+      <div class="tw:flex tw:items-center tw:justify-between tw:gap-2 tw:mb-2">
+        <fieldset class={SEG} aria-label={`${of}'s input or output`}>
+          {sides.map(({ key, label, data }) => (
+            <button
+              key={key}
+              type="button"
+              class={side === key ? "aa-on" : ""}
+              aria-pressed={side === key}
+              onClick={() => setSide(key)}
+            >
+              {label}
+              <small class="tw:ml-1.5 tw:opacity-70">{dataSize(data.text)}</small>
+            </button>
+          ))}
+        </fieldset>
+        {shown.text ? <CopyButton text={shown.text} /> : null}
+      </div>
+      <DataBody key={side} {...shown} />
     </div>
   );
 }
