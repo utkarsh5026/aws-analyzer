@@ -8,6 +8,7 @@ import type { ChatTurn, KbChoice, ModelChoice } from "../api/chat";
 import type { ReportBlocks } from "../api/types";
 import type { AnswerBlock, Source, SourcesBlock } from "../blocks/bedrockTypes";
 import type { FindingsBlock } from "../blocks/types";
+import { fileName } from "./choices";
 import type { PreviewKind } from "./preview";
 
 /** What the page keeps between visits: the conversation's ID ('' for none yet), its knowledge base and model. */
@@ -15,9 +16,11 @@ export interface ChatPlace {
   chat: string;
   kb: string;
   model: string;
+  /** The only files of the knowledge base to look in, by s3:// path; none for all of them. */
+  files: string[];
 }
 
-export const NO_PLACE: ChatPlace = { chat: "", kb: "", model: "" };
+export const NO_PLACE: ChatPlace = { chat: "", kb: "", model: "", files: [] };
 const PERCENT = 100;
 const ACTIVE = "ACTIVE";
 
@@ -25,12 +28,21 @@ function textField(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
+function textList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((each) => typeof each === "string") : [];
+}
+
 /** A kept place read back: anything that isn't one is no place. */
 export function placeFromText(text: string | null): ChatPlace {
   if (!text) return NO_PLACE;
   try {
     const read = JSON.parse(text) as Record<string, unknown>;
-    return { chat: textField(read.chat), kb: textField(read.kb), model: textField(read.model) };
+    return {
+      chat: textField(read.chat),
+      kb: textField(read.kb),
+      model: textField(read.model),
+      files: textList(read.files),
+    };
   } catch {
     return NO_PLACE;
   }
@@ -63,12 +75,22 @@ function count(amount: number, word: string): string {
   return `${amount.toLocaleString("en-US")} ${word}${amount === 1 ? "" : "s"}`;
 }
 
-/** The facts under an answer: its model, how grounded it is, its sources, cost and time. */
+/** The files a question is kept to, in a few words: 'All files', 'refund-policy.pdf', '3 files'. */
+export function filesText(uris: string[]): string {
+  const [first] = uris;
+  if (first === undefined) return "All files";
+  return uris.length === 1 ? fileName(first) : count(uris.length, "file");
+}
+
+/** The facts under an answer: its model, the files it was kept to, how grounded it is, its sources, cost and time. */
 export function turnFacts(turn: ChatTurn): string[] {
   const seconds = `${turn.seconds.toFixed(1)}s`;
-  if (turn.retrieve_only) return [turn.kb.name, "search only", count(turn.sources, "passage"), seconds];
+  const only = turn.files.length ? `only ${filesText(turn.files)}` : "";
+  if (turn.retrieve_only) {
+    return [turn.kb.name, "search only", only, count(turn.sources, "passage"), seconds].filter(Boolean);
+  }
   const grounded = turn.grounded === null ? "" : `${Math.round(turn.grounded * PERCENT)}% grounded`;
-  const facts = [turn.model, grounded, `${count(turn.cited, "source")} cited`, `≈ ${turn.cost}`, seconds];
+  const facts = [turn.model, only, grounded, `${count(turn.cited, "source")} cited`, `≈ ${turn.cost}`, seconds];
   return facts.filter(Boolean);
 }
 

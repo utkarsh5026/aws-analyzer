@@ -17,7 +17,7 @@ from ..._kit.fmt import _plural, human_age
 from ..._kit.render import _blocks_html
 
 from ..models import DataSource, KnowledgeBase
-from ..analysis.choices import describe_files, file_labels, kb_search_text
+from ..analysis.choices import describe_files, file_choices, kb_search_text, unlisted_note
 from ..style import _ROOT
 from ..blocks import _wrap
 from .widgets import _Choice, _ChoicePicker
@@ -217,24 +217,12 @@ class _PickersPane:
             names = view.core.data_source_names(view.kb)  # listed already, by files()
         except (ClientError, BotoCoreError):
             names = {}
-        labels = file_labels(d.uri for d in listing.searchable)
-        several = len({d.data_source_id for d in listing.documents}) > 1
         choices = []
-        for d in sorted(listing.searchable, key=lambda d: labels[d.uri].lower()):
-            label = labels[d.uri]
-            folder = label.rsplit("/", 1)[0] + "/" if "/" in label else ""
-            parts = (folder, names.get(d.data_source_id) or d.data_source_id if several else "",
-                     "partly indexed" if d.status != "INDEXED" else "")
-            choices.append(_Choice(d.uri, source_name(d.uri), note=" · ".join(p for p in parts if p),
-                                   also=(label, d.uri)))
-        notes = []
-        if listing.truncated:
-            notes.append(f"Only the first {len(listing.documents):,} files were listed; type a full s3:// path for "
-                         "another")
-        if listing.errors:
-            notes.append(", ".join(names.get(ds_id) or ds_id for ds_id in listing.errors) + " has no file list "
-                         "(only S3 and custom data sources keep one)")
-        picker.note = ". ".join(notes)
+        for file in file_choices(listing, names):
+            parts = (file.folder, file.source, "partly indexed" if file.is_partial else "")
+            choices.append(_Choice(file.uri, file.name, note=" · ".join(p for p in parts if p),
+                                   also=(file.folder + file.name, file.uri)))
+        picker.note = unlisted_note(listing, names)
         picker.set_choices(choices)
 
     def _save_file_list(self) -> None:

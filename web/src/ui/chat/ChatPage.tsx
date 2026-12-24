@@ -1,6 +1,6 @@
 /**
  * Bedrock's Chat page: a conversation with a knowledge base, one column wide. Everything a question is asked with (whose
- * documents answer, the model, an answer or only a search, the settings) is in the question box, so nothing opens down
+ * documents answer, all of them or some files, the model, an answer or only a search, the settings) is in the question box, so nothing opens down
  * the side but an answer's sources (SidePanel). The answer is written in as Bedrock streams it, then its citations
  * open the passages beside it, and each passage its file, open where the passage is (SourceDocument): once a file is
  * shown, the next citations open theirs. A question follows up on the ones before it, as the notebook's chat does; New
@@ -20,6 +20,7 @@ import { Icon } from "../Icon";
 import { LOADING, SR } from "../look";
 import { ChoicePicker, type PickerWords } from "./ChoicePicker";
 import { Composer } from "./Composer";
+import { FilePicker } from "./FilePicker";
 import { History, TOP_BUTTON, turnId } from "./History";
 import { ModeMenu } from "./ModeMenu";
 import { SettingsPopup } from "./SettingsPopup";
@@ -121,10 +122,11 @@ interface PickersProps {
   isPinned: boolean;
   opensUp: boolean;
   onKb: (kb: string) => void;
+  onFiles: (files: string[]) => void;
   onModel: (model: string) => void;
 }
 
-function Pickers({ choices, problem, place, busy, isPinned, opensUp, onKb, onModel }: PickersProps) {
+function Pickers({ choices, problem, place, busy, isPinned, opensUp, onKb, onFiles, onModel }: PickersProps) {
   const kbs = useMemo(() => (choices ? kbChoices(choices.kbs) : null), [choices]);
   const models = useMemo(() => (choices ? modelChoices(choices.models) : null), [choices]);
   const shared = { problem, disabled: busy, opensUp };
@@ -141,6 +143,9 @@ function Pickers({ choices, problem, place, busy, isPinned, opensUp, onKb, onMod
           onPick={onKb}
         />
       )}
+      {place.kb && choices ? (
+        <FilePicker key={place.kb} kb={place.kb} picked={place.files} opensUp={opensUp} onPick={onFiles} />
+      ) : null}
       <ChoicePicker {...shared} words={MODEL_WORDS} icon={Cpu} choices={models} value={place.model} onPick={onModel} />
     </>
   );
@@ -248,6 +253,7 @@ export function ChatPage({ args, pinnedKb = "" }: ChatPageProps) {
           closeSources();
           chat.pickKb(picked);
         }}
+        onFiles={chat.pickFiles}
         onModel={chat.pickModel}
       />
       <ModeMenu retrieveOnly={retrieveOnly} opensUp={!large} onPick={setRetrieveOnly} />

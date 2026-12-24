@@ -39,6 +39,7 @@ function turn(more: Partial<ChatTurn>): ChatTurn {
     text: "Five days.",
     marked: "Five days [1].",
     settings: { n: 5 },
+    files: [],
     report: { box_class: "", badge: "", rules: [], blocks: [{ kind: "sources", sources: [source] }] },
     ...more,
   };

@@ -4,7 +4,7 @@
  * line the arrow keys move to.
  */
 
-import type { KbChoice, ModelChoice } from "../api/chat";
+import type { FileChoice, KbChoice, ModelChoice } from "../api/chat";
 import { nameScore } from "./search";
 
 const ACTIVE = "ACTIVE";
@@ -45,6 +45,46 @@ export function modelChoices(models: ModelChoice[]): Choice[] {
     note: "",
     description: "",
   }));
+}
+
+const S3_FILE = /^s3:\/\/[^/]+\/.*[^/]$/;
+
+/** The last part of a file's path: 's3://docs/policies/refunds.pdf' -> 'refunds.pdf'. */
+export function fileName(uri: string): string {
+  return uri.slice(uri.lastIndexOf("/") + 1) || uri;
+}
+
+function unlistedFile(uri: string): Choice {
+  return { id: uri, name: fileName(uri), about: uri, note: "", description: "" };
+}
+
+/**
+ * A knowledge base's files as lines: each with its folder and data source. A picked file that isn't listed (past the
+ * list's limit, or gone since) comes first, so it can still be unticked.
+ */
+export function fileChoices(files: FileChoice[], picked: string[]): Choice[] {
+  const listed = new Set(files.map((file) => file.uri));
+  const lines = files.map((file) => ({
+    id: file.uri,
+    name: file.name,
+    about: [file.folder, file.source].filter(Boolean).join(" · "),
+    note: file.is_partial ? "partly indexed" : "",
+    description: "",
+  }));
+  return [...picked.filter((uri) => !listed.has(uri)).map(unlistedFile), ...lines];
+}
+
+/** The files that match what's typed; a whole s3:// path that isn't listed is a line of its own, to pick anyway. */
+export function rankFiles(choices: Choice[], query: string): Choice[] {
+  const typed = query.trim();
+  const isListed = choices.some((choice) => choice.id === typed);
+  if (S3_FILE.test(typed) && !isListed) return [unlistedFile(typed)];
+  return rankChoices(choices, query);
+}
+
+/** The picks with one file ticked, or unticked when it was picked. */
+export function withFile(picked: string[], uri: string): string[] {
+  return picked.includes(uri) ? picked.filter((each) => each !== uri) : [...picked, uri];
 }
 
 function idScore(id: string, word: string): number {

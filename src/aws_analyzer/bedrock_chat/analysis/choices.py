@@ -14,7 +14,7 @@ from ..._bedrock.models import KBDocument
 from ..._bedrock.prices import DEFAULT_RERANK_MODEL, _RERANK_ALIASES
 from ..._kit.text import search_rank
 
-from ..models import KnowledgeBase
+from ..models import FileChoice, FileList, KnowledgeBase
 
 
 def file_path(uri: str) -> str:
@@ -32,6 +32,37 @@ def file_labels(uris: Iterable[str]) -> dict[str, str]:
     uris = list(dict.fromkeys(uris))
     counts = Counter(file_path(u) for u in uris)
     return {u: file_path(u) if counts[file_path(u)] == 1 else u.split("://", 1)[-1] for u in uris}
+
+
+def file_choices(listing: FileList, names: dict[str, str]) -> list[FileChoice]:
+    """
+    The files a question can be asked of alone, by path: the indexed ones of a files() list. `names` is
+    {data source ID: name}.
+    """
+    labels = file_labels(d.uri for d in listing.searchable)
+    has_several_sources = len({d.data_source_id for d in listing.documents}) > 1
+    choices = []
+    for document in sorted(listing.searchable, key=lambda d: labels[d.uri].lower()):
+        folder, slash, _ = labels[document.uri].rpartition("/")
+        source = names.get(document.data_source_id) or document.data_source_id
+        choices.append(FileChoice(document.uri, source_name(document.uri), folder=folder + slash,
+                                  source=source if has_several_sources else "",
+                                  is_partial=document.status != "INDEXED"))
+    return choices
+
+
+def unlisted_note(listing: FileList, names: dict[str, str]) -> str:
+    """
+    What a files() list leaves out, in words: files past its limit, data sources that keep no list ('' for nothing).
+    """
+    notes = []
+    if listing.truncated:
+        notes.append(f"Only the first {len(listing.documents):,} files were listed; type a full s3:// path for "
+                     "another")
+    if listing.errors:
+        notes.append(", ".join(names.get(ds_id) or ds_id for ds_id in listing.errors) + " has no file list "
+                     "(only S3 and custom data sources keep one)")
+    return ". ".join(notes)
 
 
 def match_files(documents: Iterable[KBDocument], wanted: Iterable[str]) -> tuple[list[str], list[str]]:

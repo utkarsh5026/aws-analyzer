@@ -33,6 +33,25 @@ export interface ChatChoices {
   problems: string[];
 }
 
+/** A file of a knowledge base that a question can be asked of alone. */
+export interface FileChoice {
+  uri: string;
+  name: string;
+  /** Where it is in its bucket: 'policies/', '' at its top. */
+  folder: string;
+  /** Its data source's name, '' when the files all come from one. */
+  source: string;
+  /** Whether only part of it is indexed. */
+  is_partial: boolean;
+}
+
+/** A knowledge base's indexed files, and what the list leaves out ('' for nothing). */
+export interface FileChoices {
+  kb: string;
+  files: FileChoice[];
+  note: string;
+}
+
 /** A setting a question can be sent with (the analyzer's request_schema()), as the Settings panel offers it. */
 export interface SettingField {
   key: string;
@@ -75,6 +94,8 @@ export interface ChatTurn {
   /** The answer's markdown with [n] after each span that cites source n. */
   marked: string;
   settings: Record<string, unknown>;
+  /** The s3:// paths of the only files it looked in; none for all of them. */
+  files: string[];
   report: ReportBlocks;
 }
 
@@ -112,6 +133,8 @@ export interface AskOptions {
   model: string;
   retrieveOnly: boolean;
   settings: Record<string, string | boolean>;
+  /** The only files to look in, by s3:// path; none for all of them. */
+  files: string[];
 }
 
 const BASE = "api/bedrock_chat";
@@ -119,6 +142,11 @@ const BASE = "api/bedrock_chat";
 /** The knowledge bases and models to pick from (refresh reads them again). */
 export function readChoices(refresh = false): Promise<ChatChoices> {
   return api<ChatChoices>(`${BASE}/choices${refresh ? "?refresh=true" : ""}`);
+}
+
+/** The files of a knowledge base to pick from (refresh lists them again). */
+export function readFiles(kb: string, refresh = false): Promise<FileChoices> {
+  return api<FileChoices>(`${BASE}/files?kb=${encodeURIComponent(kb)}${refresh ? "&refresh=true" : ""}`);
 }
 
 /** Every setting a question can be sent with. */
@@ -135,6 +163,7 @@ export function askQuestion(question: string, options: AskOptions): Promise<Aske
     model: options.model,
     retrieve_only: options.retrieveOnly,
     settings: options.settings,
+    files: options.files,
   });
 }
 
