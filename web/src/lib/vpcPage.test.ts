@@ -6,7 +6,6 @@ import {
   mappedExits,
   mappedSubnets,
   publicSubnets,
-  residentRoute,
   residentsShown,
   vpcLabelFor,
   vpcPage,
@@ -95,12 +94,6 @@ describe("a VPC's page", () => {
       "#/vpc/@vpc/dev?tab=routes",
     );
     expect(vpcPlaceOfCall({ call: "aws ec2 ...", cli: true })).toBeNull();
-  });
-
-  it("opens what runs inside on its own page", () => {
-    expect(residentRoute("lambda", "orders-etl")).toBe("#/lambda_functions/@function/orders-etl");
-    expect(residentRoute("opensearch", "search")).toBe("#/opensearch/@store/search");
-    expect(residentRoute("instance", "i-1")).toBeNull();
   });
 
   it("maps private subnets, says public ones apart and stacks the ways out", () => {

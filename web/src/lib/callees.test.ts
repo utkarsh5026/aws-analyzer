@@ -55,6 +55,17 @@ describe("where a callee opens", () => {
     expect(calleeLink(callee("http", "api.stripe.com"), DAYS)).toBeNull();
   });
 
+  it("opens a function in another region on its page here, by its ARN", () => {
+    const reference = "arn:aws:lambda:eu-west-1:1:function:etl";
+    const there = { region: "eu-west-1", elsewhere: "eu-west-1", reference: `${reference}:prod` };
+    expect(calleeLink(callee("function", "etl", there), DAYS)).toEqual({
+      href: `#/lambda_functions/@function/${encodeURIComponent(reference)}`,
+      isConsole: false,
+    });
+    const theirs = { ...there, elsewhere: "account 999" };
+    expect(calleeLink(callee("function", "etl", theirs), DAYS)).toBeNull();
+  });
+
   it("opens the service for a target chosen at run time", () => {
     const chosen = callee("table", "", { chosen_by: "$.table" });
     expect(calleeLink(chosen, DAYS)).toBeNull();
