@@ -18,7 +18,8 @@ crawlers (see "Athena" under "Hard constraints"), and `messaging/` (a package to
 EventBridge rules read as one map (where did my message go?), and `vpc/` (a package too) for VPCs: whether each
 subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda function behind an internet gateway
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
-View; see `logs_pages.py` under "The web page"). The code they
+View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
+`ecs_pages.py` there). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1815,6 +1816,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `story` (buckets, problems, `lines_verdict`) and `groups` (`busiest_groups`, costs, `group_findings`). It never starts
   a Logs Insights query or Live Tail, which cost money. `tests/fake_logs.py`'s `seed(now)` makes acme's groups in moto;
   demo.py's `seed_cloudwatch_logs()` uses it.
+- `ecs_list.py`, `ecs_pages.py`: Amazon ECS, pages only like CloudWatch Logs (`#/ecs/services` and
+  `#/ecs/@service/<cluster>/<name>`, `web/src/ui/ecs/`, loaded with import() on first open, pure side `lib/ecsList.ts`
+  and `lib/ecs.ts`), routes in `ecs_routes.py`, imported on first use: `GET /api/ecs/services?step=list|usage&refresh=`
+  (`ServiceLister`, the VPC list its model, kept for `LIST_KEPT`), `/service?ref=<cluster>/<name>&days=` (`ServicePage`,
+  kept for `PAGE_KEPT`) and `/task-log?cluster=&task=&container=` (read only when a task is opened). Its core is
+  `src/aws_analyzer/ecs/` (no View: `PAGES_ONLY`); `analysis/` is pure: `stops` (`explain_stop`: a stopped task's code,
+  exit codes and words into a `Stop`, a routine one not a failure), `events` (what ECS writes about a service),
+  `findings`, `cost` (`service_cost` at Fargate's prices, none for EC2; `smaller_size`), `listing` (`service_status`,
+  `problem_rank`) and `overview` (`service_overview`, which a line in the list and the page both draw). ECS keeps a
+  stopped task about an hour and 100 events, which the pages say. `tests/fake_ecs.py`'s `acme()` is the scene, for the
+  tests, demo.py's `seed_ecs()` and `/redesign`'s server.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
   `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
   `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,

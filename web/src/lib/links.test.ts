@@ -22,6 +22,7 @@ describe("where an ARN opens", () => {
     [`arn:aws:glue:${AT}:table/sales/orders`, "#/athena/@glue_table/sales.orders"],
     [`arn:aws:bedrock:${AT}:knowledge-base/KB12345678`, "#/bedrock_kb/@kb/KB12345678"],
     [`arn:aws:aoss:${AT}:collection/abc123`, "#/opensearch/@store/abc123"],
+    [`arn:aws:ecs:${AT}:service/prod/checkout-api`, "#/ecs/@service/prod%2Fcheckout-api"],
     [`arn:aws:sagemaker:${AT}:training-job/churn-1`, "#/sagemaker_env/@training_job/churn-1"],
   ])("opens %s", (arn, href) => {
     expect(arnPage(arn, HOME)).toBe(href);

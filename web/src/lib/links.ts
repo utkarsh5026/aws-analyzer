@@ -9,6 +9,7 @@ import { apiPage } from "./apiPage";
 import { readArn, withoutQualifier } from "./arn";
 import { athenaPage, CRAWLERS_TAB, glueTablePage, QUERIES_TAB, TABLES_TAB } from "./athenaPage";
 import { bucketPage } from "./bucketPages";
+import { servicePage } from "./ecs";
 import { kbPage } from "./kbPages";
 import { groupLinesPage } from "./logsPage";
 import { machinePage } from "./machinePage";
@@ -53,6 +54,7 @@ const PAGE_OF_KIND: Record<string, (name: string, tab: string, options: Options)
   domain: storePage,
   store: storePage,
   vpc: (name) => vpcPage(name),
+  ecs_service: (ref) => servicePage(ref),
   log_group: (name) => groupLinesPage([name]),
 };
 

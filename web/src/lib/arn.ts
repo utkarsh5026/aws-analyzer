@@ -47,6 +47,7 @@ const ARN_SHAPES: Record<string, ArnShape[]> = {
   es: [{ service: "opensearch", kind: "store", names: /^domain\/([^/]+)/ }],
   aoss: [{ service: "opensearch", kind: "store", names: /^collection\/([^/]+)/ }],
   logs: [{ service: "cloudwatch_logs", kind: "log_group", names: /^log-group:([^:]+)/ }],
+  ecs: [{ service: "ecs", kind: "ecs_service", names: /^service\/(.+)/ }],
   glue: [
     { service: "athena", kind: "glue_table", names: /^table\/([^/]+)\/([^/]+)/ },
     { service: "athena", kind: "database", names: /^database\/([^/]+)/ },

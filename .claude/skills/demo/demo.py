@@ -2852,6 +2852,18 @@ def seed_cloudwatch_logs() -> dict:
     return {}
 
 
+def seed_ecs() -> dict:
+    """
+    acme's ECS clusters from tests/fake_ecs.py (a checkout API that runs out of memory, an indexer with no room, a
+    deployment that failed, a web front that's too big, tasks run on their own), as the clients ECSAnalyzer takes, for
+    the web page's ECS.
+    """
+    sys.path.insert(0, str(ROOT / "tests"))
+    from fake_ecs import acme, clients
+
+    return {"clients": clients(acme())}
+
+
 SEEDERS = {"s3": seed_s3, "dynamodb": seed_dynamodb, "bedrock_kb": seed_bedrock_kb, "bedrock_chat": seed_bedrock_kb,
            "sagemaker_env": seed_sagemaker_env, "opensearch": seed_opensearch,
            "lambda_functions": seed_lambda_functions, "stepfunctions": seed_stepfunctions,
