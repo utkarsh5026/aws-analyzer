@@ -35,7 +35,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🌐 **A new logo**
+- 🌐 **A new logo** ([#505](https://github.com/utkarsh5026/aws-analyzer/pull/505))
   - The a of analyzer is now a magnifying glass, in the browser's tab and bar, the guides and README.
 - 🔑 **Browser: a missing permission says how to get it** ([#502](https://github.com/utkarsh5026/aws-analyzer/pull/502))
   - When AWS refuses a read, the page names the permission, whose role needs it, and the IAM policy to add.
