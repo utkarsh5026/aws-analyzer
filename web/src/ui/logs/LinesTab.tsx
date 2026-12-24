@@ -1,19 +1,21 @@
 /**
  * The newest lines of every busy log group, together (`#/cloudwatch_logs/lines`): the search, what the lines say as one
- * sentence, when they were written, the same error counted once, the log groups they came from, and the lines
- * themselves. Live puts new lines above them as they're written.
+ * sentence, when it went wrong (a lane for each error on one clock), the fields and log groups to narrow it by, and the
+ * lines themselves, or the kinds of line they come down to. Live puts new lines above them as they're written.
  */
 
-import { RotateCw } from "lucide-preact";
+import { RotateCw, X } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { LinesPage, LogsNote, PageLine, PageProblem, SearchedGroup } from "../../api/logs";
+import type { EarlierPage, LinesPage, LogsNote, PageLine, SearchedGroup } from "../../api/logs";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { cameSince, leftOutWords } from "../../lib/following";
 import {
   ALL_LINES,
+  earlierAddress,
   groupColours,
   groupLinesPage,
+  isPicked,
   LINES_SHOWN,
   type LogsSearch,
   linesAddress,
@@ -22,29 +24,31 @@ import {
   lineTime,
   liveLinesAddress,
   type Narrowed,
+  PLATFORM,
+  readMarks,
   searchFromArgs,
+  toggleGroup as toggled,
   withNewLines,
+  withTerm,
 } from "../../lib/logsPage";
+import { foundIn } from "../../lib/logsStory";
 import { Icon } from "../Icon";
-import { B_NOTE, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { B_NOTE, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SEG } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
-import { Counted, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
+import { VerdictPanel, whole } from "../overview/Parts";
 import { PauseButton, type Paused, usePaused } from "../Pause";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
-import { Histogram } from "./Histogram";
+import { Facets } from "./Facets";
 import { GroupDot, LineList } from "./LineList";
+import { Patterns } from "./Patterns";
 import { SearchBar } from "./SearchBar";
+import { Story } from "./Story";
 import { type LiveLines, useLiveLines } from "./useLiveLines";
 
-const COLUMNS = "tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] tw:gap-4.5 tw:items-start";
+const COLUMNS = "tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(260px,310px)] tw:gap-4.5 tw:items-start";
 const SIDE = "tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0";
 const ROWS = "tw:m-0 tw:p-0 tw:list-none tw:[&_>_li+li]:border-t tw:[&_>_li+li]:border-t-line";
-const PROBLEM = [
-  "aa-lg-problem tw:grid tw:grid-cols-[2.2em_minmax(0,1fr)] tw:gap-x-3 tw:w-full tw:py-2 tw:px-2 tw:border-0",
-  "tw:[background:none] tw:[font:inherit] tw:text-ink tw:text-left tw:cursor-pointer tw:rounded-md tw:hover:bg-paper",
-  "tw:[&.aa-on]:bg-accent-soft",
-].join(" ");
 const GROUP_ROW = [
   "aa-lg-group tw:grid tw:grid-cols-[10px_minmax(0,1fr)_auto] tw:gap-2 tw:items-center tw:py-1.5 tw:text-[.84rem]",
   "tw:[&_a]:font-mono tw:[&_a]:text-[.8rem] tw:[&_a]:overflow-hidden tw:[&_a]:text-ellipsis tw:[&_a]:whitespace-nowrap",
@@ -63,82 +67,6 @@ function Notes({ notes }: { notes: LogsNote[] }) {
         </p>
       ))}
     </>
-  );
-}
-
-function Strip({ page }: { page: LinesPage }) {
-  const { totals } = page;
-  return (
-    <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
-      <Stat label={totals.cut_short ? "Newest lines read" : "Lines"}>
-        <dd>
-          <Counted value={totals.lines} format={whole} />
-        </dd>
-      </Stat>
-      <Stat label="Errors" tone={totals.errors ? "bad" : ""}>
-        <dd>
-          <Counted value={totals.errors} format={whole} />
-        </dd>
-      </Stat>
-      <Stat label="Different errors">
-        <dd>
-          <Counted value={totals.problems} format={whole} />
-        </dd>
-      </Stat>
-      <Stat label="Log groups with lines">
-        <dd>
-          <Counted value={totals.holding} format={whole} />
-          <small>{`of ${whole(totals.searched)} read`}</small>
-        </dd>
-      </Stat>
-    </dl>
-  );
-}
-
-function problemPlaces(problem: PageProblem): string {
-  const [first, ...rest] = problem.groups;
-  if (!first) return "";
-  return rest.length ? `${problem.groups.length} log groups` : first[0];
-}
-
-interface ProblemsProps {
-  problems: PageProblem[];
-  picked: number | null;
-  onPick: (problem: number | null) => void;
-}
-
-function Problems({ problems, picked, onPick }: ProblemsProps) {
-  const now = new Date();
-  return (
-    <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 3 }} aria-label="What keeps failing">
-      <div class={OV_PANEL_HEAD}>
-        <h2>What keeps failing</h2>
-        <span>click one to see its lines</span>
-      </div>
-      {problems.length ? null : <p class={QUIET}>No line reports an error.</p>}
-      <ul class={ROWS}>
-        {problems.map((problem, place) => (
-          <li key={place}>
-            <button
-              type="button"
-              class={`${PROBLEM}${picked === place ? " aa-on" : ""}`}
-              aria-pressed={picked === place}
-              onClick={() => onPick(picked === place ? null : place)}
-            >
-              <span class="tw:text-bad tw:font-semibold tw:text-right">{`${whole(problem.count)}×`}</span>
-              <span class="tw:min-w-0">
-                <span class="tw:block tw:font-mono tw:text-[.82rem] tw:[overflow-wrap:anywhere]">
-                  {problem.headline}
-                </span>
-                <span class="tw:text-muted tw:text-[.78rem]">
-                  {`${problemPlaces(problem)} · last at ${lineTime(problem.last, now)}`}
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -214,40 +142,85 @@ function LiveLine({ live, newLines, paused, onAgain }: LiveLineProps) {
   );
 }
 
-interface TimelineProps {
+/** How many lines are narrowed to in all, for when the page holds only the newest of them. */
+function foundThere(page: LinesPage, narrowed: Narrowed): number {
+  const { pattern, slice, hidden, hidesPlatform } = narrowed;
+  if (pattern !== null) {
+    const picked = [...page.problems, ...page.patterns].find((each) => each.key === pattern);
+    return slice ? 0 : (picked?.count ?? 0);
+  }
+  if (hidden.length || hidesPlatform) return 0;
+  return slice ? foundIn(page.buckets, slice).lines : page.totals.lines;
+}
+
+type View = "lines" | "kinds";
+
+interface WorkbenchProps {
   page: LinesPage;
   newLines: PageLine[];
   narrowed: Narrowed;
   colours: Map<string, number>;
-  onAll: () => void;
+  onNarrow: (narrowed: Narrowed) => void;
+  onTerm: (name: string, value: string, isOut?: boolean) => void;
 }
 
-/** How many lines the picked problem or slice has in all, for when the page holds only the newest of them. */
-function foundThere(page: LinesPage, { problem, slice }: Narrowed): number {
-  if (problem !== null && slice) return 0;
-  if (problem !== null) return page.problems[problem]?.count ?? 0;
-  if (slice) return page.buckets.find((bucket) => bucket.start === slice.start)?.lines ?? 0;
-  return page.totals.lines;
-}
-
-function Timeline({ page, newLines, narrowed, colours, onAll }: TimelineProps) {
-  const [most, setMost] = useState(LINES_SHOWN);
-  const isNarrowed = narrowed.problem !== null || narrowed.slice !== null;
-  const lines = linesShown(isNarrowed ? page.lines : withNewLines(page.lines, newLines), narrowed);
-  const missing = foundThere(page, narrowed) - lines.length;
+/** What's narrowed to, each with a way out. */
+function NarrowedTo({ page, narrowed, onNarrow }: Pick<WorkbenchProps, "page" | "narrowed" | "onNarrow">) {
+  const { pattern, hidden, hidesPlatform } = narrowed;
+  const picked = [...page.problems, ...page.patterns].find((each) => each.key === pattern);
+  const platform = page.patterns.filter((each) => each.level === PLATFORM).reduce((sum, each) => sum + each.count, 0);
   return (
-    <section aria-label="The lines" class="tw:min-w-0">
-      <div class="tw:flex tw:items-center tw:gap-3 tw:mb-2">
-        <h2 class="tw:m-0 tw:text-[.95rem] tw:font-semibold">
-          {isNarrowed ? "The lines picked" : "The lines, newest first"}
-        </h2>
-        {isNarrowed ? (
-          <button type="button" class={GHOST} onClick={onAll}>
-            Show them all
-          </button>
-        ) : null}
-      </div>
-      {lines.length ? <LineList lines={lines.slice(0, most)} words={page.words} colours={colours} /> : null}
+    <>
+      {picked ? (
+        <button
+          type="button"
+          class={`${CHIP} aa-on tw:min-w-0 tw:max-w-[420px]`}
+          title={`Only: ${picked.headline}`}
+          onClick={() => onNarrow({ ...narrowed, pattern: null })}
+        >
+          <span class="tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{picked.headline}</span>
+          <Icon of={X} />
+        </button>
+      ) : null}
+      {platform && !picked ? (
+        <button
+          type="button"
+          class={`${CHIP}${hidesPlatform ? " aa-on" : ""}`}
+          aria-pressed={hidesPlatform}
+          title={`Leave out the ${whole(platform)} START, END and REPORT lines Lambda writes about each run`}
+          onClick={() => onNarrow({ ...narrowed, hidesPlatform: !hidesPlatform })}
+        >
+          Hide START, END, REPORT
+        </button>
+      ) : null}
+      {hidden.length && !picked ? (
+        <button type="button" class={`${CHIP} aa-on`} onClick={() => onNarrow({ ...narrowed, hidden: [] })}>
+          {`${hidden.length} ${hidden.length === 1 ? "kind" : "kinds"} hidden`}
+          <Icon of={X} />
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+function Lines({ page, newLines, narrowed, colours, onNarrow, onTerm }: WorkbenchProps) {
+  const [most, setMost] = useState(LINES_SHOWN);
+  const held = useMemo(() => [...page.lines, ...page.older], [page]);
+  const candidates = isPicked(narrowed) ? held : withNewLines(page.lines, newLines);
+  const lines = linesShown(candidates, narrowed);
+  const missing = foundThere(page, narrowed) - lines.length;
+  const marks = useMemo(() => readMarks(page.groups), [page]);
+  if (!lines.length) return <Nothing>None of the lines here are left: show some of the hidden ones again.</Nothing>;
+  return (
+    <>
+      <LineList
+        lines={lines.slice(0, most)}
+        words={page.words}
+        colours={colours}
+        marks={narrowed.pattern === null ? marks : []}
+        onTerm={onTerm}
+        onHide={(pattern) => onNarrow({ ...narrowed, pattern: null, hidden: toggled(narrowed.hidden, pattern) })}
+      />
       {lines.length > most ? (
         <button type="button" class={`${GHOST} tw:mt-2.5`} onClick={() => setMost(most + LINES_SHOWN)}>
           {`Show more (${whole(lines.length - most)} left)`}
@@ -255,9 +228,56 @@ function Timeline({ page, newLines, narrowed, colours, onAll }: TimelineProps) {
       ) : null}
       {missing > 0 ? (
         <p class={`${QUIET} tw:mt-2`}>
-          {`${whole(missing)} older lines aren't in this list, which holds the newest ${whole(page.lines.length)} found: search for a word, or pick a log group or a shorter time.`}
+          {`${whole(missing)} more were found that aren't in this list. Drag across the chart and read only that time, search for a word, or pick a log group.`}
         </p>
       ) : null}
+    </>
+  );
+}
+
+function Workbench(props: WorkbenchProps) {
+  const { page, narrowed, onNarrow } = props;
+  const [view, setView] = useState<View>("lines");
+  const views: [View, string][] = [
+    ["lines", "Lines"],
+    ["kinds", `Kinds of line (${whole(page.patterns_there)})`],
+  ];
+  return (
+    <section aria-label="The lines" class="tw:min-w-0">
+      <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mb-2.5">
+        <fieldset class={SEG} aria-label="Show">
+          {views.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              class={view === key ? "aa-on" : ""}
+              aria-pressed={view === key}
+              onClick={() => setView(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+        {view === "lines" ? <NarrowedTo page={page} narrowed={narrowed} onNarrow={onNarrow} /> : null}
+        {isPicked(narrowed) && view === "lines" ? (
+          <button type="button" class={GHOST} onClick={() => onNarrow({ ...narrowed, pattern: null, slice: null })}>
+            Show them all
+          </button>
+        ) : null}
+      </div>
+      {view === "lines" ? (
+        <Lines key={`${narrowed.pattern}`} {...props} />
+      ) : (
+        <Patterns
+          page={page}
+          hidden={narrowed.hidden}
+          onPick={(pattern) => {
+            onNarrow({ ...narrowed, pattern });
+            setView("lines");
+          }}
+          onHide={(pattern) => onNarrow({ ...narrowed, hidden: toggled(narrowed.hidden, pattern) })}
+        />
+      )}
     </section>
   );
 }
@@ -265,46 +285,49 @@ function Timeline({ page, newLines, narrowed, colours, onAll }: TimelineProps) {
 interface FoundProps {
   page: LinesPage;
   newLines: PageLine[];
+  search: LogsSearch;
+  onSearch: (search: LogsSearch) => void;
 }
 
-function Found({ page, newLines }: FoundProps) {
+function Found({ page, newLines, search, onSearch }: FoundProps) {
   const [narrowed, setNarrowed] = useState<Narrowed>(ALL_LINES);
   useEffect(() => setNarrowed(ALL_LINES), [page]);
   const colours = useMemo(() => groupColours(page.groups.map((group) => group.name)), [page]);
+  const earlier = useRead<EarlierPage>(page.problems.length ? earlierAddress(search, page) : null);
   const isEmpty = !page.lines.length && !newLines.length;
+  const onTerm = (name: string, value: string, isOut = false) =>
+    onSearch({ ...search, words: withTerm(search.words, name, value, { isOut }) });
   return (
     <>
       <VerdictPanel verdict={page.verdict} links={[]} />
       <Notes notes={page.notes} />
-      <Strip page={page} />
-      {isEmpty ? <Nothing>No lines to show: try a longer time, other words, or more log groups.</Nothing> : null}
+      {isEmpty ? <p class={QUIET}>Try a longer time, other words, or more log groups.</p> : null}
       {page.totals.lines ? (
-        <Histogram
-          buckets={page.buckets}
-          slice={narrowed.slice}
-          onSlice={(slice) => setNarrowed({ ...narrowed, slice })}
+        <Story
+          page={page}
+          earlier={earlier.data}
+          endsNow={search.window.kind === "recent" && !search.zoom}
+          narrowed={narrowed}
+          onNarrow={setNarrowed}
+          onZoom={(zoom) => onSearch({ ...search, zoom })}
         />
       ) : null}
       {isEmpty ? null : (
         <div class={COLUMNS}>
-          <Timeline
+          <Workbench
             page={page}
             newLines={newLines}
             narrowed={narrowed}
             colours={colours}
-            onAll={() => setNarrowed(ALL_LINES)}
+            onNarrow={setNarrowed}
+            onTerm={onTerm}
           />
           <div class={SIDE}>
-            <Problems
-              problems={page.problems}
-              picked={narrowed.problem}
-              onPick={(problem) => setNarrowed({ ...narrowed, problem })}
-            />
+            <Facets facets={page.facets} onTerm={onTerm} />
             <Groups page={page} colours={colours} />
           </div>
         </div>
       )}
-      {isEmpty && page.groups.length ? <Groups page={page} colours={colours} /> : null}
     </>
   );
 }
@@ -328,7 +351,7 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
     () => cameSince(read.data?.lines ?? [], live.lines, (line) => line.id).length,
     [read.data, live.lines],
   );
-  const newLines = search.window.kind === "recent" ? paused.shown : [];
+  const newLines = search.window.kind === "recent" && !search.zoom ? paused.shown : [];
   const page = read.data;
   const [kinds, setKinds] = useState<LinesPage["kinds"]>([]);
   useEffect(() => {
@@ -337,8 +360,11 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
     setKinds(page.kinds);
   }, [page]);
   useEffect(() => {
-    if (search.window.kind !== "recent") setRound(0);
+    if (search.window.kind !== "recent" || search.zoom) setRound(0);
   }, [search]);
+  const open = (wanted: LogsSearch) => {
+    location.hash = linesPage(wanted);
+  };
   const labels = new Map(page?.groups.map((group) => [group.name, group.label]));
   return (
     <>
@@ -348,9 +374,7 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
         labels={labels}
         isReading={read.reading}
         isLive={round > 0}
-        onSearch={(wanted) => {
-          location.hash = linesPage(wanted);
-        }}
+        onSearch={open}
         onLive={() => setRound(round ? 0 : 1)}
       />
       <div class="tw:flex tw:items-center tw:gap-3">
@@ -366,7 +390,7 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
       </div>
       {read.error ? <Trouble>{`Couldn't read the logs: ${read.error}`}</Trouble> : null}
       {!page && read.reading ? <Waiting service="cloudwatch_logs">{waitingFor(search)}</Waiting> : null}
-      {page ? <Found page={page} newLines={newLines} /> : null}
+      {page ? <Found page={page} newLines={newLines} search={search} onSearch={open} /> : null}
     </>
   );
 }

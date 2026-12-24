@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ListedGroup, PageLine } from "../api/logs";
+import type { ListedGroup, PageLine, PagePattern } from "../api/logs";
 import {
   ALL_LINES,
+  earlierAddress,
   groupLinesPage,
+  isAskable,
   keptWords,
   LINES_KEPT,
   linesAddress,
@@ -12,10 +14,14 @@ import {
   listedGroups,
   liveLinesAddress,
   markedParts,
+  patternsInOrder,
+  readMarks,
   runLink,
   searchFromArgs,
+  signatureParts,
   toggleGroup,
   withNewLines,
+  withTerm,
 } from "./logsPage";
 import { parseRoute } from "./route";
 
@@ -35,6 +41,7 @@ function line(id: string, more: Partial<PageLine> = {}): PageLine {
     request_id: "",
     function: "etl",
     problem: null,
+    pattern: "",
     ...more,
   };
 }
@@ -87,14 +94,94 @@ describe("a search and its address", () => {
   });
 });
 
-describe("the lines shown", () => {
-  const lines = [line("9", { problem: 0 }), line("5"), line("1", { problem: 1 })];
+describe("a stretch of time read by itself", () => {
+  const args = { since: "24h", q: "boom", from: "2026-12-23T01:00:00Z", to: "2026-12-23T02:00:00Z" };
 
-  it("are all of them, one problem's, or a slice of time's", () => {
+  it("is in the address, and is all the server reads", () => {
+    const search = searchFromArgs(args, NOW);
+    expect(parseRoute(linesPage(search)).args).toEqual(args);
+    expect(Object.fromEntries(new URL(linesAddress(search, NOW), "http://x/").searchParams)).toEqual({
+      since: args.from,
+      until: args.to,
+      q: "boom",
+    });
+    expect(parseRoute(linesPage({ ...search, zoom: null })).args).toEqual({ since: "24h", q: "boom" });
+  });
+
+  it("is compared with as much time before it, errors or not", () => {
+    const search = searchFromArgs({ ...args, errors: "true" }, NOW);
+    const address = earlierAddress(search, { start: args.from, end: args.to });
+    expect(Object.fromEntries(new URL(address, "http://x/").searchParams)).toEqual({
+      since: args.from,
+      until: args.to,
+      q: "boom",
+    });
+  });
+});
+
+describe("a field put in the search", () => {
+  it("goes after the words, once, quoted when it holds a space", () => {
+    expect(withTerm(" timed out ", "status", "504")).toBe("timed out status:504");
+    expect(withTerm("status:504", "status", "504")).toBe("status:504");
+    expect(withTerm("", "path", "/a b", { isOut: true })).toBe('-path:"/a b"');
+  });
+
+  it("is offered only when the search can hold it", () => {
+    expect(isAskable("http.status", "504")).toBe(true);
+    expect(isAskable("status", 'a "b"')).toBe(false);
+    expect(isAskable("a b", "504")).toBe(false);
+    expect(isAskable("status", "")).toBe(false);
+  });
+});
+
+describe("the kinds of line", () => {
+  const kind = (key: string, count: number, level = "") => ({ key, count, level }) as PagePattern;
+  const keys = (patterns: PagePattern[]) => patterns.map((each) => each.key);
+
+  it("are the most written first, or the rarest, an error before others as many", () => {
+    const patterns = [kind("a", 1), kind("b", 9), kind("c", 1, "error")];
+    expect(keys(patternsInOrder(patterns, "most"))).toEqual(["b", "c", "a"]);
+    expect(keys(patternsInOrder(patterns, "rarest"))).toEqual(["c", "a", "b"]);
+  });
+
+  it("say where their lines differ", () => {
+    expect(signatureParts("order <id> took <n>ms")).toEqual([
+      { text: "order ", varies: false },
+      { text: "id", varies: true },
+      { text: " took ", varies: false },
+      { text: "number", varies: true },
+      { text: "ms", varies: false },
+    ]);
+  });
+});
+
+describe("the lines shown", () => {
+  const lines = [line("9", { pattern: "a" }), line("5", { level: "platform" }), line("1", { pattern: "b" })];
+  const ids = (shown: PageLine[]) => shown.map((each) => each.id);
+
+  it("are all of them, one kind's, or a slice of time's", () => {
     expect(linesShown(lines, ALL_LINES)).toHaveLength(3);
-    expect(linesShown(lines, { problem: 0, slice: null }).map((each) => each.id)).toEqual(["9"]);
+    expect(ids(linesShown(lines, { ...ALL_LINES, pattern: "a" }))).toEqual(["9"]);
     const slice = { start: "2026-12-23T11:00:00Z", end: "2026-12-23T11:00:05Z" };
-    expect(linesShown(lines, { problem: null, slice }).map((each) => each.id)).toEqual(["5", "1"]);
+    expect(ids(linesShown(lines, { ...ALL_LINES, slice }))).toEqual(["5", "1"]);
+  });
+
+  it("leave out the kinds hidden, but for the one picked", () => {
+    expect(ids(linesShown(lines, { ...ALL_LINES, hidden: ["a"] }))).toEqual(["5", "1"]);
+    expect(ids(linesShown(lines, { ...ALL_LINES, hidden: ["a"], pattern: "a" }))).toEqual(["9"]);
+    expect(ids(linesShown(lines, { ...ALL_LINES, hidesPlatform: true }))).toEqual(["9", "1"]);
+  });
+
+  it("say where a log group stops being whole, newest first", () => {
+    const read = (name: string, covered_from: string | null, cut_short = true) => ({
+      name,
+      label: name,
+      cut_short,
+      covered_from,
+      has_every_error: true,
+    });
+    const groups = [read("a", "2026-12-23T01:00:00Z"), read("b", "2026-12-23T02:00:00Z"), read("c", null, false)];
+    expect(readMarks(groups).map((mark) => mark.group)).toEqual(["b", "a"]);
   });
 
   it("take Live's new ones first, each once, and never too many", () => {

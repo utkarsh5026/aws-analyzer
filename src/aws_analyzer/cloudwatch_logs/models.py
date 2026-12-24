@@ -100,7 +100,9 @@ class GroupRead:
     """
     One log group's part of a search: the lines found, oldest first, the moment from which every matching line up to
     the end of the window is among them (`covered_from`, None when not even the newest minute could be read whole),
-    whether older ones were left unread (`cut_short`), and AWS's error code when it couldn't be read.
+    whether older ones were left unread (`cut_short`), and AWS's error code when it couldn't be read. A group cut short
+    has its errors read further back: `older_errors`, oldest first, which go back to the window's start when
+    `has_every_error`.
     """
 
     group: str
@@ -109,3 +111,9 @@ class GroupRead:
     cut_short: bool = False
     error: str = ""
     requests: int = 0
+    older_errors: list[LogLine] = field(default_factory=list)
+    has_every_error: bool = False
+
+    @property
+    def errors_cut_short(self) -> bool:
+        return self.cut_short and not self.has_every_error

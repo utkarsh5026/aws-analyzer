@@ -4228,13 +4228,98 @@ def test_cloudwatch_logs_shows_every_group_s_newest_lines_together(page, served)
     expect(page.locator(f"{LINE}:not(.aa-error)").first).to_be_visible()
 
 
+def _open_lines(page: Page, served: str, search: str = "") -> None:
+    _open(page, served)
+    page.evaluate(f"location.hash = '#/cloudwatch_logs/lines{search}'")
+    page.locator(LINE).first.wait_for()
+
+
+def test_each_error_says_whether_it_is_new(page, served):
+    """
+    On two errors logged as the test runs, found by the word they share: the demo's own lines are as old as the served
+    page, so whether they're new or still happening depends on when this test's turn comes.
+    """
+    now = datetime.now(timezone.utc)
+    new_error, old_error = "ERROR LedgerClosed: ledger is read only", "ERROR LedgerDrift: ledger totals differ"
+    recent = [now - timedelta(minutes=minutes) for minutes in (0, 1, 2)]
+    lines = [(moment, text) for moment in recent for text in (new_error, old_error)]
+    fake_logs.put_lines(fake_logs.PAYMENTS, "payments-worker/ledger", [*lines, (now - timedelta(minutes=90), old_error)])
+
+    _open_lines(page, served, "?q=ledger")
+    fresh = page.locator(".aa-lg-problem", has_text="LedgerClosed")
+    known = page.locator(".aa-lg-problem", has_text="LedgerDrift")
+    expect(fresh.locator(".aa-new")).to_have_text("New")
+    expect(fresh).to_contain_text("still happening")
+    expect(known).to_contain_text("up from 1")
+    expect(known.locator(".aa-new")).to_have_count(0)
+
+
+def test_dragging_across_the_chart_reads_only_that_time(page, served):
+    _open_lines(page, served)
+    box = page.locator(".aa-lg-bars").bounding_box()
+    middle = box["y"] + box["height"] / 2
+    page.mouse.move(box["x"] + box["width"] * 0.5, middle)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] * 0.9, middle, steps=4)
+    page.mouse.up()
+    expect(page.locator(".aa-lg-slice")).to_contain_text("errors")
+    page.get_by_role("button", name="Read only this time").click()
+    expect(page.locator(".aa-lg-zoom")).to_be_visible()
+    assert "from=" in _hash(page) and "to=" in _hash(page)
+    expect(page.get_by_role("button", name="Live")).to_be_disabled()
+    page.locator(".aa-lg-zoom").click()
+    expect(page.locator(".aa-lg-zoom")).to_have_count(0)
+
+
+def test_the_kinds_of_line_can_be_hidden_or_opened(page, served):
+    _open_lines(page, served)
+    page.get_by_role("button", name="Hide START, END, REPORT").click()
+    expect(page.locator(LINE, has_text="REPORT RequestId")).to_have_count(0)
+    page.get_by_role("button", name="Kinds of line").click()
+    kind = page.locator(".aa-lg-kind").first
+    kind.get_by_role("button", name="Hide").click()
+    page.get_by_role("button", name="Lines", exact=True).click()
+    page.get_by_role("button", name="1 kind hidden").click()
+    expect(page.get_by_role("button", name="1 kind hidden")).to_have_count(0)
+
+
+def test_a_field_s_value_is_put_in_the_search(page, served):
+    _open_lines(page, served, "?since=24h")
+    page.locator(".aa-lg-facet").get_by_role("button", name="504").first.click()
+    expect(page.locator(".aa-lg-search input")).to_have_value("status:504")
+    expect(page.locator(f"{LINE}:not(.aa-error)")).to_have_count(0)
+
+
+def test_arrow_keys_go_from_line_to_line(page, served):
+    _open_lines(page, served)
+    faces = page.locator(".aa-lg-face")
+    faces.first.focus()
+    page.keyboard.press("j")
+    page.keyboard.press("ArrowDown")
+    expect(faces.nth(2)).to_be_focused()
+    page.keyboard.press("k")
+    expect(faces.nth(1)).to_be_focused()
+
+
+def test_a_request_is_followed_through_every_service_on_one_clock(page, served):
+    _open_lines(page, served, f"?since=24h&q={fake_logs.FAILED_REQUEST}")
+    page.locator(".aa-lg-follow").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("Failed in checkout-api")
+    expect(page.locator("main")).to_contain_text("with nothing logged")
+    expect(page.locator("main")).to_contain_text("Charging the card")
+    page.evaluate("location.hash = '#/cloudwatch_logs/request'")
+    page.locator("main a", has_text="orders-api").first.click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("Failed in")
+    assert "at=" in _hash(page)
+
+
 def test_a_request_id_is_followed_through_every_log_group(page, served):
     _open(page, served)
     page.evaluate("location.hash = '#/cloudwatch_logs/lines?since=24h'")
     page.locator(LINE).first.wait_for()
     page.fill(".aa-lg-search input", fake_logs.FAILED_REQUEST)
     page.keyboard.press("Enter")
-    expect(page.locator(LINE)).to_have_count(3)
+    expect(page.locator(LINE)).to_have_count(4)
     assert f"q={fake_logs.FAILED_REQUEST}" in _hash(page)
     expect(page.locator(LINE, has_text="checkout-api").first).to_be_visible()
     expect(page.locator(f"{LINE} mark").first).to_have_text(fake_logs.FAILED_REQUEST)

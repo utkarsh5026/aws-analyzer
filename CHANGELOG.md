@@ -11,6 +11,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🪵 **Browser: follow one request through every log** ([#508](https://github.com/utkarsh5026/aws-analyzer/pull/508))
+  - CloudWatch Logs' new *Follow a request* tab shows each service it went through on one clock, where it failed and the longest silence.
+  - Paste an ID, or click *Follow this request* on any line. It also follows the other IDs the request goes by.
+- 🪵 **Browser: search logs by JSON field** ([#508](https://github.com/utkarsh5026/aws-analyzer/pull/508))
+  - Type `status:504`, `duration>1000` or `-path:/health`, or click a value in *Fields to filter by*.
+  - The values your errors share come first.
 - 🚢 **Browser: Amazon ECS, every service and why its tasks stop** ([#503](https://github.com/utkarsh5026/aws-analyzer/pull/503))
   - *ECS* lists every cluster's services, the ones that are down or short of tasks first, with their CPU, memory and cost a month, and the tasks run on their own.
   - A service's page says in one sentence whether it's up and why not, with what to fix, and each stopped task opens to its last log lines.
@@ -35,6 +41,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🪵 **Browser: CloudWatch Logs shows when each error started, and whether it's new** ([#508](https://github.com/utkarsh5026/aws-analyzer/pull/508))
+  - Each error has a row of dots over the time you picked, compared with as much time before, and a busy log group's older errors are counted too.
+  - Drag across the chart to read only that stretch.
+  - *Kinds of line* sorts thousands of lines into what they say, so you can hide the noisy ones.
 - 📨 **Browser: SQS, SNS and EventBridge have pages of their own** ([#509](https://github.com/utkarsh5026/aws-analyzer/pull/509))
   - *Queues*, *Topics* and *Rules* are lists you can search, the ones that need a look first, with no menu of reports beside them.
   - Click one for its page: whether messages get through, a map of what sends to it and reads it, what to fix, and its settings in plain words.

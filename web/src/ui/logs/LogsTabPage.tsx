@@ -1,13 +1,13 @@
 /**
  * CloudWatch Logs' page, a tab at a time: `#/cloudwatch_logs/lines`, the newest lines of every busy log group in one
- * list, and `#/cloudwatch_logs/groups`, the log groups themselves. Each tab reads its own part of the region.
+ * list, `#/cloudwatch_logs/request`, one request through every service, and `#/cloudwatch_logs/groups`, the log groups themselves. Each tab reads its own part of the region.
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Layers, ScrollText } from "lucide-preact";
+import { Layers, Route, ScrollText } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { Service } from "../../api/types";
-import { GROUPS_TAB, LINES_TAB, LOGS_TABS, type LogsTab, logsTabOf } from "../../lib/logsPage";
+import { GROUPS_TAB, LINES_TAB, LOGS_TABS, type LogsTab, logsTabOf, REQUEST_TAB } from "../../lib/logsPage";
 import { routeFor } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
@@ -17,9 +17,10 @@ import { RegionTag } from "../RegionPicker";
 import { pointerHandlers, WithTip } from "../TabTip";
 import { GroupsTab } from "./GroupsTab";
 import { LinesTab } from "./LinesTab";
+import { RequestTab } from "./RequestTab";
 
 const PAGE_FONT = "tw:[&_:is(button,input)]:[font-family:inherit]";
-const TAB_ICONS: Record<string, LucideIcon> = { [LINES_TAB]: ScrollText, [GROUPS_TAB]: Layers };
+const TAB_ICONS: Record<string, LucideIcon> = { [LINES_TAB]: ScrollText, [REQUEST_TAB]: Route, [GROUPS_TAB]: Layers };
 
 function TabLink({ service, tab, isOn }: { service: Service; tab: LogsTab; isOn: boolean }) {
   const drawing = TAB_ICONS[tab.key] ?? ScrollText;
@@ -67,7 +68,9 @@ export function LogsTabPage(props: { service: Service; args: Record<string, stri
         ))}
       </nav>
       <div class={`${OV} aa-lg ${PAGE_FONT}`}>
-        {tab.key === GROUPS_TAB ? <GroupsTab onRegion={setRegion} /> : <LinesTab args={args} onRegion={setRegion} />}
+        {tab.key === GROUPS_TAB ? <GroupsTab onRegion={setRegion} /> : null}
+        {tab.key === REQUEST_TAB ? <RequestTab args={args} onRegion={setRegion} /> : null}
+        {tab.key === LINES_TAB ? <LinesTab args={args} onRegion={setRegion} /> : null}
       </div>
     </>
   );
