@@ -11,6 +11,8 @@ import {
   vpcLabelFor,
   vpcPage,
   vpcPageForAction,
+  vpcPlaceOfCall,
+  vpcPlaceOfCommand,
   vpcTabOf,
   vpcVerdictLinks,
 } from "./vpcPage";
@@ -80,6 +82,19 @@ describe("a VPC's page", () => {
     expect(vpcPageForAction(names, { call: "subnets('other')", command: "subnets", args: ["other"] })).toBeNull();
     expect(vpcPageForAction(names, { call: "aws ec2 ...", cli: true })).toBeNull();
     expect(vpcLabelFor({ call: "inside()", command: "inside" })).toBe("Open Inside");
+  });
+
+  it("opens VPC's commands on the VPC they name, else on the list", () => {
+    expect(vpcPlaceOfCommand("security_groups", { vpc: "acme-prod", run: "1" })).toBe(
+      "#/vpc/@vpc/acme-prod?tab=groups",
+    );
+    expect(vpcPlaceOfCommand("vpc_info", { vpc: "acme-prod", days: "7" })).toBe("#/vpc/@vpc/acme-prod?days=7");
+    expect(vpcPlaceOfCommand("subnets", {})).toBe("#/vpc/vpcs");
+    expect(vpcPlaceOfCall({ call: "vpcs()", command: "vpcs" })).toBe("#/vpc/vpcs");
+    expect(vpcPlaceOfCall({ call: "routes('dev')", command: "routes", args: ["dev"] })).toBe(
+      "#/vpc/@vpc/dev?tab=routes",
+    );
+    expect(vpcPlaceOfCall({ call: "aws ec2 ...", cli: true })).toBeNull();
   });
 
   it("opens what runs inside on its own page", () => {

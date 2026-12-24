@@ -15,6 +15,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *All files*, in the chat's question box, lists the knowledge base's files to search and tick, on its *Chat* tab and on Bedrock's Chat page.
   - Each answer says which files it was kept to.
 
+### Changed
+
+- 🚪 **API Gateway and VPC: open on their lists in the browser, with no menu beside them**
+  - Click API Gateway or VPC to see every API or VPC, the ones with a problem first, then click one to explore it.
+  - What the side menu listed is a tab on that page: *Errors*, *Calls*, *Routes*; *Subnets*, *Security groups*, *Endpoints*.
+  - Old bookmarks still work: they open the tab.
+
 ### Fixed
 
 - 🪣 **Browser: a pasted S3 path finds the file, not only its bucket** ([#493](https://github.com/utkarsh5026/aws-analyzer/pull/493))

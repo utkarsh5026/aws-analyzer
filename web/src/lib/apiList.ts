@@ -8,7 +8,7 @@
  */
 
 import type { ApiList, ApiListStep, ListedApi } from "../api/apiList";
-import { APIGATEWAY, apiPage, apiPageForAction } from "./apiPage";
+import { API_LIST_PAGE, APIGATEWAY, apiPage, apiPageForAction } from "./apiPage";
 import { monthlyMoney, runTime, type StepState, shortCount, tookWords } from "./functionList";
 import { matchesTyped } from "./pasted";
 import { routeFor } from "./route";
@@ -16,8 +16,6 @@ import { routeFor } from "./route";
 export type { StepState };
 export { monthlyMoney, runTime, shortCount, tookWords };
 
-/** The list's address, #/apigateway/apis: it takes the place of the apis() report. */
-export const API_LIST_PAGE = "apis";
 export const API_STEPS: ApiListStep[] = ["list", "numbers"];
 
 /** Past this share of API Gateway's time limit, an API's slowest calls are a little more load away from 504s. */
