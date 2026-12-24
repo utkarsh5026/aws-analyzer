@@ -294,6 +294,7 @@ def _note_console(message, troubles: Troubles) -> None:
 def page(chromium, troubles: Troubles) -> Iterator[Page]:
     page = _page_in(chromium, troubles)
     yield page
+    page.unroute_all(behavior="ignoreErrors")
     page.close()
     assert troubles.errors == []
 
