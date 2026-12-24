@@ -1800,19 +1800,26 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address or a report's call opens its tab
   (`vpcPlaceOfCommand`, `vpcPlaceOfCall`). A new command needs a place there. VPCs are in the search (`resources.py`'s
   `vpc_resources`) and checked (`attention.py`'s `vpcs`).
-- `logs_pages.py`: CloudWatch Logs' pages, every log group's lines in one list (`#/cloudwatch_logs/lines` and `groups`,
-  `web/src/ui/logs/`, loaded with import() on first open, pure side `lib/logsPage.ts`), routes in `logs_routes.py`,
+- `logs_pages.py`: CloudWatch Logs' pages, every log group's lines in one list (`#/cloudwatch_logs/lines`, `request`
+  and `groups`, `web/src/ui/logs/`, loaded with import() on first open, pure side `lib/logsPage.ts`, `lib/logsStory.ts`
+  and `lib/logsTrace.ts`), routes in `logs_routes.py`,
   imported on first use. Its core, `src/aws_analyzer/cloudwatch_logs/`, is the first service with no notebook UI: no
   View (`PAGES_ONLY` in `rules.py`), and `Service(pages_only=True)` in the catalog, whose `PagesOnlyView` only holds its
   analyzer. `GET /api/cloudwatch_logs/lines?since=&until=&q=&errors=&kind=&groups=` (`LinesPage`: the groups named, or
   the `SEARCHED_MOST` busiest by a week of `IncomingLogEvents`), `.../groups?step=list|activity&refresh=` (`GroupsPage`,
-  kept for `GROUPS_KEPT`) and `.../around?group=&stream=&at=`; Live is `feeds.py`'s `cloudwatch_logs/lines`.
+  kept for `GROUPS_KEPT`), `.../around?group=&stream=&at=`, `.../earlier` (`EarlierPage`: each problem's count over as
+  much time before the window, read after the page is drawn, which is what makes one *New*) and `.../trace?id=&at=&group=`
+  (`logs_trace.py`'s `TracePage`: the lines naming an ID, then the IDs those name, `HOPS` times, and each Lambda run whole); Live is `feeds.py`'s `cloudwatch_logs/lines`.
   `CloudWatchLogsAnalyzer.read_lines` reads each group with `FilterLogEvents`, back from the end in slices sized by the
   group's pace, within a budget of requests and a deadline; a read cut short says so (`GroupRead.cut_short`,
-  `covered_from`). `analysis/` is pure: `search` (`parse_line_query`: words, "phrases", `-word`, OR; the longest word
+  `covered_from`), and with `every_error=True` its older errors are read on their own (`older_errors`, `has_every_error`),
+  so the errors are counted whole. `analysis/` is pure: `search` (`parse_line_query`: words, "phrases", `-word`, OR and
+  `FieldTerm`s, `status:504`, `duration>1000`; the longest word
   of each side sent as an any-case regular expression, since CloudWatch's patterns are case-sensitive, and every line
   checked again here), `lines` (`read_line`: level, body, fields, request; `signature_of`, two lines of one problem),
-  `story` (buckets, problems, `lines_verdict`) and `groups` (`busiest_groups`, costs, `group_findings`). It never starts
+  `story` (buckets, `line_kinds`, the problems among them, `kind_state`, `lines_verdict`), `facets` (`line_facets`: the
+  JSON fields worth filtering by, the values the errors share first), `trace` (`trace_of`: a request's stops, its longest
+  silence and verdict) and `groups` (`busiest_groups`, costs, `group_findings`). It never starts
   a Logs Insights query or Live Tail, which cost money. `tests/fake_logs.py`'s `seed(now)` makes acme's groups in moto;
   demo.py's `seed_cloudwatch_logs()` uses it.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by

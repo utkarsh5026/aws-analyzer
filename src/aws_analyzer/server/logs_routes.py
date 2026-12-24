@@ -68,7 +68,8 @@ def group_names(text: str) -> list[str]:
 
 def add_logs_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    The logs of the whole region: its lines, its log groups, and the lines beside one.
+    The logs of the whole region: its lines, the errors before them, one request followed, its log groups, and the
+    lines beside one.
     """
     pages = LazyLogsPages(runner)
 
@@ -81,6 +82,24 @@ def add_logs_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..
             return pages.get().lines(LinesAsked(since, until, q, errors, kind, group_names(groups)))
 
         return _answer(read, "logs:DescribeLogGroups")
+
+    @app.get(f"/api/{SERVICE}/earlier", dependencies=[Depends(check_token)])
+    def earlier(since: str, until: str = "", q: str = "", kind: str = "", groups: str = "") -> dict[str, Any]:
+        def read() -> Any:
+            from .logs_pages import LinesAsked
+
+            return pages.get().earlier(LinesAsked(since, until, q, True, kind, group_names(groups)))
+
+        return _answer(read, "logs:FilterLogEvents")
+
+    @app.get(f"/api/{SERVICE}/trace", dependencies=[Depends(check_token)])
+    def trace(id: str, at: str = "", since: str = "24h", until: str = "", group: str = "") -> dict[str, Any]:
+        def read() -> Any:
+            from .logs_trace import TraceAsked, trace_page
+
+            return trace_page(pages.get(), runner.core(SERVICE), TraceAsked(id, at, since, until, group))
+
+        return _answer(read, "logs:FilterLogEvents")
 
     @app.get(f"/api/{SERVICE}/groups", dependencies=[Depends(check_token)])
     def groups_page(step: str = "list", refresh: bool = False) -> dict[str, Any]:

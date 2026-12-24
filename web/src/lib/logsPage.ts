@@ -3,13 +3,14 @@
  * change it, which of the lines read are shown, the words marked in them, and the log groups found and put in order.
  */
 
-import type { ListedGroup, PageLine } from "../api/logs";
+import type { ListedGroup, PageLine, PagePattern } from "../api/logs";
 import { typedWords } from "./pasted";
 import { pageRoute, routeFor } from "./route";
 import { readArgs, type TimeWindow, windowArgs, windowFromArgs } from "./timeWindow";
 
 export const CLOUDWATCH_LOGS = "cloudwatch_logs";
 export const LINES_TAB = "lines";
+export const REQUEST_TAB = "request";
 export const GROUPS_TAB = "groups";
 export const DEFAULT_SINCE = "1h";
 /** Lines drawn before "Show more". */
@@ -32,8 +33,15 @@ export const LOGS_TABS: LogsTab[] = [
     key: LINES_TAB,
     label: "Lines",
     about: "What did anything I run just write, and what keeps failing?",
-    shows: ["The newest lines of every busy log group, together", "The same error counted once", "Live"],
-    reads: "the newest lines of up to 25 log groups; reading them is free",
+    shows: ["Each error on a timeline, and whether it's new", "Every busy log group's lines together", "Live"],
+    reads: "the newest lines, and every error, of up to 25 log groups; reading them is free",
+  },
+  {
+    key: REQUEST_TAB,
+    label: "Follow a request",
+    about: "Where did this one request go, and where did it fail?",
+    shows: ["Its lines from every service, in order", "The time each service took", "The longest silence"],
+    reads: "the lines that name its ID, in up to 50 log groups; reading them is free",
   },
   {
     key: GROUPS_TAB,
@@ -58,6 +66,14 @@ export interface LogsSearch {
   kind: string;
   /** The log groups named; none means the busiest. */
   groups: string[];
+  /** A stretch of the window read by itself, as moments: what's between them, and nothing else. */
+  zoom: Slice | null;
+}
+
+/** A stretch of time, as ISO moments. */
+export interface Slice {
+  start: string;
+  end: string;
 }
 
 function namesOf(text: string): string[] {
@@ -72,6 +88,7 @@ export function searchFromArgs(args: Record<string, string>, now: Date): LogsSea
     errorsOnly: args.errors === "true",
     kind: args.kind ?? "",
     groups: namesOf(args.groups ?? ""),
+    zoom: args.from && args.to ? { start: args.from, end: args.to } : null,
   };
 }
 
@@ -95,7 +112,13 @@ export function linesPage(search: LogsSearch): string {
   return routeFor(
     CLOUDWATCH_LOGS,
     LINES_TAB,
-    withoutEmpty({ since: isDefault ? "" : since, until, ...filterArgs(search) }),
+    withoutEmpty({
+      since: isDefault ? "" : since,
+      until,
+      ...filterArgs(search),
+      from: search.zoom?.start ?? "",
+      to: search.zoom?.end ?? "",
+    }),
   );
 }
 
@@ -106,8 +129,17 @@ export function groupLinesPage(names: string[]): string {
 
 /** Where a search's lines are read from. */
 export function linesAddress(search: LogsSearch, now: Date): string {
-  const args = withoutEmpty({ ...readArgs(search.window, now), ...filterArgs(search) });
+  const { zoom } = search;
+  const read = zoom ? { since: zoom.start, until: zoom.end } : readArgs(search.window, now);
+  const args = withoutEmpty({ ...read, ...filterArgs(search) });
   return `api/${CLOUDWATCH_LOGS}/lines?${new URLSearchParams(args).toString()}`;
+}
+
+/** Where the errors of as much time before the window a page read are counted. */
+export function earlierAddress(search: LogsSearch, { start, end }: Slice): string {
+  const { errors: _, ...filters } = filterArgs(search);
+  const args = withoutEmpty({ since: start, until: end, ...filters });
+  return `api/${CLOUDWATCH_LOGS}/earlier?${new URLSearchParams(args).toString()}`;
 }
 
 /** Where a search's new lines are followed. */
@@ -142,20 +174,34 @@ export function toggleGroup(groups: string[], name: string): string[] {
   return groups.includes(name) ? groups.filter((each) => each !== name) : [...groups, name];
 }
 
-/** What the lines read are narrowed to on the page itself: a problem, or a slice of time. */
+/** What a service writes about a run itself: Lambda's START, END and REPORT lines. */
+export const PLATFORM = "platform";
+
+/**
+ * What the lines read are narrowed to on the page itself: one kind of line (a PagePattern's key), a slice of time,
+ * the kinds hidden, and whether Lambda's own lines are.
+ */
 export interface Narrowed {
-  problem: number | null;
-  slice: { start: string; end: string } | null;
+  pattern: string | null;
+  slice: Slice | null;
+  hidden: string[];
+  hidesPlatform: boolean;
 }
 
-export const ALL_LINES: Narrowed = { problem: null, slice: null };
+export const ALL_LINES: Narrowed = { pattern: null, slice: null, hidden: [], hidesPlatform: false };
+
+/** Whether only one kind of line or one slice of time is looked at. */
+export function isPicked({ pattern, slice }: Narrowed): boolean {
+  return pattern !== null || slice !== null;
+}
 
 export function linesShown(lines: PageLine[], narrowed: Narrowed): PageLine[] {
-  const { problem, slice } = narrowed;
+  const { pattern, slice, hidden, hidesPlatform } = narrowed;
   const from = slice ? Date.parse(slice.start) : 0;
   const to = slice ? Date.parse(slice.end) : 0;
   return lines.filter((line) => {
-    if (problem !== null && line.problem !== problem) return false;
+    if (pattern !== null && line.pattern !== pattern) return false;
+    if (pattern === null && (hidden.includes(line.pattern) || (hidesPlatform && line.level === PLATFORM))) return false;
     if (!slice) return true;
     const at = Date.parse(line.time);
     return at >= from && at <= to;
@@ -197,6 +243,75 @@ export function lineTime(iso: string, now: Date): string {
   const clock = [at.getHours(), at.getMinutes(), at.getSeconds()].map((part) => String(part).padStart(PAD, "0"));
   const day = at.toDateString() === now.toDateString() ? "" : `${at.getMonth() + 1}/${at.getDate()} `;
   return `${day}${clock.join(":")}`;
+}
+
+/** The search words with a field asked for (or left out) after them: `status:504`, `-path:"/a b"`. */
+export function withTerm(words: string, name: string, value: string, { isOut = false } = {}): string {
+  const written = /\s/.test(value) ? `"${value}"` : value;
+  const term = `${isOut ? "-" : ""}${name}:${written}`;
+  const typed = words.trim();
+  return ` ${typed} `.includes(` ${term} `) ? typed : `${typed} ${term}`.trim();
+}
+
+/** Whether a value can be asked for in the search: a quote in it would end it early, and an empty one says nothing. */
+export function isAskable(name: string, value: string): boolean {
+  return /^[A-Za-z_@][\w.@-]*$/.test(name) && value !== "" && value.length <= 200 && !/["\n]/.test(value);
+}
+
+/** A mark in the list of lines: from here down, not everything a log group wrote was read. */
+export interface ReadMark {
+  time: string;
+  group: string;
+  label: string;
+  hasErrors: boolean;
+}
+
+/** Where each log group cut short stops being whole, the newest first. */
+export function readMarks(groups: SearchedLike[]): ReadMark[] {
+  return groups
+    .filter((group) => group.cut_short && group.covered_from)
+    .map((group) => ({
+      time: group.covered_from as string,
+      group: group.name,
+      label: group.label,
+      hasErrors: group.has_every_error,
+    }))
+    .sort((left, right) => Date.parse(right.time) - Date.parse(left.time));
+}
+
+interface SearchedLike {
+  name: string;
+  label: string;
+  cut_short: boolean;
+  covered_from: string | null;
+  has_every_error: boolean;
+}
+
+export type PatternOrder = "most" | "rarest";
+
+/** The kinds of line in the order asked, errors first among as many. */
+export function patternsInOrder(patterns: PagePattern[], order: PatternOrder): PagePattern[] {
+  const way = order === "most" ? -1 : 1;
+  const errorsFirst = (each: PagePattern) => (each.level === "error" ? 0 : 1);
+  return [...patterns].sort((left, right) => {
+    return way * (left.count - right.count) || errorsFirst(left) - errorsFirst(right);
+  });
+}
+
+export interface SignaturePart {
+  text: string;
+  /** Whether it stands for what differs from one line to the next. */
+  varies: boolean;
+}
+
+const VARYING: Record<string, string> = { "<n>": "number", "<id>": "id", "<time>": "time" };
+
+/** A kind of line's shared text, cut where its lines differ. */
+export function signatureParts(signature: string): SignaturePart[] {
+  return signature
+    .split(/(<(?:n|id|time)>)/)
+    .filter(Boolean)
+    .map((text) => ({ text: VARYING[text] ?? text, varies: text in VARYING }));
 }
 
 export type GroupOrder = "cost" | "stored" | "lines" | "name";

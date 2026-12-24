@@ -23,6 +23,10 @@ _MESSAGE_FIELDS = ("message", "msg", "errorMessage", "event", "log")
 _REQUEST_FIELDS = ("requestId", "request_id", "aws_request_id", "function_request_id", "AWSRequestId")
 _ERROR_TYPE_FIELDS = ("errorType", "exception_name", "error_type")
 _STATUS_FIELDS = ("status", "statusCode", "status_code")
+SHOWN_FIELDS = frozenset((*_LEVEL_FIELDS, *_MESSAGE_FIELDS, *_REQUEST_FIELDS, "time", "timestamp", "@timestamp", "ts"))
+"""
+The fields every line of the list shows already: its time, level, message and request.
+"""
 _EMPTY = (None, "", "-", 0, False)
 _LEVEL_HEAD = 200
 _BODY_MOST = 2_000
@@ -54,13 +58,22 @@ _VARYING = (
 class ReadLine:
     """
     A line's level ('error', 'warn', 'info', 'debug', 'platform' for what the service writes itself, '' when it says
-    none), what it says, its JSON fields but the ones already shown, and the request it belongs to.
+    none), what it says, its JSON fields but the ones already shown, the request it belongs to, and every field as
+    written (`written`, empty for a line of text).
     """
 
     level: str
     body: str
     fields: dict[str, Any] = field(default_factory=dict)
     request_id: str = ""
+    written: dict[str, Any] = field(default_factory=dict)
+
+
+def field_text(value: Any) -> str:
+    """
+    A JSON field's value as text: a string as it is, anything else as JSON writes it (true, 504, {"a": 1}).
+    """
+    return value if isinstance(value, str) else json.dumps(value, default=str)
 
 
 def _json_of(message: str) -> dict[str, Any] | None:
@@ -72,6 +85,13 @@ def _json_of(message: str) -> dict[str, Any] | None:
     except (ValueError, RecursionError):
         return None
     return found if isinstance(found, dict) else None
+
+
+def json_fields(message: str) -> dict[str, Any]:
+    """
+    A JSON line's fields, empty for a line of text.
+    """
+    return _json_of(message) or {}
 
 
 def _first_field(fields: dict[str, Any], names: tuple[str, ...]) -> tuple[str, Any]:
@@ -95,7 +115,7 @@ def _platform_json(fields: dict[str, Any]) -> ReadLine | None:
     record = fields.get("record") if isinstance(fields.get("record"), dict) else {}
     outcome = str(record.get("status") or "")
     body = " ".join(part for part in (kind, outcome) if part)
-    return ReadLine(PLATFORM, body, record, str(record.get("requestId") or ""))
+    return ReadLine(PLATFORM, body, record, str(record.get("requestId") or ""), fields)
 
 
 def _access_body(fields: dict[str, Any], status_name: str) -> tuple[str, set[str]]:
@@ -140,7 +160,7 @@ def _read_json(fields: dict[str, Any], message: str) -> ReadLine:
     request_name, request = _first_field(fields, _REQUEST_FIELDS)
     shown = used | {level_name, request_name}
     rest = {name: value for name, value in fields.items() if name not in shown}
-    return ReadLine(level, body[:_BODY_MOST], rest, str(request or ""))
+    return ReadLine(level, body[:_BODY_MOST], rest, str(request or ""), fields)
 
 
 def _text_level(message: str) -> str:

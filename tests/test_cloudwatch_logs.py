@@ -16,9 +16,10 @@ from moto import mock_aws
 
 import fake_logs
 from aws_analyzer.cloudwatch_logs import (
-    CloudWatchLogsAnalyzer, DayLogs, GroupRead, LogGroup, LogLine, busiest_groups, found_lines, group_findings,
-    group_problems, groups_verdict, line_buckets, line_headline, lines_verdict, monthly_cost, parse_line_query,
-    read_line, short_name, signature_of, totals_of,
+    CloudWatchLogsAnalyzer, DayLogs, FoundLine, GroupRead, LogGroup, LogLine, Trace, busiest_groups, counts_over,
+    found_lines, group_findings, group_problems, groups_verdict, kind_state, line_buckets, line_facets, line_headline,
+    line_kinds, lines_verdict, linked_ids, monthly_cost, parse_line_query, read_line, short_name, signature_of,
+    totals_of, trace_of,
 )
 from aws_analyzer.cloudwatch_logs import analyzer as analyzer_module
 from aws_analyzer.cloudwatch_logs.helpers import function_of, group_kind
@@ -51,6 +52,28 @@ def test_a_log_groups_name_says_what_wrote_it(name, kind, short, function):
     ('error -"known issue"', "error: a known issue", False),
     ("OR", "anything", True),
     ('"unfinished', "an unfinished line", True),
+    ("status:504", '{"status": 504}', True),
+    ("status:504", '{"status": "504", "path": "/a"}', True),
+    ("status:504", '{"status": 200, "size": 504}', False),
+    ("status:504", "a plain line with status:504 in it", True),
+    ("status:504", "504 GET /", False),
+    ("Path:/Checkout", '{"path": "/checkout"}', True),
+    ("path:/checkout", '{"path": "/checkout/2"}', False),
+    ("duration>1000", '{"duration": 1500.5}', True),
+    ("duration>1000", '{"duration": 1000}', False),
+    ("duration>=1000", '{"duration": "1000"}', True),
+    ("duration<10", '{"duration": 9}', True),
+    ("duration<=9", '{"duration": 10}', False),
+    ("duration>1000", '{"duration": "slow"}', False),
+    ("duration>slow", '{"duration": 5}', False),
+    ('user.plan:"free trial"', '{"user": {"plan": "Free trial"}}', True),
+    ('user.plan:"free trial"', '{"user": "free trial"}', False),
+    ("-status:200", '{"status": 200}', False),
+    ("-status:200", '{"status": 502}', True),
+    ("-status:200", "no fields here", True),
+    ('-path:"/a b"', '{"path": "/a b"}', False),
+    ("status:504 OR throttled", "Throttled", True),
+    ("orders status:504", '{"status": 504, "path": "/orders"}', True),
 ])
 def test_searching_is_by_words_in_any_case(text, line, is_match):
     assert parse_line_query(text).matches(line) is is_match
@@ -70,6 +93,20 @@ def test_cloudwatch_is_sent_a_pattern_that_loses_no_line_the_search_wants(text):
     for line in ("KEYERROR: 'AMOUNT' a.b c|d 100% [x] one LongerWord", "keyerror: 'amount' A.B 100% [X] ONE longerword"):
         assert query.matches(line) and _as_python(query.pattern()).search(line)
     assert not _as_python(query.pattern()).search("nothing here")
+
+
+@pytest.mark.parametrize("text, line", [
+    ("status:504", {"status": 504}), ("duration>1000", {"duration": 2000}), ("user.age>=3", {"user": {"age": 3}}),
+    ('path:"/a \\"b"', {"path": '/a "b'}), ("status:504 OR boom", {"status": 504}), ("-ip:1 path:/a", {"path": "/a"}),
+])
+def test_a_field_asked_for_is_sent_as_text_no_matching_line_lacks(text, line):
+    query, message = parse_line_query(text), json.dumps(line)
+    assert _as_python(query.pattern()).search(message)
+    assert text.startswith("path") or query.matches(message)
+
+
+def test_a_fields_value_is_marked_in_the_lines_and_an_amount_compared_is_not():
+    assert parse_line_query("boom status:504 duration>1000 -path:/a").words == ["boom", "504"]
 
 
 def test_a_search_cloudwatch_cannot_narrow_reads_every_line():
@@ -219,6 +256,104 @@ def _listed(core: CloudWatchLogsAnalyzer) -> dict[str, LogGroup]:
     core.add_activity(listing)
     assert not listing.errors
     return {group.name: group for group in listing.groups}
+
+
+def _found(*messages: str, group: str = "/ecs/a") -> list[FoundLine]:
+    """
+    Lines a minute apart, given newest first.
+    """
+    return found_lines([_read(group, *messages)])
+
+
+def test_lines_that_say_the_same_are_one_kind_whatever_their_level():
+    kinds = line_kinds(_found("INFO saved 3 rows", "INFO saved 4 rows", "ERROR saved 5 rows"))
+    assert [(kind.level, kind.count, kind.signature) for kind in kinds] == [
+        ("info", 2, "saved <n> rows"), ("error", 1, "saved <n> rows")]
+    assert kinds[0].headline == "saved 3 rows" and kinds[0].times == [NOW, NOW - timedelta(minutes=1)]
+    assert len({kind.key for kind in kinds}) == 2
+
+
+@pytest.mark.parametrize("ages, state", [
+    ([5], "once"), ([1, 2, 3], "going"), ([600, 601, 602], "stopped"), ([200, 500, 800], "going"),
+])
+def test_an_error_goes_on_until_it_is_quiet_for_longer_than_usual(ages, state):
+    lines = [LogLine(NOW - timedelta(minutes=age), "/a", "s", "ERROR x", str(age)) for age in ages]
+    kind, = line_kinds(found_lines([GroupRead("/a", lines, None)]))
+    assert kind_state(kind, NOW - timedelta(days=1), NOW) == state
+
+
+def test_moments_are_counted_in_slices_of_the_window():
+    start = NOW - timedelta(minutes=4)
+    moments = [start, start + timedelta(seconds=90), NOW]
+    assert counts_over(moments, start, NOW, buckets=4) == [1, 1, 0, 1]
+    assert counts_over(moments, NOW, NOW, buckets=2) == [0, 0]
+
+
+def _call(status: int, path: str, **more: object) -> str:
+    return json.dumps({"status": status, "path": path, **more})
+
+
+def test_the_fields_the_errors_share_come_first():
+    calls = [_call(504, "/pay", size=1.5, ip=f"10.0.0.{n}") for n in range(4)]
+    calls += [_call(200, path, size=2.5, ip=f"10.1.0.{n}", user="-") for n, path in enumerate(["/a", "/b", "/pay"] * 4)]
+    status, path = sorted(line_facets(_found(*calls)), key=lambda facet: facet.name, reverse=True)
+    assert (status.name, status.stands_out, status.lines, status.distinct) == ("status", "504", 16, 2)
+    assert [(value.text, value.lines, value.errors) for value in status.values] == [("504", 4, 4), ("200", 12, 0)]
+    assert path.name == "path" and path.stands_out == "/pay"
+    assert line_facets(_found("a", "b")) == []
+
+
+def _trace(*lines: tuple[float, str, str]) -> Trace:
+    """
+    A trace of (seconds in, log group, message) lines.
+    """
+    logged = [LogLine(NOW + timedelta(seconds=at), group, "s", text, str(at)) for at, group, text in lines]
+    return trace_of(FoundLine(line, read_line(line.message)) for line in reversed(logged))
+
+
+def test_a_request_that_failed_says_where_how_far_in_and_after_what():
+    trace = _trace((0, "/ecs/shop", "INFO POST /pay"), (1, "/ecs/bank", "INFO charging"),
+                   (30, "/ecs/shop", "ERROR the bank timed out"), (31, "/ecs/shop", "INFO answered 502"))
+    assert (trace.verdict.tone, trace.verdict.headline) == ("bad", "Failed in shop, 30s in")
+    assert trace.verdict.detail == ("the bank timed out. Nothing was logged for 29s just before it, after bank's line.")
+    assert [(stop.group, stop.lines, stop.errors) for stop in trace.stops] == [("/ecs/shop", 3, 1), ("/ecs/bank", 1, 0)]
+    assert trace.silence and trace.silence.length == timedelta(seconds=29)
+
+
+def test_a_request_without_an_error_or_without_a_line():
+    fine = _trace((0, "/ecs/shop", "INFO a"), (0.2, "/ecs/shop", "INFO b"))
+    assert fine.verdict.tone == "ok" and fine.verdict.headline.startswith("No error in") and fine.silence is None
+    assert trace_of([]).verdict.tone == "note"
+    partial = trace_of([], is_partial=True).verdict
+    assert partial.tone == "warn" and "lines may be missing" in partial.detail
+
+
+def test_the_other_ids_a_request_goes_by():
+    found = _found(json.dumps({"requestId": "request-000001", "correlation_id": "payment-000002", "user": "u" * 20}),
+                   json.dumps({"traceId": "PAYMENT-000002", "integrationRequestId": "short"}))
+    assert [(each.value, each.name) for each in linked_ids(found, ["REQUEST-000001"])] == [
+        ("payment-000002", "correlation_id")]
+
+
+def test_a_busy_groups_older_errors_are_read_even_when_its_lines_are_cut_short(core):
+    group = _listed(core)[fake_logs.CHECKOUT]
+    start, end = core.time_range("24h")
+    errors, = core.read_lines([group], start, end, errors_only=True)
+    read, = core.read_lines([group], start, end, limit=100, every_error=True)
+    assert read.cut_short and len(read.lines) == 100 and read.has_every_error and not read.errors_cut_short
+    held = [line.id for line in (*read.older_errors, *read.lines) if read_line(line.message).level == "error"]
+    assert held == [line.id for line in errors.lines]
+    totals = totals_of([read], found_lines([read]))
+    verdict = lines_verdict(parse_line_query(""), totals, errors_only=False)
+    assert not verdict.headline.startswith("At least") and "Every error is counted" in verdict.detail
+
+
+def test_one_streams_lines_between_two_moments(core):
+    start, end = core.time_range("24h")
+    lines = core.read_lines([LogGroup(fake_logs.CHECKOUT)], start, end)[0].lines
+    stream = [line for line in lines if line.stream == lines[-1].stream][-5:]
+    between = core.stream_lines(stream[0].group, stream[0].stream, stream[0].time, stream[-1].time)
+    assert [line.message for line in between] == [line.message for line in stream]
 
 
 def test_the_groups_and_what_they_were_sent(core):

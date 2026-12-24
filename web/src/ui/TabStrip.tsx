@@ -131,6 +131,7 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
     BEDROCK_TABS.slice(1).map((tab) => [`${BEDROCK_KB}/${tab.key}`, () => `Bedrock · ${tab.label.toLowerCase()}`]),
   ),
   "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
+  "cloudwatch_logs/request": () => "Follow a request",
   "cloudwatch_logs/groups": () => "Log groups",
   ...Object.fromEntries(SAGEMAKER_TABS.map((tab) => [`${SAGEMAKER}/${tab.key}`, () => tab.label])),
 };
