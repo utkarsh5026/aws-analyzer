@@ -15,8 +15,15 @@ export interface Access {
   about: string;
 }
 
-/** What the server may do, as the pills on the bar and on Home say it. */
-export function accessOf(uploads: boolean): Access {
+/** What the server may do, as the pills on the bar and on Home say it; a demo's account is made up, so it may do all. */
+export function accessOf(uploads: boolean, isDemo = false): Access {
+  if (isDemo) {
+    return {
+      label: "Demo data",
+      about:
+        "This AWS account is made up. Nothing reaches AWS or costs anything, so press whatever you like: it's all gone when the demo stops. Run aws-analyzer serve to read your own.",
+    };
+  }
   if (uploads) {
     return {
       label: "Uploads on",

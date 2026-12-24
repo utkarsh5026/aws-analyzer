@@ -121,6 +121,7 @@ make local-agent                               # the same for the agent: a Pytho
                                                # sandbox's Pyodide files, and the agent's demo question
 aws-analyzer serve                             # every service's reports in a browser tab (server/; see below)
 aws-analyzer serve --allow-uploads             # the same, able to upload and copy files in S3
+aws-analyzer demo                              # the page on a made-up account in moto (server/demo.py; the demo extra)
 make clean                                     # what the tasks built in the checkout; ARGS="--all" also the
                                                # sandbox's ~/.cache/aws-analyzer, ARGS="--dry-run" only says
 make envs                                      # the Python environments here (sagemaker_env's environments())
@@ -2137,7 +2138,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   run: `serve` writes a `RunningServer` to `<port>.json` in the cache's `servers/` (`servers_folder`,
   `AWS_ANALYZER_SERVERS`'s path or off, which `tests/conftest.py` sets; `.part` then renamed, mode 0600; in
   `KEPT_IN_CACHE`) and removes it when it stops (`forget_server`, only its own pid's); `running_servers` removes the
-  file of a server whose process or port is gone, and nothing else.
+  file of a server whose process or port is gone, and nothing else. `serve` and `demo` import every service's package
+  before they answer (`catalog.load_services`), since threads importing one at once deadlock.
+- `demo.py`: `aws-analyzer demo`, the page on acme's made-up account (`demo_account()`, which `/redesign`'s serve.py
+  serves too). Its data is demo.py and `tests/fake_*.py`, which the wheel ships in `server/demo_data/` (pyproject's
+  `force-include`: a new `fake_*.py` the scene needs goes there; `tests/test_demo.py` checks), so those files run
+  installed too: they import nothing from the repo but each other. `leave_aws_behind()` drops the process's AWS settings and
+  `refuse_aws()` makes botocore refuse whatever moto didn't answer. `Settings.is_demo` is the catalog's `demo`, the bar's
+  *Demo data* mark. A new service's seed goes in `_analyzers`.
 - `console_log.py`: what `serve` writes to its terminal unless `--quiet`: `RequestLog` (ASGI middleware, a line per
   request and WebSocket, numbered, the token hidden by `shown_path`) and `install_aws_log` (wraps botocore's
   `BaseClient._make_api_call`, a line per AWS call with its request's number, or the job's thread name), coloured by
@@ -2255,7 +2263,7 @@ notebook cell and this page isn't opened from one.
   as 1.45 takes it; lift the cap once FastAPI follows). Dependabot's
   `versioning-strategy: increase-if-necessary` bumps the `==` pins in requirements files but leaves `>=` floors alone.
 - Optional packages are extras: `data` (pandas, pyarrow), `files` (the S3 file readers), `notebook` (IPython,
-  ipywidgets, tqdm), `sandbox` (deno, for the agent's `LocalSandbox`), and `all`; `agent` is empty, kept so
+  ipywidgets, tqdm), `sandbox` (deno, for the agent's `LocalSandbox`), `demo` (moto, for `aws-analyzer demo`; not in `all`), and `all`; `agent` is empty, kept so
   `pip install "aws-analyzer[agent]"` still works. A new optional package goes in one of them as well as in README's install lines.
 - PyPI shows README.md, through `hatch-fancy-pypi-readme`, which points its relative links and pictures at GitHub
   and turns `> [!NOTE]` callouts into bold labels (PyPI renders neither). `twine check --strict` with

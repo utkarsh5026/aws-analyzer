@@ -78,6 +78,11 @@ files = [  # S3 previews of Excel, PDF (text and pages as pictures), .zst and sn
 ]
 notebook = ["ipython>=8", "ipywidgets>=8", "tqdm"]  # HTML reports, the S3 explorer and the chat window, progress bars
 agent = []  # kept so `pip install "aws-analyzer[agent]"` still works: the agent's packages are dependencies now
+demo = [  # `aws-analyzer demo`: the page on a made-up account. The seeds use moto's insides, so it stays below 6
+    "moto[apigateway,apigatewayv2,cloudtrail,s3,dynamodb,cloudwatch,sagemaker,awslambda,logs,iam,sqs,sns,events,elbv2]>=5.2,<6",
+    "pyarrow",  # the Parquet files in its buckets
+    "pillow",  # and the pictures
+]
 sandbox = ["deno>=2.9"]  # AgentView(python="local"): the agent runs its Python in Pyodide on Deno, on this machine
 all = ["aws-analyzer[data,files,notebook,sandbox]"]
 
@@ -97,9 +102,25 @@ packages = ["src/aws_analyzer"]
 # The web page's What's new reads the changelog (server/whats_new.py), so the wheel carries it.
 [tool.hatch.build.targets.wheel.force-include]
 "CHANGELOG.md" = "aws_analyzer/server/CHANGELOG.md"
+# `aws-analyzer demo`'s made-up account (server/demo.py): the seeds the tests and the docs' figures use, once.
+".claude/skills/demo/demo.py" = "aws_analyzer/server/demo_data/demo.py"
+"tests/fake_apigateway.py" = "aws_analyzer/server/demo_data/fake_apigateway.py"
+"tests/fake_athena.py" = "aws_analyzer/server/demo_data/fake_athena.py"
+"tests/fake_cloudwatch.py" = "aws_analyzer/server/demo_data/fake_cloudwatch.py"
+"tests/fake_compute_optimizer.py" = "aws_analyzer/server/demo_data/fake_compute_optimizer.py"
+"tests/fake_ecs.py" = "aws_analyzer/server/demo_data/fake_ecs.py"
+"tests/fake_live_execution.py" = "aws_analyzer/server/demo_data/fake_live_execution.py"
+"tests/fake_logs.py" = "aws_analyzer/server/demo_data/fake_logs.py"
+"tests/fake_messaging.py" = "aws_analyzer/server/demo_data/fake_messaging.py"
+"tests/fake_opensearch.py" = "aws_analyzer/server/demo_data/fake_opensearch.py"
+"tests/fake_s3_lake.py" = "aws_analyzer/server/demo_data/fake_s3_lake.py"
+"tests/fake_sagemaker.py" = "aws_analyzer/server/demo_data/fake_sagemaker.py"
+"tests/fake_stepfunctions.py" = "aws_analyzer/server/demo_data/fake_stepfunctions.py"
+"tests/fake_vpc.py" = "aws_analyzer/server/demo_data/fake_vpc.py"
+"tests/fake_watch.py" = "aws_analyzer/server/demo_data/fake_watch.py"
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/README.md", "/CHANGELOG.md", "/LICENSE", "/requirements-dev.txt"]
+include = ["/src", "/tests", "/.claude/skills/demo/demo.py", "/README.md", "/CHANGELOG.md", "/LICENSE", "/requirements-dev.txt"]
 
 # PyPI shows README.md as the project page, but resolves none of its relative links or pictures, so they're
 # pointed at GitHub, and GitHub's > [!NOTE] callouts become bold labels.

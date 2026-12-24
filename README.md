@@ -128,6 +128,13 @@ aws-analyzer serve                    # or: python -m aws_analyzer serve
 aws-analyzer url                      # in another terminal: that link again, once the log has scrolled it away
 ```
 
+No AWS account at hand? The same page runs on a made-up one. Nothing reaches AWS or costs anything:
+
+```bash
+pip install "aws-analyzer[demo]"
+aws-analyzer demo
+```
+
 Open the link it prints: search one service at a time for a function, bucket, table, queue or knowledge base, open it
 in a tab, and read the same reports as in a cell, with a form for every read-only command, next steps you run with a
 click, a Watch tab that keeps several functions, queues and state machines current, *Tell me when…* for a queue that empties or an execution that finishes, Ctrl K to jump anywhere, and light or dark. In S3, *Analytics* shows what takes the space in a folder or bucket, what it costs and what to fix. Start it with `aws-analyzer serve --allow-uploads` to upload files, folders and zips to S3 and copy them between

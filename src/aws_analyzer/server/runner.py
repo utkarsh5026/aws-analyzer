@@ -78,12 +78,14 @@ class Settings:
     What every View the server makes starts with: the AWS region and profile (None: boto3's own, the notebook
     role on SageMaker), and the most rows a table shows before it says how many more there are. `allow_uploads`
     (--allow-uploads) lets the page upload files to S3 and copy them inside it; without it nothing here can.
+    `is_demo` says the account is made up (`aws-analyzer demo`), which the page keeps in sight.
     """
 
     region: str | None = None
     profile: str | None = None
     max_rows: int = 100
     allow_uploads: bool = False
+    is_demo: bool = False
 
 
 @dataclass

@@ -179,7 +179,7 @@ def _catalog(runner: ReportRunner) -> dict[str, Any]:
                  "commands": [asdict(command) for command in runner.commands(service.key)]} for service in SERVICES]
     settings = runner.settings
     return {"version": __version__, "profile": settings.profile or "",
-            "uploads": settings.allow_uploads, "services": services}
+            "uploads": settings.allow_uploads, "demo": settings.is_demo, "services": services}
 
 
 def _page_response(request: Request, token: str, cookie: str) -> Response:

@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧸 **Try it with no AWS account: `aws-analyzer demo`**
+  - `pip install "aws-analyzer[demo]"`, then `aws-analyzer demo` opens the whole page on a made-up account.
+  - Nothing reaches AWS and nothing costs anything: invoke functions, start executions and upload files freely.
 - 🔔 **Browser: "Tell me when…" says once when something is over**
   - Be told when a queue is empty, when an execution finishes, or when a function's next 10 or 50 calls have worked.
   - Press *Tell me when…* on its page, on a running execution, or the bell on its row in *Watch*.
@@ -94,6 +97,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🔎 **Browser: a page opened right after the server starts no longer says `_DeadlockError`**
+  - It happened when several parts of a page loaded the same service for the first time at once.
 - 📜 **Browser: live logs no longer lose lines** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
   - Stopping Live keeps the lines it brought. Starting it again, or a dropped connection, goes on from where it stopped.
   - A line CloudWatch takes up to 5 minutes to show is still found.

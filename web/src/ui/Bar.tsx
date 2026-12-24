@@ -84,6 +84,8 @@ const WHERE = [
   "tw:[&_svg]:flex-none tw:[@media(max-width:960px)]:hidden",
   "tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
+/** The demo's pill: always in sight, so made-up numbers are never taken for an account's. */
+const DEMO = "aa-demo tw:px-2 tw:py-0.5 tw:rounded-full tw:bg-accent-soft tw:text-accent-deep tw:font-semibold";
 
 const ASK = [
   "aa-ask-agent tw:flex tw:flex-none tw:items-center tw:gap-2 tw:h-8 tw:px-3 tw:rounded-lg tw:no-underline",
@@ -123,14 +125,14 @@ function AskAgent() {
 /** Where the page reads: the server's region and its profile; pointing at it says the place and what it may do. */
 function Where() {
   if (!catalog.value) return null;
-  const { region, profile, uploads } = catalog.value;
-  const access = accessOf(uploads);
+  const { region, profile, uploads, demo } = catalog.value;
+  const access = accessOf(uploads, demo);
   const place = region ? `${regionOf(region).place} (${region}). ` : "";
   return (
     <span class={WHERE} id="where" title={`${place}${access.label}: ${access.about}`}>
       {region ? <RegionTag code={region} codeOnly plain /> : "no region yet"}
       {profile ? <span>{`profile ${profile}`}</span> : null}
-      <span class={SR}>{access.label}</span>
+      <span class={demo ? DEMO : SR}>{access.label}</span>
     </span>
   );
 }

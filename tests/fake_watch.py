@@ -21,6 +21,8 @@ REGION = "us-east-1"
 FAILING_FOR = 9
 MINUTES = 60
 WAITING = 4
+AHEAD_MINUTES = 240
+FAILING_ON = 6
 
 
 def _points(name: str, dimension: str, thing: str, now: datetime, values: list[float]) -> list[dict[str, Any]]:
@@ -31,8 +33,8 @@ def _points(name: str, dimension: str, thing: str, now: datetime, values: list[f
              "Timestamp": now - timedelta(minutes=len(values) - 1 - place)} for place, value in enumerate(values)]
 
 
-def _wave(middle: float, height: float) -> list[float]:
-    return [round(middle + height * math.sin(minute / 5) + (minute * 7) % 3) for minute in range(MINUTES)]
+def _wave(middle: float, height: float, minutes: int = MINUTES) -> list[float]:
+    return [round(middle + height * math.sin(minute / 5) + (minute * 7) % 3) for minute in range(minutes)]
 
 
 def _aware(moment: datetime) -> datetime:
@@ -86,6 +88,26 @@ def seed_minutes(now: datetime) -> None:
     url = sqs.create_queue(QueueName="email-jobs")["QueueUrl"]
     for number in range(WAITING):
         sqs.send_message(QueueUrl=url, MessageBody=str(number))
+
+
+def seed_ahead(now: datetime) -> None:
+    """
+    The AHEAD_MINUTES after `now`, for a demo that's left open: CloudWatch tells each minute once it has come.
+    orders-etl fails for FAILING_ON more minutes, then works again.
+    """
+    end = now + timedelta(minutes=AHEAD_MINUTES)
+    calls = _wave(9, 3, AHEAD_MINUTES)
+    failed = [round(count * 0.55) if minute < FAILING_ON else 0 for minute, count in enumerate(calls)]
+    cloudwatch = boto3.client("cloudwatch", region_name=REGION)
+    cloudwatch.put_metric_data(Namespace="AWS/Lambda", MetricData=[
+        *_points("Invocations", "FunctionName", "orders-etl", end, calls),
+        *_points("Errors", "FunctionName", "orders-etl", end, failed),
+        *_points("Duration", "FunctionName", "orders-etl", end, _wave(4000, 900, AHEAD_MINUTES)),
+        *_points("Invocations", "FunctionName", "report-api", end, _wave(24, 8, AHEAD_MINUTES)),
+        *_points("Duration", "FunctionName", "report-api", end, _wave(320, 60, AHEAD_MINUTES))])
+    cloudwatch.put_metric_data(Namespace="AWS/States", MetricData=_points(
+        "ExecutionsSucceeded", "StateMachineArn", machine_arn("image-resize-express"), end,
+        _wave(18, 6, AHEAD_MINUTES)))
 
 
 def fail_order_pipeline(states: FakeStepFunctions, now: datetime) -> None:

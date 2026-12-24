@@ -38,6 +38,7 @@ Getting it running
 { .qgroup }
 
 -   [How do I open it?](#setup) `aws-analyzer serve`
+-   [Can I try it without an AWS account?](#demo) `aws-analyzer demo`
 -   [Why is the link so long?](#link) <span class="how">the token and the proxy</span>
 -   [It says "This page needs its link"](#troubleshooting) <span class="how">open the printed link</span>
 
@@ -107,6 +108,22 @@ Using it
 -   [Is there a dark mode, or other colours?](#tabs) <span class="how">Light, Dark or Auto, and Colours</span>
 
 </div>
+
+## Try it without an AWS account { #demo }
+
+The whole page on a made-up account, on any machine with Python 3.11 or newer.
+{ .gist }
+
+```bash
+pip install "aws-analyzer[demo]"
+aws-analyzer demo
+```
+
+It takes about 20 seconds to make the account, then prints the address to open. Start with the Lambda function `orders-etl`, which began failing a few minutes ago, or press *Watch* on a few things and see them move together.
+
+Nothing reaches AWS: your credentials aren't read, every request that would leave your machine is refused, and nothing costs anything. So press whatever you like: invoke a function, start an execution, upload a file. It's all in the server's memory and gone when you stop it with Ctrl+C. A *Demo data* mark stays at the top of the page.
+
+The agent there is a script that knows one question, "Which Lambda failed last night?". On your own account you pick a real model.
 
 ## Set up in SageMaker { #setup }
 

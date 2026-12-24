@@ -11,6 +11,11 @@ describe("what the server may do", () => {
     expect(accessOf(true).about).toContain("Start execution");
   });
 
+  it("says a demo's account is made up, before anything else", () => {
+    expect(accessOf(true, true).label).toBe("Demo data");
+    expect(accessOf(true, true).about).toContain("Nothing reaches AWS");
+  });
+
   it("names the one thing a service's page does besides reading", () => {
     expect(serviceAccess("stepfunctions", false)).toContain("except Start execution");
     expect(serviceAccess("s3", true)).toContain("upload or copy");

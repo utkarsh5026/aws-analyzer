@@ -2,7 +2,8 @@
 The terminal command: `aws-analyzer serve` (or `python -m aws_analyzer serve`) starts the web page's server and prints
 the address to open it at. It runs until Ctrl+C, and it's a process of its own, so a kernel that restarts or a
 notebook that's closed doesn't stop it. `aws-analyzer url`, from any terminal on the same machine, prints that address
-again once the request log has scrolled it away (running.py keeps it).
+again once the request log has scrolled it away (running.py keeps it). `aws-analyzer demo` serves the same page on a
+made-up account (demo.py): no AWS account, no credentials, no cost.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from botocore.exceptions import BotoCoreError
 from .. import __version__
 from .._kit.fmt import human_age
 from .app import create_app
+from .catalog import load_services
 from .machine_routes import watch_on_sagemaker
 from .console_log import LevelColours, RequestLog, console_log, install_aws_log
 from .links import PageLink, notebook_instance_address, page_link
@@ -37,7 +39,7 @@ LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aws-analyzer", description="aws-analyzer's reports, in a browser tab.")
-    commands = parser.add_subparsers(dest="command", metavar="{serve,url}")
+    commands = parser.add_subparsers(dest="command", metavar="{serve,demo,url}")
     serve = commands.add_parser("serve", help="start the web page's server and print its address",
                                 description="Start the web page's server and print the address to open it at. "
                                             "Ctrl+C stops it.")
@@ -54,6 +56,13 @@ def _parser() -> argparse.ArgumentParser:
                             "reads). It never deletes or moves one, and asks before replacing one")
     serve.add_argument("--quiet", action="store_true",
                        help="don't write a line for each request the browser sends and each AWS call it makes")
+    demo = commands.add_parser("demo", help="try the web page on a made-up account: no AWS account needed",
+                               description="Start the web page on a made-up AWS account, to try it out. Nothing "
+                                           "reaches AWS, it costs nothing, and the account is gone when you stop it. "
+                                           "It needs `pip install \"aws-analyzer[demo]\"`.")
+    demo.add_argument("--port", type=int, default=DEFAULT_PORT,
+                      help=f"the port to listen on (default {DEFAULT_PORT}; the next free one if it's taken)")
+    demo.add_argument("--quiet", action="store_true", help="don't write a line for each request the browser sends")
     url = commands.add_parser("url", help="print the address of the server already running here",
                               description="Print the address to open the page at, for a server `aws-analyzer serve` "
                                           "started on this machine: handy once its request log has scrolled the "
@@ -84,6 +93,22 @@ def free_port(host: str, wanted: int) -> int:
         if _is_free(host, port):
             return port
     raise SystemExit(f"Ports {wanted} to {wanted + PORTS_TRIED - 1} are all taken: pick another with --port.")
+
+
+def demo_welcome(link: PageLink) -> str:
+    """
+    What the terminal shows once the demo is up.
+    """
+    lines = [f"aws-analyzer {__version__} is serving a made-up AWS account, acme's.", "", f"  Open: {link.url}"]
+    if link.is_proxied:
+        lines += [f"        (through Jupyter's proxy on {link.where}: the same sign-in as your notebook)"]
+    lines += ["", "  Nothing reaches AWS: no credentials are read, and nothing here costs anything.",
+              "  Click anything: invoke a function, start an execution, upload a file. It's all in this process's memory,",
+              "  and gone when you stop it.", "", "  Try first:",
+              "    Lambda > orders-etl    a function that began failing a few minutes ago, and why",
+              "    Watch                  press Watch on a few things and see them move together",
+              "", "Your own account: aws-analyzer serve", "", "Ctrl+C stops it."]
+    return "\n".join(lines)
 
 
 def _region_in_use(settings: Settings) -> str:
@@ -161,15 +186,47 @@ def serve(args: argparse.Namespace) -> int:
     link = page_link(port, token, host=args.host, find_address=find_address)
     logs_requests = not args.quiet
     print(welcome(link, settings, args.host, moved_from=moved_from, logs_requests=logs_requests), flush=True)
-    served = _logged(app) if logs_requests else app
-    running = RunningServer(url=link.url, local=link.local, host=args.host, port=port, pid=os.getpid(),
-                            region=settings.region or "", started=now_iso())
+    _run_until_stopped(app, link, host=args.host, region=settings.region or "", logs_requests=logs_requests)
+    return 0
+
+
+def _run_until_stopped(app: Any, link: PageLink, *, host: str, region: str, logs_requests: bool) -> None:
+    """
+    Runs the server until Ctrl+C, its link kept meanwhile for `aws-analyzer url`.
+    """
+    load_services()
+    running = RunningServer(url=link.url, local=link.local, host=host, port=link.port, pid=os.getpid(),
+                            region=region, started=now_iso())
     record = record_server(running, servers_folder())
     try:
-        uvicorn.run(served, host=args.host, port=port, log_level="warning")
+        uvicorn.run(_logged(app) if logs_requests else app, host=host, port=link.port, log_level="warning")
     finally:
         forget_server(record, running.pid)
     print("Stopped.")
+
+
+def demo(args: argparse.Namespace) -> int:
+    """
+    `aws-analyzer demo`. The link is worked out first, while the notebook's own address can still be asked for; from
+    then on nothing of AWS is left in this process.
+    """
+    from .demo import REGION, demo_account
+
+    host = LOOPBACK[0]
+    port = free_port(host, args.port)
+    token = secrets.token_urlsafe(24)
+    link = page_link(port, token, host=host, find_address=notebook_instance_address)
+    print("Making up an AWS account (about 20 seconds)...", flush=True)
+    try:
+        with demo_account() as scene:
+            settings = Settings(region=REGION, allow_uploads=True, is_demo=True)
+            app = create_app(ReportRunner(settings, views=scene.views), token, cookie=f"aws_analyzer_{port}",
+                             agent=scene.agent)
+            print(demo_welcome(link), flush=True)
+            _run_until_stopped(app, link, host=host, region=REGION, logs_requests=not args.quiet)
+    except ImportError as exc:
+        print(exc, file=sys.stderr)
+        return 1
     return 0
 
 
@@ -220,16 +277,17 @@ def url(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """
-    `aws-analyzer serve [--port 8765] [--region ...] [--profile ...]`, or `aws-analyzer url [--port 8765] [--plain]`.
+    `aws-analyzer serve [--port 8765] [--region ...] [--profile ...]`, `aws-analyzer demo [--port 8765]`, or
+    `aws-analyzer url [--port 8765] [--plain]`.
     """
     parser = _parser()
     args = parser.parse_args(argv)
     if args.command == "url":
         return url(args)
-    if args.command != "serve":
+    if args.command not in ("serve", "demo"):
         parser.print_help()
         return 2
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(LevelColours(console_log(sys.stderr)))
     logging.basicConfig(level=logging.INFO, handlers=[handler])
-    return serve(args)
+    return demo(args) if args.command == "demo" else serve(args)

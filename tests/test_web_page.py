@@ -52,6 +52,7 @@ from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
 from aws_analyzer.server.catalog import SERVICES, PagesOnlyView
+from aws_analyzer.server.demo import simulated
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer.server.watch import watcher as watcher_module
@@ -100,13 +101,6 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
-def _simulated(facts, action: str, resource: str, *, policy: dict | None) -> tuple[str, list]:
-    """
-    IAM's policy simulator, which moto hasn't got: a role named etl is allowed nothing, anyone else everything.
-    """
-    return ("implicitDeny" if facts.principal.endswith("/etl") else "allowed"), []
-
-
 SERVED_AGENT: dict = {}
 
 
@@ -125,7 +119,7 @@ def _demo_views() -> dict:
     SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
                                      lambda_clients=lambda_clients.get("clients"), chat_model=demo._demo_model())
     s3_core = S3Analyzer(region="us-east-1")
-    s3_core._simulate = _simulated
+    s3_core._simulate = simulated
     return {"s3": S3View(s3_core, mode="html", progress="off"),
             "bedrock_kb": BedrockKBView(BedrockKBAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
                                         progress="off"),
