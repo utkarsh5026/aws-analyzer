@@ -89,6 +89,8 @@ Using it
 -   [What did everything I run just log, and what keeps failing?](#logs) <span class="how">CloudWatch Logs</span>
 -   [Where did this request go?](#logs) <span class="how">search its ID there</span>
 -   [What do my logs cost?](#log-groups) <span class="how">its Log groups tab</span>
+-   [Which ECS service is down, and why?](#ecs) <span class="how">ECS</span>
+-   [Why did this ECS task stop?](#ecs-tasks) <span class="how">its service's Tasks tab</span>
 -   [What do my Athena queries cost, and why do they fail?](#athena) <span class="how">Athena & Glue</span>
 -   [Why does a table return no rows?](#glue-table) <span class="how">its page</span>
 -   [Where did my message go, and who keeps it out?](#messaging) <span class="how">SQS, SNS & EventBridge</span>
@@ -99,7 +101,7 @@ Using it
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
 -   [Which models can I use, and what's the cheapest way to call each?](#chat-models) <span class="how">Bedrock › Models</span>
 -   [Can I ask the agent a question here?](#agent) <span class="how">Ask the agent, in the bar</span>
--   [Can I ask about the page I'm on?](#ask-drawer) <span class="how">Ask about ..., in the corner</span>
+-   [Can I ask about the page I'm on?](#ask-drawer) <span class="how">Ask the agent, at the top</span>
 -   [Is there a dark mode, or other colours?](#tabs) <span class="how">Light, Dark or Auto, and Colours</span>
 
 </div>
@@ -525,7 +527,7 @@ Everything on AWS that writes a log writes it to CloudWatch, but each function, 
 - **What keeps failing** counts the same error once, however many times it was logged: IDs, times and numbers don't make two errors different. Click one to see only its lines.
 - **The bars** show when lines were written, errors in red. Click one to see that slice.
 - **A click on a line** opens the whole message, its JSON fields, and the lines around it in its own stream. A Lambda line also opens its run on the [function's page](#function).
-- **Live** adds new lines as they're written, every 10 seconds, from up to 10 log groups, for 15 minutes.
+- **Live** adds new lines as they're written, every 10 seconds, from up to 10 log groups, for 15 minutes. *Pause* holds the list still while you read, and says how many lines are waiting. Stop it and the lines stay; start it again and it goes on where it stopped.
 
 Without a choice, it reads the 25 log groups that were sent the most lines this week. Narrow it to a kind (Lambda, ECS, RDS...), or tick the ones you want in *Log groups*. The search, the time and the log groups are in the address, so a link brings back the same view.
 
@@ -549,6 +551,67 @@ The log groups on demo data, the dearest one open.
 { .muted }
 
 A log group keeps every line for ever unless it's told not to, so its bill only grows. Each one that does has the `aws logs put-retention-policy` command to copy, which deletes lines older than the days you give; the page never runs it. The cost is an estimate from us-east-1 list prices: storage, plus what a week of new lines comes to in a month. The week's numbers are CloudWatch metrics, two for each log group, which cost $0.01 per 1,000 to read.
+
+## ECS: which services are down, and why { #ecs }
+
+Every ECS service in the region, whichever cluster it's in, the ones in trouble first.
+{ .gist }
+
+![ECS in the browser: a banner saying prod/search-indexer can't find room for a task; then a line per service, search-indexer down with 0 of 2 tasks, checkout-api short of tasks after running out of memory, staging's checkout-api with a failed deployment, each with its tasks as squares, its CPU and memory at their highest and its cost a month](images/browser-ecs-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![ECS in the browser: a banner saying prod/search-indexer can't find room for a task; then a line per service, search-indexer down with 0 of 2 tasks, checkout-api short of tasks after running out of memory, staging's checkout-api with a failed deployment, each with its tasks as squares, its CPU and memory at their highest and its cost a month](images/browser-ecs-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+The services of two clusters on demo data.
+{ .muted }
+
+An ECS **service** keeps a number of copies of your container running, each copy a **task**. When a task dies, ECS starts another, so a broken service can look busy while nothing works. This page says which services have fewer tasks than they should, and why.
+
+- **Status** says it in a word or two, with the reason under it: *Down, no room for its tasks*, *Short of tasks, ran out of memory*, *Deployment failed, couldn't pull the image*.
+- **Tasks** draws each one as a square: filled is running, dashed is starting, red is missing.
+- **CPU and memory, highest** are the most any hour of the last 7 days reached, as a share of what a task has. Memory at 100% gets a task killed.
+- **$ / month** is Fargate's price for the tasks it wants now, running all month. A service on your own EC2 instances has none: it costs what the instances do.
+- **Tasks run on their own**, under the list, are the ones no service keeps: a scheduled job, a migration. Click one to see how it ended and what it logged.
+
+Click a service to open its page, or paste its ARN or console link in the search.
+
+### A service's page { #ecs-service }
+
+Whether it's up in one sentence, then what to fix first.
+{ .gist }
+
+![The page of the ECS service checkout-api: the verdict that only 2 of 4 tasks run because its tasks ran out of memory; tasks running and failed, memory at 100%, CPU and cost; memory climbing to its limit over 7 days, with a mark where each version began; the fixes beside its versions and what it costs](images/browser-ecs-service-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The page of the ECS service checkout-api: the verdict that only 2 of 4 tasks run because its tasks ran out of memory; tasks running and failed, memory at 100%, CPU and cost; memory climbing to its limit over 7 days, with a mark where each version began; the fixes beside its versions and what it costs](images/browser-ecs-service-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+The Overview of a service whose new version runs out of memory, on demo data.
+{ .muted }
+
+The chart puts CPU and memory against what a task has, with a mark where each version began, so you can see whether a new version changed something. Under it are the fixes, worst first: tasks that fail, a failed deployment, an environment variable that looks like a password in plain text, a container that keeps no logs, or a task bigger than it needs to be, with what a smaller one would save.
+
+*Events* has each deployment and what ECS itself wrote about the service. *Settings* has its containers, images, network and roles, with the names of its environment variables and secrets, never a value.
+
+### Why a task stopped { #ecs-tasks }
+
+Each stopped task says why in plain words, and opens to the last lines it wrote.
+{ .gist }
+
+![The Tasks tab: six tasks that ran out of memory, the newest open on what that means, what to do and the last lines it wrote, a price cache growing to 987 MB; then the two running](images/browser-ecs-tasks-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The Tasks tab: six tasks that ran out of memory, the newest open on what that means, what to do and the last lines it wrote, a price cache growing to 987 MB; then the two running](images/browser-ecs-tasks-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+A task that ran out of memory, and what it logged last, on demo data.
+{ .muted }
+
+ECS's own words ("Essential container in task exited") rarely say what happened, so the page works it out from the exit code and the reason: it ran out of memory, crashed, couldn't pull its image, couldn't read a secret, or failed its health check. Stops that are routine, such as a deployment replacing a task, are listed apart.
+
+!!! tip "Worth knowing"
+
+    ECS forgets a stopped task after about an hour, and keeps a service's last 100 messages. A task that failed last night isn't here, but its lines are still in its log group: *All its logs* opens it in [CloudWatch Logs](#logs).
+
+??? more "What it reads, and what it costs"
+
+    The list reads each cluster's services, their task definitions and the tasks that stopped lately, which is free, then two CloudWatch metrics per service ($0.01 per 1,000). A task's last lines are read only when you open it, from the log group its `awslogs` settings name; a container that sends its logs elsewhere says so.
+
+    Costs are estimates from us-east-1 list prices for vCPU, memory and extra storage. Load balancers, data transfer and public addresses aren't in them, and Fargate Spot is shown at the on-demand price, which is more than you pay.
+
+    It only reads: nothing here starts, stops or changes a service or a task. In a script, `GET /api/ecs/services?step=usage` answers the list, `GET /api/ecs/service?ref=prod/checkout-api` a service's page and `GET /api/ecs/task-log?cluster=prod&task=<id>` a task's last lines.
 
 ## Athena & Glue: what queries cost, and why they fail { #athena }
 
@@ -627,7 +690,7 @@ Each Lambda function has a page of its own: its name and what the search knows a
 orders-etl's Logs tab, its failed run open.
 { .muted }
 
-**Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens the run under its own row, the list's full width, in the page's colours (light or dark with the theme): each line with its level and its time from the run's start, a JSON line's fields as chips, the REPORT line's numbers, and a traceback with the function's own failing line picked out. A failed run opens on the lines around its error (*N lines before the problem* unfolds the rest), and *Every line*, *Its own* and *Errors and warnings* choose which lines show. Several runs can be open at once, and *Fold* closes them. The search box also asks the runs' fields, as `runs()` does in a notebook: `duration > 15s and cold`, `memory_share > 80%`, or a field the function logs, like `rows > 1000` (*Fields* lists them, Lambda's and its own, and a click puts one in the box). *Sort* orders the runs by any field, and *Group by* sums them up per error type, version, hour or one of its own fields, a click on a group keeping its runs in the list. **Live** follows the function's new lines every 5 seconds, as the notebook explorer's Live tab does: their runs join the list (the new ones marked green on the left), a run still going fills in when it ends, and it stops after 15 minutes or when you leave the tab. It's off while a search narrows the list.
+**Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens the run under its own row, the list's full width, in the page's colours (light or dark with the theme): each line with its level and its time from the run's start, a JSON line's fields as chips, the REPORT line's numbers, and a traceback with the function's own failing line picked out. A failed run opens on the lines around its error (*N lines before the problem* unfolds the rest), and *Every line*, *Its own* and *Errors and warnings* choose which lines show. Several runs can be open at once, and *Fold* closes them. The search box also asks the runs' fields, as `runs()` does in a notebook: `duration > 15s and cold`, `memory_share > 80%`, or a field the function logs, like `rows > 1000` (*Fields* lists them, Lambda's and its own, and a click puts one in the box). *Sort* orders the runs by any field, and *Group by* sums them up per error type, version, hour or one of its own fields, a click on a group keeping its runs in the list. **Live** follows the function's new lines every 5 seconds, as the notebook explorer's Live tab does: their runs join the list (the new ones marked green on the left), a run still going fills in when it ends, and it stops after 15 minutes or when you leave the tab. *Pause* holds the list still while you read, with the number of runs waiting on the button. Stopping keeps the runs it brought, and following again, or a connection that dropped, goes on from the last read. It's off while a search narrows the list.
 
 Every other tab opens the same way: one sentence that says what it found, with a button for the next step, a strip of the few numbers behind it, one chart, and the fixes numbered, worst first. **Settings** reads every setting in words, grouped (how it runs, memory and timeout, network and VPC, access, environment variable names, failures, logs, versions, layers), each with what it means for the function and, when a finding is about it, the command that changes it. **Performance** draws every run under the timeout, a run that hung in a lane of its own; **Errors** puts where the failed events went beside the fixes; **Cost** says which part is most of the bill and draws what each memory size would cost; **Code** opens with what the package is made of, its own code against the libraries packed with it, in one bar.
 
@@ -678,7 +741,7 @@ orders-etl's Overview: the verdict first, then the numbers, the failed share spl
 - **The numbers** are calls, failed calls, the average and longest run against the timeout, and the monthly cost, each with a line a day. A number is red or amber only when a finding on the page is about it.
 - **The chart** shows the share of calls that failed each day, with each deploy flagged. When calls began failing after a change, the line turns red at it and the level before and since is marked. Point at a day for its numbers.
 - **Fix first** lists the warnings, numbered, the first one open, each with what to do and its command whole, with Copy; notes wait under **When you have time**. A call about this function, like `errors('orders-etl')`, opens its tab here. **Passing** names the checks it passed.
-- **Beside it**: the run time each day against the timeout; **Wired to**, what calls it and where its failed events and logs go, a caller whose rule clashes with the function's settings in red (each box opens its own page); and **where its cost goes**, one bar of its parts.
+- **Beside it**: the run time each day against the timeout; **Wired to**, what calls it and where its failed events and logs go, a caller whose rule clashes with the function's settings in red (a box opens its own page: the queue, API, state machine, bucket or table); and **where its cost goes**, one bar of its parts.
 
 *See it as a report* shows `function_info`, the same report a notebook cell draws.
 
@@ -794,11 +857,15 @@ The gift button opens the same page whenever you like. The notes come with the p
 What you open stays open in a tab along the top, and the tabs come back when you reload the page.
 { .gist }
 
-Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home and [Watch](#watch) are always there. Past twelve tabs, the oldest closes to make room.
+Opening something from Home adds a tab; moving inside a tab (a next step, another command) keeps to it, and ↗ New tab beside a result opens one more. A tab is named for what it shows (`orders-etl`, or `orders-etl · errors` for another of its commands); ✕ closes it, and Home and [Watch](#watch) are always there. Past twenty tabs, the oldest closes to make room.
+
+Tabs narrow as you open more. The ones that still don't fit wait in the list at the end of the row, which says how many (*2 more*) and holds every open tab by service. Right-click a tab to duplicate it, close it or its neighbours, or fold its service's tabs into one label; click the label to open them again.
+
+The top bar names the region the page reads. Point at it to see the region's place and whether uploads are on.
 
 The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). The *Cloud mascot* switch under them [turns Nim off](#mascot). These choices are kept in your browser.
 
-**The sidebar on the other side.** The button at the foot of the sidebar's icons moves it to the right edge of the page, and back to the left. « folds it down to its icons. Your browser remembers both.
+**The sidebar on the other side.** The button at the foot of the sidebar's icons moves it to the right edge of the page, and back to the left. « folds it down to its icons, which are grey but for the service you're in and the one you point at. Your browser remembers both.
 
 ### What moves, and how to stop it { #motion }
 
@@ -1008,15 +1075,15 @@ Ctrl K with *orders* typed: the functions whose names were read earlier.
 S3 opens on your buckets, with no menu beside them: click into folders, search them, look inside a file, and download what you pick. *Analytics*, beside *Files*, looks at the whole folder at once.
 { .gist }
 
-![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Files and Analytics, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
-![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Files and Analytics, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, the path All buckets / demo-lake / curated / orders with Refresh at its end, Files and Analytics, Upload and a menu; under it a search box with Filters inside it, and the folder's counts, 4 files and 282.4 KB; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview, Details, Versions and Share link tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, the path All buckets / demo-lake / curated / orders with Refresh at its end, Files and Analytics, Upload and a menu; under it a search box with Filters inside it, and the folder's counts, 4 files and 282.4 KB; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview, Details, Versions and Share link tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A Parquet file's first rows, read by the page a range at a time.
 { .muted }
 
 Each line's icon says what kind of file it is (a table, a model, an archive, a picture, ...), in that kind's colour, so a folder of mixed files reads at a glance.
 
-The path at the top goes back up a click at a time. Click its empty end (or the pencil) and it becomes a box: paste an `s3://` path, a bucket's name, a console link or an object URL to go there, and a file's path opens its folder with the file beside it. Beside the path, *Files* and *Analytics* switch between the folder's list and what it adds up to, *Subfolders* lists everything below the folder, *Bucket* opens the bucket's own page, and the ⋯ menu has *Why 403?* and the AWS console. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
+The path at the top goes back up a click at a time. Click its empty end and it becomes a box: paste an `s3://` path, a bucket's name, a console link or an object URL to go there, and a file's path opens its folder with the file beside it. Beside the path, *Files* and *Analytics* switch between the folder's list and what it adds up to, and the ⋯ menu has *Download .zip*, *Bucket health and plans* (the bucket's own page), *Why 403?* and the AWS console. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
 
 ### Search a folder { #s3-search }
 
@@ -1055,10 +1122,10 @@ When nothing in the folder matches, the empty list offers *Search the subfolders
 ??? more "What a wide search costs"
     It's ListObjectsV2 calls, a thousand names each, about $0.005 per thousand calls: a million names cost about half a cent. The parallel threads make a few more calls than one thread would (some parts turn out to be empty), still a fraction of a cent. Nothing reads a file.
 
-![Everything in demo-lake with Subfolders on, searched for .csv newer:1y: the box with Filters 2 and 13 matches in demo-lake beside it, under it the chips .csv files and changed in the last year, each with an x; the list sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size and how long ago it changed](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Everything in demo-lake with Subfolders on, searched for .csv newer:1y: the box with Filters 2 and 13 matches in demo-lake beside it, under it the chips .csv files and changed in the last year, each with an x; the list sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size and how long ago it changed](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Everything in demo-lake and its subfolders, searched for .csv newer:1y: the box with Filters 2 inside it and 13 matches in demo-lake beside it, under it the chips With subfolders, .csv files and changed in the last year, each with an x; the list at the page's full width, sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Everything in demo-lake and its subfolders, searched for .csv newer:1y: the box with Filters 2 inside it and 13 matches in demo-lake beside it, under it the chips With subfolders, .csv files and changed in the last year, each with an x; the list at the page's full width, sorted by Changed, newest first: reports/daily.csv minutes ago, then reports/monthly/2025-12.csv and curated/customers.csv a month ago, and the older monthly reports, each with its folder dimmed before its name, its size, how long ago it changed and its storage class](images/browser-s3-search-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-*Subfolders* lists everything below the folder, each name after its folder; here `.csv newer:1y` keeps the .csv files changed in the last year, newest first.
+*With subfolders*, in *Filters*, lists everything below the folder, each name after its folder; here `.csv newer:1y` keeps the .csv files changed in the last year, newest first.
 { .muted }
 
 A name too long for its line shows whole while it's pointed at. ↑ ↓ move through the list, and Enter opens a line.
@@ -1073,15 +1140,15 @@ The line above a preview says how much it read, at most the first 256 KB, beside
 
 ### Where the space goes, and what changed { #s3-folder }
 
-With no file picked, the panel beside the list is the folder's: where its space goes, what changed since your last visit, and when its files last changed.
+The files have the page's full width until you pick one. *Info*, above the list, opens the folder's panel beside them: where its space goes, what changed since your last visit, and when its files last changed.
 
-![demo-lake with Subfolders on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-light.webp#only-light){ width="984" height="615" loading=lazy }
-![demo-lake with Subfolders on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![demo-lake and its subfolders, with Info on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-light.webp#only-light){ width="984" height="615" loading=lazy }
+![demo-lake and its subfolders, with Info on and two lines picked, archive/ and curated/: the list's header row turns into the picks' bar: 2 lines picked, 8 files, 870 KB, as demo-lake.zip, with Download .zip and Clear; beside the list the bucket's panel, Where the space goes, by folder: a treemap in which logs/ takes 2.4 MB, 62%, archive/ 15%, raw/ 13% and curated/ 7%; then Since your last visit and When its files changed](images/browser-s3-folder-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The whole bucket, two folders picked for a download.
 { .muted }
 
-The treemap shows each subfolder's share once *Subfolders* lists everything below; one level only shows its file types. A tile opens its folder. Your browser keeps each file's size and date from your last visit to a folder (the last 20 folders). The next visit says what's new, gone or changed, and puts a ● on the new lines.
+The treemap shows each subfolder's share once *With subfolders* lists everything below; one level only shows its file types. A tile opens its folder. Your browser keeps each file's size and date from your last visit to a folder (the last 20 folders). The next visit says what's new, gone or changed, and puts a ● on the new lines.
 
 ### Analytics of a folder or a bucket { #s3-analytics }
 
@@ -1427,7 +1494,7 @@ Type `/` in the box for the agent's [ready-made commands](agent.md#commands): �
 
 ### Ask beside a page { #ask-drawer }
 
-On a function's, a bucket's or a knowledge base's page, and on a folder or file in the S3 browser, **Ask about orders-etl** in the bottom corner opens the agent in a panel on the right, so you can ask while you look.
+On a function's, a bucket's or a knowledge base's page, and on a folder or file in the S3 browser, **Ask the agent**, at the top, opens the agent in a panel on the right, so you can ask while you look. Click it again to close the panel.
 { .gist }
 
 Each question goes with what the page shows, listed under **Looking at**: the function and its tab, the file open in Code, the run picked in Logs, the folder or file. So *What does this file do?* on the Code tab needs no name, and untick **send it** to ask without it. Before the first question the panel offers questions about what's on screen and the ready-made checks on this thing, the ones about the tab first (**Explain the code** on Code, **Why is it failing?** on Errors). After each answer the panel offers shorter questions to ask next, in place of the ones about what's on screen, and the box takes them with Tab as in the agent's tab. A link in an answer about this thing opens its tab beside the panel; one about anything else opens a new tab. It's the same conversation as the agent's tab: the arrow at its top opens it there, and the panel stays open from one page to the next until you close it.
@@ -1547,7 +1614,7 @@ DELETE /api/jobs/<id>                  stop it at its next step
 GET    /api/live                       the live streams there are
 GET    /api/live/lambda_functions/activity?token=...
 GET    /api/live/lambda_functions/lines?name=orders-etl&token=...
-GET    /api/live/cloudwatch_logs/lines?q=timeout&token=...
+GET    /api/live/cloudwatch_logs/lines?q=timeout&since=2026-12-24T10:00:00Z&token=...    since: go on from there
 GET    /api/live/messaging/queue?name=orders&token=...
 GET    /api/live/sagemaker_env/machine?token=...
 WS     /api/live/lambda_functions/lines/socket?name=orders-etl    the same over a WebSocket; send {"token": "..."} first
@@ -1570,7 +1637,7 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
-The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. *ECS* is only on the page too, and needs `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTasks`, `ecs:DescribeTasks`, `cloudwatch:GetMetricData` and `logs:GetLogEvents`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 
 <span id="missing-permission"></span>**When a permission is missing**, the page says which one, whose role needs it and on what, with the IAM policy to add. *Just this* allows only what was refused; *Everything for Lambda* (or the service you're on) allows all its pages read, so you ask once. *Copy a message for your admin* puts the policy in a message to send. When another policy blocks it (a service control policy, a permissions boundary), the page says so, because adding a permission isn't enough then.
 

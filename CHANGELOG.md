@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🚢 **Browser: Amazon ECS, every service and why its tasks stop** ([#503](https://github.com/utkarsh5026/aws-analyzer/pull/503))
+  - *ECS* lists every cluster's services, the ones that are down or short of tasks first, with their CPU, memory and cost a month, and the tasks run on their own.
+  - A service's page says in one sentence whether it's up and why not, with what to fix, and each stopped task opens to its last log lines.
+  - It says when a smaller Fargate task would do, and what that saves.
 - 🪣 **Browser: S3 has Analytics, in the browser itself** ([#501](https://github.com/utkarsh5026/aws-analyzer/pull/501))
   - *Analytics*, beside *Files*, adds up the folder or bucket you're in: what takes the space, what it costs and what to fix. Click a tile to go into it.
   - Drag a line to try a lifecycle rule or clear old versions, and see what it saves before you copy the command.
@@ -35,6 +39,22 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Queues*, *Topics* and *Rules* are lists you can search, the ones that need a look first, with no menu of reports beside them.
   - Click one for its page: whether messages get through, a map of what sends to it and reads it, what to fix, and its settings in plain words.
   - *Dead letters* links each queue's failures to the function whose errors say why. Old links still work.
+- 📜 **Browser: live logs can be paused** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
+  - *Pause* holds the list still while you read, on a function's *Logs* tab, CloudWatch Logs and Watch. The button says how many lines or runs are waiting.
+- 🪣 **Browser: a calmer S3 file list** ([#504](https://github.com/utkarsh5026/aws-analyzer/pull/504))
+  - Files get the full width, so long names fit. *Info* shows the folder's space and changes beside them.
+  - *Subfolders* is in *Filters*; *Bucket* and *Download .zip* are in the `⋯` menu.
+  - *Ask the agent*, at the top, now opens beside the page you're on; the floating button is gone.
+- 🌐 **Browser: a quieter top bar, tabs and sidebar** ([#504](https://github.com/utkarsh5026/aws-analyzer/pull/504))
+  - Tabs narrow as you open more, and the ones that don't fit wait in the list at the end of the row. Right-click one to fold its service's tabs.
+  - The sidebar's icons are grey, but for the service you're in and the one you point at.
+  - Point at the region to see its name and whether uploads are on.
+- 🌐 **A new logo** ([#505](https://github.com/utkarsh5026/aws-analyzer/pull/505))
+  - The a of analyzer is now a magnifying glass, in the browser's tab and bar, the guides and README.
+- 🌐 **Browser: a function's "Wired to" boxes open more things** ([#506](https://github.com/utkarsh5026/aws-analyzer/pull/506))
+  - An API, a state machine, an event bus or a log group beside a Lambda function now opens its page; a bucket opens its own page.
+  - A function a state machine calls in another region opens here, not in the AWS console.
+  - Something in another account or region no longer links to a thing of the same name in yours.
 - 🔑 **Browser: a missing permission says how to get it** ([#502](https://github.com/utkarsh5026/aws-analyzer/pull/502))
   - When AWS refuses a read, the page names the permission, whose role needs it, and the IAM policy to add.
   - *Everything for Lambda* (or the service you're on) gives one policy for all its pages, so you ask once.
@@ -56,6 +76,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 📜 **Browser: live logs no longer lose lines** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
+  - Stopping Live keeps the lines it brought. Starting it again, or a dropped connection, goes on from where it stopped.
+  - A line CloudWatch takes up to 5 minutes to show is still found.
+  - When more comes than fits, the page says so.
 - 🪣 **Browser: a pasted S3 path finds the file, not only its bucket** ([#493](https://github.com/utkarsh5026/aws-analyzer/pull/493))
   - On Home and in Ctrl K, an `s3://` path, object ARN or S3 console link is the first result. Enter opens it in the S3 browser.
   - A path with nothing there says so.

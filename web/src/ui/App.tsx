@@ -1,18 +1,18 @@
 /**
  * The page: the bar with its tabs, the page the address names (the search home, or a service's commands down the side
- * beside the page), the Ask drawer on the right of a thing's page (or its button, while it's shut), the finder over
- * it all, and the notices of commands that finished on another tab and of watched things that need attention.
+ * beside the page), the Ask drawer on the right of a thing's page while it's open, the finder over it all,
+ * and the notices of commands that finished on another tab and of watched things that need attention.
  */
 
 import { useEffect } from "preact/hooks";
 import type { Catalog } from "../api/types";
 import { AGENT_PAGE } from "../lib/agent";
 import { API_KIND, APIGATEWAY } from "../lib/apiPage";
-import { pageFocus } from "../lib/askFocus";
 import { clampAskWidth } from "../lib/askWidth";
 import { ATHENA, GLUE_TABLE_KIND } from "../lib/athenaPage";
 import { BEDROCK_CHAT, homeOf, movedTo, tabOfCommand } from "../lib/bedrock";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
+import { ECS, SERVICE_KIND } from "../lib/ecs";
 import { EXECUTION_KIND } from "../lib/executionPage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
@@ -32,13 +32,15 @@ import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, 
 import { unseen } from "../tabActivity";
 import { followWall, wall } from "../watch";
 import { AgentPage } from "./agent/AgentPage";
-import { AskButton, AskDrawer } from "./agent/AskDrawer";
+import { AskDrawer } from "./agent/AskDrawer";
+import { isServicePage, shownFocus } from "./agent/shownFocus";
 import { ApiPage } from "./apigateway/ApiPage";
 import { LazyGlueTablePage } from "./athena/LazyAthena";
 import { Bar } from "./Bar";
 import { BedrockTabs } from "./bedrock/BedrockTabs";
 import { CommandPage } from "./CommandPage";
 import { LazyTablePage } from "./dynamodb/LazyTablePage";
+import { LazyEcsPage } from "./ecs/LazyEcs";
 import { Finder } from "./Finder";
 import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
@@ -57,7 +59,6 @@ import { RegionGate } from "./RegionGate";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
 import { Tray } from "./s3/arrivals/Tray";
-import { transfers } from "./s3/arrivals/transfers";
 import { BucketPage } from "./s3/BucketPage";
 import { LazyTrainingJobPage } from "./sagemaker/LazySageMaker";
 import { LazyExecutionPage } from "./stepfunctions/LazyExecutionPage";
@@ -107,6 +108,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isKbPage = service?.key === BEDROCK_KB && isPage(route) && route.command === `@${KB_KIND}`;
   const isBucketPage = service?.key === S3 && isPage(route) && route.command === `@${BUCKET_KIND}`;
   const isVpcPage = service?.key === VPC && isPage(route) && route.command === `@${VPC_KIND}`;
+  const isEcsPage = service?.key === ECS && isPage(route) && route.command === `@${SERVICE_KIND}`;
   const isApiPage = service?.key === APIGATEWAY && isPage(route) && route.command === `@${API_KIND}`;
   const isMachinePage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${MACHINE_KIND}`;
   const isExecutionPage = service?.key === STEPFUNCTIONS && isPage(route) && route.command === `@${EXECUTION_KIND}`;
@@ -142,6 +144,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isKbPage) return <KbPage service={service} route={route} />;
   if (service && isBucketPage) return <BucketPage service={service} route={route} />;
   if (service && isVpcPage) return <VpcPage service={service} route={route} />;
+  if (service && isEcsPage) return <LazyEcsPage service={service} route={route} />;
   if (service && isApiPage) return <ApiPage service={service} route={route} />;
   if (service && isMachinePage) return <LazyMachinePage service={service} route={route} />;
   if (service && isExecutionPage) return <LazyExecutionPage service={service} route={route} />;
@@ -190,20 +193,8 @@ function canRead(): boolean {
   return Boolean(catalog.value?.region);
 }
 
-/** Whether the address names a service the catalog has: its commands go down the side. */
-function isServicePage(): boolean {
-  if (!canRead()) return false;
-  const key = currentRoute().service;
-  return Boolean(key) && Boolean(catalog.value?.services.some((service) => service.key === key));
-}
-
 function isFinderKey(event: KeyboardEvent): boolean {
   return (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
-}
-
-/** What the page shows, when it's one the Ask drawer is offered beside (a function's, a bucket's, ...). */
-function shownFocus() {
-  return catalog.value ? pageFocus(currentRoute()) : null;
 }
 
 /** The drawer's dragged width, as the shell's --ask, when it's open and someone dragged it. */
@@ -229,7 +220,7 @@ export function App() {
     return () => document.removeEventListener("keydown", keys);
   }, []);
 
-  const focus = isServicePage() ? shownFocus() : null;
+  const focus = shownFocus();
   const isAsking = Boolean(focus) && askOpen.value;
   const shell = [
     SHELL,
@@ -246,7 +237,6 @@ export function App() {
         <Main />
         {focus && isAsking ? <AskDrawer focus={focus} /> : null}
       </div>
-      {focus && !isAsking && !transfers.value.length ? <AskButton focus={focus} /> : null}
       <Tray />
       <Finder />
       <Notices />

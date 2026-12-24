@@ -81,19 +81,17 @@ describe("the Overview tab", () => {
   });
 
   it("links each box to its own page", () => {
-    expect(wireTarget(node("SQS queue", "arn:aws:sqs:us-east-1:1:orders-queue"), "etl")).toBe(
-      "#/messaging/@queue/orders-queue",
+    const own = "arn:aws:lambda:us-east-1:1:function:etl";
+    const target = (kind: string, arn: string) => wireTarget(node(kind, arn), "etl", own, "us-east-1");
+    expect(target("API Gateway", "arn:aws:execute-api:us-east-1:1:a1b2c3/*/POST/orders")).toBe(
+      "#/apigateway/@api/a1b2c3",
     );
-    expect(wireTarget(node("S3 bucket", "arn:aws:s3:::acme-uploads"), "etl")).toBe(
-      "#/s3/browse?uri=s3%3A%2F%2Facme-uploads%2F",
+    expect(target("Step Functions", "arn:aws:states:us-east-1:1:stateMachine:refunds")).toBe(
+      "#/stepfunctions/@machine/refunds",
     );
-    expect(wireTarget(node("Stream", "arn:aws:dynamodb:us-east-1:1:table/orders/stream/2026-12-01"), "etl")).toBe(
-      "#/dynamodb/@table/orders",
-    );
-    expect(wireTarget(node("On failure", "arn:aws:lambda:us-east-1:1:function:dlq-reader"), "etl")).toBe(
-      "#/lambda_functions/@function/dlq-reader",
-    );
-    expect(wireTarget(node("Logs", "/aws/lambda/etl"), "etl")).toBe("#/lambda_functions/@function/etl?tab=logs");
-    expect(wireTarget(node("Allowed to use", "arn:aws:iam::1:role/etl-role"), "etl")).toBe("");
+    expect(target("On failure", "arn:aws:sqs:us-east-1:2:their-queue")).toBeNull();
+    expect(target("Logs", "/aws/lambda/etl")).toBe("#/lambda_functions/@function/etl?tab=logs");
+    expect(target("Allowed to use", "arn:aws:iam::1:role/etl-role")).toBeNull();
+    expect(target("Function URL", "")).toBeNull();
   });
 });

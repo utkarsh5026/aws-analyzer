@@ -8,6 +8,7 @@ import { API_KIND, apiTabOf } from "./apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "./athenaPage";
 import { BEDROCK_TABS } from "./bedrock";
 import { S3 } from "./bucketPages";
+import { ecsTabOf, SERVICE_KIND } from "./ecs";
 import { EXECUTION_KIND } from "./executionPage";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "./kbPages";
 import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
@@ -41,6 +42,7 @@ const PAGE_KINDS: Record<string, string> = {
   [RUN_KIND]: "One Lambda run",
   [KB_KIND]: "Knowledge base",
   [VPC_KIND]: "VPC",
+  [SERVICE_KIND]: "ECS service",
   [API_KIND]: "API",
   [MACHINE_KIND]: "State machine",
   [EXECUTION_KIND]: "Execution",
@@ -55,6 +57,7 @@ const PAGE_KINDS: Record<string, string> = {
 
 const PLACES: Record<string, string> = {
   "s3/browse": "Buckets and files to click through",
+  "ecs/services": "Every ECS service in the region",
   "lambda_functions/": "Every function in a region",
   "lambda_functions/list": "Every function in a region",
   ...Object.fromEntries(BEDROCK_TABS.map((tab) => [`${BEDROCK_KB}/${tab.key}`, `Bedrock · ${tab.label} page`])),
@@ -67,7 +70,7 @@ const PLACES: Record<string, string> = {
 };
 
 /** What only the page reads, or what the kind already says. */
-const UNSAID = new Set(["run", "tab", "view", "look", "ref", "started", "step", "at"]);
+const UNSAID = new Set(["run", "tab", "view", "look", "ref", "started", "step", "at", "task"]);
 
 function pageKind(route: Route): string {
   const kind = route.command.slice(1);
@@ -75,6 +78,7 @@ function pageKind(route: Route): string {
   if (kind === FUNCTION_KIND) return `${thing} · ${tabOf(route.args).label} tab`;
   if (kind === KB_KIND) return `${thing} · ${kbTabOf(route.args).label} tab`;
   if (kind === VPC_KIND) return `${thing} · ${vpcTabOf(route.args).label} tab`;
+  if (kind === SERVICE_KIND) return `${thing} · ${ecsTabOf(route.args).label} tab`;
   if (kind === API_KIND) return `${thing} · ${apiTabOf(route.args).label} tab`;
   if (kind === MACHINE_KIND) return `${thing} · ${machineTabOf(route.args).label} tab`;
   if (kind === TABLE_KIND) return `${thing} · ${tableTabOf(route.args).label} tab`;

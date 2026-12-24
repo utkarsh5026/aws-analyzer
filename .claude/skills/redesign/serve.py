@@ -74,6 +74,7 @@ def main() -> None:
             StepFunctionsAnalyzer(region="us-east-1", **stepfunctions), mode="html", progress="off")
         page_tests.SERVED_VIEWS["opensearch"] = page_tests._opensearch_view()
         page_tests.SERVED_VIEWS["athena"] = page_tests._athena_view()
+        page_tests.SERVED_VIEWS["ecs"] = page_tests._ecs_view()
         demo.seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1", allow_uploads=True), views=page_tests.SERVED_VIEWS)
         app = create_app(runner, page_tests.TOKEN, cookie=f"aws_analyzer_{PORT}",

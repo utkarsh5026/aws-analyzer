@@ -23,6 +23,7 @@ describe("readPasted", () => {
     [`arn:aws:es:${HOME}:domain/docs`, "opensearch", "docs"],
     [`arn:aws:aoss:${HOME}:collection/abc123`, "opensearch", "abc123"],
     [`arn:aws:logs:${HOME}:log-group:/aws/lambda/orders-etl:*`, "cloudwatch_logs", "/aws/lambda/orders-etl"],
+    [`arn:aws:ecs:${HOME}:service/prod/checkout-api`, "ecs", "prod/checkout-api"],
     [`arn:aws:glue:${HOME}:table/sales/orders`, "athena", "sales.orders"],
     [`arn:aws:ec2:${HOME}:vpc/vpc-0a1b`, "vpc", "vpc-0a1b"],
   ])("reads %s", (arn, service, name) => {
@@ -41,6 +42,7 @@ describe("readPasted", () => {
   it("leaves alone an ARN of something it can't search, or one half typed", () => {
     expect(readPasted(`arn:aws:ec2:${HOME}:instance/i-1`)).toBeNull();
     expect(readPasted(`arn:aws:iam::123456789012:role/etl`)).toBeNull();
+    expect(readPasted(`arn:aws:events:${HOME}:rule/nightly`)).toBeNull();
     expect(readPasted(`arn:aws:lambda:${HOME}:function:`)).toBeNull();
     expect(readPasted("arn:aws:lambda:")).toBeNull();
   });
@@ -48,6 +50,9 @@ describe("readPasted", () => {
   it("reads console links, and leaves other text alone", () => {
     const link = "https://us-east-1.console.aws.amazon.com/lambda/home?region=us-east-1#/functions/orders-etl?tab=code";
     expect(readPasted(link)).toEqual({ service: "lambda_functions", name: "orders-etl", region: "us-east-1" });
+    const service =
+      "https://us-east-1.console.aws.amazon.com/ecs/v2/clusters/prod/services/checkout-api/health?region=us-east-1";
+    expect(readPasted(service)).toEqual({ service: "ecs", name: "prod/checkout-api", region: "us-east-1" });
     expect(readPasted("https://example.com/lambda/")).toBeNull();
     expect(readPasted("orders")).toBeNull();
   });

@@ -6,7 +6,7 @@
 
 import { BellDot, ChevronDown, Layers, X } from "lucide-preact";
 import { closeService, closeTab, closeWhere, serviceOf, tabGroups } from "../lib/tabs";
-import { catalog, changeTabs, switchToTab, tabs } from "../state";
+import { catalog, changeTabs, switchToTab, tabs, tabsLeftOut } from "../state";
 import { unseen } from "../tabActivity";
 import { Icon } from "./Icon";
 import { GHOST } from "./look";
@@ -94,6 +94,7 @@ export function OpenTabs() {
   const list = useDetailsMenu();
   const { hashes } = tabs.value;
   const count = hashes.length - 1;
+  const leftOut = tabsLeftOut.value;
   if (count < 1) return null;
   const finished = hashes.slice(1).filter((target) => statusOf(target).kind !== "running").length;
   const closeAll = (change: Parameters<typeof changeTabs>[0]) => {
@@ -102,9 +103,9 @@ export function OpenTabs() {
   };
   return (
     <details class={OPENTABS} ref={list}>
-      <summary title="Every open tab, by service">
+      <summary title={`Every open tab, by service (${count})`}>
         <Icon of={Layers} />
-        {`${count} ${count === 1 ? "tab" : "tabs"}`}
+        {leftOut ? `${leftOut} more` : `${count} ${count === 1 ? "tab" : "tabs"}`}
         <Icon of={ChevronDown} size={14} />
       </summary>
       <div class={`${JOBS_LIST} ${OTABS}`}>

@@ -8,11 +8,13 @@ import {
   closeWhere,
   duplicateTab,
   HOME,
+  itemsThatFit,
   MOST_TABS,
   placeBeside,
   shownHash,
   showTab,
   startingTabs,
+  stripItems,
   type Tabs,
   tabGroups,
   tabsFromText,
@@ -197,5 +199,29 @@ describe("the Watch tab, pinned beside Home", () => {
     expect(placeBeside(watching, 1)).toBe(1);
     expect(placeBeside(open, -1)).toBe(WATCH_PLACE);
     expect(placeBeside({ ...open, active: 2 }, 1)).toBe(0);
+  });
+});
+
+describe("stripItems and itemsThatFit", () => {
+  const tabs: Tabs = { hashes: [HOME, FUNCTION, ERRORS, BUCKET, SUMMARY, TABLE], active: 5 };
+  const places = (items: ReturnType<typeof stripItems>) =>
+    items.map((item) => (item.kind === "tab" ? item.index : item.group.service));
+
+  it("draws every tab, and a folded group as its label", () => {
+    expect(places(stripItems(tabs, new Set()))).toEqual([1, 2, 3, 4, 5]);
+    expect(places(stripItems(tabs, new Set(["s3"])))).toEqual([1, 2, "s3", 5]);
+    expect(places(stripItems({ ...tabs, active: 4 }, new Set(["s3"])))).toEqual([1, 2, "s3", 4, 5]);
+  });
+
+  it("draws a service's only tab even when its group was folded", () => {
+    expect(places(stripItems(tabs, new Set(["dynamodb"])))).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("keeps the tab shown among the ones that fit", () => {
+    const items = stripItems(tabs, new Set());
+    expect(places(itemsThatFit(items, 5, 3))).toEqual([1, 2, 5]);
+    expect(places(itemsThatFit(items, 2, 3))).toEqual([1, 2, 3]);
+    expect(places(itemsThatFit(items, 5, 0))).toEqual([5]);
+    expect(places(itemsThatFit(items, 5, 9))).toEqual([1, 2, 3, 4, 5]);
   });
 });

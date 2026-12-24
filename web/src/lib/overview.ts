@@ -7,9 +7,10 @@
 import type { DayUsage, FunctionPage, WireNode } from "../api/function";
 import type { Command } from "../api/types";
 import type { Action } from "../blocks/types";
-import { browseRoute } from "./folder";
+import { readArn } from "./arn";
 import { formTextsOf } from "./kbPages";
-import { FUNCTION_TABS, functionPage, LAMBDA, LOGS_TAB, openRoute, pageForAction } from "./pages";
+import { arnPage } from "./links";
+import { FUNCTION_TABS, functionPage, LAMBDA, LOGS_TAB, pageForAction } from "./pages";
 import { routeFor } from "./route";
 
 const DAY_MS = 86_400_000;
@@ -94,29 +95,14 @@ export function costParts(page: FunctionPage): CostPart[] {
     .sort((one, other) => other.dollars - one.dollars);
 }
 
-function arnParts(arn: string): string[] {
-  return arn.split(":");
-}
-
 /**
- * Where a box of the diagram links: another function's page, a queue's, topic's or rule's page, a table's page, a bucket in S3's
- * browser, this function's Logs tab for its logs; '' for one with no page (a role, an API, an account).
+ * Where a box of the diagram links: the page of the thing its ARN names (lib/links.ts), this function's Logs tab for
+ * its logs; null for one with no page (a role, an account) or that the server doesn't read. `region` is the one the
+ * server reads.
  */
-export function wireTarget(node: WireNode, functionName: string): string {
+export function wireTarget(node: WireNode, functionName: string, functionArn: string, region: string): string | null {
   if (node.kind === "Logs") return functionPage(functionName, LOGS_TAB);
-  const parts = arnParts(node.arn);
-  if (parts[0] !== "arn" || parts.length < 6) return "";
-  const service = parts[2];
-  const resource = parts.slice(5).join(":");
-  if (service === "lambda" && parts[5] === "function") return functionPage(parts[6] ?? "");
-  if (service === "sqs") return openRoute("messaging", "queue_info", { name: resource });
-  if (service === "sns") return openRoute("messaging", "topic_info", { name: resource });
-  if (service === "events" && resource.startsWith("rule/")) {
-    return openRoute("messaging", "rule_info", { name: resource.slice("rule/".length) });
-  }
-  if (service === "dynamodb") return openRoute("dynamodb", "table_info", { table: resource.split("/")[1] ?? "" });
-  if (service === "s3") return browseRoute({ uri: `s3://${resource}/` });
-  return "";
+  return arnPage(node.arn, { region, account: readArn(functionArn)?.account ?? "" });
 }
 
 /** Where a call in the Overview goes: its tab on this function's page, else its command's page, run. */

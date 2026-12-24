@@ -14,7 +14,7 @@ import type {
 import { bedrockPage, MODELS_PAGE } from "./bedrock";
 import { browseRoute } from "./folder";
 import { FILES_TAB, kbPage } from "./kbPages";
-import { functionPage } from "./pages";
+import { thingPage } from "./links";
 import { DOCUMENTS_TAB, INDEXES_TAB, storePage } from "./storePage";
 import type { Curve } from "./traffic";
 import { wirePath } from "./traffic";
@@ -32,22 +32,16 @@ export function openingAddress(opening: Opening, kb: string): string {
   switch (kind) {
     case "bucket":
       return browseRoute({ uri: target });
-    case "store":
-      return storePage(target);
     case "index":
       return storePage(target, INDEXES_TAB, options);
     case "documents":
       return storePage(target, DOCUMENTS_TAB, options);
-    case "function":
-      return functionPage(target, tab, others);
-    case "kb":
-      return kbPage(target, tab);
     case "models":
       return bedrockPage(MODELS_PAGE, { q: target });
     case "tab":
       return kbPage(kb, target, options);
     default:
-      return target;
+      return thingPage(kind, target, tab, others) ?? target;
   }
 }
 

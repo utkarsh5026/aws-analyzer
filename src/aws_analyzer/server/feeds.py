@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -45,8 +45,10 @@ FUNCTIONS_KEPT = 300.0
 FIRST_LINES = 1_000
 NEW_LINES = 2_000
 LINES_OVERLAP = timedelta(seconds=30)
-LINES_SENT = 200
-RUNS_SENT = 100
+LATE_OVERLAP = timedelta(minutes=5)
+LATE_EVERY = timedelta(minutes=1)
+LINES_SENT = 500
+RUNS_SENT = 300
 QUEUE_LOOKS_KEPT = 120
 
 Reader = Callable[[], dict[str, Any] | None]
@@ -76,6 +78,51 @@ class Feed:
     make: Callable[[Any, dict[str, str]], Reader]
     params: tuple[str, ...] = ()
     needed: int = 0
+
+
+@dataclass
+class _LogReads:
+    """
+    Where each read of a followed log starts, and what was sent already. The first read starts at `first`; a later one
+    LINES_OVERLAP before the last one ended, since CloudWatch makes a line readable seconds after its time, and once
+    every LATE_EVERY it goes LATE_OVERLAP back, for a line that took minutes. `is_resumed` is whether the page asked
+    for the lines from `first` on, so one missing from the first read counts as skipped.
+    """
+
+    first: datetime
+    is_resumed: bool = False
+    ended: datetime | None = None
+    looked_back: datetime | None = None
+    sent: dict[Any, datetime] = field(default_factory=dict)
+
+    def start(self, end: datetime) -> datetime:
+        if self.ended is None:
+            return self.first
+        overlap = LATE_OVERLAP if self._is_late_due(end) else LINES_OVERLAP
+        return max(self.first, self.ended - overlap)
+
+    def _is_late_due(self, end: datetime) -> bool:
+        return self.looked_back is None or end - self.looked_back >= LATE_EVERY
+
+    def skipped(self, covered_from: datetime | None) -> bool:
+        """
+        Whether a read that only got back to `covered_from` (None when it got all of it) left out lines written since
+        the last read.
+        """
+        wanted_from = self.ended or (self.first if self.is_resumed else None)
+        return covered_from is not None and wanted_from is not None and covered_from > wanted_from
+
+    def finish(self, end: datetime, lines: dict[Any, datetime]) -> set[Any]:
+        """
+        Notes a read that ended at `end` and the lines it got (key -> time): the keys of the ones not sent before.
+        """
+        if self.ended is None or self._is_late_due(end):
+            self.looked_back = end
+        new = set(lines) - set(self.sent)
+        oldest = end - 2 * LATE_OVERLAP
+        self.sent = {key: moment for key, moment in {**self.sent, **lines}.items() if moment >= oldest}
+        self.ended = end
+        return new
 
 
 def _stamp() -> str:
@@ -121,21 +168,17 @@ def _line_key(event: Any) -> tuple:
     return event.stream, event.time, event.message
 
 
-def _touched_runs(runs: list[Any], new: list[Any]) -> list[dict[str, Any]]:
+def _touched_runs(runs: list[Any], fresh: set[tuple]) -> list[Any]:
     """
-    The runs (newest first) holding a line read this time, at most RUNS_SENT, as the Logs tab's run_json: a run that
-    began in an earlier read comes again whole, with its new lines, so the page replaces it by its key.
+    The runs (newest first) holding a line not sent before: a run that began in an earlier read comes again whole, with
+    its new lines, so the page replaces it by its key.
     """
-    from .runs import run_json
-
-    fresh = {_line_key(event) for event in new}
-    touched = [run for run in runs if any(_line_key(event) in fresh for event in run.events)]
-    return [run_json(run) for run in touched[:RUNS_SENT]]
+    return [run for run in runs if any(_line_key(event) in fresh for event in run.events)]
 
 
 def _moment_of(params: dict[str, str], name: str) -> datetime | None:
     """
-    A moment a stream was asked for (the lines feed's `since`, an ISO time; None when it isn't given), checked when
+    A moment a stream was asked for (a lines feed's `since`, an ISO time; None when it isn't given), checked when
     the stream starts: FeedProblem when it isn't a time.
     """
     given = params.get(name, "")
@@ -151,33 +194,38 @@ def _moment_of(params: dict[str, str], name: str) -> datetime | None:
 def _lambda_lines(core: Any, params: dict[str, str]) -> Reader:
     """
     One function's new log lines since the last read (from `since` the first time, else its last LIVE_WINDOW_MINUTES
-    minutes), at most LINES_SENT of them sent, the runs they belong to, and its runs going now. Each read starts
-    LINES_OVERLAP before the last one ended, since CloudWatch makes a line readable seconds after its time: the lines
-    already held are left out, so a line that arrived late is sent once, not lost.
+    minutes), at most LINES_SENT of them sent, the runs they belong to, at most RUNS_SENT (`runs_cut` more weren't
+    sent), and its runs going now. `skipped` is whether more lines came than a read takes. _LogReads says where each
+    read starts, so a line that arrived late is sent once, not lost.
     """
     from ..lambda_functions.analysis.live import LIVE_WINDOW_MINUTES, LiveFunction, running_for
+    from ..lambda_functions.analysis.logs import split_runs
+    from .runs import run_json
 
     since = _moment_of(params, "since")
     function = core.function(params["name"])
     followed = LiveFunction(function)
-    read_until: dict[str, datetime] = {}
+    reads = _LogReads(since or _utcnow() - timedelta(minutes=LIVE_WINDOW_MINUTES), is_resumed=since is not None)
 
     def read() -> dict[str, Any]:
         end = _utcnow()
-        until = read_until.get("end")
-        first = since or end - timedelta(minutes=LIVE_WINDOW_MINUTES)
-        start = first if until is None else until - LINES_OVERLAP
-        limit = FIRST_LINES if until is None else NEW_LINES
-        events = core._filter(function.log_group, function.region, start, end, None, limit)[0]
-        held = {_line_key(event) for event in followed.events}
-        new = [event for event in events if _line_key(event) not in held]
+        is_first = reads.ended is None
+        limit = FIRST_LINES if is_first and since is None else NEW_LINES
+        events, _, covered_from = core._filter(function.log_group, function.region, reads.start(end), end, None, limit)
+        skipped = reads.skipped(covered_from)
+        fresh = reads.finish(end, {_line_key(event): event.time for event in events})
         followed.add(events, now=end)
-        read_until["end"] = end
+
+        new = [event for event in events if _line_key(event) in fresh]
+        runs = [run for run in split_runs(events) if run.request_id] if is_first else followed.runs
+        touched = _touched_runs(runs, fresh)
         running = [{"request_id": run.request_id, "started": json_value(run.start),
                     "seconds": round(running_for(run, end), 1)} for run in followed.running(end)]
         lines = [json_value(asdict(event)) for event in new[-LINES_SENT:]]
-        return {"read_at": _stamp(), "function": function.name, "timeout": function.timeout, "lines": lines,
-                "cut": max(0, len(new) - LINES_SENT), "running": running, "runs": _touched_runs(followed.runs, new)}
+        return {"read_at": json_value(end), "function": function.name, "timeout": function.timeout, "lines": lines,
+                "cut": max(0, len(new) - LINES_SENT), "running": running,
+                "runs": [run_json(run) for run in touched[:RUNS_SENT]], "runs_cut": max(0, len(touched) - RUNS_SENT),
+                "skipped": skipped}
 
     return read
 
@@ -205,9 +253,10 @@ def _queue(core: Any, params: dict[str, str]) -> Reader:
 
 def _region_lines(core: Any, params: dict[str, str]) -> Reader:
     """
-    The new lines of many log groups since the last read (the first time the last FIRST_FOLLOWED), newest first, at
-    most LINES_SENT of them sent. The groups are picked once, when the stream starts; each read starts LINES_OVERLAP
-    before the last one ended, and a line already sent isn't sent again.
+    The new lines of many log groups since the last read (the first time from `since`, else the last FIRST_FOLLOWED),
+    newest first, at most LINES_SENT of them sent. `skipped` is whether a group wrote more than a read takes. The
+    groups are picked once, when the stream starts; _LogReads says where each read starts, and a line already sent
+    isn't sent again.
     """
     from .logs_pages import LogsPages, page_line
     from .logs_routes import group_names
@@ -220,23 +269,20 @@ def _region_lines(core: Any, params: dict[str, str]) -> Reader:
     except ValueError as exc:
         raise FeedProblem(str(exc)) from exc
     errors_only = params.get("errors") == "true"
-    sent: dict[str, datetime] = {}
-    ended: dict[str, datetime] = {}
+    since = _moment_of(params, "since")
+    reads = _LogReads(since or _utcnow() - FIRST_FOLLOWED, is_resumed=since is not None)
 
     def read() -> dict[str, Any]:
         end = _utcnow()
-        start = ended["at"] - LINES_OVERLAP if ended else end - FIRST_FOLLOWED
-        reads = core.read_lines(groups, start, end, search=params.get("q", ""), errors_only=errors_only)
-        lines = sorted((line for each in reads for line in each.lines), key=lambda line: line.time, reverse=True)
+        found = core.read_lines(groups, reads.start(end), end, search=params.get("q", ""), errors_only=errors_only)
+        skipped = any(reads.skipped(each.covered_from or end) for each in found if each.cut_short)
+        lines = sorted((line for each in found for line in each.lines), key=lambda line: line.time, reverse=True)
         pages = [page_line(line) for line in lines]
-        new = [page for page in pages if page.id not in sent]
-        for old in [key for key, moment in sent.items() if moment < start - LINES_OVERLAP]:
-            del sent[old]
-        sent.update((page.id, page.time) for page in new)
-        ended["at"] = end
-        return {"read_at": _stamp(), "groups": [group.label for group in groups],
+        fresh = reads.finish(end, {page.id: page.time for page in pages})
+        new = [page for page in pages if page.id in fresh]
+        return {"read_at": json_value(end), "groups": [group.label for group in groups],
                 "lines": [json_value(asdict(page)) for page in new[:LINES_SENT]], "cut": max(0, len(new) - LINES_SENT),
-                "failed": [each.group for each in reads if each.error]}
+                "failed": [each.group for each in found if each.error], "skipped": skipped}
 
     return read
 
@@ -280,7 +326,7 @@ FEEDS = {
         Feed("messaging", "queue", QUEUE_SECONDS, "one SQS queue's messages and which way its backlog is going",
              _queue, ("name",), 1),
         Feed("cloudwatch_logs", "lines", FOLLOW_SECONDS, "the new lines of many log groups that match a search",
-             _region_lines, ("groups", "kind", "q", "errors")),
+             _region_lines, ("groups", "kind", "q", "errors", "since")),
         Feed("stepfunctions", "execution", EXECUTION_SECONDS, "one execution's steps and the log lines of the Lambda "
              "functions it calls, as it runs", _execution, ("machine", "ref", "started"), 2),
         Feed("sagemaker_env", "machine", MACHINE_SECONDS, "this machine's CPU, memory, disks, GPUs and processes", _machine),

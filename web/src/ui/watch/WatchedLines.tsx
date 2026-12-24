@@ -14,6 +14,7 @@ import { LineList } from "../logs/LineList";
 import { type LiveLines, useLiveLines } from "../logs/useLiveLines";
 import { GHOST, LOADING, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
+import { PauseButton, type Paused, usePaused } from "../Pause";
 import { forgetReads, useRead } from "../useRead";
 
 /** Lambda's own START, END and REPORT lines, which would be most of the list. */
@@ -35,7 +36,7 @@ function groupsWords(count: number): string {
 
 /** What isn't in the list, in words: groups that didn't fit or couldn't be read, lines cut or left out. */
 function leftOutWords(page: LinesPage | null, live: LiveLines | null, left: number, platform: number): string {
-  const cut = (page?.totals.cut_short ?? 0) > 0 || (live?.cut ?? 0) > 0;
+  const cut = (page?.totals.cut_short ?? 0) > 0 || (live?.cut ?? 0) > 0 || Boolean(live?.skipped);
   const unread = new Set([
     ...(page?.groups.filter((group) => group.problem).map((group) => group.name) ?? []),
     ...(live?.failed ?? []),
@@ -50,15 +51,25 @@ function leftOutWords(page: LinesPage | null, live: LiveLines | null, left: numb
     .join(" ");
 }
 
-function LiveSaid({ live, groups, onAgain }: { live: LiveLines; groups: number; onAgain: () => void }) {
+interface LiveSaidProps {
+  live: LiveLines;
+  paused: Paused<PageLine>;
+  groups: number;
+  onAgain: () => void;
+}
+
+function LiveSaid({ live, paused, groups, onAgain }: LiveSaidProps) {
   return (
     <span class={QUIET} role="status">
       <span class={`${DOT}${live.ended ? "" : " aa-on"}`} aria-hidden="true" />
       {live.ended || `Live, ${groupsWords(groups)}. Click a minute above to go back to it.`}
-      {live.note ? <span class="tw:text-bad">{` ${live.note}`}</span> : null}
+      {live.note ? <span class="tw:text-bad">{` ${live.note}`}</span> : null}{" "}
+      {paused.shown.length ? (
+        <PauseButton paused={paused} noun="line" isError={(line) => line.level === "error"} />
+      ) : null}
       {live.ended ? (
         <button type="button" class={`${GHOST} tw:ml-2`} onClick={onAgain}>
-          Go on
+          Go on following
         </button>
       ) : null}
     </span>
@@ -110,7 +121,8 @@ function Lines({ tiles, picked, onLive, onPoint }: WatchedLinesProps) {
   const groups = useMemo(() => key.split(","), [key]);
   const wanted: LinesWanted = { groups, errorsOnly, minute: picked };
   const read = useFreshRead(writtenAddress(wanted));
-  const live = useLiveLines(followedAddress(wanted), picked ? 0 : round);
+  const followed = followedAddress(wanted);
+  const live = useLiveLines(followed, picked ? 0 : round);
   const head = useRef<HTMLElement>(null);
   useEffect(() => {
     if (picked) head.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -118,8 +130,18 @@ function Lines({ tiles, picked, onLive, onPoint }: WatchedLinesProps) {
 
   const written = read.data?.lines ?? [];
   const all = picked ? written : withNewLines(written, live.lines);
-  const lines = all.filter((line) => line.level !== PLATFORM);
-  const leftOut = leftOutWords(read.data, picked ? null : live, left, all.length - lines.length);
+  const latest = useMemo(
+    () => withNewLines(written, live.lines).filter((line) => line.level !== PLATFORM),
+    [read.data, live.lines],
+  );
+  const paused = usePaused(latest, (line) => line.id, !picked, followed);
+  const lines = picked ? written.filter((line) => line.level !== PLATFORM) : paused.shown;
+  const leftOut = leftOutWords(
+    read.data,
+    picked ? null : live,
+    left,
+    all.filter((line) => line.level === PLATFORM).length,
+  );
   const when = picked ? `at ${clockAt(picked)}` : "in the last hour";
   return (
     <section class="aa-watch-lines" aria-label="What they're writing">
@@ -128,7 +150,7 @@ function Lines({ tiles, picked, onLive, onPoint }: WatchedLinesProps) {
         {picked ? (
           <span class={QUIET}>{`That minute only, ${groupsWords(groups.length)}`}</span>
         ) : (
-          <LiveSaid live={live} groups={groups.length} onAgain={() => setRound(round + 1)} />
+          <LiveSaid live={live} paused={paused} groups={groups.length} onAgain={() => setRound(round + 1)} />
         )}
         <span class="tw:ml-auto" />
         {picked ? (

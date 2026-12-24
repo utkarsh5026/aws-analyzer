@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import boto3
 import httpx
@@ -45,11 +46,12 @@ from aws_analyzer.bedrock_chat import BedrockChatAnalyzer, BedrockChatView
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.athena import AthenaAnalyzer, AthenaView
+from aws_analyzer.ecs import ECSAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
-from aws_analyzer.server.catalog import SERVICES
+from aws_analyzer.server.catalog import SERVICES, PagesOnlyView
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer.server.watch import watcher as watcher_module
@@ -207,6 +209,13 @@ def _athena_view() -> AthenaView:
     return AthenaView(core, mode="html", progress="off")
 
 
+def _ecs_view() -> PagesOnlyView:
+    """
+    ECS's reads over acme's clusters: it has pages only, so its View just holds its analyzer.
+    """
+    return PagesOnlyView(ECSAnalyzer(region="us-east-1", **_demo_module().seed_ecs()))
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -222,6 +231,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["stepfunctions"] = _stepfunctions_view()
         SERVED_VIEWS["opensearch"] = _opensearch_view()
         SERVED_VIEWS["athena"] = _athena_view()
+        SERVED_VIEWS["ecs"] = _ecs_view()
         _demo_module().seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
@@ -292,8 +302,13 @@ def _note_console(message, troubles: Troubles) -> None:
 
 @pytest.fixture
 def page(chromium, troubles: Troubles) -> Iterator[Page]:
+    """
+    A new page for the test. A request the test was still changing when it ended (see _answer_from) is let go before
+    the page closes, or its error would fail the next test's setup.
+    """
     page = _page_in(chromium, troubles)
     yield page
+    page.unroute_all(behavior="ignoreErrors")
     page.close()
     assert troubles.errors == []
 
@@ -361,7 +376,7 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
-    expect(page.locator("#where")).to_have_text("N. Virginia us-east-1Read-only")
+    expect(page.locator("#where")).to_have_text("us-east-1Read-only")
     expect(page.locator(".aa-ver")).not_to_be_empty()
     assert page.title() == "aws-analyzer"
 
@@ -513,6 +528,7 @@ SCENE_ADDRESSES = {
     "dynamodb": "#/dynamodb/@table/orders", "stepfunctions": "#/stepfunctions/@machine/order-pipeline",
     "apigateway": "#/apigateway/@api/orders-api", "vpc": "#/vpc/@vpc/acme-prod",
     "bedrock_kb": "#/bedrock_kb/@kb/support-docs", "opensearch": "#/opensearch/@store/vectors-prod",
+    "ecs": "#/ecs/@service/prod%2Fcheckout-api",
 }
 
 
@@ -790,15 +806,12 @@ def _expect_side_at_right(page, page_width):
     assert main["x"] + main["width"] == pytest.approx(side["x"], abs=1)
 
 
-def test_the_ask_button_and_drawer_stay_clear_of_a_side_on_the_right(page, served):
+def test_the_ask_drawer_stays_clear_of_a_side_on_the_right(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     page.get_by_role("button", name="Move the sidebar to the right").click()
     expect(page.locator(".aa-side")).to_have_class(SIDE_ON_RIGHT)
     side_starts = page.locator(".aa-side").bounding_box()["x"]
-    button = page.locator(".aa-ask-open")
-    box = button.bounding_box()
-    assert box["x"] + box["width"] < side_starts
-    button.click()
+    page.locator(".aa-ask-agent").click()
     drawer = page.locator("aside.aa-ask").bounding_box()
     assert drawer["x"] + drawer["width"] == pytest.approx(side_starts, abs=1)
 
@@ -1424,6 +1437,39 @@ def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
     expect(page.locator(".aa-runs-live")).to_have_count(0)
 
 
+def _start_run(request_id: str) -> None:
+    logs = boto3.client("logs", region_name="us-east-1")
+    logs.create_log_stream(logGroupName="/aws/lambda/orders-etl", logStreamName=request_id)
+    logs.put_log_events(logGroupName="/aws/lambda/orders-etl", logStreamName=request_id,
+                        logEvents=[{"timestamp": int(time.time() * 1000),
+                                    "message": f"START RequestId: {request_id} Version: 1"}])
+
+
+def test_live_holds_still_while_paused_and_keeps_its_runs_once_stopped(page, served):
+    sockets: list[str] = []
+    page.on("websocket", lambda socket: sockets.append(socket.url))
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=1h")
+    live_button = page.locator(".aa-runs-live-button")
+    live_button.click()
+    expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
+    pause, runs = page.locator(".aa-runs-live .aa-pause"), page.locator(".aa-run-row")
+    pause.click()
+    held = runs.count()
+    _start_run(f"paused-{time.time_ns()}")
+    expect(pause).to_have_text("Show 1 new run", timeout=20_000)
+    expect(runs).to_have_count(held)
+    pause.click()
+    expect(runs).to_have_count(held + 1)
+    live_button.click()
+    expect(page.locator(".aa-runs-live")).to_have_count(0)
+    expect(runs).to_have_count(held + 1)
+    live_button.click()
+    expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    page.wait_for_timeout(500)
+    since = [parse_qs(urlsplit(url).query)["since"][0] for url in (sockets[0], sockets[-1])]
+    assert since[0] < since[1]
+
+
 def test_live_polls_when_a_socket_cant_open(page, served):
     polls: list[str] = []
     page.route_web_socket(re.compile(r".*/api/live/.*"), lambda socket: socket.close())
@@ -1772,8 +1818,7 @@ def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere
     _open_beside(page, "#/s3/find")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("find")
-    expect(page.locator(".aa-tgroup-chip")).to_contain_text("S3")
-    expect(page.locator(".aa-tgroup-chip .aa-tgroup-count")).to_have_text("2")
+    expect(page.locator(".aa-tgroup-chip")).to_have_count(0)
     held = page.locator(".aa-tab", has_text="summary")
     expect(held.locator(".aa-tab-spin")).to_be_visible()
     held_summary.set()
@@ -1821,6 +1866,33 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(2)
     page.keyboard.press("Alt+KeyW")
     expect(page.locator(OPEN_TABS)).to_have_count(1)
+
+
+def test_a_service_s_tabs_fold_into_one_label_and_open_again(page, served):
+    _open(page, served, "#/s3/find")
+    _open_beside(page, "#/s3/summary")
+    page.locator(".aa-tab", has_text="find").locator(".aa-tab-link").click(button="right")
+    page.get_by_role("menuitem", name="Fold the S3 tabs").click()
+    label = page.locator(".aa-tgroup-chip")
+    expect(label).to_contain_text("S3")
+    expect(label.locator(".aa-tgroup-count")).to_have_text("2")
+    expect(page.locator(".aa-tab", has_text="find")).to_have_count(0)
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("summary")
+    label.click()
+    expect(page.locator(".aa-tab", has_text="find")).to_have_count(1)
+
+
+def test_tabs_with_no_room_wait_in_the_list(page, served):
+    page.set_viewport_size({"width": 1000, "height": 800})
+    _open(page, served, "#/s3/find")
+    for command in ("summary", "largest", "newest", "oldest", "versions", "why403"):
+        _open_beside(page, f"#/s3/{command}")
+    expect(page.locator(".aa-opentabs summary")).to_contain_text("more")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("why403")
+    strip = page.locator(".aa-tabs")
+    assert strip.evaluate("box => box.scrollWidth <= box.clientWidth")
+    page.locator(".aa-opentabs summary").click()
+    expect(page.locator(".aa-otab")).to_have_count(7)
 
 
 def test_tabs_closed_in_quick_succession_stay_closed(page, served):
@@ -1975,8 +2047,11 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     panel.locator("a[title='The file before']").click()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
     panel.locator("a[title='Close']").click()
-    expect(page.locator(".aa-s3-panel:not(.aa-fp)")).to_have_count(0)
+    expect(page.locator(".aa-s3-panel")).to_have_count(0)
+    page.locator(".aa-s3-info").click()
     expect(page.locator(".aa-fp")).to_be_visible()
+    page.locator(".aa-s3-info").click()
+    expect(page.locator(".aa-fp")).to_have_count(0)
     page.go_back()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
 
@@ -2129,9 +2204,10 @@ def test_the_largest_newest_and_oldest_files_are_drawn_by_the_page(page, served)
 
 def test_the_s3_browser_searches_sorts_and_lists_subfolders_in_the_page(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
-    page.locator(".aa-s3-actions .aa-s3-deep").click()
+    page.locator(".aa-s3-filters").click()
+    page.locator(".aa-s3-filter-panel a", has_text="With subfolders").click()
     expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
-    expect(page.locator(".aa-s3-actions .aa-s3-deep")).to_have_class(re.compile("aa-pressed"))
+    expect(page.locator(".aa-s3-deep")).to_contain_text("With subfolders")
     page.locator(".aa-s3-search button", has_text="Filters").click()
     page.locator(".aa-s3-filter-panel button", has_text=".parquet").click()
     expect(page.locator("#aa-s3-find")).to_have_value(".parquet")
@@ -2166,6 +2242,7 @@ def test_the_s3_browser_search_reads_sizes_dates_and_regexes(page, served):
     page.locator(".aa-s3-search button", has_text="Filters").click()
     page.locator(".aa-s3-filter-panel button", has_text="Over 1 MB").click()
     expect(page.locator("#aa-s3-find")).to_have_value(">1MB")
+    page.keyboard.press("Escape")
     page.fill("#aa-s3-find", "/[/")
     problem = page.locator(".aa-s3-terms .aa-bad")
     expect(problem).to_contain_text("not a regular expression")
@@ -2199,6 +2276,7 @@ def test_a_name_cut_short_shows_whole_while_pointed_at(page, served):
     page.set_viewport_size({"width": 1280, "height": 800})
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
     expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
+    page.locator(".aa-s3-info").click()
     page.fill("#aa-s3-find", "part-0000.json")
     row = _browser_rows(page).filter(has_text="part-0000.json.gz").first
     expect(row.locator(".aa-s3-full")).to_have_count(0)
@@ -2413,21 +2491,23 @@ def test_the_open_folder_downloads_as_one_zip(page, served):
     import io
     import zipfile
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/")
-    folder = page.locator(".aa-fp")
     with page.expect_download() as saved:
-        folder.locator("button", has_text="Download .zip").click()
+        page.locator(".aa-s3-more > button").click()
+        page.locator(".aa-s3-menu button", has_text="Download .zip").click()
     assert saved.value.suggested_filename == "curated.zip"
     names = zipfile.ZipFile(io.BytesIO(Path(saved.value.path()).read_bytes())).namelist()
     assert "customers.csv" in names and "orders/part-00000.parquet" in names
-    expect(folder.locator(".aa-fz-said")).to_contain_text("as curated.zip")
+    expect(page.locator(".aa-s3-zip-said")).to_contain_text("as curated.zip")
 
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/nothing-here/")
+    page.locator(".aa-s3-info").click()
     page.locator(".aa-fp button", has_text="Download .zip").click()
     expect(page.locator(".aa-fz.aa-bad")).to_contain_text("There are no files")
 
 
 def test_the_folder_says_where_its_space_goes_and_what_changed_since_the_last_visit(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
+    page.locator(".aa-s3-info").click()
     folder = page.locator(".aa-fp")
     expect(folder.locator(".aa-tm-link", has_text="logs/")).to_have_attribute(
         "href", "#/s3/browse?uri=s3%3A%2F%2Fdemo-lake%2Flogs%2F&deep=1")
@@ -2991,7 +3071,7 @@ def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(pa
 def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     SERVED_AGENT["view"].core.new_conversation()
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=code")
-    page.locator(".aa-ask-open").click()
+    page.locator(".aa-ask-agent").click()
 
     drawer = page.locator(".aa-ask")
     drawer.locator(".aa-ask-chip", has_text="Code tab").wait_for()
@@ -3007,7 +3087,7 @@ def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     assert SERVED_AGENT["view"].core.history[-1].focus.value("function") == "orders-etl"
 
     drawer.get_by_role("button", name="Close").click()
-    page.locator(".aa-ask-open").wait_for()
+    page.locator(".aa-ask-agent[aria-expanded=false]").wait_for()
     assert drawer.count() == 0
 
 
@@ -3041,7 +3121,7 @@ def test_an_answer_offers_questions_to_ask_next(page, served):
 def test_the_ask_drawer_offers_short_questions_to_ask_next(page, served):
     SERVED_AGENT["view"].core.new_conversation()
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    page.locator(".aa-ask-open").click()
+    page.locator(".aa-ask-agent").click()
     drawer = page.locator(".aa-ask")
     drawer.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours?")
     drawer.locator(".aa-ag-input").press("Enter")
@@ -3056,7 +3136,7 @@ def test_the_ask_drawer_offers_short_questions_to_ask_next(page, served):
 def test_the_ask_drawer_is_made_wider_by_dragging_its_edge(page, served):
     page.set_viewport_size({"width": 1600, "height": 900})
     _open(page, served, "#/lambda_functions/@function/orders-etl")
-    page.locator(".aa-ask-open").click()
+    page.locator(".aa-ask-agent").click()
     drawer = page.locator(".aa-ask")
     edge = drawer.locator(".aa-ask-edge")
     edge.wait_for()
@@ -3215,6 +3295,37 @@ def test_api_gateway_and_vpc_open_on_their_lists_with_no_menu_beside_them(page, 
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Security groups")
     page.evaluate("location.hash = '#/vpc/subnets'")
     expect(page.locator(".aa-vl-row").first).to_contain_text("acme-prod")
+
+
+def test_the_ecs_list_leads_with_the_service_thats_down_and_narrows(page, served):
+    _open(page, served, "#/ecs")
+    expect(page.locator(".aa-el-banner")).to_contain_text("prod/search-indexer: ECS can't find room for a task")
+    rows = page.locator(".aa-el-row a")
+    expect(rows).to_have_count(7)
+    expect(rows.first).to_have_text("prod/search-indexer: Down")
+    page.locator(".aa-fl-views button", has_text="Short of tasks").click()
+    expect(rows).to_have_count(2)
+    page.locator("#aa-el-find").fill("arn:aws:ecs:us-east-1:123456789012:service/prod/checkout-api")
+    expect(rows).to_have_count(1)
+    page.locator("#aa-el-find").fill("nothing like it")
+    expect(page.locator(".aa-fl-empty")).to_contain_text("No service matches")
+    failed_job = page.locator(".aa-el-lone .aa-ecs-task", has_text="Crashed (exit code 1)")
+    failed_job.locator("button").first.click()
+    expect(failed_job.locator(".aa-ecs-lines")).to_contain_text("ValueError")
+
+
+def test_an_ecs_services_page_leads_from_its_verdict_to_what_the_task_said_last(page, served):
+    _open(page, served, "#/ecs")
+    page.locator(".aa-el-row a", has_text="prod/checkout-api").click()
+    expect(page).to_have_url(re.compile(r"#/ecs/@service/prod%2Fcheckout-api$"))
+    expect(page.locator("main")).to_contain_text("Only 2 of 4 tasks running: its tasks ran out of memory")
+    expect(page.locator(".aa-ecs-usage svg path").first).to_be_visible()
+    page.get_by_role("link", name="See its last lines").click()
+    expect(page.locator(".aa-ecs-lines")).to_contain_text("price cache holds")
+    page.locator(".aa-pagetabs a", has_text="Events").click()
+    expect(page.locator(".aa-ecs-events li").first).to_be_visible()
+    page.evaluate("location.hash = '#/ecs/@service/prod%2Femail-sender?tab=settings'")
+    expect(page.locator(".aa-ecs-container")).to_contain_text("SMTP_PASSWORD")
 
 
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):
@@ -3593,7 +3704,7 @@ def test_the_settings_tab_opens_with_what_to_change(page, served):
 
 
 def test_the_agents_tab_card_wears_its_face(page, served):
-    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    _open(page, served, "#/lambda_functions")
     page.locator(".aa-ask-agent").click()
     page.locator(".aa-tabs a", has_text="gent").first.hover()
     expect(page.locator(".aa-tip.aa-tip-on .aa-nim")).to_be_visible()
@@ -4209,3 +4320,21 @@ def test_compares_old_address_opens_the_executions_own_page(page, served):
     _open(page, served, "#/stepfunctions/compare?execution=order-pipeline/ord-0b17&run=1")
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Compare")
     expect(page.locator(".aa-sfn-compare .aa-ov-verdict")).to_contain_text("It ran out of time in ResizeImage")
+
+
+def test_a_functions_wires_open_the_things_they_name(page, served):
+    api_id = boto3.client("apigateway").get_rest_apis()["items"][0]["id"]
+    lam = boto3.client("lambda")
+    source = f"arn:aws:execute-api:us-east-1:123456789012:{api_id}/*/POST/orders"
+    lam.add_permission(FunctionName="orders-etl", StatementId="wired-api", Action="lambda:InvokeFunction",
+                       Principal="apigateway.amazonaws.com", SourceArn=source)
+    try:
+        _open(page, served, "#/lambda_functions/@function/orders-etl")
+        wired = page.locator(".aa-ov-wired")
+        expect(wired.get_by_role("link", name="acme-uploads")).to_have_attribute("href", "#/s3/@bucket/acme-uploads")
+        wired.get_by_role("link", name=api_id).click()
+        expect(page.locator(".aa-tab.aa-on")).to_contain_text(api_id)
+        assert _hash(page) == f"#/apigateway/@api/{api_id}"
+        expect(page.locator(".aa-ov-map, .aa-ov").first).to_be_visible()
+    finally:
+        lam.remove_permission(FunctionName="orders-etl", StatementId="wired-api")

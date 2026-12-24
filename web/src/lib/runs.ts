@@ -172,11 +172,15 @@ function newestFirst(left: RunInfo, right: RunInfo): number {
 
 /**
  * The runs read with the runs a live sample brought: a run of the same key is replaced (it came again whole, with its
- * new lines), a new one added, newest first.
+ * new lines), a new one added, newest first. A run that came with fewer lines than the one held is only a part of it,
+ * or older than a read made since, so the one held stays.
  */
 export function mergeRuns(runs: RunInfo[], fresh: RunInfo[]): RunInfo[] {
   if (!fresh.length) return runs;
   const byKey = new Map(runs.map((run) => [run.key, run]));
-  for (const run of fresh) byKey.set(run.key, run);
+  for (const run of fresh) {
+    const held = byKey.get(run.key);
+    if (!held || run.lines.length >= held.lines.length) byKey.set(run.key, run);
+  }
   return [...byKey.values()].sort(newestFirst);
 }
