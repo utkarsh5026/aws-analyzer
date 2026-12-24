@@ -93,7 +93,7 @@ const TAB_LINK = [
   "tw:text-muted tw:no-underline tw:text-[.84rem] tw:[.aa-tab.aa-on_&]:text-ink",
   "tw:[.aa-tab.aa-on_&]:font-semibold tw:[&_span]:overflow-hidden tw:[&_span]:text-ellipsis",
   "tw:[&_span]:whitespace-nowrap tw:[&:is(html_*)_img]:rounded-[3px] tw:[&_img]:flex-none",
-  "tw:[.aa-tab:not(:has(.aa-tab-close))_&]:pr-3 tw:[.aa-tab-ready_&]:text-ink",
+  "tw:[.aa-tab:not(.aa-on)_&]:pr-3 tw:[.aa-tab:not(:has(.aa-tab-close))_&]:pr-3 tw:[.aa-tab-ready_&]:text-ink",
   "tw:[.aa-tab-ready_&]:font-semibold tw:[.aa-tab-failed_&]:text-ink",
   "tw:[.aa-tab-failed_&]:font-semibold",
 ].join(" ");
@@ -101,7 +101,9 @@ const TAB_CLOSE = [
   "aa-tab-close tw:mr-1.5 tw:opacity-0 tw:[.aa-tab:is(:hover,:focus-within,.aa-on)_&]:opacity-100",
   "tw:focus-visible:opacity-100 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-muted",
   "tw:text-[1rem] tw:leading-[1.3] tw:cursor-pointer tw:hover:bg-line tw:hover:text-ink tw:grid",
-  "tw:[place-items:center] tw:w-5 tw:h-5 tw:p-0",
+  "tw:[place-items:center] tw:w-5 tw:h-5 tw:p-0 tw:flex-none",
+  "tw:[.aa-tab:not(.aa-on)_&]:absolute tw:[.aa-tab:not(.aa-on)_&]:right-0",
+  "tw:[.aa-tab:not(.aa-on)_&]:bg-paper-2 tw:[.aa-tab:not(.aa-on)_&]:hover:bg-line",
 ].join(" ");
 const TGROUP_CHIP = [
   "aa-tgroup-chip tw:flex tw:items-center tw:gap-1.5 tw:flex-none tw:h-[34px] tw:mr-0.5 tw:ml-1 tw:px-2",
@@ -121,7 +123,7 @@ const TAB_NAME =
   "aa-tab-name tw:flex tw:min-w-0 tw:whitespace-pre tw:[&_.aa-tab-part]:flex-none tw:[&_.aa-tab-part]:whitespace-pre";
 /** The room Home and Watch take, and the narrowest a tab is drawn before one goes to the list instead. */
 const PINNED_WIDTH = 210;
-const NARROWEST_TAB = 130;
+const NARROWEST_TAB = 150;
 const PART_SEPARATOR = " · ";
 
 const NAMING_ARGUMENTS = ["name", "bucket", "table", "uri", "kb", "vpc"];
