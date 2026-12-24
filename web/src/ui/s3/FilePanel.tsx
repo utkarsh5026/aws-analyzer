@@ -1,22 +1,24 @@
 /**
- * The file picked in the list, beside it: its name with ‹ › ✕, then a tab strip with Read again and Download, and three tabs: Preview, drawn in the page from its bytes (Previews.tsx: a
+ * The file picked in the list, beside it: its name with ‹ › ✕, then a tab strip with Read again and Download, and four tabs: Preview, drawn in the page from its bytes (Previews.tsx: a
  * table's first rows, JSON as a tree, a picture, a video...; a file it can't draw says so, with a download), and
  * Details (FileDetails.tsx): what the listing says at once, then what S3 says about it, in plain words. Read again
- * reads the tab afresh; Download saves the file. Share link (ShareLink.tsx) signs a link and says how long it really
+ * reads the tab afresh; Download saves the file. Versions is history()'s report. Share link (ShareLink.tsx) signs a link and says how long it really
  * works. An archived file isn't read: it says it needs a restore first.
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { ChevronLeft, ChevronRight, Download, Eye, Info, Link2, RotateCw, X } from "lucide-preact";
+import { ChevronLeft, ChevronRight, Download, Eye, History, Info, Link2, RotateCw, X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import { objectAddress } from "../../api/s3files";
 import type { BrowsedEntry, Service } from "../../api/types";
 import { changedAgo } from "../../lib/ago";
 import { kindOf } from "../../lib/fileKinds";
+import { pageForCall } from "../../lib/pages";
 import { humanSize } from "../../lib/progress";
 import { MaybeLink } from "../bits";
 import { Icon } from "../Icon";
 import { GHOST, QUIET } from "../look";
+import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useMinuteClock } from "../useClock";
 import { FileDetails } from "./FileDetails";
@@ -61,7 +63,7 @@ const S3_ICON = [
   "tw:[.aa-s3-panel-bar_&:hover]:border-line-2",
 ].join(" ");
 
-export type Look = "page" | "head" | "share";
+export type Look = "page" | "head" | "history" | "share";
 
 interface LookTab {
   look: Look;
@@ -92,6 +94,14 @@ const LOOKS: LookTab[] = [
     about: "What S3 knows about it, in plain words.",
     shows: ["Storage class, encryption and versions", "Its metadata and tags", "Code to read it from Python"],
     reads: "S3's headers for it, not its bytes",
+  },
+  {
+    look: "history",
+    label: "Versions",
+    icon: History,
+    about: "What did this file look like before, and who deleted it when?",
+    shows: ["Every version S3 kept, newest first", "When each was written or deleted", "The call that brings one back"],
+    reads: "S3's list of the file's versions, not their bytes",
   },
   {
     look: "share",
@@ -153,12 +163,27 @@ function Archived({ entry, showDetails }: { entry: BrowsedEntry; showDetails: ()
 interface PartProps {
   look: Look;
   entry: BrowsedEntry;
+  service: Service;
   again: number;
   showDetails: () => void;
 }
 
-function PanelPart({ look, entry, again, showDetails }: PartProps) {
+function FileHistory({ service, uri }: { service: Service; uri: string }) {
+  const command = service.commands.find((each) => each.name === "history");
+  if (!command) return <p class={QUIET}>The page doesn't offer history(), which draws a file's versions.</p>;
+  return (
+    <ReportTab
+      service={service}
+      command={command}
+      formTexts={{ uri }}
+      pageFor={(action) => pageForCall(service.key, action)}
+    />
+  );
+}
+
+function PanelPart({ look, entry, service, again, showDetails }: PartProps) {
   if (look === "head") return <FileDetails entry={entry} again={again} />;
+  if (look === "history") return <FileHistory key={entry.uri} service={service} uri={entry.uri} />;
   if (look === "share") return <ShareLink key={`${entry.uri}|${again}`} entry={entry} />;
   if (entry.archived) return <Archived entry={entry} showDetails={showDetails} />;
   return <PagePreview entry={entry} again={again} />;
@@ -173,7 +198,7 @@ interface PanelProps {
   close: string;
 }
 
-export function FilePanel({ entry, previous, next, close }: PanelProps) {
+export function FilePanel({ entry, service, previous, next, close }: PanelProps) {
   const [look, setLook] = useState<Look>("page");
   const [again, setAgain] = useState(0);
   const now = useMinuteClock();
@@ -219,7 +244,7 @@ export function FilePanel({ entry, previous, next, close }: PanelProps) {
           <Icon of={Download} alone />
         </a>
       </div>
-      <PanelPart look={look} entry={entry} again={again} showDetails={() => setLook("head")} />
+      <PanelPart look={look} entry={entry} service={service} again={again} showDetails={() => setLook("head")} />
     </aside>
   );
 }

@@ -32,6 +32,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_s3_lake
 import fake_live_execution
 import fake_logs
 import fake_stepfunctions
@@ -64,7 +65,7 @@ SERVER_START_SECONDS = 20
 WAIT_MS = 15_000
 HOME_SHOW_MS = 10_000
 FAILED_REQUEST = "Failed to load resource"
-DEMO_BUCKETS = 9
+DEMO_BUCKETS = 10
 OPEN_TABS = ".aa-tab:not(.aa-tab-watch)"
 
 pytestmark = pytest.mark.xdist_group("web_page")
@@ -110,10 +111,12 @@ SERVED_AGENT: dict = {}
 def _demo_views() -> dict:
     """
     Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running, and on its fake Bedrock (whose
-    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three, theirs and Athena's).
+    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three, theirs and Athena's), with
+    fake_s3_lake's warehouse beside them.
     """
     demo = _demo_module()
     demo.seed_s3()
+    fake_s3_lake.seed(datetime.now(timezone.utc))
     demo.seed_dynamodb()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
@@ -473,7 +476,7 @@ def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
         whole = ("apigateway", "athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "dynamodb",
-                 "lambda_functions", "opensearch", "sagemaker_env", "stepfunctions", "vpc")
+                 "lambda_functions", "opensearch", "s3", "sagemaker_env", "stepfunctions", "vpc")
         if service.key in whole:
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
@@ -497,8 +500,8 @@ def test_the_agent_has_a_scene_that_jumps_when_clicked(page, served):
 
 def test_nothing_moves_when_the_system_asks_for_less_motion(page, served):
     page.emulate_media(reduced_motion="reduce")
-    _open(page, served, "#/s3")
-    expect(page.locator(".aa-head .aa-scene-s3")).to_be_visible()
+    _open(page, served, "#/messaging")
+    expect(page.locator(".aa-head .aa-scene-messaging")).to_be_visible()
     moving = "document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true}).length"
     assert page.evaluate(moving) == 0
 
@@ -507,8 +510,8 @@ def test_a_page_at_rest_stops_moving(page, served):
     """
     A scene greets with a few rounds and rests, so a page left open costs nothing: every animation on it ends.
     """
-    _open(page, served, "#/s3")
-    expect(page.locator(".aa-head .aa-scene-s3:not(.aa-working)")).to_be_visible()
+    _open(page, served, "#/messaging")
+    expect(page.locator(".aa-head .aa-scene-messaging:not(.aa-working)")).to_be_visible(timeout=20_000)
     rounds = """[...document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true})]
         .map((each) => each.effect.getComputedTiming().iterations)"""
     assert all(count != float("inf") for count in page.evaluate(rounds))
@@ -588,7 +591,7 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
 
     page.reload()
     expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
-    page.evaluate("location.hash = '#/s3'")
+    page.evaluate("location.hash = '#/messaging'")
     expect(page.locator(".aa-page-cards")).to_be_visible()
     expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
 
@@ -647,20 +650,19 @@ def test_ctrl_k_finds_names_already_read(page, served):
     assert _hash(page) == "#/lambda_functions/@function/orders-etl"
 
 
-def test_a_service_lists_its_commands_by_group_beside_and_on_its_page(page, served):
+def test_a_service_lists_its_pages_beside_and_on_its_page(page, served):
     _open(page, served)
-    page.locator(".aa-browse a", has_text="S3").click()
-    expect(page.locator(".aa-head h1")).to_have_text("S3")
-    expect(page.locator(".aa-svc.aa-on")).to_have_text("S3")
-    expect(page.locator(".aa-cmds .aa-cmd", has_text="What's in a folder").locator("code")).to_have_text("ls")
-    groups = page.locator(".aa-group").all_inner_texts()
-    assert groups and groups == page.locator(".aa-cmds h4").all_inner_texts()
-    assert page.title() == "S3 · aws-analyzer"
+    page.locator(".aa-browse a", has_text="SQS").click()
+    expect(page.locator(".aa-head h1")).to_have_text("SQS, SNS & EventBridge")
+    expect(page.locator(".aa-svc.aa-on")).to_have_text("SQS, SNS & EventBridge")
+    pages = page.locator(".aa-page-card strong").all_inner_texts()
+    assert pages and pages == page.locator(".aa-cmds .aa-page-link").all_inner_texts()
+    assert page.title() == "SQS, SNS & EventBridge · aws-analyzer"
 
 
 def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served):
     _open(page, served)
-    page.locator(".aa-browse a", has_text="S3").click()
+    page.locator(".aa-browse a", has_text="SQS").click()
     side = page.locator(".aa-side")
     expect(side.locator(".aa-cmds")).to_be_visible()
     side.locator(".aa-side-fold").click()
@@ -678,7 +680,7 @@ SIDE_ON_RIGHT = re.compile(r"(^|\s)aa-on-right(\s|$)")
 
 
 def test_the_services_side_moves_to_the_right_and_back_and_stays_there(page, served):
-    _open(page, served, "#/s3/ls")
+    _open(page, served, "#/messaging")
     side = page.locator(".aa-side")
     page_width = page.viewport_size["width"]
     assert side.bounding_box()["x"] == 0
@@ -719,10 +721,11 @@ def test_the_ask_button_and_drawer_stay_clear_of_a_side_on_the_right(page, serve
 
 
 def test_a_service_icon_in_the_folded_side_opens_it(page, served):
-    _open(page, served, "#/s3/ls")
+    _open(page, served, "#/messaging")
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
+    page.evaluate("location.hash = '#/s3'")
     side.locator(".aa-svc[href='#/messaging']").click()
     expect(side).not_to_have_class(re.compile(r"\baa-folded\b"))
     expect(side.locator(".aa-svc.aa-on")).to_contain_text("SQS, SNS & EventBridge")
@@ -869,16 +872,12 @@ def test_run_again_runs_it_afresh(page, served):
     expect(_status(page)).to_contain_text(re.compile(r" · [\d.]+ s · "))
 
 
-def test_a_next_step_runs_with_a_click_and_moves_to_its_command(page, served):
-    _open(page, served, f"#/s3/ls?uri={BUCKET_FOLDER}&run=1")
+def test_a_next_step_opens_its_place_in_the_s3_browser(page, served):
+    _open(page, served, f"#/s3/find?uri={BUCKET_FOLDER}&run=1")
     _wait_for_report(page)
-    step = page.locator(".aa-step-run").first
-    expect(step).to_have_attribute("title", f"Run summary('{BUCKET_FOLDER}') here")
-    step.click()
-    expect(page.locator(".aa-switch h1 code")).to_have_text("summary")
-    _wait_for_report(page)
-    assert _hash(page) == f"#/s3/summary?uri={BUCKET_FOLDER}&run=1"
-    expect(_status(page)).not_to_contain_text("shown from earlier")
+    page.locator(".aa-step-run").first.click()
+    expect(page.locator(".aa-switch")).to_have_count(0)
+    assert _hash(page).startswith("#/s3/browse?")
 
 
 def test_a_long_report_opens_in_parts_one_at_a_time(page, served):
@@ -924,29 +923,34 @@ def test_a_call_in_a_finding_runs_with_a_click(page, served):
 
 
 def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
+    _open(page, served, "#/bedrock_chat/runs")
+    page.locator(".aa-switch h1 button").click()
+    expect(page.locator(".aa-switch-list input")).to_be_focused()
+    page.keyboard.type("compare")
+    found = page.locator(".aa-switch-items a").first
+    expect(found).to_contain_text("Compare test runs")
+    found.click()
+    assert _hash(page) == "#/bedrock_chat/compare_runs"
+    expect(page.locator(".aa-switch h1")).to_contain_text("Compare test runs")
+    page.locator(".aa-switch h1 button").click()
+    expect(page.locator(".aa-switch-list input")).to_be_focused()
+    page.keyboard.type("saved runs")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-switch h1")).to_contain_text("Load saved runs")
+
+
+def test_an_old_s3_command_has_nothing_to_switch_to(page, served):
     _open(page, served, "#/s3/largest")
     expect(page.locator(".aa-switch h1")).to_contain_text("The biggest files")
-    page.locator(".aa-switch h1 button").click()
-    expect(page.locator(".aa-switch-list input")).to_be_focused()
-    page.keyboard.type("newest")
-    found = page.locator(".aa-switch-items a").first
-    expect(found).to_contain_text("The newest files")
-    found.click()
-    assert _hash(page) == "#/s3/newest"
-    expect(page.locator(".aa-switch h1")).to_contain_text("The newest files")
-    page.locator(".aa-switch h1 button").click()
-    expect(page.locator(".aa-switch-list input")).to_be_focused()
-    page.keyboard.type("old versions")
-    page.keyboard.press("Enter")
-    expect(page.locator(".aa-switch h1")).to_contain_text("Old versions")
+    expect(page.locator(".aa-switch h1 button")).to_be_disabled()
 
 
 def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, served):
     """
-    Lambda, its functions, then one of them: two clicks from S3's page to a function's, with no page in between. The
-    side folded on S3's page stays folded, since Lambda has no commands to unfold it for.
+    Lambda, its functions, then one of them: two clicks from SQS's page to a function's, with no page in between. The
+    side folded on SQS's page stays folded, since Lambda has no commands to unfold it for.
     """
-    _open(page, served, "#/s3/ls")
+    _open(page, served, "#/messaging")
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     side.locator(".aa-svc[title=Lambda]").click()
@@ -956,7 +960,7 @@ def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, serve
     page.locator(".aa-fl-name a", has_text="orders-etl").click()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
     expect(side.locator(".aa-cmds")).to_have_count(0)
-    _open(page, served, "#/s3/ls")
+    _open(page, served, "#/messaging")
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
 
 
@@ -1559,22 +1563,22 @@ def test_a_call_the_server_refuses_says_why_in_red(page, served):
 def test_ctrl_k_finds_a_command_and_enter_opens_it(page, served):
     _open(page, served, "#/s3")
     page.keyboard.press("Control+k")
-    page.keyboard.type("s3 newest")
+    page.keyboard.type("bedrock sweep")
     first = page.locator("#palette-list li").first
     expect(first).to_have_class("aa-on")
-    expect(first.locator(".aa-t")).to_have_text("newest · S3")
+    expect(first.locator(".aa-t")).to_have_text("sweep · Bedrock")
     page.keyboard.press("Enter")
     expect(page.locator("#palette")).to_be_hidden()
-    assert _hash(page) == "#/s3/newest"
+    assert _hash(page) == "#/bedrock_chat/sweep"
 
 
 def test_the_finder_moves_with_the_arrows_and_closes_on_escape_or_a_click_outside(page, served):
     _open(page, served)
     page.click("#find")
-    page.keyboard.type("largest")
+    page.keyboard.type("sweep")
     page.keyboard.press("ArrowDown")
     page.keyboard.press("ArrowUp")
-    expect(page.locator("#palette-list li.aa-on")).to_contain_text("largest")
+    expect(page.locator("#palette-list li.aa-on")).to_contain_text("sweep")
     page.keyboard.press("Escape")
     expect(page.locator("#palette")).to_be_hidden()
     page.keyboard.press("Control+k")
@@ -1670,17 +1674,21 @@ def test_a_job_goes_on_while_you_look_elsewhere_and_after_a_reload(page, served,
     assert sum(job["state"] == "running" for job in jobs["jobs"]) == 0
 
 
-def _command_link(page: Page, name: str):
-    return page.locator(f'.aa-cmds a.aa-cmd[href$="/{name}"]')
+def _open_beside(page: Page, address: str) -> None:
+    """
+    Opens an address as a link from Home does, in a tab of its own beside the ones open.
+    """
+    page.locator(".aa-tab", has_text="Home").click()
+    page.evaluate("address => { location.hash = address; }", address)
 
 
 def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere(page, served, held_summary):
     _open(page, served, HELD_PAGE)
     expect(page.locator(".aa-tab.aa-on .aa-tab-spin")).to_be_visible()
     expect(page.locator(".aa-tab.aa-on .aa-tab-bar")).to_be_visible()
-    _command_link(page, "ls").click()
+    _open_beside(page, "#/s3/find")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
-    expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("find")
     expect(page.locator(".aa-tgroup-chip")).to_contain_text("S3")
     expect(page.locator(".aa-tgroup-chip .aa-tgroup-count")).to_have_text("2")
     held = page.locator(".aa-tab", has_text="summary")
@@ -1702,12 +1710,12 @@ def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere
 
 
 def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page, served):
-    _open(page, served, "#/s3/ls")
-    _command_link(page, "summary").click()
+    _open(page, served, "#/s3/find")
+    _open_beside(page, "#/s3/summary")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
-    _command_link(page, "ls").click()
+    _open_beside(page, "#/s3/find")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
-    expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("find")
     page.locator(".aa-tab", has_text="Home").click()
     page.evaluate("location.hash = '#/messaging'")
     page.locator('.aa-cmds a.aa-page-link[href$="/queues"]').click()
@@ -1736,8 +1744,8 @@ def test_tabs_closed_in_quick_succession_stay_closed(page, served):
     """
     Both closes come before the browser tells the page its address changed, so the first one's news is late.
     """
-    _open(page, served, "#/s3/ls")
-    _command_link(page, "summary").click()
+    _open(page, served, "#/s3/find")
+    _open_beside(page, "#/s3/summary")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     page.evaluate(
         """() => {
@@ -1752,8 +1760,8 @@ def test_tabs_closed_in_quick_succession_stay_closed(page, served):
 
 
 def test_a_tab_duplicates_from_its_menu_and_each_copy_can_be_picked(page, served):
-    _open(page, served, "#/s3/ls")
-    _command_link(page, "summary").click()
+    _open(page, served, "#/s3/find")
+    _open_beside(page, "#/s3/summary")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     page.locator(".aa-tab", has_text="summary").locator(".aa-tab-link").click(button="right")
     page.locator(".aa-menu button", has_text="Duplicate").click()
@@ -1805,7 +1813,7 @@ def test_the_result_picked_has_a_quick_look_from_what_the_search_read(page, serv
 
 
 def test_a_service_page_says_what_needs_attention_and_home_remembers_it(page, served):
-    _open(page, served, "#/s3")
+    _open(page, served, "#/s3/browse?view=analytics")
     block = page.locator(".aa-attention")
     expect(block.locator("h2")).to_have_text("Needs attention in S3")
     unencrypted = block.locator(".aa-concern", has_text="Turn on default encryption")
@@ -1860,7 +1868,7 @@ def test_a_files_age_in_the_s3_browser_counts_minutes_and_moves_on_while_the_pag
 
 def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(page, served):
     _open(page, served, "#/s3")
-    page.locator(".aa-page-card", has_text="Browse").click()
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
     expect(page.locator(".aa-s3-line")).to_have_text(f"{DEMO_BUCKETS} buckets")
     _browser_rows(page).filter(has_text="demo-lake").click()
     expect(page.locator(".aa-s3 h1")).to_have_text("demo-lake")
@@ -1888,6 +1896,119 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     expect(page.locator(".aa-fp")).to_be_visible()
     page.go_back()
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
+
+
+WAREHOUSE = "#/s3/browse?uri=s3://acme-warehouse/&view=analytics"
+
+
+def test_s3s_analytics_says_where_the_space_goes_and_a_tile_goes_into_its_folder(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
+    page.get_by_role("link", name="Analytics", exact=True).first.click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("logs/ holds 62% of the 3.9 MB", timeout=20_000)
+    expect(page.locator(".aa-ov-strip")).to_contain_text("1,123")
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    page.locator(".aa-an-block > a[title^='raw/']").click()
+    expect(page.locator(".aa-s3-trail")).to_have_text("All buckets/demo-lake/raw")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("events/ holds", timeout=20_000)
+    assert "view=analytics" in _hash(page)
+    page.locator("a[title='The folder above']").click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("logs/ holds 62%")
+    page.get_by_role("link", name="Files", exact=True).click()
+    expect(page.locator(".aa-s3-line")).to_contain_text("7 folders")
+
+
+def test_s3s_map_is_coloured_by_what_is_asked_and_says_what_a_tile_is(page, served):
+    _open(page, served, WAREHOUSE)
+    expect(page.locator(".aa-an-tile").first).to_be_visible(timeout=20_000)
+    page.get_by_role("group", name="Colour by").get_by_role("button", name="Storage class").click()
+    expect(page.locator(".aa-an-tools").first).to_contain_text("Deep Archive")
+    page.locator(".aa-an-tile[aria-label^='events/2025/']").hover()
+    expect(page.locator(".aa-an-pointed")).to_contain_text("events/2025/")
+    expect(page.locator(".aa-an-pointed")).to_contain_text("mostly Standard")
+
+
+def test_s3s_analytics_places_files_by_size_and_age(page, served):
+    _open(page, served, f"{WAREHOUSE}&look=files&ranking=newest")
+    listed = page.locator(".aa-an-listed")
+    expect(listed).to_contain_text("The newest files", timeout=20_000)
+    page.locator(".aa-an-cell[title^='over 5 GB, last changed over 3 years ago']").click()
+    expect(listed.locator("tbody tr")).to_have_count(3)
+    expect(listed).to_contain_text("archive/events-2021.tar")
+
+
+def test_s3s_copies_are_ticked_added_up_and_written_as_a_script(page, served):
+    _open(page, served, f"{WAREHOUSE}&look=duplicates")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("stored more than once", timeout=20_000)
+    expect(page.locator(".aa-an-folder", has_text="backup/")).to_contain_text("of copies")
+    page.get_by_role("button", name="All of scratch/ana/").click()
+    total = page.locator(".aa-an-total")
+    expect(total).to_contain_text("2 copies ticked: 32.0 GB")
+    first = page.locator(".aa-an-group").first
+    first.locator(".aa-an-copy", has_text="customers-final.csv").get_by_role("button", name="Keep this one").click()
+    expect(total).to_contain_text("1 copy ticked: 16.0 GB")
+    total.get_by_role("button", name="Write the script").click()
+    script = page.locator(".aa-an-code")
+    expect(script).to_contain_text('"scratch/ana/customers-final.csv": ["scratch/ana/customers (copy).csv"]')
+
+
+def test_s3s_old_versions_are_cleared_by_a_rule_that_can_be_dragged(page, served):
+    _open(page, served, f"{WAREHOUSE}&look=versions")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Old versions are", timeout=20_000)
+    page.get_by_role("button", name="Keep none after the days are up").click()
+    expect(page.get_by_label("Old versions of each file always kept")).to_have_value("0")
+    handle = page.get_by_role("slider", name="Days an old version is kept")
+    handle.press("ArrowLeft")
+    expect(page.get_by_label("Days an old version is kept, typed")).to_have_value("35")
+    expect(page.locator(".aa-an-code")).to_contain_text('"NoncurrentDays": 35')
+    expect(page.locator(".aa-an-code")).to_contain_text("scratch-uploads")
+
+
+def test_s3s_lifecycle_rule_is_worked_out_as_it_changes(page, served):
+    _open(page, served, f"{WAREHOUSE}&look=rule&move_after=60&to=STANDARD_IA")
+    result = page.locator(".aa-an-result")
+    expect(result).to_contain_text("Saves $", timeout=20_000)
+    saved = result.inner_text()
+    page.locator(".aa-an-classes").get_by_role("button", name="Glacier Instant").click()
+    expect(page.get_by_label("Storage class to move files to")).to_have_value("GLACIER_IR")
+    assert result.inner_text() != saved
+    handle = page.get_by_role("slider", name="Move files after")
+    handle.hover()
+    track = page.locator(".aa-an-ages").bounding_box()
+    page.mouse.down()
+    page.mouse.move(track["x"] + track["width"] * 0.788, track["y"] + track["height"] / 2, steps=4)
+    page.mouse.up()
+    expect(page.get_by_label("Days until files move")).to_have_value("365")
+    expect(page.locator(".aa-an-code")).to_contain_text('"Days": 365')
+    expect(page).to_have_url(re.compile("move_after=365&to=GLACIER_IR"))
+
+
+def test_s3s_analytics_compares_a_folder_with_its_backup(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://acme-warehouse/orders/&view=analytics&look=compare")
+    expect(page.locator(".aa-an-suggest").first).to_contain_text("backup/")
+    page.get_by_label("The other folder").fill("s3://acme-warehouse/backup/orders/")
+    page.get_by_role("button", name="Compare", exact=True).click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("7 files differ", timeout=20_000)
+    expect(page.locator(".aa-an-diffs tbody tr")).to_have_count(7)
+    page.locator(".aa-an-side", has_text="dt=").first.click()
+    expect(page.locator(".aa-an-diffs tbody tr")).to_have_count(1)
+    expect(page.locator(".aa-an-way").first).to_contain_text("--dryrun")
+
+
+def test_s3s_analytics_asks_before_it_reads_files_and_shows_a_square_for_each(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://acme-warehouse/samples/&view=analytics&look=inside")
+    expect(page.locator(".aa-an-ask")).to_contain_text("Would a job read these files")
+    expect(page.locator(".aa-an-square")).to_have_count(0)
+    page.get_by_role("link", name="Look into the first 200 files").click()
+    expect(page.locator(".aa-an-square")).to_have_count(31, timeout=20_000)
+    page.get_by_role("button", name="signed-scan.pdf: Scanned").click()
+    expect(page.locator(".aa-an-picked")).to_contain_text("Scanned, no text")
+    expect(page.locator(".aa-an-matrix")).to_contain_text("lacks amount, currency; adds total")
+
+
+def test_s3s_analytics_of_every_bucket_opens_one(page, served):
+    _open(page, served, "#/s3/browse?view=analytics")
+    page.locator(".aa-an-bucket", has_text="demo-lake").click(timeout=20_000)
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("logs/ holds 62%", timeout=20_000)
 
 
 OLDEST_LOG_DAYS = 30 * 34
@@ -1995,12 +2116,14 @@ def test_a_name_cut_short_shows_whole_while_pointed_at(page, served):
     page.set_viewport_size({"width": 1280, "height": 800})
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
     expect(page.locator(".aa-s3-line")).to_contain_text("1,123 files")
-    row = _browser_rows(page).filter(has_text="events.json.gz").first
+    page.fill("#aa-s3-find", "part-0000.json")
+    row = _browser_rows(page).filter(has_text="part-0000.json.gz").first
     expect(row.locator(".aa-s3-full")).to_have_count(0)
     row.locator(".aa-s3-open").hover()
-    expect(row.locator(".aa-s3-full")).to_have_text("archive/2021/events.json.gz")
+    expect(row.locator(".aa-s3-full")).to_have_text(re.compile(r"^raw/events/.+/part-0000\.json\.gz$"))
     page.mouse.move(0, 0)
     expect(row.locator(".aa-s3-full")).to_have_count(0)
+    page.fill("#aa-s3-find", "")
     short = _browser_rows(page).filter(has_text="archive/").first
     short.locator(".aa-s3-open").hover()
     expect(short.locator(".aa-s3-full")).to_have_count(0)
@@ -2041,7 +2164,7 @@ def test_a_files_preview_is_drawn_in_the_page_from_its_bytes(page, served):
     expect(table.locator("th").nth(1)).to_have_text("user_id")
     expect(table.locator("tbody tr").first).to_contain_text("USER#0")
     expect(_panel(page).locator(".aa-pv-said")).to_contain_text("The whole file")
-    expect(_panel(page).locator(".aa-s3-panel-tabs button")).to_have_text(["Preview", "Details", "Share link"])
+    expect(_panel(page).locator(".aa-s3-panel-tabs button")).to_have_text(["Preview", "Details", "Versions", "Share link"])
 
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/curated/orders/&file=s3://demo-lake/curated/orders/part-00000.parquet'")
     _panel(page).get_by_role("tab", name="Preview", exact=True).click()
@@ -2736,7 +2859,7 @@ def test_a_share_link_says_how_long_it_really_works(page, served):
 
 
 def test_the_side_leaves_the_agents_checks_to_the_ask_drawer(page, served):
-    _open(page, served, "#/s3")
+    _open(page, served, "#/messaging")
     page.locator(".aa-side .aa-page-link, .aa-side .aa-cmd").first.wait_for()
 
     expect(page.locator(".aa-side")).not_to_contain_text("Ask the agent")
@@ -3421,7 +3544,7 @@ def test_nim_has_the_weather_of_what_was_found(page, served):
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/'")
     page.locator(".aa-s3-search input").first.fill("nothing-like-this")
     expect(page.locator(".aa-s3-empty .aa-nim.aa-is-puzzled")).to_be_visible()
-    page.evaluate("location.hash = '#/s3'")
+    page.evaluate("location.hash = '#/messaging'")
     expect(page.locator(".aa-head .aa-scene.aa-moody .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()
 
 
@@ -3565,13 +3688,11 @@ def test_a_server_without_a_region_asks_for_one_then_opens_the_page_asked_for(pa
     assert asked == [{"region": "us-east-1"}]
 
 
-def test_uploads_on_is_said_the_same_on_the_bar_home_and_s3(page, served):
+def test_uploads_on_is_said_the_same_on_the_bar_and_home(page, served):
     _answer_from(page, "api/catalog", lambda catalog: {**catalog, "uploads": True})
     _open(page, served)
     expect(page.locator("#where")).to_contain_text("Uploads on")
     expect(page.locator(".aa-access")).to_have_text("Uploads on")
-    page.goto(f"{served}/?token={TOKEN}#/s3")
-    expect(page.locator(".aa-main")).to_contain_text("except the files you choose to upload or copy")
 
 
 def test_a_finding_many_tables_share_is_one_line_with_a_command_to_copy_for_each(page, served):
@@ -3583,7 +3704,7 @@ def test_a_finding_many_tables_share_is_one_line_with_a_command_to_copy_for_each
                                             "arguments": {"table": "orders"}}]}
     _answer_from(page, "api/attention/s3", lambda checked: {
         **checked, "attention": {**checked["attention"], "concerns": [concern], "nothing": "", "note": ""}})
-    page.goto(f"{served}/?token={TOKEN}#/s3")
+    page.goto(f"{served}/?token={TOKEN}#/s3/browse?view=analytics")
     shown = page.locator(".aa-concern")
     expect(shown).to_have_count(1)
     expect(shown.locator(".aa-concern-case")).to_have_count(3)
@@ -3598,7 +3719,7 @@ def test_an_empty_service_says_so_and_where_else_to_look(page, served):
                                          "nothing": "No DynamoDB tables", "is_regional": True}}
 
     _answer_from(page, "api/attention/s3", emptied)
-    page.goto(f"{served}/?token={TOKEN}#/s3")
+    page.goto(f"{served}/?token={TOKEN}#/s3/browse?view=analytics")
     block = page.locator(".aa-attention")
     expect(block).to_contain_text("No DynamoDB tables in N. Virginia")
     expect(block).not_to_contain_text("passed")

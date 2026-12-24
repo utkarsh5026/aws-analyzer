@@ -136,7 +136,7 @@ COMMENTS_LEFT = {
     "src/aws_analyzer/s3/analysis/lifecycle.py": 1,
     "src/aws_analyzer/s3/analysis/notifications.py": 7,
     "src/aws_analyzer/s3/analysis/policy.py": 2,
-    "src/aws_analyzer/s3/analysis/summary.py": 3,
+    "src/aws_analyzer/s3/analysis/summary.py": 2,
     "src/aws_analyzer/s3/analyzer/buckets.py": 2,
     "src/aws_analyzer/s3/analyzer/downloads.py": 15,
     "src/aws_analyzer/s3/analyzer/files.py": 9,

@@ -9,6 +9,7 @@ import { useEffect } from "preact/hooks";
 import type { Command, Service } from "../api/types";
 import type { Action } from "../blocks/types";
 import { routeFor } from "../lib/route";
+import { pagesOfReports } from "../tabActivity";
 import { Result } from "./Result";
 import { useRuns } from "./useRuns";
 
@@ -26,6 +27,7 @@ export function ReportTab({ service, command, formTexts, pageFor }: ReportTabPro
   const { shown, runForm, runCall, stop } = useRuns(service, command, target);
 
   useEffect(() => {
+    pagesOfReports.set(target, location.hash);
     runForm(false);
   }, [target]);
 
