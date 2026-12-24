@@ -9,14 +9,14 @@ import { ExternalLink } from "lucide-preact";
 import type { ExecutionView, StepDetail } from "../../api/stepfunctions";
 import { lambdaRunRoute } from "../../lib/apiTabs";
 import { startedExecutionRoute } from "../../lib/callees";
-import { retriesOf, toneOf } from "../../lib/executions";
+import { isUnsuccessful, retriesOf, toneOf } from "../../lib/executions";
 import { secondsWords } from "../../lib/machinePage";
 import { pageRoute } from "../../lib/route";
 import { Command } from "../apigateway/TabParts";
 import { Icon } from "../Icon";
 import { RunLog } from "../lambda/RunLog";
 import { GHOST, QUIET } from "../look";
-import { GROUP } from "../overview/Parts";
+import { GROUP, type VerdictLink } from "../overview/Parts";
 import { CalleeName } from "./CalleeName";
 import { DataBox, PartHead, StatusPill } from "./ExecutionParts";
 
@@ -184,8 +184,17 @@ export function CommandsView({ view }: { view: ExecutionView }) {
   );
 }
 
-/** Where the verdict's button goes: the Lambda run that broke it, else the execution its failed step started. */
-export function verdictLinks(view: ExecutionView, days: number): { label: string; href: string; isPrimary: boolean }[] {
+/**
+ * The verdict's buttons: the Lambda run that broke it, else the execution its failed step started, then, for one that
+ * didn't succeed, it beside one that did (`compareHref`).
+ */
+export function verdictLinks(view: ExecutionView, days: number, compareHref: string): VerdictLink[] {
+  const causes = causeLinks(view, days);
+  if (!isUnsuccessful(view.execution.status)) return causes;
+  return [...causes, { label: "Compare with one that worked", href: compareHref, isPrimary: !causes.length }];
+}
+
+function causeLinks(view: ExecutionView, days: number): VerdictLink[] {
   const failed = view.marks.failed_step;
   if (failed?.function && failed.request_id) {
     return [

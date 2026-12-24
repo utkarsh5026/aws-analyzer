@@ -9,6 +9,7 @@ import {
   glanceFacts,
   listAddress,
   listPage,
+  listTotals,
   loggingWords,
   machineStatus,
   matchesSearch,
@@ -20,6 +21,7 @@ import {
   shownMachines,
   sortMachines,
   stepLines,
+  totalWords,
 } from "./machineList";
 
 function machine(name: string, overrides: Partial<ListedMachine> = {}): ListedMachine {
@@ -202,5 +204,26 @@ describe("the remembered list", () => {
     expect(parseRemembered("{oops")).toBeNull();
     expect(parseRemembered(JSON.stringify({ functions: [] }))).toBeNull();
     expect(parseRemembered(null)).toBeNull();
+  });
+});
+
+describe("listTotals", () => {
+  it("adds the region up, and says it in a line's pieces", () => {
+    const totals = listTotals([
+      machine("a", { started: 900, unsuccessful: 30, monthly_cost: 1.5 }),
+      machine("b", { started: 300, unsuccessful: 0, monthly_cost: 0.5 }),
+      machine("unread", { started: null, unsuccessful: null, monthly_cost: null }),
+    ]);
+    expect(totals).toEqual({ started: 1200, unsuccessfulShare: 0.025, monthlyCost: 2 });
+    expect(totals && totalWords(totals, 7)).toEqual([
+      "1,200 executions in 7 days",
+      "2.5% didn't succeed",
+      "about $2.00 a month",
+    ]);
+  });
+
+  it("says nothing before the numbers are in, or when none ran", () => {
+    expect(listTotals([machine("a", { started: null })])).toBeNull();
+    expect(listTotals([machine("a", { started: 0 })])).toBeNull();
   });
 });

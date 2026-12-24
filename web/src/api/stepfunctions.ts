@@ -204,6 +204,8 @@ export interface MachinePage {
   transitions: number;
   cost_note: string;
   definition: string;
+  /** Its top level as a Mermaid flowchart, to paste into Markdown; '' when it couldn't be described. */
+  mermaid: string;
   callees: MachineCallee[];
   notes: string[];
   errors: Record<string, string>;
@@ -275,6 +277,8 @@ export interface PageMarks {
   seconds: number;
   groups: PageGroup[];
   timings: PageTiming[];
+  /** What the timings say to change; empty for the other colourings. */
+  findings: PageFinding[];
   read: number;
   truncated: boolean;
 }
@@ -550,4 +554,46 @@ export interface LiveExecution {
   lines_left_out: number;
   /** The Lambda run behind each try, by '<step id>.<try>'. */
   runs: Record<string, RunInfo>;
+}
+
+/** How a state ran in one execution: its runs, how long in all, its retries, its error, and whether one never ended. */
+export interface StateRuns {
+  count: number;
+  seconds: number;
+  retries: number;
+  error: string;
+  unfinished: boolean;
+}
+
+/** One state in two executions, and how they differ. */
+export interface ComparedStep {
+  state: string;
+  depth: number;
+  this: StateRuns | null;
+  other: StateRuns | null;
+  /** 'failed', 'unfinished', 'stopped_there', 'retried', 'slower', 'faster', 'not_reached', 'only_here', ... */
+  kind: string;
+  words: string;
+}
+
+/** An input field that differs between two executions, its values shown short. */
+export interface InputDifference {
+  path: string;
+  kind: "missing" | "extra" | "empty" | "type";
+  this: string;
+  other: string;
+}
+
+/** One execution beside another (GET /api/stepfunctions/compare, server/sfn_compare.py). */
+export interface ExecutionComparison {
+  this: PageExecution;
+  /** Null when nothing succeeded to put beside it, which the verdict says. */
+  other: PageExecution | null;
+  read_at: string;
+  verdict: MachineVerdict;
+  others: PageExecution[];
+  partial: boolean;
+  steps: ComparedStep[];
+  inputs: InputDifference[];
+  findings: PageFinding[];
 }

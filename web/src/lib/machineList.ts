@@ -9,14 +9,13 @@
 import type { ListedMachine, MachineList, MachineListStep } from "../api/machines";
 import { changedAgo } from "./ago";
 import { type GlanceFact, monthlyMoney, runTime, type StepState, shortCount, tookWords } from "./functionList";
-import { STEPFUNCTIONS } from "./machinePage";
+import { MACHINES_PAGE, STEPFUNCTIONS, shareWords } from "./machinePage";
 import { matchesTyped } from "./pasted";
 import { routeFor } from "./route";
 
 export type { GlanceFact, StepState };
 export { monthlyMoney, runTime, shortCount, tookWords };
 
-export const MACHINES_PAGE = "machines";
 export const MACHINE_STEPS: MachineListStep[] = ["list", "numbers"];
 
 /** A view of the list: what it says, which state machines it keeps, and whether it's offered only when it keeps one. */
@@ -303,4 +302,35 @@ export function parseRemembered(text: string | null): MachineList | null {
     Array.isArray(listing?.steps) &&
     typeof listing?.read_at === "string";
   return isListing ? (listing as MachineList) : null;
+}
+
+/** The region's totals over the list's days: executions started, the share that didn't succeed, and dollars a month. */
+export interface ListTotals {
+  started: number;
+  unsuccessfulShare: number;
+  monthlyCost: number | null;
+}
+
+/** Every state machine's numbers together, or null before CloudWatch's are in (or when none ran). */
+export function listTotals(machines: ListedMachine[]): ListTotals | null {
+  const counted = machines.filter((machine) => machine.started !== null);
+  const started = counted.reduce((sum, machine) => sum + (machine.started ?? 0), 0);
+  if (!started) return null;
+  const unsuccessful = counted.reduce((sum, machine) => sum + (machine.unsuccessful ?? 0), 0);
+  const costs = counted.flatMap((machine) => (machine.monthly_cost === null ? [] : [machine.monthly_cost]));
+  return {
+    started,
+    unsuccessfulShare: unsuccessful / started,
+    monthlyCost: costs.length ? costs.reduce((sum, cost) => sum + cost, 0) : null,
+  };
+}
+
+/** The totals in a line's pieces: '1,204 executions in 7 days', '4.0% didn't succeed', 'about $0.31 a month'. */
+export function totalWords(totals: ListTotals, days: number): string[] {
+  const executions = `${totals.started.toLocaleString("en-US")} ${totals.started === 1 ? "execution" : "executions"}`;
+  return [
+    `${executions} in ${days} days`,
+    totals.unsuccessfulShare ? `${shareWords(totals.unsuccessfulShare)} didn't succeed` : "every one succeeded",
+    totals.monthlyCost === null ? "" : `about ${monthlyMoney(totals.monthlyCost)} a month`,
+  ].filter(Boolean);
 }
