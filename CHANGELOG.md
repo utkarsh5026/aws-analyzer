@@ -35,7 +35,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 📜 **Browser: live logs can be paused**
+- 📜 **Browser: live logs can be paused** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
   - *Pause* holds the list still while you read, on a function's *Logs* tab, CloudWatch Logs and Watch. The button says how many lines or runs are waiting.
 - 🌐 **Browser: a function's "Wired to" boxes open more things** ([#506](https://github.com/utkarsh5026/aws-analyzer/pull/506))
   - An API, a state machine, an event bus or a log group beside a Lambda function now opens its page; a bucket opens its own page.
@@ -62,7 +62,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 📜 **Browser: live logs no longer lose lines**
+- 📜 **Browser: live logs no longer lose lines** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
   - Stopping Live keeps the lines it brought. Starting it again, or a dropped connection, goes on from where it stopped.
   - A line CloudWatch takes up to 5 minutes to show is still found.
   - When more comes than fits, the page says so.
