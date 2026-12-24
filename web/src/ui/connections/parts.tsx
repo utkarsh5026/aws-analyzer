@@ -2,6 +2,7 @@
 
 import {
   Bot,
+  Cloud,
   Cpu,
   Database,
   ExternalLink,
@@ -26,6 +27,7 @@ const DRAWINGS: Record<string, LucideIcon> = {
   table: Table2,
   database: Database,
   bot: Bot,
+  cloud: Cloud,
   chat: MessagesSquare,
   key: KeyRound,
 };

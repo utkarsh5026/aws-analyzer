@@ -94,6 +94,7 @@ from .s3_browse import S3Browser, add_s3_routes
 from .s3_listing import S3Listings, add_listing_routes
 from .s3_details import S3Details, add_s3_details_route
 from .s3_files import S3Files, add_s3_file_routes
+from .s3_connections import S3Connections, add_s3_connections_route
 from .s3_plans import S3Plans, add_s3_plan_routes
 from .s3_looks import S3Looks, add_s3_look_routes
 from .s3_ranked import S3Ranked, add_s3_ranked_route
@@ -273,13 +274,15 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
 
 def _add_s3_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    S3's routes: its browser, a file's details, the plans, the ranked files, a folder's space and the copies.
+    S3's routes: its browser, a file's details, the plans, what a bucket is connected to, the ranked
+    files, a folder's space and the copies.
     """
     browser = S3Browser(runner)
     add_s3_routes(app, browser, check_token)
     add_listing_routes(app, S3Listings(browser), check_token)
     add_s3_details_route(app, S3Details(runner), check_token)
     add_s3_plan_routes(app, S3Plans(runner), check_token)
+    add_s3_connections_route(app, S3Connections(runner), check_token)
     add_s3_ranked_route(app, S3Ranked(runner), check_token)
     add_s3_space_route(app, S3Space(runner), check_token)
     add_s3_look_routes(app, S3Looks(runner), check_token)

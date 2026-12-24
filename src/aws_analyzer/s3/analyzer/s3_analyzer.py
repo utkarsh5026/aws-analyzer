@@ -24,6 +24,7 @@ from .downloads import _DownloadReads
 from .plans import _PlanReads
 from .access import _AccessReads
 from .arrivals import _ArrivalReads
+from .connections import _ConnectionReads
 from .page_processes import _FastListing
 
 
@@ -32,7 +33,7 @@ MAX_WORKERS = 8
 
 class S3Analyzer(
     _BucketReads, _ListingReads, _VersionReads, _FileReads, _PreviewReads, _DownloadReads, _PlanReads, _AccessReads,
-    _ArrivalReads, _FastListing, _BaseAnalyzer
+    _ArrivalReads, _ConnectionReads, _FastListing, _BaseAnalyzer
 ):
     """
     Pure-logic S3 analysis: every method returns data, nothing is printed.

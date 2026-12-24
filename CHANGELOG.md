@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🪣 **Browser: see what a bucket is connected to**
+  - *Connected to*, on a bucket's page, maps what writes to it and the functions, queues, topics, rules and buckets its events, copies and logs reach. Click one to open it.
+  - It says when a function or queue isn't getting the bucket's events, because it's gone or doesn't let the bucket in, with the command that fixes it.
 - 🚢 **Browser: Amazon ECS, every service and why its tasks stop** ([#503](https://github.com/utkarsh5026/aws-analyzer/pull/503))
   - *ECS* lists every cluster's services, the ones that are down or short of tasks first, with their CPU, memory and cost a month, and the tasks run on their own.
   - A service's page says in one sentence whether it's up and why not, with what to fix, and each stopped task opens to its last log lines.
@@ -39,6 +42,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - An API, a state machine, an event bus or a log group beside a Lambda function now opens its page; a bucket opens its own page.
   - A function a state machine calls in another region opens here, not in the AWS console.
   - Something in another account or region no longer links to a thing of the same name in yours.
+  - Names you can click are underlined, and an API opened from there shows its name on the tab, not its ID.
 - 🔑 **Browser: a missing permission says how to get it** ([#502](https://github.com/utkarsh5026/aws-analyzer/pull/502))
   - When AWS refuses a read, the page names the permission, whose role needs it, and the IAM policy to add.
   - *Everything for Lambda* (or the service you're on) gives one policy for all its pages, so you ask once.

@@ -175,6 +175,7 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   the bad part red; `_Dots`, a `_Point` per event by time and amount under a limit line, which past `most` points
   draws a band (median to highest per slice) and keeps only the toned points as dots: Lambda's performance report,
   its runs under the timeout, beside a `_Meter` of memory marked at `memory_to_try`),
+  `connections.py` (the parts of a connection map, data only: a knowledge base's and a bucket's),
   `themes.py` (how a View's reports
   look: `set_theme`, public as `aws_analyzer.set_theme`, or the `AWS_ANALYZER_THEME` environment variable, `console`
   by default; `THEMES` are console, soft, editorial, brand and classic, the stylesheet's own look with no rules of its
@@ -2028,6 +2029,12 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   them through zipfile into `_Chunks`, which has no `tell()`, so the .zip streams as it's made). An `<img>`, a
   `<video>` and a download can't add a header, so these take the token as `?token=` or a form field too. Every
   library the page bundles is in `static/THIRD_PARTY.md` with its licence (a test checks it against `web/package.json`).
+- `s3_connections.py`: a bucket's Connected to tab (`GET /api/s3/buckets/<bucket>/connections`, `web/src/ui/s3/ConnectedTab.tsx`,
+  loaded on first open by `LazyConnected.tsx`, on `ui/connections/`'s map): `S3Analyzer.bucket_links()` (notifications,
+  policy, replication, logging), each notified function, queue and topic looked at with its own service's analyzer
+  (there, and lets the bucket in: messaging's `allows`), then the pure `s3/analysis/connections.py`'s `bucket_map`.
+  The map's parts (`ConnectionNode`, `ConnectionWire`, `ConnectionFact`, `Opening`) are `_kit/connections.py`'s, shared with
+  `bedrock_kb`; an opening's `kind` becomes an address in `web/src/lib/connections.ts`.
 - `s3_plans.py`: S3's plans as data, every one read-only (what would change the bucket is a command to copy): `GET
   /api/s3/share?uri=&seconds=` (`s3/analysis/sharing.py`'s `link_lifetime`: a link stops a minute before the temporary
   credentials that signed it, read from the session by `S3Analyzer.credentials_end()`), `GET
@@ -2038,7 +2045,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`s3/analysis/access.py`'s six checks over `AccessFacts`, read by `s3/analyzer/access.py`'s `why_denied`: as you, the
   request is tried once, one byte or one key, never an upload; `iam:SimulatePrincipalPolicy` carries `# read-only:`;
   moto has no simulator, so tests replace `core._simulate`). The page is `web/src/ui/s3/BucketPage.tsx`
-  (`#/s3/@bucket/<name>`, `lib/bucketPages.ts`: Health, Deleted files and Unfinished uploads are report tabs, Archive
+  (`#/s3/@bucket/<name>`, `lib/bucketPages.ts`: Health, Deleted files and Unfinished uploads are report tabs, Connected to, Archive
   restore and Empty plan `RestoreTab.tsx` and `EmptyTab.tsx`; `bucket_info` links open it), `Why403Page.tsx`
   (`#/s3/why403`) and `ShareLink.tsx` (a file's Share link tab).
 - `s3_uploads.py` and `s3_copies.py`: uploading files to S3 and copying them inside it, the page's writes, only under

@@ -2855,7 +2855,8 @@ def test_the_cost_tab_works_out_its_cost_and_another_memory_size(page, served):
 def test_a_buckets_page_has_its_tabs_and_plans_that_change_nothing(page, served):
     _open(page, served, "#/s3/@bucket/demo-lake")
     tabs = page.locator(".aa-pagetabs a")
-    expect(tabs).to_have_text(["Health", "Deleted files", "Unfinished uploads", "Archive restore", "Empty plan"])
+    expect(tabs).to_have_text(["Health", "Connected to", "Deleted files", "Unfinished uploads",
+                               "Archive restore", "Empty plan"])
     _wait_for_report(page)
 
     tabs.filter(has_text="Archive restore").click()
@@ -4200,8 +4201,45 @@ def test_a_functions_wires_open_the_things_they_name(page, served):
         wired = page.locator(".aa-ov-wired")
         expect(wired.get_by_role("link", name="acme-uploads")).to_have_attribute("href", "#/s3/@bucket/acme-uploads")
         wired.get_by_role("link", name=api_id).click()
-        expect(page.locator(".aa-tab.aa-on")).to_contain_text(api_id)
-        assert _hash(page) == f"#/apigateway/@api/{api_id}"
         expect(page.locator(".aa-ov-map, .aa-ov").first).to_be_visible()
+        assert _hash(page) == f"#/apigateway/@api/{api_id}"
+        name = boto3.client("apigateway").get_rest_api(restApiId=api_id)["name"]
+        expect(page.locator(".aa-tab.aa-on")).to_contain_text(name)
     finally:
         lam.remove_permission(FunctionName="orders-etl", StatementId="wired-api")
+
+
+@pytest.fixture
+def notified_bucket(served) -> Iterator[str]:
+    """
+    A bucket that tells orders-etl and a queue about new files; orders-etl doesn't let it in.
+    """
+    s3, sqs, name = boto3.client("s3"), boto3.client("sqs"), "acme-incoming"
+    url = sqs.create_queue(QueueName="incoming-files")["QueueUrl"]
+    queue = sqs.get_queue_attributes(QueueUrl=url, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
+    statement = {"Effect": "Allow", "Principal": {"Service": "s3.amazonaws.com"}, "Action": "sqs:SendMessage",
+                 "Resource": queue}
+    sqs.set_queue_attributes(QueueUrl=url, Attributes={"Policy": json.dumps({"Statement": [statement]})})
+    function = boto3.client("lambda").get_function(FunctionName="orders-etl")["Configuration"]["FunctionArn"]
+    s3.create_bucket(Bucket=name)
+    s3.put_bucket_notification_configuration(Bucket=name, NotificationConfiguration={
+        "LambdaFunctionConfigurations": [{"LambdaFunctionArn": function, "Events": ["s3:ObjectCreated:*"]}],
+        "QueueConfigurations": [{"QueueArn": queue, "Events": ["s3:ObjectRemoved:*"]}]})
+    yield name
+    s3.delete_bucket(Bucket=name)
+    sqs.delete_queue(QueueUrl=url)
+
+
+def test_a_bucket_shows_what_it_feeds_and_what_isnt_getting_its_events(page, served, notified_bucket):
+    _open(page, served, f"#/s3/@bucket/{notified_bucket}")
+    page.locator(".aa-pagetabs a", has_text="Connected to").click()
+    expect(page.get_by_role("heading", name="orders-etl isn't getting this bucket's events")).to_be_visible()
+    panel = page.locator(".aa-cx-panel")
+    expect(panel).to_contain_text("Doesn't let this bucket in")
+    expect(page.locator(".aa-ov-fix")).to_contain_text("add-permission --function-name orders-etl")
+    page.locator(".aa-cx-card", has_text="incoming-files").click()
+    expect(panel).to_contain_text("Holds a message each time the bucket has deletions")
+    assert "pick=" in _hash(page)
+    page.locator(".aa-cx-card", has_text="orders-etl").click()
+    panel.get_by_role("link", name="Open the function").click()
+    page.wait_for_url("**#/lambda_functions/@function/orders-etl")

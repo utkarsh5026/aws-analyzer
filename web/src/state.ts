@@ -119,6 +119,13 @@ export function setAskWidth(width: number | null) {
 /** The services' resources already read, by service key. */
 export const indexes = signal<Map<string, ResourceIndex>>(new Map());
 
+/** The APIs opened so far, ID to name: a link names an API by its ID, which says little on a tab. */
+export const apiNames = signal<Map<string, string>>(new Map());
+
+export function keepApiName(id: string, name: string) {
+  if (apiNames.value.get(id) !== name) apiNames.value = new Map(apiNames.value).set(id, name);
+}
+
 /** What each service's check found, by service key. */
 export const attentions = signal<Map<string, Attention>>(new Map());
 

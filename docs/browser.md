@@ -77,6 +77,7 @@ Using it
 -   [How do I copy files to another folder?](#s3-copy) <span class="how">tick them, Copy to…</span>
 -   [How long will a share link really work?](#s3-share) <span class="how">a file's Share link tab</span>
 -   [Is a bucket safe, and what's hiding in it?](#bucket) <span class="how">its Bucket page</span>
+-   [What does this bucket feed, and does it get there?](#bucket-connected) <span class="how">its Connected to tab</span>
 -   [What will getting archived files back cost?](#bucket-restore) <span class="how">its Archive restore tab</span>
 -   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
 -   [Why does S3 say Access Denied?](#why403) <span class="how">S3's ⋯ menu</span>
@@ -1264,6 +1265,19 @@ A bucket's page gathers what's worth knowing about it, and plans for what you mi
 { .gist }
 
 Open a bucket from the search on Home, or with *Bucket* beside the path in Browse. **Health** is `bucket_info()`'s report: public access, the policy in words, encryption, size and cost. **Deleted files** is `deleted()`'s, the files a delete marker hides and the call that brings one back, and **Unfinished uploads** is `uploads()`'s, the parts S3 bills that no listing shows.
+
+### Connected to { #bucket-connected }
+
+**Connected to** maps what writes to a bucket and where its events, copies and access logs go, and says which of them aren't arriving.
+{ .gist }
+
+A Lambda function, queue or topic that was deleted, or whose policy leaves the bucket out, loses the bucket's events without an error anywhere. Those are in red, with the command that lets the bucket in. With EventBridge on, the rules that pick this bucket's events are drawn after it. Point at anything to light up its path, and click it to see what it is and open its page.
+
+??? more "What it reads, and what it can't see"
+
+    It reads the bucket's notifications, policy, replication rules and logging setting, then each target: `lambda:GetFunction` and `lambda:GetPolicy`, `sqs:GetQueueUrl` and `sqs:GetQueueAttributes`, `sns:GetTopicAttributes`, `sns:ListSubscriptionsByTopic` and `sns:GetSubscriptionAttributes`, `events:ListRules` and `events:ListTargetsByRule`. One it may not read says so, and the rest still shows. No message is ever received from a queue.
+
+    Only the bucket's own settings are here. Code, jobs and people that read or write its files with their own permissions don't show. Queues and topics in another region than the page's aren't checked.
 
 ### Archive restore { #bucket-restore }
 

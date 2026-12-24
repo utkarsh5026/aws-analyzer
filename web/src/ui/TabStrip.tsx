@@ -43,7 +43,7 @@ import { openTabAbout } from "../lib/tabTips";
 import { SAGEMAKER } from "../lib/thisMachine";
 import { OVERVIEW_TAB, VPC_KIND, vpcTabOf } from "../lib/vpcPage";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
-import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
+import { apiNames, catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
 import { unseen } from "../tabActivity";
 import { AgentMark } from "./agent/parts";
 import { Icon } from "./Icon";
@@ -175,7 +175,8 @@ function pageLabel(route: Route): string {
   }
   if (route.command === `@${API_KIND}`) {
     const apiTab = apiTabOf(route.args);
-    return apiTab.key === OVERVIEW_TAB ? name : `${name} · ${apiTab.label.toLowerCase()}`;
+    const apiName = apiNames.value.get(route.name) ?? name;
+    return apiTab.key === OVERVIEW_TAB ? apiName : `${apiName} · ${apiTab.label.toLowerCase()}`;
   }
   if (route.command === `@${MACHINE_KIND}`) {
     const machineTab = machineTabOf(route.args);

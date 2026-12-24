@@ -14,6 +14,7 @@ from typing import Mapping
 
 from ..._bedrock.helpers import _model_id
 from ..._bedrock.prices import short_model
+from ..._kit.connections import ConnectionNode, ConnectionWire, ConnectionFact, Opening
 from ..._kit.fmt import _fmt_dt, _plural, human_money
 
 from ..models import AgentLink, AgentLinks, DataSourceInfo, FileInventory, KnowledgeBaseInfo
@@ -33,66 +34,6 @@ _SOURCE_WORDS = {"S3": "S3 bucket", "WEB": "Web site", "CONFLUENCE": "Confluence
 _CONSOLE_PAGE = "https://{region}.console.aws.amazon.com/{page}"
 _ARN_REGION = 3
 _SECRET_SUFFIX = re.compile(r"-(?=[a-z]*[A-Z0-9])[A-Za-z0-9]{6}$")
-
-
-@dataclass
-class Fact:
-    """
-    One line about a thing on the map: 'Files' '44'. `code` for a value to read letter by letter (an ID, a field).
-    """
-
-    label: str
-    value: str
-    tone: str = ""
-    code: bool = False
-
-
-@dataclass
-class Opening:
-    """
-    What a thing on the map opens: `kind` says which page ('bucket', 'store', 'function', 'kb', a tab of this
-    knowledge base's page as 'tab', the AWS console as 'console'), `target` which one, `options` where on it.
-    """
-
-    label: str
-    kind: str
-    target: str = ""
-    options: dict[str, str] = field(default_factory=dict)
-
-
-@dataclass
-class ConnectionNode:
-    """
-    One thing on the map. `lane` is where it's drawn, `icon` its picture, `kind` what it is in words, `note` with its
-    `tone` ('bad', 'warn', 'ok' or '') the few words under its name, `says` a sentence or two, `gone` what stops if
-    it goes away ('' when that says nothing), and `users` the knowledge bases that rely on it, on the region's map.
-    """
-
-    key: str
-    lane: str
-    icon: str
-    name: str
-    kind: str
-    says: str
-    note: str = ""
-    tone: str = ""
-    facts: list[Fact] = field(default_factory=list)
-    opens: list[Opening] = field(default_factory=list)
-    gone: str = ""
-    users: list[str] = field(default_factory=list)
-
-
-@dataclass
-class ConnectionWire:
-    """
-    What one thing gives another. `is_inside` for a thing that is part of the other (a field of the index): it's
-    followed when a path lights up, but there's no wire to draw.
-    """
-
-    start: str
-    end: str
-    tone: str = ""
-    is_inside: bool = False
 
 
 @dataclass
@@ -149,19 +90,19 @@ def _source_note(ds: DataSourceInfo, states: Mapping[str, int]) -> tuple[str, st
     return "", ""
 
 
-def _source_facts(ds: DataSourceInfo, states: Counter[str]) -> list[Fact]:
-    facts = [Fact("Data source", ds.name or ds.id)]
+def _source_facts(ds: DataSourceInfo, states: Counter[str]) -> list[ConnectionFact]:
+    facts = [ConnectionFact("Data source", ds.name or ds.id)]
     if ds.bucket:
-        facts.append(Fact("Folders", ", ".join(ds.prefixes) or "the whole bucket"))
+        facts.append(ConnectionFact("Folders", ", ".join(ds.prefixes) or "the whole bucket"))
     if states:
-        facts.append(Fact("Files", f"{sum(states.values()) - states['deleted']:,}"))
-        facts += [Fact(label, f"{count:,}", tone) for label, count, tone in (
+        facts.append(ConnectionFact("Files", f"{sum(states.values()) - states['deleted']:,}"))
+        facts += [ConnectionFact(label, f"{count:,}", tone) for label, count, tone in (
             ("Failed", states["failed"], "bad"),
             ("Waiting for a sync", sum(states[state] for state in _WAITING), "warn")) if count]
     elif ds.last_success:
-        facts.append(Fact("Documents in its last sync", f"{ds.last_success.scanned:,}"))
-    facts.append(Fact("Last synced", _fmt_dt(ds.last_success.started) if ds.last_success else "never"))
-    facts.append(Fact("If deleted", "its chunks stay" if ds.deletion_policy == "RETAIN" else "its chunks go too"))
+        facts.append(ConnectionFact("Documents in its last sync", f"{ds.last_success.scanned:,}"))
+    facts.append(ConnectionFact("Last synced", _fmt_dt(ds.last_success.started) if ds.last_success else "never"))
+    facts.append(ConnectionFact("If deleted", "its chunks stay" if ds.deletion_policy == "RETAIN" else "its chunks go too"))
     return facts
 
 
@@ -205,9 +146,10 @@ def _parser_model(ds: DataSourceInfo) -> str:
 
 def _cut_node(ds: DataSourceInfo) -> ConnectionNode:
     parser = _parser_model(ds)
-    facts = [Fact("Reading", describe_parsing(ds.parsing)), Fact("Cutting", describe_chunking(ds.chunking))]
+    facts = [ConnectionFact("Reading", describe_parsing(ds.parsing)),
+             ConnectionFact("Cutting", describe_chunking(ds.chunking))]
     if ds.transformation:
-        facts.append(Fact("Also", ds.transformation))
+        facts.append(ConnectionFact("Also", ds.transformation))
     steps = ((ds.raw.get("vectorIngestionConfiguration") or {}).get("customTransformationConfiguration") or {}).get(
         "transformations", [])
     arns = [step["transformationFunction"]["transformationLambdaConfiguration"]["lambdaArn"] for step in steps]
@@ -224,9 +166,10 @@ def _model_node(info: KnowledgeBaseInfo) -> ConnectionNode | None:
         return None
     dims = f"{info.embedding_dims:,}" if info.embedding_dims else ""
     numbers = f"{dims} numbers" if dims else "a list of numbers"
-    facts = [Fact("Model", info.embedding_model, code=True), Fact("Paid", "per file at each sync, and per question")]
+    facts = [ConnectionFact("Model", info.embedding_model, code=True),
+             ConnectionFact("Paid", "per file at each sync, and per question")]
     if dims:
-        facts.insert(1, Fact("Dimensions", dims))
+        facts.insert(1, ConnectionFact("Dimensions", dims))
     return ConnectionNode(
         MODEL_KEY, MODEL, "cpu", embedding_name(info), "Embedding model on Bedrock",
         f"Turns every chunk, and every question, into {numbers}. Chunks whose numbers are close to the question's are "
@@ -265,9 +208,9 @@ def _store_icon(kind: str) -> str:
 def _store_node(info: KnowledgeBaseInfo, place: StorePlace, prices: dict[str, float] | None,
                 region: str) -> ConnectionNode:
     monthly = vector_store_monthly_cost(info, prices)
-    facts = [Fact(place.container_words.capitalize() or "Name", place.name, code=True)]
+    facts = [ConnectionFact(place.container_words.capitalize() or "Name", place.name, code=True)]
     if monthly is not None:
-        facts.append(Fact("At least", f"{human_money(monthly)} a month"))
+        facts.append(ConnectionFact("At least", f"{human_money(monthly)} a month"))
         note = f"At least {human_money(monthly)} a month"
     else:
         label = idle_cost_label(info, prices)
@@ -293,7 +236,7 @@ def _index_node(place: StorePlace, region: str) -> ConnectionNode:
     return ConnectionNode(
         INDEX_KEY, INDEX, "table", place.index or place.name, place.index_words or place.container_words.capitalize(),
         f"One {one} per chunk. Each sync fills its fields; the wires show which step fills which.",
-        facts=[Fact(place.index_words or "Name", place.index, code=True)] if place.index else [], opens=opens,
+        facts=[ConnectionFact(place.index_words or "Name", place.index, code=True)] if place.index else [], opens=opens,
         gone="every answer stops until a full sync fills a new one.")
 
 
@@ -322,12 +265,12 @@ def field_key(role: str) -> str:
 
 def _field_node(each: StoreField, info: KnowledgeBaseInfo) -> ConnectionNode:
     note, says = _FIELD_WORDS[each.role]
-    facts = [Fact("Setting", each.setting, code=True)] if each.setting else []
+    facts = [ConnectionFact("Setting", each.setting, code=True)] if each.setting else []
     filled = embedding_name(info) if each.role == VECTOR_ROLE and info.embedding_model else \
         "Bedrock, at each sync"
-    facts.append(Fact("Filled by", filled))
+    facts.append(ConnectionFact("Filled by", filled))
     if each.role == VECTOR_ROLE and info.embedding_dims:
-        facts.append(Fact("Dimensions made", f"{info.embedding_dims:,}"))
+        facts.append(ConnectionFact("Dimensions made", f"{info.embedding_dims:,}"))
     if not each.name:
         says += " This kind of database keeps it as the record itself, so there's no field to name."
     opens = [Opening("Try a question", "tab", "search")] if each.role in (VECTOR_ROLE, TEXT_ROLE) else []
@@ -342,7 +285,7 @@ def _secret_node(arn: str, region: str) -> ConnectionNode:
     return ConnectionNode(
         SECRET_KEY, BESIDE, "key", name, "Secrets Manager secret",
         "The user name and password (or API key) Bedrock signs in to the database with. Its value is never read here.",
-        facts=[Fact("Secret", name, code=True)],
+        facts=[ConnectionFact("Secret", name, code=True)],
         opens=_console_opening("Open Secrets Manager", console_page(arn, where, page)),
         gone="Bedrock can't sign in, so syncs and answers fail.")
 
@@ -357,7 +300,7 @@ def _media_nodes(info: KnowledgeBaseInfo) -> list[ConnectionNode]:
     return [ConnectionNode(
         f"media:{uri}", BESIDE, "s3", uri.removeprefix("s3://").split("/")[0], "S3 bucket for pictures",
         "Pictures Bedrock cut out of your files, kept so an answer can show them.",
-        facts=[Fact("Folder", uri, code=True)], opens=[Opening("Open the bucket", "bucket", uri)],
+        facts=[ConnectionFact("Folder", uri, code=True)], opens=[Opening("Open the bucket", "bucket", uri)],
         gone="answers can't show the pictures they quote.") for uri in uris if uri]
 
 
@@ -369,9 +312,9 @@ def _function_opening(arn: str) -> Opening:
 def _agent_node(agent: AgentLink, kb_id: str, region: str) -> ConnectionNode:
     is_on = agent.knowledge_bases.get(kb_id, True)
     version = "its working draft" if agent.version == "DRAFT" else f"version {agent.version}"
-    facts = [Fact("Read from", version), Fact("Status", agent.status.replace("_", " ").lower())]
+    facts = [ConnectionFact("Read from", version), ConnectionFact("Status", agent.status.replace("_", " ").lower())]
     if agent.model:
-        facts.append(Fact("Answers with", short_model(agent.model)))
+        facts.append(ConnectionFact("Answers with", short_model(agent.model)))
     page = f"bedrock/home?region={region}#/agents/{agent.id}"
     says = "This agent has the knowledge base attached, and searches it by itself when a question needs it."
     if not is_on:
@@ -393,7 +336,7 @@ def _function_node(arn: str, users: list[tuple[str, str]]) -> ConnectionNode:
         f"function:{arn}", FUNCTION, "lambda", name, "Lambda function",
         "An agent runs it for what documents can't answer, like looking something up or making a change. It doesn't "
         "touch the knowledge base.",
-        facts=[Fact("Run by", names), Fact("Action group", groups or "-")],
+        facts=[ConnectionFact("Run by", names), ConnectionFact("Action group", groups or "-")],
         opens=[Opening("Open the function", "function", name, {"region": arn_region(arn)}),
                Opening("See its errors", "function", name, {"region": arn_region(arn), "tab": "errors"})],
         gone="the agent can still answer from documents.")

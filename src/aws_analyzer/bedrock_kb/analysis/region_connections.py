@@ -13,7 +13,8 @@ from ..._kit.fmt import _plural, human_money
 
 from ..models import AgentLinks, DataSourceInfo, KnowledgeBaseInfo
 from .connections import (
-    _SOURCE_WORDS, FILES, MODEL, STORE, ConnectionMap, ConnectionNode, ConnectionWire, Fact, Opening, _source_name,
+    _SOURCE_WORDS, FILES, MODEL, STORE, ConnectionFact, ConnectionMap, ConnectionNode, ConnectionWire, Opening,
+    _source_name,
     _source_note, _store_icon, store_opening,
 )
 from .cost import vector_store_monthly_cost
@@ -65,8 +66,8 @@ def _kb_node(info: KnowledgeBaseInfo, prices: dict[str, float] | None, links: Ag
     ref = info.id if has_shared_name or not info.name else info.name
     agents = [agent.name or agent.id for agent in links.asking(info.id)]
     asked = _users_named(agents) or ("not known" if links.error or links.not_known else "no agent")
-    facts = [Fact("Status", status.label, status.tone if status.tone in ("bad", "warn", "ok") else ""),
-             Fact("Data sources", f"{len(info.data_sources):,}"), Fact("Asked by", asked)]
+    facts = [ConnectionFact("Status", status.label, status.tone if status.tone in ("bad", "warn", "ok") else ""),
+             ConnectionFact("Data sources", f"{len(info.data_sources):,}"), ConnectionFact("Asked by", asked)]
     node = ConnectionNode(
         f"kb:{info.id}", KB, "bedrock", info.name or info.id, "Knowledge base",
         info.description or "It has no description.",
@@ -94,7 +95,7 @@ def _model_shared(info: KnowledgeBaseInfo) -> _Shared:
     dims = f"{info.embedding_dims:,} numbers a chunk" if info.embedding_dims else ""
     return _Shared(ConnectionNode(
         f"model:{info.embedding_model}", MODEL, "cpu", short_model(info.embedding_model), "Embedding model on Bedrock",
-        "", dims, facts=[Fact("Model", info.embedding_model, code=True)],
+        "", dims, facts=[ConnectionFact("Model", info.embedding_model, code=True)],
         opens=[Opening("See the model", "models", info.embedding_model)]))
 
 
@@ -142,7 +143,7 @@ class _RegionMap:
 
     def _tell_store(self, node: ConnectionNode, info: KnowledgeBaseInfo, place: StorePlace) -> None:
         if place.index:
-            node.facts.append(Fact(f"{place.index_words} of {info.name or info.id}", place.index, code=True))
+            node.facts.append(ConnectionFact(f"{place.index_words} of {info.name or info.id}", place.index, code=True))
         monthly = vector_store_monthly_cost(info, self.prices)
         if info.status == "FAILED":
             node.note, node.tone = "Its knowledge base failed", "bad"
@@ -182,7 +183,7 @@ def _tell_users(thing: _Shared) -> None:
                      "around the clock.")
         return
     named, one = _users_named(users), len(users) == 1
-    node.facts.insert(0, Fact("Used by", _plural(len(users), "knowledge base")))
+    node.facts.insert(0, ConnectionFact("Used by", _plural(len(users), "knowledge base")))
     says, gone = {
         FILES: (f"Feeds {named}.", f"{named} {'gets' if one else 'get'} no new files. What's already indexed stays."),
         STORE: (f"Holds the vectors of {named}.", f"{named} {'stops' if one else 'stop'} answering."),

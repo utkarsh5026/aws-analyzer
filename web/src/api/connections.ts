@@ -1,6 +1,7 @@
 /** What a knowledge base is connected to, as the server answers it (server/kb_connections.py). */
 
 import type { Tone } from "../blocks/types";
+import type { PageFinding } from "./errors";
 import type { FilePage, KbSummary } from "./kb";
 
 export interface ConnectionFact {
@@ -14,7 +15,10 @@ export interface ConnectionFact {
 /** What a thing on the map opens; `lib/connections.ts` turns it into an address. */
 export interface Opening {
   label: string;
-  /** 'bucket', 'store', 'index', 'documents', 'function', 'kb', 'models', 'tab' or 'console'. */
+  /**
+   * 'bucket' (its files), 'store', 'index', 'documents', 'function', 'queue', 'topic', 'rule',
+   * 'bus', 'bucket_page', 'kb', 'models', 'tab' or 'console'.
+   */
   kind: string;
   target: string;
   options: Record<string, string>;
@@ -23,7 +27,7 @@ export interface Opening {
 /** One thing on the map. */
 export interface ConnectionNode {
   key: string;
-  /** Where it's drawn: 'files', 'cut', 'model', 'store', 'index', 'field', 'beside', 'agent', 'function', 'here', 'kb'. */
+  /** Where it's drawn: 'files', 'cut', 'model', 'store', 'index', 'field', 'beside', 'agent', 'function', 'here', 'kb'; on a bucket's, 'in', 'here', 'readers', 'out', 'rules'. */
   lane: string;
   icon: string;
   name: string;
@@ -124,4 +128,19 @@ export function connectionsAddress(kb: string): string {
 
 export function traceAddress(kb: string, uri: string): string {
   return `${KBS}/${encodeURIComponent(kb)}/trace?${new URLSearchParams({ uri })}`;
+}
+
+/** What a bucket is connected to by its own settings (server/s3_connections.py). */
+export interface BucketConnections {
+  bucket: string;
+  headline: string;
+  nodes: ConnectionNode[];
+  wires: ConnectionWire[];
+  findings: PageFinding[];
+  notes: string[];
+  read_at: string;
+}
+
+export function bucketConnectionsAddress(bucket: string): string {
+  return `api/s3/buckets/${encodeURIComponent(bucket)}/connections`;
 }

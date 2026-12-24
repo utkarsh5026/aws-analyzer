@@ -1,7 +1,7 @@
 /**
  * An S3 bucket's own page (`#/s3/@bucket/demo-lake`): its tabs, each the command whose report draws it (Health,
- * Deleted files, Unfinished uploads) or one the page draws itself from its own endpoint (Archive restore, Empty
- * plan), and where a call about this bucket goes on it.
+ * Deleted files, Unfinished uploads) or one the page draws itself from its own endpoint (Connected to,
+ * Archive restore, Empty plan), and where a call about this bucket goes on it.
  */
 
 import type { Action } from "../blocks/types";
@@ -11,6 +11,7 @@ import { pageRoute } from "./route";
 export const S3 = "s3";
 export const BUCKET_KIND = "bucket";
 export const HEALTH_TAB = "health";
+export const CONNECTED_TAB = "connected";
 export const DELETED_TAB = "deleted";
 export const UPLOADS_TAB = "uploads";
 export const RESTORE_TAB = "restore";
@@ -41,6 +42,15 @@ export const BUCKET_TABS: BucketTab[] = [
     shows: ["Public access, policy and encryption in words", "Size and cost from CloudWatch", "What to fix first"],
     reads: "The bucket's settings and CloudWatch's daily numbers",
     takesUri: false,
+  },
+  {
+    key: CONNECTED_TAB,
+    label: "Connected to",
+    command: "",
+    about: "What does this bucket feed, and does it get there?",
+    shows: ["Functions, queues, topics and rules its events reach", "Where its copies and logs go", "What's broken"],
+    reads: "The bucket's settings, and each target's policy",
+    takesUri: true,
   },
   {
     key: DELETED_TAB,
@@ -81,7 +91,7 @@ export const BUCKET_TABS: BucketTab[] = [
 ];
 
 /** Options the page reads itself, never passed to a tab's command. */
-const PAGE_ONLY = new Set(["tab", "prefix", "tier", "days"]);
+const PAGE_ONLY = new Set(["tab", "prefix", "tier", "days", "pick"]);
 
 /** The tab an address names, the first when it names none or one there isn't. */
 export function bucketTabOf(args: Record<string, string>): BucketTab {

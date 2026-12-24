@@ -53,6 +53,8 @@ describe("what a thing opens", () => {
     openingAddress({ label: "", kind, target, options }, "support-docs");
   it("is a page here, or the console", () => {
     expect(opening("bucket", "s3://docs/a/")).toContain("#/s3/browse?uri=s3");
+    expect(opening("bucket_page", "docs")).toBe("#/s3/@bucket/docs");
+    expect(opening("queue", "uploads")).toBe("#/messaging/queue_info?name=uploads&run=1");
     expect(opening("documents", "kb-support", { index: "main" })).toBe(
       "#/opensearch/@store/kb-support?tab=documents&index=main",
     );

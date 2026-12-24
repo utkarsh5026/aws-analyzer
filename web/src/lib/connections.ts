@@ -12,6 +12,7 @@ import type {
   RoleCheck,
 } from "../api/connections";
 import { bedrockPage, MODELS_PAGE } from "./bedrock";
+import { bucketPage } from "./bucketPages";
 import { browseRoute } from "./folder";
 import { FILES_TAB, kbPage } from "./kbPages";
 import { thingPage } from "./links";
@@ -32,6 +33,8 @@ export function openingAddress(opening: Opening, kb: string): string {
   switch (kind) {
     case "bucket":
       return browseRoute({ uri: target });
+    case "bucket_page":
+      return bucketPage(target);
     case "index":
       return storePage(target, INDEXES_TAB, options);
     case "documents":

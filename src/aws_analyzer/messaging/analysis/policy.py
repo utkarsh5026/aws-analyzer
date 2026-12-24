@@ -23,6 +23,8 @@ EVENTS_PRINCIPAL = "events.amazonaws.com"
 
 SEND_ACTION = "sqs:SendMessage"
 
+PUBLISH_ACTION = "sns:Publish"
+
 INVOKE_ACTION = "lambda:InvokeFunction"
 
 AWS_MANAGED_SQS_KEY = "alias/aws/sqs"
@@ -122,11 +124,22 @@ def queue_policy_command(queue_url: str, policy: dict[str, Any]) -> str:
     return f"aws sqs set-queue-attributes --queue-url {queue_url} --attributes {shlex.quote(attributes)}"
 
 
+def topic_policy_command(topic_arn: str, policy: dict[str, Any] | None, *, service: str, source_arn: str) -> str:
+    """
+    The aws sns set-topic-attributes command that lets a service publish to a topic: the topic's whole policy with
+    one more statement, since setting it replaces what's there.
+    """
+    statement = {**queue_statement(topic_arn, service=service, source_arn=source_arn), "Action": PUBLISH_ACTION}
+    whole = json.dumps(queue_policy_with(policy, statement), separators=(",", ":"))
+    return (f"aws sns set-topic-attributes --topic-arn {topic_arn} --attribute-name Policy "
+            f"--attribute-value {shlex.quote(whole)}")
+
+
 def lambda_permission_command(function_arn: str, *, service: str, source_arn: str) -> str:
     """
     The aws lambda add-permission command that lets a topic or rule invoke a function.
     """
-    who = "sns" if service == SNS_PRINCIPAL else "events"
+    who = service.split(".", 1)[0]
     statement_id = f"{who}-{arn_name(source_arn).replace('/', '-')}"
     return (f"aws lambda add-permission --function-name {arn_name(function_arn)} --statement-id {statement_id} "
             f"--action {INVOKE_ACTION} --principal {service} --source-arn {source_arn}")

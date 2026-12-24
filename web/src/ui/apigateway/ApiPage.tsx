@@ -8,7 +8,7 @@
 
 import type { LucideIcon } from "lucide-preact";
 import { Activity, Gauge, Layers, LayoutDashboard, List, Route as RouteIcon, TriangleAlert } from "lucide-preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { ApiPage as Page } from "../../api/apigateway";
 import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
@@ -34,6 +34,7 @@ import {
 import { monthlyMoney } from "../../lib/functionList";
 import type { ChartDay } from "../../lib/overview";
 import type { Route } from "../../lib/route";
+import { keepApiName } from "../../state";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
@@ -409,6 +410,9 @@ export function ApiPage({ service, route }: { service: Service; route: Route }) 
   const base = `api/${APIGATEWAY}/apis/${encodeURIComponent(name)}?days=${days}&stage=${encodeURIComponent(asked)}`;
   const read = useRead<Page>(readings ? `${base}&refresh=true&n=${readings}` : base);
   const page = read.data;
+  useEffect(() => {
+    if (page) keepApiName(name, page.api.name);
+  }, [name, page]);
   const names = page ? [name, page.api.name, page.api.id].filter(Boolean) : [name];
   const actions = useActions(service, names, page?.api.stage ?? asked);
   return (

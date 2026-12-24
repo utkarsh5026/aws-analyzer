@@ -1,13 +1,13 @@
 /**
  * An S3 bucket's own page (`#/s3/@bucket/demo-lake`): its name, a link to browse its files and to Why 403?, then its
  * tabs. Health, Deleted files and Unfinished uploads are its commands' reports (bucket_info, deleted, uploads), each
- * run once when its tab opens; Archive restore and Empty plan are the page's own, drawn from the server's plans. A
+ * run once when its tab opens; Connected to, Archive restore and Empty plan are the page's own. A
  * call in a report about this bucket opens its tab here. Nothing on it changes the bucket: what would is a command to
  * copy.
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Archive, FolderOpen, HeartPulse, ShieldQuestion, Trash2, Undo2, UploadCloud } from "lucide-preact";
+import { Archive, FolderOpen, HeartPulse, ShieldQuestion, Trash2, Undo2, UploadCloud, Waypoints } from "lucide-preact";
 import type { Service } from "../../api/types";
 import { copyText } from "../../blocks/actions";
 import {
@@ -18,6 +18,7 @@ import {
   bucketPage,
   bucketPageForAction,
   bucketTabOf,
+  CONNECTED_TAB,
   DELETED_TAB,
   EMPTY_TAB,
   HEALTH_TAB,
@@ -33,6 +34,7 @@ import { useGlide } from "../motion";
 import { ReportTab } from "../ReportTab";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { EmptyTab } from "./EmptyTab";
+import { LazyConnectedTab } from "./LazyConnected";
 import { RestoreTab } from "./RestoreTab";
 
 const PLAN_LINKS = [
@@ -45,6 +47,7 @@ const PLAN_READONLY =
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [HEALTH_TAB]: HeartPulse,
+  [CONNECTED_TAB]: Waypoints,
   [DELETED_TAB]: Undo2,
   [UPLOADS_TAB]: UploadCloud,
   [RESTORE_TAB]: Archive,
@@ -81,6 +84,8 @@ function TabLink({ name, tab, isOn }: { name: string; tab: BucketTab; isOn: bool
 
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: BucketTab }) {
   if (tab.key === RESTORE_TAB) return <RestoreTab key={route.name} bucket={route.name} args={route.args} />;
+  if (tab.key === CONNECTED_TAB)
+    return <LazyConnectedTab key={route.name} bucket={route.name} pick={route.args.pick ?? ""} />;
   if (tab.key === EMPTY_TAB) return <EmptyTab key={route.name} bucket={route.name} />;
   const command = service.commands.find((each) => each.name === tab.command);
   if (!command) return <p class={QUIET}>{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;

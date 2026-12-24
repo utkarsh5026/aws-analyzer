@@ -105,7 +105,8 @@ export const NODE_KIND = [
 ].join(" ");
 export const NODE_NAME = [
   "aa-ov-node-name tw:font-mono tw:text-[.78rem] tw:text-ink tw:overflow-hidden tw:text-ellipsis",
-  "tw:whitespace-nowrap tw:no-underline tw:[&:is(a):hover]:text-accent tw:[&:is(a):hover]:underline",
+  "tw:whitespace-nowrap tw:[&:is(a)]:[text-decoration:underline_dotted_var(--muted)] tw:[&:is(a)]:underline-offset-3",
+  "tw:[&:is(a):hover]:text-accent tw:[&:is(a):hover]:[text-decoration:underline]",
 ].join(" ");
 export const CENTER = [
   "aa-ov-center tw:flex tw:flex-col tw:py-2 tw:px-3 tw:rounded-lg tw:text-[.8rem] tw:text-ink",

@@ -32,7 +32,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from .._kit.errors import _error_name, _why
 from .._kit.fmt import _utcnow
 from ..bedrock_kb.analysis.connections import (
-    INDEX_KEY, STORE_KEY, ConnectionNode, ConnectionWire, Fact, agent_notes, arn_region, connection_map,
+    INDEX_KEY, STORE_KEY, ConnectionNode, ConnectionWire, ConnectionFact, agent_notes, arn_region, connection_map,
     connections_headline, console_page, embedding_name, field_key,
 )
 from ..bedrock_kb.analysis.region_connections import SpareCollection, region_headline, region_map
@@ -84,7 +84,7 @@ class NodeNews:
     """
 
     key: str
-    facts: list[Fact] = field(default_factory=list)
+    facts: list[ConnectionFact] = field(default_factory=list)
     name: str = ""
     note: str = ""
     tone: str = ""
@@ -189,9 +189,10 @@ def _field_news(each: StoreField, index: Any, problem: str) -> NodeNews:
     vector = next((vf for vf in index.vectors if vf.path == each.name), None)
     kind = "knn_vector" if vector else index.fields.get(each.name, "")
     if kind:
-        news.facts.append(Fact("Type in the index", kind, code=True))
+        news.facts.append(ConnectionFact("Type in the index", kind, code=True))
     if vector and vector.dimension:
-        news.facts.append(Fact("Dimensions the index takes", f"{vector.dimension:,}", "bad" if problem else "ok"))
+        tone = "bad" if problem else "ok"
+        news.facts.append(ConnectionFact("Dimensions the index takes", f"{vector.dimension:,}", tone))
     if problem:
         news.note, news.tone = "Doesn't match the model" if vector else "Not in the index", "bad"
     return news
@@ -204,7 +205,7 @@ def index_checks(info: KnowledgeBaseInfo, place: StorePlace, index: Any) -> Conn
     checks = ConnectionChecks()
     about = NodeNews(INDEX_KEY)
     if index.top_docs is not None:
-        about.facts.append(Fact("Entries", f"{index.top_docs:,}"))
+        about.facts.append(ConnectionFact("Entries", f"{index.top_docs:,}"))
         about.note = f"{index.top_docs:,} {'entry' if index.top_docs == 1 else 'entries'}"
     checks.news.append(about)
     for each in place.fields:
