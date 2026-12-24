@@ -209,6 +209,15 @@ def vpc_resources(core: Any) -> list[Resource]:
     return found
 
 
+def ecs_resources(core: Any) -> list[Resource]:
+    """
+    Every cluster's services (ListClusters, ListServices, names only), each opening its page.
+    """
+    return [Resource("ecs service", f"{ref.cluster}/{ref.service}", f"ECS service · in {ref.cluster}", "service",
+                     {"name": f"{ref.cluster}/{ref.service}"}, _facts(("Cluster", ref.cluster)))
+            for ref in core.service_names()]
+
+
 def cloudwatch_logs_resources(core: Any) -> list[Resource]:
     """
     The region's log groups (DescribeLogGroups), each opening its lines on the Logs page.
@@ -270,6 +279,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "bedrock_kb": bedrock_kb_resources,
     "vpc": vpc_resources,
     "cloudwatch_logs": cloudwatch_logs_resources,
+    "ecs": ecs_resources,
     "opensearch": opensearch_resources,
     "athena": athena_resources,
 }

@@ -47,6 +47,11 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "cloudwatch_logs": (
         "logs:DescribeLogGroups", "logs:FilterLogEvents", "logs:GetLogEvents", "cloudwatch:GetMetricData",
     ),
+    "ecs": (
+        "ecs:ListClusters", "ecs:DescribeClusters", "ecs:ListServices", "ecs:DescribeServices",
+        "ecs:DescribeTaskDefinition", "ecs:ListTasks", "ecs:DescribeTasks", "cloudwatch:GetMetricData",
+        "logs:GetLogEvents",
+    ),
     "messaging": (
         "sqs:ListQueues", "sqs:GetQueueAttributes", "sqs:GetQueueUrl", "sqs:ListDeadLetterSourceQueues",
         "sns:ListTopics", "sns:GetTopicAttributes", "sns:ListSubscriptions", "sns:ListSubscriptionsByTopic",

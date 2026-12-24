@@ -75,6 +75,7 @@ SERVICES = (
     Service("stepfunctions", "Step Functions", "StepFunctions", "stepfunctions"),
     Service("apigateway", "API Gateway", "APIGateway", "apigateway"),
     Service("cloudwatch_logs", "CloudWatch Logs", "CloudWatchLogs", "cloudwatch", pages_only=True),
+    Service("ecs", "ECS", "ECS", "ecs", pages_only=True),
     Service("messaging", "SQS, SNS & EventBridge", "Messaging", "messaging"),
     Service("vpc", "VPC", "VPC", "vpc"),
     Service("athena", "Athena & Glue", "Athena", "athena"),
