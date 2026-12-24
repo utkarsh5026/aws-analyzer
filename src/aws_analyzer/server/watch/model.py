@@ -40,8 +40,8 @@ class Watch:
 class Metric:
     """
     One CloudWatch metric read a minute at a time: the key the judgement finds it by, where CloudWatch keeps it, and
-    which statistic of each minute ('Sum', 'Maximum', 'Average'). `label` and `unit` are for a kind that writes no
-    judgement of its own, to say the number with.
+    which statistic of each minute ('Sum', 'Maximum', 'Average'). `label` and `unit` say the number, in its lane under
+    the thing's and for a kind that writes no judgement of its own; `is_trouble` is one that should be 0.
     """
 
     key: str
@@ -51,6 +51,7 @@ class Metric:
     stat: str = "Sum"
     label: str = ""
     unit: str = ""
+    is_trouble: bool = False
 
 
 @dataclass(frozen=True)
@@ -137,9 +138,35 @@ class Reading:
 
 
 @dataclass(frozen=True)
+class Number:
+    """
+    One of a thing's metrics as its lane unfolds to: what it counts, its unit ('ms', 's' or '' for a count), a value a
+    minute on the wall's clock, and whether any of it is trouble.
+    """
+
+    label: str
+    unit: str
+    values: list[float | None]
+    is_trouble: bool = False
+
+
+@dataclass(frozen=True)
+class Mark:
+    """
+    Something that happened to a thing within the hour: 'changed', 'started' (failing) or 'recovered', and it in words.
+    """
+
+    what: str
+    at: datetime
+    says: str
+
+
+@dataclass(frozen=True)
 class Tile:
     """
-    One watched thing as the wall draws it.
+    One watched thing as the wall draws it, its chart and numbers on the wall's clock. `began` is when its trouble
+    began, as far as that's known (`began_earlier`: then or before), `since` when Watch noticed it, and `log_groups`
+    the log groups it writes to in the server's region.
     """
 
     id: str
@@ -153,6 +180,11 @@ class Tile:
     reading: Reading
     since: datetime | None = None
     read_at: datetime | None = None
+    began: datetime | None = None
+    began_earlier: bool = False
+    numbers: list[Number] = field(default_factory=list)
+    marks: list[Mark] = field(default_factory=list)
+    log_groups: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -188,7 +220,7 @@ class Wall:
     """
     Everything on the wall: a tile per thing in the order they were added, what started and recovered lately, what
     can be watched, how many things at most, what watching costs for COST_HOURS hours, and why the last read of
-    CloudWatch failed ('' when it didn't).
+    CloudWatch failed ('' when it didn't). Every lane's minutes start at `clock`, and `story` says what went first.
     """
 
     tiles: list[Tile]
@@ -199,3 +231,5 @@ class Wall:
     cost_hours: int
     read_at: datetime | None = None
     problem: str = ""
+    clock: datetime | None = None
+    story: str = ""

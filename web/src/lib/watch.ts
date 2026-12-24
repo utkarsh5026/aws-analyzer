@@ -110,16 +110,92 @@ export function costWords(wall: Wall): string {
   return `${amount} for ${wall.cost_hours} hours`;
 }
 
+export const CLOCK_MINUTES = 60;
+const MINUTE_MS = 60_000;
+const TICK_EVERY = 15;
+const MS_PER_SECOND = 1000;
+
 function rounded(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: value < 10 ? 1 : 0 });
 }
 
-/** One minute of a chart in words: '3 min ago: 11, 6 failed'. */
-export function minuteWords(chart: TileChart, place: number): string {
-  const ago = chart.values.length - 1 - place;
-  const when = ago === 0 ? "This minute" : `${ago} min ago`;
-  const value = chart.values[place] ?? null;
-  if (value === null) return `${when}: nothing`;
-  const bad = chart.bad[place] ?? 0;
-  return `${when}: ${rounded(value)}${bad ? `, ${rounded(bad)} failed` : ""}`;
+/** A metric's value with its unit: '11', '4.2 s', '320 ms', '3 min'. */
+export function amountWords(value: number, unit: string): string {
+  if (unit === "ms" && value < MS_PER_SECOND) return `${Math.round(value)} ms`;
+  const seconds = unit === "ms" ? value / MS_PER_SECOND : value;
+  if (unit !== "ms" && unit !== "s") return `${rounded(value)}${unit ? ` ${unit}` : ""}`;
+  return seconds < 120 ? `${rounded(seconds)} s` : `${rounded(seconds / 60)} min`;
+}
+
+/** The moment a minute of the clock starts, ISO 8601. */
+export function momentOf(clock: string, minute: number): string {
+  return new Date(Date.parse(clock) + minute * MINUTE_MS).toISOString();
+}
+
+/** The minute of the clock a moment is in, null when it isn't within the hour. */
+export function minuteOf(clock: string, moment: string): number | null {
+  const minute = Math.floor((Date.parse(moment) - Date.parse(clock)) / MINUTE_MS);
+  return minute >= 0 && minute < CLOCK_MINUTES ? minute : null;
+}
+
+/** A moment on the reader's clock: '14:02'. */
+export function clockAt(iso: string): string {
+  const at = new Date(iso);
+  return [at.getHours(), at.getMinutes()].map((part) => String(part).padStart(2, "0")).join(":");
+}
+
+/** The quarters of an hour within the clock, each with its minute and the time to write there. */
+export function clockTicks(clock: string): { minute: number; label: string }[] {
+  const all = Array.from({ length: CLOCK_MINUTES }, (_, minute) => ({ minute, at: momentOf(clock, minute) }));
+  return all
+    .filter(({ at }) => new Date(at).getMinutes() % TICK_EVERY === 0)
+    .map(({ minute, at }) => ({ minute, label: clockAt(at) }));
+}
+
+/** One minute of a chart in words: '11, 6 failed', 'nothing' for one CloudWatch has nothing for. */
+export function minuteWords(chart: TileChart, minute: number): string {
+  const value = chart.values[minute] ?? null;
+  if (value === null) return "nothing";
+  const bad = chart.bad[minute] ?? 0;
+  return `${rounded(value)}${bad ? `, ${rounded(bad)} failed` : ""}`;
+}
+
+/** When a thing's trouble began, in words: 'Failing since 14:02', or when Watch noticed when that isn't known. */
+export function beganWords(tile: Tile): string {
+  if (tile.reading.state !== "bad") return "";
+  if (tile.began) return `Since ${clockAt(tile.began)}${tile.began_earlier ? " or before" : ""}`;
+  return tile.since ? `Noticed at ${clockAt(tile.since)}` : "";
+}
+
+/** Live follows this many log groups at once (FOLLOWED_GROUPS in server/feeds.py). */
+export const FOLLOWED_MOST = 10;
+
+/** The log groups to read together, those of what needs attention first, and how many didn't fit. */
+export function followedGroups(tiles: Tile[]): { groups: string[]; left: number } {
+  const all = [...new Set(orderedTiles(tiles).flatMap((tile) => tile.log_groups))];
+  return { groups: all.slice(0, FOLLOWED_MOST), left: Math.max(0, all.length - FOLLOWED_MOST) };
+}
+
+/** Which lines to read: of these log groups, only the errors or all, in the last hour or one minute (its start). */
+export interface LinesWanted {
+  groups: string[];
+  errorsOnly: boolean;
+  minute: string | null;
+}
+
+function linesArgs({ groups, errorsOnly }: LinesWanted): Record<string, string> {
+  return { groups: groups.join(","), ...(errorsOnly ? { errors: "true" } : {}) };
+}
+
+/** Where the lines already written are read from. */
+export function writtenAddress(wanted: LinesWanted): string {
+  const when: Record<string, string> = wanted.minute
+    ? { since: wanted.minute, until: new Date(Date.parse(wanted.minute) + MINUTE_MS).toISOString() }
+    : { since: "1h" };
+  return `api/cloudwatch_logs/lines?${new URLSearchParams({ ...when, ...linesArgs(wanted) })}`;
+}
+
+/** Where the new lines are followed. */
+export function followedAddress(wanted: LinesWanted): string {
+  return `api/live/cloudwatch_logs/lines?${new URLSearchParams(linesArgs(wanted))}`;
 }

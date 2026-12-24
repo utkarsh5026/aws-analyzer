@@ -82,10 +82,10 @@ def _find(core: Any, name: str) -> Found:
 
 def _metrics(found: Found) -> list[Metric]:
     whose = {"StateMachineArn": found.thing.arn}
-    return [Metric("worked", "AWS/States", "ExecutionsSucceeded", whose),
-            Metric("failed", "AWS/States", "ExecutionsFailed", whose),
-            Metric("timed_out", "AWS/States", "ExecutionsTimedOut", whose),
-            Metric("throttled", "AWS/States", "ExecutionThrottled", whose)]
+    return [Metric("worked", "AWS/States", "ExecutionsSucceeded", whose, label="Succeeded"),
+            Metric("failed", "AWS/States", "ExecutionsFailed", whose, label="Failed", is_trouble=True),
+            Metric("timed_out", "AWS/States", "ExecutionsTimedOut", whose, label="Timed out", is_trouble=True),
+            Metric("throttled", "AWS/States", "ExecutionThrottled", whose, label="Steps held back", is_trouble=True)]
 
 
 def _look(core: Any, found: Found) -> list[Execution]:
@@ -275,10 +275,20 @@ def _dig(core: Any, seen: Seen) -> list[FailureGroup]:
     return core.recent_causes(machine, since=since)
 
 
+def _log_groups(found: Found) -> list[str]:
+    """
+    The log groups an Express state machine writes its executions to, by name (AWS gives them as ARNs ending in ':*').
+    """
+    if not found.thing.is_express:
+        return []
+    return [arn.split(":log-group:")[-1].removesuffix(":*") for arn in found.thing.log_groups]
+
+
 def make_kind() -> WatchKind:
     """
     Step Functions state machines, as Watch reads them.
     """
     return WatchKind(key="state machine", service="stepfunctions", title="Step Functions state machine", find=_find,
                      metrics=_metrics, page=machine_page,
-                     pages=("stepfunctions/@machine", "stepfunctions/state_machine"), judge=judge, look=_look, dig=_dig)
+                     pages=("stepfunctions/@machine", "stepfunctions/state_machine"), judge=judge, look=_look, dig=_dig,
+                     logs=_log_groups)

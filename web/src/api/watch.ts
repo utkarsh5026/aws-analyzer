@@ -21,6 +21,22 @@ export interface TileReading {
   links: { label: string; href: string }[];
 }
 
+/** One of a thing's metrics, a value a minute on the wall's clock. */
+export interface TileNumber {
+  label: string;
+  /** 'ms', 's' or '' for a count. */
+  unit: string;
+  values: (number | null)[];
+  is_trouble: boolean;
+}
+
+/** Something that happened to a thing within the hour. */
+export interface TileMark {
+  what: "changed" | "started" | "recovered";
+  at: string;
+  says: string;
+}
+
 /** One watched thing. */
 export interface Tile {
   id: string;
@@ -35,9 +51,16 @@ export interface Tile {
   region: string;
   href: string;
   reading: TileReading;
-  /** Since when it needs attention, ISO 8601. */
+  /** When Watch noticed it needs attention, ISO 8601. */
   since: string | null;
   read_at: string | null;
+  /** When its trouble began, as far as that's known: then or before when `began_earlier`. */
+  began: string | null;
+  began_earlier: boolean;
+  numbers: TileNumber[];
+  marks: TileMark[];
+  /** The log groups it writes to, in the server's region. */
+  log_groups: string[];
 }
 
 /** Something that started needing attention, or came back to normal. */
@@ -71,4 +94,8 @@ export interface Wall {
   read_at: string | null;
   /** Why the last read of CloudWatch failed, '' when it didn't. */
   problem: string;
+  /** The first minute of the hour every lane is drawn on, ISO 8601. */
+  clock: string | null;
+  /** What began when, and which went first; '' when there's nothing to say. */
+  story: string;
 }

@@ -82,12 +82,15 @@ def _find(core: Any, name: str) -> Found:
 
 def _metrics(found: Found) -> list[Metric]:
     whose = {"QueueName": found.name}
-    metrics = [Metric("waiting", "AWS/SQS", "ApproximateNumberOfMessagesVisible", whose, "Maximum"),
-               Metric("oldest", "AWS/SQS", "ApproximateAgeOfOldestMessage", whose, "Maximum"),
-               Metric("arrived", "AWS/SQS", "NumberOfMessagesSent", whose)]
+    metrics = [Metric("waiting", "AWS/SQS", "ApproximateNumberOfMessagesVisible", whose, "Maximum",
+                      label="Waiting"),
+               Metric("oldest", "AWS/SQS", "ApproximateAgeOfOldestMessage", whose, "Maximum", label="Oldest message",
+                      unit="s"),
+               Metric("arrived", "AWS/SQS", "NumberOfMessagesSent", whose, label="Arrived")]
     if found.thing.dlq_name:
         metrics.append(Metric("dead", "AWS/SQS", "ApproximateNumberOfMessagesVisible",
-                              {"QueueName": found.thing.dlq_name}, "Maximum"))
+                              {"QueueName": found.thing.dlq_name}, "Maximum", label="In its dead-letter queue",
+                              is_trouble=True))
     return metrics
 
 
