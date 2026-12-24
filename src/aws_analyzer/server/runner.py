@@ -30,7 +30,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from .._kit.blockjson import _look_css, _report_json
 from .._kit.blocks import _Note
 from .._kit.dataview import _DataCommands
-from .._kit.errors import _error_code, _Hint
+from .._kit.errors import _aws_refusal, _Hint
 from .._kit.fmt import _utcnow
 from .._kit.render import _call, _Look
 from .._kit.themes import _theme_name
@@ -419,8 +419,7 @@ class ReportRunner:
             core = self.core(key)
             found = LISTERS[key](core)
         except ClientError as exc:
-            message = exc.response.get("Error", {}).get("Message", "")
-            raise CantList(f"Couldn't list {title}: {_error_code(exc)}. {message}".strip()) from exc
+            raise CantList(f"Couldn't list {title}: {_aws_refusal(exc)}") from exc
         except ValueError as exc:
             if region_shown(self.settings):
                 raise

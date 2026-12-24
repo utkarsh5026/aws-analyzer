@@ -15,7 +15,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
-from .._kit.errors import _error_code
+from .._kit.errors import _aws_refusal
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -62,8 +62,7 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
         if "was not found" in message:
             words = "Athena has no query of that ID in this region: it keeps 45 days of them."
             raise HTTPException(status_code=_NOT_FOUND, detail=words) from exc
-        words = f"AWS refused it ({_error_code(exc)}): {message}".rstrip(": ")
-        raise HTTPException(status_code=_AWS_REFUSED, detail=words) from exc
+        raise HTTPException(status_code=_AWS_REFUSED, detail=_aws_refusal(exc)) from exc
     except BotoCoreError as exc:
         words = f"AWS couldn't be reached ({type(exc).__name__})."
         raise HTTPException(status_code=_AWS_REFUSED, detail=words) from exc

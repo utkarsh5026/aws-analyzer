@@ -18,7 +18,7 @@ import { ALL_STATES, chipCounts, FILE_SORTS, FILES_TAB, filesShown, kbPage, step
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "../look";
-import { Trouble } from "../nim/Said";
+import { SmallTrouble, Trouble } from "../nim/Said";
 import { type VerdictLink, VerdictPanel } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { FilePanel } from "./FilePanel";
@@ -247,9 +247,9 @@ function Problems({ page }: { page: FilesPage }) {
   return (
     <>
       {lines.map((line) => (
-        <p key={line} class={`${STATUS} aa-bad`}>
+        <SmallTrouble key={line} class={STATUS}>
           {line}
-        </p>
+        </SmallTrouble>
       ))}
     </>
   );

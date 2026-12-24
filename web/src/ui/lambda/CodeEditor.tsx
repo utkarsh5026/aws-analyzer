@@ -17,6 +17,7 @@ import { filesWarned, findFiles, marksIn, readGoTo, withoutTab, withTab } from "
 import { languageOf } from "../../lib/codeTree";
 import { Icon } from "../Icon";
 import { B_NOTE, PILL, QUIET, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useRead } from "../useRead";
 import { FileTree } from "./CodeFiles";
 import { type Cursor, MarkList, StatusLine, useWrap } from "./CodeParts";
@@ -269,7 +270,7 @@ interface PaneProps {
 
 /** One file of the editor: its text in CodeMirror, or why there's none. */
 function FilePane({ page, file, error, line, marks, wrap, onLine, onName, onCursor, onViewer }: PaneProps) {
-  if (error) return <p class={`${STATUS} aa-bad`}>{error}</p>;
+  if (error) return <SmallTrouble class={STATUS}>{error}</SmallTrouble>;
   if (!page || page.file !== file) return <p class={`${QUIET} aa-cm-wait tw:p-4`}>{`Reading ${file}…`}</p>;
   if (page.source === null) return <p class={B_NOTE}>{page.note ?? `${file} has no text to show.`}</p>;
   const look = { text: page.source, language: languageOf(file), label: file, line, needle: "", marks, wrap };

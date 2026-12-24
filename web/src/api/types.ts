@@ -48,6 +48,8 @@ export interface Service {
   checkable: boolean;
   /** The command whose report is about all its resources (its attention check's), '' when none. */
   overview: string;
+  /** The IAM permissions its pages read with, for the policy offered when AWS refuses one. */
+  permissions: string[];
   commands: Command[];
 }
 

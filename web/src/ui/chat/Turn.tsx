@@ -16,7 +16,9 @@ import type { MarkdownNode, Source } from "../../blocks/bedrockTypes";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { PlainReport } from "../../blocks/Report";
 import { citedNumbers, sourceName, turnFacts, turnParts } from "../../lib/chat";
+import { readDenied } from "../../lib/denied";
 import { moodOfError } from "../../lib/nim";
+import { AccessNeeded } from "../AccessNeeded";
 import { Icon } from "../Icon";
 import { SHINE } from "../look";
 import { Nim } from "../nim/Nim";
@@ -255,6 +257,8 @@ export function Writing({ answering }: { answering: Answering }) {
 
 /** Words about something that went wrong, with what to do about it. */
 export function Trouble({ children, onRetry }: { children: string; onRetry?: () => void }) {
+  const denied = readDenied(children);
+  if (denied) return <AccessNeeded denied={denied} words={children} isSmall />;
   return (
     <div class={TROUBLE} role="status">
       <Nim mood={moodOfError(children)} size={30} isSmall />

@@ -14,7 +14,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
-from .._kit.errors import _error_code, _Hint
+from .._kit.errors import _aws_refusal, _error_code, _Hint
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -80,8 +80,7 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
         message = exc.response.get("Error", {}).get("Message", "")
         if code in _MISSING_API:
             raise HTTPException(status_code=_NOT_FOUND, detail=f"{message} apis() lists the region's APIs.") from exc
-        words = f"AWS refused it ({code}): {message}".rstrip(": ")
-        raise HTTPException(status_code=_AWS_REFUSED, detail=words) from exc
+        raise HTTPException(status_code=_AWS_REFUSED, detail=_aws_refusal(exc)) from exc
     except BotoCoreError as exc:
         words = f"AWS couldn't be reached ({type(exc).__name__})."
         raise HTTPException(status_code=_AWS_REFUSED, detail=words) from exc

@@ -22,6 +22,7 @@ const lambda: Service = {
   icon: "lambda",
   data: true,
   searchable: true,
+  permissions: [],
   checkable: true,
   overview: "",
   commands: [
@@ -36,6 +37,7 @@ const s3: Service = {
   icon: "s3",
   data: true,
   searchable: true,
+  permissions: [],
   checkable: true,
   overview: "",
   commands: [command("largest", "The largest files under a prefix"), command("ls", "Folders and files")],

@@ -31,6 +31,7 @@ import { humanSize } from "../../lib/progress";
 import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, S3_READING, SEG, SPIN, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useEscape } from "../useEscape";
 import { WordPages } from "./WordPreview";
 
@@ -430,7 +431,7 @@ function ReadPreview({ entry, kind, again, aim }: PartProps & { kind: PreviewKin
     );
   }
   if (reading.state === "failed") {
-    return <p class={`${STATUS} aa-bad`}>{`Couldn't preview ${entry.name} here: ${reading.message}`}</p>;
+    return <SmallTrouble class={STATUS}>{`Couldn't preview ${entry.name} here: ${reading.message}`}</SmallTrouble>;
   }
   const { shown } = reading;
   return (

@@ -34,6 +34,7 @@ import { openInNewTab } from "../../state";
 import { PANEL } from "../apigateway/TabParts";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, QUIET, SEG, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { Fixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { CompareView } from "./CompareView";
@@ -310,7 +311,7 @@ export function ExecutionInspector(props: {
   };
   return (
     <section class={`${PANEL} aa-sfn-inspector tw:flex tw:flex-col tw:gap-3.5`} aria-label="The execution picked">
-      {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read it: ${read.error}`}</p> : null}
+      {read.error ? <SmallTrouble class={STATUS}>{`Couldn't read it: ${read.error}`}</SmallTrouble> : null}
       {!view && read.reading ? (
         <p class={QUIET}>
           <Icon of={Workflow} size={14} />

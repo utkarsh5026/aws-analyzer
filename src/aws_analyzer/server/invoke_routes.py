@@ -14,7 +14,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
-from .._kit.errors import _error_code
+from .._kit.errors import _aws_refusal, _error_code
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -67,8 +67,7 @@ def _setup_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
         code = _error_code(exc)
         if code == _NOT_FOUND:
             raise HTTPException(status_code=404, detail=f"There's no function {name} in that region.") from exc
-        message = exc.response.get("Error", {}).get("Message", "")
-        raise HTTPException(status_code=_AWS_REFUSED, detail=f"AWS refused it ({code}): {message}".rstrip(": ")) from exc
+        raise HTTPException(status_code=_AWS_REFUSED, detail=_aws_refusal(exc)) from exc
     except BotoCoreError as exc:
         raise HTTPException(status_code=_AWS_REFUSED, detail=f"AWS couldn't be reached ({type(exc).__name__}).") from exc
 

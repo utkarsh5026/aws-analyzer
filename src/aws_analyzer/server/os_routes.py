@@ -15,7 +15,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
-from .._kit.errors import _error_code
+from .._kit.errors import _aws_refusal
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -76,9 +76,7 @@ def _answer(runner: ReportRunner, read: Callable[[], Any]) -> dict[str, Any]:
     except OpenSearchError as exc:
         raise _refused_request(runner.core(SERVICE), exc) from exc
     except ClientError as exc:
-        message = exc.response.get("Error", {}).get("Message", "")
-        words = f"AWS refused it ({_error_code(exc)}): {message}".rstrip(": ")
-        raise HTTPException(status_code=_REFUSED, detail=words) from exc
+        raise HTTPException(status_code=_REFUSED, detail=_aws_refusal(exc)) from exc
     except BotoCoreError as exc:
         words = f"AWS couldn't be reached ({type(exc).__name__})."
         raise HTTPException(status_code=_REFUSED, detail=words) from exc

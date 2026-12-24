@@ -6,6 +6,8 @@
 
 import { Play } from "lucide-preact";
 import { useContext } from "preact/hooks";
+import { readDenied } from "../lib/denied";
+import { AccessNeeded } from "../ui/AccessNeeded";
 import { Icon } from "../ui/Icon";
 import { B_FOLD, B_H, B_NOTE, B_PRE, B_WRAP } from "../ui/look";
 import { ActionsContext, CopyButton, isRunnable, Prose } from "./actions";
@@ -106,8 +108,12 @@ export function Verdict({ block }: { block: VerdictBlock }) {
   );
 }
 
-/** A sentence on its own, its lead in bold. */
+const REFUSED_BY_AWS = "is not authorized to perform";
+
+/** A sentence on its own, its lead in bold; a command AWS refused shows the permission it needs instead. */
 export function Note({ block }: { block: NoteBlock }) {
+  const denied = block.text.includes(REFUSED_BY_AWS) ? readDenied(block.text) : null;
+  if (denied) return <AccessNeeded denied={denied} words={block.text} isSmall />;
   return (
     <p class={`${B_NOTE} aa-b-${levelClass(block.level)}`}>
       {block.lead.length ? (

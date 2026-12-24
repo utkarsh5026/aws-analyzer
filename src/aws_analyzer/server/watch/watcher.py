@@ -23,7 +23,7 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from ..._kit.errors import _error_code
+from ..._kit.errors import _aws_refusal
 from ..._kit.fmt import _utcnow
 from ..runner import ReportRunner
 from .alerts import Known, next_known
@@ -76,8 +76,7 @@ def refusal_words(exc: Exception) -> str:
     An AWS refusal in a few words.
     """
     if isinstance(exc, ClientError):
-        message = exc.response.get("Error", {}).get("Message", "")
-        return f"AWS refused it ({_error_code(exc)}): {message}".rstrip(": ")
+        return _aws_refusal(exc)
     if isinstance(exc, BotoCoreError):
         return f"AWS couldn't be reached ({type(exc).__name__})"
     return str(exc)

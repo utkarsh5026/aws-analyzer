@@ -28,6 +28,7 @@ import {
 } from "../../lib/models";
 import { Icon } from "../Icon";
 import { CHIP, GHOST, PILL, SPIN, SR, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useRead } from "../useRead";
 import { ProviderLogo } from "./ProviderLogo";
 
@@ -314,9 +315,9 @@ function ModelsBody({ page, startQuery }: { page: ModelsPage; startQuery: string
     <>
       <Cards block={{ kind: "cards", items: pageCards(page) }} />
       {page.problems.map((problem) => (
-        <p key={problem} class={`${STATUS} aa-bad`}>
+        <SmallTrouble key={problem} class={STATUS}>
           {problem}
-        </p>
+        </SmallTrouble>
       ))}
       <div class={TOOLS}>
         <label class={SEARCH}>
@@ -374,7 +375,7 @@ export default function ModelList({ query }: { query: string }) {
           </>
         ) : null}
       </p>
-      {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't list the models: ${error}`}</p> : null}
+      {error ? <SmallTrouble class={STATUS}>{`Couldn't list the models: ${error}`}</SmallTrouble> : null}
       {data ? <ModelsBody key={data.read_at} page={data} startQuery={query} /> : null}
     </div>
   );

@@ -12,6 +12,7 @@ import { kindOfType } from "../../lib/fileKinds";
 import { humanSize } from "../../lib/progress";
 import { Icon } from "../Icon";
 import { B_NOTE, QUIET, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { FileIcon } from "../s3/FileIcon";
 import { useRead } from "../useRead";
 import { codeRoute, go, REGEX_ON, searchAddress } from "./codeLinks";
@@ -240,7 +241,7 @@ export function SearchResults({ name, args }: { name: string; args: Record<strin
           Back to the files
         </a>
       </p>
-      {read.error ? <p class={`${STATUS} aa-bad`}>{read.error}</p> : null}
+      {read.error ? <SmallTrouble class={STATUS}>{read.error}</SmallTrouble> : null}
       {page?.note ? <p class={B_NOTE}>{page.note}</p> : null}
       {page && page.total > page.matches.length ? (
         <p class={QUIET}>{`Showing the first ${page.matches.length}: search for something longer to narrow it.`}</p>
