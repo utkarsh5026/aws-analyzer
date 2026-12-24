@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import json
 import stat
+import time
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
 
 import boto3
 import pytest
+from botocore.client import BaseClient
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
@@ -25,10 +28,11 @@ from aws_analyzer.server.watch import lambda_kind, machine_kind, queue_kind
 from aws_analyzer.server.watch.alerts import RECOVERED, STARTED, Known, next_known
 from aws_analyzer.server.watch.kinds import NotFound, WatchKind, built_in_kinds
 from aws_analyzer.server.watch.model import (
-    BAD, CHART_MINUTES, OK, QUIET, READING, UNREAD, WARN, Found, Metric, Seen, Watch,
+    BAD, CHART_MINUTES, OK, QUIET, READING, UNREAD, WARN, Event, Found, Mark, Metric, Reading, Seen, Tile, Watch,
 )
 from aws_analyzer.server.watch.planner import METRICS_PER_CALL, by_minute, chart_window, plan_batches, watching_cost
 from aws_analyzer.server.watch.store import WatchStore
+from aws_analyzer.server.watch.story import Clock, failing_since, story
 from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher
 from aws_analyzer.stepfunctions import Execution, FailureGroup, StateMachine, StepFunctionsAnalyzer, StepFunctionsView
 from fake_stepfunctions import clients, machine_arn
@@ -167,6 +171,8 @@ def test_a_nightly_run_that_failed_hours_ago_is_still_failing_and_says_where():
     assert reading.links[0].href == "#/stepfunctions/@machine/nightly?tab=failures"
     twice = machine_judged(execution("TIMED_OUT", 5 * HOURS), execution("FAILED", 29 * HOURS), execution("SUCCEEDED", 50 * HOURS))
     assert twice.says == "Failing: the last 2 executions"
+    assert (twice.began.at, twice.began.is_older) == (NOW - 29 * HOURS, False)
+    assert machine_judged(execution("FAILED", 5 * HOURS)).began.is_older
 
 
 def test_a_state_machine_is_fine_once_one_works_and_one_stopped_by_hand_isnt_a_failure():
@@ -306,6 +312,19 @@ def test_a_function_and_a_queue_are_read_together(account, tmp_path):
     assert wall.cost == pytest.approx(watching_cost(8, 8)) and not wall.problem and not wall.events
     again = watcher_here(tmp_path / "watches.json")
     assert [tile.name for tile in again.wall().tiles] == ["etl", "orders"]
+
+
+def test_the_first_read_asks_for_metrics_on_a_computer_that_just_started(account, monkeypatch):
+    """
+    time.monotonic() counts from when the computer started, so it can be less than a minute.
+    """
+    started = time.monotonic()
+    clock = time.monotonic
+    monkeypatch.setattr(time, "monotonic", lambda: clock() - started + 5)
+    watcher = watcher_here()
+    watcher.add("function", "etl")
+    watcher.read()
+    assert watcher.wall().tiles[0].reading.state == BAD
 
 
 def test_a_message_that_fails_is_news_and_so_is_its_recovery(account):
@@ -491,8 +510,6 @@ def test_the_routes_add_read_and_remove(account):
 
 
 def test_the_server_reads_on_its_own_once_something_is_watched(account):
-    import time
-
     watcher = Watcher(runner_here(), WatchStore(None, "here"))
     watcher.add("function", "etl")
     deadline = time.monotonic() + 20
@@ -516,3 +533,109 @@ def test_a_kind_imports_its_analyzer_only_by_its_package():
     for path in Path(watch.__file__).parent.glob("*.py"):
         inside = re.findall(r"^\s*from \.\.\.(?!_kit)\w+\.\S+ import", path.read_text(encoding="utf-8"), re.M)
         assert not inside, f"{path.name}: {inside}"
+
+
+SINCE = NOW - timedelta(minutes=60)
+
+
+def failing_tile(shown: str, minutes_ago: int, *, older: bool = False, marks: tuple[Mark, ...] = ()) -> Tile:
+    return replace(told_tile(shown, BAD), began=NOW - timedelta(minutes=minutes_ago), began_earlier=older,
+                   marks=list(marks))
+
+
+def told_tile(shown: str, state: str = OK) -> Tile:
+    return Tile(id=shown, kind="function", name=shown, shown=shown, service="lambda_functions",
+                title="Lambda function", region=REGION, href="#", reading=Reading(state, "says"))
+
+
+def told(*tiles: Tile, events: tuple[Event, ...] = ()) -> str:
+    said = story(tiles, events, NOW)
+    return said.lead + said.rest
+
+
+def test_trouble_began_after_enough_calls_worked_not_after_enough_time():
+    recent = failing_since([10.0] * 60, [0.0] * 50 + [4.0] * 10, SINCE)
+    assert (recent.at, recent.is_older) == (SINCE + timedelta(minutes=50), False)
+    seldom = [1.0 if minute % 15 == 0 else None for minute in range(60)]
+    always = failing_since(seldom, [value or 0.0 for value in seldom], SINCE)
+    assert (always.at, always.is_older) == (SINCE, True)
+    assert failing_since([10.0] * 60, [0.0] * 60, SINCE) is None
+
+
+def test_the_story_says_which_went_first_and_what_was_changed_before_it():
+    changed = Mark("changed", NOW - timedelta(minutes=11), "")
+    first, second = failing_tile("etl", 9, marks=(changed,)), failing_tile("pipeline", 6)
+    assert told(second, first) == ("etl went first, 9 minutes ago, 2 minutes after it was changed. "
+                                   "pipeline followed 3 minutes later.")
+    assert told(first, told_tile("api"), told_tile("jobs")) == (
+        "It began 9 minutes ago, 2 minutes after it was changed. The other 2 are fine.")
+    later = [failing_tile(name, ago) for name, ago in (("b", 7), ("c", 5), ("d", 4))]
+    assert told(first, *later).endswith("b followed 2 minutes later, c followed 4 minutes later, 1 more came after.")
+
+
+def test_hours_and_days_are_said_as_such():
+    nightly = replace(told_tile("nightly", BAD), began=NOW - timedelta(hours=5))
+    assert told(nightly) == "It began 5 hours ago."
+    assert told(replace(nightly, began=NOW - timedelta(days=3)), failing_tile("etl", 9)) == (
+        "The newest began 9 minutes ago. nightly has been failing for 3 days.")
+
+
+def test_a_change_long_before_or_after_the_trouble_isnt_blamed():
+    long_before, after = (Mark("changed", NOW - timedelta(minutes=ago), "") for ago in (55, 3))
+    assert "changed" not in told(failing_tile("etl", 9, marks=(long_before,)))
+    assert "changed" not in told(failing_tile("etl", 9, marks=(after,)))
+
+
+def test_the_story_says_nothing_when_the_order_isnt_known():
+    assert told(failing_tile("a", 9), failing_tile("b", 9)) == ""
+    assert told(failing_tile("a", 60, older=True), failing_tile("b", 60, older=True)) == ""
+    assert told(failing_tile("a", 60, older=True), failing_tile("b", 5)).startswith("a went first, at least 60 minutes ago")
+    assert told(replace(told_tile("a", BAD)), failing_tile("b", 9)) == ""
+
+
+def test_the_story_says_what_recovered_only_while_everything_is_fine():
+    back = Event(RECOVERED, "etl", "etl", "lambda_functions", "says", "", NOW - timedelta(minutes=12))
+    assert told(told_tile("etl"), events=(back,)) == "etl recovered 12 minutes ago."
+    assert told(told_tile("api"), events=(back,)) == ""
+
+
+def test_a_line_read_earlier_moves_onto_the_walls_clock():
+    values = [float(minute) for minute in range(60)]
+    clock = Clock(SINCE)
+    assert clock.moved(values, SINCE) == values
+    moved = clock.moved(values, SINCE - timedelta(minutes=2))
+    assert (moved[0], moved[57], moved[58:]) == (2.0, 59.0, [None, None])
+
+
+def test_the_wall_sends_every_number_its_marks_and_where_it_logs(account):
+    watcher = watcher_here()
+    watcher.add("function", "etl")
+    watcher.add("queue", "orders")
+    watcher.read()
+    wall = watcher.wall()
+    etl, orders = wall.tiles
+    assert wall.clock is not None and all(len(number.values) == 60 for number in etl.numbers)
+    assert all(number.label for tile in wall.tiles for number in tile.numbers)
+    assert [mark.what for mark in etl.marks] == ["changed"]
+    assert (etl.log_groups, orders.log_groups) == (["/aws/lambda/etl"], [])
+    assert etl.began is not None and wall.story.lead.startswith("It began")
+
+
+def test_reading_the_lines_of_named_groups_reads_no_metrics(account, monkeypatch):
+    """
+    The wall says what it costs: its lines must not add CloudWatch numbers, which are charged for.
+    """
+    app = create_app(runner_here(), TOKEN, cookie="aws_analyzer_test")
+    asked: list[str] = []
+    original = BaseClient._make_api_call
+
+    def heard(client, operation, params):
+        asked.append(operation)
+        return original(client, operation, params)
+
+    monkeypatch.setattr(BaseClient, "_make_api_call", heard)
+    with TestClient(app) as client:
+        answer = client.get("/api/cloudwatch_logs/lines", params={"groups": "/aws/lambda/etl", "since": "1h"},
+                            headers={TOKEN_HEADER: TOKEN})
+    assert answer.status_code == 200 and answer.json()["lines"]
+    assert "GetMetricData" not in asked and "FilterLogEvents" in asked

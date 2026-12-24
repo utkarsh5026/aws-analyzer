@@ -46,9 +46,10 @@ def _find(core: Any, name: str) -> Found:
 
 def _metrics(found: Found) -> list[Metric]:
     whose = {"FunctionName": found.name}
-    return [Metric("calls", "AWS/Lambda", "Invocations", whose), Metric("failed", "AWS/Lambda", "Errors", whose),
-            Metric("throttled", "AWS/Lambda", "Throttles", whose),
-            Metric("longest", "AWS/Lambda", "Duration", whose, "Maximum")]
+    return [Metric("calls", "AWS/Lambda", "Invocations", whose, label="Calls"),
+            Metric("failed", "AWS/Lambda", "Errors", whose, label="Failed calls", is_trouble=True),
+            Metric("throttled", "AWS/Lambda", "Throttles", whose, label="Turned away", is_trouble=True),
+            Metric("longest", "AWS/Lambda", "Duration", whose, "Maximum", label="Longest run", unit="ms")]
 
 
 def _after_deploy(first: datetime, deployed: datetime | None) -> str:
@@ -144,4 +145,5 @@ def make_kind() -> WatchKind:
     return WatchKind(key="function", service="lambda_functions", title="Lambda function", find=_find,
                      metrics=_metrics, page=function_page, pages=("lambda_functions/@function",
                                                                   "lambda_functions/function_info"),
-                     judge=judge, dig=_dig)
+                     judge=judge, dig=_dig, logs=lambda found: [found.thing.log_group] if found.thing.log_group else [],
+                     changed=lambda found: found.thing.last_modified)

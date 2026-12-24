@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { Tile, Wall, WatchEvent, WatchState } from "../api/watch";
 import { parseRoute } from "./route";
-import { costWords, headline, homeLine, minuteWords, newsSince, orderedTiles, thingOf, tileOf } from "./watch";
+import {
+  beganWords,
+  clockTicks,
+  costWords,
+  countedWords,
+  followedGroups,
+  headline,
+  homeLine,
+  minuteOf,
+  momentOf,
+  newsSince,
+  orderedTiles,
+  thingOf,
+  tileOf,
+  writtenAddress,
+} from "./watch";
 
 const KINDS = [
   { kind: "function", service: "lambda_functions", title: "Lambda function", pages: ["lambda_functions/@function"] },
@@ -21,12 +36,28 @@ function tile(shown: string, state: WatchState, more: Partial<Tile> = {}): Tile 
     reading: { state, says: "", more: "", chart: null, links: [] },
     since: null,
     read_at: null,
+    began: null,
+    began_earlier: false,
+    numbers: [],
+    marks: [],
+    log_groups: [],
     ...more,
   };
 }
 
 function wall(...tiles: Tile[]): Wall {
-  return { tiles, events: [], kinds: KINDS, most: 30, cost: 0.144, cost_hours: 8, read_at: null, problem: "" };
+  return {
+    tiles,
+    events: [],
+    kinds: KINDS,
+    most: 30,
+    cost: 0.144,
+    cost_hours: 8,
+    read_at: null,
+    problem: "",
+    clock: null,
+    story: { lead: "", rest: "" },
+  };
 }
 
 describe("headline", () => {
@@ -115,14 +146,55 @@ describe("newsSince", () => {
 });
 
 describe("words", () => {
-  it("says a minute of the chart and what watching costs", () => {
-    const chart = { shape: "bars" as const, values: [null, 1200, 11], label: "", bad: [0, 0, 6] };
-    expect([0, 1, 2].map((place) => minuteWords(chart, place))).toEqual([
-      "2 min ago: nothing",
-      "1 min ago: 1,200",
-      "This minute: 11, 6 failed",
-    ]);
+  it("says what watching costs", () => {
     expect(costWords(wall())).toBe("about $0.14 for 8 hours");
     expect(costWords({ ...wall(), cost: 0.004 })).toBe("under $0.01 for 8 hours");
+  });
+
+  it("says when trouble began, and by when at the latest", () => {
+    const began = "2026-10-02T14:22:00Z";
+    expect(beganWords(tile("a", "bad", { began }))).toContain("22");
+    expect(beganWords(tile("a", "bad"))).toBe("");
+    expect(beganWords(tile("a", "bad", { began, began_earlier: true }))).not.toBe(
+      beganWords(tile("a", "bad", { began })),
+    );
+  });
+
+  it("names what a chart counts without its colours", () => {
+    const chart = { shape: "bars" as const, values: [], label: "calls a minute, failed in red", bad: [] };
+    expect(countedWords(chart)).toBe("calls a minute");
+  });
+});
+
+describe("the wall's clock", () => {
+  const CLOCK = "2026-10-02T13:31:00Z";
+
+  it("goes from a minute's place to its moment and back", () => {
+    const moment = momentOf(CLOCK, 53);
+    expect(Date.parse(moment)).toBe(Date.parse("2026-10-02T14:24:00Z"));
+    expect(minuteOf(CLOCK, moment)).toBe(53);
+    expect(minuteOf(CLOCK, "2026-10-02T14:24:59Z")).toBe(53);
+    expect(minuteOf(CLOCK, "2026-10-02T13:30:00Z")).toBeNull();
+    expect(minuteOf(CLOCK, "2026-10-02T14:31:00Z")).toBeNull();
+  });
+
+  it("marks the quarters of an hour", () => {
+    expect(clockTicks(CLOCK).map((tick) => tick.minute)).toEqual([14, 29, 44, 59]);
+  });
+});
+
+describe("the watched log groups", () => {
+  it("follows each group once, up to what live takes, and says how many it left", () => {
+    const names = Array.from({ length: 12 }, (_, place) => `/aws/lambda/f${place}`);
+    const tiles = [tile("a", "bad", { log_groups: names.slice(0, 7) }), tile("b", "ok", { log_groups: names })];
+    expect(followedGroups(tiles)).toEqual({ groups: names.slice(0, 10), left: 2 });
+  });
+
+  it("asks for the last hour, or the picked minute alone", () => {
+    const wanted = { groups: ["/aws/lambda/a"], errorsOnly: false, minute: null };
+    expect(writtenAddress(wanted)).toContain("since=1h");
+    const minute = writtenAddress({ ...wanted, errorsOnly: true, minute: "2026-10-02T14:24:00.000Z" });
+    expect(minute).toContain("errors=true");
+    expect(minute).toMatch(/since=.*14%3A24.*until=.*14%3A2[45]/);
   });
 });
