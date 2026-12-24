@@ -117,6 +117,19 @@ def test_live_sends_each_line_once(core):
         feed.make(core, {"kind": "nope"})
 
 
+def test_live_goes_on_from_a_moment_and_says_when_lines_were_skipped(core, monkeypatch):
+    feed = FEEDS[("cloudwatch_logs", "lines")]
+    now = datetime.now(timezone.utc)
+    fake_logs.put_lines(fake_logs.CHECKOUT, "missed", [(now - timedelta(minutes=30), "ERROR missed")])
+    since = {"groups": fake_logs.CHECKOUT, "since": (now - timedelta(hours=1)).isoformat()}
+    resumed = feed.make(core, since)()
+    assert "missed" in [line["headline"] for line in resumed["lines"]] and not resumed["skipped"]
+    assert "missed" not in [line["headline"] for line in feed.make(core, {"groups": fake_logs.CHECKOUT})()["lines"]]
+    read_lines = core.read_lines
+    monkeypatch.setattr(core, "read_lines", lambda *args, **kwargs: read_lines(*args, **kwargs, limit=1))
+    assert feed.make(core, since)()["skipped"]
+
+
 def test_a_service_with_pages_only_has_no_commands_or_stylesheet(client):
     services = {each["key"]: each for each in client.get("/api/catalog").json()["services"]}
     logs = services["cloudwatch_logs"]

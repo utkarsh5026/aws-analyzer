@@ -81,9 +81,11 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 /**
  * Asks for a live stream's messages as JSON, again as soon as each answer comes (the server waits for one), passing
  * each to its kind's handler, the start once, and 'done' itself once the stream's minutes are up, as the stream would.
+ * After a request that failed it asks for the address again and starts over there.
  */
-function poll(path: string, handlers: Handlers, onLost: (() => void) | undefined, signal: AbortSignal): void {
+function poll(pathOf: () => string, handlers: Handlers, onLost: (() => void) | undefined, signal: AbortSignal): void {
   const go = async () => {
+    let path = pathOf();
     let after = 0;
     let ends = 0;
     let failures = 0;
@@ -102,6 +104,8 @@ function poll(path: string, handlers: Handlers, onLost: (() => void) | undefined
           return;
         }
         await pause(POLL_RETRY_MS, signal);
+        path = pathOf();
+        after = 0;
         continue;
       }
       if (signal.aborted) return;
@@ -155,7 +159,7 @@ interface SocketPlan {
   /** How long the first message may take before the socket counts as held back; none to wait for ever. */
   firstMessageMs?: number;
   /** What the socket's first message carries besides the token (a live stream's parameters). */
-  hello?: Record<string, unknown>;
+  hello?: () => Record<string, unknown>;
 }
 
 /**
@@ -207,7 +211,7 @@ function followSocket(plan: SocketPlan, handlers: Handlers): Following {
     current.onopen = () => {
       hasOpened = true;
       listen();
-      current.send(JSON.stringify({ ...plan.hello, token: pageToken() }));
+      current.send(JSON.stringify({ ...plan.hello?.(), token: pageToken() }));
     };
     current.onmessage = (event) => {
       const message = messageOf(event);
@@ -254,19 +258,21 @@ export function followJobEvents(job: string, handlers: Handlers, onLost?: () => 
 /**
  * Follows a live stream (api/live/...) over its WebSocket, its parameters in the address and the first message both
  * (a proxy may drop the address's query), else, when one can't open or says nothing in FIRST_MESSAGE_MS, by asking
- * the server for its messages as JSON, which no proxy holds back.
+ * the server for its messages as JSON, which no proxy holds back. `address` may be a function, asked at each
+ * connection, so a stream of new lines can go on from the last ones it got.
  */
-export function followLive(path: string, handlers: Handlers, onLost?: () => void): Following {
+export function followLive(address: string | (() => string), handlers: Handlers, onLost?: () => void): Following {
+  const pathOf = typeof address === "function" ? address : () => address;
   return followSocket(
     {
-      path: () => liveSocketPath(path),
+      path: () => liveSocketPath(pathOf()),
       fallBack: () => {
         const stop = new AbortController();
-        poll(path, handlers, onLost, stop.signal);
+        poll(pathOf, handlers, onLost, stop.signal);
         return { close: () => stop.abort() };
       },
       firstMessageMs: FIRST_MESSAGE_MS,
-      hello: { params: liveParams(path) },
+      hello: () => ({ params: liveParams(pathOf()) }),
     },
     handlers,
   );

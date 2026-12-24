@@ -6,9 +6,10 @@
 
 import { RotateCw } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { LinesPage, LogsNote, PageProblem, SearchedGroup } from "../../api/logs";
+import type { LinesPage, LogsNote, PageLine, PageProblem, SearchedGroup } from "../../api/logs";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { cameSince, leftOutWords } from "../../lib/following";
 import {
   ALL_LINES,
   groupColours,
@@ -28,6 +29,7 @@ import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
 import { Counted, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
+import { PauseButton, type Paused, usePaused } from "../Pause";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { Histogram } from "./Histogram";
@@ -177,24 +179,35 @@ function Groups({ page, colours }: { page: LinesPage; colours: Map<string, numbe
   );
 }
 
-function liveWords(live: LiveLines): string {
+function liveWords(live: LiveLines, newLines: number): string {
   if (live.ended) return live.ended;
   if (!live.readAt) return "Live: reading the newest lines…";
   const every = live.start ? ` every ${live.start.every} s` : "";
-  const cut = live.cut ? `, ${whole(live.cut)} more than fit here` : "";
+  const leftOut = leftOutWords(live.cut, live.skipped, "line");
   const failed = live.failed.length ? ` Couldn't read ${live.failed.join(", ")}.` : "";
-  return `Live: following ${live.groups.length} log groups${every}, ${whole(live.lines.length)} new lines${cut}.${failed}`;
+  return `Live: following ${live.groups.length} log groups${every}, ${whole(newLines)} new ${newLines === 1 ? "line" : "lines"}.${leftOut ? ` ${leftOut}` : ""}${failed}`;
 }
 
-function LiveLine({ live, onAgain }: { live: LiveLines; onAgain: () => void }) {
+interface LiveLineProps {
+  live: LiveLines;
+  /** How many of its lines weren't in the list before. */
+  newLines: number;
+  paused: Paused<PageLine>;
+  onAgain: () => void;
+}
+
+function LiveLine({ live, newLines, paused, onAgain }: LiveLineProps) {
   return (
     <p class="aa-lg-live tw:flex tw:items-center tw:gap-2 tw:m-0 tw:text-muted tw:text-[.85rem]" role="status">
       <span class={`${LIVE_DOT}${live.ended ? "" : " aa-on"}`} aria-hidden="true" />
-      {liveWords(live)}
+      {liveWords(live, newLines)}
       {live.note ? <span class="tw:text-bad">{live.note}</span> : null}
+      {live.lines.length ? (
+        <PauseButton paused={paused} noun="line" isError={(line) => line.level === "error"} />
+      ) : null}
       {live.ended ? (
         <button type="button" class={GHOST} onClick={onAgain}>
-          Go on
+          Go on following
         </button>
       ) : null}
     </p>
@@ -203,7 +216,7 @@ function LiveLine({ live, onAgain }: { live: LiveLines; onAgain: () => void }) {
 
 interface TimelineProps {
   page: LinesPage;
-  live: LiveLines;
+  newLines: PageLine[];
   narrowed: Narrowed;
   colours: Map<string, number>;
   onAll: () => void;
@@ -217,10 +230,10 @@ function foundThere(page: LinesPage, { problem, slice }: Narrowed): number {
   return page.totals.lines;
 }
 
-function Timeline({ page, live, narrowed, colours, onAll }: TimelineProps) {
+function Timeline({ page, newLines, narrowed, colours, onAll }: TimelineProps) {
   const [most, setMost] = useState(LINES_SHOWN);
   const isNarrowed = narrowed.problem !== null || narrowed.slice !== null;
-  const lines = linesShown(isNarrowed ? page.lines : withNewLines(page.lines, live.lines), narrowed);
+  const lines = linesShown(isNarrowed ? page.lines : withNewLines(page.lines, newLines), narrowed);
   const missing = foundThere(page, narrowed) - lines.length;
   return (
     <section aria-label="The lines" class="tw:min-w-0">
@@ -251,14 +264,14 @@ function Timeline({ page, live, narrowed, colours, onAll }: TimelineProps) {
 
 interface FoundProps {
   page: LinesPage;
-  live: LiveLines;
+  newLines: PageLine[];
 }
 
-function Found({ page, live }: FoundProps) {
+function Found({ page, newLines }: FoundProps) {
   const [narrowed, setNarrowed] = useState<Narrowed>(ALL_LINES);
   useEffect(() => setNarrowed(ALL_LINES), [page]);
   const colours = useMemo(() => groupColours(page.groups.map((group) => group.name)), [page]);
-  const isEmpty = !page.lines.length && !live.lines.length;
+  const isEmpty = !page.lines.length && !newLines.length;
   return (
     <>
       <VerdictPanel verdict={page.verdict} links={[]} />
@@ -276,7 +289,7 @@ function Found({ page, live }: FoundProps) {
         <div class={COLUMNS}>
           <Timeline
             page={page}
-            live={live}
+            newLines={newLines}
             narrowed={narrowed}
             colours={colours}
             onAll={() => setNarrowed(ALL_LINES)}
@@ -308,7 +321,14 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
   const address = useMemo(() => linesAddress(search, new Date()), [search]);
   const read = useRead<LinesPage>(address);
   const [round, setRound] = useState(0);
-  const live = useLiveLines(liveLinesAddress(search), round);
+  const followed = liveLinesAddress(search);
+  const live = useLiveLines(followed, round, read.data?.read_at);
+  const paused = usePaused(live.lines, (line) => line.id, round > 0, followed);
+  const cameLive = useMemo(
+    () => cameSince(read.data?.lines ?? [], live.lines, (line) => line.id).length,
+    [read.data, live.lines],
+  );
+  const newLines = search.window.kind === "recent" ? paused.shown : [];
   const page = read.data;
   const [kinds, setKinds] = useState<LinesPage["kinds"]>([]);
   useEffect(() => {
@@ -334,7 +354,9 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
         onLive={() => setRound(round ? 0 : 1)}
       />
       <div class="tw:flex tw:items-center tw:gap-3">
-        {round ? <LiveLine live={live} onAgain={() => setRound(round + 1)} /> : null}
+        {round ? (
+          <LiveLine live={live} newLines={cameLive} paused={paused} onAgain={() => setRound(round + 1)} />
+        ) : null}
         <span class="tw:ml-auto" />
         {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)} in ${page.seconds.toFixed(1)} s`}</span> : null}
         <button type="button" class={GHOST} disabled={read.reading} onClick={read.readAgain}>
@@ -344,7 +366,7 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
       </div>
       {read.error ? <Trouble>{`Couldn't read the logs: ${read.error}`}</Trouble> : null}
       {!page && read.reading ? <Waiting service="cloudwatch_logs">{waitingFor(search)}</Waiting> : null}
-      {page ? <Found page={page} live={live} /> : null}
+      {page ? <Found page={page} newLines={newLines} /> : null}
     </>
   );
 }

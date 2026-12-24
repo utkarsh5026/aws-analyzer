@@ -1949,7 +1949,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `.../socket` (`_socket_messages`: the token first, `_followed` shared with the SSE stream), which `api/events.ts`'s
   `followLive` opens first (`followSocket`, shared with `followJobEvents`), and as JSON from `GET .../poll?after=<n>`
   (`LiveHub.poll`, a long poll of `POLL_WAIT_SECONDS`, keeping the stream read for `POLL_LEASE_SECONDS`), which it turns
-  to when a socket can't open or says nothing in `FIRST_MESSAGE_MS`.
+  to when a socket can't open or says nothing in `FIRST_MESSAGE_MS`. A stream of new lines loses none: the page keeps
+  the last sample's `read_at` and every connection after it asks with `since=` (`lib/following.ts`'s `resumeAddress`;
+  `followLive` takes a function for its address), `feeds.py`'s `_LogReads` overlaps the reads (every minute 5 minutes
+  back) and sends each line once, what didn't fit is said (`cut`, `runs_cut`, `skipped`), and `ui/Pause.tsx` holds a
+  live list still.
 - `ping.py` (temporary, Phase 0 of `/web`): `GET /ping`, a page (`static/ping.js`, `ping.css`) that checks whether
   the notebook's proxy streams `/api/ping-stream` (Server-Sent Events) and passes `/api/ping-socket` (a WebSocket);
   the terminal prints its link on SageMaker. It goes once the transport is chosen.
