@@ -1244,7 +1244,7 @@ Narrow any of them to one data source, or to files whose metadata matches (`team
 support-docs's Chat tab: a click on a citation opens the passage behind it.
 { .muted }
 
-**Chat** is the whole [Chat page](#chat) on this knowledge base: answers written as you watch, citations, follow-up questions, the model and the settings. Look at another tab while it answers and come back: the conversation is still there, and so is the answer. The list's panel has a **Chat** button that opens it, and **Ask it in the chat** on the Search tab puts your question in its box.
+**Chat** is the whole [Chat page](#chat) on this knowledge base: answers written as you watch, citations, follow-up questions, [the files it looks in](#chat-files), the model and the settings. Look at another tab while it answers and come back: the conversation is still there, and so is the answer. The list's panel has a **Chat** button that opens it, and **Ask it in the chat** on the Search tab puts your question in its box.
 
 !!! tip "Worth knowing"
     Opening a file reads its chunks with one Retrieve, and asking it a question costs two. The file list is kept for five minutes, so stepping through files reads only each file.
@@ -1280,7 +1280,7 @@ Bedrock's **Chat** page asks a knowledge base questions and writes each answer i
 A click on a citation opens the passage behind it, beside the answer.
 { .muted }
 
-Everything a question is asked with is in the question box: the knowledge base, the model, whether you want an answer, and the settings. Type a question and press Enter (Shift+Enter starts a new line). The answer is laid out while it's being written, and you can already type the next question. The round button stops it.
+Everything a question is asked with is in the question box: the knowledge base, which of its files, the model, whether you want an answer, and the settings. Type a question and press Enter (Shift+Enter starts a new line). The answer is laid out while it's being written, and you can already type the next question. The round button stops it.
 
 Each citation is a small number in the text. Click one, or a source under the answer, to read the whole passage beside it. Under them: the model, how much of the answer is grounded in its sources, the estimated cost and the time. A note appears when something is worth checking, such as an answer that isn't grounded.
 
@@ -1290,6 +1290,17 @@ Each citation is a small number in the text. Click one, or a source under the an
 - **↑** in an empty box brings back your last question.
 
 A question follows up on the ones before it, in one Bedrock session, as `ask()` does in a notebook. **New chat** starts over, and so does picking another knowledge base. **History** lists the earlier chats to pick up again: the server keeps each for 6 hours, while it runs.
+
+### Ask only some of its files { #chat-files }
+
+**All files**, in the question box, opens the knowledge base's indexed files: tick the ones your questions should look in.
+{ .gist }
+
+- Search by name or folder; Enter ticks the first match. A file that isn't listed can be added by pasting its whole `s3://` path.
+- The button then names the file, or how many, and so does the line under each answer (*only refund-policy.pdf*).
+- It applies from the next question on, in the same conversation. **All files**, in the box, goes back to all of them, and so does picking another knowledge base.
+
+Only S3 and custom data sources keep a list of their files, so a web crawler's pages aren't in it, and the box says so. Listing them needs `bedrock:ListDataSources` and `bedrock:ListKnowledgeBaseDocuments`.
 
 ### See the document behind an answer { #chat-document }
 

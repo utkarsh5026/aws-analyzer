@@ -5,6 +5,8 @@ module serves:
 
 - GET /api/bedrock_chat/choices: the knowledge bases in the region and the text models to answer with, from the
   analyzer's cached ListKnowledgeBases and ListFoundationModels (`choices`).
+- GET /api/bedrock_chat/files?kb=: a knowledge base's indexed files, to ask only some of them, from the analyzer's
+  cached ListDataSources and ListKnowledgeBaseDocuments (`files`).
 - POST /api/bedrock_chat/ask: a question, as a job (jobs.py) whose events are 'text' (the answer so far, while
   RetrieveAndGenerateStream writes it, as text and as its markdown's tree), 'turn' (the answer as the page draws it: `turn_json`), 'note' and 'done'.
   DELETE /api/jobs/<id> stops it, at the next piece of text.
@@ -73,8 +75,8 @@ class ChatBusy(CantAsk):
 class Question:
     """
     What the page asks: the question, the conversation it follows up on ('' for a new one), the knowledge base and
-    model ('' for the View's default), whether to only search (Retrieve) rather than answer, and the settings sent
-    with it ({name: value}; None keeps the conversation's).
+    model ('' for the View's default), whether to only search (Retrieve) rather than answer, the settings sent with it
+    ({name: value}; None keeps the conversation's), and the only files to look in (their s3:// paths; none for all).
     """
 
     text: str
@@ -83,6 +85,7 @@ class Question:
     model: str = ""
     retrieve_only: bool = False
     settings: dict[str, Any] | None = None
+    files: tuple[str, ...] = ()
 
 
 @dataclass
@@ -116,6 +119,11 @@ def _kb_json(kb: Any) -> dict[str, Any]:
 def _model_json(model: Any) -> dict[str, Any]:
     return {"id": model.invoke_id or model.id, "foundation": model.id, "name": model.name or model.id,
             "provider": model.provider, "via": model.via}
+
+
+def _file_json(file: Any) -> dict[str, Any]:
+    return {"uri": file.uri, "name": file.name, "folder": file.folder, "source": file.source,
+            "is_partial": file.is_partial}
 
 
 def field_json(field_: Any) -> dict[str, Any]:
@@ -185,8 +193,8 @@ def turn_json(view: Any, answer: Any, number: int, max_rows: int) -> dict[str, A
     """
     One question and its answer as the page draws it: the question, the knowledge base and model it went to, the
     numbers under it (grounded share, sources cited, estimated cost, seconds), whether it was streamed, the settings
-    it was sent with, its markdown as written (`text`) and with its [n] citations (`marked`, what a download holds),
-    and the answer's blocks as a report (turn_blocks, drawn by the page's report components).
+    it was sent with, the only files it looked in (none for all), its markdown as written (`text`) and with its [n]
+    citations (`marked`, what a download holds), and the answer's blocks as a report (turn_blocks, drawn by the page's report components).
     """
     from ..bedrock_chat.blocks import marked_text
     from ..bedrock_chat.style import _LOOK
@@ -198,6 +206,7 @@ def turn_json(view: Any, answer: Any, number: int, max_rows: int) -> dict[str, A
             "grounded": None if answer.retrieve_only else round(answer.grounded_share, 3),
             "cited": len(answer.cited), "sources": len(answer.sources), "cost": view._cost_text(answer),
             "seconds": round(answer.seconds, 2), "streamed": answer.streamed, "text": answer.text,
+            "files": list(answer.files),
             "marked": marked_text(answer),
             "settings": {key: json_value(value) for key, value in answer.settings.items()}, "report": report}
 
@@ -257,6 +266,23 @@ class KbChats:
         if answer["models"]:
             answer["default_model"] = _called_as(core, answer["default_model"])
         return answer
+
+    def files(self, kb: str, *, refresh: bool = False) -> dict[str, Any]:
+        """
+        A knowledge base's indexed files, by path, to ask only some of them, and what the list leaves out (`note`).
+        CantAsk says why when they can't be listed.
+        """
+        from ..bedrock_chat.analysis.choices import file_choices, unlisted_note
+
+        core = self.runner.core(SERVICE)
+        try:
+            kb_id = core.resolve(kb)
+            listing = core.files(kb_id, refresh=refresh)
+            names = core.data_source_names(kb_id)
+        except (ClientError, BotoCoreError, _Hint, ValueError) as exc:
+            raise CantAsk(f"Couldn't list the files: {_aws_words(exc, self.runner.view_beside(SERVICE))}") from exc
+        return {"kb": kb_id, "files": [_file_json(file) for file in file_choices(listing, names)],
+                "note": unlisted_note(listing, names)}
 
     def settings(self) -> dict[str, Any]:
         """
@@ -338,12 +364,13 @@ class KbChats:
 
     def _point_at(self, view: Any, question: Question) -> None:
         """
-        Points the conversation's View at the knowledge base and model asked for; another knowledge base starts the
-        conversation over, since a Bedrock session belongs to one.
+        Points the conversation's View at the knowledge base, files and model asked for; another knowledge base starts
+        the conversation over, since a Bedrock session belongs to one.
         """
         kb_id = view.core.resolve(question.kb) if question.kb else ""
         if kb_id and kb_id != view.kb:
             view._use_kb(kb_id)
+        view.picked_files = list(question.files)
         if question.model:
             view.model = question.model
 
@@ -384,7 +411,7 @@ class KbChats:
 class AskRequest(BaseModel):
     """
     POST /api/bedrock_chat/ask's body: the question, the conversation it follows up on, the knowledge base and model,
-    whether to only search, and the settings to send it with.
+    whether to only search, the settings to send it with, and the only files to look in.
     """
 
     question: str
@@ -393,19 +420,34 @@ class AskRequest(BaseModel):
     model: str = ""
     retrieve_only: bool = False
     settings: dict[str, Any] | None = None
+    files: list[str] = []
 
 
 _CONFLICT = 409
 _GONE = 404
 
 
+def _add_files_route(app: FastAPI, chats: KbChats, check_token: Callable[..., None]) -> None:
+    """
+    GET /api/bedrock_chat/files?kb=[&refresh=true]: 400 when a knowledge base's files can't be listed.
+    """
+
+    @app.get("/api/bedrock_chat/files", dependencies=[Depends(check_token)])
+    def files(kb: str, refresh: bool = False) -> dict[str, Any]:
+        try:
+            return chats.files(kb, refresh=refresh)
+        except CantAsk as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 def add_chat_routes(app: FastAPI, chats: KbChats, check_token: Callable[..., None]) -> None:
     """
-    GET /api/bedrock_chat/choices[?refresh=true], GET /api/bedrock_chat/settings, POST /api/bedrock_chat/ask and
-    GET /api/bedrock_chat/chats/<id>
-    (see the module's docstring). 400 for a question that can't be asked, 404 for a conversation that's gone, 409
-    while it's still answering.
+    GET /api/bedrock_chat/choices[?refresh=true], GET /api/bedrock_chat/files, GET /api/bedrock_chat/settings,
+    POST /api/bedrock_chat/ask and GET /api/bedrock_chat/chats/<id> (see the module's docstring). 400
+    for a question that can't be asked, 404 for a conversation that's gone, 409 while it's still answering.
     """
+
+    _add_files_route(app, chats, check_token)
 
     @app.get("/api/bedrock_chat/choices", dependencies=[Depends(check_token)])
     def choices(refresh: bool = False) -> dict[str, Any]:
@@ -418,7 +460,7 @@ def add_chat_routes(app: FastAPI, chats: KbChats, check_token: Callable[..., Non
     @app.post("/api/bedrock_chat/ask", dependencies=[Depends(check_token)])
     def ask(asked: AskRequest) -> dict[str, Any]:
         question = Question(asked.question, chat=asked.chat, kb=asked.kb, model=asked.model,
-                            retrieve_only=asked.retrieve_only, settings=asked.settings)
+                            retrieve_only=asked.retrieve_only, settings=asked.settings, files=tuple(asked.files))
         try:
             chat, job = chats.ask(question)
         except ChatBusy as exc:

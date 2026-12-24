@@ -9,6 +9,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 💬 **Browser: ask a knowledge base only some of its files** ([#495](https://github.com/utkarsh5026/aws-analyzer/pull/495))
+  - *All files*, in the chat's question box, lists the knowledge base's files to search and tick, on its *Chat* tab and on Bedrock's Chat page.
+  - Each answer says which files it was kept to.
+
 ### Fixed
 
 - 🪣 **Browser: a pasted S3 path finds the file, not only its bucket** ([#493](https://github.com/utkarsh5026/aws-analyzer/pull/493))

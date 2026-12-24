@@ -276,3 +276,50 @@ def test_settings_that_cant_be_sent_say_so_before_anything_is_asked(client):
     message = answer.json()["message"]
     assert message.startswith("Check the settings:")
     assert "'temperature'" in message and "n" in message
+
+
+def _files(client: TestClient, kb: str, **more) -> dict:
+    answer = client.get("/api/bedrock_chat/files", headers=HEADERS, params={"kb": kb, **more})
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_the_files_to_pick_from_are_the_indexed_ones_by_path(client, view):
+    listed = _files(client, "support-docs")
+
+    assert listed["kb"] == _kb_id(client)
+    paths = [file["folder"] + file["name"] for file in listed["files"]]
+    assert "refund-policy.pdf" in [file["name"] for file in listed["files"]]
+    assert paths == sorted(paths, key=str.lower)
+    searchable = {document.uri for document in view.core.files(listed["kb"]).searchable}
+    assert {file["uri"] for file in listed["files"]} == searchable
+
+
+def test_files_that_cant_be_listed_say_why(client, view, monkeypatch):
+    def refused(*args, **kwargs):
+        raise ClientError({"Error": {"Code": "AccessDeniedException", "Message": "no"}}, "ListDataSources")
+
+    monkeypatch.setattr(view.core, "files", refused)
+    answer = client.get("/api/bedrock_chat/files", headers=HEADERS, params={"kb": "support-docs"})
+
+    assert answer.status_code == 400
+    assert "Couldn't list the files: AccessDeniedException" in answer.json()["message"]
+
+
+@pytest.mark.parametrize("retrieve_only", [False, True])
+def test_a_question_looks_only_in_the_files_picked_and_in_all_of_them_again_without(client, retrieve_only):
+    kb = _kb_id(client)
+    refunds = next(file["uri"] for file in _files(client, kb)["files"] if file["name"] == "refund-policy.pdf")
+    first = _ask(client, kb=kb, files=[refunds], retrieve_only=retrieve_only)
+    narrowed = _events(client, first["job"]["id"])[-2][1]["turn"]
+    second = _ask(client, chat=first["chat"], kb=kb, retrieve_only=retrieve_only)
+    whole = _events(client, second["job"]["id"])[-2][1]["turn"]
+
+    assert second["chat"] == first["chat"] and whole["number"] == 2
+    assert narrowed["files"] == [refunds] and whole["files"] == []
+    assert _source_files(narrowed) == {refunds}
+    assert len(_source_files(whole)) > 1
+
+
+def _source_files(turn: dict) -> set[str]:
+    return {source["uri"] for source in turn["report"]["blocks"][-1]["sources"]}

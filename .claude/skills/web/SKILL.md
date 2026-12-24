@@ -583,6 +583,9 @@ How `bedrock_chat`'s conversation is built (the first pull request, #317):
   failed, and a start screen with first questions.
 - Then the page's side panels went: the settings, what comes back and both pickers are in the question box (`Popup.tsx`),
   and the outline, downloads and earlier chats are History's (`History.tsx`), so only the sources open beside the chat.
+- The question box also picks the files a question looks in (`FilePicker.tsx`, `GET /api/bedrock_chat/files`, a question's
+  `files`), kept with the conversation's place, as the notebook window's Files field does. Its Data source field has no
+  counterpart yet.
 - A passage opens its S3 file in the same panel (`SourceDocument.tsx`): the S3 browser's `PagePreview`, a PDF at the
   passage's page in the browser's own viewer, the kinds the page draws itself with the passage marked
   (`lib/locate.ts`, `markPassage.ts`). Next: the passage marked on the PDF's page too, which needs pdf.js in place of
