@@ -19,6 +19,7 @@ import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "../lib/athenaPage";
 import { BEDROCK_TABS } from "../lib/bedrock";
 import { S3 } from "../lib/bucketPages";
 import { ecsTabOf, SERVICE_KIND } from "../lib/ecs";
+import { FILE_KIND, fileTabLabel } from "../lib/filePage";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
@@ -62,7 +63,7 @@ import { AgentMark } from "./agent/parts";
 import { Icon } from "./Icon";
 import { SPIN, STROKES } from "./look";
 import { useFlip } from "./motion";
-import { type MenuItem, openMenu } from "./TabMenu";
+import { type MenuItem, menuSpot, openMenu } from "./TabMenu";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
 import { useWidthOf } from "./useWidth";
 import { WatchTab } from "./watch/WatchMarks";
@@ -182,6 +183,7 @@ function shortName(value: string): string {
 
 /** 'orders-etl' on a function's main page, 'orders-etl · errors' on another of its commands, else the command. */
 function pageLabel(route: Route): string {
+  if (route.command === `@${FILE_KIND}`) return fileTabLabel(route.name, route.args);
   const name = shortName(route.name);
   if (route.command === `@${RUN_KIND}`) return `${route.args.function ?? "run"} · ${shortRun(route.name)}`;
   if (route.command === `@${GLUE_TABLE_KIND}` || route.command === `@${TRAINING_JOB_KIND}`) return name;
@@ -368,13 +370,6 @@ function groupMenuItems(group: TabGroup, title: string): MenuItem[] {
       act: () => changeTabs((now) => closeWhere(now, (each) => serviceOf(each) !== group.service)),
     },
   ];
-}
-
-/** Where a menu opens: at the pointer, or under the element when a key opened it. */
-function menuSpot(event: MouseEvent): { x: number; y: number } {
-  if (event.clientX || event.clientY) return { x: event.clientX, y: event.clientY };
-  const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  return { x: box.left, y: box.bottom };
 }
 
 /** A left click with no key held: Ctrl, Shift or Cmd keep the browser's own way of opening the link. */

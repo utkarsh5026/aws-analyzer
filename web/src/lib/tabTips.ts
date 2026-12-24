@@ -10,6 +10,7 @@ import { BEDROCK_TABS } from "./bedrock";
 import { S3 } from "./bucketPages";
 import { ecsTabOf, SERVICE_KIND } from "./ecs";
 import { EXECUTION_KIND } from "./executionPage";
+import { FILE_KIND, uriOfPage } from "./filePage";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "./kbPages";
 import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
@@ -40,6 +41,7 @@ export interface OpenTabAbout {
 const PAGE_KINDS: Record<string, string> = {
   [FUNCTION_KIND]: "Lambda function",
   [RUN_KIND]: "One Lambda run",
+  [FILE_KIND]: "S3 file",
   [KB_KIND]: "Knowledge base",
   [VPC_KIND]: "VPC",
   [SERVICE_KIND]: "ECS service",
@@ -102,5 +104,7 @@ export function openTabAbout(route: Route): OpenTabAbout {
   const facts = Object.entries(route.args)
     .filter(([label, value]) => !UNSAID.has(label) && value !== "")
     .map(([label, value]) => ({ label, value }));
+  if (route.service === S3 && route.command === `@${FILE_KIND}`)
+    facts.push({ label: "path", value: uriOfPage(route.name) });
   return { kind: kindOf(route), facts };
 }

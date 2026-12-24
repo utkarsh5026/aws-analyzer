@@ -8,6 +8,8 @@
  */
 
 import { BUCKET_KIND, BUCKET_TABS, S3 } from "./bucketPages";
+import { FILE_KIND, uriOfPage } from "./filePage";
+import { parentUri } from "./folder";
 import { BEDROCK_KB, KB_KIND, KB_TABS } from "./kbPages";
 import { FIRST_TAB, FUNCTION_KIND, FUNCTION_TABS, LAMBDA } from "./pages";
 import { parseRoute, type Route } from "./route";
@@ -147,6 +149,12 @@ function browseFocus(route: Route): PageFocus | null {
   return { service: S3, kind: "file", region: "", parts, target: bucket, title: baseName(file) };
 }
 
+/** A file's own page: the same as the browser with the file open. */
+function fileFocus(route: Route): PageFocus | null {
+  const uri = uriOfPage(route.name);
+  return browseFocus({ ...route, args: { uri: parentUri(uri), file: uri } });
+}
+
 function kbFocus(route: Route): PageFocus {
   const tabKey = route.args.tab ?? "";
   const tab = KB_TABS.find((each) => each.key === tabKey) ?? KB_TABS[0];
@@ -168,6 +176,7 @@ export function pageFocus(route: Route): PageFocus | null {
   if (route.service === LAMBDA && route.command === `@${FUNCTION_KIND}`) return functionFocus(route);
   if (route.service === LAMBDA && route.command === `@${RUN_KIND}` && route.args.function) return runFocus(route);
   if (route.service === S3 && route.command === `@${BUCKET_KIND}`) return bucketFocus(route);
+  if (route.service === S3 && route.command === `@${FILE_KIND}`) return fileFocus(route);
   if (route.service === BEDROCK_KB && route.command === `@${KB_KIND}`) return kbFocus(route);
   return null;
 }

@@ -16,7 +16,7 @@ import { S3_READING, SPIN, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 
 const PV_WORD = [
-  "aa-pv-word tw:[.aa-pv-full_&]:max-h-[calc(100vh_-_90px)] tw:max-h-[70vh] tw:overflow-auto tw:border",
+  "aa-pv-word tw:[.aa-pv-full_&]:max-h-[calc(100vh_-_90px)] tw:max-h-[var(--aa-pv-tall,70vh)] tw:overflow-auto tw:border",
   "tw:border-line tw:rounded-[9px] tw:bg-paper-2 tw:[&_.aa-docx-wrapper]:[background:transparent]",
   "tw:[&_.aa-docx-wrapper]:pt-5 tw:[&_.aa-docx-wrapper]:px-4 tw:[&_.aa-docx-wrapper]:pb-0",
   "tw:[&_.aa-docx-wrapper]:items-center tw:[&_.aa-docx-wrapper_>_section.aa-docx]:[flex:0_0_auto]",

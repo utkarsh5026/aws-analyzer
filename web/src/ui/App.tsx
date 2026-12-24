@@ -14,6 +14,7 @@ import { BEDROCK_CHAT, homeOf, movedTo, tabOfCommand } from "../lib/bedrock";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { ECS, SERVICE_KIND } from "../lib/ecs";
 import { EXECUTION_KIND } from "../lib/executionPage";
+import { FILE_KIND, fileTabLabel } from "../lib/filePage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
 import { MESSAGING } from "../lib/messagingPage";
@@ -60,6 +61,7 @@ import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
 import { Tray } from "./s3/arrivals/Tray";
 import { BucketPage } from "./s3/BucketPage";
+import { FilePage } from "./s3/FilePage";
 import { LazyTrainingJobPage } from "./sagemaker/LazySageMaker";
 import { LazyExecutionPage } from "./stepfunctions/LazyExecutionPage";
 import { LazyMachinePage } from "./stepfunctions/LazyMachinePage";
@@ -107,6 +109,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isRunPage = service?.key === LAMBDA && isPage(route) && route.command === `@${RUN_KIND}`;
   const isKbPage = service?.key === BEDROCK_KB && isPage(route) && route.command === `@${KB_KIND}`;
   const isBucketPage = service?.key === S3 && isPage(route) && route.command === `@${BUCKET_KIND}`;
+  const isFilePage = service?.key === S3 && isPage(route) && route.command === `@${FILE_KIND}`;
   const isVpcPage = service?.key === VPC && isPage(route) && route.command === `@${VPC_KIND}`;
   const isEcsPage = service?.key === ECS && isPage(route) && route.command === `@${SERVICE_KIND}`;
   const isApiPage = service?.key === APIGATEWAY && isPage(route) && route.command === `@${API_KIND}`;
@@ -128,11 +131,12 @@ function Page({ loaded }: { loaded: Catalog }) {
     if (isAgent) document.title = `${count}Agent · ${TITLE}`;
     else if (isWatch) document.title = `${count}Watch · ${TITLE}`;
     else if (isWhatsNew) document.title = `${count}What's new · ${TITLE}`;
+    else if (isFilePage) document.title = `${count}${fileTabLabel(route.name, route.args)} · ${TITLE}`;
     else if (isThingPage) document.title = `${count}${route.name} · ${service?.title} · ${TITLE}`;
     else if (page && service) document.title = `${count}${page.title} · ${service.title} · ${TITLE}`;
     else if (command && service) document.title = `${count}${command.name} · ${service.title} · ${TITLE}`;
     else document.title = `${count}${service ? `${service.title} · ${TITLE}` : TITLE}`;
-  }, [service, command, route.name, page, waiting, isAgent, isWhatsNew, isWatch]);
+  }, [service, command, route.name, route.args.tab, page, waiting, isAgent, isWhatsNew, isWatch]);
 
   if (isWhatsNew) return <WhatsNewPage />;
   if (!loaded.region) return <RegionGate />;
@@ -143,6 +147,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isRunPage) return <LazyRunPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;
   if (service && isBucketPage) return <BucketPage service={service} route={route} />;
+  if (service && isFilePage) return <FilePage service={service} route={route} />;
   if (service && isVpcPage) return <VpcPage service={service} route={route} />;
   if (service && isEcsPage) return <LazyEcsPage service={service} route={route} />;
   if (service && isApiPage) return <ApiPage service={service} route={route} />;

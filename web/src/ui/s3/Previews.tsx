@@ -36,7 +36,7 @@ import { useEscape } from "../useEscape";
 import { WordPages } from "./WordPreview";
 
 const PV_TABLE = [
-  "aa-pv-table tw:[.aa-pv-full_&]:max-h-none tw:[.aa-pv-full_&_td]:max-w-[520px] tw:max-h-[62vh]",
+  "aa-pv-table tw:[.aa-pv-full_&]:max-h-none tw:[.aa-pv-full_&_td]:max-w-[520px] tw:max-h-[var(--aa-pv-tall,62vh)]",
   "tw:overflow-auto tw:border tw:border-line tw:rounded-[9px] tw:bg-surface",
   "tw:[&_table]:[border-collapse:collapse] tw:[&_table]:[font:.78rem/1.45_var(--mono)]",
   "tw:[&_table]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&_th]:sticky tw:[&_th]:top-0",
@@ -48,7 +48,7 @@ const PV_TABLE = [
   "tw:[&_th:first-child]:text-muted tw:[&_th:first-child]:text-right",
 ].join(" ");
 const PV_TEXT = [
-  "aa-pv-text tw:[.aa-pv-full_&]:max-h-none tw:max-h-[62vh] tw:m-0 tw:py-2.5 tw:px-3 tw:overflow-auto",
+  "aa-pv-text tw:[.aa-pv-full_&]:max-h-none tw:max-h-[var(--aa-pv-tall,62vh)] tw:m-0 tw:py-2.5 tw:px-3 tw:overflow-auto",
   "tw:border tw:border-line tw:rounded-[9px] tw:bg-surface tw:text-ink tw:[font:.78rem/1.5_var(--mono)]",
   "tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere] tw:[font-feature-settings:'calt'_0,'liga'_0]",
 ].join(" ");
@@ -59,16 +59,16 @@ const PV_FULL = [
 ].join(" ");
 const PV_NAME = "aa-pv-name tw:[flex:0_1_auto] tw:m-0 tw:[font:600_.95rem_var(--mono)] tw:[overflow-wrap:anywhere]";
 const PV_IMAGE = [
-  "aa-pv-image tw:[.aa-pv-full_&]:max-h-none tw:block tw:max-w-full tw:max-h-[62vh] tw:my-0 tw:mx-auto",
+  "aa-pv-image tw:[.aa-pv-full_&]:max-h-none tw:block tw:max-w-full tw:max-h-[var(--aa-pv-tall,62vh)] tw:my-0 tw:mx-auto",
   "tw:border tw:border-line tw:rounded-[9px]",
   "tw:[background:repeating-conic-gradient(var(--paper-2)_0_25%,var(--surface)_0_50%)_0_0_/_16px_16px]",
 ].join(" ");
 const PV_MEDIA = [
-  "aa-pv-media tw:[.aa-pv-full_&]:max-h-none tw:block tw:w-full tw:max-h-[62vh] tw:rounded-[9px]",
+  "aa-pv-media tw:[.aa-pv-full_&]:max-h-none tw:block tw:w-full tw:max-h-[var(--aa-pv-tall,62vh)] tw:rounded-[9px]",
   "tw:[background:#000] tw:[&:is(audio)]:[background:none]",
 ].join(" ");
 const PV_PDF = [
-  "aa-pv-pdf tw:[.aa-pv-full_&]:h-[calc(100vh_-_90px)] tw:block tw:w-full tw:h-[70vh] tw:border",
+  "aa-pv-pdf tw:[.aa-pv-full_&]:h-[calc(100vh_-_90px)] tw:block tw:w-full tw:h-[var(--aa-pv-tall,70vh)] tw:border",
   "tw:border-line tw:rounded-[9px] tw:bg-surface",
 ].join(" ");
 const PV_NONE = [

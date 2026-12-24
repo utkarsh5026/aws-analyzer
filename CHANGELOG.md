@@ -32,6 +32,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 📚 **Browser: open a knowledge base's file in S3**
   - *Open in S3*, on a file of its *Files* tab, shows the file in its folder, in a new tab.
   - A file that's gone from the bucket has no button.
+- 🪣 **Browser: open an S3 file in a tab of its own**
+  - Right-click a file and pick *Open in new tab*: the tab shows just that file, with its preview, details, versions and share link.
+  - *Open in new browser tab* does the same outside the app; folders and buckets have both too.
+  - The same menu copies the S3 path and downloads the file.
 
 ### Changed
 

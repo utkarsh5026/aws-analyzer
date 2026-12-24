@@ -1998,6 +1998,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `Tile`s, `Advice` with its command, `Moment`s and `CodeSample`s, `file_snippet` for the Python), never a report),
   `FolderPanel` the folder when no file is (`SpaceMap.tsx`, shared with Analytics, `lib/treemap.ts`'s squarified layout over `lib/folderLook.ts`'s space by
   subfolder or type, and the changes since the last visit, looks kept in localStorage per folder, `VISIT_GAP_MS`), and
+  a right-click on a line opens `ui/s3/rowMenu.ts`'s menu (`ui/TabMenu.tsx`'s), and a file has a page of its own,
+  `ui/s3/FilePage.tsx` (`#/s3/@file/<bucket>/<key>?tab=head`, pure side `lib/filePage.ts`), with the looks it shares with
+  `FilePanel`, `ui/s3/FileLooks.tsx` (`--aa-pv-tall` is how tall its previews may be),
   `Picks` the bar over the list while lines are ticked (`/api/s3/zip-plan`, then one file's address or `downloadZip`,
   a form posted to `/api/s3/zip`).
 - `s3_listing.py`: S3's browser listed and searched in parallel (`POST /api/s3/listing`, `POST /api/s3/search`): each a
