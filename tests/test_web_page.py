@@ -2654,6 +2654,25 @@ def test_this_machine_shows_the_notebook_live_and_what_to_fix(page, served):
     expect(page.locator("#aa-mx-disk")).to_be_in_viewport()
 
 
+def test_the_cost_so_far_moves_on_from_where_it_was_instead_of_counting_from_zero_each_second(page, served):
+    _open(page, served, "#/sagemaker_env/machine")
+    cost = page.locator(".aa-ov-strip > div", has_text="Cost so far").locator("dd")
+    expect(cost).to_contain_text("$")
+    page.wait_for_timeout(1500)
+    shown = cost.evaluate("""async (cell) => {
+        const read = [];
+        const until = performance.now() + 2500;
+        while (performance.now() < until) {
+            read.push(Number(cell.textContent.replace(/[$,]/g, "")));
+            await new Promise(requestAnimationFrame);
+        }
+        return read;
+    }""")
+    assert min(shown) > 0
+    assert shown == sorted(shown)
+    assert max(shown) - min(shown) < 0.05
+
+
 def test_sagemaker_is_one_page_of_tabs_with_no_menu_of_commands(page, served):
     _open(page, served, "#/sagemaker_env")
     tabs = page.locator(".aa-pagetabs a")

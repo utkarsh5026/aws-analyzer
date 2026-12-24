@@ -56,6 +56,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🧪 **SageMaker: the machine page's numbers hold still**
+  - *Cost so far* counted up from $0 again every second, and CPU and memory at each reading. They now move on from the number shown.
 - 🧰 **Browser: it asks which region to read when none is set** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
   - Home answered "The server answered 500" and other pages showed notebook code. Now you pick a region and carry on.
 - 🧰 **Browser: what the server may do is said the same everywhere** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
