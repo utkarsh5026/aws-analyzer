@@ -37,6 +37,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 - 📜 **Browser: live logs can be paused** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
   - *Pause* holds the list still while you read, on a function's *Logs* tab, CloudWatch Logs and Watch. The button says how many lines or runs are waiting.
+- 🌐 **A new logo** ([#505](https://github.com/utkarsh5026/aws-analyzer/pull/505))
+  - The a of analyzer is now a magnifying glass, in the browser's tab and bar, the guides and README.
 - 🌐 **Browser: a function's "Wired to" boxes open more things** ([#506](https://github.com/utkarsh5026/aws-analyzer/pull/506))
   - An API, a state machine, an event bus or a log group beside a Lambda function now opens its page; a bucket opens its own page.
   - A function a state machine calls in another region opens here, not in the AWS console.
