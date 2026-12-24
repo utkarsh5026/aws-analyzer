@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🪣 **Browser: a pasted S3 path finds the file, not only its bucket**
+- 🪣 **Browser: a pasted S3 path finds the file, not only its bucket** ([#493](https://github.com/utkarsh5026/aws-analyzer/pull/493))
   - On Home and in Ctrl K, an `s3://` path, object ARN or S3 console link is the first result. Enter opens it in the S3 browser.
   - A path with nothing there says so.
 
