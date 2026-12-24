@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ApiPage, Backend, RouteLine } from "../api/apigateway";
 import type { Action } from "../blocks/types";
 import {
-  apiCommandArguments,
   apiLabelFor,
   apiPage,
   apiPageForAction,
+  apiPlaceOfCall,
+  apiPlaceOfCommand,
   apiTabOf,
   apiVerdictLinks,
   backendRoute,
@@ -108,13 +109,34 @@ describe("the API page's address", () => {
     expect(daysOf({ days: "14" })).toBe(14);
     expect(daysOf({ days: "400" })).toBe(7);
   });
+});
 
-  it("passes the stage to the commands that take one", () => {
-    expect(apiCommandArguments("orders-api", apiTabOf({ tab: "errors" }), "dev")).toEqual({
-      name: "orders-api",
-      stage: "dev",
-    });
-    expect(apiCommandArguments("orders-api", apiTabOf({ tab: "stages" }), "dev")).toEqual({ name: "orders-api" });
+describe("where API Gateway's commands went", () => {
+  it("opens each command's tab, with the stage, days and window it was given", () => {
+    expect(apiPlaceOfCommand("api_info", { name: "orders-api", days: "14" })).toBe(
+      "#/apigateway/@api/orders-api?days=14",
+    );
+    expect(apiPlaceOfCommand("errors", { name: "orders-api", stage: "dev", since: "7d", run: "1" })).toBe(
+      "#/apigateway/@api/orders-api?tab=errors&stage=dev&since=7d",
+    );
+    expect(apiPlaceOfCommand("routes", { name: "orders-api", since: "7d" })).toBe(
+      "#/apigateway/@api/orders-api?tab=routes",
+    );
+  });
+
+  it("keeps the calls asked for: a chip for a kind of status, the search box for one status or some text", () => {
+    const calls = (args: Record<string, string>) => apiPlaceOfCommand("calls", { name: "orders-api", ...args });
+    expect(calls({ status: "5xx" })).toBe("#/apigateway/@api/orders-api?tab=calls&status=5xx");
+    expect(calls({ status: "504" })).toBe("#/apigateway/@api/orders-api?tab=calls&q=504");
+    expect(calls({ search: "c0ffee" })).toBe("#/apigateway/@api/orders-api?tab=calls&q=c0ffee");
+  });
+
+  it("opens the list when no API is named, and leaves other calls alone", () => {
+    expect(apiPlaceOfCommand("errors", {})).toBe("#/apigateway/apis");
+    expect(apiPlaceOfCall(action("apis"))).toBe("#/apigateway/apis");
+    expect(apiPlaceOfCall(action("errors", ["search-api"]))).toBe("#/apigateway/@api/search-api?tab=errors");
+    expect(apiPlaceOfCall(action("help"))).toBeNull();
+    expect(apiPlaceOfCall({ call: "aws apigateway get-rest-apis", cli: true })).toBeNull();
   });
 });
 
@@ -128,7 +150,7 @@ describe("where a finding's call goes", () => {
     );
   });
 
-  it("leaves calls about another API, and commands with no tab, to run", () => {
+  it("leaves calls about another API, and commands with no tab, to their own place", () => {
     expect(apiPageForAction(names, action("errors", ["search-api"]))).toBeNull();
     expect(apiPageForAction(names, action("apis"))).toBeNull();
     expect(apiLabelFor(action("routes"))).toBe("Open Routes");

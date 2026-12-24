@@ -2,7 +2,7 @@
  * A VPC's own page (`#/vpc/@vpc/acme-prod`), drawn from the VPC read once (GET /api/vpc/vpcs/<vpc>,
  * server/vpc_pages.py). The Overview reads like the Lambda function page's: the verdict in one sentence with where to go
  * next, its numbers in one strip, a map of where each private subnet's internet traffic goes, what to fix, numbered,
- * beside the NAT traffic, what runs inside and what it costs. The other tabs are the notebook's reports as report
+ * beside the NAT traffic, what runs inside and what it costs. The other tabs are drawn from report
  * blocks. Every tab reads the same page, so moving between them reads nothing.
  */
 
@@ -16,8 +16,7 @@ import { PlainReport } from "../../blocks/Report";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
 import { monthlyMoney } from "../../lib/functionList";
-import { formTextsOf } from "../../lib/kbPages";
-import { type Route, routeFor } from "../../lib/route";
+import type { Route } from "../../lib/route";
 import {
   daysOf,
   OVERVIEW_TAB,
@@ -27,6 +26,7 @@ import {
   vpcLabelFor,
   vpcPage,
   vpcPageForAction,
+  vpcPlaceOfCall,
   vpcTabOf,
   vpcVerdictLinks,
 } from "../../lib/vpcPage";
@@ -273,9 +273,7 @@ function useActions(service: Service, names: string[], days: number) {
   const offered = new Set(service.commands.map((command) => command.name));
   const run = (action: Action) => {
     const onPage = vpcPageForAction(names, action, days);
-    const command = service.commands.find((each) => each.name === action.command);
-    const texts = command ? formTextsOf(command, action) : null;
-    const route = onPage ?? (command && texts ? routeFor(VPC, command.name, { ...texts, run: "1" }) : null);
+    const route = onPage ?? vpcPlaceOfCall(action);
     if (route) location.hash = route;
   };
   return { offered, run };

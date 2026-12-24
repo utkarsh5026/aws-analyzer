@@ -2,8 +2,8 @@
  * An API Gateway API's own page (`#/apigateway/@api/orders-api`), drawn from the API read once (GET
  * /api/apigateway/apis/<api>, server/api_pages.py). The Overview reads like the Lambda function page's: the verdict in
  * one sentence with where to go next, its numbers in one strip, server errors a day, a map of where each route sends a
- * call, what to fix, numbered, beside why calls failed, where their time goes and what it costs. The other tabs are the
- * notebook's reports, each run on the page's stage.
+ * call, what to fix, numbered, beside why calls failed, where their time goes and what it costs. The other tabs
+ * (ui/apigateway/*Tab.tsx) read their own data on the page's stage.
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -18,10 +18,10 @@ import {
   API_TABS,
   APIGATEWAY,
   type ApiTab,
-  apiCommandArguments,
   apiLabelFor,
   apiPage,
   apiPageForAction,
+  apiPlaceOfCall,
   apiTabOf,
   apiVerdictLinks,
   countWords,
@@ -32,9 +32,8 @@ import {
   percentWords,
 } from "../../lib/apiPage";
 import { monthlyMoney } from "../../lib/functionList";
-import { formTextsOf } from "../../lib/kbPages";
 import type { ChartDay } from "../../lib/overview";
-import { type Route, routeFor } from "../../lib/route";
+import type { Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
@@ -55,7 +54,6 @@ import { useGlide } from "../motion";
 import { Trouble } from "../nim/Said";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
-import { ReportTab } from "../ReportTab";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
@@ -311,27 +309,16 @@ const TABS: Record<string, (props: { place: TabPlace }) => preact.JSX.Element> =
 };
 
 function TabBody(props: {
-  service: Service;
   tab: ApiTab;
   page: Page;
   names: string[];
   offered: Set<string>;
   args: Record<string, string>;
 }) {
-  const { service, tab, page, names, offered, args } = props;
-  if (tab.key === OVERVIEW_TAB) return <OverviewBody page={page} names={names} offered={offered} />;
+  const { tab, page, names, offered, args } = props;
   const Drawn = TABS[tab.key];
   if (Drawn) return <Drawn place={{ name: page.api.name, stage: page.api.stage, args }} />;
-  const command = service.commands.find((each) => each.name === tab.command);
-  if (!command) return <p class={QUIET}>{`This page can't run ${tab.command}().`}</p>;
-  return (
-    <ReportTab
-      service={service}
-      command={command}
-      formTexts={apiCommandArguments(page.api.name, tab, page.api.stage)}
-      pageFor={(action) => apiPageForAction(names, action, page.api.stage)}
-    />
-  );
+  return <OverviewBody page={page} names={names} offered={offered} />;
 }
 
 function StagePick({ page, tab }: { page: Page; tab: ApiTab }) {
@@ -406,9 +393,7 @@ function useActions(service: Service, names: string[], stage: string) {
   const offered = new Set(service.commands.map((command) => command.name));
   const run = (action: Action) => {
     const onPage = apiPageForAction(names, action, stage);
-    const command = service.commands.find((each) => each.name === action.command);
-    const texts = command ? formTextsOf(command, action) : null;
-    const route = onPage ?? (command && texts ? routeFor(APIGATEWAY, command.name, { ...texts, run: "1" }) : null);
+    const route = onPage ?? apiPlaceOfCall(action);
     if (route) location.hash = route;
   };
   return { offered, run };
@@ -438,9 +423,7 @@ export function ApiPage({ service, route }: { service: Service; route: Route }) 
             Reading its routes, stages, CloudWatch's numbers and a day of its access log…
           </Waiting>
         ) : null}
-        {page ? (
-          <TabBody service={service} tab={tab} page={page} names={names} offered={actions.offered} args={route.args} />
-        ) : null}
+        {page ? <TabBody tab={tab} page={page} names={names} offered={actions.offered} args={route.args} /> : null}
       </div>
     </ActionsContext.Provider>
   );

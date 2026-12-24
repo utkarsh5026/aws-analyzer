@@ -50,7 +50,7 @@ Using it
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
--   [Which of my APIs are failing or open to anyone?](#apis) <span class="how">API Gateway › APIs</span>
+-   [Which of my APIs are failing or open to anyone?](#apis) <span class="how">API Gateway</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
 -   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
 -   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
@@ -217,7 +217,7 @@ Opening a service's page checks it, and only it: the page leads with what needs 
 S3's page says what its check found; each bucket's name opens its page.
 { .muted }
 
-The check is the service's own overview, the report you'd run first in a notebook: S3's `overview()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
+The check is the service's own overview, the report you'd run first in a notebook: S3's `overview()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
 
 A warning that several resources share is one line, with each one's AWS command under it and a Copy button beside each. A service with nothing in it says so ("No S3 buckets"), and where else to look, rather than that its checks passed.
 
@@ -387,7 +387,7 @@ The state you pick is in the address, so a bookmark opens on it.
 
 ## Every API, at a glance { #apis }
 
-API Gateway's *APIs* page lists every REST, HTTP and WebSocket API in the region, the failing and open ones first, with how close each comes to its time limit.
+API Gateway opens on one list of every REST, HTTP and WebSocket API in the region, the failing and open ones first, with how close each comes to its time limit.
 { .gist }
 
 ![API Gateway's API list in the browser: 6 APIs, 3 REST, 2 HTTP and 1 WebSocket, 3 worth a look, about $58 a month; a banner saying orders-api's /orders/{id} runs out of time, with Open orders-api; a search box and the views All, Failing, Open to anyone, Near time limit, No access log and Not used; a line per API, problems first, each with its kind, stages and who may call it, a status pill, its calls a day, the share of 5xx, how close its slowest calls come to the time limit and its cost: orders-api Failing with 5 s to spare and most of the bill, partner-api Open to anyone with none on 2 routes, chat-ws and reports-api with no access log, search-api Healthy, legacy-v1 Not used](images/browser-apis-light.webp#only-light){ width="1157" height="889" loading=lazy }
@@ -403,11 +403,11 @@ The worst API's first warning sits above the list in a sentence, with a link to 
 - **The views** show all of them, and, when any is, the failing ones, those open to anyone, those near their time limit, those that keep no access log and those no one called.
 - **The search** keeps the APIs with every word you type in their name, ID, kind, description, stages, who may call them or the Lambda functions behind them.
 - **A click on a column** sorts by it, the worst first; again, the other way. The list starts problems first.
-- **A click on a line** opens the API's own page, on its Overview.
+- **A click on a line** opens the API's own page, on its Overview. Its *Errors*, *Performance*, *Calls*, *Routes* and *Stages* are tabs there.
 
 ## Every VPC, at a glance { #vpcs }
 
-VPC's *VPCs* page lists every VPC in the region, the ones where something can't get out first, with what runs in each and what it costs.
+VPC opens on one list of every VPC in the region, the ones where something can't get out first, with what runs in each and what it costs.
 { .gist }
 
 ![The VPC list in the browser: 4 VPCs, 1 worth a look, about $59.52 a month; a banner saying that in acme-prod, private-c has no way out for orders-etl and report-api, with Open acme-prod; a search box and the views All, Can't get out, Worth a look, Has a NAT gateway and Empty; a line per VPC with its range, status, what runs inside, its subnets as squares by zone, its NAT traffic a day and its cost a month: acme-prod can't get out from 1 of 3 private subnets, the others are empty](images/browser-vpcs-light.webp#only-light){ width="1160" height="742" loading=lazy }
@@ -418,7 +418,7 @@ The VPC list on demo data, acme-prod first.
 
 A line per VPC: its name and range, its status in a word or two (Can't get out, Open to the internet, Low on addresses, Idle NAT gateway, Worth fixing, Empty or Healthy), what runs inside by kind, and a square per subnet, grouped by zone: green gets out through a NAT gateway, red has no way out, grey is public or reaches only endpoints, and an outline means nothing runs there. Then what its NAT gateways carried a day over the last 30 days, and what it costs a month.
 
-The views and the search narrow the list, a column header sorts it, and a click on a line opens the [VPC's page](vpc.md#browser).
+The views and the search narrow the list, a column header sorts it, and a click on a line opens the [VPC's page](vpc.md#browser), with *Subnets*, *Routes*, *Security groups*, *Endpoints* and *Inside* as tabs.
 
 ## Every knowledge base, at a glance { #kbs }
 

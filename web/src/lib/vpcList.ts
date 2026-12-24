@@ -12,8 +12,6 @@ import { gbWords, VPC, vpcPage, vpcPageForAction } from "./vpcPage";
 
 export { gbWords, monthlyMoney, tookWords };
 
-/** The list's address, #/vpc/vpcs: it takes the place of the vpcs() report. */
-export const VPC_LIST_PAGE = "vpcs";
 export const VPC_STEPS: VpcListStep[] = ["list", "traffic"];
 
 /** The most squares a line draws: the rest are said as a number. */
