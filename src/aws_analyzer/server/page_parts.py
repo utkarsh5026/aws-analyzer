@@ -7,7 +7,7 @@ Imports no analyzer, so any service's page module can use it.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, Iterable
 
 from .._kit.blockjson import _finding_json
 from .._kit.datasets import json_value
@@ -32,6 +32,27 @@ def page_findings(pairs: list[tuple[str, str]]) -> list[PageFinding]:
     """
     ordered = sorted(pairs, key=lambda pair: pair[0] != "warn")
     return [PageFinding(**_finding_json(level, message)) for level, message in ordered]
+
+
+@dataclass
+class LetIn:
+    """
+    A receiver whose policy keeps senders out: who it keeps out, what it is, the command that lets them in, and what
+    else keeps them out (a queue's key).
+    """
+
+    senders: str
+    receiver: str
+    receiver_kind: str
+    command: str
+    note: str
+
+
+def let_in_of(blocked: Iterable[Any]) -> list[LetIn]:
+    """
+    messaging's Blocked senders, each as the page draws it.
+    """
+    return [LetIn(b.sender, b.receiver, b.receiver_kind, b.command, b.note) for b in blocked]
 
 
 def page_json(page: Any) -> dict[str, Any]:

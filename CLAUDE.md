@@ -398,7 +398,7 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   call becomes "the Overview tab of <name>"); `widgets.py` the `_ItemField` and `_Line`; `MessagingView.explore()`
   imports it lazily and keeps it in `view.explorer`), is the ninth interactive UI, built on the windows' kit like
   `OpenSearchExplorer`. An item's key is `'<queue|topic|rule|bus>:<arn>'` (a bus by its name), from
-  `MessagingAnalyzer._start`. The Overview tab draws the View's `_queue_blocks` / `_topic_blocks` / `_rule_blocks` from
+  `MessagingAnalyzer.locate`. The Overview tab draws the View's `_queue_blocks` / `_topic_blocks` / `_rule_blocks` from
   the report read in the background (`_read_report`). `.claude/skills/demo/msg_explorer_shots.py` makes the guide's
   `msg-explorer*` figures in a real JupyterLab (its notebook drains `email-jobs` in moto from a thread, so Live has
   something to show), and `tour_shots.py`'s `play_messaging` the `msg-explorer-tour`.
@@ -1707,8 +1707,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   pure `messaging/analysis/region.py`'s `region_verdict`, `passing_checks` and `region_map`, boxes in three columns
   (sends, lands in, reads it or catches its failures) each with the command that opens it and wires toned bad when a
   policy or key keeps the sender out; the strip's numbers, the senders kept out with `access_fixes`' commands, the
-  dead-letter queues with how long their oldest has left, what waits, the cost, and the Queues, Topics, Rules and Dead
-  letters tables as report blocks). Every messaging command is in `DONE_BY_PAGES`.
+  dead-letter queues with how long their oldest has left, what waits, the cost, and the Queues, Topics and Rules tabs'
+  lines from `analysis/listing.py`'s `listings`, each tab with its verdict, how each thing stands said by
+  `analysis/standing.py`). A queue's, topic's or rule's own page (`#/messaging/@queue/<name>`, `@topic`, `@rule/<bus>/<name>`,
+  or `@any/<name>` for a name alone, which moves to its kind's address) is `messaging_things.py`'s `GET
+  /api/messaging/thing?kind=&name=&days=&refresh=` (`ThingPage`, from the same read kept): `analysis/story.py`'s
+  `queue_story` / `topic_story` / `rule_story` (verdict, strip, settings in words, what's on either side, its days) and
+  `region.py`'s `thing_map`, the part of the map about it. It's all messaging has here (`isWholeService`): every command
+  is in `DONE_BY_PAGES`, and an old command address or a report's call opens its place (`messagingPlaceOfCommand`,
+  `messagingPlaceOfCall`). A new command needs a place there. With it every service is whole, so `ServicePage.tsx` and
+  the side's command menu are only what a service without pages of its own starts on (`test_web_page.py`'s
+  `plain_service`).
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,

@@ -126,7 +126,7 @@ def test_a_queue_that_falls_behind_is_bad_only_once_its_messages_get_old():
 def test_messages_that_just_failed_are_bad_and_old_ones_are_only_said():
     failed = queue_kind.judge(queue_seen([0, 0], dead=[2, 5]), "orders")
     assert (failed.state, failed.says) == (BAD, "3 messages failed")
-    assert failed.links[0].href == "#/messaging/queue_info?name=orders-dlq&run=1"
+    assert failed.links[0].href == "#/messaging/@queue/orders-dlq"
     old = queue_kind.judge(queue_seen([0, 0], dead=[2, 2], arrived=hour(m5=9)), "orders")
     assert (old.state, old.more) == (OK, "9 messages arrived in the last hour. 2 older failures in orders-dlq")
 
