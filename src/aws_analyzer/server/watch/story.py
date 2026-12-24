@@ -48,7 +48,7 @@ class Clock:
         What happened to a thing within the hour: it was changed, it started failing, it recovered, in order.
         """
         marks = [Mark(event.what, event.at, event.says) for event in self.events
-                 if event.tile_id == tile_id and self.holds(event.at)]
+                 if event.tile_id == tile_id and event.what in (STARTED, RECOVERED) and self.holds(event.at)]
         if self.holds(changed):
             marks.append(Mark(CHANGED, changed, "Its code or settings were changed"))
         return sorted(marks, key=lambda mark: mark.at)

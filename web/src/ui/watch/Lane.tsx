@@ -4,7 +4,7 @@
  * the buttons that lead to it. It unfolds to every number read about it, on the same clock.
  */
 
-import { ChevronRight, X } from "lucide-preact";
+import { BellRing, ChevronRight, X } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { Tile, TileMark, TileNumber } from "../../api/watch";
 import { amountWords, beganWords, clockAt, countedWords, minuteOf } from "../../lib/watch";
@@ -14,6 +14,7 @@ import { Icon } from "../Icon";
 import { GHOST, RISE } from "../look";
 import { LANE_COLUMNS } from "./look";
 import { type Drawn, Plot, type Pointing, shareOf } from "./Plot";
+import { canTell, TellChoices, Waits } from "./TellMe";
 import { StateDot } from "./WatchMarks";
 
 const LABEL_FLIPS_AT = 15;
@@ -106,6 +107,7 @@ function Links({ tile }: { tile: Tile }) {
 }
 
 function Who({ tile, isOpen, onOpen }: { tile: Tile; isOpen: boolean; onOpen: () => void }) {
+  const [isAsking, setAsking] = useState(false);
   const { reading } = tile;
   const service = catalog.value?.services.find((each) => each.key === tile.service);
   const isElsewhere = tile.region && tile.region !== catalog.value?.region;
@@ -124,6 +126,18 @@ function Who({ tile, isOpen, onOpen }: { tile: Tile; isOpen: boolean; onOpen: ()
             All its numbers
           </button>
         ) : null}
+        {canTell(tile) ? (
+          <button
+            type="button"
+            class={`aa-watch-ask ${SMALL_BUTTON} tw:flex-none tw:inline-flex`}
+            aria-expanded={isAsking}
+            aria-label={`Tell me when… (${tile.shown})`}
+            title="Tell me when…"
+            onClick={() => setAsking(!isAsking)}
+          >
+            <Icon of={BellRing} alone size={14} />
+          </button>
+        ) : null}
       </div>
       <p class={SAYS}>
         {reading.state === "bad" ? null : <StateDot state={reading.state} />}
@@ -131,6 +145,8 @@ function Who({ tile, isOpen, onOpen }: { tile: Tile; isOpen: boolean; onOpen: ()
       </p>
       {more ? <p class={MORE}>{more}</p> : null}
       <Links tile={tile} />
+      <Waits tile={tile} />
+      {isAsking ? <TellChoices tile={tile} onPicked={() => setAsking(false)} /> : null}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 """
 What's watched, kept in one small JSON file so it survives a closed tab and a restarted server: watches.json in the
-cache's watch/ folder, or AWS_ANALYZER_WATCHES's path (off keeps nothing on disk). It holds only kinds and names, by
-the profile and region the server reads, so a server on another account shows that account's own. Written to
+cache's watch/ folder, or AWS_ANALYZER_WATCHES's path (off keeps nothing on disk). It holds kinds and names, by the
+profile and region the server reads, so a server on another account shows that account's own, and what someone asked to
+be told about each (waits.py), so a restarted server goes on waiting. Written to
 <name>.part then renamed, readable by this user only; nothing deletes it.
 """
 
@@ -9,12 +10,13 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from ..._kit.history import _OFF
 from ..._kit.local_files import sandbox_cache
-from .model import Watch
+from .model import Wait, Watch
 
 WATCHES_ENV = "AWS_ANALYZER_WATCHES"
 WATCHES_FOLDER = "watch"
@@ -41,11 +43,41 @@ def _read_all(path: Path) -> dict[str, Any]:
     return kept if isinstance(kept, dict) else {}
 
 
+def _wait_of(entry: Any) -> Wait | None:
+    """
+    A wait from the file, None for what isn't one.
+    """
+    try:
+        done_at = entry["done_at"]
+        return Wait(str(entry["key"]), str(entry["about"]), str(entry["label"]), datetime.fromisoformat(entry["asked"]),
+                    dict(entry["state"]), str(entry["says"]), bool(entry["is_bad"]),
+                    datetime.fromisoformat(done_at) if done_at else None)
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def _wait_entry(wait: Wait) -> dict[str, Any]:
+    return {"key": wait.key, "about": wait.about, "label": wait.label, "asked": wait.asked.isoformat(),
+            "state": wait.state, "says": wait.says, "is_bad": wait.is_bad,
+            "done_at": wait.done_at.isoformat() if wait.done_at else None}
+
+
+def _watch_entry(watch: Watch) -> dict[str, Any]:
+    entry: dict[str, Any] = {"kind": watch.kind, "name": watch.name}
+    if watch.waits:
+        entry["waits"] = [_wait_entry(wait) for wait in watch.waits]
+    return entry
+
+
 def _watch_of(entry: Any) -> Watch | None:
     if not isinstance(entry, dict):
         return None
     kind, name = entry.get("kind"), entry.get("name")
-    return Watch(kind, name) if isinstance(kind, str) and isinstance(name, str) else None
+    if not (isinstance(kind, str) and isinstance(name, str)):
+        return None
+    kept = entry.get("waits")
+    waits = [_wait_of(each) for each in kept] if isinstance(kept, list) else []
+    return Watch(kind, name, tuple(wait for wait in waits if wait is not None))
 
 
 class WatchStore:
@@ -75,7 +107,7 @@ class WatchStore:
         if self.path is None:
             return False
         kept = _read_all(self.path)
-        kept[self.place] = [{"kind": watch.kind, "name": watch.name} for watch in watches]
+        kept[self.place] = [_watch_entry(watch) for watch in watches]
         part = self.path.with_name(f"{self.path.name}.part")
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)

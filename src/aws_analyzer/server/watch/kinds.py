@@ -7,7 +7,8 @@ judge_by_usual, which compares each number with the hour before it. The optional
 - look: a free or cheap read of its own between CloudWatch's minutes (a queue's counts), every LOOK_SECONDS;
 - dig: what's behind a failure, read only while judge() says 'bad' (a function's error lines), once a minute;
 - logs: the log groups it writes to, so its lines join the ones under the wall;
-- changed: when it was last changed, marked on its lane.
+- changed: when it was last changed, marked on its lane;
+- waits: what "Tell me when..." offers for it (waits.py): it's empty, it finished.
 
 To add a service: write <service>_kind.py with a make_kind() that returns one of these, and add it to KIND_MODULES.
 Import what it uses from the analyzer's package (`from ...messaging import Queue`), never from a module inside it: the
@@ -26,6 +27,7 @@ from statistics import median
 from typing import Any
 
 from .model import OK, QUIET, WARN, Chart, Found, KindOffered, Link, Metric, Reading, Seen
+from .waits import WaitKind, offered
 
 KIND_MODULES = ("lambda_kind", "queue_kind", "machine_kind")
 
@@ -58,6 +60,7 @@ class WatchKind:
     dig: Callable[[Any, Seen], Any] | None = None
     logs: Callable[[Found], list[str]] | None = None
     changed: Callable[[Found], datetime | None] | None = None
+    waits: tuple[WaitKind, ...] = ()
 
     def read(self, seen: Seen, name: str) -> Reading:
         """
@@ -73,7 +76,7 @@ class WatchKind:
         """
         The kind as the page offers it.
         """
-        return KindOffered(self.key, self.service, self.title, list(self.pages))
+        return KindOffered(self.key, self.service, self.title, list(self.pages), offered(self.waits))
 
 
 def _number(value: float, unit: str) -> str:

@@ -28,11 +28,12 @@ from aws_analyzer.server.watch import lambda_kind, machine_kind, queue_kind
 from aws_analyzer.server.watch.alerts import RECOVERED, STARTED, Known, next_known
 from aws_analyzer.server.watch.kinds import NotFound, WatchKind, built_in_kinds
 from aws_analyzer.server.watch.model import (
-    BAD, CHART_MINUTES, OK, QUIET, READING, UNREAD, WARN, Event, Found, Mark, Metric, Reading, Seen, Tile, Watch,
+    BAD, CHART_MINUTES, OK, QUIET, READING, UNREAD, WARN, Event, Found, Mark, Metric, Reading, Seen, Tile, Wait, Watch,
 )
 from aws_analyzer.server.watch.planner import METRICS_PER_CALL, by_minute, chart_window, plan_batches, watching_cost
 from aws_analyzer.server.watch.store import WatchStore
 from aws_analyzer.server.watch.story import Clock, failing_since, story
+from aws_analyzer.server.watch.waits import TOLD, Checked
 from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher
 from aws_analyzer.stepfunctions import Execution, FailureGroup, StateMachine, StepFunctionsAnalyzer, StepFunctionsView
 from fake_stepfunctions import clients, machine_arn
@@ -639,3 +640,142 @@ def test_reading_the_lines_of_named_groups_reads_no_metrics(account, monkeypatch
                             headers={TOKEN_HEADER: TOKEN})
     assert answer.status_code == 200 and answer.json()["lines"]
     assert "GetMetricData" not in asked and "FilterLogEvents" in asked
+
+
+def calls_checked(state: dict[str, Any], wanted: int = 10, **series: list[float | None]) -> Checked:
+    since, _ = chart_window(NOW)
+    return lambda_kind._check_calls(Seen(function(), NOW, series, series_from=since), state, wanted)
+
+
+def test_calls_count_from_when_it_was_asked_and_the_newest_minutes_wait_until_theyre_whole():
+    since, until = chart_window(NOW)
+    asked = {"from": (until - timedelta(minutes=10)).isoformat(), "worked": 0}
+    counted = calls_checked(asked, calls=hour(m0=50, m2=50, m3=4, m9=3, m10=90), failed=hour(m10=1))
+    assert (counted.is_done, counted.says) == (False, "7 of 10 so far, none failed")
+    assert calls_checked(counted.state, calls=hour(m3=4, m9=3)).state["worked"] == 7
+    assert calls_checked(asked, calls=hour(m3=9, m9=3)).says == "12 calls in a row worked"
+    assert since < until
+
+
+def test_the_first_call_that_fails_ends_the_wait_badly():
+    asked = {"from": (NOW - timedelta(minutes=20)).isoformat(), "worked": 0}
+    failed = calls_checked(asked, calls=hour(m5=6, m9=3), failed=hour(m5=2))
+    assert (failed.is_done, failed.is_bad, failed.says) == (True, True, "2 calls failed, 7 worked since you asked")
+
+
+def test_calls_count_again_after_minutes_nobody_read():
+    long_ago = {"from": (NOW - timedelta(hours=5)).isoformat(), "worked": 9}
+    assert calls_checked(long_ago, calls=hour(m9=3)).says == "3 of 10 so far, none failed"
+
+
+def test_a_queue_is_told_empty_once_after_two_empty_looks(account, tmp_path):
+    path = tmp_path / "watches.json"
+    watcher = watcher_here(path)
+    watcher.tell_when("queue", "orders", "empty")
+    watcher.read()
+    (wait,) = watcher.wall().tiles[0].waits
+    assert (wait.label, wait.says, wait.done_at) == ("it's empty", "1 message left", None)
+    account.sqs.purge_queue(QueueUrl=account.orders)
+    watcher.read()
+    assert not watcher.wall().events
+    restarted = watcher_here(path)
+    for _ in range(3):
+        restarted.read()
+    wall = restarted.wall()
+    assert [(event.what, event.says, event.is_bad) for event in wall.events] == [(TOLD, "The queue is empty", False)]
+    assert wall.events[0].more == "You asked to be told when it's empty"
+    assert wall.tiles[0].waits[0].done_at and not wall.tiles[0].marks
+    assert watcher_here(path).wall().tiles[0].waits[0].says == "The queue is empty"
+    restarted.forget_wait("queue|orders", "empty|")
+    assert not watcher_here(path).wall().tiles[0].waits
+
+
+def test_what_is_so_already_is_refused_and_leaves_the_wall_as_it_was(account):
+    watcher = watcher_here()
+    with pytest.raises(ValueError, match="orders-dlq is empty already"):
+        watcher.tell_when("queue", "orders-dlq", "empty")
+    assert not watcher.wall().tiles
+    watcher.add("queue", "orders-dlq")
+    with pytest.raises(ValueError, match="empty already"):
+        watcher.tell_when("queue", "orders-dlq", "empty")
+    assert len(watcher.wall().tiles) == 1
+    with pytest.raises(NotFound, match="no telling"):
+        watcher.tell_when("queue", "orders", "finished")
+
+
+def end_running(states: Any, status: str) -> str:
+    """
+    Ends order-pipeline's running execution, and its ARN.
+    """
+    run = next(each for each in states.runs if each.machine == "order-pipeline" and each.status == "RUNNING")
+    run.status = status
+    return run.arn
+
+
+def test_an_execution_is_told_when_it_ends_and_how(machines):
+    watcher, states = machines.watcher, machines.states
+    running = next(each for each in states.runs if each.machine == "order-pipeline" and each.status == "RUNNING")
+    watcher.tell_when("state machine", "order-pipeline", "running")
+    watcher.tell_when("state machine", "order-pipeline", "execution", running.arn)
+    watcher.tell_when("state machine", "order-pipeline", "execution", running.arn)
+    watcher.read()
+    every, one = watcher.wall().tiles[0].waits
+    assert (every.says, one.label, one.says) == ("Still running", f"{running.name} finishes", "Still running")
+    end_running(states, "FAILED")
+    watcher.read()
+    told_now = [event for event in watcher.wall().events if event.what == TOLD]
+    assert [event.is_bad for event in told_now] == [True, True]
+    assert told_now[0].says.startswith(f"{running.name} failed after ")
+    with pytest.raises(ValueError, match="has ended already: it failed"):
+        watcher.tell_when("state machine", "order-pipeline", "execution", running.arn)
+    with pytest.raises(ValueError, match="Nothing of order-pipeline is running"):
+        watcher.tell_when("state machine", "order-pipeline", "running")
+
+
+def test_an_execution_too_old_to_be_listed_is_asked_for_by_itself(machines):
+    core = machines.watcher.runner.core("stepfunctions")
+    arn = end_running(machines.states, "SUCCEEDED")
+    seen = Seen(Found("order-pipeline", REGION), NOW, looks=[(NOW, [])])
+    assert machine_kind.check_running(core, seen, {"waiting": [arn], "ended": []}).is_done
+    many = machine_kind.check_running(core, seen, {"waiting": [arn], "ended": ["FAILED", "SUCCEEDED"]})
+    assert (many.says, many.is_bad) == ("3 executions ended: 2 worked, 1 didn't", True)
+
+
+def test_the_next_execution_to_end_is_the_first_that_ended_after_the_asking():
+    listed = [execution("SUCCEEDED", timedelta(minutes=1)), execution("FAILED", timedelta(minutes=3)),
+              execution("SUCCEEDED", timedelta(minutes=9))]
+    seen = Seen(Found("nightly", REGION), NOW, looks=[(NOW, listed)])
+    told_next = machine_kind.check_next(None, seen, {"since": (NOW - timedelta(minutes=5)).isoformat()})
+    assert (told_next.says, told_next.is_bad) == ("run failed after 4m 00s", True)
+    assert not machine_kind.check_next(None, seen, {"since": NOW.isoformat()}).is_done
+
+
+def test_an_express_state_machine_cant_tell_when_one_ends(machines):
+    with pytest.raises(ValueError, match="is an Express workflow"):
+        machines.watcher.tell_when("state machine", "image-resize-express", "next")
+    assert not machines.watcher.wall().tiles
+
+
+def test_a_wait_that_isnt_one_is_left_out_of_the_file(tmp_path):
+    path = tmp_path / "watches.json"
+    path.write_text(json.dumps({"here": [{"kind": "queue", "name": "orders", "waits": [{"key": "empty"}, 3]}]}))
+    store = WatchStore(path, "here")
+    assert store.load() == [Watch("queue", "orders")]
+    kept = Watch("queue", "orders", (Wait("empty", "", "it's empty", NOW, {"empty_looks": 1}),))
+    store.save([kept])
+    assert store.load() == [kept]
+
+
+def test_the_routes_tell_when_and_take_it_back(account):
+    client = TestClient(create_app(runner_here(), TOKEN))
+    headers = {TOKEN_HEADER: TOKEN}
+    asked = {"kind": "queue", "name": "orders", "wait": "empty"}
+    wall = client.post("/api/watch/waits", json=asked, headers=headers).json()
+    assert [wait["id"] for wait in wall["tiles"][0]["waits"]] == ["empty|"]
+    offers = {kind["kind"]: [wait["key"] for wait in kind["waits"]] for kind in wall["kinds"]}
+    assert offers == {"function": ["worked_10", "worked_50"], "queue": ["empty"], "state machine": ["running", "next"]}
+    refused = client.post("/api/watch/waits", json={**asked, "name": "orders-dlq"}, headers=headers)
+    assert (refused.status_code, refused.json()["message"]) == (400, "orders-dlq is empty already.")
+    params = {"id": "queue|orders", "wait": "empty|"}
+    assert not client.delete("/api/watch/waits", params=params, headers=headers).json()["tiles"][0]["waits"]
+    client.delete("/api/watch", params={"id": "queue|orders"}, headers=headers)

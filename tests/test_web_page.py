@@ -4078,6 +4078,31 @@ def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, se
     expect(page.locator(".aa-watch-home")).to_contain_text("Watching 1: 1 needs attention")
 
 
+def test_a_queue_says_once_on_any_page_when_its_empty(page, served, watched_queue):
+    sqs = boto3.client("sqs", region_name="us-east-1")
+    sqs.send_message(QueueUrl=watched_queue, MessageBody="{}")
+    page.goto(f"{served}/?token={TOKEN}#/messaging/@queue/{WATCHED_QUEUE}")
+    page.locator(".aa-pagetitle .aa-tell").click()
+    page.locator(".aa-tell-choice", has_text="it's empty").click()
+    expect(page.locator(".aa-pagetitle .aa-watch")).to_have_text("Watching")
+    page.locator(".aa-tab-watch a").click()
+    waiting = page.locator(".aa-watch-tile .aa-wait")
+    expect(waiting).to_contain_text("Telling you when it's empty · 1 message left")
+    page.locator(".aa-tab a", has_text="Home").click()
+    sqs.purge_queue(QueueUrl=watched_queue)
+    page.wait_for_timeout(8 * WATCH_LOOK_SECONDS * 1000)
+    _ask_for_the_wall(page)
+    notice = page.locator(".aa-watch-notice", has_text="The queue is empty")
+    expect(notice).to_contain_text("You asked to be told when it's empty")
+    notice.locator("a", has_text="Open Watch").click()
+    expect(waiting).to_contain_text("The queue is empty · at ")
+    waiting.locator("button").click()
+    expect(waiting).to_have_count(0)
+    page.locator(".aa-watch-ask").click()
+    page.locator(".aa-tell-choices button", has_text="it's empty").click()
+    expect(page.locator(".aa-watch-notice")).to_contain_text(f"{WATCHED_QUEUE} is empty already")
+
+
 def test_w_watches_a_function_on_its_page_but_not_while_typing(page, served, watched_queue):
     page.goto(f"{served}/?token={TOKEN}#/lambda_functions/@function/orders-etl")
     button = page.locator(".aa-pagetitle .aa-watch")

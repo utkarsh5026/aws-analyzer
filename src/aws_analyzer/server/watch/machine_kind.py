@@ -17,12 +17,13 @@ from urllib.parse import quote
 from botocore.exceptions import ClientError
 
 from ..._kit.errors import _error_code, _Hint
-from ..._kit.fmt import _duration, _plural, human_age
+from ..._kit.fmt import _duration, _plural, _utcnow, human_age
 from ..._kit.text import _clip
 from ...stepfunctions import Execution, FailureGroup, short_cause
 from .failing import CLEAN_RUNS, is_failing, since_failure
 from .kinds import NotFound, WatchKind
 from .model import BAD, CHART_MINUTES, OK, QUIET, WARN, Began, Chart, Found, Link, Metric, Reading, Seen
+from .waits import Begun, Checked, WaitKind
 
 RECENT_MINUTES = 15
 BUSY_HOUR = 10
@@ -35,6 +36,8 @@ CAUSE_CHARS = 110
 WORKED = "SUCCEEDED"
 WENT_WRONG = ("FAILED", "TIMED_OUT")
 RUNNING = "RUNNING"
+ENDED = (WORKED, *WENT_WRONG, "ABORTED")
+ENDED_WORDS = {WORKED: "worked", "FAILED": "failed", "TIMED_OUT": "timed out", "ABORTED": "was stopped"}
 
 
 @dataclass(frozen=True)
@@ -293,6 +296,86 @@ def _log_groups(found: Found) -> list[str]:
     return [arn.split(":log-group:")[-1].removesuffix(":*") for arn in found.thing.log_groups]
 
 
+def _refuse_express(found: Found) -> None:
+    if found.thing.is_express:
+        raise ValueError(f"{found.name} is an Express workflow: Step Functions doesn't list its executions, so there's "
+                         "no telling when one ends.")
+
+
+def _begin_running(core: Any, found: Found, _about: str) -> Begun:
+    _refuse_express(found)
+    running = core.executions(found.thing.arn, status=RUNNING, since=None, limit=NEWEST_EXECUTIONS).executions
+    if not running:
+        raise ValueError(f"Nothing of {found.name} is running now. Wait for its next execution to end instead.")
+    return Begun({"waiting": [each.arn for each in running], "ended": []})
+
+
+def _begin_one(core: Any, found: Found, about: str) -> Begun:
+    _refuse_express(found)
+    execution = core.execution_status(about)
+    if execution.status in ENDED:
+        raise ValueError(f"{execution.name} has ended already: it {ENDED_WORDS[execution.status]}.")
+    return Begun({"waiting": [execution.arn], "ended": []}, f"{execution.name} finishes")
+
+
+def _begin_next(_core: Any, found: Found, _about: str) -> Begun:
+    _refuse_express(found)
+    return Begun({"since": _utcnow().isoformat()})
+
+
+def _ended_words(execution: Execution) -> str:
+    took = "" if execution.seconds is None else f" after {_duration(execution.seconds)}"
+    return f"{execution.name} {ENDED_WORDS[execution.status]}{took}"
+
+
+def _all_ended_words(ended: list[str]) -> str:
+    worked = ended.count(WORKED)
+    if worked == len(ended):
+        return f"All {len(ended)} executions worked"
+    return f"{len(ended)} executions ended: {worked} worked, {len(ended) - worked} didn't"
+
+
+def check_running(core: Any, seen: Seen, state: dict[str, Any]) -> Checked:
+    """
+    Whether the executions waited for have ended. One no longer among the newest listed is asked for by itself.
+    """
+    listed = {each.arn: each for each in (seen.looks[-1][1] if seen.looks else [])}
+    waiting, ended = [], list(state["ended"])
+    last: Execution | None = None
+    for arn in state["waiting"]:
+        execution = listed.get(arn) or core.execution_status(arn)
+        if execution.status in ENDED:
+            ended.append(execution.status)
+            last = execution
+        else:
+            waiting.append(arn)
+    now = {"waiting": waiting, "ended": ended}
+    if waiting:
+        return Checked(now, f"{len(waiting)} of {len(waiting) + len(ended)} still running" if len(waiting) + len(ended) > 1
+                       else "Still running")
+    says = _ended_words(last) if len(ended) == 1 and last else _all_ended_words(ended)
+    return Checked(now, says, is_done=True, is_bad=any(status != WORKED for status in ended))
+
+
+def check_next(_core: Any, seen: Seen, state: dict[str, Any]) -> Checked:
+    """
+    Whether an execution ended since it was asked for: the first that did.
+    """
+    since = datetime.fromisoformat(state["since"])
+    executions: list[Execution] = seen.looks[-1][1] if seen.looks else []
+    ended = [each for each in executions if each.status in ENDED and each.stop is not None and each.stop > since]
+    if not ended:
+        running = sum(each.status == RUNNING for each in executions)
+        return Checked(state, f"{running} running now" if running else "None running now")
+    first = min(ended, key=lambda each: each.stop)
+    return Checked(state, _ended_words(first), is_done=True, is_bad=first.status != WORKED)
+
+
+WAITS = (WaitKind("running", "everything running now has finished", _begin_running, check_running),
+         WaitKind("next", "the next execution ends", _begin_next, check_next),
+         WaitKind("execution", "an execution finishes", _begin_one, check_running, needs_about=True))
+
+
 def make_kind() -> WatchKind:
     """
     Step Functions state machines, as Watch reads them.
@@ -300,4 +383,4 @@ def make_kind() -> WatchKind:
     return WatchKind(key="state machine", service="stepfunctions", title="Step Functions state machine", find=_find,
                      metrics=_metrics, page=machine_page,
                      pages=("stepfunctions/@machine", "stepfunctions/state_machine"), judge=judge, look=_look, dig=_dig,
-                     logs=_log_groups)
+                     logs=_log_groups, waits=WAITS)

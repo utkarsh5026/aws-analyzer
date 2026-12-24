@@ -1,7 +1,8 @@
 """
 Watch's routes: GET /api/watch the wall as it's known now (nothing is read from AWS to answer it, so the page asks
-often), POST /api/watch {kind, name} watches one more thing, DELETE /api/watch?id= stops watching one. Each answers
-the whole wall.
+often), POST /api/watch {kind, name} watches one more thing, DELETE /api/watch?id= stops watching one. POST
+/api/watch/waits {kind, name, wait, about} tells once when something of a thing is over ("Tell me when..."), watching it
+too, and DELETE /api/watch/waits?id=&wait= takes that away. Each answers the whole wall.
 """
 
 from __future__ import annotations
@@ -29,6 +30,16 @@ class WatchAsked(BaseModel):
 
     kind: str
     name: str
+
+
+class WaitAsked(WatchAsked):
+    """
+    What to tell about a thing once: which of its kind's waits, and what it's about besides the thing (an execution's
+    ARN).
+    """
+
+    wait: str
+    about: str = ""
 
 
 class LazyWatcher:
@@ -61,11 +72,14 @@ class LazyWatcher:
             self._watcher.stop()
 
 
-def _add(watcher: Any, asked: WatchAsked) -> None:
+def _refusing(add: Callable[[], Any]) -> None:
+    """
+    Runs what adds to the wall, a refusal answered in words.
+    """
     from .watcher import TooMany, refusal_words
 
     try:
-        watcher.add(asked.kind, asked.name)
+        add()
     except TooMany as exc:
         raise HTTPException(status_code=_WALL_FULL, detail=str(exc)) from exc
     except NotFound as exc:
@@ -87,10 +101,22 @@ def add_watch_routes(app: FastAPI, watcher: LazyWatcher, check_token: Callable[.
 
     @app.post("/api/watch", dependencies=[Depends(check_token)])
     def add(asked: WatchAsked) -> dict[str, Any]:
-        _add(watcher.get(), asked)
-        return page_json(watcher.get().wall())
+        watching = watcher.get()
+        _refusing(lambda: watching.add(asked.kind, asked.name))
+        return page_json(watching.wall())
 
     @app.delete("/api/watch", dependencies=[Depends(check_token)])
     def remove(id: str) -> dict[str, Any]:
         watcher.get().remove(id)
+        return page_json(watcher.get().wall())
+
+    @app.post("/api/watch/waits", dependencies=[Depends(check_token)])
+    def tell_when(asked: WaitAsked) -> dict[str, Any]:
+        watching = watcher.get()
+        _refusing(lambda: watching.tell_when(asked.kind, asked.name, asked.wait, asked.about))
+        return page_json(watching.wall())
+
+    @app.delete("/api/watch/waits", dependencies=[Depends(check_token)])
+    def forget_wait(id: str, wait: str) -> dict[str, Any]:
+        watcher.get().forget_wait(id, wait)
         return page_json(watcher.get().wall())

@@ -47,6 +47,7 @@ Using it
 -   [How do I find a function or a bucket?](#search) <span class="how">the search on Home</span>
 -   [Why one service at a time?](#search) <span class="how">only what you pick is read</span>
 -   [Can I keep an eye on several things at once?](#watch) <span class="how">the Watch tab</span>
+-   [Can it tell me when a queue is empty or a run is done?](#tell-me) <span class="how">Tell me when…</span>
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
@@ -260,13 +261,31 @@ Press **Watch** on a function's, a queue's or a state machine's page, or on its 
 
 When something starts needing attention, a notice says so on whatever page you're on, and the count shows on the Watch tab and in the browser tab's title. It stays until you close it or open the wall. When the thing recovers, a short notice says that too.
 
+### Tell me when… { #tell-me }
+
+Go and do something else, and be told once when what you're waiting for is over.
+{ .gist }
+
+Press **Tell me when…** on a thing's page, or the bell on its row in *Watch*, and pick one:
+
+| On | It tells you when |
+|---|---|
+| A queue | it's empty: nothing waiting, being processed or delayed, in two looks in a row |
+| A state machine | everything running now has finished, or the next execution ends |
+| One running execution | that one finishes, and whether it worked. *Tell me when it finishes* is on its page and beside the list |
+| A Lambda function | its next 10 or 50 calls have worked, or as soon as one fails: press it right after a deploy |
+
+A notice says so on whatever page you're on. While the page is hidden, your browser shows a desktop notification instead; it asks for your permission the first time. The thing's row in *Watch* says how far it is ("12 of 50 so far, none failed"), then how it ended, until you dismiss it.
+
+An Express workflow's executions can't be waited for, because Step Functions doesn't list them. A function's calls are counted from CloudWatch, which is about three minutes behind.
+
 ??? more "How often it reads, what it costs, and what it keeps"
 
     `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage) and a Standard state machine's newest executions (ListExecutions) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, and the end of a failed execution's history, are read only while it's failing. The list of lines is read only while the tab is open (FilterLogEvents, which costs nothing). The wall says what that costs, about 7 cents for four things over a working day.
 
     It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
 
-    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names only, no numbers), so it's there next time. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
+    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, and what to tell you about each), so it's there next time and a restarted server goes on waiting. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
 
 ## Every function, at a glance { #functions }
 

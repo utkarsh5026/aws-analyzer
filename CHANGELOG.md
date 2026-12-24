@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🔔 **Browser: "Tell me when…" says once when something is over**
+  - Be told when a queue is empty, when an execution finishes, or when a function's next 10 or 50 calls have worked.
+  - Press *Tell me when…* on its page, on a running execution, or the bell on its row in *Watch*.
+  - It says so on whatever page you're on, and as a desktop notification while the page is hidden, if your browser may show them.
 - 🪵 **Browser: follow one request through every log** ([#508](https://github.com/utkarsh5026/aws-analyzer/pull/508))
   - CloudWatch Logs' new *Follow a request* tab shows each service it went through on one clock, where it failed and the longest silence.
   - Paste an ID, or click *Follow this request* on any line. It also follows the other IDs the request goes by.

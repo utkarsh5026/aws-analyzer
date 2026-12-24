@@ -431,6 +431,13 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _BaseAna
                         f"executions('{state_machine.name}') lists them with it.")
         return execution_arn(state_machine.arn, name)
 
+    def execution_status(self, arn: str) -> Execution:
+        """
+        One Standard execution as it stands now, in one DescribeExecution, without its history.
+        """
+        described = self.client.describe_execution(executionArn=arn)
+        return parse_execution(described, described["stateMachineArn"].rsplit(":", 1)[-1])
+
     def execution(self, ref: str, *, machine: str | None = None, max_events: Any = 5_000,
                   logs: bool = True, started: datetime | None = None) -> ExecutionDetail:
         """

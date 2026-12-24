@@ -361,7 +361,7 @@ The repository has 1 star after three months and 86 minor versions, so more feat
 |---|---|---|---|
 | 1 | Fixes 0.1 to 0.4, 0.10, 0.11: done (0.4's button to another region comes with 0.5) | 6 small pull requests | nothing |
 | 2 | Ctrl K (0.6), your time zone (0.12) | 2 | nothing |
-| 3 | **Watch**: Lambda, SQS and Step Functions are in; other services, the wall on one clock with merged logs too; "Tell me when" and sets next | 7 | nothing |
+| 3 | **Watch**: Lambda, SQS and Step Functions are in; other services, the wall on one clock with merged logs too, and "Tell me when" with desktop notifications; sets next | 7 | nothing |
 | 4 | `aws-analyzer demo`, first run, **launch** | 3 | 3 |
 | 5 | Region and profile switcher (0.5) | 2 to 3 | best before 2 grows |
 | 6 | **Since you left** | 4 | 3 for pins |

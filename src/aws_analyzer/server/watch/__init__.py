@@ -8,6 +8,7 @@ needed), and KINDS lists them; nothing else here, and nothing in the page, names
 - kinds.py: WatchKind, what a service writes to be watched, and the judgement a kind gets without writing one;
 - lambda_kind.py, queue_kind.py, machine_kind.py: Lambda functions, SQS queues and Step Functions state machines;
 - failing.py (pure): when a share of failures counts as failing, for the kinds that run;
+- waits.py (pure): "Tell me when...", what a service writes for something that ends to be told once;
 - alerts.py (pure): when something started failing and when it recovered, said once each;
 - planner.py (pure): which metrics are due, in as few GetMetricData calls as hold them;
 - store.py: what's watched, kept in a small file, so it survives a closed tab and a restarted server;

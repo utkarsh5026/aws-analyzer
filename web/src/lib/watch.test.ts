@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Tile, Wall, WatchEvent, WatchState } from "../api/watch";
+import type { Tile, TileWait, Wall, WatchEvent, WatchState } from "../api/watch";
 import { parseRoute } from "./route";
 import {
   beganWords,
@@ -9,18 +9,34 @@ import {
   followedGroups,
   headline,
   homeLine,
+  isWaiting,
   minuteOf,
   momentOf,
   newsSince,
+  noticeWords,
   orderedTiles,
+  pendingWait,
   thingOf,
   tileOf,
+  waitWords,
   writtenAddress,
 } from "./watch";
 
 const KINDS = [
-  { kind: "function", service: "lambda_functions", title: "Lambda function", pages: ["lambda_functions/@function"] },
-  { kind: "queue", service: "messaging", title: "SQS queue", pages: ["messaging/@queue", "messaging/queue_info"] },
+  {
+    kind: "function",
+    service: "lambda_functions",
+    title: "Lambda function",
+    pages: ["lambda_functions/@function"],
+    waits: [],
+  },
+  {
+    kind: "queue",
+    service: "messaging",
+    title: "SQS queue",
+    pages: ["messaging/@queue", "messaging/queue_info"],
+    waits: [],
+  },
 ];
 
 function tile(shown: string, state: WatchState, more: Partial<Tile> = {}): Tile {
@@ -41,6 +57,7 @@ function tile(shown: string, state: WatchState, more: Partial<Tile> = {}): Tile 
     numbers: [],
     marks: [],
     log_groups: [],
+    waits: [],
     ...more,
   };
 }
@@ -124,17 +141,12 @@ describe("tileOf", () => {
   });
 });
 
-describe("newsSince", () => {
-  const event = (what: WatchEvent["what"], id: string, minute: number): WatchEvent => ({
-    what,
-    tile_id: id,
-    shown: id,
-    service: "",
-    says: "",
-    more: "",
-    at: `2026-12-22T10:0${minute}:00Z`,
-  });
+function event(what: WatchEvent["what"], id: string, minute: number): WatchEvent {
+  const at = `2026-12-22T10:0${minute}:00Z`;
+  return { what, tile_id: id, shown: id, service: "", says: "", more: "", at, wait: "", is_bad: false };
+}
 
+describe("newsSince", () => {
   it("tells each thing's newest event once", () => {
     const events = [event("started", "a", 1), event("started", "b", 2), event("recovered", "a", 3)];
     expect(newsSince(events, "").map((each) => [each.tile_id, each.what])).toEqual([
@@ -197,5 +209,44 @@ describe("the watched log groups", () => {
     const minute = writtenAddress({ ...wanted, errorsOnly: true, minute: "2026-10-02T14:24:00.000Z" });
     expect(minute).toContain("errors=true");
     expect(minute).toMatch(/since=.*14%3A24.*until=.*14%3A2[45]/);
+  });
+});
+
+describe("tell me when", () => {
+  const wait: TileWait = {
+    id: "empty|",
+    key: "empty",
+    about: "",
+    label: "it's empty",
+    asked: "2026-12-22T10:00:00Z",
+    says: "3 messages left",
+    is_bad: false,
+    done_at: null,
+  };
+  const over = { ...wait, says: "The queue is empty", done_at: new Date().toISOString() };
+
+  it("says what's waited for and how far it is, then how it ended", () => {
+    expect(waitWords(wait)).toEqual({ lead: "Telling you when it's empty", more: "3 messages left" });
+    expect(waitWords(over).lead).toBe("The queue is empty");
+    expect(waitWords(over).more).toMatch(/^at \d\d:\d\d$/);
+  });
+
+  it("knows what's still waited for", () => {
+    const on = tile("orders", "ok", { waits: [wait] });
+    expect(pendingWait(on, "empty")).toBe(wait);
+    expect(pendingWait(on, "empty", "arn:one")).toBeUndefined();
+    expect(pendingWait(tile("orders", "ok", { waits: [over] }), "empty")).toBeUndefined();
+    expect(isWaiting(wall(on))).toBe(true);
+    expect(isWaiting(wall(tile("orders", "ok", { waits: [over] })))).toBe(false);
+  });
+
+  it("tells it beside the same thing's failure, in words of its own", () => {
+    const failing = event("started", "a", 1);
+    const told = { ...event("told", "a", 2), wait: "empty|", says: "The queue is empty", more: "You asked" };
+    expect(newsSince([told, failing], "")).toHaveLength(2);
+    expect(noticeWords(told)).toEqual({ title: `${told.shown}: The queue is empty`, more: "You asked", isBad: false });
+    expect(noticeWords({ ...told, is_bad: true }).isBad).toBe(true);
+    expect(noticeWords(failing).isBad).toBe(true);
+    expect(noticeWords(event("recovered", "a", 3)).title).toContain("is back to normal");
   });
 });

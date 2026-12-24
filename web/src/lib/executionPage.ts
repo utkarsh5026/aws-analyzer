@@ -4,7 +4,7 @@
  * also holds its ARN (ref=) and when it started, which is where its log lines are.
  */
 
-import type { StepDetail } from "../api/stepfunctions";
+import type { PageExecution, StepDetail } from "../api/stepfunctions";
 import { DEFAULT_DAYS } from "./apiPage";
 import { STEPFUNCTIONS } from "./machinePage";
 import { pageRoute, type Route } from "./route";
@@ -18,6 +18,11 @@ export interface ExecutionRef {
   name: string;
   arn: string;
   start?: string | null;
+}
+
+/** Whether an execution's end can be waited for: it's running, and a Standard one, which can be asked for by name. */
+export function canTellEnd(execution: PageExecution): boolean {
+  return execution.status === "RUNNING" && !execution.arn.includes(EXPRESS_MARK);
 }
 
 /** The execution an ARN names ('...:execution:refunds:r-1', '...:express:refunds:r-1:<id>' -> 'r-1'). */

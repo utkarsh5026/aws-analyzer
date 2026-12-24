@@ -9,6 +9,7 @@ import { parseRoute, type Route } from "../../lib/route";
 import { thingOf, type Watchable } from "../../lib/watch";
 import { unwatch, wall, watchedAs, watchThing } from "../../watch";
 import { Icon } from "../Icon";
+import { TellMeButton } from "./TellMe";
 
 const BUTTON = [
   "aa-watch tw:inline-flex tw:items-center tw:flex-none tw:border tw:border-line-2 tw:rounded-md tw:bg-surface",
@@ -17,7 +18,9 @@ const BUTTON = [
   "tw:motion-safe:[transition:border-color_.12s_ease,color_.12s_ease,opacity_.12s_ease]",
   "tw:[&.aa-on]:text-ok tw:[&.aa-on]:[border-color:color-mix(in_srgb,var(--ok)_45%,var(--line))]",
 ].join(" ");
-const ON_PAGE = "tw:py-[3px] tw:px-2.5 tw:[&]:text-[.8rem] tw:ml-auto tw:[.aa-pagetitle_&_+_.aa-ghost]:ml-0";
+const ON_PAGE = "tw:py-[3px] tw:px-2.5 tw:[&]:text-[.8rem]";
+/** The two buttons at the end of a page's title, with the title's other button right after them. */
+const PAIR = "tw:inline-flex tw:items-center tw:gap-2 tw:flex-none tw:ml-auto tw:[.aa-pagetitle_&_+_.aa-ghost]:ml-0";
 /** On a list's line it shows once the line is pointed at or focused, or while it's watched. */
 const ON_LINE = [
   "tw:relative tw:[pointer-events:auto] tw:py-0 tw:px-1.5 tw:text-[.72rem]! tw:leading-[1.7] tw:self-center",
@@ -57,10 +60,16 @@ function WatchButton({ thing, onLine }: { thing: Watchable; onLine: boolean }) {
   );
 }
 
-/** The Watch button of the thing a page's address names; nothing when it's not one that can be watched. */
+/** The Watch button of the thing a page's address names, and what to tell about it; nothing when it's not one that can be watched. */
 export function WatchPageButton({ route }: { route: Route }) {
   const thing = thingOf(route, wall.value?.kinds ?? []);
-  return thing ? <WatchButton key={`${thing.kind} ${thing.name}`} thing={thing} onLine={false} /> : null;
+  if (!thing) return null;
+  return (
+    <span class={PAIR}>
+      <WatchButton key={`${thing.kind} ${thing.name}`} thing={thing} onLine={false} />
+      <TellMeButton thing={thing} />
+    </span>
+  );
 }
 
 /** The Watch button of the thing a list's line links to; nothing when it's not one that can be watched. */

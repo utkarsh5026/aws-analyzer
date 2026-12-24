@@ -7,7 +7,8 @@
 import { effect, signal } from "@preact/signals";
 import { api, apiDelete } from "./api/client";
 import type { Wall, WatchEvent } from "./api/watch";
-import { newsSince, tileOf, WATCH_PAGE, type Watchable } from "./lib/watch";
+import { askToNotify, notifyDesktop } from "./desktopNotice";
+import { eventKey, isWaiting, newsSince, noticeWords, tileOf, WATCH_PAGE, type Watchable } from "./lib/watch";
 import { catalog, currentRoute, hash } from "./state";
 
 const HEARD_KEY = "aa-watch-heard";
@@ -74,17 +75,11 @@ function raise(notice: WatchNotice, staysFor?: number) {
 }
 
 function tell(event: WatchEvent) {
-  const isBad = event.what === "started";
-  const title = isBad ? `${event.shown}: ${event.says}` : `${event.shown} is back to normal`;
-  const notice: WatchNotice = {
-    id: event.tile_id,
-    service: event.service,
-    tone: isBad ? "bad" : "ok",
-    title,
-    more: isBad ? event.more : event.says,
-    isNews: true,
-  };
-  raise(notice, isBad ? undefined : RECOVERED_MS);
+  const { title, more, isBad } = noticeWords(event);
+  const id = eventKey(event);
+  const notice: WatchNotice = { id, service: event.service, tone: isBad ? "bad" : "ok", title, more, isNews: true };
+  raise(notice, event.what === "recovered" ? RECOVERED_MS : undefined);
+  notifyDesktop(`aws-analyzer ${id}`, title, more, `#/${WATCH_PAGE}`);
 }
 
 function show(next: Wall) {
@@ -99,7 +94,7 @@ function show(next: Wall) {
 function pause(): number {
   const tiles = wall.value?.tiles ?? [];
   if (tiles.some((tile) => tile.reading.state === "reading")) return READING_MS;
-  if (document.visibilityState === "hidden") return IDLE_MS;
+  if (document.visibilityState === "hidden") return isWaiting(wall.value) ? ELSEWHERE_MS : IDLE_MS;
   if (isOnWall()) return WALL_MS;
   return tiles.length ? ELSEWHERE_MS : IDLE_MS;
 }
@@ -153,6 +148,26 @@ export async function unwatch(tileId: string) {
   dismissWatchNotice(tileId);
   try {
     await request(() => apiDelete<Wall>(`api/watch?id=${encodeURIComponent(tileId)}`));
+  } catch (problem) {
+    refused(problem, tileId);
+  }
+}
+
+/** Tells once when something of a thing is over, watching the thing too; `about` names one execution of it. */
+export async function tellWhen(thing: Watchable, wait: string, about = "") {
+  askToNotify();
+  try {
+    await request(() => api<Wall>("api/watch/waits", { ...thing, wait, about }));
+  } catch (problem) {
+    refused(problem, `${thing.kind} ${thing.name}`);
+  }
+}
+
+/** Takes one thing to tell away. */
+export async function forgetWait(tileId: string, waitId: string) {
+  dismissWatchNotice(`${tileId} ${waitId}`);
+  try {
+    await request(() => apiDelete<Wall>(`api/watch/waits?${new URLSearchParams({ id: tileId, wait: waitId })}`));
   } catch (problem) {
     refused(problem, tileId);
   }
