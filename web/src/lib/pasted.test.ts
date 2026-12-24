@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchesTyped, readPasted, typedWords } from "./pasted";
+import { matchesTyped, readPasted, s3Place, typedWords } from "./pasted";
 
 const HOME = "us-east-1:123456789012";
 
@@ -50,6 +50,36 @@ describe("readPasted", () => {
     expect(readPasted(link)).toEqual({ service: "lambda_functions", name: "orders-etl", region: "us-east-1" });
     expect(readPasted("https://example.com/lambda/")).toBeNull();
     expect(readPasted("orders")).toBeNull();
+  });
+});
+
+describe("s3Place", () => {
+  it.each([
+    ["s3://acme-raw/incoming/a.csv", "s3://acme-raw/incoming/a.csv"],
+    [' "s3://acme-raw/incoming/", ', "s3://acme-raw/incoming/"],
+    ["arn:aws:s3:::acme-raw/in/a:b.csv", "s3://acme-raw/in/a:b.csv"],
+    [
+      "https://us-east-1.console.aws.amazon.com/s3/object/acme-raw?prefix=in/my+file.csv",
+      "s3://acme-raw/in/my file.csv",
+    ],
+  ])("keeps the whole path of %s", (address, uri) => {
+    expect(s3Place(address)).toBe(uri);
+  });
+
+  it.each([
+    "s3://acme-raw",
+    "s3://acme-raw/",
+    "arn:aws:s3:::acme-raw",
+    "https://s3.console.aws.amazon.com/s3/buckets/acme-raw",
+    `arn:aws:sqs:${HOME}:jobs`,
+    "orders",
+  ])("is empty for %s", (address) => {
+    expect(s3Place(address)).toBe("");
+  });
+
+  it("finds the bucket of an S3 console link", () => {
+    const link = "https://s3.console.aws.amazon.com/s3/buckets/acme-raw?prefix=in/";
+    expect(readPasted(link)).toEqual({ service: "s3", name: "acme-raw", region: "" });
   });
 });
 
