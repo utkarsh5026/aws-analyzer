@@ -127,6 +127,16 @@ export function jsonOf(text: string): unknown {
   }
 }
 
+/** What a piece of data holds, in a word or two for its button: '3 keys', '1 item', 'text', 'none'. */
+export function dataSize(text: string): string {
+  if (!text) return "none";
+  const value = jsonOf(text);
+  if (value === null || typeof value !== "object") return value === undefined ? "text" : "1 value";
+  const count = Object.keys(value).length;
+  const noun = Array.isArray(value) ? "item" : "key";
+  return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 /** One execution as a dot on the chart: where, its tone, and the execution. */
 export interface Dot {
   x: number;

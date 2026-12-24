@@ -62,7 +62,7 @@ import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Pa
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { CompareView } from "./CompareView";
-import { DataBox, StatusPill } from "./ExecutionParts";
+import { InputOutput, StatusPill } from "./ExecutionParts";
 import { LiveLogs } from "./live/LiveLogs";
 import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
@@ -311,18 +311,14 @@ function StepPanel({ view, picks, days }: { view: ExecutionView; picks: StepPick
 
 function DataPanel({ view }: { view: ExecutionView }) {
   return (
-    <section class={`${OV_PANEL} aa-sfn-io ${HALVES}`} aria-label="The execution's input and output">
-      <DataBox
-        title="The execution's input"
-        text={view.input.text}
-        cut={view.input.cut}
-        empty="It started with no input."
-      />
-      <DataBox
-        title="The execution's output"
-        text={view.output.text}
-        cut={view.output.cut}
-        empty={noOutputWords(view.execution.status)}
+    <section class={`${OV_PANEL} aa-sfn-io`} aria-label="The execution's input and output">
+      <div class={OV_PANEL_HEAD}>
+        <h2>The execution's input and output</h2>
+      </div>
+      <InputOutput
+        of={view.execution.name}
+        input={{ ...view.input, empty: "It started with no input." }}
+        output={{ ...view.output, empty: noOutputWords(view.execution.status) }}
       />
     </section>
   );

@@ -1,8 +1,7 @@
 /**
  * One step of an execution, whole: its status and times, its error, its tries, what it called, the Lambda run behind it
- * when it failed, and its input and output. In a wide box (the execution's own page, or the inspector on a wide
- * screen) what happened sits beside the data; in a narrow one the data goes under it. Also what the inspector and the
- * execution's page both show of an execution: where its verdict's button goes, and its commands to copy.
+ * when it failed, and under it all its input or output. Also what the inspector and the execution's page both show of an
+ * execution: where its verdict's button goes, and its commands to copy.
  */
 
 import { ExternalLink } from "lucide-preact";
@@ -18,19 +17,11 @@ import { RunLog } from "../lambda/RunLog";
 import { GHOST, QUIET } from "../look";
 import { GROUP, type VerdictLink } from "../overview/Parts";
 import { CalleeName } from "./CalleeName";
-import { DataBox, PartHead, StatusPill } from "./ExecutionParts";
+import { InputOutput, PartHead, StatusPill } from "./ExecutionParts";
 
 const TRY = [
   "aa-sfn-try tw:flex tw:items-start tw:gap-2.5 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:text-[.8rem]",
   "tw:[&+&]:mt-1 tw:bg-paper tw:[&.aa-t-bad]:bg-bad-soft",
-].join(" ");
-const COLUMNS = [
-  "aa-sfn-step-columns tw:grid tw:grid-cols-[minmax(0,1fr)] tw:gap-x-6 tw:gap-y-3.5 tw:items-start",
-  "tw:@min-[860px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]",
-].join(" ");
-const DATA = [
-  "aa-sfn-step-data tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] tw:gap-3.5",
-  "tw:@min-[860px]:grid-cols-[minmax(0,1fr)]",
 ].join(" ");
 const WHY = [
   "aa-sfn-why tw:m-0 tw:py-2 tw:px-3 tw:rounded-lg tw:bg-bad-soft tw:text-bad tw:text-[.82rem]",
@@ -124,11 +115,11 @@ function whyWords(step: StepDetail): string {
   return `${step.error}: ${step.cause}`;
 }
 
-/** The step whole, two columns wide where its box has the room. */
+/** The step whole: what happened, then its data, each as wide as the box. */
 export function StepCard({ view, step, days }: { view: ExecutionView; step: StepDetail; days: number }) {
   const retries = retriesOf(step);
   return (
-    <section class="aa-sfn-step tw:@container tw:flex tw:flex-col tw:gap-3.5" aria-label={`The step ${step.name}`}>
+    <section class="aa-sfn-step tw:flex tw:flex-col tw:gap-3.5" aria-label={`The step ${step.name}`}>
       <div class="tw:flex tw:items-center tw:gap-2.5 tw:flex-wrap">
         <StatusPill status={step.status} />
         <h4 class="tw:m-0 tw:font-mono tw:text-[.92rem] tw:font-semibold">{step.name}</h4>
@@ -144,23 +135,19 @@ export function StepCard({ view, step, days }: { view: ExecutionView; step: Step
             .join(" · ")}
         </span>
       </div>
-      <div class={COLUMNS}>
-        <div class="tw:flex tw:flex-col tw:gap-3.5 tw:min-w-0">
-          {step.error || step.cause ? <p class={WHY}>{whyWords(step)}</p> : null}
-          <Tries step={step} />
-          <LambdaRun view={view} step={step} />
-          <WhatItCalled step={step} days={days} />
-        </div>
-        <div class={DATA}>
-          <DataBox title="Input" text={step.input} cut={step.cut} empty="The history kept no input for it." />
-          <DataBox
-            title="Output"
-            text={step.output}
-            cut={step.cut}
-            empty={step.status === "running" ? "Still running." : "No output: it didn't finish with one."}
-          />
-        </div>
-      </div>
+      {step.error || step.cause ? <p class={WHY}>{whyWords(step)}</p> : null}
+      <Tries step={step} />
+      <LambdaRun view={view} step={step} />
+      <WhatItCalled step={step} days={days} />
+      <InputOutput
+        of={step.name}
+        input={{ text: step.input, cut: step.cut, empty: "The history kept no input for it." }}
+        output={{
+          text: step.output,
+          cut: step.cut,
+          empty: step.status === "running" ? "Still running." : "No output: it didn't finish with one.",
+        }}
+      />
     </section>
   );
 }
