@@ -148,14 +148,6 @@ export function vpcLabelFor(action: Action): string {
   return tab ? `Open ${tab.label}` : "Open it";
 }
 
-/** Where a thing running in the VPC opens: a Lambda function's page, an OpenSearch domain's page; null otherwise. */
-export function residentRoute(kind: string, name: string): string | null {
-  if (!name) return null;
-  if (kind === "lambda") return pageRoute("lambda_functions", "function", name);
-  if (kind === "opensearch") return pageRoute("opensearch", "store", name);
-  return null;
-}
-
 /** The private subnets of a zone first (they're what the map is about), then its public ones. */
 export function privateFirst(row: ZoneRow): PageSubnet[] {
   return [...row.subnets].sort((a, b) => Number(a.is_public) - Number(b.is_public));

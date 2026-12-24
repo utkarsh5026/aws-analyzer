@@ -7,7 +7,8 @@
 import { Fragment } from "preact";
 import type { DayGb, PageThing, VpcPage } from "../../api/vpc";
 import { monthlyMoney } from "../../lib/functionList";
-import { gbWords, residentRoute } from "../../lib/vpcPage";
+import { residentRoute } from "../../lib/links";
+import { gbWords } from "../../lib/vpcPage";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { COST_BAR, COST_ROWS, GROW_RIGHT, partColour } from "../overview/Parts";
 

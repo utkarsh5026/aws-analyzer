@@ -42,6 +42,7 @@ describe("readPasted", () => {
   it("leaves alone an ARN of something it can't search, or one half typed", () => {
     expect(readPasted(`arn:aws:ec2:${HOME}:instance/i-1`)).toBeNull();
     expect(readPasted(`arn:aws:iam::123456789012:role/etl`)).toBeNull();
+    expect(readPasted(`arn:aws:events:${HOME}:rule/nightly`)).toBeNull();
     expect(readPasted(`arn:aws:lambda:${HOME}:function:`)).toBeNull();
     expect(readPasted("arn:aws:lambda:")).toBeNull();
   });
