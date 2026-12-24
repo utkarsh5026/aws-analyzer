@@ -31,6 +31,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Click API Gateway or VPC to see every API or VPC, the ones with a problem first, then click one to explore it.
   - What the side menu listed is a tab on that page: *Errors*, *Calls*, *Routes*; *Subnets*, *Security groups*, *Endpoints*.
   - Old bookmarks still work: they open the tab.
+- 🔀 **Step Functions: a step's input and output have room to read in the browser**
+  - They show one at a time, as wide as the page allows, so long ARNs and S3 keys are easy to read.
+  - *Input* and *Output* each say how much they hold, or that there's none.
 
 ### Fixed
 
