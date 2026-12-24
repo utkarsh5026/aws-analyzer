@@ -16,7 +16,7 @@ import { ConcernLine } from "./Attention";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, QUIET, RUN } from "./look";
-import { isCheckedWhenOpened } from "./pages";
+import { checkPlace } from "./pages";
 
 const FACTS = [
   "aa-facts tw:grid tw:grid-cols-[max-content_minmax(0,1fr)] tw:gap-[4px_14px] tw:m-0 tw:text-[.85rem]",
@@ -84,13 +84,14 @@ function Facts({ resource }: { resource: Resource }) {
 function WhatTheCheckSaid({ service, resource }: { service: Service; resource: Resource }) {
   if (!service.checkable) return null;
   const attention = attentions.value.get(service.key);
-  if (!attention && !isCheckedWhenOpened(service)) return null;
+  const place = checkPlace(service);
+  if (!attention && !place) return null;
   if (!attention) {
     return (
       <p class={`${LOOK_CHECK} ${QUIET}`}>
         {`${service.title} hasn't been checked yet. `}
-        <a href={`#/${service.key}`}>{`Open ${service.title}`}</a>
-        {` to check it (only ${service.title} is read).`}
+        <a href={place}>{`Check ${service.title}`}</a>
+        {` for what needs attention (only ${service.title} is read).`}
       </p>
     );
   }
@@ -115,7 +116,7 @@ function WhatTheCheckSaid({ service, resource }: { service: Service; resource: R
           />
         ))}
       </ul>
-      {left > 0 ? <a href={`#/${service.key}`}>{`${left} more on ${service.title}'s page`}</a> : null}
+      {left > 0 ? <a href={place || `#/${service.key}`}>{`${left} more about ${service.title}`}</a> : null}
     </div>
   );
 }

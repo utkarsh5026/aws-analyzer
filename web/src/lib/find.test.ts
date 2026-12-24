@@ -31,7 +31,7 @@ const lambda: Service = {
   ],
 };
 const s3: Service = {
-  key: "s3",
+  key: "s3_like",
   title: "S3",
   icon: "s3",
   data: true,

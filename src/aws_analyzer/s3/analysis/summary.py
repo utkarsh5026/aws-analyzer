@@ -21,6 +21,10 @@ from ..models import CompareResult, FolderTree, ObjectInfo, PrefixSummary
 from .cost import object_monthly_cost
 
 
+COLD_DAYS = 90
+SMALL_FILES_SHARE = 0.5
+FEWEST_TO_JUDGE_SMALL = 1000
+
 SIZE_BANDS: list[tuple[str, int | None]] = [  # (label, exclusive upper bound in bytes)
     ("0 B (empty)", 1),
     ("< 1 KB", KB),
@@ -58,6 +62,103 @@ def folder_of(key: str, base: str, depth: int = 1) -> str:
     return "/".join(parts) + "/" if parts else ""
 
 
+class SummaryBuilder:
+    """
+    A PrefixSummary built one object at a time, in any order, so a listing whose pages come back out of order (many
+    threads side by side) can feed it as they come: `add()` each object, then `result()` whenever a summary of what's
+    been added is wanted.
+    """
+
+    def __init__(
+        self,
+        uri: str = "",
+        *,
+        top_n: int = 10,
+        folder_depth: int = 1,
+        now: datetime | None = None,
+        prices: dict[str, float] | None = None,
+    ):
+        bucket, prefix = parse_s3_uri(uri) if uri else ("", "")
+        self.summary = PrefixSummary(uri=s3_uri(bucket, prefix) if bucket else uri)
+        self.now = now or _utcnow()
+        self.prices = prices
+        self.top_n, self.folder_depth = top_n, folder_depth
+        self._base = base_prefix(prefix)
+        self._sizes = {label: Stat() for label, _ in SIZE_BANDS}
+        self._ages = {label: Stat() for label, _ in AGE_BANDS}
+        self._types: dict[str, Stat] = defaultdict(Stat)
+        self._classes: dict[str, Stat] = defaultdict(Stat)
+        self._folders: dict[str, Stat] = defaultdict(Stat)
+        self._costs: dict[str, float] = defaultdict(float)
+        self._below_minimum: dict[str, Stat] = defaultdict(Stat)
+        self._largest: list[tuple[int, int, ObjectInfo]] = []
+        self._started = time.monotonic()
+
+    def add(self, obj: ObjectInfo) -> None:
+        """
+        Counts one object; a folder marker only as a marker.
+        """
+        if obj.is_folder_marker:
+            self.summary.folder_markers += 1
+            return
+        self._count(obj)
+        self._group(obj)
+        self._price(obj)
+        self._rank(obj)
+
+    def _count(self, obj: ObjectInfo) -> None:
+        summary, size = self.summary, obj.size
+        summary.object_count += 1
+        summary.total_size += size
+        summary.max_size = max(summary.max_size, size)
+        summary.min_size = size if summary.min_size is None else min(summary.min_size, size)
+        summary.empty_count += size == 0
+        if summary.oldest is None or obj.last_modified < summary.oldest.last_modified:
+            summary.oldest = obj
+        if summary.newest is None or obj.last_modified > summary.newest.last_modified:
+            summary.newest = obj
+
+    def _group(self, obj: ObjectInfo) -> None:
+        size = obj.size
+        age_days = (self.now - obj.last_modified).total_seconds() / 86400
+        self._sizes[_band(size, SIZE_BANDS)].add(size)
+        self._ages[_band(age_days, AGE_BANDS)].add(size)
+        self._types[obj.extension].add(size)
+        self._classes[obj.storage_class].add(size)
+        self._folders[folder_of(obj.key, self._base, self.folder_depth)].add(size)
+        if obj.storage_class == "STANDARD" and age_days > COLD_DAYS:
+            self.summary.cold_standard.add(size)
+
+    def _price(self, obj: ObjectInfo) -> None:
+        cost = object_monthly_cost(obj.size, obj.storage_class, self.prices)
+        if cost is not None:
+            self._costs[obj.storage_class] += cost
+        if obj.size < MIN_BILLABLE_SIZE.get(obj.storage_class, 0):
+            self._below_minimum[obj.storage_class].add(obj.size)
+
+    def _rank(self, obj: ObjectInfo) -> None:
+        ranked = (obj.size, self.summary.object_count, obj)
+        if len(self._largest) < self.top_n:
+            heapq.heappush(self._largest, ranked)
+        elif self._largest and obj.size > self._largest[0][0]:
+            heapq.heapreplace(self._largest, ranked)
+
+    def result(self) -> PrefixSummary:
+        """
+        The summary of everything added so far.
+        """
+        summary = self.summary
+        summary.scan_seconds = time.monotonic() - self._started
+        summary.size_histogram, summary.age_histogram = self._sizes, self._ages
+        summary.by_extension = _by_size(self._types)
+        summary.by_storage_class = _by_size(self._classes)
+        summary.by_folder = _by_size(self._folders)
+        summary.cost_by_storage_class = {cls: self._costs.get(cls) for cls in summary.by_storage_class}
+        summary.below_minimum = dict(self._below_minimum)
+        summary.largest = [obj for _, _, obj in sorted(self._largest, reverse=True)]
+        return summary
+
+
 def summarize_objects(
     objects: Iterable[ObjectInfo],
     uri: str = "",
@@ -71,71 +172,13 @@ def summarize_objects(
     """
     One streaming pass over `objects` -> PrefixSummary (counts, sizes, histograms, top-N, cost).
     """
-    now = now or _utcnow()
-    bucket, prefix = parse_s3_uri(uri) if uri else ("", "")
-    base = base_prefix(prefix)
-    summary = PrefixSummary(uri=s3_uri(bucket, prefix) if bucket else uri)
-    size_hist = {label: Stat() for label, _ in SIZE_BANDS}
-    age_hist = {label: Stat() for label, _ in AGE_BANDS}
-    by_ext: dict[str, Stat] = defaultdict(Stat)
-    by_class: dict[str, Stat] = defaultdict(Stat)
-    by_folder: dict[str, Stat] = defaultdict(Stat)
-    cost_by_class: dict[str, float] = defaultdict(float)
-    below_minimum: dict[str, Stat] = defaultdict(Stat)
-    largest: list[tuple[int, int, ObjectInfo]] = []  # min-heap of the top_n biggest
-    started = time.monotonic()
-
-    for i, obj in enumerate(objects):
-        if limit is not None and i >= limit:
-            summary.truncated = True
+    builder = SummaryBuilder(uri, top_n=top_n, folder_depth=folder_depth, now=now, prices=prices)
+    for position, obj in enumerate(objects):
+        if limit is not None and position >= limit:
+            builder.summary.truncated = True
             break
-        if obj.is_folder_marker:
-            summary.folder_markers += 1
-            continue
-        size = obj.size
-        age_days = (now - obj.last_modified).total_seconds() / 86400
-        summary.object_count += 1
-        summary.total_size += size
-        summary.max_size = max(summary.max_size, size)
-        summary.min_size = (
-            size if summary.min_size is None else min(summary.min_size, size)
-        )
-        summary.empty_count += size == 0
-        if summary.oldest is None or obj.last_modified < summary.oldest.last_modified:
-            summary.oldest = obj
-        if summary.newest is None or obj.last_modified > summary.newest.last_modified:
-            summary.newest = obj
-        size_hist[_band(size, SIZE_BANDS)].add(size)
-        age_hist[_band(age_days, AGE_BANDS)].add(size)
-        by_ext[obj.extension].add(size)
-        by_class[obj.storage_class].add(size)
-        by_folder[folder_of(obj.key, base, folder_depth)].add(size)
-        if obj.storage_class == "STANDARD" and age_days > 90:
-            summary.cold_standard.add(size)
-        cost = object_monthly_cost(size, obj.storage_class, prices)
-        if cost is not None:
-            cost_by_class[obj.storage_class] += cost
-        if size < MIN_BILLABLE_SIZE.get(obj.storage_class, 0):
-            below_minimum[obj.storage_class].add(size)
-        if top_n > 0:
-            if len(largest) < top_n:
-                heapq.heappush(largest, (size, i, obj))
-            elif size > largest[0][0]:
-                heapq.heapreplace(largest, (size, i, obj))
-
-    summary.scan_seconds = time.monotonic() - started
-    summary.size_histogram, summary.age_histogram = size_hist, age_hist
-    summary.by_extension, summary.by_storage_class = (
-        _by_size(by_ext),
-        _by_size(by_class),
-    )
-    summary.by_folder = _by_size(by_folder)
-    summary.cost_by_storage_class = {
-        cls: cost_by_class.get(cls) for cls in summary.by_storage_class
-    }
-    summary.below_minimum = dict(below_minimum)
-    summary.largest = [obj for _, _, obj in sorted(largest, reverse=True)]
-    return summary
+        builder.add(obj)
+    return builder.result()
 
 
 def build_folder_tree(
@@ -280,6 +323,21 @@ def compare_objects(
     return result
 
 
+def small_file_count(summary: PrefixSummary) -> int:
+    """
+    How many files under 1 MB (empty ones aside) a summary counted.
+    """
+    return sum(summary.size_histogram[label].count for label, upper in SIZE_BANDS[1:] if upper and upper <= MB)
+
+
+def has_many_small_files(summary: PrefixSummary) -> bool:
+    """
+    Whether at least half of a large folder's files are under 1 MB, which slows every job that reads them.
+    """
+    count = summary.object_count
+    return count >= FEWEST_TO_JUDGE_SMALL and small_file_count(summary) / count >= SMALL_FILES_SHARE
+
+
 def summary_findings(
     summary: PrefixSummary, prices: dict[str, float] | None = None
 ) -> list[tuple[str, str]]:
@@ -298,12 +356,8 @@ def summary_findings(
         )
     if not n:
         return found
-    small = sum(
-        summary.size_histogram[label].count
-        for label, upper in SIZE_BANDS[1:]
-        if upper and upper <= MB
-    )
-    if n >= 1000 and small / n >= 0.5:
+    if has_many_small_files(summary):
+        small = small_file_count(summary)
         found.append(
             (
                 "warn",

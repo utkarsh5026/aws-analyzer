@@ -1967,7 +1967,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `S3Analyzer.head()` into `DetailGroup`s of `DetailFact`s in words, `STORAGE_WORDS`, `ENCRYPTION_WORDS`, the
   Restore and Expiration headers read by `header_pairs`; metadata and tags as `Pair`s; `s3_advice.py`, pure: the
   `Tile`s, `Advice` with its command, `Moment`s and `CodeSample`s, `file_snippet` for the Python), never a report),
-  `FolderPanel` the folder when no file is (`lib/treemap.ts`'s squarified layout over `lib/folderLook.ts`'s space by
+  `FolderPanel` the folder when no file is (`SpaceMap.tsx`, shared with Analytics, `lib/treemap.ts`'s squarified layout over `lib/folderLook.ts`'s space by
   subfolder or type, and the changes since the last visit, looks kept in localStorage per folder, `VISIT_GAP_MS`), and
   `Picks` the bar over the list while lines are ticked (`/api/s3/zip-plan`, then one file's address or `downloadZip`,
   a form posted to `/api/s3/zip`).
@@ -1984,6 +1984,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`ui/s3/useFolder.ts`, `useWideSearch.ts`, `fanOut.ts`) lists the rest of a folder this way after the first page,
   and searches This folder (filtering what's listed, and asking `/api/s3/lookup` for the word typed), And subfolders
   or Whole bucket (`lib/folder.ts`'s `Scope`, `rankEntries`, `matchSpans`). The search is one language on both sides, `s3/analysis/name_query.py` (`parse_name_query`, the server's wide search) and `web/src/lib/nameQuery.ts` (`parseQuery`, `termWords`, `withPick`, what's listed): words, phrases, patterns, `/regex/`, `.csv`, `>100MB`, `newer:7d`, `before:<day>`, `class:`, `is:file|folder|archived`, `in:`, `-` to leave out, a term it can't read a `problem` that finds everything; `ui/s3/SearchBar.tsx` draws the box, a chip per term and the Filters panel, which only edits the box's text.
+- `s3_space.py`: S3's Analytics (`#/s3/browse?uri=...&view=analytics&look=...`, `web/src/ui/s3/analytics/`, loaded with
+  import() on first open, pure side `lib/s3Analytics.ts`): `POST /api/s3/space` (`{uri, limit}`) is a `Job` with
+  `shown=False` that lists everything below a folder with `FanOutLister` (up to `limit`, a million by default, `null`
+  for every file) into a `SummaryBuilder` (`s3/analysis/summary.py`, what `summarize_objects` runs on), then sends a
+  `SpacePage`; Stop still sends what was counted. What it says is the pure `s3/analysis/space.py` (`space_verdict`,
+  `space_findings`, `space_checks`). The browser has a Files | Analytics switch in its address bar
+  (`ui/s3/AddressBar.tsx`, which both share), and `S3Browser` picks the view. *Space and cost* is that page
+  (`SpaceLook.tsx`, kept per folder by `useSpace.ts`); *Biggest and newest* is `RankedFiles`; the other looks are a
+  command's report in a `ReportTab` (`duplicates`, `versions`, `what_if`, `compare`, `file_details`), the ones that read
+  files' contents waiting for a click (`run=1`); with no bucket open it's S3's attention check (`ui/pages.ts`'s
+  `checksAt`, `checkPlace`). It's all S3 has here (`isWholeService`): every command but `downloads` is in
+  `DONE_BY_PAGES`, a report's call goes to its place through `s3PlaceOfCall`, and an old command address still draws
+  its report. A new command needs a place there.
 - `s3_files.py`: S3 files for the page, read-only, through `S3Analyzer.open_object()` (an `ObjectStream`): `GET
   /api/s3/object` (a file whole or one `Range`, `?download=1`; sent as a type from its name, `SHOWN_IN_PLACE` only
   pictures, sound, video and PDFs, never S3's Content-Type, with the `SANDBOXED` Content-Security-Policy but for a

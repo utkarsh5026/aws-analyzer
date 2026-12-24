@@ -12,6 +12,7 @@ import { BEDROCK_KB, KB_KIND, KB_TABS } from "./kbPages";
 import { FIRST_TAB, FUNCTION_KIND, FUNCTION_TABS, LAMBDA } from "./pages";
 import { parseRoute, type Route } from "./route";
 import { RUN_KIND, shortRun } from "./runPage";
+import { ANALYTICS_VIEW, isAnalytics, lookOf } from "./s3Analytics";
 
 const BROWSE_PAGE = "browse";
 
@@ -139,6 +140,7 @@ function browseFocus(route: Route): PageFocus | null {
   const title = folder.slice(S3_PREFIX.length);
   const parts = [part("folder", folder, title)];
   const bucket = bucketOf(folder);
+  if (isAnalytics(route.args)) parts.push(part("tab", ANALYTICS_VIEW, `Analytics · ${lookOf(route.args).label}`));
   if (!route.args.file) return { service: S3, kind: "folder", region: "", parts, target: bucket, title };
   const file = fileUri(folder, route.args.file);
   parts.push(part("file", file, baseName(file)));

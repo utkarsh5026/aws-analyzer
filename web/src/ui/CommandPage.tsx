@@ -89,7 +89,8 @@ const SWITCH = [
   "tw:[&_h1_button]:text-accent-deep tw:[&_h1_button]:[font-style:inherit]",
   "tw:[&_h1_button]:[font-variant:inherit] tw:[&_h1_button]:text-[length:inherit]",
   "tw:[&_h1_button]:leading-[inherit] tw:[&_h1_button]:[font-family:inherit]",
-  "tw:[&_h1_button]:font-semibold tw:[&_h1_button]:cursor-pointer tw:[&_h1_button:hover]:bg-paper-2",
+  "tw:[&_h1_button:disabled]:cursor-default tw:[&_h1_button:disabled]:bg-transparent",
+  "tw:[&_h1_button]:font-semibold tw:[&_h1_button]:cursor-pointer tw:[&_h1_button:enabled:hover]:bg-paper-2",
   "tw:[&_h1_code]:text-accent tw:[&_h1_code]:[font:400_.78rem_var(--mono)]",
 ].join(" ");
 const FORM = [
@@ -316,17 +317,25 @@ function SwitcherList({ service, command, onClose }: { service: Service; command
 }
 
 /** The bar's first part: the command's plain title and name, which opens the list of the service's other commands. */
+/** The command's name, opening the service's other commands to switch to; a plain heading when its pages do the rest. */
 function Switcher({ service, command }: { service: Service; command: Command }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useClickOutside(box, () => setOpen(false));
+  const hasOthers = listedCommands(service).length > 1;
   return (
     <div class={SWITCH} ref={box}>
       <h1>
-        <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
+        <button
+          type="button"
+          aria-expanded={hasOthers ? open : undefined}
+          aria-haspopup={hasOthers ? "true" : undefined}
+          disabled={!hasOthers}
+          onClick={() => setOpen(!open)}
+        >
           <span>{command.title || command.name}</span>
           {command.title && command.title !== command.name ? <code>{command.name}</code> : null}
-          <Icon of={ChevronDown} />
+          {hasOthers ? <Icon of={ChevronDown} /> : null}
         </button>
       </h1>
       {open ? <SwitcherList service={service} command={command} onClose={() => setOpen(false)} /> : null}

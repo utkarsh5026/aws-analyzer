@@ -122,6 +122,6 @@ describe("the commands a service's menus list", () => {
   });
 
   it("lists every command of a service without such pages", () => {
-    expect(listedCommands(service("s3", ["ls", "overview"]))).toHaveLength(2);
+    expect(listedCommands(service("another", ["ls", "overview"]))).toHaveLength(2);
   });
 });
