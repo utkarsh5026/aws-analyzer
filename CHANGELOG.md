@@ -80,6 +80,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Ctrl K and each service's list found nothing for a pasted ARN; they now find what it names, Ctrl K reading its service first if needed.
   - The home page also reads ARNs of knowledge bases, OpenSearch, log groups, Glue tables, VPCs, APIs, S3 objects and table indexes.
   - An ARN from another region says so, instead of just finding nothing.
+- 🪣 **Browser: a pasted S3 path finds the file, not only its bucket**
+  - On Home and in Ctrl K, an `s3://` path, object ARN or S3 console link is the first result. Enter opens it in the S3 browser.
+  - A path with nothing there says so.
 
 ## [0.87.0] - 2026-12-23
 

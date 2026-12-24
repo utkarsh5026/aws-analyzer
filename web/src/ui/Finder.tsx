@@ -1,7 +1,7 @@
 /**
  * Ctrl K: jump to anything already read (the services the search has listed: no AWS call), or to a command. An ARN or
- * s3:// path pasted here reads its service's names first when they haven't been. Type
- * words, ↑ ↓ to move, Enter to open, Esc or a click outside to close.
+ * s3:// path pasted here reads its service's names first when they haven't been, and a path
+ * inside a bucket is the first line: the file or folder itself, opened in the S3 browser. Type words, ↑ ↓ to move, Enter to open, Esc or a click outside to close.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -15,6 +15,7 @@ import { rankResources } from "../lib/search";
 import { catalog, finderOpen, indexes, keepIndex } from "../state";
 import { ServiceIcon } from "./bits";
 import { useTypedPlaceholder } from "./typing";
+import { type S3Place, useS3Place } from "./useS3Place";
 
 const FINDER_HINTS = [
   "Something already read, or a command…",
@@ -61,7 +62,19 @@ interface ResourceHit {
   resource: Resource;
 }
 
-type FinderHit = ResourceHit | ({ type: "command" } & CommandHit);
+interface PlaceHit {
+  type: "place";
+  service: Service;
+  place: S3Place;
+}
+
+type NamedHit = ResourceHit | ({ type: "command" } & CommandHit);
+type FinderHit = PlaceHit | NamedHit;
+
+function placeHits(services: Service[], place: S3Place): PlaceHit[] {
+  const service = services.find((each) => each.key === "s3");
+  return place.uri && service ? [{ type: "place", service, place }] : [];
+}
 
 function resourceHits(services: Service[], query: string): ResourceHit[] {
   if (!query.trim()) return [];
@@ -102,15 +115,26 @@ function usePastedService(services: Service[], query: string): string {
   return failed.key === key ? failed.error : `Reading ${service.title}'s names…`;
 }
 
-function targetOf(hit: FinderHit): string {
+function targetOf(hit: NamedHit): string {
   if (hit.type === "command") return routeFor(hit.service.key, hit.command.name);
   return openRoute(hit.service.key, hit.resource.command, hit.resource.arguments);
 }
 
 function keyOf(hit: FinderHit): string {
+  if (hit.type === "place") return `p.${hit.place.uri}`;
   return hit.type === "command"
     ? `c.${hit.service.key}.${hit.command.name}`
     : `r.${hit.service.key}.${hit.resource.kind}.${hit.resource.name}`;
+}
+
+/** What a line says: its name, what kind of thing it is, and a sentence about it. */
+function wordsOf(hit: FinderHit): { name: string; what: string; about: string } {
+  if (hit.type === "place") return { name: hit.place.uri, what: hit.place.kind, about: hit.place.about };
+  if (hit.type === "command") {
+    return { name: hit.command.name, what: hit.service.title, about: hit.command.about };
+  }
+  const { name, kind, detail } = hit.resource;
+  return { name, what: `${kind} · ${hit.service.title}`, about: detail };
 }
 
 interface HitProps {
@@ -125,9 +149,7 @@ function HitLine({ id, hit, isPicked, onPick }: HitProps) {
   useEffect(() => {
     if (isPicked) line.current?.scrollIntoView({ block: "nearest" });
   }, [isPicked]);
-  const name = hit.type === "command" ? hit.command.name : hit.resource.name;
-  const what = hit.type === "command" ? hit.service.title : `${hit.resource.kind} · ${hit.service.title}`;
-  const about = hit.type === "command" ? hit.command.about : hit.resource.detail;
+  const { name, what, about } = wordsOf(hit);
   return (
     // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: an option of the finder's listbox
     // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the search box (aria-activedescendant)
@@ -159,7 +181,11 @@ export function Finder() {
   const input = useRef<HTMLInputElement>(null);
   const services = catalog.value?.services ?? [];
   const commands: FinderHit[] = findCommands(services, query).map((hit) => ({ type: "command", ...hit }));
-  const found: FinderHit[] = [...resourceHits(services, query), ...commands];
+  const place = useS3Place(isOpen ? query : "", (route) => {
+    finderOpen.value = false;
+    location.hash = route;
+  });
+  const found: FinderHit[] = [...placeHits(services, place), ...resourceHits(services, query), ...commands];
   const pastedNote = usePastedService(services, query);
   const note = found.length ? "" : pastedNote;
   const shownPick = clamp(picked, found.length - 1);
@@ -177,6 +203,10 @@ export function Finder() {
   const go = (index: number) => {
     const hit = found[index];
     if (!hit) return;
+    if (hit.type === "place") {
+      hit.place.open();
+      return;
+    }
     close();
     location.hash = targetOf(hit);
   };
