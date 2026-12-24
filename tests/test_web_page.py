@@ -2056,6 +2056,62 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
 
 
+CUSTOMERS_PAGE = "#/s3/@file/demo-lake/curated/customers.csv"
+
+
+def _row_menu(page: Page, name: str):
+    """
+    The menu a right-click on a line of the S3 browser opens.
+    """
+    page.locator(".aa-s3-row", has_text=name).locator("a").click(button="right")
+    menu = page.locator(".aa-menu")
+    expect(menu).to_be_visible()
+    return menu
+
+
+def test_a_right_click_opens_a_file_in_a_tab_of_its_own(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/")
+    _row_menu(page, "customers.csv").get_by_role("menuitem", name="Open in new tab").click()
+    expect(page.locator(".aa-tab.aa-on")).to_have_text("customers.csv")
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
+    assert _hash(page) == CUSTOMERS_PAGE
+    expect(page.locator("main h1")).to_contain_text("customers.csv")
+    expect(page.locator(".aa-s3-file .aa-pv-table")).to_contain_text("USER#0")
+    expect(page.locator(".aa-s3-row")).to_have_count(0)
+    page.locator(".aa-s3-file button", has_text="Details").click()
+    expect(page.locator(".aa-s3-file .aa-s3-details")).to_contain_text("text/csv")
+    assert _hash(page) == f"{CUSTOMERS_PAGE}?tab=head"
+    page.reload()
+    expect(page.locator(".aa-s3-file .aa-s3-details")).to_contain_text("text/csv")
+    page.get_by_role("link", name="Show in its folder").click()
+    expect(page.locator(".aa-s3-panel-name")).to_contain_text("customers.csv")
+    page.get_by_role("button", name="Open in new tab").click()
+    assert _hash(page) == CUSTOMERS_PAGE
+
+
+def test_a_right_click_opens_a_file_in_a_browser_tab(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/curated/")
+    menu = _row_menu(page, "customers.csv")
+    with page.context.expect_page() as opened:
+        menu.get_by_role("menuitem", name="Open in new browser tab").click()
+    expect(opened.value.locator(".aa-s3-file .aa-pv-table")).to_contain_text("USER#0")
+
+
+def test_a_folders_menu_opens_it_and_offers_no_download(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
+    menu = _row_menu(page, "curated/")
+    expect(menu.get_by_role("menuitem", name="Download")).to_have_count(0)
+    menu.get_by_role("menuitem", name="Open in new tab").click()
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("…/curated/")
+    expect(page.locator(OPEN_TABS)).to_have_count(3)
+
+
+def test_a_file_page_says_when_the_file_is_gone(page, served):
+    _open(page, served, "#/s3/@file/demo-lake/curated/customer")
+    expect(page.locator(".aa-nothing")).to_contain_text("There's no customer in this folder now")
+    expect(page.locator(".aa-s3-file")).to_have_count(0)
+
+
 WAREHOUSE = "#/s3/browse?uri=s3://acme-warehouse/&view=analytics"
 
 

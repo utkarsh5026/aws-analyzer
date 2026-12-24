@@ -2,7 +2,8 @@
  * A folder's entries as a list that only draws the rows on screen, so a folder of 10,000 files scrolls as one of
  * ten: the name (with where it sits, when subfolders are listed too), the size, when it changed and, when
  * some aren't Standard, its storage class. A name cut short shows whole over its row while it's pointed at or focused. A click on a header sorts by it (again: the other way); while lines are picked, the headers make way for
- * the picks' bar. ↑ ↓ move through the rows (each a link, so Enter opens it).
+ * the picks' bar. ↑ ↓ move through the rows (each a link, so Enter opens it), and a right-click opens a line's menu (rowMenu.ts):
+ * open it in a tab of its own, copy its path, download it.
  */
 
 import type { ComponentChildren } from "preact";
@@ -12,9 +13,11 @@ import { changedAgo } from "../../lib/ago";
 import { kindOf } from "../../lib/fileKinds";
 import { folderBelow, matchSpans, type SortColumn } from "../../lib/folder";
 import { humanSize } from "../../lib/progress";
+import { menuSpot, openMenu } from "../TabMenu";
 import { useMinuteClock } from "../useClock";
 import { hasFiles, ROWS_DRAGGED } from "./arrivals/useArrivals";
 import { FileIcon } from "./FileIcon";
+import { rowMenuItems } from "./rowMenu";
 
 const S3_ROW = [
   "aa-s3-row tw:flex tw:items-center tw:h-9 tw:pt-0 tw:pr-3.5 tw:pb-0 tw:pl-2 tw:text-ink",
@@ -301,6 +304,10 @@ function Row(props: RowProps) {
   const hideFull = () => setFullWidth(null);
   const now = useMinuteClock();
   const drag = useRowDrag(props);
+  const showMenu = (event: MouseEvent) => {
+    event.preventDefault();
+    openMenu(menuSpot(event), rowMenuItems(entry, href), label);
+  };
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: dragging is a shortcut for the Copy to button
     <div
@@ -331,6 +338,7 @@ function Row(props: RowProps) {
         data-index={index}
         aria-current={isPicked ? "true" : undefined}
         aria-label={where ? `${where}${label}` : undefined}
+        onContextMenu={showMenu}
         onMouseEnter={showFull}
         onMouseLeave={hideFull}
         onFocus={showFull}

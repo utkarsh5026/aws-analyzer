@@ -28,6 +28,7 @@ describe("pageFocus", () => {
     expect(looked?.parts.at(-1)?.text).toBe("Analytics · Duplicates");
     const file = focusAt("#/s3/browse?uri=s3://acme-raw/incoming/&file=s3://acme-raw/incoming/a.csv");
     expect(file).toMatchObject({ kind: "file", title: "a.csv" });
+    expect(focusAt("#/s3/@file/acme-raw%2Fincoming%2Fa.csv")).toEqual(file);
   });
 
   it("reads a knowledge base and the file open on it", () => {

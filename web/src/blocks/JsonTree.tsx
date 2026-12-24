@@ -20,7 +20,7 @@ const JS_CHILDREN = [
   "tw:ml-[.35em]",
 ].join(" ");
 const JS = [
-  "aa-js tw:[.aa-pv-full_&]:max-h-none tw:max-h-[62vh] tw:overflow-auto tw:py-2 tw:px-2.5 tw:border",
+  "aa-js tw:[.aa-pv-full_&]:max-h-none tw:max-h-[var(--aa-pv-tall,62vh)] tw:overflow-auto tw:py-2 tw:px-2.5 tw:border",
   "tw:border-line tw:rounded-[9px] tw:bg-surface tw:[font:.8rem/1.55_var(--mono)]",
   "tw:[font-feature-settings:'calt'_0,'liga'_0] tw:[&_summary]:cursor-pointer tw:[&_summary]:list-none",
   "tw:[&_summary::-webkit-details-marker]:hidden tw:[&_summary::before]:[content:var(--char-25b8)]",

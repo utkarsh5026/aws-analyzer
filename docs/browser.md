@@ -70,6 +70,7 @@ Using it
 -   [How do I jump to something quickly?](#find) <span class="how">Ctrl K</span>
 -   [Can I click through a bucket's folders?](#s3) <span class="how">S3</span>
 -   [Can I look inside a file?](#s3-preview) <span class="how">pick it</span>
+-   [Can a file have its own tab?](#s3-file-tab) <span class="how">right-click it</span>
 -   [What takes the space in a folder?](#s3-folder) <span class="how">the folder's panel</span>
 -   [What does a whole bucket cost, and what can I clean up?](#s3-analytics) <span class="how">S3 › Analytics</span>
 -   [How do I download files?](#s3-download) <span class="how">tick them</span>
@@ -1170,6 +1171,15 @@ Picking a file previews it beside the list, drawn by the page from the file's fi
 The line above a preview says how much it read, at most the first 256 KB, beside *Copy*, which copies the whole file as text (up to 8 MB), and *Full screen*, which lays the preview over the page until Esc. JSON has *Expand all* and *Collapse all*, and *Formatted* shows it as indented text. Long values wrap rather than scroll the page sideways. A Word file (.docx) is laid out as pages, headers, tables and pictures in place, the way the browser shows a PDF, scaled to fit the panel. A file the page can't draw (an old .doc, PowerPoint, Excel, Avro, NumPy) says so, with a download.
 
 *Details* leads with four tiles: the file's size, its storage class, what it costs a month to keep (an estimate) and its encryption. *Worth doing* lists what to change, each with the command that does it, to copy: a small file billed at its class's 128 KB minimum, an archived file that needs a restore, a content type browsers won't open, a bucket without versioning. *Use it* has the Python that reads the file into a notebook, the AWS CLI line that downloads it, a share link and its page in the AWS console. Below come where it is, what it is, how S3 keeps it and how it's protected, in plain words, a timeline when a restore, lock or lifecycle deletion is coming, and its metadata and tags. ‹ › step through the files, and a file in Glacier says it needs a restore rather than being read.
+
+### Open a file in its own tab { #s3-file-tab }
+
+Right-click a file and pick *Open in new tab*: the tab shows only that file, across the whole page.
+{ .gist }
+
+It has the same *Preview*, *Details*, *Versions* and *Share link* as the panel beside the list, and the folders above the name lead back. Open as many files as you like and switch between them along the top. Each file's page has its own address, so a reload or a bookmark comes back to it.
+
+*Open in new browser tab* opens the same page in a tab of your web browser. The menu also copies the S3 path and downloads the file; a folder's or bucket's menu opens it in a tab. With a file open beside the list, the arrow button beside ‹ › opens it in its own tab.
 
 ### Where the space goes, and what changed { #s3-folder }
 

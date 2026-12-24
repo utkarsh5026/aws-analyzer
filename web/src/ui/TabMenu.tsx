@@ -1,6 +1,6 @@
 /**
- * The menu a right-click on a tab, or on a group's chip, opens at the pointer: a list of buttons (Close, Close others,
- * Close all Lambda tabs...). One open at a time, held in `menu`; a click elsewhere, Escape, scrolling or resizing
+ * The menu a right-click on a tab, a group's chip or a line of the S3 browser opens at the pointer: a list of buttons
+ * (Close, Close others, Open in new tab...). One open at a time, held in `menu`; a click elsewhere, Escape, scrolling or resizing
  * closes it, and the arrow keys move between its buttons.
  */
 
@@ -40,6 +40,13 @@ const menu = signal<OpenMenu | null>(null);
 /** Opens the menu at a point on the screen, in place of any menu already open. */
 export function openMenu(spot: { x: number; y: number }, items: MenuItem[], label: string) {
   menu.value = { ...spot, items, label };
+}
+
+/** Where a menu opens: at the pointer, or under the element when a key opened it. */
+export function menuSpot(event: MouseEvent): { x: number; y: number } {
+  if (event.clientX || event.clientY) return { x: event.clientX, y: event.clientY };
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  return { x: box.left, y: box.bottom };
 }
 
 function closeMenu() {
