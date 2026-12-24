@@ -11,6 +11,7 @@ import { Cloud, Globe } from "lucide-preact";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Exit, PageSubnet, Resident, VpcPage } from "../../api/vpc";
+import { residentRoute } from "../../lib/links";
 import { type Curve, dotsFor, type Flow, wirePath } from "../../lib/traffic";
 import {
   exitOf,
@@ -18,7 +19,6 @@ import {
   mappedExits,
   mappedSubnets,
   publicSubnets,
-  residentRoute,
   residentsShown,
   stateWords,
 } from "../../lib/vpcPage";

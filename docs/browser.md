@@ -712,7 +712,7 @@ orders-etl's Overview: the verdict first, then the numbers, the failed share spl
 - **The numbers** are calls, failed calls, the average and longest run against the timeout, and the monthly cost, each with a line a day. A number is red or amber only when a finding on the page is about it.
 - **The chart** shows the share of calls that failed each day, with each deploy flagged. When calls began failing after a change, the line turns red at it and the level before and since is marked. Point at a day for its numbers.
 - **Fix first** lists the warnings, numbered, the first one open, each with what to do and its command whole, with Copy; notes wait under **When you have time**. A call about this function, like `errors('orders-etl')`, opens its tab here. **Passing** names the checks it passed.
-- **Beside it**: the run time each day against the timeout; **Wired to**, what calls it and where its failed events and logs go, a caller whose rule clashes with the function's settings in red (each box opens its own page); and **where its cost goes**, one bar of its parts.
+- **Beside it**: the run time each day against the timeout; **Wired to**, what calls it and where its failed events and logs go, a caller whose rule clashes with the function's settings in red (a box opens its own page: the queue, API, state machine, bucket or table); and **where its cost goes**, one bar of its parts.
 
 *See it as a report* shows `function_info`, the same report a notebook cell draws.
 
