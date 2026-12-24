@@ -44,7 +44,7 @@ import { Icon } from "./Icon";
 import { RunLog } from "./lambda/RunLog";
 import { FieldsList, GroupTable, RunsMenu } from "./lambda/RunsQuery";
 import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
-import { Nothing, Trouble } from "./nim/Said";
+import { Nothing, SmallTrouble, Trouble } from "./nim/Said";
 import { Waiting } from "./scenes/Scene";
 import { TimePicker } from "./TimePicker";
 
@@ -628,7 +628,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
             <GroupTable by={page.group_by ?? ""} groups={groups} picked={pickedGroup} onPick={setPickedGroup} />
           ) : null}
           {Object.entries(hasNoLogGroup(page) ? {} : page.errors).map(([part, code]) => (
-            <p key={part} class={`${STATUS} aa-bad`}>{`Couldn't read its ${part}: ${code}.`}</p>
+            <SmallTrouble key={part} class={STATUS}>{`Couldn't read its ${part}: ${code}.`}</SmallTrouble>
           ))}
           {runs.length ? (
             <p class={`${QUIET} aa-runs-note tw:m-0`}>{readNote(page, runs.length, shown.length)}</p>

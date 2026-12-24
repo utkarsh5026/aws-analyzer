@@ -39,6 +39,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Tabs narrow as you open more, and the ones that don't fit wait in the list at the end of the row. Right-click one to fold its service's tabs.
   - The sidebar's icons are grey, but for the service you're in and the one you point at.
   - Point at the region to see its name and whether uploads are on.
+- 🔑 **Browser: a missing permission says how to get it** ([#502](https://github.com/utkarsh5026/aws-analyzer/pull/502))
+  - When AWS refuses a read, the page names the permission, whose role needs it, and the IAM policy to add.
+  - *Everything for Lambda* (or the service you're on) gives one policy for all its pages, so you ask once.
+  - *Copy a message for your admin* puts it in words to send.
 - 🌐 **Browser: Watch shows everything on one clock** ([#500](https://github.com/utkarsh5026/aws-analyzer/pull/500))
   - Each thing you watch is a row over the same last hour, and a sentence says which failed first.
   - Point at a minute to read every row then; click it to see what they all wrote. *All its numbers* opens a row.

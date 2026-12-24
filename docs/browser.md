@@ -790,7 +790,7 @@ or stretches now and then, and is still in between:
 | A teary blue cloud, or a purple storm | There are warnings, or problems; a storm is also any error with no weather of its own |
 | Sun and confetti | The function you invoked, or the question you asked, came out well |
 | Fog and a question mark | Nothing matches your search, or the thing isn't there |
-| A padlock | AWS said no: the message names the permission |
+| A padlock | AWS said no: [the permission that's missing](#missing-permission), with the policy to add |
 | A pulled plug | The page can't reach its server: check `aws-analyzer serve` is still running |
 | Heavy eyes beside an hourglass | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
 | An empty box and a moth | There's nothing here: an empty folder, no runs in the time you picked |
@@ -1542,6 +1542,8 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
 The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+
+<span id="missing-permission"></span>**When a permission is missing**, the page says which one, whose role needs it and on what, with the IAM policy to add. *Just this* allows only what was refused; *Everything for Lambda* (or the service you're on) allows all its pages read, so you ask once. *Copy a message for your admin* puts the policy in a message to send. When another policy blocks it (a service control policy, a permissions boundary), the page says so, because adding a permission isn't enough then.
 
 Two tabs run something in your account, each only when you click its button: a function's *Invoke* tab (`lambda:InvokeFunction`) and a state machine's [*Start* tab](#start) (`states:StartExecution`). Leave those permissions out of the role and the page can only read.
 

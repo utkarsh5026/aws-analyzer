@@ -9,6 +9,7 @@
 import { Info } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { BrowsedEntry, Service } from "../../api/types";
+import { readDenied } from "../../lib/denied";
 import {
   browseRoute,
   fileFromUri,
@@ -31,6 +32,7 @@ import { type Mood, moodOfError } from "../../lib/nim";
 import { humanSize } from "../../lib/progress";
 import { isAnalytics } from "../../lib/s3Analytics";
 import { catalog, folderInfoShown, toggleFolderInfo } from "../../state";
+import { AccessNeeded } from "../AccessNeeded";
 import { Icon } from "../Icon";
 import { GHOST, QUIET, SPIN, SR } from "../look";
 import { LiveNim } from "../nim/LiveNim";
@@ -256,6 +258,11 @@ function WideLine({
 
 function Problem({ listing }: { listing: Listing }) {
   if (listing.error) {
+    const denied = readDenied(listing.explanation);
+    if (denied) {
+      const doing = `Couldn't list ${listing.uri || "the buckets"}`;
+      return <AccessNeeded denied={{ ...denied, doing }} words={`${listing.error}. ${listing.explanation}`} />;
+    }
     return (
       <div class={S3_PROBLEM} role="alert">
         <LiveNim mood={moodOfError(`${listing.error} ${listing.explanation}`)} size={76} />
