@@ -35,7 +35,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 📨 **Browser: SQS, SNS and EventBridge have pages of their own**
+- 📨 **Browser: SQS, SNS and EventBridge have pages of their own** ([#509](https://github.com/utkarsh5026/aws-analyzer/pull/509))
   - *Queues*, *Topics* and *Rules* are lists you can search, the ones that need a look first, with no menu of reports beside them.
   - Click one for its page: whether messages get through, a map of what sends to it and reads it, what to fix, and its settings in plain words.
   - *Dead letters* links each queue's failures to the function whose errors say why. Old links still work.
