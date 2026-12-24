@@ -1,5 +1,5 @@
 /**
- * Lambda's function list (#/lambda_functions/list?region=...): every function in the region, or every region,
+ * Lambda's function list, which is Lambda's page (#/lambda_functions, or #/lambda_functions/list?region=...): every function in the region, or every region,
  * read in three steps so the list shows at once and fills in (the functions, then CloudWatch's numbers, then who may
  * call each), each step's answer the whole list as far as it's read. A line each, kept short: its name and runtime,
  * its status in a word or two, calls, errors, run time and cost a month. The views (all, worth a look, healthy), the
@@ -9,10 +9,11 @@
  * are on a runtime past or near end of support, a banner above the list says how many, when Lambda stops updating them
  * and which to move first, and its Show them picks the Old runtime view. Once the third step is read, a function AWS
  * Compute Optimizer suggests a smaller size for shows the saving under its cost ("AWS: −$31.20"), and the Can save view
- * keeps those.
+ * keeps those. Running now, asked for with its button, shows what ran in the last 10 minutes in your own region.
  */
 
 import {
+  Activity,
   ArrowRight,
   Check,
   ChevronLeft,
@@ -68,6 +69,7 @@ import { regionWords } from "../../lib/regions";
 import { catalog } from "../../state";
 import { Crumbs } from "../bits";
 import { Icon } from "../Icon";
+import { LiveActivity } from "../LiveActivity";
 import {
   FL,
   FL_AGAIN,
@@ -241,6 +243,12 @@ function RegionPick({ region, listing }: { region: string; listing: Listing | nu
       }}
     />
   );
+}
+
+/** Whether the list shows the server's own region, the one its live stream reads. */
+function isOwnRegion(region: string, listing: Listing | null): boolean {
+  const own = listing?.region_choices[0] ?? catalog.value?.region ?? "";
+  return !region || region === own;
 }
 
 function count(value: number, word: string): string {
@@ -757,6 +765,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
   const [chip, setChip] = useState("all");
   const [sorting, setSorting] = useState<Sorting>(FIRST_SORT);
   const [picked, setPicked] = useState("");
+  const [isLiveAsked, setLiveAsked] = useState(false);
   const listing = reading.listing;
   const isArriving = useArrival(Boolean(listing));
   const functions = listing?.functions ?? [];
@@ -765,6 +774,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
   const open = shown[place];
   const isMulti = region === EVERY_REGION;
   const isReading = Boolean(reading.step) && !reading.error;
+  const canWatch = isOwnRegion(region, listing);
   const isStale = reading.isRemembered && isReading;
   const bodyClass = `${FL_BODY}${open ? " aa-with-panel" : ""}${isStale ? " aa-fl-stale tw:opacity-72 tw:[transition:opacity_.2s]" : ""}`;
 
@@ -774,12 +784,24 @@ export function FunctionList({ service, args }: { service: Service; args: Record
     <div class={FL}>
       <div class={FL_TOP}>
         <div class={HEAD}>
-          <Crumbs service={service} group="Functions" />
+          <Crumbs service={service} />
           <h1>Functions</h1>
           <StatusLine reading={reading} />
         </div>
         <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
           <RegionPick region={region} listing={listing} />
+          {canWatch ? (
+            <button
+              type="button"
+              class={GHOST}
+              aria-expanded={isLiveAsked}
+              title="What ran in the last 10 minutes, kept up to date (reads CloudWatch every minute)"
+              onClick={() => setLiveAsked(!isLiveAsked)}
+            >
+              <Icon of={Activity} />
+              {isLiveAsked ? "Hide running now" : "Running now"}
+            </button>
+          ) : null}
           <button
             type="button"
             class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
@@ -791,6 +813,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
           </button>
         </div>
       </div>
+      {canWatch && isLiveAsked ? <LiveActivity /> : null}
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
         <>
@@ -829,6 +852,14 @@ export function FunctionList({ service, args }: { service: Service; args: Record
                 ) : (
                   emptyWords(listing, text, chip)
                 )}
+                {!functions.length && !isMulti ? (
+                  <>
+                    {" Expected some? "}
+                    <a class="tw:[&:is(html_*)]:text-accent" href={listPage(EVERY_REGION)}>
+                      Look in every region
+                    </a>
+                  </>
+                ) : null}
               </div>
             )}
             {open ? (

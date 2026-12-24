@@ -14,7 +14,8 @@ import { trackedJobs } from "../jobs";
 import { AGENT_PAGE } from "../lib/agent";
 import { API_KIND, apiTabOf } from "../lib/apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "../lib/athenaPage";
-import { KB_KIND, kbTabOf } from "../lib/kbPages";
+import { BEDROCK_TABS } from "../lib/bedrock";
+import { BEDROCK_KB, KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
@@ -117,10 +118,14 @@ const MAIN_PAGES = new Set([
 ]);
 const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   "s3/browse": (serviceTitle) => `${serviceTitle} · buckets`,
-  "lambda_functions/list": (serviceTitle) => `${serviceTitle} · functions`,
+  "lambda_functions/list": (serviceTitle) => serviceTitle,
   "athena/overview": (serviceTitle) => serviceTitle,
   ...Object.fromEntries(
     ATHENA_TABS.slice(1).map((tab) => [`${ATHENA}/${tab.key}`, () => `Athena · ${tab.label.toLowerCase()}`]),
+  ),
+  "bedrock_kb/kbs": () => "Knowledge bases",
+  ...Object.fromEntries(
+    BEDROCK_TABS.slice(1).map((tab) => [`${BEDROCK_KB}/${tab.key}`, () => `Bedrock · ${tab.label.toLowerCase()}`]),
   ),
   "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
   "cloudwatch_logs/groups": () => "Log groups",

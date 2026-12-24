@@ -1,5 +1,5 @@
 """
-Bedrock chat for the page (the Chat page, #/bedrock_chat/chat, and the Chat tab of a knowledge base's page): a
+Bedrock chat for the page (the Chat page, #/bedrock_kb/chat, and the Chat tab of a knowledge base's page): a
 conversation with a knowledge base, the answer streamed as it's written. What the notebook's chat window does through ipywidgets, the page does with what this
 module serves:
 

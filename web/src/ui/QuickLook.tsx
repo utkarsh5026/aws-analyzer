@@ -16,6 +16,7 @@ import { ConcernLine } from "./Attention";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, QUIET, RUN } from "./look";
+import { isCheckedWhenOpened } from "./pages";
 
 const FACTS = [
   "aa-facts tw:grid tw:grid-cols-[max-content_minmax(0,1fr)] tw:gap-[4px_14px] tw:m-0 tw:text-[.85rem]",
@@ -83,6 +84,7 @@ function Facts({ resource }: { resource: Resource }) {
 function WhatTheCheckSaid({ service, resource }: { service: Service; resource: Resource }) {
   if (!service.checkable) return null;
   const attention = attentions.value.get(service.key);
+  if (!attention && !isCheckedWhenOpened(service)) return null;
   if (!attention) {
     return (
       <p class={`${LOOK_CHECK} ${QUIET}`}>

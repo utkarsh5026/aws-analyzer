@@ -12,14 +12,15 @@ import { ActionsContext, Prose, type ReportActions } from "../blocks/actions";
 import { Commands } from "../blocks/Findings";
 import { readAgo } from "../lib/ago";
 import { foundText, levelWord, worstLevel } from "../lib/attention";
+import { ownServices } from "../lib/bedrock";
 import { formTextsOf } from "../lib/kbPages";
-import { LAMBDA, openRoute, pageForCall } from "../lib/pages";
-import { EVERY_REGION } from "../lib/regions";
+import { openRoute, pageForCall } from "../lib/pages";
 import { routeFor } from "../lib/route";
 import { attentions, catalog, keepAttention, reports } from "../state";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, LEVEL, QUIET, SHINE, SPIN } from "./look";
+import { isCheckedWhenOpened } from "./pages";
 import { RegionTag } from "./RegionPicker";
 
 const TARGETS = [
@@ -266,7 +267,6 @@ function NothingHere({ attention }: { attention: Attention }) {
   const region = catalog.value?.region ?? "";
   if (!attention.is_regional) return <p class={`${ATTENTION_NOTE} aa-check-empty`}>{`${attention.nothing} yet.`}</p>;
   const other = EXAMPLE_REGIONS.find((each) => each !== region);
-  const isLambda = attention.service === LAMBDA;
   return (
     <div class="aa-check-empty tw:mt-2.5">
       <p class="tw:m-0 tw:font-semibold">
@@ -274,18 +274,9 @@ function NothingHere({ attention }: { attention: Attention }) {
         <RegionTag code={region} />
       </p>
       <p class={DETAIL}>
-        {isLambda ? (
-          <>
-            {"Expected some? "}
-            <a class={LINK} href={routeFor(LAMBDA, "list", { region: EVERY_REGION })}>
-              Look in every region
-            </a>
-          </>
-        ) : (
-          "Expected some? They may be in another region: stop the server and start it there, for example:"
-        )}
+        Expected some? They may be in another region: stop the server and start it there, for example:
       </p>
-      {isLambda ? null : <Commands actions={[{ call: `aws-analyzer serve --region ${other}`, cli: true }]} />}
+      <Commands actions={[{ call: `aws-analyzer serve --region ${other}`, cli: true }]} />
     </div>
   );
 }
@@ -396,7 +387,7 @@ function useKeptChecks() {
 /** Home's "Checked so far": the services already checked and what they found; the others haven't been read. */
 export function CheckedSoFar({ services }: { services: Service[] }) {
   useKeptChecks();
-  const checkable = services.filter((service) => service.checkable);
+  const checkable = ownServices(services).filter(isCheckedWhenOpened);
   const checked = checkable.filter((service) => attentions.value.has(service.key));
   const waiting = checkable.filter((service) => !attentions.value.has(service.key));
   return (

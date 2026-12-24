@@ -6,8 +6,9 @@
 
 import { API_KIND, apiTabOf } from "./apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "./athenaPage";
+import { BEDROCK_TABS } from "./bedrock";
 import { EXECUTION_KIND } from "./executionPage";
-import { KB_KIND, kbTabOf } from "./kbPages";
+import { BEDROCK_KB, KB_KIND, kbTabOf } from "./kbPages";
 import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
@@ -46,7 +47,9 @@ const PAGE_KINDS: Record<string, string> = {
 
 const PLACES: Record<string, string> = {
   "s3/browse": "Buckets and files to click through",
+  "lambda_functions/": "Every function in a region",
   "lambda_functions/list": "Every function in a region",
+  ...Object.fromEntries(BEDROCK_TABS.map((tab) => [`${BEDROCK_KB}/${tab.key}`, `Bedrock · ${tab.label} page`])),
   ...Object.fromEntries(ATHENA_TABS.map((tab) => [`${ATHENA}/${tab.key}`, `Athena & Glue · ${tab.label} tab`])),
   ...Object.fromEntries(SAGEMAKER_TABS.map((tab) => [`${SAGEMAKER}/${tab.key}`, `SageMaker · ${tab.label} tab`])),
   ...Object.fromEntries(
@@ -74,8 +77,9 @@ function kindOf(route: Route): string {
   if (!route.service) return "Search every service";
   if (isPage(route)) return pageKind(route);
   if (route.service === WHATS_NEW_PAGE) return "What each release changed";
-  if (!route.command) return "Service page: its commands and what needs attention";
-  return PLACES[`${route.service}/${route.command}`] ?? `Report: ${route.command}()`;
+  const place = PLACES[`${route.service}/${route.command}`];
+  if (place) return place;
+  return route.command ? `Report: ${route.command}()` : "Service page: its commands and what needs attention";
 }
 
 /** What an open tab is: its kind of place and the options its address holds. */

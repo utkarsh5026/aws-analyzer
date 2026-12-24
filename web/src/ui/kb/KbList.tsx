@@ -25,6 +25,7 @@ import {
   FIRST_SORT,
   glanceFacts,
   isWorthALook,
+  KB_LIST_PAGE,
   type KbSortColumn,
   type KbSorting,
   kbStatus,
@@ -43,7 +44,7 @@ import {
   tookWords,
 } from "../../lib/kbList";
 import { FILES_TAB, kbChatPage, kbPage, kbPageForAction } from "../../lib/kbPages";
-import { Crumbs } from "../bits";
+import { BedrockTabs } from "../bedrock/BedrockTabs";
 import { Icon } from "../Icon";
 import {
   FL,
@@ -652,7 +653,7 @@ function KbPanel({ kb, place, total, onStep, onClose }: PanelProps) {
   );
 }
 
-export function KbList({ service }: { service: Service; args: Record<string, string> }) {
+export function KbList(_: { service: Service; args: Record<string, string> }) {
   const [refreshed, setRefreshed] = useState(0);
   const reading = useKbList(refreshed);
   const [text, setText] = useState("");
@@ -671,9 +672,9 @@ export function KbList({ service }: { service: Service; args: Record<string, str
 
   return (
     <div class={FL}>
-      <div class={FL_TOP}>
+      <BedrockTabs on={KB_LIST_PAGE} />
+      <div class={`${FL_TOP} tw:pt-4`}>
         <div class={HEAD}>
-          <Crumbs service={service} group="Knowledge bases" />
           <h1>Knowledge bases</h1>
           <StatusLine reading={reading} />
         </div>

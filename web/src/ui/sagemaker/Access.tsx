@@ -7,7 +7,6 @@
 import type { AccessLane, AccessMoment, AccessPage } from "../../api/sagemaker";
 import { changedAgo } from "../../lib/ago";
 import {
-  dayLabel,
   laneWords,
   latestMoments,
   type MomentKind,

@@ -1,13 +1,11 @@
 /**
- * The pure side of Bedrock chat's models page: its address on the server, whether a command page draws it, a route's
+ * The pure side of Bedrock's Models page: its address on the server, a route's
  * tone and price in words, the cheapest way to call a model, which company a provider's logo is, and the search and
  * company filter. Vitest checks it.
  */
 
 import type { ModelRoute, PageModel, Provider } from "../api/models";
 
-export const MODELS_SERVICE = "bedrock_chat";
-export const MODELS_COMMAND = "models";
 export const ALL_COMPANIES = "";
 
 export type RouteTone = "region" | "geography" | "global" | "yours";
@@ -35,19 +33,9 @@ const LOGO_WORDS: [string, string][] = [
   ["z.ai", "zhipu"],
 ];
 
-/** Whether the page draws this command itself (Bedrock chat's models). */
-export function isModelsCommand(service: string, command: string): boolean {
-  return service === MODELS_SERVICE && command === MODELS_COMMAND;
-}
-
-/** The server's address for the models: 'api/bedrock_chat/models?match=claude'; `refresh` lists them afresh. */
-export function modelsAddress(match: string | undefined, refresh = false): string {
-  const query = new URLSearchParams();
-  const text = (match ?? "").trim();
-  if (text) query.set("match", text);
-  if (refresh) query.set("refresh", "true");
-  const rest = query.toString();
-  return rest ? `api/bedrock_chat/models?${rest}` : "api/bedrock_chat/models";
+/** The server's address for the models; `refresh` lists them afresh. */
+export function modelsAddress(refresh = false): string {
+  return refresh ? "api/bedrock_chat/models?refresh=true" : "api/bedrock_chat/models";
 }
 
 /** How a route's tag is coloured: this region, a geography, Global, or one of your profiles. */

@@ -30,6 +30,17 @@ export function startValue(field: SettingField): SettingValue {
   return "";
 }
 
+const WIDEST_SLIDER = 100;
+const SLIDER_STEPS = 20;
+
+/** How far a step of a number's slider goes; null when its range is open or too wide for a slider to land on a value. */
+export function sliderStep(field: SettingField): number | null {
+  if (field.low === null || field.high === null) return null;
+  const range = field.high - field.low;
+  if (range <= 0 || range > WIDEST_SLIDER) return null;
+  return field.kind === "integer" ? 1 : range / SLIDER_STEPS;
+}
+
 /** The settings a conversation starts with, as boxes hold them. */
 export function startingValues(starting: Record<string, unknown>, fields: SettingField[]): SettingValues {
   const values: SettingValues = {};

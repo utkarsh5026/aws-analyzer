@@ -1,5 +1,5 @@
 /**
- * The Chat page's Settings panel: what each question is sent with, a row per setting with its plain-English help and
+ * The Chat page's settings, in the question box's popup: what each question is sent with, a row per setting with its plain-English help and
  * a box for its value, one-click buttons for the common ones, and a search over every setting this boto3 can send
  * (the analyzer's request_schema()). The server checks and converts each value as set() does, and says what's wrong
  * before anything is sent.
@@ -14,6 +14,7 @@ import {
   findFields,
   type SettingValue,
   type SettingValues,
+  sliderStep,
   startValue,
   takesText,
   withValue,
@@ -36,6 +37,10 @@ const SETTING = [
   "tw:[&_textarea]:[resize:vertical] tw:[&_textarea]:[font:.8rem/1.5_var(--mono)]",
   "tw:[:where(&).aa-setting-boolean_input]:[align-self:flex-start]",
   "tw:[:where(&).aa-setting-boolean_input]:accent-accent",
+].join(" ");
+const SLIDER = [
+  "aa-setting-slider tw:flex tw:items-center tw:gap-3 tw:[&_input[type=range]]:flex-1 tw:[&_input[type=range]]:min-w-0",
+  "tw:[&_input[type=range]]:accent-accent tw:[&:is(html_*)_input[type=number]]:w-[5.5em]",
 ].join(" ");
 const SETTING_HEAD = [
   "aa-setting-head tw:relative tw:flex tw:flex-wrap tw:items-baseline tw:gap-[2px_8px] tw:pr-5.5",
@@ -127,7 +132,8 @@ function Box({
     );
   }
   if (field.kind === "integer" || field.kind === "float") {
-    return (
+    const slider = sliderStep(field);
+    const numberBox = (
       <input
         id={id}
         type="number"
@@ -138,6 +144,22 @@ function Box({
         max={field.high ?? undefined}
         onInput={(event) => onValue(event.currentTarget.value)}
       />
+    );
+    if (slider === null) return numberBox;
+    return (
+      <span class={SLIDER}>
+        <input
+          type="range"
+          aria-label={`${field.label}, as a slider`}
+          value={text}
+          disabled={busy}
+          step={slider}
+          min={field.low ?? undefined}
+          max={field.high ?? undefined}
+          onInput={(event) => onValue(event.currentTarget.value)}
+        />
+        {numberBox}
+      </span>
     );
   }
   const isLong = field.kind === "long_text" || field.kind === "json" || field.kind === "list";
@@ -274,7 +296,7 @@ function Adding({
   );
 }
 
-/** What the Settings panel beside the conversation holds. */
+/** What the settings popup holds. */
 export function Settings({ fields, values, busy, onChange }: SettingsProps) {
   const inUse = fieldsInUse(fields, values);
   return (

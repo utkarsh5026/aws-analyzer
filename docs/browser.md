@@ -7,7 +7,7 @@ description: "How to open aws-analyzer in a browser tab from a SageMaker noteboo
 
 # Find anything in your account, and keep it open in a tab
 
-Start one command in JupyterLab's terminal and open the link it prints. Search one service at a time for a function, bucket, table or queue, see what needs attention in a service as you open it, open what you find in a tab, and read the same reports a cell draws, with room to read them. Long commands show their progress and stop when you ask, and Lambda's page shows what's running now.
+Start one command in JupyterLab's terminal and open the link it prints. Search one service at a time for a function, bucket, table or queue, see what needs attention in a service as you open it, open what you find in a tab, and read the same reports a cell draws, with room to read them. Long commands show their progress and stop when you ask, and Lambda's list shows what's running now.
 { .lede }
 
 <ul class="pills">
@@ -49,7 +49,7 @@ Using it
 -   [Can I keep an eye on several things at once?](#watch) <span class="how">the Watch tab</span>
 -   [What can I see before opening it?](#look) <span class="how">the quick look</span>
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
--   [Which of my functions need me?](#functions) <span class="how">Lambda › Functions</span>
+-   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
 -   [Which of my APIs are failing or open to anyone?](#apis) <span class="how">API Gateway › APIs</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
 -   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
@@ -62,7 +62,7 @@ Using it
 -   [What did the upgrade bring?](#whats-new) <span class="how">the gift button</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
--   [What's running in Lambda right now?](#live) <span class="how">Lambda's page</span>
+-   [What's running in Lambda right now?](#live) <span class="how">Lambda › Running now</span>
 -   [What is SageMaker billing me for, and why did my training job fail?](#sagemaker) <span class="how">SageMaker</span>
 -   [Is my notebook's disk, memory or GPU in trouble right now?](#machine) <span class="how">SageMaker › This machine</span>
 -   [A report is long: can I skip to a part?](#parts) <span class="how">the list of parts beside it</span>
@@ -90,9 +90,9 @@ Using it
 -   [What do my Athena queries cost, and why do they fail?](#athena) <span class="how">Athena & Glue</span>
 -   [Why does a table return no rows?](#glue-table) <span class="how">its page</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
--   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock chat › Chat</span>
+-   [Can I ask a knowledge base questions?](#chat) <span class="how">Bedrock › Chat</span>
 -   [Can I change how it searches and answers?](#chat-settings) <span class="how">the Settings beside it</span>
--   [Which models can I use, and what's the cheapest way to call each?](#chat-models) <span class="how">Bedrock chat › Models</span>
+-   [Which models can I use, and what's the cheapest way to call each?](#chat-models) <span class="how">Bedrock › Models</span>
 -   [Can I ask the agent a question here?](#agent) <span class="how">Ask the agent, in the bar</span>
 -   [Can I ask about the page I'm on?](#ask-drawer) <span class="how">Ask about ..., in the corner</span>
 -   [Is there a dark mode, or other colours?](#tabs) <span class="how">Light, Dark or Auto, and Colours</span>
@@ -207,16 +207,16 @@ Click a line, or move with ↑ ↓, and the quick look shows what the listing sa
 
 ## What needs attention, per service { #attention }
 
-Opening a service's page checks it, and only it: the page leads with what needs attention there.
+Opening a service's page checks it, and only it: the page leads with what needs attention there. Lambda, Bedrock knowledge bases, OpenSearch, Athena and CloudWatch Logs open straight on a page of their own that says it.
 { .gist }
 
-![Lambda's page: the tabs Home, demo-lake and Lambda; its commands down the side; and first on the page, Needs attention in Lambda, 7 warnings and 5 notes: the verdict 4 of 5 functions need you, cards for 5 functions, 1 failing, 3 needing a fix, 192,496 calls in 30 days, 0.3% failed, $93.80 a month; then each warning with what it means and the functions it names: started failing after a change (orders-etl), open to anyone (report-api), paying for capacity nobody uses (churn-scoring), calls failing (orders-etl)](images/browser-attention-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Lambda's page: the tabs Home, demo-lake and Lambda; its commands down the side; and first on the page, Needs attention in Lambda, 7 warnings and 5 notes: the verdict 4 of 5 functions need you, cards for 5 functions, 1 failing, 3 needing a fix, 192,496 calls in 30 days, 0.3% failed, $93.80 a month; then each warning with what it means and the functions it names: started failing after a change (orders-etl), open to anyone (report-api), paying for capacity nobody uses (churn-scoring), calls failing (orders-etl)](images/browser-attention-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![S3's page: its pages and commands down the side; Browse and Why 403? as cards; then Needs attention in S3, 3 warnings: none of the buckets open to the internet, 9 of 9 need attention, 678.5 KB stored, under $0.01 a month; then each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](images/browser-attention-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's page: its pages and commands down the side; Browse and Why 403? as cards; then Needs attention in S3, 3 warnings: none of the buckets open to the internet, 9 of 9 need attention, 678.5 KB stored, under $0.01 a month; then each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](images/browser-attention-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-Lambda's page leads with what its check found; each function's name opens its page.
+S3's page says what its check found; each bucket's name opens its page.
 { .muted }
 
-The check is the service's own overview, the report you'd run first in a notebook: Lambda's `functions()`, S3's `overview()`, DynamoDB's `tables()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
+The check is the service's own overview, the report you'd run first in a notebook: S3's `overview()`, DynamoDB's `tables()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
 
 A warning that several resources share is one line, with each one's AWS command under it and a Copy button beside each. A service with nothing in it says so ("No DynamoDB tables in N. Virginia"), and where else to look, rather than that its checks passed.
 
@@ -224,7 +224,7 @@ Home's *Checked so far* lists the services checked and what each found, and says
 
 ??? more "What a check reads, and what it costs"
 
-    The same as the overview it runs, in a notebook: Lambda's reads each function's CloudWatch numbers, S3's each bucket's settings and size. CloudWatch's GetMetricData is the one call that costs anything, a fraction of a cent for most accounts; each report's note says how many metrics it read.
+    The same as the overview it runs, in a notebook: S3's reads each bucket's settings and size, Step Functions' each state machine's CloudWatch numbers. CloudWatch's GetMetricData is the one call that costs anything, a fraction of a cent for most accounts; each report's note says how many metrics it read.
 
 ## Watch several things at once { #watch }
 
@@ -255,11 +255,11 @@ When something starts needing attention, a notice says so on whatever page you'r
 
 ## Every function, at a glance { #functions }
 
-Lambda's *Functions* page lists every function in the region, the ones worth a look first, and shows more only when you ask.
+Click Lambda and you're on the list of every function in the region, the ones worth a look first. Click a function's name and you're on its page.
 { .gist }
 
-![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 worth a look, read just now; a search box and the views All 5, Worth a look 4 and Healthy 1; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, feature-backfill Runtime ended, support-agent-actions Healthy; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Lambda's function list in the browser: the region menu set to us-east-1, Read again, and 5 functions, 4 worth a look, read just now; a search box and the views All 5, Worth a look 4 and Healthy 1; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, feature-backfill Runtime ended, support-agent-actions Healthy; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Lambda's page, its function list, with only the services' icons beside it: the region menu set to us-east-1, Running now and Read again, and 9 functions, 8 worth a look, read just now; a banner saying 3 of 9 functions are on a runtime past end of support; a search box and the views All, Worth a look, Healthy, Old runtime and Can save; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, support-agent-actions Healthy, charge-card Not used; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Lambda's page, its function list, with only the services' icons beside it: the region menu set to us-east-1, Running now and Read again, and 9 functions, 8 worth a look, read just now; a banner saying 3 of 9 functions are on a runtime past end of support; a search box and the views All, Worth a look, Healthy, Old runtime and Can save; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, support-agent-actions Healthy, charge-card Not used; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](images/browser-functions-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The function list, orders-etl picked and analyzed beside it.
 { .muted }
@@ -406,7 +406,7 @@ The views and the search narrow the list, a column header sorts it, and a click 
 
 ## Every knowledge base, at a glance { #kbs }
 
-Bedrock knowledge bases, in the browser, is one list of every one in the region, the ones that can't answer first, with how its last sync went.
+Bedrock opens on one list of every knowledge base in the region, the ones that can't answer first, with how its last sync went.
 { .gist }
 
 ![The knowledge base list in the browser: 4 knowledge bases in us-east-1, 4 worth a look; a search box and the views All, Worth a look, Healthy and Nothing to search; a line per knowledge base with its vector store, status, files and failed files: legacy-faq Failed, support-docs Files failed with 2 of 260, sales-playbooks Never synced, hr-policies Worth a look; support-docs picked, with a panel saying that 2 documents failed to index, its vector store, embedding model, last sync, idle cost of $350.40 a month, its data sources and 5 things worth fixing](images/browser-kbs-light.webp#only-light){ width="1280" height="800" loading=lazy }
@@ -770,15 +770,15 @@ Once a report shows, the form folds into its call so the report starts higher: �
 
 ### Lists open by themselves, with a filter { #lists }
 
-A list (Bedrock chat's knowledge bases, models and inference profiles, S3's buckets, DynamoDB's tables, Athena's
+A list (Bedrock's inference profiles, S3's buckets, DynamoDB's tables, Athena's
 queries, ...) needs nothing typed, so it runs as soon as you open it, with no Run to press.
 { .gist }
 
 A filter box sits over the list in place of its `match=` option: type and the rows narrow as you type, `global claude`
 keeping the rows that hold both words, and the line beside it says how many are left (`4 of 11`). Press `/` to jump to
 it. What you typed stays in the address, so a reload or a bookmark keeps it, and the list isn't read again for it:
-Run again on the status line reads it afresh. A link that carries `match=` (`kbs('support')`) opens the whole list with
-`support` already in the box.
+Run again on the status line reads it afresh. A link that carries `match=` (`inference_profiles('claude')`) opens the whole list with
+`claude` already in the box.
 
 Commands that write files or change something (`download`, `invoke`, `new_env`, `to_excel`, ...) aren't on the page: run those in the notebook, where you see the code before it runs. Neither are the notebook windows (`explore()`, `chat()`), which are widgets.
 
@@ -814,16 +814,16 @@ Move to another page, or reload, and the command goes on: *N running* in the top
 
 ## What's running now in Lambda { #live }
 
-Lambda's page shows which functions ran in the last 10 minutes, kept up to date while the page is open.
+*Running now*, above Lambda's function list, shows which functions ran in the last 10 minutes and keeps it up to date while it's open.
 { .gist }
 
-![Lambda's page below Needs attention: Running now, 4 functions ran in the last 10 minutes; report-api, 884 calls, 5 failed, up to 6 at once, called this minute; orders-etl, 218 calls, 21 failed, up to 2 at once; churn-scoring, 22 calls; support-agent-actions, 21 calls, last called 2 min ago; each with a bar a minute; under them, read just now, every 60 s, for up to 15 minutes, 15 CloudWatch metrics a read, under $0.01 an hour](images/browser-live-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Lambda's page below Needs attention: Running now, 4 functions ran in the last 10 minutes; report-api, 884 calls, 5 failed, up to 6 at once, called this minute; orders-etl, 218 calls, 21 failed, up to 2 at once; churn-scoring, 22 calls; support-agent-actions, 21 calls, last called 2 min ago; each with a bar a minute; under them, read just now, every 60 s, for up to 15 minutes, 15 CloudWatch metrics a read, under $0.01 an hour](images/browser-live-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Lambda's function list with Running now open above it: 2 functions ran in the last 10 minutes; report-api, 183 calls; orders-etl, 76 calls, 35 failed; each with a bar a minute, the failed part in red; under them, read just now, every 60 s, for up to 15 minutes, 27 CloudWatch metrics a read, about $0.02 an hour; then the list of functions](images/browser-live-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Lambda's function list with Running now open above it: 2 functions ran in the last 10 minutes; report-api, 183 calls; orders-etl, 76 calls, 35 failed; each with a bar a minute, the failed part in red; under them, read just now, every 60 s, for up to 15 minutes, 27 CloudWatch metrics a read, about $0.02 an hour; then the list of functions](images/browser-live-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-*Running now* on Lambda's page: a line per function that ran, its calls a minute, the failed part in red.
+*Running now*: a line per function that ran, its calls a minute, the failed part in red.
 { .muted }
 
-Each line is a function's calls, failed calls and most runs at once in the last 10 minutes, from CloudWatch, which publishes each minute a minute or two late. A name opens its page. The server reads once a minute however many tabs are open, and stops after 15 minutes so a forgotten tab doesn't read CloudWatch all day: *Watch again* goes on, and Pause stops it sooner. The line under the list says what reading costs.
+Each line is a function's calls, failed calls and most runs at once in the last 10 minutes, from CloudWatch, which publishes each minute a minute or two late. A name opens its page. It reads the region `aws-analyzer serve` runs in, so the button isn't there while you look at another one, and nothing is read until you press it. The server reads once a minute however many tabs are open, and stops after 15 minutes so a forgotten tab doesn't read CloudWatch all day: *Watch again* goes on, and Pause stops it sooner. The line under the list says what reading costs.
 
 ## SageMaker: what's billing, and what broke { #sagemaker }
 
@@ -1173,8 +1173,8 @@ Narrow any of them to one data source, or to files whose metadata matches (`team
 
 ### Chat with it { #kb-chat }
 
-![support-docs's Chat tab in the browser: the model Claude Haiku 4.5 with Conversation, Settings and New chat under the page's tabs; the question How do refunds work? and its answer with citations 1 to 3, a card for each source, and how much is grounded, the cost and the time; citation 1 is picked, so the Sources panel beside it shows refund-policy.pdf's passage whole; the question box waits at the bottom for a follow-up](images/browser-kb-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
-![support-docs's Chat tab in the browser: the model Claude Haiku 4.5 with Conversation, Settings and New chat under the page's tabs; the question How do refunds work? and its answer with citations 1 to 3, a card for each source, and how much is grounded, the cost and the time; citation 1 is picked, so the Sources panel beside it shows refund-policy.pdf's passage whole; the question box waits at the bottom for a follow-up](images/browser-kb-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![support-docs's Chat tab in the browser: History and New chat under the page's tabs; the question How do refunds work? and its answer with citations 1 to 3, a chip for each source, and how much is grounded, the cost and the time; citation 1 is picked, so the Sources panel beside it shows refund-policy.pdf's passage whole; the question box waits at the bottom for a follow-up, with the model, Answer and the settings in it](images/browser-kb-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Chat tab in the browser: History and New chat under the page's tabs; the question How do refunds work? and its answer with citations 1 to 3, a chip for each source, and how much is grounded, the cost and the time; citation 1 is picked, so the Sources panel beside it shows refund-policy.pdf's passage whole; the question box waits at the bottom for a follow-up, with the model, Answer and the settings in it](images/browser-kb-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 support-docs's Chat tab: a click on a citation opens the passage behind it.
 { .muted }
@@ -1206,33 +1206,33 @@ Each question goes with what the page shows, listed under **Looking at**: the fu
 
 ## Chat with a knowledge base { #chat }
 
-Bedrock chat's **Chat** page asks a knowledge base questions and writes each answer in as Bedrock streams it, then shows which passages it cites.
+Bedrock's **Chat** page asks a knowledge base questions and writes each answer in as Bedrock streams it, then shows which passages it cites.
 { .gist }
 
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, each with a button to see it in its document; the question box waits at the bottom for a follow-up](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Bedrock chat's page: the knowledge base support-docs and the model Claude Haiku 4.5 at the top, with Conversation, Settings and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a card for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, each with a button to see it in its document; the question box waits at the bottom for a follow-up](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Bedrock's Chat page: the tabs Knowledge bases, Chat, Test and Models at the top, with History and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a chip for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, each with a button to see it in its document; the question box at the bottom holds the knowledge base support-docs, the model Claude Haiku 4.5, Answer and the settings](images/browser-chat-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock's Chat page: the tabs Knowledge bases, Chat, Test and Models at the top, with History and New chat; the question How do refunds work? on the right and its answer under it, with citations 1 to 3 in the text, a chip for each source, and the model, how much is grounded, the cost and the time; citation 2 is picked, so the Sources panel beside the answer shows each cited passage whole, warranty.pdf marked, each with a button to see it in its document; the question box at the bottom holds the knowledge base support-docs, the model Claude Haiku 4.5, Answer and the settings](images/browser-chat-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A click on a citation opens the passage behind it, beside the answer.
 { .muted }
 
-Pick the knowledge base and the model at the top, type a question and press Enter (Shift+Enter starts a new line). The answer is laid out while it's being written, and you can already type the next question. The round button stops it.
+Everything a question is asked with is in the question box: the knowledge base, the model, whether you want an answer, and the settings. Type a question and press Enter (Shift+Enter starts a new line). The answer is laid out while it's being written, and you can already type the next question. The round button stops it.
 
-Each citation is a small number in the text. Click one, or a source's card under the answer, to read the whole passage beside it. Under the cards: the model, how much of the answer is grounded in its sources, the estimated cost and the time. A note appears when something is worth checking, such as an answer that isn't grounded.
+Each citation is a small number in the text. Click one, or a source under the answer, to read the whole passage beside it. Under them: the model, how much of the answer is grounded in its sources, the estimated cost and the time. A note appears when something is worth checking, such as an answer that isn't grounded.
 
 - **Answer** or **Search only**, in the question box: Search only asks Retrieve, for every passage the question finds, with no answer.
 - **All passages found**, under an answer, searches for the same question, to see what the answer left out. **Answer it**, under a search, does the opposite.
 - **Try again** asks a question that failed or was stopped once more, as you wrote it.
 - **↑** in an empty box brings back your last question.
 
-A question follows up on the ones before it, in one Bedrock session, as `ask()` does in a notebook. **New chat** starts over, and so does picking another knowledge base. Earlier chats are listed on the start screen under **Pick up where you left off**: the server keeps each for 6 hours, while it runs.
+A question follows up on the ones before it, in one Bedrock session, as `ask()` does in a notebook. **New chat** starts over, and so does picking another knowledge base. **History** lists the earlier chats to pick up again: the server keeps each for 6 hours, while it runs.
 
 ### See the document behind an answer { #chat-document }
 
 **See it in the document**, under a passage, opens the file itself beside the answer, at the place the passage comes from.
 { .gist }
 
-![Bedrock chat's page with a source's document open beside the answer: the question How do refunds work? and its answer on the left, citation 1 picked; on the right the Document panel with a number per source, refund-policy.pdf, page 3, links to open it in S3 and download it, the cited passage, and the PDF itself open at page 3](images/browser-chat-document-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Bedrock chat's page with a source's document open beside the answer: the question How do refunds work? and its answer on the left, citation 1 picked; on the right the Document panel with a number per source, refund-policy.pdf, page 3, links to open it in S3 and download it, the cited passage, and the PDF itself open at page 3](images/browser-chat-document-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Bedrock's Chat page with a source's document open beside the answer: the question How do refunds work? and its answer on the left, citation 1 picked; on the right the Document panel with a number per source, refund-policy.pdf, page 3, links to open it in S3 and download it, the cited passage, and the PDF itself open at page 3](images/browser-chat-document-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Bedrock's Chat page with a source's document open beside the answer: the question How do refunds work? and its answer on the left, citation 1 picked; on the right the Document panel with a number per source, refund-policy.pdf, page 3, links to open it in S3 and download it, the cited passage, and the PDF itself open at page 3](images/browser-chat-document-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 The PDF an answer cites, open at the page the passage is on.
 { .muted }
@@ -1246,7 +1246,7 @@ The file is read from S3 with your own role, so this needs `s3:GetObject` on the
 
 ### See or download the conversation { #chat-download }
 
-**Conversation** at the top opens a panel beside the chat: every question so far, each a click away, and the whole conversation to keep.
+**History**, at the top right, lists every question so far, each a click away, and has the whole conversation to keep.
 
 - **Markdown** downloads it to read or share: each question, its answer with its citations, and the sources they name.
 - **JSON** downloads it for code: the same, with each passage's text and the settings each question was sent with.
@@ -1254,14 +1254,25 @@ The file is read from S3 with your own role, so this needs `s3:GetObject` on the
 
 ### Settings { #chat-settings }
 
-**Settings** at the top, with how many are set, opens what every question is sent with, beside the conversation. The common ones (passages, search type, metadata filter, reranker, temperature, top P, max answer tokens, prompt template) are a click away. The search box finds any of the others that this boto3 can send with RetrieveAndGenerate. Each setting says what it does and what it takes. A value that can't be sent is reported before anything is asked. Settings are kept in your browser, and **Reset** goes back to the ones a new chat starts with.
+The sliders button in the question box, with how many settings are in use, opens what every question is sent with. The common ones (passages, search type, metadata filter, reranker, temperature, top P, max answer tokens, prompt template) are a click away. The search box finds any of the others that this boto3 can send with RetrieveAndGenerate. Each setting says what it does and what it takes. A value that can't be sent is reported before anything is asked. Settings are kept in your browser, and **Reset** goes back to the ones a new chat starts with.
 
 !!! tip "Worth knowing"
     Every question is a RetrieveAndGenerate call: the model's tokens are billed as for any Bedrock call. The cost under each answer is an estimate from its length, since Bedrock doesn't report tokens for it.
 
+### Test it on your own questions { #chat-test }
+
+Bedrock's **Test** page has the commands that ask a list of questions and compare setups.
+{ .gist }
+
+- **Set up** picks the knowledge base, model and settings the tests ask with. They're the tests' own: the question box's aren't used here.
+- **Ask** sends a list of questions with one setup, or with every combination of the settings you name.
+- **Compare** shows earlier runs, one beside another, and what changed between them.
+
+Asking calls the model once per question, so it costs what that many questions cost in the chat.
+
 ### Which model, and how it's called { #chat-models }
 
-Bedrock chat's **Models** command lists the models you can use in the region by company, each with every way to call it and what each costs.
+Bedrock's **Models** page lists the models you can use in the region by company, each with every way to call it and what each costs.
 { .gist }
 
 Each company comes with its logo, how many models it has and its lowest price, and then its models, the newest of each family first. Beside each model is a tag for each way to call it: **This region** (on demand), a cross-region inference profile (**US**, **Asia Pacific**, **Global**, ...) or one your account made. The one `models()` uses has a stronger border. Click a model to see each way's ID to pass as `model=` with Copy, where it sends requests and its price per 1M tokens in and out. The one in use and the cheapest are marked, and a line says which to pick. A Global profile is often cheaper but can send requests to any region. The search box and the company chips narrow the list without asking AWS again; **List again** reads it afresh.
