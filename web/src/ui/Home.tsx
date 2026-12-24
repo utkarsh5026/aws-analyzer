@@ -6,11 +6,13 @@
  * beside the results; under them, "Checked so far" and every service's commands.
  */
 
-import { ChevronDown, ExternalLink, RotateCw, Search, ShieldCheck } from "lucide-preact";
+import { ChevronDown, ExternalLink, RotateCw, Search, ShieldCheck, Upload } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Catalog, Resource, ResourceIndex, Service } from "../api/types";
+import { accessOf } from "../lib/access";
 import { readAgo } from "../lib/ago";
+import { ownServices } from "../lib/bedrock";
 import { listPage } from "../lib/functionList";
 import { functionPage, LAMBDA } from "../lib/pages";
 import { type Pasted, readPasted, withoutQuotes } from "../lib/pasted";
@@ -410,7 +412,7 @@ function Commands({ services }: { services: Service[] }) {
     <section class={`${HOME_CARD} ${BROWSE}`} aria-label="Every command, by service">
       <p class={LABEL}>Every command, by service</p>
       <div class="aa-browse-grid tw:grid tw:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] tw:gap-[2px_8px]">
-        {services.map((service) => (
+        {ownServices(services).map((service) => (
           <a key={service.key} href={`#/${service.key}`}>
             <ServiceIcon service={service} />
             {service.title}
@@ -491,16 +493,26 @@ function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) 
   );
 }
 
-function Hero({ region, service, isReading }: { region: string; service: string; isReading: boolean }) {
+interface HeroProps {
+  region: string;
+  uploads: boolean;
+  service: string;
+  isReading: boolean;
+}
+
+function Hero({ region, uploads, service, isReading }: HeroProps) {
+  const access = accessOf(uploads);
   return (
     <header class="aa-hero tw:flex tw:flex-col tw:items-center tw:gap-2.5 tw:text-center tw:mb-2">
       <Scene key={service} service={service} isWorking={isReading} />
       <p class="aa-hero-pills tw:flex tw:flex-wrap tw:justify-center tw:gap-2 tw:m-0">
-        <span class={HERO_PILL}>
-          <Icon of={ShieldCheck} />
-          Read-only
+        <span class={`${HERO_PILL} aa-access`} title={access.about}>
+          <Icon of={uploads ? Upload : ShieldCheck} />
+          {access.label}
         </span>
-        <span class={HERO_PILL}>{region ? <RegionTag code={region} /> : "boto3's default region"}</span>
+        <span class={HERO_PILL}>
+          <RegionTag code={region} />
+        </span>
       </p>
       <h1 class={HOME_TITLE}>Find anything in your account</h1>
       <p class={HERO_LEDE}>
@@ -582,7 +594,12 @@ export function Home({ loaded }: { loaded: Catalog }) {
   return (
     <div class={HOME}>
       <WatchHomeLine />
-      <Hero region={loaded.region} service={key} isReading={Boolean(reading && !reading.error)} />
+      <Hero
+        region={loaded.region}
+        uploads={loaded.uploads}
+        service={key}
+        isReading={Boolean(reading && !reading.error)}
+      />
       <SearchBox services={searchable} service={service} query={query} onType={typed} onKey={keys} />
       <ElsewhereNote address={address} service={key} region={loaded.region} />
       <ServiceTiles services={searchable} current={key} reading={reading} />

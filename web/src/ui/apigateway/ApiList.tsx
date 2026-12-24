@@ -318,11 +318,8 @@ function StatusLine({ reading }: { reading: Reading }) {
         <b class="tw:text-ink tw:font-medium">{count(listing.apis.length, "API")}</b>
         {kinds ? `: ${kinds}` : ""}
       </span>
-      {worth ? (
-        <span class="aa-al-worth tw:text-bad tw:font-medium">{`${worth} worth a look`}</span>
-      ) : (
-        <span>all healthy</span>
-      )}
+      {worth ? <span class="aa-al-worth tw:text-bad tw:font-medium">{`${worth} worth a look`}</span> : null}
+      {!worth && listing.apis.length ? <span>all healthy</span> : null}
       {totals(listing).map((words) => (
         <span key={words}>{words}</span>
       ))}

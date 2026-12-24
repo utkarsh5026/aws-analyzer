@@ -14,10 +14,13 @@ import { trackedJobs } from "../jobs";
 import { AGENT_PAGE } from "../lib/agent";
 import { API_KIND, apiTabOf } from "../lib/apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "../lib/athenaPage";
-import { KB_KIND, kbTabOf } from "../lib/kbPages";
+import { BEDROCK_TABS } from "../lib/bedrock";
+import { BEDROCK_KB, KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
+import { RUN_KIND, shortRun } from "../lib/runPage";
+import { SAGEMAKER_TABS, TRAINING_JOB_KIND } from "../lib/sagemakerPage";
 import { STORE_KIND, storeTabOf } from "../lib/storePage";
 import { TABLE_KIND, tableTabOf } from "../lib/tablePage";
 import { type TabStatus, tabStatus } from "../lib/tabStatus";
@@ -34,6 +37,7 @@ import {
   WATCH_PLACE,
 } from "../lib/tabs";
 import { openTabAbout } from "../lib/tabTips";
+import { SAGEMAKER } from "../lib/thisMachine";
 import { OVERVIEW_TAB, VPC_KIND, vpcTabOf } from "../lib/vpcPage";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
 import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
@@ -115,14 +119,18 @@ const MAIN_PAGES = new Set([
 ]);
 const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   "s3/browse": (serviceTitle) => `${serviceTitle} · buckets`,
-  "lambda_functions/list": (serviceTitle) => `${serviceTitle} · functions`,
+  "lambda_functions/list": (serviceTitle) => serviceTitle,
   "athena/overview": (serviceTitle) => serviceTitle,
   ...Object.fromEntries(
     ATHENA_TABS.slice(1).map((tab) => [`${ATHENA}/${tab.key}`, () => `Athena · ${tab.label.toLowerCase()}`]),
   ),
+  "bedrock_kb/kbs": () => "Knowledge bases",
+  ...Object.fromEntries(
+    BEDROCK_TABS.slice(1).map((tab) => [`${BEDROCK_KB}/${tab.key}`, () => `Bedrock · ${tab.label.toLowerCase()}`]),
+  ),
   "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
   "cloudwatch_logs/groups": () => "Log groups",
-  "sagemaker_env/machine": () => "This machine",
+  ...Object.fromEntries(SAGEMAKER_TABS.map((tab) => [`${SAGEMAKER}/${tab.key}`, () => tab.label])),
 };
 const MIDDLE_BUTTON = 1;
 const STATUS_BADGES: Record<TabStatus["kind"], string | undefined> = {
@@ -151,7 +159,8 @@ function shortName(value: string): string {
 /** 'orders-etl' on a function's main page, 'orders-etl · errors' on another of its commands, else the command. */
 function pageLabel(route: Route): string {
   const name = shortName(route.name);
-  if (route.command === `@${GLUE_TABLE_KIND}`) return name;
+  if (route.command === `@${RUN_KIND}`) return `${route.args.function ?? "run"} · ${shortRun(route.name)}`;
+  if (route.command === `@${GLUE_TABLE_KIND}` || route.command === `@${TRAINING_JOB_KIND}`) return name;
   if (route.command === `@${VPC_KIND}`) {
     const vpcTab = vpcTabOf(route.args);
     return vpcTab.key === OVERVIEW_TAB ? name : `${name} · ${vpcTab.label.toLowerCase()}`;

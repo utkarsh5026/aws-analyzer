@@ -11,7 +11,7 @@ const SHORT_ID = 8;
 const KEPT_PREFIX = "aa-iv:";
 const CALLS_KEPT = 8;
 
-/** Whether the event can be sent: '' sends {}; else JSON, at most `most` bytes. */
+/** Whether the event can be sent: '' sends {}; else JSON, at most `most` bytes (what `taker` takes). */
 export interface EventCheck {
   ok: boolean;
   bytes: number;
@@ -24,10 +24,10 @@ export function byteWords(bytes: number): string {
   return `${(bytes / KB / KB).toFixed(1)} MB`;
 }
 
-export function checkEvent(text: string, most: number): EventCheck {
+export function checkEvent(text: string, most: number, taker = "Lambda"): EventCheck {
   const bytes = new TextEncoder().encode(text.trim() || "{}").length;
   if (bytes > most)
-    return { ok: false, bytes, problem: `${byteWords(bytes)}: Lambda takes at most ${byteWords(most)}` };
+    return { ok: false, bytes, problem: `${byteWords(bytes)}: ${taker} takes at most ${byteWords(most)}` };
   if (!text.trim()) return { ok: true, bytes, problem: "" };
   try {
     JSON.parse(text);

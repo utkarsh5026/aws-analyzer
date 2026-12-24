@@ -321,7 +321,7 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
-    expect(page.locator("#where")).to_have_text("N. Virginia us-east-1read-only")
+    expect(page.locator("#where")).to_have_text("N. Virginia us-east-1Read-only")
     expect(page.locator(".aa-ver")).not_to_be_empty()
     assert page.title() == "aws-analyzer"
 
@@ -428,7 +428,9 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        if service.key in ("athena", "bedrock_kb", "cloudwatch_logs", "opensearch"):
+        whole = ("athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "lambda_functions", "opensearch",
+                 "sagemaker_env")
+        if service.key in whole:
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
@@ -542,7 +544,7 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
 
     page.reload()
     expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
-    page.evaluate("location.hash = '#/lambda_functions'")
+    page.evaluate("location.hash = '#/stepfunctions'")
     expect(page.locator(".aa-page-cards")).to_be_visible()
     expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
 
@@ -595,9 +597,9 @@ def test_a_service_icon_in_the_folded_side_opens_it(page, served):
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
-    side.locator(".aa-svc[title=Lambda]").click()
+    side.locator(".aa-svc[title='Step Functions']").click()
     expect(side).not_to_have_class(re.compile(r"\baa-folded\b"))
-    expect(side.locator(".aa-svc.aa-on")).to_contain_text("Lambda")
+    expect(side.locator(".aa-svc.aa-on")).to_contain_text("Step Functions")
     expect(side.locator(".aa-cmds")).to_be_visible()
 
 
@@ -645,13 +647,13 @@ def test_a_list_runs_as_soon_as_its_opened_with_a_filter_box_in_place_of_match(p
 
 
 def test_a_lists_match_from_a_link_fills_the_filter_and_the_whole_list_is_read(page, served):
-    _open(page, served, "#/bedrock_chat/kbs?match=support")
+    _open(page, served, "#/bedrock_chat/inference_profiles?match=support")
     _wait_for_report(page)
     expect(page.locator(".aa-list-filter input")).to_have_value("support")
-    expect(_status(page).locator("code")).to_have_text("kbs()")
+    expect(_status(page).locator("code")).to_have_text("inference_profiles()")
     expect(page.locator(".aa-report tbody tr")).to_have_count(1)
     page.fill(".aa-list-filter input", "")
-    expect(page.locator(".aa-report tbody tr")).to_have_count(4)
+    expect(page.locator(".aa-report tbody tr")).to_have_count(11)
 
 
 def test_a_command_that_needs_nothing_but_isnt_a_list_still_waits_for_run(page, served):
@@ -713,7 +715,7 @@ def test_a_report_comes_over_the_jobs_websocket(page, served):
 
 def test_the_chat_answers_over_the_jobs_websocket(page, served):
     sockets = _without_job_streams(page)
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     expect(page.get_by_role("button", name="Ask", exact=True)).to_be_enabled()
@@ -813,15 +815,23 @@ def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
     expect(page.locator(".aa-switch h1")).to_contain_text("Old versions")
 
 
-def test_lambda_lists_its_pages_and_none_of_the_commands_they_do(page, served):
-    _open(page, served, "#/lambda_functions")
-    expect(page.locator(".aa-cmds a.aa-page-link", has_text="Functions")).to_be_visible()
-    expect(page.locator(".aa-cmds a.aa-cmd:not(.aa-page-link)")).to_have_count(0)
-    expect(page.locator("h1", has_text="Lambda").locator("xpath=following::p[1]")).to_have_text(
-        "Everything here only reads.")
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl")
-    page.locator(".aa-switch h1 button").click()
-    expect(page.locator(".aa-switch-items a")).to_have_count(0)
+def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, served):
+    """
+    Lambda, its functions, then one of them: two clicks from S3's page to a function's, with no page in between. The
+    side folded on S3's page stays folded, since Lambda has no commands to unfold it for.
+    """
+    _open(page, served, "#/s3/ls")
+    side = page.locator(".aa-side")
+    side.locator(".aa-side-fold").click()
+    side.locator(".aa-svc[title=Lambda]").click()
+    expect(page.locator(".aa-head h1")).to_have_text("Functions")
+    assert _hash(page) == "#/lambda_functions"
+    expect(side.locator(".aa-cmds, .aa-side-fold")).to_have_count(0)
+    page.locator(".aa-fl-name a", has_text="orders-etl").click()
+    expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
+    expect(side.locator(".aa-cmds")).to_have_count(0)
+    _open(page, served, "#/s3/ls")
+    expect(side).to_have_class(re.compile(r"\baa-folded\b"))
 
 
 def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):
@@ -1049,6 +1059,36 @@ def test_a_causes_run_opens_in_the_logs_tab(page, served):
     expect(opened).to_contain_text("KeyError: 'customer_id'")
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Logs")
     assert _hash(page).startswith("#/lambda_functions/@function/orders-etl?tab=logs&request=")
+
+
+def test_a_runs_own_page_shows_its_trip_code_log_and_the_other_runs(page, served):
+    _errors_tab(page, served)
+    page.locator(".aa-err-links a", has_text="Open this run's page").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("It needed 'customer_id'")
+    assert _hash(page).startswith("#/lambda_functions/@run/")
+    trip = page.locator(".aa-run-trip")
+    expect(trip).to_contain_text("orders-queue")
+    expect(trip.locator(".aa-tone-bad .aa-ov-node-kind")).to_have_text("Stopped here")
+    expect(page.locator(".aa-run-next")).to_contain_text("orders-dlq")
+    expect(page.locator(".aa-run-code-line.aa-stopped")).to_contain_text("table.put_item")
+    expect(page.locator(".aa-run-code-note")).to_contain_text("new since version 1")
+    expect(page.locator(".aa-run-code .tok-keyword").first).to_be_visible()
+    expect(page.locator(".aa-log-silence")).to_contain_text("Nothing logged for")
+    compare = page.locator(".aa-run-compare")
+    compare.get_by_role("button", name="All runs").click()
+    expect(compare.locator(".aa-run-field").first).to_be_visible()
+    compare.get_by_role("button", name="Nearest good run").click()
+    compare.locator("th a").click()
+    expect(page.locator(".aa-pagetitle .aa-pill")).to_have_text("ok")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("It worked")
+
+
+def test_a_run_opens_on_its_own_page_from_the_logs_tab(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
+    page.locator(".aa-run-row").first.click()
+    page.locator(".aa-run-page-link").first.click()
+    expect(page.locator(".aa-run-log .aa-log-line").first).to_be_visible()
+    expect(page.locator(".aa-run-compare")).to_be_visible()
 
 
 def test_the_logs_tab_keeps_the_failed_runs_and_opens_them_in_place(page, served):
@@ -1485,8 +1525,8 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     page.locator(".aa-tab", has_text="Home").click()
-    page.evaluate("location.hash = '#/lambda_functions'")
-    page.locator('.aa-cmds a.aa-page-link[href$="/list"]').click()
+    page.evaluate("location.hash = '#/stepfunctions'")
+    page.locator('.aa-cmds a.aa-page-link[href$="/machines"]').click()
     expect(page.locator(OPEN_TABS)).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
@@ -1547,15 +1587,23 @@ def test_a_tab_duplicates_from_its_menu_and_each_copy_can_be_picked(page, served
     expect(page.locator(OPEN_TABS)).to_have_count(3)
 
 
-def test_lambdas_page_shows_whats_running_now_pushed_by_the_server(page, served):
+def test_the_function_list_shows_whats_running_now_when_asked(page, served):
     _open(page, served, "#/lambda_functions")
     live = page.locator(".aa-live")
+    expect(page.locator(".aa-fl-row").first).to_be_visible()
+    expect(live).to_have_count(0)
+    page.get_by_role("button", name="Running now").click()
     expect(live.locator("h2")).to_have_text("Running now")
     expect(live.locator(".aa-live-headline")).to_have_text(re.compile(r"ran in the last 10 minutes|Nothing ran"))
     expect(live.locator(".aa-live-foot")).to_contain_text("CloudWatch metrics a read")
     live.locator("button", has_text="Pause").click()
     expect(live.locator("button")).to_have_text("Watch again")
     expect(page.locator(".aa-live-dot.aa-on")).to_have_count(0)
+    page.get_by_role("button", name="Hide running now").click()
+    expect(live).to_have_count(0)
+    page.evaluate("location.hash = '#/lambda_functions/list?region=eu-west-1'")
+    expect(page.get_by_role("button", name="Read again")).to_be_visible(timeout=20_000)
+    expect(page.get_by_role("button", name="Running now")).to_have_count(0)
 
 
 def test_the_result_picked_has_a_quick_look_from_what_the_search_read(page, served):
@@ -1573,25 +1621,30 @@ def test_the_result_picked_has_a_quick_look_from_what_the_search_read(page, serv
 
 
 def test_a_service_page_says_what_needs_attention_and_home_remembers_it(page, served):
-    _open(page, served, "#/lambda_functions")
+    _open(page, served, "#/s3")
     block = page.locator(".aa-attention")
-    expect(block.locator("h2")).to_have_text("Needs attention in Lambda")
-    expect(block.locator(".aa-verdict")).to_contain_text("need you")
-    failing = block.locator(".aa-concern", has_text="Started failing after a change")
-    expect(failing.locator(".aa-targets a", has_text="orders-etl")).to_have_attribute(
-        "href", "#/lambda_functions/@function/orders-etl")
-    expect(block.locator(".aa-attention-meta")).to_contain_text("From functions()")
+    expect(block.locator("h2")).to_have_text("Needs attention in S3")
+    unencrypted = block.locator(".aa-concern", has_text="Turn on default encryption")
+    expect(unencrypted.locator(".aa-targets a", has_text="demo-lake")).to_have_attribute(
+        "href", "#/s3/@bucket/demo-lake")
+    expect(block.locator(".aa-attention-meta")).to_contain_text("From overview()")
     block.locator("a", has_text="See the whole report").click()
     _wait_for_report(page)
     expect(_status(page)).to_contain_text("shown from earlier")
 
     page.goto(f"{served}/?token={TOKEN}#/")
     checked = page.locator(".aa-checked")
-    expect(checked.locator(".aa-checked-line", has_text="Lambda")).to_contain_text("warning")
-    expect(checked.locator(".aa-checked-line", has_text="S3")).to_have_count(0)
+    expect(checked.locator(".aa-checked-line", has_text="S3")).to_contain_text("warning")
+    page.locator(".aa-home-tile", has_text="S3").click()
+    page.fill("#search", "demo-lake")
+    expect(page.locator(".aa-look-check")).to_contain_text("What overview() found")
+
+
+def test_home_sends_no_one_to_lambda_for_a_check_its_list_doesnt_run(page, served):
+    _open(page, served)
     page.fill("#search", "orders-etl")
-    expect(page.locator(".aa-look-check")).to_contain_text("What functions() found")
-    expect(page.locator(".aa-look-check")).to_contain_text("Started failing after a change")
+    expect(page.locator(".aa-look .aa-look-name")).to_have_text("orders-etl")
+    expect(page.locator(".aa-look")).not_to_contain_text("hasn't been checked")
 
 
 def _browser_rows(page: Page):
@@ -2032,7 +2085,7 @@ def test_chat_code_comes_in_colour_and_copies_as_written(page, served):
 
 
 def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back_after_a_reload(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     expect(page.get_by_role("button", name="Knowledge base")).to_contain_text("support-docs")
     expect(page.get_by_role("button", name="Model")).to_contain_text("Claude Haiku 4.5")
     box = page.get_by_label("Your question")
@@ -2053,40 +2106,44 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     expect(page.locator(".aa-chat-facts")).to_have_count(2)
     page.reload()
     expect(page.locator(".aa-chat-question")).to_have_count(2)
-    page.get_by_role("button", name=re.compile("^Settings")).click()
+    settings = page.get_by_role("button", name=re.compile("^Settings"))
+    settings.click()
     expect(page.get_by_role("spinbutton", name="Passages")).to_have_value("5")
     page.locator(".aa-setting-common .aa-chip", has_text="Temperature").click()
     page.get_by_label("Find a setting").fill("latency")
     page.get_by_label("Find a setting").press("Enter")
     expect(page.locator(".aa-setting-head label")).to_have_text(["Passages", "Temperature", "Latency"])
     page.reload()
+    expect(settings).to_have_attribute("aria-label", "Settings, 3 in use")
+    settings.click()
     expect(page.locator(".aa-setting-head label")).to_have_text(["Passages", "Temperature", "Latency"])
     page.get_by_role("button", name="Stop sending Latency").click()
     page.get_by_role("button", name="Reset").click()
     expect(page.locator(".aa-setting-head label")).to_have_text(["Passages"])
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-setting-head")).to_have_count(0)
     page.get_by_role("button", name="New chat").click()
     expect(page.locator(".aa-chat-question")).to_have_count(0)
     expect(page.locator(".aa-chat-empty h1")).to_have_text("Ask support-docs a question")
 
 
-def test_the_conversation_opens_beside_the_chat_and_downloads(page, served, tmp_path):
-    _open(page, served, "#/bedrock_chat/chat")
-    side = page.locator("#side")
-    expect(side.get_by_role("link", name="Ask test questions")).to_be_visible()
-    for gone in ("Start a new chat", "The conversation so far", "The last answer in full", "Change a setting"):
-        expect(side.get_by_text(gone)).to_have_count(0)
-    toggle = page.get_by_role("button", name="Conversation", exact=True)
+def test_the_history_jumps_to_a_question_and_downloads_the_chat(page, served, tmp_path):
+    _open(page, served, "#/bedrock_kb/chat")
+    toggle = page.get_by_role("button", name="History", exact=True)
     expect(toggle).to_have_count(0)
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
-    toggle.click(timeout=20_000)
-    page.get_by_role("button", name="All passages found").click()
-    panel = page.get_by_role("complementary", name="Conversation")
+    page.get_by_role("button", name="All passages found").click(timeout=20_000)
+    expect(page.locator(".aa-chat-facts")).to_have_count(2)
+    toggle.click()
+    panel = page.get_by_role("dialog", name="History")
     expect(panel.locator(".aa-chat-outline")).to_have_count(2)
     panel.locator(".aa-chat-outline").first.click()
     expect(page.locator(".aa-chat-question").first).to_be_in_viewport()
+    expect(panel).to_have_count(0)
 
+    toggle.click()
     with page.expect_download() as waiting:
         panel.get_by_role("button", name="Markdown").click()
     waiting.value.save_as(tmp_path / "chat.md")
@@ -2100,12 +2157,12 @@ def test_the_conversation_opens_beside_the_chat_and_downloads(page, served, tmp_
     assert [turn["kind"] for turn in turns] == ["answer", "search"]
     assert all(source["text"] for source in turns[1]["sources"])
 
-    page.get_by_role("button", name="New chat").click()
+    page.keyboard.press("Escape")
     expect(panel).to_have_count(0)
 
 
 def test_a_citation_opens_its_passage_beside_the_answer_and_an_old_chat_can_be_picked_up_again(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
@@ -2122,6 +2179,7 @@ def test_a_citation_opens_its_passage_beside_the_answer_and_an_old_chat_can_be_p
     expect(page.locator(".aa-chat-question")).to_have_count(2)
     expect(page.locator(".aa-chat-answer").last).to_contain_text("5 passages, best first")
     page.get_by_role("button", name="New chat").click()
+    page.get_by_role("button", name="History").click()
     earlier = page.locator(".aa-chat-earlier").first
     expect(earlier).to_contain_text("How do refunds work?")
     expect(earlier).to_contain_text("2 questions")
@@ -2132,7 +2190,7 @@ def test_a_citation_opens_its_passage_beside_the_answer_and_an_old_chat_can_be_p
 
 
 def test_a_source_opens_its_document_beside_the_answer_at_the_passage(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
@@ -2147,7 +2205,7 @@ def test_a_source_opens_its_document_beside_the_answer_at_the_passage(page, serv
 
     box.fill("What does error E1234 mean?")
     box.press("Enter")
-    page.locator(".aa-chat-source", has_text="E1234").click(timeout=20_000)
+    page.locator(".aa-chat-turn").nth(1).locator(".aa-chat-source").nth(1).click(timeout=20_000)
     expect(panel.locator(".aa-chat-document-where")).to_have_text("The passage is marked in the file.")
     marked = "() => [...CSS.highlights.get('aa-passage')].map((range) => range.toString()).join()"
     assert page.evaluate(marked).startswith("Error E1234 means the card issuer declined")
@@ -2161,7 +2219,7 @@ def test_a_source_opens_its_document_beside_the_answer_at_the_passage(page, serv
 
 
 def test_a_document_that_cant_be_read_says_why_and_can_be_tried_again(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     box = page.get_by_label("Your question")
     box.fill("How do refunds work?")
     box.press("Enter")
@@ -2178,7 +2236,7 @@ def test_a_document_that_cant_be_read_says_why_and_can_be_tried_again(page, serv
 
 
 def test_a_question_that_fails_keeps_its_words_and_can_be_asked_again(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     expect(page.locator(".aa-chat-empty h1")).to_have_text("Ask support-docs a question")
     page.route("**/api/bedrock_chat/ask", lambda route: route.fulfill(
         status=400, content_type="application/json", body='{"message": "Check the settings: n is too large"}'))
@@ -2192,7 +2250,7 @@ def test_a_question_that_fails_keeps_its_words_and_can_be_asked_again(page, serv
 
 
 def test_the_knowledge_base_picker_searches_by_name_or_id_and_works_from_the_keyboard(page, served):
-    _open(page, served, "#/bedrock_chat/chat")
+    _open(page, served, "#/bedrock_kb/chat")
     field = page.get_by_role("button", name="Knowledge base")
     expect(field).to_have_attribute("title", re.compile("K7QJ2M4XNA"))
     field.click()
@@ -2224,6 +2282,52 @@ def test_the_knowledge_base_picker_searches_by_name_or_id_and_works_from_the_key
     field.click()
     page.get_by_role("option", name=re.compile("support-docs")).click()
     expect(field).to_contain_text("support-docs")
+
+
+def test_escape_closes_a_popup_of_the_question_box_before_the_sources(page, served):
+    _open(page, served, "#/bedrock_kb/chat")
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    page.locator(".aa-chat-answer .aa-md-mark").first.click(timeout=20_000)
+    sources = page.get_by_role("complementary", name="Sources")
+    mode = page.get_by_role("button", name="What comes back")
+    mode.click()
+    expect(page.get_by_role("menuitemradio", name=re.compile("^Answer"))).to_be_focused()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("menu")).to_have_count(0)
+    expect(sources).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(sources).to_have_count(0)
+    mode.click()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(mode).to_contain_text("Search only")
+    expect(page.get_by_role("button", name="Search", exact=True)).to_be_visible()
+
+
+def test_bedrock_is_one_service_with_its_pages_as_tabs(page, served):
+    _open(page, served, "#/bedrock_chat")
+    expect(page.locator(".aa-chat-empty h1")).to_be_visible()
+    assert _hash(page) == "#/bedrock_kb/chat"
+    expect(page.locator("#side a[title='Bedrock']")).to_have_count(1)
+    expect(page.locator("#side a.aa-on")).to_have_attribute("title", "Bedrock")
+    tabs = page.get_by_role("navigation", name="Bedrock's pages")
+    expect(tabs.get_by_role("link")).to_have_text(["Knowledge bases", "Chat", "Test", "Models"])
+    tabs.get_by_role("link", name="Models").click()
+    expect(page.get_by_placeholder("Search a name, ID, company or profile…")).to_be_visible(timeout=20_000)
+    tabs.get_by_role("link", name="Test").click()
+    page.get_by_role("link", name=re.compile("^Ask test questions")).click()
+    assert _hash(page) == "#/bedrock_chat/ask_all"
+    expect(tabs.locator("[aria-current=page]")).to_have_text("Test")
+    expect(page.locator(".aa-bar-row button[type=submit]")).to_have_text("Run")
+    expect(page.locator("#side a.aa-on")).to_have_attribute("title", "Bedrock")
+
+
+def test_an_old_models_link_opens_the_models_page_with_its_search(page, served):
+    _open(page, served, "#/bedrock_chat/models?match=nova")
+    expect(page.get_by_placeholder("Search a name, ID, company or profile…")).to_have_value("nova", timeout=20_000)
+    assert _hash(page) == "#/bedrock_kb/models?q=nova"
 
 
 def test_the_function_list_fills_in_step_by_step_sorts_filters_and_opens_a_function(page, served):
@@ -2316,11 +2420,13 @@ def test_the_performance_tab_narrows_to_a_dragged_stretch_and_opens_a_run(page, 
 def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=invoke")
     expect(page.locator(".aa-iv-event", has_text="SQS message")).to_be_visible(timeout=20_000)
-    editor = page.locator(".aa-iv-editor")
+    editor = page.locator(".aa-iv-editor .cm-content")
     editor.fill("{order_id: ")
     expect(page.locator(".aa-iv-check")).to_contain_text("Not JSON yet")
     expect(page.locator(".aa-iv-go")).to_be_disabled()
     editor.fill('{"order_id": 42}')
+    expect(editor.locator(".tok-propertyName")).to_have_text('"order_id"')
+    expect(editor.locator(".tok-number")).to_have_text("42")
     page.locator(".aa-iv-go").click()
     expect(page.locator(".aa-ov-verdict")).to_contain_text("Failed with KeyError: 'customer_id'", timeout=20_000)
     expect(page.locator(".aa-ov-verdict")).to_contain_text("Line 22 of etl.py")
@@ -2332,13 +2438,35 @@ def test_the_invoke_tab_runs_the_event_and_draws_how_the_call_went(page, served)
     assert "request=" in _hash(page)
 
 
+def test_start_again_opens_the_start_tab_with_its_input_and_follows_the_new_execution(page, served):
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-5d21")
+    page.locator(".aa-sfn-inspector .aa-sfn-again").click()
+    editor = page.locator(".aa-sfn-start-input .cm-content")
+    expect(editor).to_contain_text(re.compile('"order_id": "88219"'), timeout=20_000)
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Start")
+    go = page.locator(".aa-sfn-start-go")
+    editor.fill("{order_id: ")
+    expect(go).to_be_disabled()
+    editor.fill('{"order_id": "42"}')
+    page.locator(".aa-sfn-start-name").fill("ord again")
+    expect(go).to_be_disabled()
+    page.locator(".aa-sfn-start-name").fill("ord-again")
+    expect(page.locator(".aa-sfn-started")).to_have_count(0)
+    go.dblclick()
+    expect(page.locator(".aa-sfn-started")).to_contain_text("ord-again")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Succeeded", timeout=20_000)
+    expect(page.locator(".aa-note, .aa-b-warn")).to_have_count(0)
+    page.locator(".aa-pagetabs a", has_text="Executions").click()
+    expect(page.locator(".aa-sfn-exec", has_text="ord-again")).to_have_count(1)
+
+
 def test_the_invoke_tab_takes_its_event_from_a_json_file(page, served, tmp_path):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=invoke")
     expect(page.locator(".aa-iv-event", has_text="SQS message")).to_be_visible(timeout=20_000)
     event_file = tmp_path / "order.json"
     event_file.write_text('\ufeff{"order_id": 7, "customer_id": "c-1"}', encoding="utf-8")
     page.locator(".aa-iv input[type=file]").set_input_files(str(event_file))
-    expect(page.locator(".aa-iv-editor")).to_have_value('{"order_id": 7, "customer_id": "c-1"}')
+    expect(page.locator(".aa-iv-editor .cm-content")).to_have_text('{"order_id": 7, "customer_id": "c-1"}')
     expect(page.locator(".aa-iv-check")).to_contain_text("from order.json")
     expect(page.locator(".aa-iv-go")).to_be_enabled()
     broken = tmp_path / "broken.json"
@@ -2401,7 +2529,7 @@ def test_a_share_link_says_how_long_it_really_works(page, served):
 
 
 def test_the_side_leaves_the_agents_checks_to_the_ask_drawer(page, served):
-    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline")
     page.locator(".aa-side .aa-page-link, .aa-side .aa-cmd").first.wait_for()
 
     expect(page.locator(".aa-side")).not_to_contain_text("Ask the agent")
@@ -2556,6 +2684,86 @@ def test_this_machine_shows_the_notebook_live_and_what_to_fix(page, served):
     expect(page.locator("#aa-mx-disk")).to_be_in_viewport()
 
 
+def test_the_cost_so_far_moves_on_from_where_it_was_instead_of_counting_from_zero_each_second(page, served):
+    _open(page, served, "#/sagemaker_env/machine")
+    cost = page.locator(".aa-ov-strip > div", has_text="Cost so far").locator("dd")
+    expect(cost).to_contain_text("$")
+    page.wait_for_timeout(1500)
+    shown = cost.evaluate("""async (cell) => {
+        const read = [];
+        const until = performance.now() + 2500;
+        while (performance.now() < until) {
+            read.push(Number(cell.textContent.replace(/[$,]/g, "")));
+            await new Promise(requestAnimationFrame);
+        }
+        return read;
+    }""")
+    assert min(shown) > 0
+    assert shown == sorted(shown)
+    assert max(shown) - min(shown) < 0.05
+
+
+def test_sagemaker_is_one_page_of_tabs_with_no_menu_of_commands(page, served):
+    _open(page, served, "#/sagemaker_env")
+    tabs = page.locator(".aa-pagetabs a")
+    expect(tabs).to_have_count(8)
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("This machine")
+    expect(page.locator(".aa-shell")).to_have_class(re.compile("aa-side-folded"))
+    tabs.filter(has_text="Running now").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("3 things nobody seems to use")
+    expect(tabs.filter(has_text="Running now")).to_contain_text("3")
+    page.locator(".aa-sm-row", has_text="forecasting").click()
+    assert _hash(page) == "#/sagemaker_env/running?pick=d-acme12345678/forecasting"
+    expect(page.locator(".aa-sm-box")).to_contain_text("aws sagemaker delete-app")
+    expect(page.locator(".aa-sm-facts").last).to_contain_text("forecasting (private)")
+
+
+def test_a_training_failure_opens_from_its_pipeline_and_its_list(page, served):
+    _open(page, served, "#/sagemaker_env/pipelines")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("churn-pipeline failed twice in a row")
+    page.locator(".aa-sm-step", has_text="Evaluate").click()
+    assert "step=Evaluate" in _hash(page)
+    page.locator(".aa-sm-step", has_text="TrainModel").click()
+    page.get_by_role("link", name="See its log and what to change").click()
+    assert _hash(page) == "#/sagemaker_env/@training_job/churn-xgb-0517"
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("imports lightgbm")
+    expect(page.locator(".aa-sm-error mark")).to_have_text(["train.py", "4"])
+    page.get_by_role("link", name="All training jobs").click()
+    page.locator(".aa-sm-row", has_text="bert-finetune-0516").click()
+    page.get_by_role("link", name="Open its log and settings").click()
+    expect(page.locator(".aa-sm-log")).to_contain_text("CUDA out of memory")
+    page.get_by_role("button", name="algo-2").click()
+    expect(page.locator(".aa-sm-log")).not_to_contain_text("CUDA out of memory")
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("instance?run=1", "machine"),
+    ("instance?name=old-experiment&run=1", "running?pick=old-experiment"),
+    ("training_jobs?since=30d&run=1", "training?since=30d"),
+    ("training_job?name=xgb-tuning-7&run=1", "@training_job/xgb-tuning-7"),
+    ("pipeline_run?pipeline=nightly-features&run=1", "pipelines?pipeline=nightly-features"),
+])
+def test_an_old_sagemaker_report_opens_the_page_that_took_its_place(page, served, old, new):
+    _open(page, served, f"#/sagemaker_env/{old}")
+    page.wait_for_function("hash => location.hash === hash", arg=f"#/sagemaker_env/{new}")
+    expect(page.locator(".aa-ov-verdict")).to_be_visible()
+
+
+def test_the_disk_opens_a_folder_and_the_other_tabs_draw_their_own(page, served):
+    _open(page, served, "#/sagemaker_env/disk")
+    page.locator(".aa-sm-tile", has_text="data/raw/").click()
+    expect(page.locator("main")).to_contain_text("events-2024.parquet")
+    page.get_by_role("link", name="Back to the whole disk").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("The disk is 88% full")
+    page.locator(".aa-pagetabs a", has_text="Environments").click()
+    expect(page.locator(".aa-sm-pair", has_text="legacy")).to_contain_text("fails to start")
+    page.locator(".aa-pagetabs a", has_text="Endpoints").click()
+    expect(page.locator(".aa-sm-endpoint", has_text="churn-v1")).to_contain_text("Idle")
+    page.locator(".aa-pagetabs a", has_text="Who got in").click()
+    expect(page.locator(".aa-sm-lane").first).to_contain_text("refused twice")
+    assert page.locator(".aa-html").count() == 0
+
+
 def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, served):
     _open(page, served, "#/apigateway/apis")
     rows = page.locator(".aa-al-row")
@@ -2601,7 +2809,7 @@ def test_bedrock_knowledge_bases_open_on_their_list_with_no_menu_beside_it(page,
     expect(page.locator(".aa-fl-row")).to_have_count(4)
     expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
     expect(page.locator(".aa-side-fold")).to_have_count(0)
-    page.locator(".aa-side .aa-svc[title=Lambda]").click()
+    page.locator(".aa-side .aa-svc[title='Step Functions']").click()
     expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
 
 
@@ -2670,8 +2878,9 @@ def test_a_knowledge_bases_chat_tab_answers_from_it_and_keeps_the_conversation_b
 
     page.evaluate("location.hash = '#/bedrock_kb/@kb/hr-policies?tab=chat'")
     expect(page.locator(".aa-chat-empty h2")).to_have_text("Ask hr-policies a question")
-    expect(page.locator(".aa-chat-earlier")).to_have_count(0)
+    expect(page.get_by_role("button", name="History")).to_have_count(0)
     page.evaluate("location.hash = '#/bedrock_kb/@kb/support-docs?tab=chat'")
+    page.get_by_role("button", name="History").click()
     page.locator(".aa-chat-earlier").first.click()
     expect(page.locator(".aa-chat-question")).to_have_text("How do refunds work?")
 
@@ -2916,7 +3125,7 @@ def test_nim_has_the_weather_of_what_was_found(page, served):
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/'")
     page.locator(".aa-s3-search input").first.fill("nothing-like-this")
     expect(page.locator(".aa-s3-empty .aa-nim.aa-is-puzzled")).to_be_visible()
-    page.evaluate("location.hash = '#/lambda_functions'")
+    page.evaluate("location.hash = '#/stepfunctions'")
     expect(page.locator(".aa-head .aa-scene.aa-moody .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()
 
 
@@ -2994,33 +3203,29 @@ def _released_versions():
     return re.findall(r"^## \[(\d+\.\d+\.\d+)\]", changelog, flags=re.MULTILINE)
 
 
-def test_an_upgrade_is_told_once_with_what_came_since_the_version_before(page, served):
+def test_an_upgrade_is_a_dot_that_covers_nothing_until_whats_new_is_opened(page, served):
     newer, before = _released_versions()[1:3]
     _came_back_from(page, served, before)
-    card = page.locator(".aa-news-card")
-    expect(card).to_contain_text(f"Updated to {__version__}")
-    expect(card).to_contain_text(f"since {before}")
-    expect(card.locator("li")).to_have_count(3)
-    card.locator("a", has_text="See what's new").click()
+    dot = page.locator(".aa-news-dot")
+    expect(dot).to_be_visible()
+    expect(page.locator(".aa-news-card")).to_have_count(0)
+    page.locator(".aa-news-button").click()
     expect(page.locator(".aa-news-page")).to_contain_text(f"You went from {before} to {__version__}")
     expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
     expect(page.locator(".aa-news-release:not(.aa-new) h2").first).to_have_text(before)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("What's new")
-    expect(card).to_have_count(0)
+    expect(dot).to_have_count(0)
     page.reload()
     expect(page.locator(".aa-news-release.aa-new h2", has_text=newer)).to_be_visible()
-    expect(page.locator(".aa-news-dot")).to_have_count(0)
+    expect(dot).to_have_count(0)
 
 
-def test_a_browser_from_before_versions_were_kept_is_told_and_closing_the_card_is_enough(page, served):
+def test_a_browser_from_before_versions_were_kept_gets_the_dot_too(page, served):
     _came_back_from(page, served, None)
-    card = page.locator(".aa-news-card")
-    expect(card).to_contain_text("in this version")
-    card.locator("button[aria-label='Dismiss']").click()
-    expect(card).to_have_count(0)
-    page.reload()
-    page.locator(".aa-home").wait_for()
-    expect(card).to_have_count(0)
+    expect(page.locator(".aa-news-dot")).to_be_visible()
+    page.locator(".aa-news-button").click()
+    expect(page.locator(".aa-news-page h1")).to_have_text("What's new")
+    expect(page.locator(".aa-news-dot")).to_have_count(0)
 
 
 def test_earlier_releases_open_below(page, served):
@@ -3029,6 +3234,88 @@ def test_earlier_releases_open_below(page, served):
     expect(releases).to_have_count(5)
     page.locator("button", has_text="Show earlier releases").click()
     expect(releases).to_have_count(10)
+
+
+def _answer_from(page, path, changed):
+    """
+    Has the server's answer to `path` changed before the page gets it.
+    """
+    def answer(route):
+        response = route.fetch()
+        route.fulfill(response=response, json=changed(response.json()))
+
+    page.route(f"**/{path}", answer)
+
+
+def test_a_server_without_a_region_asks_for_one_then_opens_the_page_asked_for(page, served):
+    asked = []
+
+    def pick(route):
+        asked.append(route.request.post_data_json)
+        route.fulfill(json={"region": "us-east-1"})
+
+    _answer_from(page, "api/catalog", lambda catalog: {**catalog, "region": ""})
+    page.route("**/api/region", pick)
+    page.goto(f"{served}/?token={TOKEN}#/dynamodb")
+    gate = page.locator(".aa-region-gate")
+    expect(gate.locator("h1")).to_have_text("Which region is your stuff in?")
+    expect(page.locator(".aa-side")).to_have_count(0)
+    gate.locator(".aa-rp-field").click()
+    page.keyboard.type("virginia")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-attention h2")).to_have_text("Needs attention in DynamoDB")
+    expect(gate).to_have_count(0)
+    expect(page.locator("#where")).to_contain_text("us-east-1")
+    assert asked == [{"region": "us-east-1"}]
+
+
+def test_uploads_on_is_said_the_same_on_the_bar_home_and_s3(page, served):
+    _answer_from(page, "api/catalog", lambda catalog: {**catalog, "uploads": True})
+    _open(page, served)
+    expect(page.locator("#where")).to_contain_text("Uploads on")
+    expect(page.locator(".aa-access")).to_have_text("Uploads on")
+    page.goto(f"{served}/?token={TOKEN}#/s3")
+    expect(page.locator(".aa-main")).to_contain_text("except the files you choose to upload or copy")
+
+
+def test_a_finding_many_tables_share_is_one_line_with_a_command_to_copy_for_each(page, served):
+    parts = [{"text": "a bad write can't be undone."}]
+    cases = [{"name": name, "parts": [], "commands": [f"aws dynamodb update-continuous-backups --table-name {name}"]}
+             for name in ("counters", "orders", "sessions", "users")]
+    concern = {"level": "warn", "headline": "Point-in-time recovery is off", "detail": "", "parts": parts,
+               "cases": cases, "targets": [{"name": "orders", "command": "table_info",
+                                            "arguments": {"table": "orders"}}]}
+    _answer_from(page, "api/attention/dynamodb", lambda checked: {
+        **checked, "attention": {**checked["attention"], "concerns": [concern], "nothing": "", "note": ""}})
+    page.goto(f"{served}/?token={TOKEN}#/dynamodb")
+    shown = page.locator(".aa-concern")
+    expect(shown).to_have_count(1)
+    expect(shown.locator(".aa-concern-case")).to_have_count(3)
+    expect(shown.locator(".aa-copy")).to_have_count(3)
+    shown.locator(".aa-more-cases").click()
+    expect(shown.locator(".aa-concern-case").last).to_contain_text("--table-name users")
+
+
+def test_an_empty_service_says_so_and_where_else_to_look(page, served):
+    def emptied(checked):
+        return {**checked, "attention": {**checked["attention"], "concerns": [], "note": "", "verdict": "",
+                                         "nothing": "No DynamoDB tables", "is_regional": True}}
+
+    _answer_from(page, "api/attention/dynamodb", emptied)
+    page.goto(f"{served}/?token={TOKEN}#/dynamodb")
+    block = page.locator(".aa-attention")
+    expect(block).to_contain_text("No DynamoDB tables in N. Virginia")
+    expect(block).not_to_contain_text("passed")
+    expect(block).to_contain_text("aws-analyzer serve --region us-west-2")
+
+
+def test_a_region_without_functions_says_so_and_looks_in_every_region(page, served):
+    _answer_from(page, "api/lambda_functions/functions?*", lambda listing: {**listing, "functions": []})
+    _open(page, served, "#/lambda_functions")
+    empty = page.locator(".aa-fl-empty")
+    expect(empty).to_contain_text("No Lambda functions in us-east-1")
+    empty.locator("a", has_text="Look in every region").click()
+    expect(page).to_have_url(re.compile("region=all"))
 
 
 WATCHED_QUEUE = "refunds-failed"

@@ -45,6 +45,7 @@ import { ERRORS_TAB, functionPage, LOGS_TAB, pageForAction } from "../../lib/pag
 import { dollars } from "../../lib/performance";
 import { mergeRuns, runTime } from "../../lib/runs";
 import { Icon } from "../Icon";
+import { JsonEditor } from "../JsonEditor";
 import { B_NOTE, CHIP, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
 import { Trouble } from "../nim/Said";
 import {
@@ -71,12 +72,6 @@ const ANSWER_SHOWN_MOST = 4000;
 
 const COMPOSER = `${OV_PANEL} aa-iv-composer tw:grid tw:grid-cols-[minmax(0,1fr)_230px] tw:gap-4.5`;
 const EVENTS = "aa-iv-events tw:border-0 tw:p-0 tw:mx-0 tw:mt-0 tw:flex tw:flex-wrap tw:gap-1.5 tw:mb-2.5";
-const EDITOR = [
-  "aa-iv-editor tw:block tw:w-full tw:min-h-[220px] tw:max-h-[50vh] tw:resize-y tw:box-border tw:py-2.5 tw:px-3",
-  "tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper tw:text-ink tw:[font:.82rem/1.55_var(--mono)]",
-  "tw:focus:outline-none tw:focus:border-accent tw:[tab-size:2] tw:[&.aa-bad]:border-bad",
-  "tw:[&.aa-iv-dropping]:border-accent tw:[&.aa-iv-dropping]:border-dashed tw:[&.aa-iv-dropping]:bg-surface",
-].join(" ");
 const EDITOR_LINE = "aa-iv-check tw:flex tw:items-center tw:gap-2 tw:mt-1.5 tw:text-[.8rem] tw:text-muted";
 const RUN_SIDE = "aa-iv-run tw:flex tw:flex-col tw:gap-3 tw:text-[.84rem]";
 const PICK = [
@@ -327,10 +322,6 @@ function UploadButton({ onFile }: { onFile: (file: File | undefined) => void }) 
   );
 }
 
-function hasFiles(event: DragEvent): boolean {
-  return Array.from(event.dataTransfer?.types ?? []).includes("Files");
-}
-
 function Composer(props: {
   setup: InvokeSetup;
   asked: Composing;
@@ -341,7 +332,6 @@ function Composer(props: {
   const { setup, asked, onChange } = props;
   const check = checkEvent(asked.event, setup.max_event_bytes);
   const file = useEventFile(setup.max_event_bytes, (event) => onChange({ ...asked, event }));
-  const [isDropping, setDropping] = useState(false);
   const edit = (event: string) => {
     file.forget();
     onChange({ ...asked, event });
@@ -354,28 +344,16 @@ function Composer(props: {
           <span>start from one, then edit it</span>
         </div>
         <EventChips setup={setup} onPick={edit} />
-        <textarea
-          class={`${EDITOR}${check.ok && !file.problem ? "" : " aa-bad"}${isDropping ? " aa-iv-dropping" : ""}`}
-          spellcheck={false}
-          aria-label="The event to send, as JSON"
+        <JsonEditor
+          hook="aa-iv-editor"
+          label="The event to send, as JSON"
           value={asked.event}
-          onInput={(event) => edit(event.currentTarget.value)}
-          onDragOver={(event) => {
-            if (!hasFiles(event)) return;
-            event.preventDefault();
-            setDropping(true);
+          isBad={!check.ok || Boolean(file.problem)}
+          onChange={edit}
+          onSubmit={() => {
+            if (check.ok && !props.isRunning) props.onSend();
           }}
-          onDragLeave={() => setDropping(false)}
-          onDrop={(event) => {
-            if (!hasFiles(event)) return;
-            event.preventDefault();
-            setDropping(false);
-            file.load(event.dataTransfer?.files[0]);
-          }}
-          onKeyDown={(event) => {
-            const sends = (event.ctrlKey || event.metaKey) && event.key === "Enter";
-            if (sends && check.ok && !props.isRunning) props.onSend();
-          }}
+          onFile={file.load}
         />
         <p class={EDITOR_LINE}>
           {file.problem ? (

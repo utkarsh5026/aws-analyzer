@@ -1,52 +1,54 @@
 /**
- * Bedrock chat's page: a conversation with a knowledge base, one column wide. A slim bar says whose documents answer
- * and with which model; the answer is written in as Bedrock streams it, then its citations open the passages beside
- * it (SidePanel), and each passage its file, open where the passage is (SourceDocument): once a file is shown, the
- * next citations open theirs. A question follows up on the ones before it, as the notebook's chat does; New chat starts over and
- * keeps the old one to go back to (Start). The settings every question is sent with open in the same panel, and so does the
- * conversation so far, to jump around in, copy or download (ConversationPanel). A knowledge base's own page has the same
- * chat as a tab, on that knowledge base only (`pinnedKb`), under its row of tabs.
+ * Bedrock's Chat page: a conversation with a knowledge base, one column wide. Everything a question is asked with (whose
+ * documents answer, the model, an answer or only a search, the settings) is in the question box, so nothing opens down
+ * the side but an answer's sources (SidePanel). The answer is written in as Bedrock streams it, then its citations
+ * open the passages beside it, and each passage its file, open where the passage is (SourceDocument): once a file is
+ * shown, the next citations open theirs. A question follows up on the ones before it, as the notebook's chat does; New
+ * chat starts over and keeps the old one, which History has. A knowledge base's own page has the same chat as a tab, on
+ * that knowledge base only (`pinnedKb`), under its row of tabs.
  */
 
-import { ArrowDown, MessagesSquare, Plus, SlidersHorizontal } from "lucide-preact";
+import { ArrowDown, BookOpen, Cpu, Plus } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChatChoices, ChatTurn } from "../../api/chat";
-import { type ChatPlace, isInS3, turnParts } from "../../lib/chat";
+import { CHAT_PAGE } from "../../lib/bedrock";
+import { type ChatPlace, isInS3, type KeptChat, turnParts } from "../../lib/chat";
 import { kbChoices, modelChoices } from "../../lib/choices";
-import { fieldsInUse } from "../../lib/settings";
+import { BedrockTabs } from "../bedrock/BedrockTabs";
 import { Icon } from "../Icon";
-import { GHOST, LOADING, SR } from "../look";
+import { LOADING, SR } from "../look";
 import { ChoicePicker, type PickerWords } from "./ChoicePicker";
 import { Composer } from "./Composer";
-import { ConversationPanel, turnId } from "./ConversationPanel";
-import { Settings } from "./Settings";
+import { History, TOP_BUTTON, turnId } from "./History";
+import { ModeMenu } from "./ModeMenu";
+import { SettingsPopup } from "./SettingsPopup";
 import { Passages, SidePanel } from "./SidePanel";
 import { SourceDocument } from "./SourceDocument";
 import { Start } from "./Start";
 import { Trouble, Turn, Unanswered, Writing } from "./Turn";
-import { type Asking, keep, kept, useChat, useSettings } from "./useChat";
+import { type Asking, useChat, useSettings } from "./useChat";
 
-/** `--chat-top` is where the chat starts once it's scrolled: under the app's bar, or under a page's tabs too. */
-const WHOLE_PAGE = "tw:-mt-7 tw:[--chat-top:var(--bar)]";
-const UNDER_TABS = "tw:[--chat-top:calc(var(--bar)_+_43px)]";
+/**
+ * `--chat-top` is where the chat starts once it's scrolled: under Bedrock's tabs, or under a knowledge base's,
+ * where the column is narrower so the Ask button in the corner stays clear of the question box.
+ */
+const WHOLE_PAGE = "tw:[--chat-top:calc(var(--bar)_+_53px)] tw:[--chat-width:780px]";
+const UNDER_TABS = "tw:[--chat-top:calc(var(--bar)_+_43px)] tw:[--chat-width:720px]";
 const PAGE = [
   "aa-chat tw:flex tw:flex-col tw:-mb-20 tw:min-h-[calc(100vh_-_var(--chat-top))]",
   "tw:[:where(&)_:is(button,select,textarea,input)]:[font-family:inherit]",
   "tw:[&_:is(button,select,textarea,input):focus-visible]:[outline:2px_solid_var(--focus)]",
   "tw:[&_:is(button,select,textarea,input):focus-visible]:[outline-offset:2px]",
 ].join(" ");
-const TOP = [
-  "aa-chat-head tw:sticky tw:top-[var(--chat-top)] tw:z-4 tw:flex tw:items-center tw:gap-x-4 tw:py-2.5 tw:bg-page",
-  "tw:border-b tw:border-line",
-].join(" ");
-const TOP_BUTTON = `${GHOST} tw:inline-flex tw:items-center tw:whitespace-nowrap tw:disabled:opacity-50 tw:h-8`;
+const ACTIONS =
+  "aa-chat-head tw:sticky tw:top-[var(--chat-top)] tw:z-4 tw:flex tw:justify-end tw:gap-2 tw:py-2.5 tw:bg-page";
 const BODY = [
   "aa-chat-body tw:grid tw:flex-1 tw:grid-cols-[minmax(0,1fr)] tw:gap-7 tw:items-start",
   "tw:[&.aa-beside]:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]",
   "tw:[&:has(.aa-chat-document)]:grid-cols-[minmax(0,1fr)_minmax(420px,1.1fr)]",
 ].join(" ");
-const MAIN = "aa-chat-main tw:flex tw:flex-col tw:min-w-0 tw:h-full tw:w-full tw:max-w-[760px] tw:mx-auto";
+const MAIN = "aa-chat-main tw:flex tw:flex-col tw:min-w-0 tw:h-full tw:w-full tw:max-w-[var(--chat-width)] tw:mx-auto";
 const DOCK = [
   "aa-chat-dock tw:sticky tw:bottom-0 tw:z-3 tw:mt-auto tw:pt-8 tw:pb-5",
   "tw:[background:linear-gradient(transparent,var(--page)_34%)]",
@@ -57,7 +59,6 @@ const LATEST = [
   "tw:cursor-pointer tw:[box-shadow:0_6px_16px_-8px_rgba(43,38,34,.4)] tw:hover:border-accent",
 ].join(" ");
 
-const SETTINGS_OPEN_KEY = "aa-kb-chat-settings-open";
 /** The end counts as seen once it's this far above the window's bottom: clear of the question box, near enough. */
 const NEAR_END = "0px 0px -60px 0px";
 
@@ -74,12 +75,11 @@ const MODEL_WORDS: PickerWords = {
   none: "No text models in this region",
 };
 
-/** What's open beside the conversation: the settings, its questions and downloads, or a turn's sources with one of them picked. */
-type Beside =
-  | { kind: "settings" }
-  | { kind: "conversation" }
-  | { kind: "sources"; turn: number; source: number }
-  | null;
+/** The source open beside the conversation: which turn's, and its number. */
+interface OpenSource {
+  turn: number;
+  source: number;
+}
 
 /**
  * Keeps the newest words in view while the reader is at the end, and leaves the page where it is once they scroll up;
@@ -112,39 +112,36 @@ function useFollowEnd(changes: unknown[]) {
   return { end, isAtEnd, toEnd };
 }
 
-function Pickers({
-  choices,
-  problem,
-  place,
-  busy,
-  isPinned,
-  onKb,
-  onModel,
-}: {
+interface PickersProps {
   choices: ChatChoices | null;
   problem: string;
   place: ChatPlace;
   busy: boolean;
   /** Whether the chat is on one knowledge base's page, which then isn't picked. */
   isPinned: boolean;
+  opensUp: boolean;
   onKb: (kb: string) => void;
   onModel: (model: string) => void;
-}) {
+}
+
+function Pickers({ choices, problem, place, busy, isPinned, opensUp, onKb, onModel }: PickersProps) {
   const kbs = useMemo(() => (choices ? kbChoices(choices.kbs) : null), [choices]);
   const models = useMemo(() => (choices ? modelChoices(choices.models) : null), [choices]);
+  const shared = { problem, disabled: busy, opensUp };
   return (
     <>
       {isPinned ? null : (
-        <ChoicePicker words={KB_WORDS} choices={kbs} problem={problem} value={place.kb} disabled={busy} onPick={onKb} />
+        <ChoicePicker
+          {...shared}
+          words={KB_WORDS}
+          icon={BookOpen}
+          isLeading
+          choices={kbs}
+          value={place.kb}
+          onPick={onKb}
+        />
       )}
-      <ChoicePicker
-        words={MODEL_WORDS}
-        choices={models}
-        problem={problem}
-        value={place.model}
-        disabled={busy}
-        onPick={onModel}
-      />
+      <ChoicePicker {...shared} words={MODEL_WORDS} icon={Cpu} choices={models} value={place.model} onPick={onModel} />
     </>
   );
 }
@@ -192,40 +189,31 @@ export function ChatPage({ args, pinnedKb = "" }: ChatPageProps) {
   const settings = useSettings();
   const chat = useChat(settings.values, { asked: args.kb ?? "", pinned: pinnedKb });
   const [draft, setDraft] = useState(args.question ?? "");
-  const [beside, setBeside] = useState<Beside>(() =>
-    kept(SETTINGS_OPEN_KEY) === "true" ? { kind: "settings" } : null,
-  );
+  const [open, setOpen] = useState<OpenSource | null>(null);
   const [isDocument, setDocument] = useState(false);
   const [retrieveOnly, setRetrieveOnly] = useState(false);
   const { choices, problem, place, turns, answering, failed, note } = chat;
   const { end, isAtEnd, toEnd } = useFollowEnd([turns.length, answering?.written, failed, note]);
 
-  const isSettingsOpen = beside?.kind === "settings";
-  useEffect(() => keep(SETTINGS_OPEN_KEY, isSettingsOpen), [isSettingsOpen]);
-
-  const isConversationOpen = beside?.kind === "conversation" && turns.length > 0;
   const busy = answering !== null;
   const kb = choices?.kbs.find((each) => each.id === place.kb);
   const hasTurns = turns.length > 0 || busy || failed !== null;
   const isMissing = isPinned && choices !== null && choices.kbs.length > 0 && !kb;
-  const earlier = isPinned ? chat.earlier.filter((each) => each.kb === place.kb) : chat.earlier;
+  const isElsewhere = (each: KeptChat) => each.id !== place.chat && (!isPinned || each.kb === place.kb);
+  const earlier = chat.earlier.filter(isElsewhere);
   const Heading = isPinned ? "h2" : "h1";
   const lastQuestion = failed?.question ?? turns.at(-1)?.question ?? "";
 
-  const closeBeside = useCallback(() => setBeside(null), []);
-  /** Closes what's beside a conversation being left: anything but the settings, which every one shares. */
-  const closeItsPanel = () => setBeside((now) => (now?.kind === "settings" ? now : null));
+  const closeSources = useCallback(() => setOpen(null), []);
   const ask = (asking: Asking) => {
     toEnd();
     setDraft("");
     chat.ask(asking);
   };
   const showSource = (turn: number, source: number) =>
-    setBeside((now) =>
-      now?.kind === "sources" && now.turn === turn && now.source === source ? null : { kind: "sources", turn, source },
-    );
+    setOpen((now) => (now?.turn === turn && now.source === source ? null : { turn, source }));
   const startOver = () => {
-    closeItsPanel();
+    closeSources();
     chat.startOver();
   };
 
@@ -246,141 +234,115 @@ export function ChatPage({ args, pinnedKb = "" }: ChatPageProps) {
       placeholder={large ? "What do you want to know?" : "Ask a follow-up…"}
       last={lastQuestion}
       retrieveOnly={retrieveOnly}
-      onMode={setRetrieveOnly}
       onSend={(question) => ask({ question, retrieveOnly })}
       onStop={chat.stop}
-    />
+    >
+      <Pickers
+        choices={choices}
+        problem={problem}
+        place={place}
+        busy={busy}
+        isPinned={isPinned}
+        opensUp={!large}
+        onKb={(picked) => {
+          closeSources();
+          chat.pickKb(picked);
+        }}
+        onModel={chat.pickModel}
+      />
+      <ModeMenu retrieveOnly={retrieveOnly} opensUp={!large} onPick={setRetrieveOnly} />
+      <SettingsPopup
+        offered={settings.offered}
+        values={settings.values}
+        problem={settings.problem}
+        busy={busy}
+        opensUp={!large}
+        onChange={settings.change}
+        onReset={settings.reset}
+      />
+    </Composer>
   );
-  const besideTurn = beside?.kind === "sources" ? turns[beside.turn] : undefined;
-  const inUse = settings.offered ? fieldsInUse(settings.offered.fields, settings.values).length : 0;
+  const openTurn = open ? turns[open.turn] : undefined;
+  const actions = (
+    <>
+      <History
+        turns={turns}
+        earlier={earlier}
+        busy={busy}
+        onOpen={(picked) => {
+          closeSources();
+          chat.open(picked.id, { kb: picked.kb, model: picked.model });
+        }}
+      />
+      {hasTurns ? (
+        <button type="button" class={TOP_BUTTON} disabled={busy} onClick={startOver}>
+          <Icon of={Plus} size={14} />
+          New chat
+        </button>
+      ) : null}
+    </>
+  );
 
   return (
-    <section class={`${PAGE} ${isPinned ? UNDER_TABS : WHOLE_PAGE}`}>
-      <header class={TOP}>
-        <Pickers
-          choices={choices}
-          problem={problem}
-          place={place}
-          busy={busy}
-          isPinned={isPinned}
-          onKb={(picked) => {
-            closeItsPanel();
-            chat.pickKb(picked);
-          }}
-          onModel={chat.pickModel}
-        />
-        <span class="tw:ml-auto tw:flex tw:items-center tw:gap-2">
-          {turns.length ? (
-            <button
-              type="button"
-              class={TOP_BUTTON}
-              aria-pressed={isConversationOpen}
-              title="Every question so far, and the conversation to copy or download"
-              onClick={() => setBeside(isConversationOpen ? null : { kind: "conversation" })}
-            >
-              <Icon of={MessagesSquare} size={14} />
-              Conversation
-            </button>
-          ) : null}
-          <button
-            type="button"
-            class={TOP_BUTTON}
-            aria-pressed={isSettingsOpen}
-            title="What every question is sent with"
-            onClick={() => setBeside(isSettingsOpen ? null : { kind: "settings" })}
-          >
-            <Icon of={SlidersHorizontal} size={14} />
-            Settings{inUse ? ` · ${inUse}` : ""}
-          </button>
-          {hasTurns ? (
-            <button type="button" class={TOP_BUTTON} disabled={busy} onClick={startOver}>
-              <Icon of={Plus} size={14} />
-              New chat
-            </button>
-          ) : null}
-        </span>
-      </header>
-      <div class={`${BODY}${beside ? " aa-beside" : ""}`}>
-        {chat.isOpening ? (
-          <p class={LOADING}>Opening the conversation…</p>
-        ) : hasTurns ? (
-          <div class={MAIN}>
-            <Heading class={SR}>Chat with {kb?.name ?? "a knowledge base"}</Heading>
-            <div class="aa-chat-log tw:flex tw:flex-col tw:gap-11 tw:pt-8">
-              {turns.map((turn, index) => (
-                <Turn
-                  key={index}
-                  id={turnId(index)}
-                  turn={turn}
-                  picked={beside?.kind === "sources" && beside.turn === index ? beside.source : 0}
-                  busy={busy}
-                  onSource={(source) => showSource(index, source)}
-                  onAsk={ask}
-                />
-              ))}
-              {answering ? <Writing answering={answering} /> : null}
-              {failed ? <Unanswered failed={failed} onRetry={() => ask(failed)} /> : null}
-              {notes}
+    <>
+      {isPinned ? null : <BedrockTabs on={CHAT_PAGE}>{actions}</BedrockTabs>}
+      <section class={`${PAGE} ${isPinned ? UNDER_TABS : WHOLE_PAGE}`}>
+        {isPinned && (hasTurns || earlier.length) ? <div class={ACTIONS}>{actions}</div> : null}
+        <div class={`${BODY}${openTurn ? " aa-beside" : ""}`}>
+          {chat.isOpening ? (
+            <p class={`${LOADING} tw:pt-8`}>Opening the conversation…</p>
+          ) : hasTurns ? (
+            <div class={MAIN}>
+              <Heading class={SR}>Chat with {kb?.name ?? "a knowledge base"}</Heading>
+              <div class="aa-chat-log tw:flex tw:flex-col tw:gap-11 tw:pt-8">
+                {turns.map((turn, index) => (
+                  <Turn
+                    key={index}
+                    id={turnId(index)}
+                    turn={turn}
+                    picked={open?.turn === index ? open.source : 0}
+                    busy={busy}
+                    onSource={(source) => showSource(index, source)}
+                    onAsk={ask}
+                  />
+                ))}
+                {answering ? <Writing answering={answering} /> : null}
+                {failed ? <Unanswered failed={failed} onRetry={() => ask(failed)} /> : null}
+                {notes}
+              </div>
+              <div ref={end} />
+              <div class={DOCK}>
+                {isAtEnd ? null : (
+                  <button type="button" class={LATEST} onClick={toEnd}>
+                    <Icon of={ArrowDown} size={13} />
+                    Latest
+                  </button>
+                )}
+                {composer(false)}
+              </div>
             </div>
-            <div ref={end} />
-            <div class={DOCK}>
-              {isAtEnd ? null : (
-                <button type="button" class={LATEST} onClick={toEnd}>
-                  <Icon of={ArrowDown} size={13} />
-                  Latest
-                </button>
-              )}
-              {composer(false)}
-            </div>
-          </div>
-        ) : (
-          <Start
-            choices={choices}
-            kb={kb}
-            earlier={earlier}
-            heading={Heading}
-            composer={composer(true)}
-            notes={notes}
-            onAsk={(question) => ask({ question, retrieveOnly: false })}
-            onOpen={(earlier) => chat.open(earlier.id, { kb: earlier.kb, model: earlier.model })}
-          />
-        )}
-        {isSettingsOpen ? (
-          <SidePanel
-            title="Settings"
-            onClose={closeBeside}
-            actions={
-              <button class={GHOST} type="button" disabled={busy} onClick={settings.reset}>
-                Reset
-              </button>
-            }
-          >
-            {settings.offered ? (
-              <Settings
-                fields={settings.offered.fields}
-                values={settings.values}
-                busy={busy}
-                onChange={settings.change}
-              />
-            ) : (
-              <p class="tw:m-0 tw:p-4 tw:text-muted">
-                {settings.problem ? `Couldn't read the settings: ${settings.problem}` : "Reading the settings…"}
-              </p>
-            )}
-          </SidePanel>
-        ) : null}
-        {isConversationOpen ? <ConversationPanel turns={turns} onClose={closeBeside} /> : null}
-        {besideTurn && beside?.kind === "sources" ? (
-          <TurnSources
-            turn={besideTurn}
-            picked={beside.source}
-            isDocument={isDocument}
-            onDocument={setDocument}
-            onPick={(source) => setBeside({ ...beside, source })}
-            onClose={closeBeside}
-          />
-        ) : null}
-      </div>
-    </section>
+          ) : (
+            <Start
+              choices={choices}
+              kb={kb}
+              heading={Heading}
+              composer={composer(true)}
+              notes={notes}
+              onAsk={(question) => ask({ question, retrieveOnly: false })}
+            />
+          )}
+          {openTurn && open ? (
+            <TurnSources
+              turn={openTurn}
+              picked={open.source}
+              isDocument={isDocument}
+              onDocument={setDocument}
+              onPick={(source) => setOpen({ ...open, source })}
+              onClose={closeSources}
+            />
+          ) : null}
+        </div>
+      </section>
+    </>
   );
 }

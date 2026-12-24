@@ -1,5 +1,5 @@
 /**
- * Lambda's "Running now" panel: the functions that ran in the last 10 minutes, a bar a minute (the failed part red),
+ * Lambda's "Running now" panel, which the function list's button opens: the functions that ran in the last 10 minutes, a bar a minute (the failed part red),
  * pushed by the server's live stream (GET /api/live/lambda_functions/activity) every minute while the panel is on
  * screen. It says when it last read, what reading costs, and stops after the stream's time, with Go on to watch more.
  * Every name and number is text (JSX escapes it), never HTML.
@@ -27,7 +27,7 @@ const LIVE_ROW = [
 ].join(" ");
 const LIVE_FOOT = "aa-live-foot tw:mt-2.5 tw:mx-0 tw:mb-0 tw:text-muted tw:text-[.78rem]";
 const LIVE = [
-  "aa-live tw:mt-1 tw:mx-0 tw:mb-7 tw:pt-3.5 tw:px-4.5 tw:pb-3 tw:border tw:border-line",
+  "aa-live tw:m-0 tw:pt-3.5 tw:px-4.5 tw:pb-3 tw:border tw:border-line",
   "tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)]",
 ].join(" ");
 const GROUP = [

@@ -14,6 +14,7 @@ import { machinePage } from "./machinePage";
 import { messagingPage } from "./messagingPage";
 import { functionPage, openRoute } from "./pages";
 import { routeFor } from "./route";
+import { ENDPOINTS_TAB, sagemakerPage } from "./sagemakerPage";
 import { storePage } from "./storePage";
 import { vpcPage } from "./vpcPage";
 
@@ -24,7 +25,6 @@ export interface CalleeLink {
 }
 
 const GEOGRAPHY = /^(us|eu|apac|jp|au|ca|us-gov|global)\./;
-const RUN = { run: "1" };
 
 const PAGE_OF_KIND: Record<string, (name: string) => string> = {
   function: (name) => functionPage(name),
@@ -38,7 +38,7 @@ const PAGE_OF_KIND: Record<string, (name: string) => string> = {
   database: (database) => athenaPage(TABLES_TAB, { database }),
   crawler: (crawler) => athenaPage(CRAWLERS_TAB, { crawler }),
   training_job: (name) => openRoute("sagemaker_env", "training_job", { name }),
-  endpoint: () => routeFor("sagemaker_env", "endpoints", RUN),
+  endpoint: () => sagemakerPage(ENDPOINTS_TAB),
   pipeline: (pipeline) => openRoute("sagemaker_env", "pipeline_run", { pipeline }),
   kb: (name) => kbPage(name),
   model: (name) => routeFor("bedrock_kb", "models", { q: name.replace(GEOGRAPHY, "") }),

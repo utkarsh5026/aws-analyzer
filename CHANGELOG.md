@@ -13,6 +13,21 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Lambda: a page for one run** ([#482](https://github.com/utkarsh5026/aws-analyzer/pull/482))
+  - *Open this run's page*, in the Logs and Errors tabs, says why the run failed, what most likely called it, and what it had already written.
+  - Its code sits beside its log: the lines that ran, the line it stopped on, and whether that line is new.
+  - *Why this run and not the others?* compares it with the runs that worked, and *Copy for my coding agent* copies it all as text.
+- 🧪 **SageMaker: one page in the browser, in place of its reports** ([#483](https://github.com/utkarsh5026/aws-analyzer/pull/483))
+  - Tabs for this machine, its disk and environments, and for the account's bill, training jobs, endpoints, pipelines and who got in.
+  - A failed training job has a page: the line of your script that broke, what to change, and its log.
+  - Old links to SageMaker's reports open the tab that took their place.
+- 🌐 **JSON in colour, everywhere in the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
+  - The boxes for a Lambda event and an execution's input colour the JSON as you type, match brackets and indent for you.
+  - So do a state's definition, a DynamoDB item, a formatted JSON file in S3 and a knowledge base's metadata file, to read.
+- 🔀 **Step Functions: start an execution from the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
+  - *Start again* on an execution opens the state machine's new *Start* tab with its input filled in, to edit and run; or start one with your own input.
+  - The new execution is followed there, step by step, until it ends.
+  - Nothing starts until you click *Start execution*. It runs for real and needs `states:StartExecution`.
 - 💬 **Bedrock chat: see the document behind an answer, in the browser** ([#474](https://github.com/utkarsh5026/aws-analyzer/pull/474))
   - *See it in the document*, under a cited passage, opens the S3 file itself beside the answer.
   - A PDF opens at the cited page; text, Markdown, Word and table files open with the passage marked.
@@ -33,8 +48,29 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Appearance*, the palette button at the top right, has a *Cloud mascot* switch; off, plain icons say how things went.
   - Its animations go too, and a replay moves a dot instead. The choice is kept in your browser; it's on until you turn it off.
 
+### Changed
+
+- 💬 **Browser: Bedrock is one place, and its chat keeps everything in the question box** ([#479](https://github.com/utkarsh5026/aws-analyzer/pull/479))
+  - Bedrock chat is now a page of Bedrock, beside *Knowledge bases*, *Test* and *Models*. Old links still open.
+  - Knowledge base, model, answer or search only, and settings are in the question box; only an answer's sources open beside it.
+  - *History* holds the questions so far, the downloads and your earlier chats.
+- ⚡ **Browser: Lambda opens on its functions** ([#481](https://github.com/utkarsh5026/aws-analyzer/pull/481))
+  - Click Lambda and you see every function; click one and you're on its page. The page and side menu in between are gone.
+  - What's running now is a button above the list, and reads CloudWatch only once you press it.
+- 🧰 **Browser: one line per problem, with a Copy button for each fix** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
+  - A warning several tables or buckets share is one line, not one each, with every one's AWS command under it.
+  - A service with nothing in it says so, and where else to look, instead of "every check passed".
+- 🧰 **Browser: news of an upgrade stays out of the way** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
+  - The gift button gets a dot; the card that covered the buttons under it is gone.
+
 ### Fixed
 
+- 🧪 **SageMaker: the machine page's numbers hold still**
+  - *Cost so far* counted up from $0 again every second, and CPU and memory at each reading. They now move on from the number shown.
+- 🧰 **Browser: it asks which region to read when none is set** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
+  - Home answered "The server answered 500" and other pages showed notebook code. Now you pick a region and carry on.
+- 🧰 **Browser: what the server may do is said the same everywhere** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
+  - With `--allow-uploads`, Home still said "Read-only". Lambda's and Step Functions' pages also name the button that runs something.
 - 🧰 **Browser: tabs closed quickly stay closed** ([#471](https://github.com/utkarsh5026/aws-analyzer/pull/471))
   - Closing two tabs in a row, with a middle click or Alt W, could bring the first one back.
 - 🧰 **Browser: a whole ARN finds its resource in every search box** ([#475](https://github.com/utkarsh5026/aws-analyzer/pull/475))

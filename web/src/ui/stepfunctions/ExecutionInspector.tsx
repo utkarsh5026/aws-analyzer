@@ -5,6 +5,7 @@
  * Steps (its waterfall, a row per state, and the step picked: its tries, error, input and output, and for a failed
  * Lambda step that run's log), Graph (the path it took through the flow, which Replay plays, a state opening its step), Input & output
  * (the execution's own) and Commands (redrive it, start it again, read its history: to copy, never run here).
+ * "Start again" opens the Start tab with its input.
  * "Own tab" opens the same execution in a tab of its own, everything on one wide page (ExecutionPage).
  */
 
@@ -16,6 +17,7 @@ import {
   Footprints,
   Play,
   Repeat,
+  RotateCcw,
   ScrollText,
   Timer,
   Workflow,
@@ -27,6 +29,7 @@ import type { Action } from "../../blocks/types";
 import { executionPage, logsOf } from "../../lib/executionPage";
 import { EXECUTION_VIEWS, noOutputWords, pickedStep, stepNamed, tookSeconds } from "../../lib/executions";
 import { secondsWords } from "../../lib/machinePage";
+import { startPage } from "../../lib/startExecution";
 import { openInNewTab } from "../../state";
 import { PANEL } from "../apigateway/TabParts";
 import { Icon } from "../Icon";
@@ -172,6 +175,14 @@ function ViewBar({ view, picks, onReplay }: { view: ExecutionView; picks: Picks;
             Replay
           </button>
         ) : null}
+        <a
+          class={`${GHOST} aa-sfn-again`}
+          href={startPage(view.machine, view.execution, picks.days)}
+          title="Start a new execution with this one's input: you see and edit it first"
+        >
+          <Icon of={RotateCcw} size={12} />
+          Start again
+        </a>
         <CopyButton text={view.execution.arn} label="Copy ARN" />
         {view.console ? (
           <a class={GHOST} href={view.console} target="_blank" rel="noreferrer noopener">

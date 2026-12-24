@@ -630,6 +630,68 @@ def test_findings_become_concerns_worst_first_naming_their_resources():
     assert opened[0].targets == [Target("orders")]
 
 
+def _pitr_off(table, price=""):
+    return [table, f"Point-in-time recovery is off: a bad write can't be undone. Turning it on keeps 35 days{price}: "
+                   f"aws dynamodb update-continuous-backups --table-name {table}"]
+
+
+def test_one_finding_for_several_resources_is_one_concern_with_each_ones_command():
+    from aws_analyzer._kit.blocks import _Table
+
+    rows = [_pitr_off("orders"), _pitr_off("sessions")]
+    [concern] = attention_module.concerns_of([[_Table(["Table", "Warning"], rows, title="Warnings")]])
+    assert [target.name for target in concern.targets] == ["orders", "sessions"]
+    assert "A bad write can't be undone." in str(concern.parts) and "Turning it on" in str(concern.parts)
+    assert [(case.name, case.parts, case.commands) for case in concern.cases] == [
+        ("orders", [], ["aws dynamodb update-continuous-backups --table-name orders"]),
+        ("sessions", [], ["aws dynamodb update-continuous-backups --table-name sessions"])]
+
+
+def test_what_differs_between_the_resources_stays_beside_each():
+    from aws_analyzer._kit.blocks import _Table
+
+    rows = [_pitr_off("orders", ", for about $4.10/month"), _pitr_off("sessions", ", for about $0.20/month")]
+    [concern] = attention_module.concerns_of([[_Table(["Table", "Warning"], rows, title="Warnings")]])
+    assert "Turning it on" not in str(concern.parts)
+    assert "$4.10" in str(concern.cases[0].parts) and "$0.20" in str(concern.cases[1].parts)
+
+
+def test_a_service_with_nothing_in_it_isnt_one_whose_checks_passed():
+    from aws_analyzer._kit.blocks import _Cards, _Note, _Table
+
+    check = attention_module.CHECKS["dynamodb"]
+    zeros = _Cards([("Tables", "0"), ("Total size", "0 B"), ("Est. cost / month", "$0.00"), ("Idle", "-")])
+    assert attention_module.nothing_of([[zeros, _Note("No tables here.")]], [], check) == "No DynamoDB tables"
+    assert attention_module.nothing_of([[_Cards([("Tables", "3")])]], [], check) == ""
+    assert attention_module.nothing_of([[zeros, _Table(["Table"], [["orders"]])]], [], check) == ""
+    assert attention_module.nothing_of([[zeros, _Note("Couldn't read it all.", "warn")]], [], check) == ""
+
+
+def test_an_empty_account_is_said_to_be_empty(aws):
+    found = ReportRunner(Settings(region="eu-west-1")).attention("lambda_functions").attention
+    assert found.nothing == "No Lambda functions" and found.is_regional and not found.concerns
+
+
+def test_a_server_without_a_region_says_so_and_takes_one_once(aws, monkeypatch, tmp_path):
+    for name in ("AWS_DEFAULT_REGION", "AWS_REGION", "AWS_PROFILE"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "none"))
+    headers = {TOKEN_HEADER: TOKEN}
+    with TestClient(create_app(ReportRunner(Settings()), TOKEN)) as client:
+        def pick(region):
+            return client.post("/api/region", json={"region": region}, headers=headers)
+
+        assert client.get("/api/catalog", headers=headers).json()["region"] == ""
+        refused = client.get("/api/resources/lambda_functions", headers=headers)
+        assert refused.status_code == 422 and "No AWS region is set" in refused.json()["message"]
+        assert client.post("/api/region", json={"region": "eu-west-1"}).status_code == 403
+        assert pick("the moon").status_code == 400
+        assert pick("eu-west-1").json() == {"region": "eu-west-1"}
+        assert client.get("/api/catalog", headers=headers).json()["region"] == "eu-west-1"
+        assert client.get("/api/resources/lambda_functions", headers=headers).status_code == 200
+        assert pick("us-east-1").status_code == 409
+
+
 def test_attention_from_the_page(client):
     headers = {TOKEN_HEADER: TOKEN}
     assert client.get("/api/attention", headers=headers).json() == {"checked": []}

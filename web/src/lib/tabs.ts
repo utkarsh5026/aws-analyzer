@@ -7,6 +7,7 @@
  * one of the addresses: while it's shown, `active` is WATCH_PLACE.
  */
 
+import { homeOf } from "./bedrock";
 import { parseRoute } from "./route";
 
 export const HOME = "#/";
@@ -47,9 +48,9 @@ export function startingTabs(): Tabs {
   return { hashes: [HOME], active: 0 };
 }
 
-/** The service a tab's address is about, '' for Home. */
+/** The service a tab's address is about, '' for Home; Bedrock's test runs, whose commands are another key's, are Bedrock's. */
 export function serviceOf(hash: string): string {
-  return parseRoute(hash).service;
+  return homeOf(parseRoute(hash).service);
 }
 
 /** Where a new tab of `service` goes: after the last tab of that service, else at the end. */

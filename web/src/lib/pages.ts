@@ -9,13 +9,16 @@ import type { Command, Service } from "../api/types";
 import type { Action } from "../blocks/types";
 import { APIGATEWAY, apiPage } from "./apiPage";
 import { ATHENA, athenaPage, athenaPageForAction } from "./athenaPage";
+import { BEDROCK_CHAT } from "./bedrock";
 import { bucketOf, bucketPage, S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { machinePage, STEPFUNCTIONS } from "./machinePage";
 import { MESSAGING, queuePageFor } from "./messagingPage";
 import { pageRoute, routeFor } from "./route";
+import { MACHINE_TAB, sagemakerPage, sagemakerPageForAction } from "./sagemakerPage";
 import { OPENSEARCH, STORE_LIST_PAGE, storePageForAction } from "./storePage";
 import { DYNAMODB, tablePage, tablePageForAction } from "./tablePage";
+import { SAGEMAKER } from "./thisMachine";
 import { VPC, vpcPage } from "./vpcPage";
 
 export const LAMBDA = "lambda_functions";
@@ -42,9 +45,10 @@ export const INVOKE_TAB = "invoke";
  * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. Nor has Athena: its
  * page (ui/athena/) is overview(), queries(), query(), expensive(), failures(), catalog(), crawlers() and query_code()
  * as tabs, and a catalog table's page table_info(). A DynamoDB
- * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), and its
- * Conversation panel transcript() and last(), to read, copy or download; its Settings panel is settings(), set(), unset() and fields()
- * (request() and code() show the test runs' setup, not the page's chat, so they'd mislead there).
+ * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), its
+ * History transcript() and last(), to read, copy or download, and its settings popup settings(), set(), unset() and fields();
+ * its Models page is models(). Its Test page (ui/bedrock/TestPage.tsx) lists the rest, with use() and set(), which pick
+ * what the test runs ask (request() and code() show the test runs' setup too, not the page's chat).
  */
 const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   [LAMBDA]: new Set([
@@ -81,7 +85,11 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
   ]),
   [OPENSEARCH]: new Set(["overview", "use", "indexes", "index_info", "sample", "search"]),
   dynamodb: new Set(["table_info", "scan", "query", "more", "get"]),
-  bedrock_chat: new Set([
+  [BEDROCK_CHAT]: new Set([
+    "use",
+    "kbs",
+    "files",
+    "models",
     "ask",
     "retrieve",
     "new_chat",
@@ -104,6 +112,18 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
     "catalog",
     "table_info",
     "crawlers",
+  ]),
+  [SAGEMAKER]: new Set([
+    "instance",
+    "disk",
+    "envs",
+    "running",
+    "access",
+    "training_jobs",
+    "training_job",
+    "endpoints",
+    "pipelines",
+    "pipeline_run",
   ]),
   messaging: new Set(["overview", "dead_letters", "queue_info", "topic_info", "rule_info", "follow"]),
 };
@@ -277,6 +297,12 @@ export function pageForAction(name: string, action: Action): string | null {
   return tab ? functionPage(name, tab, options) : null;
 }
 
+/** An old report's options without its address's run=1, which said to run it, not which pipeline run to show. */
+function withoutRunFlag(args: Record<string, string>): Record<string, string> {
+  const { run: _flag, ...options } = args;
+  return options;
+}
+
 /**
  * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
  * knowledge base -> its page, bucket_info's for a bucket -> its page, vpc_info's for a VPC -> its page, api_info's
@@ -299,6 +325,10 @@ export function pageForCommand(service: string, command: string, args: Record<st
   if (service === OPENSEARCH)
     return storePageForAction({ call: command, command, kwargs: args }) ?? routeFor(OPENSEARCH, STORE_LIST_PAGE);
   if (service === ATHENA) return athenaPageForAction({ call: command, command, kwargs: args }) ?? athenaPage();
+  if (service === SAGEMAKER)
+    return (
+      sagemakerPageForAction({ call: command, command, kwargs: withoutRunFlag(args) }) ?? sagemakerPage(MACHINE_TAB)
+    );
   const isBucketInfo = service === S3 && command === "bucket_info" && Boolean(args.bucket);
   return isBucketInfo ? bucketPage(bucketOf(args.bucket as string)) : null;
 }
@@ -311,12 +341,12 @@ export function openRoute(service: string, command: string, args: Record<string,
 /**
  * The page a DynamoDB call in a report opens instead of running: table_info('orders') -> the table's page,
  * query('orders', 'USER#1') -> those items on it, an OpenSearch call -> its place on its store's page, an Athena
- * one -> its tab; null for a call
- * that has none, or another service's.
+ * or SageMaker one -> its tab; null for a call that has none, or another service's.
  */
 export function pageForCall(service: string, action: Action): string | null {
   if (service === MESSAGING) return queuePageFor(action);
   if (service === OPENSEARCH) return storePageForAction(action);
   if (service === ATHENA) return athenaPageForAction(action);
+  if (service === SAGEMAKER) return sagemakerPageForAction(action);
   return service === DYNAMODB ? tablePageForAction(action) : null;
 }

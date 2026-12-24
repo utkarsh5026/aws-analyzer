@@ -11,15 +11,19 @@ import { API_KIND, APIGATEWAY } from "../lib/apiPage";
 import { pageFocus } from "../lib/askFocus";
 import { clampAskWidth } from "../lib/askWidth";
 import { ATHENA, GLUE_TABLE_KIND } from "../lib/athenaPage";
+import { BEDROCK_CHAT, homeOf, movedTo, tabOfCommand } from "../lib/bedrock";
 import { BUCKET_KIND, S3 } from "../lib/bucketPages";
 import { EXECUTION_KIND } from "../lib/executionPage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
 import { FUNCTION_KIND, LAMBDA, pageForCommand } from "../lib/pages";
 import { isPage } from "../lib/route";
+import { RUN_KIND } from "../lib/runPage";
+import { TRAINING_JOB_KIND } from "../lib/sagemakerPage";
 import { OPENSEARCH, STORE_KIND } from "../lib/storePage";
 import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
 import { titleCount } from "../lib/tabStatus";
+import { SAGEMAKER } from "../lib/thisMachine";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
 import { failingTiles, WATCH_PAGE } from "../lib/watch";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
@@ -31,12 +35,14 @@ import { AskButton, AskDrawer } from "./agent/AskDrawer";
 import { ApiPage } from "./apigateway/ApiPage";
 import { LazyGlueTablePage } from "./athena/LazyAthena";
 import { Bar } from "./Bar";
+import { BedrockTabs } from "./bedrock/BedrockTabs";
 import { CommandPage } from "./CommandPage";
 import { LazyTablePage } from "./dynamodb/LazyTablePage";
 import { Finder } from "./Finder";
 import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
 import { KbPage } from "./kb/KbPage";
+import { LazyRunPage } from "./lambda/run/LazyRunPage";
 import { LOADING } from "./look";
 import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
@@ -44,11 +50,13 @@ import { WhatsNewPage } from "./news/WhatsNewPage";
 import { Trouble } from "./nim/Said";
 import { LazyStorePage } from "./opensearch/LazyStorePage";
 import { pageFor, wholePageOf } from "./pages";
+import { RegionGate } from "./RegionGate";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
 import { Tray } from "./s3/arrivals/Tray";
 import { transfers } from "./s3/arrivals/transfers";
 import { BucketPage } from "./s3/BucketPage";
+import { LazyTrainingJobPage } from "./sagemaker/LazySageMaker";
 import { LazyExecutionPage } from "./stepfunctions/LazyExecutionPage";
 import { LazyMachinePage } from "./stepfunctions/LazyMachinePage";
 import { VpcPage } from "./vpc/VpcPage";
@@ -73,10 +81,10 @@ const SHELL = [
 ].join(" ");
 
 /** Services whose pages took the place of every report. */
-const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA]);
+const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER]);
 const TITLE = "aws-analyzer";
 
-/** An OpenSearch or Athena report's address, from before its pages: it opens the page that took its place. */
+/** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, Bedrock chat's): it opens the page that took its place. */
 function Moved({ target }: { target: string }) {
   useEffect(() => location.replace(target), [target]);
   return <p class={LOADING}>Opening its page…</p>;
@@ -88,6 +96,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const command = service?.commands.find((each) => each.name === route.command);
   const page = service ? pageFor(service.key, route.command) : undefined;
   const isFunctionPage = service?.key === LAMBDA && isPage(route) && route.command === `@${FUNCTION_KIND}`;
+  const isRunPage = service?.key === LAMBDA && isPage(route) && route.command === `@${RUN_KIND}`;
   const isKbPage = service?.key === BEDROCK_KB && isPage(route) && route.command === `@${KB_KIND}`;
   const isBucketPage = service?.key === S3 && isPage(route) && route.command === `@${BUCKET_KIND}`;
   const isVpcPage = service?.key === VPC && isPage(route) && route.command === `@${VPC_KIND}`;
@@ -97,6 +106,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isTablePage = service?.key === DYNAMODB && isPage(route) && route.command === `@${TABLE_KIND}`;
   const isStorePage = service?.key === OPENSEARCH && isPage(route) && route.command === `@${STORE_KIND}`;
   const isGlueTablePage = service?.key === ATHENA && isPage(route) && route.command === `@${GLUE_TABLE_KIND}`;
+  const isTrainingJobPage = service?.key === SAGEMAKER && isPage(route) && route.command === `@${TRAINING_JOB_KIND}`;
   const isThingPage = Boolean(service) && isPage(route);
 
   const waiting = unseen.value.size + failingTiles(wall.value).length;
@@ -114,11 +124,13 @@ function Page({ loaded }: { loaded: Catalog }) {
     else document.title = `${count}${service ? `${service.title} · ${TITLE}` : TITLE}`;
   }, [service, command, route.name, page, waiting, isAgent, isWhatsNew, isWatch]);
 
-  if (isAgent) return <AgentPage />;
   if (isWhatsNew) return <WhatsNewPage />;
+  if (!loaded.region) return <RegionGate />;
+  if (isAgent) return <AgentPage />;
   if (isWatch) return <LazyWatchPage />;
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
+  if (service && isRunPage) return <LazyRunPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;
   if (service && isBucketPage) return <BucketPage service={service} route={route} />;
   if (service && isVpcPage) return <VpcPage service={service} route={route} />;
@@ -128,10 +140,21 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isTablePage) return <LazyTablePage service={service} route={route} />;
   if (service && isStorePage) return <LazyStorePage service={service} route={route} />;
   if (service && isGlueTablePage) return <LazyGlueTablePage service={service} route={route} />;
+  if (service && isTrainingJobPage) return <LazyTrainingJobPage service={service} route={route} />;
+  const moved = movedTo(route);
+  if (moved) return <Moved target={moved} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command && HAS_NO_REPORTS.has(service.key))
     return <Moved target={pageForCommand(service.key, command.name, route.args) ?? `#/${service.key}`} />;
-  if (service && command) return <CommandPage key={hash.value} service={service} command={command} route={route} />;
+  if (service && command)
+    return (
+      <>
+        {service.key === BEDROCK_CHAT ? <BedrockTabs on={tabOfCommand(command.name)} /> : null}
+        <div class={service.key === BEDROCK_CHAT ? "tw:pt-6" : undefined}>
+          <CommandPage key={hash.value} service={service} command={command} route={route} />
+        </div>
+      </>
+    );
   if (service) return <ServicePage service={service} />;
   return <Home loaded={loaded} />;
 }
@@ -153,8 +176,14 @@ function Main() {
   );
 }
 
+/** Whether the server can read AWS: the catalog is loaded, and it knows which region to read. */
+function canRead(): boolean {
+  return Boolean(catalog.value?.region);
+}
+
 /** Whether the address names a service the catalog has: its commands go down the side. */
 function isServicePage(): boolean {
+  if (!canRead()) return false;
   const key = currentRoute().service;
   return Boolean(key) && Boolean(catalog.value?.services.some((service) => service.key === key));
 }
@@ -177,10 +206,13 @@ function askStyle(isAsking: boolean) {
 
 export function App() {
   useWatchKey();
-  useEffect(followWall, []);
+  const isReady = canRead();
+  useEffect(() => {
+    if (isReady) followWall();
+  }, [isReady]);
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {
-      if (!isFinderKey(event) || !catalog.value) return;
+      if (!isFinderKey(event) || !canRead()) return;
       event.preventDefault();
       finderOpen.value = true;
     };
@@ -193,7 +225,7 @@ export function App() {
   const shell = [
     SHELL,
     isServicePage() ? "" : " aa-wide",
-    sideFolded.value || wholePageOf(currentRoute().service) ? " aa-side-folded" : "",
+    sideFolded.value || wholePageOf(homeOf(currentRoute().service)) ? " aa-side-folded" : "",
     isAsking ? " aa-asking" : "",
   ].join("");
   return (

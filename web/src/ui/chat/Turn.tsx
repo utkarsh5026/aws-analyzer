@@ -1,7 +1,7 @@
 /**
  * One question on the Chat page and what came back, read as prose rather than a report: the question in a bubble, the
  * answer with its cited spans underlined and each [n] a button that opens the passage beside it, the sources as small
- * cards, a warning only when there is one, and a quiet line of numbers with what to do next. While an answer is
+ * chips (a search's passages as cards), a warning only when there is one, and a quiet line of numbers with what to do next. While an answer is
  * written it's laid out as it comes; one that failed keeps its question and what was written, to ask again.
  */
 
@@ -37,13 +37,15 @@ const MARK = [
   "tw:rounded-[5px] tw:bg-paper-2 tw:text-accent-deep tw:font-mono tw:text-[.7rem] tw:leading-none tw:font-medium",
   "tw:align-[.14em] tw:cursor-pointer tw:hover:bg-accent-soft tw:[&.aa-on]:bg-accent tw:[&.aa-on]:text-surface",
 ].join(" ");
-const CARDS = "aa-chat-sources tw:grid tw:grid-cols-[repeat(auto-fill,minmax(210px,1fr))] tw:gap-2 tw:mt-5";
-const CARD = [
-  "aa-chat-source tw:flex tw:flex-col tw:gap-1 tw:min-w-0 tw:py-2.5 tw:px-3 tw:border tw:border-line",
-  "tw:rounded-[10px] tw:bg-surface tw:font-sans tw:text-left tw:text-ink tw:cursor-pointer tw:hover:border-accent",
-  "tw:[transition:border-color_.12s_ease] tw:motion-reduce:[transition:none]",
-  "tw:[&.aa-on]:border-accent tw:[&.aa-on]:bg-accent-soft",
+const CHIPS = "aa-chat-sources tw:flex tw:flex-wrap tw:gap-2 tw:mt-4";
+const FOUND = "aa-chat-sources aa-found tw:grid tw:gap-2 tw:mt-3";
+const SOURCE = [
+  "aa-chat-source tw:min-w-0 tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:font-sans tw:text-left",
+  "tw:text-ink tw:cursor-pointer tw:hover:border-accent tw:[transition:border-color_.12s_ease]",
+  "tw:motion-reduce:[transition:none] tw:[&.aa-on]:border-accent tw:[&.aa-on]:bg-accent-soft",
 ].join(" ");
+const CHIP = `${SOURCE} tw:inline-flex tw:items-center tw:gap-2 tw:max-w-full tw:py-1.5 tw:px-2.5 tw:text-[.84rem]`;
+const CARD = `${SOURCE} tw:flex tw:flex-col tw:gap-1 tw:py-2.5 tw:px-3`;
 const CARD_HEAD = "tw:flex tw:items-center tw:gap-2 tw:min-w-0 tw:text-[.84rem] tw:font-medium";
 const NUMBER = [
   "aa-chat-source-number tw:flex-none tw:grid tw:place-items-center tw:min-w-[1.6em] tw:h-[1.6em] tw:rounded-[5px]",
@@ -51,7 +53,7 @@ const NUMBER = [
 ].join(" ");
 const SNIPPET = [
   "tw:text-muted tw:text-[.8rem] tw:leading-[1.5] tw:[display:-webkit-box] tw:[-webkit-box-orient:vertical]",
-  "tw:overflow-hidden tw:[-webkit-line-clamp:2] tw:[.aa-found_&]:[-webkit-line-clamp:3]",
+  "tw:overflow-hidden tw:[-webkit-line-clamp:3]",
   "tw:[&_mark]:bg-accent-soft tw:[&_mark]:text-ink tw:[&_mark]:rounded-xs",
 ].join(" ");
 const FACTS = [
@@ -90,7 +92,30 @@ function Marks({ text, picked, onCite }: { text: string; picked: number; onCite:
   );
 }
 
-function SourceCard({ source, isPicked, onPick }: { source: Source; isPicked: boolean; onPick: () => void }) {
+interface SourceProps {
+  source: Source;
+  isPicked: boolean;
+  onPick: () => void;
+}
+
+/** A source under an answer that cites it: its number and file, the passage a click away. */
+function SourceChip({ source, isPicked, onPick }: SourceProps) {
+  return (
+    <button
+      type="button"
+      class={`${CHIP}${isPicked ? " aa-on" : ""}`}
+      aria-pressed={isPicked}
+      title={source.uri}
+      onClick={onPick}
+    >
+      <span class={NUMBER}>{source.number}</span>
+      <span class="tw:truncate">{sourceName(source)}</span>
+    </button>
+  );
+}
+
+/** A passage a search found: its file, how well it matched and its first words, since there's no answer to read. */
+function SourceCard({ source, isPicked, onPick }: SourceProps) {
   return (
     <button
       type="button"
@@ -124,7 +149,7 @@ function Question({ text }: { text: string }) {
 }
 
 interface TurnProps {
-  /** Its place on the page, which the Conversation panel scrolls to. */
+  /** Its place on the page, which History scrolls to. */
   id: string;
   turn: ChatTurn;
   /** The source open beside the conversation, 0 for none of this turn's. */
@@ -138,9 +163,10 @@ interface TurnProps {
 export function Turn({ id, turn, picked, busy, onSource, onAsk }: TurnProps) {
   const { answer, sources, rest } = useMemo(() => turnParts(turn.report), [turn.report]);
   const drawMark = (text: string): ComponentChildren => <Marks text={text} picked={picked} onCite={onSource} />;
+  const SourceFace = answer ? SourceChip : SourceCard;
   const found = `${sources.length} ${sources.length === 1 ? "passage" : "passages"}, best first`;
   return (
-    <article id={id} class={`${TURN} tw:scroll-mt-[calc(var(--bar)_+_72px)]`}>
+    <article id={id} class={`${TURN} tw:scroll-mt-[calc(var(--chat-top)_+_20px)]`}>
       <Question text={turn.question} />
       <div class={REPLY}>
         {answer ? (
@@ -153,9 +179,9 @@ export function Turn({ id, turn, picked, busy, onSource, onAsk }: TurnProps) {
           <p class="tw:m-0 tw:font-medium">{sources.length ? found : "No passage matches this question."}</p>
         )}
         {sources.length ? (
-          <section class={`${CARDS}${answer ? "" : " aa-found tw:grid-cols-1! tw:mt-3!"}`} aria-label="Sources">
+          <section class={answer ? CHIPS : FOUND} aria-label="Sources">
             {sources.map((source) => (
-              <SourceCard
+              <SourceFace
                 key={source.number}
                 source={source}
                 isPicked={source.number === picked}

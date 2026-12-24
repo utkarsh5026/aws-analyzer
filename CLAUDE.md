@@ -319,8 +319,9 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   the explorer's Logs tab has it as ▶ Invoke, `explorer/invoke.py`'s `_InvokeBox`: an event box, the run merged into
   the runs first and opened (`_mine`, request ID -> Invoked; `_with_mine`, `_mine_first`, the You ran chip), what was
   sent and returned above its lines (`_mine_html`), ▶ Invoke with this event under a run whose event is known;
-  the client call carries `# runs-on-request:`, which `rules.py` accepts for Lambda's Invoke only
-  (`RUNS_ON_REQUEST`); it's in the View's `_CHANGES`, so `next()` never runs it, and in the agent's
+  the client call carries `# runs-on-request:`, which `rules.py` accepts for Lambda's Invoke and Step Functions'
+  StartExecution only (`RUNS_ON_REQUEST`; the second only in `stepfunctions/start.py`'s `ExecutionStarter`, for the web
+  page's Start tab, a class of its own so the View and the agent have no way to start one); it's in the View's `_CHANGES`, so `next()` never runs it, and in the agent's
   `_NOT_SUGGESTED`, whose guard refuses Invoke anyway); its `filter_log_events` call lines carry `# read-only:`
   comments (`FilterLogEvents` isn't a Get/List/Describe name), and `code()` and `download()` download the deployment
   package with urllib from the short-lived S3 link `GetFunction` returns (`LambdaAnalyzer._download`, https only),
@@ -431,7 +432,8 @@ anyway, but don't reformat files you aren't otherwise touching.
   - the `# ====` section banners in an analyzer file,
   - the `# read-only:` markers `rules.py` reads on `Converse`, `InvokeModel` and `filter_log_events` call lines,
   - the `# writes-on-request:` markers on `s3/writer.py`'s write calls,
-  - the `# runs-on-request:` marker on the one `invoke` call line (`lambda_functions/invoke.py`),
+  - the `# runs-on-request:` markers on the one `invoke` call line (`lambda_functions/invoke.py`) and the one
+    `start_execution` call line (`stepfunctions/start.py`),
   - tool directives: `# noqa: ...`, `# type: ignore[...]`, `# pragma: no cover`.
 - **Docstrings open and close on their own lines**, the text between them, even when it's one sentence:
 
@@ -1599,16 +1601,24 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   carries `facts`, what the listing already returned, for the page's quick look), `GET /api/attention/<service>[?refresh=true]`
   (`attention.py`: `CHECKS`, the overview each service is checked with; `ReportRunner.attention` runs it like any
   command and `concerns_of` reads its blocks, `_Findings`, a "Warnings" `_Table`, Lambda's `_Todo` and S3's `_Fixes`,
-  into `Concern`s worst first with the `Target`s they name; kept for `ATTENTION_KEPT` with its `Report`; the catalog's
+  into `Concern`s worst first with the `Target`s they name, those with the same headline as one (`_grouped`: the
+  sentences they share as `parts`, and a `ConcernCase` per resource with what differs and its commands); `nothing_of`
+  tells an empty service, `Check.nothing`, from one whose checks passed; kept for `ATTENTION_KEPT` with its `Report`; the catalog's
   `checkable`) and `GET /api/attention` (the checks kept, `ReportRunner.checked`, nothing read);
   the API needs the token in the `X-AWS-Analyzer-Token` header (another site can't add it), and every answer has
   `SECURITY_HEADERS`, a Content-Security-Policy that runs only the server's own scripts.
+- `region.py`: which region the server reads (`region_in_use`: `--region`, else boto3's), sent as the catalog's
+  `region`. When it's empty the page shows `ui/RegionGate.tsx` in place of every page but What's new, and nothing reads
+  AWS; `POST /api/region` sets it (`ReportRunner.read_region`), once: 409 when there is one, because every page keeps
+  what it read. What the server may do is said by `web/src/lib/access.ts` alone (`accessOf`, `serviceAccess`), on the
+  bar, Home and each service's page.
 - `whats_new.py` (pure but for its route): `GET /api/whats-new?since=&count=`, CHANGELOG.md read into `Release`s
   (`read_changelog`: groups, each `Change` with its service from its emoji in `SERVICE_BY_EMOJI`, headline and points as
   `Part`s, pull requests), those newer than `since` marked `is_new`. The wheel carries the changelog as
   `server/CHANGELOG.md` (`force-include` in pyproject.toml); a checkout reads its own. A new service's changelog emoji
-  goes in `SERVICE_BY_EMOJI`. The page is `web/src/ui/news/` (pure side `lib/whatsNew.ts`): `#/whats-new?since=`, the
-  bar's gift button, and a card after an upgrade, when `__version__` is newer than the browser's `aa-version-seen`.
+  goes in `SERVICE_BY_EMOJI`. The page is `web/src/ui/news/` (pure side `lib/whatsNew.ts`): `#/whats-new?since=`, and
+  the bar's gift button, with a dot after an upgrade, when `__version__` is newer than the browser's `aa-version-seen`
+  (nothing opens by itself).
 - `watch/`: the Watch tab (`#/watch`), several things kept current at once. `watcher.py`'s `Watcher` reads on one
   thread of its own, however many pages are open: each thing's cheap look every `LOOK_SECONDS`, and every thing's
   CloudWatch metrics once a minute in shared GetMetricData requests (`planner.py`, pure), until no page has asked for
@@ -1622,7 +1632,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `/api/watch`, reading nothing from AWS itself. The page is `web/src/ui/watch/`, `web/src/watch.ts` (the wall as a
   signal, its polling and notices) and the pure `lib/watch.ts`; the tab is pinned beside Home (`lib/tabs.ts`'s
   `WATCH_PLACE`). `tests/fake_watch.py` puts a failing last hour in moto for `/redesign`'s server and the figures.
-- `lambda_list.py`: Lambda's function list (`#/lambda_functions/list`, `web/src/ui/lambda/FunctionList.tsx`, pure side `web/src/lib/functionList.ts`; the address is `list` because the View has a `functions` command): `GET /api/lambda_functions/functions?region=&step=list|numbers|extras`, the explorer's three steps (`overview(metrics=False, details=False)`, `overview_numbers()`, `overview_extras()`), each answering the whole `FunctionList` as far as it's read; `FunctionLister` keeps each region's `Overview` for `LIST_KEPT` and its steps done, a later step asked first making the earlier ones. Each `ListedFunction` comes from `lambda_functions/analysis/listing.py` (pure, shared with the explorer's Functions tab: `function_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `function_findings`; the page reads the steps in turn (a tracker of them, skeleton rows until the first answers, the region's last list from localStorage, `aa-fl:<region>`, shown meanwhile) and filters, sorts and opens the panel itself. `overview()` reads a region's functions and `_region_sections` at once (`_scan_region`), and `overview_numbers()` its regions and GetMetricData batches side by side.
+- `lambda_list.py`: Lambda's function list, which is all Lambda has besides a function's page (`isWholeService`: `#/lambda_functions` opens it, the side is the rail alone; `#/lambda_functions/list` with a `region=`, `web/src/ui/lambda/FunctionList.tsx`, pure side `web/src/lib/functionList.ts`; the address is `list` because the View has a `functions` command): `GET /api/lambda_functions/functions?region=&step=list|numbers|extras`, the explorer's three steps (`overview(metrics=False, details=False)`, `overview_numbers()`, `overview_extras()`), each answering the whole `FunctionList` as far as it's read; `FunctionLister` keeps each region's `Overview` for `LIST_KEPT` and its steps done, a later step asked first making the earlier ones. Each `ListedFunction` comes from `lambda_functions/analysis/listing.py` (pure, shared with the explorer's Functions tab: `function_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `function_findings`; the page reads the steps in turn (a tracker of them, skeleton rows until the first answers, the region's last list from localStorage, `aa-fl:<region>`, shown meanwhile) and filters, sorts and opens the panel itself. `overview()` reads a region's functions and `_region_sections` at once (`_scan_region`), and `overview_numbers()` its regions and GetMetricData batches side by side. Its *Running now* button opens `ui/LiveActivity.tsx` (the `activity` feed, the server's own region only).
 - `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
   in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`
   still loads no analyzer. `GET /api/lambda_functions/functions/<name>` is `FunctionPage` (from `describe()` and the
@@ -1674,6 +1684,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `invoke_passing`, `invoke_command`, the run as `run_json`) or a `note`. The page is `web/src/ui/lambda/InvokeTab.tsx`,
   pure side `lib/invoke.ts`; demo.py's Invoke writes its lines to moto's logs, and with
   `AWS_ANALYZER_DEMO_INVOKE_SECONDS` (redesign's serve.py) takes that long.
+- `lambda_run.py`: one Lambda run's page (`#/lambda_functions/@run/<request id>?function=<name>&at=<when>&region=`,
+  `web/src/ui/lambda/run/`, loaded with import() on first open, pure side `lib/runPage.ts`), routes in `run_routes.py`,
+  imported on first use: `GET /api/lambda_functions/functions/<name>/runs/<request id>` (`RunPage`: the run whole, its
+  verdict, `time_parts`), then `.../story` (`RunSidePage`: the caller, the stops, the code's lines, what to do) and
+  `.../compare` (`RunsAround`, the day around it), read side by side. The reads are `lambda_functions/run_reads.py`'s
+  `_RunReads` mixin; the rest is pure, in `lambda_functions/analysis/`: `run_path.py` (which lines of a Python function
+  ran, from the line it stopped on: `RAN`, `MAYBE`, `STOPPED`, `NOT_REACHED`, never `RAN` for a line a caught error or
+  an early return could have skipped), `run_story.py` (`failing_spot`, `likely_caller`, `what_happens_next`,
+  `run_verdict`), `run_code.py` and `run_compare.py` (`compare_run`: fields the runs like it share and the good ones
+  don't, the nearest good run). Lambda records neither the caller nor the calls made, so every sentence says what it was
+  worked out from. A retry keeps its request ID, so `at=` picks the try.
 - `messaging_pages.py`: SQS, SNS and EventBridge's page as data (`#/messaging/overview`, and `queues`, `topics`,
   `rules`, `dead_letters` as pages per tab, `ui/pages.ts`, which take the place of the commands of those names;
   `web/src/ui/messaging/`, pure side `lib/messagingPage.ts`), route in `messaging_routes.py`, imported on first use: `GET
@@ -1713,8 +1734,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `list_knowledge_bases()`), each answering the whole `KbListing` as far as it's read; `KbLister` keeps it for
   `LIST_KEPT`. Each `ListedKb` comes from the pure `bedrock_kb/analysis/listing.py` (`kb_status`, `leading_warning`,
   `problem_rank`) and `kb_findings`; its counts are the last syncs', no file is listed. Its panel's Analyze reads the
-  knowledge base's `.../overview`, and the page keeps its last list under `aa-kl:default`. It's all Bedrock knowledge
-  bases have here (`isWholeService` in `ui/pages.ts`): `#/bedrock_kb` opens it, the side is the rail alone
+  knowledge base's `.../overview`, and the page keeps its last list under `aa-kl:default`. Bedrock has pages
+  only (`isWholeService` in `ui/pages.ts`): `#/bedrock_kb` opens this one, the side is the rail alone
   (`wholePageOf`), and every command is in `DONE_BY_PAGES`, done by the knowledge base's page: its Search tab
   (`ui/kb/SearchTab.tsx`, pure side `lib/kbSearch.ts`) is `search()`, `compare()` and `evaluate()` as data
   (`kb_search.py`'s `.../search?question=`, `.../compare?question=` and `.../check?cases=[[question, file], ...]`, each
@@ -1745,6 +1766,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (how each table and crawler stands), `region` (`region_verdict`, `tab_verdicts`, `failure_causes`, `cheaper_steps`),
   `table_story` and `cost`'s `cost_days`. It's all Athena has here (`isWholeService`): every command is in
   `DONE_BY_PAGES`, and an old command address moves to its page. A new command needs a place there.
+- `sagemaker_pages.py`: SageMaker's page as data (`#/sagemaker_env/machine`, `disk`, `envs`, `running`, `training`,
+  `endpoints`, `pipelines` and `access` as pages per tab, and a training job's own at
+  `#/sagemaker_env/@training_job/<name>`; `web/src/ui/sagemaker/`, loaded with import() on first open, pure side
+  `lib/sagemakerPage.ts`), routes in `sagemaker_routes.py`, imported on first use: `GET /api/sagemaker_env/<tab>` with
+  `path=`, `since=` or `days=`, and `notebook?name=`, `job?name=` and `run?pipeline=&run=`, each `refresh=`. What they
+  say is pure, a module per tab in `sagemaker_env/analysis/` (`disk_story`, `env_story`, `billing_story`,
+  `training_story`, `endpoint_story`, `pipeline_story`, `access_story`, each with a `TabVerdict`; `settings` is shared
+  with the notebook's `instance()`). *This machine* is `machine_pages.py`'s. It's all SageMaker has here
+  (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address moves to its page. A new command
+  needs a place there.
 - `vpc_pages.py`: a VPC's page as data (`#/vpc/@vpc/<name>`, `web/src/ui/vpc/`, pure side `lib/vpcPage.ts`), route in
   `vpc_routes.py`, imported on first use: `GET /api/vpc/vpcs/<vpc>?days=&refresh=` (`VpcPage`, kept for `PAGE_KEPT`:
   `VPCAnalyzer.read()` once, then the pure `vpc/analysis/overview.py`'s `vpc_overview`: the verdict, the strip's
@@ -1836,6 +1867,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   drawn the same way; `SideBySide.tsx`, `OneStream.tsx`, `LiveFlow.tsx`, `LiveTrack.tsx`, `StepDrawer.tsx`), pure side
   `lib/liveRun.ts` (sections, lanes, rows) and `lib/liveWords.ts` (every sentence). `tests/fake_live_execution.py` is an
   execution that runs by the clock, for the tests and `/redesign`'s serve.py (`ord-live-<n>` of order-fulfilment).
+  Start is `sfn_start.py`'s `GET /api/stepfunctions/start/<machine>?execution=&started=` (`StartSetup`: the inputs to
+  start from, the one of the execution to start again first) and `POST` of the same path (one StartExecution per click,
+  through `stepfunctions/start.py`'s `ExecutionStarter`, on a client that never retries; 409 for a name that's taken),
+  drawn by `StartTab.tsx` (pure side `lib/startExecution.ts`), which then follows the execution by reading it every 3 s;
+  *Start again* on an execution opens it. `FakeStepFunctions` answers StartExecution, the run ending after `run_seconds`.
   What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
@@ -1951,18 +1987,26 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `s3/analysis/ranking.py` (`ranking_verdict`, `ranking_findings`, `leading_folder`, `stale_in_standard`,
   `looks_unfinished`) into a `RankedPage` with `next_steps`. The command page draws it itself instead of the report
   (`lib/ranked.ts`'s `isRankingCommand`, `ui/s3/RankedFiles.tsx`; Run on the same address reads it again).
-- `kb_chat.py`: Bedrock chat's Chat page (`#/bedrock_chat/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
+- `kb_chat.py`: Bedrock's Chat page (`#/bedrock_kb/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
   (knowledge bases and models), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
   /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,
   `turn_json`) and `GET /api/bedrock_chat/chats/<id>` (its turns, and `asking`, the job of a question
   still being answered, which a page that comes back follows). A `text` event holds the answer so far as text and as `_markdown_tree` blocks. `KbChats` keeps each conversation on a View of its own
   (`ReportRunner.view_beside`), one question at a time; settings are checked by `settings_of` before the job starts.
   On the page, `useChat.ts` holds the conversation (earlier chats in localStorage, `aa-kb-chats`; a 404 means the server
-  forgot one), `Composer.tsx` the question box, `Turn.tsx` a question and its answer, `SidePanel.tsx` the sources or
-  the settings beside it, `SourceDocument.tsx` a source's own S3 file there (the S3 browser's `PagePreview` with a
+  forgot one), `Composer.tsx` the question box, `Turn.tsx` a question and its answer, `SidePanel.tsx` the sources
+  beside it (the only thing that opens there), `SourceDocument.tsx` a source's own S3 file there (the S3 browser's `PagePreview` with a
   `PreviewAim`: a PDF at its page, else the passage found by `lib/locate.ts`, pure, letters and digits only, and marked
-  by `markPassage.ts` with `CSS.highlights`), `ConversationPanel.tsx` the questions so far and the whole conversation to copy or download
-  (`lib/chatExport.ts`, pure: Markdown and JSON, made in the page from each turn's `marked` text and sources) and `Start.tsx` an empty chat; pure side `lib/chat.ts`.
+  by `markPassage.ts` with `CSS.highlights`), `History.tsx` the questions so far, the earlier chats and the whole conversation to copy or download
+  (`lib/chatExport.ts`, pure: Markdown and JSON, made in the page from each turn's `marked` text and sources) and `Start.tsx` an empty chat; pure side `lib/chat.ts`. The question box holds what a question is asked
+  with, each a button over a `Popup.tsx` box or a list: `ChoicePicker` (knowledge base, model), `ModeMenu` (an answer
+  or only a search) and `SettingsPopup`.
+- **Bedrock is one service on the page**, over two in the catalog (`bedrock_kb` and `bedrock_chat`, whose View and
+  routes stay): `web/src/lib/bedrock.ts` (pure) says so: `ownServices` and `homeOf` fold `bedrock_chat` into `bedrock_kb`
+  in the rail, Home and tabs, `BEDROCK_TABS` are its pages, drawn by `ui/bedrock/BedrockTabs.tsx` (Knowledge bases,
+  Chat, Test, `ui/bedrock/TestPage.tsx`, the cards of the test commands in `TEST_GROUPS`, each still a command page
+  under `#/bedrock_chat/`, and Models, `ui/bedrock/ModelsPage.tsx`), and `movedTo` sends the old addresses on. A new
+  `bedrock_chat` command goes in `TEST_GROUPS` or `DONE_BY_PAGES`.
 - `agent_chat.py`: the agent's page (`#/agent`, `web/src/ui/agent/`, pure side `lib/agent.ts`; not a catalog service, so
   `App.tsx` routes it by `AGENT_PAGE`, and the bar's *Ask the agent* opens it): `GET /api/agent/setup` (the model,
   the toolkits, `_SUGGESTIONS`, the conversation and the question running), `POST /api/agent/ask` (a question as a
@@ -2070,7 +2114,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   a run of one kind of block kept as one; the next steps under the part; `Parts.tsx`: tabs above the part, ← → ↑ ↓,
   *Show as one page*, kept as `aa-report-view`; the parts are tabs above the part). A command page is one bar (`ui/CommandPage.tsx`, pure side `lib/commandBar.ts`): a switcher to the service's other commands, the parameters the call is about (`splitParameters`), Run and `</>` for the call; the options fold under the bar once a report shows. The side (`ui/Side.tsx`) is a rail of the services' icons beside the open service's pages and commands, each by its title with its name. A block with no
   component yet, and a chart, is the server's HTML in a box with its service's class (`Html.tsx`, the only
-  `innerHTML`; the stylesheet from `GET /api/style/<service>`, once); everything else is JSX. Ctrl K opens the finder (names already read, then commands). **Motion**: a wait shows its service's scene (`ui/scenes/Scene.tsx`'s `<Waiting service=...>`, never a bare "Reading..." line; a new service adds its drawing, and what Nim does in it, to `drawings.tsx` and `styles/scenes.css`, and its icon's `--aa-gesture` to `styles/motion.css`), and things that change place use `ui/motion.ts`'s hooks; a replay of something that happened uses `ui/replay/` (`usePlayhead`, `Player`) over a pure `lib/` timeline, a map's traffic is `ui/Traffic.tsx`'s dots, and Nim, the cloud that is the page's one mascot (`ui/nim/Nim.tsx`, moved by `styles/nim.css`), shows how things went by its weather, a `Mood` from `lib/nim.ts` (`moodOfError`, `moodOfCheck`): `<Scene mood>`, `<Puzzled>`, and `ui/nim/Said.tsx`'s `<Trouble>` for an error in place of a page or tab and `<Nothing>` for an empty place; the Appearance menu can turn Nim off (`state.ts`'s `mascotShown`, `aa-mascot`), and then `ui/nim/MoodIcon.tsx` draws a plain icon per mood in its place and scenes draw nothing; only `translate`, `rotate`, `scale` and `opacity` move, nothing loops on a page at rest, and reduced motion stops it all (`/web`'s "Motion"). **Icons are line icons, never emojis or symbol characters** (▶ ↻ ⬇ ✕ ↗ ⚙ ⚠ ...): use Lucide (`lucide-preact`, already bundled) through `ui/Icon.tsx`'s `<Icon of={...} />` (`alone` for a button that's only its icon, which then needs an `aria-label`), and react-icons only for one Lucide hasn't got (through `preact/compat`, like Recharts, its icon packs imported one icon at a time, listed in `server/static/THIRD_PARTY.md`); a help() group's emoji is drawn as an icon by `ui/GroupName.tsx` (add a new group's mark to its `ICON_OF_MARK`), and AWS services keep their architecture icons from `static/icons/`. **A region is picked with `ui/RegionPicker.tsx`, never a text box or a `<select>`**: flag, place and code per line (`lib/regions.ts`, pure: `REGIONS`, `rankRegions`, `regionIn` for a pasted ARN or link, `closeRegions`, `pickerLines`; a code it doesn't know shows as itself), flags from country-flag-icons' SVGs as data: URLs (`ui/Flag.tsx`, only the countries in `REGIONS`: a new country adds its import there), recent picks in localStorage (`aa-regions`); a command form's `region` option gets it, and a region shown read-only is a `RegionTag`. **A time to read is picked with `ui/TimePicker.tsx`, never chips or a `<select>`**: quick picks, a calendar of
+  `innerHTML`; the stylesheet from `GET /api/style/<service>`, once); everything else is JSX. Ctrl K opens the finder (names already read, then commands). **Motion**: a wait shows its service's scene (`ui/scenes/Scene.tsx`'s `<Waiting service=...>`, never a bare "Reading..." line; a new service adds its drawing, and what Nim does in it, to `drawings.tsx` and `styles/scenes.css`, and its icon's `--aa-gesture` to `styles/motion.css`), and things that change place use `ui/motion.ts`'s hooks; a replay of something that happened uses `ui/replay/` (`usePlayhead`, `Player`) over a pure `lib/` timeline, a map's traffic is `ui/Traffic.tsx`'s dots, and Nim, the cloud that is the page's one mascot (`ui/nim/Nim.tsx`, moved by `styles/nim.css`), shows how things went by its weather, a `Mood` from `lib/nim.ts` (`moodOfError`, `moodOfCheck`): `<Scene mood>`, `<Puzzled>`, and `ui/nim/Said.tsx`'s `<Trouble>` for an error in place of a page or tab and `<Nothing>` for an empty place; the Appearance menu can turn Nim off (`state.ts`'s `mascotShown`, `aa-mascot`), and then `ui/nim/MoodIcon.tsx` draws a plain icon per mood in its place and scenes draw nothing; only `translate`, `rotate`, `scale` and `opacity` move, nothing loops on a page at rest, and reduced motion stops it all (`/web`'s "Motion"). **JSON is always in colour**: written in `ui/JsonEditor.tsx` (CodeMirror, `code/jsonInput.ts`), never a `<textarea>`, folded to read with `blocks/JsonTree.tsx`, and as written with `ui/Coloured.tsx`'s `<JsonText>` in its `<pre>`. **Icons are line icons, never emojis or symbol characters** (▶ ↻ ⬇ ✕ ↗ ⚙ ⚠ ...): use Lucide (`lucide-preact`, already bundled) through `ui/Icon.tsx`'s `<Icon of={...} />` (`alone` for a button that's only its icon, which then needs an `aria-label`), and react-icons only for one Lucide hasn't got (through `preact/compat`, like Recharts, its icon packs imported one icon at a time, listed in `server/static/THIRD_PARTY.md`); a help() group's emoji is drawn as an icon by `ui/GroupName.tsx` (add a new group's mark to its `ICON_OF_MARK`), and AWS services keep their architecture icons from `static/icons/`. **A region is picked with `ui/RegionPicker.tsx`, never a text box or a `<select>`**: flag, place and code per line (`lib/regions.ts`, pure: `REGIONS`, `rankRegions`, `regionIn` for a pasted ARN or link, `closeRegions`, `pickerLines`; a code it doesn't know shows as itself), flags from country-flag-icons' SVGs as data: URLs (`ui/Flag.tsx`, only the countries in `REGIONS`: a new country adds its import there), recent picks in localStorage (`aa-regions`); a command form's `region` option gets it, and a region shown read-only is a `RegionTag`. **A time to read is picked with `ui/TimePicker.tsx`, never chips or a `<select>`**: quick picks, a calendar of
   UTC days (a range, or with `allowDays` separate days, at most `MOST_DAYS`), and a box that understands typed text
   (`lib/timeWindow.ts`, pure: `TimeWindow` is `recent` / `span` / `days`; `windowFromArgs` / `windowArgs` for the
   address's since=, until= and days=, `readArgs` for the server's, `understand`, `monthCells`); `marks` underline days

@@ -18,7 +18,9 @@ rather not be named.
 Examples of what we want to hear about:
 
 - **A write to AWS.** The tool promises to be read-only. Any command that creates, changes or deletes something in
-  an AWS account, or stops a notebook, is a security bug.
+  an AWS account, or stops a notebook, is a security bug, unless it's one of the few the README's
+  permissions list and the user asked for it by a click or a call (running a function, starting an execution,
+  `serve --allow-uploads`).
 - **Content from AWS that runs or renders as markup.** Object keys, file contents, item values and knowledge base
   passages are untrusted. If any of them can inject HTML, scripts or styles into a report, or turn into
   instructions in the prompt that `ask()` sends to a model, report it.

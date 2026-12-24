@@ -7,11 +7,12 @@
  * what to fix, numbered, and its newest executions, what it calls and what it costs. Executions lists every execution
  * over the page's days beside the one picked, inspected whole (ExecutionsTab); Failures works through each
  * kind of failure (FailuresTab);
- * Definition is its Amazon States Language beside a list of its states (DefinitionTab).
+ * Definition is its Amazon States Language beside a list of its states (DefinitionTab); Start starts a new execution
+ * (StartTab).
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { FileCode, LayoutDashboard, List, ListChecks, RotateCw, TriangleAlert } from "lucide-preact";
+import { FileCode, LayoutDashboard, List, ListChecks, Play, RotateCw, TriangleAlert } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { MachinePage as Page, PageMarks } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
@@ -40,6 +41,7 @@ import {
   OVERVIEW_TAB,
   PLAIN,
   pickableExecutions,
+  START_TAB,
   STEPFUNCTIONS,
   secondsWords,
   shareWords,
@@ -80,6 +82,7 @@ import { ExecutionsTab } from "./ExecutionsTab";
 import { FailuresTab } from "./FailuresTab";
 import { FlowGraph } from "./FlowGraph";
 import { OverviewSide } from "./OverviewSide";
+import { StartTab } from "./StartTab";
 import { StatePanel } from "./StatePanel";
 import { useMachineActions } from "./useMachineActions";
 import { Waterfall } from "./Waterfall";
@@ -93,6 +96,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   executions: List,
   [FAILURES_TAB]: TriangleAlert,
   [DEFINITION_TAB]: FileCode,
+  [START_TAB]: Play,
 };
 
 interface Place {
@@ -449,6 +453,7 @@ function TabBody(props: {
   if (tab.key === OVERVIEW_TAB)
     return <OverviewBody page={page} names={names} offered={offered} colouring={colouring} />;
   if (tab.key === FAILURES_TAB) return <FailuresTab page={page} args={props.args} readings={props.readings} />;
+  if (tab.key === START_TAB) return <StartTab page={page} args={props.args} />;
   return (
     <DefinitionTab
       page={page}

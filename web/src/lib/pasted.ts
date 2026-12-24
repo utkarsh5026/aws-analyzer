@@ -32,6 +32,7 @@ const ARN_SHAPES: Record<string, ArnShape> = {
   aoss: { service: "opensearch", names: /^collection\/([^/]+)/ },
   logs: { service: "cloudwatch_logs", names: /^log-group:([^:]+)/ },
   glue: { service: "athena", names: /^table\/([^/]+)\/([^/]+)/ },
+  sagemaker: { service: "sagemaker_env", names: /^[a-z-]+\/([^/]+)/ },
   ec2: { service: "vpc", names: /^vpc\/([^/]+)/ },
 };
 

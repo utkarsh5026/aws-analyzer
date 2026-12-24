@@ -2,6 +2,7 @@
 
 import type { ComponentChildren } from "preact";
 import type { Service } from "../api/types";
+import { homeOf } from "../lib/bedrock";
 import { groupTitle } from "../lib/groupTitle";
 import { CRUMBS, GHOST } from "./look";
 
@@ -19,7 +20,7 @@ export function Crumbs({ service, group }: { service?: Service; group?: string }
     <p class={CRUMBS}>
       <a href="#/">Services</a>
       {" › "}
-      {group ? <a href={`#/${service.key}`}>{service.title}</a> : service.title}
+      {group ? <a href={`#/${homeOf(service.key)}`}>{service.title}</a> : service.title}
       {group ? " › " : null}
       {group ? groupTitle(group).words : null}
     </p>

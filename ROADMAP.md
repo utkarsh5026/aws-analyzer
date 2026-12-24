@@ -65,10 +65,10 @@ Each of these was seen in the running app. Size: S is one small pull request, M 
 
 | # | What happens now | Fix | Where | Size |
 |---|---|---|---|---|
-| 0.1 | With no region set, Home says "The server answered 500." The Functions page says to "Pass one: LambdaView(LambdaAnalyzer(region=...))", which means nothing in a browser. | Catch it and show a region picker right there: "Which region is your stuff in?" | `server/runner.py`, `_read_names` catches only `ClientError` and `BotoCoreError` | S |
-| 0.2 | Started with `--allow-uploads`, the top bar says "uploads on" while Home's badge says "Read-only". Lambda's page says "Everything here only reads", yet it has an Invoke tab. | One source of truth for what this server may do, shown the same everywhere | `ui/Home.tsx:496`, `ui/ServicePage.tsx:50` | S |
-| 0.3 | The "Updated to 0.86.0" card covers the buttons under it. On a function's page that includes the Invoke tab and Copy as cell. | Keep the dot on the gift button; open the card only on a click, or put one quiet line on Home | `ui/news/UpdateNews.tsx` | S |
-| 0.4 | A service with nothing in it says "Every check overview() makes passed." beside six zeros. | "No Athena queries in N. Virginia in 7 days", with a button to try another region | `ui/Attention.tsx:185` | S |
+| 0.1 (done) | With no region set, Home says "The server answered 500." The Functions page says to "Pass one: LambdaView(LambdaAnalyzer(region=...))", which means nothing in a browser. | Catch it and show a region picker right there: "Which region is your stuff in?" | `server/runner.py`, `_read_names` catches only `ClientError` and `BotoCoreError` | S |
+| 0.2 (done) | Started with `--allow-uploads`, the top bar says "uploads on" while Home's badge says "Read-only". Lambda's page says "Everything here only reads", yet it has an Invoke tab. | One source of truth for what this server may do, shown the same everywhere | `ui/Home.tsx:496`, `ui/ServicePage.tsx:50` | S |
+| 0.3 (done) | The "Updated to 0.86.0" card covers the buttons under it. On a function's page that includes the Invoke tab and Copy as cell. | Keep the dot on the gift button; open the card only on a click, or put one quiet line on Home | `ui/news/UpdateNews.tsx` | S |
+| 0.4 (done) | A service with nothing in it says "Every check overview() makes passed." beside six zeros. | "No Athena queries in N. Virginia in 7 days", with a button to try another region | `ui/Attention.tsx:185` | S |
 
 ### Slow or inconvenient
 
@@ -79,8 +79,8 @@ Each of these was seen in the running app. Size: S is one small pull request, M 
 | 0.7 | **Home starts with a choice, not an answer.** The first results are cut off at the bottom of a 900 px screen, under a mascot, a headline and two rows of tiles. | Replaced by [feature 2](#2-since-you-left-the-new-home). Until then, shrink the top so results are visible. | S |
 | 0.8 | **Notebook words in a browser.** "9 commands from its View in a notebook", cards titled `queries()`, help text such as "The queries run since `since`" with visible backticks, form boxes that say `None`. | Titles in plain words, code behind the `</>` button, boxes labelled as questions ("Move files older than ... days") | M |
 | 0.9 | **Two kinds of service page.** S3, DynamoDB, Athena, OpenSearch, SageMaker and Bedrock open on a list of commands; Lambda and Step Functions have a real list of things, while VPC, API Gateway and messaging have their own pages. | Every service opens on its list of things, problems first, as Lambda's Functions does. Order: DynamoDB tables, S3 buckets, SageMaker, Athena, knowledge bases, OpenSearch. | L |
-| 0.10 | **The same finding repeats.** DynamoDB lists "Point-in-time recovery is off" three times, once per table. S3 already groups its findings with the names under one line. | Group equal findings everywhere, as S3 does | S |
-| 0.11 | **AWS commands are buried in grey sentences** in Needs attention: they wrap over two lines and have no Copy button. | A Copy button beside every command now; a Fix button in [feature 3](#3-fix-it-the-button-after-the-finding) | S |
+| 0.10 (done) | **The same finding repeats.** DynamoDB lists "Point-in-time recovery is off" three times, once per table. S3 already groups its findings with the names under one line. | Group equal findings everywhere, as S3 does | S |
+| 0.11 (done) | **AWS commands are buried in grey sentences** in Needs attention: they wrap over two lines and have no Copy button. | A Copy button beside every command now; a Fix button in [feature 3](#3-fix-it-the-button-after-the-finding) | S |
 | 0.12 | **Times in the log view are UTC**, so "when did it fail?" needs arithmetic. | Your own time zone by default, UTC on hover and as a setting. CloudWatch's daily totals stay in UTC days and say so. | M |
 | 0.13 | **Two services can't be searched from Home**: SageMaker and Bedrock chat have no tile there. | A lister for SageMaker; Bedrock chat needs none | S |
 | 0.14 | **The side panel is nearly empty** on finished services: Lambda's holds one word, and takes 245 px on every page. | Use it for your pinned and recent things, or fold it when it has under three entries | S |
@@ -359,7 +359,7 @@ The repository has 1 star after three months and 86 minor versions, so more feat
 
 | Step | What | Size | Depends on |
 |---|---|---|---|
-| 1 | Fixes 0.1 to 0.4, 0.10, 0.11 | 6 small pull requests | nothing |
+| 1 | Fixes 0.1 to 0.4, 0.10, 0.11: done (0.4's button to another region comes with 0.5) | 6 small pull requests | nothing |
 | 2 | Ctrl K (0.6), your time zone (0.12) | 2 | nothing |
 | 3 | **Watch**: Lambda, SQS and Step Functions are in; other services, "Tell me when", merged logs and sets next | 7 | nothing |
 | 4 | `aws-analyzer demo`, first run, **launch** | 3 | 3 |

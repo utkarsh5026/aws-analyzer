@@ -4,8 +4,9 @@ state machine list read in two steps (sfn_list.py), GET /api/stepfunctions/machi
 a state machine's page, and GET .../marks?by=failures|timings|execution[&execution=<name or ARN>][&days=7]
 [&refresh=true], what colours its graph (sfn_pages.py), GET /api/stepfunctions/executions/<machine>?days= and GET
 /api/stepfunctions/execution?machine=&ref=[&started=], its Executions tab's list and one execution inspected
-(sfn_executions.py), and GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py). sfn_list,
-sfn_pages and sfn_executions, and the stepfunctions analyzer with them, are imported the first time they're asked for,
+(sfn_executions.py), GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py), and GET and
+POST /api/stepfunctions/start/<machine>, its Start tab, the one route here that changes something (sfn_start.py). sfn_list,
+sfn_pages, sfn_executions and sfn_start, and the stepfunctions analyzer with them, are imported the first time they're asked for,
 so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
@@ -16,6 +17,7 @@ from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
 
 from .._kit.errors import _error_code, _Hint
 from .page_parts import page_json
@@ -24,6 +26,7 @@ from .runner import ReportRunner
 SERVICE = "stepfunctions"
 MARKS_SUFFIX = "/marks"
 _NOT_FOUND = 404
+_CONFLICT = 409
 _AWS_REFUSED = 502
 _MISSING = {"StateMachineDoesNotExist": "overview() lists the region's state machines.",
             "ExecutionDoesNotExist": "executions() lists the state machine's executions."}
@@ -41,10 +44,26 @@ def _sfn_executions() -> ModuleType:
     return sfn_executions
 
 
+def _sfn_start() -> ModuleType:
+    from . import sfn_start
+
+    return sfn_start
+
+
 def _sfn_list() -> ModuleType:
     from . import sfn_list
 
     return sfn_list
+
+
+class StartRequest(BaseModel):
+    """
+    POST .../start/<machine>'s body: the input as typed ('' sends {}) and the execution's name ('' lets Step Functions
+    pick one).
+    """
+
+    input: str = ""
+    name: str = ""
 
 
 class _LazyPages:
@@ -85,6 +104,36 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
         raise HTTPException(status_code=_AWS_REFUSED, detail=words) from exc
 
 
+def _add_start_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None], *,
+                      started: Callable[[], None]) -> None:
+    """
+    What a state machine's Start tab starts from, and the start itself (see sfn_start.py): 400 for one that can't be
+    started, 409 for a name that's taken. `started` is called once one has.
+    """
+    path = f"/api/{SERVICE}/start/{{machine:path}}"
+
+    @app.get(path, dependencies=[Depends(check_token)])
+    def start_setup(machine: str, execution: str = "", started: str = "") -> dict[str, Any]:
+        return _answer(lambda: _sfn_start().start_setup(runner.core(SERVICE), machine, execution=execution,
+                                                        started=started))
+
+    @app.post(path, dependencies=[Depends(check_token)])
+    def start(machine: str, asked: StartRequest) -> dict[str, Any]:
+        module = _sfn_start()
+
+        def start_it() -> Any:
+            return module.start_execution(runner.core(SERVICE), machine, text=asked.input, execution_name=asked.name)
+
+        try:
+            answer = _answer(start_it)
+        except HTTPException as exc:
+            if isinstance(exc.__cause__, module.NameUsed):
+                raise HTTPException(status_code=_CONFLICT, detail=exc.detail) from exc
+            raise
+        started()
+        return answer
+
+
 def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
     A state machine's executions listed and inspected (see sfn_executions.py), and why they fail (see
@@ -108,6 +157,8 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
     @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
     def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: kept_reads().execution(machine, ref, started=started, refresh=refresh))
+
+    _add_start_routes(app, runner, check_token, started=lambda: kept_reads().forget_lists())
 
 
 def add_sfn_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:

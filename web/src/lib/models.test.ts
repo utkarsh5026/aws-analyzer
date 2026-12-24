@@ -4,7 +4,6 @@ import {
   cheapestRoute,
   dollars,
   inUseWords,
-  isModelsCommand,
   logoOf,
   lowestPrice,
   modelsAddress,
@@ -43,17 +42,9 @@ const AMAZON: Provider = { provider: "Amazon", models: [NOVA] };
 const PROVIDERS: Provider[] = [ANTHROPIC, AMAZON];
 
 describe("the models page", () => {
-  it("draws only Bedrock chat's models command", () => {
-    expect(isModelsCommand("bedrock_chat", "models")).toBe(true);
-    expect(isModelsCommand("bedrock_chat", "inference_profiles")).toBe(false);
-    expect(isModelsCommand("s3", "models")).toBe(false);
-  });
-
-  it("asks the server with the match when there is one", () => {
-    expect(modelsAddress(undefined)).toBe("api/bedrock_chat/models");
-    expect(modelsAddress("  ")).toBe("api/bedrock_chat/models");
-    expect(modelsAddress("claude")).toBe("api/bedrock_chat/models?match=claude");
-    expect(modelsAddress("", true)).toBe("api/bedrock_chat/models?refresh=true");
+  it("asks the server for the models, afresh when told to", () => {
+    expect(modelsAddress()).toBe("api/bedrock_chat/models");
+    expect(modelsAddress(true)).toBe("api/bedrock_chat/models?refresh=true");
   });
 
   it("tones a route by where it sends requests", () => {

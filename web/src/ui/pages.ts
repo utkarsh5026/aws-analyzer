@@ -1,7 +1,7 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions/list, Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, at #/bedrock_chat/chat, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
- * tab (#/messaging/overview, #/athena/queries, ...), which take the place of the commands of those names. Each is drawn by the page itself from
+ * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions/machines, API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, test runs and models, at #/bedrock_kb/chat, test and models, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
+ * tab (#/messaging/overview, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
  */
@@ -10,17 +10,21 @@ import type { ComponentType } from "preact";
 import type { Service } from "../api/types";
 import { API_LIST_PAGE } from "../lib/apiList";
 import { ATHENA_TABS, OVERVIEW_TAB } from "../lib/athenaPage";
+import { CHAT_PAGE, MODELS_PAGE, TEST_PAGE } from "../lib/bedrock";
 import { WHY403_PAGE } from "../lib/bucketPages";
 import { LIST_PAGE } from "../lib/functionList";
 import { KB_LIST_PAGE } from "../lib/kbList";
 import { CLOUDWATCH_LOGS, LINES_TAB, LOGS_TABS } from "../lib/logsPage";
 import { MACHINES_PAGE } from "../lib/machineList";
 import { MESSAGING_TABS } from "../lib/messagingPage";
+import { MACHINE_TAB, SAGEMAKER_TABS } from "../lib/sagemakerPage";
 import { STORE_LIST_PAGE } from "../lib/storePage";
-import { MACHINE_PAGE } from "../lib/thisMachine";
+import { SAGEMAKER } from "../lib/thisMachine";
 import { VPC_LIST_PAGE } from "../lib/vpcList";
 import { LazyApiList } from "./apigateway/LazyApiList";
 import { athenaTabPage } from "./athena/LazyAthena";
+import { ModelsPage } from "./bedrock/ModelsPage";
+import { TestPage } from "./bedrock/TestPage";
 import { ChatPage } from "./chat/ChatPage";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
@@ -29,7 +33,7 @@ import { messagingTabPage } from "./messaging/MessagingPage";
 import { LazyStoreList } from "./opensearch/LazyStoreList";
 import { S3Browser } from "./s3/S3Browser";
 import { Why403Page } from "./s3/Why403Page";
-import { MachinePage } from "./sagemaker/MachinePage";
+import { sagemakerTabPage } from "./sagemaker/LazySageMaker";
 import { LazyMachineList } from "./stepfunctions/LazyMachineList";
 import { LazyVpcList } from "./vpc/LazyVpcList";
 
@@ -65,6 +69,7 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every function in the region, the ones worth a look first. Pick one to see it at a glance; Analyze says what to fix.",
       Page: FunctionList,
+      isWholeService: true,
     },
   ],
   stepfunctions: [
@@ -103,6 +108,24 @@ const PAGES: Record<string, ServicePage[]> = {
       Page: LazyKbList,
       isWholeService: true,
     },
+    {
+      name: CHAT_PAGE,
+      title: "Chat",
+      about: "Ask a knowledge base questions and watch each answer being written, with the passages it cites.",
+      Page: ChatPage,
+    },
+    {
+      name: TEST_PAGE,
+      title: "Test",
+      about: "Ask many questions at once and see which model and settings answer best.",
+      Page: TestPage,
+    },
+    {
+      name: MODELS_PAGE,
+      title: "Models",
+      about: "The models you can chat with, by company, and what each way to call one costs.",
+      Page: ModelsPage,
+    },
   ],
   opensearch: [
     {
@@ -134,31 +157,29 @@ const PAGES: Record<string, ServicePage[]> = {
     Page: logsTabPage(tab.key),
     isWholeService: tab.key === LINES_TAB,
   })),
-  sagemaker_env: [
-    {
-      name: MACHINE_PAGE,
-      title: "This machine",
-      about:
-        "The notebook this page runs on, live: CPU, memory, GPU, disk, each kernel and its notebook, and what it costs.",
-      Page: MachinePage,
-    },
-  ],
-  bedrock_chat: [
-    {
-      name: "chat",
-      title: "Chat",
-      about: "Ask a knowledge base questions and watch each answer being written, with the passages it cites.",
-      Page: ChatPage,
-    },
-  ],
+  [SAGEMAKER]: SAGEMAKER_TABS.map((tab) => ({
+    name: tab.key,
+    title: tab.label,
+    about: tab.about,
+    Page: sagemakerTabPage(tab.key),
+    isWholeService: tab.key === MACHINE_TAB,
+  })),
 };
+
+/**
+ * Whether opening a service checks it for what needs attention: its own page leads with the check, and a service whose
+ * list is its page (Lambda's functions) says on each line what the check would.
+ */
+export function isCheckedWhenOpened(service: Service): boolean {
+  return service.checkable && !wholePageOf(service.key);
+}
 
 /** The pages a service has, besides its commands. */
 export function pagesOf(service: string): ServicePage[] {
   return PAGES[service] ?? [];
 }
 
-/** The page that is all a service has (Bedrock knowledge bases' list), which its own address opens. */
+/** The page that is all a service has (Lambda's function list), which its own address opens. */
 export function wholePageOf(service: string): ServicePage | undefined {
   return pagesOf(service).find((page) => page.isWholeService);
 }

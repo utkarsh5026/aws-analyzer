@@ -3,7 +3,8 @@
  * watched live. It reads like the Lambda function page's Overview: the verdict in one sentence with what to do next,
  * one strip of numbers (CPU, memory, GPU, disk, kernels, what it has cost so far) moving with each reading, the last
  * ten minutes as a chart, what's running (each kernel by its notebook, busy or idle and for how long), what to fix,
- * numbered, beside what fills the disk, what it costs and the Python it runs. The server reads the machine every few
+ * numbered, beside what fills the disk, what it costs, the Python it runs and the notebook's settings. It's the first of SageMaker's
+ * tabs (Head.tsx). The server reads the machine every few
  * seconds whoever is looking (server/machine_watch.py), so the chart is full when the page opens; Pause stops
  * following it. Nothing here stops or deletes anything: the commands are there to copy.
  */
@@ -14,19 +15,18 @@ import type { MachineNow, MachinePage as Page } from "../../api/sagemaker";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
-import { formTextsOf } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
-import { routeFor } from "../../lib/route";
-import { costNow, hostVerdictLinks, SAGEMAKER, uptimeWords } from "../../lib/thisMachine";
-import { ServiceIcon } from "../bits";
+import { MACHINE_TAB, sagemakerLabelFor, sagemakerPageForAction, sagemakerTabOf } from "../../lib/sagemakerPage";
+import { costNow, hostVerdictLinks, uptimeWords } from "../../lib/thisMachine";
 import { Icon } from "../Icon";
 import { Sparkline } from "../lambda/OverviewCharts";
-import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PAGETITLE, QUIET } from "../look";
+import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
+import { SageMakerHead } from "./Head";
 import { MachineChart } from "./MachineChart";
-import { CostPanel, DiskPanel, PythonPanel } from "./MachineSide";
+import { CostPanel, DiskPanel, PythonPanel, SettingsPanel } from "./MachineSide";
 import { Processes } from "./Processes";
 import { type LiveMachine, useMachine } from "./useMachine";
 
@@ -251,8 +251,8 @@ function Body({ page, live, now, offered }: { page: Page; live: LiveMachine; now
               findings={page.findings}
               passing={page.passing}
               empty="Nothing to fix: this machine has room to work."
-              pageFor={() => null}
-              labelFor={() => ""}
+              pageFor={sagemakerPageForAction}
+              labelFor={sagemakerLabelFor}
               offered={offered}
             />
           </section>
@@ -266,6 +266,7 @@ function Body({ page, live, now, offered }: { page: Page; live: LiveMachine; now
             storage={storage}
           />
           <PythonPanel python={page.python} />
+          <SettingsPanel settings={page.settings} />
         </div>
       </div>
     </>
@@ -307,37 +308,21 @@ function LiveControls({ live, now }: { live: LiveMachine; now: number }) {
   );
 }
 
-function Head({ service, live, now }: { service: Service; live: LiveMachine; now: number }) {
+function WhereLine({ live, now }: { live: LiveMachine; now: number }) {
   const where = live.page?.where;
   const booted = live.now?.booted ?? null;
+  if (!where) return null;
   return (
-    <div class={`${HEAD} aa-pagehead tw:flex tw:flex-wrap tw:items-end tw:justify-between tw:gap-4`}>
-      <div class="tw:min-w-0">
-        <p class={CRUMBS}>
-          <a href="#/">Services</a>
-          {" › "}
-          <a href={`#/${service.key}`}>{service.title}</a>
-          {" › this machine"}
-        </p>
-        <h1 class={PAGETITLE}>
-          <ServiceIcon service={service} />
-          This machine
-        </h1>
-        {where ? (
-          <p class="aa-mx-where tw:m-0 tw:flex tw:flex-wrap tw:gap-x-3.5 tw:gap-y-1 tw:text-muted tw:text-[.84rem]">
-            <span class="tw:text-ink">{where.label}</span>
-            {where.instance_type ? (
-              <span>
-                <code class="tw:font-mono tw:text-[.8rem] tw:text-ink">{where.instance_type}</code>
-                {where.size ? ` · ${where.size}` : ""}
-              </span>
-            ) : null}
-            {booted ? <span>{`up ${uptimeWords(booted, now)}`}</span> : null}
-          </p>
-        ) : null}
-      </div>
-      <LiveControls live={live} now={now} />
-    </div>
+    <span class="aa-mx-where tw:flex tw:flex-wrap tw:gap-x-3.5 tw:gap-y-1">
+      <span class="tw:text-ink">{where.label}</span>
+      {where.instance_type ? (
+        <span>
+          <code class="tw:font-mono tw:text-[.8rem] tw:text-ink">{where.instance_type}</code>
+          {where.size ? ` · ${where.size}` : ""}
+        </span>
+      ) : null}
+      {booted ? <span>{`up ${uptimeWords(booted, now)}`}</span> : null}
+    </span>
   );
 }
 
@@ -353,9 +338,8 @@ function useFocus(place: string | undefined, isReady: boolean) {
 function useActions(service: Service) {
   const offered = new Set(service.commands.map((command) => command.name));
   const run = (action: Action) => {
-    const command = service.commands.find((each) => each.name === action.command);
-    const texts = command ? formTextsOf(command, action) : null;
-    if (command && texts) location.hash = routeFor(SAGEMAKER, command.name, { ...texts, run: "1" });
+    const place = sagemakerPageForAction(action);
+    if (place) location.hash = place;
   };
   return { offered, run };
 }
@@ -369,7 +353,12 @@ export function MachinePage({ service, args }: { service: Service; args: Record<
   const page = live.page;
   return (
     <ActionsContext.Provider value={actions}>
-      <Head service={service} live={live} now={now} />
+      <SageMakerHead
+        service={service}
+        tab={sagemakerTabOf(MACHINE_TAB)}
+        line={<WhereLine live={live} now={now} />}
+        controls={<LiveControls live={live} now={now} />}
+      />
       <div class={`${OV} aa-mx`}>
         {live.error ? <Trouble>{`Couldn't read this machine: ${live.error}`}</Trouble> : null}
         {live.ended ? <p class={QUIET}>{`${live.ended} Resume to follow it again.`}</p> : null}

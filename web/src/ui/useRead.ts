@@ -8,6 +8,13 @@ import { api } from "../api/client";
 
 const kept = new Map<string, unknown>();
 
+/** Drops what was kept of every address that starts with `prefix`, once something there has changed. */
+export function forgetReads(prefix: string): void {
+  for (const address of [...kept.keys()]) {
+    if (address.startsWith(prefix)) kept.delete(address);
+  }
+}
+
 export interface Read<T> {
   data: T | null;
   error: string;

@@ -36,6 +36,7 @@ import {
 import { actionLabel } from "../lib/overview";
 import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB, pageForAction, SETTINGS_TAB } from "../lib/pages";
 import { routeFor } from "../lib/route";
+import { runPage } from "../lib/runPage";
 import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
 import { Sparkline } from "./lambda/OverviewCharts";
@@ -374,6 +375,7 @@ function CauseRuns({ name, cause }: { name: string; cause: PageCause }) {
       {run ? <RunLog key={run.key} run={run} /> : null}
       {read.data && !run && !read.reading ? <p class={QUIET}>The run's lines aren't in the last day's logs.</p> : null}
       <p class="aa-err-links tw:flex tw:flex-wrap tw:gap-3.5 tw:m-0 tw:text-[.86rem] tw:[&_a]:text-accent">
+        <a href={runPage(name, picked, run?.start)}>Open this run's page</a>
         <a href={functionPage(name, LOGS_TAB, { request: picked })}>Open this run in Logs</a>
         <a href={functionPage(name, LOGS_TAB, { search: cause.search })}>Find every run it failed in</a>
       </p>

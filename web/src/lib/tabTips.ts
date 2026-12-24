@@ -6,14 +6,18 @@
 
 import { API_KIND, apiTabOf } from "./apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "./athenaPage";
+import { BEDROCK_TABS } from "./bedrock";
 import { EXECUTION_KIND } from "./executionPage";
-import { KB_KIND, kbTabOf } from "./kbPages";
+import { BEDROCK_KB, KB_KIND, kbTabOf } from "./kbPages";
 import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
+import { RUN_KIND } from "./runPage";
+import { SAGEMAKER_TABS, TRAINING_JOB_KIND } from "./sagemakerPage";
 import { STORE_KIND, storeTabOf } from "./storePage";
 import { TABLE_KIND, tableTabOf } from "./tablePage";
+import { SAGEMAKER } from "./thisMachine";
 import { VPC_KIND, vpcTabOf } from "./vpcPage";
 import { WHATS_NEW_PAGE } from "./whatsNew";
 
@@ -31,6 +35,7 @@ export interface OpenTabAbout {
 
 const PAGE_KINDS: Record<string, string> = {
   [FUNCTION_KIND]: "Lambda function",
+  [RUN_KIND]: "One Lambda run",
   [KB_KIND]: "Knowledge base",
   [VPC_KIND]: "VPC",
   [API_KIND]: "API",
@@ -39,19 +44,23 @@ const PAGE_KINDS: Record<string, string> = {
   [TABLE_KIND]: "DynamoDB table",
   [STORE_KIND]: "OpenSearch",
   [GLUE_TABLE_KIND]: "Glue Data Catalog table",
+  [TRAINING_JOB_KIND]: "SageMaker training job",
 };
 
 const PLACES: Record<string, string> = {
   "s3/browse": "Buckets and files to click through",
+  "lambda_functions/": "Every function in a region",
   "lambda_functions/list": "Every function in a region",
+  ...Object.fromEntries(BEDROCK_TABS.map((tab) => [`${BEDROCK_KB}/${tab.key}`, `Bedrock · ${tab.label} page`])),
   ...Object.fromEntries(ATHENA_TABS.map((tab) => [`${ATHENA}/${tab.key}`, `Athena & Glue · ${tab.label} tab`])),
+  ...Object.fromEntries(SAGEMAKER_TABS.map((tab) => [`${SAGEMAKER}/${tab.key}`, `SageMaker · ${tab.label} tab`])),
   ...Object.fromEntries(
     LOGS_TABS.map((tab) => [`${CLOUDWATCH_LOGS}/${tab.key}`, `CloudWatch Logs · ${tab.label} tab`]),
   ),
 };
 
 /** What only the page reads, or what the kind already says. */
-const UNSAID = new Set(["run", "tab", "ref", "started", "step"]);
+const UNSAID = new Set(["run", "tab", "ref", "started", "step", "at"]);
 
 function pageKind(route: Route): string {
   const kind = route.command.slice(1);
@@ -70,8 +79,9 @@ function kindOf(route: Route): string {
   if (!route.service) return "Search every service";
   if (isPage(route)) return pageKind(route);
   if (route.service === WHATS_NEW_PAGE) return "What each release changed";
-  if (!route.command) return "Service page: its commands and what needs attention";
-  return PLACES[`${route.service}/${route.command}`] ?? `Report: ${route.command}()`;
+  const place = PLACES[`${route.service}/${route.command}`];
+  if (place) return place;
+  return route.command ? `Report: ${route.command}()` : "Service page: its commands and what needs attention";
 }
 
 /** What an open tab is: its kind of place and the options its address holds. */
