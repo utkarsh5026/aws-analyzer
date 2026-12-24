@@ -13,8 +13,10 @@ import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
+import { SAGEMAKER_TABS, TRAINING_JOB_KIND } from "./sagemakerPage";
 import { STORE_KIND, storeTabOf } from "./storePage";
 import { TABLE_KIND, tableTabOf } from "./tablePage";
+import { SAGEMAKER } from "./thisMachine";
 import { VPC_KIND, vpcTabOf } from "./vpcPage";
 import { WHATS_NEW_PAGE } from "./whatsNew";
 
@@ -40,6 +42,7 @@ const PAGE_KINDS: Record<string, string> = {
   [TABLE_KIND]: "DynamoDB table",
   [STORE_KIND]: "OpenSearch",
   [GLUE_TABLE_KIND]: "Glue Data Catalog table",
+  [TRAINING_JOB_KIND]: "SageMaker training job",
 };
 
 const PLACES: Record<string, string> = {
@@ -48,6 +51,7 @@ const PLACES: Record<string, string> = {
   "lambda_functions/list": "Every function in a region",
   ...Object.fromEntries(BEDROCK_TABS.map((tab) => [`${BEDROCK_KB}/${tab.key}`, `Bedrock · ${tab.label} page`])),
   ...Object.fromEntries(ATHENA_TABS.map((tab) => [`${ATHENA}/${tab.key}`, `Athena & Glue · ${tab.label} tab`])),
+  ...Object.fromEntries(SAGEMAKER_TABS.map((tab) => [`${SAGEMAKER}/${tab.key}`, `SageMaker · ${tab.label} tab`])),
   ...Object.fromEntries(
     LOGS_TABS.map((tab) => [`${CLOUDWATCH_LOGS}/${tab.key}`, `CloudWatch Logs · ${tab.label} tab`]),
   ),

@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧪 **SageMaker: one page in the browser, in place of its reports** ([#483](https://github.com/utkarsh5026/aws-analyzer/pull/483))
+  - Tabs for this machine, its disk and environments, and for the account's bill, training jobs, endpoints, pipelines and who got in.
+  - A failed training job has a page: the line of your script that broke, what to change, and its log.
+  - Old links to SageMaker's reports open the tab that took their place.
 - 🌐 **JSON in colour, everywhere in the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
   - The boxes for a Lambda event and an execution's input colour the JSON as you type, match brackets and indent for you.
   - So do a state's definition, a DynamoDB item, a formatted JSON file in S3 and a knowledge base's metadata file, to read.

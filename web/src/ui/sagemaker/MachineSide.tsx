@@ -2,14 +2,15 @@
  * The machine page's side column, what it has at a glance: what fills the disk (one bar of its biggest folders, the
  * caches and trash in amber, what's elsewhere on the disk, and what's free), the caches and trash that are safe to
  * clear with the command for each and what clearing them frees, what the machine costs (since it started, ticking up,
- * an hour, its storage, a month if never stopped, idle shutdown) and the Python it runs.
+ * an hour, its storage, a month if never stopped, idle shutdown), the Python it runs and the notebook's settings.
  */
 
 import { Fragment } from "preact";
 import type { MachineCost, MachineDisk, MachinePython } from "../../api/sagemaker";
 import { CopyButton } from "../../blocks/actions";
 import { humanSize } from "../../lib/progress";
-import { clearableTotal, freeAfterClearing, partColours, SAGEMAKER } from "../../lib/thisMachine";
+import { DISK_TAB, ENVS_TAB, sagemakerPage } from "../../lib/sagemakerPage";
+import { clearableTotal, freeAfterClearing, partColours } from "../../lib/thisMachine";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Counted, GROW_RIGHT } from "../overview/Parts";
 
@@ -140,6 +141,9 @@ export function DiskPanel({ disk }: { disk: MachineDisk | null }) {
           <DiskParts disk={disk} />
           {disk.truncated ? <p class={QUIET}>The scan stopped at its limit, so folders may be bigger.</p> : null}
           <Clearable disk={disk} />
+          <p class="tw:mt-2.5 tw:mb-0 tw:text-[.8rem]">
+            <a href={sagemakerPage(DISK_TAB)}>Every folder and the largest files</a>
+          </p>
         </>
       ) : (
         <p class={QUIET}>The disk where your files live couldn't be measured.</p>
@@ -227,8 +231,28 @@ export function PythonPanel({ python }: { python: MachinePython }) {
         ))}
       </dl>
       <p class="tw:mt-2.5 tw:mb-0 tw:text-[.8rem]">
-        <a href={`#/${SAGEMAKER}/envs?run=1`}>Every environment and kernel</a>
+        <a href={sagemakerPage(ENVS_TAB)}>Every environment and kernel</a>
       </p>
+    </section>
+  );
+}
+
+/** The notebook's settings: its role, internet and root access, lifecycle configuration, domain and the like. */
+export function SettingsPanel({ settings }: { settings: [string, string][] }) {
+  if (!settings.length) return null;
+  return (
+    <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 8 }}>
+      <div class={OV_PANEL_HEAD}>
+        <h2>Its settings</h2>
+      </div>
+      <dl class={`${FACTS} tw:[&_dd]:[overflow-wrap:anywhere]`}>
+        {settings.map(([label, value]) => (
+          <Fragment key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </Fragment>
+        ))}
+      </dl>
     </section>
   );
 }

@@ -131,7 +131,7 @@ Open the link it prints: search one service at a time for a function, bucket, ta
 in a tab, and read the same reports as in a cell, with a form for every read-only command, next steps you run with a
 click, a Watch tab that keeps several functions, queues and state machines current, Ctrl K to jump anywhere, and light or dark. Start it with `aws-analyzer serve --allow-uploads` to upload files, folders and zips to S3 and copy them between
 folders too (it's off otherwise, and nothing is ever deleted or moved). It goes through JupyterLab's own proxy, behind the notebook's
-sign-in, and stops with Ctrl+C. On SageMaker, its **This machine** page watches the notebook live: CPU, memory, GPU,
+sign-in, and stops with Ctrl+C. SageMaker's page says what's billing, why a training job or pipeline failed and who got in, and its **This machine** tab watches the notebook live: CPU, memory, GPU,
 disk and cost every 5 seconds, and each kernel with its notebook, busy or idle (it asks the notebook's own Jupyter
 server, never AWS). The [browser guide](https://utkarsh5026.github.io/aws-analyzer/browser.html) has the details.
 
