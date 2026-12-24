@@ -535,9 +535,9 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
         return report
 
 
-    def _start(self, overview: Overview, name: str) -> tuple[str, str, str]:
+    def locate(self, overview: Overview, name: str) -> tuple[str, str, str]:
         """
-        Where follow() starts in the overview: (kind, name, ARN; a bus's ARN is its name).
+        What a name means in the overview: (kind, name, ARN; a bus's ARN is its name), or a _Hint with the closest names.
         """
         ref = parse_ref(name)
         self._check_region(ref)
@@ -563,5 +563,5 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
         reader and dead-letter queue downstream, each with its numbers and what's wrong there.
         """
         overview = self.overview(days=days, progress=progress)
-        kind, label, arn = self._start(overview, name)
+        kind, label, arn = self.locate(overview, name)
         return MessageMap(kind=kind, name=label, arn=arn, hops=follow_map(overview, kind, arn), overview=overview)

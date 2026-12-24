@@ -13,10 +13,10 @@ describe("where an ARN opens", () => {
     [`arn:aws:states:${AT}:stateMachine:refunds`, "#/stepfunctions/@machine/refunds"],
     [`arn:aws:execute-api:${AT}:a1b2c3/*/POST/orders`, "#/apigateway/@api/a1b2c3"],
     ["arn:aws:apigateway:us-east-1::/restapis/a1b2c3/stages/prod", "#/apigateway/@api/a1b2c3"],
-    [`arn:aws:sqs:${AT}:orders-queue`, "#/messaging/queue_info?name=orders-queue&run=1"],
-    [`arn:aws:sns:${AT}:alerts`, "#/messaging/topic_info?name=alerts&run=1"],
-    [`arn:aws:events:${AT}:rule/nightly`, "#/messaging/rule_info?name=nightly&run=1"],
-    [`arn:aws:events:${AT}:rule/orders/nightly`, "#/messaging/rule_info?name=orders%2Fnightly&run=1"],
+    [`arn:aws:sqs:${AT}:orders-queue`, "#/messaging/@queue/orders-queue"],
+    [`arn:aws:sns:${AT}:alerts`, "#/messaging/@topic/alerts"],
+    [`arn:aws:events:${AT}:rule/nightly`, "#/messaging/@rule/nightly"],
+    [`arn:aws:events:${AT}:rule/orders/nightly`, "#/messaging/@rule/orders%2Fnightly"],
     [`arn:aws:events:${AT}:event-bus/orders`, "#/messaging/rules"],
     [`arn:aws:logs:${AT}:log-group:/aws/lambda/etl:*`, "#/cloudwatch_logs/lines?groups=%2Faws%2Flambda%2Fetl"],
     [`arn:aws:glue:${AT}:table/sales/orders`, "#/athena/@glue_table/sales.orders"],
@@ -44,7 +44,7 @@ describe("where an ARN opens", () => {
   });
 
   it("links when the account or region the server reads isn't known", () => {
-    expect(arnPage(`arn:aws:sqs:${AT}:jobs`, { region: "", account: "" })).toContain("name=jobs");
+    expect(arnPage(`arn:aws:sqs:${AT}:jobs`, { region: "", account: "" })).toBe("#/messaging/@queue/jobs");
   });
 });
 

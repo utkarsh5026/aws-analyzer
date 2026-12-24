@@ -51,9 +51,9 @@ class QueueLook:
 
 def queue_page(name: str) -> str:
     """
-    The address of a queue's report.
+    The address of a queue's page.
     """
-    return f"#/messaging/queue_info?name={quote(name, safe='')}&run=1"
+    return f"#/messaging/@queue/{quote(name, safe='')}"
 
 
 def _dead_letter_queue(core: Any, queue: Queue) -> tuple[str, str]:
@@ -249,4 +249,4 @@ def make_kind() -> WatchKind:
     SQS queues, as Watch reads them.
     """
     return WatchKind(key="queue", service="messaging", title="SQS queue", find=_find, metrics=_metrics,
-                     page=queue_page, pages=("messaging/queue_info",), judge=judge, look=_look)
+                     page=queue_page, pages=("messaging/@queue", "messaging/queue_info"), judge=judge, look=_look)

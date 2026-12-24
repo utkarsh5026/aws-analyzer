@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
-import type { MapBox, MessagingPage } from "../api/messaging";
+import type { ListedQueue, MapBox, MessagingPage } from "../api/messaging";
 import {
   boxRoute,
+  chipCounts,
   daysOf,
   durationWords,
+  keptLines,
   lifeUsed,
   MESSAGING_TABS,
   messagingPage,
-  messagingPageForAction,
+  messagingPlaceOfCall,
+  messagingPlaceOfCommand,
   messagingTabOf,
   messagingVerdictLinks,
+  namesWords,
+  QUEUE_CHIPS,
   tabCount,
 } from "./messagingPage";
 
@@ -24,6 +29,7 @@ function box(more: Partial<MapBox>): MapBox {
     tone: "",
     opens: {},
     stuck: 0,
+    is_here: false,
     ...more,
   };
 }
@@ -57,7 +63,7 @@ function page(more: { dead?: number; unread?: number; boxes?: MapBox[] } = {}): 
     monthly: null,
     notes: [],
     errors: {},
-    tables: {} as MessagingPage["tables"],
+    lists: { queues: [], topics: [], rules: [], verdicts: {} },
   };
 }
 
@@ -86,28 +92,39 @@ describe("tabs and addresses", () => {
 });
 
 describe("where calls and boxes go", () => {
-  it("sends dead_letters() to its tab and leaves the rest", () => {
-    expect(messagingPageForAction({ call: "dead_letters()", command: "dead_letters" })).toBe(
-      "#/messaging/dead_letters",
-    );
-    expect(messagingPageForAction({ call: "follow('x')", command: "follow" })).toBeNull();
-    expect(messagingPageForAction({ call: "aws sqs ...", cli: true })).toBeNull();
+  it("sends every command's call to the place that took its report's", () => {
+    const place = (command: string, args: unknown[] = [], kwargs = {}) =>
+      messagingPlaceOfCall({ call: command, command, args, kwargs });
+    expect(place("dead_letters")).toBe("#/messaging/dead_letters");
+    expect(place("overview", [], { days: 30 })).toBe("#/messaging/overview?days=30");
+    expect(place("queue_info", ["orders"])).toBe("#/messaging/@queue/orders");
+    expect(place("rule_info", ["order-placed"], { bus: "shop" })).toBe("#/messaging/@rule/shop%2Forder-placed");
+    expect(place("rule_info", ["nightly"], { bus: "default" })).toBe("#/messaging/@rule/nightly");
+    expect(place("follow", ["orders-events"])).toBe("#/messaging/@any/orders-events");
+    expect(messagingPlaceOfCall({ call: "aws sqs ...", cli: true })).toBeNull();
+    expect(place("errors", ["orders-etl"])).toBeNull();
   });
 
-  it("opens a box's report, or nothing for an endpoint", () => {
+  it("sends an old report's address with no name to its list", () => {
+    expect(messagingPlaceOfCommand("topic_info", {})).toBe("#/messaging/topics");
+    expect(messagingPlaceOfCommand("follow", {})).toBe("#/messaging/overview");
+    expect(messagingPlaceOfCommand("queue_info", { name: "orders", run: "1" })).toBe("#/messaging/@queue/orders");
+  });
+
+  it("opens a box's page, or nothing for an endpoint", () => {
     const queue = box({ opens: { service: "messaging", command: "queue_info", args: { name: "orders" } } });
-    expect(boxRoute(queue)).toBe("#/messaging/queue_info?name=orders&run=1");
+    expect(boxRoute(queue)).toBe("#/messaging/@queue/orders");
     expect(boxRoute(box({ kind: "HTTPS" }))).toBeNull();
   });
 });
 
 describe("the verdict's buttons", () => {
-  it("puts dead letters first, then follows the failing topic", () => {
+  it("puts dead letters first, then opens the failing topic", () => {
     const failing = box({ kind: "SNS topic", name: "orders-events", tone: "bad" });
     const links = messagingVerdictLinks(page({ dead: 42, boxes: [failing] }));
     expect(links.map((link) => [link.label, link.isPrimary])).toEqual([
       ["Open dead letters", true],
-      ["Follow orders-events", false],
+      ["Open orders-events", false],
     ]);
   });
 
@@ -135,5 +152,54 @@ describe("words and shares", () => {
     expect(lifeUsed(50, 100)).toBe(0.5);
     expect(lifeUsed(null, 100)).toBe(0);
     expect(lifeUsed(500, 100)).toBe(1);
+  });
+});
+
+describe("the lists", () => {
+  const queue = (more: Partial<ListedQueue>): ListedQueue => ({
+    name: "orders",
+    kind: "standard",
+    status: "keeps up",
+    tone: "ok",
+    waiting: 0,
+    in_flight: 0,
+    oldest_s: null,
+    kept_s: 345_600,
+    sent: 10,
+    handled: 10,
+    daily: [],
+    senders: [],
+    readers: ["orders-etl"],
+    dlq: "",
+    monthly: 0,
+    ...more,
+  });
+  const queues = [
+    queue({
+      name: "orders-dlq",
+      kind: "dead letters",
+      status: "holds failures",
+      tone: "bad",
+      waiting: 42,
+      readers: [],
+    }),
+    queue({ name: "email-jobs", tone: "warn", waiting: 120, readers: [] }),
+    queue({}),
+  ];
+
+  it("counts what each chip keeps", () => {
+    expect(chipCounts(queues, QUEUE_CHIPS)).toEqual({ "": 3, look: 2, waiting: 2, unread: 1, dead: 1 });
+  });
+
+  it("keeps the lines that hold every word typed", () => {
+    const names = (chip: string, text: string) =>
+      keptLines(queues, chip, text, (each) => each.readers).map((each) => each.name);
+    expect(names("", "orders")).toEqual(["orders-dlq", "orders"]);
+    expect(names("", "keeps ETL")).toEqual(["orders"]);
+    expect(names("dead", "email")).toEqual([]);
+  });
+
+  it("shortens a cell of names", () => {
+    expect([[], ["a"], ["a", "b"], ["a", "b", "c", "d"]].map(namesWords)).toEqual(["", "a", "a, b", "a and 3 more"]);
   });
 });

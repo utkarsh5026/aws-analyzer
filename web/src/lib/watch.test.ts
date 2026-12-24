@@ -20,7 +20,7 @@ import {
 
 const KINDS = [
   { kind: "function", service: "lambda_functions", title: "Lambda function", pages: ["lambda_functions/@function"] },
-  { kind: "queue", service: "messaging", title: "SQS queue", pages: ["messaging/queue_info"] },
+  { kind: "queue", service: "messaging", title: "SQS queue", pages: ["messaging/@queue", "messaging/queue_info"] },
 ];
 
 function tile(shown: string, state: WatchState, more: Partial<Tile> = {}): Tile {
@@ -101,6 +101,7 @@ describe("thingOf", () => {
       kind: "function",
       name: "etl",
     });
+    expect(thingOf(parseRoute("#/messaging/@queue/orders"), KINDS)).toEqual({ kind: "queue", name: "orders" });
     expect(thingOf(parseRoute("#/messaging/queue_info?name=orders&run=1"), KINDS)).toEqual({
       kind: "queue",
       name: "orders",

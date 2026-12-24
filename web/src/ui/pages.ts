@@ -1,7 +1,7 @@
 /**
  * The pages a service has besides its commands: S3's browser with its Analytics, at #/s3 (and #/s3/browse), and Why 403?, at #/s3/why403, Lambda's function list, at
  * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions (and #/stepfunctions/machines), API Gateway's API list, at #/apigateway (and #/apigateway/apis, in place of apis()), the VPC list, at #/vpc (and #/vpc/vpcs, in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), DynamoDB's table list, at #/dynamodb/tables (in place of tables()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, test runs and models, at #/bedrock_kb/chat, test and models, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
- * tab (#/messaging/overview, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Amazon ECS's services are at #/ecs (and #/ecs/services). Each is drawn by the page itself from
+ * tab (#/messaging, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Amazon ECS's services are at #/ecs (and #/ecs/services). Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
  */
@@ -17,7 +17,7 @@ import { LIST_PAGE } from "../lib/functionList";
 import { KB_LIST_PAGE } from "../lib/kbList";
 import { CLOUDWATCH_LOGS, LINES_TAB, LOGS_TABS } from "../lib/logsPage";
 import { MACHINES_PAGE } from "../lib/machinePage";
-import { MESSAGING_TABS } from "../lib/messagingPage";
+import { OVERVIEW_TAB as MESSAGING_OVERVIEW, MESSAGING_TABS } from "../lib/messagingPage";
 import { analyticsRoute } from "../lib/s3Analytics";
 import { MACHINE_TAB, SAGEMAKER_TABS } from "../lib/sagemakerPage";
 import { STORE_LIST_PAGE } from "../lib/storePage";
@@ -35,7 +35,7 @@ import { LazyRegionConnections } from "./kb/LazyConnections";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
 import { logsTabPage } from "./logs/LazyLogs";
-import { messagingTabPage } from "./messaging/MessagingPage";
+import { messagingTabPage } from "./messaging/LazyMessaging";
 import { LazyStoreList } from "./opensearch/LazyStoreList";
 import { S3Browser } from "./s3/S3Browser";
 import { Why403Page } from "./s3/Why403Page";
@@ -182,6 +182,7 @@ const PAGES: Record<string, ServicePage[]> = {
     title: tab.label,
     about: tab.about,
     Page: messagingTabPage(tab.key),
+    isWholeService: tab.key === MESSAGING_OVERVIEW,
   })),
   athena: ATHENA_TABS.map((tab) => ({
     name: tab.key,

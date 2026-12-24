@@ -12,10 +12,11 @@ and turned into what the page draws with the pure analysis in messaging/analysis
     dead_letters every dead-letter queue, how old its oldest message is and how long until it's deleted
     waiting      the queues with messages waiting, the fullest first
     cost         what each queue and topic costs a month, the dearest first
-    tables       the Queues, Topics, Rules and Dead letters tabs, as report blocks the page draws
+    lists        the Queues, Topics and Rules tabs' lines, the ones that need a look first, and the sentence each tab
+                 opens with (messaging/analysis/listing.py)
 
-What it read is kept for OVERVIEW_KEPT seconds, so moving between the page's tabs reads nothing. Nothing here writes to
-AWS: every fix is a command to copy.
+What it read is kept for OVERVIEW_KEPT seconds, so moving between the page's tabs, or opening a queue's, topic's or
+rule's own page (messaging_things.py), reads nothing. Nothing here writes to AWS: every fix is a command to copy.
 """
 
 from __future__ import annotations
@@ -26,29 +27,24 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from .._kit.blockjson import _report_json
-from .._kit.blocks import _Findings, _Note
 from .._kit.fmt import _utcnow
-from .._kit.themes import _theme_name
 from ..messaging.analysis import (
     access_fixes, dead_letters_from, dlq_holding, dlq_too_short, move_back_command, overview_findings,
     queue_monthly, topic_monthly,
 )
+from ..messaging.analysis.listing import Listings, listings
 from ..messaging.analysis.region import (
     RegionMap, RegionVerdict, failed_deliveries, passing_checks, region_map, region_verdict, time_left,
     unread_queues,
 )
-from ..messaging.models import Overview
-from ..messaging.style import _LOOK
-from ..messaging.view.messaging_view import _CANT_PEEK
-from ..messaging.view.tables import dead_letters_table, queues_table, rules_table, topics_table
-from .page_parts import PageFinding, page_findings
+from ..messaging.models import DeadLetter, Overview
+from .messaging_things import RegionRead, ThingPage, thing_page
+from .page_parts import LetIn, PageFinding, let_in_of, page_findings
 from .runner import ReportRunner
 
 SERVICE = "messaging"
 OVERVIEW_KEPT = 120
 MOST_DAYS = 90
-TABLE_ROWS = 500
 MOST_COST_PARTS = 4
 
 
@@ -85,25 +81,12 @@ class RegionNumbers:
 
 
 @dataclass
-class LetIn:
-    """
-    A receiver whose policy keeps senders out: who it keeps out, what it is, the command that lets them in, and what
-    else keeps them out (a queue's key).
-    """
-
-    senders: str
-    receiver: str
-    receiver_kind: str
-    command: str
-    note: str
-
-
-@dataclass
 class DeadLetterRow:
     """
     One dead-letter queue: how many failed messages it holds, how old the oldest is, how long they're kept and until
-    the oldest goes (seconds; None when its age wasn't read), what it catches failures from, and the command that moves
-    them back.
+    the oldest goes (seconds; None when its age wasn't read), what it catches failures from, the functions that read
+    the queues those failed in (their logs say why), the command that moves them back, and what's wrong with how it's
+    set up.
     """
 
     name: str
@@ -112,7 +95,9 @@ class DeadLetterRow:
     kept_s: int
     left_s: float | None
     catches: list[str]
+    failed_in: list[str]
     move_back: str
+    findings: list[PageFinding]
 
 
 @dataclass
@@ -161,7 +146,7 @@ class MessagingPage:
     monthly: float | None
     notes: list[str]
     errors: dict[str, str]
-    tables: dict[str, dict[str, Any]]
+    lists: Listings
 
 
 def _daily(overview: Overview) -> list[DayCount]:
@@ -197,14 +182,17 @@ def region_numbers(overview: Overview) -> RegionNumbers:
     )
 
 
-def _dead_rows(overview: Overview) -> list[DeadLetterRow]:
-    rows = []
-    for dead in dead_letters_from(overview):
-        queue, numbers = dead.queue, dead.numbers
-        rows.append(DeadLetterRow(queue.name, queue.messages, numbers.oldest_now_s if numbers else None,
-                                  queue.retention_s, time_left(overview, queue), dead.catches,
-                                  move_back_command(queue.arn)))
-    return rows
+def _dead_row(overview: Overview, dead: DeadLetter) -> DeadLetterRow:
+    queue, numbers = dead.queue, dead.numbers
+    sources = [q for q in overview.queues if q.redrive and q.redrive.dlq_arn == queue.arn]
+    readers = dict.fromkeys(consumer.function for source in sources for consumer in source.consumers)
+    longest = max(sources, key=lambda source: source.retention_s, default=None)
+    findings = [dlq_holding(queue, numbers), dlq_too_short(longest, queue) if longest else None]
+    return DeadLetterRow(
+        name=queue.name, messages=queue.messages, oldest_s=numbers.oldest_now_s if numbers else None,
+        kept_s=queue.retention_s, left_s=time_left(overview, queue), catches=dead.catches, failed_in=list(readers),
+        move_back=move_back_command(queue.arn), findings=page_findings([f for f in findings if f]),
+    )
 
 
 def _waiting_rows(overview: Overview) -> list[WaitingRow]:
@@ -250,30 +238,6 @@ def _notes(overview: Overview, core: Any) -> list[str]:
     return notes
 
 
-def _tables(overview: Overview, prices: dict[str, float]) -> dict[str, dict[str, Any]]:
-    """
-    The Queues, Topics, Rules and Dead letters tabs, each as report blocks (the tables the notebook's reports show).
-    """
-    def report(blocks: list[Any]) -> dict[str, Any]:
-        return _report_json(blocks, TABLE_ROWS, _LOOK, theme=_theme_name())
-
-    dead = dead_letters_from(overview)
-    queues = {q.arn: q for q in overview.queues}
-    dead_findings = [dlq_holding(d.queue, d.numbers) for d in dead]
-    dead_findings += [dlq_too_short(q, queues.get(q.redrive.dlq_arn)) for q in overview.queues if q.redrive]
-    dead_blocks: list[Any] = [_Findings([f for f in dead_findings if f], empty="Every dead-letter queue is empty.")]
-    if dead:
-        dead_blocks.append(dead_letters_table(dead))
-    dead_blocks.append(_Note(_CANT_PEEK))
-    rules = [r for r in overview.rules if not r.managed_by]
-    return {
-        "queues": report([queues_table(overview, prices)] if overview.queues else [_Note("No queues here.")]),
-        "topics": report([topics_table(overview, prices)] if overview.topics else [_Note("No topics here.")]),
-        "rules": report([rules_table(overview)] if rules else [_Note("No EventBridge rules here.")]),
-        "dead": report(dead_blocks),
-    }
-
-
 def messaging_page(overview: Overview, core: Any, read_at: datetime) -> MessagingPage:
     """
     The page, from an Overview already read (pure but for the prices and limit `core`, the analyzer, holds).
@@ -284,26 +248,29 @@ def messaging_page(overview: Overview, core: Any, read_at: datetime) -> Messagin
     blocked = access_fixes(topics=overview.topics, rules=overview.rules, queues={q.arn: q for q in overview.queues},
                            functions=overview.functions)
     cost, monthly = _cost(overview, prices)
+    dead = dead_letters_from(overview)
     return MessagingPage(
         region=overview.region, days=overview.days, read_at=read_at,
         verdict=region_verdict(overview, warnings), numbers=region_numbers(overview), map=region_map(overview),
         findings=page_findings(findings), passing=passing_checks(overview),
-        let_in=[LetIn(b.sender, b.receiver, b.receiver_kind, b.command, b.note) for b in blocked],
-        dead_letters=_dead_rows(overview), waiting=_waiting_rows(overview), cost=cost, monthly=monthly,
-        notes=_notes(overview, core), errors=dict(overview.errors), tables=_tables(overview, prices),
+        let_in=let_in_of(blocked),
+        dead_letters=[_dead_row(overview, each) for each in dead], waiting=_waiting_rows(overview), cost=cost, monthly=monthly,
+        notes=_notes(overview, core), errors=dict(overview.errors),
+        lists=listings(overview, [each.queue for each in dead], prices),
     )
 
 
 @dataclass
 class _Kept:
     page: MessagingPage
+    overview: Overview
     read_at: float
 
 
 class MessagingPages:
     """
-    The page's reads, on the service's analyzer (ReportRunner.core): each window's page kept for OVERVIEW_KEPT
-    seconds, one read at a time.
+    The page's reads, on the service's analyzer (ReportRunner.core): each window's page, and the Overview it came
+    from, kept for OVERVIEW_KEPT seconds, one read at a time.
     """
 
     def __init__(self, runner: ReportRunner) -> None:
@@ -311,18 +278,30 @@ class MessagingPages:
         self._kept: dict[int, _Kept] = {}
         self._lock = threading.Lock()
 
-    def overview_page(self, *, days: int = 7, refresh: bool = False) -> MessagingPage:
-        """
-        The page for the last `days` days (1 to MOST_DAYS), from what's kept unless it's older than OVERVIEW_KEPT or
-        `refresh`.
-        """
+    def _read(self, days: int, refresh: bool) -> _Kept:
         if not 1 <= days <= MOST_DAYS:
             raise ValueError(f"days must be from 1 to {MOST_DAYS}, not {days}.")
         with self._lock:
             kept = self._kept.get(days)
             if kept is not None and not refresh and time.monotonic() - kept.read_at < OVERVIEW_KEPT:
-                return kept.page
+                return kept
             core = self.runner.core(SERVICE)
-            page = messaging_page(core.overview(days=days), core, _utcnow())
-            self._kept[days] = _Kept(page, time.monotonic())
-            return page
+            overview = core.overview(days=days)
+            kept = _Kept(messaging_page(overview, core, _utcnow()), overview, time.monotonic())
+            self._kept[days] = kept
+            return kept
+
+    def overview_page(self, *, days: int = 7, refresh: bool = False) -> MessagingPage:
+        """
+        The page for the last `days` days (1 to MOST_DAYS), from what's kept unless it's older than OVERVIEW_KEPT or
+        `refresh`.
+        """
+        return self._read(days, refresh).page
+
+    def thing_page(self, *, kind: str, name: str, days: int = 7, refresh: bool = False) -> ThingPage:
+        """
+        The page of one queue, topic or rule, from the same read as the region's.
+        """
+        kept = self._read(days, refresh)
+        read = RegionRead(kept.overview, kept.page.read_at, kept.page.notes)
+        return thing_page(read, self.runner.core(SERVICE), kind=kind, name=name)
