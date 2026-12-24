@@ -428,7 +428,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        if service.key in ("athena", "bedrock_kb", "cloudwatch_logs", "opensearch"):
+        if service.key in ("athena", "bedrock_kb", "cloudwatch_logs", "opensearch", "sagemaker_env"):
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
         expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
@@ -2578,6 +2578,67 @@ def test_this_machine_shows_the_notebook_live_and_what_to_fix(page, served):
     page.locator(".aa-ov-go", has_text="Free").click()
     assert _hash(page) == "#/sagemaker_env/machine?focus=disk"
     expect(page.locator("#aa-mx-disk")).to_be_in_viewport()
+
+
+def test_sagemaker_is_one_page_of_tabs_with_no_menu_of_commands(page, served):
+    _open(page, served, "#/sagemaker_env")
+    tabs = page.locator(".aa-pagetabs a")
+    expect(tabs).to_have_count(8)
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("This machine")
+    expect(page.locator(".aa-shell")).to_have_class(re.compile("aa-side-folded"))
+    tabs.filter(has_text="Running now").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("3 things nobody seems to use")
+    expect(tabs.filter(has_text="Running now")).to_contain_text("3")
+    page.locator(".aa-sm-row", has_text="forecasting").click()
+    assert _hash(page) == "#/sagemaker_env/running?pick=d-acme12345678/forecasting"
+    expect(page.locator(".aa-sm-box")).to_contain_text("aws sagemaker delete-app")
+    expect(page.locator(".aa-sm-facts").last).to_contain_text("forecasting (private)")
+
+
+def test_a_training_failure_opens_from_its_pipeline_and_its_list(page, served):
+    _open(page, served, "#/sagemaker_env/pipelines")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("churn-pipeline failed twice in a row")
+    page.locator(".aa-sm-step", has_text="Evaluate").click()
+    assert "step=Evaluate" in _hash(page)
+    page.locator(".aa-sm-step", has_text="TrainModel").click()
+    page.get_by_role("link", name="See its log and what to change").click()
+    assert _hash(page) == "#/sagemaker_env/@training_job/churn-xgb-0517"
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("imports lightgbm")
+    expect(page.locator(".aa-sm-error mark")).to_have_text(["train.py", "4"])
+    page.get_by_role("link", name="All training jobs").click()
+    page.locator(".aa-sm-row", has_text="bert-finetune-0516").click()
+    page.get_by_role("link", name="Open its log and settings").click()
+    expect(page.locator(".aa-sm-log")).to_contain_text("CUDA out of memory")
+    page.get_by_role("button", name="algo-2").click()
+    expect(page.locator(".aa-sm-log")).not_to_contain_text("CUDA out of memory")
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("instance?run=1", "machine"),
+    ("instance?name=old-experiment&run=1", "running?pick=old-experiment"),
+    ("training_jobs?since=30d&run=1", "training?since=30d"),
+    ("training_job?name=xgb-tuning-7&run=1", "@training_job/xgb-tuning-7"),
+    ("pipeline_run?pipeline=nightly-features&run=1", "pipelines?pipeline=nightly-features"),
+])
+def test_an_old_sagemaker_report_opens_the_page_that_took_its_place(page, served, old, new):
+    _open(page, served, f"#/sagemaker_env/{old}")
+    page.wait_for_function("hash => location.hash === hash", arg=f"#/sagemaker_env/{new}")
+    expect(page.locator(".aa-ov-verdict")).to_be_visible()
+
+
+def test_the_disk_opens_a_folder_and_the_other_tabs_draw_their_own(page, served):
+    _open(page, served, "#/sagemaker_env/disk")
+    page.locator(".aa-sm-tile", has_text="data/raw/").click()
+    expect(page.locator("main")).to_contain_text("events-2024.parquet")
+    page.get_by_role("link", name="Back to the whole disk").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("The disk is 88% full")
+    page.locator(".aa-pagetabs a", has_text="Environments").click()
+    expect(page.locator(".aa-sm-pair", has_text="legacy")).to_contain_text("fails to start")
+    page.locator(".aa-pagetabs a", has_text="Endpoints").click()
+    expect(page.locator(".aa-sm-endpoint", has_text="churn-v1")).to_contain_text("Idle")
+    page.locator(".aa-pagetabs a", has_text="Who got in").click()
+    expect(page.locator(".aa-sm-lane").first).to_contain_text("refused twice")
+    assert page.locator(".aa-html").count() == 0
 
 
 def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, served):

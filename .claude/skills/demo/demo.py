@@ -1277,6 +1277,8 @@ def seed_sagemaker_env() -> dict:
     }
 
     def notebook(name: str) -> dict:
+        if name not in notebooks:
+            raise _client_error("ValidationException", "RecordNotFound", "DescribeNotebookInstance")
         status, instance, volume, changed, lifecycle = notebooks[name]
         desc = {"NotebookInstanceName": name, "NotebookInstanceArn": arn("notebook-instance", name),
                 "NotebookInstanceStatus": status, "InstanceType": instance, "RoleArn": SM_ROLE,
@@ -1325,7 +1327,8 @@ def seed_sagemaker_env() -> dict:
                 "SpaceSettings": {"AppType": app_type,
                                   "SpaceStorageSettings": {"EbsStorageSettings": {"EbsVolumeSizeInGb": 50}},
                                   key: {"DefaultResourceSpec": {"InstanceType": apps[SpaceName]["ResourceSpec"]["InstanceType"]},
-                                        "CodeRepositories": [{"RepositoryUrl": "https://github.com/acme/churn-model.git"}]}},
+                                        **({"CodeRepositories": [{"RepositoryUrl": "https://github.com/acme/churn-model.git"}]}
+                                           if app_type == "JupyterLab" else {})}},
                 "OwnershipSettings": {"OwnerUserProfileName": "priya"},
                 "SpaceSharingSettings": {"SharingType": "Private"},
                 "Url": f"https://{DomainId}.studio.{REGION}.sagemaker.aws/jupyterlab/default"}

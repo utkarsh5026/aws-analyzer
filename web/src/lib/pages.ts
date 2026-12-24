@@ -14,8 +14,10 @@ import { BEDROCK_KB, kbPage } from "./kbPages";
 import { machinePage, STEPFUNCTIONS } from "./machinePage";
 import { MESSAGING, queuePageFor } from "./messagingPage";
 import { pageRoute, routeFor } from "./route";
+import { MACHINE_TAB, sagemakerPage, sagemakerPageForAction } from "./sagemakerPage";
 import { OPENSEARCH, STORE_LIST_PAGE, storePageForAction } from "./storePage";
 import { DYNAMODB, tablePage, tablePageForAction } from "./tablePage";
+import { SAGEMAKER } from "./thisMachine";
 import { VPC, vpcPage } from "./vpcPage";
 
 export const LAMBDA = "lambda_functions";
@@ -104,6 +106,18 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
     "catalog",
     "table_info",
     "crawlers",
+  ]),
+  [SAGEMAKER]: new Set([
+    "instance",
+    "disk",
+    "envs",
+    "running",
+    "access",
+    "training_jobs",
+    "training_job",
+    "endpoints",
+    "pipelines",
+    "pipeline_run",
   ]),
   messaging: new Set(["overview", "dead_letters", "queue_info", "topic_info", "rule_info", "follow"]),
 };
@@ -277,6 +291,12 @@ export function pageForAction(name: string, action: Action): string | null {
   return tab ? functionPage(name, tab, options) : null;
 }
 
+/** An old report's options without its address's run=1, which said to run it, not which pipeline run to show. */
+function withoutRunFlag(args: Record<string, string>): Record<string, string> {
+  const { run: _flag, ...options } = args;
+  return options;
+}
+
 /**
  * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
  * knowledge base -> its page, bucket_info's for a bucket -> its page, vpc_info's for a VPC -> its page, api_info's
@@ -299,6 +319,10 @@ export function pageForCommand(service: string, command: string, args: Record<st
   if (service === OPENSEARCH)
     return storePageForAction({ call: command, command, kwargs: args }) ?? routeFor(OPENSEARCH, STORE_LIST_PAGE);
   if (service === ATHENA) return athenaPageForAction({ call: command, command, kwargs: args }) ?? athenaPage();
+  if (service === SAGEMAKER)
+    return (
+      sagemakerPageForAction({ call: command, command, kwargs: withoutRunFlag(args) }) ?? sagemakerPage(MACHINE_TAB)
+    );
   const isBucketInfo = service === S3 && command === "bucket_info" && Boolean(args.bucket);
   return isBucketInfo ? bucketPage(bucketOf(args.bucket as string)) : null;
 }
@@ -311,12 +335,12 @@ export function openRoute(service: string, command: string, args: Record<string,
 /**
  * The page a DynamoDB call in a report opens instead of running: table_info('orders') -> the table's page,
  * query('orders', 'USER#1') -> those items on it, an OpenSearch call -> its place on its store's page, an Athena
- * one -> its tab; null for a call
- * that has none, or another service's.
+ * or SageMaker one -> its tab; null for a call that has none, or another service's.
  */
 export function pageForCall(service: string, action: Action): string | null {
   if (service === MESSAGING) return queuePageFor(action);
   if (service === OPENSEARCH) return storePageForAction(action);
   if (service === ATHENA) return athenaPageForAction(action);
+  if (service === SAGEMAKER) return sagemakerPageForAction(action);
   return service === DYNAMODB ? tablePageForAction(action) : null;
 }

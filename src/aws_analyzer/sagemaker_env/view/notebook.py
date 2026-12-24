@@ -15,7 +15,7 @@ from ..._kit.render import _call
 from ..._kit.view import _BaseView, _friendly_errors
 
 from ..helpers import (
-    _arn_name, _arn_part, _minor, _since, _tilde, app_label, describe_instance, human_runtime, new_env_call,
+    _arn_part, _minor, _since, _tilde, app_label, describe_instance, human_runtime, new_env_call,
     shell_path,
 )
 from ..models import AccessEvent, AccessReport, Billable, EnvPlan, InstanceReport, Machine
@@ -24,21 +24,13 @@ from ..analysis.common import _full
 from ..analysis.notebooks import _gpu_idle, idle_shutdown_commands, instance_findings, notebook_costs
 from ..analysis.disk import disk_findings, folder_tree
 from ..analysis.running import _forgotten, _unused_endpoint, running_findings
+from ..analysis.settings import idle_label, settings_rows
 from ..analysis.envs import (
     LOW_DISK, _SUGGESTED, _disks, env_failure, env_findings, kernels_lifecycle, lost_envs, plan_findings,
 )
 from ..analyzer import SageMakerAnalyzer
 from ..style import _render_html
 from .jobs import _JobCommands
-
-
-def _idle_label(state: str, minutes: int | None) -> str:
-    """
-    'after 60 idle min', 'off', 'not needed (free)', '?'.
-    """
-    if state == "on":
-        return f"after {minutes} idle min" if minutes else "on"
-    return {"off": "off", "n/a": "not needed (free)"}.get(state, "?")
 
 
 _KIND_ICONS = {  # Billable.kind -> the icon in front of it in running(), so the kinds stand apart in a long table
@@ -331,7 +323,7 @@ class SageMakerView(_JobCommands, _BaseView):
                 cards.append(
                     (
                         "Idle shutdown",
-                        _idle_label(nb.idle, nb.idle_minutes),
+                        idle_label(nb.idle, nb.idle_minutes),
                         "warn" if off else "",
                     )
                 )
@@ -410,7 +402,7 @@ class SageMakerView(_JobCommands, _BaseView):
         blocks.append(
             _Table(
                 ["Setting", "Value"],
-                self._settings_rows(report),
+                [list(row) for row in settings_rows(report)],
                 title="Settings",
                 max_rows=0,
             )
@@ -549,64 +541,6 @@ class SageMakerView(_JobCommands, _BaseView):
                 max_rows=0,
             )
         ]
-
-    def _settings_rows(self, report: InstanceReport) -> list[list[str]]:
-        nb, env = report.notebook, report.env
-        rows: list[list[str]] = []
-
-        def add(label: str, value: Any) -> None:
-            if value not in (None, "", []):
-                rows.append([label, str(value)])
-
-        if nb is not None:
-            add("Role", _arn_name(nb.role_arn) if nb.role_arn else "")
-            add("Role ARN", nb.role_arn)
-        add("Signed in as", report.identity)
-        if nb is not None:
-            add("Internet access", nb.internet)
-            add(
-                "Root access",
-                None if nb.root_access is None else ("on" if nb.root_access else "off"),
-            )
-            add("Lifecycle configuration", ", ".join(nb.lifecycle_configs) or "none")
-            if nb.idle not in ("n/a",):
-                where = f" (set in the {nb.idle_source})" if nb.idle_source else ""
-                if nb.idle_source.startswith(("lifecycle", "Studio")):
-                    where = f" ({nb.idle_source})"
-                add("Idle shutdown", _idle_label(nb.idle, nb.idle_minutes) + where)
-            add("Platform" if nb.kind == "notebook instance" else "Image", nb.platform)
-            add(
-                "Storage volume",
-                f"{nb.volume_gb} GB, kept when it stops" if nb.volume_gb else "",
-            )
-            add("Domain", nb.domain_id)
-            add(
-                "Space",
-                ""
-                if not nb.space
-                else nb.space
-                + (
-                    ""
-                    if nb.shared is None
-                    else " (shared with the domain)"
-                    if nb.shared
-                    else " (private)"
-                ),
-            )
-            add("User profile", nb.user_profile)
-            add(
-                "App",
-                f"{app_label(nb.app_type)} ({nb.name})"
-                if nb.kind == "studio app" and nb.name
-                else "",
-            )
-            add("Subnet", nb.subnet)
-            add("Code repositories", "\n".join(nb.code_repositories))
-            add("Created", _fmt_dt(nb.created) if nb.created else "")
-            add("Last changed", _fmt_dt(nb.changed) if nb.changed else "")
-            add("URL", nb.url)
-            add("ARN", nb.arn or (env.arn if report.current else ""))
-        return rows
 
     # -------------------------------------------------------------------- disk
 
@@ -1118,7 +1052,7 @@ class SageMakerView(_JobCommands, _BaseView):
             for b in resources:
                 price = b.hourly(prices)
                 if b.kind in ("notebook instance", "Studio app"):
-                    idle: Any = _idle_label(b.idle, b.idle_minutes)
+                    idle: Any = idle_label(b.idle, b.idle_minutes)
                     if b.idle == "off" and _forgotten(b, now):
                         idle = _Tone(idle, "warn")
                 elif b.kind == "endpoint":

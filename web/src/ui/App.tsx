@@ -17,9 +17,11 @@ import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
 import { FUNCTION_KIND, LAMBDA, pageForCommand } from "../lib/pages";
 import { isPage } from "../lib/route";
+import { TRAINING_JOB_KIND } from "../lib/sagemakerPage";
 import { OPENSEARCH, STORE_KIND } from "../lib/storePage";
 import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
 import { titleCount } from "../lib/tabStatus";
+import { SAGEMAKER } from "../lib/thisMachine";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
 import { failingTiles, WATCH_PAGE } from "../lib/watch";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
@@ -50,6 +52,7 @@ import { Side } from "./Side";
 import { Tray } from "./s3/arrivals/Tray";
 import { transfers } from "./s3/arrivals/transfers";
 import { BucketPage } from "./s3/BucketPage";
+import { LazyTrainingJobPage } from "./sagemaker/LazySageMaker";
 import { LazyExecutionPage } from "./stepfunctions/LazyExecutionPage";
 import { LazyMachinePage } from "./stepfunctions/LazyMachinePage";
 import { VpcPage } from "./vpc/VpcPage";
@@ -74,10 +77,10 @@ const SHELL = [
 ].join(" ");
 
 /** Services whose pages took the place of every report. */
-const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA]);
+const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER]);
 const TITLE = "aws-analyzer";
 
-/** An OpenSearch or Athena report's address, from before its pages: it opens the page that took its place. */
+/** An OpenSearch, Athena or SageMaker report's address, from before its pages: it opens the page that took its place. */
 function Moved({ target }: { target: string }) {
   useEffect(() => location.replace(target), [target]);
   return <p class={LOADING}>Opening its page…</p>;
@@ -98,6 +101,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isTablePage = service?.key === DYNAMODB && isPage(route) && route.command === `@${TABLE_KIND}`;
   const isStorePage = service?.key === OPENSEARCH && isPage(route) && route.command === `@${STORE_KIND}`;
   const isGlueTablePage = service?.key === ATHENA && isPage(route) && route.command === `@${GLUE_TABLE_KIND}`;
+  const isTrainingJobPage = service?.key === SAGEMAKER && isPage(route) && route.command === `@${TRAINING_JOB_KIND}`;
   const isThingPage = Boolean(service) && isPage(route);
 
   const waiting = unseen.value.size + failingTiles(wall.value).length;
@@ -130,6 +134,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isTablePage) return <LazyTablePage service={service} route={route} />;
   if (service && isStorePage) return <LazyStorePage service={service} route={route} />;
   if (service && isGlueTablePage) return <LazyGlueTablePage service={service} route={route} />;
+  if (service && isTrainingJobPage) return <LazyTrainingJobPage service={service} route={route} />;
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command && HAS_NO_REPORTS.has(service.key))
     return <Moved target={pageForCommand(service.key, command.name, route.args) ?? `#/${service.key}`} />;
