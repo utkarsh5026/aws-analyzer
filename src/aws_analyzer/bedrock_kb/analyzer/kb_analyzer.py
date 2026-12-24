@@ -18,9 +18,11 @@ from .knowledge_bases import _KnowledgeBaseReads
 from .search import _SearchReads
 from .deciding import _DecidingReads
 from .files import _FileReads
+from .connecting import _ConnectionReads
 
 
-class BedrockKBAnalyzer(_KnowledgeBaseReads, _SearchReads, _DecidingReads, _FileReads, _BaseAnalyzer):
+class BedrockKBAnalyzer(_KnowledgeBaseReads, _SearchReads, _DecidingReads, _FileReads, _ConnectionReads,
+                        _BaseAnalyzer):
     """
     Pure-logic Bedrock Knowledge Bases analysis: every method returns data; nothing is printed or written.
 
@@ -28,7 +30,7 @@ class BedrockKBAnalyzer(_KnowledgeBaseReads, _SearchReads, _DecidingReads, _File
     changes a document; where one is needed, sync_command() gives the command to run.
     `prices` and `model_prices` override BEDROCK_PRICES and MODEL_PRICES for cost estimates; `default_model` is the
     model ask() and generate() use when none is given (DEFAULT_MODEL, Claude Haiku 4.5, otherwise). `clients` pre-fills the boto3 clients by service name
-    ('bedrock-agent', 'bedrock-agent-runtime', 'bedrock-runtime', 'bedrock', 's3'), e.g. to use stubbed ones.
+    ('bedrock-agent', 'bedrock-agent-runtime', 'bedrock-runtime', 'bedrock', 's3', 'iam'), e.g. to use stubbed ones.
     """
 
     _LIST_PRICES = BEDROCK_PRICES

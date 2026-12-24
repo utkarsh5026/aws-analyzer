@@ -609,6 +609,9 @@ def _file_filter(condition: dict | None) -> str | None:
     return None
 
 
+KB_COLLECTION = "8k2mq7cxlz0r4ef9wtya"
+
+
 class _FakeAWS:
     """
     Answers boto3 calls from Python functions, in any order, and checks each request and response against the
@@ -676,6 +679,56 @@ def _client_error(code: str, message: str, operation: str):
     return ClientError({"Error": {"Code": code, "Message": message}}, operation)
 
 
+def _demo_agents(now: datetime, attached: dict[str, str], customer_kb: str) -> dict:
+    """
+    acme's Bedrock agents: support-agent, on its latest version, searches support-docs (and has hr-policies attached
+    but switched off) and looks things up with a Lambda function; shop-assistant, a working draft, searches
+    support-docs alone; billing-bot has no knowledge base.
+    """
+    agents = {"AGSUPPORT1": ("support-agent", "4", attached, ["support-agent-actions"]),
+              "AGSHOPPER1": ("shop-assistant", "DRAFT", {customer_kb: "ENABLED"}, []),
+              "AGBILLING1": ("billing-bot", "2", {}, [])}
+    updated = now - timedelta(days=6)
+
+    def get_agent(agentId):
+        return {"agent": {
+            "agentId": agentId, "agentName": agents[agentId][0], "agentVersion": "DRAFT", "agentStatus": "PREPARED",
+            "agentArn": f"arn:aws:bedrock:{REGION}:{ACCOUNT}:agent/{agentId}", "idleSessionTTLInSeconds": 600,
+            "agentResourceRoleArn": f"arn:aws:iam::{ACCOUNT}:role/{agents[agentId][0]}", "createdAt": updated,
+            "updatedAt": updated, "foundationModel": "anthropic.claude-haiku-4-5-20251001-v1:0"}}
+
+    def get_action_group(agentId, agentVersion, actionGroupId):
+        function = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:{agents[agentId][3][0]}"
+        return {"agentActionGroup": {
+            "agentId": agentId, "agentVersion": agentVersion, "actionGroupId": actionGroupId,
+            "actionGroupName": "look-up-orders", "actionGroupState": "ENABLED", "createdAt": updated,
+            "updatedAt": updated, "actionGroupExecutor": {"lambda": function}}}
+
+    return {
+        "list_agents": lambda **_: {"agentSummaries": [
+            {"agentId": agent_id, "agentName": name, "agentStatus": "PREPARED", "updatedAt": updated,
+             "latestAgentVersion": version} for agent_id, (name, version, _, _) in agents.items()]},
+        "list_agent_knowledge_bases": lambda agentId, **_: {"agentKnowledgeBaseSummaries": [
+            {"knowledgeBaseId": kb_id, "knowledgeBaseState": state, "updatedAt": updated}
+            for kb_id, state in agents[agentId][2].items()]},
+        "get_agent": get_agent,
+        "list_agent_action_groups": lambda agentId, **_: {"actionGroupSummaries": [
+            {"actionGroupId": "GRP0000001", "actionGroupName": "look-up-orders", "actionGroupState": "ENABLED",
+             "updatedAt": updated} for _ in agents[agentId][3]]},
+        "get_agent_action_group": get_action_group,
+    }
+
+
+def _demo_role_policy(PolicySourceArn, ActionNames, ResourceArns, ContextEntries=()):
+    """
+    IAM's policy simulator on the role acme's knowledge bases share: it may do what they need, but nobody let it read
+    the bucket of the old FAQ.
+    """
+    is_refused = any("legacy-faq-bucket" in arn for arn in ResourceArns)
+    return {"EvaluationResults": [{"EvalActionName": ActionNames[0], "EvalResourceName": ResourceArns[0],
+                                   "EvalDecision": "implicitDeny" if is_refused else "allowed"}]}
+
+
 def seed_bedrock_kb() -> dict:
     """
     moto S3 for the files behind support-docs, and fake Bedrock clients for everything else.
@@ -728,7 +781,6 @@ def seed_bedrock_kb() -> dict:
     now = datetime.now(timezone.utc)
     kb_arn = {kb: f"arn:aws:bedrock:{REGION}:{ACCOUNT}:knowledge-base/{kb}" for kb in (SUPPORT, SALES, HR, LEGACY)}
     role = f"arn:aws:iam::{ACCOUNT}:role/service-role/AmazonBedrockExecutionRoleForKnowledgeBase_support"
-    fields = {"vectorField": "embedding", "textField": "text", "metadataField": "metadata"}
 
     def kb(kb_id, name, description, status, storage, embedding=TITAN, dims=1024, reasons=None, age=120):
         desc = {"knowledgeBaseId": kb_id, "name": name, "description": description, "knowledgeBaseArn": kb_arn[kb_id],
@@ -744,8 +796,11 @@ def seed_bedrock_kb() -> dict:
     kbs = {
         SUPPORT: kb(SUPPORT, "support-docs", "Refund, returns, shipping and account answers for the support team",
                     "ACTIVE", {"type": "OPENSEARCH_SERVERLESS", "opensearchServerlessConfiguration": {
-                        "collectionArn": f"arn:aws:aoss:{REGION}:{ACCOUNT}:collection/k1x9q2support",
-                        "vectorIndexName": "bedrock-knowledge-base-default-index", "fieldMapping": fields}}),
+                        "collectionArn": f"arn:aws:aoss:{REGION}:{ACCOUNT}:collection/{KB_COLLECTION}",
+                        "vectorIndexName": "bedrock-knowledge-base-default-index", "fieldMapping": {
+                            "vectorField": "bedrock-knowledge-base-default-vector",
+                            "textField": "AMAZON_BEDROCK_TEXT_CHUNK",
+                            "metadataField": "AMAZON_BEDROCK_METADATA"}}}),
         SALES: kb(SALES, "sales-playbooks", "Pitch decks and objection handling", "ACTIVE",
                   {"type": "PINECONE", "pineconeConfiguration": {
                       "connectionString": "https://sales-playbooks-a1b2c3.svc.aped-4627-b74a.pinecone.io",
@@ -1014,6 +1069,7 @@ def seed_bedrock_kb() -> dict:
         "list_ingestion_jobs": list_ingestion_jobs,
         "get_ingestion_job": get_ingestion_job,
         "list_knowledge_base_documents": list_documents,
+        **_demo_agents(now, {SUPPORT: "ENABLED", HR: "DISABLED"}, SUPPORT),
         "list_tags_for_resource": lambda resourceArn: {"tags": {"team": "customer-support", "cost-center": "cx-42"}
                                                        if resourceArn == kb_arn[SUPPORT] else {}},
     })
@@ -1027,7 +1083,8 @@ def seed_bedrock_kb() -> dict:
             profile for profile in profiles if profile.get("type", "SYSTEM_DEFINED") == typeEquals]},
     })
     return {"client": agent, "clients": {"bedrock-agent-runtime": runtime, "bedrock-runtime": llm,
-                                         "bedrock": bedrock, "s3": s3}}
+                                         "bedrock": bedrock, "s3": s3,
+                                         "iam": _FakeAWS("iam", {"simulate_principal_policy": _demo_role_policy})}}
 
 
 # ----------------------------------------------------------------------------- SageMaker
@@ -1638,7 +1695,7 @@ def seed_opensearch() -> dict:
     dev = FakeCluster([FakeIndex("notes", vector_mapping(1024, "faiss", "l2"), passages(40, 1024))], nodes=1)
 
     domains = {"vectors-prod": prod, "search-legacy": FakeCluster([]), "rag-dev": dev}
-    collections = {"kb-support": ("8k2mq7cxlz0r4ef9wtya", kb), "kb-sandbox": ("p1vn4s8hjw2d6ugq0ezc", FakeCluster(
+    collections = {"kb-support": (KB_COLLECTION, kb), "kb-sandbox": ("p1vn4s8hjw2d6ugq0ezc", FakeCluster(
         [], serverless=True)), "app-logs": ("c9xr2k5mtf3e7yzn1bqw", FakeCluster([], serverless=True))}
     clusters = {f"{name}.{REGION}.es.amazonaws.com": fake for name, fake in domains.items()}
     clusters.update({f"{cid}.{REGION}.aoss.amazonaws.com": fake for cid, fake in collections.values()})

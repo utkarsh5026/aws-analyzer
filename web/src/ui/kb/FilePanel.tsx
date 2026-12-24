@@ -6,7 +6,7 @@
  * the knowledge base is drawn as text.
  */
 
-import { ChevronLeft, ChevronRight, X } from "lucide-preact";
+import { ChevronLeft, ChevronRight, Waypoints, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import {
   type ChunkSummary,
@@ -23,6 +23,7 @@ import { CopyButton } from "../../blocks/actions";
 import { ChunksView, StepsView } from "../../blocks/Bedrock";
 import { Findings } from "../../blocks/Shared";
 import { changedAgo } from "../../lib/ago";
+import { followFile } from "../../lib/connections";
 import { rankWords } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { JsonText } from "../Coloured";
@@ -98,11 +99,12 @@ interface PanelProps {
 }
 
 function Head({
+  kb,
   file,
   previous,
   next,
   onOpen,
-}: Omit<PanelProps, "kb" | "listed" | "question" | "onAsk"> & {
+}: Omit<PanelProps, "listed" | "question" | "onAsk"> & {
   file: KbFile;
 }) {
   return (
@@ -115,6 +117,10 @@ function Head({
         {file.name}
       </code>
       <CopyButton text={file.uri} label="Copy path" />
+      <a class={`${GHOST} tw:no-underline`} href={followFile(kb, file.key)}>
+        <Icon of={Waypoints} />
+        Follow it into the index
+      </a>
       <span class="aa-run-panel-nav">
         <button
           type="button"
@@ -363,7 +369,7 @@ export function FilePanel({ kb, listed, question, previous, next, onOpen, onAsk 
   const file = data?.file ?? listed;
   return (
     <aside class={`aa-run-panel ${KB_PANEL}`} aria-label={file.name}>
-      <Head file={file} previous={previous} next={next} onOpen={onOpen} />
+      <Head kb={kb} file={file} previous={previous} next={next} onOpen={onOpen} />
       <p class="aa-kb-panel-note tw:m-0 tw:text-[.86rem]">{file.note}</p>
       {file.reason ? <p class={RUN_ERROR}>{file.reason}</p> : null}
       <Facts file={file} />

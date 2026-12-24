@@ -36,6 +36,6 @@ describe("Bedrock as one service", () => {
     const tabs = BEDROCK_TABS.map((tab) => tab.key);
     for (const line of TEST_GROUPS.flatMap((group) => group.lines)) expect(tabOfCommand(line.command)).toBe("test");
     expect(tabOfCommand("inference_profiles")).toBe("models");
-    expect(tabs).toEqual(["kbs", "chat", "test", "models"]);
+    expect(tabs).toEqual(["kbs", "connections", "chat", "test", "models"]);
   });
 });

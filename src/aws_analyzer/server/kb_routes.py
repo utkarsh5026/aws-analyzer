@@ -3,7 +3,8 @@ The routes of the Bedrock knowledge base pages: GET /api/bedrock_kb/kbs[?step=li
 region's knowledge base list read in two steps (kb_list.py), and a knowledge base's page (kb_pages.py):
 GET /api/bedrock_kb/kbs/<kb>/overview[?refresh=true] (kb_overview.py), .../files[?refresh=true], .../file?uri= and
 .../probe?uri=&question=, .../syncs[?refresh=true] (kb_syncs.py), .../search?question=, .../compare?question= and
-.../check?cases=[[question, file], ...] (kb_search.py), where <kb> is a knowledge base's name, ID or ARN. These modules, and the bedrock_kb analyzer
+.../check?cases=[[question, file], ...] (kb_search.py), .../connections, .../connections/checks and .../trace?uri=
+(kb_connections.py, with the region's map at GET /api/bedrock_kb/connections), where <kb> is a knowledge base's name, ID or ARN. These modules, and the bedrock_kb analyzer
 with them, are imported the first time one is asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
@@ -46,6 +47,12 @@ def _kb_search() -> ModuleType:
     from . import kb_search
 
     return kb_search
+
+
+def _kb_connections() -> ModuleType:
+    from . import kb_connections
+
+    return kb_connections
 
 
 def _kb_list() -> ModuleType:
@@ -133,6 +140,36 @@ def add_kb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...,
         return _answer(lambda: _kb_syncs().syncs_page(pages.get(), kb, refresh=refresh))
 
     _add_search_routes(app, pages, base, check_token)
+    _add_connection_routes(app, pages, base, check_token)
+
+
+def _add_connection_routes(app: FastAPI, pages: _LazyPages, base: str, check_token: Callable[..., None]) -> None:
+    """
+    What a knowledge base is connected to, the checks behind it, one file followed into the index, and the region's
+    knowledge bases on one map.
+    """
+    kept: list[Any] = []
+
+    def connections() -> Any:
+        if not kept:
+            kept.append(_kb_connections().KbConnections(pages.get()))
+        return kept[0]
+
+    @app.get(f"/api/{SERVICE}/connections", dependencies=[Depends(check_token)])
+    def region_connections(refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: connections().region(refresh=refresh))
+
+    @app.get(f"{base}/connections", dependencies=[Depends(check_token)])
+    def kb_connections(kb: str, refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: connections().page(kb, refresh=refresh))
+
+    @app.get(f"{base}/connections/checks", dependencies=[Depends(check_token)])
+    def connection_checks(kb: str) -> dict[str, Any]:
+        return _answer(lambda: connections().checks(kb))
+
+    @app.get(f"{base}/trace", dependencies=[Depends(check_token)])
+    def trace(kb: str, uri: str) -> dict[str, Any]:
+        return _answer(lambda: connections().trace(kb, uri))
 
 
 def _how(n: int = 5, search_type: str = "", source: str = "", where: str = "", rerank: bool = False) -> Any:

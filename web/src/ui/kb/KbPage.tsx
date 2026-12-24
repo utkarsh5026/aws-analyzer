@@ -1,19 +1,20 @@
 /**
  * A Bedrock knowledge base's own page (`#/bedrock_kb/@kb/support-docs`): its name and what the search already knows
  * about it, then its tabs. Files (FilesTab: every file next to Bedrock's record of it, one open beside the list with
- * its chunks), Overview (OverviewTab: the verdict, its files as squares, what to fix), Syncs (SyncsTab: what each
+ * its chunks), Overview (OverviewTab: the verdict, its files as squares, what to fix), Connections (ConnectionsTab: everything it's connected to, on a map), Syncs (SyncsTab: what each
  * sync did, and the command for the next) and Search (SearchTab) asks it a question, compares search
  * settings and checks test questions, are drawn from data, each opening
  * with its verdict. Chat is the Chat page's own conversation (ChatPage), on this knowledge base only. A call in a finding opens its place here: file(...) opens that file.
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Files, LayoutDashboard, MessagesSquare, RefreshCw, Search } from "lucide-preact";
+import { Files, LayoutDashboard, MessagesSquare, RefreshCw, Search, Waypoints } from "lucide-preact";
 import type { Resource, Service } from "../../api/types";
 import { copyText } from "../../blocks/actions";
 import {
   BEDROCK_KB,
   CHAT_TAB,
+  CONNECTIONS_TAB,
   FILES_TAB,
   KB_FIRST_TAB,
   KB_TABS,
@@ -32,6 +33,7 @@ import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE } from "../look";
 import { useGlide } from "../motion";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { FilesTab } from "./FilesTab";
+import { LazyConnectionsTab } from "./LazyConnections";
 import { OverviewTab } from "./OverviewTab";
 import { SearchTab } from "./SearchTab";
 import { SyncsTab } from "./SyncsTab";
@@ -67,6 +69,7 @@ function Facts({ name }: { name: string }) {
 /** Each tab's line drawing, beside its name. */
 const TAB_ICONS: Record<string, LucideIcon> = {
   [KB_FIRST_TAB]: LayoutDashboard,
+  [CONNECTIONS_TAB]: Waypoints,
   [FILES_TAB]: Files,
   [SYNCS_TAB]: RefreshCw,
   [SEARCH_TAB]: Search,
@@ -114,6 +117,7 @@ function TabBar({ name, picked }: { name: string; picked: KbTab }) {
 
 function TabBody({ service, route, tab }: { service: Service; route: Route; tab: KbTab }) {
   if (tab.key === KB_FIRST_TAB) return <OverviewTab key={route.name} service={service} name={route.name} />;
+  if (tab.key === CONNECTIONS_TAB) return <LazyConnectionsTab key={route.name} name={route.name} args={route.args} />;
   if (tab.key === SEARCH_TAB)
     return (
       <SearchTab

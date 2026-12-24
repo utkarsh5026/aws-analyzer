@@ -676,3 +676,63 @@ class FileProbe:
     inside: Retrieval  # the file's own chunks for the question
     across: Retrieval  # the best passages of the whole knowledge base for it
     rank: int | None = None  # where the file's first passage ranks in `across`; None = not in it
+
+
+@dataclass
+class AgentFunction:
+    """
+    A Lambda function an agent runs, and the action group that names it.
+    """
+
+    arn: str
+    action_group: str = ""
+
+
+@dataclass
+class AgentLink:
+    """
+    A Bedrock agent and the knowledge bases attached to it, in the version read (its latest, else its working draft).
+    Its model and functions are read only when a knowledge base is attached. Parts that couldn't be read are listed in
+    `errors` (section -> error code).
+    """
+
+    id: str
+    name: str = ""
+    status: str = ""
+    version: str = "DRAFT"
+    description: str = ""
+    model: str = ""
+    knowledge_bases: dict[str, bool] = field(default_factory=dict)
+    functions: list[AgentFunction] = field(default_factory=list)
+    errors: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class AgentLinks:
+    """
+    The region's agents, as far as they were read: `error` is why they couldn't be listed ('' when they were), and
+    `unread` how many past the first ones weren't looked at.
+    """
+
+    agents: list[AgentLink] = field(default_factory=list)
+    error: str = ""
+    unread: int = 0
+
+    def using(self, kb_id: str) -> list[AgentLink]:
+        """
+        The agents with this knowledge base attached.
+        """
+        return [agent for agent in self.agents if kb_id in agent.knowledge_bases]
+
+    def asking(self, kb_id: str) -> list[AgentLink]:
+        """
+        The agents that search it: attached, and not switched off.
+        """
+        return [agent for agent in self.agents if agent.knowledge_bases.get(kb_id)]
+
+    @property
+    def not_known(self) -> list[AgentLink]:
+        """
+        The agents whose knowledge bases couldn't be read, so which they use isn't known.
+        """
+        return [agent for agent in self.agents if "knowledge_bases" in agent.errors]

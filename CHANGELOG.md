@@ -18,6 +18,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *All files*, in the chat's question box, lists the knowledge base's files to search and tick, on its *Chat* tab and on Bedrock's Chat page.
   - Each answer says which files it was kept to.
 
+- 📚 **Browser: see everything a knowledge base is connected to**
+  - Its *Connections* tab maps its buckets, model, vector database, index and fields, and the agents that ask it. Click one to open it or see what stops without it.
+  - *Follow it into the index*, on a file, shows each chunk and the fields that hold it, or where the file got stuck.
+  - Bedrock's *Connections* page shows what the region's knowledge bases share, and collections nothing uses.
+
 ### Fixed
 
 - 🪣 **Browser: a pasted S3 path finds the file, not only its bucket** ([#493](https://github.com/utkarsh5026/aws-analyzer/pull/493))

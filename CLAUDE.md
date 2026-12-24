@@ -1727,6 +1727,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `{text, link}`, and `web/src/blocks/Bedrock.tsx` / `Markdown.tsx` draw them (`bedrockTypes.ts`, pure side
   `bedrockParts.ts`: `safeHref` opens only http(s) and mailto); `tests/test_bedrock_blocks_json.py` fails on any
   Bedrock report that sends HTML.
+- `kb_connections.py`: what a knowledge base is connected to (`KbConnections` over `KbPages`, routes in `kb_routes.py`):
+  `GET .../kbs/<kb>/connections` (`ConnectionsPage`, the map, read first), `.../connections/checks` (`ConnectionChecks`,
+  slower: the index as `opensearch`'s analyzer reads it, and the role's IAM policies through
+  `iam:SimulatePrincipalPolicy`; its `news` is put on the map's things by key), `.../trace?uri=` (`TracePage`, one file
+  followed into the index) and `GET /api/bedrock_kb/connections` (`RegionConnections`). The map is pure, in
+  `bedrock_kb/analysis/`: `connections` (`ConnectionNode`s in lanes, `ConnectionWire`s, `is_inside` for a part of a
+  thing, and `Opening`s, which `web/src/lib/connections.ts` turns into addresses), `region_connections`, `store_place`
+  (each vector store's place, index and fields; a new kind of store goes there), `role` and `trace`; the agents are
+  `analyzer/connecting.py`'s. Drawn by `ui/kb/ConnectionsTab.tsx`, `RegionConnections.tsx` and `FileTrace.tsx` (loaded
+  on first open by `LazyConnections.tsx`) on `ui/connections/` (`Canvas.tsx`, the map, its wires and what lights up).
 - `kb_list.py`: the knowledge base list (`#/bedrock_kb/kbs`, `web/src/ui/kb/KbList.tsx`, loaded with import() on first
   open by `LazyKbList.tsx`, pure side `web/src/lib/kbList.ts`; the page takes the place of the `kbs()` report,
   `DONE_BY_PAGES`), the state machine list its model: route in `kb_routes.py`, `GET
@@ -2025,7 +2035,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
 - **Bedrock is one service on the page**, over two in the catalog (`bedrock_kb` and `bedrock_chat`, whose View and
   routes stay): `web/src/lib/bedrock.ts` (pure) says so: `ownServices` and `homeOf` fold `bedrock_chat` into `bedrock_kb`
   in the rail, Home and tabs, `BEDROCK_TABS` are its pages, drawn by `ui/bedrock/BedrockTabs.tsx` (Knowledge bases,
-  Chat, Test, `ui/bedrock/TestPage.tsx`, the cards of the test commands in `TEST_GROUPS`, each still a command page
+  Connections, Chat, Test, `ui/bedrock/TestPage.tsx`, the cards of the test commands in `TEST_GROUPS`, each still a command page
   under `#/bedrock_chat/`, and Models, `ui/bedrock/ModelsPage.tsx`), and `movedTo` sends the old addresses on. A new
   `bedrock_chat` command goes in `TEST_GROUPS` or `DONE_BY_PAGES`.
 - `agent_chat.py`: the agent's page (`#/agent`, `web/src/ui/agent/`, pure side `lib/agent.ts`; not a catalog service, so

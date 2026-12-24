@@ -7,6 +7,7 @@
 
 import type { KbCostPart, KbOverview, KbSource } from "../../api/kb";
 import { monthlyMoney } from "../../lib/functionList";
+import { CONNECTIONS_TAB, kbPage } from "../../lib/kbPages";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { CENTER, COST_ROWS, NODE, NODE_KIND, NODE_NAME, partColour, Wire } from "../overview/Parts";
 import { SyncLanes } from "./OverviewCharts";
@@ -54,7 +55,7 @@ function HowBuilt({ page }: { page: KbOverview }) {
     <section class={`${OV_PANEL} aa-kbo-built ${OV_ENTER}`} style={{ "--aa-step": 6 }} aria-label="How it's built">
       <div class={OV_PANEL_HEAD}>
         <h2>How it's built</h2>
-        <span>{setup.kind}</span>
+        <a href={kbPage(page.kb.name, CONNECTIONS_TAB)}>See its connections</a>
       </div>
       {sources.length ? (
         <ul class="tw:flex tw:flex-col tw:gap-1.5 tw:m-0 tw:p-0 tw:list-none">
