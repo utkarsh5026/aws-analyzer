@@ -670,7 +670,7 @@ not started, needs the user.
 | 8: from a cell | not started | | `aws_analyzer.serve()` on a kernel thread |
 | Small fixes (ROADMAP.md, step 1) | done | #480 | The page asks for a region when there's none (`server/region.py`, `ui/RegionGate.tsx`); one wording for what the server may do (`lib/access.ts`); no card after an upgrade, a dot; an empty service says it's empty; equal findings grouped, each AWS command with Copy. |
 | One Lambda run's page | in progress | #482 | First part, all read-only: `@run` with the verdict, the trip, the code beside the log, the comparison with the day's other runs and what to do (`server/lambda_run.py`, `ui/lambda/run/`). Not yet: replaying a run's event, saving it as a test case. |
-| Watch (ROADMAP.md, step 3) | in progress | #471 | First part: the Watch tab, the Watch button, notices, and tiles for Lambda functions, SQS queues and Step Functions state machines (`server/watch/`, `ui/watch/`). Not yet: other services, "Tell me when", merged logs, sets. |
+| Watch (ROADMAP.md, step 3) | in progress | #471 | First part: the Watch tab, the Watch button, notices, and tiles for Lambda functions, SQS queues and Step Functions state machines (`server/watch/`, `ui/watch/`). Then the wall on one clock: a lane per thing over the same hour, what went first (`watch/story.py`), every number unfolded, and their log lines merged (`ui/watch/WatchedLines.tsx`). Not yet: other services, "Tell me when", sets. |
 
 ### Motion (December 2026)
 

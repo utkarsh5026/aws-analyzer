@@ -96,6 +96,6 @@ export interface Wall {
   problem: string;
   /** The first minute of the hour every lane is drawn on, ISO 8601. */
   clock: string | null;
-  /** What began when, and which went first; '' when there's nothing to say. */
-  story: string;
+  /** What began when, and which went first: what matters most in it, then the rest; both '' when there's nothing. */
+  story: { lead: string; rest: string };
 }

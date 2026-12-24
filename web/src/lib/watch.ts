@@ -152,19 +152,23 @@ export function clockTicks(clock: string): { minute: number; label: string }[] {
     .map(({ minute, at }) => ({ minute, label: clockAt(at) }));
 }
 
-/** One minute of a chart in words: '11, 6 failed', 'nothing' for one CloudWatch has nothing for. */
-export function minuteWords(chart: TileChart, minute: number): string {
-  const value = chart.values[minute] ?? null;
-  if (value === null) return "nothing";
-  const bad = chart.bad[minute] ?? 0;
-  return `${rounded(value)}${bad ? `, ${rounded(bad)} failed` : ""}`;
+/** The day of a moment that isn't today's, before its time: '2 Oct, '. */
+function dayWords(iso: string): string {
+  const at = new Date(iso);
+  if (at.toDateString() === new Date().toDateString()) return "";
+  return `${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, `;
 }
 
 /** When a thing's trouble began, in words: 'Failing since 14:02', or when Watch noticed when that isn't known. */
 export function beganWords(tile: Tile): string {
   if (tile.reading.state !== "bad") return "";
-  if (tile.began) return `Since ${clockAt(tile.began)}${tile.began_earlier ? " or before" : ""}`;
+  if (tile.began) return `Since ${dayWords(tile.began)}${clockAt(tile.began)}${tile.began_earlier ? " or before" : ""}`;
   return tile.since ? `Noticed at ${clockAt(tile.since)}` : "";
+}
+
+/** What a chart counts, without what its colours mean: 'calls a minute'. */
+export function countedWords(chart: TileChart): string {
+  return chart.label.split(",")[0] ?? "";
 }
 
 /** Live follows this many log groups at once (FOLLOWED_GROUPS in server/feeds.py). */

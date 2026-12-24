@@ -9,7 +9,7 @@ group for the cause when it logs.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -22,7 +22,7 @@ from ..._kit.text import _clip
 from ...stepfunctions import Execution, FailureGroup, short_cause
 from .failing import CLEAN_RUNS, is_failing, since_failure
 from .kinds import NotFound, WatchKind
-from .model import BAD, CHART_MINUTES, OK, QUIET, WARN, Chart, Found, Link, Metric, Reading, Seen
+from .model import BAD, CHART_MINUTES, OK, QUIET, WARN, Began, Chart, Found, Link, Metric, Reading, Seen
 
 RECENT_MINUTES = 15
 BUSY_HOUR = 10
@@ -54,6 +54,14 @@ class _Newest:
         """
         worked = (place for place, each in enumerate(self.ended) if each.status == WORKED)
         return next(worked, len(self.ended))
+
+    @property
+    def began_failing(self) -> Began:
+        """
+        When the first of those ended: then or before when none of the ones listed worked.
+        """
+        in_a_row = self.failed_in_a_row
+        return Began(self.ended[in_a_row - 1].stop, is_older=in_a_row == len(self.ended))
 
 
 def machine_page(name: str, tab: str = "") -> str:
@@ -201,7 +209,8 @@ def _judge_last(seen: Seen, name: str, newest: _Newest, chart: Chart) -> Reading
         return None
     says = "Failing: the last execution" if in_a_row == 1 else f"Failing: the last {in_a_row} executions"
     when = f"The last one ended {human_age(newest.ended[0].stop, seen.now)}"
-    return _failing(name, says, ". ".join(part for part in (cause_words(seen.cause), when) if part), chart)
+    reading = _failing(name, says, ". ".join(part for part in (cause_words(seen.cause), when) if part), chart)
+    return replace(reading, began=newest.began_failing)
 
 
 def _judge_slow(seen: Seen, name: str, newest: _Newest, chart: Chart) -> Reading | None:

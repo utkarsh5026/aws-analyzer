@@ -3658,6 +3658,30 @@ def test_watching_a_queue_from_the_empty_wall(page, served, watched_queue):
     expect(page.locator(".aa-nothing")).to_be_visible()
 
 
+def test_the_wall_puts_everything_on_one_clock_with_its_lines(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-pagetitle .aa-watch").click()
+    page.locator(".aa-tab-watch a").click()
+    lane = page.locator(".aa-watch-tile", has_text="orders-etl")
+    lane.locator(".aa-watch-unfold").click()
+    expect(lane.locator(".aa-watch-number")).to_have_count(4)
+    expect(lane.locator(".aa-watch-number").last).to_contain_text("Longest run")
+    lines = page.locator(".aa-watch-lines")
+    expect(lines.locator("h2")).to_have_text("What they're writing")
+    expect(lines).to_contain_text("Live, 1 log group")
+    lane.locator(".aa-watch-plot").first.click()
+    expect(lines.locator("h2")).to_have_text(re.compile(r"What they wrote at \d\d:\d\d"))
+    expect(lane.locator(".aa-watch-cursor")).to_have_count(5)
+    page.locator(".aa-watch-slider").focus()
+    page.keyboard.press("ArrowRight")
+    page.mouse.move(2, 2)
+    picked = page.locator(".aa-watch-at").inner_text().removeprefix("At ")
+    expect(lines.locator("h2")).to_have_text(f"What they wrote at {picked}")
+    lines.locator("button", has_text="Back to live").click()
+    expect(page.locator(".aa-watch-at")).to_have_text("Point at a minute")
+    expect(page.locator(".aa-watch-cursor")).to_have_count(0)
+
+
 def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, served, watched_queue):
     page.goto(f"{served}/?token={TOKEN}#/messaging/queue_info?name={WATCHED_QUEUE}")
     button = page.locator(".aa-bar-row .aa-watch")

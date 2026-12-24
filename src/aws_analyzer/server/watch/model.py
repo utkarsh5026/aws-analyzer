@@ -124,10 +124,22 @@ class Chart:
 
 
 @dataclass(frozen=True)
+class Began:
+    """
+    When a thing's trouble began. `is_older` says it was there already at the start of the hour known, so it began
+    then or before.
+    """
+
+    at: datetime
+    is_older: bool = False
+
+
+@dataclass(frozen=True)
 class Reading:
     """
     What a thing's numbers say now: its state ('bad', 'warn', 'ok', 'quiet'), the few words that lead its tile
-    ('Failing: 4 of the last 20 calls'), a line under them, its chart and the buttons that lead to the answer.
+    ('Failing: 4 of the last 20 calls'), a line under them, its chart, the buttons that lead to the answer, and when
+    its trouble began where the kind knows better than the chart's minutes tell.
     """
 
     state: str
@@ -135,6 +147,7 @@ class Reading:
     more: str = ""
     chart: Chart | None = None
     links: list[Link] = field(default_factory=list)
+    began: Began | None = None
 
 
 @dataclass(frozen=True)
@@ -216,6 +229,17 @@ class KindOffered:
 
 
 @dataclass(frozen=True)
+class Story:
+    """
+    The line under the headline: `lead`, what matters most in it ('orders-etl went first'), and `rest` after it. Both
+    '' when there's nothing to say.
+    """
+
+    lead: str = ""
+    rest: str = ""
+
+
+@dataclass(frozen=True)
 class Wall:
     """
     Everything on the wall: a tile per thing in the order they were added, what started and recovered lately, what
@@ -232,4 +256,4 @@ class Wall:
     read_at: datetime | None = None
     problem: str = ""
     clock: datetime | None = None
-    story: str = ""
+    story: Story = field(default_factory=Story)

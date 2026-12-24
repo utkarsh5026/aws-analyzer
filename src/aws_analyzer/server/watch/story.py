@@ -12,20 +12,14 @@ from datetime import datetime, timedelta
 from ..._kit.fmt import _plural
 from .alerts import RECOVERED, STARTED
 from .failing import CLEAN_RUNS
-from .model import BAD, CHART_MINUTES, MINUTE, Event, Mark, Reading, Tile
+from .model import BAD, CHART_MINUTES, MINUTE, OK, QUIET, Began, Event, Mark, Reading, Story, Tile
 
 NAMED_AT_MOST = 3
-
-
-@dataclass(frozen=True)
-class Began:
-    """
-    When a thing's trouble began. `is_older` says it was there already at the start of the hour known, so it began
-    then or before.
-    """
-
-    at: datetime
-    is_older: bool = False
+CHANGED = "changed"
+CHANGE_WINDOW = timedelta(minutes=30)
+RELATED_WITHIN = timedelta(hours=1)
+MINUTES_IN_HOUR = 60
+HOURS_IN_DAY = 24
 
 
 @dataclass
@@ -56,7 +50,7 @@ class Clock:
         marks = [Mark(event.what, event.at, event.says) for event in self.events
                  if event.tile_id == tile_id and self.holds(event.at)]
         if self.holds(changed):
-            marks.append(Mark("changed", changed, "Its code or settings were changed"))
+            marks.append(Mark(CHANGED, changed, "Its code or settings were changed"))
         return sorted(marks, key=lambda mark: mark.at)
 
 
@@ -79,11 +73,14 @@ def failing_since(ran: Sequence[float | None], failed: Sequence[float], since: d
 
 def trouble_began(reading: Reading, since: datetime | None, tile_id: str, events: Sequence[Event]) -> Began | None:
     """
-    When a failing thing began to fail: by the minutes with failures in its chart, else by when Watch saw it start.
+    When a failing thing began to fail: as its kind says, else by the minutes with failures in its chart, else by when
+    Watch saw it start.
     None when it isn't failing, or when it was failing already the first time it was read.
     """
     if reading.state != BAD:
         return None
+    if reading.began is not None:
+        return reading.began
     chart = reading.chart
     by_minute = failing_since(chart.values, chart.bad, since) if chart is not None and since is not None else None
     if by_minute is not None:
@@ -92,11 +89,34 @@ def trouble_began(reading: Reading, since: datetime | None, tile_id: str, events
     return Began(started[-1]) if started else None
 
 
+def _length(span: timedelta) -> str:
+    """
+    '9 minutes', '5 hours', '3 days': a span in the one unit that says it best.
+    """
+    minutes = max(0, round(span / MINUTE))
+    if minutes < 2 * MINUTES_IN_HOUR:
+        return _plural(minutes, "minute")
+    hours = round(minutes / MINUTES_IN_HOUR)
+    return _plural(hours, "hour") if hours < 2 * HOURS_IN_DAY else _plural(round(hours / HOURS_IN_DAY), "day")
+
+
 def _ago(began: datetime, now: datetime, *, is_older: bool = False) -> str:
-    minutes = max(0, round((now - began) / MINUTE))
     if is_older:
-        return f"at least {_plural(minutes, 'minute')} ago"
-    return f"{_plural(minutes, 'minute')} ago" if minutes else "just now"
+        return f"at least {_length(now - began)} ago"
+    return f"{_length(now - began)} ago" if now - began >= MINUTE / 2 else "just now"
+
+
+def _when_words(tile: Tile, now: datetime) -> str:
+    """
+    '9 minutes ago, 2 minutes after it was changed': the change only when it came shortly before the trouble.
+    """
+    ago = _ago(tile.began, now, is_older=tile.began_earlier)
+    before = [mark.at for mark in tile.marks if mark.what == CHANGED and mark.at < tile.began + MINUTE]
+    if tile.began_earlier or not before or tile.began - before[-1] > CHANGE_WINDOW:
+        return ago
+    minutes = round((tile.began - before[-1]) / MINUTE)
+    after = f"{_plural(minutes, 'minute')} after" if minutes > 0 else "right after"
+    return f"{ago}, {after} it was changed"
 
 
 def _others_words(tiles: Sequence[Tile]) -> str:
@@ -104,30 +124,32 @@ def _others_words(tiles: Sequence[Tile]) -> str:
     What the things that aren't failing say, '' when one of them is worth a look or wasn't read.
     """
     others = [tile for tile in tiles if tile.reading.state != BAD]
-    if not others or any(tile.reading.state not in ("ok", "quiet") for tile in others):
+    if not others or any(tile.reading.state not in (OK, QUIET) for tile in others):
         return ""
     return " The other one is fine." if len(others) == 1 else f" The other {len(others)} are fine."
 
 
-def _followed(first: Tile, tile: Tile) -> str:
-    return f"{tile.shown} {_plural(round((tile.began - first.began) / MINUTE), 'minute')} later"
-
-
-def _many_words(failing: list[Tile], now: datetime) -> str:
+def _many_story(failing: list[Tile], now: datetime) -> Story:
+    """
+    Which went first, when they began close enough together that one may have led to the other; else the newest, and
+    how long the first has been failing.
+    """
     first, *rest = failing
-    named = [_followed(first, tile) for tile in rest[:NAMED_AT_MOST - 1]]
+    if rest[-1].began - first.began > RELATED_WITHIN:
+        return Story(f"The newest began {_when_words(rest[-1], now)}.",
+                     f" {first.shown} has been failing for {_length(now - first.began)}.")
+    named = [f"{tile.shown} followed {_length(tile.began - first.began)} later"
+             for tile in rest[:NAMED_AT_MOST - 1]]
     more = len(rest) - len(named)
     if more:
-        named.append(f"{more} more after")
-    when = _ago(first.began, now, is_older=first.began_earlier)
-    return (f"{first.shown} went first, {when}, then {', '.join(named)}. "
-            "Start there: what came later may follow from it.")
+        named.append(f"{more} more came after")
+    return Story(f"{first.shown} went first", f", {_when_words(first, now)}. {', '.join(named)}.")
 
 
 def _is_order_known(failing: list[Tile]) -> bool:
     """
-    Whether one went first for sure: every start is known, only the first may be older than the hour, and the second
-    didn't start in the same minute.
+    Whether one went first for sure: only the first may have begun before the hour, and the second didn't begin in the
+    same minute, the finest CloudWatch tells apart.
     """
     first, second, *_ = failing
     if any(tile.began_earlier for tile in failing[1:]):
@@ -135,25 +157,24 @@ def _is_order_known(failing: list[Tile]) -> bool:
     return second.began - first.began >= MINUTE
 
 
-def story(tiles: Sequence[Tile], events: Sequence[Event], now: datetime) -> str:
+def story(tiles: Sequence[Tile], events: Sequence[Event], now: datetime) -> Story:
     """
     The line under the wall's headline: when the trouble began, or which of several went first; else what recovered
-    within the hour. '' when there's nothing to say, or when the order isn't known.
+    within the hour. Empty when there's nothing to say, or when the order isn't known.
     """
     failing = [tile for tile in tiles if tile.reading.state == BAD]
     if not failing:
-        return _recovered_words(tiles, events, now)
+        return _recovered_story(tiles, events, now)
     if any(tile.began is None for tile in failing):
-        return ""
+        return Story()
     failing.sort(key=lambda tile: tile.began)
     if len(failing) == 1:
-        lead = failing[0]
-        return f"It began {_ago(lead.began, now, is_older=lead.began_earlier)}.{_others_words(tiles)}"
-    return _many_words(failing, now) if _is_order_known(failing) else ""
+        return Story(f"It began {_when_words(failing[0], now)}.", _others_words(tiles))
+    return _many_story(failing, now) if _is_order_known(failing) else Story()
 
 
-def _recovered_words(tiles: Sequence[Tile], events: Sequence[Event], now: datetime) -> str:
+def _recovered_story(tiles: Sequence[Tile], events: Sequence[Event], now: datetime) -> Story:
     watched = {tile.id for tile in tiles}
     back = [event for event in events if event.what == RECOVERED and event.tile_id in watched
             and now - event.at < timedelta(minutes=CHART_MINUTES)]
-    return f"{back[-1].shown} recovered {_ago(back[-1].at, now)}." if back else ""
+    return Story(f"{back[-1].shown} recovered", f" {_ago(back[-1].at, now)}.") if back else Story()

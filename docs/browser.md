@@ -231,26 +231,33 @@ Home's *Checked so far* lists the services checked and what each found, and says
 
 ## Watch several things at once { #watch }
 
-Pick the functions, queues and state machines you care about, and one tab keeps them all current: what needs attention is first and largest, with the way to its cause.
+Pick the functions, queues and state machines you care about, and one tab keeps them all current on the same clock: what needs attention, what went first, and what they were all writing then.
 { .gist }
 
-![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention, updated just now; orders-etl first, failing 35 of the last 76 calls with KeyError: 'customer_id', See the cause and See its runs, beside the last hour's calls a minute with the failed ones in red; then the state machine order-pipeline, whose last execution failed, stopped at LoadOrders with the same KeyError, with See the cause and See its executions; below them report-api and image-resize-express, fine, and email-jobs, keeping up](images/browser-watch-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention, updated just now; orders-etl first, failing 35 of the last 76 calls with KeyError: 'customer_id', See the cause and See its runs, beside the last hour's calls a minute with the failed ones in red; then the state machine order-pipeline, whose last execution failed, stopped at LoadOrders with the same KeyError, with See the cause and See its executions; below them report-api and image-resize-express, fine, and email-jobs, keeping up](images/browser-watch-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention; orders-etl went first, 11 minutes ago, and order-pipeline followed 7 minutes later. Under it the last hour on one clock, a row each: orders-etl's calls a minute with the failed ones in red, KeyError: 'customer_id' and See the cause; order-pipeline's failed execution, stopped at LoadOrders; then report-api, email-jobs and image-resize-express, fine. Below, What they're writing: their log lines in one live list, the errors in red](images/browser-watch-light.webp#only-light){ width="984" height="815" loading=lazy }
+![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention; orders-etl went first, 11 minutes ago, and order-pipeline followed 7 minutes later. Under it the last hour on one clock, a row each: orders-etl's calls a minute with the failed ones in red, KeyError: 'customer_id' and See the cause; order-pipeline's failed execution, stopped at LoadOrders; then report-api, email-jobs and image-resize-express, fine. Below, What they're writing: their log lines in one live list, the errors in red](images/browser-watch-dark.webp#only-dark){ width="984" height="815" loading=lazy }
 
-Two of five need attention: the function and the state machine say what they fail with, and the calm ones stay small.
+Two of five need attention, and the line under the headline says which failed first: start there.
 { .muted }
+
+- **Point at a minute** to read every row's number at that moment.
+- **Click a minute** to see what they all wrote in it. *Back to live* goes back to the newest lines.
+- **All its numbers** opens a row into everything read about it: failed calls, calls turned away, the longest run.
+- **A dashed line** marks when a function was changed, and when Watch saw something fail or recover.
+
+When it can't tell which failed first, it doesn't say. Queues write no log, and a Standard state machine's isn't read, so those have a row and no lines. It follows 10 log groups at a time, what's failing first, in the region the page reads.
 
 Press **Watch** on a function's, a queue's or a state machine's page, or on its line in a list, or press <kbd>W</kbd> on its page; *Watch something* on the tab finds any of them by name. You can watch Lambda functions, SQS queues and Step Functions state machines, up to 30, in any region the thing's address names.
 
-- **A function needs attention** when its calls fail or are throttled, and its tile names the most common error. One a little out of the ordinary, close to its timeout for example, is amber and stays small.
+- **A function needs attention** when its calls fail or are throttled, and its row names the most common error. One a little out of the ordinary, close to its timeout for example, is amber.
 - **A queue needs attention** when messages wait and nothing takes them, or when it's a dead-letter queue holding any. A queue that's emptying says when it will be done.
-- **A state machine needs attention** when its last execution failed, until one works, so a nightly run that failed is still there in the morning. One that runs many times an hour needs it when a share of its executions fail. The tile names the state it stopped at and the error; an execution running far longer than the others is amber.
+- **A state machine needs attention** when its last execution failed, until one works, so a nightly run that failed is still there in the morning. One that runs many times an hour needs it when a share of its executions fail. The row names the state it stopped at and the error; an execution running far longer than the others is amber.
 
 When something starts needing attention, a notice says so on whatever page you're on, and the count shows on the Watch tab and in the browser tab's title. It stays until you close it or open the wall. When the thing recovers, a short notice says that too.
 
 ??? more "How often it reads, what it costs, and what it keeps"
 
-    `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage) and a Standard state machine's newest executions (ListExecutions) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, and the end of a failed execution's history, are read only while it's failing. The wall says what that costs, about 7 cents for four things over a working day.
+    `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage) and a Standard state machine's newest executions (ListExecutions) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, and the end of a failed execution's history, are read only while it's failing. The list of lines is read only while the tab is open (FilterLogEvents, which costs nothing). The wall says what that costs, about 7 cents for four things over a working day.
 
     It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
 
