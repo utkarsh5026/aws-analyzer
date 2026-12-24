@@ -1,11 +1,12 @@
 /**
  * One execution on a page of its own (`#/stepfunctions/@execution/ord-7f3a?machine=order-pipeline`), for a tab beside
- * the list it came from, in two tabs (view=). Logs (live/LiveLogs.tsx) is what everything it called wrote, on one
+ * the list it came from, in three tabs (view=). Logs (live/LiveLogs.tsx) is what everything it called wrote, on one
  * clock, live while it runs; it's what a running execution opens on. Steps is laid out for a wide screen: the verdict and its numbers across the top, then the path it
  * took through the flow, which stays in view on the left, beside where its time went and the step picked (its tries
  * and log next to its input and output), then what to know and the execution's own input and output beside the
  * commands to copy. Nothing is behind a view to switch: a click on a state or a row picks its step, j and k go through the steps,
- * and the step (step=) is in the address. It reads what the Executions tab's inspector reads, by the same address.
+ * and the step (step=) is in the address. Compare (CompareView.tsx) puts it beside the last that succeeded, or the
+ * execution picked (other=). It reads what the Executions tab's inspector reads, by the same address.
  */
 
 import { ChevronLeft, ChevronRight, ExternalLink, List, RotateCcw, RotateCw } from "lucide-preact";
@@ -16,12 +17,15 @@ import { ActionsContext, CopyButton, copyText } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { daysOf } from "../../lib/apiPage";
 import {
+  besideOther,
+  COMPARE_VIEW,
   EXECUTION_TABS,
   executionReadAddress,
   LOGS_VIEW,
   onStep,
   onView,
   runWords,
+  STEPS_VIEW,
   slowestStep,
   stepBeside,
   viewOf,
@@ -57,6 +61,7 @@ import { Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
+import { CompareView } from "./CompareView";
 import { DataBox, StatusPill } from "./ExecutionParts";
 import { LiveLogs } from "./live/LiveLogs";
 import { ReplayGraph } from "./ReplayGraph";
@@ -353,7 +358,7 @@ function Body({ view, route, offered }: { view: ExecutionView; route: Route; off
   useStepKeys(view.steps, picks);
   return (
     <div class="tw:@container tw:flex tw:flex-col tw:gap-4.5">
-      <VerdictPanel verdict={view.verdict} links={verdictLinks(view, days)} />
+      <VerdictPanel verdict={view.verdict} links={verdictLinks(view, days, onView(route, COMPARE_VIEW))} />
       <Strip view={view} />
       {view.partial ? (
         <p class={`${B_NOTE} aa-b-warn`}>
@@ -410,6 +415,42 @@ function StepsTab({ route, view, read, offered, onRead }: StepsProps) {
   );
 }
 
+interface CompareTabProps {
+  route: Route;
+  view: ExecutionView | null;
+  readings: number;
+  offered: Set<string>;
+  onRead: () => void;
+}
+
+function CompareTab({ route, view, readings, offered, onRead }: CompareTabProps) {
+  const machine = route.args.machine ?? "";
+  const days = daysOf(route.args);
+  const execution = { name: route.name, arn: route.args.ref ?? "", start: route.args.started ?? null };
+  const openState = (name: string) => {
+    const step = view ? stepNamed(view.steps, name) : undefined;
+    location.hash = onView({ ...route, args: { ...route.args, step: step ? String(step.index) : "" } }, STEPS_VIEW);
+  };
+  return (
+    <>
+      <Controls route={route} view={view} reading={false} onRead={onRead} />
+      <section class={OV_PANEL} aria-label="Beside another execution">
+        <CompareView
+          ask={{ machine, execution, other: route.args.other ?? "", days }}
+          readings={readings}
+          onOther={(other) => location.replace(besideOther(route, other))}
+          onState={openState}
+          fixPlace={{
+            offered,
+            pageFor: (action) => machinePageForAction([machine], action, days),
+            labelFor: machineLabelFor,
+          }}
+        />
+      </section>
+    </>
+  );
+}
+
 /** The page of the execution `route` names. */
 export function ExecutionPage({ service, route }: { service: Service; route: Route }) {
   const [readings, setReadings] = useState(0);
@@ -439,6 +480,14 @@ export function ExecutionPage({ service, route }: { service: Service; route: Rou
         )}
         {base && tab === LOGS_VIEW ? (
           <LiveLogs key={route.name} route={route} onStatus={setLiveStatus} />
+        ) : base && tab === COMPARE_VIEW ? (
+          <CompareTab
+            route={route}
+            view={view}
+            readings={readings}
+            offered={actions.offered}
+            onRead={() => setReadings(readings + 1)}
+          />
         ) : (
           <StepsTab
             route={route}

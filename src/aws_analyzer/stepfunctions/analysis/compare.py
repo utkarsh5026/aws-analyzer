@@ -15,6 +15,7 @@ from ..._kit.text import _clip
 
 from ..helpers import STATUS_WORDS
 from ..models import ExecutionDetail, StepRun
+from .machine_overview import MachineVerdict
 
 
 Finding = tuple[str, str]
@@ -27,30 +28,38 @@ INPUT_DEPTH = 3
 
 _VALUE_CHARS = 40
 
+_FIELDS_NAMED = 3
+
 _EMPTY_VALUES: tuple[Any, ...] = (None, "", [], {})
 
 
 @dataclass
 class StateRuns:
     """
-    How one state ran in an execution: how many times, how long in all, how many retries, and the error it failed
-    with ('' when it didn't).
+    How one state ran in an execution: how many times, how long in all, how many retries, the error it failed with
+    ('' when it didn't), and whether a run of it never finished (the execution is still in it, or ended while it was).
     """
 
     count: int = 0
     seconds: float = 0.0
     retries: int = 0
     error: str = ""
+    unfinished: bool = False
 
     @property
     def failed(self) -> bool:
         return bool(self.error)
 
+    @property
+    def went_through(self) -> bool:
+        return not self.failed and not self.unfinished
+
 
 @dataclass
 class StepDifference:
     """
-    One state in both executions, and how they differ: kind is 'failed' (only here), 'retried', 'slower', 'faster',
+    One state in both executions, and how they differ: kind is 'failed' (only here), 'unfinished' (never finished,
+    only here), 'stopped_there' (went through here, failed or never finished in the other), 'retried', 'slower', 'faster',
     'not_reached' (ran only in the other), 'only_here' (ran only in this one), 'after_failure' (ran only in this one,
     after it failed: where a Catch sent the error) or 'same'.
     """
@@ -92,12 +101,23 @@ class ExecutionComparison:
     @property
     def differing_steps(self) -> list[StepDifference]:
         """
-        The states that differ, without what only followed from a failure: once this execution failed, the states
-        it never reached and where its Catch sent the error are the failure's consequences, not differences.
+        The states that differ, without what only followed from an execution stopping: once this one failed (or while
+        it's still going), the states it never reached and where its Catch sent the error are consequences, not
+        differences, and so are the states only this one went on to once the other stopped.
         """
-        has_failed = any(step.kind == "failed" for step in self.steps)
-        consequences = ("not_reached", "after_failure") if has_failed else ()
-        return [step for step in self.steps if step.kind != "same" and step.kind not in consequences]
+        consequences: set[str] = {"same"}
+        if self.this.execution.status != "SUCCEEDED" or any(step.kind == "failed" for step in self.steps):
+            consequences |= {"not_reached", "after_failure"}
+        if self.other_stopped:
+            consequences |= {"not_reached", "only_here"}
+        return [step for step in self.steps if step.kind not in consequences]
+
+    @property
+    def other_stopped(self) -> bool:
+        """
+        Whether the other execution stopped at a state this one went through.
+        """
+        return any(step.kind == "stopped_there" for step in self.steps)
 
 
 def _state_runs(steps: list[StepRun]) -> tuple[dict[str, StateRuns], dict[str, int]]:
@@ -115,13 +135,16 @@ def _state_runs(steps: list[StepRun]) -> tuple[dict[str, StateRuns], dict[str, i
         seen.retries += step.retries
         if step.status in ("failed", "timed out") and not seen.error:
             seen.error = step.error or step.status
+        seen.unfinished = seen.unfinished or step.status == "running"
     return runs, depths
 
 
 def _runs_text(runs: StateRuns) -> str:
     """
-    How a state ran, short: 'failed · 1.73s', '4.00s · 3 tries', '0.21s ×3'.
+    How a state ran, short: 'failed · 1.73s', '4.00s · 3 tries', '0.21s ×3', 'never finished'.
     """
+    if runs.unfinished and not runs.failed:
+        return "never finished"
     took = _duration(runs.seconds)
     times = f" ×{runs.count}" if runs.count > 1 else ""
     tries = f" · {runs.retries + runs.count} tries" if runs.retries else ""
@@ -138,6 +161,13 @@ def _difference(this: StateRuns | None, other: StateRuns | None, other_name: str
         return ("failed", f"failed here with {this.error}") if this.failed else ("only_here", "ran only here")
     if this.failed and not other.failed:
         return "failed", f"failed here with {this.error}; went through in {other_name}"
+    if this.unfinished and other.went_through:
+        return "unfinished", f"never finished here; took {_duration(other.seconds)} in {other_name}"
+    if this.went_through and not other.went_through:
+        there = f"failed with {other.error}" if other.failed else "never finished"
+        return "stopped_there", f"went through here; {there} in {other_name}"
+    if not this.went_through:
+        return "same", "stopped at it in both"
     if this.retries > other.retries:
         return "retried", f"{this.retries + 1} tries here, {other.retries + 1} there"
     is_slower = this.seconds >= SLOWER_RATIO * other.seconds and this.seconds - other.seconds >= SLOWER_SECONDS
@@ -283,7 +313,7 @@ def comparison_findings(comparison: ExecutionComparison) -> list[Finding]:
     found: list[Finding] = [_cause_finding(comparison, d) for d in _named_in_error(comparison)]
     if not found:
         found += [_failed_finding(comparison, step) for step in comparison.steps if step.kind == "failed"]
-    only_here = [step.state for step in comparison.steps if step.kind == "only_here"]
+    only_here = [step.state for step in comparison.differing_steps if step.kind == "only_here"]
     if only_here:
         found.append(("info", f"Only {comparison.this.execution.name} went through {', '.join(only_here)}: the two "
                               "took different branches, so their inputs led somewhere else."))
@@ -300,3 +330,94 @@ def comparison_findings(comparison: ExecutionComparison) -> list[Finding]:
                               f"the same input fields: the difference is in the values, or in a service they call. "
                               f"{_plural(len(comparison.steps), 'state')} compared."))
     return found
+
+
+def _input_words(comparison: ExecutionComparison) -> str:
+    """
+    Which input fields differ, as the end of a verdict's detail.
+    """
+    if not comparison.inputs:
+        return "Their inputs have the same fields."
+    named = ", ".join(difference.path for difference in comparison.inputs[:_FIELDS_NAMED])
+    more = len(comparison.inputs) - _FIELDS_NAMED
+    return f"Their inputs differ in {named}{f' and {more} more' if more > 0 else ''}."
+
+
+def _cause_verdict(comparison: ExecutionComparison, difference: InputDifference) -> MachineVerdict:
+    step = comparison.this.failed_step
+    how = "has no" if difference.kind == "missing" else "has an empty"
+    where = f"{step.name} failed with {step.error}, naming it" if step is not None and step.error else "Its error names it"
+    return MachineVerdict(f"Its input {how} {difference.path}, which {comparison.other.execution.name}'s had",
+                          f"{where}: that's the likely cause.", "bad")
+
+
+def _failed_verdict(comparison: ExecutionComparison, step: StepDifference) -> MachineVerdict:
+    went = "went through" if step.other is not None else "wasn't reached"
+    return MachineVerdict(f"{step.state} failed here and {went} in {comparison.other.execution.name}",
+                          f"It failed with {step.this.error}. {_input_words(comparison)}", "bad")
+
+
+_STOPPED_WORDS = {"TIMED_OUT": "It ran out of time in", "ABORTED": "It was aborted in", "RUNNING": "It's still in"}
+
+
+def _unfinished_verdict(comparison: ExecutionComparison, step: StepDifference) -> MachineVerdict:
+    status = comparison.this.execution.status
+    stopped = _STOPPED_WORDS.get(status, "It never finished")
+    took = _duration(step.other.seconds) if step.other is not None else ""
+    return MachineVerdict(f"{stopped} {step.state}, which took {took} in {comparison.other.execution.name}",
+                          _input_words(comparison), "" if status == "RUNNING" else "bad")
+
+
+def _stopped_there_verdict(comparison: ExecutionComparison, step: StepDifference) -> MachineVerdict:
+    there = "failed" if step.other is not None and step.other.failed else "never finished"
+    other = comparison.other.execution.name
+    return MachineVerdict(f"{step.state} went through here, and {there} in {other}",
+                          f"This one got further than {other}. {_input_words(comparison)}", "")
+
+
+def _both_failed_verdict(comparison: ExecutionComparison) -> MachineVerdict | None:
+    both = next((step for step in comparison.steps
+                 if step.this is not None and step.other is not None and step.this.failed and step.other.failed), None)
+    if both is None:
+        return None
+    errors = f"{both.this.error} here, {both.other.error} in {comparison.other.execution.name}"
+    return MachineVerdict(f"Both failed at {both.state}", f"{errors}. {_input_words(comparison)}", "warn")
+
+
+def _differing_verdict(comparison: ExecutionComparison) -> MachineVerdict:
+    """
+    The verdict when no state stopped only one of them: what ran differently, else the inputs, else nothing.
+    """
+    other, status = comparison.other.execution.name, comparison.this.execution.status
+    differing = comparison.differing_steps
+    if differing:
+        return MachineVerdict(f"{_plural(len(differing), 'state')} ran differently from {other}",
+                              f"{differing[0].state}: {differing[0].words}. {_input_words(comparison)}",
+                              "" if status == "SUCCEEDED" else "warn")
+    to_come = sum(step.kind == "not_reached" for step in comparison.steps)
+    if status == "RUNNING" and to_come:
+        return MachineVerdict(f"It's still running, with {_plural(to_come, 'state')} to go if it runs like {other}",
+                              _input_words(comparison), "")
+    if comparison.inputs:
+        return MachineVerdict(f"It ran like {other}, on a different input", _input_words(comparison), "")
+    return MachineVerdict(f"Nothing sets it apart from {other}",
+                          f"{_plural(len(comparison.steps), 'state')} ran alike, on inputs with the same fields: any "
+                          "difference is in the values, or in a service they call.", "")
+
+
+def comparison_verdict(comparison: ExecutionComparison) -> MachineVerdict:
+    """
+    What sets the execution apart, in one sentence: the input field its error names, else the state that failed or
+    never finished only here, else the one that stopped only the other, else that both failed at the same state, else
+    what ran differently.
+    """
+    causes = _named_in_error(comparison)
+    if causes:
+        return _cause_verdict(comparison, causes[0])
+    said_by_kind = {"failed": _failed_verdict, "unfinished": _unfinished_verdict,
+                    "stopped_there": _stopped_there_verdict}
+    for kind, verdict in said_by_kind.items():
+        steps = [step for step in comparison.steps if step.kind == kind]
+        if steps:
+            return verdict(comparison, steps[-1])
+    return _both_failed_verdict(comparison) or _differing_verdict(comparison)

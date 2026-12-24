@@ -1872,6 +1872,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   through `stepfunctions/start.py`'s `ExecutionStarter`, on a client that never retries; 409 for a name that's taken),
   drawn by `StartTab.tsx` (pure side `lib/startExecution.ts`), which then follows the execution by reading it every 3 s;
   *Start again* on an execution opens it. `FakeStepFunctions` answers StartExecution, the run ending after `run_seconds`.
+  Compare is `sfn_compare.py`'s `GET /api/stepfunctions/compare?machine=&ref=&other=&days=&started=` (`ComparisonView`,
+  read by `ExecutionReads.compare`: beside `other`, else the last that succeeded before it), over the pure
+  `stepfunctions/analysis/compare.py` (`compare_executions`, `comparison_verdict`: a state that never finished is
+  `unfinished`, never faster), drawn by `CompareView.tsx` in the inspector and on the execution's own page (`view=compare`,
+  `other=`; pure side `lib/compareExecutions.ts`). `by=timings` also lists the states under the graph with
+  `timing_findings` (`TimingsPanel.tsx`), and the Definition tab copies the flow as Mermaid.
+  It's all Step Functions has here (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address or
+  a report's call goes to its place through `lib/machineCommands.ts` (`placeOfCommand`, `placeOfCall`). A new command
+  needs a place there.
   What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
@@ -1882,7 +1891,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `GET /api/stepfunctions/machines?step=list|numbers&refresh=`, two steps (`state_machines()`, which lists and
   describes them side by side, then `numbers()` over `DAYS`), each answering the whole `MachineList` as far as it's
   read; `MachineLister` keeps it for `LIST_KEPT`. The analyzer's region only, because a state machine's page reads only
-  its own region. Each `ListedMachine` comes from the pure `stepfunctions/analysis/listing.py` (`listed_findings`,
+  its own region. The page adds the region up itself (`listTotals`). Each `ListedMachine` comes from the pure `stepfunctions/analysis/listing.py` (`listed_findings`,
   `machine_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `monthly_cost`. The two lists share their look,
   `web/src/ui/listLook.ts` (the `FL_*` classes); the page keeps its last list in localStorage under `aa-ml:default`.
 - `apigw_list.py`: API Gateway's API list (`#/apigateway/apis`, `web/src/ui/apigateway/ApiList.tsx`, loaded with import()

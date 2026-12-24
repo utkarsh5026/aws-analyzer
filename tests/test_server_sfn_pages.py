@@ -175,6 +175,12 @@ def test_where_the_time_goes_colours_every_state_that_ran(client):
     assert marks["legend"] == "Where the time goes in 3 succeeded executions (all there were)"
     assert marks["states"]["ProcessItems"] == "t3"
     assert {timing["name"] for timing in marks["timings"]} >= {"ValidateOrder", "LoadOrders"}
+    assert any("ProcessItems takes" in finding["message"] for finding in marks["findings"])
+    assert _marks(client, "order-pipeline", by="failures").json()["findings"] == []
+
+
+def test_the_page_has_its_flow_as_mermaid(client):
+    assert _get(client, "order-pipeline").json()["mermaid"].startswith("flowchart TD\n    start((start)) -->")
 
 
 def test_one_execution_draws_its_path_and_where_it_stopped(client):
@@ -196,7 +202,7 @@ def test_bad_input_and_a_missing_execution_come_back_plainly(client):
     assert _marks(client, "order-pipeline", by="rainbow").status_code == 400
     assert _marks(client, "order-pipeline", by="execution").status_code == 400
     missing = _marks(client, "order-pipeline", by="execution", execution="zzz")
-    assert missing.status_code == 404 and "executions()" in missing.json()["message"]
+    assert missing.status_code == 404 and "Executions tab" in missing.json()["message"]
     assert _get(client, "order-pipeline", days=400).status_code in (400, 422)
 
 

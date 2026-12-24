@@ -41,6 +41,7 @@ from aws_analyzer.stepfunctions.analysis.suspects import (
 from aws_analyzer.stepfunctions.models import Change, FailureGroup, FailureReport
 from aws_analyzer.stepfunctions.analysis.compare import (
     compare_executions, compare_inputs, comparison_findings,
+    comparison_verdict,
 )
 from aws_analyzer.stepfunctions.comparing import _newest_before
 from aws_analyzer.stepfunctions.analysis.retries import (
@@ -1493,6 +1494,44 @@ def test_a_failed_execution_beside_the_last_success(core):
                     "the kind a Retry catches.") in found
     assert not any(text.startswith("LoadOrders failed in") for _, text in found)
     assert not any("different branches" in text for _, text in found)
+
+
+def _compared(core, this: str, other: str):
+    names = [f"order-pipeline/{name}" for name in (this, other)]
+    return compare_executions(*(core.execution(name, logs=False) for name in names))
+
+
+def test_a_state_that_never_finished_isnt_called_faster(core):
+    """
+    ord-0b17 ran out of time in ProcessItems' ResizeImage: its time there is unknown, not 0 seconds.
+    """
+    comparison = _compared(core, "ord-0b17", "ord-a410")
+    steps = {step.state: step for step in comparison.steps}
+    assert steps["ResizeImage"].kind == "unfinished" and "never finished here" in steps["ResizeImage"].words
+    assert steps["NotifyCustomer"].kind == "not_reached"
+    assert [step.state for step in comparison.differing_steps] == ["LoadOrders", "ProcessItems", "ResizeImage"]
+    verdict = comparison_verdict(comparison)
+    assert verdict.headline.startswith("It ran out of time in ResizeImage, which took") and verdict.tone == "bad"
+
+
+def test_one_that_worked_beside_one_that_failed_says_it_got_further(core):
+    comparison = _compared(core, "ord-25a8", "ord-7f3a")
+    steps = {step.state: step.kind for step in comparison.steps}
+    assert steps["LoadOrders"] == "stopped_there" and steps["NotifyCustomer"] == "only_here"
+    assert comparison_verdict(comparison).headline == "LoadOrders went through here, and failed in ord-7f3a"
+    assert not any("different branches" in text for _, text in comparison_findings(comparison))
+
+
+@pytest.mark.parametrize("this, other, headline", [
+    ("ord-7f3a", "ord-cfae", "Its input has no customer_id, which ord-cfae's had"),
+    ("ord-77e0", "ord-25a8", "ChargeCard failed here and went through in ord-25a8"),
+    ("ord-91c2", "ord-25a8", "It's still running, with 8 states to go if it runs like ord-25a8"),
+    ("ord-25a8", "ord-cfae", "1 state ran differently from ord-cfae"),
+    ("ord-7f3a", "ord-7f3a", "Both failed at LoadOrders"),
+    ("ord-cfae", "ord-cfae", "Nothing sets it apart from ord-cfae"),
+])
+def test_the_comparisons_verdict_says_what_sets_it_apart(core, this, other, headline):
+    assert comparison_verdict(_compared(core, this, other)).headline == headline
 
 
 def test_without_a_named_field_the_failed_state_is_the_finding(core):

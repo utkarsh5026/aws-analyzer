@@ -1,5 +1,5 @@
 /**
- * What the Executions tab's list and its inspector share: an execution's or step's status as a pill in its tone (a
+ * What the Executions tab's list, its inspector and the pages' tables share: the tables' look, an execution's or step's status as a pill in its tone (a
  * running one with a pulsing dot), and a piece of data (an input, an output) folded as a JSON tree when it's JSON, as
  * text when it isn't, with Copy and a word when it was cut.
  */
@@ -31,6 +31,26 @@ const DATA_HEAD = [
 const TEXT = [
   "aa-sfn-text tw:m-0 tw:max-h-[42vh] tw:overflow-auto tw:py-2 tw:px-2.5 tw:border tw:border-line tw:rounded-[9px]",
   "tw:bg-surface tw:font-mono tw:text-[.78rem] tw:leading-[1.55] tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]",
+].join(" ");
+
+/** A table of states: quiet rows between hairlines, small capitals over them. */
+export const SFN_TABLE = [
+  "aa-sfn-table tw:w-full tw:[border-collapse:collapse] tw:text-[.82rem]",
+  "tw:[&_:is(th,td)]:py-1.5 tw:[&_:is(th,td)]:px-2.5 tw:[&_:is(th,td)]:border-b tw:[&_:is(th,td)]:border-b-line",
+  "tw:[&_:is(th,td)]:text-left tw:[&_:is(th,td)]:font-normal tw:[&_:is(th,td)]:align-top",
+  "tw:[&_:is(th,td)]:[overflow-wrap:anywhere] tw:[&_thead_th]:text-muted tw:[&_thead_th]:text-[.76rem]",
+  "tw:[&_tbody_tr:last-child_:is(th,td)]:border-b-0 tw:[&_tbody_tr:hover_:is(th,td)]:bg-paper",
+  "tw:[&_tr.aa-on_:is(th,td)]:bg-accent-soft",
+].join(" ");
+/** A state's name in such a table, a button that picks it. */
+export const STATE_NAME = [
+  "aa-sfn-state-name tw:p-0 tw:border-0 tw:bg-transparent tw:text-ink tw:text-left tw:cursor-pointer tw:font-mono",
+  "tw:text-[.8rem] tw:[overflow-wrap:anywhere] tw:hover:text-accent tw:hover:underline",
+].join(" ");
+/** A list of executions to pick one from. */
+export const SFN_PICK = [
+  "tw:max-w-full tw:font-mono tw:text-[.78rem] tw:py-[3px] tw:px-2 tw:border tw:border-line-2 tw:rounded-md",
+  "tw:bg-surface tw:text-ink",
 ].join(" ");
 
 /** An execution's or step's status as a pill in its tone. */
