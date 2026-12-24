@@ -29,6 +29,7 @@ import { humanSize } from "../../lib/progress";
 import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
 import { GHOST, PILL, QUIET, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { OpenInS3 } from "../OpenInS3";
 import { Waiting } from "../scenes/Scene";
 import { useEscape } from "../useEscape";
@@ -197,9 +198,9 @@ function Chunks({ chunks, summary }: { chunks: KbChunks; summary: ChunkSummary }
       {chunks.chunks.length ? <p class={`${QUIET} aa-kb-chunk-summary tw:m-0`}>{summaryLine(summary)}</p> : null}
       {summary.text_note ? <p class={QUIET}>{`Ordered by page and overlap: ${summary.text_note}.`}</p> : null}
       {summary.outside ? (
-        <p class={`${STATUS} aa-bad`}>
+        <SmallTrouble class={STATUS}>
           {`${summary.outside} passages of other files came back too: the vector store ignored the filter.`}
-        </p>
+        </SmallTrouble>
       ) : null}
       <ChunksView block={{ ...chunks, kind: "chunks", title: "" }} />
     </section>
@@ -211,7 +212,8 @@ function valueText(value: unknown): string {
 }
 
 function Metadata({ metadata }: { metadata: KbMetadata }) {
-  if (metadata.error) return <p class={`${STATUS} aa-bad`}>{`Couldn't read its metadata file: ${metadata.error}.`}</p>;
+  if (metadata.error)
+    return <SmallTrouble class={STATUS}>{`Couldn't read its metadata file: ${metadata.error}.`}</SmallTrouble>;
   if (!metadata.found) {
     return (
       <section>
@@ -291,7 +293,7 @@ function Passages({ passages, title }: { passages: KbPassage[]; title: string })
 function Probe({ kb, uri, question }: { kb: string; uri: string; question: string }) {
   const { data, error, reading } = useRead<ProbePage>(question ? probeAddress(kb, uri, question) : null);
   if (reading) return <p class={QUIET}>Searching the file, and the whole knowledge base, for it…</p>;
-  if (error) return <p class={`${STATUS} aa-bad`}>{`Couldn't ask it: ${error}`}</p>;
+  if (error) return <SmallTrouble class={STATUS}>{`Couldn't ask it: ${error}`}</SmallTrouble>;
   if (!data) return null;
   return (
     <section class="aa-kb-probe tw:py-2.5 tw:px-3 tw:rounded-lg tw:bg-paper" aria-label="What the question found">
@@ -345,9 +347,9 @@ function Body({
   return (
     <>
       {page.notes.map((note) => (
-        <p key={note} class={`${STATUS} aa-bad`}>
+        <SmallTrouble key={note} class={STATUS}>
           {note}
-        </p>
+        </SmallTrouble>
       ))}
       <Findings
         block={{
@@ -384,7 +386,7 @@ export function FilePanel({ kb, listed, question, previous, next, onOpen, onAsk 
       {file.reason ? <p class={RUN_ERROR}>{file.reason}</p> : null}
       <Facts file={file} />
       <div class={KB_PANEL_BODY}>
-        {error ? <p class={`${STATUS} aa-bad`}>{`Couldn't read it: ${error}`}</p> : null}
+        {error ? <SmallTrouble class={STATUS}>{`Couldn't read it: ${error}`}</SmallTrouble> : null}
         {reading && !data ? <Waiting service="bedrock_kb">Reading its chunks and its metadata file…</Waiting> : null}
         {data ? <Body page={data} question={question} onAsk={onAsk} kb={kb} /> : null}
       </div>

@@ -14,6 +14,7 @@ import { CopyButton } from "../../blocks/actions";
 import { LAMBDA } from "../../lib/pages";
 import { Icon } from "../Icon";
 import { PILL, QUIET, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useRead } from "../useRead";
 
 const STATE_WORDS: Record<SubnetPath["state"], string> = {
@@ -81,7 +82,7 @@ function Subnet({ path }: { path: SubnetPath }) {
 export function NetworkCheck({ name }: { name: string }) {
   const read = useRead<NetworkPage>(`api/${LAMBDA}/functions/${encodeURIComponent(name)}/network`);
   const check = read.data?.check;
-  if (read.error) return <p class={`${STATUS} aa-bad`}>{`Couldn't check its network: ${read.error}`}</p>;
+  if (read.error) return <SmallTrouble class={STATUS}>{`Couldn't check its network: ${read.error}`}</SmallTrouble>;
   if (!check) return read.reading ? <p class={QUIET}>Checking where each subnet's traffic goes…</p> : null;
   const tone = check.verdict.tone ? ` aa-tone-${check.verdict.tone}` : "";
   return (

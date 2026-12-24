@@ -9,6 +9,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { SymbolPage } from "../../api/code";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, QUIET, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 import { codeRoute, go, symbolAddress } from "./codeLinks";
@@ -88,7 +89,7 @@ export function SymbolPanel({ name, args, closesOnEscape = true }: SymbolPanelPr
         </button>
       </header>
       {read.reading && !page ? <p class={QUIET}>Reading its Python files…</p> : null}
-      {read.error ? <p class={`${STATUS} aa-bad`}>{read.error}</p> : null}
+      {read.error ? <SmallTrouble class={STATUS}>{read.error}</SmallTrouble> : null}
       {page?.note ? <p class={B_NOTE}>{page.note}</p> : null}
       {page && !page.note && !page.definitions.length ? (
         <p class={QUIET}>{`Not defined in its own code: it comes from a library or Python itself.`}</p>

@@ -88,6 +88,7 @@ import {
   SKEL,
 } from "../listLook";
 import { B_NOTE, GHOST, HEAD, QUIET, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { useEscape } from "../useEscape";
@@ -272,9 +273,9 @@ function StatusLine({ reading }: { reading: Reading }) {
   const { listing, step, error, isRemembered } = reading;
   if (error) {
     return (
-      <p class={`${FL_LINE} aa-bad`} role="alert">
+      <SmallTrouble class={FL_LINE}>
         {`Couldn't read ${step === "list" || !listing ? "the state machines" : "all of it"}: ${error}`}
-      </p>
+      </SmallTrouble>
     );
   }
   if (step) {
@@ -550,7 +551,7 @@ function Analysis({ name }: { name: string }) {
   if (read.error || !read.data) {
     return (
       <div class={FL_ANALYZING}>
-        <p class={`${FL_LINE} aa-bad`} role="alert">{`Couldn't analyze it: ${read.error}`}</p>
+        <SmallTrouble class={FL_LINE}>{`Couldn't analyze it: ${read.error}`}</SmallTrouble>
         <button type="button" class={GHOST} onClick={read.readAgain}>
           Try again
         </button>

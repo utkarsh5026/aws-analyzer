@@ -32,6 +32,7 @@ import type { ListedFunction, FunctionList as Listing, ListStep, RuntimeNotice }
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { readDenied } from "../../lib/denied";
 import {
   analyzeAddress,
   CAN_SAVE_CHIP,
@@ -107,6 +108,7 @@ import {
   SKEL,
 } from "../listLook";
 import { B_NOTE, GHOST, HEAD, QUIET, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "../look";
+import { SmallTrouble, Trouble } from "../nim/Said";
 import { RegionPicker, RegionTag } from "../RegionPicker";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
@@ -300,9 +302,9 @@ function StatusLine({ reading }: { reading: Reading }) {
   const { listing, step, error, isRemembered } = reading;
   if (error) {
     return (
-      <p class={`${FL_LINE} aa-bad`} role="alert">
+      <SmallTrouble class={FL_LINE}>
         {`Couldn't read ${step === "list" || !listing ? "the functions" : "all of it"}: ${error}`}
-      </p>
+      </SmallTrouble>
     );
   }
   if (step) {
@@ -365,8 +367,15 @@ function SkeletonTable() {
   );
 }
 
+/** The note that says AWS refused to list the functions, when that's why there are none. */
+function refusedNote(listing: Listing) {
+  return listing.functions.length ? undefined : listing.notes.find((note) => readDenied(note.message));
+}
+
 function Notes({ listing }: { listing: Listing }) {
   if (!listing.notes.length) return null;
+  const refused = refusedNote(listing);
+  if (refused) return <Trouble>{refused.message}</Trouble>;
   return (
     <ul class="aa-fl-notes tw:m-0 tw:p-0 tw:list-none tw:flex tw:flex-col tw:gap-1.5">
       {listing.notes.map((note) => (
@@ -618,7 +627,7 @@ function Analysis({ name }: { name: string }) {
   if (read.error || !read.data) {
     return (
       <div class={FL_ANALYZING}>
-        <p class={`${FL_LINE} aa-bad`} role="alert">{`Couldn't analyze it: ${read.error}`}</p>
+        <SmallTrouble class={FL_LINE}>{`Couldn't analyze it: ${read.error}`}</SmallTrouble>
         <button type="button" class={GHOST} onClick={read.readAgain}>
           Try again
         </button>
@@ -845,7 +854,7 @@ export function FunctionList({ service, args }: { service: Service; args: Record
                   ))}
                 </ul>
               </div>
-            ) : (
+            ) : refusedNote(listing) ? null : (
               <div class={FL_EMPTY}>
                 {text ? (
                   <Puzzled service="lambda_functions">{emptyWords(listing, text, chip)}</Puzzled>

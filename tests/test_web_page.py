@@ -316,6 +316,22 @@ def _hash(page: Page) -> str:
     return page.evaluate("decodeURIComponent(location.hash)")
 
 
+def test_a_missing_permission_shows_the_policy_to_add(page, served):
+    message = ("AWS refused it (AccessDeniedException): User: arn:aws:sts::123456789012:assumed-role/notebook-role/i-0 "
+               "is not authorized to perform: lambda:GetFunction on resource: "
+               "arn:aws:lambda:us-east-1:123456789012:function:orders-etl because no identity-based policy allows it")
+    page.route("**/api/lambda_functions/functions/orders-etl*",
+               lambda route: route.fulfill(status=502, json={"message": message}))
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    panel = page.locator(".aa-access").first
+    expect(panel.locator("h3")).to_have_text("Couldn't read orders-etl: a permission is missing")
+    expect(panel).to_contain_text("The role notebook-role isn't allowed lambda:GetFunction")
+    expect(panel.locator("pre")).to_contain_text("function:orders-etl")
+    expect(panel.locator("pre")).not_to_contain_text("lambda:ListFunctions")
+    panel.get_by_role("button", name="Everything for Lambda").click()
+    expect(panel.locator("pre")).to_contain_text("lambda:ListFunctions")
+
+
 def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     _open(page, served)
     expect(page.locator(".aa-home-title")).to_have_text("Find anything in your account")

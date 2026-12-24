@@ -72,6 +72,7 @@ import {
   SKEL,
 } from "../listLook";
 import { B_NOTE, GHOST, HEAD, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 
@@ -291,9 +292,9 @@ function StatusLine({ reading }: { reading: Reading }) {
   const { listing, step, error, isRemembered } = reading;
   if (error) {
     return (
-      <p class={`${FL_LINE} aa-bad`} role="alert">
+      <SmallTrouble class={FL_LINE}>
         {`Couldn't read ${step === "list" || !listing ? "the APIs" : "all of it"}: ${error}`}
-      </p>
+      </SmallTrouble>
     );
   }
   if (step) {

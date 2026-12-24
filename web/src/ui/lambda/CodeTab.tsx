@@ -26,7 +26,7 @@ import { humanSize } from "../../lib/progress";
 import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, STATUS } from "../look";
-import { Trouble } from "../nim/Said";
+import { SmallTrouble, Trouble } from "../nim/Said";
 import { GROW_RIGHT, Fixes as SharedFixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
 import { askWhenOpened, CodeEditor } from "./CodeEditor";
@@ -294,7 +294,7 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
           <div class="aa-code-main tw:flex tw:flex-col tw:gap-2.5 tw:min-w-0">
             {isPython ? <SymbolBox name={name} args={args} /> : null}
             {args.symbol && !isEditing ? <SymbolPanel name={name} args={args} /> : null}
-            {read.error ? <p class={`${STATUS} aa-bad`}>{read.error}</p> : null}
+            {read.error ? <SmallTrouble class={STATUS}>{read.error}</SmallTrouble> : null}
             {read.data && !isEditing ? <FileView name={name} args={args} page={read.data} marks={marks} /> : null}
             {read.reading && !read.data ? <p class={QUIET}>Reading the file…</p> : null}
             {marks.note ? <p class={QUIET}>{`No lines marked: ${marks.note}`}</p> : null}
