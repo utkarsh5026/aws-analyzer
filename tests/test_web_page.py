@@ -301,8 +301,13 @@ def _note_console(message, troubles: Troubles) -> None:
 
 @pytest.fixture
 def page(chromium, troubles: Troubles) -> Iterator[Page]:
+    """
+    A new page for the test. A request the test was still changing when it ended (see _answer_from) is let go before
+    the page closes, or its error would fail the next test's setup.
+    """
     page = _page_in(chromium, troubles)
     yield page
+    page.unroute_all(behavior="ignoreErrors")
     page.close()
     assert troubles.errors == []
 
