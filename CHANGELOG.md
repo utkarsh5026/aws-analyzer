@@ -35,6 +35,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🪣 **Browser: a calmer S3 file list** ([#504](https://github.com/utkarsh5026/aws-analyzer/pull/504))
+  - Files get the full width, so long names fit. *Info* shows the folder's space and changes beside them.
+  - *Subfolders* is in *Filters*; *Bucket* and *Download .zip* are in the `⋯` menu.
+  - *Ask the agent*, at the top, now opens beside the page you're on; the floating button is gone.
+- 🌐 **Browser: a quieter top bar, tabs and sidebar** ([#504](https://github.com/utkarsh5026/aws-analyzer/pull/504))
+  - Tabs narrow as you open more, and the ones that don't fit wait in the list at the end of the row. Right-click one to fold its service's tabs.
+  - The sidebar's icons are grey, but for the service you're in and the one you point at.
+  - Point at the region to see its name and whether uploads are on.
 - 🌐 **A new logo** ([#505](https://github.com/utkarsh5026/aws-analyzer/pull/505))
   - The a of analyzer is now a magnifying glass, in the browser's tab and bar, the guides and README.
 - 🌐 **Browser: a function's "Wired to" boxes open more things** ([#506](https://github.com/utkarsh5026/aws-analyzer/pull/506))

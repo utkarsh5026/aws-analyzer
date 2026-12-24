@@ -672,6 +672,7 @@ not started, needs the user.
 | One Lambda run's page | in progress | #482 | First part, all read-only: `@run` with the verdict, the trip, the code beside the log, the comparison with the day's other runs and what to do (`server/lambda_run.py`, `ui/lambda/run/`). Not yet: replaying a run's event, saving it as a test case. |
 | Amazon ECS | in progress | #503 | Pages only, like CloudWatch Logs: the list of services (`server/ecs_list.py`, `ui/ecs/EcsList.tsx`) and a service's page (`@service`, `server/ecs_pages.py`, `ui/ecs/EcsPage.tsx`: Overview, Tasks with last log lines, Events, Settings). Not yet: auto scaling limits, load balancer target health, a Watch kind, a toolkit for the agent, live refresh during a deployment. |
 | Watch (ROADMAP.md, step 3) | in progress | #471 | First part: the Watch tab, the Watch button, notices, and tiles for Lambda functions, SQS queues and Step Functions state machines (`server/watch/`, `ui/watch/`). Then the wall on one clock: a lane per thing over the same hour, what went first (`watch/story.py`), every number unfolded, and their log lines merged (`ui/watch/WatchedLines.tsx`). Not yet: other services, "Tell me when", sets. |
+| A calmer frame | in review | #504 | The bar's search on one line and the region alone; one Ask button, in the bar, opening the drawer; tabs that narrow, then wait in the list; the rail's icons grey but for the open one; the S3 list at full width with *Info* for the folder's panel (`folderInfoShown`), *Filters* inside the box, the rest in ⋯. |
 
 ### Motion (December 2026)
 
