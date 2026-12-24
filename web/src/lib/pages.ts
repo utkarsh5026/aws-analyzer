@@ -11,6 +11,7 @@ import { API_COMMANDS, APIGATEWAY, apiPlaceOfCall, apiPlaceOfCommand } from "./a
 import { ATHENA, athenaPage, athenaPageForAction } from "./athenaPage";
 import { BEDROCK_CHAT } from "./bedrock";
 import { S3 } from "./bucketPages";
+import { ECS, servicePage } from "./ecs";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { MACHINE_COMMANDS, placeOfCall, placeOfCommand } from "./machineCommands";
 import { STEPFUNCTIONS } from "./machinePage";
@@ -337,6 +338,7 @@ export function pageForCommand(service: string, command: string, args: Record<st
   if (isFunctionInfo) return functionPage(args.name as string);
   const isKbInfo = service === BEDROCK_KB && command === "kb_info" && Boolean(args.kb);
   if (isKbInfo) return kbPage(args.kb as string);
+  if (service === ECS && command === "service") return args.name ? servicePage(args.name) : null;
   if (service === VPC) return vpcPlaceOfCommand(command, args);
   if (service === APIGATEWAY) return apiPlaceOfCommand(command, args);
   if (service === STEPFUNCTIONS) return placeOfCommand(command, args);
