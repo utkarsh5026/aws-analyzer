@@ -1,16 +1,19 @@
 /**
  * One attribute beside the grid: how many items have it, its types, the values it takes (each a link to those items)
- * or examples of them, and links to its odd items: the ones holding another type, and the ones without it.
+ * or examples of them, those values counted over more of the table once asked, and links to its odd items: the ones
+ * holding another type, and the ones without it.
  */
 
 import { ArrowRight, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import type { SchemaAttribute, SchemaPage } from "../../api/dynamodb";
+import type { PageTable, SchemaAttribute, SchemaPage } from "../../api/dynamodb";
 import { itemsRoute, NO_QUERY } from "../../lib/tablePage";
 import { CUT_MARK, distinctWords, isMixed, oddItemLinks, shareWords } from "../../lib/tableSchema";
 import { Icon } from "../Icon";
 import { GHOST, LABEL, OV_PANEL } from "../look";
 import { useEscape } from "../useEscape";
+import { Reaches, ReadOutcome } from "./DeepRead";
+import { type TableRead, useTableRead } from "./useTableRead";
 
 const PERCENT = 100;
 const EMPTY_TEXT = "(empty text)";
@@ -37,10 +40,16 @@ function valueRoute(table: string, attribute: SchemaAttribute, text: string): st
   return itemsRoute(table, { ...NO_QUERY, filters: [{ attribute: attribute.path, op: "=", value }] });
 }
 
-function ValueRow({ table, attribute, at }: { table: string; attribute: SchemaAttribute; at: number }) {
-  const value = attribute.values[at];
-  if (!value) return null;
-  const share = value.items / attribute.items;
+interface ValueRowProps {
+  table: string;
+  attribute: SchemaAttribute;
+  value: { text: string; items: number };
+  /** The items its share is of: those that have the attribute. */
+  of: number;
+}
+
+function ValueRow({ table, attribute, value, of }: ValueRowProps) {
+  const share = value.items / Math.max(1, of);
   const href = valueRoute(table, attribute, value.text);
   const face = (
     <>
@@ -91,13 +100,54 @@ function Values({ table, attribute }: { table: string; attribute: SchemaAttribut
   return (
     <Part title={others > 0 ? "Its commonest values" : "Its values"}>
       <ul class="tw:flex tw:flex-col tw:gap-1 tw:m-0 tw:p-0 tw:list-none">
-        {values.map((_, at) => (
-          <ValueRow key={at} table={table} attribute={attribute} at={at} />
+        {values.map((value) => (
+          <ValueRow key={value.text} table={table} attribute={attribute} value={value} of={attribute.items} />
         ))}
       </ul>
       {others > 0 ? (
         <p class="tw:mt-1.5 tw:mb-0 tw:text-muted tw:text-[.78rem]">{`and ${others.toLocaleString("en-US")} more`}</p>
       ) : null}
+    </Part>
+  );
+}
+
+/** Its values counted over more of the table than the sample, once asked: 10,000 items, 100,000 or every one. */
+function CountedValues({ table, attribute, read }: { table: PageTable; attribute: SchemaAttribute; read: TableRead }) {
+  const { found } = read;
+  const others = found ? found.distinct - found.values.length : 0;
+  return (
+    <Part title={found ? `Counted over ${found.scanned.toLocaleString("en-US")} items` : "Count over more items"}>
+      <div class="aa-ddb-counted-values tw:flex tw:flex-col tw:gap-2">
+        {found ? (
+          <ul class="tw:flex tw:flex-col tw:gap-1 tw:m-0 tw:p-0 tw:list-none">
+            {found.values.map((value) => (
+              <ValueRow
+                key={value.text}
+                table={table.name}
+                attribute={attribute}
+                value={value}
+                of={found.matched - found.missing}
+              />
+            ))}
+          </ul>
+        ) : null}
+        {others > 0 ? (
+          <p class="tw:m-0 tw:text-muted tw:text-[.78rem]">{`and ${others.toLocaleString("en-US")} more values`}</p>
+        ) : null}
+        {found?.missing ? (
+          <p class="tw:m-0 tw:text-muted tw:text-[.78rem]">
+            {`${found.missing.toLocaleString("en-US")} of them don't have it.`}
+          </p>
+        ) : null}
+        <ReadOutcome read={read} />
+        <Reaches
+          table={table}
+          read={read}
+          onPick={(reach) =>
+            read.start({ kind: "values", table: table.name, attribute: attribute.path, limit: reach.limit })
+          }
+        />
+      </div>
     </Part>
   );
 }
@@ -142,7 +192,7 @@ function OddItems({ table, page, attribute }: { table: string; page: SchemaPage;
 }
 
 interface PanelProps {
-  table: string;
+  table: PageTable;
   page: SchemaPage;
   attribute: SchemaAttribute;
   onClose: () => void;
@@ -151,6 +201,7 @@ interface PanelProps {
 /** The open attribute. Esc or the ✕ closes it. */
 export function AttributePanel({ table, page, attribute, onClose }: PanelProps) {
   useEscape(onClose);
+  const read = useTableRead();
   const held = `${attribute.items.toLocaleString("en-US")} of ${page.sampled.toLocaleString("en-US")} items`;
   const facts = [`In ${held}`, distinctWords(attribute), attribute.span].filter(Boolean).join(" · ");
   return (
@@ -167,8 +218,11 @@ export function AttributePanel({ table, page, attribute, onClose }: PanelProps) 
         <p class="tw:mt-1 tw:mb-0 tw:text-muted tw:text-[.82rem]">{facts}</p>
       </div>
       <Types attribute={attribute} />
-      <Values table={table} attribute={attribute} />
-      <OddItems table={table} page={page} attribute={attribute} />
+      {read.found ? null : <Values table={table.name} attribute={attribute} />}
+      {page.is_whole && attribute.values.length === attribute.distinct ? null : (
+        <CountedValues table={table} attribute={attribute} read={read} />
+      )}
+      <OddItems table={table.name} page={page} attribute={attribute} />
     </aside>
   );
 }

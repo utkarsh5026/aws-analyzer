@@ -1831,10 +1831,22 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ddb_schema.py`: `GET /api/dynamodb/schema/<table>?n=` (`SchemaPage`: one `sample()`, then the pure
   `dynamodb/shapes.py`'s `table_shape`: `item_kinds` tells items apart by the words in their keys' shapes, each
   `SchemaAttribute` counted `by_kind` with its commonest values, `schema_verdict`), drawn by `SchemaTab.tsx`,
-  `AttributeGrid.tsx` and `AttributePanel.tsx`, pure side `lib/tableSchema.ts`. The page
-  takes the place of `table_info()`, `scan()`, `query()`, `more()` and `get()` in the menus (`DONE_BY_PAGES`), and a
-  report's calls to them open it (`lib/pages.ts`'s `pageForCall`). A table cell that names a thing with a page is a
-  `_kit` `_NamedCell(text, call)`: plain text in a notebook, a link in the page (tables()'s names).
+  `AttributeGrid.tsx` and `AttributePanel.tsx`, pure side `lib/tableSchema.ts`. The PartiQL tab is `ddb_sql.py`: `GET
+  /api/dynamodb/partiql/<table>?statement=&values=&start=` (an `ItemsPage`; only a SELECT is sent, a row opens only
+  when it holds the table's whole key; drawn by `SqlTab.tsx`, pure side `lib/partiql.ts`). Reads of many items are
+  `ddb_reads.py`'s jobs, `POST /api/dynamodb/reads` (`ReadAsked`: count, values or largest, up to `limit` or every
+  item; `progress` then `found`, a `ReadFound`, which Stop still gives for what was read), followed by
+  `useTableRead.ts` and drawn by `CountItems.tsx` and `DeepRead.tsx` (pure side `lib/tableReads.ts`, which says what a
+  whole read takes first). It's all DynamoDB has here besides its list (`isWholeService`): every command is in
+  `DONE_BY_PAGES`, an old command address moves to its place on the table's page (`tablePageForCommand`), and so does
+  a report's call (`tablePageForAction`). A new command needs a place there. A table cell that names a thing with a
+  page is a `_kit` `_NamedCell(text, call)`: plain text in a notebook, a link in the page (tables()'s names).
+- `ddb_list.py`: DynamoDB's table list (`#/dynamodb/tables`, `web/src/ui/dynamodb/TableList.tsx`, loaded with import() on
+  first open by `LazyTableList.tsx`, pure side `web/src/lib/tableList.ts`), the VPC list its model: route in
+  `ddb_routes.py`, `GET /api/dynamodb/tables?step=list|numbers&refresh=`, two steps (`table_reports(metrics=False)`, then
+  `add_metrics()`, a day from CloudWatch), each answering the whole `TableListing` as far as it's read; `TableLister` keeps
+  it for `LIST_KEPT`. Each `ListedTable` comes from the pure `dynamodb/listing.py` (`table_status`, `leading_finding`,
+  `problem_rank`) and `table_findings`; the page keeps its last list under `aa-tl:default`.
 - `sfn_pages.py`: a Step Functions state machine's page as data (`#/stepfunctions/@machine/<name>`,
   `web/src/ui/stepfunctions/`, loaded with import() on first open, pure side `lib/machinePage.ts`), route in
   `sfn_routes.py`, imported on first use: `GET /api/stepfunctions/machines/<machine>?days=&refresh=` (`MachinePage`,

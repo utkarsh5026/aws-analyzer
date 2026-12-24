@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🗃️ **DynamoDB: opens on its tables in the browser, in place of its reports** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - Every table in one list, throttled and unprotected ones first, with its items, reads and writes, billing and cost.
+  - A table's page now does the rest: a spread sample and an exact count in *Items*, values and largest items over the whole table in *Schema*, and a *PartiQL* tab for a SELECT.
+  - Anything that reads every item says first what it takes, and *Stop* keeps what it found. Old links open the tab that took their place.
 - ⚡ **Lambda: a page for one run** ([#482](https://github.com/utkarsh5026/aws-analyzer/pull/482))
   - *Open this run's page*, in the Logs and Errors tabs, says why the run failed, what most likely called it, and what it had already written.
   - Its code sits beside its log: the lines that ran, the line it stopped on, and whether that line is new.

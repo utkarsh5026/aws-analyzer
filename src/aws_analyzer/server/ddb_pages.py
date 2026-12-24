@@ -23,6 +23,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.errors import _error_name
 from .._kit.fmt import _utcnow
+from ..dynamodb.analysis import request_cost
 from ..dynamodb.models import TableInfo, TableMetrics
 from ..dynamodb.overview import AccessPath, TableCostPart, TableVerdict, table_overview
 from ..dynamodb.words import _STREAM_VIEWS, _TABLE_CLASSES, _TTL_STATES, _billing_label
@@ -38,7 +39,9 @@ _ARN_REGION = 3
 @dataclass
 class PageTable:
     """
-    Which table the page is about: DynamoDB's own count and size of it are estimates, refreshed about every 6 hours.
+    Which table the page is about: DynamoDB's own count and size of it are estimates, refreshed about every 6
+    hours. `read_price` is dollars per read unit (None on provisioned capacity), to say what reading all of it would
+    cost before doing it.
     """
 
     name: str
@@ -51,6 +54,7 @@ class PageTable:
     size_bytes: int | None
     average_item_bytes: float | None
     ttl_attribute: str
+    read_price: float | None
 
 
 @dataclass
@@ -108,9 +112,10 @@ def _region_of(arn: str) -> str:
     return parts[_ARN_REGION] if len(parts) > _ARN_REGION else ""
 
 
-def _page_table(info: TableInfo) -> PageTable:
+def _page_table(info: TableInfo, prices: dict[str, float]) -> PageTable:
     return PageTable(info.name, info.arn, _region_of(info.arn), info.status, info.created, info.on_demand,
-                     info.item_count, info.size_bytes, info.avg_item_size, _live_ttl_attribute(info))
+                     info.item_count, info.size_bytes, info.avg_item_size, _live_ttl_attribute(info),
+                     request_cost(1.0, 0.0, prices) if info.on_demand else None)
 
 
 def _live_ttl_attribute(info: TableInfo) -> str:
@@ -167,7 +172,7 @@ def table_page(info: TableInfo, metrics: TableMetrics | None, prices: dict[str, 
     """
     overview = table_overview(info, metrics, prices)
     return TablePage(
-        table=_page_table(info), read_at=read_at, verdict=overview.verdict, usage=_page_usage(info, metrics),
+        table=_page_table(info, prices), read_at=read_at, verdict=overview.verdict, usage=_page_usage(info, metrics),
         paths=overview.paths, findings=page_findings(overview.findings), passing=overview.passing,
         cost=overview.cost, monthly=sum(part.monthly for part in overview.cost), settings=_settings(info),
         tags=info.tags, errors=read_errors,

@@ -17,7 +17,8 @@ import { MESSAGING, queuePageFor } from "./messagingPage";
 import { pageRoute, routeFor } from "./route";
 import { MACHINE_TAB, sagemakerPage, sagemakerPageForAction } from "./sagemakerPage";
 import { OPENSEARCH, STORE_LIST_PAGE, storePageForAction } from "./storePage";
-import { DYNAMODB, tablePage, tablePageForAction } from "./tablePage";
+import { TABLE_LIST_PAGE } from "./tableList";
+import { DYNAMODB, tablePageForAction, tablePageForCommand } from "./tablePage";
 import { SAGEMAKER } from "./thisMachine";
 import { VPC, vpcPage } from "./vpcPage";
 
@@ -44,8 +45,9 @@ export const INVOKE_TAB = "invoke";
  * (#/opensearch/stores) is overview(), and a domain's or collection's page indexes(), index_info(), sample() and search(). Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
  * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. Nor has Athena: its
  * page (ui/athena/) is overview(), queries(), query(), expensive(), failures(), catalog(), crawlers() and query_code()
- * as tabs, and a catalog table's page table_info(). A DynamoDB
- * table's page is table_info(), and its Items tab scan(), query(), more() and get(), opened from tables() or a search. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), its
+ * as tabs, and a catalog table's page table_info(). Nor has DynamoDB: its list (#/dynamodb/tables) is tables(), and a
+ * table's page table_info(), with scan(), sample(), query(), more(), get() and count() as its Items tab, schema(),
+ * value_counts() and largest() as its Schema tab, and sql() as its PartiQL tab. Bedrock's Chat page (ui/chat/) is ask(), retrieve() (its Search only) and new_chat(), its
  * History transcript() and last(), to read, copy or download, and its settings popup settings(), set(), unset() and fields();
  * its Models page is models(). Its Test page (ui/bedrock/TestPage.tsx) lists the rest, with use() and set(), which pick
  * what the test runs ask (request() and code() show the test runs' setup too, not the page's chat).
@@ -84,7 +86,20 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
     "evaluate",
   ]),
   [OPENSEARCH]: new Set(["overview", "use", "indexes", "index_info", "sample", "search"]),
-  dynamodb: new Set(["table_info", "scan", "query", "more", "get"]),
+  [DYNAMODB]: new Set([
+    "tables",
+    "table_info",
+    "scan",
+    "query",
+    "more",
+    "get",
+    "sample",
+    "sql",
+    "schema",
+    "value_counts",
+    "largest",
+    "count",
+  ]),
   [BEDROCK_CHAT]: new Set([
     "use",
     "kbs",
@@ -306,7 +321,7 @@ function withoutRunFlag(args: Record<string, string>): Record<string, string> {
 /**
  * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
  * knowledge base -> its page, bucket_info's for a bucket -> its page, vpc_info's for a VPC -> its page, api_info's
- * for an API -> its page, table_info's for a DynamoDB table -> its page, an OpenSearch command's -> its store's,
+ * for an API -> its page, a DynamoDB command's -> its table's, or the list when it names none, an OpenSearch command's -> its store's,
  * or the list when it names none, and an Athena command's -> its tab or its table's page.
  */
 export function pageForCommand(service: string, command: string, args: Record<string, string>): string | null {
@@ -320,8 +335,7 @@ export function pageForCommand(service: string, command: string, args: Record<st
   if (isApiInfo) return apiPage(args.name as string, "", args.stage ?? "");
   const isMachineInfo = service === STEPFUNCTIONS && command === "state_machine" && Boolean(args.name);
   if (isMachineInfo) return machinePage(args.name as string);
-  const isTableInfo = service === DYNAMODB && command === "table_info" && Boolean(args.table);
-  if (isTableInfo) return tablePage(args.table as string);
+  if (service === DYNAMODB) return tablePageForCommand(command, args) ?? routeFor(DYNAMODB, TABLE_LIST_PAGE);
   if (service === OPENSEARCH)
     return storePageForAction({ call: command, command, kwargs: args }) ?? routeFor(OPENSEARCH, STORE_LIST_PAGE);
   if (service === ATHENA) return athenaPageForAction({ call: command, command, kwargs: args }) ?? athenaPage();
@@ -348,5 +362,6 @@ export function pageForCall(service: string, action: Action): string | null {
   if (service === OPENSEARCH) return storePageForAction(action);
   if (service === ATHENA) return athenaPageForAction(action);
   if (service === SAGEMAKER) return sagemakerPageForAction(action);
-  return service === DYNAMODB ? tablePageForAction(action) : null;
+  if (service !== DYNAMODB) return null;
+  return action.command === "tables" ? routeFor(DYNAMODB, TABLE_LIST_PAGE) : tablePageForAction(action);
 }
