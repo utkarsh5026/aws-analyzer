@@ -2253,6 +2253,29 @@ def test_the_chat_streams_an_answer_follows_up_keeps_its_settings_and_comes_back
     expect(page.locator(".aa-chat-empty h1")).to_have_text("Ask support-docs a question")
 
 
+def test_a_knowledge_bases_chat_asks_only_the_files_picked(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/support-docs?tab=chat")
+    page.get_by_role("button", name="Files: All files").click()
+    panel = page.get_by_role("dialog", name="Files to look in")
+    expect(panel.get_by_role("checkbox").nth(1)).to_be_visible()
+    panel.get_by_role("textbox").fill("refund")
+    expect(panel.get_by_role("checkbox")).to_have_count(1)
+    panel.get_by_role("checkbox").check()
+    expect(panel).to_contain_text("Questions look only in refund-policy.pdf")
+    page.keyboard.press("Escape")
+    expect(panel).to_have_count(0)
+    box = page.get_by_label("Your question")
+    box.fill("How do refunds work?")
+    box.press("Enter")
+    expect(page.locator(".aa-chat-facts").first).to_contain_text("only refund-policy.pdf")
+    for source in page.locator(".aa-chat-source").all():
+        expect(source).to_contain_text("refund-policy.pdf")
+    page.reload()
+    page.get_by_role("button", name="Files: refund-policy.pdf").click()
+    panel.get_by_role("button", name="All files").click()
+    expect(page.get_by_role("button", name="Files: All files")).to_be_visible()
+
+
 def test_the_history_jumps_to_a_question_and_downloads_the_chat(page, served, tmp_path):
     _open(page, served, "#/bedrock_kb/chat")
     toggle = page.get_by_role("button", name="History", exact=True)

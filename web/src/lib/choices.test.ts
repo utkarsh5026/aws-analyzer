@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choiceScore, kbChoices, modelChoices, rankChoices, stepTo } from "./choices";
+import { choiceScore, fileChoices, kbChoices, modelChoices, rankChoices, rankFiles, stepTo, withFile } from "./choices";
 
 const kbs = kbChoices([
   { id: "ABCDE12345", name: "kb-bajaj-general-finders-ai-hierarchical-chunking", status: "ACTIVE", description: "" },
@@ -78,5 +78,31 @@ describe("stepTo", () => {
 
   it("has nowhere to go in an empty list", () => {
     expect(stepTo(0, 1, 0)).toBe(-1);
+  });
+});
+
+describe("files", () => {
+  const refunds = { uri: "s3://docs/policies/refunds.pdf", name: "refunds.pdf", folder: "policies/", source: "" };
+  const files = [
+    { ...refunds, is_partial: false },
+    { uri: "s3://docs/faq.md", name: "faq.md", folder: "", source: "faq", is_partial: true },
+  ];
+
+  it("lists each with its folder and source, a picked one that isn't listed first", () => {
+    const lines = fileChoices(files, ["s3://docs/gone.pdf", refunds.uri]);
+    expect(lines.map((line) => line.name)).toEqual(["gone.pdf", "refunds.pdf", "faq.md"]);
+    expect(lines.map((line) => line.about)).toEqual(["s3://docs/gone.pdf", "policies/", "faq"]);
+    expect(lines[2]?.note).toBe("partly indexed");
+  });
+  it("finds a file by name or folder, and offers a whole path that isn't listed", () => {
+    const lines = fileChoices(files, []);
+    expect(rankFiles(lines, "polic").map((line) => line.id)).toEqual([refunds.uri]);
+    expect(rankFiles(lines, refunds.uri).map((line) => line.id)).toEqual([refunds.uri]);
+    expect(rankFiles(lines, " s3://docs/new.pdf ").map((line) => line.id)).toEqual(["s3://docs/new.pdf"]);
+    expect(rankFiles(lines, "s3://docs/")).toHaveLength(2);
+  });
+  it("ticks and unticks", () => {
+    expect(withFile(["a"], "b")).toEqual(["a", "b"]);
+    expect(withFile(["a", "b"], "a")).toEqual(["b"]);
   });
 });

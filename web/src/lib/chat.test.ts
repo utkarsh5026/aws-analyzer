@@ -45,6 +45,7 @@ function turn(more: Partial<ChatTurn>): ChatTurn {
     text: "",
     marked: "",
     settings: {},
+    files: [],
     report: { box_class: "", badge: "", rules: [], blocks: [] },
     ...more,
   };
@@ -52,7 +53,13 @@ function turn(more: Partial<ChatTurn>): ChatTurn {
 
 describe("placeFromText", () => {
   it("reads a kept place and forgives anything else", () => {
-    expect(placeFromText('{"chat":"c","kb":"B","model":"m1"}')).toEqual({ chat: "c", kb: "B", model: "m1" });
+    expect(placeFromText('{"chat":"c","kb":"B","model":"m1"}')).toEqual({
+      chat: "c",
+      kb: "B",
+      model: "m1",
+      files: [],
+    });
+    expect(placeFromText('{"files":["s3://b/a.pdf",3]}').files).toEqual(["s3://b/a.pdf"]);
     expect(placeFromText('{"chat":3}')).toEqual(NO_PLACE);
     expect(placeFromText("not json")).toEqual(NO_PLACE);
     expect(placeFromText(null)).toEqual(NO_PLACE);
@@ -82,6 +89,10 @@ describe("startingModel", () => {
 describe("turnFacts", () => {
   it("says an answer's model, grounding, sources, cost and time", () => {
     expect(turnFacts(turn({}))).toEqual(["Claude Haiku 4.5", "82% grounded", "1 source cited", "≈ <$0.01", "2.3s"]);
+  });
+  it("names the only files it looked in", () => {
+    expect(turnFacts(turn({ files: ["s3://b/x/a.pdf"] }))[1]).toBe("only a.pdf");
+    expect(turnFacts(turn({ retrieve_only: true, files: ["s3://b/a.pdf", "s3://b/b.pdf"] }))[2]).toBe("only 2 files");
   });
   it("says a search's passages", () => {
     expect(turnFacts(turn({ retrieve_only: true, grounded: null }))).toEqual([

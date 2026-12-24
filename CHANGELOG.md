@@ -11,9 +11,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🌐 **The browser's sidebar can sit on the right**
+- 🌐 **The browser's sidebar can sit on the right** ([#494](https://github.com/utkarsh5026/aws-analyzer/pull/494))
   - The button at the foot of the sidebar's icons moves it to the other edge of the page, and back.
   - Your browser remembers where you left it.
+- 💬 **Browser: ask a knowledge base only some of its files** ([#495](https://github.com/utkarsh5026/aws-analyzer/pull/495))
+  - *All files*, in the chat's question box, lists the knowledge base's files to search and tick, on its *Chat* tab and on Bedrock's Chat page.
+  - Each answer says which files it was kept to.
 
 ### Fixed
 

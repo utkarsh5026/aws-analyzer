@@ -1,6 +1,6 @@
 /**
- * The Chat page's conversation: which one is open and with what (the knowledge base, model and settings, kept in the
- * browser), its turns, the question being answered, and the earlier conversations the server still holds. Asking
+ * The Chat page's conversation: which one is open and with what (the knowledge base, its files, the model and settings,
+ * kept in the browser), its turns, the question being answered, and the earlier conversations the server still holds. Asking
  * follows the question's job; one that ends without a turn (an error, Stop) stays as `failed`, with what was written
  * of it, so it can be asked again. A conversation opened while it's still answering follows that answer to its end.
  */
@@ -148,7 +148,10 @@ export function useChat(settings: SettingValues, { asked = "", pinned = "" }: Op
 
   useEffect(() => keep(PLACE_KEY, place), [place]);
 
-  /** Draws a conversation the server holds, on its own knowledge base; one it has forgotten leaves the list. */
+  /**
+   * Draws a conversation the server holds, on its own knowledge base and the files it asked last; one it has forgotten
+   * leaves the list.
+   */
   const open = async (chat: string, on: Partial<ChatPlace> = {}): Promise<void> => {
     setOpening(true);
     setFailed(null);
@@ -156,7 +159,8 @@ export function useChat(settings: SettingValues, { asked = "", pinned = "" }: Op
     try {
       const read = await readChat(chat);
       setTurns(read.turns);
-      setPlace((now) => ({ ...now, ...on, chat }));
+      const files = read.turns.at(-1)?.files ?? [];
+      setPlace((now) => ({ ...now, ...on, chat, files: on.kb ? files : now.files }));
       if (read.asking) {
         const asking = { question: read.asking.question, retrieveOnly: read.asking.retrieve_only };
         follow(asking, read.asking.job, read.turns);
@@ -182,6 +186,7 @@ export function useChat(settings: SettingValues, { asked = "", pinned = "" }: Op
           ...now,
           kb,
           chat: leavesChat ? "" : now.chat,
+          files: kb === now.kb ? now.files : [],
           model: startingModel(read.models, now.model, read.default_model),
         }));
       })
@@ -202,8 +207,10 @@ export function useChat(settings: SettingValues, { asked = "", pinned = "" }: Op
 
   const pickKb = (kb: string) => {
     startOver();
-    setPlace((now) => ({ ...now, kb }));
+    setPlace((now) => ({ ...now, kb, files: [] }));
   };
+
+  const pickFiles = (files: string[]) => setPlace((now) => ({ ...now, files }));
 
   const pickModel = (model: string) => setPlace((now) => ({ ...now, model }));
 
@@ -289,6 +296,7 @@ export function useChat(settings: SettingValues, { asked = "", pinned = "" }: Op
     open,
     startOver,
     pickKb,
+    pickFiles,
     pickModel,
     ask,
     stop,

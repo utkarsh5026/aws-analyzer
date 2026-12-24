@@ -66,6 +66,23 @@ class FileList:
         return [d for d in self.documents if d.status in SEARCHABLE]
 
 
+@dataclass(frozen=True)
+class FileChoice:
+    """
+    A file to pick from, as a list shows it.
+
+        folder      where it is in its bucket ('policies/'; '' at its top)
+        source      its data source's name, '' when the knowledge base's files all come from one
+        is_partial  only part of it is indexed
+    """
+
+    uri: str
+    name: str
+    folder: str = ""
+    source: str = ""
+    is_partial: bool = False
+
+
 @dataclass
 class Schema:
     """

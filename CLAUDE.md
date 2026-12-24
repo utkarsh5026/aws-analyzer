@@ -2009,7 +2009,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `looks_unfinished`) into a `RankedPage` with `next_steps`. The command page draws it itself instead of the report
   (`lib/ranked.ts`'s `isRankingCommand`, `ui/s3/RankedFiles.tsx`; Run on the same address reads it again).
 - `kb_chat.py`: Bedrock's Chat page (`#/bedrock_kb/chat`, `web/src/ui/chat/`): `GET /api/bedrock_chat/choices`
-  (knowledge bases and models), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
+  (knowledge bases and models), `GET /api/bedrock_chat/files?kb=` (its indexed files, `file_choices`, for a question's `files`), `GET /api/bedrock_chat/settings` (`request_schema()`'s fields, `field_json`), `POST
   /api/bedrock_chat/ask` (a question as a job: `text` events while RetrieveAndGenerateStream writes it, then a `turn`,
   `turn_json`) and `GET /api/bedrock_chat/chats/<id>` (its turns, and `asking`, the job of a question
   still being answered, which a page that comes back follows). A `text` event holds the answer so far as text and as `_markdown_tree` blocks. `KbChats` keeps each conversation on a View of its own
@@ -2020,7 +2020,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `PreviewAim`: a PDF at its page, else the passage found by `lib/locate.ts`, pure, letters and digits only, and marked
   by `markPassage.ts` with `CSS.highlights`), `History.tsx` the questions so far, the earlier chats and the whole conversation to copy or download
   (`lib/chatExport.ts`, pure: Markdown and JSON, made in the page from each turn's `marked` text and sources) and `Start.tsx` an empty chat; pure side `lib/chat.ts`. The question box holds what a question is asked
-  with, each a button over a `Popup.tsx` box or a list: `ChoicePicker` (knowledge base, model), `ModeMenu` (an answer
+  with, each a button over a `Popup.tsx` box or a list: `ChoicePicker` (knowledge base, model), `FilePicker` (which files it looks in, `ChatPlace.files`), `ModeMenu` (an answer
   or only a search) and `SettingsPopup`.
 - **Bedrock is one service on the page**, over two in the catalog (`bedrock_kb` and `bedrock_chat`, whose View and
   routes stay): `web/src/lib/bedrock.ts` (pure) says so: `ownServices` and `homeOf` fold `bedrock_chat` into `bedrock_kb`

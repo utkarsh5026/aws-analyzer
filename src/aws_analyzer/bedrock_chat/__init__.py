@@ -102,13 +102,16 @@ from .helpers import (
     BATCH_LIMIT, BATCH_WORKERS, DEFAULT_PROMPT, DEFAULT_SETTINGS, FILE_LIMIT, MAX_QUESTION_CHARS, RUNS_FILE,
     RUNS_FORMAT, SWEEP_LIMIT, SWEEP_MAX_COST,
 )
-from .models import Answer, DataSource, FileList, KnowledgeBase, RunScore, Schema
+from .models import Answer, DataSource, FileChoice, FileList, KnowledgeBase, RunScore, Schema
 from .analysis.parsing import collect_stream, parse_rag
 from .analysis.schema import Field, request_schema
 from .analysis.filters import (
     SOURCE_URI_KEY, as_filter, describe_filter, files_filter, split_condition, split_data_sources, with_files,
 )
-from .analysis.choices import describe_files, file_labels, file_path, kb_search_text, match_files, match_kbs, rerank_arn
+from .analysis.choices import (
+    describe_files, file_choices, file_labels, file_path, kb_search_text, match_files, match_kbs, rerank_arn,
+    unlisted_note,
+)
 from .analysis.request import (
     build_request, build_retrieve_request, coerce_setting, describe_setting, normalize_settings, retrieve_settings,
     settings_from_request, validate_request,
@@ -158,6 +161,7 @@ __all__ = [
     "Citation",
     "DataSource",
     "Field",
+    "FileChoice",
     "FileList",
     "KBDocument",
     "KnowledgeBase",
@@ -197,6 +201,7 @@ __all__ = [
     "describe_sources",
     "estimate_tokens",
     "expected_at",
+    "file_choices",
     "file_labels",
     "file_list_lines",
     "file_list_name",
@@ -255,6 +260,7 @@ __all__ = [
     "split_metadata",
     "sweep_estimate",
     "sweep_setups",
+    "unlisted_note",
     "validate_request",
     "varied_setups",
     "with_data_sources",
