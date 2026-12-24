@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🪣 **Browser: S3 has Analytics, in the browser itself**
+- 🪣 **Browser: S3 has Analytics, in the browser itself** ([#501](https://github.com/utkarsh5026/aws-analyzer/pull/501))
   - *Analytics*, beside *Files*, adds up the folder or bucket you're in: what takes the space, what it costs and what to fix. Click a tile to go into it.
   - Drag a line to try a lifecycle rule or clear old versions, and see what it saves before you copy the command.
   - Tick duplicate files to get a script that deletes them, check a backup against its folder, and find files a job couldn't read.
@@ -31,7 +31,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🪣 **Browser: S3 opens on its buckets, with no menu beside them**
+- 🪣 **Browser: S3 opens on its buckets, with no menu beside them** ([#501](https://github.com/utkarsh5026/aws-analyzer/pull/501))
   - Everything the menu had is in the browser, its *Analytics* or a bucket's own page. Old links still work.
   - *Why 403?* is in the browser's ⋯ menu, and a file's *Versions* tab shows what it was before.
 - 🚪 **API Gateway and VPC: open on their lists in the browser, with no menu beside them**
