@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import boto3
 import pytest
@@ -54,6 +55,30 @@ def test_a_log_groups_name_says_what_wrote_it(name, kind, short, function):
 ])
 def test_searching_is_by_words_in_any_case(text, line, is_match):
     assert parse_line_query(text).matches(line) is is_match
+
+
+QUERY_CASES = Path(__file__).resolve().parents[1] / "web" / "src" / "lib" / "lineQuery.cases.json"
+QUERIES = ("", "timeout orders", '"timed out" -retrying', "denied OR throttled", "-debug", '"unfinished', "OR", "--x",
+           '-"known issue" error', "Zürich")
+QUERIED = ("Orders: a TIMEOUT", "Task timed out after 3 s, retrying", "Task timed out after 3 s", "Throttled",
+           "DEBUG error x", "ERROR a known issue", "an unfinished line", "ZÜRICH")
+
+
+def _query_cases() -> list[dict]:
+    return [{"search": text, "words": parse_line_query(text).words,
+             "matching": {line: parse_line_query(text).matches(line) for line in QUERIED}} for text in QUERIES]
+
+
+def test_the_page_searches_live_lines_as_the_server_does():
+    """
+    lineQuery.test.ts checks the page's own reading of a search against this file. After the search changes, write it
+    again: python -c "import sys; sys.path[:0] = ['src', 'tests']; import test_cloudwatch_logs as t; t.write_query_cases()"
+    """
+    assert json.loads(QUERY_CASES.read_text()) == _query_cases()
+
+
+def write_query_cases() -> None:
+    QUERY_CASES.write_text(json.dumps(_query_cases(), indent=2, ensure_ascii=False) + "\n")
 
 
 def _as_python(pattern: str) -> re.Pattern:
@@ -131,6 +156,7 @@ def test_lines_of_the_same_problem_share_a_signature():
     ids = ("8f5ce35b-1111-4222-8333-444455556666", "00000000-1111-4222-8333-444455556666")
     first, second = (signature_of(f"Timeout after {n}.5 s for {request}") for n, request in zip((3, 41), ids))
     assert first == second == "Timeout after <n> s for <id>"
+    assert signature_of("read s3://raw/17.csv on EC2 in 3 s") == "read s3://raw/<n>.csv on EC2 in <n> s"
     assert signature_of("KeyError: 'amount'") != signature_of("KeyError: 'price'")
 
 

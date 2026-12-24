@@ -1965,7 +1965,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   the last sample's `read_at` and every connection after it asks with `since=` (`lib/following.ts`'s `resumeAddress`;
   `followLive` takes a function for its address), `feeds.py`'s `_LogReads` overlaps the reads (every minute 5 minutes
   back) and sends each line once, what didn't fit is said (`cut`, `runs_cut`, `skipped`), and `ui/Pause.tsx` holds a
-  live list still.
+  live list still. **A log is followed through `ui/live/`**: `LiveView.tsx` (the sticky `LiveBar`, the verdict,
+  `ErrorsBeside` the list) for CloudWatch Logs (`ui/logs/LiveLinesView.tsx`) and a function's runs or lines
+  (`ui/lambda/LiveRunsView.tsx`), and `FoldedLines.tsx` with the bar alone for Watch; `useHoldOnScroll` pauses a list once
+  it's scrolled into. What it says is the pure `lib/liveBoard.ts` (an error 'new', 'coming' or 'quiet', the sentence, the
+  bars, lines folded under headings), which tells lines that say the same only by the `shape` the server gives each line
+  and error (`signature_of`), never by their words; `lib/lineQuery.ts` reads the live search as
+  `cloudwatch_logs/analysis/search.py` does, both checked on `lineQuery.cases.json` (written by
+  `tests/test_cloudwatch_logs.py`). `tests/fake_logs.py`'s `keep_writing` gives `/redesign`'s server new lines to follow.
 - `ping.py` (temporary, Phase 0 of `/web`): `GET /ping`, a page (`static/ping.js`, `ping.css`) that checks whether
   the notebook's proxy streams `/api/ping-stream` (Server-Sent Events) and passes `/api/ping-socket` (a WebSocket);
   the terminal prints its link on SageMaker. It goes once the transport is chosen.

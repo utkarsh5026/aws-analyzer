@@ -73,18 +73,22 @@ def _line_json(event: Any) -> dict[str, Any]:
     """
     One line of a run: when, its text as a table shows it (readable_line), and as the run panel reads it: its level
     (line_level: 'error', 'warn', 'info', 'debug', 'platform', 'report' or ''), its body without what Lambda writes
-    before it and its JSON fields (split_line), the REPORT line's numbers, and where its traceback says the function's
-    own code failed.
+    before it and its JSON fields (split_line), its one-line headline and the shape it shares with lines that say the
+    same (CloudWatch Logs' signature_of), the REPORT line's numbers, and where its traceback says the function's own
+    code failed.
     """
+    from ..cloudwatch_logs.analysis import line_headline, signature_of
     from ..lambda_functions.analysis.errors import classify_error
     from ..lambda_functions.analysis.logs import line_level, parse_report, readable_line, split_line
 
     is_error = bool(classify_error(event.message))
     report = parse_report(event.message)
     parts = split_line(event.message)
+    headline = line_headline(parts.text)
     return {"time": json_value(event.time), "text": readable_line(event.message), "matched": event.matched,
             "error": is_error, "report": report is not None, "level": line_level(event.message),
             "body": parts.text, "fields": _fields_json(parts.fields),
+            "headline": headline, "shape": signature_of(headline),
             "numbers": _invocation_json(report) if report is not None else None,
             "failing": _failing_json(event.message) if is_error else None}
 
@@ -92,14 +96,16 @@ def _line_json(event: Any) -> dict[str, Any]:
 def run_json(run: Any) -> dict[str, Any]:
     """
     One run as the Logs tab lists and opens it: its key, request ID, stream, status, when, run time and memory (None
-    until its REPORT line), cold start, what made it fail ({kind, summary}) and its lines.
+    until its REPORT line), cold start, what made it fail ({kind, summary, shape}: two runs that failed the same way
+    share the shape) and its lines.
     """
+    from ..cloudwatch_logs.analysis import signature_of
     from ..lambda_functions.helpers import stream_version
 
     error = run.error
     return {"key": run.key, "request_id": run.request_id, "stream": run.stream, "version": stream_version(run.stream),
             "status": run.status, "start": json_value(run.start), "end": json_value(run.end), "cold": run.cold,
-            **_invocation_json(run.report), "error": {"kind": error[0], "summary": error[1]} if error else None,
+            **_invocation_json(run.report), "error": error and {"kind": error[0], "summary": error[1], "shape": signature_of(error[1])},
             "lines": [_line_json(event) for event in run.events]}
 
 

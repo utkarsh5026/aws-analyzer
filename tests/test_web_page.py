@@ -1351,6 +1351,9 @@ def test_the_logs_tab_asks_the_runs_fields_sorts_and_groups_them(page, served):
     expect(page.locator(".aa-runs-live-button")).to_be_disabled()
 
 
+FOLLOWING = ".aa-lv-following"
+
+
 def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
     sockets: list[str] = []
     polls: list[str] = []
@@ -1361,12 +1364,11 @@ def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
     expect(page.locator(".aa-run-row").first).to_be_visible()
     live_button = page.locator(".aa-runs-live-button")
     live_button.click()
-    expect(live_button).to_have_attribute("aria-pressed", "true")
-    expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
-    expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    expect(page.locator(FOLLOWING)).to_contain_text("Following its new lines, every 5", timeout=20_000)
+    expect(page.locator(".aa-lv .aa-live-dot.aa-on")).to_have_count(1)
     assert any("/api/live/lambda_functions/lines/socket?name=orders-etl" in url for url in sockets) and not polls
-    live_button.click()
-    expect(page.locator(".aa-runs-live")).to_have_count(0)
+    page.locator(".aa-lv-stop").click()
+    expect(page.locator(".aa-lv")).to_have_count(0)
 
 
 def _start_run(request_id: str) -> None:
@@ -1383,8 +1385,8 @@ def test_live_holds_still_while_paused_and_keeps_its_runs_once_stopped(page, ser
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=1h")
     live_button = page.locator(".aa-runs-live-button")
     live_button.click()
-    expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
-    pause, runs = page.locator(".aa-runs-live .aa-pause"), page.locator(".aa-run-row")
+    expect(page.locator(FOLLOWING)).to_contain_text("Following its new lines, every 5", timeout=20_000)
+    pause, runs = page.locator(".aa-lv .aa-pause"), page.locator(".aa-run-row")
     pause.click()
     held = runs.count()
     _start_run(f"paused-{time.time_ns()}")
@@ -1392,11 +1394,11 @@ def test_live_holds_still_while_paused_and_keeps_its_runs_once_stopped(page, ser
     expect(runs).to_have_count(held)
     pause.click()
     expect(runs).to_have_count(held + 1)
-    live_button.click()
-    expect(page.locator(".aa-runs-live")).to_have_count(0)
+    page.locator(".aa-lv-stop").click()
+    expect(page.locator(".aa-lv")).to_have_count(0)
     expect(runs).to_have_count(held + 1)
     live_button.click()
-    expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    expect(page.locator(".aa-lv .aa-live-dot.aa-on")).to_have_count(1)
     page.wait_for_timeout(500)
     since = [parse_qs(urlsplit(url).query)["since"][0] for url in (sockets[0], sockets[-1])]
     assert since[0] < since[1]
@@ -1409,8 +1411,8 @@ def test_live_polls_when_a_socket_cant_open(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=24h")
     expect(page.locator(".aa-run-row").first).to_be_visible()
     page.locator(".aa-runs-live-button").click()
-    expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
-    expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    expect(page.locator(FOLLOWING)).to_contain_text("Following its new lines, every 5", timeout=20_000)
+    expect(page.locator(".aa-lv .aa-live-dot.aa-on")).to_have_count(1)
     assert polls and "name=orders-etl" in polls[0]
 
 
@@ -3919,7 +3921,7 @@ def test_the_wall_puts_everything_on_one_clock_with_its_lines(page, served, watc
     expect(lane.locator(".aa-watch-number").last).to_contain_text("Longest run")
     lines = page.locator(".aa-watch-lines")
     expect(lines.locator("h2")).to_have_text("What they're writing")
-    expect(lines).to_contain_text("Live, 1 log group")
+    expect(lines.locator(".aa-lv-state")).to_have_text("Live · 1 log group")
     lane.locator(".aa-watch-plot").first.click()
     expect(lines.locator("h2")).to_have_text(re.compile(r"What they wrote at \d\d:\d\d"))
     expect(lane.locator(".aa-watch-cursor")).to_have_count(5)
@@ -4184,14 +4186,50 @@ def test_a_lambda_line_opens_its_whole_run(page, served):
     assert "tab=logs" in _hash(page) and "request=" in _hash(page)
 
 
-def test_live_follows_the_log_groups_until_it_s_turned_off(page, served):
+def _follow_the_logs(page, served) -> None:
     _open(page, served)
-    page.evaluate("location.hash = '#/cloudwatch_logs'")
-    live = page.get_by_role("button", name="Live")
-    live.click()
-    expect(page.locator(".aa-lg-live")).to_contain_text("following")
-    live.click()
-    expect(page.locator(".aa-lg-live")).to_have_count(0)
+    page.evaluate("location.hash = '#/cloudwatch_logs/lines?groups=/ecs/checkout-api,/ecs/payments-worker'")
+    page.locator(LINE).first.wait_for()
+    page.get_by_role("button", name="Live").click()
+    expect(page.locator(FOLLOWING)).to_contain_text("Following 2 log groups, every 10 s", timeout=20_000)
+
+
+def test_live_follows_the_log_groups_until_it_s_stopped(page, served):
+    _follow_the_logs(page, served)
+    expect(page.locator(".aa-lg-search")).to_have_count(0)
+    page.locator(".aa-lv-stop").click()
+    expect(page.locator(".aa-lv")).to_have_count(0)
+    expect(page.locator(".aa-lg-search")).to_be_visible()
+
+
+def test_live_says_which_error_is_new_and_keeps_the_list_to_it(page, served):
+    _follow_the_logs(page, served)
+    now = datetime.now(timezone.utc)
+    refused = [(now - timedelta(seconds=second), f"ERROR Inventory refused item {second}") for second in (1, 2, 3)]
+    fake_logs.put_lines(fake_logs.CHECKOUT, f"live-{time.time_ns()}", refused)
+    problem = page.locator(".aa-lv-problem", has_text="Inventory refused item …")
+    expect(problem).to_contain_text("3×", timeout=25_000)
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("A new error")
+    problem.click()
+    fold = page.locator(".aa-lv-fold")
+    expect(fold).to_have_count(1)
+    expect(page.locator(LINE)).to_have_count(1)
+    fold.locator("button").first.click()
+    expect(page.locator(f"{LINE}:not(.aa-lv-fold)")).to_have_count(3)
+    expect(page.locator(".aa-lv-state")).to_contain_text("Held still")
+    page.locator(".aa-lv-find input").fill("refused -item")
+    expect(page.locator(".aa-lv-list")).to_contain_text("No line matches yet")
+
+
+def test_a_live_list_holds_still_once_it_s_scrolled_into(page, served):
+    _follow_the_logs(page, served)
+    state = page.locator(".aa-lv-state")
+    page.mouse.move(900, 600)
+    page.mouse.wheel(0, 900)
+    expect(state).to_contain_text("Held still")
+    page.locator(".aa-lv .aa-pause").click()
+    page.wait_for_timeout(300)
+    expect(state).to_have_text(re.compile("^Live"))
 
 
 def test_log_groups_picked_are_read_together(page, served):

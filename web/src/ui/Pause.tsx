@@ -16,6 +16,8 @@ export interface Paused<T> {
   /** The items that came since it was paused. */
   waiting: T[];
   toggle: () => void;
+  /** Pauses it, when it isn't already. */
+  hold: () => void;
 }
 
 /** A list that can be paused while `isLive`; it goes on by itself once it isn't, or when `subject` changes. */
@@ -28,8 +30,11 @@ export function usePaused<T>(items: T[], keyOf: (item: T) => string, isLive: boo
     shown: held ?? items,
     waiting,
     toggle: () => setHeld(held ? null : items),
+    hold: () => setHeld((now) => now ?? items),
   };
 }
+
+const WAITING = "tw:bg-accent! tw:border-accent! tw:text-surface! tw:font-semibold";
 
 interface PauseButtonProps<T> {
   paused: Paused<T>;
@@ -40,11 +45,12 @@ interface PauseButtonProps<T> {
 
 export function PauseButton<T>({ paused, noun, isError }: PauseButtonProps<T>) {
   const { isPaused, waiting, toggle } = paused;
+  const isWaiting = waiting.length > 0;
   const words = isPaused ? waitingWords(waiting.length, waiting.filter(isError).length, noun) : "Pause";
   return (
     <button
       type="button"
-      class={`${GHOST} aa-pause`}
+      class={`${GHOST} aa-pause${isWaiting ? ` ${WAITING}` : ""}`}
       title={isPaused ? "Go on following" : "Hold the list still while you read; new ones are still collected"}
       onClick={toggle}
     >

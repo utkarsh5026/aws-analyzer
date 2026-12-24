@@ -23,7 +23,7 @@ icons, no emoji, every class scoped) still hold, and its progress table gets a l
 Do it in this order, and show the user pictures at steps 2, 4 and 6: they judge a look, not a description of one.
 
 1. **Serve the page on demo data.** From the repo root, in the background:
-   `python .claude/skills/redesign/serve.py` (port 8765, demo.py's S3 and Lambda in moto, the scene
+   `python .claude/skills/redesign/serve.py` (port 8765, demo.py's S3 and Lambda in moto, log lines written every second for Live, the scene
    `tests/test_web_page.py` uses, and the Agent page, `#/agent`, on demo.py's scripted model, which answers at once:
    to shoot its live state, wrap the model's `_generate` in a short sleep). Another service's page needs its demo views added to the served ones the same way
    (`demo.py`'s `seed_<service>()`). Then

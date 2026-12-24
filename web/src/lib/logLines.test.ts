@@ -11,6 +11,8 @@ function line(level: string, body: string, overrides: Partial<RunLine> = {}): Ru
     report: level === "report",
     level,
     body,
+    headline: body,
+    shape: body,
     fields: [],
     numbers: null,
     failing: null,

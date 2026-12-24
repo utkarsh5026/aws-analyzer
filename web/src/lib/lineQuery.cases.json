@@ -1,0 +1,142 @@
+[
+  {
+    "search": "",
+    "words": [],
+    "matching": {
+      "Orders: a TIMEOUT": true,
+      "Task timed out after 3 s, retrying": true,
+      "Task timed out after 3 s": true,
+      "Throttled": true,
+      "DEBUG error x": true,
+      "ERROR a known issue": true,
+      "an unfinished line": true,
+      "ZÜRICH": true
+    }
+  },
+  {
+    "search": "timeout orders",
+    "words": ["timeout", "orders"],
+    "matching": {
+      "Orders: a TIMEOUT": true,
+      "Task timed out after 3 s, retrying": false,
+      "Task timed out after 3 s": false,
+      "Throttled": false,
+      "DEBUG error x": false,
+      "ERROR a known issue": false,
+      "an unfinished line": false,
+      "ZÜRICH": false
+    }
+  },
+  {
+    "search": "\"timed out\" -retrying",
+    "words": ["timed out"],
+    "matching": {
+      "Orders: a TIMEOUT": false,
+      "Task timed out after 3 s, retrying": false,
+      "Task timed out after 3 s": true,
+      "Throttled": false,
+      "DEBUG error x": false,
+      "ERROR a known issue": false,
+      "an unfinished line": false,
+      "ZÜRICH": false
+    }
+  },
+  {
+    "search": "denied OR throttled",
+    "words": ["denied", "throttled"],
+    "matching": {
+      "Orders: a TIMEOUT": false,
+      "Task timed out after 3 s, retrying": false,
+      "Task timed out after 3 s": false,
+      "Throttled": true,
+      "DEBUG error x": false,
+      "ERROR a known issue": false,
+      "an unfinished line": false,
+      "ZÜRICH": false
+    }
+  },
+  {
+    "search": "-debug",
+    "words": [],
+    "matching": {
+      "Orders: a TIMEOUT": true,
+      "Task timed out after 3 s, retrying": true,
+      "Task timed out after 3 s": true,
+      "Throttled": true,
+      "DEBUG error x": false,
+      "ERROR a known issue": true,
+      "an unfinished line": true,
+      "ZÜRICH": true
+    }
+  },
+  {
+    "search": "\"unfinished",
+    "words": ["unfinished"],
+    "matching": {
+      "Orders: a TIMEOUT": false,
+      "Task timed out after 3 s, retrying": false,
+      "Task timed out after 3 s": false,
+      "Throttled": false,
+      "DEBUG error x": false,
+      "ERROR a known issue": false,
+      "an unfinished line": true,
+      "ZÜRICH": false
+    }
+  },
+  {
+    "search": "OR",
+    "words": [],
+    "matching": {
+      "Orders: a TIMEOUT": true,
+      "Task timed out after 3 s, retrying": true,
+      "Task timed out after 3 s": true,
+      "Throttled": true,
+      "DEBUG error x": true,
+      "ERROR a known issue": true,
+      "an unfinished line": true,
+      "ZÜRICH": true
+    }
+  },
+  {
+    "search": "--x",
+    "words": [],
+    "matching": {
+      "Orders: a TIMEOUT": true,
+      "Task timed out after 3 s, retrying": true,
+      "Task timed out after 3 s": true,
+      "Throttled": true,
+      "DEBUG error x": false,
+      "ERROR a known issue": true,
+      "an unfinished line": true,
+      "ZÜRICH": true
+    }
+  },
+  {
+    "search": "-\"known issue\" error",
+    "words": ["error"],
+    "matching": {
+      "Orders: a TIMEOUT": false,
+      "Task timed out after 3 s, retrying": false,
+      "Task timed out after 3 s": false,
+      "Throttled": false,
+      "DEBUG error x": true,
+      "ERROR a known issue": false,
+      "an unfinished line": false,
+      "ZÜRICH": false
+    }
+  },
+  {
+    "search": "Zürich",
+    "words": ["zürich"],
+    "matching": {
+      "Orders: a TIMEOUT": false,
+      "Task timed out after 3 s, retrying": false,
+      "Task timed out after 3 s": false,
+      "Throttled": false,
+      "DEBUG error x": false,
+      "ERROR a known issue": false,
+      "an unfinished line": false,
+      "ZÜRICH": true
+    }
+  }
+]

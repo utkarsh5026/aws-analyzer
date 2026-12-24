@@ -9,124 +9,47 @@
  * per value of one (lambda/RunsQuery), a group's click keeping its runs in the list.
  * The address holds the window, the search, the sort and the grouping (and a request ID, which opens that run), so a
  * run can be linked to.
- * Live follows the function's new lines as the explorer's Live tab does (GET /api/live/lambda_functions/lines, every
- * few seconds, at most the stream's minutes): the runs they belong to join the list, the new ones marked, while the
- * tab is open, the window runs up to now and no search narrows it. Pause holds the list still while new runs are
- * collected; stopping Live keeps the runs it brought, and following again goes on from its last read.
+ * Live follows the function's new lines (GET /api/live/lambda_functions/lines, every few seconds, at most the stream's
+ * minutes) and takes the tab's place while it runs (lambda/LiveRunsView), when the window runs up to now and no search
+ * narrows it. Stopping it keeps the runs it brought, marked, and following again goes on from its last read.
  */
 
-import { ChevronRight, FileText, Radio, RotateCw, Square } from "lucide-preact";
+import { Radio, RotateCw } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
-import { followLive } from "../api/events";
-import type { LinesSample, LiveStart, NoteEvent, RunField, RunInfo, RunningNow, RunsPage } from "../api/types";
-import { CopyButton } from "../blocks/actions";
-import { leftOutWords, resumeAddress } from "../lib/following";
-import { agoText } from "../lib/live";
+import type { RunField, RunInfo, RunsPage } from "../api/types";
 import { functionPage, LOGS_TAB } from "../lib/pages";
 import { runPage } from "../lib/runPage";
 import {
   chipCounts,
   chipOf,
   groupRuns,
-  liveAddress,
-  memoryUsed,
   mergeRuns,
   queryNote,
   RUN_CHIPS,
   runGroupings,
   runOrders,
-  runSummary,
   runsAddress,
-  runTime,
   withField,
 } from "../lib/runs";
 import { dayWords, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../lib/timeWindow";
 import { Icon } from "./Icon";
-import { RunLog } from "./lambda/RunLog";
+import { LiveRunsView } from "./lambda/LiveRunsView";
+import { clock, RUN_LIST, RUNS, RunRow } from "./lambda/RunList";
 import { FieldsList, GroupTable, RunsMenu } from "./lambda/RunsQuery";
-import { CHIP, GHOST, PILL, QUIET, SR, STATUS } from "./look";
+import { useLiveRuns } from "./lambda/useLiveRuns";
+import { CHIP, GHOST, QUIET, SR, STATUS } from "./look";
 import { Nothing, SmallTrouble, Trouble } from "./nim/Said";
-import { PauseButton, type Paused, usePaused } from "./Pause";
 import { Waiting } from "./scenes/Scene";
 import { TimePicker } from "./TimePicker";
 
-const RUNS_LIVE = [
-  "aa-runs-live tw:flex tw:flex-wrap tw:items-center tw:gap-[6px_10px] tw:m-0 tw:text-muted",
-  "tw:text-[.85rem] tw:[&_.aa-bad]:text-bad",
-].join(" ");
-const LIVE_DOT = [
-  "aa-live-dot tw:w-2 tw:h-2 tw:rounded-[50%] tw:bg-line-2 tw:[&.aa-on]:bg-ok",
-  "tw:[&.aa-on]:[animation:aa-pulse_2s_ease-in-out_infinite]",
-  "tw:motion-reduce:[&:is(html_*).aa-on]:[animation:none]",
-].join(" ");
 const RUNS_SEARCH = [
   "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface",
   "tw:[flex:1_1_320px] tw:min-w-0",
 ].join(" ");
-const RUN_FACTS = [
-  "aa-run-facts tw:flex tw:flex-wrap tw:gap-[4px_18px] tw:m-0 tw:text-[.82rem] tw:[&_div]:flex",
-  "tw:[&_div]:gap-1.5 tw:[&_dt]:text-muted tw:[&_dd]:m-0",
-].join(" ");
-const RUN_OPEN = [
-  "aa-run-open tw:flex tw:flex-col tw:gap-2.5 tw:pt-1 tw:pr-3.5 tw:pb-3.5 tw:pl-9",
-  "tw:[scroll-margin-top:120px] tw:[@media(max-width:700px)]:pl-3",
-].join(" ");
-const RUN_ERROR = [
-  "aa-run-error tw:m-0 tw:py-1.5 tw:px-2.5 tw:border-l-3 tw:border-l-bad tw:bg-bad-soft tw:text-bad",
-  "tw:text-[.86rem]",
-].join(" ");
-const RUN_ROW = [
-  "aa-run-row tw:[&.aa-run-new]:[box-shadow:inset_3px_0_0_var(--ok)] tw:grid",
-  "tw:grid-cols-[1em_7.2em_7.5em_5.2em_9.5em_3em_minmax(0,1fr)] tw:gap-2.5 tw:items-center tw:w-full",
-  "tw:py-[7px] tw:px-3 tw:border-0 tw:[background:none] tw:text-[.82rem] tw:text-left tw:cursor-pointer",
-  "tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
-  "tw:[@media(max-width:700px)]:grid-cols-[1em_6em_7em_minmax(0,1fr)]",
-].join(" ");
-const RUN_ITEM = "aa-run-item tw:[&.aa-open]:bg-paper";
-const RUN_COLD = "aa-run-cold tw:text-accent-deep tw:text-[.75rem] tw:[@media(max-width:700px)]:[.aa-run-row_&]:hidden";
-const RUNS = [
-  "aa-runs tw:[.aa-pagetabs_+_&]:mt-4.5 tw:flex tw:flex-col tw:gap-3",
-  "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:font-mono",
-  "tw:[&_:is(code,.aa-run-when,.aa-run-time,.aa-run-memory,.aa-run-summary)]:[font-feature-settings:'calt'_0,'liga'_0]",
-  "tw:[&_button]:[font:inherit] tw:[&_button]:text-inherit tw:[&_select]:[font:inherit]",
-  "tw:[&_select]:text-inherit tw:[&_input]:[font:inherit] tw:[&_input]:text-inherit",
-  "tw:[&_:is(button,select,input):focus-visible]:[outline:2px_solid_var(--focus)]",
-  "tw:[&_:is(button,select,input):focus-visible]:[outline-offset:2px]",
-  "tw:[&_:is(button,select,input):focus-visible]:rounded-md",
-].join(" ");
-const RUN_LIST = [
-  "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
-  "tw:[&_>_li_+_li]:border-t tw:[&_>_li_+_li]:border-t-line",
-].join(" ");
 
 const kept = new Map<string, RunsPage>();
 const DEFAULT_WINDOW = "1h";
-const STATUS_WORDS: Record<string, string> = {
-  ok: "ok",
-  failed: "failed",
-  timeout: "timed out",
-  logged: "logged an error",
-  running: "running",
-};
-const STATUS_TONES: Record<string, string> = { failed: "bad", timeout: "bad", logged: "warn", ok: "ok", running: "" };
-
-export function clock(iso: string, withMs = false): string {
-  const when = new Date(iso);
-  const time = when.toLocaleTimeString("en-GB", { hour12: false });
-  const ms = withMs ? `.${String(when.getMilliseconds()).padStart(3, "0")}` : "";
-  const isToday = when.toDateString() === new Date().toDateString();
-  return isToday
-    ? `${time}${ms}`
-    : `${when.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${time}${ms}`;
-}
-
-export function StatusPill({ run }: { run: RunInfo }) {
-  return (
-    <span class={`${PILL} aa-tone-${STATUS_TONES[run.status] ?? ""}`}>{STATUS_WORDS[run.status] ?? run.status}</span>
-  );
-}
-
 /** The runs read for an address, kept for the session; `again` reads afresh. */
 function useRunsPage(address: string) {
   const [page, setPage] = useState<RunsPage | null>(kept.get(address) ?? null);
@@ -158,131 +81,11 @@ function useRunsPage(address: string) {
   return { page, error, reading, readAgain: () => read(true) };
 }
 
-const TICK_MS = 1000;
 const NO_LIVE_WITH_SEARCH = "Live follows every new line: clear the search to follow it.";
 const NO_LIVE_IN_THE_PAST = "Live follows new lines: pick a window that runs up to now (the last hour, the last day…).";
 const NO_LIVE_SORTED = "Live adds new runs at the top: go back to newest first, without grouping, to follow it.";
 const SEARCH_HINT =
   "Search every line (KeyError, an order ID; AND, OR, NOT) or ask the fields: duration > 15s and cold";
-
-interface LiveRuns {
-  start: LiveStart | null;
-  runs: RunInfo[];
-  running: RunningNow[];
-  note: string;
-  ended: string;
-  readAt: number;
-  /** Runs with new lines that weren't sent, because there were too many at once. */
-  cut: number;
-  /** Whether lines came faster than they could be read. */
-  skipped: boolean;
-}
-
-const NOT_FOLLOWING: LiveRuns = {
-  start: null,
-  runs: [],
-  running: [],
-  note: "",
-  ended: "",
-  readAt: 0,
-  cut: 0,
-  skipped: false,
-};
-
-/**
- * The function's live lines while `round` isn't 0, as runs merged as they come. They stay when it stops; a new round,
- * or a connection that dropped, goes on from the last read (the first one from when `page` was read), as far back as
- * a run going then may have started.
- */
-function useLiveRuns(name: string, round: number, page: RunsPage | null): LiveRuns {
-  const [live, setLive] = useState<LiveRuns>(NOT_FOLLOWING);
-  const lastRead = useRef({ at: "", timeout: 0 });
-  const listed = useRef(page);
-  listed.current = page;
-  useEffect(() => {
-    lastRead.current = { at: "", timeout: 0 };
-    setLive(NOT_FOLLOWING);
-  }, [name]);
-  useEffect(() => {
-    if (!round) return;
-    setLive((now) => ({ ...now, note: "", ended: "" }));
-    const stream = followLive(
-      () => {
-        const { at, timeout } = lastRead.current;
-        return resumeAddress(
-          liveAddress(name),
-          at || (listed.current?.until ?? ""),
-          at ? timeout : listed.current?.timeout_s,
-        );
-      },
-      {
-        start: (data) => setLive((now) => ({ ...now, start: data as LiveStart })),
-        sample: (data) => {
-          const sample = data as LinesSample;
-          lastRead.current = { at: sample.read_at, timeout: sample.timeout };
-          setLive((now) => ({
-            ...now,
-            runs: mergeRuns(now.runs, sample.runs),
-            running: sample.running,
-            note: "",
-            readAt: Date.now(),
-            cut: now.cut + sample.runs_cut,
-            skipped: now.skipped || sample.skipped,
-          }));
-        },
-        note: (data) => setLive((now) => ({ ...now, note: (data as NoteEvent).text })),
-        done: (data) => setLive((now) => ({ ...now, ended: (data as { reason: string }).reason })),
-      },
-      () => setLive((now) => ({ ...now, ended: "Lost the connection to the server." })),
-    );
-    return () => stream.close();
-  }, [name, round]);
-  return live;
-}
-
-function useNow(isTicking: boolean): number {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (!isTicking) return;
-    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
-    return () => clearInterval(timer);
-  }, [isTicking]);
-  return now;
-}
-
-function liveWords(live: LiveRuns, now: number): string {
-  if (!live.readAt) return "Reading its newest lines…";
-  const every = live.start ? `new lines every ${live.start.every} s` : "new lines every few seconds";
-  const going = live.running.length;
-  const running = going ? `, ${going} ${going === 1 ? "run" : "runs"} going now` : "";
-  return `Following ${every}, read ${agoText((now - live.readAt) / 1000)}${running}.`;
-}
-
-interface LiveLineProps {
-  live: LiveRuns;
-  paused: Paused<RunInfo>;
-  onGoOn: () => void;
-}
-
-/** What Live is doing: when it last read and what's running, a read that failed, or why it stopped. */
-function LiveLine({ live, paused, onGoOn }: LiveLineProps) {
-  const isFollowing = !live.ended;
-  const now = useNow(isFollowing);
-  return (
-    <p class={RUNS_LIVE} role="status">
-      <span class={`${LIVE_DOT}${isFollowing ? " aa-on" : ""}`} aria-hidden="true" />
-      <span>{live.ended || liveWords(live, now)}</span>
-      {live.cut || live.skipped ? <span>{leftOutWords(live.cut, live.skipped, "run")}</span> : null}
-      {live.note ? <span class="aa-bad">{live.note}</span> : null}
-      <PauseButton paused={paused} noun="run" isError={(run) => Boolean(run.error)} />
-      {live.ended ? (
-        <button type="button" class={GHOST} onClick={onGoOn}>
-          Go on following
-        </button>
-      ) : null}
-    </p>
-  );
-}
 
 /** Where the tab goes: the window, the search, the sort and the grouping, each as the address holds it. */
 interface Asked {
@@ -307,35 +110,32 @@ interface ControlsProps {
   fields: RunField[];
   reading: boolean;
   onReadAgain: () => void;
-  isLive: boolean;
   liveWhy: string;
   onLive: () => void;
 }
 
 interface LiveButtonProps {
-  isLive: boolean;
   why: string;
   onLive: () => void;
 }
 
 /** Live, or why it can't follow here ('' when it can). */
-function LiveButton({ isLive, why, onLive }: LiveButtonProps) {
+function LiveButton({ why, onLive }: LiveButtonProps) {
   return (
     <button
-      class={`${GHOST} aa-runs-live-button tw:[&:is(html_*).aa-on]:border-ok tw:[&:is(html_*).aa-on]:text-ok ${isLive ? " aa-on" : ""}`}
+      class={`${GHOST} aa-runs-live-button`}
       type="button"
-      aria-pressed={isLive}
       disabled={Boolean(why)}
       title={why || "Follow its new lines as they arrive"}
       onClick={onLive}
     >
-      <Icon of={isLive ? Square : Radio} />
-      {isLive ? "Stop live" : "Live"}
+      <Icon of={Radio} />
+      Live
     </button>
   );
 }
 
-function Controls({ name, asked, fields, reading, onReadAgain, isLive, liveWhy, onLive }: ControlsProps) {
+function Controls({ name, asked, fields, reading, onReadAgain, liveWhy, onLive }: ControlsProps) {
   const [typed, setTyped] = useState(asked.search);
   const box = useRef<HTMLInputElement>(null);
   const go = (picked: TimeWindow, words: string) => {
@@ -381,7 +181,7 @@ function Controls({ name, asked, fields, reading, onReadAgain, isLive, liveWhy, 
           </>
         )}
       </button>
-      <LiveButton isLive={isLive} why={liveWhy} onLive={onLive} />
+      <LiveButton why={liveWhy} onLive={onLive} />
     </form>
   );
 }
@@ -404,109 +204,6 @@ function Chips({ runs, picked, onPick }: { runs: RunInfo[]; picked: string; onPi
         </button>
       ))}
     </fieldset>
-  );
-}
-
-interface RunRowProps {
-  run: RunInfo;
-  isOpen: boolean;
-  isNew: boolean;
-  /** It's the run the address asks for, scrolled to when it opens. */
-  isAsked: boolean;
-  /** The run's own page. */
-  pageAddress: string;
-  onToggle: () => void;
-}
-
-function RunFacts({ run }: { run: RunInfo }) {
-  return (
-    <dl class={RUN_FACTS}>
-      <div>
-        <dt>Started</dt>
-        <dd>{clock(run.start, true)}</dd>
-      </div>
-      <div>
-        <dt>Ran for</dt>
-        <dd>{`${runTime(run.duration_ms)}${run.billed_ms !== null ? ` (billed ${runTime(run.billed_ms)})` : ""}`}</dd>
-      </div>
-      <div>
-        <dt>Memory</dt>
-        <dd>{memoryUsed(run) || "—"}</dd>
-      </div>
-      <div>
-        <dt>Start</dt>
-        <dd>{run.cold ? `cold${run.init_ms !== null ? `, ${runTime(run.init_ms)} to start` : ""}` : "warm"}</dd>
-      </div>
-      {run.version ? (
-        <div>
-          <dt>Version</dt>
-          <dd>{run.version}</dd>
-        </div>
-      ) : null}
-      <div class="aa-run-id tw:[&_code]:text-[.78rem]">
-        <dt>Request ID</dt>
-        <dd>
-          <code>{run.request_id}</code> <CopyButton text={run.request_id} label="Copy ID" />
-        </dd>
-      </div>
-    </dl>
-  );
-}
-
-/** A run opened in place under its row, the list's full width: its numbers, what made it fail, and its log. */
-function RunDetails({ run, isAsked, pageAddress }: { run: RunInfo; isAsked: boolean; pageAddress: string }) {
-  const box = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (isAsked) box.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [isAsked]);
-  return (
-    <section ref={box} class={RUN_OPEN} aria-label={`Run ${run.request_id}`}>
-      <RunFacts run={run} />
-      {run.error ? <p class={RUN_ERROR}>{run.error.summary}</p> : null}
-      <a class={`${GHOST} aa-run-page-link tw:self-start`} href={pageAddress}>
-        <Icon of={FileText} />
-        Open this run's page: its code, what called it, and how it differs
-      </a>
-      <RunLog key={run.key} run={run} />
-    </section>
-  );
-}
-
-/** The fields the query, sort or grouping names, before what the run said: 'rows 889 · query.region EMEA'. */
-function RunValues({ run }: { run: RunInfo }) {
-  const pairs = Object.entries(run.values ?? {}).filter(([, value]) => value);
-  if (!pairs.length) return null;
-  return (
-    <span class="aa-run-values tw:inline-flex tw:gap-1.5 tw:mr-2">
-      {pairs.map(([name, value]) => (
-        <span key={name} class="tw:py-px tw:px-1.5 tw:rounded tw:bg-accent-soft tw:text-accent-deep tw:text-[.76rem]">
-          <span class="tw:opacity-70">{name}</span> {value}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function RunRow({ run, isOpen, isNew, isAsked, pageAddress, onToggle }: RunRowProps) {
-  const classes = `${RUN_ROW}${isOpen ? " aa-on" : ""}${isNew ? " aa-run-new" : ""}`;
-  return (
-    <li class={isOpen ? `${RUN_ITEM} aa-open` : RUN_ITEM}>
-      <button type="button" class={classes} aria-expanded={isOpen} onClick={onToggle}>
-        <Icon of={ChevronRight} />
-        <span class="aa-run-when tw:text-muted">{clock(run.start)}</span>
-        <StatusPill run={run} />
-        <span class="aa-run-time tw:text-right">{runTime(run.duration_ms)}</span>
-        <span class="aa-run-memory tw:text-muted tw:[@media(max-width:700px)]:[.aa-run-row_&]:hidden">
-          {memoryUsed(run)}
-        </span>
-        <span class={RUN_COLD}>{run.cold ? "cold" : ""}</span>
-        <span class="aa-run-summary tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">
-          <RunValues run={run} />
-          {runSummary(run)}
-        </span>
-      </button>
-      {isOpen ? <RunDetails run={run} isAsked={isAsked} pageAddress={pageAddress} /> : null}
-    </li>
   );
 }
 
@@ -628,15 +325,25 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
   useEffect(() => setPickedGroup(""), [address]);
 
   const read = page?.runs ?? [];
-  const latest = useMemo(() => (liveWhy ? read : mergeRuns(read, live.runs)), [page, live.runs, liveWhy]);
-  const paused = usePaused(latest, (run) => run.key, isLive, address);
-  const runs = paused.shown;
+  const runs = useMemo(() => (liveWhy ? read : mergeRuns(read, live.runs)), [page, live.runs, liveWhy]);
   const readKeys = new Set(read.map((run) => run.key));
   const groups = page?.groups ?? [];
   const fields = page?.fields ?? [];
   const shown = groupRuns(runs, groups, pickedGroup).filter(chipOf(chip).keeps);
   const note = page ? queryNote(page) : "";
   const openCount = shown.filter((run) => openKeys.has(run.key)).length;
+  if (isLive && page)
+    return (
+      <section class="aa-runs-live tw:mt-4.5" aria-label="Runs">
+        <LiveRunsView
+          name={name}
+          page={page}
+          live={live}
+          onStop={() => setLiveRound(0)}
+          onAgain={() => setLiveRound(liveRound + 1)}
+        />
+      </section>
+    );
   return (
     <section class={RUNS} aria-label="Runs">
       <Controls
@@ -646,11 +353,9 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
         fields={fields}
         reading={reading}
         onReadAgain={readAgain}
-        isLive={isLive}
         liveWhy={liveWhy}
-        onLive={() => setLiveRound(isLive ? 0 : liveRound + 1)}
+        onLive={() => setLiveRound(liveRound + 1)}
       />
-      {isLive ? <LiveLine live={live} paused={paused} onGoOn={() => setLiveRound(liveRound + 1)} /> : null}
       {error ? <Trouble>{`Couldn't read the runs: ${error}`}</Trouble> : null}
       {!page && reading ? <Waiting service="lambda_functions">Reading its log lines…</Waiting> : null}
       {page ? (

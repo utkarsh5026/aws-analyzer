@@ -7,10 +7,11 @@ traceback and a build, a day of lines each, and CloudWatch's numbers for what th
 from __future__ import annotations
 
 import json
+import threading
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import boto3
 from moto.core import DEFAULT_ACCOUNT_ID
@@ -159,3 +160,66 @@ def seed(now: datetime) -> None:
         kept = logs_backends[DEFAULT_ACCOUNT_ID][REGION].groups[name]
         next(iter(kept.streams.values())).stored_bytes = sent.stored
     _put_sent(now)
+
+
+ETL = "/aws/lambda/orders-etl"
+NEW_ERROR_AFTER = 20
+"""
+How many seconds keep_writing() runs before an error nobody has seen begins.
+"""
+
+
+def _second_of_lines(second: int, now: datetime) -> dict[str, list[Line]]:
+    """
+    What acme writes in one second of keep_writing(): a checkout and its payment, an old error now and then and, from
+    NEW_ERROR_AFTER on, a new one.
+    """
+    request = str(uuid.uuid4())
+    checkout = [_json(now, "INFO", "POST /checkout", requestId=request, cart_items=1 + second % 6)]
+    payments = [(now, f"INFO charge accepted for request {request}")]
+    if second > NEW_ERROR_AFTER and second % 7 == 0:
+        checkout.append(_json(now, "ERROR", f"Inventory service refused item {second}", requestId=request, status=500))
+    if second % 25 == 5:
+        payments.append((now, f"ERROR ConnectionResetError: provider closed the connection (request {request})"))
+    return {CHECKOUT: checkout, PAYMENTS: payments}
+
+
+def _run_lines(began: datetime, second: int, number: int) -> list[Line]:
+    """
+    The lines a run of orders-etl writes `second` seconds after it began: it takes 7, and every third one fails.
+    """
+    request = str(uuid.uuid5(uuid.NAMESPACE_URL, f"acme/live/{began.isoformat()}"))
+    now = began + timedelta(seconds=second)
+    if second == 0:
+        return [(now, f"START RequestId: {request} Version: 7"),
+                (now, f"[INFO]\t{now:%Y-%m-%dT%H:%M:%S.000Z}\t{request}\treading s3://acme-raw/orders-{number}.csv")]
+    if second != 7:
+        return []
+    failed = [(now, "[ERROR] TypeError: unsupported operand type(s) for +: 'int' and 'str'\nTraceback (most recent call "
+                    "last):\n  File \"/var/task/app.py\", line 41, in handler\n    total = rows + skipped")]
+    ended = [(now, f"END RequestId: {request}"),
+             (now, f"REPORT RequestId: {request}\tDuration: 7012.40 ms\tBilled Duration: 7013 ms\tMemory Size: 512 MB\t"
+                   f"Max Memory Used: {180 + number % 40} MB")]
+    return (failed if number % 3 == 2 else []) + ended
+
+
+def keep_writing(stop: threading.Event) -> None:
+    """
+    Writes new lines to acme's log groups every second until `stop` is set, for Live to follow: seed() first, and run
+    it in a thread of the process whose moto is served.
+    """
+    logs = boto3.client("logs", region_name=REGION)
+    for name in (CHECKOUT, PAYMENTS, ETL):
+        logs.create_log_stream(logGroupName=name, logStreamName="live")
+    began, second = datetime.now(timezone.utc), 0
+    while not stop.wait(1):
+        now = datetime.now(timezone.utc)
+        written = _second_of_lines(second, now)
+        if second % 9 == 0:
+            began = now
+        written[ETL] = _run_lines(began, second % 9, second // 9)
+        for name, lines in written.items():
+            events = [{"timestamp": int(at.timestamp() * 1000), "message": text} for at, text in lines]
+            if events:
+                logs.put_log_events(logGroupName=name, logStreamName="live", logEvents=events)
+        second += 1

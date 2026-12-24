@@ -24,6 +24,8 @@ const LINE: RunLine = {
   report: false,
   level: "",
   body: "",
+  headline: "",
+  shape: "",
   fields: [],
   numbers: null,
   failing: null,
@@ -55,7 +57,10 @@ function run(key: string, overrides: Partial<RunInfo> = {}): RunInfo {
 
 const runs = [
   run("a"),
-  run("b", { status: "failed", error: { kind: "KeyError", summary: "KeyError: 'customer_id'" } }),
+  run("b", {
+    status: "failed",
+    error: { kind: "KeyError", summary: "KeyError: 'customer_id'", shape: "KeyError: 'customer_id'" },
+  }),
   run("c", { status: "timeout", cold: true }),
 ];
 

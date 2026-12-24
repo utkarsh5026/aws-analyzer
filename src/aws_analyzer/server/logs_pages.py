@@ -59,7 +59,8 @@ class PageLine:
     """
     One line as the page draws it: when, its log group and stream, its level, its one-line summary, the whole message,
     its JSON fields as text, the request it belongs to, with the function whose Logs tab shows that run whole ('' for a
-    line no Lambda function wrote), and its place in the page's problems (None when it's in none of them).
+    line no Lambda function wrote), its `shape`, the summary with what varies taken out ('Timeout after <n> s'), which
+    lines that say the same share, and its place in the page's problems (None when it's in none of them).
     """
 
     id: str
@@ -73,17 +74,19 @@ class PageLine:
     fields: list[tuple[str, str]]
     request_id: str
     function: str
+    shape: str = ""
     problem: int | None = None
 
 
 @dataclass
 class PageProblem:
     """
-    One repeated error: what it says, how often, the groups that wrote it (most first), first and last seen among the
-    lines read, and its newest line.
+    One repeated error: what it says, the shape its lines share, how often, the groups that wrote it (most first),
+    first and last seen among the lines read, and its newest line.
     """
 
     headline: str
+    shape: str
     count: int
     groups: list[tuple[str, int]]
     first: datetime
@@ -130,7 +133,8 @@ class PageNote:
 class LinesPage:
     """
     A search of the region's logs: the answer in a sentence, the numbers, the window in slices, what keeps failing, the
-    groups read, and the newest lines (at most LINES_SENT of totals.lines). `picked_by` says how the groups were
+    groups read, and the newest lines (at most LINES_SENT of totals.lines). `known_errors` is the shape of every error
+    found, so a live view can tell a new one. `picked_by` says how the groups were
     chosen ('named' or 'busiest'), and `groups_there` how many the region has of that kind.
     """
 
@@ -141,6 +145,7 @@ class LinesPage:
     totals: dict[str, int]
     buckets: list[LineBucket]
     problems: list[PageProblem]
+    known_errors: list[str]
     groups: list[SearchedGroup]
     kinds: list[KindCount]
     picked_by: str
@@ -216,16 +221,18 @@ def page_line(line: LogLine) -> PageLine:
     """
     read = read_line(line.message)
     fields = [(name, _field_text(value)[:MESSAGE_MOST]) for name, value in read.fields.items()]
+    headline = line_headline(read.body)
     return PageLine(
         id=line.id or f"{line.group}|{line.stream}|{line.time.isoformat()}", time=line.time, group=line.group,
-        label=short_name(line.group), stream=line.stream, level=read.level, headline=line_headline(read.body),
+        label=short_name(line.group), stream=line.stream, level=read.level, headline=headline,
         message=line.message.rstrip()[:MESSAGE_MOST], fields=fields, request_id=read.request_id,
-        function=function_of(line.group))
+        function=function_of(line.group), shape=signature_of(headline))
 
 
 def _page_problem(problem: Problem) -> PageProblem:
     groups = sorted(problem.groups.items(), key=lambda item: -item[1])
-    return PageProblem(problem.headline, problem.count, groups, problem.first, problem.last, page_line(problem.newest))
+    return PageProblem(problem.headline, problem.signature, problem.count, groups, problem.first, problem.last,
+                       page_line(problem.newest))
 
 
 def _page_lines(found: list[FoundLine], problems: list[Problem]) -> list[PageLine]:
@@ -236,7 +243,7 @@ def _page_lines(found: list[FoundLine], problems: list[Problem]) -> list[PageLin
     lines = []
     for each in found[:LINES_SENT]:
         line = page_line(each.line)
-        line.problem = places.get(signature_of(line.headline)) if each.is_error else None
+        line.problem = places.get(line.shape) if each.is_error else None
         lines.append(line)
     return lines
 
@@ -371,6 +378,7 @@ class LogsPages:
             verdict=lines_verdict(query, totals, errors_only=asked.errors_only), totals=_numbers(totals),
             buckets=line_buckets(found, start, end),
             problems=[_page_problem(problem) for problem in problems],
+            known_errors=[problem.signature for problem in totals.problems],
             groups=_searched_groups(reads, found), kinds=_kind_counts(listing.groups),
             picked_by="named" if asked.groups else "busiest",
             groups_there=sum(asked.kind in ("", group.kind.key) for group in listing.groups),

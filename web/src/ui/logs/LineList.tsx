@@ -15,22 +15,22 @@ import { GHOST, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { useRead } from "../useRead";
 
-const LIST = [
+export const LIST = [
   "aa-lg-lines tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-xl tw:bg-surface tw:overflow-hidden",
   "tw:font-mono tw:[font-feature-settings:'calt'_0,'liga'_0] tw:text-[.78rem]",
 ].join(" ");
-const ITEM = [
+export const ITEM = [
   "aa-lg-line tw:[&+&]:border-t tw:[&+&]:border-t-line tw:[content-visibility:auto]",
   "tw:[contain-intrinsic-size:auto_30px]",
 ].join(" ");
-const FACE = [
+export const FACE = [
   "aa-lg-face tw:grid tw:grid-cols-[max-content_11.5em_3.8em_minmax(0,1fr)] tw:gap-3 tw:items-baseline tw:w-full tw:py-1.5",
   "tw:px-3.5 tw:border-0 tw:[background:none] tw:[font:inherit] tw:text-ink tw:text-left tw:cursor-pointer",
   "tw:[.aa-quieter_>_&]:text-muted tw:hover:bg-paper tw:[.aa-error_>_&]:bg-bad-soft tw:[.aa-open_>_&]:bg-accent-soft",
   "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:-2px]",
 ].join(" ");
-const ONE_LINE = "tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap";
-const LEVEL = [
+export const ONE_LINE = "tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap";
+export const LEVEL = [
   "aa-lg-level tw:text-[.68rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.04em] tw:text-muted",
   "tw:[.aa-error_&]:text-bad tw:[.aa-warn_&]:text-warn",
 ].join(" ");
@@ -72,7 +72,8 @@ export function GroupDot({ place }: { place: number }) {
   );
 }
 
-function Marked({ text, words }: { text: string; words: string[] }) {
+/** A line's text with the words searched for marked. */
+export function Marked({ text, words }: { text: string; words: string[] }) {
   return (
     <>
       {markedParts(text, words).map((part, index) =>
@@ -89,9 +90,9 @@ function Marked({ text, words }: { text: string; words: string[] }) {
 }
 
 /** What a service writes about a run itself (Lambda's START, END and REPORT) reads quieter than the code's lines. */
-const PLATFORM = "platform";
+export const PLATFORM = "platform";
 
-function levelClass(level: string): string {
+export function levelClass(level: string): string {
   if (level === PLATFORM) return " aa-quieter";
   if (level === "error") return " aa-error";
   return level === "warn" ? " aa-warn" : "";
@@ -172,17 +173,23 @@ interface LineRowProps {
   colour: number;
   now: Date;
   onPoint?: ((line: PageLine | null) => void) | undefined;
+  /** Told when it's opened. */
+  onOpen?: (() => void) | undefined;
 }
 
-function LineRow({ line, words, colour, now, onPoint }: LineRowProps) {
+export function LineRow({ line, words, colour, now, onPoint, onOpen }: LineRowProps) {
   const [isOpen, setOpen] = useState(false);
+  const toggle = () => {
+    if (!isOpen) onOpen?.();
+    setOpen(!isOpen);
+  };
   return (
     <li
       class={`${ITEM}${levelClass(line.level)}${isOpen ? " aa-open" : ""}`}
       onPointerEnter={() => onPoint?.(line)}
       onPointerLeave={() => onPoint?.(null)}
     >
-      <button type="button" class={FACE} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+      <button type="button" class={FACE} aria-expanded={isOpen} onClick={toggle}>
         <time class="tw:text-muted tw:whitespace-nowrap" dateTime={line.time} title={new Date(line.time).toString()}>
           {lineTime(line.time, now)}
         </time>

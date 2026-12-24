@@ -328,10 +328,13 @@ export function VerdictPanel({
   verdict,
   links,
   mood = moodOfTone(verdict.tone),
+  children,
 }: {
   verdict: { headline: string; detail: string; tone: string };
   links: VerdictLink[];
   mood?: Mood;
+  /** Buttons that do something here, rather than go somewhere. */
+  children?: preact.ComponentChildren;
 }) {
   const tone = verdict.tone ? ` aa-tone-${verdict.tone}` : "";
   return (
@@ -350,6 +353,7 @@ export function VerdictPanel({
             {link.isPrimary ? <Icon of={ArrowRight} size={14} /> : null}
           </a>
         ))}
+        {children}
       </div>
     </section>
   );

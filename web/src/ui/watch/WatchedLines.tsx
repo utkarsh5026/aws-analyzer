@@ -1,20 +1,25 @@
 /**
  * What the watched things are writing, their log groups in one list: the last hour's newest lines with new ones put
- * above them as they come, or, once a minute of the clock is picked, everything written in that minute.
+ * above them as they come (the ones that say the same as one, held still once scrolled into), or, once a minute of the clock is picked, everything written in that minute.
  */
 
 import { ArrowLeft, ArrowRight } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { LinesPage, PageLine } from "../../api/logs";
 import type { Tile } from "../../api/watch";
+import { parseLineQuery } from "../../lib/lineQuery";
+import { counted } from "../../lib/liveBoard";
 import { groupColours, groupLinesPage, withNewLines } from "../../lib/logsPage";
 import { clockAt, followedAddress, followedGroups, type LinesWanted, writtenAddress } from "../../lib/watch";
 import { Icon } from "../Icon";
+import { FoldedLines } from "../live/FoldedLines";
+import { LiveBar, LiveSearch, LiveState } from "../live/LiveBar";
+import { useHoldOnScroll } from "../live/useHoldOnScroll";
 import { LineList } from "../logs/LineList";
 import { type LiveLines, useLiveLines } from "../logs/useLiveLines";
 import { GHOST, LOADING, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
-import { PauseButton, type Paused, usePaused } from "../Pause";
+import { PauseButton, usePaused } from "../Pause";
 import { forgetReads, useRead } from "../useRead";
 
 /** Lambda's own START, END and REPORT lines, which would be most of the list. */
@@ -23,10 +28,6 @@ const LINES_AT_ONCE = 25;
 const HEAD = [
   "aa-watch-lines-head tw:flex tw:flex-wrap tw:items-center tw:gap-2.5 tw:mt-7 tw:mb-2.5 tw:[&_h2]:m-0",
   "tw:[&_h2]:text-[1.05rem] tw:[&_h2]:font-semibold",
-].join(" ");
-const DOT = [
-  "tw:inline-block tw:w-2 tw:h-2 tw:rounded-full tw:bg-line-2 tw:mr-1.5 tw:[&.aa-on]:bg-ok",
-  "tw:motion-safe:[&.aa-on]:[animation:aa-pulse_2s_ease-in-out_infinite]",
 ].join(" ");
 const ON = "tw:bg-ink! tw:text-page! tw:border-ink!";
 
@@ -49,31 +50,6 @@ function leftOutWords(page: LinesPage | null, live: LiveLines | null, left: numb
   ]
     .filter(Boolean)
     .join(" ");
-}
-
-interface LiveSaidProps {
-  live: LiveLines;
-  paused: Paused<PageLine>;
-  groups: number;
-  onAgain: () => void;
-}
-
-function LiveSaid({ live, paused, groups, onAgain }: LiveSaidProps) {
-  return (
-    <span class={QUIET} role="status">
-      <span class={`${DOT}${live.ended ? "" : " aa-on"}`} aria-hidden="true" />
-      {live.ended || `Live, ${groupsWords(groups)}. Click a minute above to go back to it.`}
-      {live.note ? <span class="tw:text-bad">{` ${live.note}`}</span> : null}{" "}
-      {paused.shown.length ? (
-        <PauseButton paused={paused} noun="line" isError={(line) => line.level === "error"} />
-      ) : null}
-      {live.ended ? (
-        <button type="button" class={`${GHOST} tw:ml-2`} onClick={onAgain}>
-          Go on following
-        </button>
-      ) : null}
-    </span>
-  );
 }
 
 interface FoundLinesProps {
@@ -124,6 +100,9 @@ function Lines({ tiles, picked, onLive, onPoint }: WatchedLinesProps) {
   const followed = followedAddress(wanted);
   const live = useLiveLines(followed, picked ? 0 : round);
   const head = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [words, setWords] = useState("");
+  const query = useMemo(() => parseLineQuery(words), [words]);
   useEffect(() => {
     if (picked) head.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [picked]);
@@ -135,7 +114,9 @@ function Lines({ tiles, picked, onLive, onPoint }: WatchedLinesProps) {
     [read.data, live.lines],
   );
   const paused = usePaused(latest, (line) => line.id, !picked, followed);
-  const lines = picked ? written.filter((line) => line.level !== PLATFORM) : paused.shown;
+  const goOn = useHoldOnScroll(list, paused, !picked && !live.ended);
+  const ofMinute = written.filter((line) => line.level !== PLATFORM);
+  const shown = paused.shown.filter((line) => query.matches(`${line.label} ${line.message}`));
   const leftOut = leftOutWords(
     read.data,
     picked ? null : live,
@@ -150,12 +131,17 @@ function Lines({ tiles, picked, onLive, onPoint }: WatchedLinesProps) {
         {picked ? (
           <span class={QUIET}>{`That minute only, ${groupsWords(groups.length)}`}</span>
         ) : (
-          <LiveSaid live={live} paused={paused} groups={groups.length} onAgain={() => setRound(round + 1)} />
+          <LiveState isPaused={paused.isPaused} ended={live.ended} ran={groupsWords(groups.length)} />
         )}
         <span class="tw:ml-auto" />
         {picked ? (
           <button type="button" class={GHOST} onClick={onLive}>
             <Icon of={ArrowLeft} /> Back to live
+          </button>
+        ) : null}
+        {live.ended && !picked ? (
+          <button type="button" class={GHOST} onClick={() => setRound(round + 1)}>
+            Go on following
           </button>
         ) : null}
         <button
@@ -173,13 +159,40 @@ function Lines({ tiles, picked, onLive, onPoint }: WatchedLinesProps) {
       {read.error ? <Trouble>{`Couldn't read their logs: ${read.error}`}</Trouble> : null}
       {read.reading && !all.length ? (
         <p class={LOADING}>Reading their logs…</p>
-      ) : read.error && !all.length ? null : (
+      ) : read.error && !all.length ? null : picked ? (
         <FoundLines
-          lines={lines}
+          lines={ofMinute}
           groups={groups}
           empty={`${errorsOnly ? "No errors were" : "Nothing was"} written ${when}.`}
           onPoint={(line) => onPoint(line?.time ?? null)}
         />
+      ) : (
+        <>
+          <LiveBar>
+            <LiveSearch
+              words={words}
+              hint="Search what they're writing: words, -word to leave out"
+              found={
+                shown.length === paused.shown.length
+                  ? counted(shown.length, "line")
+                  : `${shown.length} of ${counted(paused.shown.length, "line")}`
+              }
+              onWords={setWords}
+            />
+            <PauseButton paused={{ ...paused, toggle: goOn }} noun="line" isError={(line) => line.level === "error"} />
+          </LiveBar>
+          <FoldedLines
+            lines={shown}
+            words={query.words}
+            colours={groupColours(groups)}
+            isFolding
+            listRef={list}
+            onOpen={paused.hold}
+            onPoint={(line) => onPoint(line?.time ?? null)}
+            empty={words ? "No line matches yet." : `${errorsOnly ? "No errors were" : "Nothing was"} written ${when}.`}
+          />
+          {live.note ? <p class="tw:text-bad tw:text-[.85rem]">{live.note}</p> : null}
+        </>
       )}
       {leftOut ? <p class={`${QUIET} tw:mt-2`}>{leftOut}</p> : null}
     </section>

@@ -46,7 +46,7 @@ _VARYING = (
     (_UUID_RE, "<id>"),
     (re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?Z?"), "<time>"),
     (re.compile(r"\b(?=[0-9a-fA-F]*\d)[0-9a-fA-F]{8,}\b"), "<id>"),
-    (re.compile(r"\d+(?:\.\d+)?"), "<n>"),
+    (re.compile(r"(?<!\b[sS])(?<!\b[eE][cC])\d+(?:\.\d+)?"), "<n>"),
 )
 
 
@@ -187,7 +187,7 @@ def line_headline(body: str) -> str:
 def signature_of(headline: str) -> str:
     """
     A headline with what varies from one error to the next (IDs, times, numbers) taken out, so two lines of the same
-    problem read the same: 'Timeout after 30.1 s' -> 'Timeout after <n> s'.
+    problem read the same: 'Timeout after 30.1 s' -> 'Timeout after <n> s'. The number in S3 and EC2 stays: it's a name.
     """
     for varying, mark in _VARYING:
         headline = varying.sub(mark, headline)

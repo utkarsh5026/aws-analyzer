@@ -1,15 +1,14 @@
 /**
  * The newest lines of every busy log group, together (`#/cloudwatch_logs/lines`): the search, what the lines say as one
  * sentence, when they were written, the same error counted once, the log groups they came from, and the lines
- * themselves. Live puts new lines above them as they're written.
+ * themselves. Live takes the page's place while it runs (LiveLinesView).
  */
 
 import { RotateCw } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { LinesPage, LogsNote, PageLine, PageProblem, SearchedGroup } from "../../api/logs";
+import type { LinesPage, LogsNote, PageProblem, SearchedGroup } from "../../api/logs";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
-import { cameSince, leftOutWords } from "../../lib/following";
 import {
   ALL_LINES,
   groupColours,
@@ -23,19 +22,18 @@ import {
   liveLinesAddress,
   type Narrowed,
   searchFromArgs,
-  withNewLines,
 } from "../../lib/logsPage";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
 import { Counted, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
-import { PauseButton, type Paused, usePaused } from "../Pause";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { Histogram } from "./Histogram";
 import { GroupDot, LineList } from "./LineList";
+import { LiveLinesView } from "./LiveLinesView";
 import { SearchBar } from "./SearchBar";
-import { type LiveLines, useLiveLines } from "./useLiveLines";
+import { useLiveLines } from "./useLiveLines";
 
 const COLUMNS = "tw:grid tw:grid-cols-[minmax(0,1fr)_minmax(300px,360px)] tw:gap-4.5 tw:items-start";
 const SIDE = "tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0";
@@ -49,11 +47,6 @@ const GROUP_ROW = [
   "aa-lg-group tw:grid tw:grid-cols-[10px_minmax(0,1fr)_auto] tw:gap-2 tw:items-center tw:py-1.5 tw:text-[.84rem]",
   "tw:[&_a]:font-mono tw:[&_a]:text-[.8rem] tw:[&_a]:overflow-hidden tw:[&_a]:text-ellipsis tw:[&_a]:whitespace-nowrap",
 ].join(" ");
-const LIVE_DOT = [
-  "aa-live-dot tw:inline-block tw:w-2 tw:h-2 tw:rounded-full tw:bg-line-2 tw:[&.aa-on]:bg-ok",
-  "tw:motion-safe:[&.aa-on]:[animation:aa-pulse_2s_ease-in-out_infinite]",
-].join(" ");
-
 function Notes({ notes }: { notes: LogsNote[] }) {
   return (
     <>
@@ -179,44 +172,8 @@ function Groups({ page, colours }: { page: LinesPage; colours: Map<string, numbe
   );
 }
 
-function liveWords(live: LiveLines, newLines: number): string {
-  if (live.ended) return live.ended;
-  if (!live.readAt) return "Live: reading the newest lines…";
-  const every = live.start ? ` every ${live.start.every} s` : "";
-  const leftOut = leftOutWords(live.cut, live.skipped, "line");
-  const failed = live.failed.length ? ` Couldn't read ${live.failed.join(", ")}.` : "";
-  return `Live: following ${live.groups.length} log groups${every}, ${whole(newLines)} new ${newLines === 1 ? "line" : "lines"}.${leftOut ? ` ${leftOut}` : ""}${failed}`;
-}
-
-interface LiveLineProps {
-  live: LiveLines;
-  /** How many of its lines weren't in the list before. */
-  newLines: number;
-  paused: Paused<PageLine>;
-  onAgain: () => void;
-}
-
-function LiveLine({ live, newLines, paused, onAgain }: LiveLineProps) {
-  return (
-    <p class="aa-lg-live tw:flex tw:items-center tw:gap-2 tw:m-0 tw:text-muted tw:text-[.85rem]" role="status">
-      <span class={`${LIVE_DOT}${live.ended ? "" : " aa-on"}`} aria-hidden="true" />
-      {liveWords(live, newLines)}
-      {live.note ? <span class="tw:text-bad">{live.note}</span> : null}
-      {live.lines.length ? (
-        <PauseButton paused={paused} noun="line" isError={(line) => line.level === "error"} />
-      ) : null}
-      {live.ended ? (
-        <button type="button" class={GHOST} onClick={onAgain}>
-          Go on following
-        </button>
-      ) : null}
-    </p>
-  );
-}
-
 interface TimelineProps {
   page: LinesPage;
-  newLines: PageLine[];
   narrowed: Narrowed;
   colours: Map<string, number>;
   onAll: () => void;
@@ -230,10 +187,10 @@ function foundThere(page: LinesPage, { problem, slice }: Narrowed): number {
   return page.totals.lines;
 }
 
-function Timeline({ page, newLines, narrowed, colours, onAll }: TimelineProps) {
+function Timeline({ page, narrowed, colours, onAll }: TimelineProps) {
   const [most, setMost] = useState(LINES_SHOWN);
   const isNarrowed = narrowed.problem !== null || narrowed.slice !== null;
-  const lines = linesShown(isNarrowed ? page.lines : withNewLines(page.lines, newLines), narrowed);
+  const lines = linesShown(page.lines, narrowed);
   const missing = foundThere(page, narrowed) - lines.length;
   return (
     <section aria-label="The lines" class="tw:min-w-0">
@@ -262,16 +219,11 @@ function Timeline({ page, newLines, narrowed, colours, onAll }: TimelineProps) {
   );
 }
 
-interface FoundProps {
-  page: LinesPage;
-  newLines: PageLine[];
-}
-
-function Found({ page, newLines }: FoundProps) {
+function Found({ page }: { page: LinesPage }) {
   const [narrowed, setNarrowed] = useState<Narrowed>(ALL_LINES);
   useEffect(() => setNarrowed(ALL_LINES), [page]);
   const colours = useMemo(() => groupColours(page.groups.map((group) => group.name)), [page]);
-  const isEmpty = !page.lines.length && !newLines.length;
+  const isEmpty = !page.lines.length;
   return (
     <>
       <VerdictPanel verdict={page.verdict} links={[]} />
@@ -287,13 +239,7 @@ function Found({ page, newLines }: FoundProps) {
       ) : null}
       {isEmpty ? null : (
         <div class={COLUMNS}>
-          <Timeline
-            page={page}
-            newLines={newLines}
-            narrowed={narrowed}
-            colours={colours}
-            onAll={() => setNarrowed(ALL_LINES)}
-          />
+          <Timeline page={page} narrowed={narrowed} colours={colours} onAll={() => setNarrowed(ALL_LINES)} />
           <div class={SIDE}>
             <Problems
               problems={page.problems}
@@ -323,12 +269,6 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
   const [round, setRound] = useState(0);
   const followed = liveLinesAddress(search);
   const live = useLiveLines(followed, round, read.data?.read_at);
-  const paused = usePaused(live.lines, (line) => line.id, round > 0, followed);
-  const cameLive = useMemo(
-    () => cameSince(read.data?.lines ?? [], live.lines, (line) => line.id).length,
-    [read.data, live.lines],
-  );
-  const newLines = search.window.kind === "recent" ? paused.shown : [];
   const page = read.data;
   const [kinds, setKinds] = useState<LinesPage["kinds"]>([]);
   useEffect(() => {
@@ -339,6 +279,19 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
   useEffect(() => {
     if (search.window.kind !== "recent") setRound(0);
   }, [search]);
+  if (round && page)
+    return (
+      <LiveLinesView
+        page={page}
+        live={live}
+        search={search}
+        onStop={() => {
+          setRound(0);
+          read.readAgain();
+        }}
+        onAgain={() => setRound(round + 1)}
+      />
+    );
   const labels = new Map(page?.groups.map((group) => [group.name, group.label]));
   return (
     <>
@@ -354,9 +307,6 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
         onLive={() => setRound(round ? 0 : 1)}
       />
       <div class="tw:flex tw:items-center tw:gap-3">
-        {round ? (
-          <LiveLine live={live} newLines={cameLive} paused={paused} onAgain={() => setRound(round + 1)} />
-        ) : null}
         <span class="tw:ml-auto" />
         {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)} in ${page.seconds.toFixed(1)} s`}</span> : null}
         <button type="button" class={GHOST} disabled={read.reading} onClick={read.readAgain}>
@@ -366,7 +316,7 @@ export function LinesTab(props: { args: Record<string, string>; onRegion: (regio
       </div>
       {read.error ? <Trouble>{`Couldn't read the logs: ${read.error}`}</Trouble> : null}
       {!page && read.reading ? <Waiting service="cloudwatch_logs">{waitingFor(search)}</Waiting> : null}
-      {page ? <Found page={page} newLines={newLines} /> : null}
+      {page ? <Found page={page} /> : null}
     </>
   );
 }

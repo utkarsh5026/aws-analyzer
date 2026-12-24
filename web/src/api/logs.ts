@@ -26,12 +26,15 @@ export interface PageLine {
   fields: [string, string][];
   request_id: string;
   function: string;
+  /** `headline` with what varies taken out ('Timeout after <n> s'): lines that say the same share it. */
+  shape: string;
   problem: number | null;
 }
 
 /** The same error, however many times it was logged. */
 export interface PageProblem {
   headline: string;
+  shape: string;
   count: number;
   groups: [string, number][];
   first: string;
@@ -86,6 +89,8 @@ export interface LinesPage {
   };
   buckets: LineBucket[];
   problems: PageProblem[];
+  /** The shape of every error found, for a live view to tell a new one. */
+  known_errors: string[];
   groups: SearchedGroup[];
   kinds: KindCount[];
   picked_by: "named" | "busiest";

@@ -692,7 +692,7 @@ def test_a_functions_runs_come_as_json_newest_first_each_with_its_lines(demo_lam
     runs = page["runs"]
     assert runs and [run["start"] for run in runs] == sorted((run["start"] for run in runs), reverse=True)
     failed = next(run for run in runs if run["status"] == "failed")
-    assert failed["error"] == {"kind": "KeyError", "summary": "KeyError: 'customer_id'"}
+    assert failed["error"] == {"kind": "KeyError", "summary": "KeyError: 'customer_id'", "shape": "KeyError: 'customer_id'"}
     assert any(line["error"] for line in failed["lines"]) and failed["lines"][-1]["report"]
     assert failed["duration_ms"] > 0 and failed["memory_mb"] == 1024
     assert {run["status"] for run in runs} >= {"ok", "failed", "timeout"}

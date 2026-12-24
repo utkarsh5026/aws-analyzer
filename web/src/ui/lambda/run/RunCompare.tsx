@@ -7,7 +7,7 @@ import { useState } from "preact/hooks";
 import type { FieldShare, RunComparison, RunPage, RunsAround } from "../../../api/run";
 import { isFailed, runPage, sameInputWords, shareLabel, shortRun } from "../../../lib/runPage";
 import { OV_PANEL, OV_PANEL_HEAD, QUIET, SEG } from "../../look";
-import { clock } from "../../RunsTab";
+import { clock } from "../RunList";
 
 type View = "all" | "nearest";
 

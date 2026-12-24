@@ -62,6 +62,7 @@ Using it
 -   [What did the upgrade bring?](#whats-new) <span class="how">the gift button</span>
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
+-   [Did something just start failing?](#live-logs) <span class="how">Live, on any logs</span>
 -   [What's running in Lambda right now?](#live) <span class="how">Lambda › Running now</span>
 -   [What is SageMaker billing me for, and why did my training job fail?](#sagemaker) <span class="how">SageMaker</span>
 -   [Is my notebook's disk, memory or GPU in trouble right now?](#machine) <span class="how">SageMaker › This machine</span>
@@ -526,7 +527,7 @@ Everything on AWS that writes a log writes it to CloudWatch, but each function, 
 - **What keeps failing** counts the same error once, however many times it was logged: IDs, times and numbers don't make two errors different. Click one to see only its lines.
 - **The bars** show when lines were written, errors in red. Click one to see that slice.
 - **A click on a line** opens the whole message, its JSON fields, and the lines around it in its own stream. A Lambda line also opens its run on the [function's page](#function).
-- **Live** adds new lines as they're written, every 10 seconds, from up to 10 log groups, for 15 minutes. *Pause* holds the list still while you read, and says how many lines are waiting. Stop it and the lines stay; start it again and it goes on where it stopped.
+- **Live** follows up to 10 log groups as they write, every 10 seconds, for 15 minutes ([how it reads](#live-logs)).
 
 Without a choice, it reads the 25 log groups that were sent the most lines this week. Narrow it to a kind (Lambda, ECS, RDS...), or tick the ones you want in *Log groups*. The search, the time and the log groups are in the address, so a link brings back the same view.
 
@@ -661,7 +662,7 @@ Each Lambda function has a page of its own: its name and what the search knows a
 orders-etl's Logs tab, its failed run open.
 { .muted }
 
-**Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens the run under its own row, the list's full width, in the page's colours (light or dark with the theme): each line with its level and its time from the run's start, a JSON line's fields as chips, the REPORT line's numbers, and a traceback with the function's own failing line picked out. A failed run opens on the lines around its error (*N lines before the problem* unfolds the rest), and *Every line*, *Its own* and *Errors and warnings* choose which lines show. Several runs can be open at once, and *Fold* closes them. The search box also asks the runs' fields, as `runs()` does in a notebook: `duration > 15s and cold`, `memory_share > 80%`, or a field the function logs, like `rows > 1000` (*Fields* lists them, Lambda's and its own, and a click puts one in the box). *Sort* orders the runs by any field, and *Group by* sums them up per error type, version, hour or one of its own fields, a click on a group keeping its runs in the list. **Live** follows the function's new lines every 5 seconds, as the notebook explorer's Live tab does: their runs join the list (the new ones marked green on the left), a run still going fills in when it ends, and it stops after 15 minutes or when you leave the tab. *Pause* holds the list still while you read, with the number of runs waiting on the button. Stopping keeps the runs it brought, and following again, or a connection that dropped, goes on from the last read. It's off while a search narrows the list.
+**Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens the run under its own row, the list's full width, in the page's colours (light or dark with the theme): each line with its level and its time from the run's start, a JSON line's fields as chips, the REPORT line's numbers, and a traceback with the function's own failing line picked out. A failed run opens on the lines around its error (*N lines before the problem* unfolds the rest), and *Every line*, *Its own* and *Errors and warnings* choose which lines show. Several runs can be open at once, and *Fold* closes them. The search box also asks the runs' fields, as `runs()` does in a notebook: `duration > 15s and cold`, `memory_share > 80%`, or a field the function logs, like `rows > 1000` (*Fields* lists them, Lambda's and its own, and a click puts one in the box). *Sort* orders the runs by any field, and *Group by* sums them up per error type, version, hour or one of its own fields, a click on a group keeping its runs in the list. **Live** follows the function's new lines every 5 seconds, for up to 15 minutes ([how it reads](#live-logs)): as runs, the ones still going counted up against the function's timeout, or as the lines they write. Stopping keeps the runs it brought, and following again, or a connection that dropped, goes on from the last read. It's off while a search narrows the list.
 
 Every other tab opens the same way: one sentence that says what it found, with a button for the next step, a strip of the few numbers behind it, one chart, and the fixes numbered, worst first. **Settings** reads every setting in words, grouped (how it runs, memory and timeout, network and VPC, access, environment variable names, failures, logs, versions, layers), each with what it means for the function and, when a finding is about it, the command that changes it. **Performance** draws every run under the timeout, a run that hung in a lane of its own; **Errors** puts where the failed events went beside the fixes; **Cost** says which part is most of the bill and draws what each memory size would cost; **Code** opens with what the package is made of, its own code against the libraries packed with it, in one bar.
 
@@ -938,6 +939,25 @@ A summary of a big bucket, a few seconds in, with the list of what's running ope
 The progress line is the notebook's: what it's reading, how many so far (of how many, when the command knows), the time, the rate, and the time left. ■ Stop ends the command at its next step: a long scan stops where it is, and the page says so; run it again, or ask for less (a narrower prefix, `limit=`). A report a command shows as it goes appears at once, before the command ends.
 
 Move to another page, or reload, and the command goes on: *N running* in the top bar lists every command still running, with its progress and a Stop, and a click opens it where its report will be. Two commands for the same service run side by side.
+
+## Follow logs live { #live-logs }
+
+Live answers *did something just start failing?*
+{ .gist }
+
+Press **Live** on CloudWatch Logs' *Lines* tab or a function's *Logs* tab. Live takes the page's place until you stop it:
+
+- **One sentence on top**, kept up to date: *A new error began 2 min ago and is still coming*, *Nothing new, but an older error is still coming*, or *Nothing is failing*.
+- **Every error beside the lines**, under *New since Live began*, *Still happening* or *Quiet for 3 minutes*, with a dot for each time it came. Click one to keep the list to it.
+- **Repeats folded**: lines that say the same but for an ID or a number are one line with how many there were. Click it for each of them, or turn off *Fold repeats*.
+- **Search what came** without stopping: words, `"a phrase"`, `-word` to leave out, `a OR b`.
+- **It holds still while you read.** Scroll into the list, or open a line, and it stops moving; the button says how many are waiting, and how many are errors. The sentence and the errors go on being counted.
+
+[Watch](#watch) shows what its things write the same way: folded, searchable, and still while you read.
+
+??? more "What counts as new, and what may be missing"
+
+    An error is *new* when it isn't among the lines read before Live began. The note under the errors says how far back that is, and names a log group that wrote too much to be read that far. When lines come faster than they can be read or sent, the page says how many are missing rather than that nothing is failing.
 
 ## What's running now in Lambda { #live }
 

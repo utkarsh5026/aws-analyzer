@@ -285,6 +285,9 @@ export interface RunLine {
   level: string;
   /** The line without what Lambda writes before it; a JSON line's message, an error with its traceback. */
   body: string;
+  /** Its body in one line, and that with what varies taken out, which lines that say the same share. */
+  headline: string;
+  shape: string;
   /** A JSON line's other fields, in its order. */
   fields: { key: string; value: string }[];
   /** A REPORT line's numbers. */
@@ -311,7 +314,8 @@ export interface RunInfo {
   memory_mb: number | null;
   max_memory_mb: number | null;
   init_ms: number | null;
-  error: { kind: string; summary: string } | null;
+  /** What made it fail; runs that failed the same way share the `shape`. */
+  error: { kind: string; summary: string; shape: string } | null;
   lines: RunLine[];
   /** The fields the query, sort or grouping names, as words ({rows: '889'}), when they aren't the line's own. */
   values?: Record<string, string>;

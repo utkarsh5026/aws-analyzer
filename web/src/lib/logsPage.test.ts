@@ -34,6 +34,7 @@ function line(id: string, more: Partial<PageLine> = {}): PageLine {
     fields: [],
     request_id: "",
     function: "etl",
+    shape: id,
     problem: null,
     ...more,
   };

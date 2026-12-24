@@ -1,6 +1,6 @@
 """
 The web page on demo data for /redesign: the same moto scene tests/test_web_page.py serves (demo.py's S3, Lambda, VPC, API Gateway, SageMaker, Step Functions and
-CloudWatch Logs, the last hour's minutes for Watch, and the agent on its scripted model),
+CloudWatch Logs, whose groups get new lines every second for Live, the last hour's minutes for Watch, and the agent on its scripted model),
 on http://127.0.0.1:8765/?token=page-test-token. Run it from the repo root and leave it running in the background.
 Restart it only after a Python change; a `make web` is picked up on reload.
 """
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -27,6 +28,7 @@ import uvicorn  # noqa: E402
 from moto import mock_aws  # noqa: E402
 
 import fake_live_execution  # noqa: E402
+import fake_logs  # noqa: E402
 import test_web_page as page_tests  # noqa: E402
 from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView  # noqa: E402
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView  # noqa: E402
@@ -74,6 +76,7 @@ def main() -> None:
         page_tests.SERVED_VIEWS["athena"] = page_tests._athena_view()
         page_tests.SERVED_VIEWS["ecs"] = page_tests._ecs_view()
         demo.seed_cloudwatch_logs()
+        threading.Thread(target=fake_logs.keep_writing, args=(threading.Event(),), daemon=True).start()
         runner = ReportRunner(Settings(region="us-east-1", allow_uploads=True), views=page_tests.SERVED_VIEWS)
         app = create_app(runner, page_tests.TOKEN, cookie=f"aws_analyzer_{PORT}",
                          agent=page_tests.SERVED_AGENT["view"])
