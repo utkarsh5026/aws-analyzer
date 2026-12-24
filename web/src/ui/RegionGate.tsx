@@ -8,7 +8,7 @@ import { useState } from "preact/hooks";
 import { api } from "../api/client";
 import { catalog } from "../state";
 import { STATUS } from "./look";
-import { Nothing } from "./nim/Said";
+import { Nothing, SmallTrouble } from "./nim/Said";
 import { RegionPicker } from "./RegionPicker";
 
 const GATE = "aa-region-gate tw:max-w-[34rem] tw:mx-auto tw:pt-[8vh]";
@@ -41,11 +41,7 @@ export function RegionGate() {
         <div class="tw:text-left tw:inline-block">
           <RegionPicker label="Region" id="gate" value={picking} yours="" onPick={pick} disabled={Boolean(picking)} />
         </div>
-        {problem ? (
-          <p class={`${STATUS} aa-bad`} role="alert">
-            {problem}
-          </p>
-        ) : null}
+        {problem ? <SmallTrouble class={STATUS}>{problem}</SmallTrouble> : null}
         <p class={HINT}>
           To skip this next time, start it with <code>aws-analyzer serve --region us-east-1</code>, or set{" "}
           <code>AWS_DEFAULT_REGION</code>.

@@ -13,6 +13,7 @@ import type { BrowsedEntry } from "../../api/types";
 import { safeLink, wordWords } from "../../lib/preview";
 import { humanSize } from "../../lib/progress";
 import { S3_READING, SPIN, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 
 const PV_WORD = [
   "aa-pv-word tw:[.aa-pv-full_&]:max-h-[calc(100vh_-_90px)] tw:max-h-[70vh] tw:overflow-auto tw:border",
@@ -138,7 +139,7 @@ export function WordPages({
         </p>
       ) : null}
       {drawing.state === "failed" ? (
-        <p class={`${STATUS} aa-bad`}>{`Couldn't lay out ${entry.name} here: ${drawing.message}`}</p>
+        <SmallTrouble class={STATUS}>{`Couldn't lay out ${entry.name} here: ${drawing.message}`}</SmallTrouble>
       ) : null}
       <div ref={box} class={drawing.state === "drawn" ? PV_WORD : `${PV_WORD} aa-pv-word-off tw:hidden`} />
     </>

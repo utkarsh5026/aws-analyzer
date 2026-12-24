@@ -71,7 +71,7 @@ import {
   STATUS,
 } from "../look";
 import { useGlide } from "../motion";
-import { Trouble } from "../nim/Said";
+import { SmallTrouble, Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
@@ -372,7 +372,7 @@ function GraphPanel({ page, colouring, fixPlace }: { page: Page; colouring: Colo
         </div>
         <ColourPicker page={page} colouring={colouring} />
         {read.reading ? <p class={QUIET}>Reading executions' histories to colour it…</p> : null}
-        {read.error ? <p class={`${STATUS} aa-bad`}>{`Couldn't colour it: ${read.error}`}</p> : null}
+        {read.error ? <SmallTrouble class={STATUS}>{`Couldn't colour it: ${read.error}`}</SmallTrouble> : null}
         {marks?.message ? <p class={QUIET}>{marks.message}</p> : null}
         {marks ? <Legend marks={marks} /> : null}
         <div class={`tw:grid tw:gap-4 tw:items-start ${state ? "tw:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>

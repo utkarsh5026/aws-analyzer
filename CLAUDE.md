@@ -2119,6 +2119,13 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   request and WebSocket, numbered, the token hidden by `shown_path`) and `install_aws_log` (wraps botocore's
   `BaseClient._make_api_call`, a line per AWS call with its request's number, or the job's thread name), coloured by
   `ConsoleLog` when stderr is a terminal (`NO_COLOR` / `FORCE_COLOR`). Only the CLI installs it.
+- **A missing permission** is read from the error's own words: `_kit/errors.py`'s `_aws_refusal(exc)` is what every
+  route answers a `ClientError` with (AWS's sentence, plus "needs s3:GetObject" when S3 says only "Access Denied"),
+  `web/src/lib/denied.ts` (pure) reads the permission, who, on what and what blocks it, and `ui/AccessNeeded.tsx` draws
+  them with the policy to copy. `ui/nim/Said.tsx`'s `<Trouble>` (a page or tab) and `<SmallTrouble class=>` (a line in
+  a part of one) show it by themselves, so draw every error with one of them. `permissions.py`'s `READ_PERMISSIONS`
+  (the catalog's `permissions`) is what each service's pages read with: a new AWS read adds its permission there, in
+  the service's guide and in README (`tests/test_server_permissions.py` compares them).
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and
   `PageAssets.tags()` is what `index.html`'s `__ASSETS__` becomes; without a build, `MissingBuild` and a page saying
   to run `make web`.

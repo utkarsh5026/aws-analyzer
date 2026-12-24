@@ -45,6 +45,7 @@ import { changedAgo } from "../../lib/ago";
 import { dateTimeWords, fileFacts, untilWords } from "../../lib/fileDetails";
 import { useCodeLines } from "../Coloured";
 import { S3_READING, SPIN, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useMinuteClock } from "../useClock";
 import { useRead } from "../useRead";
 
@@ -509,7 +510,7 @@ export function FileDetails({ entry, again }: DetailsProps) {
       {details ? <UseIt samples={details.samples} console={details.console} /> : null}
       {read.reading && !details ? <Reading name={entry.name} /> : null}
       {read.error ? (
-        <p class={`${STATUS} aa-bad`}>{`S3 couldn't say more about ${entry.name}: ${read.error}`}</p>
+        <SmallTrouble class={STATUS}>{`S3 couldn't say more about ${entry.name}: ${read.error}`}</SmallTrouble>
       ) : null}
       <ListedFacts entry={entry} />
       {details?.moments.some((moment) => moment.is_future) ? <Moments moments={details.moments} /> : null}

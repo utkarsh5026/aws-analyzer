@@ -13,6 +13,7 @@ import { expiryWords, itemAddress, itemsRoute, NO_QUERY } from "../../lib/tableP
 import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
 import { B_PRE, B_WRAP, GHOST, OV_PANEL, QUIET, SEG, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 
@@ -94,7 +95,7 @@ export function ItemPanel({ table, ttlAttribute, itemKey, onClose }: ItemPanelPr
           <Icon of={X} alone />
         </button>
       </div>
-      {error ? <p class={`${STATUS} aa-bad`}>{error}</p> : null}
+      {error ? <SmallTrouble class={STATUS}>{error}</SmallTrouble> : null}
       {!item && !error ? <p class={QUIET}>Reading the item…</p> : null}
       {item ? (
         <>

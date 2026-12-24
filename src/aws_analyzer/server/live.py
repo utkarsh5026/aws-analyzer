@@ -36,7 +36,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 
-from .._kit.errors import _error_code, _Hint
+from .._kit.errors import _aws_refusal, _Hint
 from .feeds import FEEDS, Feed, FeedProblem, Reader, feed_params
 from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, WRONG_TOKEN, Said, socket_hello,
                       socket_message, sse_message)
@@ -111,8 +111,7 @@ def _words(exc: BaseException) -> str:
     What a failed read says on the page: AWS's error code and message, or the problem in words.
     """
     if isinstance(exc, ClientError):
-        message = exc.response.get("Error", {}).get("Message", "")
-        return f"Couldn't read: {_error_code(exc)}. {message}".strip()
+        return f"Couldn't read it: {_aws_refusal(exc)}"
     if isinstance(exc, (_Hint, FeedProblem)):
         return str(exc)
     return f"Couldn't read: {type(exc).__name__}: {exc}"

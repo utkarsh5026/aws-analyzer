@@ -12,6 +12,7 @@ import { JsonTree } from "../../blocks/JsonTree";
 import { documentAddress, numberWords, searchPage } from "../../lib/storePage";
 import { Icon } from "../Icon";
 import { GHOST, OV_PANEL, QUIET, STATUS } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 
@@ -105,7 +106,7 @@ export function DocumentPanel({ name, index, id, canSearch, onClose }: DocumentP
           <Icon of={X} alone />
         </button>
       </div>
-      {error ? <p class={`${STATUS} aa-bad`}>{error}</p> : null}
+      {error ? <SmallTrouble class={STATUS}>{error}</SmallTrouble> : null}
       {!page && !error ? <p class={QUIET}>Reading the document…</p> : null}
       {page ? (
         <>

@@ -28,7 +28,7 @@ from typing import Any
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.datasets import json_value
-from .._kit.errors import _error_code
+from .._kit.errors import _aws_refusal, _error_code
 from .._kit.fmt import _utcnow
 from ..lambda_functions.analysis.causes import Verdict
 from ..lambda_functions.analysis.invoke import (
@@ -332,9 +332,7 @@ class LambdaInvokes:
             job.add("invoked", {"page": json_value(asdict(invoke_page(invoked)))})
         except ClientError as exc:
             state = FAILED
-            message = exc.response.get("Error", {}).get("Message", "")
-            job.add("note", {"text": f"AWS refused the call ({_error_code(exc)}): {message}".rstrip(": "),
-                             "level": "warn"})
+            job.add("note", {"text": _aws_refusal(exc), "level": "warn"})
         except BotoCoreError as exc:
             state = FAILED
             job.add("note", {"text": f"AWS couldn't be reached ({type(exc).__name__}).", "level": "warn"})

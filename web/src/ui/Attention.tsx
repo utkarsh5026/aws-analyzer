@@ -20,6 +20,7 @@ import { attentions, catalog, keepAttention, reports } from "../state";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, LEVEL, QUIET, SHINE, SPIN } from "./look";
+import { SmallTrouble } from "./nim/Said";
 import { checkPlace } from "./pages";
 import { RegionTag } from "./RegionPicker";
 
@@ -301,7 +302,7 @@ function Passed({ title }: { title: string }) {
 
 function Concerns({ service, attention }: { service: Service; attention: Attention }) {
   const [showAll, setShowAll] = useState(false);
-  if (attention.note) return <p class={`${ATTENTION_NOTE} aa-bad`}>{attention.note}</p>;
+  if (attention.note) return <SmallTrouble class={ATTENTION_NOTE}>{attention.note}</SmallTrouble>;
   if (!attention.concerns.length) {
     return attention.nothing ? <NothingHere attention={attention} /> : <Passed title={service.title} />;
   }
@@ -358,7 +359,7 @@ export function NeedsAttention({ service, check }: { service: Service; check: Re
           <span class={SHINE}>{`Checking ${service.title}… only ${service.title} is read.`}</span>
         </p>
       ) : null}
-      {error && !checking ? <p class={`${ATTENTION_NOTE} aa-bad`}>{error}</p> : null}
+      {error && !checking ? <SmallTrouble class={ATTENTION_NOTE}>{error}</SmallTrouble> : null}
       {attention && !checking ? (
         <>
           {attention.verdict ? (

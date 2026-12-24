@@ -61,7 +61,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 from .. import __version__
-from .._kit.errors import _error_code
+from .._kit.errors import _aws_refusal, _error_code
 from .assets import MissingBuild, PageAssets, page_assets
 from .catalog import SERVICES
 from .jobs import Job
@@ -85,6 +85,7 @@ from .machine_routes import add_machine_routes
 from .sagemaker_routes import add_sagemaker_routes
 from .live import LiveHub, add_live_routes
 from .watch.routes import LazyWatcher, add_watch_routes
+from .permissions import read_permissions
 from .ping import add_ping_routes
 from .attention import check_for
 from .resources import is_searchable
@@ -174,6 +175,7 @@ def _catalog(runner: ReportRunner) -> dict[str, Any]:
     services = [{"key": service.key, "title": service.title, "icon": service.icon, "data": gives_data(service.key),
                  "searchable": is_searchable(service.key), "checkable": check_for(service.key) is not None,
                  "overview": _overview_command(service.key),
+                 "permissions": list(read_permissions(service.key)),
                  "commands": [asdict(command) for command in runner.commands(service.key)]} for service in SERVICES]
     settings = runner.settings
     return {"version": __version__, "profile": settings.profile or "",
@@ -370,8 +372,7 @@ def _page_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
         code = _error_code(exc)
         if code == NOT_FOUND:
             raise HTTPException(status_code=404, detail=f"There's no function {name} in that region.") from exc
-        message = exc.response.get("Error", {}).get("Message", "")
-        raise HTTPException(status_code=502, detail=f"AWS refused it ({code}): {message}".rstrip(": ")) from exc
+        raise HTTPException(status_code=502, detail=_aws_refusal(exc)) from exc
     except BotoCoreError as exc:
         raise HTTPException(status_code=502, detail=f"AWS couldn't be reached ({type(exc).__name__}).") from exc
 
@@ -673,8 +674,7 @@ def _add_runs_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..
             error = exc.response.get("Error", {})
             if error.get("Code") == _NOT_FOUND:
                 raise HTTPException(status_code=404, detail=f"There's no Lambda function named {name}.") from exc
-            words = f"AWS refused to read the runs: {error.get('Code', 'an error')}: {error.get('Message', '')}"
-            raise HTTPException(status_code=_AWS_REFUSED, detail=words.strip()) from exc
+            raise HTTPException(status_code=_AWS_REFUSED, detail=_aws_refusal(exc)) from exc
         except BotoCoreError as exc:
             raise HTTPException(status_code=_AWS_REFUSED, detail=f"Couldn't reach AWS: {exc}") from exc
 

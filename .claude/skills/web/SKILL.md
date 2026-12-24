@@ -707,7 +707,8 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
   permission), `offline` a pulled plug (the server is gone). `moodOfError(words)` picks one for an error and
   `moodOfCheck(check)` for a service.
 - **Where nothing can be shown** (`ui/nim/Said.tsx`): `<Trouble>` for an error in place of a page or a tab, `<Nothing>`
-  for a place with nothing in it. A small note beside other content stays a line of text.
+  for a place with nothing in it. An error in a part of a page is `<SmallTrouble class=...>`, a line of text. Both show
+  `ui/AccessNeeded.tsx` instead when the error names a missing permission (`lib/denied.ts`).
 - **A verdict** (`VerdictPanel`, through `ui/nim/LiveNim.tsx`): `moodOfTone(tone)`'s weather in place of a dot. Its eyes
   follow the pointer and a click pets it; its weather stays. At rest it makes a small gesture every 6 to 13 seconds (`ui/nim/idle.ts`:
   a timer, not a CSS loop, none in a tab at the back or under reduced motion); errors and empty places use it too.

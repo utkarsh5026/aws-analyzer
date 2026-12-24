@@ -13,6 +13,7 @@ import { groupLinesPage } from "../../lib/logsPage";
 import { Icon } from "../Icon";
 import { FL_STATUS, FL_STATUS_DOT } from "../listLook";
 import { B_NOTE, QUIET, SEG, SHINE } from "../look";
+import { SmallTrouble } from "../nim/Said";
 import { useRead } from "../useRead";
 
 const ROW = "aa-ecs-task tw:border-t tw:border-line tw:first:border-t-0";
@@ -77,7 +78,7 @@ function LastLines({ task }: { task: EcsTask }) {
         ) : null}
       </div>
       {read.reading && !log ? <p class={`${QUIET} ${SHINE}`}>Reading its lines…</p> : null}
-      {read.error ? <p class={`${B_NOTE} aa-b-warn`}>{read.error}</p> : null}
+      {read.error ? <SmallTrouble class={B_NOTE}>{read.error}</SmallTrouble> : null}
       {log ? <LogLines log={log} /> : null}
     </div>
   );

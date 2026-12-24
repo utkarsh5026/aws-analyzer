@@ -423,7 +423,7 @@ def test_a_service_that_cant_be_listed_says_why(runner, monkeypatch):
         raise ClientError({"Error": {"Code": "AccessDenied", "Message": "not for you"}}, "ListBuckets")
 
     monkeypatch.setitem(resources_module.LISTERS, "s3", denied)
-    with pytest.raises(CantList, match="Couldn't list S3: AccessDenied. not for you"):
+    with pytest.raises(CantList, match="Couldn't list S3: AWS refused it .AccessDenied.: not for you; needs s3:ListAllMyBuckets"):
         runner.resources("s3", refresh=True)
 
 
