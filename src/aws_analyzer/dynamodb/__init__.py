@@ -64,6 +64,7 @@ from .datasets import (
     tables_data,
     value_counts_data,
 )
+from .listing import TableStatus, busiest_share, leading_finding, table_status
 from .view import DynamoDBView
 from .explorer.window import DynamoDBExplorer, explore
 
@@ -102,10 +103,12 @@ __all__ = [
     "TableProfile",
     "TableReport",
     "TableShape",
+    "TableStatus",
     "TableVerdict",
     "ValueCounts",
     "access_paths",
     "build_filter",
+    "busiest_share",
     "capacity_cost",
     "count_values",
     "describe_condition",
@@ -125,6 +128,7 @@ __all__ = [
     "items_table",
     "items_to_df",
     "key_pattern",
+    "leading_finding",
     "parse_table",
     "profile_findings",
     "profile_items",
@@ -135,6 +139,7 @@ __all__ = [
     "table_monthly_cost",
     "table_overview",
     "table_shape",
+    "table_status",
     "table_verdict",
     "to_dynamo",
     "to_json",

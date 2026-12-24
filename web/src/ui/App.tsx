@@ -82,10 +82,10 @@ const SHELL = [
 ].join(" ");
 
 /** Services whose pages took the place of every report. */
-const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER, STEPFUNCTIONS]);
+const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER, DYNAMODB, STEPFUNCTIONS]);
 const TITLE = "aws-analyzer";
 
-/** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, Bedrock chat's): it opens the page that took its place. */
+/** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, DynamoDB's, Bedrock chat's): it opens the page that took its place. */
 function Moved({ target }: { target: string }) {
   useEffect(() => location.replace(target), [target]);
   return <p class={LOADING}>Opening its page…</p>;

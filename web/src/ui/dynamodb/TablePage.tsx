@@ -1,23 +1,25 @@
 /**
  * A DynamoDB table's own page (`#/dynamodb/@table/orders`): Overview, from the table read once (GET
  * /api/dynamodb/tables/<table>, server/ddb_pages.py), which reads none of its items; Items, the table's data, asked for
- * by key or from the start; and Schema, what a sample of its items looks like (SchemaTab).
+ * by key, from the start or spread across it, and counted; Schema, what a sample of its items looks like, each value
+ * counted and the largest found (SchemaTab); and PartiQL, a SELECT (SqlTab). It's all DynamoDB has here besides the
+ * list it's opened from (TableList).
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Braces, LayoutDashboard, RotateCw, Rows3 } from "lucide-preact";
+import { Braces, LayoutDashboard, RotateCw, Rows3, SquareTerminal } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { TablePage as Page } from "../../api/dynamodb";
 import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
-import { formTextsOf } from "../../lib/kbPages";
-import { type Route, routeFor } from "../../lib/route";
+import type { Route } from "../../lib/route";
 import {
   DYNAMODB,
   ITEMS_TAB,
   OVERVIEW_TAB,
+  PARTIQL_TAB,
   SCHEMA_TAB,
   TABLE_TABS,
   type TableTab,
@@ -37,11 +39,13 @@ import { useRead } from "../useRead";
 import { ItemsTab } from "./ItemsTab";
 import { OverviewTab } from "./OverviewTab";
 import { SchemaTab } from "./SchemaTab";
+import { SqlTab } from "./SqlTab";
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [OVERVIEW_TAB]: LayoutDashboard,
   [ITEMS_TAB]: Rows3,
   [SCHEMA_TAB]: Braces,
+  [PARTIQL_TAB]: SquareTerminal,
 };
 
 function TabLink({ name, tab, isOn }: { name: string; tab: TableTab; isOn: boolean }) {
@@ -99,7 +103,7 @@ function Head({ service, name, page, isReading, onRead }: HeadProps) {
         <a href="#/">Services</a>
         {" › "}
         <a href={`#/${service.key}`}>{service.title}</a>
-        {" › one table"}
+        {` › ${name}`}
       </p>
       <h1 class={PAGETITLE}>
         <ServiceIcon service={service} />
@@ -130,11 +134,7 @@ function Head({ service, name, page, isReading, onRead }: HeadProps) {
 function useActions(service: Service) {
   const offered = new Set(service.commands.map((command) => command.name));
   const run = (action: Action) => {
-    const command = service.commands.find((each) => each.name === action.command);
-    const texts = command ? formTextsOf(command, action) : null;
-    const elsewhere = command && texts ? routeFor(DYNAMODB, command.name, { ...texts, run: "1" }) : null;
-    const target = tablePageForAction(action) ?? elsewhere;
-    if (target) location.hash = target;
+    location.hash = tablePageForAction(action) ?? `#/${DYNAMODB}`;
   };
   return { offered, run };
 }
@@ -166,7 +166,10 @@ export function TablePage({ service, route }: { service: Service; route: Route }
         ) : null}
         {page && tab.key === OVERVIEW_TAB ? <OverviewTab page={page} offered={actions.offered} /> : null}
         {page && tab.key === ITEMS_TAB ? <ItemsTab page={page} route={route} /> : null}
-        {page && tab.key === SCHEMA_TAB ? <SchemaTab name={name} route={route} offered={actions.offered} /> : null}
+        {page && tab.key === SCHEMA_TAB ? (
+          <SchemaTab table={page.table} route={route} offered={actions.offered} />
+        ) : null}
+        {page && tab.key === PARTIQL_TAB ? <SqlTab page={page} route={route} /> : null}
       </div>
     </ActionsContext.Provider>
   );

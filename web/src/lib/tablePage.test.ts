@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AccessPath, TableUsage } from "../api/dynamodb";
-import { openRoute, pageForCall } from "./pages";
+import { openRoute, pageForCall, pageForCommand } from "./pages";
 import { parseRoute } from "./route";
 import {
   capacityUsed,
@@ -38,7 +38,7 @@ describe("a table's page", () => {
   it("is where table_info opens, from a link or a report's call", () => {
     expect(openRoute("dynamodb", "table_info", { table: "orders" })).toBe("#/dynamodb/@table/orders");
     expect(pageForCall("dynamodb", call("table_info", ["orders"], { hours: 48 }))).toBe("#/dynamodb/@table/orders");
-    expect(pageForCall("dynamodb", call("tables", []))).toBeNull();
+    expect(pageForCall("dynamodb", call("tables", []))).toBe("#/dynamodb/tables");
     expect(pageForCall("s3", call("table_info", ["orders"]))).toBeNull();
   });
 });
@@ -50,6 +50,7 @@ describe("what the Items tab asks for", () => {
     op: "begins_with",
     sort: "2026-0",
     isDescending: true,
+    isSpread: false,
     filters: [{ attribute: "total", op: ">", value: "300" }],
   };
 
@@ -112,8 +113,42 @@ describe("where a call goes on the page", () => {
   it("is nowhere for what the page can't say", () => {
     expect(tablePageForAction(call("query", ["orders", "A", ["between", 1, 2]]))).toBeNull();
     expect(tablePageForAction(call("scan", ["orders"], { where: { total: ["between", 1, 2] } }))).toBeNull();
-    expect(tablePageForAction(call("value_counts", ["orders", "status"]))).toBeNull();
+    expect(tablePageForAction(call("value_counts", ["orders", "status"], { where: { total: 1 } }))).toBeNull();
+    expect(tablePageForAction(call("sql", ["DELETE"]))).toBeNull();
     expect(tablePageForAction({ call: "aws dynamodb ...", cli: true })).toBeNull();
+  });
+});
+
+describe("where the commands without a page of their own went", () => {
+  const argsOf = (route: string | null) => parseRoute(route ?? "").args;
+
+  it("sample and count to the Items tab, value_counts and largest to Schema, sql to PartiQL", () => {
+    expect(argsOf(tablePageForAction(call("sample", ["orders"], { where: { status: "failed" } })))).toEqual({
+      tab: "items",
+      spread: "1",
+      where: '[["status","=","failed"]]',
+    });
+    expect(argsOf(tablePageForAction(call("count", ["orders"])))).toEqual({ tab: "items" });
+    expect(argsOf(tablePageForAction(call("value_counts", ["orders", "address.city"])))).toEqual({
+      tab: "schema",
+      attr: "address.city",
+    });
+    expect(tablePageForAction(call("largest", ["orders"]))).toBe("#/dynamodb/@table/orders?tab=schema");
+    const sql = tablePageForAction(call("sql", ['SELECT * FROM "orders"."by-status" WHERE status = ?', "42"]));
+    expect(sql).toContain("#/dynamodb/@table/orders?tab=partiql");
+    expect(argsOf(sql).values).toBe("[\"'42'\"]");
+  });
+
+  it("an old report's address to the table's tab, or the list when it names none", () => {
+    expect(pageForCommand("dynamodb", "sample", { table: "orders", n: "20" })).toBe(
+      "#/dynamodb/@table/orders?tab=items&spread=1",
+    );
+    expect(pageForCommand("dynamodb", "value_counts", { table: "orders", attribute: "status" })).toBe(
+      "#/dynamodb/@table/orders?tab=schema&attr=status",
+    );
+    expect(argsOf(pageForCommand("dynamodb", "query", { table: "orders", partition: "USER#1" })).pk).toBe("USER#1");
+    expect(pageForCommand("dynamodb", "tables", {})).toBe("#/dynamodb/tables");
+    expect(pageForCommand("dynamodb", "count", {})).toBe("#/dynamodb/tables");
   });
 });
 
