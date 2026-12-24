@@ -749,6 +749,8 @@ Opening something from Home adds a tab; moving inside a tab (a next step, anothe
 
 The palette button at the right of the top bar opens the Appearance menu, where every choice is a small picture of the page. Light, Dark and Match system set the page's colours, reports included; Match system follows your system. Below them, a tile per colour scheme, drawn in its own colours, picks the page's colours, each in light and dark: Terracotta (the guides' own), Graphite, Deep teal, Indigo night, Mono (greys, colour only for problems), Moss, Nordic steel, Plum, Lagoon, Rosewood and High contrast (pure white or black, every colour past WCAG AAA). The *Cloud mascot* switch under them [turns Nim off](#mascot). These choices are kept in your browser.
 
+**The sidebar on the other side.** The button at the foot of the sidebar's icons moves it to the right edge of the page, and back to the left. « folds it down to its icons. Your browser remembers both.
+
 ### What moves, and how to stop it { #motion }
 
 Nim, a small cloud with a magnifying glass, does each service's job while you wait: it dives into a bucket for files on

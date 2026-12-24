@@ -674,6 +674,50 @@ def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served):
     expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
 
 
+SIDE_ON_RIGHT = re.compile(r"(^|\s)aa-on-right(\s|$)")
+
+
+def test_the_services_side_moves_to_the_right_and_back_and_stays_there(page, served):
+    _open(page, served, "#/s3/ls")
+    side = page.locator(".aa-side")
+    page_width = page.viewport_size["width"]
+    assert side.bounding_box()["x"] == 0
+    page.get_by_role("button", name="Move the sidebar to the right").click()
+    _expect_side_at_right(page, page_width)
+    page.reload()
+    _expect_side_at_right(page, page_width)
+    side.locator(".aa-side-fold").click()
+    _expect_side_at_right(page, page_width)
+    page.get_by_role("button", name="Move the sidebar to the left").click()
+    expect(side).not_to_have_class(SIDE_ON_RIGHT)
+    assert side.bounding_box()["x"] == 0
+
+
+def _expect_side_at_right(page, page_width):
+    """
+    The side ends at the page's right edge, its icons outermost, and what the page shows ends where the side begins.
+    """
+    expect(page.locator(".aa-side")).to_have_class(SIDE_ON_RIGHT)
+    side, rail, main = (page.locator(part).bounding_box() for part in (".aa-side", ".aa-rail", ".aa-main"))
+    assert side["x"] + side["width"] == pytest.approx(page_width, abs=1)
+    assert rail["x"] + rail["width"] == pytest.approx(page_width, abs=1)
+    assert main["x"] == 0
+    assert main["x"] + main["width"] == pytest.approx(side["x"], abs=1)
+
+
+def test_the_ask_button_and_drawer_stay_clear_of_a_side_on_the_right(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    page.get_by_role("button", name="Move the sidebar to the right").click()
+    expect(page.locator(".aa-side")).to_have_class(SIDE_ON_RIGHT)
+    side_starts = page.locator(".aa-side").bounding_box()["x"]
+    button = page.locator(".aa-ask-open")
+    box = button.bounding_box()
+    assert box["x"] + box["width"] < side_starts
+    button.click()
+    drawer = page.locator("aside.aa-ask").bounding_box()
+    assert drawer["x"] + drawer["width"] == pytest.approx(side_starts, abs=1)
+
+
 def test_a_service_icon_in_the_folded_side_opens_it(page, served):
     _open(page, served, "#/s3/ls")
     side = page.locator(".aa-side")
