@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import stat
+import time
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -313,6 +314,19 @@ def test_a_function_and_a_queue_are_read_together(account, tmp_path):
     assert [tile.name for tile in again.wall().tiles] == ["etl", "orders"]
 
 
+def test_the_first_read_asks_for_metrics_on_a_computer_that_just_started(account, monkeypatch):
+    """
+    time.monotonic() counts from when the computer started, so it can be less than a minute.
+    """
+    started = time.monotonic()
+    clock = time.monotonic
+    monkeypatch.setattr(time, "monotonic", lambda: clock() - started + 5)
+    watcher = watcher_here()
+    watcher.add("function", "etl")
+    watcher.read()
+    assert watcher.wall().tiles[0].reading.state == BAD
+
+
 def test_a_message_that_fails_is_news_and_so_is_its_recovery(account):
     watcher = watcher_here()
     watcher.add("queue", "orders-dlq")
@@ -496,8 +510,6 @@ def test_the_routes_add_read_and_remove(account):
 
 
 def test_the_server_reads_on_its_own_once_something_is_watched(account):
-    import time
-
     watcher = Watcher(runner_here(), WatchStore(None, "here"))
     watcher.add("function", "etl")
     deadline = time.monotonic() + 20

@@ -12,6 +12,7 @@ doesn't bill CloudWatch for weeks. It reads and never changes anything.
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from collections import deque
@@ -63,7 +64,7 @@ class _Held:
     found: Found | None = None
     found_at: float = 0.0
     series: dict[str, list[float | None]] = field(default_factory=dict)
-    metrics_at: float = 0.0
+    metrics_at: float = -math.inf
     series_from: datetime | None = None
     looks: deque[tuple[datetime, Any]] = field(default_factory=lambda: deque(maxlen=LOOKS_KEPT))
     cause: Any = None
