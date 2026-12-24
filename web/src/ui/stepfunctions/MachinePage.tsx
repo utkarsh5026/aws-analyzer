@@ -23,6 +23,7 @@ import { EXECUTIONS_TAB } from "../../lib/executions";
 import { monthlyMoney } from "../../lib/functionList";
 import {
   BY_EXECUTION,
+  BY_TIMINGS,
   COLOURINGS,
   colouringOf,
   DEFINITION_TAB,
@@ -78,12 +79,15 @@ import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { WatchPageButton } from "../watch/WatchButton";
 import { DefinitionTab } from "./DefinitionTab";
+import type { FixPlace } from "./ExecutionInspector";
+import { SFN_PICK } from "./ExecutionParts";
 import { ExecutionsTab } from "./ExecutionsTab";
 import { FailuresTab } from "./FailuresTab";
 import { FlowGraph } from "./FlowGraph";
 import { OverviewSide } from "./OverviewSide";
 import { StartTab } from "./StartTab";
 import { StatePanel } from "./StatePanel";
+import { TimingsPanel } from "./TimingsPanel";
 import { useMachineActions } from "./useMachineActions";
 import { Waterfall } from "./Waterfall";
 
@@ -306,7 +310,7 @@ function ColourPicker({ page, colouring }: { page: Page; colouring: Colouring })
       </fieldset>
       {colouring.by === BY_EXECUTION && pickable.length ? (
         <select
-          class="tw:font-mono tw:text-[.78rem] tw:py-[3px] tw:px-2 tw:border tw:border-line-2 tw:rounded-md tw:bg-surface"
+          class={SFN_PICK}
           aria-label="The execution to draw"
           value={colouring.execution}
           onChange={(event) => colouring.set({ execution: (event.currentTarget as HTMLSelectElement).value })}
@@ -349,7 +353,7 @@ function swatch(mark: keyof typeof MARK_WORDS): Record<string, string> {
   return { background: `color-mix(in oklab, ${colour} ${share}%, var(--surface))`, borderColor: colour };
 }
 
-function GraphPanel({ page, colouring }: { page: Page; colouring: Colouring }) {
+function GraphPanel({ page, colouring, fixPlace }: { page: Page; colouring: Colouring; fixPlace: FixPlace }) {
   const address = marksAddress(page.machine.name, colouring.by, page.days, colouring.execution);
   const read = useRead<PageMarks>(address);
   const marks = address ? read.data : null;
@@ -391,12 +395,25 @@ function GraphPanel({ page, colouring }: { page: Page; colouring: Colouring }) {
         </div>
       </section>
       {marks?.by === BY_EXECUTION ? <Waterfall marks={marks} /> : null}
+      {marks?.by === BY_TIMINGS ? (
+        <TimingsPanel
+          marks={marks}
+          picked={colouring.picked}
+          onPick={(name) => colouring.set({ picked: name })}
+          fixPlace={fixPlace}
+        />
+      ) : null}
     </>
   );
 }
 
 function OverviewBody(props: { page: Page; names: string[]; offered: Set<string>; colouring: Colouring }) {
   const { page, names, offered, colouring } = props;
+  const fixPlace: FixPlace = {
+    pageFor: (action) => machinePageForAction(names, action, page.days),
+    labelFor: machineLabelFor,
+    offered,
+  };
   return (
     <>
       <VerdictPanel verdict={page.verdict} links={machineVerdictLinks(page)} />
@@ -404,7 +421,7 @@ function OverviewBody(props: { page: Page; names: string[]; offered: Set<string>
       <Notes page={page} />
       {page.daily.some((day) => day.started > 0) ? <ExecutionsChart page={page} /> : null}
       {page.graph.nodes.length ? (
-        <GraphPanel page={page} colouring={colouring} />
+        <GraphPanel page={page} colouring={colouring} fixPlace={fixPlace} />
       ) : (
         <p class={QUIET}>Its definition has no states to draw.</p>
       )}
@@ -413,9 +430,7 @@ function OverviewBody(props: { page: Page; names: string[]; offered: Set<string>
           findings={page.findings}
           passing={page.passing}
           empty="Nothing to fix: no execution failed, and every check passed."
-          pageFor={(action) => machinePageForAction(names, action, page.days)}
-          labelFor={machineLabelFor}
-          offered={offered}
+          {...fixPlace}
         />
         <OverviewSide page={page} />
       </div>

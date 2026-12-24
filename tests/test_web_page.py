@@ -430,7 +430,7 @@ def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
         whole = ("athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "lambda_functions", "opensearch",
-                 "sagemaker_env")
+                 "sagemaker_env", "stepfunctions")
         if service.key in whole:
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
@@ -545,7 +545,7 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
 
     page.reload()
     expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
-    page.evaluate("location.hash = '#/stepfunctions'")
+    page.evaluate("location.hash = '#/apigateway'")
     expect(page.locator(".aa-page-cards")).to_be_visible()
     expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
 
@@ -636,9 +636,9 @@ def test_a_service_icon_in_the_folded_side_opens_it(page, served):
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
-    side.locator(".aa-svc[title='Step Functions']").click()
+    side.locator(".aa-svc[title='API Gateway']").click()
     expect(side).not_to_have_class(re.compile(r"\baa-folded\b"))
-    expect(side.locator(".aa-svc.aa-on")).to_contain_text("Step Functions")
+    expect(side.locator(".aa-svc.aa-on")).to_contain_text("API Gateway")
     expect(side.locator(".aa-cmds")).to_be_visible()
 
 
@@ -1564,8 +1564,8 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     page.locator(".aa-tab", has_text="Home").click()
-    page.evaluate("location.hash = '#/stepfunctions'")
-    page.locator('.aa-cmds a.aa-page-link[href$="/machines"]').click()
+    page.evaluate("location.hash = '#/apigateway'")
+    page.locator('.aa-cmds a.aa-page-link[href$="/apis"]').click()
     expect(page.locator(OPEN_TABS)).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
@@ -2568,7 +2568,7 @@ def test_a_share_link_says_how_long_it_really_works(page, served):
 
 
 def test_the_side_leaves_the_agents_checks_to_the_ask_drawer(page, served):
-    _open(page, served, "#/stepfunctions/@machine/order-pipeline")
+    _open(page, served, "#/apigateway")
     page.locator(".aa-side .aa-page-link, .aa-side .aa-cmd").first.wait_for()
 
     expect(page.locator(".aa-side")).not_to_contain_text("Ask the agent")
@@ -2848,7 +2848,7 @@ def test_bedrock_knowledge_bases_open_on_their_list_with_no_menu_beside_it(page,
     expect(page.locator(".aa-fl-row")).to_have_count(4)
     expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
     expect(page.locator(".aa-side-fold")).to_have_count(0)
-    page.locator(".aa-side .aa-svc[title='Step Functions']").click()
+    page.locator(".aa-side .aa-svc[title='API Gateway']").click()
     expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
 
 
@@ -3164,7 +3164,7 @@ def test_nim_has_the_weather_of_what_was_found(page, served):
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/'")
     page.locator(".aa-s3-search input").first.fill("nothing-like-this")
     expect(page.locator(".aa-s3-empty .aa-nim.aa-is-puzzled")).to_be_visible()
-    page.evaluate("location.hash = '#/stepfunctions'")
+    page.evaluate("location.hash = '#/apigateway'")
     expect(page.locator(".aa-head .aa-scene.aa-moody .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()
 
 
@@ -3679,3 +3679,45 @@ def test_log_groups_picked_are_read_together(page, served):
     page.locator(LINE).first.wait_for()
     expect(page.locator(".aa-lg-group")).to_have_count(2)
     assert "groups=/ecs/checkout-api,/ecs/payments-worker" in _hash(page)
+
+
+def test_step_functions_opens_on_its_list_with_no_menu_and_old_addresses_land_on_a_page(page, served):
+    _open(page, served, "#/stepfunctions")
+    expect(page.locator(".aa-fl-row").first).to_be_visible(timeout=20_000)
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    line = page.locator(".aa-fl-line")
+    expect(line).to_contain_text("in 7 days", timeout=20_000)
+    expect(line).to_contain_text("didn't succeed")
+    page.evaluate("location.hash = '#/stepfunctions/overview?run=1'")
+    page.wait_for_url("**#/stepfunctions/machines")
+    page.evaluate("location.hash = '#/stepfunctions/graph?name=order-pipeline&timings=True&run=1'")
+    page.wait_for_url("**#/stepfunctions/@machine/order-pipeline?by=timings")
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+
+
+def test_where_time_goes_is_a_table_whose_states_are_on_the_graph(page, served):
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?by=timings")
+    timings = page.locator(".aa-sfn-timings")
+    expect(timings.locator("tbody tr", has_text="ProcessItems")).to_contain_text("69.4%", timeout=20_000)
+    expect(timings).to_contain_text("LoadOrders runs unevenly")
+    timings.locator(".aa-sfn-state-name", has_text="LoadOrders").click()
+    expect(timings.locator("tr.aa-on")).to_contain_text("LoadOrders")
+
+
+def test_an_execution_is_compared_with_the_last_that_worked_and_with_one_picked(page, served):
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-7f3a")
+    page.get_by_role("link", name="Compare with one that worked").click()
+    compared = page.locator(".aa-sfn-compare")
+    expect(compared.locator(".aa-ov-verdict")).to_contain_text("Its input has no customer_id, which ord-cfae's had")
+    expect(compared.locator(".aa-sfn-inputs")).to_contain_text("missing here")
+    compared.locator("select").select_option("ord-77e0")
+    expect(compared.locator(".aa-sfn-compared thead")).to_contain_text("ord-77e0")
+    page.wait_for_url("**other=ord-77e0**")
+    compared.locator(".aa-sfn-state-name", has_text="LoadOrders").click()
+    expect(page.locator(".aa-sfn-step h4")).to_have_text("LoadOrders")
+
+
+def test_compares_old_address_opens_the_executions_own_page(page, served):
+    _open(page, served, "#/stepfunctions/compare?execution=order-pipeline/ord-0b17&run=1")
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Compare")
+    expect(page.locator(".aa-sfn-compare .aa-ov-verdict")).to_contain_text("It ran out of time in ResizeImage")

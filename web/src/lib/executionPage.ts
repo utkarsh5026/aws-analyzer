@@ -11,7 +11,7 @@ import { pageRoute, type Route } from "./route";
 
 export const EXECUTION_KIND = "execution";
 
-const EXPRESS_MARK = ":express:";
+export const EXPRESS_MARK = ":express:";
 
 /** What an address needs to know of an execution: a listed one has it all, one a step started only its ARN. */
 export interface ExecutionRef {
@@ -43,13 +43,15 @@ export function onStep(route: Route, step: string): string {
   return pageRoute(route.service, EXECUTION_KIND, route.name, { ...route.args, step });
 }
 
-/** The page's tabs: its logs as they come, and its steps with their data. */
+/** The page's tabs: its logs as they come, its steps with their data, and it beside another execution. */
 export const LOGS_VIEW = "logs";
 export const STEPS_VIEW = "steps";
+export const COMPARE_VIEW = "compare";
 
 export const EXECUTION_TABS: { key: string; title: string; about: string }[] = [
   { key: LOGS_VIEW, title: "Logs", about: "Every step's log lines on one clock, side by side, live while it runs" },
   { key: STEPS_VIEW, title: "Steps", about: "The path it took, where its time went, each step's input and output" },
+  { key: COMPARE_VIEW, title: "Compare", about: "What sets it apart from one that succeeded, or any other you pick" },
 ];
 
 /** The tab an address shows: the one it names, else the logs of an execution that's running and the steps of one that
@@ -64,6 +66,11 @@ export function viewOf(route: Route, status: string | undefined): string {
 /** The same page on another of its tabs. */
 export function onView(route: Route, view: string): string {
   return pageRoute(route.service, EXECUTION_KIND, route.name, { ...route.args, view });
+}
+
+/** The same page beside another execution (the last that succeeded before it when ''). */
+export function besideOther(route: Route, other: string): string {
+  return pageRoute(route.service, EXECUTION_KIND, route.name, { ...route.args, view: COMPARE_VIEW, other });
 }
 
 /** The logs tab of the page an address opens. */

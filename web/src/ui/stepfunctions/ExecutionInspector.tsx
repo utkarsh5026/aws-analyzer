@@ -1,10 +1,10 @@
 /**
  * One execution inspected, beside the Executions tab's list (GET /api/stepfunctions/execution?machine=&ref=,
  * server/sfn_executions.py): its status and name with ‹ › to the executions beside it in the list, a verdict that
- * says where it failed and why (or where it is now, or how it went), its numbers in one line, then four views:
+ * says where it failed and why (or where it is now, or how it went), its numbers in one line, then five views:
  * Steps (its waterfall, a row per state, and the step picked: its tries, error, input and output, and for a failed
  * Lambda step that run's log), Graph (the path it took through the flow, which Replay plays, a state opening its step), Input & output
- * (the execution's own) and Commands (redrive it, start it again, read its history: to copy, never run here).
+ * (the execution's own), Compare (it beside the last that succeeded, or another: CompareView) and Commands (redrive it, start it again, read its history: to copy, never run here).
  * "Start again" opens the Start tab with its input.
  * "Own tab" opens the same execution in a tab of its own, everything on one wide page (ExecutionPage).
  */
@@ -26,9 +26,9 @@ import { useState } from "preact/hooks";
 import type { ExecutionView, FlowLayout, PageExecution } from "../../api/stepfunctions";
 import { CopyButton } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
-import { executionPage, logsOf } from "../../lib/executionPage";
+import { COMPARE_VIEW, executionPage, logsOf } from "../../lib/executionPage";
 import { EXECUTION_VIEWS, noOutputWords, pickedStep, stepNamed, tookSeconds } from "../../lib/executions";
-import { secondsWords } from "../../lib/machinePage";
+import { executionRoute, secondsWords } from "../../lib/machinePage";
 import { startPage } from "../../lib/startExecution";
 import { openInNewTab } from "../../state";
 import { PANEL } from "../apigateway/TabParts";
@@ -36,6 +36,7 @@ import { Icon } from "../Icon";
 import { B_NOTE, GHOST, QUIET, SEG, STATUS } from "../look";
 import { Fixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
+import { CompareView } from "./CompareView";
 import { DataBox, PartHead, StatusPill } from "./ExecutionParts";
 import { ReplayGraph } from "./ReplayGraph";
 import { CommandsView, StepCard, verdictLinks } from "./StepCard";
@@ -51,7 +52,9 @@ interface Picks {
   days: number;
   view: string;
   step: string;
-  set: (change: { view?: string; step?: string; execution?: string }) => void;
+  /** What the Compare view puts beside it, '' for the last that succeeded. */
+  other: string;
+  set: (change: { view?: string; step?: string; execution?: string; other?: string }) => void;
 }
 
 /** Where a fix's call goes on the page, and what its link says (the tab's Fixes). */
@@ -257,8 +260,28 @@ function InputOutputView({ view }: { view: ExecutionView }) {
   );
 }
 
-function Body(props: { view: ExecutionView; graph: FlowLayout; picks: Picks; asked: number }) {
-  const { view, graph, picks, asked } = props;
+interface BodyProps {
+  view: ExecutionView;
+  graph: FlowLayout;
+  picks: Picks;
+  asked: number;
+  fixPlace: FixPlace;
+}
+
+function Body({ view, graph, picks, asked, fixPlace }: BodyProps) {
+  if (picks.view === COMPARE_VIEW) {
+    return (
+      <CompareView
+        ask={{ machine: view.machine, execution: view.execution, other: picks.other, days: picks.days }}
+        onOther={(other) => picks.set({ other })}
+        onState={(name) => {
+          const step = stepNamed(view.steps, name);
+          picks.set({ view: "steps", step: step ? String(step.index) : "" });
+        }}
+        fixPlace={fixPlace}
+      />
+    );
+  }
   if (picks.view === "graph") return <GraphView view={view} graph={graph} picks={picks} asked={asked} />;
   if (picks.view === "data") return <InputOutputView view={view} />;
   if (picks.view === "commands") return <CommandsView view={view} />;
@@ -279,6 +302,7 @@ export function ExecutionInspector(props: {
   const read = useRead<ExecutionView>(address);
   const view = read.data;
   const [replays, setReplays] = useState({ arn: "", count: 0 });
+  const compareHref = view ? executionRoute(view.machine, view.execution.name, picks.days, { view: COMPARE_VIEW }) : "";
   const replayIt = (arn: string) => {
     setReplays({ arn, count: replays.count + 1 });
     picks.set({ view: "graph" });
@@ -306,7 +330,9 @@ export function ExecutionInspector(props: {
         >
           <Head view={view} before={before} after={after} picks={picks} />
           <Facts view={view} />
-          <VerdictPanel verdict={view.verdict} links={verdictLinks(view, picks.days)} />
+          {picks.view === COMPARE_VIEW ? null : (
+            <VerdictPanel verdict={view.verdict} links={verdictLinks(view, picks.days, compareHref)} />
+          )}
           {view.partial ? (
             <p class={`${B_NOTE} aa-b-warn`}>
               {`Its history was read up to ${view.events.toLocaleString("en-US")} events, so later steps may be missing.`}
@@ -318,8 +344,11 @@ export function ExecutionInspector(props: {
             graph={graph}
             picks={looking}
             asked={replays.arn === view.execution.arn ? replays.count : 0}
+            fixPlace={fixPlace}
           />
-          {view.findings.length ? <Fixes findings={view.findings} passing={[]} empty="" {...fixPlace} /> : null}
+          {view.findings.length && picks.view !== COMPARE_VIEW ? (
+            <Fixes findings={view.findings} passing={[]} empty="" {...fixPlace} />
+          ) : null}
         </div>
       ) : null}
     </section>

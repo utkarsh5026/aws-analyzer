@@ -10,6 +10,8 @@ import { pageRoute } from "./route";
 
 export const STEPFUNCTIONS = "stepfunctions";
 export const MACHINE_KIND = "machine";
+/** The State machines list's address part. */
+export const MACHINES_PAGE = "machines";
 export const OVERVIEW_TAB = "overview";
 export const DEFINITION_TAB = "definition";
 export const FAILURES_TAB = "failures";
@@ -166,12 +168,17 @@ function namedMachine(action: Action): string {
 
 /**
  * Where a call in a finding goes on the page of the state machine `names` names (its name and ARN): failures() ->
- * the Failures tab, executions() -> Executions, state_machine() and graph() -> Overview; null for a CLI command, a
+ * the Failures tab, executions() -> Executions, state_machine() and graph() -> Overview, execution() and compare() ->
+ * that execution inspected, on its Compare view for the second; null for a CLI command, a
  * call about another state machine or one with no tab.
  */
 export function machinePageForAction(names: string[], action: Action, days = DEFAULT_DAYS): string | null {
   if (action.cli || !action.command) return null;
   if (action.command === "execution") return executionPageFor(names, action, days);
+  if (action.command === "compare") {
+    const other = action.kwargs?.other ?? action.args?.[1];
+    return executionPageFor(names, action, days, { view: "compare", other: typeof other === "string" ? other : "" });
+  }
   const tab = TAB_OF_COMMAND.get(action.command);
   const named = namedMachine(action);
   const isAboutIt = named === "" || names.includes(named);
@@ -179,18 +186,24 @@ export function machinePageForAction(names: string[], action: Action, days = DEF
   return machinePage(names[0] ?? named, tab, days);
 }
 
-function executionPageFor(names: string[], action: Action, days: number): string | null {
-  const ref = action.kwargs?.ref ?? action.args?.[0];
+function executionPageFor(
+  names: string[],
+  action: Action,
+  days: number,
+  options: Record<string, string> = {},
+): string | null {
+  const ref = action.kwargs?.ref ?? action.kwargs?.execution ?? action.args?.[0];
   const machine = action.kwargs?.machine;
   if (typeof ref !== "string" || !ref) return null;
   const [named, execution] = ref.includes("/") && !ref.startsWith("arn:") ? ref.split("/", 2) : [machine, ref];
   const isAboutIt = typeof named !== "string" || named === "" || names.includes(named);
-  return isAboutIt ? executionRoute(names[0] ?? "", execution ?? ref, days) : null;
+  return isAboutIt ? executionRoute(names[0] ?? "", execution ?? ref, days, options) : null;
 }
 
 /** What a link to a finding's place on the page says. */
 export function machineLabelFor(action: Action): string {
   if (action.command === "execution") return "Inspect it";
+  if (action.command === "compare") return "Compare them";
   const tab = MACHINE_TABS.find((each) => each.command && each.command === action.command);
   return tab ? `Open ${tab.label}` : "Open it";
 }
@@ -219,9 +232,14 @@ export function machineName(reference: string): string {
   return reference.split(":").at(-1) ?? reference;
 }
 
-/** Where an execution opens: the state machine's Executions tab, inspecting it. */
-export function executionRoute(machine: string, execution: string, days = DEFAULT_DAYS): string {
-  return machinePage(machine, "executions", days, { execution });
+/** Where an execution opens: the state machine's Executions tab, inspecting it (on a view=, when `options` name one). */
+export function executionRoute(
+  machine: string,
+  execution: string,
+  days = DEFAULT_DAYS,
+  options: Record<string, string> = {},
+): string {
+  return machinePage(machine, "executions", days, { execution, ...options });
 }
 
 /** How an execution's status reads: 'bad' when it failed, timed out or was aborted, 'run' running, 'ok' succeeded. */

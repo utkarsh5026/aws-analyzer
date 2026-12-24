@@ -277,7 +277,7 @@ It reads in three steps, so the names show at once: first the functions, then Cl
 
 ## Every state machine, at a glance { #machines }
 
-Step Functions' *State machines* page lists every state machine in the region, the failing ones first, the way the [function list](#functions) lists functions.
+Step Functions opens on every state machine in the region, the failing ones first, the way the [function list](#functions) lists functions.
 { .gist }
 
 A line per state machine: its name, type and how many states it has, its status in a word or two (Failing, Not run, Worth a look or Healthy), then the executions started, the share that didn't succeed, the average run time and what it costs a month, over the last 7 days.
@@ -288,6 +288,10 @@ It reads in two steps, so the names show at once: first the state machines and t
 - **The search** keeps the state machines with every word you type in their name, description, type or the Lambda functions they call.
 - **A click on a line** shows it at a glance beside the list: what's wrong in a sentence, how its unsuccessful executions split, its type, states, logging, when it was made, its runs and cost, and the functions and state machines it calls, each opening its page. Its name opens its own page.
 - **Analyze** reads its page (its definition, 7 days of numbers and its newest executions), then lists what's worth fixing, a line each that opens the tab about it.
+
+Above the list is the region in a line: how many executions ran in 7 days, the share that didn't succeed and about what they cost a month. There's no menu of reports beside it: click a state machine's name and everything about it is in its page's tabs. An old link to a report, such as `graph` or `compare`, opens the page that took its place.
+
+On a state machine's *Overview*, **Where time goes** colours its graph by time and lists each state under it: its runs, its median and longest, its share of the time and its tries, then what would make it faster. *Copy as Mermaid*, on the *Definition* tab, copies the flow as a diagram for a README.
 
 ## Watch an execution live, with its logs { #execution-logs }
 
@@ -327,6 +331,17 @@ On a state machine's *Executions* tab, pick an execution and click **Own tab**, 
 - **Below**: what to know, the execution's own input and output, a **Start again** link that opens the [Start tab](#start) on its input, and the commands to redrive it, to copy.
 
 Click a state or a bar to pick its step, or press `j` and `k` to go through them. The step is in the address, so a bookmark opens on it. An execution another one started opens on this page too.
+
+## Compare an execution with one that worked { #compare-executions }
+
+*Compare* puts an execution beside the last one that succeeded before it, and says what sets it apart.
+{ .gist }
+
+Click **Compare with one that worked** on an execution that didn't succeed, or its *Compare* tab on any. *Beside* picks another one instead, whether it worked or not.
+
+- **In a sentence**: the likely cause, such as "Its input has no customer_id, which ord-cfae's had".
+- **State by state**: how long each took in both, its tries, and where one stopped or took another branch. Click a state to see that step of the execution.
+- **Input fields that differ**: the ones missing, empty or of another type. Values that only differ, such as an order's number, aren't listed.
 
 ## Start an execution, or start one again { #start }
 

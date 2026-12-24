@@ -27,6 +27,7 @@ import {
   glanceFacts,
   isWorthALook,
   listAddress,
+  listTotals,
   type MachineSortColumn,
   type MachineSorting,
   machineStatus,
@@ -43,6 +44,7 @@ import {
   shownMachines,
   stepLines,
   tookWords,
+  totalWords,
   typeWord,
 } from "../../lib/machineList";
 import { machinePage, machinePageForAction } from "../../lib/machinePage";
@@ -290,12 +292,14 @@ function StatusLine({ reading }: { reading: Reading }) {
   const cost = listing.metrics_read
     ? `${listing.metrics_read.toLocaleString("en-US")} CloudWatch metrics read (${readCost(listing.read_cost)})`
     : "";
+  const totals = listTotals(listing.machines);
   return (
     <p class={FL_LINE} title={cost}>
       <span>{count(listing.machines.length, "state machine")}</span>
       <span>{listing.region}</span>
       {worth ? <span class="aa-fl-worth tw:text-bad tw:font-medium">{`${worth} worth a look`}</span> : null}
       {!worth && listing.machines.length ? <span>all healthy</span> : null}
+      {totals ? totalWords(totals, listing.days).map((words) => <span key={words}>{words}</span>) : null}
       <span>{`read ${readAgo(listing.read_at)}`}</span>
     </p>
   );

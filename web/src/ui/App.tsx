@@ -82,7 +82,7 @@ const SHELL = [
 ].join(" ");
 
 /** Services whose pages took the place of every report. */
-const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER]);
+const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER, STEPFUNCTIONS]);
 const TITLE = "aws-analyzer";
 
 /** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, Bedrock chat's): it opens the page that took its place. */
