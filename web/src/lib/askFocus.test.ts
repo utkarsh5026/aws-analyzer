@@ -24,6 +24,8 @@ describe("pageFocus", () => {
     expect(focusAt("#/s3/@bucket/acme-raw")?.parts[0]?.value).toBe("s3://acme-raw/");
     const folder = focusAt("#/s3/browse?uri=s3://acme-raw/incoming/");
     expect(folder).toMatchObject({ kind: "folder", target: "acme-raw", title: "acme-raw/incoming/" });
+    const looked = focusAt("#/s3/browse?uri=s3://acme-raw/incoming/&view=analytics&look=duplicates");
+    expect(looked?.parts.at(-1)?.text).toBe("Analytics · Duplicates");
     const file = focusAt("#/s3/browse?uri=s3://acme-raw/incoming/&file=s3://acme-raw/incoming/a.csv");
     expect(file).toMatchObject({ kind: "file", title: "a.csv" });
   });

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import posixpath
+import re
 from collections import Counter, defaultdict
 from datetime import datetime
 from typing import Iterable
@@ -168,11 +169,12 @@ def group_duplicates(
         base_prefix(o.key) for _, parts in found for cluster in parts for o in cluster
     )
 
-    def keep_first(obj: ObjectInfo) -> tuple[bool, float, datetime, str]:
+    def keep_first(obj: ObjectInfo) -> tuple[bool, bool, float, datetime, str]:
         folder = base_prefix(obj.key)
         archived = obj.storage_class in ARCHIVE_CLASSES
         return (
             archived,
+            is_named_a_copy(obj.key),
             duplicated[folder] / max(folders[folder], 1),
             obj.last_modified,
             obj.key,
@@ -206,6 +208,17 @@ def group_duplicates(
         )
     report.groups.sort(key=lambda g: (-g.reclaimable, g.keep.key))
     return report
+
+
+COPY_WORDS = {"backup", "backups", "bak", "copy", "copies", "old", "tmp", "temp", "scratch", "duplicate", "duplicates",
+              "export", "exports"}
+
+
+def is_named_a_copy(key: str) -> bool:
+    """
+    Whether a file's path calls it a copy itself: a folder or a name with a word like backup, copy, old or tmp in it.
+    """
+    return not COPY_WORDS.isdisjoint(re.split(r"[^a-z]+", key.lower()))
 
 
 def duplicate_folders(report: DuplicateReport) -> list[DuplicateFolder]:

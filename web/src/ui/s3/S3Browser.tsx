@@ -2,33 +2,18 @@
  * S3's browser: every bucket, then a bucket's folders and files, one level at a time (or everything below a folder
  * with Include subfolders), with the file picked shown beside the list. Paste an s3:// path, a bucket's name or a
  * console link to go there. The folder is listed by the server a page at a time and kept here, so searching,
- * sorting and the type chips cost no AWS request; only opening a folder, listing more and reading a file do.
+ * sorting and the type chips cost no AWS request; only opening a folder, listing more and reading a file do. The
+ * same address with view=analytics looks at the folder whole (analytics/): what takes the space, copies, old versions.
  */
 
-import {
-  ArrowUp,
-  ChartPie,
-  Check,
-  CornerDownRight,
-  Ellipsis,
-  ExternalLink,
-  HeartPulse,
-  Pencil,
-  RotateCw,
-  Settings,
-  Upload,
-} from "lucide-preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { api } from "../../api/client";
-import type { BrowsedEntry, OpenedPath, Service } from "../../api/types";
-import { bucketPage } from "../../lib/bucketPages";
+import { useEffect, useMemo, useState } from "preact/hooks";
+import type { BrowsedEntry, Service } from "../../api/types";
 import {
   browseRoute,
   fileFromUri,
   filterEntries,
   isSearching,
   lookupWord,
-  parentUri,
   placeOf,
   rankEntries,
   type Scope,
@@ -42,14 +27,14 @@ import {
 } from "../../lib/folder";
 import { type Mood, moodOfError } from "../../lib/nim";
 import { humanSize } from "../../lib/progress";
-import { routeFor } from "../../lib/route";
+import { isAnalytics } from "../../lib/s3Analytics";
 import { catalog } from "../../state";
-import { MaybeLink } from "../bits";
-import { Icon } from "../Icon";
-import { GHOST, QUIET, RUN, SPIN, SR } from "../look";
+import { GHOST, QUIET, SPIN, SR } from "../look";
 import { LiveNim } from "../nim/LiveNim";
 import { Nothing } from "../nim/Said";
 import { Waiting } from "../scenes/Scene";
+import { AddressBar } from "./AddressBar";
+import { LazyAnalytics } from "./analytics/LazyAnalytics";
 import { ArrivalPanel, ClipBar, ComingIn, DropVeil } from "./arrivals/ArrivalPanel";
 import { landedIn } from "./arrivals/transfers";
 import { useArrivals } from "./arrivals/useArrivals";
@@ -58,52 +43,10 @@ import { FilePanel } from "./FilePanel";
 import { FolderPanel } from "./FolderPanel";
 import { Picks } from "./Picks";
 import { SearchBar } from "./SearchBar";
-import { useClickAway } from "./useClickAway";
 import { LIST_LIMIT, type Listing, useFolder } from "./useFolder";
 import { useFolderChanges } from "./useFolderChanges";
 import { SEARCH_PAUSE_MS, useWideSearch, type WideSearch } from "./useWideSearch";
 
-const S3_PATH = [
-  "aa-s3-path tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:box-border tw:border",
-  "tw:rounded-lg tw:bg-surface tw:pt-0 tw:pr-[3px] tw:pb-0 tw:pl-0 tw:border-accent",
-  "tw:[outline:2px_solid_var(--accent-soft)] tw:[&_input]:flex-1 tw:[&_input]:min-w-0",
-  "tw:[&_input]:h-full tw:[&_input]:py-0 tw:[&_input]:px-2.5 tw:[&_input]:border-0",
-  "tw:[&_input]:[background:none] tw:[&_input]:text-ink tw:[&_input]:[font:.86rem_var(--mono)]",
-  "tw:[&_input]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&_input]:[outline:none]",
-].join(" ");
-const S3_TRAIL = [
-  "aa-s3-trail tw:[flex:0_1_auto] tw:min-w-0 tw:flex tw:gap-[2px_6px] tw:overflow-hidden tw:text-muted",
-  "tw:[font:.84rem_var(--mono)] tw:whitespace-nowrap tw:[&_a]:text-accent tw:[&_a]:no-underline",
-  "tw:[&_a:hover]:underline tw:[&_[aria-current]]:text-ink tw:[&_[aria-current]]:font-semibold",
-  "tw:[&_[aria-current]]:overflow-hidden tw:[&_[aria-current]]:text-ellipsis",
-].join(" ");
-const S3_ICON = [
-  "aa-s3-icon tw:justify-center tw:w-8 tw:[&:is(html_*)]:[&]:p-0 tw:[.aa-s3-panel-bar_&]:w-7",
-  "tw:[.aa-s3-panel-bar_&]:h-7 tw:[.aa-s3-panel-bar_&]:p-0 tw:[.aa-s3-panel-bar_&]:inline-flex",
-  "tw:[.aa-s3-panel-bar_&]:items-center tw:[.aa-s3-panel-bar_&]:justify-center",
-  "tw:[.aa-s3-panel-bar_&:is(html_*)]:border-transparent tw:[.aa-s3-panel-bar_&]:[background:none]",
-  "tw:[.aa-s3-panel-bar_&:hover]:border-line-2",
-].join(" ");
-const S3_MENU = [
-  "aa-s3-menu tw:absolute tw:right-0 tw:top-[calc(100%_+_6px)] tw:z-30 tw:min-w-[220px] tw:m-0 tw:p-1.5",
-  "tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)]",
-  "tw:[&_a]:flex tw:[&_a]:items-center tw:[&_a]:gap-2 tw:[&_a]:py-[7px] tw:[&_a]:px-2.5",
-  "tw:[&_a]:rounded-[7px] tw:[&_a]:text-ink tw:[&_a]:no-underline tw:[&_a:hover]:bg-accent-soft",
-  "tw:[&_a:hover]:text-accent tw:[&_a:focus-visible]:bg-accent-soft tw:[&_a:focus-visible]:text-accent",
-].join(" ");
-const S3_ACTIONS = [
-  "aa-s3-actions tw:flex tw:items-center tw:gap-1.5 tw:mt-1 tw:mx-0 tw:mb-2.5 tw:text-[.84rem]",
-  "tw:[&_.aa-pressed]:border-accent tw:[&_.aa-pressed]:text-accent tw:[&_.aa-pressed]:bg-accent-soft",
-].join(" ");
-const S3_ADDRESS = [
-  "aa-s3-address tw:flex-1 tw:min-w-0 tw:flex tw:items-center tw:gap-1.5 tw:h-8 tw:box-border tw:border",
-  "tw:border-line-2 tw:rounded-lg tw:bg-surface tw:pt-0 tw:pr-0.5 tw:pb-0 tw:pl-2.5",
-  "tw:hover:border-accent",
-].join(" ");
-const S3_ADDRESS_END = [
-  "aa-s3-address-end tw:flex-1 tw:[align-self:stretch] tw:flex tw:items-center tw:justify-end",
-  "tw:min-w-8 tw:py-0 tw:px-2 tw:border-0 tw:[background:none] tw:text-muted tw:[cursor:text]",
-].join(" ");
 const S3_LINE = [
   "aa-s3-line tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mt-1 tw:mx-0 tw:mb-2 tw:text-muted",
   "tw:text-[.84rem] tw:[.aa-s3-search_&]:mt-0 tw:[.aa-s3-search_&]:mr-0 tw:[.aa-s3-search_&]:mb-0",
@@ -143,224 +86,6 @@ function count(amount: number, word: string): string {
 function titleOf(uri: string): string {
   if (!uri) return "All buckets";
   return uri.replace(/\/$/, "").split("/").at(-1) || uri;
-}
-
-interface PathFormProps {
-  uri: string;
-  onNotice: (notice: string) => void;
-  onDone: () => void;
-}
-
-function PathForm({ uri, onNotice, onDone }: PathFormProps) {
-  const [text, setText] = useState(uri || "s3://");
-  const box = useRef<HTMLFormElement>(null);
-  useClickAway(box, true, onDone);
-  useEffect(() => {
-    const input = box.current?.querySelector("input");
-    input?.focus();
-    input?.select();
-  }, []);
-
-  const go = async (event: Event) => {
-    event.preventDefault();
-    onNotice("");
-    try {
-      const opened = await api<OpenedPath>(`api/s3/open?${new URLSearchParams({ path: text })}`);
-      onNotice(opened.notice);
-      location.hash = browseRoute({ uri: opened.folder, file: opened.file });
-      onDone();
-    } catch (error) {
-      onNotice(error instanceof Error ? error.message : String(error));
-    }
-  };
-
-  return (
-    <form class={S3_PATH} ref={box} onSubmit={go}>
-      <label class={SR} for="aa-s3-path">
-        Go to an S3 path
-      </label>
-      <input
-        id="aa-s3-path"
-        type="text"
-        value={text}
-        spellcheck={false}
-        placeholder="s3://bucket/folder/, a bucket's name or a console link"
-        onInput={(event) => setText(event.currentTarget.value)}
-      />
-      <button type="submit" class={RUN}>
-        Go
-      </button>
-    </form>
-  );
-}
-
-function Trail({ listing, uri, deep }: { listing: Listing | null; uri: string; deep: boolean }) {
-  const crumbs = listing?.crumbs ?? [{ label: titleOf(uri), uri }];
-  return (
-    <nav class={S3_TRAIL} aria-label="Where this folder is">
-      {crumbs.map((crumb, index) => {
-        const isLast = index === crumbs.length - 1;
-        return [
-          index ? (
-            <span key={`${crumb.uri}-sep`} aria-hidden="true">
-              /
-            </span>
-          ) : null,
-          isLast ? (
-            <span key={crumb.uri} aria-current="page">
-              {crumb.label}
-            </span>
-          ) : (
-            <a key={crumb.uri} href={browseRoute({ uri: crumb.uri, deep })}>
-              {crumb.label}
-            </a>
-          ),
-        ];
-      })}
-    </nav>
-  );
-}
-
-function MoreMenu({ uri, listing }: { uri: string; listing: Listing | null }) {
-  const [isOpen, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useClickAway(box, isOpen, () => setOpen(false));
-  const bucket = /^s3:\/\/([^/]+)\//.exec(uri)?.[1] ?? "";
-  if (!bucket && !listing?.console) return null;
-  return (
-    <div class="aa-s3-more tw:relative" ref={box}>
-      <button
-        type="button"
-        class={`${GHOST} ${S3_ICON}`}
-        aria-expanded={isOpen}
-        aria-label="More about this folder"
-        title="What takes the space, bucket settings, the AWS console"
-        onClick={() => setOpen(!isOpen)}
-      >
-        <Icon of={Ellipsis} alone />
-      </button>
-      {isOpen ? (
-        <ul class={S3_MENU}>
-          {bucket ? (
-            <li>
-              <a href={routeFor("s3", "summary", { uri, run: "1" })} onClick={() => setOpen(false)}>
-                <Icon of={ChartPie} />
-                What takes the space
-              </a>
-            </li>
-          ) : null}
-          {bucket ? (
-            <li>
-              <a href={routeFor("s3", "bucket_info", { bucket, run: "1" })} onClick={() => setOpen(false)}>
-                <Icon of={Settings} />
-                Bucket settings
-              </a>
-            </li>
-          ) : null}
-          {listing?.console ? (
-            <li>
-              <a href={listing.console} target="_blank" rel="noreferrer noopener" onClick={() => setOpen(false)}>
-                <Icon of={ExternalLink} />
-                AWS console
-              </a>
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
-interface AddressProps {
-  uri: string;
-  deep: boolean;
-  listing: Listing | null;
-  onRefresh: () => void;
-  onUpload: () => void;
-}
-
-/**
- * One line for where you are and what you can do about it: up, refresh, the path as links (a click on its empty end,
- * or the pencil, turns it into a box to type or paste a path), subfolders on or off, and a menu for the rest.
- */
-function AddressBar({ uri, deep, listing, onRefresh, onUpload }: AddressProps) {
-  const [isEditing, setEditing] = useState(false);
-  const [notice, setNotice] = useState("");
-  const bucket = /^s3:\/\/([^/]+)\//.exec(uri)?.[1] ?? "";
-  useEffect(() => setEditing(false), [uri]);
-  const edit = () => setEditing(true);
-
-  return (
-    <>
-      <div class={S3_ACTIONS}>
-        <MaybeLink
-          href={uri ? browseRoute({ uri: parentUri(uri), deep }) : ""}
-          label=<Icon of={ArrowUp} alone />
-          title="The folder above"
-        />
-        <button
-          type="button"
-          class={`${GHOST} ${S3_ICON}`}
-          onClick={onRefresh}
-          title="List this folder again"
-          aria-label="Refresh"
-        >
-          <Icon of={RotateCw} alone />
-        </button>
-        {isEditing ? (
-          <PathForm uri={uri} onNotice={setNotice} onDone={() => setEditing(false)} />
-        ) : (
-          <div class={S3_ADDRESS}>
-            <Trail listing={listing} uri={uri} deep={deep} />
-            <button
-              type="button"
-              class={S3_ADDRESS_END}
-              onClick={edit}
-              title="Type or paste a path"
-              aria-label="Type or paste a path"
-            >
-              <Icon of={Pencil} alone />
-            </button>
-          </div>
-        )}
-        {bucket ? (
-          <a
-            class={`${GHOST} aa-s3-deep${deep ? " aa-pressed" : ""}`}
-            href={browseRoute({ uri, deep: !deep })}
-            title={
-              deep
-                ? "Listing everything below this folder: click to list one level"
-                : "List everything below this folder too"
-            }
-          >
-            <Icon of={deep ? Check : CornerDownRight} />
-            Subfolders
-          </a>
-        ) : null}
-        {bucket ? (
-          <a class={GHOST} href={bucketPage(bucket)} title="This bucket's health, deleted files, uploads and plans">
-            <Icon of={HeartPulse} />
-            Bucket
-          </a>
-        ) : null}
-        <button
-          type="button"
-          class={`${GHOST} aa-s3-upload tw:[&:is(html_*)]:border-accent tw:[&:is(html_*)]:text-accent`}
-          title="Add files, folders or a zip to S3"
-          onClick={onUpload}
-        >
-          <Icon of={Upload} />
-          Upload
-        </button>
-        <MoreMenu uri={uri} listing={listing} />
-      </div>
-      {notice ? (
-        <p class="aa-s3-notice tw:-mt-1 tw:mx-0 tw:mb-2.5 tw:text-warn tw:text-[.86rem]" role="status">
-          {notice}
-        </p>
-      ) : null}
-    </>
-  );
 }
 
 function listedWords(listing: Listing): string {
@@ -577,7 +302,8 @@ function ListPart({ listing, text, scope, search, wider, onScope, list }: ListPa
   );
 }
 
-export function S3Browser({ service, args }: { service: Service; args: Record<string, string> }) {
+/** A folder's list, with the file picked, the folder itself or an upload beside it. */
+function FilesView({ service, args }: { service: Service; args: Record<string, string> }) {
   const place = placeOf(args);
   const [refreshed, setRefreshed] = useState(0);
   const { listing, listMore, lookUp } = useFolder(place.uri, place.deep, refreshed);
@@ -654,7 +380,9 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
       <AddressBar
         uri={place.uri}
         deep={place.deep}
-        listing={listing}
+        isAnalytics={false}
+        hrefOf={(uri) => browseRoute({ uri, deep: place.deep })}
+        consoleUrl={listing?.console ?? ""}
         onRefresh={() => setRefreshed(refreshed + 1)}
         onUpload={arrivals.openUpload}
       />
@@ -737,4 +465,9 @@ export function S3Browser({ service, args }: { service: Service; args: Record<st
       {arrivals.isOver ? <DropVeil uri={canWrite ? place.uri : ""} /> : null}
     </div>
   );
+}
+
+/** S3's page: a folder's files, or its Analytics (`view=analytics`), under one address bar. */
+export function S3Browser(props: { service: Service; args: Record<string, string> }) {
+  return isAnalytics(props.args) ? <LazyAnalytics {...props} /> : <FilesView {...props} />;
 }

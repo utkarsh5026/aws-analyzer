@@ -123,6 +123,8 @@ The Lambda function page's other tabs were done this way too (`PerformanceTab.ts
 - **Reuse a chart across services by narrowing its props**: an API's page draws its server errors with Lambda's `RateChart`, which now takes only `Pick<FunctionPage, "change">` (pass `{ change: null }` when nothing changed) and `RateLegend`'s `failed=` and `source=` words (`web/src/ui/apigateway/ApiPage.tsx`).
 - **Say one problem once**: the first API Gateway page listed one timeout three ways (the API near its limit, the route out of time, the route's 504s); `apigateway/analysis/overview.py`'s `_unique` keeps the route's finding only. Check the fixes list for the same fact in other words before shooting.
 - **A side column of small panels** (`aa-pf-side`, the Errors tab's fates as boxes and wires) holds what supports the fixes beside them.
+- **Let the reader change the answer**: S3's Analytics (`web/src/ui/s3/analytics/`, `#/s3/browse?uri=s3://acme-warehouse/&view=analytics`) puts a rule as a sentence with its numbers in boxes, a chart with a line to drag (`pieces.tsx`'s `Handle`, arrow keys too) and the saving in large type between them, all from one record in the address. The sums run in the page, checked against Python's by one file of cases.
+- **Demo data must be big enough to judge a page by**: `tests/fake_s3_lake.py` puts terabytes in moto without storing them; a folder of kilobytes made every price "under $0.01" and every design look alike.
 
 When a second page uses one of a service's pieces, move it into `ui/overview/` (or `ui/charts/`) rather than
 importing across services, as `Parts.tsx` was when the knowledge base's Overview came. A page whose main chart has

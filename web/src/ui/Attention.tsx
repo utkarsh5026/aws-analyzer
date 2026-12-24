@@ -20,7 +20,7 @@ import { attentions, catalog, keepAttention, reports } from "../state";
 import { ServiceIcon } from "./bits";
 import { Icon } from "./Icon";
 import { GHOST, LABEL, LEVEL, QUIET, SHINE, SPIN } from "./look";
-import { isCheckedWhenOpened } from "./pages";
+import { checkPlace } from "./pages";
 import { RegionTag } from "./RegionPicker";
 
 const TARGETS = [
@@ -384,10 +384,15 @@ function useKeptChecks() {
   }, []);
 }
 
+function notChecked(count: number): string {
+  if (!count) return "";
+  return count === 1 ? "1 other hasn't been checked. " : `${count} others haven't been checked. `;
+}
+
 /** Home's "Checked so far": the services already checked and what they found; the others haven't been read. */
 export function CheckedSoFar({ services }: { services: Service[] }) {
   useKeptChecks();
-  const checkable = ownServices(services).filter(isCheckedWhenOpened);
+  const checkable = ownServices(services).filter(checkPlace);
   const checked = checkable.filter((service) => attentions.value.has(service.key));
   const waiting = checkable.filter((service) => !attentions.value.has(service.key));
   return (
@@ -400,7 +405,7 @@ export function CheckedSoFar({ services }: { services: Service[] }) {
         const attention = attentions.value.get(service.key) as Attention;
         const worst = worstLevel(attention);
         return (
-          <a key={service.key} class={CHECKED_LINE} href={`#/${service.key}`}>
+          <a key={service.key} class={CHECKED_LINE} href={checkPlace(service)}>
             <ServiceIcon service={service} />
             <span class="aa-checked-name">{service.title}</span>
             <span class="aa-checked-what tw:[grid-column:2] tw:text-muted tw:text-[.78rem]">
@@ -414,9 +419,9 @@ export function CheckedSoFar({ services }: { services: Service[] }) {
       })}
       <p class={`${QUIET} aa-checked-rest tw:mt-1 tw:mx-2 tw:mb-0 tw:[&]:text-[.8rem] tw:leading-[1.5]`}>
         {checked.length
-          ? `${waiting.length} other services haven't been checked. `
+          ? notChecked(waiting.length)
           : "Nothing checked yet: nothing is read until you pick a service. "}
-        Opening a service checks it, and only it.
+        A check reads only its own service.
       </p>
     </section>
   );

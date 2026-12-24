@@ -211,7 +211,8 @@ class FolderTree:
 @dataclass
 class CompareResult:
     """
-    Two prefixes compared by relative key, size and ETag.
+    Two prefixes compared by relative key, size and ETag. `same` holds A's file of each identical pair, and `unsure`
+    the pairs `unverifiable` counts.
     """
 
     uri_a: str
@@ -221,6 +222,8 @@ class CompareResult:
     different: list[tuple[ObjectInfo, ObjectInfo]] = field(default_factory=list)
     identical: int = 0
     unverifiable: int = 0  # same size, but multipart ETags can't prove equal content
+    same: list[ObjectInfo] = field(default_factory=list)
+    unsure: list[tuple[ObjectInfo, ObjectInfo]] = field(default_factory=list)
 
     @property
     def in_sync(self) -> bool:

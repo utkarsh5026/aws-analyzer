@@ -7,6 +7,7 @@
 import { API_KIND, apiTabOf } from "./apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "./athenaPage";
 import { BEDROCK_TABS } from "./bedrock";
+import { S3 } from "./bucketPages";
 import { EXECUTION_KIND } from "./executionPage";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "./kbPages";
 import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
@@ -14,6 +15,7 @@ import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
 import { RUN_KIND } from "./runPage";
+import { isAnalytics, lookOf } from "./s3Analytics";
 import { SAGEMAKER_TABS, TRAINING_JOB_KIND } from "./sagemakerPage";
 import { STORE_KIND, storeTabOf } from "./storePage";
 import { TABLE_KIND, tableTabOf } from "./tablePage";
@@ -60,7 +62,7 @@ const PLACES: Record<string, string> = {
 };
 
 /** What only the page reads, or what the kind already says. */
-const UNSAID = new Set(["run", "tab", "ref", "started", "step", "at"]);
+const UNSAID = new Set(["run", "tab", "view", "look", "ref", "started", "step", "at"]);
 
 function pageKind(route: Route): string {
   const kind = route.command.slice(1);
@@ -76,6 +78,8 @@ function pageKind(route: Route): string {
 }
 
 function kindOf(route: Route): string {
+  if (route.service === S3 && route.command === "browse" && isAnalytics(route.args))
+    return `S3 Analytics · ${route.args.uri ? lookOf(route.args).label : "every bucket"}`;
   if (!route.service) return "Search every service";
   if (isPage(route)) return pageKind(route);
   if (route.service === WHATS_NEW_PAGE) return "What each release changed";

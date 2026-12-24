@@ -31,6 +31,9 @@ export const unseen = signal<Map<string, Unseen>>(new Map());
 /** The notices showing, newest first. */
 export const notices = signal<Notice[]>([]);
 
+/** The page tab each report was last drawn on (ReportTab), by the command's address its job runs under. */
+export const pagesOfReports = new Map<string, string>();
+
 let nextNotice = 0;
 const lastStates = new Map<string, TrackedJob["state"]>();
 
@@ -54,7 +57,8 @@ function markUnseen(target: string, state: Unseen) {
 /** A job that stopped running: done or failed, and not on the tab shown, marks its tab and raises a notice. */
 function jobEnded(job: TrackedJob) {
   if (job.state !== "done" && job.state !== "failed") return;
-  const tab = tabShowing(job.target, tabs.value.hashes);
+  const page = pagesOfReports.get(job.target);
+  const tab = tabShowing(job.target, tabs.value.hashes) ?? (page ? tabShowing(page, tabs.value.hashes) : undefined);
   if (tab === hash.value) return;
   const state: Unseen = job.state === "done" ? "ready" : "failed";
   if (tab) markUnseen(tab, state);

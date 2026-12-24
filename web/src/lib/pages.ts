@@ -10,12 +10,13 @@ import type { Action } from "../blocks/types";
 import { API_COMMANDS, APIGATEWAY, apiPlaceOfCall, apiPlaceOfCommand } from "./apiPage";
 import { ATHENA, athenaPage, athenaPageForAction } from "./athenaPage";
 import { BEDROCK_CHAT } from "./bedrock";
-import { bucketOf, bucketPage, S3 } from "./bucketPages";
+import { S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { MACHINE_COMMANDS, placeOfCall, placeOfCommand } from "./machineCommands";
 import { STEPFUNCTIONS } from "./machinePage";
 import { MESSAGING, queuePageFor } from "./messagingPage";
 import { pageRoute, routeFor } from "./route";
+import { S3_COMMANDS, s3PlaceOfCall, s3PlaceOfCommand } from "./s3Analytics";
 import { MACHINE_TAB, sagemakerPage, sagemakerPageForAction } from "./sagemakerPage";
 import { OPENSEARCH, STORE_LIST_PAGE, storePageForAction } from "./storePage";
 import { TABLE_LIST_PAGE } from "./tableList";
@@ -39,6 +40,8 @@ export const INVOKE_TAB = "invoke";
  * command switcher and Ctrl K): Lambda's Functions page lists every function, and each function's page is
  * function_info() and more, with errors(), logs(), performance() and code() as its tabs; diff() and how_it_works() are
  * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
+ * S3's browser (#/s3/browse) is buckets(), ls(), find() and a file's preview(), document(), head(), link() and history(); its
+ * Analytics (lib/s3Analytics.ts) overview(), summary(), tree(), largest(), duplicates(), what_if() and the like; and a bucket's page the rest.
  * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
  * about the function opens its tab). API Gateway's list (#/apigateway/apis) is apis(), and an API's page the rest, a tab each; the VPC list
  * (#/vpc/vpcs) is vpcs(), and a VPC's page the rest; so neither has commands beside it. The knowledge base list (#/bedrock_kb/kbs) is kbs(), and a
@@ -67,6 +70,7 @@ const DONE_BY_PAGES: Record<string, ReadonlySet<string>> = {
     "diff",
     "how_it_works",
   ]),
+  [S3]: new Set(S3_COMMANDS),
   [APIGATEWAY]: new Set(API_COMMANDS),
   [VPC]: new Set(VPC_COMMANDS),
   [BEDROCK_KB]: new Set([
@@ -324,7 +328,7 @@ function withoutRunFlag(args: Record<string, string>): Record<string, string> {
 
 /**
  * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
- * knowledge base -> its page, bucket_info's for a bucket -> its page, a VPC or API Gateway command's -> its tab on
+ * knowledge base -> its page, an S3 command's -> its place in the browser, its Analytics or the bucket's page, a VPC or API Gateway command's -> its tab on
  * the VPC's or API's page, or the list when it names none, a DynamoDB command's -> its table's, or the list when it names none, an OpenSearch command's -> its store's,
  * or the list when it names none (a Step Functions one likewise), and an Athena command's -> its tab or its table's page.
  */
@@ -344,8 +348,7 @@ export function pageForCommand(service: string, command: string, args: Record<st
     return (
       sagemakerPageForAction({ call: command, command, kwargs: withoutRunFlag(args) }) ?? sagemakerPage(MACHINE_TAB)
     );
-  const isBucketInfo = service === S3 && command === "bucket_info" && Boolean(args.bucket);
-  return isBucketInfo ? bucketPage(bucketOf(args.bucket as string)) : null;
+  return service === S3 ? s3PlaceOfCommand(command, args) : null;
 }
 
 /** Where a link to a thing goes: its own page when it has one, else its command's report, run when opened. */
@@ -357,7 +360,7 @@ export function openRoute(service: string, command: string, args: Record<string,
  * The page a DynamoDB call in a report opens instead of running: table_info('orders') -> the table's page,
  * query('orders', 'USER#1') -> those items on it, an OpenSearch call -> its place on its store's page, an Athena
  * or SageMaker one -> its tab, a Step Functions one -> its state machine's or execution's page, a VPC or API Gateway one -> its
- * tab on the VPC's or API's page; null for a call that has none, or another service's.
+ * tab on the VPC's or API's page, an S3 one -> its place in the browser or on the bucket's page; null for a call that has none, or another service's.
  */
 export function pageForCall(service: string, action: Action): string | null {
   if (service === MESSAGING) return queuePageFor(action);
@@ -367,6 +370,7 @@ export function pageForCall(service: string, action: Action): string | null {
   if (service === STEPFUNCTIONS) return placeOfCall(action);
   if (service === VPC) return vpcPlaceOfCall(action);
   if (service === APIGATEWAY) return apiPlaceOfCall(action);
+  if (service === S3) return s3PlaceOfCall(action);
   if (service !== DYNAMODB) return null;
   return action.command === "tables" ? routeFor(DYNAMODB, TABLE_LIST_PAGE) : tablePageForAction(action);
 }

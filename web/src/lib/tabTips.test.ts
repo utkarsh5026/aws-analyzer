@@ -19,6 +19,8 @@ describe("openTabAbout", () => {
 
   it("says what the browser and the function list are", () => {
     expect(openTabAbout(parseRoute("#/s3/browse?uri=s3://acme/")).kind).toBe("Buckets and files to click through");
+    const rule = openTabAbout(parseRoute("#/s3/browse?uri=s3://acme/&view=analytics&look=rule"));
+    expect(rule).toEqual({ kind: "S3 Analytics · Try a rule", facts: [{ label: "uri", value: "s3://acme/" }] });
     expect(openTabAbout(parseRoute("#/lambda_functions/list")).kind).toBe("Every function in a region");
     expect(openTabAbout(parseRoute("#/lambda_functions")).kind).toBe("Every function in a region");
   });

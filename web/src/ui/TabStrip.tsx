@@ -15,11 +15,13 @@ import { AGENT_PAGE } from "../lib/agent";
 import { API_KIND, apiTabOf } from "../lib/apiPage";
 import { ATHENA, ATHENA_TABS, GLUE_TABLE_KIND } from "../lib/athenaPage";
 import { BEDROCK_TABS } from "../lib/bedrock";
+import { S3 } from "../lib/bucketPages";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
 import { RUN_KIND, shortRun } from "../lib/runPage";
+import { ANALYTICS_VIEW, isAnalytics, lookOf, SPACE_LOOK } from "../lib/s3Analytics";
 import { SAGEMAKER_TABS, TRAINING_JOB_KIND } from "../lib/sagemakerPage";
 import { STORE_KIND, storeTabOf } from "../lib/storePage";
 import { TABLE_KIND, tableTabOf } from "../lib/tablePage";
@@ -185,8 +187,16 @@ function pageLabel(route: Route): string {
   return tab.key === FIRST_TAB ? name : `${name} · ${tab.label.toLowerCase()}`;
 }
 
+/** 'raw/ · analytics' or 'raw/ · duplicates' for a look of S3's Analytics, 'S3 · analytics' for every bucket's. */
+function analyticsLabel(route: Route, serviceTitle: string): string {
+  const look = lookOf(route.args);
+  const isFirst = look.key === SPACE_LOOK;
+  return `${route.args.uri ? shortName(route.args.uri) : serviceTitle} · ${isFirst ? ANALYTICS_VIEW : look.label.toLowerCase()}`;
+}
+
 function tabLabel(route: Route, serviceTitle: string): string {
   if (isPage(route)) return pageLabel(route);
+  if (route.service === S3 && isAnalytics(route.args)) return analyticsLabel(route, serviceTitle);
   const naming = NAMING_ARGUMENTS.map((name) => route.args[name]).find(Boolean);
   if (!naming)
     return PAGE_LABELS[`${route.service}/${route.command}`]?.(serviceTitle) ?? (route.command || serviceTitle);

@@ -9,22 +9,15 @@ import { changedAgo } from "../../lib/ago";
 import { browseRoute } from "../../lib/folder";
 import { type Changes, hasChanges, spaceBySubfolder, spaceByType } from "../../lib/folderLook";
 import { humanSize } from "../../lib/progress";
-import { routeFor } from "../../lib/route";
-import { foldParts, squarify, type Tile } from "../../lib/treemap";
+import { analyticsRoute } from "../../lib/s3Analytics";
+import { foldParts, squarify } from "../../lib/treemap";
 import { QUIET } from "../look";
 import { useMinuteClock } from "../useClock";
 import { FileIcon } from "./FileIcon";
 import { FolderZip } from "./FolderZip";
+import { SpaceMap } from "./SpaceMap";
 import type { Listing } from "./useFolder";
 
-const TM_NAME = "aa-tm-name tw:overflow-hidden tw:font-mono tw:font-semibold tw:text-ellipsis tw:whitespace-nowrap";
-const TM_TILE = [
-  "aa-tm-tile tw:absolute tw:flex tw:flex-col tw:justify-end tw:gap-[1px] tw:py-1.5 tw:px-[7px]",
-  "tw:overflow-hidden tw:border-2 tw:border-paper tw:rounded-md tw:bg-accent-soft tw:text-ink",
-  "tw:no-underline tw:text-[.74rem] tw:leading-[1.25]",
-  "tw:[&:nth-child(3n_+_2)]:[background:color-mix(in_srgb,var(--ft-table)_16%,var(--surface))]",
-  "tw:[&:is(html_*):nth-child(3n)]:[background:color-mix(in_srgb,var(--ft-data)_16%,var(--surface))]",
-].join(" ");
 const FP_PART = [
   "aa-fp-part tw:[&_h3]:mt-0 tw:[&_h3]:mx-0 tw:[&_h3]:mb-2 tw:[&_h3]:text-muted tw:[&_h3]:text-[.74rem]",
   "tw:[&_h3]:font-semibold tw:[&_h3]:[letter-spacing:.06em] tw:[&_h3]:uppercase tw:[&_p]:mt-0",
@@ -50,8 +43,6 @@ const FP_MORE = [
 const MOST_TILES = 12;
 const MAP_ASPECT = 1.6;
 const SHOWN_NAMES = 5;
-const PERCENT = 100;
-const LABELLED_SHARE = 0.04;
 
 interface PanelProps {
   listing: Listing;
@@ -61,60 +52,6 @@ interface PanelProps {
   changes: Changes | null | undefined;
 }
 
-function percent(share: number): string {
-  return share < 0.01 ? "<1%" : `${Math.round(share * PERCENT)}%`;
-}
-
-function TileBox({ tile, deep }: { tile: Tile; deep: boolean }) {
-  const style = {
-    left: `${tile.x * PERCENT}%`,
-    top: `${tile.y * PERCENT}%`,
-    width: `${tile.width * PERCENT}%`,
-    height: `${tile.height * PERCENT}%`,
-  };
-  const words = `${tile.label}: ${humanSize(tile.value)}, ${percent(tile.share)}`;
-  const label =
-    tile.share >= LABELLED_SHARE ? (
-      <>
-        <span class={TM_NAME}>{tile.label}</span>
-        <span class="aa-tm-size tw:text-muted tw:whitespace-nowrap">{`${humanSize(tile.value)} · ${percent(tile.share)}`}</span>
-      </>
-    ) : null;
-  if (!tile.target) {
-    return (
-      <div class={TM_TILE} style={style} title={words}>
-        {label}
-      </div>
-    );
-  }
-  return (
-    <a
-      class={`${TM_TILE} aa-tm-link tw:hover:[outline:2px_solid_var(--accent)] tw:hover:[outline-offset:-2px]`}
-      style={style}
-      title={words}
-      href={browseRoute({ uri: tile.target, deep })}
-    >
-      {label}
-    </a>
-  );
-}
-
-function SpaceMap({ tiles, deep }: { tiles: Tile[]; deep: boolean }) {
-  const [only] = tiles;
-  if (!only) return <p class={QUIET}>No files here take any space.</p>;
-  if (tiles.length === 1) return <p>{`All of it, ${humanSize(only.value)}, is ${only.label}.`}</p>;
-  return (
-    <div
-      class="aa-tm tw:relative tw:w-full tw:overflow-hidden tw:rounded-lg tw:bg-paper-2"
-      style={{ aspectRatio: String(MAP_ASPECT) }}
-    >
-      {tiles.map((tile) => (
-        <TileBox key={tile.label} tile={tile} deep={deep} />
-      ))}
-    </div>
-  );
-}
-
 function Space({ listing, bucket, prefix }: { listing: Listing; bucket: string; prefix: string }) {
   const parts = listing.deep ? spaceBySubfolder(listing.entries, bucket, prefix) : spaceByType(listing.entries);
   const tiles = squarify(foldParts(parts, MOST_TILES), MAP_ASPECT);
@@ -122,7 +59,7 @@ function Space({ listing, bucket, prefix }: { listing: Listing; bucket: string; 
   return (
     <section class={FP_PART}>
       <h3>{heading}</h3>
-      <SpaceMap tiles={tiles} deep={listing.deep} />
+      <SpaceMap tiles={tiles} aspect={MAP_ASPECT} hrefOf={(uri) => browseRoute({ uri, deep: listing.deep })} />
       {listing.deep ? null : (
         <p class={QUIET}>
           <a href={browseRoute({ uri: listing.uri, deep: true })}>Include subfolders</a>
@@ -217,8 +154,8 @@ export function FolderPanel({ listing, bucket, prefix, changes }: PanelProps) {
       <SinceLastVisit changes={changes} listing={listing} />
       <Dates listing={listing} />
       <p class={FP_MORE}>
-        <a href={routeFor("s3", "summary", { uri: listing.uri, run: "1" })}>The full report of what takes the space</a>
-        {" reads every file below it, with storage classes, ages and what they cost."}
+        <a href={analyticsRoute(listing.uri)}>Analytics</a>
+        {" adds up every file below it: which folders take the space, what they cost and what to fix."}
       </p>
     </aside>
   );

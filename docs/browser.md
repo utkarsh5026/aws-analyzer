@@ -68,9 +68,10 @@ Using it
 -   [A report is long: can I skip to a part?](#parts) <span class="how">the list of parts beside it</span>
 -   [Can I run a report's next step?](#next) <span class="how">▶ Run beside it</span>
 -   [How do I jump to something quickly?](#find) <span class="how">Ctrl K</span>
--   [Can I click through a bucket's folders?](#s3) <span class="how">S3 › Browse</span>
+-   [Can I click through a bucket's folders?](#s3) <span class="how">S3</span>
 -   [Can I look inside a file?](#s3-preview) <span class="how">pick it</span>
 -   [What takes the space in a folder?](#s3-folder) <span class="how">the folder's panel</span>
+-   [What does a whole bucket cost, and what can I clean up?](#s3-analytics) <span class="how">S3 › Analytics</span>
 -   [How do I download files?](#s3-download) <span class="how">tick them</span>
 -   [How do I upload files, or a zip?](#s3-upload) <span class="how">drop them on the page</span>
 -   [How do I copy files to another folder?](#s3-copy) <span class="how">tick them, Copy to…</span>
@@ -78,7 +79,7 @@ Using it
 -   [Is a bucket safe, and what's hiding in it?](#bucket) <span class="how">its Bucket page</span>
 -   [What will getting archived files back cost?](#bucket-restore) <span class="how">its Archive restore tab</span>
 -   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
--   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
+-   [Why does S3 say Access Denied?](#why403) <span class="how">S3's ⋯ menu</span>
 -   [Which DynamoDB table is throttled, or has no backups?](#tables) <span class="how">DynamoDB</span>
 -   [What's in a DynamoDB table, and how do I find an item?](#table) <span class="how">its Items tab</span>
 -   [Can I start a state machine again?](#start) <span class="how">its Start tab</span>
@@ -210,13 +211,13 @@ Click a line, or move with ↑ ↓, and the quick look shows what the listing sa
 
 ## What needs attention, per service { #attention }
 
-Opening a service's page checks it, and only it: the page leads with what needs attention there. Lambda, Bedrock knowledge bases, OpenSearch, Athena and CloudWatch Logs open straight on a page of their own that says it.
+Opening a service's page checks it, and only it: the page leads with what needs attention there. Most services (Lambda, Bedrock knowledge bases, OpenSearch, Athena, ...) open straight on a page of their own that says it, and S3 says it in *Analytics* while no bucket is open.
 { .gist }
 
-![S3's page: its pages and commands down the side; Browse and Why 403? as cards; then Needs attention in S3, 3 warnings: none of the buckets open to the internet, 9 of 9 need attention, 678.5 KB stored, under $0.01 a month; then each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](images/browser-attention-light.webp#only-light){ width="984" height="615" loading=lazy }
-![S3's page: its pages and commands down the side; Browse and Why 403? as cards; then Needs attention in S3, 3 warnings: none of the buckets open to the internet, 9 of 9 need attention, 678.5 KB stored, under $0.01 a month; then each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](images/browser-attention-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![S3's Analytics with no bucket open: the path All buckets with Files and Analytics beside it, Analytics on; a strip of numbers and a map of every bucket by what it stores; then Needs attention in S3, 3 warnings, and each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](images/browser-attention-light.webp#only-light){ width="984" height="769" loading=lazy }
+![S3's Analytics with no bucket open: the path All buckets with Files and Analytics beside it, Analytics on; a strip of numbers and a map of every bucket by what it stores; then Needs attention in S3, 3 warnings, and each warning with what it means and the buckets it names: turn on Block Public Access for the account, turn on default encryption, expire old versions](images/browser-attention-dark.webp#only-dark){ width="984" height="769" loading=lazy }
 
-S3's page says what its check found; each bucket's name opens its page.
+S3's Analytics of every bucket says what its check found; each bucket's name opens its page.
 { .muted }
 
 The check is the service's own overview, the report you'd run first in a notebook: S3's `overview()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
@@ -968,18 +969,18 @@ Ctrl K with *orders* typed: the functions whose names were read earlier.
 
 ## Browse S3 { #s3 }
 
-S3's page opens a browser: click from a bucket into its folders, search them, look inside a file, see where the space goes, and download what you pick.
+S3 opens on your buckets, with no menu beside them: click into folders, search them, look inside a file, and download what you pick. *Analytics*, beside *Files*, looks at the whole folder at once.
 { .gist }
 
-![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
-![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Files and Analytics, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-light.webp#only-light){ width="984" height="615" loading=lazy }
+![S3's browser in the page: one line at the top with Up, Refresh, the path All buckets / demo-lake / curated / orders, Files and Analytics, Subfolders and a menu; under it a search box with All, Folders and Files, a .parquet chip and the folder's counts; the list holds four Parquet files, each with a table icon, part-00000.parquet picked; beside it the file, 70.6 KB, changed 20 days ago, with ‹ › ✕, then the Preview and Details tabs with Read again and Download, and its preview read in the page: the first 100 of 5,000 rows, 4 columns, 5 row groups, order_id, user, total and status](images/browser-s3-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
 A Parquet file's first rows, read by the page a range at a time.
 { .muted }
 
 Each line's icon says what kind of file it is (a table, a model, an archive, a picture, ...), in that kind's colour, so a folder of mixed files reads at a glance.
 
-The path at the top goes back up a click at a time. Click its empty end (or the pencil) and it becomes a box: paste an `s3://` path, a bucket's name, a console link or an object URL to go there, and a file's path opens its folder with the file beside it. Beside the path, *Subfolders* lists everything below the folder, and the ⋯ menu has *What takes the space*, *Bucket settings* and the AWS console. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
+The path at the top goes back up a click at a time. Click its empty end (or the pencil) and it becomes a box: paste an `s3://` path, a bucket's name, a console link or an object URL to go there, and a file's path opens its folder with the file beside it. Beside the path, *Files* and *Analytics* switch between the folder's list and what it adds up to, *Subfolders* lists everything below the folder, *Bucket* opens the bucket's own page, and the ⋯ menu has *Why 403?* and the AWS console. Every folder and file has its own address, so back, forward, bookmarks and tabs work.
 
 ### Search a folder { #s3-search }
 
@@ -1045,6 +1046,88 @@ The whole bucket, two folders picked for a download.
 { .muted }
 
 The treemap shows each subfolder's share once *Subfolders* lists everything below; one level only shows its file types. A tile opens its folder. Your browser keeps each file's size and date from your last visit to a folder (the last 20 folders). The next visit says what's new, gone or changed, and puts a ● on the new lines.
+
+### Analytics of a folder or a bucket { #s3-analytics }
+
+*Analytics* adds up every file below the folder you're in, and says what takes the space, what it costs and what to do about it.
+{ .gist }
+
+![S3's Analytics of acme-warehouse, Space and cost: 5.0 TB in 446 files, about $62.27 a month, with buttons for the biggest files and for trying the rule; a strip of numbers, 1.6 TB in Standard unchanged for 90 days or more in amber; then a map of every folder two levels down, each tile coloured by how long ago its files changed, archive/ the largest](images/browser-s3-analytics-light.webp#only-light){ width="984" height="769" loading=lazy }
+![S3's Analytics of acme-warehouse, Space and cost: 5.0 TB in 446 files, about $62.27 a month, with buttons for the biggest files and for trying the rule; a strip of numbers, 1.6 TB in Standard unchanged for 90 days or more in amber; then a map of every folder two levels down, each tile coloured by how long ago its files changed, archive/ the largest](images/browser-s3-analytics-dark.webp#only-dark){ width="984" height="769" loading=lazy }
+
+A tile is a folder: point at it to see what's in it, click it to go inside. Colour the map by age, storage class or file type, and size it by bytes, cost or number of files. The path and Up stay in Analytics.
+{ .muted }
+
+#### Find the big old files { #s3-files }
+
+*Biggest and newest* puts every file in a box by its size and its age, so what's big and forgotten gathers in the top right.
+{ .gist }
+
+![Biggest and newest: 10 files hold half of the 5.0 TB; every file by size and age as a grid, the big and old boxes lit; under it the 63 largest files over 100 MB unchanged for 3 months, with their size, age and storage class](images/browser-s3-analytics-files-light.webp#only-light){ width="984" height="769" loading=lazy }
+![Biggest and newest: 10 files hold half of the 5.0 TB; every file by size and age as a grid, the big and old boxes lit; under it the 63 largest files over 100 MB unchanged for 3 months, with their size, age and storage class](images/browser-s3-analytics-files-dark.webp#only-dark){ width="984" height="769" loading=lazy }
+
+Click a box, or *Largest*, *Newest*, *Oldest* and *Big and old*, to list its files.
+{ .muted }
+
+#### Clear copies { #s3-duplicates }
+
+*Duplicates* finds files stored twice, shows which folder repeats which, and writes the script that deletes the copies you tick.
+{ .gist }
+
+![Duplicates: 237.4 GB is stored more than once; ribbons join orders/ to its copies in backup/, exports/ and scratch/; under them each file stored more than once with a box per copy, and a bar saying 2 copies ticked, 32.0 GB, $0.74 a month, with Write the script](images/browser-s3-analytics-duplicates-light.webp#only-light){ width="984" height="769" loading=lazy }
+![Duplicates: 237.4 GB is stored more than once; ribbons join orders/ to its copies in backup/, exports/ and scratch/; under them each file stored more than once with a box per copy, and a bar saying 2 copies ticked, 32.0 GB, $0.74 a month, with Write the script](images/browser-s3-analytics-duplicates-dark.webp#only-dark){ width="984" height="769" loading=lazy }
+
+It goes by S3's own checksums and reads no file. Two copies uploaded in different ways can have different checksums: *Read them to be sure* compares their contents, up to 10 GB. *Keep this one* changes which copy stays. The page never deletes anything: the script is for you to run, and it checks the kept file is still there first.
+{ .muted }
+
+#### Clear old versions { #s3-versions }
+
+*Old versions* shows what replaced and deleted files still cost, and what a rule would free.
+{ .gist }
+
+![Old versions: 550.6 GB, 10% of what's stored, mostly files somebody already deleted; a sentence to edit, delete old versions 30 days after they're replaced but always keep the newest 3, frees 68.2 GB; then each file's versions as dots through time, with a line to drag](images/browser-s3-analytics-versions-light.webp#only-light){ width="984" height="769" loading=lazy }
+![Old versions: 550.6 GB, 10% of what's stored, mostly files somebody already deleted; a sentence to edit, delete old versions 30 days after they're replaced but always keep the newest 3, frees 68.2 GB; then each file's versions as dots through time, with a line to drag](images/browser-s3-analytics-versions-dark.webp#only-dark){ width="984" height="769" loading=lazy }
+
+Drag the line, or type the days and how many to keep: the dots that would go turn hollow, and the command under them follows.
+{ .muted }
+
+#### Try a lifecycle rule { #s3-rule }
+
+*Try a rule* says what moving or deleting old files would save, as you change it.
+{ .gist }
+
+![Try a rule: move files to Glacier Instant once they're 60 days old saves $31.93 a month; bars of the files by age, the ones that move in green right of a handle to drag; every other storage class with what it would save, what it costs once and how fast files read back; and the year ahead, $383.10 saved](images/browser-s3-analytics-rule-light.webp#only-light){ width="984" height="769" loading=lazy }
+![Try a rule: move files to Glacier Instant once they're 60 days old saves $31.93 a month; bars of the files by age, the ones that move in green right of a handle to drag; every other storage class with what it would save, what it costs once and how fast files read back; and the year ahead, $383.10 saved](images/browser-s3-analytics-rule-dark.webp#only-dark){ width="984" height="769" loading=lazy }
+
+It opens on the rule that saves the most. The copied command keeps the bucket's other rules, since S3 replaces them all at once.
+{ .muted }
+
+#### Check a backup { #s3-compare }
+
+*Compare* puts two folders side by side, says which files are missing or changed, and gives the command that brings them in line.
+{ .gist }
+
+![Compare: 7 files differ between orders and backup/orders; a bar on each side per subfolder, the same, changed or only on this side; under it the files that aren't the same, each with its size and age on both sides](images/browser-s3-analytics-compare-light.webp#only-light){ width="984" height="769" loading=lazy }
+![Compare: 7 files differ between orders and backup/orders; a bar on each side per subfolder, the same, changed or only on this side; under it the files that aren't the same, each with its size and age on both sides](images/browser-s3-analytics-compare-dark.webp#only-dark){ width="984" height="769" loading=lazy }
+
+It suggests folders to compare with: a backup beside this one, or the same path in another bucket. The `aws s3 sync` commands come with `--dryrun`, and say when they'd write over a newer file.
+{ .muted }
+
+#### Check files before a job reads them { #s3-inside }
+
+*Inside the files* looks into the first 200 and finds the ones that would trip up a job: broken, empty, not what their name says, a scanned PDF, other columns than the rest.
+{ .gist }
+
+![Inside the files of samples/: 6 files would trip up a job that reads this folder; a square per file by kind, coloured by what's wrong, the one picked described beside them; under it the columns that don't line up, a line per set of columns](images/browser-s3-analytics-inside-light.webp#only-light){ width="984" height="830" loading=lazy }
+![Inside the files of samples/: 6 files would trip up a job that reads this folder; a square per file by kind, coloured by what's wrong, the one picked described beside them; under it the columns that don't line up, a line per set of columns](images/browser-s3-analytics-inside-dark.webp#only-dark){ width="984" height="830" loading=lazy }
+
+It reads parts of files, so it waits for a click. Click a square for what's in that file.
+{ .muted }
+
+With no bucket open, Analytics is a map of every bucket and [what needs attention](#attention) in them.
+
+??? more "What it reads, and what it costs"
+    Every tab but *Inside the files* reads names, sizes, dates and checksums (`s3:ListBucket`; `s3:ListBucketVersions` for old versions; `s3:GetLifecycleConfiguration` for the rules there already), never a file's contents: a thousand names a request, about $0.005 per thousand requests. Each stops at a limit and says so; *Read every file* goes on, and *Stop* keeps what it had counted. The map of every bucket uses CloudWatch's daily sizes. A result stays until you press *Read again* or reload the page. Prices are list prices for storage only.
 
 ### Download { #s3-download }
 
@@ -1129,7 +1212,7 @@ Open a bucket from the search on Home, or with *Bucket* beside the path in Brows
 *Why 403?* finds why S3 says Access Denied, and the change that fixes it.
 { .gist }
 
-Open it from S3's page or a bucket's page. Type the file (or folder) that failed, what was being done (a download, a listing or an upload) and, if it wasn't you, the role or user that got the 403. Six checks run in the order that finds the cause soonest, and the first that fails is the answer:
+Open it from the ⋯ menu of the S3 browser or from a bucket's page. Type the file (or folder) that failed, what was being done (a download, a listing or an upload) and, if it wasn't you, the role or user that got the 403. Six checks run in the order that finds the cause soonest, and the first that fails is the answer:
 
 1. **Who is asking**: the role a session belongs to.
 2. **Is the file there?** Without `s3:ListBucket`, S3 answers 403 for a missing file too, so a typo looks like a permission problem.

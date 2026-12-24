@@ -1,5 +1,5 @@
 /**
- * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
+ * The pages a service has besides its commands: S3's browser with its Analytics, at #/s3 (and #/s3/browse), and Why 403?, at #/s3/why403, Lambda's function list, at
  * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions (and #/stepfunctions/machines), API Gateway's API list, at #/apigateway (and #/apigateway/apis, in place of apis()), the VPC list, at #/vpc (and #/vpc/vpcs, in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), DynamoDB's table list, at #/dynamodb/tables (in place of tables()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, test runs and models, at #/bedrock_kb/chat, test and models, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
  * tab (#/messaging/overview, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
@@ -17,6 +17,7 @@ import { KB_LIST_PAGE } from "../lib/kbList";
 import { CLOUDWATCH_LOGS, LINES_TAB, LOGS_TABS } from "../lib/logsPage";
 import { MACHINES_PAGE } from "../lib/machinePage";
 import { MESSAGING_TABS } from "../lib/messagingPage";
+import { analyticsRoute } from "../lib/s3Analytics";
 import { MACHINE_TAB, SAGEMAKER_TABS } from "../lib/sagemakerPage";
 import { STORE_LIST_PAGE } from "../lib/storePage";
 import { TABLE_LIST_PAGE } from "../lib/tableList";
@@ -48,6 +49,8 @@ export interface ServicePage {
   Page: ComponentType<{ service: Service; args: Record<string, string> }>;
   /** Whether it's all the service has here: its address (#/<service>) opens it, with no menu beside it. */
   isWholeService?: boolean;
+  /** Where it checks the service for what needs attention, for a whole service's page that does so on a click. */
+  checksAt?: string;
 }
 
 const PAGES: Record<string, ServicePage[]> = {
@@ -55,8 +58,11 @@ const PAGES: Record<string, ServicePage[]> = {
     {
       name: "browse",
       title: "Browse",
-      about: "Click through buckets and folders, search them, and look inside a file beside the list.",
+      about:
+        "Click through buckets and folders, look inside a file beside the list, and see what takes the space, what it costs and what to clean up.",
       Page: S3Browser,
+      isWholeService: true,
+      checksAt: analyticsRoute(""),
     },
     {
       name: WHY403_PAGE,
@@ -189,11 +195,14 @@ const PAGES: Record<string, ServicePage[]> = {
 };
 
 /**
- * Whether opening a service checks it for what needs attention: its own page leads with the check, and a service whose
- * list is its page (Lambda's functions) says on each line what the check would.
+ * The address that checks a service for what needs attention, '' when none does: its own page leads with the check, S3's
+ * Analytics of every bucket is it, and a service whose list is its page (Lambda's functions) says on each line what the
+ * check would.
  */
-export function isCheckedWhenOpened(service: Service): boolean {
-  return service.checkable && !wholePageOf(service.key);
+export function checkPlace(service: Service): string {
+  if (!service.checkable) return "";
+  const whole = wholePageOf(service.key);
+  return whole ? (whole.checksAt ?? "") : `#/${service.key}`;
 }
 
 /** The pages a service has, besides its commands. */
