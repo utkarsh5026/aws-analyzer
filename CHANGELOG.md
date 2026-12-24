@@ -31,7 +31,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🔑 **Browser: a missing permission says how to get it** ([#{"message":"Validation Failed","errors":[{"resource":"PullRequest","code":"custom","message":"A pull request already exists for utkarsh5026:claude/brave-mendel-37ya5b."}],"documentation_url":"https://docs.github.com/rest/pulls/pulls#create-a-pull-request","status":"422"}](https://github.com/utkarsh5026/aws-analyzer/pull/{"message":"Validation Failed","errors":[{"resource":"PullRequest","code":"custom","message":"A pull request already exists for utkarsh5026:claude/brave-mendel-37ya5b."}],"documentation_url":"https://docs.github.com/rest/pulls/pulls#create-a-pull-request","status":"422"}))
+- 🔑 **Browser: a missing permission says how to get it** ([#502](https://github.com/utkarsh5026/aws-analyzer/pull/502))
   - When AWS refuses a read, the page names the permission, whose role needs it, and the IAM policy to add.
   - *Everything for Lambda* (or the service you're on) gives one policy for all its pages, so you ask once.
   - *Copy a message for your admin* puts it in words to send.
