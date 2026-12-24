@@ -341,14 +341,14 @@ class LogsPages:
 
     def picked(self, core: Any, kind: str, names: list[str], *, most: int = SEARCHED_MOST) -> list[LogGroup]:
         """
-        The log groups to read: the ones named, else the busiest `most` of a kind. ValueError for a kind there isn't or
-        too many names.
+        The log groups to read: the ones named, else the busiest `most` of a kind, for which CloudWatch is asked how
+        busy each is (a read it bills). ValueError for a kind there isn't or too many names.
         """
         if kind and kind not in KIND_BY_KEY:
             raise ValueError(f"kind= is one of {', '.join(KIND_BY_KEY)}; got {kind!r}")
         if len(names) > PICKED_MOST:
             raise ValueError(f"Pick at most {PICKED_MOST} log groups at a time; got {len(names)}.")
-        listing = self._listed(core, step="activity").listing
+        listing = self._listed(core, step="list" if names else "activity").listing
         by_name = {group.name: group for group in listing.groups}
         if names:
             return [by_name.get(name) or LogGroup(name) for name in names]
@@ -365,7 +365,7 @@ class LogsPages:
         found = found_lines(reads)
         query, totals = parse_line_query(asked.search), totals_of(reads, found)
         problems = totals.problems[:PROBLEMS_SENT]
-        listing = self._listed(core, step="activity").listing
+        listing = self._listed(core, step="list" if asked.groups else "activity").listing
         return LinesPage(
             region=core.region, start=start, end=end,
             verdict=lines_verdict(query, totals, errors_only=asked.errors_only), totals=_numbers(totals),

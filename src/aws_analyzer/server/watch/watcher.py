@@ -12,12 +12,13 @@ doesn't bill CloudWatch for weeks. It reads and never changes anything.
 from __future__ import annotations
 
 import logging
+import math
 import threading
 import time
 from collections import deque
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any
 
@@ -28,9 +29,10 @@ from ..._kit.fmt import _utcnow
 from ..runner import ReportRunner
 from .alerts import Known, next_known
 from .kinds import NotFound, WatchKind, built_in_kinds
-from .model import BAD, READING, UNREAD, Event, Found, Reading, Seen, Tile, Wall, Watch
+from .model import BAD, READING, UNREAD, Event, Found, Number, Reading, Seen, Tile, Wall, Watch
 from .planner import Batch, by_minute, chart_window, plan_batches, watching_cost
 from .store import WatchStore
+from .story import Clock, story, trouble_began
 
 LOOK_SECONDS = 20.0
 METRIC_SECONDS = 58.0
@@ -62,7 +64,8 @@ class _Held:
     found: Found | None = None
     found_at: float = 0.0
     series: dict[str, list[float | None]] = field(default_factory=dict)
-    metrics_at: float = 0.0
+    metrics_at: float = -math.inf
+    series_from: datetime | None = None
     looks: deque[tuple[datetime, Any]] = field(default_factory=lambda: deque(maxlen=LOOKS_KEPT))
     cause: Any = None
     reading: Reading = field(default_factory=lambda: Reading(READING, "Reading…"))
@@ -171,8 +174,12 @@ class Watcher:
         self._asked_at = time.monotonic()
         self._go(wakes=False)
         with self._lock:
-            held = list(self._held.values())
-            return Wall(tiles=[self._tile(each) for each in held], events=list(self.events),
+            held, now = list(self._held.values()), _utcnow()
+            events = list(self.events)
+            clock = Clock(max((each.series_from for each in held if each.series_from), default=chart_window(now)[0]),
+                          events)
+            tiles = [self._tile(each, clock) for each in held]
+            return Wall(tiles=tiles, events=events, clock=clock.since, story=story(tiles, events, now),
                         kinds=[kind.offered() for kind in self.kinds.values()], most=MOST_WATCHES,
                         cost=watching_cost(sum(self._metric_count(each) for each in held), COST_HOURS),
                         cost_hours=COST_HOURS, problem=self.problem,
@@ -181,13 +188,37 @@ class Watcher:
     def _metric_count(self, held: _Held) -> int:
         return len(held.kind.metrics(held.found)) if held.found else 0
 
-    def _tile(self, held: _Held) -> Tile:
+    def _log_groups(self, held: _Held) -> list[str]:
+        """
+        The log groups a thing writes to, when they're in the region the server's log pages read.
+        """
+        if held.found is None or held.kind.logs is None:
+            return []
+        home = self.runner.core(held.kind.service).region
+        return held.kind.logs(held.found) if held.found.region == home else []
+
+    @staticmethod
+    def _numbers(held: _Held, clock: Clock) -> list[Number]:
+        metrics = held.kind.metrics(held.found) if held.found and held.series else []
+        return [Number(metric.label or metric.name, metric.unit,
+                       clock.moved(held.series.get(metric.key, []), held.series_from), metric.is_trouble)
+                for metric in metrics]
+
+    def _tile(self, held: _Held, clock: Clock) -> Tile:
         reading = Reading(UNREAD, "Couldn't read it", held.problem) if held.problem else held.reading
+        began = trouble_began(reading, held.series_from, held.watch.id, clock.events)
+        if reading.chart is not None:
+            chart = replace(reading.chart, values=clock.moved(reading.chart.values, held.series_from),
+                            bad=[value or 0.0 for value in clock.moved(reading.chart.bad, held.series_from)])
+            reading = replace(reading, chart=chart)
         found = held.found
+        changed = held.kind.changed(found) if found and held.kind.changed else None
         return Tile(id=held.watch.id, kind=held.watch.kind, name=held.watch.name,
                     shown=found.name if found else held.watch.name, service=held.kind.service, title=held.kind.title,
                     region=found.region if found else "", href=held.kind.page(held.watch.name), reading=reading,
-                    since=held.known.since, read_at=held.read_at)
+                    since=held.known.since, read_at=held.read_at, began=began.at if began else None,
+                    began_earlier=began is not None and began.is_older, numbers=self._numbers(held, clock),
+                    marks=clock.marks(held.watch.id, changed), log_groups=self._log_groups(held))
 
     def _go(self, *, wakes: bool = True) -> None:
         """
@@ -311,7 +342,7 @@ class Watcher:
         for place, asked in enumerate(batch.asked):
             held = by_id[asked.tile_id]
             held.series[asked.metric.key] = by_minute(points.get(f"m{place}", {}), since)
-            held.metrics_at = time.monotonic()
+            held.metrics_at, held.series_from = time.monotonic(), since
 
     def _seen(self, held: _Held, now: datetime) -> Seen:
         return Seen(held.found, now, dict(held.series), list(held.looks), held.cause)

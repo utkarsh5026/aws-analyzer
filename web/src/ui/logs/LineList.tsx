@@ -171,12 +171,17 @@ interface LineRowProps {
   words: string[];
   colour: number;
   now: Date;
+  onPoint?: ((line: PageLine | null) => void) | undefined;
 }
 
-function LineRow({ line, words, colour, now }: LineRowProps) {
+function LineRow({ line, words, colour, now, onPoint }: LineRowProps) {
   const [isOpen, setOpen] = useState(false);
   return (
-    <li class={`${ITEM}${levelClass(line.level)}${isOpen ? " aa-open" : ""}`}>
+    <li
+      class={`${ITEM}${levelClass(line.level)}${isOpen ? " aa-open" : ""}`}
+      onPointerEnter={() => onPoint?.(line)}
+      onPointerLeave={() => onPoint?.(null)}
+    >
       <button type="button" class={FACE} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
         <time class="tw:text-muted tw:whitespace-nowrap" dateTime={line.time} title={new Date(line.time).toString()}>
           {lineTime(line.time, now)}
@@ -199,14 +204,23 @@ interface LineListProps {
   lines: PageLine[];
   words: string[];
   colours: Map<string, number>;
+  /** Told of the line pointed at, and null on leaving it. */
+  onPoint?: (line: PageLine | null) => void;
 }
 
-export function LineList({ lines, words, colours }: LineListProps) {
+export function LineList({ lines, words, colours, onPoint }: LineListProps) {
   const now = new Date();
   return (
     <ol class={LIST} aria-label="Log lines, newest first">
       {lines.map((line) => (
-        <LineRow key={line.id} line={line} words={words} colour={colours.get(line.group) ?? 0} now={now} />
+        <LineRow
+          key={line.id}
+          line={line}
+          words={words}
+          colour={colours.get(line.group) ?? 0}
+          now={now}
+          onPoint={onPoint}
+        />
       ))}
     </ol>
   );

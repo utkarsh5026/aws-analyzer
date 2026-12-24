@@ -94,4 +94,6 @@ def fail_order_pipeline(states: FakeStepFunctions, now: datetime) -> None:
     """
     cause = lambda_error("KeyError", "'customer_id'", "8f5ce35b-0000-4000-8000-000000000471")
     history = History(now - timedelta(minutes=1)).lambda_task("LoadOrders", "orders-etl", [Try(5.1, "KeyError", cause)])
+    boto3.client("cloudwatch", region_name=REGION).put_metric_data(Namespace="AWS/States", MetricData=_points(
+        "ExecutionsFailed", "StateMachineArn", machine_arn("order-pipeline"), now - timedelta(minutes=1), [1.0]))
     states.runs.append(FakeRun("order-pipeline", "ord-c471", "FAILED", history.failed("KeyError", cause)))

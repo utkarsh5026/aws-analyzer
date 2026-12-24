@@ -5,7 +5,9 @@ judge_by_usual, which compares each number with the hour before it. The optional
 
 - judge: what the numbers mean, in words;
 - look: a free or cheap read of its own between CloudWatch's minutes (a queue's counts), every LOOK_SECONDS;
-- dig: what's behind a failure, read only while judge() says 'bad' (a function's error lines), once a minute.
+- dig: what's behind a failure, read only while judge() says 'bad' (a function's error lines), once a minute;
+- logs: the log groups it writes to, so its lines join the ones under the wall;
+- changed: when it was last changed, marked on its lane.
 
 To add a service: write <service>_kind.py with a make_kind() that returns one of these, and add it to KIND_MODULES.
 Import what it uses from the analyzer's package (`from ...messaging import Queue`), never from a module inside it: the
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from functools import lru_cache
 from importlib import import_module
 from statistics import median
@@ -53,6 +56,8 @@ class WatchKind:
     judge: Callable[[Seen, str], Reading] | None = None
     look: Callable[[Any, Found], Any] | None = None
     dig: Callable[[Any, Seen], Any] | None = None
+    logs: Callable[[Found], list[str]] | None = None
+    changed: Callable[[Found], datetime | None] | None = None
 
     def read(self, seen: Seen, name: str) -> Reading:
         """

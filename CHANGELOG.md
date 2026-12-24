@@ -31,6 +31,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🌐 **Browser: Watch shows everything on one clock** ([#500](https://github.com/utkarsh5026/aws-analyzer/pull/500))
+  - Each thing you watch is a row over the same last hour, and a sentence says which failed first.
+  - Point at a minute to read every row then; click it to see what they all wrote. *All its numbers* opens a row.
+  - Their log lines are in one live list below, or only the errors.
 - 🪣 **Browser: S3 opens on its buckets, with no menu beside them** ([#501](https://github.com/utkarsh5026/aws-analyzer/pull/501))
   - Everything the menu had is in the browser, its *Analytics* or a bucket's own page. Old links still work.
   - *Why 403?* is in the browser's ⋯ menu, and a file's *Versions* tab shows what it was before.
