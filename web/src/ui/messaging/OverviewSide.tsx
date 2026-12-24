@@ -8,7 +8,7 @@ import { Fragment } from "preact";
 import type { DeadLetterRow, MessagingPage, WaitingRow } from "../../api/messaging";
 import { Commands } from "../../blocks/Findings";
 import { monthlyMoney } from "../../lib/functionList";
-import { durationWords, lifeUsed } from "../../lib/messagingPage";
+import { deadLettersPage, durationWords, lifeUsed, QUEUE_KIND, thingPage } from "../../lib/messagingPage";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { COST_BAR, COST_ROWS, GROW_RIGHT, partColour } from "../overview/Parts";
 
@@ -28,12 +28,14 @@ function catchesWords(row: DeadLetterRow): string {
   return `kept ${durationWords(row.kept_s)} · catches ${row.catches.join(", ") || "nothing yet"}`;
 }
 
-function DeadRow({ row }: { row: DeadLetterRow }) {
+function DeadRow({ row, days }: { row: DeadLetterRow; days: number }) {
   const isHolding = row.messages > 0;
   return (
     <li class="aa-mx-dlq tw:py-2 tw:[&+&]:border-t tw:[&+&]:border-line">
       <div class="tw:flex tw:justify-between tw:gap-2 tw:text-[.84rem]">
-        <span class="tw:font-mono tw:font-medium">{row.name}</span>
+        <a class="tw:font-mono tw:font-medium" href={deadLettersPage(row.name, days)}>
+          {row.name}
+        </a>
         <span class={isHolding ? "tw:text-bad tw:font-semibold" : "tw:text-ok"}>
           {isHolding ? row.messages.toLocaleString("en-US") : "empty"}
         </span>
@@ -56,7 +58,7 @@ function DeadRow({ row }: { row: DeadLetterRow }) {
   );
 }
 
-function DeadLetters({ rows }: { rows: DeadLetterRow[] }) {
+function DeadLetters({ rows, days }: { rows: DeadLetterRow[]; days: number }) {
   const holding = rows.find((row) => row.messages > 0);
   return (
     <section class={`${OV_PANEL} aa-mx-dead ${OV_ENTER}`} style={{ "--aa-step": 6 }} aria-label="Dead letters">
@@ -67,7 +69,7 @@ function DeadLetters({ rows }: { rows: DeadLetterRow[] }) {
       {rows.length ? (
         <ul class="tw:m-0 tw:p-0 tw:list-none">
           {rows.map((row) => (
-            <DeadRow key={row.name} row={row} />
+            <DeadRow key={row.name} row={row} days={days} />
           ))}
         </ul>
       ) : (
@@ -90,10 +92,12 @@ function waitingTone(row: WaitingRow): string {
   return row.has_reader ? "" : " aa-tone-warn";
 }
 
-function WaitingBar({ row, most }: { row: WaitingRow; most: number }) {
+function WaitingBar({ row, most, days }: { row: WaitingRow; most: number; days: number }) {
   return (
     <>
-      <dt class="tw:font-mono tw:text-[.76rem] tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{row.name}</dt>
+      <dt class="tw:font-mono tw:text-[.76rem] tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">
+        <a href={thingPage(QUEUE_KIND, row.name, days)}>{row.name}</a>
+      </dt>
       <dd class={`${BAR_TRACK} tw:m-0`} aria-hidden="true">
         <i class={`${BAR}${waitingTone(row)} ${GROW_RIGHT}`} style={{ width: share(row.waiting, most) }} />
       </dd>
@@ -111,7 +115,7 @@ function unreadNote(rows: WaitingRow[]): string {
   return `${unread.name} has nothing reading it${waited}.`;
 }
 
-function Waiting({ rows }: { rows: WaitingRow[] }) {
+function Waiting({ rows, days }: { rows: WaitingRow[]; days: number }) {
   const total = rows.reduce((sum, row) => sum + row.waiting, 0);
   const most = Math.max(1, ...rows.map((row) => row.waiting));
   const note = unreadNote(rows);
@@ -124,7 +128,7 @@ function Waiting({ rows }: { rows: WaitingRow[] }) {
       {rows.length ? (
         <dl class="tw:grid tw:grid-cols-[110px_1fr_44px] tw:gap-x-2 tw:gap-y-2 tw:items-center tw:m-0">
           {rows.map((row) => (
-            <WaitingBar key={row.name} row={row} most={most} />
+            <WaitingBar key={row.name} row={row} most={most} days={days} />
           ))}
         </dl>
       ) : (
@@ -176,8 +180,8 @@ function Cost({ page }: { page: MessagingPage }) {
 export function OverviewSide({ page }: { page: MessagingPage }) {
   return (
     <aside class="aa-mx-side tw:sticky tw:top-4 tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
-      <DeadLetters rows={page.dead_letters} />
-      <Waiting rows={page.waiting} />
+      <DeadLetters rows={page.dead_letters} days={page.days} />
+      <Waiting rows={page.waiting} days={page.days} />
       <Cost page={page} />
     </aside>
   );

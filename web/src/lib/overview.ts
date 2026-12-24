@@ -98,12 +98,8 @@ function arnParts(arn: string): string[] {
   return arn.split(":");
 }
 
-function lastSegment(text: string): string {
-  return text.split("/").at(-1) ?? text;
-}
-
 /**
- * Where a box of the diagram links: another function's page, a queue's, topic's or rule's report, a table's page, a bucket in S3's
+ * Where a box of the diagram links: another function's page, a queue's, topic's or rule's page, a table's page, a bucket in S3's
  * browser, this function's Logs tab for its logs; '' for one with no page (a role, an API, an account).
  */
 export function wireTarget(node: WireNode, functionName: string): string {
@@ -116,7 +112,7 @@ export function wireTarget(node: WireNode, functionName: string): string {
   if (service === "sqs") return openRoute("messaging", "queue_info", { name: resource });
   if (service === "sns") return openRoute("messaging", "topic_info", { name: resource });
   if (service === "events" && resource.startsWith("rule/")) {
-    return openRoute("messaging", "rule_info", { name: lastSegment(resource) });
+    return openRoute("messaging", "rule_info", { name: resource.slice("rule/".length) });
   }
   if (service === "dynamodb") return openRoute("dynamodb", "table_info", { table: resource.split("/")[1] ?? "" });
   if (service === "s3") return browseRoute({ uri: `s3://${resource}/` });

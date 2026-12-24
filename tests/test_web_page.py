@@ -303,6 +303,26 @@ def _open(page: Page, served: str, hash_: str = "") -> None:
     page.locator(".aa-home, .aa-svc").first.wait_for()
 
 
+PLAIN_TITLE = "Plain service"
+
+
+@pytest.fixture
+def plain_service(page) -> str:
+    """
+    A service with no pages of its own yet, as a new one starts: messaging's commands under another name, added to what
+    the server offers. It's drawn as cards, its commands listed beside it.
+    """
+    def with_one_more(route) -> None:
+        answer = route.fetch()
+        offered = answer.json()
+        messaging = next(service for service in offered["services"] if service["key"] == "messaging")
+        offered["services"].append({**messaging, "key": "plain", "title": PLAIN_TITLE, "checkable": False})
+        route.fulfill(response=answer, json=offered)
+
+    page.route("**/api/catalog", with_one_more)
+    return "#/plain"
+
+
 def _status(page: Page):
     return page.locator(".aa-status")
 
@@ -488,15 +508,30 @@ def test_the_theme_switch_is_kept(page, served):
     expect(page.locator("html")).to_have_attribute("data-theme", "light")
 
 
+SCENE_ADDRESSES = {
+    "s3": "#/s3/@bucket/demo-lake?tab=empty", "lambda_functions": "#/lambda_functions/@function/orders-etl",
+    "dynamodb": "#/dynamodb/@table/orders", "stepfunctions": "#/stepfunctions/@machine/order-pipeline",
+    "apigateway": "#/apigateway/@api/orders-api", "vpc": "#/vpc/@vpc/acme-prod",
+    "bedrock_kb": "#/bedrock_kb/@kb/support-docs", "opensearch": "#/opensearch/@store/vectors-prod",
+}
+
+
 def test_each_service_has_a_scene_of_its_own(page, served):
+    """
+    What a page shows while it waits for AWS: every read of a service is held, so each scene stays to be seen. A
+    service that opens on a list draws grey lines there, so a thing's page of its own shows its scene; the chat's
+    service is on Bedrock's pages.
+    """
+    page.route(re.compile(r"/api/(?!catalog|jobs)"), lambda route: None)
     _open(page, served)
-    for service in SERVICES:
-        whole = ("apigateway", "athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "dynamodb",
-                 "lambda_functions", "opensearch", "s3", "sagemaker_env", "stepfunctions", "vpc")
-        if service.key in whole:
-            continue
-        page.evaluate(f"location.hash = '#/{service.key}'")
-        expect(page.locator(f".aa-head .aa-scene-{service.key}")).to_be_visible()
+    missing = []
+    for key in [service.key for service in SERVICES if service.key != "bedrock_chat"]:
+        page.evaluate("address => { location.hash = address; }", SCENE_ADDRESSES.get(key, f"#/{key}"))
+        try:
+            page.locator(f".aa-scene-{key}").first.wait_for(timeout=4_000)
+        except PlaywrightError:
+            missing.append(key)
+    assert not missing
 
 
 def test_a_service_s_icon_has_a_move_of_its_own_when_pointed_at(page, served):
@@ -516,9 +551,10 @@ def test_the_agent_has_a_scene_that_jumps_when_clicked(page, served):
 
 def test_nothing_moves_when_the_system_asks_for_less_motion(page, served):
     page.emulate_media(reduced_motion="reduce")
-    _open(page, served, "#/messaging")
-    expect(page.locator(".aa-head .aa-scene-messaging")).to_be_visible()
-    moving = "document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true}).length"
+    _open(page, served)
+    page.evaluate("location.hash = '#/agent'")
+    expect(page.locator(".aa-scene-agent")).to_be_visible()
+    moving = "document.querySelector('.aa-scene-agent').getAnimations({subtree: true}).length"
     assert page.evaluate(moving) == 0
 
 
@@ -526,9 +562,10 @@ def test_a_page_at_rest_stops_moving(page, served):
     """
     A scene greets with a few rounds and rests, so a page left open costs nothing: every animation on it ends.
     """
-    _open(page, served, "#/messaging")
-    expect(page.locator(".aa-head .aa-scene-messaging:not(.aa-working)")).to_be_visible(timeout=20_000)
-    rounds = """[...document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true})]
+    _open(page, served)
+    page.evaluate("location.hash = '#/agent'")
+    expect(page.locator(".aa-scene-agent:not(.aa-working)")).to_be_visible(timeout=20_000)
+    rounds = """[...document.querySelector('.aa-scene-agent').getAnimations({subtree: true})]
         .map((each) => each.effect.getComputedTiming().iterations)"""
     assert all(count != float("inf") for count in page.evaluate(rounds))
 
@@ -608,12 +645,12 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
     page.reload()
     expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
     page.evaluate("location.hash = '#/messaging'")
-    expect(page.locator(".aa-page-cards")).to_be_visible()
+    expect(page.locator(".aa-mx-flow")).to_be_visible(timeout=20_000)
     expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
 
     page.locator(".aa-appearance-button").click()
     page.get_by_role("switch", name="Cloud mascot").click()
-    expect(page.locator(".aa-head .aa-scene .aa-nim")).to_be_visible(timeout=HOME_SHOW_MS)
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=HOME_SHOW_MS)
 
 
 def test_nim_goes_home_and_comes_back_and_a_second_click_cuts_it_short(page, served):
@@ -666,19 +703,49 @@ def test_ctrl_k_finds_names_already_read(page, served):
     assert _hash(page) == "#/lambda_functions/@function/orders-etl"
 
 
-def test_a_service_lists_its_pages_beside_and_on_its_page(page, served):
+def test_messaging_opens_on_its_overview_with_no_menu_beside_it(page, served):
     _open(page, served)
     page.locator(".aa-browse a", has_text="SQS").click()
-    expect(page.locator(".aa-head h1")).to_have_text("SQS, SNS & EventBridge")
+    expect(page.locator(".aa-ov-verdict")).to_be_visible(timeout=20_000)
     expect(page.locator(".aa-svc.aa-on")).to_have_text("SQS, SNS & EventBridge")
-    pages = page.locator(".aa-page-card strong").all_inner_texts()
-    assert pages and pages == page.locator(".aa-cmds .aa-page-link").all_inner_texts()
-    assert page.title() == "SQS, SNS & EventBridge · aws-analyzer"
+    expect(page.locator(".aa-side .aa-cmds, .aa-side-fold, .aa-page-cards")).to_have_count(0)
 
 
-def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served):
-    _open(page, served)
-    page.locator(".aa-browse a", has_text="SQS").click()
+def test_messagings_tabs_are_lists_whose_lines_open_a_page_of_their_own(page, served, watched_queue):
+    """
+    Queues, topics and rules are lists, dead letters a list beside the one picked, none of them a report; a queue's
+    line opens its page, and an old report's address goes there too.
+    """
+    _open(page, served, "#/messaging/queues")
+    page.get_by_role("button", name="Read again").click()
+    line = page.locator(".aa-mx-line", has=page.get_by_text("refunds", exact=True))
+    expect(line).to_contain_text(WATCHED_QUEUE)
+    page.get_by_label("Search a queue, its senders or its readers…").fill("no-such-queue")
+    expect(page.locator(".aa-nothing")).to_contain_text("Nothing matches")
+    page.get_by_label("Search a queue, its senders or its readers…").fill("refunds")
+    line.click()
+    assert _hash(page) == "#/messaging/@queue/refunds"
+    expect(page.locator(".aa-pagetitle")).to_contain_text("refunds")
+    expect(page.locator(".aa-mx-node.aa-here")).to_contain_text("refunds")
+    expect(page.locator(".aa-mx-settings")).to_contain_text(f"3 tries, then {WATCHED_QUEUE}")
+    page.locator("a.aa-mx-node", has_text=WATCHED_QUEUE).click()
+    expect(page.locator(".aa-mx-neighbours").first).to_contain_text("Whose failures it catches")
+
+    page.evaluate("location.hash = '#/messaging/queue_info?name=refunds&run=1'")
+    expect(page.locator(".aa-pagetitle")).to_contain_text("refunds")
+    assert _hash(page) == "#/messaging/@queue/refunds"
+
+    page.evaluate(f"location.hash = '#/messaging/dead_letters?queue={WATCHED_QUEUE}'")
+    expect(page.locator(".aa-mx-dead-detail h2")).to_have_text(WATCHED_QUEUE)
+    for tab in ("topics", "rules"):
+        page.evaluate(f"location.hash = '#/messaging/{tab}'")
+        expect(page.locator(".aa-crumbs")).to_contain_text(tab.title())
+        expect(page.locator(".aa-ov-verdict, .aa-nothing").first).to_be_visible()
+    expect(page.locator(".aa-report, .aa-side .aa-cmds")).to_have_count(0)
+
+
+def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served, plain_service):
+    _open(page, served, plain_service)
     side = page.locator(".aa-side")
     expect(side.locator(".aa-cmds")).to_be_visible()
     side.locator(".aa-side-fold").click()
@@ -695,8 +762,8 @@ def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served):
 SIDE_ON_RIGHT = re.compile(r"(^|\s)aa-on-right(\s|$)")
 
 
-def test_the_services_side_moves_to_the_right_and_back_and_stays_there(page, served):
-    _open(page, served, "#/messaging")
+def test_the_services_side_moves_to_the_right_and_back_and_stays_there(page, served, plain_service):
+    _open(page, served, plain_service)
     side = page.locator(".aa-side")
     page_width = page.viewport_size["width"]
     assert side.bounding_box()["x"] == 0
@@ -736,15 +803,15 @@ def test_the_ask_button_and_drawer_stay_clear_of_a_side_on_the_right(page, serve
     assert drawer["x"] + drawer["width"] == pytest.approx(side_starts, abs=1)
 
 
-def test_a_service_icon_in_the_folded_side_opens_it(page, served):
-    _open(page, served, "#/messaging")
+def test_a_service_icon_in_the_folded_side_opens_it(page, served, plain_service):
+    _open(page, served, plain_service)
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
     page.evaluate("location.hash = '#/s3'")
-    side.locator(".aa-svc[href='#/messaging']").click()
+    side.locator(".aa-svc[href='#/plain']").click()
     expect(side).not_to_have_class(re.compile(r"\baa-folded\b"))
-    expect(side.locator(".aa-svc.aa-on")).to_contain_text("SQS, SNS & EventBridge")
+    expect(side.locator(".aa-svc.aa-on")).to_contain_text(PLAIN_TITLE)
     expect(side.locator(".aa-cmds")).to_be_visible()
 
 
@@ -961,12 +1028,12 @@ def test_an_old_s3_command_has_nothing_to_switch_to(page, served):
     expect(page.locator(".aa-switch h1 button")).to_be_disabled()
 
 
-def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, served):
+def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, served, plain_service):
     """
-    Lambda, its functions, then one of them: two clicks from SQS's page to a function's, with no page in between. The
-    side folded on SQS's page stays folded, since Lambda has no commands to unfold it for.
+    Lambda, its functions, then one of them: two clicks from another service's page to a function's, with no page in between. The
+    side folded on that page stays folded, since Lambda has no commands to unfold it for.
     """
-    _open(page, served, "#/messaging")
+    _open(page, served, plain_service)
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     side.locator(".aa-svc[title=Lambda]").click()
@@ -976,7 +1043,7 @@ def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, serve
     page.locator(".aa-fl-name a", has_text="orders-etl").click()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
     expect(side.locator(".aa-cmds")).to_have_count(0)
-    _open(page, served, "#/messaging")
+    _open(page, served, plain_service)
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
 
 
@@ -1725,7 +1792,7 @@ def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere
     expect(page).not_to_have_title(re.compile(r"^\("))
 
 
-def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page, served):
+def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page, served, plain_service):
     _open(page, served, "#/s3/find")
     _open_beside(page, "#/s3/summary")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
@@ -1733,8 +1800,8 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("find")
     page.locator(".aa-tab", has_text="Home").click()
-    page.evaluate("location.hash = '#/messaging'")
-    page.locator('.aa-cmds a.aa-page-link[href$="/queues"]').click()
+    page.evaluate("location.hash = '#/plain'")
+    page.locator('.aa-cmds a.aa-cmd[href$="/queue_info"]').click()
     expect(page.locator(OPEN_TABS)).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
@@ -2874,8 +2941,8 @@ def test_a_share_link_says_how_long_it_really_works(page, served):
     expect(_panel(page).locator(".aa-share pre")).to_contain_text("--expires-in 604800")
 
 
-def test_the_side_leaves_the_agents_checks_to_the_ask_drawer(page, served):
-    _open(page, served, "#/messaging")
+def test_the_side_leaves_the_agents_checks_to_the_ask_drawer(page, served, plain_service):
+    _open(page, served, plain_service)
     page.locator(".aa-side .aa-page-link, .aa-side .aa-cmd").first.wait_for()
 
     expect(page.locator(".aa-side")).not_to_contain_text("Ask the agent")
@@ -3170,12 +3237,12 @@ def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, se
     assert _hash(page) == "#/vpc/@vpc/acme-prod"
 
 
-def test_bedrock_knowledge_bases_open_on_their_list_with_no_menu_beside_it(page, served):
+def test_bedrock_knowledge_bases_open_on_their_list_with_no_menu_beside_it(page, served, plain_service):
     _open(page, served, "#/bedrock_kb")
     expect(page.locator(".aa-fl-row")).to_have_count(4)
     expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
     expect(page.locator(".aa-side-fold")).to_have_count(0)
-    page.locator(".aa-side .aa-svc[href='#/messaging']").click()
+    page.locator(".aa-side .aa-svc[href='#/plain']").click()
     expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
 
 
@@ -3561,7 +3628,7 @@ def test_nim_has_the_weather_of_what_was_found(page, served):
     page.locator(".aa-s3-search input").first.fill("nothing-like-this")
     expect(page.locator(".aa-s3-empty .aa-nim.aa-is-puzzled")).to_be_visible()
     page.evaluate("location.hash = '#/messaging'")
-    expect(page.locator(".aa-head .aa-scene.aa-moody .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()
+    expect(page.locator(".aa-ov-verdict .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()
 
 
 def test_a_definition_reads_beside_its_states(page, served):
@@ -3824,8 +3891,8 @@ def test_the_wall_puts_everything_on_one_clock_with_its_lines(page, served, watc
 
 
 def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, served, watched_queue):
-    page.goto(f"{served}/?token={TOKEN}#/messaging/queue_info?name={WATCHED_QUEUE}")
-    button = page.locator(".aa-bar-row .aa-watch")
+    page.goto(f"{served}/?token={TOKEN}#/messaging/@queue/{WATCHED_QUEUE}")
+    button = page.locator(".aa-pagetitle .aa-watch")
     expect(button).to_have_text("Watch")
     button.click()
     expect(button).to_have_text("Watching")

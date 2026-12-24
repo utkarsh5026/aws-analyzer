@@ -82,7 +82,7 @@ describe("the Overview tab", () => {
 
   it("links each box to its own page", () => {
     expect(wireTarget(node("SQS queue", "arn:aws:sqs:us-east-1:1:orders-queue"), "etl")).toBe(
-      "#/messaging/queue_info?name=orders-queue&run=1",
+      "#/messaging/@queue/orders-queue",
     );
     expect(wireTarget(node("S3 bucket", "arn:aws:s3:::acme-uploads"), "etl")).toBe(
       "#/s3/browse?uri=s3%3A%2F%2Facme-uploads%2F",

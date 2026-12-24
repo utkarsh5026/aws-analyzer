@@ -14,7 +14,7 @@ import { S3 } from "./bucketPages";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { MACHINE_COMMANDS, placeOfCall, placeOfCommand } from "./machineCommands";
 import { STEPFUNCTIONS } from "./machinePage";
-import { MESSAGING, queuePageFor } from "./messagingPage";
+import { MESSAGING, messagingPlaceOfCall, messagingPlaceOfCommand } from "./messagingPage";
 import { pageRoute, routeFor } from "./route";
 import { S3_COMMANDS, s3PlaceOfCall, s3PlaceOfCommand } from "./s3Analytics";
 import { MACHINE_TAB, sagemakerPage, sagemakerPageForAction } from "./sagemakerPage";
@@ -47,8 +47,9 @@ export const INVOKE_TAB = "invoke";
  * (#/vpc/vpcs) is vpcs(), and a VPC's page the rest; so neither has commands beside it. The knowledge base list (#/bedrock_kb/kbs) is kbs(), and a
  * knowledge base's page the rest: kb_info(), files(), syncs(), search(), compare() and evaluate() as tabs, and the Chat
  * page ask(), follow_up() and models(); so Bedrock knowledge bases have no commands beside them at all. Nor has OpenSearch: its list
- * (#/opensearch/stores) is overview(), and a domain's or collection's page indexes(), index_info(), sample() and search(). Messaging's page (ui/messaging/) is overview() and dead_letters() as tabs, and its
- * map opens queue_info(), topic_info(), rule_info() and follow() from the box or wire they're about. Nor has Athena: its
+ * (#/opensearch/stores) is overview(), and a domain's or collection's page indexes(), index_info(), sample() and search(). Nor has messaging: its
+ * page (ui/messaging/) is overview() and dead_letters() as tabs beside its lists, and a queue's, topic's or rule's own page
+ * queue_info(), topic_info() and rule_info(), with follow() as the map on it. Nor has Athena: its
  * page (ui/athena/) is overview(), queries(), query(), expensive(), failures(), catalog(), crawlers() and query_code()
  * as tabs, and a catalog table's page table_info(). Nor has Step Functions: its list (#/stepfunctions/machines) is
  * overview(), and lib/machineCommands.ts says where on a state machine's and an execution's page the rest went. Nor has DynamoDB: its list (#/dynamodb/tables) is tables(), and a
@@ -330,7 +331,8 @@ function withoutRunFlag(args: Record<string, string>): Record<string, string> {
  * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
  * knowledge base -> its page, an S3 command's -> its place in the browser, its Analytics or the bucket's page, a VPC or API Gateway command's -> its tab on
  * the VPC's or API's page, or the list when it names none, a DynamoDB command's -> its table's, or the list when it names none, an OpenSearch command's -> its store's,
- * or the list when it names none (a Step Functions one likewise), and an Athena command's -> its tab or its table's page.
+ * or the list when it names none (a Step Functions one likewise), and an Athena command's -> its tab or its table's page,
+ * and a messaging one -> its tab or the queue's, topic's or rule's own page.
  */
 export function pageForCommand(service: string, command: string, args: Record<string, string>): string | null {
   const isFunctionInfo = service === LAMBDA && command === "function_info" && Boolean(args.name);
@@ -338,6 +340,7 @@ export function pageForCommand(service: string, command: string, args: Record<st
   const isKbInfo = service === BEDROCK_KB && command === "kb_info" && Boolean(args.kb);
   if (isKbInfo) return kbPage(args.kb as string);
   if (service === VPC) return vpcPlaceOfCommand(command, args);
+  if (service === MESSAGING) return messagingPlaceOfCommand(command, args);
   if (service === APIGATEWAY) return apiPlaceOfCommand(command, args);
   if (service === STEPFUNCTIONS) return placeOfCommand(command, args);
   if (service === DYNAMODB) return tablePageForCommand(command, args) ?? routeFor(DYNAMODB, TABLE_LIST_PAGE);
@@ -363,7 +366,7 @@ export function openRoute(service: string, command: string, args: Record<string,
  * tab on the VPC's or API's page, an S3 one -> its place in the browser or on the bucket's page; null for a call that has none, or another service's.
  */
 export function pageForCall(service: string, action: Action): string | null {
-  if (service === MESSAGING) return queuePageFor(action);
+  if (service === MESSAGING) return messagingPlaceOfCall(action);
   if (service === OPENSEARCH) return storePageForAction(action);
   if (service === ATHENA) return athenaPageForAction(action);
   if (service === SAGEMAKER) return sagemakerPageForAction(action);

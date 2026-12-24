@@ -126,7 +126,7 @@ class MessagingExplorer(_EverythingTab, _MapTab, _DeadTab, _LiveTab, _FocusReads
         """
         An item's key from what's typed or passed: a name, URL, ARN, 'bus/rule' or a bus.
         """
-        kind, _, arn = self.core._start(self.overview, where)
+        kind, _, arn = self.core.locate(self.overview, where)
         return f"{kind}:{arn}"
 
     def _reports(self, where: str | None, note: str, mode: str) -> None:

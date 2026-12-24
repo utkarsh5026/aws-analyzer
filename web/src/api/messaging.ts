@@ -1,11 +1,11 @@
 /**
  * SQS, SNS and EventBridge's page as the server sends it (GET /api/messaging/overview?days=,
  * server/messaging_pages.py): the verdict, the strip's numbers, the region as a map, what to fix, the dead-letter
- * queues, what waits, what it costs, and the Queues, Topics, Rules and Dead letters tabs as report blocks.
+ * queues, what waits, what it costs, and the Queues, Topics and Rules lists; and a queue's, topic's or rule's own page
+ * (GET /api/messaging/thing, server/messaging_things.py).
  */
 
 import type { PageFinding } from "./errors";
-import type { ReportBlocks } from "./types";
 
 export interface RegionVerdict {
   headline: string;
@@ -57,6 +57,8 @@ export interface MapBox {
   opens: Opens | Record<string, never>;
   /** The messages a dead-letter queue holds, 0 for anything else. */
   stuck: number;
+  /** Whether it's the thing the map is about (a thing's own page). */
+  is_here: boolean;
 }
 
 export interface MapWire {
@@ -90,7 +92,10 @@ export interface DeadLetterRow {
   kept_s: number;
   left_s: number | null;
   catches: string[];
+  /** The functions that read the queues those messages failed in: their logs say why. */
+  failed_in: string[];
   move_back: string;
+  findings: PageFinding[];
 }
 
 export interface WaitingRow {
@@ -107,7 +112,60 @@ export interface CostPart {
   monthly: number;
 }
 
-export type MessagingTable = "queues" | "topics" | "rules" | "dead";
+/** What every line of a list says: the thing's name, how it stands in a word or two, and in what tone. */
+export interface Listed {
+  name: string;
+  status: string;
+  tone: string;
+}
+
+export interface ListedQueue extends Listed {
+  /** 'standard', 'FIFO' or 'dead letters'. */
+  kind: string;
+  waiting: number;
+  in_flight: number;
+  oldest_s: number | null;
+  kept_s: number;
+  /** Null when CloudWatch wasn't read, and for a dead-letter queue, whose arrivals it doesn't count. */
+  sent: number | null;
+  handled: number | null;
+  daily: number[];
+  senders: string[];
+  readers: string[];
+  dlq: string;
+  monthly: number | null;
+}
+
+export interface ListedTopic extends Listed {
+  kind: string;
+  receivers: string[];
+  pending: number;
+  published: number | null;
+  delivered: number | null;
+  failed: number | null;
+  filtered: number | null;
+  daily: number[];
+  monthly: number | null;
+}
+
+export interface ListedRule extends Listed {
+  bus: string;
+  matches: string;
+  is_schedule: boolean;
+  receivers: string[];
+  matched: number | null;
+  sent: number | null;
+  failed: number | null;
+  daily: number[];
+}
+
+export interface Listings {
+  queues: ListedQueue[];
+  topics: ListedTopic[];
+  rules: ListedRule[];
+  /** The sentence each tab opens with, by the tab's key. */
+  verdicts: Record<string, RegionVerdict>;
+}
 
 export interface MessagingPage {
   region: string;
@@ -125,5 +183,71 @@ export interface MessagingPage {
   monthly: number | null;
   notes: string[];
   errors: Record<string, string>;
-  tables: Record<MessagingTable, ReportBlocks>;
+  lists: Listings;
+}
+
+export interface StripNumber {
+  label: string;
+  /** Null when it wasn't read, or there's none. */
+  value: number | null;
+  unit: "count" | "seconds" | "money";
+  note: string;
+  tone: string;
+  daily: number[];
+}
+
+export interface Setting {
+  name: string;
+  value: string;
+  meaning: string;
+}
+
+/** Something on one side of a queue, topic or rule, with facts about the link as label and value. */
+export interface Neighbour {
+  kind: string;
+  name: string;
+  status: string;
+  tone: string;
+  facts: [string, string][];
+  /** A subscription's filter policy as written, null for none. */
+  source: Record<string, unknown> | null;
+  opens: Opens | Record<string, never>;
+}
+
+export interface DaySides {
+  day: string;
+  first: number;
+  second: number;
+}
+
+export interface ThingStory {
+  kind_words: string;
+  about: string;
+  verdict: RegionVerdict;
+  strip: StripNumber[];
+  passing: string[];
+  settings: Setting[];
+  before: Neighbour[];
+  after: Neighbour[];
+  /** What `daily`'s two numbers are ('Came in', 'Handled'); the second counts failures when `second_is_bad`. */
+  first: string;
+  second: string;
+  second_is_bad: boolean;
+  daily: DaySides[];
+  /** A rule's event pattern as written, null for a schedule and anything else. */
+  source: Record<string, unknown> | null;
+}
+
+export interface ThingPage {
+  kind: "queue" | "topic" | "rule";
+  name: string;
+  arn: string;
+  region: string;
+  days: number;
+  read_at: string;
+  story: ThingStory;
+  map: RegionMap;
+  findings: PageFinding[];
+  let_in: LetIn[];
+  notes: string[];
 }

@@ -31,6 +31,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 📨 **Browser: SQS, SNS and EventBridge have pages of their own**
+  - *Queues*, *Topics* and *Rules* are lists you can search, the ones that need a look first, with no menu of reports beside them.
+  - Click one for its page: whether messages get through, a map of what sends to it and reads it, what to fix, and its settings in plain words.
+  - *Dead letters* links each queue's failures to the function whose errors say why. Old links still work.
 - 🔑 **Browser: a missing permission says how to get it** ([#502](https://github.com/utkarsh5026/aws-analyzer/pull/502))
   - When AWS refuses a read, the page names the permission, whose role needs it, and the IAM policy to add.
   - *Everything for Lambda* (or the service you're on) gives one policy for all its pages, so you ask once.

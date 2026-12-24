@@ -42,7 +42,8 @@ class MapBox:
     One thing on the map: its column (SENDS, LANDS or READS) and place in it (`row`, from 0, fractional where it sits
     between the things it links), what it is (`kind`, in words) and its name, one line about it, its tone ('bad',
     'warn', 'quiet' or ''), and the command that opens it (`opens`: service, command and arguments; empty for
-    something the page can't open, such as an HTTPS endpoint). `stuck` counts the messages a dead-letter queue holds.
+    something the page can't open, such as an HTTPS endpoint). `stuck` counts the messages a dead-letter queue holds, and
+    `is_here` marks the thing a map is about (thing_map).
     """
 
     key: str
@@ -54,6 +55,7 @@ class MapBox:
     tone: str = ""
     opens: dict[str, Any] = field(default_factory=dict)
     stuck: int = 0
+    is_here: bool = False
 
 
 @dataclass
@@ -267,6 +269,18 @@ def _opens(command: str, **args: str) -> dict[str, Any]:
     return {"service": "messaging", "command": command, "args": args}
 
 
+def opening_of(overview: Overview, arn: str) -> dict[str, Any]:
+    """
+    The command that opens what an ARN names (service, command and arguments), as a MapBox's `opens`: a queue or topic
+    of the region, or a Lambda function; empty for anything else.
+    """
+    if arn_service(arn) == "lambda":
+        return {"service": "lambda_functions", "command": "function_info", "args": {"name": arn_name(function_of(arn))}}
+    if overview.queue(arn):
+        return _opens("queue_info", name=arn_name(arn))
+    return _opens("topic_info", name=arn_name(arn)) if overview.topic(arn) else {}
+
+
 def _queue_face(overview: Overview, queue: Queue) -> tuple[str, str, str, str]:
     """
     A queue's kind, name, line and tone on the map.
@@ -439,7 +453,7 @@ def _trimmed(builder: _RegionBuilder) -> int:
         boxes = [b for b in builder.boxes.values() if b.column == column]
         if len(boxes) <= MOST_PER_COLUMN:
             continue
-        kept = sorted(boxes, key=lambda b: b.tone in ("", "quiet"))[:MOST_PER_COLUMN]
+        kept = sorted(boxes, key=lambda b: b.tone in ("", "quiet") and not b.is_here)[:MOST_PER_COLUMN]
         for box in boxes:
             if box not in kept:
                 del builder.boxes[box.key]
@@ -448,11 +462,10 @@ def _trimmed(builder: _RegionBuilder) -> int:
     return left_out
 
 
-def region_map(overview: Overview) -> RegionMap:
+def _everything(overview: Overview) -> _RegionBuilder:
     """
-    The region as one map: every topic and rule (failing first), every subscriber, target and queue they reach and
-    the queues nothing sends to here, then each queue's readers and dead-letter queue. A link a policy or key keeps
-    out is 'bad'.
+    Every topic and rule (failing first), every subscriber, target and queue they reach and the queues nothing sends
+    to here, then each queue's readers and dead-letter queue, not yet placed.
     """
     builder = _RegionBuilder(overview)
     for sender in _senders_first(overview):
@@ -463,7 +476,77 @@ def region_map(overview: Overview) -> RegionMap:
     for queue in overview.queues:
         if not queue.is_dlq:
             _add_readers(builder, queue)
+    return builder
+
+
+def _finished(builder: _RegionBuilder) -> RegionMap:
     _mark_refused(builder)
+    left_out = _trimmed(builder)
+    _place(builder)
+    return RegionMap(list(builder.boxes.values()), builder.wires, left_out)
+
+
+def region_map(overview: Overview) -> RegionMap:
+    """
+    The region as one map: what sends (failing first), what it lands in, then each queue's readers and dead-letter
+    queue. A link a policy or key keeps out is 'bad'.
+    """
+    return _finished(_everything(overview))
+
+
+def _add_failed_deliveries(builder: _RegionBuilder, dlq: Queue) -> None:
+    """
+    A wire to a dead-letter queue from each topic and rule whose failed deliveries it catches, named unless a queue's
+    failures land there too and its wire already is.
+    """
+    overview = builder.overview
+    senders = [topic.arn for topic in overview.topics if any(s.dlq_arn == dlq.arn for s in topic.subscriptions)]
+    senders += [rule.arn for rule in overview.rules if any(t.dlq_arn == dlq.arn for t in rule.targets)]
+    for sender in senders:
+        source = f"{SENDS}:{sender}"
+        if source not in builder.boxes:
+            continue
+        target = builder.queue_box(READS, dlq)
+        is_named = any(wire.target == target and wire.label for wire in builder.wires)
+        numbers = overview.topic_numbers.get(sender) or overview.rule_numbers.get(sender)
+        builder.wire(source, target, tone="" if numbers and numbers.failed else "quiet",
+                     label="" if is_named else "failed deliveries")
+
+
+def _reached(wires: list[MapWire], start: set[str], *, downstream: bool) -> set[str]:
+    """
+    The boxes reached from `start` along the wires, the way messages go or back against it.
+    """
+    found, looking = set(start), list(start)
+    while looking:
+        key = looking.pop()
+        for wire in wires:
+            here, there = (wire.source, wire.target) if downstream else (wire.target, wire.source)
+            if here == key and there not in found:
+                found.add(there)
+                looking.append(there)
+    return found
+
+
+def thing_map(overview: Overview, arn: str) -> RegionMap:
+    """
+    The part of the region's map about one queue, topic or rule: everything upstream that sends to it and everything
+    a message reaches from it (for a dead-letter queue, also the topics and rules whose failed deliveries it
+    catches). Its own box is marked `is_here`; empty when the map has nothing named `arn`.
+    """
+    builder = _everything(overview)
+    queue = builder.queues.get(arn)
+    if queue is not None:
+        _add_failed_deliveries(builder, queue)
+    here = {key for key in builder.boxes if key.partition(":")[2] == arn}
+    if queue is not None and not here:
+        here = {builder.queue_box(READS if queue.is_dlq else LANDS, queue)}
+    kept = _reached(builder.wires, here, downstream=True) | _reached(builder.wires, here, downstream=False)
+    _mark_refused(builder)
+    builder.boxes = {key: box for key, box in builder.boxes.items() if key in kept}
+    builder.wires = [w for w in builder.wires if w.source in kept and w.target in kept]
+    for key in here:
+        builder.boxes[key].is_here = True
     left_out = _trimmed(builder)
     _place(builder)
     return RegionMap(list(builder.boxes.values()), builder.wires, left_out)
