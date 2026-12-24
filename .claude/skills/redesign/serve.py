@@ -1,6 +1,6 @@
 """
-The web page on demo data for /redesign: the same moto scene tests/test_web_page.py serves (demo.py's S3, Lambda, VPC, API Gateway, SageMaker, Step Functions and
-CloudWatch Logs, whose groups get new lines every second for Live, the last hour's minutes for Watch, and the agent on its scripted model),
+The web page on demo data for /redesign: the same moto scene tests/test_web_page.py serves (demo.py's S3, Lambda, VPC, API Gateway, SageMaker, Step Functions,
+SQS, SNS and EventBridge, and CloudWatch Logs, whose groups get new lines every second for Live, the last hour's minutes for Watch, and the agent on its scripted model),
 on http://127.0.0.1:8765/?token=page-test-token. Run it from the repo root and leave it running in the background.
 Restart it only after a Python change; a `make web` is picked up on reload.
 """
@@ -29,6 +29,7 @@ from moto import mock_aws  # noqa: E402
 
 import fake_live_execution  # noqa: E402
 import fake_logs  # noqa: E402
+import fake_messaging  # noqa: E402
 import test_web_page as page_tests  # noqa: E402
 from aws_analyzer.apigateway import APIGatewayAnalyzer, APIGatewayView  # noqa: E402
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView  # noqa: E402
@@ -62,6 +63,7 @@ def main() -> None:
         page_tests.SERVED_VIEWS.update(page_tests._demo_views())
         demo = page_tests._demo_module()
         demo.seed_vpc()
+        fake_messaging.seed_beside()
         seed_minutes(datetime.now(timezone.utc))
         page_tests.SERVED_VIEWS["apigateway"] = APIGatewayView(
             APIGatewayAnalyzer(region="us-east-1", **demo.seed_apigateway()), mode="html", progress="off")

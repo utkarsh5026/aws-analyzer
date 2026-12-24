@@ -39,6 +39,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - On CloudWatch Logs and a function's *Logs* tab, Live opens with one sentence kept up to date, and lists every error as new, still happening or quiet.
   - Lines that say the same are folded into one with a count, and you can search what came without stopping. Watch does both too.
   - The list holds still by itself once you scroll into it or open a line.
+- 📨 **Browser: SQS, SNS and EventBridge have pages of their own** ([#509](https://github.com/utkarsh5026/aws-analyzer/pull/509))
+  - *Queues*, *Topics* and *Rules* are lists you can search, the ones that need a look first, with no menu of reports beside them.
+  - Click one for its page: whether messages get through, a map of what sends to it and reads it, what to fix, and its settings in plain words.
+  - *Dead letters* links each queue's failures to the function whose errors say why. Old links still work.
 - 📜 **Browser: live logs can be paused** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
   - *Pause* holds the list still while you read, on a function's *Logs* tab, CloudWatch Logs and Watch. The button says how many lines or runs are waiting.
 - 🪣 **Browser: a calmer S3 file list** ([#504](https://github.com/utkarsh5026/aws-analyzer/pull/504))

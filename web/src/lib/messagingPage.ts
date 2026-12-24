@@ -1,17 +1,26 @@
 /**
- * SQS, SNS and EventBridge's page (`#/messaging/overview`): its tabs, each a page of the service's own (so
- * `#/messaging/dead_letters` opens the Dead letters tab, not the command's report), where a call in a finding goes on
- * it, where a box on the map opens, the verdict's buttons and the words its side column says durations in.
+ * SQS, SNS and EventBridge's pages: the region's tabs (`#/messaging/overview`, `queues`, `topics`, `rules`,
+ * `dead_letters`) and a queue's, topic's or rule's own (`#/messaging/@queue/orders`). They're all messaging has here,
+ * so this says where each of its commands' reports went, where a box on the map opens, the verdicts' buttons, what a
+ * tab's search and chips keep, and the words durations are said in.
  */
 
-import type { MapBox, MessagingPage, MessagingTable } from "../api/messaging";
+import type { Listed, ListedQueue, MapBox, MessagingPage, Opens, ThingPage } from "../api/messaging";
 import type { Action } from "../blocks/types";
 import { openRoute } from "./pages";
-import { routeFor } from "./route";
+import { pageRoute, routeFor } from "./route";
 
 export const MESSAGING = "messaging";
 export const OVERVIEW_TAB = "overview";
+export const QUEUES_TAB = "queues";
+export const TOPICS_TAB = "topics";
+export const RULES_TAB = "rules";
 export const DEAD_TAB = "dead_letters";
+export const QUEUE_KIND = "queue";
+export const TOPIC_KIND = "topic";
+export const RULE_KIND = "rule";
+/** An address that knows a name and not what it is (follow()'s): the server says which it is. */
+export const ANY_KIND = "any";
 export const DEFAULT_DAYS = 7;
 export const MOST_DAYS = 90;
 
@@ -22,11 +31,10 @@ export interface MessagingLink {
   isPrimary: boolean;
 }
 
-/** One tab of the page: its address, what it says, and the table of the page's data it draws ('' for Overview). */
+/** One tab of the page: its address and what it says. */
 export interface MessagingTab {
   key: string;
   label: string;
-  table: MessagingTable | "";
   about: string;
   shows: string[];
   reads: string;
@@ -36,31 +44,27 @@ export const MESSAGING_TABS: MessagingTab[] = [
   {
     key: OVERVIEW_TAB,
     label: "Overview",
-    table: "",
     about: "Do messages get where they're going, and what should I fix first?",
     shows: ["Where messages go, as a map", "What failed, waits or is about to be deleted", "What to fix first"],
     reads: "SQS, SNS and EventBridge's settings, CloudWatch's daily numbers and Lambda's triggers",
   },
   {
-    key: "queues",
+    key: QUEUES_TAB,
     label: "Queues",
-    table: "queues",
     about: "Which queues keep up, and which hold messages no one reads?",
     shows: ["Every queue: waiting, in flight, oldest, readers", "Its dead-letter queue and cost"],
     reads: "SQS's attributes and CloudWatch's AWS/SQS numbers",
   },
   {
-    key: "topics",
+    key: TOPICS_TAB,
     label: "Topics",
-    table: "topics",
     about: "Who does each topic deliver to, and what fails?",
     shows: ["Every topic: published, delivered, failed", "Its subscriptions and cost"],
     reads: "SNS's topics and subscriptions and CloudWatch's AWS/SNS numbers",
   },
   {
-    key: "rules",
+    key: RULES_TAB,
     label: "Rules",
-    table: "rules",
     about: "What does each rule match, and where does it send it?",
     shows: ["Every rule's pattern or schedule in words", "Matched, invoked and failed"],
     reads: "EventBridge's rules and targets and CloudWatch's AWS/Events numbers",
@@ -68,7 +72,6 @@ export const MESSAGING_TABS: MessagingTab[] = [
   {
     key: DEAD_TAB,
     label: "Dead letters",
-    table: "dead",
     about: "What failed too many times, and how long until it's deleted?",
     shows: ["Every dead-letter queue and what it catches", "The command that moves messages back"],
     reads: "SQS's attributes and redrive policies",
@@ -95,41 +98,89 @@ export function messagingPage(tab = OVERVIEW_TAB, days = DEFAULT_DAYS): string {
 /** What a tab's label counts: queues, topics, rules or messages in dead-letter queues; null for none. */
 export function tabCount(page: MessagingPage, tab: MessagingTab): number | null {
   const counts: Record<string, number> = {
-    queues: page.numbers.queues,
-    topics: page.numbers.topics,
-    rules: page.numbers.rules,
-    dead: page.numbers.dead,
+    [QUEUES_TAB]: page.numbers.queues,
+    [TOPICS_TAB]: page.numbers.topics,
+    [RULES_TAB]: page.numbers.rules,
+    [DEAD_TAB]: page.numbers.dead,
   };
-  return tab.table ? (counts[tab.table] ?? null) : null;
+  return counts[tab.key] ?? null;
+}
+
+/** Which tab lists things of a kind. */
+export function tabOfKind(kind: string): string {
+  const tabs: Record<string, string> = {
+    [QUEUE_KIND]: QUEUES_TAB,
+    [TOPIC_KIND]: TOPICS_TAB,
+    [RULE_KIND]: RULES_TAB,
+  };
+  return tabs[kind] ?? OVERVIEW_TAB;
+}
+
+/** A queue's, topic's or rule's own page, for `days` days (left out of the address when it's the default). */
+export function thingPage(kind: string, name: string, days = DEFAULT_DAYS): string {
+  return pageRoute(MESSAGING, kind, name, days === DEFAULT_DAYS ? {} : { days: String(days) });
+}
+
+/** The dead letters tab with one queue picked. */
+export function deadLettersPage(queue: string, days = DEFAULT_DAYS): string {
+  return routeFor(MESSAGING, DEAD_TAB, { queue, ...(days === DEFAULT_DAYS ? {} : { days: String(days) }) });
+}
+
+const DEFAULT_BUS = "default";
+const KIND_OF_COMMAND: Record<string, string> = {
+  queue_info: QUEUE_KIND,
+  topic_info: TOPIC_KIND,
+  rule_info: RULE_KIND,
+  follow: ANY_KIND,
+};
+/** The commands these pages do, which is all of them. */
+export const MESSAGING_COMMANDS = ["overview", "dead_letters", ...Object.keys(KIND_OF_COMMAND)];
+
+/** A rule as its page's address names it: 'shop/order-placed' on a bus of its own, 'nightly' on the default one. */
+function ruleName(name: string, bus: string): string {
+  return bus && bus !== DEFAULT_BUS && !name.includes("/") ? `${bus}/${name}` : name;
 }
 
 /**
- * Where a call in a finding goes on the page: dead_letters() -> Dead letters, overview() -> Overview; null for a call
- * the page shows as a report of its own (queue_info, follow) or a command.
+ * Where a command's report went: queue_info('orders') -> the queue's page, follow('orders-events') -> the map on
+ * whichever has the name, dead_letters() -> its tab, and the Overview for anything else, or with no name.
  */
-export function messagingPageForAction(action: Action, days = DEFAULT_DAYS): string | null {
-  if (action.cli || !action.command) return null;
-  if (action.command === "dead_letters") return messagingPage(DEAD_TAB, days);
-  return action.command === "overview" ? messagingPage(OVERVIEW_TAB, days) : null;
+export function messagingPlaceOfCommand(command: string, args: Record<string, string>): string {
+  const days = daysOf(args);
+  if (command === "dead_letters") return messagingPage(DEAD_TAB, days);
+  const kind = KIND_OF_COMMAND[command];
+  if (!kind) return messagingPage(OVERVIEW_TAB, days);
+  if (!args.name) return messagingPage(tabOfKind(kind), days);
+  return thingPage(kind, kind === RULE_KIND ? ruleName(args.name, args.bus ?? "") : args.name, days);
 }
 
-/** The report a queue's name in a table opens: queue_info('orders') -> orders' own; null for any other call. */
-export function queuePageFor(action: Action): string | null {
-  const queue = action.args?.[0];
-  if (action.cli || action.command !== "queue_info" || typeof queue !== "string") return null;
-  return openRoute(MESSAGING, "queue_info", { name: queue });
+/** Where a call in a finding or a report goes; null for an AWS command and a command that isn't messaging's. */
+export function messagingPlaceOfCall(action: Action, days = DEFAULT_DAYS): string | null {
+  if (action.cli || !action.command || !MESSAGING_COMMANDS.includes(action.command)) return null;
+  const { name, bus, days: asked } = action.kwargs ?? {};
+  const args = {
+    name: String(action.args?.[0] ?? name ?? ""),
+    bus: String(action.args?.[1] ?? bus ?? ""),
+    days: String(asked ?? days),
+  };
+  return messagingPlaceOfCommand(action.command, args);
 }
 
-/** What a link to a finding's place on the page says. */
+/** What a link to a finding's place says. */
 export function messagingLabelFor(action: Action): string {
-  return action.command === "dead_letters" ? "Open Dead letters" : "Open the overview";
+  if (action.command === "dead_letters") return "Open Dead letters";
+  const named = action.args?.[0] ?? action.kwargs?.name;
+  return typeof named === "string" && named ? `Open ${named}` : "Open the overview";
 }
 
-/** Where a box on the map opens: its page or its report, run; null for one the page can't open (an HTTPS endpoint). */
+/** Where something the server names a command for opens: its page; null for what the page can't open. */
+export function openingRoute(opens: Opens | Record<string, never>): string | null {
+  return "command" in opens ? openRoute(opens.service, opens.command, opens.args) : null;
+}
+
+/** Where a box on the map opens: its page; null for one the page can't open (an HTTPS endpoint). */
 export function boxRoute(box: MapBox): string | null {
-  const opens = box.opens;
-  if (!("command" in opens)) return null;
-  return openRoute(opens.service, opens.command, opens.args);
+  return openingRoute(box.opens);
 }
 
 function failingTopic(page: MessagingPage): string {
@@ -138,8 +189,8 @@ function failingTopic(page: MessagingPage): string {
 }
 
 /**
- * The verdict's buttons: Dead letters first when a dead-letter queue holds messages, then where the first topic that
- * fails sends its messages (follow), or the Queues tab when messages wait with no reader.
+ * The verdict's buttons: Dead letters first when a dead-letter queue holds messages, then the page of the first topic
+ * that fails, or the Queues tab when messages wait with no reader.
  */
 export function messagingVerdictLinks(page: MessagingPage): MessagingLink[] {
   const links: MessagingLink[] = [];
@@ -148,12 +199,23 @@ export function messagingVerdictLinks(page: MessagingPage): MessagingLink[] {
   }
   const topic = failingTopic(page);
   if (topic) {
-    const href = routeFor(MESSAGING, "follow", { name: topic, run: "1" });
-    links.push({ label: `Follow ${topic}`, href, isPrimary: !links.length });
+    const href = thingPage(TOPIC_KIND, topic, page.days);
+    links.push({ label: `Open ${topic}`, href, isPrimary: !links.length });
   } else if (page.numbers.unread) {
-    links.push({ label: "Open queues", href: messagingPage("queues", page.days), isPrimary: !links.length });
+    links.push({ label: "Open queues", href: messagingPage(QUEUES_TAB, page.days), isPrimary: !links.length });
   }
   return links;
+}
+
+/**
+ * What a thing's verdict offers next: a dead-letter queue holding messages, why they failed; anything whose messages
+ * end up in one, that queue.
+ */
+export function thingLinks(page: ThingPage): MessagingLink[] {
+  const holding = page.map.boxes.find((box) => box.stuck > 0 && (box.is_here || page.kind === QUEUE_KIND));
+  if (!holding) return [];
+  const label = holding.is_here ? "Why they failed" : `Open ${holding.name}`;
+  return [{ label, href: deadLettersPage(holding.name, page.days), isPrimary: true }];
 }
 
 const UNITS: [string, number][] = [
@@ -178,4 +240,69 @@ export function durationWords(seconds: number): string {
 export function lifeUsed(oldestSeconds: number | null, keptSeconds: number): number {
   if (oldestSeconds === null || keptSeconds <= 0) return 0;
   return Math.min(1, Math.max(0, oldestSeconds / keptSeconds));
+}
+
+/** A tab's chip: its key ('' keeps every line) and what it says. */
+export interface Chip {
+  key: string;
+  label: string;
+}
+
+const LOOK_CHIP = "look";
+const QUEUE_MATCHES: Record<string, (queue: ListedQueue) => boolean> = {
+  waiting: (queue) => queue.waiting > 0,
+  unread: (queue) => !queue.readers.length && !queue.kind.startsWith("dead"),
+  dead: (queue) => queue.kind.startsWith("dead"),
+};
+export const QUEUE_CHIPS: Chip[] = [
+  { key: "", label: "All queues" },
+  { key: LOOK_CHIP, label: "Need a look" },
+  { key: "waiting", label: "Holding messages" },
+  { key: "unread", label: "No Lambda reads" },
+  { key: "dead", label: "Dead letters" },
+];
+
+/** Whether a line needs a look: its tone is bad or a warning. */
+export function needsALook(line: Listed): boolean {
+  return line.tone === "bad" || line.tone === "warn";
+}
+
+/** The chips of a list that has only its own state to pick by. */
+export function lookChips(all: string): Chip[] {
+  return [
+    { key: "", label: all },
+    { key: LOOK_CHIP, label: "Need a look" },
+  ];
+}
+
+function isKept(line: Listed, chip: string): boolean {
+  if (chip === LOOK_CHIP) return needsALook(line);
+  const matches = QUEUE_MATCHES[chip];
+  return !matches || matches(line as ListedQueue);
+}
+
+/** How many lines each chip keeps. */
+export function chipCounts(lines: Listed[], chips: Chip[]): Record<string, number> {
+  return Object.fromEntries(chips.map((chip) => [chip.key, lines.filter((line) => isKept(line, chip.key)).length]));
+}
+
+/** The lines a chip and the words typed keep: every word is somewhere in what the line says (`said`). */
+export function keptLines<Line extends Listed>(
+  lines: Line[],
+  chip: string,
+  text: string,
+  said: (line: Line) => string[],
+): Line[] {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  return lines.filter((line) => {
+    const searched = [line.name, line.status, ...said(line)].join(" ").toLowerCase();
+    return isKept(line, chip) && words.every((word) => searched.includes(word));
+  });
+}
+
+/** Names in a line's cell: 'a', 'a, b', or 'a and 3 more'. */
+export function namesWords(names: string[]): string {
+  const [first = "", second] = names;
+  if (names.length === 2) return `${first}, ${second}`;
+  return names.length > 2 ? `${first} and ${names.length - 1} more` : first;
 }

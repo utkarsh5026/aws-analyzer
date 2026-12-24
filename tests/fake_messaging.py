@@ -83,10 +83,16 @@ def _zip() -> bytes:
 
 
 def _functions() -> None:
+    """
+    The functions the queues, topics and rules hand messages to, but for the ones another scene already made.
+    """
     iam = boto3.client("iam", region_name=REGION)
-    role = iam.create_role(RoleName="acme-lambda", AssumeRolePolicyDocument="{}")["Role"]["Arn"]
     client = boto3.client("lambda", region_name=REGION)
+    there = {function["FunctionName"] for function in client.list_functions()["Functions"]}
+    role = iam.create_role(RoleName="acme-messaging", AssumeRolePolicyDocument="{}")["Role"]["Arn"]
     for name, timeout in FUNCTIONS.items():
+        if name in there:
+            continue
         client.create_function(FunctionName=name, Runtime="python3.12", Role=role, Handler="app.handler",
                                Code={"ZipFile": _zip()}, Timeout=timeout)
 
@@ -254,3 +260,14 @@ def seed(now: datetime | None = None) -> dict[str, str]:
     _rules()
     _numbers(now)
     return topics
+
+
+def seed_beside(now: datetime | None = None) -> dict[str, str]:
+    """
+    The same scene in a region that already has demo.py's Lambda one: its orders-dlq gives way to this scene's, which
+    has the same ARN, so orders-queue still sends its failures there.
+    """
+    sqs = boto3.client("sqs", region_name=REGION)
+    for url in sqs.list_queues(QueueNamePrefix="orders-dlq").get("QueueUrls", []):
+        sqs.delete_queue(QueueUrl=url)
+    return seed(now)

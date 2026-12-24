@@ -13,6 +13,7 @@ import { EXECUTION_KIND } from "./executionPage";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "./kbPages";
 import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
+import { MESSAGING, MESSAGING_TABS, QUEUE_KIND, RULE_KIND, TOPIC_KIND } from "./messagingPage";
 import { FUNCTION_KIND, tabOf } from "./pages";
 import { isPage, type Route } from "./route";
 import { RUN_KIND } from "./runPage";
@@ -49,6 +50,9 @@ const PAGE_KINDS: Record<string, string> = {
   [STORE_KIND]: "OpenSearch",
   [GLUE_TABLE_KIND]: "Glue Data Catalog table",
   [TRAINING_JOB_KIND]: "SageMaker training job",
+  [QUEUE_KIND]: "SQS queue",
+  [TOPIC_KIND]: "SNS topic",
+  [RULE_KIND]: "EventBridge rule",
 };
 
 const PLACES: Record<string, string> = {
@@ -59,6 +63,7 @@ const PLACES: Record<string, string> = {
   ...Object.fromEntries(BEDROCK_TABS.map((tab) => [`${BEDROCK_KB}/${tab.key}`, `Bedrock · ${tab.label} page`])),
   ...Object.fromEntries(ATHENA_TABS.map((tab) => [`${ATHENA}/${tab.key}`, `Athena & Glue · ${tab.label} tab`])),
   ...Object.fromEntries(SAGEMAKER_TABS.map((tab) => [`${SAGEMAKER}/${tab.key}`, `SageMaker · ${tab.label} tab`])),
+  ...Object.fromEntries(MESSAGING_TABS.map((tab) => [`${MESSAGING}/${tab.key}`, `Messaging · ${tab.label} tab`])),
   ...Object.fromEntries(
     LOGS_TABS.map((tab) => [`${CLOUDWATCH_LOGS}/${tab.key}`, `CloudWatch Logs · ${tab.label} tab`]),
   ),

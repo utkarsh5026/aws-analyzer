@@ -94,6 +94,7 @@ Using it
 -   [Why did this ECS task stop?](#ecs-tasks) <span class="how">its service's Tasks tab</span>
 -   [What do my Athena queries cost, and why do they fail?](#athena) <span class="how">Athena & Glue</span>
 -   [Why does a table return no rows?](#glue-table) <span class="how">its page</span>
+-   [Where did my message go, and who keeps it out?](#messaging) <span class="how">SQS, SNS & EventBridge</span>
 -   [Which files of a knowledge base aren't searchable, and why?](#kb) <span class="how">its Files tab</span>
 -   [What is a knowledge base connected to?](#kb-connections) <span class="how">its Connections tab</span>
 -   [Does anything still use this vector database?](#kb-region) <span class="how">Bedrock › Connections</span>
@@ -650,6 +651,34 @@ A click on a table's name opens its page: whether it returns anything, how big i
 
 ??? more "What it reads"
     Only what [Athena's permissions](athena.md#permissions) list. Athena keeps 45 days of query history, so an older stretch of time shows nothing. Sizes come from listing each table's folder in S3, up to a limit, and costs are list prices.
+
+## SQS, SNS & EventBridge: where messages go, and where they stop { #messaging }
+
+One page for a region's queues, topics and rules: what's losing messages, who is kept out, and what to change.
+{ .gist }
+
+![The Queues tab in the browser: the verdict that 4 of 10 queues need a look; a search box and chips; then every queue with how it stands, what waits, how old the oldest message is, what came in, what reads it, where its failures go and its cost, orders-dlq with 42 failed messages first](images/browser-messaging-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The Queues tab in the browser: the verdict that 4 of 10 queues need a look; a search box and chips; then every queue with how it stands, what waits, how old the oldest message is, what came in, what reads it, where its failures go and its cost, orders-dlq with 42 failed messages first](images/browser-messaging-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+The Queues tab on demo data, the ones that need a look first.
+{ .muted }
+
+- **Overview** says how the region stands in one sentence, then draws where messages go: a red wire is a sender that a policy or key keeps out, with the command that lets it in below.
+- **Queues**, **Topics** and **Rules** list every one, with its numbers and what's on the other side of it. Type to search, or pick a chip.
+- **Dead letters** shows each queue that catches failures, how long its oldest message has left, the function whose errors say why, and the command that moves the messages back.
+
+### A queue's, topic's or rule's page { #messaging-thing }
+
+A click on a name opens its page: whether messages get through, what sends to it and what reads it, what to fix, and each setting with what it means.
+
+![The page of the orders queue: the verdict that it keeps up but messages that failed for good wait in orders-dlq; what waits, what came in and what was handled, the 42 failed and the cost; and a map from the rule that sends to it to the function that reads it and the queue that catches its failures](images/browser-messaging-queue-light.webp#only-light){ width="1280" height="800" loading=lazy }
+![The page of the orders queue: the verdict that it keeps up but messages that failed for good wait in orders-dlq; what waits, what came in and what was handled, the 42 failed and the cost; and a map from the rule that sends to it to the function that reads it and the queue that catches its failures](images/browser-messaging-queue-dark.webp#only-dark){ width="1280" height="800" loading=lazy }
+
+`orders` keeps up, but 42 messages failed three times and wait in its dead-letter queue.
+{ .muted }
+
+!!! tip "Worth knowing"
+    The messages themselves are never shown. Receiving one hides it from its readers and counts as a try, so these pages use only counts, ages and settings, and every fix is a command to copy.
 
 ## A function's page { #function }
 

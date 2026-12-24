@@ -16,6 +16,7 @@ import { ECS, SERVICE_KIND } from "../lib/ecs";
 import { EXECUTION_KIND } from "../lib/executionPage";
 import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
+import { MESSAGING } from "../lib/messagingPage";
 import { FUNCTION_KIND, LAMBDA, pageForCommand } from "../lib/pages";
 import { isPage } from "../lib/route";
 import { RUN_KIND } from "../lib/runPage";
@@ -46,6 +47,7 @@ import { Home } from "./Home";
 import { KbPage } from "./kb/KbPage";
 import { LazyRunPage } from "./lambda/run/LazyRunPage";
 import { LOADING } from "./look";
+import { LazyThingPage } from "./messaging/LazyMessaging";
 import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
 import { WhatsNewPage } from "./news/WhatsNewPage";
@@ -87,10 +89,10 @@ const SHELL = [
 ].join(" ");
 
 /** Services whose pages took the place of every report. */
-const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER, DYNAMODB, STEPFUNCTIONS, APIGATEWAY, VPC]);
+const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER, DYNAMODB, STEPFUNCTIONS, APIGATEWAY, VPC, MESSAGING]);
 const TITLE = "aws-analyzer";
 
-/** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, DynamoDB's, API Gateway's, VPC's, Bedrock chat's): it opens the page that took its place. */
+/** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, DynamoDB's, API Gateway's, VPC's, messaging's, Bedrock chat's): it opens the page that took its place. */
 function Moved({ target }: { target: string }) {
   useEffect(() => location.replace(target), [target]);
   return <p class={LOADING}>Opening its page…</p>;
@@ -114,6 +116,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const isStorePage = service?.key === OPENSEARCH && isPage(route) && route.command === `@${STORE_KIND}`;
   const isGlueTablePage = service?.key === ATHENA && isPage(route) && route.command === `@${GLUE_TABLE_KIND}`;
   const isTrainingJobPage = service?.key === SAGEMAKER && isPage(route) && route.command === `@${TRAINING_JOB_KIND}`;
+  const isMessagingPage = service?.key === MESSAGING && isPage(route);
   const isThingPage = Boolean(service) && isPage(route);
 
   const waiting = unseen.value.size + failingTiles(wall.value).length;
@@ -149,6 +152,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && isStorePage) return <LazyStorePage service={service} route={route} />;
   if (service && isGlueTablePage) return <LazyGlueTablePage service={service} route={route} />;
   if (service && isTrainingJobPage) return <LazyTrainingJobPage service={service} route={route} />;
+  if (service && isMessagingPage) return <LazyThingPage service={service} route={route} />;
   const moved = movedTo(route);
   if (moved) return <Moved target={moved} />;
   if (service && page) return <page.Page service={service} args={route.args} />;

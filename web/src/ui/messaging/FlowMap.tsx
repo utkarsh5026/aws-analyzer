@@ -4,11 +4,12 @@
  * dead-letter queue that catches its failures on the right. Each box opens its page or report; a wire every message
  * on fails is red and dotted with a cross where it's refused, one nothing went along in the window is faint, and dots
  * go along the rest, more on a busier one, the refused ones bouncing off the cross. The messages a dead-letter queue
- * holds stand on its box. The boxes are links laid over one SVG of the wires.
+ * holds stand on its box. The boxes are links laid over one SVG of the wires. A queue's, topic's or rule's own page
+ * draws the part of the map about it (thing_map), its own box marked.
  */
 
-import type { MapBox, MapWire, MessagingPage } from "../../api/messaging";
-import { boxRoute, MESSAGING_TABS } from "../../lib/messagingPage";
+import type { MapBox, MapWire, MessagingPage, RegionMap } from "../../api/messaging";
+import { boxRoute, messagingPage, QUEUES_TAB } from "../../lib/messagingPage";
 import { type Curve, dotsFor, type Flow, wirePath } from "../../lib/traffic";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { TRAFFIC_WORDS, Traffic } from "../Traffic";
@@ -37,6 +38,7 @@ const NODE = [
   "tw:motion-safe:[&:is(a):hover]:-translate-y-px",
   "tw:[&.aa-tone-bad]:border-[color-mix(in_srgb,var(--bad)_45%,var(--surface))] tw:[&.aa-tone-bad]:bg-bad-soft",
   "tw:[&.aa-tone-warn]:border-warn-ring tw:[&.aa-tone-warn]:bg-warn-soft tw:[&.aa-tone-quiet]:opacity-60",
+  "tw:[&.aa-here]:opacity-100 tw:[&.aa-here]:[box-shadow:0_0_0_2px_var(--accent)]",
 ].join(" ");
 const NODE_TITLE = "tw:flex tw:items-baseline tw:gap-1.5 tw:min-w-0 tw:whitespace-nowrap";
 const NODE_KIND = [
@@ -91,8 +93,8 @@ function placeOf(box: MapBox, layout: Layout): Place {
 }
 
 function Box({ box, place, step }: { box: MapBox; place: Place; step: number }) {
-  const href = boxRoute(box);
-  const tone = box.tone ? ` aa-tone-${box.tone}` : "";
+  const href = box.is_here ? null : boxRoute(box);
+  const tone = `${box.tone ? ` aa-tone-${box.tone}` : ""}${box.is_here ? " aa-here" : ""}`;
   const style = {
     left: px(place.left),
     top: px(place.top),
@@ -145,7 +147,7 @@ function curveOf(from: Place, to: Place): Curve {
 }
 
 /** What moves along each wire: nothing on one that's quiet, and every message on a failing one turned away. */
-export function messageFlows(map: MessagingPage["map"], places: Map<string, Place>): Flow[] {
+export function messageFlows(map: RegionMap, places: Map<string, Place>): Flow[] {
   const busiest = Math.max(0, ...map.wires.map((wire) => wire.messages ?? 0));
   const columns = new Map(map.boxes.map((box) => [box.key, box.column]));
   return map.wires.flatMap((wire) => {
@@ -185,7 +187,28 @@ function Pile({ box, place }: { box: MapBox; place: Place }) {
   );
 }
 
-function Wire({ wire, from, to }: { wire: MapWire; from: Place; to: Place }) {
+interface WireProps {
+  wire: MapWire;
+  from: Place;
+  to: Place;
+  /** Whether another wire with words ends in the same box, so these stand where the wire starts instead. */
+  sharesEnd: boolean;
+}
+
+function WireLabel({ wire, from, to, sharesEnd }: WireProps) {
+  const { startY, endY } = curveOf(from, to);
+  const place = sharesEnd
+    ? { x: from.left + from.width + LABEL_BEFORE, y: startY - 8, "text-anchor": "start" as const }
+    : { x: to.left - LABEL_BEFORE, y: endY - 8, "text-anchor": "end" as const };
+  return (
+    <text {...place} class="tw:fill-muted tw:text-[.66rem]">
+      {wire.label}
+    </text>
+  );
+}
+
+function Wire(props: WireProps) {
+  const { wire, from, to } = props;
   const curve = curveOf(from, to);
   const { endY } = curve;
   const look = WIRE_LOOKS[wire.tone] ?? WIRE_LOOKS[""];
@@ -193,22 +216,23 @@ function Wire({ wire, from, to }: { wire: MapWire; from: Place; to: Place }) {
     <>
       <path class={`${WIRE} ${look}`} stroke-width={wire.tone === "bad" ? 1.8 : 1.6} d={wirePath(curve)} />
       {wire.tone === "bad" ? <Cross x={to.left - CROSS_BEFORE} y={endY} /> : null}
-      {wire.label ? (
-        <text x={to.left - LABEL_BEFORE} y={endY - 8} text-anchor="end" class="tw:fill-muted tw:text-[.66rem]">
-          {wire.label}
-        </text>
-      ) : null}
+      {wire.label ? <WireLabel {...props} /> : null}
     </>
   );
 }
 
-function Wires({ map, places, layout, width }: { map: MessagingPage["map"]; places: Map<string, Place> } & Sized) {
+function Wires({ map, places, layout, width }: { map: RegionMap; places: Map<string, Place> } & Sized) {
+  const labelled = map.wires.filter((wire) => wire.label);
+  const sharesEnd = (wire: MapWire) => labelled.some((each) => each !== wire && each.target === wire.target);
   return (
     <svg class="tw:absolute tw:inset-0 tw:overflow-visible" width={width} height={layout.height} aria-hidden="true">
       {map.wires.map((wire) => {
         const from = places.get(wire.source);
         const to = places.get(wire.target);
-        return from && to ? <Wire key={`${wire.source}>${wire.target}`} wire={wire} from={from} to={to} /> : null;
+        if (!from || !to) return null;
+        return (
+          <Wire key={`${wire.source}>${wire.target}`} wire={wire} from={from} to={to} sharesEnd={sharesEnd(wire)} />
+        );
       })}
     </svg>
   );
@@ -246,13 +270,13 @@ function Legend({ days }: { days: number }) {
   );
 }
 
-function describeMap(map: MessagingPage["map"]): string {
+function describeMap(map: RegionMap): string {
   const bad = map.boxes.filter((box) => box.tone === "bad").map((box) => box.name);
   const said = `A map of ${map.boxes.length} queues, topics, rules and what they reach.`;
   return bad.length ? `${said} Failing: ${bad.join(", ")}.` : said;
 }
 
-function Canvas({ map }: { map: MessagingPage["map"] }) {
+function Canvas({ map }: { map: RegionMap }) {
   const [box, width] = useWidth<HTMLDivElement>();
   const layout = layoutFor(width, map.boxes);
   const places = new Map(map.boxes.map((each) => [each.key, placeOf(each, layout)]));
@@ -267,11 +291,13 @@ function Canvas({ map }: { map: MessagingPage["map"] }) {
       {width ? (
         <>
           <Wires map={map} places={places} layout={layout} width={width} />
-          {COLUMN_HEADS.map((head, column) => (
-            <span key={head} class={HEAD} style={{ left: px(layout.lefts[column] ?? 0) }}>
-              {head}
-            </span>
-          ))}
+          {COLUMN_HEADS.map((head, column) =>
+            map.boxes.some((each) => each.column === column) ? (
+              <span key={head} class={HEAD} style={{ left: px(layout.lefts[column] ?? 0) }}>
+                {head}
+              </span>
+            ) : null,
+          )}
           {map.boxes.map((each, index) => (
             <Box key={each.key} box={each} place={places.get(each.key) as Place} step={4 + Math.min(index, 12) / 2} />
           ))}
@@ -285,29 +311,40 @@ function Canvas({ map }: { map: MessagingPage["map"] }) {
   );
 }
 
-/** The panel holding the map, with its legend and what was left out. */
-export function FlowMap({ page }: { page: MessagingPage }) {
-  const { map } = page;
-  const tabs = MESSAGING_TABS.filter((tab) => tab.table && tab.table !== "dead").map((tab) => tab.label);
+/** The map in a panel, with its legend and what was left out. */
+function MapPanel({ map, days, about }: { map: RegionMap; days: number; about: string }) {
   return (
     <section class={`${OV_PANEL} aa-mx-flow ${OV_ENTER}`} style={{ "--aa-step": 3 }} aria-label="Where messages go">
       <div class={OV_PANEL_HEAD}>
         <h2>Where messages go</h2>
-        <span>senders, then what they land in, then who reads it · a click opens one</span>
+        <span>{about}</span>
       </div>
       {map.boxes.length ? (
         <>
           <Canvas map={map} />
-          <Legend days={page.days} />
+          <Legend days={days} />
         </>
       ) : (
         <p class={QUIET}>Nothing sends to anything here yet: no topic has a subscription and no rule a target.</p>
       )}
       {map.left_out ? (
         <p class={`${QUIET} tw:mt-1.5 tw:mb-0 tw:text-[.8rem]`}>
-          {`${map.left_out} more left out to keep it readable: the ${tabs.join(", ")} tabs list every one.`}
+          {`${map.left_out} more left out to keep it readable. `}
+          <a href={messagingPage(QUEUES_TAB, days)}>The Queues, Topics and Rules tabs list every one.</a>
         </p>
       ) : null}
     </section>
   );
+}
+
+/** The whole region's map. */
+export function FlowMap({ page }: { page: MessagingPage }) {
+  const about = "senders, then what they land in, then who reads it · a click opens one";
+  return <MapPanel map={page.map} days={page.days} about={about} />;
+}
+
+/** The part of the map about one thing; nothing when it stands alone, since there's no way to draw. */
+export function ThingFlow({ map, days }: { map: RegionMap; days: number }) {
+  if (map.boxes.length < 2) return null;
+  return <MapPanel map={map} days={days} about="what sends to it, and everything a message reaches from it" />;
 }
