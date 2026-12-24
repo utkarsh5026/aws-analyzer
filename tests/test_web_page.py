@@ -325,7 +325,7 @@ def test_the_home_page_searches_one_service_and_reads_only_it(page, served):
     expect(page.locator(".aa-home-tile", has_text="S3")).to_contain_text("Not read yet")
     page.fill("#search", "orders")
     expect(page.locator(".aa-hit-name").first).to_have_text("orders-etl")
-    expect(page.locator("#where")).to_have_text("N. Virginia us-east-1Read-only")
+    expect(page.locator("#where")).to_have_text("us-east-1Read-only")
     expect(page.locator(".aa-ver")).not_to_be_empty()
     assert page.title() == "aws-analyzer"
 
@@ -1686,8 +1686,7 @@ def test_a_command_opens_in_a_tab_of_its_own_and_says_when_it_finishes_elsewhere
     _open_beside(page, "#/s3/find")
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("find")
-    expect(page.locator(".aa-tgroup-chip")).to_contain_text("S3")
-    expect(page.locator(".aa-tgroup-chip .aa-tgroup-count")).to_have_text("2")
+    expect(page.locator(".aa-tgroup-chip")).to_have_count(0)
     held = page.locator(".aa-tab", has_text="summary")
     expect(held.locator(".aa-tab-spin")).to_be_visible()
     held_summary.set()
@@ -1735,6 +1734,33 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(2)
     page.keyboard.press("Alt+KeyW")
     expect(page.locator(OPEN_TABS)).to_have_count(1)
+
+
+def test_a_service_s_tabs_fold_into_one_label_and_open_again(page, served):
+    _open(page, served, "#/s3/find")
+    _open_beside(page, "#/s3/summary")
+    page.locator(".aa-tab", has_text="find").locator(".aa-tab-link").click(button="right")
+    page.get_by_role("menuitem", name="Fold the S3 tabs").click()
+    label = page.locator(".aa-tgroup-chip")
+    expect(label).to_contain_text("S3")
+    expect(label.locator(".aa-tgroup-count")).to_have_text("2")
+    expect(page.locator(".aa-tab", has_text="find")).to_have_count(0)
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("summary")
+    label.click()
+    expect(page.locator(".aa-tab", has_text="find")).to_have_count(1)
+
+
+def test_tabs_with_no_room_wait_in_the_list(page, served):
+    page.set_viewport_size({"width": 1000, "height": 800})
+    _open(page, served, "#/s3/find")
+    for command in ("summary", "largest", "newest", "oldest", "versions", "why403"):
+        _open_beside(page, f"#/s3/{command}")
+    expect(page.locator(".aa-opentabs summary")).to_contain_text("more")
+    expect(page.locator(".aa-tab.aa-on")).to_contain_text("why403")
+    strip = page.locator(".aa-tabs")
+    assert strip.evaluate("box => box.scrollWidth <= box.clientWidth")
+    page.locator(".aa-opentabs summary").click()
+    expect(page.locator(".aa-otab")).to_have_count(7)
 
 
 def test_tabs_closed_in_quick_succession_stay_closed(page, served):

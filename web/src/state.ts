@@ -149,6 +149,9 @@ export const runs = { handedOver: { target: "", id: "" } };
 /** The services whose group of tabs is folded to its chip. */
 export const foldedGroups = signal<Set<string>>(new Set());
 
+/** How many tabs (or folded groups) the row has no room for, so the list at its end says so. */
+export const tabsLeftOut = signal(0);
+
 let nextIsNewTab = false;
 /** The addresses changeTabs() set, oldest first, whose hashchange hasn't come yet: the tabs already show them. */
 const addressesSet: string[] = [];

@@ -172,6 +172,28 @@ export function tabGroups(hashes: string[]): TabGroup[] {
   return groups;
 }
 
+/** What the strip draws after Home and Watch: a tab, by its place, or a folded group's label. */
+export type StripItem = { kind: "tab"; index: number } | { kind: "folded"; group: TabGroup };
+
+/** The strip's items: every tab, but for a folded group its label and the tab shown when it's one of its own. */
+export function stripItems(tabs: Tabs, folded: ReadonlySet<string>): StripItem[] {
+  return tabGroups(tabs.hashes).flatMap((group): StripItem[] => {
+    const indexes = Array.from({ length: group.count }, (_, offset) => group.first + offset);
+    const isFolded = group.count > 1 && folded.has(group.service);
+    const shown = isFolded ? indexes.filter((index) => index === tabs.active) : indexes;
+    const drawn = shown.map((index): StripItem => ({ kind: "tab", index }));
+    return isFolded ? [{ kind: "folded", group }, ...drawn] : drawn;
+  });
+}
+
+/** The first `room` items, the tab shown always among them (in the last one's place when it's further along). */
+export function itemsThatFit(items: StripItem[], active: number, room: number): StripItem[] {
+  const fitting = items.slice(0, Math.max(room, 1));
+  const isShown = (item: StripItem) => item.kind === "tab" && item.index === active;
+  const left = items.slice(fitting.length).find(isShown);
+  return left ? [...fitting.slice(0, -1), left] : fitting;
+}
+
 /** The addresses with each service's tabs together, in the order the services first come. */
 function grouped(hashes: string[]): string[] {
   const order: string[] = [];

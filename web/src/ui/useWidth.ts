@@ -5,9 +5,8 @@
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
-/** A ref to put on an element, and its width in pixels (0 until it's drawn). */
-export function useWidth<T extends Element>(): [RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
+/** An element's width in pixels (0 until it's drawn), for a ref something else holds too. */
+export function useWidthOf<T extends Element>(ref: RefObject<T | null>): number {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -19,5 +18,11 @@ export function useWidth<T extends Element>(): [RefObject<T | null>, number] {
     watcher.observe(element);
     return () => watcher.disconnect();
   }, []);
-  return [ref, width];
+  return width;
+}
+
+/** A ref to put on an element, and its width in pixels (0 until it's drawn). */
+export function useWidth<T extends Element>(): [RefObject<T | null>, number] {
+  const ref = useRef<T>(null);
+  return [ref, useWidthOf(ref)];
 }

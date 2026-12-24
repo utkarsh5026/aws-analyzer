@@ -1,5 +1,6 @@
 /**
- * The side: a rail of the services' icons (each name its tooltip), and beside it the open service's pages and commands
+ * The side: a rail of the services' icons (each name its tooltip; grey but for the open one and the one pointed at),
+ * and beside it the open service's pages and commands
  * by group, each called by its plain title with the method name a notebook types beside it, each opening in a tab of
  * its own. The button at the rail's foot moves it to the page's other edge, its rail always outermost. Its fold button folds the commands away, leaving the rail, and opens them again, as does a click on a service's
  * icon in the folded rail, when it has commands to show. Bedrock's two services on the server are one here (lib/bedrock.ts). A service whose one page is all it has (Lambda's functions, Step Functions' state machines, Bedrock) shows the rail alone. The agent's ready-made checks aren't here: the Ask drawer beside a thing's page offers them.
@@ -83,7 +84,9 @@ const SVC = [
   "tw:motion-reduce:[:where(&):is(html_*)]:[transition:none] tw:flex tw:items-center tw:justify-center",
   "tw:w-10 tw:h-10 tw:rounded-[9px] tw:text-ink tw:no-underline tw:[&_img]:w-6 tw:[&_img]:h-6",
   "tw:[&:is(html_*)_img]:rounded-sm tw:[&_img]:flex-none tw:hover:bg-paper-2",
-  "tw:[&:is(html_*).aa-on]:bg-surface",
+  "tw:[&:is(html_*).aa-on]:bg-surface tw:[&_img]:[transition:filter_.15s,opacity_.15s]",
+  "tw:motion-reduce:[&_img]:[transition:none]",
+  "tw:[&:not(.aa-on,:hover,:focus-visible)_img]:[filter:grayscale(1)] tw:[&:not(.aa-on,:hover,:focus-visible)_img]:opacity-65",
   "tw:[&.aa-on]:[box-shadow:var(--shadow),inset_0_0_0_1px_var(--line-2)] tw:relative",
   "tw:[&.aa-on::after]:absolute tw:[&.aa-on::after]:[content:''] tw:[&.aa-on::after]:-left-2",
   "tw:[&.aa-on::after]:top-2 tw:[&.aa-on::after]:bottom-2 tw:[&.aa-on::after]:w-[3px]",
