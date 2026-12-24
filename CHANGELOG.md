@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🚢 **Browser: Amazon ECS, every service and why its tasks stop**
+- 🚢 **Browser: Amazon ECS, every service and why its tasks stop** ([#503](https://github.com/utkarsh5026/aws-analyzer/pull/503))
   - *ECS* lists every cluster's services, the ones that are down or short of tasks first, with their CPU, memory and cost a month, and the tasks run on their own.
   - A service's page says in one sentence whether it's up and why not, with what to fix, and each stopped task opens to its last log lines.
   - It says when a smaller Fargate task would do, and what that saves.
