@@ -9,6 +9,7 @@ import type { FunctionPage, WireNode } from "../../api/function";
 import { monthlyMoney } from "../../lib/functionList";
 import { type ChartDay, costParts, wireTarget } from "../../lib/overview";
 import { costLead } from "../../lib/overviewCharts";
+import { catalog } from "../../state";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import {
   CENTER,
@@ -25,8 +26,8 @@ import { RunTimeChart } from "./OverviewCharts";
 
 const PERCENT = 100;
 
-function Node({ node, name }: { node: WireNode; name: string }) {
-  const href = wireTarget(node, name);
+function Node({ node, page, name }: { node: WireNode; page: FunctionPage; name: string }) {
+  const href = wireTarget(node, name, page.function.arn, catalog.value?.region ?? "");
   const tone = node.tone ? ` aa-tone-${node.tone}` : "";
   const why = node.tone === "bad" ? "clashes with its settings: see the fixes" : node.detail;
   return (
@@ -46,11 +47,11 @@ function Node({ node, name }: { node: WireNode; name: string }) {
   );
 }
 
-function NodeList({ nodes, name }: { nodes: WireNode[]; name: string }) {
+function NodeList({ nodes, page, name }: { nodes: WireNode[]; page: FunctionPage; name: string }) {
   return (
     <ul class="tw:flex tw:flex-col tw:gap-1.5 tw:m-0 tw:p-0 tw:list-none">
       {nodes.map((node) => (
-        <Node key={`${node.kind}|${node.name}`} node={node} name={name} />
+        <Node key={`${node.kind}|${node.name}`} node={node} page={page} name={name} />
       ))}
     </ul>
   );
@@ -67,7 +68,11 @@ function Wired({ page, name }: { page: FunctionPage; name: string }) {
         <h2>Wired to</h2>
         <span>{`${wiring.inputs.length} calling it`}</span>
       </div>
-      {wiring.inputs.length ? <NodeList nodes={wiring.inputs} name={name} /> : <p class={QUIET}>{wiring.empty}</p>}
+      {wiring.inputs.length ? (
+        <NodeList nodes={wiring.inputs} page={page} name={name} />
+      ) : (
+        <p class={QUIET}>{wiring.empty}</p>
+      )}
       <Wire isBad={inputsClash} />
       <div class={CENTER}>
         <span class={NODE_KIND}>Lambda function</span>
@@ -76,7 +81,7 @@ function Wired({ page, name }: { page: FunctionPage; name: string }) {
       {wiring.outputs.length ? (
         <>
           <Wire isBad={outputsBad} />
-          <NodeList nodes={wiring.outputs} name={name} />
+          <NodeList nodes={wiring.outputs} page={page} name={name} />
         </>
       ) : null}
     </section>

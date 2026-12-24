@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🚢 **Browser: Amazon ECS, every service and why its tasks stop** ([#503](https://github.com/utkarsh5026/aws-analyzer/pull/503))
+  - *ECS* lists every cluster's services, the ones that are down or short of tasks first, with their CPU, memory and cost a month, and the tasks run on their own.
+  - A service's page says in one sentence whether it's up and why not, with what to fix, and each stopped task opens to its last log lines.
+  - It says when a smaller Fargate task would do, and what that saves.
 - 🪣 **Browser: S3 has Analytics, in the browser itself** ([#501](https://github.com/utkarsh5026/aws-analyzer/pull/501))
   - *Analytics*, beside *Files*, adds up the folder or bucket you're in: what takes the space, what it costs and what to fix. Click a tile to go into it.
   - Drag a line to try a lifecycle rule or clear old versions, and see what it saves before you copy the command.
@@ -33,6 +37,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 - 📜 **Browser: live logs can be paused**
   - *Pause* holds the list still while you read, on a function's *Logs* tab, CloudWatch Logs and Watch. The button says how many lines or runs are waiting.
+- 🌐 **Browser: a function's "Wired to" boxes open more things** ([#506](https://github.com/utkarsh5026/aws-analyzer/pull/506))
+  - An API, a state machine, an event bus or a log group beside a Lambda function now opens its page; a bucket opens its own page.
+  - A function a state machine calls in another region opens here, not in the AWS console.
+  - Something in another account or region no longer links to a thing of the same name in yours.
 - 🔑 **Browser: a missing permission says how to get it** ([#502](https://github.com/utkarsh5026/aws-analyzer/pull/502))
   - When AWS refuses a read, the page names the permission, whose role needs it, and the IAM policy to add.
   - *Everything for Lambda* (or the service you're on) gives one policy for all its pages, so you ask once.

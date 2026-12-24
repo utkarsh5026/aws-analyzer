@@ -18,7 +18,8 @@ crawlers (see "Athena" under "Hard constraints"), and `messaging/` (a package to
 EventBridge rules read as one map (where did my message go?), and `vpc/` (a package too) for VPCs: whether each
 subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda function behind an internet gateway
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
-View; see `logs_pages.py` under "The web page"). The code they
+View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
+`ecs_pages.py` there). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1815,6 +1816,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `story` (buckets, problems, `lines_verdict`) and `groups` (`busiest_groups`, costs, `group_findings`). It never starts
   a Logs Insights query or Live Tail, which cost money. `tests/fake_logs.py`'s `seed(now)` makes acme's groups in moto;
   demo.py's `seed_cloudwatch_logs()` uses it.
+- `ecs_list.py`, `ecs_pages.py`: Amazon ECS, pages only like CloudWatch Logs (`#/ecs/services` and
+  `#/ecs/@service/<cluster>/<name>`, `web/src/ui/ecs/`, loaded with import() on first open, pure side `lib/ecsList.ts`
+  and `lib/ecs.ts`), routes in `ecs_routes.py`, imported on first use: `GET /api/ecs/services?step=list|usage&refresh=`
+  (`ServiceLister`, the VPC list its model, kept for `LIST_KEPT`), `/service?ref=<cluster>/<name>&days=` (`ServicePage`,
+  kept for `PAGE_KEPT`) and `/task-log?cluster=&task=&container=` (read only when a task is opened). Its core is
+  `src/aws_analyzer/ecs/` (no View: `PAGES_ONLY`); `analysis/` is pure: `stops` (`explain_stop`: a stopped task's code,
+  exit codes and words into a `Stop`, a routine one not a failure), `events` (what ECS writes about a service),
+  `findings`, `cost` (`service_cost` at Fargate's prices, none for EC2; `smaller_size`), `listing` (`service_status`,
+  `problem_rank`) and `overview` (`service_overview`, which a line in the list and the page both draw). ECS keeps a
+  stopped task about an hour and 100 events, which the pages say. `tests/fake_ecs.py`'s `acme()` is the scene, for the
+  tests, demo.py's `seed_ecs()` and `/redesign`'s server.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
   `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
   `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,
@@ -1914,7 +1926,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
-  drawn by `CalleeName.tsx` and opened by `web/src/lib/callees.ts` (`PAGE_OF_KIND`: a new kind adds its line in both).
+  drawn by `CalleeName.tsx` and opened by `web/src/lib/callees.ts` (a new kind adds its line here and in `lib/links.ts`).
 - `sfn_list.py`: Step Functions' state machine list (`#/stepfunctions/machines`, `web/src/ui/stepfunctions/MachineList.tsx`,
   loaded with import() on first open by `LazyMachineList.tsx`, pure side `web/src/lib/machineList.ts`; the address is
   `machines` because the View has no command of that name), Lambda's function list its model: route in `sfn_routes.py`,
@@ -2137,7 +2149,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has Overview
   (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
   with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
-  (`wireTarget`), calls a day with deploys marked and the cost by part, all HTML, no chart library), Performance
+  (`wireTarget`, through `lib/links.ts`: `thingPage(kind, name)` and `arnPage(arn, home)` are the one table of where a thing opens,
+  shared by callees, a knowledge base's connections and the API and VPC maps (messaging's map opens the command its server names), and `lib/arn.ts`'s `readArn` the one reader of ARNs; a new kind of thing adds
+  a line to each), calls a day with deploys marked and the cost by part, all HTML, no chart library), Performance
   (`ui/lambda/PerformanceTab.tsx` on `server/lambda_performance.py`'s `.../performance?since=`: the verdict, cards,
   every run as a dot in `charts/RunsChart.tsx` (Recharts, lazy-loaded; a drag read from the pointer over the chart's
   box through `plotInset`, since a scatter reports no x, narrows `lib/performance.ts`'s `stretchStats`; a dot opens

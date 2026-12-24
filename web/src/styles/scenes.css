@@ -20,6 +20,7 @@
 .aa-scene-stepfunctions { --aa-loop: 8s; }
 .aa-scene-apigateway, .aa-scene-dynamodb { --aa-loop: 5.4s; }
 .aa-scene-athena, .aa-scene-sagemaker_env, .aa-scene-cloudwatch_logs { --aa-loop: 4.4s; }
+.aa-scene-ecs { --aa-loop: 5s; }
 .aa-scene-opensearch { --aa-loop: 3.2s; }
 .aa-scene-bedrock_chat { --aa-loop: 5s; }
 .aa-scene-agent { --aa-loop: 7s; }
@@ -188,6 +189,15 @@
 /* SageMaker */
 .aa-sc-epoch { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
+/* ECS */
+:is(.aa-sc-crate, .aa-sc-stowed) {
+  width: 24px;
+  height: 14px;
+  border-radius: 2.5px;
+  background: linear-gradient(var(--surface) 0 0) 7px 50% / 1.5px 8px no-repeat, linear-gradient(var(--surface) 0 0) 15px 50% / 1.5px 8px no-repeat, var(--accent);
+}
+.aa-sc-crate { left: 48px; top: 52px; }
+
 /* VPC */
 .aa-sc-packet {
   left: 19px;
@@ -222,6 +232,7 @@
   .aa-scene-sagemaker_env > .aa-sc-lead { animation-name: aa-lead-sagemaker_env; }
   .aa-scene-vpc > .aa-sc-lead { animation-name: aa-lead-vpc; }
   .aa-scene-cloudwatch_logs > .aa-sc-lead { animation-name: aa-lead-cloudwatch-logs; }
+  .aa-scene-ecs > .aa-sc-lead { animation-name: aa-lead-ecs; }
   .aa-scene-agent > .aa-sc-lead { animation-name: aa-lead-agent; }
 
   .aa-sc-front { animation: aa-sc-jiggle var(--aa-loop) ease-in-out var(--aa-rounds); transform-origin: 44% 95%; }
@@ -256,6 +267,8 @@
   .aa-sc-lead > .aa-sc-key { animation-name: aa-sc-key; }
   .aa-sc-lead > .aa-sc-beam { animation-name: aa-sc-beam; }
   .aa-sc-lead > .aa-sc-passage { animation-name: aa-sc-passage; }
+  .aa-sc-lead > .aa-sc-crate { animation-name: aa-sc-crate; }
+  .aa-sc-stowed { animation-name: aa-sc-stowed; }
   .aa-sc-lead > .aa-sc-packet { animation-name: aa-sc-packet; }
   .aa-sc-state.aa-often { animation-name: aa-sc-state-often; animation-duration: calc(var(--aa-loop) / 2); }
   .aa-scene:not(.aa-working, :hover) .aa-sc-state.aa-often { animation-iteration-count: 6; }
@@ -607,6 +620,23 @@
   88% { translate: 0 4px; rotate: -5deg; }
 }
 @keyframes aa-sc-logline { 0% { scale: 0 1; opacity: 1; } 12%, 78% { scale: 1; opacity: 1; } 88%, 100% { scale: 1; opacity: 0; } }
+
+/* ECS: up with the container, over to the ship, set down at 48%, a hop for joy, and back to the quay. */
+@keyframes aa-lead-ecs {
+  0% { translate: 0 0; rotate: 0deg; }
+  6% { translate: 0 2px; scale: 1.05 .94; }
+  14% { translate: 4px -11px; scale: 1; rotate: -4deg; }
+  38% { translate: 96px -12px; rotate: -4deg; }
+  42% { translate: 100px -12px; rotate: 0deg; animation-timing-function: ease-in; }
+  48% { translate: 100px -4px; scale: 1; }
+  52% { translate: 100px -4px; scale: 1.06 .92; }
+  58% { translate: 100px -14px; scale: .96 1.05; }
+  64%, 68% { translate: 100px -4px; scale: 1; }
+  90% { translate: 6px -9px; rotate: -6deg; }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+@keyframes aa-sc-crate { 0%, 48% { opacity: 1; scale: 1; } 48.5%, 92% { opacity: 0; scale: 1; } 93% { opacity: 0; scale: .5; } 100% { opacity: 1; scale: 1; } }
+@keyframes aa-sc-stowed { 0%, 47.9% { opacity: 0; } 48%, 88% { opacity: 1; translate: 0 0; } 96%, 100% { opacity: 0; } }
 
 /* VPC: into the wall at 15%, through the route by 42%, the packet delivered at 60%, home again. */
 @keyframes aa-lead-vpc {

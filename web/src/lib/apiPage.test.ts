@@ -9,7 +9,6 @@ import {
   apiPlaceOfCommand,
   apiTabOf,
   apiVerdictLinks,
-  backendRoute,
   countWords,
   daysOf,
   gatewayShare,
@@ -183,11 +182,6 @@ describe("the map", () => {
     const shown = page({ routes, backends });
     expect(mappedBackends(shown).map((each) => each.key)).toEqual(["lambda:etl", "lambda:read"]);
     expect(mappedRoutes(shown).map((each) => each.key)).toEqual(["POST /a", "GET /b"]);
-  });
-
-  it("opens a Lambda backend's page, and nothing for the others", () => {
-    expect(backendRoute(backend("lambda:orders-etl", "Lambda"))).toBe("#/lambda_functions/@function/orders-etl");
-    expect(backendRoute(backend("http:example.com", "HTTP"))).toBeNull();
   });
 });
 

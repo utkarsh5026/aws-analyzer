@@ -3,6 +3,7 @@
  * console link points at. Every search box reads it here, since none of the names it searches holds a whole ARN.
  */
 
+import { isArn, readArn } from "./arn";
 import { regionIn } from "./regions";
 
 /** What a pasted address points at: the service, the name (or ID) to search for, and its region ('' when unsaid). */
@@ -12,29 +13,8 @@ export interface Pasted {
   region: string;
 }
 
-interface ArnShape {
-  service: string;
-  /** Finds the name in what follows the ARN's account: its first group, or its first two joined by a dot. */
-  names: RegExp;
-}
-
-const ARN_SHAPES: Record<string, ArnShape> = {
-  lambda: { service: "lambda_functions", names: /^function:([^:]+)/ },
-  s3: { service: "s3", names: /^([^:/]+)(?:\/|$)/ },
-  dynamodb: { service: "dynamodb", names: /^table\/([^/]+)/ },
-  states: { service: "stepfunctions", names: /^(?:stateMachine|execution|express):([^:]+)/ },
-  apigateway: { service: "apigateway", names: /^\/(?:restapis|apis)\/([^/]+)/ },
-  "execute-api": { service: "apigateway", names: /^([^/]+)/ },
-  sqs: { service: "messaging", names: /^([^:/]+)/ },
-  sns: { service: "messaging", names: /^([^:/]+)/ },
-  bedrock: { service: "bedrock_kb", names: /^knowledge-base\/([^/]+)/ },
-  es: { service: "opensearch", names: /^domain\/([^/]+)/ },
-  aoss: { service: "opensearch", names: /^collection\/([^/]+)/ },
-  logs: { service: "cloudwatch_logs", names: /^log-group:([^:]+)/ },
-  glue: { service: "athena", names: /^table\/([^/]+)\/([^/]+)/ },
-  sagemaker: { service: "sagemaker_env", names: /^[a-z-]+\/([^/]+)/ },
-  ec2: { service: "vpc", names: /^vpc\/([^/]+)/ },
-};
+/** Kinds no search box lists, so their ARNs are looked for as text. */
+const NOT_SEARCHED = new Set(["rule", "bus", "model", "database", "crawler"]);
 
 const CONSOLE_SERVICES: [RegExp, string][] = [
   [/\/lambda\//, "lambda_functions"],
@@ -52,14 +32,14 @@ export function withoutQuotes(text: string): string {
 }
 
 function fromArn(text: string): Pasted | null {
-  const [, , arnService = "", region = "", , ...rest] = text.split(":");
-  const shape = ARN_SHAPES[arnService];
-  const found = shape && rest.join(":").match(shape.names);
-  return found ? { service: shape.service, name: found.slice(1).join("."), region } : null;
+  const thing = readArn(text);
+  if (!thing || NOT_SEARCHED.has(thing.kind)) return null;
+  return { service: thing.service, name: thing.name, region: thing.region };
 }
 
 function fromConsole(text: string): Pasted | null {
   const url = new URL(text);
+  if (url.pathname.startsWith("/ecs/")) return fromEcsConsole(text);
   const found = CONSOLE_SERVICES.find(([pattern]) => pattern.test(url.pathname));
   if (!found) return null;
   const route = found[1] === "s3" ? url.pathname : url.hash.replace(/^#/, "");
@@ -67,6 +47,14 @@ function fromConsole(text: string): Pasted | null {
   const fromQuery = url.searchParams.get("name") ?? url.searchParams.get("bucket") ?? "";
   const region = found[1] === "s3" ? "" : (regionIn(text) ?? "");
   return { service: found[1], name: decodeURIComponent(named?.[1] ?? fromQuery), region };
+}
+
+/** An ECS console link's service as the pages name it: 'prod/checkout-api', or its cluster alone. */
+function fromEcsConsole(text: string): Pasted {
+  const [, cluster = "", service = ""] =
+    new URL(text).pathname.match(/\/clusters\/([^/]+)(?:\/services\/([^/]+))?/) ?? [];
+  const name = [cluster, service].filter(Boolean).map(decodeURIComponent).join("/");
+  return { service: "ecs", name, region: regionIn(text) ?? "" };
 }
 
 function consolePrefix(address: string): string {
@@ -95,7 +83,7 @@ export function s3Place(text: string): string {
 export function readPasted(text: string): Pasted | null {
   const address = withoutQuotes(text);
   if (address.startsWith("s3://")) return { service: "s3", name: address.slice(5).split("/")[0] ?? "", region: "" };
-  if (/^arn:aws[a-z-]*:/.test(address)) return fromArn(address);
+  if (isArn(address)) return fromArn(address);
   if (!/^https:\/\/[^/]*console\.aws\.amazon\.com\//.test(address)) return null;
   try {
     return fromConsole(address);
