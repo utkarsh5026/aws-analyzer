@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import heapq
 from collections import defaultdict
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 from ..._kit.fmt import Stat, parse_time
 
 from ..helpers import parse_s3_uri, s3_uri
 from ..models import DeletedFiles, DeletedObject, MultipartUpload, ObjectVersion, VersionStats
 from ..analysis.cost import object_monthly_cost
+from ..analysis.retention import version_of
 
 
 class _VersionReads:
@@ -66,6 +67,17 @@ class _VersionReads:
             top_n, noncurrent_by_key.items(), key=lambda kv: kv[1].size
         )
         return stats
+
+    def version_pages(self, uri: str) -> Iterator[list[ObjectVersion]]:
+        """
+        Every version and delete marker under `uri` as S3 lists them, a page at a time, in key order. Needs
+        s3:ListBucketVersions.
+        """
+        bucket, prefix = parse_s3_uri(uri)
+        for page in self.client.get_paginator("list_object_versions").paginate(Bucket=bucket, Prefix=prefix):
+            versions = [version_of(listed, is_marker=False) for listed in page.get("Versions", [])]
+            markers = [version_of(listed, is_marker=True) for listed in page.get("DeleteMarkers", [])]
+            yield [*versions, *markers]
 
     def deleted_files(
         self,

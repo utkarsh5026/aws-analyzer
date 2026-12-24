@@ -1,24 +1,20 @@
 /**
- * What takes the space below a folder: the answer in a sentence with its next step, one strip of numbers, every
- * subfolder as a tile (a click goes down into it, still in Analytics), what to fix and what that saves, and beside them
- * what it costs by storage class, how old it is, its file types and its biggest files.
+ * What takes the space below a folder: the answer in a sentence with its next step, one strip of numbers, the folder two
+ * levels down as a map to colour by age, class or type (PlaceMap.tsx), what to fix and what that saves, and beside it
+ * what each storage class costs, when the bytes were written and the file types.
  */
 
-import { RotateCw, Square } from "lucide-preact";
-import type { SpaceFile, SpacePage, SpacePart } from "../../../api/s3space";
+import type { SpacePage, SpacePart } from "../../../api/s3space";
 import type { Service } from "../../../api/types";
 import type { Action } from "../../../blocks/types";
-import { changedAgo, readAgo } from "../../../lib/ago";
-import { browseRoute, parentUri } from "../../../lib/folder";
+import { changedAgo } from "../../../lib/ago";
 import { pageForCall } from "../../../lib/pages";
 import { humanSize } from "../../../lib/progress";
 import { classWords } from "../../../lib/ranked";
 import { analyticsRoute, FILES_LOOK, RULE_LOOK } from "../../../lib/s3Analytics";
 import { money } from "../../../lib/s3Plans";
-import { foldParts, squarify } from "../../../lib/treemap";
-import { Icon } from "../../Icon";
-import { B_NOTE, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, SPIN, STATUS } from "../../look";
-import { Trouble } from "../../nim/Said";
+import { monthsFilled } from "../../../lib/spaceMap";
+import { OV_ENTER } from "../../look";
 import {
   COST_BAR,
   COST_ROWS,
@@ -32,15 +28,12 @@ import {
   VerdictPanel,
   whole,
 } from "../../overview/Parts";
-import { Waiting } from "../../scenes/Scene";
-import { SpaceMap } from "../SpaceMap";
-import { useSpace } from "./useSpace";
+import { LookFrame } from "./LookFrame";
+import { LISTED_ONLY, PartlyRead, STOP_LABEL } from "./PartlyRead";
+import { PlaceMap } from "./PlaceMap";
+import { COLUMN, GRID, Panel } from "./pieces";
+import { useSpace } from "./useLook";
 
-const GRID = [
-  "aa-an-grid tw:grid tw:grid-cols-[minmax(0,1fr)_330px] tw:gap-4.5 tw:[align-items:start]",
-  "tw:[@media(max-width:1100px)]:grid-cols-[minmax(0,1fr)]",
-].join(" ");
-const COLUMN = "tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0";
 const BARS = [
   "aa-an-bars tw:grid tw:grid-cols-[minmax(0,auto)_minmax(40px,1fr)_auto] tw:gap-x-3 tw:gap-y-1.5 tw:items-center tw:m-0",
   "tw:text-[.84rem] tw:[&_dt]:overflow-hidden tw:[&_dt]:text-ellipsis tw:[&_dt]:whitespace-nowrap",
@@ -49,35 +42,16 @@ const BARS = [
   "tw:[&_.aa-an-track]:overflow-hidden",
 ].join(" ");
 const BAR = `tw:block tw:h-full tw:rounded-full tw:bg-accent tw:opacity-75 ${GROW_RIGHT}`;
-const FILES = [
-  "aa-an-files tw:m-0 tw:p-0 tw:list-none tw:text-[.84rem] tw:[&_li]:flex tw:[&_li]:justify-between tw:[&_li]:gap-3",
-  "tw:[&_li]:py-1 tw:[&_a]:overflow-hidden tw:[&_a]:text-ellipsis tw:[&_a]:whitespace-nowrap tw:[&_a]:font-mono",
-  "tw:[&_a]:text-[.8rem] tw:[&_span]:whitespace-nowrap",
+const MONTH = [
+  "tw:block tw:flex-1 tw:min-w-px tw:rounded-t-[2px] tw:bg-accent tw:opacity-70 tw:hover:opacity-100",
+  "tw:[transform-origin:bottom] tw:motion-safe:[animation:aa-grow-up_.8s_cubic-bezier(.2,.7,.2,1)_.3s_both]",
 ].join(" ");
-const NOTE = `${B_NOTE} tw:flex tw:flex-wrap tw:items-center tw:gap-2.5`;
 
-const MAP_ASPECT = 2.3;
-const MOST_TILES = 24;
 const MOST_TYPES = 7;
 const WORTH_MOVING_USD = 1;
 const SHORTEST_BAR = 0.02;
 const RULE_TO_TRY = { move_after: "90", to: "STANDARD_IA" };
-const HERE = "files right here";
 const LABEL_OF_COMMAND: Record<string, string> = { what_if: "Try this rule" };
-
-function tilesOf(space: SpacePage) {
-  const parts = space.folders.map((part) => ({
-    label: part.name || HERE,
-    value: part.size,
-    target: part.uri || space.uri,
-  }));
-  return squarify(foldParts(parts, MOST_TILES), MAP_ASPECT);
-}
-
-/** A tile opens its folder here; the files right in this folder open as the list. */
-function tileHref(space: SpacePage, target: string): string {
-  return target === space.uri ? browseRoute({ uri: target }) : analyticsRoute(target);
-}
 
 function verdictLinks(space: SpacePage): VerdictLink[] {
   const biggest = { label: "Biggest files", href: analyticsRoute(space.uri, FILES_LOOK), isPrimary: false };
@@ -116,18 +90,6 @@ function Numbers({ space }: { space: SpacePage }) {
         <dd title={space.newest?.uri}>{space.newest ? changedAgo(space.newest.modified, now) : "–"}</dd>
       </Stat>
     </dl>
-  );
-}
-
-function Panel(props: { title: string; note?: string; step: number; children: preact.ComponentChildren }) {
-  return (
-    <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": props.step }}>
-      <div class={OV_PANEL_HEAD}>
-        <h2>{props.title}</h2>
-        {props.note ? <span>{props.note}</span> : null}
-      </div>
-      {props.children}
-    </section>
   );
 }
 
@@ -172,123 +134,90 @@ function Cost({ space }: { space: SpacePage }) {
   );
 }
 
-function Biggest({ files }: { files: SpaceFile[] }) {
-  return (
-    <ul class={FILES}>
-      {files.map((file) => (
-        <li key={file.uri}>
-          <a href={browseRoute({ uri: parentUri(file.uri), file: file.uri })} title={file.uri}>
-            {file.name}
-          </a>
-          <span>{humanSize(file.size)}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function labelFor(action: Action): string {
   return LABEL_OF_COMMAND[action.command ?? ""] ?? "Open it";
 }
 
-function SpaceBody({ space, service }: { space: SpacePage; service: Service }) {
-  const types = space.types.slice(0, MOST_TYPES).map((part) => ({ ...part, name: part.name || "no extension" }));
-  const more = space.other_folders ? `the ${space.folders.length} largest shown` : "click one to go into it";
+const MOST_MONTHS = 36;
+const MONTHS_HEIGHT = 92;
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function monthWords(month: string): string {
+  return `${MONTH_NAMES[Number(month.slice(5)) - 1] ?? ""} ${month.slice(0, 4)}`;
+}
+
+/** When the bytes here were last written, a bar a month: whether it still grows, and since when. */
+function Months({ space }: { space: SpacePage }) {
+  const months = monthsFilled(space.landscape.months, MOST_MONTHS);
+  const largest = Math.max(1, ...months.map((each) => each.size));
+  const [first] = months;
+  const last = months.at(-1);
+  if (!first || !last || months.length < 2) return null;
   return (
-    <>
-      <VerdictPanel verdict={space.verdict} links={verdictLinks(space)} />
-      {space.files ? (
-        <>
-          <Numbers space={space} />
-          <div class={GRID}>
-            <div class={COLUMN}>
-              <Panel title="Where the space goes" note={more} step={2}>
-                <SpaceMap tiles={tilesOf(space)} aspect={MAP_ASPECT} hrefOf={(target) => tileHref(space, target)} />
-              </Panel>
-              <Fixes
-                findings={space.findings}
-                passing={space.passing}
-                empty="Nothing to fix here."
-                pageFor={(action) => pageForCall(service.key, action)}
-                labelFor={labelFor}
-                offered={new Set(service.commands.map((command) => command.name))}
-              />
-            </div>
-            <div class={COLUMN}>
-              <Cost space={space} />
-              <Panel title="How old it is" note="since each file last changed" step={4}>
-                <Bars parts={space.ages.filter((part) => part.files)} />
-              </Panel>
-              <Panel title="File types" step={5}>
-                <Bars parts={types} />
-              </Panel>
-              <Panel title="Biggest files" step={6}>
-                <Biggest files={space.largest} />
-              </Panel>
-            </div>
-          </div>
-        </>
-      ) : null}
-    </>
+    <Panel title="When it was written" note="bytes by month last changed" step={4}>
+      <div
+        class="tw:flex tw:items-end tw:gap-px"
+        style={{ height: `${MONTHS_HEIGHT}px` }}
+        role="img"
+        aria-label="Bytes by month"
+      >
+        {months.map((each) => (
+          <i
+            key={each.month}
+            class={MONTH}
+            title={`${monthWords(each.month)}: ${humanSize(each.size)}, ${whole(each.files)} files`}
+            style={{ height: `${each.size ? Math.max(2, (each.size / largest) * 100) : 0}%` }}
+          />
+        ))}
+      </div>
+      <p class="tw:flex tw:justify-between tw:m-0 tw:mt-1 tw:text-[.74rem] tw:text-muted">
+        <span>{monthWords(first.month)}</span>
+        <span>{monthWords(last.month)}</span>
+      </p>
+    </Panel>
   );
 }
 
-function PartlyRead({ space, onAll }: { space: SpacePage; onAll: () => void }) {
-  if (space.is_whole) return null;
-  const why = space.is_stopped ? "You stopped it" : "It stopped at its first limit";
+function SpaceBody({ space, service }: { space: SpacePage; service: Service }) {
+  const types = space.types.slice(0, MOST_TYPES).map((part) => ({ ...part, name: part.name || "no extension" }));
+  if (!space.files) return <VerdictPanel verdict={space.verdict} links={[]} />;
   return (
-    <p class={`${NOTE} aa-b-warn`} role="status">
-      {`${why} after ${whole(space.files)} files: the numbers cover only those, from different parts of the folder.`}
-      <button type="button" class={GHOST} onClick={onAll}>
-        Read every file
-      </button>
-    </p>
+    <>
+      <VerdictPanel verdict={space.verdict} links={verdictLinks(space)} />
+      <Numbers space={space} />
+      <PlaceMap uri={space.uri} parts={space.landscape.places} others={space.landscape.other_places} />
+      <div class={GRID}>
+        <Fixes
+          findings={space.findings}
+          passing={space.passing}
+          empty="Nothing to fix here."
+          pageFor={(action) => pageForCall(service.key, action)}
+          labelFor={labelFor}
+          offered={new Set(service.commands.map((command) => command.name))}
+        />
+        <div class={COLUMN}>
+          <Cost space={space} />
+          <Months space={space} />
+          <Panel title="File types" step={5}>
+            <Bars parts={types} />
+          </Panel>
+        </div>
+      </div>
+    </>
   );
 }
 
 /** What takes the space below `uri`, read when it opens. */
 export function SpaceLook({ uri, service }: { uri: string; service: Service }) {
-  const { space, error, isReading, isStopping, progress, start, stop } = useSpace(uri);
-  const counted = progress.files ? `${whole(progress.files)} files, ${humanSize(progress.size)} so far` : "";
-  if (!space && isReading)
-    return (
-      <div role="status">
-        <Waiting service="s3">
-          {counted ? `Adding up ${uri}: ${counted}…` : `Adding up every file below ${uri}…`}
-        </Waiting>
-        <button type="button" class={GHOST} onClick={stop} disabled={isStopping}>
-          <Icon of={Square} />
-          {isStopping ? "Stopping…" : "Stop, and show what's counted"}
-        </button>
-      </div>
-    );
+  const read = useSpace(uri);
   return (
-    <>
-      <p class={`${STATUS} tw:[&]:my-0`} role="status">
-        {isReading ? (
-          <>
-            <span class={SPIN} aria-hidden="true" /> {`Reading it again${counted ? `: ${counted}` : ""}…`}
-            <button type="button" class={GHOST} onClick={stop} disabled={isStopping}>
-              Stop
-            </button>
-          </>
-        ) : space ? (
-          <>
-            {`Read ${readAgo(space.read_at)}: names, sizes and dates only.`}
-            <button type="button" class={GHOST} onClick={() => start(false)}>
-              <Icon of={RotateCw} />
-              Read again
-            </button>
-          </>
-        ) : null}
-      </p>
-      {error ? <Trouble>{`Couldn't add up ${uri}: ${error}`}</Trouble> : null}
-      {space ? (
+    <LookFrame read={read} doing={`Adding up every file below ${uri}`} reads={LISTED_ONLY} stopLabel={STOP_LABEL}>
+      {(space) => (
         <>
-          <PartlyRead space={space} onAll={() => start(true)} />
-          <SpaceBody key={space.read_at} space={space} service={service} />
+          <PartlyRead space={space} onAll={() => read.start({ limit: null })} />
+          <SpaceBody space={space} service={service} />
         </>
-      ) : null}
-    </>
+      )}
+    </LookFrame>
   );
 }

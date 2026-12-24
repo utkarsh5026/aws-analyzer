@@ -315,8 +315,10 @@ def compare_objects(
             result.different.append((obj_a, obj_b))
         elif obj_a.etag == obj_b.etag:
             result.identical += 1
+            result.same.append(obj_a)
         elif obj_a.is_multipart or obj_b.is_multipart:
             result.unverifiable += 1
+            result.unsure.append((obj_a, obj_b))
         else:
             result.different.append((obj_a, obj_b))
     result.only_in_b = [obj for rel, obj in index_b.items() if rel not in index_a]

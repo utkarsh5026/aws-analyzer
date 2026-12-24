@@ -32,6 +32,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_s3_lake
 import fake_live_execution
 import fake_logs
 import fake_stepfunctions
@@ -64,7 +65,7 @@ SERVER_START_SECONDS = 20
 WAIT_MS = 15_000
 HOME_SHOW_MS = 10_000
 FAILED_REQUEST = "Failed to load resource"
-DEMO_BUCKETS = 9
+DEMO_BUCKETS = 10
 OPEN_TABS = ".aa-tab:not(.aa-tab-watch)"
 
 pytestmark = pytest.mark.xdist_group("web_page")
@@ -110,10 +111,12 @@ SERVED_AGENT: dict = {}
 def _demo_views() -> dict:
     """
     Views on demo.py's S3 and Lambda data, seeded in the moto mock that's running, and on its fake Bedrock (whose
-    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three, theirs and Athena's).
+    knowledge bases' buckets are in moto too: DEMO_BUCKETS counts S3's three, theirs and Athena's), with
+    fake_s3_lake's warehouse beside them.
     """
     demo = _demo_module()
     demo.seed_s3()
+    fake_s3_lake.seed(datetime.now(timezone.utc))
     demo.seed_dynamodb()
     lambda_clients = demo.seed_lambda_functions() or {}
     bedrock_clients = demo.seed_bedrock_kb() or {}
@@ -1895,7 +1898,7 @@ def test_the_s3_browser_clicks_through_buckets_and_folders_to_a_files_preview(pa
     expect(panel.locator(".aa-s3-panel-name")).to_contain_text("_SUCCESS")
 
 
-ANALYTICS = "#/s3/browse?uri=s3://demo-lake/&view=analytics"
+WAREHOUSE = "#/s3/browse?uri=s3://acme-warehouse/&view=analytics"
 
 
 def test_s3s_analytics_says_where_the_space_goes_and_a_tile_goes_into_its_folder(page, served):
@@ -1904,7 +1907,7 @@ def test_s3s_analytics_says_where_the_space_goes_and_a_tile_goes_into_its_folder
     expect(page.locator(".aa-ov-verdict")).to_contain_text("logs/ holds 62% of the 3.9 MB", timeout=20_000)
     expect(page.locator(".aa-ov-strip")).to_contain_text("1,123")
     expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
-    page.locator(".aa-tm-link", has_text="raw/").click()
+    page.locator(".aa-an-block > a[title^='raw/']").click()
     expect(page.locator(".aa-s3-trail")).to_have_text("All buckets/demo-lake/raw")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("events/ holds", timeout=20_000)
     assert "view=analytics" in _hash(page)
@@ -1914,33 +1917,98 @@ def test_s3s_analytics_says_where_the_space_goes_and_a_tile_goes_into_its_folder
     expect(page.locator(".aa-s3-line")).to_contain_text("7 folders")
 
 
-def test_s3s_analytics_ranks_files_and_waits_to_be_asked_before_reading_them(page, served):
-    _open(page, served, f"{ANALYTICS}&look=files")
-    expect(page.locator(".aa-ov, .aa-s3").first).to_contain_text("The 20 largest files")
-    page.get_by_role("button", name="Newest", exact=True).click()
-    expect(page.locator(".aa-s3").first).to_contain_text("The 20 newest files")
-    page.get_by_role("link", name="Duplicates").click()
-    expect(page.locator(".aa-an-card")).to_contain_text("Which files are stored twice?")
-    expect(page.locator(".aa-report")).to_have_count(0)
-    page.get_by_role("link", name="Compare checksums only").click()
-    _wait_for_report(page)
-    assert "method=etag" in _hash(page)
-    expect(page.locator(".aa-notice")).to_have_count(0)
+def test_s3s_map_is_coloured_by_what_is_asked_and_says_what_a_tile_is(page, served):
+    _open(page, served, WAREHOUSE)
+    expect(page.locator(".aa-an-tile").first).to_be_visible(timeout=20_000)
+    page.get_by_role("group", name="Colour by").get_by_role("button", name="Storage class").click()
+    expect(page.locator(".aa-an-tools").first).to_contain_text("Deep Archive")
+    page.locator(".aa-an-tile[aria-label^='events/2025/']").hover()
+    expect(page.locator(".aa-an-pointed")).to_contain_text("events/2025/")
+    expect(page.locator(".aa-an-pointed")).to_contain_text("mostly Standard")
 
 
-def test_s3s_analytics_tries_a_rule_and_compares_two_folders(page, served):
-    _open(page, served, f"{ANALYTICS}&look=rule")
-    page.get_by_label("Move after (days)").fill("60")
-    page.locator(".aa-an-form select").select_option("GLACIER_IR")
-    page.get_by_role("button", name="Try it").click()
-    _wait_for_report(page)
-    assert "move_after=60" in _hash(page) and "to=GLACIER_IR" in _hash(page)
-    expect(page.locator(".aa-report")).to_contain_text("GLACIER_IR")
-    page.get_by_role("link", name="Compare", exact=True).click()
-    page.get_by_label("The other folder").fill("s3://demo-models/")
+def test_s3s_analytics_places_files_by_size_and_age(page, served):
+    _open(page, served, f"{WAREHOUSE}&look=files&ranking=newest")
+    listed = page.locator(".aa-an-listed")
+    expect(listed).to_contain_text("The newest files", timeout=20_000)
+    page.locator(".aa-an-cell[title^='over 5 GB, last changed over 3 years ago']").click()
+    expect(listed.locator("tbody tr")).to_have_count(3)
+    expect(listed).to_contain_text("archive/events-2021.tar")
+
+
+def test_s3s_copies_are_ticked_added_up_and_written_as_a_script(page, served):
+    _open(page, served, f"{WAREHOUSE}&look=duplicates")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("stored more than once", timeout=20_000)
+    expect(page.locator(".aa-an-folder", has_text="backup/")).to_contain_text("of copies")
+    page.get_by_role("button", name="All of scratch/ana/").click()
+    total = page.locator(".aa-an-total")
+    expect(total).to_contain_text("2 copies ticked: 32.0 GB")
+    first = page.locator(".aa-an-group").first
+    first.locator(".aa-an-copy", has_text="customers-final.csv").get_by_role("button", name="Keep this one").click()
+    expect(total).to_contain_text("1 copy ticked: 16.0 GB")
+    total.get_by_role("button", name="Write the script").click()
+    script = page.locator(".aa-an-code")
+    expect(script).to_contain_text('"scratch/ana/customers-final.csv": ["scratch/ana/customers (copy).csv"]')
+
+
+def test_s3s_old_versions_are_cleared_by_a_rule_that_can_be_dragged(page, served):
+    _open(page, served, f"{WAREHOUSE}&look=versions")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Old versions are", timeout=20_000)
+    page.get_by_role("button", name="Keep none after the days are up").click()
+    expect(page.get_by_label("Old versions of each file always kept")).to_have_value("0")
+    handle = page.get_by_role("slider", name="Days an old version is kept")
+    handle.press("ArrowLeft")
+    expect(page.get_by_label("Days an old version is kept, typed")).to_have_value("35")
+    expect(page.locator(".aa-an-code")).to_contain_text('"NoncurrentDays": 35')
+    expect(page.locator(".aa-an-code")).to_contain_text("scratch-uploads")
+
+
+def test_s3s_lifecycle_rule_is_worked_out_as_it_changes(page, served):
+    _open(page, served, f"{WAREHOUSE}&look=rule&move_after=60&to=STANDARD_IA")
+    result = page.locator(".aa-an-result")
+    expect(result).to_contain_text("Saves $", timeout=20_000)
+    saved = result.inner_text()
+    page.locator(".aa-an-classes").get_by_role("button", name="Glacier Instant").click()
+    expect(page.get_by_label("Storage class to move files to")).to_have_value("GLACIER_IR")
+    assert result.inner_text() != saved
+    handle = page.get_by_role("slider", name="Move files after")
+    handle.hover()
+    track = page.locator(".aa-an-ages").bounding_box()
+    page.mouse.down()
+    page.mouse.move(track["x"] + track["width"] * 0.788, track["y"] + track["height"] / 2, steps=4)
+    page.mouse.up()
+    expect(page.get_by_label("Days until files move")).to_have_value("365")
+    expect(page.locator(".aa-an-code")).to_contain_text('"Days": 365')
+    expect(page).to_have_url(re.compile("move_after=365&to=GLACIER_IR"))
+
+
+def test_s3s_analytics_compares_a_folder_with_its_backup(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://acme-warehouse/orders/&view=analytics&look=compare")
+    expect(page.locator(".aa-an-suggest").first).to_contain_text("backup/")
+    page.get_by_label("The other folder").fill("s3://acme-warehouse/backup/orders/")
     page.get_by_role("button", name="Compare", exact=True).click()
-    _wait_for_report(page)
-    expect(page.locator(".aa-report")).to_contain_text("Compare prefixes")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("7 files differ", timeout=20_000)
+    expect(page.locator(".aa-an-diffs tbody tr")).to_have_count(7)
+    page.locator(".aa-an-side", has_text="dt=").first.click()
+    expect(page.locator(".aa-an-diffs tbody tr")).to_have_count(1)
+    expect(page.locator(".aa-an-way").first).to_contain_text("--dryrun")
+
+
+def test_s3s_analytics_asks_before_it_reads_files_and_shows_a_square_for_each(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://acme-warehouse/samples/&view=analytics&look=inside")
+    expect(page.locator(".aa-an-ask")).to_contain_text("Would a job read these files")
+    expect(page.locator(".aa-an-square")).to_have_count(0)
+    page.get_by_role("link", name="Look into the first 200 files").click()
+    expect(page.locator(".aa-an-square")).to_have_count(31, timeout=20_000)
+    page.get_by_role("button", name="signed-scan.pdf: Scanned").click()
+    expect(page.locator(".aa-an-picked")).to_contain_text("Scanned, no text")
+    expect(page.locator(".aa-an-matrix")).to_contain_text("lacks amount, currency; adds total")
+
+
+def test_s3s_analytics_of_every_bucket_opens_one(page, served):
+    _open(page, served, "#/s3/browse?view=analytics")
+    page.locator(".aa-an-bucket", has_text="demo-lake").click(timeout=20_000)
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("logs/ holds 62%", timeout=20_000)
 
 
 OLDEST_LOG_DAYS = 30 * 34

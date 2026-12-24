@@ -8,7 +8,7 @@ import fnmatch
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
-from typing import Callable
+from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -110,6 +110,18 @@ class _BucketReads:
             .get_bucket_versioning(Bucket=bucket)
             .get("Status", "Disabled")
         )
+
+    def lifecycle_rules(self, bucket: str) -> list[dict[str, Any]]:
+        """
+        The bucket's lifecycle rules as S3 keeps them, [] when it has none. Needs s3:GetLifecycleConfiguration.
+        """
+        bucket, _ = parse_s3_uri(bucket)
+        try:
+            return self._client_for(bucket).get_bucket_lifecycle_configuration(Bucket=bucket).get("Rules", [])
+        except ClientError as exc:
+            if _error_code(exc) == "NoSuchLifecycleConfiguration":
+                return []
+            raise
 
     def bucket_config(self, bucket: str) -> BucketConfig:
         """

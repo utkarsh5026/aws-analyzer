@@ -5,6 +5,7 @@
  */
 
 import type { PageFinding } from "./errors";
+import type { ListedFile } from "./s3looks";
 
 export interface SpaceAsked {
   uri: string;
@@ -34,6 +35,57 @@ export interface SpaceProgress {
   size: number;
 }
 
+/** One tile of the map: a folder two levels down (`inner` '' for the files right in `outer`). */
+export interface MapPart {
+  outer: string;
+  inner: string;
+  uri: string;
+  files: number;
+  size: number;
+  cost_month: number;
+  average_days: number;
+  storage_class: string;
+  type: string;
+}
+
+/** The files of one size band and one age band, with the largest of them. */
+export interface FieldCell {
+  size_band: number;
+  age_band: number;
+  files: number;
+  size: number;
+  cost_month: number;
+  largest: ListedFile[];
+}
+
+/** Files by age: [days, storage class, 1 when too small to move, files, bytes, dollars a month, those times their age]. */
+export type AgeRow = [number, string, number, number, number, number, number];
+
+/** What a lifecycle rule's sums need. */
+export interface LifecycleRates {
+  storage: Record<string, number>;
+  moves: Record<string, number>;
+  minimum_days: Record<string, number>;
+  order: Record<string, number>;
+  /** An archived file's index: bytes at its class's rate, and at Standard's. */
+  index_bytes: number[];
+}
+
+export interface Landscape {
+  places: MapPart[];
+  other_places: number;
+  sizes: string[];
+  ages: string[];
+  cells: FieldCell[];
+  largest: ListedFile[];
+  newest: ListedFile[];
+  oldest: ListedFile[];
+  months: { month: string; files: number; size: number }[];
+  by_age: AgeRow[];
+  field_verdict: { tone: string; headline: string; detail: string };
+  rates: LifecycleRates;
+}
+
 export interface SpacePage {
   uri: string;
   read_at: string;
@@ -58,4 +110,5 @@ export interface SpacePage {
   verdict: { tone: string; headline: string; detail: string };
   findings: PageFinding[];
   passing: string[];
+  landscape: Landscape;
 }

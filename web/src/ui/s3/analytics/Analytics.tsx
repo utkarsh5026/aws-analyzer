@@ -1,7 +1,7 @@
 /**
  * The S3 browser's Analytics (`#/s3/browse?uri=...&view=analytics`): the folder or bucket open in the browser looked
  * at whole, a tab per question about it (lib/s3Analytics.ts), under the browser's own address bar, so going up, down or
- * to another path stays in Analytics. With no bucket open it's every bucket at once: what needs attention in S3.
+ * to another path stays in Analytics. With no bucket open it's every bucket at once.
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -21,17 +21,19 @@ import {
   SPACE_LOOK,
   VERSIONS_LOOK,
 } from "../../../lib/s3Analytics";
-import { NeedsAttention, useAttention } from "../../Attention";
 import { Icon } from "../../Icon";
-import { OV, PAGETABS, QUIET, SR } from "../../look";
+import { OV, PAGETABS, SR } from "../../look";
 import { useGlide } from "../../motion";
 import { pointerHandlers, type TipCard, WithTip } from "../../TabTip";
 import { AddressBar } from "../AddressBar";
-import { DuplicatesLook, InsideLook, VersionsLook } from "./CommandLooks";
 import { CompareLook } from "./CompareLook";
+import { DuplicatesLook } from "./DuplicatesLook";
+import { EveryBucket } from "./EveryBucket";
 import { FilesLook } from "./FilesLook";
+import { InsideLook } from "./InsideLook";
 import { RuleLook } from "./RuleLook";
 import { SpaceLook } from "./SpaceLook";
+import { VersionsLook } from "./VersionsLook";
 
 const ICONS: Record<string, LucideIcon> = {
   [SPACE_LOOK]: ChartPie,
@@ -97,15 +99,6 @@ function LookBody({ look, ...props }: LookProps & { look: AnalyticsLook }) {
   }
 }
 
-function EveryBucket({ service }: { service: Service }) {
-  return (
-    <div class="tw:mt-4">
-      <NeedsAttention service={service} check={useAttention(service)} />
-      <p class={QUIET}>Open a bucket or a folder to see what takes its space, its copies, old versions and more.</p>
-    </div>
-  );
-}
-
 export function Analytics({ service, args }: { service: Service; args: Record<string, string> }) {
   const uri = args.uri ?? "";
   const look = lookOf(args);
@@ -139,7 +132,9 @@ export function Analytics({ service, args }: { service: Service; args: Record<st
           </div>
         </>
       ) : (
-        <EveryBucket service={service} />
+        <div class={`${OV} tw:[&]:mt-4`}>
+          <EveryBucket service={service} />
+        </div>
       )}
     </div>
   );

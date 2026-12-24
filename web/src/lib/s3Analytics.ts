@@ -20,12 +20,10 @@ export const RULE_LOOK = "rule";
 export const COMPARE_LOOK = "compare";
 export const INSIDE_LOOK = "inside";
 
-/** One look at a folder: what the address calls it, what it says, and the command whose report draws it. */
+/** One look at a folder: what the address calls it, what it answers and what it reads. */
 export interface AnalyticsLook {
   key: string;
   label: string;
-  /** The command whose report draws it, '' for a look the page draws itself. */
-  command: string;
   /** What it answers, in one sentence: its hover card's first line. */
   about: string;
   shows: string[];
@@ -38,11 +36,10 @@ export const ANALYTICS_LOOKS: AnalyticsLook[] = [
   {
     key: SPACE_LOOK,
     label: "Space and cost",
-    command: "",
     about: "What takes the space here, and what does it cost?",
     shows: [
-      "Every subfolder as a tile, by size",
-      "Storage classes, ages and file types",
+      "The folder two levels down as a map, by age, class or type",
+      "What each class costs, and when it was written",
       "What to fix, and what it saves",
     ],
     reads: LISTING_ONLY,
@@ -50,50 +47,60 @@ export const ANALYTICS_LOOKS: AnalyticsLook[] = [
   {
     key: FILES_LOOK,
     label: "Biggest and newest",
-    command: "",
     about: "Which files stand out?",
-    shows: ["The largest files", "The newest, by day", "The oldest, still paying full price"],
+    shows: ["Every file placed by size and age", "The files of any spot", "The largest, newest and oldest"],
     reads: LISTING_ONLY,
   },
   {
     key: DUPLICATES_LOOK,
     label: "Duplicates",
-    command: "duplicates",
     about: "Which files are stored twice, and what do the copies cost?",
-    shows: ["Groups of identical files", "Folders that hold only copies", "What deleting the copies saves"],
-    reads: "every name, then the contents of files whose checksums can't settle it",
+    shows: [
+      "Which folders hold each other's copies",
+      "Every group, to tick what goes",
+      "A script that deletes what you ticked",
+    ],
+    reads: "names, sizes and checksums; file contents only when you ask",
   },
   {
     key: VERSIONS_LOOK,
     label: "Old versions",
-    command: "versions",
     about: "How much space do replaced and deleted files still take?",
-    shows: ["Current files against old versions", "Delete markers", "The rule that clears them"],
+    shows: [
+      "Each file's versions through time",
+      "What keeping fewer would free, as you drag",
+      "The rule that clears them",
+    ],
     reads: "the bucket's versions (ListObjectVersions)",
   },
   {
     key: RULE_LOOK,
     label: "Try a rule",
-    command: "what_if",
     about: "What would a lifecycle rule move, delete and save?",
-    shows: ["Files it would touch today", "Dollars saved a month", "The rule's JSON to copy"],
+    shows: ["The files by age, with days to drag", "What it saves, to every storage class", "The command that adds it"],
     reads: LISTING_ONLY,
   },
   {
     key: COMPARE_LOOK,
     label: "Compare",
-    command: "compare",
     about: "How is this folder different from another one?",
-    shows: ["Files only in one of them", "Files that differ", "How many are the same"],
+    shows: [
+      "Both sides, subfolder by subfolder",
+      "What changed, and which copy is newer",
+      "The command that brings them in line",
+    ],
     reads: "names, sizes and checksums in both folders",
   },
   {
     key: INSIDE_LOOK,
     label: "Inside the files",
-    command: "file_details",
     about: "What's in these files: pages, rows, columns, sizes?",
-    shows: ["PDF pages, table rows and columns", "Scanned PDFs that need OCR", "Tables whose columns don't match"],
-    reads: "the parts each format needs from the first 200 files, 1 GB at most",
+    shows: [
+      "A square per file, coloured by what's wrong",
+      "Scanned, locked and misnamed files",
+      "Which tables lack which columns",
+    ],
+    reads: "the part each format needs of the first 200 files, 1 GB at most",
   },
 ];
 
@@ -210,15 +217,15 @@ function kept(command: string, args: Record<string, string>): Record<string, str
 
 /**
  * Where an S3 command's address or call goes: summary's to Analytics, largest's to its files there, preview's to the
- * file in the browser, bucket_info's to the bucket's page. A lifecycle rule and a comparison say what to work out, so
- * they run (`run=1`); what reads files' contents waits to be asked. Null for a command with no place, or one that
+ * file in the browser, bucket_info's to the bucket's page. A lifecycle rule and a comparison open
+ * filled in; what reads files' contents waits to be asked. Null for a command with no place, or one that
  * doesn't say what it's about.
  */
 export function s3PlaceOfCommand(command: string, args: Record<string, string>): string | null {
   if (command === "overview") return analyticsRoute("");
   if (command === "buckets") return browseRoute({});
   if (command === "compare" && args.uri_a && args.uri_b)
-    return analyticsRoute(asFolder(args.uri_a), COMPARE_LOOK, { other: asFolder(args.uri_b), run: "1" });
+    return analyticsRoute(asFolder(args.uri_a), COMPARE_LOOK, { other: asFolder(args.uri_b) });
   if (["bucket_info", "policy", "deleted", "uploads"].includes(command))
     return args.bucket || args.uri ? bucketTabPlace(command, args) : null;
   if (!args.uri) return null;
@@ -228,9 +235,7 @@ export function s3PlaceOfCommand(command: string, args: Record<string, string>):
   if (ONE_FILE.has(command)) return filePlace(args.uri);
   const look = LOOK_OF_COMMAND[command];
   if (!look) return null;
-  const options = kept(command, args);
-  const isRule = look === RULE_LOOK && Object.keys(options).length > 0;
-  return analyticsRoute(asFolder(args.uri), look, isRule ? { ...options, run: "1" } : options);
+  return analyticsRoute(asFolder(args.uri), look, kept(command, args));
 }
 
 /** Where a call in a report goes (`what_if('s3://lake/', move_after=30)`), or null to run it where it is. */

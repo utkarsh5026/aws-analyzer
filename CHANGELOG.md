@@ -13,8 +13,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 - 🪣 **Browser: S3 has Analytics, in the browser itself**
   - *Analytics*, beside *Files*, adds up the folder or bucket you're in: what takes the space, what it costs and what to fix. Click a tile to go into it.
-  - Its tabs hold the rest of S3's reports: the biggest and newest files, duplicates, old versions, a lifecycle rule to try, two folders compared and what's inside the files.
-  - A file's *Versions* tab shows what it was before.
+  - Drag a line to try a lifecycle rule or clear old versions, and see what it saves before you copy the command.
+  - Tick duplicate files to get a script that deletes them, check a backup against its folder, and find files a job couldn't read.
 - 🌐 **The browser's sidebar can sit on the right** ([#494](https://github.com/utkarsh5026/aws-analyzer/pull/494))
   - The button at the foot of the sidebar's icons moves it to the other edge of the page, and back.
   - Your browser remembers where you left it.
@@ -33,7 +33,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 - 🪣 **Browser: S3 opens on its buckets, with no menu beside them**
   - Everything the menu had is in the browser, its *Analytics* or a bucket's own page. Old links still work.
-  - *Why 403?* is in the browser's ⋯ menu.
+  - *Why 403?* is in the browser's ⋯ menu, and a file's *Versions* tab shows what it was before.
 - 🚪 **API Gateway and VPC: open on their lists in the browser, with no menu beside them**
   - Click API Gateway or VPC to see every API or VPC, the ones with a problem first, then click one to explore it.
   - What the side menu listed is a tab on that page: *Errors*, *Calls*, *Routes*; *Subnets*, *Security groups*, *Endpoints*.

@@ -23,7 +23,7 @@ describe("Analytics' addresses", () => {
   });
 
   it("reads a look from the address, the first for one there isn't", () => {
-    expect(lookOf({ look: "rule" }).command).toBe("what_if");
+    expect(lookOf({ look: "rule" }).key).toBe("rule");
     expect(lookOf({ look: "nope" }).key).toBe("space");
     expect(isAnalytics({ view: "analytics" })).toBe(true);
     expect(isAnalytics({})).toBe(false);
@@ -81,12 +81,12 @@ describe("where an S3 command goes", () => {
 });
 
 describe("where a call in a report goes", () => {
-  it("runs a rule and a comparison, which say what to work out", () => {
+  it("opens a rule and a comparison filled in", () => {
     const rule = { call: "", command: "what_if", args: ["s3://lake/"], kwargs: { move_after: 30, to: "STANDARD_IA" } };
-    expect(s3PlaceOfCall(rule)).toBe(`#/s3/browse?${LAKE}&view=analytics&look=rule&move_after=30&to=STANDARD_IA&run=1`);
+    expect(s3PlaceOfCall(rule)).toBe(`#/s3/browse?${LAKE}&view=analytics&look=rule&move_after=30&to=STANDARD_IA`);
     const compare = { call: "", command: "compare", args: ["s3://lake/raw/", "s3://copy/raw/"] };
     expect(s3PlaceOfCall(compare)).toBe(
-      `#/s3/browse?${RAW}&view=analytics&look=compare&other=s3%3A%2F%2Fcopy%2Fraw%2F&run=1`,
+      `#/s3/browse?${RAW}&view=analytics&look=compare&other=s3%3A%2F%2Fcopy%2Fraw%2F`,
     );
   });
 

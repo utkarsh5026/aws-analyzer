@@ -23,7 +23,7 @@ GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.p
 /groups and /around the region's logs (logs_pages.py, their routes in logs_routes.py), GET /api/sagemaker_env/<tab> SageMaker's tabs, from its disk to who got in (sagemaker_pages.py, their routes in sagemaker_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
 its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/opensearch/... the domain and Serverless collection list,
 one's page, its indexes, documents and search (os_list.py, os_pages.py, os_documents.py, os_search.py, their routes in
-os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py), the largest, newest and oldest files (s3_ranked.py) and what takes a folder's space (POST /api/s3/space, s3_space.py), and for now
+os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py), the largest, newest and oldest files (s3_ranked.py) and what takes a folder's space (POST /api/s3/space, s3_space.py), its copies, old versions, differences from another folder and contents (POST /api/s3/looks/<look>, s3_looks.py), and for now
 GET /api/whats-new what each release changed (whats_new.py) and GET /ping, a check of what the notebook's proxy passes
 (ping.py).
 
@@ -92,6 +92,7 @@ from .s3_listing import S3Listings, add_listing_routes
 from .s3_details import S3Details, add_s3_details_route
 from .s3_files import S3Files, add_s3_file_routes
 from .s3_plans import S3Plans, add_s3_plan_routes
+from .s3_looks import S3Looks, add_s3_look_routes
 from .s3_ranked import S3Ranked, add_s3_ranked_route
 from .s3_space import S3Space, add_s3_space_route
 from .s3_copies import S3Copies, add_copy_routes
@@ -276,6 +277,7 @@ def _add_s3_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
     add_s3_plan_routes(app, S3Plans(runner), check_token)
     add_s3_ranked_route(app, S3Ranked(runner), check_token)
     add_s3_space_route(app, S3Space(runner), check_token)
+    add_s3_look_routes(app, S3Looks(runner), check_token)
     add_copy_routes(app, S3Copies(runner), check_token)
 
 

@@ -14,11 +14,12 @@ from fastapi.testclient import TestClient
 from moto import mock_aws
 
 from aws_analyzer.s3 import S3Analyzer, S3View, summarize_objects
+from aws_analyzer.s3.analysis.landscape import LandscapeBuilder, field_verdict
 from aws_analyzer.s3.analysis.space import cold_saving, leading_part, space_checks, space_findings, space_verdict
 from aws_analyzer.s3.analysis.summary import SummaryBuilder
 from aws_analyzer.s3.models import ObjectInfo
 from aws_analyzer.s3.prices import S3_PRICES
-from aws_analyzer.server import s3_space
+from aws_analyzer.server import s3_look_jobs, s3_space
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.jobs import Job
 from aws_analyzer.server.runner import ReportRunner, Settings
@@ -38,6 +39,13 @@ def _file(key: str, *, size: int = MB, days: float = 1, storage_class: str = "ST
 
 def _summary(files: list[ObjectInfo], uri: str = ROOT):
     return summarize_objects(files, uri, now=NOW)
+
+
+def _landscape(files: list[ObjectInfo]) -> LandscapeBuilder:
+    landscape = LandscapeBuilder(ROOT, now=NOW)
+    for file in files:
+        landscape.add(file)
+    return landscape
 
 
 def test_files_added_in_any_order_give_the_same_summary():
@@ -92,12 +100,21 @@ def test_checks_pass_only_when_every_file_was_read():
 
 def test_the_page_says_where_each_folder_opens_and_what_each_class_costs():
     summary = _summary([_file("raw/a.csv", size=GB), _file("b.csv"), _file("raw/c", storage_class="NEW_CLASS")])
-    page = space_page(summary, now=NOW, prices=S3_PRICES, has_own_prices=False, is_stopped=False)
+    page = space_page(summary, _landscape([]), prices=S3_PRICES, has_own_prices=False, is_stopped=False)
     assert [(part.name, part.uri) for part in page.folders] == [("raw/", f"{ROOT}raw/"), ("", "")]
     costs = {part.name: part.cost_month for part in page.classes}
     assert costs["STANDARD"] > 0 and costs["NEW_CLASS"] is None
     assert page.is_whole and page.other_folders == 0
     assert page.largest[0].uri == f"{ROOT}raw/a.csv"
+
+
+def test_the_field_says_how_few_files_hold_half_and_how_much_is_old():
+    few = field_verdict(_landscape([_file("a", size=6 * GB, days=200), *[_file(f"b{n}", size=GB) for n in range(4)]]))
+    assert few.headline == "1 file holds half of the 10.0 GB here"
+    assert few.detail == "There are 5 in all. 6.0 GB of it, 60%, hasn't changed in over 3 months."
+    even = field_verdict(_landscape([_file("a"), _file("b")]))
+    assert even.headline == "1 file holds half of the 2.0 MB here"
+    assert field_verdict(_landscape([_file("a", size=0)])).headline == "There are no files here with anything in them"
 
 
 @pytest.fixture
@@ -157,11 +174,13 @@ def test_a_missing_bucket_is_a_note_and_no_bucket_is_refused(client):
 def test_a_stopped_or_capped_read_keeps_what_it_read(core, monkeypatch):
     job = Job("s3", "space", "space", {}, shown=False)
     monkeypatch.setattr(s3_space, "PROGRESS_EVERY", 0)
+    monkeypatch.setattr(s3_look_jobs, "PROGRESS_EVERY", 0)
     monkeypatch.setattr("aws_analyzer.s3.analyzer.fan_out.PAGE_KEYS", 1)
-    capped = read_space(core, SpaceAsked(uri=ROOT, limit=2), job)
+    capped, landscape = read_space(core, SpaceAsked(uri=ROOT, limit=2), job)
     assert capped.truncated and 2 <= capped.object_count < 4
+    assert sum(cell.files for cell in landscape.cells.values()) == capped.object_count
     job.stop.set()
-    stopped = read_space(core, SpaceAsked(uri=ROOT), job)
+    stopped, _ = read_space(core, SpaceAsked(uri=ROOT), job)
     assert stopped.truncated and stopped.object_count == 0
 
 

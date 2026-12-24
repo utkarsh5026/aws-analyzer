@@ -1990,11 +1990,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   for every file) into a `SummaryBuilder` (`s3/analysis/summary.py`, what `summarize_objects` runs on), then sends a
   `SpacePage`; Stop still sends what was counted. What it says is the pure `s3/analysis/space.py` (`space_verdict`,
   `space_findings`, `space_checks`). The browser has a Files | Analytics switch in its address bar
-  (`ui/s3/AddressBar.tsx`, which both share), and `S3Browser` picks the view. *Space and cost* is that page
-  (`SpaceLook.tsx`, kept per folder by `useSpace.ts`); *Biggest and newest* is `RankedFiles`; the other looks are a
-  command's report in a `ReportTab` (`duplicates`, `versions`, `what_if`, `compare`, `file_details`), the ones that read
-  files' contents waiting for a click (`run=1`); with no bucket open it's S3's attention check (`ui/pages.ts`'s
-  `checksAt`, `checkPlace`). It's all S3 has here (`isWholeService`): every command but `downloads` is in
+  (`ui/s3/AddressBar.tsx`, which both share), and `S3Browser` picks the view. *Space and cost*, *Biggest and newest* and
+  *Try a rule* are three pictures of that one read, whose `landscape` is the pure `s3/analysis/landscape.py`
+  (`LandscapeBuilder`: the map two folders deep, the size and age boxes, a row per age and class); the rule is worked
+  out in the page as it's dragged (`lib/lifecycleRule.ts`), with the same sums as `landscape.py`'s `rule_effect`:
+  `tests/test_s3_landscape.py` writes `lifecycleRule.cases.json`, which both are checked against. The other tabs are
+  `s3_looks.py`'s `POST /api/s3/looks/<look>` (duplicates, versions, compare, inside, buckets), each a job from
+  `s3_look_jobs.py` over a pure module (`s3/analysis/copies.py`, `retention.py`, `sync.py`, `contents.py`), and `GET
+  /api/s3/lifecycle`, the bucket's rules, which every rule to copy keeps. `useLook.ts` shares one read per request
+  between the tabs for the page's life; a look that reads files' contents waits for a click (`run=1`). With no bucket
+  open it's `EveryBucket.tsx`, a map of the buckets over S3's attention check (`ui/pages.ts`'s `checksAt`,
+  `checkPlace`). Deleting, syncing and rules are only ever text to copy. `tests/fake_s3_lake.py` seeds
+  `acme-warehouse`, terabytes in moto, for the page tests and `/redesign`'s server. It's all S3 has here (`isWholeService`): every command but `downloads` is in
   `DONE_BY_PAGES`, a report's call goes to its place through `s3PlaceOfCall`, and an old command address still draws
   its report. A new command needs a place there.
 - `s3_files.py`: S3 files for the page, read-only, through `S3Analyzer.open_object()` (an `ObjectStream`): `GET
