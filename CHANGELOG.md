@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🚢 **Browser: Amazon ECS, every service and why its tasks stop**
+  - *ECS* lists every cluster's services, the ones that are down or short of tasks first, with their CPU, memory and cost a month, and the tasks run on their own.
+  - A service's page says in one sentence whether it's up and why not, with what to fix, and each stopped task opens to its last log lines.
+  - It says when a smaller Fargate task would do, and what that saves.
 - 🪣 **Browser: S3 has Analytics, in the browser itself** ([#501](https://github.com/utkarsh5026/aws-analyzer/pull/501))
   - *Analytics*, beside *Files*, adds up the folder or bucket you're in: what takes the space, what it costs and what to fix. Click a tile to go into it.
   - Drag a line to try a lifecycle rule or clear old versions, and see what it saves before you copy the command.

@@ -31,6 +31,7 @@ const ARN_SHAPES: Record<string, ArnShape> = {
   es: { service: "opensearch", names: /^domain\/([^/]+)/ },
   aoss: { service: "opensearch", names: /^collection\/([^/]+)/ },
   logs: { service: "cloudwatch_logs", names: /^log-group:([^:]+)/ },
+  ecs: { service: "ecs", names: /^service\/(.+)/ },
   glue: { service: "athena", names: /^table\/([^/]+)\/([^/]+)/ },
   sagemaker: { service: "sagemaker_env", names: /^[a-z-]+\/([^/]+)/ },
   ec2: { service: "vpc", names: /^vpc\/([^/]+)/ },
@@ -60,6 +61,7 @@ function fromArn(text: string): Pasted | null {
 
 function fromConsole(text: string): Pasted | null {
   const url = new URL(text);
+  if (url.pathname.startsWith("/ecs/")) return fromEcsConsole(text);
   const found = CONSOLE_SERVICES.find(([pattern]) => pattern.test(url.pathname));
   if (!found) return null;
   const route = found[1] === "s3" ? url.pathname : url.hash.replace(/^#/, "");
@@ -67,6 +69,14 @@ function fromConsole(text: string): Pasted | null {
   const fromQuery = url.searchParams.get("name") ?? url.searchParams.get("bucket") ?? "";
   const region = found[1] === "s3" ? "" : (regionIn(text) ?? "");
   return { service: found[1], name: decodeURIComponent(named?.[1] ?? fromQuery), region };
+}
+
+/** An ECS console link's service as the pages name it: 'prod/checkout-api', or its cluster alone. */
+function fromEcsConsole(text: string): Pasted {
+  const [, cluster = "", service = ""] =
+    new URL(text).pathname.match(/\/clusters\/([^/]+)(?:\/services\/([^/]+))?/) ?? [];
+  const name = [cluster, service].filter(Boolean).map(decodeURIComponent).join("/");
+  return { service: "ecs", name, region: regionIn(text) ?? "" };
 }
 
 function consolePrefix(address: string): string {

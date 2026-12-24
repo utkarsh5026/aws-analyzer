@@ -439,6 +439,27 @@ const cloudwatchLogs: Drawing = {
   })),
 };
 
+const DECK_CRATES = [102, 128];
+
+/** Nim the dock hand carries a container from the quay to the ship, sets it down beside the others, and goes back. */
+const ecs: Drawing = {
+  behind: (
+    <>
+      <path class="aa-faint" d="M4 84 H62 M12 84 V102 M54 84 V102" stroke-linecap="round" />
+      <path d="M90 78 H192 L182 98 H100 Z" stroke-linejoin="round" />
+      {DECK_CRATES.map((left) => (
+        <g key={left}>
+          <rect x={left} y="63" width="24" height="14" rx="2.5" />
+          <path class="aa-faint" d={`M${left + 8} 66 V74 M${left + 16} 66 V74`} stroke-linecap="round" />
+        </g>
+      ))}
+      <path class="aa-faint" d="M74 104 q7 -5 14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0 t14 0" stroke-linecap="round" />
+    </>
+  ),
+  nim: { left: 6, top: 15, carries: "crate" },
+  pieces: [{ name: "stowed", left: 154, top: 63 }, ...burst(166, 60, 2.45)],
+};
+
 /** The scenes by their service's key in the catalog, and the agent's. */
 export const DRAWINGS: Record<string, Drawing> = {
   s3,
@@ -450,6 +471,7 @@ export const DRAWINGS: Record<string, Drawing> = {
   vpc,
   athena,
   cloudwatch_logs: cloudwatchLogs,
+  ecs,
   bedrock_kb: bedrockKb,
   bedrock_chat: bedrockChat,
   opensearch,
