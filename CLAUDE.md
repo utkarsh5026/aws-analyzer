@@ -2084,8 +2084,8 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   category's colour, with what it did, its time and what it found, opening to what it read and returned), live while it
   works (`Working.tsx`) and folded into one line once answered, a citation opening the call it cites; then the answer,
   What to do as a numbered list and one line of numbers; and the model (`ModelPanel.tsx`). Its mark is Nim (`parts.tsx`'s `AgentMark`), never Sparkles; only a new answer's paragraphs move (`aa-ag-reveal`).
-  **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, or its button
-  in the corner while shut; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
+  **The Ask drawer** (`ui/agent/AskDrawer.tsx`, in `App.tsx`'s shell as a third column, `aa-asking`, opened and
+  shut by the bar's *Ask the agent*, `Bar.tsx`, when `agent/shownFocus.ts` has a thing; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
   bucket's or knowledge base's, and the S3 browser). `lib/askFocus.ts` (pure) reads the address into a `PageFocus`
   (the function and tab, the file and line open in Code, the run picked in Logs, a folder or file, a knowledge base and
   its file) and orders the ready-made checks by it (`checksFirst`); each question is sent with it as `/api/agent/ask`'s
@@ -2165,7 +2165,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   whole report" doesn't run it again); every address
   opens in a tab (`lib/tabs.ts`: leaving Home or "↗ New tab" adds one, moving inside a tab replaces it, a tab's
   right-click Duplicate (`duplicateTab`) puts a second tab of its address beside it, so tabs are picked by place
-  (`showTab`, `state.ts`'s `switchToTab`), never looked up by address, kept in localStorage as `aa-tabs`; pointing at a tab, an open one or a page's, shows `ui/TabTip.tsx`'s hover card, a manual popover in the top layer: a page's tabs say what they answer, show and read from their `about` / `shows` / `reads` in `FUNCTION_TABS` / `KB_TABS`, an open tab its kind and options from `lib/tabTips.ts`'s `openTabAbout`, so a new tab adds its words there); the Appearance menu (`ui/Appearance.tsx`, behind a palette button: Light / Dark / Match system as pictures of the page,
+  (`showTab`, `state.ts`'s `switchToTab`), never looked up by address; the strip draws `stripItems` as far as they fit, `itemsThatFit`, the rest being in `ui/OpenTabs.tsx`'s list, kept in localStorage as `aa-tabs`; pointing at a tab, an open one or a page's, shows `ui/TabTip.tsx`'s hover card, a manual popover in the top layer: a page's tabs say what they answer, show and read from their `about` / `shows` / `reads` in `FUNCTION_TABS` / `KB_TABS`, an open tab its kind and options from `lib/tabTips.ts`'s `openTabAbout`, so a new tab adds its words there); the Appearance menu (`ui/Appearance.tsx`, behind a palette button: Light / Dark / Match system as pictures of the page,
   and a tile per scheme, a tiny app window drawn from `lib/scheme.ts`'s `swatch` colours, `aa-ap-*` classes; `styles/schemes.css`, `aa-scheme`) sets
   `<html data-scheme>`, which swaps the page's colour variables, and the Light / Dark / Auto switch (`lib/theme.ts`,
   `aa-theme`) sets `<html data-theme>`,
