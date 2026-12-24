@@ -1,11 +1,12 @@
 /**
  * S3's browser: every bucket, then a bucket's folders and files, one level at a time (or everything below a folder
- * with Include subfolders), with the file picked shown beside the list. Paste an s3:// path, a bucket's name or a
+ * with subfolders, a choice in Filters), the file picked shown beside the list, or the folder itself once Info is on. Paste an s3:// path, a bucket's name or a
  * console link to go there. The folder is listed by the server a page at a time and kept here, so searching,
  * sorting and the type chips cost no AWS request; only opening a folder, listing more and reading a file do. The
  * same address with view=analytics looks at the folder whole (analytics/): what takes the space, copies, old versions.
  */
 
+import { Info } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { BrowsedEntry, Service } from "../../api/types";
 import {
@@ -25,10 +26,12 @@ import {
   sortEntries,
   totalsOf,
 } from "../../lib/folder";
+import { type Changes, hasChanges } from "../../lib/folderLook";
 import { type Mood, moodOfError } from "../../lib/nim";
 import { humanSize } from "../../lib/progress";
 import { isAnalytics } from "../../lib/s3Analytics";
-import { catalog } from "../../state";
+import { catalog, folderInfoShown, toggleFolderInfo } from "../../state";
+import { Icon } from "../Icon";
 import { GHOST, QUIET, SPIN, SR } from "../look";
 import { LiveNim } from "../nim/LiveNim";
 import { Nothing } from "../nim/Said";
@@ -91,8 +94,10 @@ function titleOf(uri: string): string {
 function listedWords(listing: Listing): string {
   const totals = totalsOf(listing.entries);
   if (!listing.crumbs.length || listing.crumbs.length === 1) return count(totals.folders, "bucket");
-  const parts = [count(totals.folders, "folder"), count(totals.files, "file")];
-  if (totals.files) parts.push(`${humanSize(totals.bytes)}${listing.deep ? "" : " at this level"}`);
+  const isPartOfIt = totals.folders > 0 && !listing.deep;
+  const parts = totals.folders ? [count(totals.folders, "folder")] : [];
+  parts.push(count(totals.files, "file"));
+  if (totals.files) parts.push(`${humanSize(totals.bytes)}${isPartOfIt ? " at this level" : ""}`);
   if (totals.archived) parts.push(`${count(totals.archived, "file")} archived`);
   return parts.join(" · ");
 }
@@ -120,6 +125,30 @@ function ListingLine({ listing, onMore }: { listing: Listing; onMore: () => void
     );
   }
   return <p class={S3_LINE}>{listedWords(listing)}</p>;
+}
+
+const INFO = [
+  "aa-s3-info tw:inline-flex tw:flex-none tw:items-center tw:gap-1.5 tw:h-8 tw:[&]:py-0",
+  "tw:[&.aa-pressed]:border-accent tw:[&.aa-pressed]:text-accent tw:[&.aa-pressed]:bg-accent-soft",
+].join(" ");
+
+/** Shows the folder's panel beside the list, with a dot when something changed since the last visit. */
+function InfoButton({ changes }: { changes: Changes | null | undefined }) {
+  const isShown = folderInfoShown.value;
+  const isChanged = Boolean(changes && hasChanges(changes));
+  return (
+    <button
+      type="button"
+      class={`${GHOST} ${INFO}${isShown ? " aa-pressed" : ""}`}
+      aria-pressed={isShown}
+      title={`Where this folder's space goes and what changed since your last visit${isChanged ? ": something did" : ""}`}
+      onClick={toggleFolderInfo}
+    >
+      <Icon of={Info} />
+      Info
+      {isChanged ? <span class="aa-s3-info-dot tw:w-1.5 tw:h-1.5 tw:rounded-full tw:bg-accent" /> : null}
+    </button>
+  );
 }
 
 /** Asks S3 for the names starting with what's typed, while the folder isn't all listed: a pause after typing. */
@@ -371,8 +400,8 @@ function FilesView({ service, args }: { service: Service; args: Record<string, s
   useEffect(() => {
     if (landed.at && place.uri && landed.uri.startsWith(place.uri)) setRefreshed((times) => times + 1);
   }, [landed]);
-  const isFolderShown = Boolean(bucket && listing && !listing.error && !place.file && !search);
-  const hasFolderPanel = isFolderShown && !isArriving;
+  const canShowFolder = Boolean(bucket && listing && !listing.error && !place.file && !search) && !isArriving;
+  const hasFolderPanel = canShowFolder && folderInfoShown.value;
 
   return (
     <div class={S3_CLASS}>
@@ -390,12 +419,25 @@ function FilesView({ service, args }: { service: Service; args: Record<string, s
         <>
           <Problem listing={listing} />
           {listing.error ? null : (
-            <SearchBar text={text} entries={entries} onText={setText} scope={scope} scopes={scopes} onScope={setScope}>
+            <SearchBar
+              text={text}
+              entries={entries}
+              onText={setText}
+              scope={scope}
+              scopes={scopes}
+              onScope={setScope}
+              subfolders={{
+                deep: place.deep,
+                oneLevel: browseRoute({ uri: place.uri, deep: false }),
+                everything: bucket ? browseRoute({ uri: place.uri, deep: true }) : "",
+              }}
+            >
               {search ? <WideLine search={search} uri={place.uri} scope={scope} onStop={stopSearch} /> : null}
               {!search && isSearching(text) ? (
                 <HereLine listing={listing} found={shown.length} lookedUp={lookedUp} onMore={listMore} />
               ) : null}
               {!search && !isSearching(text) ? <ListingLine listing={listing} onMore={listMore} /> : null}
+              {canShowFolder ? <InfoButton changes={changes} /> : null}
             </SearchBar>
           )}
         </>

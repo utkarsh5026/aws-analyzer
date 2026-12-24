@@ -31,6 +31,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🪣 **Browser: a calmer S3 file list**
+  - Files get the full width, so long names fit. *Info* shows the folder's space and changes beside them.
+  - *Subfolders* is in *Filters*; *Bucket* and *Download .zip* are in the `⋯` menu.
+  - *Ask the agent*, at the top, now opens beside the page you're on; the floating button is gone.
 - 🌐 **Browser: Watch shows everything on one clock** ([#500](https://github.com/utkarsh5026/aws-analyzer/pull/500))
   - Each thing you watch is a row over the same last hour, and a sentence says which failed first.
   - Point at a minute to read every row then; click it to see what they all wrote. *All its numbers* opens a row.

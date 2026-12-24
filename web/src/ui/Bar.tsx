@@ -12,9 +12,10 @@ import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { accessOf } from "../lib/access";
 import { AGENT_PAGE } from "../lib/agent";
 import { progressText } from "../lib/progress";
-import { catalog, currentRoute, finderOpen } from "../state";
+import { askOpen, catalog, currentRoute, finderOpen, toggleAsk } from "../state";
 import { AppearanceMenu } from "./Appearance";
 import { AgentMark } from "./agent/parts";
+import { shownFocus } from "./agent/shownFocus";
 import { Icon } from "./Icon";
 import { GHOST, SPIN } from "./look";
 import { UpdateNews } from "./news/UpdateNews";
@@ -85,14 +86,30 @@ const WHERE = [
 
 const ASK = [
   "aa-ask-agent tw:flex tw:flex-none tw:items-center tw:gap-2 tw:h-8 tw:px-3 tw:rounded-lg tw:no-underline",
-  "tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:font-medium tw:text-[.84rem]",
+  "tw:border tw:border-line-2 tw:bg-surface tw:text-ink tw:font-medium tw:text-[.84rem] tw:cursor-pointer",
   "tw:[&_svg]:text-accent tw:hover:border-accent tw:[transition:border-color_.15s] tw:motion-reduce:[transition:none]",
   "tw:[&.aa-here]:border-accent tw:[&.aa-here]:bg-accent-soft tw:[&.aa-here]:text-accent-deep",
   "tw:[@media(max-width:820px)]:[&_span]:hidden",
 ].join(" ");
 
-/** The way to the agent, always in the bar. */
+/** The way to the agent, always in the bar: the drawer beside a page it can be asked about, else its own page. */
 function AskAgent() {
+  const focus = shownFocus();
+  if (focus) {
+    const isOpen = askOpen.value;
+    return (
+      <button
+        type="button"
+        class={`${ASK}${isOpen ? " aa-here" : ""}`}
+        aria-expanded={isOpen}
+        title={isOpen ? "Close the agent" : `Ask about ${focus.title}`}
+        onClick={() => toggleAsk()}
+      >
+        <AgentMark size={22} />
+        <span>Ask the agent</span>
+      </button>
+    );
+  }
   const isHere = currentRoute().service === AGENT_PAGE;
   return (
     <a class={`${ASK}${isHere ? " aa-here" : ""}`} href={`#/${AGENT_PAGE}`} aria-current={isHere ? "page" : undefined}>

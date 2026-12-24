@@ -1,12 +1,12 @@
 /**
  * A folder's entries as a list that only draws the rows on screen, so a folder of 10,000 files scrolls as one of
- * ten: the name (with where it sits, when subfolders are listed too), the size, when it changed and its storage
- * class. A name cut short shows whole over its row while it's pointed at or focused. A click on a header sorts by it (again: the other way); while lines are picked, the headers make way for
+ * ten: the name (with where it sits, when subfolders are listed too), the size, when it changed and, when
+ * some aren't Standard, its storage class. A name cut short shows whole over its row while it's pointed at or focused. A click on a header sorts by it (again: the other way); while lines are picked, the headers make way for
  * the picks' bar. ↑ ↓ move through the rows (each a link, so Enter opens it).
  */
 
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BrowsedEntry } from "../../api/types";
 import { changedAgo } from "../../lib/ago";
 import { kindOf } from "../../lib/fileKinds";
@@ -50,6 +50,8 @@ const S3_OPEN = [
   "tw:[.aa-s3-header_&_button:hover]:text-accent",
   "tw:[.aa-s3-header_&_>_:is(:nth-child(2),:nth-child(3))]:text-right",
   "tw:[.aa-with-file_&]:grid-cols-[minmax(0,1fr)_68px_72px] tw:[.aa-with-file_&_>_:nth-child(4)]:hidden",
+  "tw:[.aa-one-storage_&]:grid-cols-[minmax(0,1fr)_84px_88px] tw:[.aa-one-storage_&_>_:nth-child(4)]:hidden",
+  "tw:[.aa-with-file_.aa-one-storage_&]:grid-cols-[minmax(0,1fr)_68px_72px]",
   "tw:[@media(max-width:640px)]:grid-cols-[minmax(0,1fr)_70px_70px]",
   "tw:[@media(max-width:640px)]:[&_>_:nth-child(4)]:hidden",
 ].join(" ");
@@ -408,6 +410,7 @@ export function FileList(props: ListProps) {
   const box = useRef<HTMLElement>(null);
   const view = useViewport(box);
   const [active, setActive] = useState(-1);
+  const hasStorage = useMemo(() => entries.some((entry) => storageText(entry)), [entries]);
   const [first, last] = drawnRange(view.top, view.height, entries.length);
 
   useEffect(() => setActive(-1), [entries]);
@@ -441,7 +444,7 @@ export function FileList(props: ListProps) {
   };
 
   return (
-    <div class={S3_TABLE}>
+    <div class={`${S3_TABLE}${hasStorage ? "" : " aa-one-storage"}`}>
       <Header
         sorting={sorting}
         onSort={onSort}
