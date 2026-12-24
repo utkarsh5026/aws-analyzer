@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Lambda: a page for one run** ([#482](https://github.com/utkarsh5026/aws-analyzer/pull/482))
+  - *Open this run's page*, in the Logs and Errors tabs, says why the run failed, what most likely called it, and what it had already written.
+  - Its code sits beside its log: the lines that ran, the line it stopped on, and whether that line is new.
+  - *Why this run and not the others?* compares it with the runs that worked, and *Copy for my coding agent* copies it all as text.
 - 🧪 **SageMaker: one page in the browser, in place of its reports** ([#483](https://github.com/utkarsh5026/aws-analyzer/pull/483))
   - Tabs for this machine, its disk and environments, and for the account's bill, training jobs, endpoints, pipelines and who got in.
   - A failed training job has a page: the line of your script that broke, what to change, and its log.

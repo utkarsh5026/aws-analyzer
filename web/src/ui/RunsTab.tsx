@@ -14,7 +14,7 @@
  * tab is open, the window runs up to now and no search narrows it.
  */
 
-import { ChevronRight, Pause, Radio, RotateCw } from "lucide-preact";
+import { ChevronRight, FileText, Pause, Radio, RotateCw } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { api } from "../api/client";
 import { followLive } from "../api/events";
@@ -22,6 +22,7 @@ import type { LinesSample, LiveStart, NoteEvent, RunField, RunInfo, RunningNow, 
 import { CopyButton } from "../blocks/actions";
 import { agoText } from "../lib/live";
 import { functionPage, LOGS_TAB } from "../lib/pages";
+import { runPage } from "../lib/runPage";
 import {
   chipCounts,
   chipOf,
@@ -107,7 +108,7 @@ const STATUS_WORDS: Record<string, string> = {
 };
 const STATUS_TONES: Record<string, string> = { failed: "bad", timeout: "bad", logged: "warn", ok: "ok", running: "" };
 
-function clock(iso: string, withMs = false): string {
+export function clock(iso: string, withMs = false): string {
   const when = new Date(iso);
   const time = when.toLocaleTimeString("en-GB", { hour12: false });
   const ms = withMs ? `.${String(when.getMilliseconds()).padStart(3, "0")}` : "";
@@ -117,7 +118,7 @@ function clock(iso: string, withMs = false): string {
     : `${when.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${time}${ms}`;
 }
 
-function StatusPill({ run }: { run: RunInfo }) {
+export function StatusPill({ run }: { run: RunInfo }) {
   return (
     <span class={`${PILL} aa-tone-${STATUS_TONES[run.status] ?? ""}`}>{STATUS_WORDS[run.status] ?? run.status}</span>
   );
@@ -372,6 +373,8 @@ interface RunRowProps {
   isNew: boolean;
   /** It's the run the address asks for, scrolled to when it opens. */
   isAsked: boolean;
+  /** The run's own page. */
+  pageAddress: string;
   onToggle: () => void;
 }
 
@@ -411,7 +414,7 @@ function RunFacts({ run }: { run: RunInfo }) {
 }
 
 /** A run opened in place under its row, the list's full width: its numbers, what made it fail, and its log. */
-function RunDetails({ run, isAsked }: { run: RunInfo; isAsked: boolean }) {
+function RunDetails({ run, isAsked, pageAddress }: { run: RunInfo; isAsked: boolean; pageAddress: string }) {
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (isAsked) box.current?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -420,6 +423,10 @@ function RunDetails({ run, isAsked }: { run: RunInfo; isAsked: boolean }) {
     <section ref={box} class={RUN_OPEN} aria-label={`Run ${run.request_id}`}>
       <RunFacts run={run} />
       {run.error ? <p class={RUN_ERROR}>{run.error.summary}</p> : null}
+      <a class={`${GHOST} aa-run-page-link tw:self-start`} href={pageAddress}>
+        <Icon of={FileText} />
+        Open this run's page: its code, what called it, and how it differs
+      </a>
       <RunLog key={run.key} run={run} />
     </section>
   );
@@ -440,7 +447,7 @@ function RunValues({ run }: { run: RunInfo }) {
   );
 }
 
-function RunRow({ run, isOpen, isNew, isAsked, onToggle }: RunRowProps) {
+function RunRow({ run, isOpen, isNew, isAsked, pageAddress, onToggle }: RunRowProps) {
   const classes = `${RUN_ROW}${isOpen ? " aa-on" : ""}${isNew ? " aa-run-new" : ""}`;
   return (
     <li class={isOpen ? `${RUN_ITEM} aa-open` : RUN_ITEM}>
@@ -458,7 +465,7 @@ function RunRow({ run, isOpen, isNew, isAsked, onToggle }: RunRowProps) {
           {runSummary(run)}
         </span>
       </button>
-      {isOpen ? <RunDetails run={run} isAsked={isAsked} /> : null}
+      {isOpen ? <RunDetails run={run} isAsked={isAsked} pageAddress={pageAddress} /> : null}
     </li>
   );
 }
@@ -645,6 +652,7 @@ export function RunsTab({ name, args }: { name: string; args: Record<string, str
                 isOpen={openKeys.has(run.key)}
                 isNew={isLive && !readKeys.has(run.key)}
                 isAsked={run.request_id === request}
+                pageAddress={runPage(name, run.request_id, run.start)}
                 onToggle={() => setOpenKeys(toggled(openKeys, run.key))}
               />
             ))}

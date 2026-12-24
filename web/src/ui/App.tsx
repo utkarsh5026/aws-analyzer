@@ -18,6 +18,7 @@ import { BEDROCK_KB, KB_KIND } from "../lib/kbPages";
 import { MACHINE_KIND, STEPFUNCTIONS } from "../lib/machinePage";
 import { FUNCTION_KIND, LAMBDA, pageForCommand } from "../lib/pages";
 import { isPage } from "../lib/route";
+import { RUN_KIND } from "../lib/runPage";
 import { TRAINING_JOB_KIND } from "../lib/sagemakerPage";
 import { OPENSEARCH, STORE_KIND } from "../lib/storePage";
 import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
@@ -41,6 +42,7 @@ import { Finder } from "./Finder";
 import { FunctionPage } from "./FunctionPage";
 import { Home } from "./Home";
 import { KbPage } from "./kb/KbPage";
+import { LazyRunPage } from "./lambda/run/LazyRunPage";
 import { LOADING } from "./look";
 import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
@@ -94,6 +96,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   const command = service?.commands.find((each) => each.name === route.command);
   const page = service ? pageFor(service.key, route.command) : undefined;
   const isFunctionPage = service?.key === LAMBDA && isPage(route) && route.command === `@${FUNCTION_KIND}`;
+  const isRunPage = service?.key === LAMBDA && isPage(route) && route.command === `@${RUN_KIND}`;
   const isKbPage = service?.key === BEDROCK_KB && isPage(route) && route.command === `@${KB_KIND}`;
   const isBucketPage = service?.key === S3 && isPage(route) && route.command === `@${BUCKET_KIND}`;
   const isVpcPage = service?.key === VPC && isPage(route) && route.command === `@${VPC_KIND}`;
@@ -127,6 +130,7 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (isWatch) return <LazyWatchPage />;
 
   if (service && isFunctionPage) return <FunctionPage service={service} route={route} />;
+  if (service && isRunPage) return <LazyRunPage service={service} route={route} />;
   if (service && isKbPage) return <KbPage service={service} route={route} />;
   if (service && isBucketPage) return <BucketPage service={service} route={route} />;
   if (service && isVpcPage) return <VpcPage service={service} route={route} />;

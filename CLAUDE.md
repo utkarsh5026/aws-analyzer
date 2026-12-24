@@ -1684,6 +1684,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `invoke_passing`, `invoke_command`, the run as `run_json`) or a `note`. The page is `web/src/ui/lambda/InvokeTab.tsx`,
   pure side `lib/invoke.ts`; demo.py's Invoke writes its lines to moto's logs, and with
   `AWS_ANALYZER_DEMO_INVOKE_SECONDS` (redesign's serve.py) takes that long.
+- `lambda_run.py`: one Lambda run's page (`#/lambda_functions/@run/<request id>?function=<name>&at=<when>&region=`,
+  `web/src/ui/lambda/run/`, loaded with import() on first open, pure side `lib/runPage.ts`), routes in `run_routes.py`,
+  imported on first use: `GET /api/lambda_functions/functions/<name>/runs/<request id>` (`RunPage`: the run whole, its
+  verdict, `time_parts`), then `.../story` (`RunSidePage`: the caller, the stops, the code's lines, what to do) and
+  `.../compare` (`RunsAround`, the day around it), read side by side. The reads are `lambda_functions/run_reads.py`'s
+  `_RunReads` mixin; the rest is pure, in `lambda_functions/analysis/`: `run_path.py` (which lines of a Python function
+  ran, from the line it stopped on: `RAN`, `MAYBE`, `STOPPED`, `NOT_REACHED`, never `RAN` for a line a caught error or
+  an early return could have skipped), `run_story.py` (`failing_spot`, `likely_caller`, `what_happens_next`,
+  `run_verdict`), `run_code.py` and `run_compare.py` (`compare_run`: fields the runs like it share and the good ones
+  don't, the nearest good run). Lambda records neither the caller nor the calls made, so every sentence says what it was
+  worked out from. A retry keeps its request ID, so `at=` picks the try.
 - `messaging_pages.py`: SQS, SNS and EventBridge's page as data (`#/messaging/overview`, and `queues`, `topics`,
   `rules`, `dead_letters` as pages per tab, `ui/pages.ts`, which take the place of the commands of those names;
   `web/src/ui/messaging/`, pure side `lib/messagingPage.ts`), route in `messaging_routes.py`, imported on first use: `GET

@@ -8,6 +8,7 @@
  */
 
 import { ChevronsUpDown, WrapText } from "lucide-preact";
+import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import type { RunInfo, RunLine } from "../../api/types";
 import { CopyButton } from "../../blocks/actions";
@@ -72,7 +73,11 @@ const LOG_GAP = [
   "tw:[font:.74rem_var(--mono)] tw:text-left tw:cursor-pointer tw:hover:[color:var(--log-ink)]",
   "tw:hover:[background:var(--log-bar)]",
 ].join(" ");
-const LOG_BOX = [
+const LOG_SILENCE = [
+  "aa-log-silence tw:py-2.5 tw:pl-[calc(11em+32px)] tw:pr-3 tw:text-[.76rem] tw:font-sans tw:[color:var(--log-dim)]",
+  "tw:[background:repeating-linear-gradient(135deg,var(--log-bar)_0_5px,transparent_5px_11px)]",
+].join(" ");
+export const LOG_BOX = [
   "aa-log-box tw:[--log-ground:var(--paper)] tw:[--log-bar:var(--paper-2)] tw:[--log-rule:var(--line)]",
   "tw:[--log-ink:var(--ink)] tw:[--log-dim:var(--muted)] tw:[--log-info:var(--accent-deep)]",
   "tw:[--log-warn:var(--warn)] tw:[--log-bad:var(--bad)] tw:[--log-bad-ground:var(--bad-soft)]",
@@ -140,23 +145,34 @@ function lineClass(line: RunLine): string {
   return `${LOG_LINE} aa-log-lv-${level}${line.matched ? ` ${LOG_MATCHED}` : ""}`;
 }
 
+interface RunLinesProps {
+  lines: RunLine[];
+  start: string;
+  wrap?: boolean;
+  /** What to say before some of the lines (a silence), by the line's place. */
+  notes?: Map<number, string>;
+}
+
 /** A run's lines, oldest first; `start` is when the run began, for each line's time from it. */
-export function RunLines({ lines, start, wrap = true }: { lines: RunLine[]; start: string; wrap?: boolean }) {
+export function RunLines({ lines, start, wrap = true, notes }: RunLinesProps) {
   return (
     <ol class={`${LOG}${wrap ? "" : " aa-log-nowrap"}`}>
       {lines.map((line, index) => (
-        <li key={index} class={lineClass(line)}>
-          <span
-            class="aa-log-at tw:[color:var(--log-dim)] tw:text-right tw:whitespace-nowrap"
-            title={clockTime(line.time)}
-          >
-            {sinceStart(line.time, start)}
-          </span>
-          <span class={LOG_BADGE}>{levelBadge(line)}</span>
-          <span class={LOG_BODY}>
-            <LineBody line={line} />
-          </span>
-        </li>
+        <Fragment key={index}>
+          {notes?.has(index) ? <li class={LOG_SILENCE}>{notes.get(index)}</li> : null}
+          <li class={lineClass(line)}>
+            <span
+              class="aa-log-at tw:[color:var(--log-dim)] tw:text-right tw:whitespace-nowrap"
+              title={clockTime(line.time)}
+            >
+              {sinceStart(line.time, start)}
+            </span>
+            <span class={LOG_BADGE}>{levelBadge(line)}</span>
+            <span class={LOG_BODY}>
+              <LineBody line={line} />
+            </span>
+          </li>
+        </Fragment>
       ))}
     </ol>
   );
