@@ -20,6 +20,7 @@ import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
 import { isPage, parseRoute, type Route } from "../lib/route";
 import { RUN_KIND, shortRun } from "../lib/runPage";
+import { SAGEMAKER_TABS, TRAINING_JOB_KIND } from "../lib/sagemakerPage";
 import { STORE_KIND, storeTabOf } from "../lib/storePage";
 import { TABLE_KIND, tableTabOf } from "../lib/tablePage";
 import { type TabStatus, tabStatus } from "../lib/tabStatus";
@@ -36,6 +37,7 @@ import {
   WATCH_PLACE,
 } from "../lib/tabs";
 import { openTabAbout } from "../lib/tabTips";
+import { SAGEMAKER } from "../lib/thisMachine";
 import { OVERVIEW_TAB, VPC_KIND, vpcTabOf } from "../lib/vpcPage";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
 import { catalog, changeTabs, duplicateTabAt, foldedGroups, switchToTab, tabs, toggleGroup } from "../state";
@@ -128,7 +130,7 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   ),
   "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
   "cloudwatch_logs/groups": () => "Log groups",
-  "sagemaker_env/machine": () => "This machine",
+  ...Object.fromEntries(SAGEMAKER_TABS.map((tab) => [`${SAGEMAKER}/${tab.key}`, () => tab.label])),
 };
 const MIDDLE_BUTTON = 1;
 const STATUS_BADGES: Record<TabStatus["kind"], string | undefined> = {
@@ -157,8 +159,8 @@ function shortName(value: string): string {
 /** 'orders-etl' on a function's main page, 'orders-etl · errors' on another of its commands, else the command. */
 function pageLabel(route: Route): string {
   const name = shortName(route.name);
-  if (route.command === `@${GLUE_TABLE_KIND}`) return name;
   if (route.command === `@${RUN_KIND}`) return `${route.args.function ?? "run"} · ${shortRun(route.name)}`;
+  if (route.command === `@${GLUE_TABLE_KIND}` || route.command === `@${TRAINING_JOB_KIND}`) return name;
   if (route.command === `@${VPC_KIND}`) {
     const vpcTab = vpcTabOf(route.args);
     return vpcTab.key === OVERVIEW_TAB ? name : `${name} · ${vpcTab.label.toLowerCase()}`;

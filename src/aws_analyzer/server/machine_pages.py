@@ -11,6 +11,7 @@ with instance() and disk() and turned into what the page draws with the pure ana
     disk      the disk the notebooks live on: what fills it by top folder, what's elsewhere on it, and the caches and
               trash that are safe to clear with the command for each (never run)
     python    this Python, the common packages and how many environments there are
+    settings  the notebook's settings as (label, value) rows: role, network, idle shutdown, image, domain, space
     now       the newest reading of the machine watch (machine_watch.py), and `history`, its last ten minutes
 
 The slow part (AWS, and measuring the disk) is kept for PAGE_KEPT seconds; `now` and `history` are the watch's, fresh
@@ -37,6 +38,7 @@ from ..sagemaker_env.analysis.overview import (
     machine_verdict,
     running_seconds,
 )
+from ..sagemaker_env.analysis.settings import settings_rows
 from ..sagemaker_env.helpers import describe_instance
 from ..sagemaker_env.models import DiskReport, InstanceReport
 from .machine_watch import HISTORY_SECONDS, MachineNow, MachinePoint, watch_for
@@ -153,6 +155,7 @@ class MachinePage:
     cost: MachineCost | None
     disk: MachineDisk | None
     python: MachinePython
+    settings: list[tuple[str, str]]
     now: MachineNow
     history: list[MachinePoint]
     history_seconds: float
@@ -349,6 +352,7 @@ class MachinePages:
             cost=machine_cost(report, prices, moment),
             disk=machine_disk(read.disk),
             python=MachinePython(machine.python, machine.executable, dict(machine.packages), read.environments),
+            settings=settings_rows(read.report),
             now=now,
             history=watch.history(),
             history_seconds=HISTORY_SECONDS,

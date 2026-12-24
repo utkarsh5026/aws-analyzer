@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Open this run's page*, in the Logs and Errors tabs, says why the run failed, what most likely called it, and what it had already written.
   - Its code sits beside its log: the lines that ran, the line it stopped on, and whether that line is new.
   - *Why this run and not the others?* compares it with the runs that worked, and *Copy for my coding agent* copies it all as text.
+- 🧪 **SageMaker: one page in the browser, in place of its reports** ([#483](https://github.com/utkarsh5026/aws-analyzer/pull/483))
+  - Tabs for this machine, its disk and environments, and for the account's bill, training jobs, endpoints, pipelines and who got in.
+  - A failed training job has a page: the line of your script that broke, what to change, and its log.
+  - Old links to SageMaker's reports open the tab that took their place.
 - 🌐 **JSON in colour, everywhere in the browser** ([#478](https://github.com/utkarsh5026/aws-analyzer/pull/478))
   - The boxes for a Lambda event and an execution's input colour the JSON as you type, match brackets and indent for you.
   - So do a state's definition, a DynamoDB item, a formatted JSON file in S3 and a knowledge base's metadata file, to read.
@@ -56,6 +60,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🧪 **SageMaker: the machine page's numbers hold still**
+  - *Cost so far* counted up from $0 again every second, and CPU and memory at each reading. They now move on from the number shown.
 - 🧰 **Browser: it asks which region to read when none is set** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
   - Home answered "The server answered 500" and other pages showed notebook code. Now you pick a region and carry on.
 - 🧰 **Browser: what the server may do is said the same everywhere** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))

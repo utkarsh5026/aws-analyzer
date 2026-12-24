@@ -5,6 +5,8 @@ too full, and prices per hour in words.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from ..._kit.errors import _why
 from ..._kit.fmt import HOURS_PER_MONTH, human_money
 
@@ -47,6 +49,18 @@ _SECTIONS = {  # section -> (what it is, the permission that reads it)
     "definition": ("the run's definition", "sagemaker:DescribePipelineDefinitionForExecution"),
     "cloudtrail": ("CloudTrail's event history", "cloudtrail:LookupEvents"),
 }
+
+@dataclass
+class TabVerdict:
+    """
+    A page's answer: a sentence, the facts behind it and its tone ('bad', 'warn', 'ok', or '' when there's nothing to
+    judge).
+    """
+
+    headline: str
+    detail: str = ""
+    tone: str = ""
+
 
 FULL = 0.85  # a disk or memory this full gets a warning
 

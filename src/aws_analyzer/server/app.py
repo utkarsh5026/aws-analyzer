@@ -20,7 +20,7 @@ at once (watch/), GET /api/athena/overview, /query/<id> and /tables/<name>
 and POST /api/athena/plan Athena and the Glue catalog's pages (athena_routes.py), with --allow-uploads the uploads and copies to S3
 (s3_uploads.py, s3_copies.py; 403 without it), GET /api/vpc/vpcs the VPC list in two steps (vpc_list.py) and
 GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.py), GET /api/cloudwatch_logs/lines,
-/groups and /around the region's logs (logs_pages.py, their routes in logs_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
+/groups and /around the region's logs (logs_pages.py, their routes in logs_routes.py), GET /api/sagemaker_env/<tab> SageMaker's tabs, from its disk to who got in (sagemaker_pages.py, their routes in sagemaker_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
 its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/opensearch/... the domain and Serverless collection list,
 one's page, its indexes, documents and search (os_list.py, os_pages.py, os_documents.py, os_search.py, their routes in
 os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py) and the largest, newest and oldest files (s3_ranked.py), and for now
@@ -80,6 +80,7 @@ from .messaging_routes import add_messaging_routes
 from .vpc_routes import add_vpc_routes
 from .logs_routes import add_logs_routes
 from .machine_routes import add_machine_routes
+from .sagemaker_routes import add_sagemaker_routes
 from .live import LiveHub, add_live_routes
 from .watch.routes import LazyWatcher, add_watch_routes
 from .ping import add_ping_routes
@@ -244,13 +245,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     _add_check_routes(app, runner, check_token)
     add_invoke_routes(app, runner, check_token)
     add_run_routes(app, runner, check_token, _page_answer)
-    browser = S3Browser(runner)
-    add_s3_routes(app, browser, check_token)
-    add_listing_routes(app, S3Listings(browser), check_token)
-    add_s3_details_route(app, S3Details(runner), check_token)
-    add_s3_plan_routes(app, S3Plans(runner), check_token)
-    add_s3_ranked_route(app, S3Ranked(runner), check_token)
-    add_copy_routes(app, S3Copies(runner), check_token)
+    _add_s3_routes(app, runner, check_token)
     add_chat_routes(app, KbChats(runner), check_token)
     add_models_route(app, BedrockModels(runner), check_token)
     add_kb_routes(app, runner, check_token)
@@ -258,6 +253,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_vpc_routes(app, runner, check_token)
     add_logs_routes(app, runner, check_token)
     add_machine_routes(app, runner, check_token)
+    add_sagemaker_routes(app, runner, check_token)
     add_api_routes(app, runner, check_token)
     add_sfn_routes(app, runner, check_token)
     add_ddb_routes(app, runner, check_token)
@@ -266,6 +262,19 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     chats = AgentChats(runner, agent)
     add_agent_routes(app, chats, check_token, lambda request: _is_token(request.cookies.get(cookie), token))
     add_agent_models_route(app, AgentModels(lambda: chats.view), check_token)
+
+
+def _add_s3_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
+    """
+    S3's routes: its browser, a file's details, the plans, the ranked files and the copies.
+    """
+    browser = S3Browser(runner)
+    add_s3_routes(app, browser, check_token)
+    add_listing_routes(app, S3Listings(browser), check_token)
+    add_s3_details_route(app, S3Details(runner), check_token)
+    add_s3_plan_routes(app, S3Plans(runner), check_token)
+    add_s3_ranked_route(app, S3Ranked(runner), check_token)
+    add_copy_routes(app, S3Copies(runner), check_token)
 
 
 def _add_attention_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:

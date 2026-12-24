@@ -1766,6 +1766,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (how each table and crawler stands), `region` (`region_verdict`, `tab_verdicts`, `failure_causes`, `cheaper_steps`),
   `table_story` and `cost`'s `cost_days`. It's all Athena has here (`isWholeService`): every command is in
   `DONE_BY_PAGES`, and an old command address moves to its page. A new command needs a place there.
+- `sagemaker_pages.py`: SageMaker's page as data (`#/sagemaker_env/machine`, `disk`, `envs`, `running`, `training`,
+  `endpoints`, `pipelines` and `access` as pages per tab, and a training job's own at
+  `#/sagemaker_env/@training_job/<name>`; `web/src/ui/sagemaker/`, loaded with import() on first open, pure side
+  `lib/sagemakerPage.ts`), routes in `sagemaker_routes.py`, imported on first use: `GET /api/sagemaker_env/<tab>` with
+  `path=`, `since=` or `days=`, and `notebook?name=`, `job?name=` and `run?pipeline=&run=`, each `refresh=`. What they
+  say is pure, a module per tab in `sagemaker_env/analysis/` (`disk_story`, `env_story`, `billing_story`,
+  `training_story`, `endpoint_story`, `pipeline_story`, `access_story`, each with a `TabVerdict`; `settings` is shared
+  with the notebook's `instance()`). *This machine* is `machine_pages.py`'s. It's all SageMaker has here
+  (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address moves to its page. A new command
+  needs a place there.
 - `vpc_pages.py`: a VPC's page as data (`#/vpc/@vpc/<name>`, `web/src/ui/vpc/`, pure side `lib/vpcPage.ts`), route in
   `vpc_routes.py`, imported on first use: `GET /api/vpc/vpcs/<vpc>?days=&refresh=` (`VpcPage`, kept for `PAGE_KEPT`:
   `VPCAnalyzer.read()` once, then the pure `vpc/analysis/overview.py`'s `vpc_overview`: the verdict, the strip's
