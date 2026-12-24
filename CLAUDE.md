@@ -1914,7 +1914,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   What its states call is `stepfunctions/analysis/callees.py` (pure: `callees_of` reads the thing a task's parameters
   name, whatever the service, into `Callee`s, `_NAMED_IN` saying where each service names it; `chosen_by` for one picked
   at run time; `located` its region, account and console page; `step_callees` from the parameters the history recorded),
-  drawn by `CalleeName.tsx` and opened by `web/src/lib/callees.ts` (`PAGE_OF_KIND`: a new kind adds its line in both).
+  drawn by `CalleeName.tsx` and opened by `web/src/lib/callees.ts` (a new kind adds its line here and in `lib/links.ts`).
 - `sfn_list.py`: Step Functions' state machine list (`#/stepfunctions/machines`, `web/src/ui/stepfunctions/MachineList.tsx`,
   loaded with import() on first open by `LazyMachineList.tsx`, pure side `web/src/lib/machineList.ts`; the address is
   `machines` because the View has no command of that name), Lambda's function list its model: route in `sfn_routes.py`,
@@ -2133,7 +2133,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has Overview
   (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
   with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
-  (`wireTarget`), calls a day with deploys marked and the cost by part, all HTML, no chart library), Performance
+  (`wireTarget`, through `lib/links.ts`: `thingPage(kind, name)` and `arnPage(arn, home)` are the one table of where a thing opens,
+  shared by callees, a knowledge base's connections and the API and VPC maps (messaging's map opens the command its server names), and `lib/arn.ts`'s `readArn` the one reader of ARNs; a new kind of thing adds
+  a line to each), calls a day with deploys marked and the cost by part, all HTML, no chart library), Performance
   (`ui/lambda/PerformanceTab.tsx` on `server/lambda_performance.py`'s `.../performance?since=`: the verdict, cards,
   every run as a dot in `charts/RunsChart.tsx` (Recharts, lazy-loaded; a drag read from the pointer over the chart's
   box through `plotInset`, since a scatter reports no x, narrows `lib/performance.ts`'s `stretchStats`; a dot opens

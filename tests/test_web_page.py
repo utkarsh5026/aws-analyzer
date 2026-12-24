@@ -4142,3 +4142,21 @@ def test_compares_old_address_opens_the_executions_own_page(page, served):
     _open(page, served, "#/stepfunctions/compare?execution=order-pipeline/ord-0b17&run=1")
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Compare")
     expect(page.locator(".aa-sfn-compare .aa-ov-verdict")).to_contain_text("It ran out of time in ResizeImage")
+
+
+def test_a_functions_wires_open_the_things_they_name(page, served):
+    api_id = boto3.client("apigateway").get_rest_apis()["items"][0]["id"]
+    lam = boto3.client("lambda")
+    source = f"arn:aws:execute-api:us-east-1:123456789012:{api_id}/*/POST/orders"
+    lam.add_permission(FunctionName="orders-etl", StatementId="wired-api", Action="lambda:InvokeFunction",
+                       Principal="apigateway.amazonaws.com", SourceArn=source)
+    try:
+        _open(page, served, "#/lambda_functions/@function/orders-etl")
+        wired = page.locator(".aa-ov-wired")
+        expect(wired.get_by_role("link", name="acme-uploads")).to_have_attribute("href", "#/s3/@bucket/acme-uploads")
+        wired.get_by_role("link", name=api_id).click()
+        expect(page.locator(".aa-tab.aa-on")).to_contain_text(api_id)
+        assert _hash(page) == f"#/apigateway/@api/{api_id}"
+        expect(page.locator(".aa-ov-map, .aa-ov").first).to_be_visible()
+    finally:
+        lam.remove_permission(FunctionName="orders-etl", StatementId="wired-api")
