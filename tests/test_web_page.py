@@ -4236,16 +4236,22 @@ def _open_lines(page: Page, served: str, search: str = "") -> None:
 
 def test_each_error_says_whether_it_is_new(page, served):
     """
-    The demo's lines are as old as the served page, so the error is logged once more: it's still happening whenever
-    this test runs.
+    On two errors logged as the test runs, found by the word they share: the demo's own lines are as old as the served
+    page, so whether they're new or still happening depends on when this test's turn comes.
     """
     now = datetime.now(timezone.utc)
-    fake_logs.put_lines(fake_logs.PAYMENTS, "payments-worker/just-now", [(now, fake_logs.tokenizer_error(1))])
-    _open_lines(page, served)
-    fresh = page.locator(".aa-lg-problem", has_text="TokenizerError")
+    new_error, old_error = "ERROR LedgerClosed: ledger is read only", "ERROR LedgerDrift: ledger totals differ"
+    recent = [now - timedelta(minutes=minutes) for minutes in (0, 1, 2)]
+    lines = [(moment, text) for moment in recent for text in (new_error, old_error)]
+    fake_logs.put_lines(fake_logs.PAYMENTS, "payments-worker/ledger", [*lines, (now - timedelta(minutes=90), old_error)])
+
+    _open_lines(page, served, "?q=ledger")
+    fresh = page.locator(".aa-lg-problem", has_text="LedgerClosed")
+    known = page.locator(".aa-lg-problem", has_text="LedgerDrift")
     expect(fresh.locator(".aa-new")).to_have_text("New")
     expect(fresh).to_contain_text("still happening")
-    expect(page.locator(".aa-lg-problem", has_text="KeyError").locator(".aa-new")).to_have_count(0)
+    expect(known).to_contain_text("up from 1")
+    expect(known.locator(".aa-new")).to_have_count(0)
 
 
 def test_dragging_across_the_chart_reads_only_that_time(page, served):

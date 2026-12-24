@@ -74,13 +74,6 @@ def _checkout_lines(now: datetime) -> Iterable[Line]:
             yield _json(at + timedelta(seconds=1), "INFO", "Order placed", requestId=request, status=200)
 
 
-def tokenizer_error(vault: int) -> str:
-    """
-    The line the payments worker writes each time its card tokenizer fails, which began half an hour ago.
-    """
-    return f"ERROR TokenizerError: certificate expired for vault-{vault}.acme.internal"
-
-
 def _payments_lines(now: datetime) -> Iterable[Line]:
     for number in range(200):
         at = now - timedelta(minutes=3 + number * 6.8)
@@ -95,7 +88,8 @@ def _payments_lines(now: datetime) -> Iterable[Line]:
     yield _json(began + timedelta(milliseconds=610), "WARN", "Provider is slow, waiting", requestId=FAILED_PAYMENT,
                 provider="cardlink")
     for number in range(NEW_ERRORS):
-        yield now - timedelta(minutes=1.5 + number * 2), tokenizer_error(number % 3)
+        yield (now - timedelta(minutes=1.5 + number * 2),
+               f"ERROR TokenizerError: certificate expired for vault-{number % 3}.acme.internal")
 
 
 def _postgres_lines(now: datetime) -> Iterable[Line]:
