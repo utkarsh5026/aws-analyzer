@@ -35,6 +35,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 📜 **Browser: live logs can be paused** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
+  - *Pause* holds the list still while you read, on a function's *Logs* tab, CloudWatch Logs and Watch. The button says how many lines or runs are waiting.
 - 🪣 **Browser: a calmer S3 file list** ([#504](https://github.com/utkarsh5026/aws-analyzer/pull/504))
   - Files get the full width, so long names fit. *Info* shows the folder's space and changes beside them.
   - *Subfolders* is in *Filters*; *Bucket* and *Download .zip* are in the `⋯` menu.
@@ -70,6 +72,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 📜 **Browser: live logs no longer lose lines** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
+  - Stopping Live keeps the lines it brought. Starting it again, or a dropped connection, goes on from where it stopped.
+  - A line CloudWatch takes up to 5 minutes to show is still found.
+  - When more comes than fits, the page says so.
 - 🪣 **Browser: a pasted S3 path finds the file, not only its bucket** ([#493](https://github.com/utkarsh5026/aws-analyzer/pull/493))
   - On Home and in Ctrl K, an `s3://` path, object ARN or S3 console link is the first result. Enter opens it in the S3 browser.
   - A path with nothing there says so.

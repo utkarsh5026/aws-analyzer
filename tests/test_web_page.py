@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import boto3
 import httpx
@@ -1366,6 +1367,39 @@ def test_the_logs_tab_follows_new_lines_live_until_stopped(page, served):
     assert any("/api/live/lambda_functions/lines/socket?name=orders-etl" in url for url in sockets) and not polls
     live_button.click()
     expect(page.locator(".aa-runs-live")).to_have_count(0)
+
+
+def _start_run(request_id: str) -> None:
+    logs = boto3.client("logs", region_name="us-east-1")
+    logs.create_log_stream(logGroupName="/aws/lambda/orders-etl", logStreamName=request_id)
+    logs.put_log_events(logGroupName="/aws/lambda/orders-etl", logStreamName=request_id,
+                        logEvents=[{"timestamp": int(time.time() * 1000),
+                                    "message": f"START RequestId: {request_id} Version: 1"}])
+
+
+def test_live_holds_still_while_paused_and_keeps_its_runs_once_stopped(page, served):
+    sockets: list[str] = []
+    page.on("websocket", lambda socket: sockets.append(socket.url))
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=1h")
+    live_button = page.locator(".aa-runs-live-button")
+    live_button.click()
+    expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
+    pause, runs = page.locator(".aa-runs-live .aa-pause"), page.locator(".aa-run-row")
+    pause.click()
+    held = runs.count()
+    _start_run(f"paused-{time.time_ns()}")
+    expect(pause).to_have_text("Show 1 new run", timeout=20_000)
+    expect(runs).to_have_count(held)
+    pause.click()
+    expect(runs).to_have_count(held + 1)
+    live_button.click()
+    expect(page.locator(".aa-runs-live")).to_have_count(0)
+    expect(runs).to_have_count(held + 1)
+    live_button.click()
+    expect(page.locator(".aa-runs-live .aa-live-dot.aa-on")).to_have_count(1)
+    page.wait_for_timeout(500)
+    since = [parse_qs(urlsplit(url).query)["since"][0] for url in (sockets[0], sockets[-1])]
+    assert since[0] < since[1]
 
 
 def test_live_polls_when_a_socket_cant_open(page, served):

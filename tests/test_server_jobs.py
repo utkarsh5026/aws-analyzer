@@ -620,6 +620,47 @@ def test_lambdas_live_lines_keep_a_line_cloudwatch_made_readable_late(demo_lambd
     assert late["running"][0]["request_id"] == "late-run"
 
 
+def _put_run(stream: str, request_id: str, seconds_ago: float) -> None:
+    logs = boto3.client("logs", region_name="us-east-1")
+    logs.create_log_stream(logGroupName="/aws/lambda/orders-etl", logStreamName=stream)
+    at = int((time.time() - seconds_ago) * 1000)
+    logs.put_log_events(logGroupName="/aws/lambda/orders-etl", logStreamName=stream,
+                        logEvents=[{"timestamp": at, "message": f"START RequestId: {request_id} Version: 1"}])
+
+
+def test_lambdas_live_lines_find_a_line_that_came_minutes_late(demo_lambda, monkeypatch):
+    lines = FEEDS[("lambda_functions", "lines")].make(demo_lambda, {"name": "orders-etl"})
+    lines()
+    _put_run("minutes-late", "minutes-late", 120)
+    assert lines()["runs"] == []
+    now = feeds_module._utcnow()
+    monkeypatch.setattr(feeds_module, "_utcnow", lambda: now + timedelta(seconds=61))
+    assert [run["request_id"] for run in lines()["runs"]] == ["minutes-late"]
+    assert lines()["runs"] == []
+
+
+def test_lambdas_live_lines_go_on_from_long_before_the_live_window(demo_lambda):
+    _put_run("missed", "missed-run", 40 * 60)
+    an_hour_ago = (feeds_module._utcnow() - timedelta(hours=1)).isoformat()
+    feed = FEEDS[("lambda_functions", "lines")]
+    resumed = feed.make(demo_lambda, {"name": "orders-etl", "since": an_hour_ago})()
+    assert "missed-run" in [run["request_id"] for run in resumed["runs"]] and not resumed["skipped"]
+    fresh = feed.make(demo_lambda, {"name": "orders-etl"})()
+    assert "missed-run" not in [run["request_id"] for run in fresh["runs"]]
+
+
+def test_lambdas_live_lines_say_what_they_left_out(demo_lambda, monkeypatch):
+    monkeypatch.setattr(feeds_module, "RUNS_SENT", 1)
+    monkeypatch.setattr(feeds_module, "NEW_LINES", 5)
+    _put_run("one", "one-run", 20)
+    _put_run("another", "another-run", 10)
+    feed = FEEDS[("lambda_functions", "lines")]
+    first = feed.make(demo_lambda, {"name": "orders-etl"})()
+    assert len(first["runs"]) == 1 and first["runs_cut"] > 0 and not first["skipped"]
+    a_day_ago = (feeds_module._utcnow() - timedelta(days=1)).isoformat()
+    assert feed.make(demo_lambda, {"name": "orders-etl", "since": a_day_ago})()["skipped"]
+
+
 def test_a_live_feed_on_the_runner_uses_its_views_analyzer(demo_lambda):
     view = LambdaView(demo_lambda, mode="html", progress="off")
     runner = ReportRunner(Settings(region="us-east-1"), views={"lambda_functions": view})
