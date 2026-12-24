@@ -1,6 +1,6 @@
 /**
  * The pages a service has besides its commands: S3's browser, at #/s3/browse, and Why 403?, at #/s3/why403, Lambda's function list, at
- * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions (and #/stepfunctions/machines), API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, test runs and models, at #/bedrock_kb/chat, test and models, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
+ * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions (and #/stepfunctions/machines), API Gateway's API list, at #/apigateway/apis (in place of the apis() report), the VPC list, at #/vpc/vpcs (in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), DynamoDB's table list, at #/dynamodb/tables (in place of tables()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, test runs and models, at #/bedrock_kb/chat, test and models, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
  * tab (#/messaging/overview, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
@@ -19,6 +19,7 @@ import { MACHINES_PAGE } from "../lib/machinePage";
 import { MESSAGING_TABS } from "../lib/messagingPage";
 import { MACHINE_TAB, SAGEMAKER_TABS } from "../lib/sagemakerPage";
 import { STORE_LIST_PAGE } from "../lib/storePage";
+import { TABLE_LIST_PAGE } from "../lib/tableList";
 import { SAGEMAKER } from "../lib/thisMachine";
 import { VPC_LIST_PAGE } from "../lib/vpcList";
 import { LazyApiList } from "./apigateway/LazyApiList";
@@ -26,6 +27,7 @@ import { athenaTabPage } from "./athena/LazyAthena";
 import { ModelsPage } from "./bedrock/ModelsPage";
 import { TestPage } from "./bedrock/TestPage";
 import { ChatPage } from "./chat/ChatPage";
+import { LazyTableList } from "./dynamodb/LazyTableList";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
 import { logsTabPage } from "./logs/LazyLogs";
@@ -126,6 +128,16 @@ const PAGES: Record<string, ServicePage[]> = {
       title: "Models",
       about: "The models you can chat with, by company, and what each way to call one costs.",
       Page: ModelsPage,
+    },
+  ],
+  dynamodb: [
+    {
+      name: TABLE_LIST_PAGE,
+      title: "Tables",
+      about:
+        "Every table in the region, the throttled and unprotected ones first, with what each holds, how busy it is and what it costs.",
+      Page: LazyTableList,
+      isWholeService: true,
     },
   ],
   opensearch: [

@@ -1,7 +1,8 @@
 /**
  * What a DynamoDB table's page reads: the table (GET /api/dynamodb/tables/<table>, server/ddb_pages.py), a page of its
  * items (GET /api/dynamodb/items/<table>), one item whole (GET /api/dynamodb/item/<table>, server/ddb_items.py) and what a
- * sample of its items looks like (GET /api/dynamodb/schema/<table>, server/ddb_schema.py).
+ * sample of its items looks like (GET /api/dynamodb/schema/<table>, server/ddb_schema.py), a SELECT's items (GET
+ * /api/dynamodb/partiql/<table>, server/ddb_sql.py) and a read of many items (POST /api/dynamodb/reads, server/ddb_reads.py).
  */
 
 import type { PageFinding } from "./errors";
@@ -19,6 +20,8 @@ export interface PageTable {
   average_item_bytes: number | null;
   /** The attribute items expire by, '' without time to live. */
   ttl_attribute: string;
+  /** Dollars per read unit; null on provisioned capacity. */
+  read_price: number | null;
 }
 
 export interface TableUsage {
@@ -160,4 +163,33 @@ export interface SchemaPage {
   findings: PageFinding[];
   passing: string[];
   call: string;
+}
+
+/** A read of many items: how many there are, how often each value of an attribute occurs, or the largest ones. */
+export type ReadKind = "count" | "values" | "largest";
+
+export interface ReadAsked {
+  kind: ReadKind;
+  table: string;
+  index?: string;
+  /** The Items tab's filters as JSON. */
+  where?: string;
+  attribute?: string;
+  /** The most items to read; every one without it. */
+  limit?: number | undefined;
+}
+
+/** What such a read found, whole or up to where it was stopped. */
+export interface ReadFound {
+  kind: ReadKind;
+  scanned: number;
+  read_units: number;
+  cost: number | null;
+  is_whole: boolean;
+  is_stopped: boolean;
+  matched: number;
+  missing: number;
+  distinct: number;
+  values: { text: string; items: number; size: number }[];
+  largest: { name: string; key: string; size: number }[];
 }

@@ -13,6 +13,7 @@ export const TABLE_KIND = "table";
 export const OVERVIEW_TAB = "overview";
 export const ITEMS_TAB = "items";
 export const SCHEMA_TAB = "schema";
+export const PARTIQL_TAB = "partiql";
 
 const MINUTE = 60;
 const HOUR = 3600;
@@ -42,9 +43,10 @@ export const TABLE_TABS: TableTab[] = [
     label: "Items",
     about: "What's in the table?",
     shows: [
-      "Its items, 50 at a time",
+      "Its items, 50 at a time, from the start or spread across it",
       "Items by partition key, on the table or an index",
       "One item whole, with a click",
+      "How many there are exactly",
     ],
     reads: "Query or Scan, which use the table's read units",
   },
@@ -54,10 +56,22 @@ export const TABLE_TABS: TableTab[] = [
     about: "What do its items look like?",
     shows: [
       "The kinds of item in it, and which attributes each has",
-      "The values an attribute takes",
+      "How often each value of an attribute occurs",
+      "The largest items",
       "What looks off",
     ],
     reads: "a sample of items, which uses the table's read units",
+  },
+  {
+    key: PARTIQL_TAB,
+    label: "PartiQL",
+    about: "Can I ask in SQL?",
+    shows: [
+      "A SELECT you write, with ? for values",
+      "Whether it asks by a key or reads the table",
+      "One item whole, with a click",
+    ],
+    reads: "PartiQL SELECT, which uses the table's read units; nothing that writes is sent",
   },
 ];
 
@@ -78,13 +92,14 @@ export interface ItemFilter {
   value: string;
 }
 
-/** What the Items tab asks for: `partition` '' reads from the start. */
+/** What the Items tab asks for: `partition` '' reads from the start, or, with `isSpread`, a few items from each part. */
 export interface ItemsQuery {
   index: string;
   partition: string;
   op: string;
   sort: string;
   isDescending: boolean;
+  isSpread: boolean;
   filters: ItemFilter[];
 }
 
@@ -94,6 +109,7 @@ export const NO_QUERY: ItemsQuery = {
   op: "=",
   sort: "",
   isDescending: false,
+  isSpread: false,
   filters: [],
 };
 
@@ -141,7 +157,8 @@ function filtersOf(text: string): ItemFilter[] {
   }
 }
 
-function filtersText(filters: ItemFilter[]): string {
+/** Filters as the address and the server take them: JSON, '' without any. */
+export function filtersText(filters: ItemFilter[]): string {
   return filters.length ? JSON.stringify(filters.map(({ attribute, op, value }) => [attribute, op, value])) : "";
 }
 
@@ -153,6 +170,7 @@ export function itemsQueryOf(args: Record<string, string>): ItemsQuery {
     op: args.op && args.op in SORT_OPERATORS ? args.op : "=",
     sort: args.sk ?? "",
     isDescending: args.desc === "1",
+    isSpread: args.spread === "1" && !args.pk,
     filters: filtersOf(args.where ?? ""),
   };
 }
@@ -166,6 +184,7 @@ export function itemsRoute(table: string, query: ItemsQuery, item = ""): string 
     op: isNarrowed && query.op !== "=" ? query.op : "",
     sk: isNarrowed ? query.sort : "",
     desc: query.partition && query.isDescending ? "1" : "",
+    spread: query.isSpread && !query.partition ? "1" : "",
     where: filtersText(query.filters),
     item,
   });
@@ -180,6 +199,7 @@ export function itemsAddress(table: string, query: ItemsQuery, start = ""): stri
     sort: query.sort,
     descending: query.isDescending ? "true" : "",
     where: filtersText(query.filters),
+    spread: query.isSpread && !query.partition ? "true" : "",
     start,
   };
   const text = new URLSearchParams(Object.entries(asked).filter(([, value]) => value !== "")).toString();
@@ -232,14 +252,17 @@ function itemsRouteOf(table: string, action: Action): string | null {
   const kwargs = action.kwargs ?? {};
   const filters = filtersOfWhere(kwargs.where);
   const sort = sortOf(positionalSort ?? kwargs.sort);
-  if (action.command === "scan")
-    return filters ? itemsRoute(table, { ...NO_QUERY, index: indexOf(kwargs), filters }) : null;
+  if (READS_THE_TABLE.has(action.command ?? ""))
+    return filters
+      ? itemsRoute(table, { ...NO_QUERY, index: indexOf(kwargs), isSpread: action.command === "sample", filters })
+      : null;
   if (!isSimple(partition) || !filters || !sort) return null;
   return itemsRoute(table, {
     index: indexOf(kwargs),
     partition: String(partition),
     ...sort,
     isDescending: kwargs.descending === true,
+    isSpread: false,
     filters,
   });
 }
@@ -250,30 +273,82 @@ function indexOf(kwargs: Record<string, unknown>): string {
 
 /** schema('orders', 5000) -> the Schema tab on that sample; null with options the tab hasn't got. */
 function schemaRouteOf(table: string, action: Action): string | null {
-  const { n: named, ...others } = action.kwargs ?? {};
+  const { n: named, table: _table, ...others } = action.kwargs ?? {};
   if (Object.keys(others).length) return null;
   const sample = action.args?.[1] ?? named;
   return tablePage(table, SCHEMA_TAB, typeof sample === "number" ? { n: String(sample) } : {});
 }
 
-const ITEM_COMMANDS = new Set(["scan", "query", "get"]);
+/** value_counts('orders', 'status') and largest('orders') -> the Schema tab; null when they read only some of the items. */
+function countingRouteOf(table: string, action: Action): string | null {
+  const { where, index, attribute: named } = action.kwargs ?? {};
+  if (where || index) return null;
+  if (action.command === "largest") return tablePage(table, SCHEMA_TAB);
+  const attribute = action.args?.[1] ?? named;
+  return typeof attribute === "string" ? tablePage(table, SCHEMA_TAB, { attr: attribute }) : null;
+}
+
+const SQL_TABLE = /\bfrom\s+(?:"([^"]+)"|([\w.-]+))/i;
+
+/** The PartiQL tab with a statement in it, its ? values as they're typed in their boxes. */
+export function partiqlRoute(table: string, statement: string, values: string[] = [], item = ""): string {
+  return tablePage(table, PARTIQL_TAB, {
+    sql: statement,
+    values: values.length ? JSON.stringify(values) : "",
+    item,
+  });
+}
+
+/** sql('SELECT * FROM "orders" WHERE pk = ?', 'USER#1') -> the PartiQL tab of the table it reads, with its values. */
+function sqlRouteOf(action: Action): string | null {
+  const [positional, ...values] = action.args ?? [];
+  const statement = positional ?? action.kwargs?.statement;
+  if (typeof statement !== "string") return null;
+  const [, quoted, bare] = SQL_TABLE.exec(statement) ?? [];
+  const table = quoted ?? bare;
+  return table ? partiqlRoute(table, statement, values.map(filterValue)) : null;
+}
+
+const READS_THE_TABLE = new Set(["scan", "sample", "count"]);
+const ITEM_COMMANDS = new Set([...READS_THE_TABLE, "query", "get"]);
+const SCHEMA_COMMANDS = new Set(["schema", "value_counts", "largest"]);
 
 /**
- * Where a call goes on a table's page: scan(), query() and get() -> the Items tab asking for the same, schema() -> the
- * Schema tab, table_info() -> the Overview; null for a command, a call the page can't say or one about no table.
+ * Where a call goes on a table's page: scan(), sample(), count(), query() and get() -> the Items tab asking for the
+ * same, schema(), value_counts() and largest() -> the Schema tab, sql() -> the PartiQL tab, table_info() -> the
+ * Overview; null for a command, a call the page can't say or one about no table.
  */
 export function tablePageForAction(action: Action): string | null {
-  const table = action.args?.[0];
-  if (action.cli || !action.command || typeof table !== "string") return null;
+  if (action.cli || !action.command) return null;
+  if (action.command === "sql") return sqlRouteOf(action);
+  const table = action.args?.[0] ?? action.kwargs?.table;
+  if (typeof table !== "string") return null;
   if (action.command === "table_info") return tablePage(table);
   if (action.command === "schema") return schemaRouteOf(table, action);
+  if (SCHEMA_COMMANDS.has(action.command)) return countingRouteOf(table, action);
   return ITEM_COMMANDS.has(action.command) ? itemsRouteOf(table, action) : null;
 }
 
 /** What a link to a finding's place on the page says. */
 export function tableLabelFor(action: Action): string {
-  if (action.command === "schema") return "Open Schema";
+  if (action.command === "value_counts") return "Count its values";
+  if (SCHEMA_COMMANDS.has(action.command ?? "")) return "Open Schema";
   return ITEM_COMMANDS.has(action.command ?? "") ? "See those items" : "Open it";
+}
+
+/**
+ * The page an old report's address opens, from its command and form texts (`table=orders`, `attribute=status`): the
+ * table's page on the tab that does it, or null when it names no table.
+ */
+export function tablePageForCommand(command: string, args: Record<string, string>): string | null {
+  if (command === "sql") return sqlRouteOf({ call: command, command, kwargs: { statement: args.statement } });
+  const { table, attribute = "", key = "", partition = "", n = "", index = "" } = args;
+  if (!table) return null;
+  if (command === "value_counts") return tablePage(table, SCHEMA_TAB, { attr: attribute });
+  if (command === "schema") return tablePage(table, SCHEMA_TAB, { n });
+  if (command === "largest") return tablePage(table, SCHEMA_TAB);
+  if (!ITEM_COMMANDS.has(command)) return tablePage(table);
+  return itemsRoute(table, { ...NO_QUERY, index, partition: partition || key, isSpread: command === "sample" });
 }
 
 /** The verdict's buttons: its items, then what they look like. */

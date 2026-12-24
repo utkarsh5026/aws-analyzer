@@ -741,7 +741,8 @@ interface NimProps {
   isEndless?: boolean;
 }
 
-function Cloudy({ mood = "", size = 96, isSmall = false, isPetted = false, isEndless = false }: NimProps) {
+/** Nim itself, drawn whether or not the mascot is on: for its way home and back (home/HomeShow.tsx). */
+export function Cloudy({ mood = "", size = 96, isSmall = false, isPetted = false, isEndless = false }: NimProps) {
   const looks = [
     "aa-nim",
     mood ? `aa-is-${mood}` : "aa-is-calm",

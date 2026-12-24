@@ -1,12 +1,13 @@
 /**
  * A table's Schema tab: the verdict on how its items look, the sample's numbers, which attributes each kind of item
- * holds (AttributeGrid) with the picked one beside it, and what to fix, beside the items by size and the largest ones.
+ * holds (AttributeGrid) with the picked one beside it, and what to fix, beside the items by size and the largest ones, which a
+ * read of more of the table finds once it's asked for.
  * The sample's size, the kind and the attribute are in the address.
  */
 
 import { RotateCw, Search } from "lucide-preact";
 import { useState } from "preact/hooks";
-import type { SchemaPage } from "../../api/dynamodb";
+import type { PageTable, SchemaPage } from "../../api/dynamodb";
 import { CopyButton } from "../../blocks/actions";
 import { countWords } from "../../lib/apiPage";
 import { humanSize } from "../../lib/progress";
@@ -28,13 +29,15 @@ import {
   sortCounts,
 } from "../../lib/tableSchema";
 import { Icon } from "../Icon";
-import { B_NOTE, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SEG } from "../look";
+import { B_NOTE, CHIP, GHOST, LABEL, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SEG } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, type VerdictLink, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { AttributeGrid } from "./AttributeGrid";
 import { AttributePanel } from "./AttributePanel";
+import { Reaches, ReadOutcome } from "./DeepRead";
+import { useTableRead } from "./useTableRead";
 
 const PERCENT = 100;
 const LARGE_ITEM_BYTES = 300 * 1024;
@@ -181,7 +184,7 @@ function KindNote({ table, page, kind }: { table: string; page: SchemaPage; kind
 }
 
 interface AttributesProps {
-  table: string;
+  table: PageTable;
   page: SchemaPage;
   view: SchemaView;
 }
@@ -191,7 +194,7 @@ function Attributes({ table, page, view }: AttributesProps) {
   const open = page.attributes.find((attribute) => attribute.path === view.attribute);
   const attributes = shownAttributes(page, view.kind, filter);
   const show = (changed: Partial<SchemaView>) => {
-    location.hash = schemaRoute(table, { ...view, ...changed });
+    location.hash = schemaRoute(table.name, { ...view, ...changed });
   };
   const left = page.attributes_total - page.attributes.length;
   return (
@@ -202,7 +205,7 @@ function Attributes({ table, page, view }: AttributesProps) {
           <span>click an attribute for its values</span>
         </div>
         <FilterBar page={page} filter={filter} onFilter={setFilter} />
-        <KindNote table={table} page={page} kind={view.kind} />
+        <KindNote table={table.name} page={page} kind={view.kind} />
         {attributes.length ? (
           <AttributeGrid
             page={page}
@@ -258,26 +261,49 @@ function Sizes({ page }: { page: SchemaPage }) {
   );
 }
 
-/** The largest items worth opening: none when every item is small, as listing them would say nothing. */
-function Largest({ table, page }: { table: string; page: SchemaPage }) {
-  const items = page.largest.filter((item) => item.size >= LEAST_LISTED_BYTES);
-  if (!items.length) return null;
+/**
+ * The largest items: the sample's, but for small ones, which say nothing, and those a read of more of the table finds
+ * once it's asked for.
+ */
+function Largest({ table, page }: { table: PageTable; page: SchemaPage }) {
+  const read = useTableRead();
+  const { found } = read;
+  const items = (found?.largest ?? page.largest).filter((item) => item.size >= LEAST_LISTED_BYTES);
+  const from = page.is_whole || found?.is_whole ? "" : "of the sample";
   return (
     <section class={`${OV_PANEL} aa-ddb-largest ${OV_ENTER}`} style={{ "--aa-step": 6 }} aria-label="Largest items">
       <div class={OV_PANEL_HEAD}>
         <h2>Largest items</h2>
-        <span>{page.is_whole ? "" : "of the sample"}</span>
+        <span>{found && !found.is_whole ? "of those read" : from}</span>
       </div>
-      <ol class="tw:m-0 tw:p-0 tw:list-none tw:text-[.8rem]">
-        {items.map((item) => (
-          <li key={item.key} class="tw:flex tw:justify-between tw:gap-3 tw:py-1 tw:[&+&]:border-t tw:[&+&]:border-line">
-            <a class="tw:font-mono tw:truncate" href={itemsRoute(table, NO_QUERY, item.key)} title={item.name}>
-              {item.name}
-            </a>
-            <span class="tw:whitespace-nowrap">{humanSize(item.size)}</span>
-          </li>
-        ))}
-      </ol>
+      {items.length ? (
+        <ol class="tw:m-0 tw:p-0 tw:list-none tw:text-[.8rem]">
+          {items.map((item) => (
+            <li
+              key={item.key}
+              class="tw:flex tw:justify-between tw:gap-3 tw:py-1 tw:[&+&]:border-t tw:[&+&]:border-line"
+            >
+              <a class="tw:font-mono tw:truncate" href={itemsRoute(table.name, NO_QUERY, item.key)} title={item.name}>
+                {item.name}
+              </a>
+              <span class="tw:whitespace-nowrap">{humanSize(item.size)}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p class={`${QUIET} tw:m-0`}>All under 1 KB.</p>
+      )}
+      {page.is_whole ? null : (
+        <div class="tw:flex tw:flex-col tw:gap-2 tw:mt-3">
+          <ReadOutcome read={read} />
+          <span class={LABEL}>Look through more</span>
+          <Reaches
+            table={table}
+            read={read}
+            onPick={(reach) => read.start({ kind: "largest", table: table.name, limit: reach.limit })}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -305,8 +331,15 @@ function SchemaBody({ table, page, view, offered }: AttributesProps & { offered:
   );
 }
 
-/** The Schema tab of table `name`, showing what `route` asks for. */
-export function SchemaTab({ name, route, offered }: { name: string; route: Route; offered: Set<string> }) {
+interface SchemaTabProps {
+  table: PageTable;
+  route: Route;
+  offered: Set<string>;
+}
+
+/** The Schema tab of a table, showing what `route` asks for. */
+export function SchemaTab({ table, route, offered }: SchemaTabProps) {
+  const { name } = table;
   const view = schemaViewOf(route.args);
   const read = useRead<SchemaPage>(schemaAddress(name, view.sample));
   const page = read.data;
@@ -327,7 +360,7 @@ export function SchemaTab({ name, route, offered }: { name: string; route: Route
       <VerdictPanel verdict={page.verdict} links={verdictLinks(name, page)} />
       <ReadingBar page={page} view={view} isReading={read.reading} onSample={pickSample} onRead={read.readAgain} />
       {page.sampled ? (
-        <SchemaBody table={name} page={page} view={view} offered={offered} />
+        <SchemaBody table={table} page={page} view={view} offered={offered} />
       ) : (
         <Nothing>
           <p class={B_NOTE}>Once the table holds items, their attributes, types and sizes show here.</p>
