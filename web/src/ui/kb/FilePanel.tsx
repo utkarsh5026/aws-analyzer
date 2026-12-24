@@ -24,11 +24,12 @@ import { ChunksView, StepsView } from "../../blocks/Bedrock";
 import { Findings } from "../../blocks/Shared";
 import { changedAgo } from "../../lib/ago";
 import { followFile } from "../../lib/connections";
-import { rankWords } from "../../lib/kbPages";
+import { isStillInS3, rankWords } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
 import { GHOST, PILL, QUIET, STATUS } from "../look";
+import { OpenInS3 } from "../OpenInS3";
 import { Waiting } from "../scenes/Scene";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
@@ -99,12 +100,11 @@ interface PanelProps {
 }
 
 function Head({
-  kb,
   file,
   previous,
   next,
   onOpen,
-}: Omit<PanelProps, "listed" | "question" | "onAsk"> & {
+}: Omit<PanelProps, "kb" | "listed" | "question" | "onAsk"> & {
   file: KbFile;
 }) {
   return (
@@ -116,11 +116,6 @@ function Head({
       >
         {file.name}
       </code>
-      <CopyButton text={file.uri} label="Copy path" />
-      <a class={`${GHOST} tw:no-underline`} href={followFile(kb, file.key)}>
-        <Icon of={Waypoints} />
-        Follow it into the index
-      </a>
       <span class="aa-run-panel-nav">
         <button
           type="button"
@@ -146,6 +141,20 @@ function Head({
           <Icon of={X} alone />
         </button>
       </span>
+    </div>
+  );
+}
+
+/** What can be done with the file: its path to copy, the file itself in S3, and its way into the index. */
+function Actions({ kb, file }: { kb: string; file: KbFile }) {
+  return (
+    <div class="aa-kb-panel-actions tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:text-[.85rem]">
+      <CopyButton text={file.uri} label="Copy path" />
+      {isStillInS3(file) ? <OpenInS3 uri={file.uri} class={GHOST} /> : null}
+      <a class={`${GHOST} tw:no-underline`} href={followFile(kb, file.key)}>
+        <Icon of={Waypoints} />
+        Follow it into the index
+      </a>
     </div>
   );
 }
@@ -369,7 +378,8 @@ export function FilePanel({ kb, listed, question, previous, next, onOpen, onAsk 
   const file = data?.file ?? listed;
   return (
     <aside class={`aa-run-panel ${KB_PANEL}`} aria-label={file.name}>
-      <Head kb={kb} file={file} previous={previous} next={next} onOpen={onOpen} />
+      <Head file={file} previous={previous} next={next} onOpen={onOpen} />
+      <Actions kb={kb} file={file} />
       <p class="aa-kb-panel-note tw:m-0 tw:text-[.86rem]">{file.note}</p>
       {file.reason ? <p class={RUN_ERROR}>{file.reason}</p> : null}
       <Facts file={file} />
