@@ -9,7 +9,7 @@ execution's own input and output, its findings and the commands to redrive it or
 machine's graph, which the execution's own page (#/stepfunctions/@execution/<name>) draws without reading the state
 machine's. The pure side is stepfunctions/analysis/inspection.py. What was read is kept for KEPT seconds. Nothing here
 starts, stops or redrives an execution: every command is to copy, and starting one is the Start tab's (sfn_start.py),
-after which the lists kept are forgotten.
+after which the lists kept are forgotten. ExecutionReads also reads one execution beside another (sfn_compare.py).
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from ..stepfunctions.models import ExecutionDetail, ExecutionPage
 from .page_parts import PageFinding, page_findings
 from .runner import ReportRunner
 from .runs import run_json
+from .sfn_compare import ComparisonView, PairAsked, comparison_view, nothing_to_compare
 from .sfn_failures import FAILURES_READ, FailuresTab, failures_tab
 from .sfn_pages import PageExecution, PageMarks, execution_marks, page_execution
 
@@ -189,6 +190,10 @@ def _started(text: str) -> datetime | None:
     return parse_time(text) if text else None
 
 
+def _named_among(listed: list[PageExecution], name: str) -> PageExecution | None:
+    return next((execution for execution in listed if name in (execution.name, execution.arn)), None)
+
+
 class ExecutionReads:
     """
     The tabs' reads, on the service's analyzer (ReportRunner.core): a state machine's executions, one execution, and
@@ -249,6 +254,30 @@ class ExecutionReads:
         if not ref:
             raise ValueError("Name the execution: ?ref=<name or ARN>.")
         return self._kept_or_read(("one", machine, ref), refresh, lambda: self._read_one(machine, ref, started))
+
+    def compare(self, machine: str, asked: PairAsked, *, refresh: bool = False) -> ComparisonView:
+        """
+        One execution of the state machine `machine` beside another, by default the newest that succeeded before it,
+        with the executions of the last `asked.days` days to pick another from.
+        """
+        if not asked.ref:
+            raise ValueError("Name the execution: ?ref=<name or ARN>.")
+        listed = self.executions(machine, days=asked.days).executions
+        return self._kept_or_read(("compare", machine, asked), refresh,
+                                  lambda: self._read_pair(machine, asked, listed))
+
+    def _read_pair(self, machine: str, asked: PairAsked, listed: list[PageExecution]) -> ComparisonView:
+        core, other = self.runner.core(SERVICE), asked.other
+        this = core.execution(asked.ref, machine=machine, max_events=HISTORY_EVENTS, logs=False,
+                              started=_started(asked.started))
+        found = _named_among(listed, other) if other else core.last_success(this)
+        if found is None and not other:
+            return nothing_to_compare(this, others=listed, now=_utcnow())
+        reference, start = (found.arn, found.start) if found is not None else (other, None)
+        beside = core.execution(reference, machine=machine, max_events=HISTORY_EVENTS, logs=False, started=start)
+        if beside.execution.arn == this.execution.arn:
+            raise ValueError("That's the same execution: pick another one to compare it with.")
+        return comparison_view(this, beside, others=listed, now=_utcnow())
 
     def _read_one(self, machine: str, ref: str, started: str) -> ExecutionView:
         core = self.runner.core(SERVICE)

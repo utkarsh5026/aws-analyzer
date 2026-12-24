@@ -242,6 +242,17 @@ function Tools(props: {
         <Icon of={Copy} />
         Copy all
       </button>
+      {page.mermaid ? (
+        <button
+          type="button"
+          class={GHOST}
+          title="Copy its flow as a Mermaid flowchart, to paste into a README, a Markdown cell or mermaid.live"
+          onClick={() => copyText(page.mermaid)}
+        >
+          <Icon of={Workflow} />
+          Copy as Mermaid
+        </button>
+      ) : null}
     </div>
   );
 }

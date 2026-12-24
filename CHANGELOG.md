@@ -15,6 +15,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Every table in one list, throttled and unprotected ones first, with its items, reads and writes, billing and cost.
   - A table's page now does the rest: a spread sample and an exact count in *Items*, values and largest items over the whole table in *Schema*, and a *PartiQL* tab for a SELECT.
   - Anything that reads every item says first what it takes, and *Stop* keeps what it found. Old links open the tab that took their place.
+- 🧰 **Browser: the cloud mascot goes home, and comes back** ([#490](https://github.com/utkarsh5026/aws-analyzer/pull/490))
+  - Turn *Cloud mascot* off in *Appearance* and it walks into its little house with a suitcase; turn it on and it leaps out into confetti.
+  - The switch works at once, clicks pass through, and a second click on it cuts the show short.
+  - With "reduce motion" on in your system, the change is instant.
+- 🔀 **Step Functions: compare two executions in the browser**
+  - *Compare*, on an execution, puts it beside the last one that worked, or any you pick, and says what sets it apart.
+  - Every state's time and tries are side by side, then the input fields one has and the other hasn't.
+  - *Where time goes*, on a state machine's graph, now has a table of its states and what would make it faster.
 - ⚡ **Lambda: a page for one run** ([#482](https://github.com/utkarsh5026/aws-analyzer/pull/482))
   - *Open this run's page*, in the Logs and Errors tabs, says why the run failed, what most likely called it, and what it had already written.
   - Its code sits beside its log: the lines that ran, the line it stopped on, and whether that line is new.
@@ -49,6 +57,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🔀 **Browser: Step Functions opens on its state machines**
+  - Click Step Functions and you see every state machine; click one and everything about it is in its tabs. The side menu of reports is gone.
+  - The list says how many executions ran in 7 days, the share that didn't succeed and about what they cost a month.
+  - Old links to a report open the page that took its place, and nothing changes in a notebook.
 - 💬 **Browser: Bedrock is one place, and its chat keeps everything in the question box** ([#479](https://github.com/utkarsh5026/aws-analyzer/pull/479))
   - Bedrock chat is now a page of Bedrock, beside *Knowledge bases*, *Test* and *Models*. Old links still open.
   - Knowledge base, model, answer or search only, and settings are in the question box; only an answer's sources open beside it.

@@ -8,9 +8,10 @@ import { Check, Palette } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SCHEMES, type Scheme, type SwatchColours } from "../lib/scheme";
 import { THEME_CHOICES, type ThemeChoice } from "../lib/theme";
-import { chooseScheme, chooseTheme, mascotShown, scheme, showMascot, themeChoice } from "../state";
+import { chooseScheme, chooseTheme, mascotWanted, scheme, showMascot, themeChoice } from "../state";
 import { Icon } from "./Icon";
 import { revealFrom } from "./motion";
+import { prefersStillness } from "./stillness";
 import { useEscape } from "./useEscape";
 
 type Half = "light" | "dark";
@@ -101,11 +102,17 @@ function SchemeTile({ choice }: { choice: Scheme }) {
   );
 }
 
-/** The switch for Nim, the mascot: off, the page says how things went with plain icons. */
+/** The switch for Nim, the mascot: off, Nim goes home (nim/home/) and plain icons say how things went. */
 function MascotSwitch() {
-  const isOn = mascotShown.value;
+  const isOn = mascotWanted.value;
   return (
-    <button type="button" class="aa-ap-switch" role="switch" aria-checked={isOn} onClick={() => showMascot(!isOn)}>
+    <button
+      type="button"
+      class="aa-ap-switch"
+      role="switch"
+      aria-checked={isOn}
+      onClick={() => showMascot(!isOn, !prefersStillness())}
+    >
       <span>
         <span class="aa-ap-switch-name">Cloud mascot</span>
         <span class="aa-ap-switch-about">

@@ -81,7 +81,8 @@ interface Picks {
   days: number;
   view: string;
   step: string;
-  set: (change: { view?: string; step?: string; execution?: string }) => void;
+  other: string;
+  set: (change: { view?: string; step?: string; execution?: string; other?: string }) => void;
 }
 
 function Strip({ tab }: { tab: Tab }) {
@@ -396,6 +397,7 @@ function Body(props: { tab: Tab; page: MachinePage; args: Record<string, string>
       execution: args.execution ?? "",
       view: args.view ?? "",
       step: args.step ?? "",
+      other: change.execution ? "" : (args.other ?? ""),
       status: chip === "all" ? "" : chip,
       q: text,
       ...change,
@@ -411,6 +413,7 @@ function Body(props: { tab: Tab; page: MachinePage; args: Record<string, string>
     days: tab.days,
     view: args.view || "steps",
     step: args.step ?? "",
+    other: args.other ?? "",
     set: (change) => go(Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined))),
   };
   return (

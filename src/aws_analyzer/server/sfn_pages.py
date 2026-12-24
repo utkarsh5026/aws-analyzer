@@ -35,8 +35,8 @@ from botocore.exceptions import BotoCoreError, ClientError
 from .._kit.errors import _error_code
 from .._kit.fmt import _utcnow
 from ..stepfunctions.analysis import (
-    MachineDay, MachineVerdict, StateLine, failure_marks, flow_layout, machine_overview, monthly_cost, path_marks,
-    timing_marks, transitions_per_execution, waterfall,
+    MachineDay, MachineVerdict, StateLine, failure_marks, flow_layout, machine_overview, mermaid, monthly_cost,
+    path_marks, timing_findings, timing_marks, transitions_per_execution, waterfall,
 )
 from ..stepfunctions.analysis.callees import MachineCallee, machine_callees
 from ..stepfunctions.analysis.cost import free_tier_note
@@ -143,6 +143,7 @@ class MachinePage:
     transitions: int
     cost_note: str
     definition: str
+    mermaid: str
     callees: list[MachineCallee] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
@@ -245,6 +246,7 @@ class PageMarks:
     seconds: float = 0.0
     groups: list[PageGroup] = field(default_factory=list)
     timings: list[PageTiming] = field(default_factory=list)
+    findings: list[PageFinding] = field(default_factory=list)
     read: int = 0
     truncated: bool = False
 
@@ -307,7 +309,7 @@ def machine_page(read: MachineRead, prices: dict[str, float], read_at: datetime,
         findings=page_findings(overview.findings), passing=overview.passing,
         monthly=monthly_cost(machine, numbers, prices), transitions=transitions_per_execution(machine),
         cost_note="" if machine.is_express else free_tier_note(), definition=pretty_definition(machine.definition),
-        callees=machine_callees(machine),
+        mermaid=mermaid(machine) if machine.states else "", callees=machine_callees(machine),
         notes=notes, errors={**machine.errors, **read_errors},
     )
 
@@ -356,9 +358,10 @@ def failures_marks(layout: FlowLayout, report: FailureReport) -> PageMarks:
                      read=report.read, truncated=report.truncated)
 
 
-def timings_marks(layout: FlowLayout, report: TimingReport) -> PageMarks:
+def timings_marks(layout: FlowLayout, report: TimingReport, prices: dict[str, float]) -> PageMarks:
     """
-    Where the time goes in the succeeded executions read (pure): each state shaded by its share, and its numbers.
+    Where the time goes in the succeeded executions read (pure): each state shaded by its share, its numbers,
+    and what they say to change (each retry priced at `prices`).
     """
     top = timing_marks(layout, report)
     states, notes = _with_inner(top, inner_timing_marks(report.machine, report))
@@ -369,7 +372,7 @@ def timings_marks(layout: FlowLayout, report: TimingReport) -> PageMarks:
     if report.note:
         message = " ".join(part for part in (message, report.note) if part)
     return PageMarks("timings", top.legend, states, notes, [], message=message, timings=timings,
-                     read=len(report.executions), truncated=bool(report.partial))
+                     findings=page_findings(timing_findings(report, prices)), read=len(report.executions), truncated=bool(report.partial))
 
 
 def _read_error(exc: Exception) -> str:
@@ -449,7 +452,7 @@ class MachinePages:
             detail = core.execution(execution, machine=machine.arn, max_events=HISTORY_EVENTS, logs=False)
             return execution_marks(layout, detail)
         if by == "timings":
-            return timings_marks(layout, core.timings(machine.arn, n=TIMINGS_READ, since=f"{days}d"))
+            return timings_marks(layout, core.timings(machine.arn, n=TIMINGS_READ, since=f"{days}d"), core.prices)
         return failures_marks(layout, core.failures(machine.arn, since=f"{days}d", limit=FAILURES_READ))
 
 

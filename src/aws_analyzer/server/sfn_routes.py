@@ -4,7 +4,8 @@ state machine list read in two steps (sfn_list.py), GET /api/stepfunctions/machi
 a state machine's page, and GET .../marks?by=failures|timings|execution[&execution=<name or ARN>][&days=7]
 [&refresh=true], what colours its graph (sfn_pages.py), GET /api/stepfunctions/executions/<machine>?days= and GET
 /api/stepfunctions/execution?machine=&ref=[&started=], its Executions tab's list and one execution inspected
-(sfn_executions.py), GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py), and GET and
+(sfn_executions.py), GET /api/stepfunctions/compare?machine=&ref=[&other=], that execution beside another
+(sfn_compare.py), GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py), and GET and
 POST /api/stepfunctions/start/<machine>, its Start tab, the one route here that changes something (sfn_start.py). sfn_list,
 sfn_pages, sfn_executions and sfn_start, and the stepfunctions analyzer with them, are imported the first time they're asked for,
 so `aws_analyzer.server.app` alone loads no analyzer.
@@ -16,7 +17,7 @@ from types import ModuleType
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel
 
 from .._kit.errors import _error_code, _Hint
@@ -28,8 +29,8 @@ MARKS_SUFFIX = "/marks"
 _NOT_FOUND = 404
 _CONFLICT = 409
 _AWS_REFUSED = 502
-_MISSING = {"StateMachineDoesNotExist": "overview() lists the region's state machines.",
-            "ExecutionDoesNotExist": "executions() lists the state machine's executions."}
+_MISSING = {"StateMachineDoesNotExist": "The State machines list has the region's.",
+            "ExecutionDoesNotExist": "The state machine's Executions tab lists the ones there are."}
 
 
 def _sfn_pages() -> ModuleType:
@@ -42,6 +43,12 @@ def _sfn_executions() -> ModuleType:
     from . import sfn_executions
 
     return sfn_executions
+
+
+def _sfn_compare() -> ModuleType:
+    from . import sfn_compare
+
+    return sfn_compare
 
 
 def _sfn_start() -> ModuleType:
@@ -157,6 +164,12 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
     @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
     def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: kept_reads().execution(machine, ref, started=started, refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/compare", dependencies=[Depends(check_token)])
+    def compared(request: Request, machine: str, ref: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
+        texts = {key: request.query_params.get(key, "") for key in ("other", "started")}
+        asked = _sfn_compare().PairAsked(ref, days=days, **texts)
+        return _answer(lambda: kept_reads().compare(machine, asked, refresh=refresh))
 
     _add_start_routes(app, runner, check_token, started=lambda: kept_reads().forget_lists())
 

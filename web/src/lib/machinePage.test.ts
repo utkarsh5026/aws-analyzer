@@ -158,6 +158,7 @@ function page(unsuccessful: number, started: number, keepsHistory = true): Machi
     cost_note: "",
     callees: [],
     definition: "{}",
+    mermaid: "",
     notes: [],
     errors: {},
   };
@@ -223,18 +224,26 @@ describe("machinePageForAction", () => {
     expect(machinePageForAction(names, graph, 7)).toBe("#/stepfunctions/@machine/orders");
   });
 
-  it("leaves another state machine's calls, CLI commands and commands with no tab", () => {
+  it("leaves another state machine's calls, CLI commands and commands that are not its own", () => {
     const other: Action = { call: "failures('refunds')", command: "failures", args: ["refunds"] };
     const cli: Action = { call: "aws stepfunctions list", cli: true };
-    const compare: Action = { call: "compare('a', 'b')", command: "compare", args: ["a", "b"] };
+    const unknown: Action = { call: "help()", command: "help" };
     expect(machinePageForAction(names, other)).toBeNull();
     expect(machinePageForAction(names, cli)).toBeNull();
-    expect(machinePageForAction(names, compare)).toBeNull();
+    expect(machinePageForAction(names, unknown)).toBeNull();
+  });
+
+  it("opens an execution beside another for compare()", () => {
+    const pair: Action = { call: "compare('a', 'b')", command: "compare", args: ["a", "b"] };
+    const alone: Action = { call: "compare('orders/a')", command: "compare", args: ["orders/a"] };
+    const at = "#/stepfunctions/@machine/orders?tab=executions&execution=a&view=compare";
+    expect(machinePageForAction(names, pair)).toBe(`${at}&other=b`);
+    expect(machinePageForAction(names, alone)).toBe(at);
   });
 
   it("names the tab a link opens", () => {
     expect(machineLabelFor({ call: "", command: "executions" })).toBe("Open Executions");
-    expect(machineLabelFor({ call: "", command: "compare" })).toBe("Open it");
+    expect(machineLabelFor({ call: "", command: "compare" })).toBe("Compare them");
   });
 });
 

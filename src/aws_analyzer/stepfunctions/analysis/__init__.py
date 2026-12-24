@@ -23,7 +23,7 @@ from .timing import state_timings, timing_findings, timing_report
 from .trend import DayCount, FailureJump, daily_counts, failure_jump, trend_findings
 from .compare import (
     ExecutionComparison, InputDifference, StepDifference, compare_executions, compare_inputs, compare_steps,
-    comparison_findings,
+    comparison_findings, comparison_verdict,
 )
 from .retries import RetryAdvice, advice_finding, error_kind, matching_retry, retry_advice, retry_findings
 from .suspects import ChangeVerdict, change_findings, change_text, change_verdict, group_change_findings
@@ -64,6 +64,7 @@ __all__ = [
     "compare_inputs",
     "compare_steps",
     "comparison_findings",
+    "comparison_verdict",
     "ChangeVerdict",
     "DayCount",
     "FailureJump",

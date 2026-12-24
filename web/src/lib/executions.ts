@@ -6,6 +6,7 @@
  */
 
 import type { ExecutionsTab, PageExecution, StepDetail } from "../api/stepfunctions";
+import { COMPARE_VIEW } from "./executionPage";
 import { STEPFUNCTIONS } from "./machinePage";
 
 export const EXECUTIONS_TAB = "executions";
@@ -27,6 +28,7 @@ export const EXECUTION_VIEWS: { key: string; label: string }[] = [
   { key: "steps", label: "Steps" },
   { key: "graph", label: "Graph" },
   { key: "data", label: "Input & output" },
+  { key: COMPARE_VIEW, label: "Compare" },
   { key: "commands", label: "Commands" },
 ];
 
