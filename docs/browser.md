@@ -194,7 +194,7 @@ Only the service you pick is read, with the one listing call its report would ma
 - **Services already read** carry a green dot on their tile with how many names they hold, and their matches show under the results as *from memory · no new reads*.
 - **Services not read yet** say so on their tile: reading one is always a click you chose.
 - **What you typed** is highlighted in each name found.
-- **Pasting** an `s3://` path, an ARN or a console link picks its service and searches for its name. When it's in another region than the one being read, a line says so. A whole ARN works in Ctrl K and in each service's list too.
+- **Pasting** an `s3://` path, an ARN or a console link picks its service and searches for its name. A path to a file or folder in S3 is the first result: Enter opens it in the S3 browser. When it's in another region than the one being read, a line says so. A whole ARN works in Ctrl K and in each service's list too.
 - **↑ ↓ and Enter** open a match from the keyboard, even when pressed before the names have arrived. A Lambda function opens its own page ([below](#function)); anything else, until it has a page of its own, opens its service's main report for it (`bucket_info`, `table_info`, ...).
 
 Search covers Lambda, S3, DynamoDB, Step Functions, API Gateway, and SQS queues and SNS topics. The other services' commands are under *Every command, by service*, at the bottom of the page.

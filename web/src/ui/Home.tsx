@@ -2,6 +2,7 @@
  * The home page: search one service at a time. The service picked is the only one read (its listing call, through
  * GET /api/resources); services read before search instantly and their matches show "from memory"; the others are
  * tiles that say so, so reading one is a click. A pasted s3:// path, ARN or console link picks its service by itself.
+ * A path inside a bucket is a line of its own, first: the file or folder itself, which Enter opens in the S3 browser.
  * Enter pressed before the names have arrived opens the first match when they do. The line picked has a quick look
  * beside the results; under them, "Checked so far" and every service's commands.
  */
@@ -13,9 +14,11 @@ import type { Catalog, Resource, ResourceIndex, Service } from "../api/types";
 import { accessOf } from "../lib/access";
 import { readAgo } from "../lib/ago";
 import { ownServices } from "../lib/bedrock";
+import { kindOf } from "../lib/fileKinds";
+import { fileFromUri } from "../lib/folder";
 import { listPage } from "../lib/functionList";
 import { functionPage, LAMBDA } from "../lib/pages";
-import { type Pasted, readPasted, withoutQuotes } from "../lib/pasted";
+import { type Pasted, readPasted, s3Place, withoutQuotes } from "../lib/pasted";
 import { regionWords } from "../lib/regions";
 import { nameParts, rankResources, searchHints } from "../lib/search";
 import { chooseSearchService, indexes, keepIndex, openInNewTab, searchService } from "../state";
@@ -26,9 +29,11 @@ import { GHOST, LABEL, QUIET, RISE, SHEEN, SHINE, SPIN } from "./look";
 import { Nothing, Trouble } from "./nim/Said";
 import { openTarget, QuickLook } from "./QuickLook";
 import { RegionTag } from "./RegionPicker";
+import { FileIcon } from "./s3/FileIcon";
 import { Puzzled, Scene } from "./scenes/Scene";
 import { useTypedPlaceholder } from "./typing";
 import { useArrival } from "./useArrival";
+import { type S3Place, useS3Place } from "./useS3Place";
 import { WatchHomeLine } from "./watch/WatchMarks";
 
 const HIT = [
@@ -170,11 +175,19 @@ const FOUND = [
   "tw:[&.aa-with-look]:grid-cols-[minmax(0,1fr)_minmax(0,340px)]",
   "tw:[@media(max-width:1100px)]:[&:is(html_*).aa-with-look]:grid-cols-[minmax(0,1fr)]",
 ].join(" ");
+const PLACE = [
+  "tw:grid tw:grid-cols-[24px_minmax(0,1fr)] tw:items-center tw:gap-[2px_12px] tw:w-full tw:py-3 tw:px-4.5",
+  "tw:border-0 tw:bg-surface tw:text-left tw:cursor-pointer tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
+  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)] tw:[&_.aa-place-about]:col-start-2",
+].join(" ");
+const PLACE_NAME = "aa-place-name tw:text-ink tw:[font:500_.92rem_var(--mono)] tw:[overflow-wrap:anywhere]";
 const HOME_MORE = [
   "aa-home-more tw:grid tw:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] tw:gap-4.5 tw:[align-items:start]",
   "tw:mt-4.5 tw:[@media(max-width:900px)]:grid-cols-[minmax(0,1fr)]",
 ].join(" ");
 
+/** The pick while the pasted S3 path's own line is the one picked, above the names found. */
+const PLACE_PICKED = -1;
 const FROM_MEMORY_EACH = 3;
 const FROM_MEMORY_MOST = 6;
 const PICKER_ICON = 18;
@@ -236,6 +249,21 @@ function Hit({ service, resource, query, isPicked, arrivingAt, onPick }: HitProp
         New tab
       </button>
     </div>
+  );
+}
+
+/** The file or folder a pasted S3 path points at, above the buckets. */
+function PlaceLine({ place, isPicked }: { place: S3Place; isPicked: boolean }) {
+  return (
+    <section class={`aa-place ${RESULTS}`} aria-label="The S3 path you pasted">
+      <button type="button" class={`${PLACE}${isPicked ? " aa-on" : ""}`} onClick={place.open}>
+        <FileIcon kind={place.kind === "folder" ? "folder" : kindOf(fileFromUri(place.uri))} size={PICKER_ICON} />
+        <span class={PLACE_NAME}>{place.uri}</span>
+        <span class="aa-place-about tw:text-muted tw:text-[.82rem]" role="status">
+          {place.about}
+        </span>
+      </button>
+    </section>
   );
 }
 
@@ -556,11 +584,16 @@ export function Home({ loaded }: { loaded: Catalog }) {
   const key = service?.key ?? "";
   const [query, setQuery] = useState("");
   const [address, setAddress] = useState("");
-  const [picked, setPicked] = useState(0);
+  const [pick, setPicked] = useState(0);
   const [enterWaiting, setEnterWaiting] = useState(false);
   const { reading, readAgain } = useIndex(key);
   const index = indexes.value.get(key);
   const hits = index ? rankResources(index.resources, query) : [];
+  const place = useS3Place(key === "s3" ? address : "", (route) => {
+    location.hash = route;
+  });
+  const picked = place.uri ? pick : Math.max(0, pick);
+  const isS3Address = readPasted(address)?.service === "s3";
 
   useEffect(() => {
     if (!enterWaiting || !index) return;
@@ -576,14 +609,16 @@ export function Home({ loaded }: { loaded: Catalog }) {
     if (pasted && isAddress) chooseSearchService(pasted.service);
     setQuery(pasted && isAddress ? pasted.name : text);
     setAddress(isAddress ? text : "");
-    setPicked(0);
+    setPicked(isAddress && s3Place(text) ? PLACE_PICKED : 0);
     setEnterWaiting(false);
   };
   const keys = (event: KeyboardEvent) => {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setPicked(Math.max(0, Math.min(hits.length - 1, picked + step)));
+      setPicked(Math.max(place.uri ? PLACE_PICKED : 0, Math.min(hits.length - 1, picked + step)));
+    } else if (event.key === "Enter" && picked === PLACE_PICKED) {
+      place.open();
     } else if (event.key === "Enter" && hits[picked]) {
       location.hash = openTarget(key, hits[picked]);
     } else if (event.key === "Enter" && !index) {
@@ -600,8 +635,15 @@ export function Home({ loaded }: { loaded: Catalog }) {
         service={key}
         isReading={Boolean(reading && !reading.error)}
       />
-      <SearchBox services={searchable} service={service} query={query} onType={typed} onKey={keys} />
+      <SearchBox
+        services={searchable}
+        service={service}
+        query={isS3Address ? address : query}
+        onType={typed}
+        onKey={keys}
+      />
       <ElsewhereNote address={address} service={key} region={loaded.region} />
+      {place.uri ? <PlaceLine place={place} isPicked={picked === PLACE_PICKED} /> : null}
       <ServiceTiles services={searchable} current={key} reading={reading} />
       <div class={`${FOUND}${index && hits[picked] ? " aa-with-look" : ""}`}>
         <Results

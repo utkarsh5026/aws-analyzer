@@ -344,8 +344,50 @@ def test_pasting_an_address_picks_its_service(page, served):
     expect(page.locator(".aa-results-head")).to_contain_text("in Lambda")
     page.fill("#search", "s3://demo-lake/raw/2026/")
     expect(page.locator(".aa-home-tile.aa-on .aa-home-tile-name")).to_have_text("S3")
-    expect(page.locator("#search")).to_have_value("demo-lake")
+    expect(page.locator("#search")).to_have_value("s3://demo-lake/raw/2026/")
+    expect(page.locator(".aa-place-name")).to_have_text("s3://demo-lake/raw/2026/")
     expect(page.locator(".aa-hit-name").first).to_have_text("demo-lake")
+    page.fill("#search", "s3://demo-lake")
+    expect(page.locator(".aa-place")).to_have_count(0)
+    expect(page.locator(".aa-hit.aa-on .aa-hit-name")).to_have_text("demo-lake")
+
+
+CUSTOMERS = "s3://demo-lake/curated/customers.csv"
+CUSTOMERS_OPEN = f"#/s3/browse?uri=s3://demo-lake/curated/&file={CUSTOMERS}"
+
+
+def test_a_pasted_s3_path_finds_the_file_itself(page, served):
+    _open(page, served)
+    page.fill("#search", CUSTOMERS)
+    expect(page.locator(".aa-place")).to_contain_text("File in s3://demo-lake/curated/")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-s3-row.aa-on")).to_contain_text("customers.csv")
+    assert _hash(page) == CUSTOMERS_OPEN
+
+
+def test_enter_right_after_pasting_an_s3_path_still_opens_the_file(page, served):
+    _open(page, served)
+    page.fill("#search", CUSTOMERS)
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-s3-row.aa-on")).to_contain_text("customers.csv")
+
+
+def test_a_pasted_s3_path_with_nothing_there_says_so(page, served):
+    _open(page, served)
+    page.fill("#search", "s3://demo-lake/curated/nope.csv")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-place")).to_contain_text("no file or folder named 'nope.csv'")
+    expect(page.locator(".aa-home-title")).to_be_visible()
+
+
+def test_ctrl_k_opens_the_file_a_pasted_s3_path_names(page, served):
+    _open(page, served)
+    page.keyboard.press("Control+k")
+    page.fill("#palette-input", CUSTOMERS)
+    expect(page.locator("#palette-list li").first).to_contain_text("File in s3://demo-lake/curated/")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-s3-row.aa-on")).to_contain_text("customers.csv")
+    expect(page.locator("#palette")).to_be_hidden()
 
 
 def test_a_whole_arn_finds_its_function_in_every_search_box(page, served):
@@ -360,7 +402,8 @@ def test_a_whole_arn_finds_its_function_in_every_search_box(page, served):
     page.fill("#palette-input", arn)
     expect(page.locator("#palette-list li .aa-t").first).to_have_text("orders-etl · function · Lambda")
     page.fill("#palette-input", "arn:aws:s3:::demo-lake/raw/a.csv")
-    expect(page.locator("#palette-list li .aa-t").first).to_have_text("demo-lake · bucket · S3")
+    expect(page.locator("#palette-list li .aa-t").nth(0)).to_have_text("s3://demo-lake/raw/a.csv · file")
+    expect(page.locator("#palette-list li .aa-t").nth(1)).to_have_text("demo-lake · bucket · S3")
     page.fill("#palette-input", "arn:aws:s3:::nobody-has-this")
     expect(page.locator(".aa-palette-note")).to_contain_text("Nothing in S3 is named")
     _open(page, served, "#/lambda_functions/list")

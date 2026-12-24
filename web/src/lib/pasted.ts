@@ -62,11 +62,33 @@ function fromConsole(text: string): Pasted | null {
   const url = new URL(text);
   const found = CONSOLE_SERVICES.find(([pattern]) => pattern.test(url.pathname));
   if (!found) return null;
-  const route = url.hash.replace(/^#/, "");
-  const named = route.match(/(?:functions|tables|statemachines|queues|topics|buckets)\/([^/?#]+)/i);
+  const route = found[1] === "s3" ? url.pathname : url.hash.replace(/^#/, "");
+  const named = route.match(/(?:functions|tables|statemachines|queues|topics|buckets|object)\/([^/?#]+)/i);
   const fromQuery = url.searchParams.get("name") ?? url.searchParams.get("bucket") ?? "";
   const region = found[1] === "s3" ? "" : (regionIn(text) ?? "");
   return { service: found[1], name: decodeURIComponent(named?.[1] ?? fromQuery), region };
+}
+
+function consolePrefix(address: string): string {
+  try {
+    return new URL(address).searchParams.get("prefix") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The file or folder a pasted `s3://` path, object ARN or S3 console link points at inside its bucket, as an `s3://`
+ * path; '' for a bucket alone or anything else.
+ */
+export function s3Place(text: string): string {
+  const address = withoutQuotes(text);
+  const path = address.match(/^(?:s3:\/\/|arn:aws[a-z-]*:s3:::)([^/]+\/.+)$/)?.[1];
+  if (path) return `s3://${path}`;
+  const pasted = readPasted(address);
+  if (pasted?.service !== "s3" || !pasted.name || !address.startsWith("https://")) return "";
+  const prefix = consolePrefix(address);
+  return prefix ? `s3://${pasted.name}/${prefix}` : "";
 }
 
 /** What a pasted `s3://` path, ARN or AWS console link points at, else null. */
