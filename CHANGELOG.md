@@ -11,10 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🪵 **Browser: follow one request through every log**
+- 🪵 **Browser: follow one request through every log** ([#508](https://github.com/utkarsh5026/aws-analyzer/pull/508))
   - CloudWatch Logs' new *Follow a request* tab shows each service it went through on one clock, where it failed and the longest silence.
   - Paste an ID, or click *Follow this request* on any line. It also follows the other IDs the request goes by.
-- 🪵 **Browser: search logs by JSON field**
+- 🪵 **Browser: search logs by JSON field** ([#508](https://github.com/utkarsh5026/aws-analyzer/pull/508))
   - Type `status:504`, `duration>1000` or `-path:/health`, or click a value in *Fields to filter by*.
   - The values your errors share come first.
 - 🚢 **Browser: Amazon ECS, every service and why its tasks stop** ([#503](https://github.com/utkarsh5026/aws-analyzer/pull/503))
@@ -41,7 +41,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🪵 **Browser: CloudWatch Logs shows when each error started, and whether it's new**
+- 🪵 **Browser: CloudWatch Logs shows when each error started, and whether it's new** ([#508](https://github.com/utkarsh5026/aws-analyzer/pull/508))
   - Each error has a row of dots over the time you picked, compared with as much time before, and a busy log group's older errors are counted too.
   - Drag across the chart to read only that stretch.
   - *Kinds of line* sorts thousands of lines into what they say, so you can hide the noisy ones.
