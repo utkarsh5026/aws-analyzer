@@ -18,7 +18,7 @@ import {
   takesValue,
 } from "../../lib/tablePage";
 import { Icon } from "../Icon";
-import { CHIP, GHOST, QUIET, RUN } from "../look";
+import { CHIP, GHOST, QUIET, RUN, SEG } from "../look";
 
 const BOX = [
   "aa-ddb-box tw:h-8.5 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-page tw:text-ink tw:text-[.84rem]",
@@ -178,12 +178,36 @@ function OrderButton({ draft, onDraft }: { draft: ItemsQuery; onDraft: DraftSett
   );
 }
 
+/** Where to read from when no partition key is given: the start, or a few items from each part of the table. */
+function StartPicker({ isSpread, onPick }: { isSpread: boolean; onPick: (isSpread: boolean) => void }) {
+  const choices = [
+    { isSpread: false, label: "From the start", title: "The first items, then the next: neighbours share keys" },
+    { isSpread: true, label: "Spread across", title: "A few items from each part of the table: a fairer look at it" },
+  ];
+  return (
+    <fieldset class={`${SEG} aa-ddb-start`} aria-label="Where to read from">
+      {choices.map((choice) => (
+        <button
+          key={choice.label}
+          type="button"
+          class={choice.isSpread === isSpread ? "aa-on" : ""}
+          aria-pressed={choice.isSpread === isSpread}
+          title={choice.title}
+          onClick={() => onPick(choice.isSpread)}
+        >
+          {choice.label}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 /** A query without what was left half typed: a filter with no attribute, or one missing its value. */
 function finished(draft: ItemsQuery): ItemsQuery {
   const filters = draft.filters
     .map((filter) => ({ ...filter, attribute: filter.attribute.trim() }))
     .filter((filter) => filter.attribute && (filter.value !== "" || !takesValue(filter.op)));
-  return { ...draft, filters };
+  return { ...draft, isSpread: draft.isSpread && !draft.partition, filters };
 }
 
 interface ItemsQueryBarProps {
@@ -235,6 +259,9 @@ export function ItemsQueryBar({ paths, query, columns, onAsk }: ItemsQueryBarPro
           <Icon of={Plus} />
           Add a filter
         </button>
+        {draft.partition ? null : (
+          <StartPicker isSpread={draft.isSpread} onPick={(isSpread) => onAsk(finished({ ...draft, isSpread }))} />
+        )}
         <span class={QUIET}>{draft.filters.length ? FILTER_NOTE : pathWords(path)}</span>
       </div>
       <datalist id={COLUMNS_LIST}>

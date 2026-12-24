@@ -65,6 +65,10 @@ export const themeChoice = signal<ThemeChoice>(themeChoiceFrom(kept(THEME_KEY)))
 export const scheme = signal(schemeFrom(kept(SCHEME_KEY)));
 /** Whether Nim, the mascot, is drawn; plain icons take its place when it isn't. */
 export const mascotShown = signal(mascotShownFrom(kept(MASCOT_KEY)));
+/** What the mascot's switch says: ahead of `mascotShown` while Nim is still on its way back. */
+export const mascotWanted = signal(mascotShown.value);
+/** Nim going home or coming back, while it plays (ui/nim/home/HomeShow.tsx); each showing has a number of its own. */
+export const homeShow = signal<{ number: number; isArriving: boolean } | null>(null);
 export const searchService = signal(kept(SEARCH_KEY) ?? "lambda_functions");
 /** Where the services' side starts folded when nobody has chosen: a phone's width, where it would fill the screen. */
 const NARROW_SCREEN = "(max-width: 820px)";
@@ -207,10 +211,28 @@ export function chooseScheme(key: string) {
   applyTheme();
 }
 
-/** Shows Nim, the mascot, or puts plain icons in its place, and remembers which. */
-export function showMascot(isShown: boolean) {
-  mascotShown.value = isShown;
+let showsPlayed = 0;
+
+/** Ends Nim's going or coming, where it would have ended: Nim on the page, or plain icons. */
+export function endHomeShow() {
+  mascotShown.value = mascotWanted.value;
+  homeShow.value = null;
+}
+
+/**
+ * Shows Nim, the mascot, or puts plain icons in its place, and remembers which. With `isPlayed`, Nim is seen going
+ * home or coming back, and the show changes `mascotShown` when it gets there; a show still playing is cut short.
+ */
+export function showMascot(isShown: boolean, isPlayed: boolean) {
+  endHomeShow();
+  mascotWanted.value = isShown;
   keep(MASCOT_KEY, isShown ? "on" : "off");
+  if (!isPlayed) {
+    endHomeShow();
+    return;
+  }
+  showsPlayed += 1;
+  homeShow.value = { number: showsPlayed, isArriving: isShown };
 }
 
 /** Folds the services' list to a rail of icons, or opens it again, and remembers which. */

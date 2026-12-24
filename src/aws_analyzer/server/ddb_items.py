@@ -2,8 +2,8 @@
 A DynamoDB table's items for its page's Items tab, read-only:
 
     items_page  a page of items (GET /api/dynamodb/items/<table>): Query when a partition key value is given, its sort
-                key narrowed with one condition, else Scan from the start; on the table or an index, filtered by
-                `where`, and carried on from the last page's `next`. A filter is applied after DynamoDB has read (and
+                key narrowed with one condition, else Scan from the start, or (`spread`) a sample of ITEMS_PER_PAGE
+                items spread across the table; on the table or an index, filtered by `where`, and carried on from the last page's `next`. A filter is applied after DynamoDB has read (and
                 billed) an item, so a filtered page stops after SCAN_LIMIT items read and says so.
     item_page   one item whole (GET /api/dynamodb/item/<table>?key=), read with GetItem by the key its row carries, so
                 a row of an index that copies only some attributes still opens to all of them.
@@ -49,7 +49,8 @@ _ORDER = {"<": "lt", "<=": "lte", ">": "gt", ">=": "gte"}
 class ItemsAsked:
     """
     What the Items tab asks for, as its address holds it: `partition` '' reads from the start, `op` and `sort` narrow
-    the sort key, `where` is JSON ([["status", "=", "failed"], ...]) and `start` the last page's `next`.
+    the sort key, `where` is JSON ([["status", "=", "failed"], ...]), `start` the last page's `next`, and `spread` reads a
+    few items from each part of the table instead of from its start.
     """
 
     table: str
@@ -60,6 +61,7 @@ class ItemsAsked:
     descending: bool = False
     where: str = ""
     start: str = ""
+    spread: bool = False
 
 
 @dataclass
@@ -86,8 +88,8 @@ class ItemRow:
 @dataclass
 class ItemsPage:
     """
-    A page of items: the key attributes, which come first in `columns`, what the read did ('scan' or 'query'), read
-    and cost, `next` to carry on with ('' at the end), and the same read as a call for a notebook cell.
+    A page of items: the key attributes, which come first in `columns`, what the read did ('scan', 'query', 'sample' or
+    'sql'), read and cost, `next` to carry on with ('' at the end), and the same read as a call for a notebook cell.
     """
 
     operation: str
@@ -163,7 +165,7 @@ def read_key(text: str) -> dict[str, dict[str, Any]]:
         raise ValueError("That isn't a key this page made: open the item from the list again.") from exc
 
 
-def _typed_values(text: str) -> list[Any]:
+def typed_values(text: str) -> list[Any]:
     """
     What a filter's text could mean: '42' -> [42, '42'], 'true' -> [True, 'true'], "'42'" -> ['42'], 'paid' ->
     ['paid']. DynamoDB compares one type at a time, and the reader shouldn't have to know which one an attribute holds.
@@ -196,7 +198,7 @@ def _one_condition(name: str, op: str, text: str) -> ConditionBase:
         return attribute.begins_with(text)
     if op == "type":
         return attribute.attribute_type(_type_code(text))
-    values = _typed_values(text)
+    values = typed_values(text)
     if op in _ORDER:
         return getattr(attribute, _ORDER[op])(values[0])
     if op == "!=":
@@ -227,7 +229,7 @@ def filter_of(where: str) -> ConditionBase | None:
 def _written_value(op: str, text: str) -> Any:
     if op == "type":
         return _type_code(text)
-    return text if op == "begins_with" else _typed_values(text)[0]
+    return text if op == "begins_with" else typed_values(text)[0]
 
 
 def _filters_written(where: str) -> dict[str, Any] | None:
@@ -258,7 +260,7 @@ def _call_of(asked: ItemsAsked) -> str:
     if asked.index:
         options["index"] = asked.index
     if not asked.partition:
-        return f"ui.{_call('scan', asked.table, **options)}"
+        return f"ui.{_call('sample' if asked.spread else 'scan', asked.table, **options)}"
     if asked.descending:
         options["descending"] = True
     return f"ui.{_call('query', asked.table, asked.partition, **options)}"
@@ -270,6 +272,9 @@ def _read(core: DynamoDBAnalyzer, asked: ItemsAsked) -> ItemPage:
     if not asked.partition:
         if asked.sort:
             raise ValueError("A sort key only narrows one partition key: fill in the partition key too.")
+        if asked.spread:
+            return core.sample(asked.table, ITEMS_PER_PAGE, where=options["where"], index=options["index"],
+                               scan_limit=SCAN_LIMIT)
         return core.scan(asked.table, ITEMS_PER_PAGE, **options)
     if asked.op not in _SORT_OPERATORS:
         raise ValueError(f"A sort key can't be compared with {asked.op!r}: use one of {', '.join(_SORT_OPERATORS)}.")
@@ -277,7 +282,7 @@ def _read(core: DynamoDBAnalyzer, asked: ItemsAsked) -> ItemPage:
     return core.query(asked.table, asked.partition, sort, n=ITEMS_PER_PAGE, descending=asked.descending, **options)
 
 
-def _row(item: dict[str, Any], key_names: list[str]) -> ItemRow:
+def item_row(item: dict[str, Any], key_names: list[str]) -> ItemRow:
     key = {name: to_dynamo(item[name]) for name in key_names if name in item}
     cells = {name: ItemCell(dynamo_type(value), format_value(value, CELL_CHARS)) for name, value in item.items()}
     return ItemRow(key_text(key), item_size(item), cells)
@@ -285,14 +290,16 @@ def _row(item: dict[str, Any], key_names: list[str]) -> ItemRow:
 
 def items_page(core: DynamoDBAnalyzer, asked: ItemsAsked) -> ItemsPage:
     """
-    One page of a table's items (see the module's docstring), its rows in the order DynamoDB gives them.
+    One page of a table's items (see the module's docstring), its rows in the order DynamoDB gives them. A sample reads
+    a few more than it keeps, so without a filter it says how many it kept: nothing was left out for not matching.
     """
     info = core.table(asked.table)
     page = _read(core, asked)
     columns, _ = items_table(page.items, page.keys, flatten=False)
     cost = request_cost(page.stats.read_units, 0.0, core.prices) if info.on_demand else None
-    return ItemsPage(page.operation, page.keys, columns, [_row(item, info.keys) for item in page.items],
-                     page.stats.scanned, page.stats.read_units, cost, key_text(page.last_key) if page.last_key else "",
+    scanned = page.stats.scanned if asked.where or not asked.spread else len(page.items)
+    return ItemsPage(page.operation, page.keys, columns, [item_row(item, info.keys) for item in page.items],
+                     scanned, page.stats.read_units, cost, key_text(page.last_key) if page.last_key else "",
                      _call_of(asked))
 
 

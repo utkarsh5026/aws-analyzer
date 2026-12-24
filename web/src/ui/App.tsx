@@ -47,6 +47,7 @@ import { LOADING } from "./look";
 import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
 import { WhatsNewPage } from "./news/WhatsNewPage";
+import { HomeShow } from "./nim/home/HomeShow";
 import { Trouble } from "./nim/Said";
 import { LazyStorePage } from "./opensearch/LazyStorePage";
 import { pageFor, wholePageOf } from "./pages";
@@ -81,10 +82,10 @@ const SHELL = [
 ].join(" ");
 
 /** Services whose pages took the place of every report. */
-const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER, STEPFUNCTIONS]);
+const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER, DYNAMODB, STEPFUNCTIONS]);
 const TITLE = "aws-analyzer";
 
-/** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, Bedrock chat's): it opens the page that took its place. */
+/** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, DynamoDB's, Bedrock chat's): it opens the page that took its place. */
 function Moved({ target }: { target: string }) {
   useEffect(() => location.replace(target), [target]);
   return <p class={LOADING}>Opening its page…</p>;
@@ -240,6 +241,7 @@ export function App() {
       <Tray />
       <Finder />
       <Notices />
+      <HomeShow />
     </>
   );
 }

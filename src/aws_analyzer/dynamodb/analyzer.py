@@ -108,6 +108,27 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         except (ClientError, BotoCoreError) as exc:
             return TableInfo(name, errors={"describe": _error_name(exc)})
 
+    def _read_metrics(self, report: TableReport) -> None:
+        """
+        Fills in a report's CloudWatch usage, or why it couldn't be read.
+        """
+        try:
+            report.metrics = self.table_metrics(report.info.name)
+        except (ClientError, BotoCoreError) as exc:
+            report.metrics_error = _error_name(exc)
+
+    def add_metrics(self, reports: list[TableReport], *, max_workers: int = 8) -> None:
+        """
+        Fills in the last day's CloudWatch usage of reports made with table_reports(metrics=False), in parallel. A
+        table that couldn't be described is left as it is.
+        """
+        described = [report for report in reports if "describe" not in report.info.errors]
+        if not described:
+            return
+        self._cloudwatch()
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            list(pool.map(self._read_metrics, described))
+
     def table_reports(
         self,
         *,
@@ -136,10 +157,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
                     TableInfo(name, errors={"describe": _error_name(exc)})
                 )
             if metrics:
-                try:
-                    report.metrics = self.table_metrics(name)
-                except (ClientError, BotoCoreError) as exc:
-                    report.metrics_error = _error_name(exc)
+                self._read_metrics(report)
             return report
 
         reports: list[TableReport] = []
@@ -617,13 +635,15 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         *parameters: Any,
         n: int | None = 100,
         next_token: str | None = None,
+        read_limit: int | None = None,
         consistent: bool = False,
         progress: Callable[[int], None] | None = None,
     ) -> ItemPage:
         """
         Run a PartiQL statement: sql('SELECT * FROM "orders" WHERE pk = ?', 'USER#1'). Parameters fill
         the ? placeholders in order. Pages are kept whole (so you may get a few more than n) and last_key
-        continues exactly, as next_token=. Without the partition key in WHERE, a SELECT scans the table.
+        continues exactly, as next_token=. Without the partition key in WHERE, a SELECT scans the table;
+        read_limit= stops after one request that reads at most that many items, however few match.
         """
         n = _as_count(n, "n")
         params: dict[str, Any] = {
@@ -636,6 +656,8 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
             params["ConsistentRead"] = True
         if next_token:
             params["NextToken"] = next_token
+        if read_limit is not None:
+            params["Limit"] = read_limit
         match = _FROM_RE.search(statement)
         table = (match.group(1) or match.group(2)) if match else ""
         index = match.group(3) if match else None
@@ -654,7 +676,8 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
             page.last_key = resp.get("NextToken")
             if progress:
                 progress(len(page.items))
-            if not page.last_key or (n is not None and len(page.items) >= n):
+            has_enough = n is not None and len(page.items) >= n
+            if not page.last_key or has_enough or read_limit is not None:
                 break
             params["NextToken"] = page.last_key
         page.stats.matched = len(page.items)
@@ -729,13 +752,15 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         where: Any = None,
         index: str | None = None,
         progress: Callable[[int], None] | None = None,
+        stats: ReadStats | None = None,
     ) -> ReadStats:
         """
         Exact item count (of items matching `where`) as ReadStats.matched: a full scan with Select=COUNT.
         No items come back, but every item is still read and billed. table(t).item_count is an instant
-        estimate, refreshed about every 6 hours.
+        estimate, refreshed about every 6 hours. Pass stats=ReadStats() to keep what was counted when
+        `progress` raises to stop the scan.
         """
-        stats = ReadStats()
+        stats = ReadStats() if stats is None else stats
         params = dict(self._scan_params(table, index, where, None), Select="COUNT")
         for resp in self._pages(params, stats, progress=progress):
             stats.matched += resp.get("Count", 0)

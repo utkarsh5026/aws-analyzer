@@ -9,8 +9,24 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Fixed
+
+- 🪣 **Browser: a pasted S3 path finds the file, not only its bucket**
+  - On Home and in Ctrl K, an `s3://` path, object ARN or S3 console link is the first result. Enter opens it in the S3 browser.
+  - A path with nothing there says so.
+
+## [0.88.0] - 2026-12-24
+
 ### Added
 
+- 📊 **DynamoDB: opens on its tables in the browser, in place of its reports** ([#492](https://github.com/utkarsh5026/aws-analyzer/pull/492))
+  - Every table in one list, throttled and unprotected ones first, with its items, reads and writes, billing and cost.
+  - A table's page now does the rest: a spread sample and an exact count in *Items*, values and largest items over the whole table in *Schema*, and a *PartiQL* tab for a SELECT.
+  - Anything that reads every item says first what it takes, and *Stop* keeps what it found. Old links open the tab that took their place.
+- 🧰 **Browser: the cloud mascot goes home, and comes back** ([#490](https://github.com/utkarsh5026/aws-analyzer/pull/490))
+  - Turn *Cloud mascot* off in *Appearance* and it walks into its little house with a suitcase; turn it on and it leaps out into confetti.
+  - The switch works at once, clicks pass through, and a second click on it cuts the show short.
+  - With "reduce motion" on in your system, the change is instant.
 - 🔀 **Step Functions: compare two executions in the browser**
   - *Compare*, on an execution, puts it beside the last one that worked, or any you pick, and says what sets it apart.
   - Every state's time and tries are side by side, then the input fields one has and the other hasn't.
@@ -46,6 +62,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A knowledge base's new *Chat* tab, in place of the *Chat with it* button, answers from its files, with sources, follow-ups and settings.
   - Look at its files or syncs while it answers: the conversation is there when you come back.
   - The knowledge base list's panel has a *Chat* button too.
+- 🧰 **Browser: turn the cloud mascot off** ([#472](https://github.com/utkarsh5026/aws-analyzer/pull/472))
+  - *Appearance*, the palette button at the top right, has a *Cloud mascot* switch; off, plain icons say how things went.
+  - Its animations go too, and a replay moves a dot instead. The choice is kept in your browser; it's on until you turn it off.
 
 ### Changed
 
@@ -68,7 +87,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🧪 **SageMaker: the machine page's numbers hold still**
+- 🧪 **SageMaker: the machine page's numbers hold still** ([#489](https://github.com/utkarsh5026/aws-analyzer/pull/489))
   - *Cost so far* counted up from $0 again every second, and CPU and memory at each reading. They now move on from the number shown.
 - 🧰 **Browser: it asks which region to read when none is set** ([#480](https://github.com/utkarsh5026/aws-analyzer/pull/480))
   - Home answered "The server answered 500" and other pages showed notebook code. Now you pick a region and carry on.
@@ -80,17 +99,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Ctrl K and each service's list found nothing for a pasted ARN; they now find what it names, Ctrl K reading its service first if needed.
   - The home page also reads ARNs of knowledge bases, OpenSearch, log groups, Glue tables, VPCs, APIs, S3 objects and table indexes.
   - An ARN from another region says so, instead of just finding nothing.
-- 🪣 **Browser: a pasted S3 path finds the file, not only its bucket**
-  - On Home and in Ctrl K, an `s3://` path, object ARN or S3 console link is the first result. Enter opens it in the S3 browser.
-  - A path with nothing there says so.
 
 ## [0.87.0] - 2026-12-23
 
 ### Added
-
-- 🧰 **Browser: turn the cloud mascot off** ([#472](https://github.com/utkarsh5026/aws-analyzer/pull/472))
-  - *Appearance*, the palette button at the top right, has a *Cloud mascot* switch; off, plain icons say how things went.
-  - Its animations go too, and a replay moves a dot instead. The choice is kept in your browser; it's on until you turn it off.
 
 - 🪵 **CloudWatch Logs: every log group's lines in one place, in the browser** ([#469](https://github.com/utkarsh5026/aws-analyzer/pull/469))
   - *CloudWatch Logs* shows the newest lines of the region's busiest log groups together: Lambda, ECS, API Gateway, RDS or your own.
@@ -2329,7 +2341,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.87.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.88.0...HEAD
+[0.88.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.87.0...v0.88.0
 [0.87.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.86.0...v0.87.0
 [0.86.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.85.0...v0.86.0
 [0.85.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.84.0...v0.85.0

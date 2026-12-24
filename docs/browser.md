@@ -79,6 +79,7 @@ Using it
 -   [What will getting archived files back cost?](#bucket-restore) <span class="how">its Archive restore tab</span>
 -   [How do I empty a bucket so it can be deleted?](#bucket-empty) <span class="how">its Empty plan tab</span>
 -   [Why does S3 say Access Denied?](#why403) <span class="how">S3 › Why 403?</span>
+-   [Which DynamoDB table is throttled, or has no backups?](#tables) <span class="how">DynamoDB</span>
 -   [What's in a DynamoDB table, and how do I find an item?](#table) <span class="how">its Items tab</span>
 -   [Can I start a state machine again?](#start) <span class="how">its Start tab</span>
 -   [Which knowledge base needs attention?](#kbs) <span class="how">Bedrock › Knowledge bases</span>
@@ -216,9 +217,9 @@ Opening a service's page checks it, and only it: the page leads with what needs 
 S3's page says what its check found; each bucket's name opens its page.
 { .muted }
 
-The check is the service's own overview, the report you'd run first in a notebook: S3's `overview()`, DynamoDB's `tables()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
+The check is the service's own overview, the report you'd run first in a notebook: S3's `overview()`, Step Functions' and SQS / SNS / EventBridge's `overview()`, API Gateway's `apis()`, and so on. The page shows its verdict and cards, then every warning and note, worst first, each naming the resources it's about. *See the whole report* shows that report without running it again, and ↻ Check again runs it afresh. The server keeps a check for 15 minutes.
 
-A warning that several resources share is one line, with each one's AWS command under it and a Copy button beside each. A service with nothing in it says so ("No DynamoDB tables in N. Virginia"), and where else to look, rather than that its checks passed.
+A warning that several resources share is one line, with each one's AWS command under it and a Copy button beside each. A service with nothing in it says so ("No S3 buckets"), and where else to look, rather than that its checks passed.
 
 Home's *Checked so far* lists the services checked and what each found, and says how many haven't been checked: nothing is read until you open a service.
 
@@ -776,6 +777,11 @@ or stretches now and then, and is still in between:
 *Cloud mascot*. Plain icons in the same colours say how things went, the services' scenes go, a wait shows a turning
 ring, the agent gets a plain mark, and a replay moves a dot. Your browser remembers it; turn it back on in the same place.
 
+Nim doesn't just vanish: a little house floats up, and it waves, walks in with its suitcase and shuts the door. Turn it
+back on and it leaps out of the same door into confetti, then takes its place on the page. That's about four seconds
+each way, and nothing waits for it: the switch works at once, you can click through the show, and a second click on the
+switch cuts it short. With "reduce motion" on in your system, the change is instant.
+
 **Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks Nim along the
 path it took. It stays on each state for as long as that ran, stumbles when a try failed, waits out each back-off, and
 cheers at the end or falls over where it stopped. On an API Gateway call, **Replay the call** sends Nim to the backend
@@ -803,8 +809,7 @@ Once a report shows, the form folds into its call so the report starts higher: �
 
 ### Lists open by themselves, with a filter { #lists }
 
-A list (Bedrock's inference profiles, S3's buckets, DynamoDB's tables, Athena's
-queries, ...) needs nothing typed, so it runs as soon as you open it, with no Run to press.
+A list (Bedrock's inference profiles, S3's buckets, ...) needs nothing typed, so it runs as soon as you open it, with no Run to press.
 { .gist }
 
 A filter box sits over the list in place of its `match=` option: type and the rows narrow as you type, `global claude`
@@ -941,10 +946,10 @@ Back and forward go between the reports you've opened, and show each again witho
 Ctrl K (⌘K on a Mac) finds a name already read, or any command of any service, without asking AWS.
 { .gist }
 
-![Ctrl K open over a function's page: orders typed, and the functions orders-etl and orders-read first, then DynamoDB's sql command, each with its service's icon and what it shows](images/browser-find-light.webp#only-light){ width="984" height="615" loading=lazy }
-![Ctrl K open over a function's page: orders typed, and the functions orders-etl and orders-read first, then DynamoDB's sql command, each with its service's icon and what it shows](images/browser-find-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![Ctrl K open over a function's page: orders typed, and the functions whose names hold it, orders-etl first, each with its service's icon](images/browser-find-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Ctrl K open over a function's page: orders typed, and the functions whose names hold it, orders-etl first, each with its service's icon](images/browser-find-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-Ctrl K with *orders* typed: the functions read earlier come first, then the commands about it.
+Ctrl K with *orders* typed: the functions whose names were read earlier.
 { .muted }
 
 ## Browse S3 { #s3 }
@@ -1123,6 +1128,23 @@ As you, the request is tried once (one byte of the file, or one key of the folde
 
 <p class="part">Reference</p>
 
+## Every DynamoDB table, at a glance { #tables }
+
+DynamoDB opens on one list of every table in the region, the ones in trouble first, with what each holds, how busy it is and what it costs.
+{ .gist }
+
+![DynamoDB's table list in the browser: 3 tables, 3 worth a look, about $36.06 a month; a banner saying that sessions had 12 write throttle events in the last 24 hours, with Open sessions; a search box and the views All, Throttled, Worth a look, No backups and Provisioned; a line per table with its key, status, items, reads and writes an hour, billing and cost a month: sessions throttled, orders and counters without backups](images/browser-tables-light.webp#only-light){ width="984" height="554" loading=lazy }
+![DynamoDB's table list in the browser: 3 tables, 3 worth a look, about $36.06 a month; a banner saying that sessions had 12 write throttle events in the last 24 hours, with Open sessions; a search box and the views All, Throttled, Worth a look, No backups and Provisioned; a line per table with its key, status, items, reads and writes an hour, billing and cost a month: sessions throttled, orders and counters without backups](images/browser-tables-dark.webp#only-dark){ width="984" height="554" loading=lazy }
+
+The table list on demo data, the throttled one first.
+{ .muted }
+
+It reads in two steps, so the names show at once: first each table's settings, then its last 24 hours from CloudWatch. No item is read. The server keeps what it read for 5 minutes; *Read again* reads it afresh.
+
+- **The status** is the worst thing about the table: Throttled, Near its limit, No backups, Worth fixing, Unused or Healthy.
+- **The views and the search** narrow the list, by name, key or index, and a column header sorts it.
+- **A click on a line** opens the [table's page](#table), where everything else about it is.
+
 ## A DynamoDB table's page { #table }
 
 Each DynamoDB table has a page of its own: whether it's healthy, how you can ask it for items, and the items themselves.
@@ -1134,7 +1156,7 @@ Each DynamoDB table has a page of its own: whether it's healthy, how you can ask
 The sessions table's Overview, throttled although its capacity is mostly unused.
 { .muted }
 
-Open one from DynamoDB's *Every table* (each name is a link), from the search, or from whatever uses it, such as a state machine's step.
+Open one from the [list](#tables), from the search, or from whatever uses it, such as a state machine's step.
 
 **Overview** says in a sentence what matters most, then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
 
@@ -1146,8 +1168,9 @@ One customer's orders, the failed one open.
 
 **Items** shows what's in the table, 50 items at a time.
 
-- **Leave the key empty** to read from the start (a Scan), or give a partition key to read only its items (a Query), narrowed by the sort key if you like. The chips above switch between the table's key and an index's.
+- **Leave the key empty** to read from the start (a Scan), or pick *Spread across* for a few items from each part of the table, a fairer first look. Or give a partition key to read only its items (a Query), narrowed by the sort key if you like. The chips above switch between the table's key and an index's.
 - **Add a filter** keeps the items whose other attributes match. DynamoDB filters after it reads, so a filtered page stops after 5,000 items read and says how many it read; *More items* carries on.
+- **Count them all** gives the exact number, of every item or of those your filter keeps. DynamoDB only counts by reading them all, so it says first what that takes.
 - **A click on a row** opens the whole item beside the list: every attribute with its type, nested ones to unfold, its JSON to copy, when it expires, and links to the other items that share its keys.
 - **The line above the list** says what the read cost in read units. The address holds what you asked for, so a reload or a bookmark shows the same items.
 
@@ -1162,6 +1185,15 @@ The kinds of item in the orders table, with status open.
 - **A column per kind of item.** Tables often keep different things side by side, told apart by their keys: `ORDER#1`, `PROFILE`. The grid shows which attributes each kind has, and in how many of its items. Click a kind to keep only its attributes.
 - **What will trip up a query** comes first: an attribute that's a number in some items and text in others, since a filter matches one type and skips the rest. *See the odd items* opens them in Items.
 - **A click on an attribute** shows its types and its commonest values, each a link to the items that hold it, and the items that lack it.
+- **When the sample isn't enough**, count an attribute's values, or look for the largest items, over the first 10,000 items, 100,000 or every one. *Stop* ends it and keeps what it found.
+
+![The orders table's PartiQL tab: Start from By pk, By status on by-status or Any items; a SELECT in colour with a ? for the key, USER#1 in its box; Run, beside a note that it asks by pk, so it reads only the items with that key; and the 13 items it found as rows](images/browser-partiql-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The orders table's PartiQL tab: Start from By pk, By status on by-status or Any items; a SELECT in colour with a ? for the key, USER#1 in its box; Run, beside a note that it asks by pk, so it reads only the items with that key; and the 13 items it found as rows](images/browser-partiql-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+One customer's orders, asked for in PartiQL.
+{ .muted }
+
+**PartiQL** runs a SELECT you write, with a box for each `?` in it. The line beside *Run* says whether it asks by a key or goes through the whole table, which is what decides its cost. Only a SELECT is sent: this page never changes a table.
 
 ## A knowledge base's page { #kb }
 

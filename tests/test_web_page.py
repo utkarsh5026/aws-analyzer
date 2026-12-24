@@ -62,6 +62,7 @@ REQUIRED = os.environ.get("AWS_ANALYZER_PAGE_TESTS") == "required"
 CHROMIUM = os.environ.get("AWS_ANALYZER_TEST_CHROMIUM")
 SERVER_START_SECONDS = 20
 WAIT_MS = 15_000
+HOME_SHOW_MS = 10_000
 FAILED_REQUEST = "Failed to load resource"
 DEMO_BUCKETS = 9
 OPEN_TABS = ".aa-tab:not(.aa-tab-watch)"
@@ -471,7 +472,7 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        whole = ("athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "lambda_functions", "opensearch",
+        whole = ("athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "dynamodb", "lambda_functions", "opensearch",
                  "sagemaker_env", "stepfunctions")
         if service.key in whole:
             continue
@@ -581,7 +582,7 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
     expect(switch).to_have_attribute("aria-checked", "true")
     switch.click()
     expect(switch).to_have_attribute("aria-checked", "false")
-    expect(page.locator(".aa-nim")).to_have_count(0)
+    expect(page.locator(".aa-nim")).to_have_count(0, timeout=HOME_SHOW_MS)
     expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible()
     expect(page.locator(".aa-ask-agent .aa-mood-icon")).to_be_visible()
 
@@ -593,7 +594,45 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
 
     page.locator(".aa-appearance-button").click()
     page.get_by_role("switch", name="Cloud mascot").click()
-    expect(page.locator(".aa-head .aa-scene .aa-nim")).to_be_visible()
+    expect(page.locator(".aa-head .aa-scene .aa-nim")).to_be_visible(timeout=HOME_SHOW_MS)
+
+
+def test_nim_goes_home_and_comes_back_and_a_second_click_cuts_it_short(page, served):
+    """
+    The switch is kept at once while Nim walks home; clicking it again ends that show and starts the one back, and
+    nothing of either is left on the page.
+    """
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    page.locator(".aa-appearance-button").click()
+    switch = page.get_by_role("switch", name="Cloud mascot")
+    show = page.locator(".aa-home-show")
+    switch.click()
+    expect(show.locator(".aa-nim")).to_have_count(1)
+    expect(switch).to_have_attribute("aria-checked", "false")
+    assert page.evaluate("localStorage.getItem('aa-mascot')") == "off"
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon")).to_have_count(1)
+
+    switch.click()
+    expect(switch).to_have_attribute("aria-checked", "true")
+    expect(show).to_have_count(1)
+    expect(show).to_have_count(0, timeout=HOME_SHOW_MS)
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible()
+    assert page.evaluate("localStorage.getItem('aa-mascot')") == "on"
+
+    page.reload()
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    expect(show).to_have_count(0)
+
+
+def test_the_mascot_goes_at_once_when_less_motion_is_asked_for(page, served):
+    page.emulate_media(reduced_motion="reduce")
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    expect(page.locator(".aa-ov-verdict .aa-nim")).to_be_visible(timeout=20_000)
+    page.locator(".aa-appearance-button").click()
+    page.get_by_role("switch", name="Cloud mascot").click()
+    expect(page.locator(".aa-ov-verdict .aa-mood-icon")).to_be_visible(timeout=1_000)
+    expect(page.locator(".aa-home-show, .aa-nim")).to_have_count(0)
 
 
 def test_ctrl_k_finds_names_already_read(page, served):
@@ -3047,8 +3086,8 @@ def test_a_running_execution_is_watched_with_its_logs_side_by_side(page, served,
 
 
 def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, served):
-    _open(page, served, "#/dynamodb/tables")
-    page.locator(".aa-b-named", has_text="orders").click()
+    _open(page, served, "#/dynamodb")
+    page.locator(".aa-tl-row", has_text="orders").get_by_role("link").click()
     assert _hash(page) == "#/dynamodb/@table/orders"
     expect(page.locator(".aa-ov-verdict")).to_contain_text("Point-in-time recovery is off")
     paths = page.locator(".aa-ddb-path")
@@ -3056,6 +3095,71 @@ def test_a_table_opens_from_the_list_and_shows_how_to_ask_it_for_items(page, ser
     expect(paths.nth(1)).to_contain_text("Give a status to get its items in created order")
     paths.nth(1).get_by_role("link").click()
     expect(page.locator(".aa-chip.aa-on")).to_have_text("by-status")
+
+
+def test_dynamodb_opens_on_its_tables_the_worst_first(page, served):
+    _open(page, served, "#/dynamodb")
+    rows = page.locator(".aa-tl-row")
+    expect(page.locator(".aa-tl-spark")).to_be_visible(timeout=20_000)
+    expect(rows).to_have_count(3)
+    expect(rows.first).to_contain_text("sessions")
+    expect(rows.first).to_contain_text("Throttled")
+    expect(page.locator(".aa-tl-banner")).to_contain_text("throttle events")
+    expect(page.locator(".aa-side-body")).to_have_count(0)
+    page.get_by_role("button", name="Table", exact=True).click()
+    expect(rows.first).to_contain_text("counters")
+    page.get_by_label("Search the tables").fill("by-status")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("orders")
+
+
+@pytest.mark.parametrize(("report", "opens"), [
+    ("tables?run=1", "#/dynamodb/tables"), ("sample?table=orders&run=1", "#/dynamodb/@table/orders?tab=items&spread=1"),
+    ("value_counts?table=orders&attribute=status", "#/dynamodb/@table/orders?tab=schema&attr=status"),
+    ("count", "#/dynamodb"),
+])
+def test_an_old_dynamodb_report_opens_the_page_that_does_it(page, served, report, opens):
+    _open(page, served, f"#/dynamodb/{report}")
+    page.wait_for_function("start => location.hash.startsWith(start)", arg=opens)
+    expect(page.locator(".aa-report, .aa-command")).to_have_count(0)
+
+
+def test_a_table_is_counted_and_its_values_and_largest_items_looked_for(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=items")
+    page.get_by_role("button", name="Spread across").click()
+    expect(page.get_by_text("A few items from each part of the table.", exact=False)).to_be_visible()
+    page.get_by_role("button", name="Count them all").click()
+    expect(page.get_by_label("Count every item")).to_contain_text("Counting reads every item")
+    page.get_by_role("button", name="Count", exact=True).click()
+    expect(page.locator(".aa-ddb-counted")).to_have_text("408 items")
+    _open(page, served, "#/dynamodb/@table/orders?tab=schema&n=200&attr=status")
+    counted = page.locator(".aa-ddb-counted-values")
+    counted.get_by_role("button", name="Every item").click()
+    expect(counted.locator("li")).to_have_count(4)
+    expect(counted).to_contain_text("408 items read, all there are")
+    largest = page.get_by_label("Largest items")
+    largest.get_by_role("button", name="Every item").click()
+    expect(largest).to_contain_text("USER#999 / EXPORT")
+
+
+def test_a_select_runs_on_a_tables_page_and_its_items_open(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=partiql")
+    how = page.locator(".aa-ddb-how")
+    page.get_by_role("button", name="Any items").click()
+    expect(how).to_contain_text("goes through the whole table")
+    page.get_by_role("button", name="By pk", exact=True).click()
+    page.get_by_label("Value 1").fill("USER#1")
+    expect(how).to_contain_text("reads only the items with that key")
+    page.keyboard.press("Enter")
+    rows = page.locator(".aa-ddb-row")
+    expect(rows).to_have_count(13)
+    rows.first.click()
+    expect(page.get_by_label("Item", exact=True)).to_contain_text("partition key, string")
+    page.reload()
+    expect(page.get_by_label("Value 1")).to_have_value("USER#1")
+    page.get_by_label("The SELECT to run").fill("DELETE FROM orders")
+    expect(page.get_by_text("Only a SELECT runs here", exact=False)).to_be_visible()
+    expect(page.get_by_role("button", name="Run", exact=True)).to_be_disabled()
 
 
 def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, served):
@@ -3306,7 +3410,7 @@ def test_a_server_without_a_region_asks_for_one_then_opens_the_page_asked_for(pa
     gate.locator(".aa-rp-field").click()
     page.keyboard.type("virginia")
     page.keyboard.press("Enter")
-    expect(page.locator(".aa-attention h2")).to_have_text("Needs attention in DynamoDB")
+    expect(page.locator(".aa-fl-top h1")).to_have_text("Tables")
     expect(gate).to_have_count(0)
     expect(page.locator("#where")).to_contain_text("us-east-1")
     assert asked == [{"region": "us-east-1"}]
@@ -3328,9 +3432,9 @@ def test_a_finding_many_tables_share_is_one_line_with_a_command_to_copy_for_each
     concern = {"level": "warn", "headline": "Point-in-time recovery is off", "detail": "", "parts": parts,
                "cases": cases, "targets": [{"name": "orders", "command": "table_info",
                                             "arguments": {"table": "orders"}}]}
-    _answer_from(page, "api/attention/dynamodb", lambda checked: {
+    _answer_from(page, "api/attention/s3", lambda checked: {
         **checked, "attention": {**checked["attention"], "concerns": [concern], "nothing": "", "note": ""}})
-    page.goto(f"{served}/?token={TOKEN}#/dynamodb")
+    page.goto(f"{served}/?token={TOKEN}#/s3")
     shown = page.locator(".aa-concern")
     expect(shown).to_have_count(1)
     expect(shown.locator(".aa-concern-case")).to_have_count(3)
@@ -3344,8 +3448,8 @@ def test_an_empty_service_says_so_and_where_else_to_look(page, served):
         return {**checked, "attention": {**checked["attention"], "concerns": [], "note": "", "verdict": "",
                                          "nothing": "No DynamoDB tables", "is_regional": True}}
 
-    _answer_from(page, "api/attention/dynamodb", emptied)
-    page.goto(f"{served}/?token={TOKEN}#/dynamodb")
+    _answer_from(page, "api/attention/s3", emptied)
+    page.goto(f"{served}/?token={TOKEN}#/s3")
     block = page.locator(".aa-attention")
     expect(block).to_contain_text("No DynamoDB tables in N. Virginia")
     expect(block).not_to_contain_text("passed")
@@ -3700,9 +3804,12 @@ def test_step_functions_opens_on_its_list_with_no_menu_and_old_addresses_land_on
 
 
 def test_where_time_goes_is_a_table_whose_states_are_on_the_graph(page, served):
+    """
+    Each state's share of the time is in its row, whatever it is: a test that starts an execution changes the shares.
+    """
     _open(page, served, "#/stepfunctions/@machine/order-pipeline?by=timings")
     timings = page.locator(".aa-sfn-timings")
-    expect(timings.locator("tbody tr", has_text="ProcessItems")).to_contain_text("69.4%", timeout=20_000)
+    expect(timings.locator("tbody tr", has_text="ProcessItems")).to_contain_text(re.compile(r"\d\d\.\d%"), timeout=20_000)
     expect(timings).to_contain_text("LoadOrders runs unevenly")
     timings.locator(".aa-sfn-state-name", has_text="LoadOrders").click()
     expect(timings.locator("tr.aa-on")).to_contain_text("LoadOrders")
