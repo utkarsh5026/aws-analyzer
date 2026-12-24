@@ -3,17 +3,18 @@
  * log group, or the ones named, each with a way out. Everything it changes goes into the address.
  */
 
-import { Radio, Search, X } from "lucide-preact";
+import { Radio, Route, Search, X } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { KindCount } from "../../api/logs";
-import { GROUPS_TAB, type LogsSearch, toggleGroup } from "../../lib/logsPage";
+import { GROUPS_TAB, type LogsSearch, lineTime, toggleGroup } from "../../lib/logsPage";
+import { idRequestPage, requestIdOf } from "../../lib/logsTrace";
 import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
 import { FL_SEARCH } from "../listLook";
 import { CHIP, RUN } from "../look";
 import { TimePicker } from "../TimePicker";
 
-const HINT = 'Words, "a phrase", -word to leave out, a OR b, or a request ID';
+const HINT = 'Words, "a phrase", -word to leave out, a OR b, status:504, duration>1000';
 
 interface SearchBarProps {
   search: LogsSearch;
@@ -83,7 +84,8 @@ export function SearchBar(props: SearchBarProps) {
   const { search, kinds, labels, isReading, isLive, onSearch, onLive } = props;
   const [words, setWords] = useState(search.words);
   useEffect(() => setWords(search.words), [search.words]);
-  const endsNow = search.window.kind === "recent";
+  const endsNow = search.window.kind === "recent" && !search.zoom;
+  const request = requestIdOf(words);
   return (
     <div class="aa-lg-search tw:flex tw:flex-col tw:gap-2.5">
       <form
@@ -109,7 +111,7 @@ export function SearchBar(props: SearchBarProps) {
         <TimePicker
           id="aa-lg-time"
           value={search.window}
-          onPick={(window) => onSearch({ ...search, window })}
+          onPick={(window) => onSearch({ ...search, window, zoom: null })}
           disabled={isReading}
         />
         <button
@@ -126,7 +128,26 @@ export function SearchBar(props: SearchBarProps) {
           Live
         </button>
       </form>
+      {request ? (
+        <a
+          class="aa-lg-follow tw:inline-flex tw:items-center tw:gap-1.5 tw:self-start tw:text-[.88rem]"
+          href={idRequestPage(request)}
+        >
+          <Icon of={Route} /> That's an ID: follow it through every service, step by step
+        </a>
+      ) : null}
       <div class="aa-lg-places tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        {search.zoom ? (
+          <button
+            type="button"
+            class={`${CHIP} aa-on aa-lg-zoom`}
+            title="Back to the whole time"
+            onClick={() => onSearch({ ...search, zoom: null })}
+          >
+            {`${lineTime(search.zoom.start, new Date())} to ${lineTime(search.zoom.end, new Date())}`}
+            <Icon of={X} />
+          </button>
+        ) : null}
         <Chip isOn={search.errorsOnly} onClick={() => onSearch({ ...search, errorsOnly: !search.errorsOnly })}>
           Errors only
         </Chip>

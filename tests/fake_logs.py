@@ -1,6 +1,7 @@
 """
 acme's log groups in moto, for the CloudWatch Logs tests, the demo and the web page's tests: a checkout API and the
-payments worker behind it, whose lines share request IDs, a Postgres database, a nightly import that fails with a
+payments worker behind it, whose lines share request IDs (one failed order's payment goes by an ID of its own), a card
+tokenizer that began to fail half an hour ago, a Postgres database, a nightly import that fails with a
 traceback and a build, a day of lines each, and CloudWatch's numbers for what they were sent over the last week.
 """
 
@@ -23,6 +24,8 @@ CHECKOUT, PAYMENTS, POSTGRES = "/ecs/checkout-api", "/ecs/payments-worker", "/aw
 IMPORT, BUILD = "/acme/nightly-import", "/aws/codebuild/deploy-web"
 LINES_PER_PUT = 5_000
 FAILED_REQUEST = "5b0c9d1e-7a34-4f0e-9c55-0a1b2c3d4e5f"
+FAILED_PAYMENT = "c71f2a60-3d18-4b7e-8a92-6e5d4c3b2a10"
+NEW_ERRORS = 14
 
 Line = tuple[datetime, str]
 
@@ -77,8 +80,16 @@ def _payments_lines(now: datetime) -> Iterable[Line]:
         yield at, f"INFO charge accepted for request {_request(number * 2)}"
         if number % 25 == 3:
             yield at, f"ERROR ConnectionResetError: provider closed the connection (request {_request(number)})"
-    failed = now - timedelta(minutes=2 + 7 * 3.4) + timedelta(seconds=30)
+    began = now - timedelta(minutes=2 + 7 * 3.4)
+    failed = began + timedelta(seconds=30)
     yield failed, f"ERROR provider answered 504 for request {FAILED_REQUEST}"
+    yield _json(began + timedelta(milliseconds=240), "INFO", "Charging the card", correlation_id=FAILED_REQUEST,
+                requestId=FAILED_PAYMENT, provider="cardlink")
+    yield _json(began + timedelta(milliseconds=610), "WARN", "Provider is slow, waiting", requestId=FAILED_PAYMENT,
+                provider="cardlink")
+    for number in range(NEW_ERRORS):
+        yield (now - timedelta(minutes=1.5 + number * 2),
+               f"ERROR TokenizerError: certificate expired for vault-{number % 3}.acme.internal")
 
 
 def _postgres_lines(now: datetime) -> Iterable[Line]:

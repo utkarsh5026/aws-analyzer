@@ -22,11 +22,12 @@ from .._kit.blockjson import _prose_parts
 from .._kit.errors import _why
 from .._kit.fmt import _fmt_dt, _utcnow
 from ..cloudwatch_logs.analysis import (
-    SEARCHED_MOST, FoundLine, LineBucket, Problem, Totals, Verdict, busiest_groups, found_lines, group_findings,
-    groups_verdict, line_buckets, line_headline, lines_verdict, monthly_cost, parse_line_query, read_line,
-    signature_of, storage_cost, totals_of,
+    SEARCHED_MOST, Facet, FoundLine, LineBucket, LineKind, Totals, Verdict, busiest_groups, counts_over, found_lines,
+    group_findings, group_problems, groups_verdict, kind_key, kind_state, line_buckets, line_facets, line_headline,
+    line_kinds, lines_verdict, monthly_cost, parse_line_query, read_line, signature_of, storage_cost, totals_of,
 )
 from ..cloudwatch_logs.analyzer import ACTIVITY_DAYS, GROUPS_MOST, PERMISSIONS
+from ..cloudwatch_logs.analysis.lines import field_text
 from ..cloudwatch_logs.helpers import KIND_BY_KEY, function_of, group_kind, short_name
 from ..cloudwatch_logs.models import GroupList, GroupRead, LogGroup, LogLine
 from .page_parts import PageFinding, page_findings
@@ -34,6 +35,8 @@ from .page_parts import PageFinding, page_findings
 GROUPS_KEPT = 300.0
 LINES_SENT = 600
 PROBLEMS_SENT = 12
+PATTERNS_SENT = 60
+OLDER_ERRORS, OLDER_LINES = 20, 5
 MESSAGE_MOST = 8_000
 PICKED_MOST = 50
 STEPS = ("list", "activity")
@@ -59,7 +62,8 @@ class PageLine:
     """
     One line as the page draws it: when, its log group and stream, its level, its one-line summary, the whole message,
     its JSON fields as text, the request it belongs to, with the function whose Logs tab shows that run whole ('' for a
-    line no Lambda function wrote), and its place in the page's problems (None when it's in none of them).
+    line no Lambda function wrote), the kind of line it is (`pattern`, a PagePattern's key), and its place in the page's
+    problems (None when it's in none of them).
     """
 
     id: str
@@ -73,29 +77,45 @@ class PageLine:
     fields: list[tuple[str, str]]
     request_id: str
     function: str
+    pattern: str = ""
     problem: int | None = None
 
 
 @dataclass
-class PageProblem:
+class PagePattern:
     """
-    One repeated error: what it says, how often, the groups that wrote it (most first), first and last seen among the
-    lines read, and its newest line.
+    Lines that say the same thing: the headline as last written, the text they share (`signature`, with <n>, <id> and
+    <time> where they differ), their level, how many, the groups that wrote them (most first), first and last seen
+    among the lines read, how many in each of the page's slices of time, and whether they were still being written as
+    the window ended ('going', 'stopped' or 'once').
     """
 
+    key: str
     headline: str
+    signature: str
+    level: str
     count: int
     groups: list[tuple[str, int]]
     first: datetime
     last: datetime
-    newest: PageLine
+    counts: list[int]
+    state: str
+
+
+@dataclass
+class PageProblem(PagePattern):
+    """
+    One repeated error, with its newest line.
+    """
+
+    newest: PageLine | None = None
 
 
 @dataclass
 class SearchedGroup:
     """
     One log group a search read: what it found, and how far back it's complete (`covered_from`) when it was cut short,
-    or in words why it couldn't be read.
+    or in words why it couldn't be read. `has_every_error` when its errors were all read even so.
     """
 
     name: str
@@ -106,6 +126,7 @@ class SearchedGroup:
     errors: int
     cut_short: bool
     covered_from: datetime | None
+    has_every_error: bool
     problem: str
 
 
@@ -130,8 +151,10 @@ class PageNote:
 class LinesPage:
     """
     A search of the region's logs: the answer in a sentence, the numbers, the window in slices, what keeps failing, the
-    groups read, and the newest lines (at most LINES_SENT of totals.lines). `picked_by` says how the groups were
-    chosen ('named' or 'busiest'), and `groups_there` how many the region has of that kind.
+    groups read, and the newest lines (at most LINES_SENT of totals.lines). `older` holds a few lines of each problem
+    and kind of line from further back, for when only those are looked at; `patterns` is every kind of line found, the
+    most repeated first, and `patterns_there` how many there are. `picked_by` says how the groups were chosen ('named'
+    or 'busiest'), and `groups_there` how many the region has of that kind.
     """
 
     region: str
@@ -146,10 +169,27 @@ class LinesPage:
     picked_by: str
     groups_there: int
     lines: list[PageLine]
+    older: list[PageLine]
+    patterns: list[PagePattern]
+    patterns_there: int
+    facets: list[Facet]
     words: list[str]
     notes: list[PageNote]
     seconds: float
     read_at: datetime
+
+
+@dataclass
+class EarlierPage:
+    """
+    The errors of the same length of time just before a search's window: how often each kind (a PagePattern's key) was
+    logged, and whether every one was read (`is_whole`), without which a kind that's missing can't be called new.
+    """
+
+    start: datetime
+    end: datetime
+    counts: dict[str, int]
+    is_whole: bool
 
 
 @dataclass
@@ -206,39 +246,46 @@ class AroundPage:
     lines: list[PageLine]
 
 
-def _field_text(value: Any) -> str:
-    return value if isinstance(value, str) else str(value)
-
-
 def page_line(line: LogLine) -> PageLine:
     """
     A log line as the page draws it.
     """
     read = read_line(line.message)
-    fields = [(name, _field_text(value)[:MESSAGE_MOST]) for name, value in read.fields.items()]
+    fields = [(name, field_text(value)[:MESSAGE_MOST]) for name, value in read.fields.items()]
+    headline = line_headline(read.body)
     return PageLine(
         id=line.id or f"{line.group}|{line.stream}|{line.time.isoformat()}", time=line.time, group=line.group,
-        label=short_name(line.group), stream=line.stream, level=read.level, headline=line_headline(read.body),
+        label=short_name(line.group), stream=line.stream, level=read.level, headline=headline,
         message=line.message.rstrip()[:MESSAGE_MOST], fields=fields, request_id=read.request_id,
-        function=function_of(line.group))
+        function=function_of(line.group), pattern=kind_key(read.level, signature_of(headline)))
 
 
-def _page_problem(problem: Problem) -> PageProblem:
-    groups = sorted(problem.groups.items(), key=lambda item: -item[1])
-    return PageProblem(problem.headline, problem.count, groups, problem.first, problem.last, page_line(problem.newest))
+def _page_pattern(kind: LineKind, start: datetime, end: datetime) -> PagePattern:
+    groups = sorted(kind.groups.items(), key=lambda item: -item[1])
+    return PagePattern(kind.key, kind.headline, kind.signature, kind.level, kind.count, groups, kind.first, kind.last,
+                       counts_over(kind.times, start, end), kind_state(kind, start, end))
 
 
-def _page_lines(found: list[FoundLine], problems: list[Problem]) -> list[PageLine]:
+def _page_problem(kind: LineKind, start: datetime, end: datetime) -> PageProblem:
+    return PageProblem(**vars(_page_pattern(kind, start, end)), newest=page_line(kind.newest))
+
+
+def _page_lines(found: list[FoundLine], problems: list[LineKind]) -> tuple[list[PageLine], list[PageLine]]:
     """
-    The newest lines as the page draws them, each error with its problem's place in the list.
+    The newest lines as the page draws them, each error with its problem's place in the list, and from the ones that
+    don't fit, the newest few of each kind of line.
     """
-    places = {problem.signature: place for place, problem in enumerate(problems)}
-    lines = []
-    for each in found[:LINES_SENT]:
-        line = page_line(each.line)
-        line.problem = places.get(signature_of(line.headline)) if each.is_error else None
-        lines.append(line)
-    return lines
+    places = {problem.key: place for place, problem in enumerate(problems)}
+    lines = [page_line(each.line) for each in found[:LINES_SENT]]
+    older, held = [], Counter(line.pattern for line in lines)
+    for each in found[LINES_SENT:]:
+        key = kind_key(each.read.level, signature_of(line_headline(each.read.body)))
+        if held[key] < (OLDER_ERRORS if each.is_error else OLDER_LINES):
+            held[key] += 1
+            older.append(page_line(each.line))
+    for line in (*lines, *older):
+        line.problem = places.get(line.pattern)
+    return lines, older
 
 
 def _read_problem(code: str) -> str:
@@ -251,8 +298,9 @@ def _read_problem(code: str) -> str:
 
 def _searched_group(read: GroupRead, errors: int) -> SearchedGroup:
     kind = group_kind(read.group)
-    return SearchedGroup(read.group, short_name(read.group), kind.key, kind.label, len(read.lines), errors,
-                         read.cut_short, read.covered_from, _read_problem(read.error))
+    lines = len(read.lines) + len(read.older_errors)
+    return SearchedGroup(read.group, short_name(read.group), kind.key, kind.label, lines, errors,
+                         read.cut_short, read.covered_from, not read.errors_cut_short, _read_problem(read.error))
 
 
 def _searched_groups(reads: list[GroupRead], found: list[FoundLine]) -> list[SearchedGroup]:
@@ -361,21 +409,36 @@ class LogsPages:
         core, started = self._core(), time.monotonic()
         start, end = core.time_range(asked.since, asked.until or None)
         groups = self.picked(core, asked.kind, asked.groups)
-        reads = core.read_lines(groups, start, end, search=asked.search, errors_only=asked.errors_only)
+        reads = core.read_lines(groups, start, end, search=asked.search, errors_only=asked.errors_only,
+                                every_error=True)
         found = found_lines(reads)
         query, totals = parse_line_query(asked.search), totals_of(reads, found)
-        problems = totals.problems[:PROBLEMS_SENT]
+        problems, kinds = totals.problems[:PROBLEMS_SENT], line_kinds(found)
+        lines, older = _page_lines(found, problems)
         listing = self._listed(core, step="list" if asked.groups else "activity").listing
         return LinesPage(
             region=core.region, start=start, end=end,
             verdict=lines_verdict(query, totals, errors_only=asked.errors_only), totals=_numbers(totals),
             buckets=line_buckets(found, start, end),
-            problems=[_page_problem(problem) for problem in problems],
+            problems=[_page_problem(problem, start, end) for problem in problems],
             groups=_searched_groups(reads, found), kinds=_kind_counts(listing.groups),
             picked_by="named" if asked.groups else "busiest",
             groups_there=sum(asked.kind in ("", group.kind.key) for group in listing.groups),
-            lines=_page_lines(found, problems), words=query.words,
+            lines=lines, older=older, patterns=[_page_pattern(kind, start, end) for kind in kinds[:PATTERNS_SENT]],
+            patterns_there=len(kinds), facets=line_facets(found), words=query.words,
             notes=_listing_notes(listing), seconds=time.monotonic() - started, read_at=_utcnow())
+
+    def earlier(self, asked: LinesAsked) -> EarlierPage:
+        """
+        How often each error was logged in as much time just before the window a search asks for, in the same groups.
+        """
+        core = self._core()
+        end, until = core.time_range(asked.since, asked.until or None)
+        start = end - (until - end)
+        groups = self.picked(core, asked.kind, asked.groups)
+        reads = core.read_lines(groups, start, end, search=asked.search, errors_only=True)
+        counts = {kind.key: kind.count for kind in group_problems(found_lines(reads))}
+        return EarlierPage(start, end, counts, not any(read.cut_short or read.error for read in reads))
 
     def around(self, group: str, stream: str, at: str) -> AroundPage:
         """

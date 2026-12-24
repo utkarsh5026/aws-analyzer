@@ -46,7 +46,7 @@ def test_the_regions_lines_and_what_keeps_failing(client):
     top = page["problems"][0]
     assert top["headline"].startswith("Payment provider timed out after") and top["groups"][0][0] == fake_logs.CHECKOUT
     assert top["count"] == page["groups"][0]["errors"]
-    times = [line["time"] for line in page["lines"]]
+    times = [datetime.fromisoformat(line["time"]) for line in page["lines"]]
     assert times == sorted(times, reverse=True) and len(times) == 600 < page["totals"]["lines"]
     assert sum(bucket["lines"] for bucket in page["buckets"]) == page["totals"]["lines"]
 
@@ -58,6 +58,62 @@ def test_a_request_id_is_found_in_every_service_that_logged_it(client):
     assert line["request_id"] == fake_logs.FAILED_REQUEST and ["path", "/checkout"] in line["fields"]
     beside = _get(client, "around", group=line["group"], stream=line["stream"], at=line["time"]).json()
     assert line["message"] in [each["message"] for each in beside["lines"]]
+
+
+def test_every_error_and_every_kind_of_line_is_counted(client):
+    page = _get(client, "lines", since="24h").json()
+    assert page["totals"]["cut_short"] and page["verdict"]["headline"].startswith(f"{page['totals']['errors']} error")
+    kinds = {kind["key"]: kind for kind in [*page["problems"], *page["patterns"]]}
+    assert all(line["pattern"] in kinds for line in page["lines"] if line["level"] == "error")
+    assert all(sum(kind["counts"]) == kind["count"] for kind in kinds.values())
+    held = {line["id"] for line in page["lines"]}
+    assert not held & {line["id"] for line in page["older"]}
+    status = next(facet for facet in page["facets"] if facet["name"] == "status")
+    assert status["stands_out"] == "504" and status["values"][0]["errors"] == status["values"][0]["lines"]
+
+
+def test_a_field_is_searched_for(client):
+    page = _get(client, "lines", since="24h", q="status:504").json()
+    assert page["totals"]["lines"] and all(dict(line["fields"]).get("status") == "504" or "504" in line["headline"]
+                                           for line in page["lines"])
+
+
+def test_errors_are_compared_with_as_much_time_before(client):
+    page = _get(client, "lines", since="1h").json()
+    before = _get(client, "earlier", since=page["start"], until=page["end"]).json()
+    assert datetime.fromisoformat(before["end"]) <= datetime.fromisoformat(page["start"])
+    fresh = next(problem for problem in page["problems"] if problem["headline"].startswith("TokenizerError"))
+    assert before["is_whole"] and fresh["key"] not in before["counts"] and fresh["state"] == "going"
+    assert fresh["count"] == fake_logs.NEW_ERRORS and before["counts"]
+
+
+def test_a_request_is_followed_by_the_other_ids_it_goes_by(client):
+    page = _get(client, "trace", id=fake_logs.FAILED_REQUEST).json()
+    assert page["verdict"]["headline"].startswith("Failed in checkout-api")
+    assert [stop["label"] for stop in page["stops"]] == ["checkout-api", "payments-worker"]
+    assert [link["id"] for link in page["linked"]] == [fake_logs.FAILED_PAYMENT]
+    assert any(fake_logs.FAILED_REQUEST not in line["message"] for line in page["lines"])
+    times = [datetime.fromisoformat(line["time"]) for line in page["lines"]]
+    assert times == sorted(times) and page["silence"]["seconds"] > 20 and page["not_whole"] == []
+    line = page["lines"][0]
+    beside = _get(client, "trace", id=fake_logs.FAILED_REQUEST, at=line["time"], group=line["group"]).json()
+    assert [each["id"] for each in beside["lines"]] == [each["id"] for each in page["lines"]]
+
+
+@pytest.mark.parametrize("asked, words", [
+    ({"id": "abc"}, "id= is a request's ID"),
+    ({"id": 'a"b OR c"d'}, "id= is a request's ID"),
+    ({"id": "request-1", "at": "soon"}, "at= is an ISO time"),
+    ({"id": "request-1", "since": "never"}, ""),
+])
+def test_what_cannot_be_followed_is_said(client, asked, words):
+    answer = _get(client, "trace", **asked)
+    assert answer.status_code == 400 and words in answer.json()["message"]
+
+
+def test_an_id_no_line_names_is_said_so(client):
+    page = _get(client, "trace", id="nobody-wrote-this-1").json()
+    assert page["verdict"]["tone"] == "note" and page["lines"] == [] and page["silence"] is None
 
 
 def test_groups_can_be_named_or_picked_by_kind(client):

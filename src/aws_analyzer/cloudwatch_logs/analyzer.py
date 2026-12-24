@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -29,6 +29,8 @@ ACTIVITY_DAYS = 7
 LINES_PER_GROUP = 500
 AROUND_LINES = 25
 READ_SECONDS = 25.0
+ERROR_SECONDS = 15.0
+STREAM_LINES = 1_000
 
 _METRICS = ("IncomingLogEvents", "IncomingBytes")
 _QUERIES_PER_CALL = 500
@@ -171,16 +173,44 @@ class CloudWatchLogsAnalyzer(_BaseAnalyzer):
         return start, end
 
     def read_lines(self, groups: list[LogGroup], start: datetime, end: datetime, *, search: str = "",  # noqa: PLR0913
-                   errors_only: bool = False, limit: int = LINES_PER_GROUP) -> list[GroupRead]:
+                   errors_only: bool = False, limit: int = LINES_PER_GROUP, every_error: bool = False
+                   ) -> list[GroupRead]:
         """
         The newest `limit` lines of each group from start to end that match `search` (and, with errors_only, report an
         error), several groups at once. Each group is read back from the end, so a busy one never crowds out a quiet
-        one, and says how far back it got; reading stops after READ_SECONDS.
+        one, and says how far back it got; reading stops after READ_SECONDS. With every_error, a group that had more
+        lines than that has the rest of the window's errors read too (GroupRead.older_errors).
         """
         share = _REQUESTS_IN_ALL // max(len(groups), 1)
         wanted = _Search(_to_ms(start), _to_ms(end), parse_line_query(search), errors_only, limit,
                          min(max(share, _FEWEST_REQUESTS), _MOST_REQUESTS), time.monotonic() + READ_SECONDS)
-        return self._map(lambda group: self._read_group(group, wanted), groups)
+        reads = self._map(lambda group: self._read_group(group, wanted), groups)
+        if every_error and not errors_only:
+            cut = [(group, read) for group, read in zip(groups, reads) if read.cut_short]
+            errors = replace(wanted, errors_only=True, deadline=time.monotonic() + ERROR_SECONDS)
+            self._map(lambda each: self._read_older_errors(*each, errors), cut)
+        return reads
+
+    def _read_older_errors(self, group: LogGroup, read: GroupRead, wanted: _Search) -> None:
+        """
+        Fills in the errors a group wrote before the lines read from it. Its pace says nothing about how often it
+        fails, so the whole time is asked for at once.
+        """
+        high = _to_ms(read.covered_from) - 1 if read.covered_from else wanted.high
+        older = self._read_group(replace(group, daily=[]), replace(wanted, high=high))
+        held = {line.id for line in read.lines if line.id}
+        read.older_errors = [line for line in older.lines if line.id not in held]
+        read.has_every_error = not (older.cut_short or older.error)
+        read.requests += older.requests
+
+    def stream_lines(self, group: str, stream: str, start: datetime, end: datetime) -> list[LogLine]:
+        """
+        The lines one stream was sent from start to end, both included, oldest first, up to STREAM_LINES.
+        """
+        answer = self.client.filter_log_events(  # read-only: FilterLogEvents only reads log events
+            logGroupName=group, logStreamNames=[stream], startTime=_to_ms(start), endTime=_to_ms(end),
+            limit=STREAM_LINES)
+        return [_line_from(group, {"logStreamName": stream, **event}) for event in answer.get("events", [])]
 
     def _read_group(self, group: LogGroup, wanted: _Search) -> GroupRead:
         read = GroupRead(group.name)
