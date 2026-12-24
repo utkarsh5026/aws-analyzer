@@ -21,6 +21,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Its *Connections* tab maps its buckets, model, vector database, index and fields, and the agents that ask it. Click one to open it or see what stops without it.
   - *Follow it into the index*, on a file, shows each chunk and the fields that hold it, or where the file got stuck.
   - Bedrock's *Connections* page shows what the region's knowledge bases share, and collections nothing uses.
+- 📚 **Browser: open a knowledge base's file in S3**
+  - *Open in S3*, on a file of its *Files* tab, shows the file in its folder, in a new tab.
+  - A file that's gone from the bucket has no button.
 
 ### Changed
 

@@ -6,6 +6,7 @@
 import type { KbFile, StateCount } from "../api/kb";
 import type { Command } from "../api/types";
 import type { Action } from "../blocks/types";
+import { isInS3 } from "./chat";
 import { askOptions, casesText, SEARCH_TAB, type SearchAsk } from "./kbSearch";
 import { pageRoute, routeFor } from "./route";
 
@@ -214,6 +215,11 @@ export function kbActionRoute(name: string, action: Action, commands: Command[])
   const command = commands.find((each) => each.name === action.command);
   const texts = command ? formTextsOf(command, action) : null;
   return command && texts ? routeFor(BEDROCK_KB, command.name, { ...texts, run: "1" }) : null;
+}
+
+/** Whether a file was found in its bucket, so S3's browser can open it: a deleted one, or a web page, wasn't. */
+export function isStillInS3(file: KbFile): boolean {
+  return isInS3(file.uri) && file.size !== null;
 }
 
 /** One way to order the file list. */

@@ -5,6 +5,7 @@ import {
   chipCounts,
   filesShown,
   formTextsOf,
+  isStillInS3,
   kbActionRoute,
   kbPage,
   kbPageForAction,
@@ -53,6 +54,18 @@ const FILES = [
   file("faq/holiday.md", "new", { modified: "2026-11-28T10:00:00Z", size: 50 }),
   file("faq/account.md", "indexed", { modified: "2026-11-01T10:00:00Z", size: 300 }),
 ];
+
+describe("opening a file in S3", () => {
+  it("is offered for a file found in its bucket", () => {
+    expect(isStillInS3(file("faq/account.md", "indexed"))).toBe(true);
+    expect(isStillInS3(file("faq/empty.md", "skipped", { size: 0 }))).toBe(true);
+  });
+
+  it("isn't for one deleted from it, or a web page", () => {
+    expect(isStillInS3(file("faq/old.md", "deleted", { size: null }))).toBe(false);
+    expect(isStillInS3(file("refunds", "indexed", { uri: "https://acme.example/refunds" }))).toBe(false);
+  });
+});
 
 describe("a knowledge base's page", () => {
   it("has its address, the first tab without one", () => {

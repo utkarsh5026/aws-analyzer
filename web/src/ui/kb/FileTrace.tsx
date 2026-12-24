@@ -13,12 +13,13 @@ import { CopyButton } from "../../blocks/actions";
 import type { Chunk } from "../../blocks/bedrockTypes";
 import { changedAgo } from "../../lib/ago";
 import { chunkOf, followFile } from "../../lib/connections";
-import { FILES_TAB, kbPage } from "../../lib/kbPages";
+import { FILES_TAB, isStillInS3, kbPage } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
 import { ThingPicture } from "../connections/parts";
 import { Icon } from "../Icon";
 import { GHOST, OV_ENTER, PILL, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
+import { OpenInS3 } from "../OpenInS3";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 
@@ -273,6 +274,7 @@ function Bar({ kb, file, previous, next }: Omit<FileTraceProps, "args">) {
       </a>
       <h2 class="tw:[&&]:m-0 tw:[&&]:text-[1.05rem] tw:[overflow-wrap:anywhere]">{file.name}</h2>
       <span class={`${PILL} aa-tone-${file.tone}`}>{file.state_label}</span>
+      {isStillInS3(file) ? <OpenInS3 uri={file.uri} class={GHOST} /> : null}
       <span class="tw:ml-auto tw:flex tw:gap-1.5">
         {step(previous, ChevronLeft, "Previous file")}
         {step(next, ChevronRight, "Next file")}

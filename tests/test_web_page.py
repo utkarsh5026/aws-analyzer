@@ -1079,6 +1079,17 @@ def test_a_knowledge_bases_role_says_what_it_is_not_allowed(page, served):
     expect(page.locator(".aa-cx-checks li", has_text="not allowed")).to_have_count(2)
 
 
+def test_a_knowledge_bases_file_opens_in_s3_unless_its_gone_from_it(page, served):
+    _open(page, served, KB_FILES + "&state=deleted")
+    page.locator(".aa-kb-file").first.click()
+    expect(page.locator(".aa-kb-panel")).to_contain_text("not in S3")
+    expect(page.locator(".aa-kb-panel button", has_text="Open in S3")).to_have_count(0)
+    _open(page, served, KB_FILES + "&file=policies/warranty.pdf")
+    page.locator(".aa-kb-panel button", has_text="Open in S3").click()
+    expect(page).to_have_url(re.compile(r"#/s3/browse\?.*file=.*warranty\.pdf"))
+    expect(page.locator(".aa-s3-row.aa-on")).to_contain_text("warranty.pdf", timeout=20_000)
+
+
 def test_a_file_is_followed_into_the_index_chunk_by_chunk(page, served):
     _open(page, served, KB_FILES + "&search=warranty.pdf")
     page.locator(".aa-kb-file").first.click()

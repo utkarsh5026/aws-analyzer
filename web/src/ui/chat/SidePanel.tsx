@@ -4,17 +4,16 @@
  * has the page's width; ✕ or Esc closes it.
  */
 
-import { ExternalLink, FileSearch, FolderOpen, X } from "lucide-preact";
+import { ExternalLink, FileSearch, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
 import { HitText } from "../../blocks/Bedrock";
 import { safeHref } from "../../blocks/bedrockParts";
 import type { Source } from "../../blocks/bedrockTypes";
 import { isInS3, sourceName } from "../../lib/chat";
-import { browseRoute, parentUri } from "../../lib/folder";
-import { openInNewTab } from "../../state";
 import { Icon } from "../Icon";
 import { GHOST } from "../look";
+import { OpenInS3 } from "../OpenInS3";
 import { useEscape } from "../useEscape";
 
 const PANEL = [
@@ -90,12 +89,7 @@ export function SidePanel({
 /** Where else a source opens: its file in the page's S3 browser, or the web page it is. */
 export function OpenSource({ uri }: { uri: string }) {
   if (isInS3(uri)) {
-    return (
-      <button type="button" class={LINK} onClick={() => openInNewTab(browseRoute({ uri: parentUri(uri), file: uri }))}>
-        <Icon of={FolderOpen} size={14} />
-        Open in S3
-      </button>
-    );
+    return <OpenInS3 uri={uri} class={LINK} />;
   }
   const href = safeHref(uri);
   if (!href) return null;
