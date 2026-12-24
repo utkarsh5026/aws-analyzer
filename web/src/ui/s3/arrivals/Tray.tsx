@@ -14,7 +14,7 @@ import { GHOST } from "../../look";
 import { forget, type ItemState, type Transfer, type TransferItem, transfers } from "./transfers";
 
 const TRAY = [
-  "aa-tray tw:fixed tw:right-5 tw:bottom-5 tw:z-40 tw:flex tw:flex-col tw:gap-2.5 tw:w-[min(400px,calc(100vw_-_40px))]",
+  "aa-tray tw:fixed tw:right-[calc(20px_+_var(--right-side))] tw:bottom-5 tw:z-40 tw:flex tw:flex-col tw:gap-2.5 tw:w-[min(400px,calc(100vw_-_40px))]",
   "tw:text-[.86rem]",
 ].join(" ");
 const CARD = [

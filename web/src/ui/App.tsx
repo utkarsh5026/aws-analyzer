@@ -27,7 +27,7 @@ import { SAGEMAKER } from "../lib/thisMachine";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
 import { failingTiles, WATCH_PAGE } from "../lib/watch";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
-import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded } from "../state";
+import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded, sidePlace } from "../state";
 import { unseen } from "../tabActivity";
 import { followWall, wall } from "../watch";
 import { AgentPage } from "./agent/AgentPage";
@@ -77,6 +77,10 @@ const SHELL = [
   "tw:[@media(max-width:820px)]:[&:is(html_*).aa-side-folded:not(.aa-wide)]:grid-cols-[1fr]",
   "tw:[&.aa-asking:not(.aa-wide)]:grid-cols-[var(--side)_minmax(0,1fr)_var(--ask)]",
   "tw:[&.aa-asking.aa-side-folded:not(.aa-wide)]:grid-cols-[var(--rail)_minmax(0,1fr)_var(--ask)]",
+  "tw:[@media(min-width:821px)]:[&.aa-side-right:not(.aa-wide)]:grid-cols-[minmax(0,1fr)_var(--side)]",
+  "tw:[@media(min-width:821px)]:[&.aa-side-right.aa-side-folded:not(.aa-wide)]:grid-cols-[minmax(0,1fr)_var(--rail)]",
+  "tw:[@media(min-width:821px)]:[&.aa-side-right.aa-asking:not(.aa-wide)]:grid-cols-[minmax(0,1fr)_var(--ask)_var(--side)]",
+  "tw:[@media(min-width:821px)]:[&.aa-side-right.aa-asking.aa-side-folded:not(.aa-wide)]:grid-cols-[minmax(0,1fr)_var(--ask)_var(--rail)]",
   "tw:[--ask:clamp(360px,30vw,460px)]",
 ].join(" ");
 
@@ -227,6 +231,7 @@ export function App() {
     isServicePage() ? "" : " aa-wide",
     sideFolded.value || wholePageOf(homeOf(currentRoute().service)) ? " aa-side-folded" : "",
     isAsking ? " aa-asking" : "",
+    sidePlace.value === "right" ? " aa-side-right" : "",
   ].join("");
   return (
     <>

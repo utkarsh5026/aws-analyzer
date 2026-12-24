@@ -1,18 +1,20 @@
 /**
  * The side: a rail of the services' icons (each name its tooltip), and beside it the open service's pages and commands
  * by group, each called by its plain title with the method name a notebook types beside it, each opening in a tab of
- * its own. Its button folds the commands away, leaving the rail, and opens them again, as does a click on a service's
+ * its own. The button at the rail's foot moves it to the page's other edge, its rail always outermost. Its fold button folds the commands away, leaving the rail, and opens them again, as does a click on a service's
  * icon in the folded rail, when it has commands to show. Bedrock's two services on the server are one here (lib/bedrock.ts). A service whose one page is all it has (Lambda's functions, Step Functions' state machines, Bedrock) shows the rail alone. The agent's ready-made checks aren't here: the Ask drawer beside a thing's page offers them.
  */
 
+import { ChevronsLeft, ChevronsRight, PanelLeft, PanelRight } from "lucide-preact";
 import type { Service } from "../api/types";
 import { homeOf, ownServices } from "../lib/bedrock";
 import { byGroup } from "../lib/find";
 import { listedCommands } from "../lib/pages";
 import { routeFor } from "../lib/route";
-import { catalog, currentRoute, openInNewTab, openSide, sideFolded, toggleSide } from "../state";
+import { catalog, currentRoute, moveSide, openInNewTab, openSide, sideFolded, sidePlace, toggleSide } from "../state";
 import { ServiceIcon } from "./bits";
 import { GroupName } from "./GroupName";
+import { Icon } from "./Icon";
 import { SR } from "./look";
 import { useGlide } from "./motion";
 import { pagesOf, wholePageOf } from "./pages";
@@ -45,6 +47,11 @@ const SIDE_FOLD = [
   "tw:[@media(max-width:820px)]:[.aa-rail_&:is(html_*)]:mb-0",
   "tw:[@media(max-width:820px)]:[.aa-rail_&:is(html_*)]:ml-0",
 ].join(" ");
+const SIDE_MOVE = [
+  "aa-side-move tw:flex tw:flex-none tw:items-center tw:justify-center tw:w-10 tw:h-10 tw:mt-auto tw:p-0 tw:border-0",
+  "tw:rounded-[9px] tw:bg-transparent tw:text-muted tw:cursor-pointer tw:hover:bg-paper-2 tw:hover:text-ink",
+  "tw:[@media(max-width:820px)]:hidden",
+].join(" ");
 const SIDE = [
   "aa-side tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline:2px_solid_var(--focus)]",
   "tw:[:where(&)_:is(a,button,input,select):focus-visible]:[outline-offset:2px]",
@@ -57,6 +64,9 @@ const SIDE = [
   "tw:[@media(max-width:820px)]:flex-col tw:[@media(max-width:820px)]:h-auto",
   "tw:[@media(max-width:820px)]:border-r-0 tw:[@media(max-width:820px)]:border-b",
   "tw:[@media(max-width:820px)]:border-b-line",
+  "tw:[@media(min-width:821px)]:[&.aa-on-right]:order-1 tw:[@media(min-width:821px)]:[&.aa-on-right]:flex-row-reverse",
+  "tw:[@media(min-width:821px)]:[&.aa-on-right]:border-r-0 tw:[@media(min-width:821px)]:[&.aa-on-right]:border-l",
+  "tw:[@media(min-width:821px)]:[&.aa-on-right]:border-l-line",
 ].join(" ");
 const RAIL = [
   "aa-rail tw:flex tw:flex-none tw:flex-col tw:items-center tw:gap-1 tw:w-[var(--rail)] tw:pt-3 tw:px-0",
@@ -64,6 +74,9 @@ const RAIL = [
   "tw:[@media(max-width:820px)]:flex-row tw:[@media(max-width:820px)]:flex-wrap",
   "tw:[@media(max-width:820px)]:w-auto tw:[@media(max-width:820px)]:py-2",
   "tw:[@media(max-width:820px)]:px-2.5 tw:[@media(max-width:820px)]:border-r-0",
+  "tw:[@media(min-width:821px)]:[.aa-side.aa-on-right_&]:border-r-0",
+  "tw:[@media(min-width:821px)]:[.aa-side.aa-on-right:not(.aa-folded)_&]:border-l",
+  "tw:[@media(min-width:821px)]:[.aa-side.aa-on-right_&]:border-l-line",
 ].join(" ");
 const SVC = [
   "aa-svc tw:[:where(&)]:[transition:background-color_.12s_ease,border-color_.12s_ease,color_.12s_ease]",
@@ -75,6 +88,8 @@ const SVC = [
   "tw:[&.aa-on::after]:absolute tw:[&.aa-on::after]:[content:''] tw:[&.aa-on::after]:-left-2",
   "tw:[&.aa-on::after]:top-2 tw:[&.aa-on::after]:bottom-2 tw:[&.aa-on::after]:w-[3px]",
   "tw:[&.aa-on::after]:rounded-full tw:[&.aa-on::after]:bg-accent",
+  "tw:[@media(min-width:821px)]:[.aa-on-right_&.aa-on::after]:left-auto",
+  "tw:[@media(min-width:821px)]:[.aa-on-right_&.aa-on::after]:-right-[7px]",
 ].join(" ");
 const PANEL = [
   "aa-panel tw:flex-1 tw:min-w-0 tw:pt-3 tw:px-2.5 tw:pb-10 tw:overflow-y-auto",
@@ -158,7 +173,9 @@ function CommandList({ service, current }: { service: Service; current: string }
   );
 }
 
+/** The fold button. Its arrows point the way the commands' panel goes: towards the page's edge to fold, away to open. */
 function FoldButton({ folded }: { folded: boolean }) {
+  const pointsRight = folded === (sidePlace.value === "left");
   return (
     <button
       type="button"
@@ -169,7 +186,18 @@ function FoldButton({ folded }: { folded: boolean }) {
       aria-label={folded ? "Show the commands" : "Hide the commands"}
       title={folded ? "Show the commands" : "Hide the commands"}
     >
-      <span aria-hidden="true">{folded ? "»" : "«"}</span>
+      <Icon of={pointsRight ? ChevronsRight : ChevronsLeft} alone size={14} />
+    </button>
+  );
+}
+
+/** Moves the side to the page's other edge: a picture of the page with its side there. */
+function MoveButton() {
+  const isLeft = sidePlace.value === "left";
+  const label = `Move the sidebar to the ${isLeft ? "right" : "left"}`;
+  return (
+    <button type="button" class={SIDE_MOVE} onClick={moveSide} aria-label={label} title={label}>
+      <Icon of={isLeft ? PanelRight : PanelLeft} alone size={18} />
     </button>
   );
 }
@@ -182,8 +210,9 @@ export function Side() {
   const hasMenu = !wholePageOf(current);
   const folded = sideFolded.value || !hasMenu;
   const open = services.find((service) => service.key === current);
+  const place = sidePlace.value === "right" ? " aa-on-right" : "";
   return (
-    <nav class={`${SIDE}${folded ? " aa-folded" : ""}`} id="side" aria-label="Services">
+    <nav class={`${SIDE}${folded ? " aa-folded" : ""}${place}`} id="side" aria-label="Services">
       <div ref={rail} class={RAIL}>
         {folded && hasMenu ? <FoldButton folded /> : null}
         {services.map((service) => (
@@ -198,6 +227,7 @@ export function Side() {
             <span class={SR}>{service.title}</span>
           </a>
         ))}
+        <MoveButton />
       </div>
       {open && !folded ? (
         <div class={PANEL}>

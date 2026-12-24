@@ -2,7 +2,7 @@
  * What the whole page shares: the catalog once it's loaded, where the page is (the hash), the tabs, the theme and colour scheme,
  * whether the finder is open, the reports already run (by the hash that shows them, so back and forward don't run
  * them again) and the services' resources already read (so searching a service again, or Ctrl K, asks nothing).
- * The tabs, the theme and colour scheme, whether the mascot is shown, the service last searched, whether the side list is folded and whether the
+ * The tabs, the theme and colour scheme, whether the mascot is shown, the service last searched, whether the side list is folded and which edge it sits at, whether the
  * Ask drawer is open (and how wide it was dragged), and the version whose news was last looked at, are kept in the browser, so they come back on reload; what each
  * service's check found is kept here and by the server, which hands it back after a reload.
  */
@@ -15,6 +15,7 @@ import { askWidthFrom } from "./lib/askWidth";
 import { mascotShownFrom } from "./lib/nim";
 import { parseRoute } from "./lib/route";
 import { schemeFrom } from "./lib/scheme";
+import { otherPlace, type SidePlace, sidePlaceFrom } from "./lib/sidePlace";
 import {
   afterNavigation,
   duplicateTab,
@@ -34,11 +35,12 @@ const SCHEME_KEY = "aa-scheme";
 const MASCOT_KEY = "aa-mascot";
 const SEARCH_KEY = "aa-search-service";
 const SIDE_KEY = "aa-side";
+const SIDE_PLACE_KEY = "aa-side-place";
 const ASK_KEY = "aa-ask";
 const ASK_WIDTH_KEY = "aa-ask-width";
 const VERSION_KEY = "aa-version-seen";
 /** What the page keeps as soon as it's used, whichever version it was: any of them says someone was here before. */
-const USED_KEYS = [TABS_KEY, THEME_KEY, SCHEME_KEY, MASCOT_KEY, SEARCH_KEY, SIDE_KEY, ASK_KEY];
+const USED_KEYS = [TABS_KEY, THEME_KEY, SCHEME_KEY, MASCOT_KEY, SEARCH_KEY, SIDE_KEY, SIDE_PLACE_KEY, ASK_KEY];
 
 function kept(key: string): string | null {
   try {
@@ -75,6 +77,9 @@ function startsFolded(choice: string | null): boolean {
 }
 
 export const sideFolded = signal(startsFolded(kept(SIDE_KEY)));
+
+/** Which edge of the page the services' side sits at. */
+export const sidePlace = signal<SidePlace>(sidePlaceFrom(kept(SIDE_PLACE_KEY)));
 
 const hasUsedPage = USED_KEYS.some((key) => kept(key) !== null);
 
@@ -217,6 +222,12 @@ export function showMascot(isShown: boolean) {
 export function toggleSide() {
   sideFolded.value = !sideFolded.value;
   keep(SIDE_KEY, sideFolded.value ? "folded" : "open");
+}
+
+/** Moves the services' side to the page's other edge, and remembers which. */
+export function moveSide() {
+  sidePlace.value = otherPlace(sidePlace.value);
+  keep(SIDE_PLACE_KEY, sidePlace.value);
 }
 
 /** Opens the services' side if it's folded, as a click on a service's icon in the rail does. */

@@ -28,6 +28,8 @@
   /* The bar's two rows (48px of controls, 38px of tabs) and its hairline: where sticky parts start. */
   --bar: 87px;
   --rail: 56px;
+  /* What the services' side takes at the right edge, when it's been moved there: the corner's buttons stay clear of it. */
+  --right-side: 0px;
   --warn-soft: color-mix(in srgb, #ffb31a 15%, var(--surface));
   --warn-ring: color-mix(in srgb, #ffb31a 50%, var(--surface));
 }
@@ -52,6 +54,16 @@
   --focus: #e3a56c;
   --shadow: none;
   --glint: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+
+@media (min-width: 821px) {
+  :root:has(.aa-side.aa-on-right) {
+    --right-side: var(--side);
+  }
+
+  :root:has(.aa-side.aa-on-right.aa-folded) {
+    --right-side: var(--rail);
+  }
 }
 
 * {

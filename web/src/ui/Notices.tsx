@@ -14,7 +14,7 @@ import { NOTICE, NOTICE_GO, NOTICE_TEXT } from "./noticeLook";
 import { WatchNotices } from "./watch/WatchMarks";
 
 const NOTICES = [
-  "aa-notices tw:fixed tw:right-4.5 tw:bottom-4.5 tw:z-35 tw:flex tw:flex-col tw:gap-2",
+  "aa-notices tw:fixed tw:right-[calc(18px_+_var(--right-side))] tw:bottom-4.5 tw:z-35 tw:flex tw:flex-col tw:gap-2",
   "tw:w-[min(360px,calc(100vw_-_32px))] tw:m-0 tw:p-0 tw:list-none tw:pointer-events-none",
 ].join(" ");
 

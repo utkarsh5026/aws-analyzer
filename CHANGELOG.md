@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🌐 **The browser's sidebar can sit on the right**
+  - The button at the foot of the sidebar's icons moves it to the other edge of the page, and back.
+  - Your browser remembers where you left it.
 - 🔀 **Step Functions: compare two executions in the browser**
   - *Compare*, on an execution, puts it beside the last one that worked, or any you pick, and says what sets it apart.
   - Every state's time and tries are side by side, then the input fields one has and the other hasn't.
