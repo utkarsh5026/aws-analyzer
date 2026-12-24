@@ -4167,6 +4167,12 @@ def _open_lines(page: Page, served: str, search: str = "") -> None:
 
 
 def test_each_error_says_whether_it_is_new(page, served):
+    """
+    The demo's lines are as old as the served page, so the error is logged once more: it's still happening whenever
+    this test runs.
+    """
+    now = datetime.now(timezone.utc)
+    fake_logs.put_lines(fake_logs.PAYMENTS, "payments-worker/just-now", [(now, fake_logs.tokenizer_error(1))])
     _open_lines(page, served)
     fresh = page.locator(".aa-lg-problem", has_text="TokenizerError")
     expect(fresh.locator(".aa-new")).to_have_text("New")
