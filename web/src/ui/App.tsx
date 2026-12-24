@@ -47,6 +47,7 @@ import { LOADING } from "./look";
 import { usePageEntrance } from "./motion";
 import { Notices } from "./Notices";
 import { WhatsNewPage } from "./news/WhatsNewPage";
+import { HomeShow } from "./nim/home/HomeShow";
 import { Trouble } from "./nim/Said";
 import { LazyStorePage } from "./opensearch/LazyStorePage";
 import { pageFor, wholePageOf } from "./pages";
@@ -240,6 +241,7 @@ export function App() {
       <Tray />
       <Finder />
       <Notices />
+      <HomeShow />
     </>
   );
 }

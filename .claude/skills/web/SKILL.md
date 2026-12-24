@@ -718,6 +718,13 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **Small** (`isSmall`: no weather): the agent's mark (its Ask buttons and tab too), a replay's tokens and a call's trip (`Token.tsx`), which take the
   colour of how it went.
 
+- **Going home and coming back** (`ui/nim/home/`, `styles/home.css`): what the switch plays, once, over the page.
+  `showMascot(isShown, isPlayed)` keeps the choice at once (`mascotWanted`, what the switch says) and sets `homeShow`;
+  `HomeShow.tsx` holds the two shows as beats in milliseconds (`GOING`, `COMING`) and flips `mascotShown` when the
+  page's own Nims should go or come; `stage.ts` is the moves (Web Animations, stopped as one), `House.tsx` the house in
+  layers so the door shuts over Nim, `onPage.ts` which Nim it sets off from and lands on, and `lib/homeShow.ts` the
+  places and arcs, pure. Its actor is `Cloudy`, which draws Nim even with the mascot off. It takes no clicks, a second
+  flip cuts it short, and it never plays on load or under reduced motion.
 - **Off** (`state.ts`'s `mascotShown`, kept as `aa-mascot`, the Appearance menu's switch): `Nim` and `LiveNim` draw `ui/nim/MoodIcon.tsx`
   instead, a Lucide icon per mood, `Scene` draws nothing and a token is a dot. So draw Nim only through these; a new
   mood needs its icon there, and a new scene must leave the page whole without it.

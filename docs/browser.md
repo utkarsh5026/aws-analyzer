@@ -776,6 +776,11 @@ or stretches now and then, and is still in between:
 *Cloud mascot*. Plain icons in the same colours say how things went, the services' scenes go, a wait shows a turning
 ring, the agent gets a plain mark, and a replay moves a dot. Your browser remembers it; turn it back on in the same place.
 
+Nim doesn't just vanish: a little house floats up, and it waves, walks in with its suitcase and shuts the door. Turn it
+back on and it leaps out of the same door into confetti, then takes its place on the page. That's about four seconds
+each way, and nothing waits for it: the switch works at once, you can click through the show, and a second click on the
+switch cuts it short. With "reduce motion" on in your system, the change is instant.
+
 **Replay an execution or a call.** On a Step Functions execution, **Replay** (on its own page, **Replay it**) opens its graph and walks Nim along the
 path it took. It stays on each state for as long as that ran, stumbles when a try failed, waits out each back-off, and
 cheers at the end or falls over where it stopped. On an API Gateway call, **Replay the call** sends Nim to the backend
