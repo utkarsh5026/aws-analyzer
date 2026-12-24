@@ -74,7 +74,7 @@ commands that read them. What was decided, in order of how much it shapes the co
 - **Picking a result: a quick look, then a tab.** A click (or ↑ ↓) shows a preview beside the results from what the
   search already read; Enter or Open opens it in a tab.
 - **No page in between.** A service whose list says it all opens on that list, with no menu beside it (`isWholeService`
-  in `ui/pages.ts`: Lambda, knowledge bases, OpenSearch, ...): click Lambda, see the functions, click one, explore it.
+  in `ui/pages.ts`: Lambda, knowledge bases, OpenSearch, API Gateway, VPC, ...): click Lambda, see the functions, click one, explore it.
 - **Needs attention is per service.** Each other service's page opens with "Needs attention in <service>", checked when the
   service is opened ("only Lambda was read", ↻ Check again). Home shows only "Checked so far": the services already
   opened and their counts, and says the others haven't been read.

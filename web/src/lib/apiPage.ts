@@ -1,16 +1,17 @@
 /**
- * An API Gateway API's own page (`#/apigateway/@api/orders-api`): its tabs (Overview, drawn from the page's data, and
- * the notebook's reports for the rest, each its command run with the page's stage), where a call in a finding goes on
- * it, the verdict's buttons, the map's sides (routes on the left, the backends they call on the right) and the words
+ * An API Gateway API's own page (`#/apigateway/@api/orders-api`): its tabs (each drawn from the page's own data), where
+ * API Gateway's commands went (every one is a place on the page, or the list of APIs), where a call in a finding goes, the verdict's buttons, the map's sides (routes on the left, the backends they call on the right) and the words
  * the page puts on numbers.
  */
 
 import type { ApiPage, Backend, RouteLine } from "../api/apigateway";
 import type { Action } from "../blocks/types";
-import { pageRoute } from "./route";
+import { pageRoute, routeFor } from "./route";
 
 export const APIGATEWAY = "apigateway";
 export const API_KIND = "api";
+/** The list of APIs: #/apigateway/apis, which the service's own address opens too. */
+export const API_LIST_PAGE = "apis";
 export const OVERVIEW_TAB = "overview";
 export const DEFAULT_DAYS = 7;
 export const MOST_DAYS = 30;
@@ -19,11 +20,11 @@ const PERCENT = 100;
 const MS_PER_SECOND = 1000;
 const SLOW_ROUTE_SHARE = 0.8;
 
-/** One tab of an API's page: its address, what it says, and the command whose report it is ('' for Overview). */
+/** One tab of an API's page: its address, what it says, and the command it took the place of. */
 export interface ApiTab {
   key: string;
   label: string;
-  /** The command the tab runs, and whose calls open it. Overview is api_info's, drawn from the page's data. */
+  /** The command whose calls open the tab. */
   command: string;
   about: string;
   shows: string[];
@@ -82,7 +83,15 @@ export const API_TABS: ApiTab[] = [
 ];
 
 const TAB_OF_COMMAND = new Map(API_TABS.map((tab) => [tab.command, tab.key]));
-const TAKES_NO_STAGE = new Set(["stages"]);
+
+/** The commands an API's page and the list of APIs do: every one API Gateway has on the page. */
+export const API_COMMANDS = [API_LIST_PAGE, ...API_TABS.map((tab) => tab.command)];
+
+/** The tabs that read a window of time, so since= and until= mean something on them. */
+const WINDOWED_TABS = new Set(["errors", "performance", "calls"]);
+const CALLS_TAB = "calls";
+/** The statuses calls() takes that the Calls tab has a chip for; any other is searched for. */
+const STATUS_CHIPS = new Set(["failed", "5xx", "4xx", "2xx"]);
 
 /** The tab an address names, the Overview when it names none or one there isn't. */
 export function apiTabOf(args: Record<string, string>): ApiTab {
@@ -105,21 +114,47 @@ export function apiPage(name: string, tab = "", stage = "", days = DEFAULT_DAYS)
   return pageRoute(APIGATEWAY, API_KIND, name, args);
 }
 
-/** A tab's command's form texts: the API, and its stage when the command takes one. */
-export function apiCommandArguments(name: string, tab: ApiTab, stage: string): Record<string, string> {
-  const texts: Record<string, string> = { name };
-  if (stage && !TAKES_NO_STAGE.has(tab.command)) texts.stage = stage;
+/** calls()'s status= and search= as the Calls tab keeps them: a chip (status=) and the search box (q=). */
+function callsOptions(args: Record<string, string>): Record<string, string> {
+  const status = (args.status ?? "").toLowerCase();
+  if (STATUS_CHIPS.has(status)) return { status, q: args.search ?? "" };
+  return { q: args.search || status };
+}
+
+function tabOptions(tab: string, args: Record<string, string>): Record<string, string> {
+  if (!WINDOWED_TABS.has(tab)) return {};
+  const window = { since: args.since ?? "", until: args.until ?? "" };
+  return tab === CALLS_TAB ? { ...window, ...callsOptions(args) } : window;
+}
+
+/**
+ * The place a command's form texts open: errors' for orders-api -> its Errors tab on the stage and window asked for,
+ * calls' with status=5xx -> its Calls tab with that chip on; the list of APIs when they name none.
+ */
+export function apiPlaceOfCommand(command: string, args: Record<string, string>): string {
+  const tab = TAB_OF_COMMAND.get(command);
+  if (!tab || !args.name) return routeFor(APIGATEWAY, API_LIST_PAGE);
+  const options: Record<string, string> = tab === OVERVIEW_TAB ? {} : { tab };
+  if (args.stage) options.stage = args.stage;
+  const days = daysOf(args);
+  if (days !== DEFAULT_DAYS) options.days = String(days);
+  for (const [key, value] of Object.entries(tabOptions(tab, args))) if (value) options[key] = value;
+  return pageRoute(APIGATEWAY, API_KIND, args.name, options);
+}
+
+/** A call's arguments as texts: the API it names first, then its options. */
+function textsOf(action: Action): Record<string, string> {
+  const texts: Record<string, string> = {};
+  const first = action.args?.[0];
+  if (typeof first === "string") texts.name = first;
+  for (const [key, value] of Object.entries(action.kwargs ?? {})) if (value !== null) texts[key] = String(value);
   return texts;
 }
 
-function namedApi(action: Action): string {
-  const named = action.kwargs?.name ?? action.args?.[0];
-  return typeof named === "string" ? named : "";
-}
-
-function namedStage(action: Action): string {
-  const named = action.kwargs?.stage;
-  return typeof named === "string" ? named : "";
+/** The place a call in a report opens; null for a CLI command or one that isn't API Gateway's. */
+export function apiPlaceOfCall(action: Action): string | null {
+  if (action.cli || !action.command || !API_COMMANDS.includes(action.command)) return null;
+  return apiPlaceOfCommand(action.command, textsOf(action));
 }
 
 /**
@@ -129,11 +164,10 @@ function namedStage(action: Action): string {
  */
 export function apiPageForAction(names: string[], action: Action, stage = ""): string | null {
   if (action.cli || !action.command) return null;
-  const tab = TAB_OF_COMMAND.get(action.command);
-  const named = namedApi(action);
+  const { name: named = "", ...options } = textsOf(action);
   const isAboutIt = named === "" || names.includes(named);
-  if (!tab || !isAboutIt) return null;
-  return apiPage(names[0] ?? named, tab, namedStage(action) || stage);
+  if (!TAB_OF_COMMAND.has(action.command) || !isAboutIt) return null;
+  return apiPlaceOfCommand(action.command, { stage, ...options, name: names[0] ?? named });
 }
 
 /** What a link to a finding's place on the page says. */

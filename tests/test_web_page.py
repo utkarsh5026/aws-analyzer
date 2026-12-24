@@ -472,8 +472,8 @@ def test_the_theme_switch_is_kept(page, served):
 def test_each_service_has_a_scene_of_its_own(page, served):
     _open(page, served)
     for service in SERVICES:
-        whole = ("athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "dynamodb", "lambda_functions", "opensearch",
-                 "sagemaker_env", "stepfunctions")
+        whole = ("apigateway", "athena", "bedrock_chat", "bedrock_kb", "cloudwatch_logs", "dynamodb",
+                 "lambda_functions", "opensearch", "sagemaker_env", "stepfunctions", "vpc")
         if service.key in whole:
             continue
         page.evaluate(f"location.hash = '#/{service.key}'")
@@ -507,8 +507,8 @@ def test_a_page_at_rest_stops_moving(page, served):
     """
     A scene greets with a few rounds and rests, so a page left open costs nothing: every animation on it ends.
     """
-    _open(page, served, "#/vpc")
-    expect(page.locator(".aa-head .aa-scene-vpc:not(.aa-working)")).to_be_visible()
+    _open(page, served, "#/s3")
+    expect(page.locator(".aa-head .aa-scene-s3:not(.aa-working)")).to_be_visible()
     rounds = """[...document.querySelector('.aa-head .aa-scene').getAnimations({subtree: true})]
         .map((each) => each.effect.getComputedTiming().iterations)"""
     assert all(count != float("inf") for count in page.evaluate(rounds))
@@ -588,7 +588,7 @@ def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
 
     page.reload()
     expect(page.locator(".aa-ov-verdict .aa-mood-icon.aa-is-flopped")).to_be_visible(timeout=20_000)
-    page.evaluate("location.hash = '#/apigateway'")
+    page.evaluate("location.hash = '#/s3'")
     expect(page.locator(".aa-page-cards")).to_be_visible()
     expect(page.locator(".aa-nim, .aa-scene")).to_have_count(0)
 
@@ -723,9 +723,9 @@ def test_a_service_icon_in_the_folded_side_opens_it(page, served):
     side = page.locator(".aa-side")
     side.locator(".aa-side-fold").click()
     expect(side).to_have_class(re.compile(r"\baa-folded\b"))
-    side.locator(".aa-svc[title='API Gateway']").click()
+    side.locator(".aa-svc[href='#/messaging']").click()
     expect(side).not_to_have_class(re.compile(r"\baa-folded\b"))
-    expect(side.locator(".aa-svc.aa-on")).to_contain_text("API Gateway")
+    expect(side.locator(".aa-svc.aa-on")).to_contain_text("SQS, SNS & EventBridge")
     expect(side.locator(".aa-cmds")).to_be_visible()
 
 
@@ -1698,8 +1698,8 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(3)
     expect(page.locator(".aa-tab.aa-on")).to_contain_text("ls")
     page.locator(".aa-tab", has_text="Home").click()
-    page.evaluate("location.hash = '#/apigateway'")
-    page.locator('.aa-cmds a.aa-page-link[href$="/apis"]').click()
+    page.evaluate("location.hash = '#/messaging'")
+    page.locator('.aa-cmds a.aa-page-link[href$="/queues"]').click()
     expect(page.locator(OPEN_TABS)).to_have_count(5)
     page.locator(".aa-opentabs summary").click()
     expect(page.locator(".aa-otabs section")).to_have_count(2)
@@ -2725,7 +2725,7 @@ def test_a_share_link_says_how_long_it_really_works(page, served):
 
 
 def test_the_side_leaves_the_agents_checks_to_the_ask_drawer(page, served):
-    _open(page, served, "#/apigateway")
+    _open(page, served, "#/s3")
     page.locator(".aa-side .aa-page-link, .aa-side .aa-cmd").first.wait_for()
 
     expect(page.locator(".aa-side")).not_to_contain_text("Ask the agent")
@@ -2980,6 +2980,26 @@ def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, ser
 
 
 
+def test_api_gateway_and_vpc_open_on_their_lists_with_no_menu_beside_them(page, served):
+    """
+    Each service's address is its list, and an old command address opens its tab on the page of the thing it named.
+    """
+    _open(page, served, "#/apigateway")
+    expect(page.locator(".aa-al-row").first).to_contain_text("orders-api")
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    page.evaluate("location.hash = '#/apigateway/calls?name=orders-api&status=5xx&run=1'")
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Calls")
+    expect(page.locator("button[aria-pressed=true]", has_text="Server errors 5xx")).to_be_visible(timeout=20_000)
+
+    page.evaluate("location.hash = '#/vpc'")
+    expect(page.locator(".aa-vl-row").first).to_contain_text("acme-prod")
+    expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
+    page.evaluate("location.hash = '#/vpc/security_groups?vpc=acme-prod&run=1'")
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Security groups")
+    page.evaluate("location.hash = '#/vpc/subnets'")
+    expect(page.locator(".aa-vl-row").first).to_contain_text("acme-prod")
+
+
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):
     _open(page, served, "#/vpc/vpcs")
     rows = page.locator(".aa-vl-row")
@@ -3005,7 +3025,7 @@ def test_bedrock_knowledge_bases_open_on_their_list_with_no_menu_beside_it(page,
     expect(page.locator(".aa-fl-row")).to_have_count(4)
     expect(page.locator(".aa-side .aa-cmds")).to_have_count(0)
     expect(page.locator(".aa-side-fold")).to_have_count(0)
-    page.locator(".aa-side .aa-svc[title='API Gateway']").click()
+    page.locator(".aa-side .aa-svc[href='#/messaging']").click()
     expect(page.locator(".aa-side .aa-cmds")).to_be_visible()
 
 
@@ -3386,7 +3406,7 @@ def test_nim_has_the_weather_of_what_was_found(page, served):
     page.evaluate("location.hash = '#/s3/browse?uri=s3://demo-lake/'")
     page.locator(".aa-s3-search input").first.fill("nothing-like-this")
     expect(page.locator(".aa-s3-empty .aa-nim.aa-is-puzzled")).to_be_visible()
-    page.evaluate("location.hash = '#/apigateway'")
+    page.evaluate("location.hash = '#/s3'")
     expect(page.locator(".aa-head .aa-scene.aa-moody .aa-nim:is(.aa-is-flopped, .aa-is-worried)")).to_be_visible()
 
 

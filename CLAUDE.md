@@ -1792,7 +1792,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   numbers, `vpc_map` (each zone's subnets with what runs there, its way out, what that means and the fix, and the ways
   out: NAT and internet gateways, endpoints, a missing S3 endpoint), findings, passing checks, NAT GB a day, the cost
   and the Subnets, Routes, Security groups, Endpoints and Inside tabs as report blocks). `ui/vpc/VpcMap.tsx` draws the
-  map as HTML cards with an SVG of wires measured from them. VPCs are in the search (`resources.py`'s
+  map as HTML cards with an SVG of wires measured from them. It's all VPC has here besides its list
+  (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address or a report's call opens its tab
+  (`vpcPlaceOfCommand`, `vpcPlaceOfCall`). A new command needs a place there. VPCs are in the search (`resources.py`'s
   `vpc_resources`) and checked (`attention.py`'s `vpcs`).
 - `logs_pages.py`: CloudWatch Logs' pages, every log group's lines in one list (`#/cloudwatch_logs/lines` and `groups`,
   `web/src/ui/logs/`, loaded with import() on first open, pure side `lib/logsPage.ts`), routes in `logs_routes.py`,
@@ -1828,7 +1830,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   tabs are data too: `api_tabs.py`'s `GET /api/apigateway/api-tabs/<tab>/<api>?stage=&since=&until=` (`ErrorsTab`, `PerformanceTab`,
   `CallsTab`, `RoutesTab`, `StagesTab`) over `api_reads.py`'s `ApiReads` (the report and access log, kept `READ_KEPT`),
   worked out by the pure `apigateway/analysis/failures.py`, `timing.py`, `routing.py` and `stages.py`; drawn by
-  `ui/apigateway/*Tab.tsx` on `TabParts.tsx`, pure side `lib/apiTabs.ts`.
+  `ui/apigateway/*Tab.tsx` on `TabParts.tsx`, pure side `lib/apiTabs.ts`. It's all API Gateway
+  has here besides its list (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address or a
+  report's call opens its tab (`apiPlaceOfCommand`, `apiPlaceOfCall`). A new command needs a place there.
 - `ddb_pages.py`: a DynamoDB table's page as data (`#/dynamodb/@table/<name>`, `web/src/ui/dynamodb/`, loaded with
   import() on first open, pure side `lib/tablePage.ts`), routes in `ddb_routes.py`, imported on first use: `GET
   /api/dynamodb/tables/<table>?refresh=` (`TablePage`, kept for `PAGE_KEPT`: `describe()` and a day of

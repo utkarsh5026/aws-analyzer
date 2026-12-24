@@ -17,11 +17,17 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 💬 **Browser: ask a knowledge base only some of its files** ([#495](https://github.com/utkarsh5026/aws-analyzer/pull/495))
   - *All files*, in the chat's question box, lists the knowledge base's files to search and tick, on its *Chat* tab and on Bedrock's Chat page.
   - Each answer says which files it was kept to.
-
 - 📚 **Browser: see everything a knowledge base is connected to**
   - Its *Connections* tab maps its buckets, model, vector database, index and fields, and the agents that ask it. Click one to open it or see what stops without it.
   - *Follow it into the index*, on a file, shows each chunk and the fields that hold it, or where the file got stuck.
   - Bedrock's *Connections* page shows what the region's knowledge bases share, and collections nothing uses.
+
+### Changed
+
+- 🚪 **API Gateway and VPC: open on their lists in the browser, with no menu beside them**
+  - Click API Gateway or VPC to see every API or VPC, the ones with a problem first, then click one to explore it.
+  - What the side menu listed is a tab on that page: *Errors*, *Calls*, *Routes*; *Subnets*, *Security groups*, *Endpoints*.
+  - Old bookmarks still work: they open the tab.
 
 ### Fixed
 

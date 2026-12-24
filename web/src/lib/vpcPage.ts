@@ -1,15 +1,17 @@
 /**
- * A VPC's own page (`#/vpc/@vpc/acme-prod`): its tabs (Overview, drawn from the page's data, and the notebook's
- * reports for the rest), where a call in a finding goes on it, where a thing running inside opens, the verdict's
+ * A VPC's own page (`#/vpc/@vpc/acme-prod`): its tabs (Overview, drawn from the page's data, and report
+ * blocks for the rest), where VPC's commands went (every one is a tab, or the list of VPCs), where a call in a finding goes, where a thing running inside opens, the verdict's
  * buttons, and the map's sides: which subnets lead, and which ways out each zone row reaches.
  */
 
 import type { Exit, PageSubnet, Resident, VpcPage, VpcTable, ZoneRow } from "../api/vpc";
 import type { Action } from "../blocks/types";
-import { pageRoute } from "./route";
+import { pageRoute, routeFor } from "./route";
 
 export const VPC = "vpc";
 export const VPC_KIND = "vpc";
+/** The list of VPCs: #/vpc/vpcs, which the service's own address opens too. */
+export const VPC_LIST_PAGE = "vpcs";
 export const OVERVIEW_TAB = "overview";
 export const DEFAULT_DAYS = 30;
 export const MOST_DAYS = 90;
@@ -19,7 +21,7 @@ export interface VpcTab {
   key: string;
   label: string;
   table: VpcTable | "";
-  /** The command whose report the tab is, for its hover card and the calls that open it. */
+  /** The command whose calls open the tab. */
   command: string;
   about: string;
   shows: string[];
@@ -85,6 +87,9 @@ export const VPC_TABS: VpcTab[] = [
 
 const TAB_OF_COMMAND = new Map(VPC_TABS.map((tab) => [tab.command, tab.key]));
 
+/** The commands a VPC's page and the list of VPCs do: every one VPC has on the page. */
+export const VPC_COMMANDS = [VPC_LIST_PAGE, ...VPC_TABS.map((tab) => tab.command)];
+
 /** The tab an address names, the Overview when it names none or one there isn't. */
 export function vpcTabOf(args: Record<string, string>): VpcTab {
   return VPC_TABS.find((tab) => tab.key === args.tab) ?? (VPC_TABS[0] as VpcTab);
@@ -122,6 +127,19 @@ export function vpcPageForAction(names: string[], action: Action, days = DEFAULT
   const isAboutIt = named === "" || names.includes(named);
   if (!tab || !isAboutIt) return null;
   return vpcPage(names[0] ?? named, tab, days);
+}
+
+/** The place a command's form texts open: a tab of the VPC they name, else the list of VPCs. */
+export function vpcPlaceOfCommand(command: string, args: Record<string, string>): string {
+  const tab = TAB_OF_COMMAND.get(command);
+  return tab && args.vpc ? vpcPage(args.vpc, tab, daysOf(args)) : routeFor(VPC, VPC_LIST_PAGE);
+}
+
+/** The place a call in a report opens; null for a CLI command or one that isn't VPC's. */
+export function vpcPlaceOfCall(action: Action): string | null {
+  if (action.cli || !action.command || !VPC_COMMANDS.includes(action.command)) return null;
+  const days = String(action.kwargs?.days ?? "");
+  return vpcPlaceOfCommand(action.command, { vpc: namedVpc(action), days });
 }
 
 /** What a link to a finding's place on the page says. */

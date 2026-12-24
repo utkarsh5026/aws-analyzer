@@ -188,7 +188,7 @@ apigw.explore("orders-api", tab="calls")      # straight to its calls
 
 The [API Gateway explorer guide](apigateway_explorer.md) covers every tab, with its own video tour.
 
-Rather a browser tab? `aws-analyzer serve` has the same list, every API with its status, calls, errors and time limit, under API Gateway › APIs ([the browser guide](browser.md#apis)).
+Rather a browser tab? `aws-analyzer serve` has the same list, every API with its status, calls, errors and time limit, under API Gateway ([the browser guide](browser.md#apis)).
 
 ## Take a report into pandas or Excel { #as-data }
 
