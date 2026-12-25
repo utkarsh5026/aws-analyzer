@@ -10,6 +10,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Tile, Wall } from "../../api/watch";
 import { readAgo } from "../../lib/ago";
 import { costWords, headline, minuteOf, momentOf, orderedTiles } from "../../lib/watch";
+import { namesInWords } from "../../lib/watchSets";
 import { wall, wallError } from "../../watch";
 import { Icon } from "../Icon";
 import { GHOST, LOADING, RUN } from "../look";
@@ -19,6 +20,7 @@ import { AddDialog } from "./AddDialog";
 import { Clock } from "./Clock";
 import { Lane } from "./Lane";
 import type { Pointing } from "./Plot";
+import { SetsMenu, SetsToOpen } from "./SetsMenu";
 import { WatchedLines } from "./WatchedLines";
 
 const CLOCK_MS = 5000;
@@ -42,14 +44,15 @@ function useClock() {
 }
 
 function Empty({ now, onAdd }: { now: Wall; onAdd: () => void }) {
-  const what = now.kinds.map((kind) => `${kind.title}s`).join(" and ");
+  const what = namesInWords(now.kinds.map((kind) => `${kind.title}s`));
   return (
     <Nothing>
       <h1 class="tw:m-0 tw:mb-1.5 tw:text-[1.4rem] tw:font-semibold">Keep an eye on what matters</h1>
       <p class="tw:m-0 tw:mb-4 tw:text-muted tw:max-w-[46ch]">
         {`Pick a few ${what}. This page keeps them current, and tells you on any page when one needs attention.`}
       </p>
-      <button type="button" class={RUN} onClick={onAdd}>
+      <SetsToOpen />
+      <button type="button" class={now.sets.length ? GHOST : RUN} onClick={onAdd}>
         <Icon of={Plus} />
         Watch something
       </button>
@@ -80,6 +83,7 @@ function Head({ now, onAdd }: { now: Wall; onAdd: () => void }) {
           {`${updated} · reading CloudWatch costs ${costWords(now)}`}
         </p>
       </div>
+      <SetsMenu />
       <button type="button" class={GHOST} onClick={onAdd} disabled={now.tiles.length >= now.most}>
         <Icon of={Eye} />
         Watch something

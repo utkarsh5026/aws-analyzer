@@ -143,6 +143,37 @@ export async function watchThing(thing: Watchable) {
   }
 }
 
+/** Watches several things, one after the other; each one refused is said in a notice. */
+export async function watchAll(things: Watchable[]) {
+  for (const thing of things) await watchThing(thing);
+}
+
+/** Runs one request about a saved set; whether it worked, a refusal being said in a notice. */
+async function aboutSet(name: string, send: () => Promise<Wall>): Promise<boolean> {
+  try {
+    await request(send);
+    return true;
+  } catch (problem) {
+    refused(problem, `set ${name}`);
+    return false;
+  }
+}
+
+/** Saves the wall as a set, in place of one of that name. */
+export function saveSet(name: string) {
+  return aboutSet(name, () => api<Wall>("api/watch/sets", { name }));
+}
+
+/** Puts a set's things on the wall in place of what's there. */
+export function openSet(name: string) {
+  return aboutSet(name, () => api<Wall>("api/watch/sets/open", { name }));
+}
+
+/** Deletes a set; what's on the wall stays. */
+export function forgetSet(name: string) {
+  return aboutSet(name, () => apiDelete<Wall>(`api/watch/sets?name=${encodeURIComponent(name)}`));
+}
+
 /** Stops watching the thing of a tile. */
 export async function unwatch(tileId: string) {
   dismissWatchNotice(tileId);

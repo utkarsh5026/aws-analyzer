@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🌐 **Browser: save what you watch as a set**
+  - Press *Sets* on the Watch tab to keep the wall under a name, like Checkout, and open it again with a click.
+  - It asks before dropping something that's in no set, and keeps what you're waiting to be told about.
+  - A state machine's page has *Watch it and what it calls*, which puts the whole workflow on the wall.
 - 🧸 **Try it with no AWS account: `aws-analyzer demo`** ([#511](https://github.com/utkarsh5026/aws-analyzer/pull/511))
   - `pip install "aws-analyzer[demo]"`, then `aws-analyzer demo` opens the whole page on a made-up account.
   - Nothing reaches AWS and nothing costs anything: invoke functions, start executions and upload files freely.
