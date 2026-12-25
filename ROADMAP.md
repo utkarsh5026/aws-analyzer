@@ -287,6 +287,9 @@ trail goes cold it says where, and which log line to add.
 
 The agent answers questions well today, but only when asked.
 
+What this stands on (several sessions at once, saved history, limits, a hands-off mode) is planned in
+`.claude/skills/harness/SKILL.md` (`/harness`).
+
 - **It investigates before you click.** When a watch raises an alert, the agent looks into it. The notification says
   what broke *and why*. Off by default, with a daily spending cap.
 - **It builds the screen.** "Show me everything about checkout" creates a wall. "Tell me when the import is done"
