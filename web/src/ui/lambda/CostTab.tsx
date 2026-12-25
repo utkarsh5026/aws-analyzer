@@ -25,6 +25,7 @@ import {
   startingMemory,
   type WhatIf,
 } from "../../lib/performance";
+import { CodeText } from "../Coloured";
 import { B_NOTE, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { Counted, METER, METER_FILL, STRIP, Stat, type VerdictLink, VerdictPanel } from "../overview/Parts";
@@ -210,7 +211,9 @@ function Outcome({ whatIf, current }: { whatIf: WhatIf; current: number }) {
       <p class={`${COST_FIT} aa-tone-${fitTone}`}>{FIT_WORDS[whatIf.fit]}</p>
       {isSame ? null : (
         <p class={COST_COMMAND}>
-          <code>{whatIf.command}</code>
+          <code>
+            <CodeText text={whatIf.command} />
+          </code>
           <CopyButton text={whatIf.command} />
         </p>
       )}

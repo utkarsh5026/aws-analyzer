@@ -9,10 +9,10 @@ import { useState } from "preact/hooks";
 import type { AccessCheck, AccessPage } from "../../api/s3plans";
 import { why403Address } from "../../api/s3plans";
 import type { Service } from "../../api/types";
-import { CopyButton } from "../../blocks/actions";
 import { why403Page } from "../../lib/bucketPages";
 import { unreadWords } from "../../lib/s3Plans";
-import { B_NOTE, B_PRE, HEAD, PLAN, PLAN_NOTE, RUN } from "../look";
+import { CodeCard } from "../CodeCard";
+import { B_NOTE, HEAD, PLAN, PLAN_NOTE, RUN } from "../look";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 
@@ -122,9 +122,8 @@ function Check({ check, isCause }: { check: AccessCheck; isCause: boolean }) {
         <p>{check.says}</p>
         {check.fix ? <p class="aa-why-fix tw:[.aa-why-step_&]:text-ink">{check.fix}</p> : null}
         {check.fix_code ? (
-          <div class={B_PRE}>
-            <CopyButton text={check.fix_code} />
-            <pre>{check.fix_code}</pre>
+          <div class="tw:mt-2">
+            <CodeCard code={check.fix_code} />
           </div>
         ) : null}
       </div>

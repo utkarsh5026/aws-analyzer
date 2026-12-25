@@ -11,6 +11,7 @@ import { CopyButton } from "../../blocks/actions";
 import { humanSize } from "../../lib/progress";
 import { DISK_TAB, ENVS_TAB, sagemakerPage } from "../../lib/sagemakerPage";
 import { clearableTotal, freeAfterClearing, partColours } from "../../lib/thisMachine";
+import { CodeText } from "../Coloured";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { Counted, GROW_RIGHT } from "../overview/Parts";
 
@@ -115,7 +116,9 @@ function Clearable({ disk }: { disk: MachineDisk }) {
           <span class="tw:font-medium">{part.what}</span>
           <b class="tw:font-medium tw:[font-variant-numeric:tabular-nums]">{humanSize(part.size)}</b>
           <span class={COMMAND}>
-            <code>{part.command}</code>
+            <code>
+              <CodeText text={part.command} />
+            </code>
             <CopyButton text={part.command} />
           </span>
         </div>

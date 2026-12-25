@@ -5,7 +5,7 @@
 
 import type { ComponentChildren, RefObject } from "preact";
 import { useRef } from "preact/hooks";
-import { CopyButton } from "../../../blocks/actions";
+import { CodeCard } from "../../CodeCard";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, SEG } from "../../look";
 
 const PERCENT = 100;
@@ -17,12 +17,6 @@ export const GRID = [
 export const COLUMN = "tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0";
 export const TOOLS =
   "aa-an-tools tw:flex tw:flex-wrap tw:items-center tw:gap-x-4 tw:gap-y-2 tw:text-[.8rem] tw:text-muted";
-const CODE = [
-  "aa-an-code tw:relative tw:rounded-lg tw:border tw:border-line tw:bg-paper tw:[&_pre]:m-0 tw:[&_pre]:py-2.5",
-  "tw:[&_pre]:pl-3 tw:[&_pre]:pr-20 tw:[&_pre]:overflow-auto tw:[&_pre]:max-h-72 tw:[&_pre]:font-mono",
-  "tw:[&_pre]:text-[.78rem] tw:[&_pre]:leading-[1.55] tw:[&_pre]:whitespace-pre-wrap",
-  "tw:[&_pre]:[overflow-wrap:anywhere] tw:[&_.aa-copy]:absolute tw:[&_.aa-copy]:top-1.5 tw:[&_.aa-copy]:right-1.5",
-].join(" ");
 const HANDLE = [
   "aa-an-handle tw:absolute tw:inset-y-0 tw:z-2 tw:w-7 tw:-ml-3.5 tw:cursor-ew-resize tw:touch-none tw:select-none",
   "tw:rounded-md tw:before:[content:''] tw:before:absolute tw:before:inset-y-0 tw:before:left-1/2 tw:before:w-0.5",
@@ -155,12 +149,5 @@ export function Handle(props: {
 
 /** A command or a rule to copy, whole. */
 export function Code({ text }: { text: string }) {
-  return (
-    <div class={CODE}>
-      <pre>
-        <code>{text}</code>
-      </pre>
-      <CopyButton text={text} />
-    </div>
-  );
+  return <CodeCard code={text} name="aa-an-code" />;
 }

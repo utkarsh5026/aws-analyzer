@@ -9,6 +9,7 @@
 import { ChevronRight, Info, Play, TriangleAlert } from "lucide-preact";
 import { createContext } from "preact";
 import { useContext, useState } from "preact/hooks";
+import { CodeText } from "../ui/Coloured";
 import { Icon } from "../ui/Icon";
 import { B_NOTE } from "../ui/look";
 import { ActionsContext, CopyButton, Prose } from "./actions";
@@ -149,7 +150,9 @@ export function Commands({ actions }: { actions: Action[] }) {
     <>
       {actions.map((action) => (
         <div key={action.call} class={B_COMMAND}>
-          <code class={B_COMMAND_TEXT}>{action.call}</code>
+          <code class={B_COMMAND_TEXT}>
+            <CodeText text={action.call} />
+          </code>
           <CopyButton text={action.call} />
         </div>
       ))}

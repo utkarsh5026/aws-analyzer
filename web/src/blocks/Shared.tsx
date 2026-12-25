@@ -8,6 +8,7 @@ import { Play } from "lucide-preact";
 import { useContext } from "preact/hooks";
 import { readDenied } from "../lib/denied";
 import { AccessNeeded } from "../ui/AccessNeeded";
+import { CodeText } from "../ui/Coloured";
 import { Icon } from "../ui/Icon";
 import { B_FOLD, B_H, B_NOTE, B_PRE, B_WRAP } from "../ui/look";
 import { ActionsContext, CopyButton, isRunnable, Prose } from "./actions";
@@ -133,7 +134,7 @@ export function Text({ block }: { block: TextBlock }) {
   const body = (
     <div class={B_PRE}>
       {block.code ? <CopyButton text={block.text} /> : null}
-      <pre class={block.wrap ? B_WRAP : ""}>{block.text}</pre>
+      <pre class={block.wrap ? B_WRAP : ""}>{block.code ? <CodeText text={block.text} /> : block.text}</pre>
     </div>
   );
   if (block.collapsed) {

@@ -15,6 +15,7 @@ import type { FunctionPage, SettingGroup, SettingRow } from "../../api/function"
 import { CopyButton, Prose } from "../../blocks/actions";
 import { functionPage, LAMBDA } from "../../lib/pages";
 import { vpcPage } from "../../lib/vpcPage";
+import { CodeText } from "../Coloured";
 import { Icon } from "../Icon";
 import { OV, OV_ENTER, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
@@ -171,7 +172,9 @@ function Row({ row, name, vpcId }: RowProps) {
         ) : null}
         {row.command ? (
           <div class={COMMAND}>
-            <code class={COMMAND_TEXT}>{row.command}</code>
+            <code class={COMMAND_TEXT}>
+              <CodeText text={row.command} />
+            </code>
             <CopyButton text={row.command} />
           </div>
         ) : null}
