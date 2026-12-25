@@ -108,7 +108,7 @@ function LastUse({ reach, usage }: { reach: ServiceReach; usage: Read<RoleUsage>
   return (
     <span class="aa-iam-track tw:grid tw:grid-cols-[minmax(0,1fr)_5.1rem] tw:gap-4 tw:items-center tw:text-[.8rem]">
       <span
-        class={`tw:relative tw:h-0 tw:border-t-2 ${place === null ? "tw:border-dashed tw:border-line-2" : "tw:border-line-2"}`}
+        class={`tw:relative tw:h-0 tw:border-0 tw:border-t-2 ${place === null ? "tw:border-dashed tw:border-line-2" : "tw:border-line-2"}`}
       >
         {place === null ? null : (
           <i
