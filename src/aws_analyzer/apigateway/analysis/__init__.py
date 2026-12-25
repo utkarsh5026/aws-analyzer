@@ -16,6 +16,7 @@ from .access_log import (
     suggested_format,
 )
 from .cost import CostPart, cache_monthly, cost_parts, monthly_cost, monthly_requests, request_price
+from .metrics import count_metrics, metric_dimensions
 from .try_it import curl_command, curl_lines, route_path
 from .overview import (
     ApiOverview, ApiVerdict, Backend, Cause, RouteLine, api_overview, api_verdict, backends, failure_causes,
@@ -52,12 +53,14 @@ __all__ = [
     "api_status",
     "auth_words",
     "cost_note",
+    "count_metrics",
     "is_failing",
     "is_near_limit",
     "is_unused",
     "is_untraced",
     "leading_warning",
     "listed_findings",
+    "metric_dimensions",
     "problem_rank",
     "refuses_callers",
     "trend_days",

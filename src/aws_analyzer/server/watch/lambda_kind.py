@@ -13,12 +13,12 @@ from urllib.parse import quote
 from botocore.exceptions import ClientError
 
 from ..._kit.errors import _error_code
-from ..._kit.fmt import _duration, _plural, _utcnow
+from ..._kit.fmt import _duration, _plural
 from ..._kit.text import _clip
+from .counting import Counted, worked_wait
 from .failing import CLEAN_RUNS, is_failing, since_failure
 from .kinds import NotFound, WatchKind
-from .model import BAD, CHART_MINUTES, MINUTE, OK, QUIET, WARN, Chart, Found, Link, Metric, Reading, Seen
-from .waits import Begun, Checked, WaitKind
+from .model import BAD, CHART_MINUTES, OK, QUIET, WARN, Chart, Found, Link, Metric, Reading, Seen
 
 RECENT_MINUTES = 10
 JUST_NOW_MINUTES = 30
@@ -27,7 +27,7 @@ CAUSE_CHARS = 110
 DEPLOY_WINDOW = timedelta(minutes=30)
 MS = 1000
 CALLS_TO_WAIT_FOR = (10, 50)
-SETTLED_MINUTES = 2
+CALLS = Counted("calls", "failed", "call")
 
 
 def function_page(name: str, tab: str = "") -> str:
@@ -141,47 +141,6 @@ def _dig(core: Any, seen: Seen) -> Any:
     return core.recent_causes(seen.found.thing, minutes=CHART_MINUTES, until=seen.now)
 
 
-def _begin_counting(_core: Any, _found: Found, _about: str) -> Begun:
-    """
-    Counts from the next whole minute, so no call from before the asking is among them.
-    """
-    this_minute = _utcnow().replace(second=0, microsecond=0)
-    return Begun({"from": (this_minute + MINUTE).isoformat(), "worked": 0})
-
-
-def _check_calls(seen: Seen, state: dict[str, Any], wanted: int) -> Checked:
-    """
-    Whether `wanted` calls in a row worked since it was asked for: over with the first that fails too, which is what
-    someone who waits for good calls wants to know. A minute counts once it's SETTLED_MINUTES old, when CloudWatch has
-    all of it. Minutes nobody read (the server was off for over an hour) start the count again.
-    """
-    if seen.series_from is None:
-        return Checked(state, "Counting from now")
-    start, worked = datetime.fromisoformat(state["from"]), float(state["worked"])
-    if start < seen.series_from:
-        start, worked = seen.series_from, 0.0
-    settled = seen.now - (SETTLED_MINUTES + 1) * MINUTE
-    wrong = seen.values("failed") or [0.0] * CHART_MINUTES
-    for place, (calls, failed) in enumerate(zip(seen.values("calls"), wrong)):
-        minute = seen.series_from + place * MINUTE
-        if minute < start or minute > settled:
-            continue
-        worked += calls - failed
-        if failed:
-            says = f"{_plural(round(failed), 'call')} failed, {worked:,.0f} worked since you asked"
-            return Checked(state, says, is_done=True, is_bad=True)
-        start = minute + MINUTE
-    now = {"from": start.isoformat(), "worked": worked}
-    if worked >= wanted:
-        return Checked(now, f"{worked:,.0f} calls in a row worked", is_done=True)
-    return Checked(now, f"{worked:,.0f} of {wanted} so far, none failed" if worked else "None counted yet")
-
-
-def _calls_wait(wanted: int) -> WaitKind:
-    return WaitKind(f"worked_{wanted}", f"its next {wanted} calls have worked", _begin_counting,
-                    lambda _core, seen, state: _check_calls(seen, state, wanted))
-
-
 def make_kind() -> WatchKind:
     """
     Lambda functions, as Watch reads them.
@@ -191,4 +150,4 @@ def make_kind() -> WatchKind:
                                                                   "lambda_functions/function_info"),
                      judge=judge, dig=_dig, logs=lambda found: [found.thing.log_group] if found.thing.log_group else [],
                      changed=lambda found: found.thing.last_modified,
-                     waits=tuple(_calls_wait(wanted) for wanted in CALLS_TO_WAIT_FOR))
+                     waits=tuple(worked_wait(wanted, CALLS) for wanted in CALLS_TO_WAIT_FOR))

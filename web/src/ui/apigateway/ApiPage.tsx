@@ -34,6 +34,7 @@ import {
 import { monthlyMoney } from "../../lib/functionList";
 import type { ChartDay } from "../../lib/overview";
 import type { Route } from "../../lib/route";
+import { parseRoute } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
@@ -57,6 +58,7 @@ import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
+import { WatchPageButton } from "../watch/WatchButton";
 import { CallsTab } from "./CallsTab";
 import { ErrorsTab } from "./ErrorsTab";
 import { OverviewSide } from "./OverviewSide";
@@ -375,6 +377,7 @@ function Head({ service, name, page }: { service: Service; name: string; page: P
         <ServiceIcon service={service} />
         <code>{page?.api.name ?? name}</code>
         {page ? <RegionTag code={page.api.region} /> : null}
+        <WatchPageButton route={parseRoute(apiPage(page?.api.name ?? name))} />
         <button
           class={GHOST}
           type="button"

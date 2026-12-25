@@ -4209,7 +4209,7 @@ def test_a_wall_is_saved_as_a_set_opened_and_deleted(page, served, watched_queue
 @pytest.fixture
 def called_functions() -> Iterator[None]:
     """
-    The functions order-pipeline calls that the account doesn't have.
+    The functions and the table order-pipeline calls that the account doesn't have.
     """
     functions = boto3.client("lambda", region_name="us-east-1")
     role = functions.get_function(FunctionName="orders-etl")["Configuration"]["Role"]
@@ -4217,7 +4217,12 @@ def called_functions() -> Iterator[None]:
     for name in names:
         functions.create_function(FunctionName=name, Runtime="python3.13", Role=role, Handler="app.handler",
                                   Code={"ZipFile": b"code"})
+    tables = boto3.client("dynamodb", region_name="us-east-1")
+    tables.create_table(TableName="inventory", BillingMode="PAY_PER_REQUEST",
+                        KeySchema=[{"AttributeName": "sku", "KeyType": "HASH"}],
+                        AttributeDefinitions=[{"AttributeName": "sku", "AttributeType": "S"}])
     yield
+    tables.delete_table(TableName="inventory")
     for name in names:
         functions.delete_function(FunctionName=name)
 
@@ -4265,6 +4270,23 @@ def test_a_state_machine_is_watched_from_its_list_and_its_page(page, served, wat
     page.locator(".aa-watch-search input").fill("arn:aws:states:us-east-1:123456789012:stateMachine:order-pipeline")
     expect(page.locator(".aa-watch-name")).to_have_count(1)
     expect(page.locator(".aa-watch-name")).to_contain_text("order-pipeline")
+
+
+@pytest.mark.parametrize("where, line, name", [("#/dynamodb/tables", ".aa-tl-row", "sessions"),
+                                               ("#/apigateway/apis", ".aa-al-row", "orders-api")])
+def test_a_table_and_an_api_are_watched_from_their_list_and_their_page(page, served, watched_queue, where, line, name):
+    page.goto(f"{served}/?token={TOKEN}{where}")
+    row = page.locator(line).filter(has_text=name).first
+    row.hover()
+    row.locator(".aa-watch").click()
+    expect(row.locator(".aa-watch")).to_have_text("Watching")
+    assert page.url.endswith(where)
+    page.locator(".aa-tab-watch a").click()
+    tile = page.locator(".aa-watch-tile")
+    expect(tile).to_contain_text(name)
+    expect(tile).not_to_contain_text("read yet")
+    tile.get_by_text(name, exact=True).first.click()
+    expect(page.locator(".aa-pagetitle .aa-watch")).to_have_text("Watching")
 
 
 def test_a_line_of_the_functions_list_is_watched_without_opening_it(page, served, watched_queue):

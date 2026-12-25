@@ -20,11 +20,11 @@ from .._kit.fmt import _as_count, _utcnow, parse_time
 
 from .helpers import parse_api_ref
 from .models import (
-    Api, ApiNumbers, ApiReport, Call, CallPage, ErrorReport, LambdaRun, Overview, RouteNumbers, RunLine, Stage,
+    Api, ApiNumbers, ApiReport, Call, CallPage, ErrorGroup, ErrorReport, LambdaRun, Overview, RouteNumbers, RunLine, Stage,
 )
 from .prices import APIGATEWAY_PRICES
 from .analysis import (
-    group_errors, parse_access_line, parse_rest_api, parse_rest_authorizer, parse_rest_routes, parse_rest_stage,
+    count_metrics, group_errors, metric_dimensions, parse_access_line, parse_rest_api, parse_rest_authorizer, parse_rest_routes, parse_rest_stage,
     parse_v2_api, parse_v2_authorizer, parse_v2_integration, parse_v2_routes, parse_v2_stage, read_format,
 )
 
@@ -37,6 +37,10 @@ _QUERIES_PER_CALL = 500
 
 _MOST_ROUTES = 100
 
+_RECENT_LINES = 2_000
+
+_SERVER_ERRORS = 500
+
 _FIRST_SLICE = timedelta(minutes=15)
 
 _SLICE_CAP = 20_000
@@ -44,13 +48,6 @@ _SLICE_CAP = 20_000
 _LOG_PAD = timedelta(minutes=2)
 
 _MOST_FUNCTIONS = 20
-
-_COUNTS = {
-    "REST": {"requests": "Count", "errors_4xx": "4XXError", "errors_5xx": "5XXError"},
-    "HTTP": {"requests": "Count", "errors_4xx": "4xx", "errors_5xx": "5xx"},
-    "WEBSOCKET": {"requests": "MessageCount", "errors_4xx": "ClientError", "errors_5xx": "ExecutionError",
-                  "connections": "ConnectCount"},
-}
 
 _TIMES = (("latency_ms", "Latency", "Average"), ("p95_ms", "Latency", "p95"),
           ("integration_ms", "IntegrationLatency", "Average"))
@@ -82,14 +79,7 @@ def _midnight_after(now: datetime) -> datetime:
 
 
 def _dimensions(api: Api, stage: str | None) -> list[dict[str, str]]:
-    """
-    How CloudWatch names an API's metrics: a REST API by its name, an HTTP or WebSocket API by its ID, with the stage
-    when one is asked for.
-    """
-    dims = [{"Name": "ApiName", "Value": api.name}] if api.kind == "REST" else [{"Name": "ApiId", "Value": api.id}]
-    if stage:
-        dims.append({"Name": "Stage", "Value": stage})
-    return dims
+    return [{"Name": name, "Value": value} for name, value in metric_dimensions(api, stage).items()]
 
 
 def _route_dimensions(api: Api, stage: str, route: Any) -> list[dict[str, str]]:
@@ -252,6 +242,18 @@ class APIGatewayAnalyzer(_BaseAnalyzer):
         self._read[api.id] = api
         return api
 
+    def api_stages(self, ref: str) -> Api:
+        """
+        One API with its stages only, listed and read again: lighter than api(), and it sees a deploy or a deleted
+        API that api() remembers otherwise.
+        """
+        self.list_apis()
+        listed = self.resolve(ref)
+        api = Api(**{**listed.__dict__, "stages": [], "routes": [], "authorizers": {}, "errors": {}})
+        reader = self._read_rest if api.kind == "REST" else self._read_v2
+        dict(reader(api))["stages"]()
+        return api
+
     def _read_rest(self, api: Api) -> list[tuple[str, Callable[[], None]]]:
         def authorizers() -> None:
             items = self._pages(self.client, "get_authorizers", "items", restApiId=api.id)
@@ -304,7 +306,7 @@ class APIGatewayAnalyzer(_BaseAnalyzer):
         queries, slots = [], {}
         for i, api in enumerate(apis):
             dims = _dimensions(api, stage)
-            for field_name, metric in _COUNTS.get(api.kind, _COUNTS["REST"]).items():
+            for field_name, metric in count_metrics(api).items():
                 period = _DAY_SECONDS if field_name in _DAILY else days * _DAY_SECONDS
                 slots[f"c{i}_{field_name}"] = (api.id, field_name)
                 queries.append(_query(f"c{i}_{field_name}", metric, dims, period, "Sum"))
@@ -441,15 +443,23 @@ class APIGatewayAnalyzer(_BaseAnalyzer):
         api, chosen = self._api_stage(ref, stage)
         start = parse_time(since) or _utcnow() - timedelta(days=1)
         end = parse_time(until) or _utcnow()
-        page = CallPage(api, chosen, since=start, until=end)
+        return self._logged_calls(CallPage(api, chosen, since=start, until=end),
+                                  _as_count(limit, "limit") or _SLICE_CAP, pattern, progress)
+
+    def _logged_calls(self, page: CallPage, limit: int, pattern: str | None = None,
+                      progress: Callable[..., None] | None = None) -> CallPage:
+        """
+        Fills a page with the calls its stage's access log recorded in its window, or why there are none to read.
+        """
+        chosen = page.stage
         if chosen is None or not chosen.has_access_log:
             page.note = "no access log" if chosen is not None else "no stage"
             return page
         page.log_group = chosen.access_log_group
         log_format = read_format(chosen.access_log_format)
         page.fields = set(log_format.fields)
-        events, page.truncated = self._read_lines(chosen.access_log_group, start, end,
-                                                  _as_count(limit, "limit") or _SLICE_CAP, pattern, progress)
+        events, page.truncated = self._read_lines(chosen.access_log_group, page.since, page.until,
+                                                  limit, pattern, progress)
         for event in events:
             when = datetime.fromtimestamp(event["timestamp"] / 1000, tz=timezone.utc)
             call = parse_access_line(event.get("message", ""), when, log_format)
@@ -459,6 +469,17 @@ class APIGatewayAnalyzer(_BaseAnalyzer):
                 page.calls.append(call)
         page.calls.sort(key=lambda c: c.time, reverse=True)
         return page
+
+    def recent_causes(self, api: Api, stage: Stage | None, *, minutes: int = 60,
+                      until: datetime | None = None) -> list[ErrorGroup]:
+        """
+        What a stage's server errors (5xx) of the last `minutes` minutes were, grouped by status, error and route, the
+        most common first: its access log's newest lines, [] for a stage that keeps none.
+        """
+        end = until or _utcnow()
+        page = CallPage(api, stage, since=end - timedelta(minutes=minutes), until=end)
+        calls = self._logged_calls(page, _RECENT_LINES).calls
+        return group_errors([call for call in calls if call.status is not None and call.status >= _SERVER_ERRORS])
 
     def _api_stage(self, ref: str, stage: str | None) -> tuple[Api, Stage | None]:
         _, named = parse_api_ref(ref)
@@ -530,7 +551,7 @@ class APIGatewayAnalyzer(_BaseAnalyzer):
         hours = max(1, int((now - first).total_seconds() // _HOUR_SECONDS) + 1)
         dims = _dimensions(api, stage.name if stage else None)
         queries, slots = [], {}
-        for field_name, metric in _COUNTS.get(api.kind, _COUNTS["REST"]).items():
+        for field_name, metric in count_metrics(api).items():
             slots[f"w_{field_name}"] = field_name
             queries.append(_query(f"w_{field_name}", metric, dims, hours * _HOUR_SECONDS, "Sum"))
         numbers = ApiNumbers(days=max(1, hours // 24))
