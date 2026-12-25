@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🔑 **Browser: IAM roles, who can get in and what they can do** ([#PRNUM](https://github.com/utkarsh5026/aws-analyzer/pull/PRNUM))
+- 🔑 **Browser: IAM roles, who can get in and what they can do** ([#532](https://github.com/utkarsh5026/aws-analyzer/pull/532))
   - *IAM roles* puts every role on a map of how open it is against how much it can do, and says which to close first.
   - A role's page shows who can use it, what it can do in each service and what it never uses, with the commands to take that off.
   - *Can it do this?* takes a pasted AccessDenied error and says what stops the call, with the smallest policy that allows it.
@@ -133,7 +133,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🌐 **Browser: commands copied from a fix run as they are** ([#PRNUM](https://github.com/utkarsh5026/aws-analyzer/pull/PRNUM))
+- 🌐 **Browser: commands copied from a fix run as they are** ([#532](https://github.com/utkarsh5026/aws-analyzer/pull/532))
   - A command at the end of a sentence in brackets, as ECS's fixes have, was copied with the closing bracket.
 - 🧰 **Browser: a right-click menu stays open** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
   - It no longer closes by itself when the tabs or a live list scroll; scrolling yourself still closes it.
