@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🏬 **Browser: Redshift, is it up and worth its cost** ([#533](https://github.com/utkarsh5026/aws-analyzer/pull/533))
+  - *Redshift warehouses* lists a region's clusters and Serverless workgroups together, the ones in trouble first.
+  - A warehouse's page says if its queries wait, how many hours nobody uses it and what it costs, with the commands that fix it.
+  - It never runs SQL: what only the database knows is a query to copy.
 - 🔑 **Browser: IAM roles, who can get in and what they can do** ([#532](https://github.com/utkarsh5026/aws-analyzer/pull/532))
   - *IAM roles* puts every role on a map of how open it is against how much it can do, and says which to close first.
   - A role's page shows who can use it, what it can do in each service and what it never uses, with the commands to take that off.
