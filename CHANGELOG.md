@@ -129,6 +129,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🧰 **Browser: a right-click menu stays open** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
+  - It no longer closes by itself when the tabs or a live list scroll; scrolling yourself still closes it.
 - 📊 **DynamoDB: throttled indexes are seen** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
   - A table whose index was throttled was called healthy. Now the page, `table_info()`, `tables()` and the agent say so, and on which index.
   - The cost of requests now counts what the indexes read and write, so an on-demand table's may go up.

@@ -1973,6 +1973,21 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(1)
 
 
+def test_a_tab_s_menu_stays_when_the_page_scrolls_itself_and_closes_when_you_scroll(page, served):
+    _open(page, served, "#/s3/find")
+    page.locator(".aa-tab.aa-on .aa-tab-link").click(button="right")
+    menu = page.locator(".aa-menu")
+    expect(menu).to_be_visible()
+    page.evaluate("""() => new Promise((drawn) => {
+      document.querySelector(".aa-tabs").dispatchEvent(new Event("scroll"));
+      requestAnimationFrame(() => requestAnimationFrame(drawn));
+    })""")
+    expect(menu).to_be_visible()
+    page.mouse.move(700, 600)
+    page.mouse.wheel(0, 200)
+    expect(menu).to_have_count(0)
+
+
 def test_a_service_s_tabs_fold_into_one_label_and_open_again(page, served):
     _open(page, served, "#/s3/find")
     _open_beside(page, "#/s3/summary")
