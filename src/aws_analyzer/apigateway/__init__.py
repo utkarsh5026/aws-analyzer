@@ -45,9 +45,9 @@ from .models import (
     Route, RouteNumbers, RunLine, Stage,
 )
 from .analysis import (
-    ApiOverview, ApiVerdict, LogFormat, access_log_command, api_findings, api_overview, api_verdict, backend_timeout_findings, cache_monthly, curl_command, curl_lines,
+    ApiOverview, ApiVerdict, LogFormat, access_log_command, api_findings, api_overview, api_verdict, backend_timeout_findings, cache_monthly, count_metrics, curl_command, curl_lines,
     delete_command, error_findings,
-    format_findings, group_errors, idle_findings, latency_split, missing_fields, monthly_cost, monthly_requests,
+    format_findings, group_errors, idle_findings, latency_split, metric_dimensions, missing_fields, monthly_cost, monthly_requests,
     numbers_findings, open_route_findings, overview_findings, parse_access_line, parse_rest_api,
     parse_rest_authorizer, parse_rest_integration, parse_rest_routes, parse_rest_stage, parse_v2_api,
     parse_v2_authorizer, parse_v2_integration, parse_v2_routes, parse_v2_stage, read_format, request_price,
@@ -86,6 +86,7 @@ __all__ = [
     "api_verdict",
     "backend_timeout_findings",
     "cache_monthly",
+    "count_metrics",
     "curl_command",
     "curl_lines",
     "delete_command",
@@ -97,6 +98,7 @@ __all__ = [
     "invoke_url",
     "lambda_of_uri",
     "latency_split",
+    "metric_dimensions",
     "missing_fields",
     "monthly_cost",
     "monthly_requests",

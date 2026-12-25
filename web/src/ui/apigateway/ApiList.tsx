@@ -75,6 +75,7 @@ import { B_NOTE, GHOST, HEAD, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "../look"
 import { SmallTrouble } from "../nim/Said";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
+import { WatchLineButton } from "../watch/WatchButton";
 
 /** The list read this session, kept so coming back to the page shows it at once. */
 let kept: Listing | null = null;
@@ -601,6 +602,7 @@ function Row({ item, arrivingAt }: RowProps) {
           <span class="aa-al-name tw:font-mono tw:font-semibold tw:[font-variant-ligatures:none] tw:truncate">
             {item.name}
           </span>
+          <WatchLineButton href={apiPage(item.name)} />
         </span>
         {item.read_error ? <span class={`${FL_RT} aa-tone-bad`}>{item.read_error}</span> : <Meta item={item} />}
       </span>

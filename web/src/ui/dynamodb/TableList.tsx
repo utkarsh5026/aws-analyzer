@@ -68,6 +68,7 @@ import { B_NOTE, CRUMBS, GHOST, HEAD, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "
 import { SmallTrouble } from "../nim/Said";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
+import { WatchLineButton } from "../watch/WatchButton";
 
 /** The list read this session, kept so coming back to the page shows it at once. */
 let kept: Listing | null = null;
@@ -419,6 +420,7 @@ function Who({ table }: { table: ListedTable }) {
         <span class="aa-tl-name tw:font-mono tw:font-semibold tw:[font-variant-ligatures:none] tw:truncate">
           {table.name}
         </span>
+        <WatchLineButton href={tablePage(table.name)} />
       </span>
       <span class="tw:mt-1 tw:text-[.78rem] tw:text-muted tw:truncate" title={table.indexes.join(", ")}>
         {keyWords(table)}

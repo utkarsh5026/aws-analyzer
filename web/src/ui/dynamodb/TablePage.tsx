@@ -15,6 +15,7 @@ import { ActionsContext, copyText } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
 import type { Route } from "../../lib/route";
+import { parseRoute } from "../../lib/route";
 import {
   DYNAMODB,
   ITEMS_TAB,
@@ -36,6 +37,7 @@ import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
+import { WatchPageButton } from "../watch/WatchButton";
 import { ItemsTab } from "./ItemsTab";
 import { OverviewTab } from "./OverviewTab";
 import { SchemaTab } from "./SchemaTab";
@@ -109,6 +111,7 @@ function Head({ service, name, page, isReading, onRead }: HeadProps) {
         <ServiceIcon service={service} />
         <code>{name}</code>
         {page ? <RegionTag code={page.table.region} /> : null}
+        <WatchPageButton route={parseRoute(tablePage(name))} />
         <button
           class={GHOST}
           type="button"

@@ -15,17 +15,21 @@ from types import SimpleNamespace
 from typing import Any
 
 import boto3
+import fake_apigateway
 import pytest
 from botocore.client import BaseClient
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
+from aws_analyzer.apigateway import Api, ErrorGroup, Stage
+from aws_analyzer.dynamodb import IndexInfo, TableInfo
 from aws_analyzer.messaging import MessagingAnalyzer, MessagingView
 from aws_analyzer.messaging.models import Queue
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
-from aws_analyzer.server.watch import lambda_kind, machine_kind, queue_kind
+from aws_analyzer.server.watch import api_kind, lambda_kind, machine_kind, queue_kind, table_kind
 from aws_analyzer.server.watch.alerts import RECOVERED, STARTED, Known, next_known
+from aws_analyzer.server.watch.counting import check_counted
 from aws_analyzer.server.watch.kinds import NotFound, WatchKind, built_in_kinds
 from aws_analyzer.server.watch.model import (
     BAD, CHART_MINUTES, OK, QUIET, READING, UNREAD, WARN, Event, Found, Mark, Metric, Reading, Seen, Tile, Wait, Watch,
@@ -38,7 +42,7 @@ from aws_analyzer.server.watch.waits import TOLD, Checked
 from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher
 from aws_analyzer.stepfunctions import Execution, FailureGroup, StateMachine, StepFunctionsAnalyzer, StepFunctionsView
 from fake_stepfunctions import clients, machine_arn
-from fake_watch import fail_order_pipeline
+from fake_watch import fail_order_pipeline, seed_minutes
 from test_lambda_functions import create, put_logs
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
@@ -492,7 +496,7 @@ def test_a_service_that_only_names_its_numbers_can_be_watched(account):
 def test_the_built_in_kinds_name_services_the_page_can_search():
     from aws_analyzer.server.resources import is_searchable
 
-    assert set(built_in_kinds()) == {"function", "queue", "state machine"}
+    assert set(built_in_kinds()) == {"function", "queue", "state machine", "table", "api"}
     assert all(is_searchable(kind.service) for kind in built_in_kinds().values())
 
 
@@ -502,7 +506,7 @@ def test_the_routes_add_read_and_remove(account):
     with TestClient(app) as client:
         assert client.get("/api/watch").status_code == 403
         empty = client.get("/api/watch", headers=headers).json()
-        assert empty["tiles"] == [] and {kind["kind"] for kind in empty["kinds"]} == {"function", "queue", "state machine"}
+        assert empty["tiles"] == [] and {kind["kind"] for kind in empty["kinds"]} == set(built_in_kinds())
         added = client.post("/api/watch", json={"kind": "function", "name": "etl"}, headers=headers)
         assert added.status_code == 200 and added.json()["tiles"][0]["id"] == "function|etl"
         missing = client.post("/api/watch", json={"kind": "queue", "name": "nope"}, headers=headers)
@@ -645,7 +649,7 @@ def test_reading_the_lines_of_named_groups_reads_no_metrics(account, monkeypatch
 
 def calls_checked(state: dict[str, Any], wanted: int = 10, **series: list[float | None]) -> Checked:
     since, _ = chart_window(NOW)
-    return lambda_kind._check_calls(Seen(function(), NOW, series, series_from=since), state, wanted)
+    return check_counted(Seen(function(), NOW, series, series_from=since), state, wanted, lambda_kind.CALLS)
 
 
 def test_calls_count_from_when_it_was_asked_and_the_newest_minutes_wait_until_theyre_whole():
@@ -774,7 +778,8 @@ def test_the_routes_tell_when_and_take_it_back(account):
     wall = client.post("/api/watch/waits", json=asked, headers=headers).json()
     assert [wait["id"] for wait in wall["tiles"][0]["waits"]] == ["empty|"]
     offers = {kind["kind"]: [wait["key"] for wait in kind["waits"]] for kind in wall["kinds"]}
-    assert offers == {"function": ["worked_10", "worked_50"], "queue": ["empty"], "state machine": ["running", "next"]}
+    assert offers == {"function": ["worked_10", "worked_50"], "queue": ["empty"], "state machine": ["running", "next"],
+                      "table": ["ready"], "api": ["worked_50"]}
     refused = client.post("/api/watch/waits", json={**asked, "name": "orders-dlq"}, headers=headers)
     assert (refused.status_code, refused.json()["message"]) == (400, "orders-dlq is empty already.")
     params = {"id": "queue|orders", "wait": "empty|"}
@@ -880,3 +885,186 @@ def test_the_routes_save_open_and_delete_a_set(account):
     assert client.post("/api/watch/sets/open", json={"name": "Nope"}, headers=headers).status_code == 404
     assert not client.delete("/api/watch/sets", params={"name": "Checkout"}, headers=headers).json()["sets"]
     client.delete("/api/watch", params={"id": "queue|orders"}, headers=headers)
+
+
+def table(status: str = "ACTIVE", *, mode: str = "PROVISIONED", index: str = "ACTIVE") -> TableInfo:
+    """
+    A table set to 100 reads and 50 writes a second, its index by-status to 10 and 5.
+    """
+    by_status = IndexInfo("by-status", "global", "status", status=index, read_capacity=10, write_capacity=5)
+    return TableInfo("orders", status, billing_mode=mode, read_capacity=100, write_capacity=50, indexes=[by_status])
+
+
+def table_judged(info: TableInfo | None = None, **series: list[float | None]) -> Reading:
+    info = info or table()
+    since, _ = chart_window(NOW)
+    seen = Seen(Found("orders", REGION, info), NOW, {key.replace("__", ":by-"): line for key, line in series.items()},
+                [(NOW, info)], series_from=since)
+    return table_kind.judge(seen, "orders")
+
+
+def test_a_table_that_keeps_throttling_is_failing_and_says_where():
+    burst = table_judged(throttled_writes=hour(m1=12))
+    assert (burst.state, burst.says) == (WARN, "12 requests throttled")
+    kept = table_judged(throttled_writes=hour(m1=2), throttled_writes__status=hour(m1=9, m2=9, m4=9))
+    assert (kept.state, kept.says) == (BAD, "Throttling: 29 requests in 10 minutes")
+    assert kept.more == "Most were writes on its index by-status, set to 5 units a second"
+    assert kept.links[0].href == "#/dynamodb/@table/orders"
+    since, _ = chart_window(NOW)
+    assert (kept.began.at, kept.began.is_older) == (since + timedelta(minutes=55), False)
+    on_demand = table_judged(table(mode="PAY_PER_REQUEST"), throttled_reads=hour(m1=2, m2=2, m3=2))
+    assert on_demand.more == "Most were reads. It's on demand, so likely one busy key or a sudden jump in traffic"
+
+
+def test_a_spell_of_throttling_began_after_the_last_long_gap():
+    since, _ = chart_window(NOW)
+    again = table_judged(throttled_reads=hour(m1=5, m2=5, m8=5, m30=5))
+    assert again.began.at == since + timedelta(minutes=51)
+    whole = table_judged(throttled_reads=[5.0] * CHART_MINUTES)
+    assert (whole.began.at, whole.began.is_older) == (since, True)
+
+
+def test_a_table_close_to_its_capacity_changing_unusable_fine_and_quiet():
+    near = table_judged(written=hour(m0=1, m1=2880, m2=2880, m3=2880, m4=2880, m5=2880))
+    assert (near.state, near.more) == (WARN, "It uses 48 of the 50 write units a second it's set to")
+    assert table_judged(table(mode="PAY_PER_REQUEST"), written=hour(m1=9000, m2=9000, m3=9000)).state == OK
+    building = table_judged(table("UPDATING", index="CREATING"), read=hour(m3=5))
+    assert (building.state, building.says) == (OK, "Being changed")
+    assert building.more.startswith("Its index by-status is being built or changed. 5 read and 0 write units")
+    assert table_judged(table("INACCESSIBLE_ENCRYPTION_CREDENTIALS")).state == BAD
+    fine = table_judged(read=hour(m3=1200), written=hour(m3=300), throttled_reads=hour(m40=3))
+    assert (fine.state, fine.more) == (OK, "1,200 read and 300 write units in the last hour, 3 requests throttled earlier")
+    assert table_judged().state == QUIET
+
+
+def api(kind: str = "REST", log: str = "/api/orders") -> Found:
+    stage = Stage("prod", access_log_group=log)
+    return Found("orders-api", REGION, api_kind.ApiThing(Api("a1", "orders-api", kind, stages=[stage]), stage))
+
+
+def api_judged(cause: Any = None, found: Found | None = None, **series: list[float | None]) -> Reading:
+    return api_kind.judge(Seen(found or api(), NOW, series, cause=cause), "orders-api")
+
+
+def test_an_api_that_fails_says_the_route_and_the_error():
+    groups = [ErrorGroup(504, "Endpoint request timed out", "POST /orders", 9, None), ErrorGroup(502, "-", "GET /x", 1, None)]
+    failing = api_judged(groups, requests=hour(m0=40, m1=40), failed=hour(m0=9, m1=1))
+    assert (failing.state, failing.says) == (BAD, "Failing: 10 of the last 80 requests")
+    assert failing.more == "504 on POST /orders: Endpoint request timed out and 1 other cause"
+    assert [link.href for link in failing.links] == ["#/apigateway/@api/orders-api?tab=errors",
+                                                     "#/apigateway/@api/orders-api?tab=calls"]
+    silent = api_judged(found=api(log=""), requests=hour(m0=1), failed=hour(m0=1))
+    assert silent.says == "Failing: the last request"
+    assert silent.more.endswith("It keeps no access log to say why") and len(silent.links) == 1
+
+
+def test_an_api_slow_refusing_recovered_quiet_and_fine():
+    slow = api_judged(requests=hour(m0=20), slowest=hour(m0=28_000))
+    assert (slow.state, slow.more) == (WARN, "A request took 28s of the 29s API Gateway waits")
+    refusing = api_judged(requests=hour(m0=20), refused=hour(m0=15))
+    assert (refusing.state, refusing.says) == (WARN, "Refusing 15 of the last 20 requests")
+    assert api_judged(requests=hour(m0=20), refused=hour(m0=5)).state == OK
+    back = api_judged(requests=hour(m0=12, m3=20), failed=hour(m3=20))
+    assert (back.state, back.more) == (OK, "Back to normal: the last 12 requests worked")
+    assert api_judged().state == QUIET
+    assert api_judged(found=api("WEBSOCKET"), requests=hour(m40=9)).more == "9 messages in the last hour, none failed"
+
+
+def test_each_kind_of_api_is_counted_by_its_own_metric_names():
+    names = {kind: [(metric.name, dict(metric.dimensions)) for metric in api_kind._metrics(api(kind))]
+             for kind in ("REST", "HTTP", "WEBSOCKET")}
+    assert names["REST"][1] == ("5XXError", {"ApiName": "orders-api", "Stage": "prod"})
+    assert names["HTTP"][1] == ("5xx", {"ApiId": "a1", "Stage": "prod"})
+    assert [name for name, _ in names["WEBSOCKET"]] == ["MessageCount", "ExecutionError", "ClientError",
+                                                       "IntegrationLatency"]
+
+
+def put_table_minutes(name: str, values: dict[int, float], **dimensions: str) -> None:
+    dims = [{"Name": key, "Value": value} for key, value in {"TableName": "carts", **dimensions}.items()]
+    now = datetime.now(timezone.utc)
+    boto3.client("cloudwatch", region_name=REGION).put_metric_data(Namespace="AWS/DynamoDB", MetricData=[
+        {"MetricName": name, "Dimensions": dims, "Value": value, "Timestamp": now - timedelta(minutes=minute)}
+        for minute, value in values.items()])
+
+
+@pytest.fixture
+def carts(account):
+    """
+    A table with an index, in the account.
+    """
+    ddb = boto3.client("dynamodb", region_name=REGION)
+    capacity = {"ReadCapacityUnits": 5, "WriteCapacityUnits": 5}
+    ddb.create_table(TableName="carts", BillingMode="PROVISIONED", ProvisionedThroughput=capacity,
+                     KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}],
+                     AttributeDefinitions=[{"AttributeName": name, "AttributeType": "S"} for name in ("pk", "status")],
+                     GlobalSecondaryIndexes=[{"IndexName": "by-status", "Projection": {"ProjectionType": "ALL"},
+                                              "KeySchema": [{"AttributeName": "status", "KeyType": "HASH"}],
+                                              "ProvisionedThroughput": capacity}])
+    return ddb
+
+
+def test_a_table_and_its_indexes_are_read_and_a_missing_one_is_refused(carts):
+    watcher = watcher_here()
+    watcher.add("table", "carts")
+    put_table_minutes("WriteThrottleEvents", {1: 4, 2: 4, 3: 4}, GlobalSecondaryIndexName="by-status")
+    watcher.read()
+    tile = watcher.wall().tiles[0]
+    assert (tile.reading.state, tile.href) == (BAD, "#/dynamodb/@table/carts")
+    assert tile.reading.more == "Most were writes on its index by-status, set to 5 units a second"
+    assert len(tile.numbers) == 6
+    with pytest.raises(NotFound, match="no table nope"):
+        watcher.add("table", "nope")
+
+
+def test_a_table_is_told_ready_once_its_index_is_built(carts, monkeypatch):
+    watcher = watcher_here()
+    with pytest.raises(ValueError, match="carts is ready already"):
+        watcher.tell_when("table", "carts", "ready")
+    assert not watcher.wall().tiles
+    core = watcher.runner.core("dynamodb")
+    real = core.table
+
+    def building(name: str, *, refresh: bool = False) -> TableInfo:
+        info = real(name, refresh=refresh)
+        info.indexes[0].status = "CREATING"
+        return info
+
+    monkeypatch.setattr(core, "table", building)
+    watcher.tell_when("table", "carts", "ready")
+    watcher.read()
+    assert watcher.wall().tiles[0].waits[0].says == "Its index by-status is being built or changed"
+    monkeypatch.setattr(core, "table", real)
+    watcher.read()
+    assert [(event.what, event.says) for event in watcher.wall().events] == [(TOLD, "The table and its indexes are ready")]
+
+
+@pytest.fixture
+def apis(account):
+    """
+    A watcher over acme's six APIs in moto, orders-api failing for the last minutes.
+    """
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    fake_apigateway.seed(now)
+    seed_minutes(now)
+    return watcher_here()
+
+
+def test_an_api_is_read_with_the_cause_from_its_access_log(apis):
+    apis.add("api", "orders-api")
+    apis.read()
+    tile = apis.wall().tiles[0]
+    assert (tile.reading.state, tile.shown, tile.region) == (BAD, "orders-api", REGION)
+    assert tile.reading.says.startswith("Failing: ")
+    assert tile.reading.more == "504 on POST /orders: Endpoint request timed out"
+    assert tile.log_groups == [fake_apigateway.ORDERS_LOG]
+    with pytest.raises(NotFound, match="no API nope"):
+        apis.add("api", "nope")
+
+
+def test_an_http_api_is_watched_by_its_name_and_a_deleted_one_says_so(apis):
+    apis.add("api", "search-api")
+    v2 = boto3.client("apigatewayv2", region_name=REGION)
+    v2.delete_api(ApiId=next(item["ApiId"] for item in v2.get_apis()["Items"] if item["Name"] == "search-api"))
+    apis._held["api|search-api"].found_at -= 3600
+    apis.read()
+    assert apis.wall().tiles[0].reading.more == "There's no API search-api in us-east-1."

@@ -164,6 +164,7 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
     bedrock = demo.seed_bedrock_kb()
     demo.seed_vpc()
     _data("fake_messaging").seed_beside()
+    _data("fake_watch").make_inventory()
     _data("fake_watch").seed_minutes(now)
     _data("fake_watch").seed_ahead(now)
     apis = APIGatewayAnalyzer(region=REGION, **demo.seed_apigateway())
