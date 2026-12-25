@@ -154,15 +154,7 @@ export interface Comparison {
 }
 
 export type FileState =
-  | "ok"
-  | "scanned"
-  | "locked"
-  | "misnamed"
-  | "broken"
-  | "drifted"
-  | "empty"
-  | "archived"
-  | "unread";
+  "ok" | "scanned" | "locked" | "misnamed" | "broken" | "drifted" | "empty" | "archived" | "unread";
 
 export interface InsideFile {
   key: string;

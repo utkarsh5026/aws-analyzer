@@ -188,8 +188,7 @@ export function wholePercent(share: number): string {
 
 /** One line of the routes' tree: a folder (a path other routes go on from) or a route, and how deep it sits. */
 export type TreeLine =
-  | { kind: "folder"; path: string; depth: number }
-  | { kind: "route"; card: RouteCard; depth: number };
+  { kind: "folder"; path: string; depth: number } | { kind: "route"; card: RouteCard; depth: number };
 
 function segments(path: string): string[] {
   return path.split("/").filter(Boolean);

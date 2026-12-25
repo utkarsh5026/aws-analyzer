@@ -31,9 +31,7 @@ export const MOST_DAYS = 14;
  * between them.
  */
 export type TimeWindow =
-  | { kind: "recent"; since: string }
-  | { kind: "span"; from: string; to: string }
-  | { kind: "days"; days: string[] };
+  { kind: "recent"; since: string } | { kind: "span"; from: string; to: string } | { kind: "days"; days: string[] };
 
 /** A quick pick: its id, what it's called, its short form beside it, and the window it stands for at `now`. */
 export interface Preset {
