@@ -14,6 +14,7 @@ export const OVERVIEW_TAB = "overview";
 export const ITEMS_TAB = "items";
 export const SCHEMA_TAB = "schema";
 export const PARTIQL_TAB = "partiql";
+export const ADVISOR_TAB = "advisor";
 
 const MINUTE = 60;
 const HOUR = 3600;
@@ -49,6 +50,18 @@ export const TABLE_TABS: TableTab[] = [
       "How many there are exactly",
     ],
     reads: "Query or Scan, which use the table's read units",
+  },
+  {
+    key: ADVISOR_TAB,
+    label: "Query advisor",
+    about: "How should my code ask for the items it needs?",
+    shows: [
+      "The key or index that reads the least, tried on your example",
+      "What it costs beside reading the whole table",
+      "The index to add when no key fits, and its cost",
+      "The code: Python, AWS CLI or JavaScript",
+    ],
+    reads: "up to about 1 MB of items for each way it tries, which uses the table's read units",
   },
   {
     key: SCHEMA_TAB,
@@ -145,7 +158,7 @@ export function takesValue(op: string): boolean {
   return !TAKES_NO_VALUE.has(op);
 }
 
-function filtersOf(text: string): ItemFilter[] {
+export function filtersOf(text: string): ItemFilter[] {
   try {
     const read: unknown = JSON.parse(text);
     if (!Array.isArray(read)) return [];
@@ -355,7 +368,7 @@ export function tablePageForCommand(command: string, args: Record<string, string
 export function tableVerdictLinks(page: TablePage) {
   const { name } = page.table;
   return [
-    { label: "Schema", href: tablePage(name, SCHEMA_TAB), isPrimary: false },
+    { label: "Write a query", href: tablePage(name, ADVISOR_TAB), isPrimary: false },
     { label: "Browse items", href: tablePage(name, ITEMS_TAB), isPrimary: true },
   ];
 }
@@ -371,6 +384,13 @@ export function pathWords(path: AccessPath): string {
   if (sort) return `Give a ${partition} to get its items in ${sort} order, or only a range of ${sort}.`;
   if (path.index) return `Give a ${partition} to get every item that has it.`;
   return `Give a ${partition} to get its one item.`;
+}
+
+/** What a key was used for in the day read: '1,204 read and 80 write units in 24 h'; '' when that wasn't read. */
+export function pathUseWords(path: AccessPath, hours: number): string {
+  if (path.read_units === null || path.write_units === null) return "";
+  if (!path.read_units && !path.write_units) return `not used in ${hours} h`;
+  return `${unitsWords(path.read_units)} read and ${unitsWords(path.write_units)} write units in ${hours} h`;
 }
 
 /** How much of the provisioned capacity the busiest period used, 0 to 1 and over; null on-demand or unread. */

@@ -32,7 +32,7 @@ def throttled_requests(metrics: TableMetrics | None) -> int:
     """
     How many reads and writes were throttled over the metrics' hours; 0 when they weren't read.
     """
-    return metrics.read_throttles + metrics.write_throttles if metrics else 0
+    return metrics.throttles if metrics else 0
 
 
 def busiest_share(info: TableInfo, metrics: TableMetrics | None) -> float | None:

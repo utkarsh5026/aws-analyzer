@@ -83,7 +83,7 @@ COMMENTS_LEFT = {
     "src/aws_analyzer/bedrock_kb/view/measure.py": 1,
     "src/aws_analyzer/bedrock_kb/view/search.py": 4,
     "src/aws_analyzer/dynamodb/analysis.py": 7,
-    "src/aws_analyzer/dynamodb/analyzer.py": 10,
+    "src/aws_analyzer/dynamodb/analyzer.py": 9,
     "src/aws_analyzer/dynamodb/helpers.py": 5,
     "src/aws_analyzer/dynamodb/models.py": 40,
     "src/aws_analyzer/dynamodb/prices.py": 9,

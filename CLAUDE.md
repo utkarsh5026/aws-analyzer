@@ -1894,7 +1894,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ddb_schema.py`: `GET /api/dynamodb/schema/<table>?n=` (`SchemaPage`: one `sample()`, then the pure
   `dynamodb/shapes.py`'s `table_shape`: `item_kinds` tells items apart by the words in their keys' shapes, each
   `SchemaAttribute` counted `by_kind` with its commonest values, `schema_verdict`), drawn by `SchemaTab.tsx`,
-  `AttributeGrid.tsx` and `AttributePanel.tsx`, pure side `lib/tableSchema.ts`. The PartiQL tab is `ddb_sql.py`: `GET
+  `AttributeGrid.tsx` and `AttributePanel.tsx`, pure side `lib/tableSchema.ts`. The Query advisor tab is
+  `ddb_advice.py`: `GET /api/dynamodb/advice/<table>?known=[[attribute, op, value]]&order=&descending=&count=`
+  (`AdvicePage`) over the pure `dynamodb/advisor.py` (`ways_to_ask`: what each key can answer and why the others can't;
+  `design_index`, from a small sample; `advice_verdict`), each likely way tried with a capped Query so its cost is
+  measured; drawn by `AdvisorTab.tsx`, pure side `lib/queryAdvisor.ts`. A read as code is the pure
+  `dynamodb/snippets.py` (`read_snippets`, `get_snippets`: Python, AWS CLI, JavaScript, written from the boto3
+  conditions the read ran with, so the code can't ask for something else), on `ItemsPage`, `OneItem` and each way, drawn
+  by `CodeTabs.tsx`. A table's `TableMetrics.indexes` hold each global index's own units and throttles
+  (`all_read_units`, `throttles` add them up), since CloudWatch counts them apart from the table's. The PartiQL tab is `ddb_sql.py`: `GET
   /api/dynamodb/partiql/<table>?statement=&values=&start=` (an `ItemsPage`; only a SELECT is sent, a row opens only
   when it holds the table's whole key; drawn by `SqlTab.tsx`, pure side `lib/partiql.ts`). Reads of many items are
   `ddb_reads.py`'s jobs, `POST /api/dynamodb/reads` (`ReadAsked`: count, values or largest, up to `limit` or every

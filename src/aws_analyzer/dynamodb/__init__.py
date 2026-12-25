@@ -46,7 +46,7 @@ from .helpers import (
     from_dynamo_item, get_path, item_size, read_units, to_dynamo, to_json, value_size, write_units,
 )
 from .models import (
-    DISTINCT_CAP, AttributeProfile, IndexInfo, ItemPage, ReadStats, TableInfo, TableMetrics, TableProfile,
+    DISTINCT_CAP, AttributeProfile, IndexInfo, IndexMetrics, ItemPage, ReadStats, TableInfo, TableMetrics, TableProfile,
     TableReport, ValueCounts, items_table, items_to_df,
 )
 from .analysis import (
@@ -54,6 +54,8 @@ from .analysis import (
     key_pattern, parse_table, profile_findings, profile_items, request_cost, table_findings, table_monthly_cost,
 )
 from .analyzer import DynamoDBAnalyzer
+from .advisor import IndexIdea, Known, Need, NoWay, Way, design_index, scan_units, ways_to_ask
+from .snippets import ReadRequest, Snippet, get_snippets, read_snippets
 from .overview import AccessPath, TableOverview, TableVerdict, access_paths, table_overview, table_verdict
 from .shapes import ItemKind, SchemaAttribute, TableShape, item_kinds, schema_verdict, table_shape
 from .datasets import (
@@ -91,11 +93,18 @@ __all__ = [
     "DynamoDBAnalyzer",
     "DynamoDBExplorer",
     "DynamoDBView",
+    "IndexIdea",
     "IndexInfo",
+    "IndexMetrics",
     "ItemKind",
     "ItemPage",
+    "Known",
+    "Need",
+    "NoWay",
+    "ReadRequest",
     "ReadStats",
     "SchemaAttribute",
+    "Snippet",
     "Stat",
     "TableInfo",
     "TableMetrics",
@@ -106,6 +115,7 @@ __all__ = [
     "TableStatus",
     "TableVerdict",
     "ValueCounts",
+    "Way",
     "access_paths",
     "build_filter",
     "busiest_share",
@@ -113,6 +123,7 @@ __all__ = [
     "count_values",
     "describe_condition",
     "describe_filter",
+    "design_index",
     "dynamo_type",
     "explore",
     "flatten_item",
@@ -120,6 +131,7 @@ __all__ = [
     "from_dynamo",
     "from_dynamo_item",
     "get_path",
+    "get_snippets",
     "human_age",
     "human_money",
     "human_size",
@@ -132,8 +144,10 @@ __all__ = [
     "parse_table",
     "profile_findings",
     "profile_items",
+    "read_snippets",
     "read_units",
     "request_cost",
+    "scan_units",
     "schema_verdict",
     "table_findings",
     "table_monthly_cost",
@@ -144,5 +158,6 @@ __all__ = [
     "to_dynamo",
     "to_json",
     "value_size",
+    "ways_to_ask",
     "write_units",
 ]

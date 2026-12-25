@@ -60,8 +60,9 @@ class PageTable:
 @dataclass
 class PageUsage:
     """
-    What CloudWatch counted on the table over the last `hours`: units consumed, by hour (the oldest first), the busiest
-    period in units a second, against the capacity a provisioned table has (None on-demand), and throttled requests.
+    What CloudWatch counted over the last `hours`: units consumed, in all and by hour (the oldest first), and throttled
+    requests, on the table and its global indexes; and, on the table alone, the busiest period in units a second against
+    the capacity a provisioned table has (None on-demand).
     """
 
     hours: int
@@ -125,9 +126,9 @@ def _live_ttl_attribute(info: TableInfo) -> str:
 def _page_usage(info: TableInfo, metrics: TableMetrics | None) -> PageUsage | None:
     if metrics is None:
         return None
-    return PageUsage(metrics.hours, metrics.read_units or 0.0, metrics.write_units or 0.0, metrics.hourly_reads,
+    return PageUsage(metrics.hours, metrics.all_read_units, metrics.all_write_units, metrics.hourly_reads,
                      metrics.hourly_writes, metrics.peak_reads or 0.0, metrics.peak_writes or 0.0, info.read_capacity,
-                     info.write_capacity, metrics.read_throttles, metrics.write_throttles)
+                     info.write_capacity, metrics.all_read_throttles, metrics.all_write_throttles)
 
 
 def _ttl_words(info: TableInfo) -> str:

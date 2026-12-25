@@ -138,6 +138,18 @@ def _given(**options: tuple[Any, Any]) -> dict[str, Any]:
     return {name: value for name, (value, default) in options.items() if value != default}
 
 
+def _index_usage_blocks(usage: TableMetrics) -> list[Any]:
+    """
+    What each global index used and had throttled, which CloudWatch counts and AWS bills apart from the table.
+    """
+    if not usage.indexes:
+        return []
+    rows = [[each.index, _units(each.read_units), _units(each.write_units), f"{each.read_throttles:,}",
+             f"{each.write_throttles:,}"] for each in usage.indexes]
+    headers = ["Index", "Read units", "Write units", "Read throttle events", "Write throttle events"]
+    return [_Table(headers, rows, title=f"Usage of each index in the last {usage.hours}h")]
+
+
 class DynamoDBView(_DataCommands, _BaseView):
     """
     Notebook UI over DynamoDBAnalyzer. Each method renders a report and returns nothing;
@@ -675,6 +687,7 @@ class DynamoDBView(_DataCommands, _BaseView):
                     title="Usage (CloudWatch, table only)",
                 )
             )
+            blocks += _index_usage_blocks(usage)
         elif usage:
             blocks.append(
                 _Note(

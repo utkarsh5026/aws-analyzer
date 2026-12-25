@@ -3,7 +3,8 @@ The routes of DynamoDB's pages: GET /api/dynamodb/tables[?step=list|numbers][&re
 tables), GET /api/dynamodb/tables/<table>[?refresh=true] (ddb_pages.py, a table's Overview), GET
 /api/dynamodb/items/<table>[?index=&partition=&op=&sort=&descending=&where=&start=&spread=] (ddb_items.py, a page of its
 items), GET /api/dynamodb/item/<table>?key= (one item whole), GET /api/dynamodb/schema/<table>[?n=] (ddb_schema.py, what
-a sample of its items looks like), GET /api/dynamodb/partiql/<table>?statement=[&values=&start=] (ddb_sql.py, a SELECT)
+a sample of its items looks like), GET /api/dynamodb/partiql/<table>?statement=[&values=&start=] (ddb_sql.py, a SELECT),
+GET /api/dynamodb/advice/<table>?known=[&order=&descending=&count=] (ddb_advice.py, the best way to ask for some items)
 and POST /api/dynamodb/reads (ddb_reads.py, a count or another read of many items, as a job). The modules, and the
 dynamodb analyzer with them, are imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no
 analyzer.
@@ -57,6 +58,12 @@ def _ddb_sql() -> ModuleType:
     from . import ddb_sql
 
     return ddb_sql
+
+
+def _ddb_advice() -> ModuleType:
+    from . import ddb_advice
+
+    return ddb_advice
 
 
 def _ddb_reads() -> ModuleType:
@@ -151,13 +158,23 @@ def add_ddb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
 
 def _add_reading_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    A SELECT's items (see ddb_sql.py), and a read of many items as a job (see ddb_reads.py), whose summary comes back
+    A SELECT's items (see ddb_sql.py), the query advisor (ddb_advice.py), and a read of many items as a job (see ddb_reads.py), whose summary comes back
     at once: 400 for one that can't be read.
     """
 
     @app.get(f"/api/{SERVICE}/partiql/{{table}}", dependencies=[Depends(check_token)])
     def table_sql(table: str, statement: str, values: str = "", start: str = "") -> dict[str, Any]:
         return _answer(lambda: _ddb_sql().sql_page(runner.core(SERVICE), table, statement, values, start))
+
+    @app.get(f"/api/{SERVICE}/advice/{{table}}", dependencies=[Depends(check_token)])
+    def table_advice(
+        table: str, known: str, order: str = "", descending: bool = False, count: int = 0,
+    ) -> dict[str, Any]:
+        def read() -> Any:
+            advice = _ddb_advice()
+            return advice.advice_page(runner.core(SERVICE), table, advice.read_need(known, order, descending, count))
+
+        return _answer(read)
 
     @app.post(f"/api/{SERVICE}/reads", dependencies=[Depends(check_token)])
     def start_read(asked: dict[str, Any]) -> dict[str, Any]:

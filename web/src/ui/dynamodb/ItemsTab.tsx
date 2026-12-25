@@ -5,7 +5,8 @@
  * and a bookmark show the same items.
  */
 
-import { RotateCw } from "lucide-preact";
+import { CodeXml, RotateCw } from "lucide-preact";
+import { useState } from "preact/hooks";
 import type { ItemsPage, TablePage } from "../../api/dynamodb";
 import { CopyButton } from "../../blocks/actions";
 import type { Route } from "../../lib/route";
@@ -15,6 +16,7 @@ import { B_NOTE, GHOST, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
+import { CodeTabs } from "./CodeTabs";
 import { CountItems } from "./CountItems";
 import { ItemPanel } from "./ItemPanel";
 import { columnsOf, Foot, ItemsGrid, readingWords, useMore } from "./ItemsGrid";
@@ -27,9 +29,23 @@ function emptyWords(query: ItemsQuery, hasMore: boolean): string {
   return query.partition ? "No item has that key. Keys match exactly, capitals included." : "The table is empty.";
 }
 
+const WHOLE_TABLE = "Without a key this reads every page of the table, and you pay for each item it reads.";
+
+/** Opens the code that reads the same items; a sample, which no single request makes, only has its notebook cell. */
+function CodeButton({ page, isOpen, onToggle }: { page: ItemsPage; isOpen: boolean; onToggle: () => void }) {
+  if (!page.snippets?.length) return page.call ? <CopyButton text={page.call} label="Copy as cell" /> : null;
+  return (
+    <button type="button" class={`${GHOST} aa-ddb-code`} aria-expanded={isOpen} onClick={onToggle}>
+      <Icon of={CodeXml} />
+      Code
+    </button>
+  );
+}
+
 /** The Items tab of `page`'s table, asking for what `route` says. */
 export function ItemsTab({ page, route }: { page: TablePage; route: Route }) {
   const { name, ttl_attribute: ttlAttribute } = page.table;
+  const [showsCode, setShowsCode] = useState(false);
   const query = itemsQueryOf(route.args);
   const open = route.args.item ?? "";
   const asked = itemsAddress(name, query);
@@ -61,12 +77,15 @@ export function ItemsTab({ page, route }: { page: TablePage; route: Route }) {
             </span>
             {query.partition ? null : <CountItems key={asked} page={page} query={query} />}
             <span class="tw:ml-auto" />
-            {first.data.call ? <CopyButton text={first.data.call} label="Copy as cell" /> : null}
+            <CodeButton page={first.data} isOpen={showsCode} onToggle={() => setShowsCode(!showsCode)} />
             <button type="button" class={GHOST} disabled={first.reading} onClick={first.readAgain}>
               <Icon of={RotateCw} />
               Read again
             </button>
           </div>
+          {showsCode && first.data.snippets?.length ? (
+            <CodeTabs snippets={first.data.snippets} call={first.data.call} note={query.partition ? "" : WHOLE_TABLE} />
+          ) : null}
           <div
             class={`tw:grid tw:gap-4 tw:items-start ${open ? "tw:grid-cols-[minmax(0,1fr)_400px]" : "tw:grid-cols-1"}`}
           >

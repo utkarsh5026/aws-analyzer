@@ -20,7 +20,8 @@ import {
 import { Icon } from "../Icon";
 import { CHIP, GHOST, QUIET, RUN, SEG } from "../look";
 
-const BOX = [
+/** A text box or list of the table page's forms. */
+export const BOX = [
   "aa-ddb-box tw:h-8.5 tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-page tw:text-ink tw:text-[.84rem]",
   "tw:min-w-0 tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:1px]",
   "tw:disabled:opacity-50",
@@ -29,7 +30,7 @@ const KEY_FIELD = "aa-ddb-keyfield tw:flex tw:flex-col tw:gap-1 tw:min-w-0 tw:te
 const COLUMNS_LIST = "aa-ddb-columns";
 const EMPTY_FILTER: ItemFilter = { attribute: "", op: "=", value: "" };
 
-function Operators({ value, options, label, onPick, disabled = false }: OperatorsProps) {
+export function Operators({ value, options, label, onPick, disabled = false }: OperatorsProps) {
   return (
     <select
       class={BOX}
@@ -55,33 +56,34 @@ interface OperatorsProps {
   disabled?: boolean;
 }
 
-function FilterRow({ filter, onChange, onDrop }: FilterRowProps) {
+/** One condition as boxes: an attribute, how it compares and a value; `what` names it for a screen reader. */
+export function FilterRow({ filter, onChange, onDrop, what = "filter", list = COLUMNS_LIST }: FilterRowProps) {
   return (
     <div class="aa-ddb-filter tw:flex tw:items-center tw:gap-1.5">
       <input
         class={`${BOX} tw:w-44 tw:font-mono`}
-        aria-label="Attribute to filter by"
+        aria-label={`Attribute to ${what} by`}
         placeholder="attribute"
-        list={COLUMNS_LIST}
+        list={list}
         value={filter.attribute}
         onInput={(event) => onChange({ ...filter, attribute: event.currentTarget.value })}
       />
       <Operators
         value={filter.op}
         options={FILTER_OPERATORS}
-        label="How the filter compares"
+        label={`How the ${what} compares`}
         onPick={(op) => onChange({ ...filter, op })}
       />
       {takesValue(filter.op) ? (
         <input
           class={`${BOX} tw:w-52 tw:font-mono`}
-          aria-label="Value to filter by"
+          aria-label={`Value to ${what} by`}
           placeholder="value"
           value={filter.value}
           onInput={(event) => onChange({ ...filter, value: event.currentTarget.value })}
         />
       ) : null}
-      <button type="button" class={GHOST} aria-label="Remove this filter" onClick={onDrop}>
+      <button type="button" class={GHOST} aria-label={`Remove this ${what}`} onClick={onDrop}>
         <Icon of={X} alone />
       </button>
     </div>
@@ -92,6 +94,9 @@ interface FilterRowProps {
   filter: ItemFilter;
   onChange: (filter: ItemFilter) => void;
   onDrop: () => void;
+  what?: string;
+  /** The id of the datalist its attribute box offers. */
+  list?: string;
 }
 
 function PathChips({ paths, index, onPick }: { paths: AccessPath[]; index: string; onPick: (index: string) => void }) {
