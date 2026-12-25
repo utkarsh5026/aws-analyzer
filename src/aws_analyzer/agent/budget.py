@@ -119,8 +119,8 @@ class _Run:
         ask_more      a tool that runs out of a limit asks the user whether to raise it (AgentAnalyzer's ask_more)
         first_ref     the ref its first tool call gets (record()): refs go on across a conversation's questions, so
                       an answer can cite a call an earlier question made
-        count_model   told each model message an investigator's loop makes (the harness's counter for this question:
-                      model calls, tokens, cost), under counting, since investigations run side by side
+        count_model   told each model message an investigator's loop or a summary makes (the harness's counter for
+                      this question: model calls, tokens, cost), under counting, since investigations run side by side
 
     `budget` starts as the agent's and is replaced (never changed) when the user raises a limit, so a raise lasts
     for this question only.

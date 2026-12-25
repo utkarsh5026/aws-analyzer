@@ -1420,7 +1420,8 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `_NOT_SUGGESTED`), and `_finish` keeps a finding's call only when `checked_call` finds it a real command with
   arguments it takes; `AgentView` puts `reply_findings` before `answer_findings` and `answer_next` puts their calls
   first. `stream_turn()` streams one question (`stream_mode="updates"`),
-  adds up each AIMessage's `usage_metadata` (and the served model's name), stops on `stop` (a `threading.Event`),
+  adds up each AIMessage's `usage_metadata` (and the served model's name; a long conversation's summaries, which
+  deepagents writes outside the stream's updates, through the `_SummaryCounter` callback), stops on `stop` (a `threading.Event`),
   `KeyboardInterrupt` or the hard time limit (after `stop`, with no answer yet, `_wrap_up` streams one more turn,
   `_WRAP_UP`, in which every tool is refused, so the model writes its answer), and catches a model or loop error into `AgentAnswer.error` with
   `.exception` kept. Everything about LangGraph's messages stays in this file.
@@ -2407,7 +2408,7 @@ notebook cell and this page isn't opened from one.
   downloads Pyodide's files once for the tests that run `LocalSandbox` for real (into `AWS_ANALYZER_TEST_PYODIDE` when
   it's set, so a second run reuses them; skipped without Deno or the internet); `test_asking_through_azure_openai` runs `AzureChatOpenAI` itself over an `httpx.MockTransport` that answers as
   Azure does. `tests/test_agent_evals.py` checks the eval set
-  (`.claude/skills/agent-eval`: `cases.py`'s questions about demo.py's Lambda data, `evals.py`'s grading) and runs a
+  (`.claude/skills/agent-eval`: `cases.py`'s questions about demo.py's Lambda, S3 and Step Functions data, `evals.py`'s grading) and runs a
   case end to end with demo.py's scripted model; the evals themselves need a real model, so run `/agent-eval` before
   and after changing the agent's prompt, toolkits or grounding.
 - UI tests build the View with `mode="text"` and assert on `capsys` output through a small `run(capsys, fn, ...)`
