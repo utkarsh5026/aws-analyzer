@@ -55,6 +55,13 @@ cells, explorer and chat windows) are frozen, getting fixes but no new features,
 web app covers them; the core stays a library. `/web`'s "What blocks a JavaScript-first page" lists what in the shared
 code still stops a page drawing data with JavaScript.
 
+## Planned: the agent's harness (`/harness`)
+
+Many agent sessions side by side, each visible as it works and kept across a restart, then streaming, steering,
+permission rules, subagents and background runs. What exists today, the design, the rules, the phases, the open
+decisions and the progress table are in `.claude/skills/harness/SKILL.md` (`/harness`). Read it before changing how the
+agent's questions are run, stored, stopped, paused or shown, and update its progress table in the same pull request.
+
 ## Restyling a web page (`/redesign`)
 
 A page that reads like a grid of equal cards is redesigned the way the Lambda function page's Overview was: a
