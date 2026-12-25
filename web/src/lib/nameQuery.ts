@@ -14,17 +14,7 @@ import type { BrowsedEntry } from "../api/types";
 import { humanSize } from "./progress";
 
 export type TermKind =
-  | "word"
-  | "phrase"
-  | "pattern"
-  | "regex"
-  | "type"
-  | "show"
-  | "size"
-  | "date"
-  | "storage"
-  | "folder"
-  | "problem";
+  "word" | "phrase" | "pattern" | "regex" | "type" | "show" | "size" | "date" | "storage" | "folder" | "problem";
 export type Compare = ">" | ">=" | "<" | "<=";
 
 export interface QueryTerm {
