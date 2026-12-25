@@ -2,7 +2,7 @@
 order: 3
 description: What it costs, what drives the cost, and the cheapest safe changes.
 title: Cost review
-services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch
+services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging
 target: optional
 ---
 ## With a target
@@ -44,3 +44,7 @@ Use table_details: capacity mode against traffic, unused indexes, item size, bac
 ## On opensearch
 
 Use find_vector_stores and index_details: instance types, replicas, OCUs and storage.
+
+## On messaging
+
+Use messaging_health and queue_details: empty receives without long polling, topics published to with no subscriptions, and request volume. EventBridge's events aren't in the estimate: say so.

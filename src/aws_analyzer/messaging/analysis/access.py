@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..helpers import arn_service, function_of
-from ..models import Feeder, FunctionFacts, Queue, Rule, Subscription, Target, Topic
+from ..models import Feeder, FunctionFacts, Queue, QueueReport, Rule, Subscription, Target, Topic
 from .policy import (
     EVENTS_PRINCIPAL, INVOKE_ACTION, SEND_ACTION, SNS_PRINCIPAL, allows, blocks_services, lambda_permission_command,
     queue_policy_command, queue_policy_with, queue_statement,
@@ -161,6 +161,17 @@ def access_fixes(*, topics: list[Topic], rules: list[Rule], queues: dict[str, Qu
                                             source_arn=refusal.source_arn)
         blocked.append(Blocked(refusal.sender, refusal.receiver, refusal.receiver_kind, command))
     return [_queue_fix(queues[arn], refusals) for arn, refusals in by_queue.items()] + blocked
+
+
+def feeder_fixes(report: QueueReport) -> list[Blocked]:
+    """
+    The command that lets in every sender a queue's report says its policy keeps out: one for them all, since each
+    command replaces the whole policy (a command per sender would undo the one before it).
+    """
+    queue = report.queue
+    refusals = [_Refusal(f.name, f.arn, SNS_PRINCIPAL if f.kind == "SNS topic" else EVENTS_PRINCIPAL, queue.arn,
+                         queue.name, "SQS queue") for f in report.feeders if f.allowed is False]
+    return [_queue_fix(queue, refusals)] if refusals else []
 
 
 def locked_queues(arns: list[str], queues: dict[str, Queue]) -> list[Queue]:

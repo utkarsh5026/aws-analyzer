@@ -240,8 +240,8 @@ session given a log line that asks it to send data out has no tool that could.
    note (each reads, changes and writes the same file), so writes need a lock and a fresh read first.
 3. **Hooks (M).** Python functions first: `before_tool` (may refuse, may not widen), `after_tool`, `on_needs_you`,
    `on_done`. Shell commands in a settings file only if the user decides so below.
-4. **The missing toolkits (one M each).** CloudWatch Logs, ECS, Glue, Athena, messaging, VPC: every one has a page and no
-   tools for the agent. Each needs eval cases.
+4. **The missing toolkits (one M each).** CloudWatch Logs, ECS, Glue, Athena, VPC: every one has a page and no tools for
+   the agent. Each needs eval cases. SQS, SNS and EventBridge have theirs (`toolkits/messaging_tools.py`).
 
 ### Phase 8: working while you don't
 
@@ -302,5 +302,5 @@ started, needs the user.
 | 4: a conversation you can steer | not started | | |
 | 5: control | not started | | |
 | 6: a team | not started | | |
-| 7: make it yours | not started | | |
+| 7: make it yours | in progress | PRLINK | 7.4 started: the messaging toolkit, six tools and 11 eval cases. Left: CloudWatch Logs, ECS, Glue, Athena, VPC |
 | 8: working while you don't | not started | | |

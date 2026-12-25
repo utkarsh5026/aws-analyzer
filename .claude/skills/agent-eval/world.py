@@ -26,7 +26,7 @@ REGION = "us-east-1"
 FAKE_AWS = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
             "AWS_DEFAULT_REGION": REGION}
 SERVICES = ("s3", "dynamodb", "lambda", "bedrock_kb", "apigateway", "sagemaker", "stepfunctions", "opensearch",
-            "cloudwatch")
+            "messaging", "cloudwatch")
 _BEDROCK_SERVICES = ("bedrock-runtime", "bedrock")
 _SUMMARY_STATE = "_summarization_event"
 _PERCENTILE = re.compile(r"p\d")
@@ -117,6 +117,19 @@ def _metric_reader() -> Any:
     return MetricReader(region=REGION, client=_WithoutPercentiles(boto3.client("cloudwatch", region_name=REGION)))
 
 
+def _messaging_core() -> Any:
+    """
+    acme's queues, topics and rules beside whatever Lambda scene is already there. moto answers for all of it, so the
+    analyzer needs no fake client.
+    """
+    from fake_messaging import seed_beside
+
+    from aws_analyzer.messaging import MessagingAnalyzer
+
+    seed_beside()
+    return MessagingAnalyzer(region=REGION)
+
+
 def _core_makers(demo: Any) -> dict[str, Callable[[], Any]]:
     """
     How each service moto alone can't answer for gets its analyzer: its seeder's fake clients, given to it.
@@ -133,6 +146,7 @@ def _core_makers(demo: Any) -> dict[str, Callable[[], Any]]:
         "sagemaker": lambda: SageMakerAnalyzer(region=REGION, **demo.seed_sagemaker_env()),
         "stepfunctions": lambda: StepFunctionsAnalyzer(region=REGION, **demo.seed_stepfunctions()),
         "opensearch": lambda: OpenSearchAnalyzer(region=REGION, **demo.seed_opensearch()),
+        "messaging": _messaging_core,
         "cloudwatch": _metric_reader,
     }
 
