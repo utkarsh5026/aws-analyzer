@@ -11,7 +11,9 @@ and say what's done and what's next. `phase N` means: do that phase's next pull 
 
 Read CLAUDE.md first, "The agent (`agent/`)" and "The web page (`server/`)" above all, then `/web`. Everything there
 still holds. The repo's `ROADMAP.md` says what the product should do next; its part 6, "An agent on shift", stands on
-phases 1 to 3 here.
+phases 1 to 3 here. The design was checked against the docs of Claude Code (agent
+view, permissions, subagents), Codex (the App Server), OpenCode and LangGraph; "tried" below means run here, with a
+scripted model.
 
 ## Why
 
@@ -69,6 +71,10 @@ Checked in the code on 25 December 2026, with deepagents 0.7.53.
 7. **Files under `~/.cache/aws-analyzer/agent/` only**, each named in CLAUDE.md's "Read-only against AWS", each with an
    environment variable to move it or turn it off, and off in `tests/conftest.py`.
 
+8. **Data has few ways out.** The agent reads private data and text strangers wrote (logs, files), so read-only isn't
+   enough: a line in a log can try to steer it. Each new tool, link, page or server is judged by whether it can send
+   something out, and a hands-off session gets fewer ways than one with a person watching.
+
 ## The design
 
 ```
@@ -103,8 +109,10 @@ was started from (a page's focus, a command, another session), its cost, and its
 take every worker the other pages use. At most `SESSIONS_AT_ONCE` (3) work at a time; the rest wait in order. A session
 that needs the user gives its place back.
 
-**Events** are numbered from 1 per session and never change: `state`, `step`, `text`, `turn`, `note`, `compacted`. A page
-says the last number it has and gets the rest, as `Job` does now. A board-wide stream carries only changes to the
+**Events** are numbered from 1 per session and never change: `state`, `item`, `turn`, `note`, `compacted`. An `item` is a
+tool call or a piece of text with an ID of its own: it starts, may grow by deltas, and completes with its final content,
+which replaces the deltas. Deltas are sent live and never saved, so they carry no number. A page says the last number it
+has and gets the rest, as `Job` does now. A board-wide stream carries only changes to the
 list's lines, so the list needs one connection, not one per session.
 
 **Shared and separate.** Separate: analyzer, guard, boto3 clients, budget, plan, workspace. Shared: one `ChatStore` and
@@ -162,24 +170,33 @@ it, and never reload. Both themes, a page test in Chromium, screenshots in the p
 1. **`SessionStore` (L).** The chats' SQLite file gains a table of sessions and one of events, written as they happen.
    The server turns saving on, with `serve --no-history` to turn it off. Tool results are already passed through
    `hide_secrets`, but they still hold account data, so the page says where the file is and deleting a session removes
-   its rows and checkpoints.
+   its rows and checkpoints. LangGraph's `SqliteSaver` turns on SQLite's WAL mode, which doesn't work on a network drive,
+   and SageMaker Studio Classic keeps its files on one (EFS): find that out first, keep the file on a local disk there,
+   and say it goes with the machine. The notebook's `chats=True` has the same problem today.
 2. **After a restart (M).** A session that was working opens as `interrupted`, with its steps and a *Go on* button. It
    never goes on by itself, because that would spend money unasked. A session that needed the user still does: the
    pause is in the checkpointer, but `_Paused` (the run and the half-made answer) is only in memory and has to be saved.
+   Tried with `SqliteSaver`: a new process finds
+   the pending interrupt and finishes the run, and the tool runs again from its first line, so what it counted before the
+   pause mustn't count twice.
 3. **Search and export (S).** Find a session by its words; download it as Markdown.
 
 **Done when:** a test kills the server mid-question and mid-pause, starts it again, and both sessions can be finished.
 
 ### Phase 4: a conversation you can steer
 
-1. **Token streaming (L).** Add LangGraph's `messages` stream beside `updates`. The hard part: with `findings=True` the
+1. **Token streaming (L).** `stream_mode=["updates", "messages"]`: tried, and a tool call's arguments do arrive in
+   pieces. Not `stream_events`: LangGraph has deprecated it. The hard part: with `findings=True` the
    answer is an argument of the `final_answer` call, so the text has to be read out of unfinished JSON. The grounding
    recheck can also rewrite a draft, so the page marks streamed text as a draft until the `turn` arrives. Bedrock needs
    `bedrock:InvokeModelWithResponseStream`: without it, fall back to whole messages and say so once.
 2. **Steering (M).** Type while it works: *Queue* asks afterwards, *Send now* puts the message in before the next model
-   call, through a middleware in `build_graph()`.
+   call, once the running tools have answered, through a `before_model` middleware in `build_graph()` (tried). The message
+   names the question it's meant for; if that one has just ended, it's queued.
 3. **Context you can see (M).** A meter of how full the window is and with what (instructions, tools, results, talk), a
-   `compacted` line in the conversation, *Summarize now*, and the summary itself to read.
+   `compacted` line in the conversation, *Summarize now*, and the summary itself to read. Clear old tool results first
+   (LangChain's `ContextEditingMiddleware`, no model call; the `ToolCall`s keep them for citations and grounding), and
+   summarize only when that isn't enough. Both change the cached prefix, so rarely and in large pieces.
 4. **Rewind and fork (M).** *Try again from here* on any question starts a new session from that checkpoint, so the
    first one is kept. `ref` numbers go on from the fork.
 
@@ -188,14 +205,19 @@ it, and never reload. Both themes, a page test in Chromium, screenshots in the p
 ### Phase 5: control
 
 1. **Rules (M).** Allow, ask and deny, by tool and argument, in a small JSON file and on the page:
-   `deny preview_file(s3://acme-hr/*)`. Deny beats ask, ask beats allow. Checked in `as_tool`, so every toolkit, MCP
+   `deny preview_file(s3://acme-hr/*)`. Deny beats ask, ask beats allow, whatever their order, so a rule
+   added later can't open what another closed. Checked in `as_tool`, so every toolkit, MCP
    server and subagent goes through the same place. Deny has to cover every tool that can reach the same data
    (`save_s3_files` as well as `preview_file`), so a rule can also name a resource alone.
 2. **"Always" on the question (S).** Go / Smaller / Skip gains *Always in this session* and *Always*, which write a rule.
 3. **Modes (M).** *Ask* (today's behaviour), *Plan first* (writes the plan, waits for approval or an edit, then reads)
    and *Hands-off* (never asks; anything over a limit is refused), which background runs use.
+4. **Fewer ways out (S).** In *Hands-off*, MCP servers are off unless a rule allows them: `readOnlyHint` is the server's
+   own word, and even an honest search tool receives what the agent types. Pages (`pages.py`) load from `PAGE_CDNS`, and
+   an address asked for can carry data, so serve the few libraries ourselves.
 
-**Done when:** a denied bucket can't be read through any tool, proved by a test that tries them all.
+**Done when:** a denied bucket can't be read through any tool, proved by a test that tries them all, and a hands-off
+session given a log line that asks it to send data out has no tool that could.
 
 ### Phase 6: a team
 
