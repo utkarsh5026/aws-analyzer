@@ -2885,6 +2885,18 @@ def seed_ecs() -> dict:
     return {"clients": clients(acme())}
 
 
+def seed_glue() -> dict:
+    """
+    acme's Glue jobs from tests/fake_glue.py (a nightly job failing since its script was saved, one that runs out of
+    memory now and then, one with far too many workers, one on a version that's gone, a streaming one), as the clients
+    GlueAnalyzer takes, for the web page's Glue jobs.
+    """
+    sys.path.insert(0, str(FAKES))
+    from fake_glue import acme, clients
+
+    return {"clients": clients(acme())}
+
+
 SEEDERS = {"s3": seed_s3, "dynamodb": seed_dynamodb, "bedrock_kb": seed_bedrock_kb, "bedrock_chat": seed_bedrock_kb,
            "sagemaker_env": seed_sagemaker_env, "opensearch": seed_opensearch,
            "lambda_functions": seed_lambda_functions, "stepfunctions": seed_stepfunctions,

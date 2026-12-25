@@ -1,6 +1,6 @@
 /**
  * Where what a state machine calls opens: a Lambda function, DynamoDB table, SQS queue, S3 bucket, knowledge base ...
- * on its page in this app (lib/links.ts), a thing the app has no page for (a Glue job, a secret) or in another region
+ * on its page in this app (lib/links.ts), a thing the app has no page for (a Glue workflow, a secret) or in another region
  * on its AWS console page, and a call whose target is chosen at run time on its service's page.
  */
 
@@ -49,7 +49,8 @@ export function calleeLink(callee: Callee, days: number): CalleeLink | null {
   }
   if (callee.elsewhere) return onConsole;
   if (callee.kind === "state_machine") return { href: machinePage(callee.name, "", days), isConsole: false };
-  const href = thingPage(callee.kind, callee.name);
+  const kind = callee.service === "glue" && callee.kind === "job" ? "glue_job" : callee.kind;
+  const href = thingPage(kind, callee.name);
   return href ? { href, isConsole: false } : onConsole;
 }
 

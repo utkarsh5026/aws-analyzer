@@ -94,6 +94,8 @@ Using it
 -   [What do my logs cost?](#log-groups) <span class="how">its Log groups tab</span>
 -   [Which ECS service is down, and why?](#ecs) <span class="how">ECS</span>
 -   [Why did this ECS task stop?](#ecs-tasks) <span class="how">its service's Tasks tab</span>
+-   [Which Glue job is failing, and what does it cost?](#glue-jobs) <span class="how">Glue jobs</span>
+-   [Why did this Glue run fail?](#glue-run) <span class="how">the run's page</span>
 -   [What do my Athena queries cost, and why do they fail?](#athena) <span class="how">Athena & Glue</span>
 -   [Why does a table return no rows?](#glue-table) <span class="how">its page</span>
 -   [Where did my message go, and who keeps it out?](#messaging) <span class="how">SQS, SNS & EventBridge</span>
@@ -682,6 +684,70 @@ ECS's own words ("Essential container in task exited") rarely say what happened,
     Costs are estimates from us-east-1 list prices for vCPU, memory and extra storage. Load balancers, data transfer and public addresses aren't in them, and Fargate Spot is shown at the on-demand price, which is more than you pay.
 
     It only reads: nothing here starts, stops or changes a service or a task. In a script, `GET /api/ecs/services?step=usage` answers the list, `GET /api/ecs/service?ref=prod/checkout-api` a service's page and `GET /api/ecs/task-log?cluster=prod&task=<id>` a task's last lines.
+
+## Glue jobs: which are failing, and why { #glue-jobs }
+
+Every Glue job in the region, the ones in trouble first, with what they cost.
+{ .gist }
+
+![Glue jobs in the browser: a banner saying orders-daily-etl fails because the column discount_code isn't there; then a line per job, orders-daily-etl failing 8 runs in a row, inventory-snapshot on a Glue version that's gone, clickstream-sessions failing sometimes, ml-features-build slower than usual, each with its newest runs as bars, what starts it, how long it takes and its cost a month](images/browser-glue-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![Glue jobs in the browser: a banner saying orders-daily-etl fails because the column discount_code isn't there; then a line per job, orders-daily-etl failing 8 runs in a row, inventory-snapshot on a Glue version that's gone, clickstream-sessions failing sometimes, ml-features-build slower than usual, each with its newest runs as bars, what starts it, how long it takes and its cost a month](images/browser-glue-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+The jobs of a region, on demo data.
+{ .muted }
+
+A Glue **job** is a script AWS runs for you on machines it calls **workers**. This page says which jobs work, and what the others need.
+
+- **Status** says it in a word or two, with the reason under it: *Failing, 8 runs in a row*, *Can't run, Glue 2.0 is gone*, *Slower than usual*, *Switched off, its trigger is off*.
+- **Newest runs** draws each run as a bar, as tall as it took: green worked, red failed, outlined is still going.
+- **Starts** is the trigger in words: *every day at 02:15 UTC*, *after partner-feed-load*. *Nothing in Glue* means a person or another service starts it.
+- **$ / month** is an estimate, from what its runs cost over the last 7 days.
+
+Click a job to open its page, or paste its name, ARN or console link in the search. Tables and crawlers are on [Athena & Glue](#athena).
+
+### A job's page { #glue-job }
+
+Whether it works in one sentence, then what to fix first.
+{ .gist }
+
+![The page of the Glue job orders-daily-etl: the verdict that its last 8 runs failed because the column discount_code isn't there; runs, failed runs, how long one takes and what it costs; a bar per run, three that worked and eight short red ones; the fixes beside what starts it](images/browser-glue-job-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The page of the Glue job orders-daily-etl: the verdict that its last 8 runs failed because the column discount_code isn't there; runs, failed runs, how long one takes and what it costs; a bar per run, three that worked and eight short red ones; the fixes beside what starts it](images/browser-glue-job-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+A job that broke when its script was saved, on demo data.
+{ .muted }
+
+The chart has a bar for each run, against how long one usually takes. Click a bar to open that run, or pick another time: Glue remembers runs for 90 days.
+
+Under it are the fixes, worst first: each reason runs fail, with what those runs cost; what changed just before it began to fail; retries that never help; a Glue version that's out of support; a timeout that lets a stuck run bill for two days; a password in plain text. A job with metrics on also says when it pays for workers it doesn't use, with how many to try.
+
+*Runs* lists them all, by outcome or by reason. *Settings* has its script, workers, role and connections, and the names of its arguments. Values you set yourself are never shown.
+
+### Why a run failed { #glue-run }
+
+The error in plain words, the line of the script it names, and the lines of its log that say so.
+{ .gist }
+
+![The page of one failed Glue run: it failed because the column discount_code isn't there; how long it took, its cost and workers; Glue's own message with a link to line 41 of the script; what to do, and beside it the last run that worked and what changed since](images/browser-glue-run-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The page of one failed Glue run: it failed because the column discount_code isn't there; how long it took, its cost and workers; Glue's own message with a link to line 41 of the script; what to do, and beside it the last run that worked and what changed since](images/browser-glue-run-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+A run that failed, on demo data.
+{ .muted }
+
+Spark's errors are long and wrapped in Java's, so the page picks out what matters: ran out of memory, a missing column or table, no permission, nothing to read, a library that isn't installed. Beside it is the last run that worked, and what changed since.
+
+Its log opens at the end, with the lines that say what went wrong marked. With `--enable-metrics` on the job, a chart shows how much memory and CPU the run used.
+
+!!! tip "Worth knowing"
+
+    Glue doesn't record what was changed, only when a job was last saved. The page can say *the job's settings or script were saved* between the run that worked and the one that didn't, but a script replaced straight in S3 leaves no trace here.
+
+??? more "What it reads, and what it costs"
+
+    The list reads the jobs, their triggers and their newest runs, which is free. A job's page also reads the CloudWatch metrics of its newest measured run, and a run's page its own ($0.01 per 1,000 metrics). A log is read only when you open its run.
+
+    Costs are estimates from us-east-1 list prices per DPU-hour, billed by the second with a one-minute minimum. S3, data transfer, logs and crawlers aren't in them.
+
+    It only reads: nothing here starts, stops or changes a job. Fixes are commands to copy. In a script, `GET /api/glue/jobs?step=runs` answers the list, `GET /api/glue/job?name=orders-daily-etl` a job's page, and `GET /api/glue/run?job=orders-daily-etl&run=<id>` a run's.
 
 ## Athena & Glue: what queries cost, and why they fail { #athena }
 
@@ -1716,7 +1782,7 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
-The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. *ECS* is only on the page too, and needs `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTasks`, `ecs:DescribeTasks`, `cloudwatch:GetMetricData` and `logs:GetLogEvents`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. *ECS* is only on the page too, and needs `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTasks`, `ecs:DescribeTasks`, `cloudwatch:GetMetricData` and `logs:GetLogEvents`. *Glue jobs*, on the page only as well, needs `glue:GetJobs`, `glue:GetJob`, `glue:ListJobs`, `glue:GetJobRuns`, `glue:GetJobRun`, `glue:GetTriggers`, `cloudwatch:GetMetricData`, `logs:DescribeLogStreams` and `logs:GetLogEvents`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 
 <span id="missing-permission"></span>**When a permission is missing**, the page says which one, whose role needs it and on what, with the IAM policy to add. *Just this* allows only what was refused; *Everything for Lambda* (or the service you're on) allows all its pages read, so you ask once. *Copy a message for your admin* puts the policy in a message to send. When another policy blocks it (a service control policy, a permissions boundary), the page says so, because adding a permission isn't enough then.
 

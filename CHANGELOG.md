@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🧩 **Browser: Glue jobs, which are failing and why**
+  - *Glue jobs* lists the region's jobs, the ones in trouble first, with their newest runs, what starts them and what they cost a month.
+  - A job's page says in one sentence whether it works, why runs fail and what that cost, and when fewer workers or a newer version would cost less.
+  - A run's page explains its error in plain words, with the line of the script and the log lines that say so.
 - 🧸 **Try it with no AWS account: `aws-analyzer demo`** ([#511](https://github.com/utkarsh5026/aws-analyzer/pull/511))
   - `pip install "aws-analyzer[demo]"`, then `aws-analyzer demo` opens the whole page on a made-up account.
   - Nothing reaches AWS and nothing costs anything: invoke functions, start executions and upload files freely.
