@@ -8,6 +8,7 @@ import type { EcsContainer, EcsPage } from "../../api/ecs";
 import { dateWords } from "../../lib/ecs";
 import { groupLinesPage } from "../../lib/logsPage";
 import { OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { RoleName } from "../RoleName";
 
 const FACTS = [
   "tw:grid tw:grid-cols-[11em_minmax(0,1fr)] tw:gap-x-4 tw:gap-y-2 tw:m-0 tw:text-[.88rem] tw:[&_dt]:text-muted",
@@ -90,9 +91,11 @@ function ServiceFacts({ page }: { page: EcsPage }) {
           <Names names={service.security_groups} />
         </Fact>
         <Fact label="Public IP">{service.has_public_ip ? "yes" : "no"}</Fact>
-        <Fact label="Role its code uses">{service.task_role ? <code>{service.task_role}</code> : "none"}</Fact>
+        <Fact label="Role its code uses">
+          <RoleName role={service.task_role} />
+        </Fact>
         <Fact label="Role that starts it">
-          {service.execution_role ? <code>{service.execution_role}</code> : "none"}
+          <RoleName role={service.execution_role} />
         </Fact>
         <Fact label="ARN">
           <code>{service.arn}</code>

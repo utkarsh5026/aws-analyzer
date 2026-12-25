@@ -460,6 +460,20 @@ const ecs: Drawing = {
   pieces: [{ name: "stowed", left: 154, top: 63 }, ...burst(166, 60, 2.45)],
 };
 
+/** Nim the doorkeeper carries a key to the lock, turns it, and the shackle springs up; then it locks it again. */
+const iam: Drawing = {
+  behind: (
+    <>
+      <path class="aa-faint" d="M6 103 H194" stroke-linecap="round" />
+      <rect x="132" y="56" width="50" height="42" rx="6" />
+      <circle cx="157" cy="73" r="5" />
+      <path d="M157 78 V86" stroke-linecap="round" />
+    </>
+  ),
+  nim: { left: 14, top: 34, carries: "badge" },
+  pieces: [{ name: "shackle", left: 142, top: 32 }, ...burst(157, 40, 2.6)],
+};
+
 /** Nim glues two halves of a pipe: it slides the loose one over from the right, holds it on, and data runs through. */
 const glue: Drawing = {
   behind: (
@@ -490,6 +504,7 @@ export const DRAWINGS: Record<string, Drawing> = {
   cloudwatch_logs: cloudwatchLogs,
   ecs,
   glue,
+  iam,
   bedrock_kb: bedrockKb,
   bedrock_chat: bedrockChat,
   opensearch,

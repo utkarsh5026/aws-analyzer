@@ -46,7 +46,8 @@ export function workCalls(work: Work): AgentCall[] {
 }
 
 /** A line drawing a service without an architecture icon is badged with, on its AWS category's colour. */
-export type ServiceDrawing = "" | "logs" | "chart" | "key" | "chip" | "network" | "plug";
+export type ServiceDrawing =
+  "" | "logs" | "chart" | "key" | "chip" | "network" | "plug" | "lock" | "box" | "stack" | "build";
 
 /**
  * How an AWS service shows: its name, and its architecture icon in static/icons/ ('' for a drawn badge: its `drawing`
@@ -64,6 +65,7 @@ const COMPUTE = "#ED7100";
 const MANAGEMENT = "#E7157B";
 const SECURITY = "#DD344C";
 const NETWORKING = "#8C4FFF";
+const DEVELOPER = "#C925D1";
 const NOT_AWS = "#5B6B8A";
 
 function iconed(title: string, icon: string, letters: string): ServiceLook {
@@ -83,6 +85,7 @@ const LOOKS: Record<string, ServiceLook> = {
   sts: drawn("AWS STS", "key", SECURITY, "ST"),
   iam: drawn("AWS IAM", "key", SECURITY, "IM"),
   s3: iconed("Amazon S3", "s3", "S3"),
+  "s3-object-lambda": iconed("S3 Object Lambda", "s3", "S3"),
   s3control: iconed("Amazon S3", "s3", "S3"),
   bedrock: iconed("Amazon Bedrock", "bedrock", "BR"),
   "bedrock-runtime": iconed("Amazon Bedrock", "bedrock", "BR"),
@@ -98,7 +101,17 @@ const LOOKS: Record<string, ServiceLook> = {
   aoss: iconed("OpenSearch Serverless", "opensearch", "OS"),
   sagemaker: iconed("Amazon SageMaker", "sagemaker", "SM"),
   athena: iconed("Amazon Athena", "athena", "AT"),
-  glue: iconed("AWS Glue", "athena", "GL"),
+  glue: iconed("AWS Glue", "glue", "GL"),
+  ecs: iconed("Amazon ECS", "ecs", "EC"),
+  "ecs-tasks": iconed("Amazon ECS", "ecs", "EC"),
+  ecr: drawn("Amazon ECR", "box", COMPUTE, "ER"),
+  kms: drawn("AWS KMS", "lock", SECURITY, "KM"),
+  secretsmanager: drawn("AWS Secrets Manager", "lock", SECURITY, "SE"),
+  cloudformation: drawn("AWS CloudFormation", "stack", MANAGEMENT, "CF"),
+  xray: drawn("AWS X-Ray", "chart", MANAGEMENT, "XR"),
+  codebuild: drawn("AWS CodeBuild", "build", DEVELOPER, "CB"),
+  codepipeline: drawn("AWS CodePipeline", "build", DEVELOPER, "CP"),
+  "execute-api": iconed("Amazon API Gateway", "apigateway", "AG"),
   mcp: drawn("An MCP server (not AWS)", "plug", NOT_AWS, "MCP"),
 };
 const LETTERS = 2;

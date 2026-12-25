@@ -17,7 +17,7 @@ from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from .._kit.fmt import human_size
+from .._kit.fmt import _fmt_dt, human_size
 
 NAMES_KEPT = 3600
 _DESCRIPTION_CHARS = 140
@@ -225,6 +225,18 @@ def glue_resources(core: Any) -> list[Resource]:
     return [Resource("glue job", name, "Glue job", "job", {"name": name}, []) for name in core.job_names()]
 
 
+def iam_resources(core: Any) -> list[Resource]:
+    """
+    The account's roles (ListRoles, none of their policies), each opening its page.
+    """
+    found = []
+    for role in core.role_names():
+        facts = _facts(("Path", role.path if role.path != "/" else ""),
+                       ("Made", _fmt_dt(role.created) if role.created else ""), ("What it's for", role.description))
+        found.append(Resource("iam role", role.name, "IAM role", "role", {"name": role.name}, facts))
+    return found
+
+
 def cloudwatch_logs_resources(core: Any) -> list[Resource]:
     """
     The region's log groups (DescribeLogGroups), each opening its lines on the Logs page.
@@ -287,6 +299,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "vpc": vpc_resources,
     "cloudwatch_logs": cloudwatch_logs_resources,
     "ecs": ecs_resources,
+    "iam": iam_resources,
     "glue": glue_resources,
     "opensearch": opensearch_resources,
     "athena": athena_resources,

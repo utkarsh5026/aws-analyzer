@@ -4,7 +4,19 @@
  * tile), a row of them, and the agent's own mark: Nim.
  */
 
-import { ChartLine, Cpu, KeyRound, type LucideIcon, Network, Plug, ScrollText } from "lucide-preact";
+import {
+  ChartLine,
+  Cpu,
+  Hammer,
+  KeyRound,
+  Layers,
+  LockKeyhole,
+  type LucideIcon,
+  Network,
+  Package,
+  Plug,
+  ScrollText,
+} from "lucide-preact";
 import { distinctServices, type ServiceDrawing, serviceLook } from "../../lib/agent";
 import type { Mood } from "../../lib/nim";
 import { mascotShown } from "../../state";
@@ -24,6 +36,10 @@ const DRAWINGS: Record<Exclude<ServiceDrawing, "">, LucideIcon> = {
   chip: Cpu,
   network: Network,
   plug: Plug,
+  lock: LockKeyhole,
+  box: Package,
+  stack: Layers,
+  build: Hammer,
 };
 
 /** A service's badge, its full name on hover. */
