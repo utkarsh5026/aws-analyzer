@@ -23,6 +23,7 @@ import {
   traceClock,
 } from "../../lib/logsTrace";
 import { Icon } from "../Icon";
+import { LevelBadge, LogText } from "../LogLook";
 import { FL_SEARCH } from "../listLook";
 import { GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, RUN } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
@@ -30,7 +31,7 @@ import { VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { TimePicker } from "../TimePicker";
 import { useRead } from "../useRead";
-import { GroupDot, groupColour, LINE_LEVEL, levelClass, WholeLine } from "./LineList";
+import { GroupDot, groupColour, HEADLINE, LINE_LEVEL, levelClass, WholeLine } from "./LineList";
 
 const COLUMNS = "tw:grid tw:grid-cols-[200px_minmax(0,1fr)] tw:gap-x-4 tw:items-center";
 const NEAR_END = 0.95;
@@ -51,11 +52,11 @@ const TICK = [
   "tw:focus-visible:[outline:2px_solid_var(--focus)]",
 ].join(" ");
 const STEP = [
-  "aa-lg-step tw:[&+&]:border-t tw:[&+&]:border-t-line tw:[&.aa-error]:bg-bad-soft tw:[&.aa-on]:bg-accent-soft",
+  "aa-lg-step tw:[&+&]:border-t tw:[&+&]:border-t-line tw:[&.aa-warn]:bg-warn-wash tw:[&.aa-error]:bg-bad-soft tw:[&.aa-on]:bg-accent-soft",
   "tw:[&.aa-quieter]:text-muted",
 ].join(" ");
 const STEP_FACE = [
-  "tw:grid tw:grid-cols-[5.6em_13em_3.6em_minmax(0,1fr)] tw:gap-3 tw:items-baseline tw:w-full tw:py-2 tw:px-3.5 tw:border-0",
+  "tw:grid tw:grid-cols-[5.6em_13em_6em_minmax(0,1fr)] tw:gap-3 tw:items-baseline tw:w-full tw:py-2 tw:px-3.5 tw:border-0",
   "tw:[background:none] tw:[font:inherit] tw:text-inherit tw:text-left tw:cursor-pointer",
   "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:-2px]",
 ].join(" ");
@@ -208,8 +209,12 @@ function Steps({ page, colours, pointed, onPoint, onOpen, opened }: StepsProps) 
                   <GroupDot place={colours.get(line.group) ?? 0} />
                   <span class="tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap">{line.label}</span>
                 </span>
-                <span class={LINE_LEVEL}>{line.level === "platform" ? "" : line.level}</span>
-                <span class="tw:min-w-0 tw:[overflow-wrap:anywhere]">{line.headline}</span>
+                <span class={LINE_LEVEL}>
+                  <LevelBadge level={line.level} />
+                </span>
+                <span class={`${HEADLINE} tw:min-w-0 tw:[overflow-wrap:anywhere]`}>
+                  <LogText text={line.headline} />
+                </span>
               </button>
               {isOpen ? <WholeLine line={line} words={[]} isFollowed /> : null}
             </li>

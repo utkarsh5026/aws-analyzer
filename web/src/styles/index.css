@@ -46,7 +46,9 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-warn-ring: var(--warn-ring);
+  --color-warn-wash: var(--warn-wash);
   --color-ok: var(--ok);
+  --color-id: var(--log-id);
   --color-focus: var(--focus);
   --color-white: #fff;
   --color-transparent: transparent;

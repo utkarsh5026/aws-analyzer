@@ -2,6 +2,7 @@
 
 import type { Part } from "../blocks/types";
 import type { PageFinding } from "./errors";
+import type { WrittenLine } from "./logLine";
 
 export type JobListStep = "list" | "runs";
 
@@ -164,7 +165,7 @@ export interface RunLog {
   streams: { key: string; label: string; group: string; name: string }[];
   picked: string;
   group: string;
-  lines: { at: string; text: string; is_telling: boolean }[];
+  lines: WrittenLine[];
   script_line: number | null;
   missing: string;
 }

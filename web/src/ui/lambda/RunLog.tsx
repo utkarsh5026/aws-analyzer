@@ -24,6 +24,7 @@ import {
   sinceStart,
 } from "../../lib/logLines";
 import { Icon } from "../Icon";
+import { LevelBadge, LogText } from "../LogLook";
 import { GHOST, SR } from "../look";
 
 const LOG_CHIPS = "aa-log-chips tw:flex tw:flex-wrap tw:gap-[4px_6px] tw:mt-0.5";
@@ -40,9 +41,10 @@ const LOG_HOT = [
   "tw:[background:color-mix(in_srgb,var(--log-bad)_14%,transparent)] tw:rounded-[3px]",
 ].join(" ");
 const LOG_LINE = [
-  "aa-log-line tw:grid tw:grid-cols-[5.6em_5.4em_minmax(0,1fr)] tw:gap-2.5 tw:py-[1px] tw:px-3",
+  "aa-log-line tw:grid tw:grid-cols-[5.6em_5.8em_minmax(0,1fr)] tw:gap-2.5 tw:py-[1px] tw:px-3",
   "tw:text-[.76rem] tw:leading-[1.6] tw:hover:[background:var(--log-bar)]",
   "tw:[:where(&).aa-log-lv-error]:[background:var(--log-bad-ground)]",
+  "tw:[:where(&):is(html_*).aa-log-lv-warn]:[background:var(--warn-wash)]",
   "tw:[:where(&):is(html_*).aa-log-lv-error:hover]:[background:var(--log-bad-ground)]",
 ].join(" ");
 const LOG_MATCHED = [
@@ -54,17 +56,8 @@ const LOG = [
   "tw:overflow-auto tw:list-none tw:font-mono tw:[font-feature-settings:'calt'_0,'liga'_0]",
   "tw:[.aa-err-runs_&]:max-h-[320px]",
 ].join(" ");
-const LOG_BADGE = [
-  "aa-log-badge tw:[align-self:start] tw:[justify-self:start] tw:mt-0.5 tw:text-[.64rem]",
-  "tw:font-semibold tw:[letter-spacing:.04em] tw:[color:var(--log-dim)]",
-  "tw:[.aa-log-lv-info_&]:[color:var(--log-info)] tw:[.aa-log-lv-debug_&]:[color:var(--log-dim)]",
-  "tw:[.aa-log-lv-platform_&]:[color:var(--log-dim)] tw:[.aa-log-lv-warn_&]:[color:var(--log-warn)]",
-  "tw:[.aa-log-lv-error_&]:[color:var(--log-bad)] tw:[.aa-log-lv-report_&]:[color:var(--log-ok)]",
-].join(" ");
-const LOG_BODY = [
-  "aa-log-body tw:[.aa-log-lv-platform_&]:[color:var(--log-dim)]",
-  "tw:[.aa-log-lv-warn_&]:[color:var(--log-warn)] tw:min-w-0",
-].join(" ");
+const LOG_BADGE = "aa-log-badge tw:[align-self:start] tw:[justify-self:start] tw:leading-none tw:mt-px";
+const LOG_BODY = "aa-log-body tw:[.aa-log-lv-platform_&]:[color:var(--log-dim)] tw:min-w-0";
 const LOG_GAP = [
   "aa-log-gap tw:flex tw:items-center tw:gap-1.5 tw:w-full tw:py-1 tw:px-3 tw:[border-right-width:0]",
   "tw:[border-right-style:none] tw:border-r-current tw:[border-left-width:0]",
@@ -79,7 +72,7 @@ const LOG_SILENCE = [
 ].join(" ");
 export const LOG_BOX = [
   "aa-log-box tw:[--log-ground:var(--paper)] tw:[--log-bar:var(--paper-2)] tw:[--log-rule:var(--line)]",
-  "tw:[--log-ink:var(--ink)] tw:[--log-dim:var(--muted)] tw:[--log-info:var(--accent-deep)]",
+  "tw:[--log-ink:var(--ink)] tw:[--log-dim:var(--muted)]",
   "tw:[--log-warn:var(--warn)] tw:[--log-bad:var(--bad)] tw:[--log-bad-ground:var(--bad-soft)]",
   "tw:[--log-ok:var(--ok)] tw:[--log-key:var(--accent-deep)] tw:[--log-mark:var(--accent-soft)]",
   "tw:flex-1 tw:min-h-0 tw:flex tw:flex-col tw:overflow-hidden tw:border tw:border-line tw:rounded-lg",
@@ -124,14 +117,14 @@ function LineBody({ line }: { line: RunLine }) {
     <>
       {bodyRows(line.body || line.text, line.failing).map((row, index) => (
         <span key={index} class={`${LOG_ROW} aa-log-${row.kind}${row.hot ? ` ${LOG_HOT}` : ""}`}>
-          {row.text}
+          <LogText text={row.text} />
         </span>
       ))}
       {line.fields.length ? (
         <span class={LOG_CHIPS}>
           {line.fields.map((field) => (
             <span key={field.key} class={LOG_CHIP}>
-              <span class={LOG_KEY}>{field.key}</span>={field.value}
+              <span class={LOG_KEY}>{field.key}</span>=<LogText text={field.value} />
             </span>
           ))}
         </span>
@@ -140,9 +133,12 @@ function LineBody({ line }: { line: RunLine }) {
   );
 }
 
+function lineLevel(line: RunLine): string {
+  return line.level || (line.error ? "error" : "");
+}
+
 function lineClass(line: RunLine): string {
-  const level = line.level || (line.error ? "error" : "plain");
-  return `${LOG_LINE} aa-log-lv-${level}${line.matched ? ` ${LOG_MATCHED}` : ""}`;
+  return `${LOG_LINE} aa-log-lv-${lineLevel(line) || "plain"}${line.matched ? ` ${LOG_MATCHED}` : ""}`;
 }
 
 interface RunLinesProps {
@@ -167,7 +163,9 @@ export function RunLines({ lines, start, wrap = true, notes }: RunLinesProps) {
             >
               {sinceStart(line.time, start)}
             </span>
-            <span class={LOG_BADGE}>{levelBadge(line)}</span>
+            <span class={LOG_BADGE}>
+              <LevelBadge level={lineLevel(line)} word={levelBadge(line)} />
+            </span>
             <span class={LOG_BODY}>
               <LineBody line={line} />
             </span>

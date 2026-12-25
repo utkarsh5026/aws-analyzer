@@ -10,20 +10,21 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..._kit.loglevels import (
+    LEVEL_FIELDS, STATUS_FIELDS, fields_say_success, is_good_status, text_says_success,
+)
 from ..._kit.text import _clip
 
-ERROR, WARN, INFO, DEBUG, PLATFORM, PLAIN = "error", "warn", "info", "debug", "platform", ""
+ERROR, WARN, OK, INFO, DEBUG, PLATFORM, PLAIN = "error", "warn", "ok", "info", "debug", "platform", ""
 
 _LEVELS = {
     "FATAL": ERROR, "CRITICAL": ERROR, "SEVERE": ERROR, "ERROR": ERROR, "ERR": ERROR, "EMERGENCY": ERROR,
     "ALERT": ERROR, "WARN": WARN, "WARNING": WARN, "INFO": INFO, "NOTICE": INFO, "DEBUG": DEBUG, "TRACE": DEBUG,
 }
-_LEVEL_FIELDS = ("level", "levelname", "severity", "log.level", "loglevel", "lvl")
 _MESSAGE_FIELDS = ("message", "msg", "errorMessage", "event", "log")
 _REQUEST_FIELDS = ("requestId", "request_id", "aws_request_id", "function_request_id", "AWSRequestId")
 _ERROR_TYPE_FIELDS = ("errorType", "exception_name", "error_type")
-_STATUS_FIELDS = ("status", "statusCode", "status_code")
-SHOWN_FIELDS = frozenset((*_LEVEL_FIELDS, *_MESSAGE_FIELDS, *_REQUEST_FIELDS, "time", "timestamp", "@timestamp", "ts"))
+SHOWN_FIELDS = frozenset((*LEVEL_FIELDS, *_MESSAGE_FIELDS, *_REQUEST_FIELDS, "time", "timestamp", "@timestamp", "ts"))
 """
 The fields every line of the list shows already: its time, level, message and request.
 """
@@ -43,7 +44,7 @@ _ACCESS_STATUS_RE = re.compile(r"\" (\d{3}) ")
 _UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 _UUID_RE = re.compile(rf"\b{_UUID}\b")
 _WRITTEN_FIRST_RE = re.compile(
-    rf"^(?:\s*(?:\[?(?:FATAL|CRITICAL|SEVERE|ERROR|WARNING|WARN|NOTICE|INFO|DEBUG|TRACE)\]?:?(?=\s)|"
+    rf"^(?:\s*(?:\[?(?:FATAL|CRITICAL|SEVERE|ERROR|WARNING|WARN|SUCCESS|NOTICE|INFO|DEBUG|TRACE)\]?:?(?=\s)|"
     rf"\[?\d{{4}}-\d{{2}}-\d{{2}}[T ]\d{{2}}:\d{{2}}:\d{{2}}(?:[.,]\d+)?(?:Z|[+-]\d{{2}}:?\d{{2}})?\]?|"
     rf"(?:RequestId: )?{_UUID}(?=\s)))+[\s:-]*")
 _VARYING = (
@@ -57,8 +58,8 @@ _VARYING = (
 @dataclass
 class ReadLine:
     """
-    A line's level ('error', 'warn', 'info', 'debug', 'platform' for what the service writes itself, '' when it says
-    none), what it says, its JSON fields but the ones already shown, the request it belongs to, and every field as
+    A line's level ('error', 'warn', 'ok' for one that says something worked, 'info', 'debug', 'platform' for what the
+    service writes itself, '' when it says none), what it says, its JSON fields but the ones already shown, the request it belongs to, and every field as
     written (`written`, empty for a line of text).
     """
 
@@ -102,7 +103,9 @@ def _status_level(status: Any) -> str:
     code = int(status) if str(status).isdigit() else 0
     if code >= _SERVER_ERROR:
         return ERROR
-    return WARN if code >= _CLIENT_ERROR else PLAIN
+    if code >= _CLIENT_ERROR:
+        return WARN
+    return OK if is_good_status(status) else PLAIN
 
 
 def _platform_json(fields: dict[str, Any]) -> ReadLine | None:
@@ -139,23 +142,32 @@ def _json_body(fields: dict[str, Any]) -> tuple[str, set[str]]:
         text = said if isinstance(said, str) else json.dumps(said, default=str)
         has_type = not error_type or str(error_type) in text
         return (text if has_type else f"{error_type}: {text}"), {name, type_name} - {""}
-    status_name = _first_field(fields, _STATUS_FIELDS)[0]
+    status_name = _first_field(fields, STATUS_FIELDS)[0]
     if status_name:
         return _access_body(fields, status_name)
     return json.dumps(fields, default=str), set()
+
+
+def _json_level(fields: dict[str, Any], written: str) -> str:
+    """
+    How serious a JSON line is: by the level it's `written` at, else by its HTTP status or its error; one that's only
+    information is 'ok' when it says something worked.
+    """
+    level = _LEVELS.get(written.upper(), PLAIN)
+    if not level:
+        level = _status_level(_first_field(fields, STATUS_FIELDS)[1])
+    has_error = _first_field(fields, (*_ERROR_TYPE_FIELDS, "errorMessage", "exception"))[0]
+    if level in (PLAIN, OK) and has_error:
+        return ERROR
+    return OK if level in (PLAIN, INFO) and fields_say_success(fields) else level
 
 
 def _read_json(fields: dict[str, Any], message: str) -> ReadLine:
     platform = _platform_json(fields)
     if platform:
         return platform
-    level_name, written = _first_field(fields, _LEVEL_FIELDS)
-    level = _LEVELS.get(str(written).upper(), PLAIN)
-    if not level:
-        level = _status_level(_first_field(fields, _STATUS_FIELDS)[1])
-    has_error = _first_field(fields, (*_ERROR_TYPE_FIELDS, "errorMessage", "exception"))[0]
-    if not level and has_error:
-        level = ERROR
+    level_name, written = _first_field(fields, LEVEL_FIELDS)
+    level = _json_level(fields, str(written))
     body, used = _json_body(fields)
     request_name, request = _first_field(fields, _REQUEST_FIELDS)
     shown = used | {level_name, request_name}
@@ -172,6 +184,8 @@ def _text_level(message: str) -> str:
     keyed = _KEYED_LEVEL_RE.search(message)
     if keyed and keyed.group(1).upper() in _LEVELS:
         return _LEVELS[keyed.group(1).upper()]
+    if text_says_success(message):
+        return OK
     named = _LEVEL_RE.search(message[:_LEVEL_HEAD])
     if named:
         return _LEVELS[named.group(1)]

@@ -97,7 +97,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## preact 11.2.0
+## preact 11.3.0
 
 ```text
 The MIT License (MIT)
@@ -123,7 +123,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @preact/signals 2.11.4
+## @preact/signals 2.12.0
 
 ```text
 The MIT License (MIT)
@@ -149,7 +149,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @preact/signals-core 1.14.5
+## @preact/signals-core 1.15.0
 
 ```text
 The MIT License (MIT)
@@ -175,7 +175,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## lucide-preact 1.83.0
+## lucide-preact 1.94.0
 
 ```text
 ISC License
@@ -223,7 +223,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## hyparquet 1.33.2
+## hyparquet 1.35.2
 
 ```text
 The MIT License (MIT)
@@ -235,7 +235,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## recharts 3.11.2
+## recharts 3.11.3
 
 ```text
 The MIT License (MIT)
@@ -969,7 +969,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @lezer/python 1.1.20
+## @lezer/python 1.1.22
 
 ```text
 MIT License
@@ -995,7 +995,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @lezer/javascript 1.5.7
+## @lezer/javascript 1.5.8
 
 ```text
 MIT License
@@ -1047,7 +1047,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @lezer/yaml 1.0.4
+## @lezer/yaml 1.1.0
 
 ```text
 MIT License
@@ -1073,7 +1073,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/view 6.43.15
+## @codemirror/view 6.44.3
 
 ```text
 MIT License
@@ -1151,7 +1151,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/commands 6.11.1
+## @codemirror/commands 6.11.2
 
 ```text
 MIT License
@@ -1177,7 +1177,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/search 6.7.2
+## @codemirror/search 6.7.3
 
 ```text
 MIT License
@@ -1281,7 +1281,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/lang-yaml 6.1.3
+## @codemirror/lang-yaml 6.1.4
 
 ```text
 MIT License
@@ -2579,7 +2579,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-## @fontsource-variable/geist 5.3.0 (the font files the page ships)
+## @fontsource-variable/geist 5.3.1 (the font files the page ships)
 
 ```text
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
@@ -2677,7 +2677,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-## @fontsource-variable/geist-mono 5.3.0 (the font files the page ships)
+## @fontsource-variable/geist-mono 5.3.1 (the font files the page ships)
 
 ```text
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git) GeistMono-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)

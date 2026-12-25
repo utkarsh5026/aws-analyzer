@@ -72,18 +72,18 @@ def _invocation_json(report: Any) -> dict[str, Any]:
 def _line_json(event: Any) -> dict[str, Any]:
     """
     One line of a run: when, its text as a table shows it (readable_line), and as the run panel reads it: its level
-    (line_level: 'error', 'warn', 'info', 'debug', 'platform', 'report' or ''), its body without what Lambda writes
+    (shown_level: 'error', 'warn', 'ok', 'info', 'debug', 'platform', 'report' or ''), its body without what Lambda writes
     before it and its JSON fields (split_line), the REPORT line's numbers, and where its traceback says the function's
     own code failed.
     """
     from ..lambda_functions.analysis.errors import classify_error
-    from ..lambda_functions.analysis.logs import line_level, parse_report, readable_line, split_line
+    from ..lambda_functions.analysis.logs import parse_report, readable_line, shown_level, split_line
 
     is_error = bool(classify_error(event.message))
     report = parse_report(event.message)
     parts = split_line(event.message)
     return {"time": json_value(event.time), "text": readable_line(event.message), "matched": event.matched,
-            "error": is_error, "report": report is not None, "level": line_level(event.message),
+            "error": is_error, "report": report is not None, "level": shown_level(event.message),
             "body": parts.text, "fields": _fields_json(parts.fields),
             "numbers": _invocation_json(report) if report is not None else None,
             "failing": _failing_json(event.message) if is_error else None}

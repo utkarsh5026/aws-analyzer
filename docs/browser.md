@@ -584,6 +584,7 @@ Everything on AWS that writes a log writes it to CloudWatch, but each function, 
 - **Drag across the bars** to look at one stretch, then *Read only this time* to read that stretch by itself.
 - **Kinds of line** sorts thousands of lines into what they say, with how often each was written. Hide the noisy ones, or look at the rarest first.
 - **Fields to filter by** counts the values in JSON lines, and puts first the ones the errors share. Click one to search for it.
+- **Each line's badge** is its level: red for an error, amber for a warning, green for something that worked, blue for information, violet for debug detail. Request and trace IDs are in violet, to spot and follow.
 - **A click on a line** opens the whole message, its fields and the lines around it. <kbd>↑</kbd> and <kbd>↓</kbd> go from line to line.
 - **Live** adds new lines as they're written, every 10 seconds, from up to 10 log groups, for 15 minutes. *Pause* holds the list still while you read, and says how many lines are waiting. Stop it and the lines stay; start it again and it goes on where it stopped.
 
@@ -610,7 +611,7 @@ Without a choice, it reads the 25 log groups that were sent the most lines this 
 
     `FilterLogEvents` and `GetLogEvents` cost nothing. It doesn't use Logs Insights, which bills each GB it scans, or Live Tail, which bills by the minute. Log groups in the Infrequent Access class (now called Essentials) can't be read this way; they're listed, with their cost, and marked.
 
-    A line counts as an error by its level (`ERROR`, `"level": "error"`), an exception's name, a timeout, or an HTTP 5xx status.
+    A line counts as an error by its level (`ERROR`, `"level": "error"`), an exception's name, a timeout, or an HTTP 5xx status. It counts as *OK* only when its level is `SUCCESS` or it logs an HTTP 2xx status; what its words say never makes it one.
 
 ### Follow one request { #logs-request }
 

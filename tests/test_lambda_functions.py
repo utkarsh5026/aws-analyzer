@@ -120,6 +120,7 @@ from aws_analyzer.lambda_functions import (
     handler_file,
     human_ms,
     line_level,
+    shown_level,
     map_code,
     map_package,
     masked_config,
@@ -991,6 +992,18 @@ def test_run_status_tells_failures_from_logged_errors():
 ])
 def test_line_level(message, level):
     assert line_level(message) == level
+
+
+@pytest.mark.parametrize("message, level", [
+    ('{"level": "INFO", "statusCode": 200, "message": "stored"}', "ok"),
+    ('{"level": "INFO", "message": "stored"}', "info"),
+    ('{"level": "ERROR", "status": 200, "message": "no"}', "error"),
+    ("2026-12-01 10:00:00.123 | SUCCESS  | app:main:3 - stored", "ok"),
+    ("{not json", ""),
+    (report_line(RID), "report"),
+])
+def test_the_level_a_page_shows_says_when_it_worked(message, level):
+    assert shown_level(message) == level
 
 
 def test_read_package_without_a_download():
