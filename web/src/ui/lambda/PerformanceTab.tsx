@@ -397,7 +397,9 @@ function Body({ name, page, offered }: { name: string; page: PerformancePage; of
   }
   return (
     <>
-      {page.verdict ? <VerdictPanel verdict={page.verdict} links={verdictLinks(name, page)} /> : null}
+      {page.verdict ? (
+        <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(name, page)} />
+      ) : null}
       <Strip page={page} />
       <Notes page={page} />
       <RunsPart name={name} page={page} />

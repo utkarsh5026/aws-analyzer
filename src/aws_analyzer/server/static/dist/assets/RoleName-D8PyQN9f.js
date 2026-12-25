@@ -1,1 +1,0 @@
-import{Cr as e,Hm as t,Ym as n,nu as r}from"./main-BltU0l0N.js";n();function i({role:n}){return n?e(`a`,{href:r(n.split(`/`).at(-1)??n),children:e(`code`,{children:n})}):e(t,{children:`none`})}export{i as t};

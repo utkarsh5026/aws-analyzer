@@ -148,6 +148,7 @@ def _checked_point(raw: Any, question: str, sheet: FactSheet) -> Point | str:
     for what, found, there in (("the number", numbers_in(says), numbers_in(known)),
                                ("the error", errors_in(says), errors_in(known)),
                                (f"the {sheet.subject.one}", sheet.named_in(says), sheet.named_in(known)),
+                               ("the name", sheet.parts_in(says), sheet.parts_in(known)),
                                ("the path", {path for path in paths_in(says) if path not in known}, set())):
         extra = sorted(found - there)
         if extra:

@@ -121,7 +121,7 @@ function Body({ page, name, offered }: { page: KbSyncsPage; name: string; offere
   const commands = <SyncCommands steps={page.sync_steps} step={4} />;
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={syncsVerdictLinks(page, name)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={syncsVerdictLinks(page, name)} />
       <Strip page={page} />
       {page.history.length ? <SyncLanes page={page} /> : commands}
       {page.findings.length ? (

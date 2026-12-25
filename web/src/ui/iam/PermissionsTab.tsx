@@ -237,7 +237,7 @@ function Usage({ usage }: { usage: Read<RoleUsage> }) {
   if (usage.error) return <SmallTrouble class="">{`Couldn't read what it uses: ${usage.error}`}</SmallTrouble>;
   if (!usage.data)
     return <Waiting service="iam">Asking IAM which services it used, which takes it a few seconds…</Waiting>;
-  return <VerdictPanel verdict={usage.data} links={[]} />;
+  return <VerdictPanel verdict={usage.data} findings={usage.data.findings} links={[]} />;
 }
 
 export function PermissionsTab({ page, usage }: { page: RolePage; usage: Read<RoleUsage> }) {

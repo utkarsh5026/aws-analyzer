@@ -56,6 +56,7 @@ function page(overrides: Partial<FunctionPage> = {}): FunctionPage {
     passing: [],
     settings: { verdict: { headline: "", detail: "", tone: "" }, groups: [] },
     cost_verdict: null,
+    answers: [],
     errors: {},
     ...overrides,
   };

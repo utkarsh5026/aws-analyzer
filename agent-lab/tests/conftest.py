@@ -1,5 +1,6 @@
 """
-Fake AWS credentials and no real model or saved file, and the demo's Lambda functions and S3 buckets in moto.
+Fake AWS credentials and no real model or saved file, and the demo's Lambda functions, S3 buckets and Step
+Functions state machines.
 """
 
 from __future__ import annotations
@@ -45,3 +46,13 @@ def buckets(seeded):
     start_no_containers()
     seed_buckets(_data)
     return seeded
+
+
+@pytest.fixture
+def workflows(seeded):
+    """
+    What StepFunctionsAnalyzer() takes to read the demo's state machines (clients, lambda_core), beside its functions.
+    """
+    from aws_analyzer.server.demo import _data
+
+    return _data("demo").seed_stepfunctions()

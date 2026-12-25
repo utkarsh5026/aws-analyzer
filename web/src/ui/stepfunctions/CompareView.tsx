@@ -209,7 +209,7 @@ export function CompareView({ ask, readings = 0, onOther, onState, fixPlace }: C
       {found && !read.error ? (
         <>
           <OtherPicker found={found} other={other} onOther={onOther} />
-          <VerdictPanel verdict={found.verdict} links={[]} />
+          <VerdictPanel verdict={found.verdict} findings={found.findings} links={[]} />
           {found.partial ? (
             <p class={`${B_NOTE} aa-b-warn`}>
               One of them has a longer history than was read, so its later states may be missing here.

@@ -328,7 +328,11 @@ export function ExecutionInspector(props: {
           <Head view={view} before={before} after={after} picks={picks} />
           <Facts view={view} />
           {picks.view === COMPARE_VIEW ? null : (
-            <VerdictPanel verdict={view.verdict} links={verdictLinks(view, picks.days, compareHref)} />
+            <VerdictPanel
+              verdict={view.verdict}
+              findings={view.findings}
+              links={verdictLinks(view, picks.days, compareHref)}
+            />
           )}
           {view.partial ? (
             <p class={`${B_NOTE} aa-b-warn`}>

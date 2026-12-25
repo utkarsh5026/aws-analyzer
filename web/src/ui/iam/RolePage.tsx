@@ -148,7 +148,7 @@ function OverviewBody({ page, usage }: { page: Page; usage: Read<RoleUsage> }) {
   const cleanups = usage.data?.findings.filter((finding) => finding.level !== "warn") ?? [];
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={verdictLinks(page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(page)} />
       <Strip page={page} usage={usage} />
       <RoleMap page={page} usage={usage.data} isReading={usage.reading} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">

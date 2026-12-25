@@ -277,7 +277,7 @@ function OverviewBody({ page, names, offered }: { page: Page; names: string[]; o
   const stage = page.api.stage;
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={apiVerdictLinks(page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={apiVerdictLinks(page)} />
       <Strip page={page} />
       <Notes page={page} />
       {page.daily.some((day) => day.requests > 0) ? <CallsChart page={page} /> : null}

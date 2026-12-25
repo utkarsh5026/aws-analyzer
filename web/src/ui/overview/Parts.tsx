@@ -12,10 +12,12 @@ import { Commands, RunButtons } from "../../blocks/Findings";
 import { cliCommands, findingImpact, runnableCalls } from "../../blocks/findingParts";
 import type { Action } from "../../blocks/types";
 import { type Mood, moodOfTone } from "../../lib/nim";
+import { firstStep, type NimAsk } from "../../lib/nimAnswers";
 import { fixGroups } from "../../lib/overviewCharts";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER } from "../look";
 import { LiveNim } from "../nim/LiveNim";
+import { Bubble, Questions, useTalk } from "../nim/Talk";
 import { useCountUp } from "../useCountUp";
 
 const WIRE_HEIGHT = 26;
@@ -322,26 +324,35 @@ export interface VerdictLink {
 
 /**
  * The verdict that opens an Overview: Nim with the weather of its tone (or the mood given), the sentence in bold, the
- * numbers behind it, and one or two buttons for what to do next, the first filled.
+ * numbers behind it, what Nim can be asked about it, and one or two buttons for what to do next, the first filled.
  */
 export function VerdictPanel({
   verdict,
   links,
   mood = moodOfTone(verdict.tone),
+  findings,
+  asks = [],
 }: {
   verdict: { headline: string; detail: string; tone: string };
   links: VerdictLink[];
   mood?: Mood;
+  /** The page's findings: the first warning is what Nim says to do first. */
+  findings?: PageFinding[] | undefined;
+  /** What else Nim can be asked here. */
+  asks?: NimAsk[];
 }) {
+  const talk = useTalk([...asks, ...firstStep(findings)]);
+  const shownMood = talk.mood ?? mood;
   const tone = verdict.tone ? ` aa-tone-${verdict.tone}` : "";
   return (
     <section class={`${VERDICT}${tone} ${OV_ENTER}`} role="status" aria-label="Verdict">
-      <LiveNim key={mood} mood={mood} size={VERDICT_NIM} />
+      <LiveNim key={shownMood} mood={shownMood} size={VERDICT_NIM} isTalking={talk.isTalking} />
       <div class="tw:min-w-0">
         <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.08rem] tw:font-semibold tw:leading-snug">{verdict.headline}</h2>
         {verdict.detail ? (
           <p class="aa-ov-verdict-detail tw:mt-0.5 tw:mb-0 tw:text-muted tw:text-[.88rem]">{verdict.detail}</p>
         ) : null}
+        <Questions talk={talk} />
       </div>
       <div class="tw:flex tw:gap-2">
         {links.map((link) => (
@@ -351,6 +362,7 @@ export function VerdictPanel({
           </a>
         ))}
       </div>
+      <Bubble talk={talk} />
     </section>
   );
 }

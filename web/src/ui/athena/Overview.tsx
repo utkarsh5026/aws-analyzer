@@ -216,7 +216,7 @@ function CrawlerGlance({ page, window }: { page: AthenaPage; window: Record<stri
 export function Overview({ page, window, offered }: TabProps) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={verdictLinks(page, window)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(page, window)} />
       <Strip page={page} />
       {page.notes.map((note) => (
         <p key={note} class={`${B_NOTE} aa-b-warn`}>

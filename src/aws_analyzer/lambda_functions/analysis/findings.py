@@ -353,7 +353,7 @@ def function_findings(
 ) -> list[tuple[str, str]]:
     """
     What's wrong with a function, or worth knowing: (level, message) pairs, each with the next step. Works on
-    what you have: the configuration alone, plus CloudWatch's numbers (metrics), plus the rest of describe()'s
+    what you have, failing calls before a runtime to upgrade: the configuration alone, plus CloudWatch's numbers (metrics), plus the rest of describe()'s
     answer (detail: triggers, provisioned concurrency, the log group, versions...).
     """
     prices = {**LAMBDA_PRICES, **(prices or {})}
@@ -387,9 +387,9 @@ def function_findings(
             f"Lambda can't decrypt its environment variables ({fn.env_error.rstrip('.')}): calls fail until its "
             "KMS key can be used again."
         )))
-    found += _runtime_findings(fn, runtime_status(fn.runtime, package_type=fn.package_type, today=now.date()))
     if metrics is not None:
         found += _usage_findings(fn, metrics, detail, prices, now)
+    found += _runtime_findings(fn, runtime_status(fn.runtime, package_type=fn.package_type, today=now.date()))
     window = _metrics_window(metrics) if metrics else ""
     for pc in detail.provisioned:
         copies = pc.billed or pc.requested
