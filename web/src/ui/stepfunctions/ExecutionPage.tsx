@@ -359,7 +359,11 @@ function Body({ view, route, offered }: { view: ExecutionView; route: Route; off
   useStepKeys(view.steps, picks);
   return (
     <div class="tw:@container tw:flex tw:flex-col tw:gap-4.5">
-      <VerdictPanel verdict={view.verdict} links={verdictLinks(view, days, onView(route, COMPARE_VIEW))} />
+      <VerdictPanel
+        verdict={view.verdict}
+        findings={view.findings}
+        links={verdictLinks(view, days, onView(route, COMPARE_VIEW))}
+      />
       <Strip view={view} />
       {view.partial ? (
         <p class={`${B_NOTE} aa-b-warn`}>

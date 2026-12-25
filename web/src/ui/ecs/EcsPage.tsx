@@ -167,7 +167,7 @@ function Strip({ page }: { page: Page }) {
 function OverviewBody({ page }: { page: Page }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={verdictLinks(page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(page)} />
       <Strip page={page} />
       <UsageChart page={page} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">

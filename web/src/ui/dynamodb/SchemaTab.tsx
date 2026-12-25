@@ -357,7 +357,7 @@ export function SchemaTab({ table, route, offered }: SchemaTabProps) {
     );
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={verdictLinks(name, page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(name, page)} />
       <ReadingBar page={page} view={view} isReading={read.reading} onSample={pickSample} onRead={read.readAgain} />
       {page.sampled ? (
         <SchemaBody table={table} page={page} view={view} offered={offered} />

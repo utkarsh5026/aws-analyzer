@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ☁️ **Browser: ask Nim why, how serious it is and what to do first**
+  - Questions under a page's verdict open an answer in a bubble, with the command to copy, made from what was read (no AI).
+  - A failing Lambda function's say why it fails, and whether its failed events are lost or kept.
+  - An error can say what to do about it: the server that stopped, a sign-in that ran out, AWS asking for a pause.
 - 🌐 **Browser: watch DynamoDB tables and API Gateway APIs** ([#516](https://github.com/utkarsh5026/aws-analyzer/pull/516))
   - A table needs attention when it keeps throttling, and says if it's reads or writes, and on which index.
   - An API needs attention when its requests end in a 5xx, and names the route and the error from its access log.

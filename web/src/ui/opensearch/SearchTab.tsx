@@ -248,7 +248,7 @@ function Numbers({ page }: { page: StoreSearchPage }) {
 function Found({ name, page, offered }: { name: string; page: StoreSearchPage; offered: Set<string> }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={[]} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={[]} />
       <Numbers page={page} />
       {page.hits.length ? (
         <section class={`${OV_PANEL} ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="Nearest documents">

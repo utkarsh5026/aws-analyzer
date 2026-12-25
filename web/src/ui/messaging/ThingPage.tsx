@@ -191,7 +191,7 @@ function Body({ page, offered }: { page: Page; offered: Set<string> }) {
   const { story } = page;
   return (
     <>
-      <VerdictPanel verdict={story.verdict} links={thingLinks(page)} />
+      <VerdictPanel verdict={story.verdict} findings={page.findings} links={thingLinks(page)} />
       <Strip story={story} />
       <Notes notes={page.notes} />
       <ThingFlow map={page.map} days={page.days} />

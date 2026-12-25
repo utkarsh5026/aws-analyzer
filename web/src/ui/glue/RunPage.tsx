@@ -129,7 +129,7 @@ function Body({ page }: { page: Page }) {
   const { name } = page.job;
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={runLinks(page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={runLinks(page)} />
       <Strip page={page} />
       <Said page={page} />
       <div class={COLUMNS}>

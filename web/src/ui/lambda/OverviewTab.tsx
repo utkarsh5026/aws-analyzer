@@ -15,6 +15,7 @@ import { ActionsContext } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
 import { monthlyMoney, runTime } from "../../lib/functionList";
+import { asksOf, type NimAsk } from "../../lib/nimAnswers";
 import { actionLabel, type ChartDay, chartDays, monthlyTotal, overviewActionRoute } from "../../lib/overview";
 import { hasFailures } from "../../lib/overviewCharts";
 import { functionPage, LAMBDA, PERFORMANCE_TAB, pageForAction } from "../../lib/pages";
@@ -58,12 +59,23 @@ function SetupLine({ page }: { page: FunctionPage }) {
   );
 }
 
+function isFailing(page: FunctionPage): boolean {
+  return page.change?.worse === true || page.marks.errors_level === "warn";
+}
+
+/** What Nim can be asked while calls fail: why, from the error logs, which are read only then, and how serious it is. */
+function failingAsks(page: FunctionPage, address: string): NimAsk[] {
+  if (!isFailing(page)) return [];
+  const why = { question: "Why is it failing?", address, reading: "Reading its error logs from the last 7 days…" };
+  return [why, ...asksOf(page.answers)];
+}
+
 function verdictLinks(page: FunctionPage, name: string): VerdictLink[] {
   const links = [];
   if (page.change?.worse) {
     links.push({ label: "What changed", href: routeFor(LAMBDA, "diff", { name, run: "1" }), isPrimary: false });
   }
-  if (page.change?.worse || page.marks.errors_level === "warn") {
+  if (isFailing(page)) {
     links.push({ label: "Errors by cause", href: functionPage(name, ERRORS_TAB), isPrimary: true });
   } else if (page.marks.near_timeout) {
     links.push({ label: "Performance", href: functionPage(name, PERFORMANCE_TAB), isPrimary: true });
@@ -72,7 +84,15 @@ function verdictLinks(page: FunctionPage, name: string): VerdictLink[] {
 }
 
 function Verdict({ page, name }: { page: FunctionPage; name: string }) {
-  return <VerdictPanel verdict={page.verdict} links={verdictLinks(page, name)} />;
+  const why = `api/${LAMBDA}/functions/${encodeURIComponent(name)}/why?since=7d`;
+  return (
+    <VerdictPanel
+      verdict={page.verdict}
+      asks={failingAsks(page, why)}
+      findings={page.findings}
+      links={verdictLinks(page, name)}
+    />
+  );
 }
 
 function Strip({ page }: { page: FunctionPage }) {

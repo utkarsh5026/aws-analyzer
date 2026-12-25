@@ -469,8 +469,15 @@ def _add_check_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[
     """
     Checks a function's page reads only when a tab shows them (lambda_pages.py): GET
     /api/lambda_functions/functions/<name>/network[?region=], the Settings tab's network check, and .../suggestion,
-    the Cost tab's card of what AWS Compute Optimizer suggests for its memory.
+    the Cost tab's card of what AWS Compute Optimizer suggests for its memory; and .../why?since=7d, Nim's answer to
+    "Why is it failing?" on the Overview, from its error logs, read when it's asked.
     """
+
+    @app.get(f"/api/{LAMBDA}/functions/{{name}}/why", dependencies=[Depends(check_token)])
+    def why(name: str, region: str | None = None, since: str = "7d") -> dict[str, Any]:
+        pages = _lambda_pages()
+        return _page_answer(lambda: pages.why_page(runner.core(LAMBDA), pages.FunctionRef(name, region or None),
+                                                   since=since), name)
 
     @app.get(f"/api/{LAMBDA}/functions/{{name}}/network", dependencies=[Depends(check_token)])
     def network(name: str, region: str | None = None) -> dict[str, Any]:

@@ -231,7 +231,11 @@ function Body({ page, live, now, offered }: { page: Page; live: LiveMachine; now
   const storage = page.disk ? humanSize(page.disk.total) : "";
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={hostVerdictLinks(page.verdict.parts, page.disk)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        findings={page.findings}
+        links={hostVerdictLinks(page.verdict.parts, page.disk)}
+      />
       <Strip page={page} live={live} now={now} />
       <Notes page={page} />
       <div class={COLUMNS}>

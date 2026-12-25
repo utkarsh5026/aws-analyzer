@@ -10,6 +10,7 @@ notebook's reports don't:
                    stopped, what it means and what to do, and where it fails in the code; the chart's columns, the
                    verdict, what happened to the failed events, and the versions published (for the deploys a chart
                    marks)
+    why_page       errors() without the fates: why it fails, in one answer (Nim's, read when someone asks)
     source_page    code(file=): a few lines of the package around one line, the one a cause fails at
     network_page   network(): for a function in a VPC, each subnet's way out to the internet and AWS (ok, broken,
                    costly through the NAT gateway, private, unknown) with the command that fixes it, and whether its
@@ -38,6 +39,7 @@ from .._kit.fmt import _utcnow
 from .._kit.text import _clip
 from .._kit.view import _which_prices
 
+from ..lambda_functions.analysis.answers import Answer, callers_answer, fates_answer, why_answer
 from ..lambda_functions.analysis.causes import (
     CauseCase, ChartColumns, Verdict, cause_cases, chart_columns, errors_verdict, failure_pattern,
 )
@@ -70,7 +72,7 @@ from ..lambda_functions.models import (
     LogEvent,
     MemorySuggestion,
 )
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .page_parts import page_json as page_json
 
 EXAMPLE_CHARS = 4_000
@@ -103,7 +105,8 @@ class FunctionPage:
     marks its last change on the chart with `change` (the share of calls failing in the days before and since, None
     when there's nothing to compare) and ends with the checks it passed (`passing`). The Settings tab draws
     `settings`: each setting in plain words, in groups, with its verdict (`_settings_json`: what each means as parts),
-    and the Cost tab `cost_verdict`: what it costs a month and the part that's most of it.
+    and the Cost tab `cost_verdict`: what it costs a month and the part that's most of it. `answers` are what Nim can
+    say beside a verdict of failing calls (whether it's serious); none while its calls work.
     """
 
     function: dict[str, Any]
@@ -124,6 +127,7 @@ class FunctionPage:
     passing: list[str]
     settings: dict[str, Any]
     cost_verdict: Verdict | None
+    answers: list[PageAnswer] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
 
 
@@ -176,7 +180,8 @@ class ErrorsPage:
     (CloudWatch's periods with calls and failed calls, and each cause's lines in them, in the order of `causes`) and
     the sentence that reads them, the newest error lines, what happened to the failed events, the findings that
     aren't a cause's own, the versions published (their times are deploys), and how much was read: `truncated` when
-    the read stopped at its limit, back to `covered_from`.
+    the read stopped at its limit, back to `covered_from`. `answers` are what Nim can say beside the verdict: why it
+    fails, and whether it's serious.
     """
 
     function: dict[str, Any]
@@ -194,6 +199,7 @@ class ErrorsPage:
     errors_found: int
     truncated: bool
     covered_from: datetime | None
+    answers: list[PageAnswer] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
     fate_errors: dict[str, str] = field(default_factory=dict)
 
@@ -286,6 +292,8 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
     runtime = {**asdict(status), "label": status.label}
     marks = health_marks(detail, limits, now)
     warnings = sum(1 for level, _message in found if level == "warn")
+    change = change_effect(metrics, fn.last_modified, now)
+    is_failing = marks.errors_level == "warn" or (change is not None and failing_since_change(change))
     return FunctionPage(
         function=_function_json(fn), runtime=runtime, detail=_detail_json(detail),
         wiring=_wiring_json(function_wiring(detail, limits)), marks=marks,
@@ -294,10 +302,10 @@ def function_page(core: LambdaAnalyzer, ref: FunctionRef, *, days: int = 30) -> 
         cost_workings=workings,
         prices=_which_prices(core.prices, LAMBDA_PRICES), findings=page_findings(found), days=days,
         read_at=now, verdict=overview_verdict(detail, marks, warnings, now, window=f"{days} days"),
-        change=_change_json(change_effect(metrics, fn.last_modified, now)),
+        change=_change_json(change),
         passing=passing_checks(detail, marks, status, limits),
         settings=_settings_json(function_settings(detail, status, marks)), cost_verdict=cost_verdict(workings),
-        errors=dict(detail.errors),
+        answers=page_answers([callers_answer(detail)] if is_failing else []), errors=dict(detail.errors),
     )
 
 
@@ -361,6 +369,20 @@ def _window_findings(report: ErrorReport) -> list[tuple[str, str]]:
     return fate_findings(report.function, report.fates) + beside
 
 
+def _errors_answers(report: ErrorReport, cases: list[CauseCase]) -> list[Answer | None]:
+    if not cases:
+        return []
+    return [why_answer(report, cases), fates_answer(report.function, report.fates)]
+
+
+def why_page(core: LambdaAnalyzer, ref: FunctionRef, *, since: Any = "7d") -> PageAnswer:
+    """
+    Why a function is failing, in one answer: its error logs since `since`, read when someone asks.
+    """
+    report = core.errors(ref.name, since=since, region=ref.region, fates=False)
+    return page_answers([why_answer(report, cause_cases(report))])[0]
+
+
 def errors_page(core: LambdaAnalyzer, ref: FunctionRef, *, since: Any = "24h", until: Any = None) -> ErrorsPage:
     """
     A function's errors page, from errors() and the pure analysis its report draws.
@@ -377,7 +399,8 @@ def errors_page(core: LambdaAnalyzer, ref: FunctionRef, *, since: Any = "24h", u
         chart=chart, pattern=failure_pattern(chart), newest=[_page_line(event) for event in report.newest],
         fates=[asdict(fate) for fate in report.fates], findings=page_findings(_window_findings(report)), metrics=metrics,
         versions=versions, errors_found=report.errors_found, truncated=report.truncated,
-        covered_from=report.covered_from, errors=errors, fate_errors=dict(report.fate_errors),
+        covered_from=report.covered_from, answers=page_answers(_errors_answers(report, cases)), errors=errors,
+        fate_errors=dict(report.fate_errors),
     )
 
 

@@ -33,6 +33,7 @@ import {
   stateTone,
   windowOf,
 } from "../lib/errors";
+import { asksOf } from "../lib/nimAnswers";
 import { actionLabel } from "../lib/overview";
 import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB, pageForAction, SETTINGS_TAB } from "../lib/pages";
 import { routeFor } from "../lib/route";
@@ -561,7 +562,7 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
   const cause = page.causes[picked];
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={verdictLinks(name, page)} />
+      <VerdictPanel verdict={page.verdict} asks={asksOf(page.answers)} links={verdictLinks(name, page)} />
       <Strip page={page} />
       <ReadNotes page={page} />
       {page.causes.length ? (

@@ -2737,7 +2737,7 @@ def test_functions_report(ui, capsys):
     assert "Secrets in environment variables: etl-nightly" in out
     assert out.index("-- Failing (1) --") < out.index("!! etl-nightly  python3.9 (ended)") < out.index(
         "-- Needs a fix (1) --") < out.index("!  api-handler")
-    assert "failed 4.0%" in out and "unsupported runtime, failed calls, throttled" in out
+    assert "failed 4.0%" in out and "failed calls, throttled, unsupported runtime" in out
     assert "Anyone (public)" in out and "SQS, S3" in out
     assert "This report read 15 CloudWatch metrics" in out
     assert "function_info('etl-nightly')" in out and "errors('etl-nightly')" in out

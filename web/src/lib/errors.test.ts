@@ -65,6 +65,7 @@ function page(overrides: Partial<ErrorsPage> = {}): ErrorsPage {
     errors_found: 12,
     truncated: false,
     covered_from: null,
+    answers: [],
     errors: {},
     fate_errors: {},
     ...overrides,

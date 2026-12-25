@@ -32,7 +32,14 @@ function useGaze(box: { current: HTMLElement | null }) {
   }, [box]);
 }
 
-function Lively({ mood, size }: { mood: Mood; size: number }) {
+interface LiveNimProps {
+  mood: Mood;
+  size: number;
+  /** It's saying something: its mouth moves and it nods along. */
+  isTalking?: boolean;
+}
+
+function Lively({ mood, size, isTalking }: LiveNimProps) {
   const box = useRef<HTMLSpanElement>(null);
   const [isPetted, setPetted] = useState(false);
   useGaze(box);
@@ -43,12 +50,17 @@ function Lively({ mood, size }: { mood: Mood; size: number }) {
     return () => window.clearTimeout(calm);
   }, [isPetted]);
   return (
-    <span ref={box} class="aa-live-nim" aria-hidden="true" onPointerDown={() => setPetted(true)}>
+    <span
+      ref={box}
+      class={`aa-live-nim${isTalking ? " aa-talking" : ""}`}
+      aria-hidden="true"
+      onPointerDown={() => setPetted(true)}
+    >
       <Nim mood={mood} size={size} isPetted={isPetted} />
     </span>
   );
 }
 
-export function LiveNim(props: { mood: Mood; size: number }) {
+export function LiveNim(props: LiveNimProps) {
   return mascotShown.value ? <Lively {...props} /> : <MoodIcon mood={props.mood} />;
 }
