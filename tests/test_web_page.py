@@ -3380,11 +3380,18 @@ def test_this_machine_shows_the_notebook_live_and_what_to_fix(page, served):
     expect(page.locator("#aa-mx-disk")).to_be_in_viewport()
 
 
+FIRST_COUNT_MS = 3000
+
+
 def test_the_cost_so_far_moves_on_from_where_it_was_instead_of_counting_from_zero_each_second(page, served):
+    """
+    The first count up from 0 starts again from where it is at each second's tick, so it takes a little over two
+    seconds to settle, depending on when in that second the page's data came. The cost is read once it has.
+    """
     _open(page, served, "#/sagemaker_env/machine")
     cost = page.locator(".aa-ov-strip > div", has_text="Cost so far").locator("dd")
     expect(cost).to_contain_text("$")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(FIRST_COUNT_MS)
     shown = cost.evaluate("""async (cell) => {
         const read = [];
         const until = performance.now() + 2500;
