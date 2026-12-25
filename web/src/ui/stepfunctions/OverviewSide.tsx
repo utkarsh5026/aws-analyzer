@@ -8,7 +8,10 @@ import type { MachineCallee, MachinePage, PageExecution } from "../../api/stepfu
 import { readAgo } from "../../lib/ago";
 import { monthlyMoney } from "../../lib/functionList";
 import { executionRoute, machinePage, secondsWords, statusTone, statusWords } from "../../lib/machinePage";
+import { watchableCallees } from "../../lib/watchSets";
+import { wall } from "../../watch";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { WatchAllButton } from "../watch/WatchAll";
 import { CalleeName } from "./CalleeName";
 
 const SIDE_NOTE = "tw:mt-2 tw:mb-0 tw:text-muted tw:text-[.78rem] tw:leading-normal";
@@ -104,6 +107,8 @@ function Callees({ page }: { page: MachinePage }) {
     </ul>
   );
   const more = callees.slice(MOST_SHOWN);
+  const watchable = watchableCallees(callees, wall.value?.kinds ?? [], days);
+  const itself = { kind: "state machine", name: page.machine.name };
   return (
     <section class={`${OV_PANEL} aa-sfn-calls ${OV_ENTER}`} style={{ "--aa-step": 7 }} aria-label="What it calls">
       <div class={OV_PANEL_HEAD}>
@@ -116,6 +121,11 @@ function Callees({ page }: { page: MachinePage }) {
           <summary class="tw:cursor-pointer tw:text-[.8rem] tw:text-muted">{`${more.length} more`}</summary>
           {rows(more)}
         </details>
+      ) : null}
+      {watchable.length ? (
+        <div class="tw:mt-2.5">
+          <WatchAllButton things={[itself, ...watchable.filter((thing) => thing.name !== itself.name)]} />
+        </div>
       ) : null}
     </section>
   );

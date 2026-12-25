@@ -105,6 +105,17 @@ export interface WatchedKind {
   waits: { key: string; label: string }[];
 }
 
+/** A wall saved under a name. */
+export interface WatchSet {
+  name: string;
+  /** Its things' names. */
+  things: string[];
+  /** Whether it was the last one opened or saved. */
+  is_open: boolean;
+  /** Whether the wall has changed since, for the open one. */
+  is_changed: boolean;
+}
+
 export interface Wall {
   tiles: Tile[];
   events: WatchEvent[];
@@ -120,4 +131,7 @@ export interface Wall {
   clock: string | null;
   /** What began when, and which went first: what matters most in it, then the rest; both '' when there's nothing. */
   story: { lead: string; rest: string };
+  sets: WatchSet[];
+  /** The names on the wall that are in no set, and would leave it when one is opened. */
+  unsaved: string[];
 }

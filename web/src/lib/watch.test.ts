@@ -74,6 +74,8 @@ function wall(...tiles: Tile[]): Wall {
     problem: "",
     clock: null,
     story: { lead: "", rest: "" },
+    sets: [],
+    unsaved: [],
   };
 }
 
