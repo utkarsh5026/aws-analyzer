@@ -146,3 +146,6 @@ replacement = '](https://github.com/utkarsh5026/aws-analyzer/blob/main/'
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '> \[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\n>'
 replacement = '> **\1:**'
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

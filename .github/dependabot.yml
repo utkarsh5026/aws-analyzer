@@ -47,6 +47,18 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
 
+  # Agent Lab's page (agent-lab/web). Its build is committed too (agent-lab/agent_lab/site/): run `npm run build` there.
+  - package-ecosystem: npm
+    directory: /agent-lab/web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      agent-lab-packages:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -120,7 +120,9 @@ mkdocs serve                                   # preview docs/ at http://127.0.0
 mkdocs build --strict                          # what the Docs workflow runs: broken links and anchors fail
 python .claude/skills/check/snapshot.py run OUT [--root CHECKOUT]  # every report as text and HTML (pip install time-machine)
 python .claude/skills/check/snapshot.py compare BASE NEW           # what a refactor changed in them (see /check)
-python .claude/skills/agent-eval/evals.py run --model M --repeat 3 --out A.json   # the agent graded on demo data
+python .claude/skills/agent-eval/evals.py check   # every question the agent is graded on can be answered (no model)
+python .claude/skills/agent-eval/evals.py run --model M,N --repeat 3 --workers 8 --out A.json   # the agent graded on
+                                               # demo data, models side by side, with an HTML report beside A.json
 python .claude/skills/agent-eval/evals.py compare A.json B.json   # what an agent change did to it (see /agent-eval)
 make <task>                                    # or python makefile.py <task>: setup, test, lint, check, build, docs, demo, ...
 make local                                     # the wheel in a fresh venv (.local-check/), installed as pip does,
@@ -1498,6 +1500,29 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   a window refuses while another answers) and `_tell_windows(what, ...)`, which passes `added` (an answer, also from a
   window's `_answered` to the others), `cleared`, `opened`, `renamed` and `model_changed` to each.
 
+## Agent Lab (`agent-lab/`)
+
+A separate project with a site of its own that tests the agent on the account as it is now: plain code reads facts from
+AWS, a model writes questions from them, copies of the agent answer side by side, and the marks say how often it's
+right, all drawn live on one time chart. It installs aws-analyzer like any user of it, and the dependency goes one way:
+nothing in `src/`, `web/` or `docs/` may import, ship or link to the lab, and `aws-analyzer serve` doesn't know it's
+there. Its look is its own too (`agent-lab/web/src/lab.css`), so `/web`'s and `/redesign`'s design rules don't apply to
+it; the code style above does.
+
+- `agent_lab/trials/` is the testing, with no web in it: `lambda_facts.py` (a `FactSheet`, sentences with keys, none
+  written by a model; another service is a `<service>_facts.py` and its line in `runner.py`'s `FACT_READERS`),
+  `questions.py` (a point whose numbers, names or errors its facts don't hold is turned down), `marking.py` (a mark must
+  quote the answer; `check_marker` tests the marker itself), `helper.py` (`agent_like`: a copy of the agent with an
+  analyzer of its own) and `runner.py` (`TrialRunner`, telling a listener each `TrialEvent`; facts that move are read
+  again before an answer resting on them is called wrong).
+- `lab.py` holds the tests a running lab has (`TestRun`, one at a time), `events.py` writes events as JSON, `app.py` is
+  the server (a long poll per batch of events, so it's live through any proxy) and `cli.py` is `agent-lab`, with `--demo`
+  on `scripted_model.py`, which plays the writer, the agent and the marker and slips on purpose.
+- `web/` is the page (Preact; pure side `test.ts`, `scale.ts`, `quote.ts`), built into `agent_lab/site/`, committed:
+  `npm run build` there after a change, which `tests/test_site.py` checks.
+- `cd agent-lab && python -m pytest` runs its tests; CI's Agent Lab job does too. `/agent-eval` is the other way to
+  measure the agent: fixed questions on demo data, whose answers are known.
+
 ## The S3 explorer (`s3/explorer/`)
 
 `navigator.py` holds the pure helpers (`parse_location`, which also takes S3 console links and object URLs,
@@ -2408,8 +2433,11 @@ notebook cell and this page isn't opened from one.
   downloads Pyodide's files once for the tests that run `LocalSandbox` for real (into `AWS_ANALYZER_TEST_PYODIDE` when
   it's set, so a second run reuses them; skipped without Deno or the internet); `test_asking_through_azure_openai` runs `AzureChatOpenAI` itself over an `httpx.MockTransport` that answers as
   Azure does. `tests/test_agent_evals.py` checks the eval set
-  (`.claude/skills/agent-eval`: `cases.py`'s questions about demo.py's Lambda, S3 and Step Functions data, `evals.py`'s grading) and runs a
-  case end to end with demo.py's scripted model; the evals themselves need a real model, so run `/agent-eval` before
+  (`.claude/skills/agent-eval`: `bank/`, over a hundred questions about demo.py's data, a module per service;
+  `grading.py`, pure; `world.py`, all nine toolkits' data seeded per run; `runner.py`, questions asked in parallel, a
+  process each since moto's mock is process-wide; `report.py`): every case is played by `standin.py`'s `Follower`, which
+  makes the case's own `route` of calls and gives its `right` answer, so a change to a tool's result or to demo.py that
+  leaves a case unanswerable fails there; the evals themselves need a real model, so run `/agent-eval` before
   and after changing the agent's prompt, toolkits or grounding.
 - UI tests build the View with `mode="text"` and assert on `capsys` output through a small `run(capsys, fn, ...)`
   helper. Each service's help test checks that `set(_commands(<Service>View))` is what its `_GROUPS` list.

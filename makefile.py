@@ -58,6 +58,7 @@ LOCAL_DIST = LOCAL / "dist"
 LOCAL_REPORTS = LOCAL / "reports"
 LOCAL_NOTEBOOKS = LOCAL / "notebooks"
 DEMO = ROOT / ".claude" / "skills" / "demo" / "demo.py"
+EVALS = ROOT / ".claude/skills/agent-eval/evals.py"
 CHECK = ROOT / ".claude" / "skills" / "check" / "run.py"
 DEV_REQUIREMENTS = ROOT / "requirements-dev.txt"
 DOCS_REQUIREMENTS = ROOT / "requirements-docs.txt"
@@ -377,6 +378,16 @@ def task_demo(args: argparse.Namespace, extra: list[str]) -> int:
     if not has_module(sys.executable, "moto"):
         return missing("moto")
     return run([sys.executable, DEMO, args.service, code, *extra])
+
+
+def task_evals(args: argparse.Namespace, extra: list[str]) -> int:
+    """
+    Checks that every question of the agent's evaluation can be answered, with no model; with ARGS="run --model ...",
+    asks a real one (see .claude/skills/agent-eval/SKILL.md).
+    """
+    if not has_module(sys.executable, "moto"):
+        return missing("moto")
+    return run([sys.executable, EVALS, *(extra or ["check"])])
 
 
 def built_paths() -> list[Path]:
@@ -1138,6 +1149,7 @@ TASKS = {
     "docs-serve": task_docs_serve,
     "web": task_web,
     "demo": task_demo,
+    "evals": task_evals,
     "local": task_local,
     "local-agent": task_local_agent,
     "notebook": task_notebook,
@@ -1145,7 +1157,7 @@ TASKS = {
     "install-env": task_install_env,
     "clean": task_clean,
 }
-PASSES_ARGUMENTS_ON = {"setup", "test", "lint", "check", "build", "docs", "docs-serve", "demo", "notebook"}
+PASSES_ARGUMENTS_ON = {"setup", "test", "lint", "check", "build", "docs", "docs-serve", "demo", "evals", "notebook"}
 
 
 def first_paragraph(text: str | None) -> str:

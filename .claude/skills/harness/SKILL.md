@@ -53,7 +53,7 @@ Checked in the code on 25 December 2026, with deepagents 0.7.53.
 | Standing instructions | `notes=` takes a file, in Python only | The server never reads one | 7 |
 | Hooks | None | No way to add your own check or notice | 7 |
 | Background and headless runs | None | Only answers when asked, in the page | 8 |
-| Evals | `/agent-eval`, on Lambda questions only | Other services and the harness itself unmeasured | 0 |
+| Evals | `/agent-eval`: over 100 cases on every service, asked in parallel, models side by side | No real model's baseline recorded; the harness itself unmeasured | 0 |
 
 ## Rules every phase keeps
 
@@ -129,8 +129,8 @@ Size: S, M or L is one small, normal or large pull request. Each numbered item i
    graph's updates, which was all `_stream` counted, so a summary was missing from `answer.cost` and the dollar limit.
    Done: `harness._SummaryCounter`, a callback on every stream, counts the calls marked `lc_source: summarization`
    (`tests/test_agent_summaries.py`).
-2. **Evals beyond Lambda (M).** `/agent-eval` has cases for S3, Step Functions and one question that spans Lambda and Step
-   Functions, plus `long-conversation`, which has to be summarized. What's left is the baseline for the later phases: it
+2. **Evals beyond Lambda (M).** `/agent-eval` has over 100 cases on all nine toolkits and several services at once,
+   plus `long-conversation`, which has to be summarized, asked in parallel with a cost limit. What's left is the baseline for the later phases: it
    needs a real model's key (`evals.py run --model ... --repeat 3 --out ...`), and must be recorded before phase 1
    changes how a question runs.
 

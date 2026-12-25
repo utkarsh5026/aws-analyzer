@@ -1,401 +1,52 @@
 """
-Asks the agent each eval case (cases.py) on demo.py's Lambda, S3 and Step Functions data in moto, with the model you
-name, and grades the answers: the facts a right answer states, what a wrong one says, the tools it should call, how many calls it took,
-and what in the answer no tool returned (the agent's own check_grounding). Each run starts from freshly seeded data,
-so cases can't leak into each other. A case that is a conversation asks its earlier questions first and grades the last
-answer; its cost, tokens and seconds are the whole conversation's.
+Asks the agent many questions about demo.py's data and grades the answers, so you can see whether a model (or a change
+to the prompt, a tool or the grounding check) works, not just whether it feels right. The questions are in bank/.
 
-    python .claude/skills/agent-eval/evals.py run --model openai:gpt-4.1 --repeat 3 --out <scratchpad>/evals/a.json
-    python .claude/skills/agent-eval/evals.py run --model bedrock:sonnet --profile dev --region us-east-1
-    python .claude/skills/agent-eval/evals.py run --cases why-orders-etl,missing-function --show
-    python .claude/skills/agent-eval/evals.py run --model demo --cases which-failed      # the harness, no model
-    python .claude/skills/agent-eval/evals.py compare <scratchpad>/evals/a.json <scratchpad>/evals/b.json
-    python .claude/skills/agent-eval/evals.py list
+    evals.py check                                             is every case winnable? (no model, no key)
+    evals.py list [--cases s3]                                 the cases
+    evals.py run --model openai:gpt-4.1 --workers 8            every case once, eight at a time
+    evals.py run --model openai:gpt-4.1,bedrock:sonnet --repeat 3 --max-cost 20
+                                                               two models side by side, stopping at $20
+    evals.py run --model bedrock:sonnet --cases s3,trap        an area's cases, and every trap
+    evals.py run --wordings all --all-tools                    each question in every wording, every tool on offer
+    evals.py run --ask "Which Lambda failed last night?"       your own question, its answer printed
+    evals.py run --questions mine.txt                          a file of them: question | fact, fact
+    evals.py run --out A.json --resume                         carry on an evaluation that stopped
+    evals.py compare before.json after.json                    what a change did
+    evals.py report A.json                                     the results as a page to click through
 
---model takes what AgentView(model=) does ('openai:gpt-4.1', 'anthropic:claude-...', 'azure' with the AZURE_OPENAI_*
-variables), 'bedrock:<name or ID>' (called with your real AWS credentials, --profile/--region, while everything
-else stays in moto), or 'demo', demo.py's scripted stand-in, which only knows one plan: it tests the harness, not an
-agent. Without --model, the environment picks it as AgentView() would. A run costs what the model charges; the AWS
-side is moto and costs nothing.
-
-A case passes a run when the answer states every fact, says nothing a wrong answer would, calls the tools it should,
-takes at most its number of calls, has nothing check_grounding() flags, and didn't fail. compare exits 1 when a case
-passes fewer runs than before, so a prompt or toolkit change can be checked against the run before it.
+Results are saved after every answer, in agent-evals/ unless --out says where, with an HTML report beside them.
 """
 
 from __future__ import annotations
 
 import argparse
-import contextlib
-import importlib.util
-import json
-import os
-import re
 import subprocess
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(HERE))
+for folder in (str(ROOT / "src"), str(HERE)):
+    if folder not in sys.path:
+        sys.path.insert(0, folder)
 
-from cases import EvalCase, find_cases  # noqa: E402
+from bank import find_cases  # noqa: E402
+from bank.case import EvalCase  # noqa: E402
+from grading import (CaseResult, by_model, compare_lines, overall_change, render, scoreboard,  # noqa: E402
+                     summarize, weakest)
+from questions import own_questions  # noqa: E402
+from report import write_report  # noqa: E402
+from runner import Job, ModelSetup, ResultsFile, load_results, plan, run_jobs  # noqa: E402
 
-REGION = "us-east-1"
-_FAKE_AWS = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
-             "AWS_DEFAULT_REGION": REGION}
-_BEDROCK_SERVICES = ("bedrock-runtime", "bedrock")
-_SUMMARY_STATE = "_summarization_event"
-_ANSWER_SHOWN = 1200
-_WIDTH = 18
-
-
-def _load_demo() -> Any:
-    """
-    demo.py, which seeds the data and holds the scripted model.
-    """
-    spec = importlib.util.spec_from_file_location("aws_analyzer_demo", ROOT / ".claude/skills/demo/demo.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-@dataclass
-class CaseResult:
-    """
-    One run of one case, graded.
-
-        facts / facts_total  how many of the case's facts the answer states
-        missed               the facts it didn't state (their regexes)
-        said_wrong           what it said that a wrong answer says (the text that matched)
-        tools_missing        the tools it should have called and didn't (their regexes)
-        ungrounded           what check_grounding() flagged in the answer it gave: names, numbers, 'region ...',
-                             'none: <sentence>', 'citation [9]'
-        cited                the share of its sentences stating a fact that cite a tool call ('[2]'), None when
-                             none states one
-        rechecked            whether its first draft was sent back to be corrected (verify=True)
-        not_summarized       a case that needs its conversation summarized, in which it never was: it tested nothing
-    """
-
-    case: str
-    kind: str
-    run: int
-    facts: int
-    facts_total: int
-    missed: list[str] = field(default_factory=list)
-    said_wrong: list[str] = field(default_factory=list)
-    tools_missing: list[str] = field(default_factory=list)
-    tool_calls: int = 0
-    max_calls: int = 0
-    ungrounded: list[str] = field(default_factory=list)
-    rechecked: bool = False
-    cited: float | None = None
-    error: str = ""
-    stopped: str = ""
-    seconds: float = 0.0
-    cost: float | None = None
-    tokens: int = 0
-    input_tokens: int = 0
-    cache_read_tokens: int = 0
-    answer: str = ""
-    calls: list[str] = field(default_factory=list)
-    not_summarized: bool = False
-
-    def reasons(self) -> list[str]:
-        """
-        Why the run failed, a line each; empty when it passed.
-        """
-        found = [f"error: {self.error}"] if self.error else []
-        if self.not_summarized:
-            found.append("the conversation was never summarized: ask more before the question, or lower its window")
-        found += [f"missed: {pattern}" for pattern in self.missed]
-        found += [f"said: {text!r}" for text in self.said_wrong]
-        found += [f"didn't call: {pattern}" for pattern in self.tools_missing]
-        if self.tool_calls > self.max_calls:
-            found.append(f"took {self.tool_calls} tool calls (at most {self.max_calls})")
-        found += [f"not from the tools: {claim}" for claim in self.ungrounded]
-        return found
-
-    @property
-    def passed(self) -> bool:
-        return not self.reasons()
-
-
-def _said(answer: Any) -> str:
-    """
-    Everything the answer states: its text and its findings' messages.
-    """
-    return "\n".join([answer.text, *(finding.message for finding in answer.findings)])
-
-
-def _ungrounded(grounding: Any) -> list[str]:
-    return [*grounding.unknown_names, *grounding.unknown_numbers,
-            *(f"region {region}" for region in grounding.unchecked_regions),
-            *(f"none: {none.sentence}" for none in grounding.unbacked_nones),
-            *(f"citation {ref}" for ref in grounding.unknown_refs)]
-
-
-def _wrong_things_said(case: EvalCase, said: str) -> list[str]:
-    wrong = []
-    for pattern in case.must_not:
-        found = re.search(pattern, said, re.I)
-        if found:
-            wrong.append(found.group(0))
-    return wrong
-
-
-def _whole_cost(answers: list[Any]) -> float | None:
-    """
-    What a conversation's answers cost together; None when one's cost isn't known.
-    """
-    costs = [answer.cost for answer in answers]
-    return None if None in costs else sum(costs)
-
-
-def _first_error(answers: list[Any]) -> str:
-    return next((answer.error for answer in answers if answer.error), "")
-
-
-def score(case: EvalCase, answer: Any, *, run: int = 1, earlier: list[Any] | None = None,
-          summarized: bool = False) -> CaseResult:
-    """
-    How an AgentAnswer did on a case: the facts it states, what it said wrong, the tools it missed, its calls and what
-    no tool returned. `earlier` are the conversation's answers before it, whose cost, tokens and seconds are added and
-    whose errors fail the run; `summarized` is whether the conversation was. Pure: it reads the answers only.
-    """
-    from aws_analyzer.agent import check_grounding
-
-    said = _said(answer)
-    earlier = earlier or []
-    answers = [*earlier, answer]
-    grounding = check_grounding(answer, earlier)
-    missed = [pattern for pattern in case.must if not re.search(pattern, said, re.I)]
-    called = [call.name for call in answer.calls if call.refused is None]
-    tools_missing = [pattern for pattern in case.tools if not any(re.fullmatch(pattern, name) for name in called)]
-    return CaseResult(
-        case.name, case.kind, run, facts=len(case.must) - len(missed), facts_total=len(case.must), missed=missed,
-        said_wrong=_wrong_things_said(case, said), tools_missing=tools_missing, tool_calls=len(called),
-        max_calls=case.max_calls, ungrounded=_ungrounded(grounding), rechecked=answer.recheck is not None,
-        cited=grounding.cited,
-        error=_first_error(answers), stopped=answer.stopped or "", seconds=round(sum(a.seconds for a in answers), 1),
-        cost=_whole_cost(answers), tokens=sum(a.input_tokens + a.output_tokens for a in answers),
-        input_tokens=sum(a.input_tokens for a in answers),
-        cache_read_tokens=sum(a.cache_read_tokens for a in answers), answer=answer.text,
-        calls=[call.call for call in answer.calls], not_summarized=case.window is not None and not summarized)
-
-
-@dataclass
-class ModelChoice:
-    """
-    The model the cases are asked with: its name in the report, the AgentAnalyzer settings that pick it, and the AWS
-    services moto lets through to the real AWS (Bedrock's, for a Bedrock model).
-    """
-
-    label: str
-    settings: dict[str, Any]
-    passthrough: tuple[str, ...] = ()
-
-
-def _bedrock_choice(name: str, *, profile: str | None, region: str | None) -> ModelChoice:
-    """
-    A Bedrock model, made with your real AWS credentials before moto starts, so only its calls leave moto.
-    """
-    import boto3
-
-    from aws_analyzer.agent import AgentAnalyzer
-
-    session = boto3.Session(profile_name=profile, region_name=region or REGION)
-    chat_model = AgentAnalyzer(session, provider="bedrock", model=name)._new_chat_model()
-    return ModelChoice(f"bedrock:{name}", {"chat_model": chat_model}, passthrough=_BEDROCK_SERVICES)
-
-
-def pick_model(spec: str, *, profile: str | None = None, region: str | None = None) -> ModelChoice:
-    """
-    The model --model names: 'demo', 'bedrock:<name>', a provider-prefixed model, or '' for the environment's.
-    """
-    from aws_analyzer.agent import AgentAnalyzer
-
-    if spec == "demo":
-        return ModelChoice("demo (scripted)", {"chat_model": _load_demo()._demo_model()})
-    if spec.startswith("bedrock:"):
-        return _bedrock_choice(spec.split(":", 1)[1], profile=profile, region=region)
-    probe = AgentAnalyzer(region=REGION, model=spec or None)
-    if not probe.provider:
-        raise SystemExit("No model to ask: pass --model ('openai:gpt-4.1', 'bedrock:sonnet', 'demo', ...) or set "
-                         "OPENAI_API_KEY / AZURE_OPENAI_* / AWS_ANALYZER_AGENT_MODEL")
-    return ModelChoice(f"{probe.provider}:{probe.model_id}", {"model": spec} if spec else {})
-
-
-def _seed_services(demo: Any, services: tuple[str, ...]) -> dict[str, Any]:
-    """
-    Seeds each service's demo data and returns what the agent reads it through: `clients` (Lambda's, for a case's
-    setup to wrap) and `cores`, the analyzers of the services moto alone can't answer for.
-    """
-    from aws_analyzer.stepfunctions import StepFunctionsAnalyzer
-
-    world: dict[str, Any] = {"clients": {}, "cores": {}}
-    if "s3" in services:
-        demo.seed_s3()
-    if "lambda" in services:
-        world["clients"] = demo.seed_lambda_functions()["clients"]
-    if "stepfunctions" in services:
-        world["cores"]["stepfunctions"] = StepFunctionsAnalyzer(region=REGION, **demo.seed_stepfunctions())
-    return world
-
-
-@contextlib.contextmanager
-def seeded_world(demo: Any, model: ModelChoice, services: tuple[str, ...] = ("lambda",)) -> Iterator[dict[str, Any]]:
-    """
-    moto with these services' demo data, for one run; the model's own AWS services pass through to AWS.
-    """
-    from moto import mock_aws
-
-    config = {"core": {"passthrough": {"services": list(model.passthrough), "urls": []}}}
-    mock = mock_aws(config=config) if model.passthrough else mock_aws()
-    mock.start()
-    try:
-        yield _seed_services(demo, services)
-    finally:
-        mock.stop()
-
-
-def _shrink_window(core: Any, tokens: int) -> None:
-    """
-    Has the agent take its model to hold only this many input tokens, so it summarizes sooner. The model is copied: a
-    chat model passed in is shared by every case.
-    """
-    chat_model = core._chat()
-    profile = {**(chat_model.profile or {}), "max_input_tokens": tokens}
-    core.chat_model = chat_model.model_copy(update={"profile": profile})
-
-
-def _was_summarized(core: Any) -> bool:
-    """
-    Whether the agent's conversation has been summarized: deepagents keeps the newest summary beside its messages.
-    """
-    state = core._harness().get_state({"configurable": {"thread_id": core.thread}})
-    return state.values.get(_SUMMARY_STATE) is not None
-
-
-def run_case(case: EvalCase, model: ModelChoice, demo: Any, *, run: int = 1) -> CaseResult:
-    """
-    Asks one case once, on freshly seeded data, its earlier questions first, and grades the last answer.
-    """
-    from aws_analyzer.agent import AgentAnalyzer
-
-    with seeded_world(demo, model, case.services) as world:
-        settings = {"lambda_clients": world["clients"], "cores": world["cores"],
-                    **(case.setup(world) if case.setup else {})}
-        core = AgentAnalyzer(region=REGION, toolkits=list(case.services), interrupt_on=False, ask_more=False,
-                             **model.settings, **settings)
-        if case.window is not None:
-            _shrink_window(core, case.window)
-        earlier = [core.ask(question) for question in case.before]
-        answer = core.ask(case.question)
-        summarized = _was_summarized(core)
-    return score(case, answer, run=run, earlier=earlier, summarized=summarized)
-
-
-@dataclass
-class CaseSummary:
-    """
-    A case over its runs: how many passed, the share of its facts stated, the runs that said something wrong, and
-    the averages of what no tool returned, the share of facts cited (over the runs that stated one), tool calls,
-    seconds and cost, and the input tokens its runs sent and how many of them the prompt cache served.
-    """
-
-    case: str
-    kind: str
-    runs: int
-    passed: int
-    facts: float
-    wrong: int
-    ungrounded: float
-    calls: float
-    seconds: float
-    cost: float | None
-    cited: float | None = None
-    input_tokens: int = 0
-    cache_read_tokens: int = 0
-
-
-def _mean(values: list[float]) -> float:
-    return sum(values) / len(values) if values else 0.0
-
-
-def _fact_share(result: CaseResult) -> float:
-    return result.facts / result.facts_total if result.facts_total else 1.0
-
-
-def summarize(results: list[CaseResult]) -> list[CaseSummary]:
-    """
-    Each case's runs, summed up, in the order the cases first appear.
-    """
-    by_case: dict[str, list[CaseResult]] = {}
-    for result in results:
-        by_case.setdefault(result.case, []).append(result)
-    summaries = []
-    for name, runs in by_case.items():
-        costs = [r.cost for r in runs if r.cost is not None]
-        cited = [r.cited for r in runs if r.cited is not None]
-        summaries.append(CaseSummary(
-            name, runs[0].kind, len(runs), sum(r.passed for r in runs),
-            _mean([_fact_share(r) for r in runs]),
-            sum(bool(r.said_wrong) for r in runs), _mean([len(r.ungrounded) for r in runs]),
-            _mean([r.tool_calls for r in runs]), _mean([r.seconds for r in runs]),
-            sum(costs) if costs else None, _mean(cited) if cited else None,
-            sum(r.input_tokens for r in runs), sum(r.cache_read_tokens for r in runs)))
-    return summaries
-
-
-def _money(value: float | None) -> str:
-    return f"${value:.3f}" if value is not None else "-"
-
-
-def _share(value: float | None) -> str:
-    return f"{value:.0%}" if value is not None else "-"
-
-
-def _cache_share(summaries: list[CaseSummary]) -> str:
-    """
-    How much of what the runs sent the model came from its prompt cache: 'prompt cache served 71% of 482,000 input
-    tokens'.
-    """
-    sent = sum(s.input_tokens for s in summaries)
-    cached = sum(s.cache_read_tokens for s in summaries)
-    if not sent:
-        return "prompt cache: no input tokens counted"
-    return f"prompt cache served {cached / sent:.0%} of {sent:,} input tokens"
-
-
-def render(summaries: list[CaseSummary]) -> str:
-    """
-    The summaries as a table, then the overall line: cases that passed every run, runs passed, facts stated, runs
-    that said something wrong, claims no tool returned per answer, the cost, and the share of input tokens the
-    prompt cache served (Bedrock's Claude and Nova, and OpenAI, report it).
-    """
-    header = f"{'case':<{_WIDTH}} {'kind':<5} {'passed':>7} {'facts':>6} {'wrong':>5} {'ungrnd':>6} {'cited':>5} " \
-             f"{'calls':>5} {'secs':>6} {'cost':>8}"
-    lines = [header, "-" * len(header)]
-    for s in summaries:
-        lines.append(f"{s.case:<{_WIDTH}} {s.kind:<5} {f'{s.passed}/{s.runs}':>7} {s.facts:>6.0%} {s.wrong:>5} "
-                     f"{s.ungrounded:>6.1f} {_share(s.cited):>5} {s.calls:>5.1f} {s.seconds:>6.1f} "
-                     f"{_money(s.cost):>8}")
-    runs = sum(s.runs for s in summaries)
-    every = sum(s.passed == s.runs for s in summaries)
-    costs = [s.cost for s in summaries if s.cost is not None]
-    cited = [s.cited for s in summaries if s.cited is not None]
-    lines += ["", f"{every}/{len(summaries)} cases passed every run; {sum(s.passed for s in summaries)}/{runs} runs "
-                  f"passed; facts {_mean([s.facts for s in summaries]):.0%}; {sum(s.wrong for s in summaries)} runs "
-                  f"said something wrong; {_mean([s.ungrounded for s in summaries]):.1f} claims per answer no tool "
-                  f"returned; facts cited {_share(_mean(cited) if cited else None)}; cost "
-                  f"{_money(sum(costs) if costs else None)}; {_cache_share(summaries)}"]
-    return "\n".join(lines)
+RESULTS_FOLDER = ROOT / "agent-evals"
+_ANSWER_SHOWN = 1500
+_REASONS_SHOWN = 200
+_NAME_WIDTH = 24
+_ERRORS_IN_A_ROW = 8
 
 
 def _commit() -> str:
@@ -407,140 +58,305 @@ def _commit() -> str:
     return found.stdout.strip()
 
 
-def _run_line(result: CaseResult, runs: int) -> str:
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _result_line(result: CaseResult, done: int, total: int) -> str:
     mark = "✓" if result.passed else "✗"
-    why = "" if result.passed else f"  {'; '.join(result.reasons())[:200]}"
-    return f"{mark} {result.case} ({result.run}/{runs}) {result.tool_calls} calls {result.seconds:.1f}s{why}"
+    why = "" if result.passed else f"  {'; '.join(result.reasons())[:_REASONS_SHOWN]}"
+    return (f"[{done}/{total}] {mark} {result.case} ({result.model}, run {result.run}) {result.tool_calls} calls "
+            f"{result.seconds:.1f}s{why}")
 
 
-def _show(results: list[CaseResult]) -> None:
+def _show(result: CaseResult) -> None:
     """
-    Each failed run's reasons, tool calls and answer.
+    A run's question, reasons, tool calls and answer.
     """
-    for result in results:
-        if result.passed:
-            continue
-        print(f"\n=== {result.case} (run {result.run})")
-        print("\n".join(f"  {reason}" for reason in result.reasons()))
-        print("  calls: " + ", ".join(result.calls))
-        print("  answer: " + result.answer[:_ANSWER_SHOWN].replace("\n", "\n          "))
+    print(f"\n=== {result.case} ({result.model}, run {result.run})\n  question: {result.question}")
+    for reason in result.reasons():
+        print(f"  {reason}")
+    print("  calls: " + ", ".join(result.calls))
+    print("  answer: " + result.answer[:_ANSWER_SHOWN].replace("\n", "\n          "))
+
+
+def _price(text: str) -> tuple[str, tuple[float, float]]:
+    """
+    'gpt-4.1=2,8' as ('gpt-4.1', (2.0, 8.0)): $ per 1M input and output tokens.
+    """
+    name, _, amounts = text.partition("=")
+    try:
+        sent, written = (float(amount) for amount in amounts.split(","))
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"{text!r}: write it as model=input,output, like gpt-4.1=2,8") from error
+    return name, (sent, written)
+
+
+class _Limits:
+    """
+    When to stop asking: what the answers have cost so far against --max-cost, and a model that only gives errors (a
+    wrong key, a spent quota), which would fail every question left.
+    """
+
+    def __init__(self, most: float | None):
+        self.most = most
+        self.spent = 0.0
+        self.unknown = ""
+        self.errors_in_a_row = 0
+
+    def add(self, result: CaseResult) -> None:
+        """
+        Counts a result; one that answered at an unknown cost is remembered, since a limit can't be kept without it.
+        """
+        self.spent += result.cost or 0.0
+        self.errors_in_a_row = self.errors_in_a_row + 1 if result.error else 0
+        if result.cost is None and not result.error:
+            self.unknown = result.model
+
+    def is_over(self) -> bool:
+        """
+        Whether to stop asking.
+        """
+        if self.errors_in_a_row >= _ERRORS_IN_A_ROW:
+            return True
+        return self.most is not None and (bool(self.unknown) or self.spent >= self.most)
+
+    def why(self) -> str:
+        """
+        Why it stopped, and how to go on.
+        """
+        if self.errors_in_a_row >= _ERRORS_IN_A_ROW:
+            return (f"the last {self.errors_in_a_row} all ended in an error (see above): once it's fixed, add --resume "
+                    "to carry on")
+        if self.unknown:
+            return (f"what {self.unknown} costs isn't known, so --max-cost can't be kept: give its price with "
+                    "--price model=input,output ($ per 1M tokens), or leave --max-cost out")
+        return f"it reached --max-cost (${self.spent:.2f} spent): raise it and add --resume to carry on"
+
+
+def _asked_cases(args: argparse.Namespace) -> list[EvalCase]:
+    """
+    What to ask: your own questions when there are any, with the bank's cases only when --cases names some too.
+    """
+    own = own_questions(args.ask or [], args.questions)
+    return own + (find_cases(args.cases) if args.cases or not own else [])
+
+
+def _open_results(args: argparse.Namespace, models: dict[str, str]) -> ResultsFile:
+    """
+    The file the results go in, with what --resume found there already.
+    """
+    path = args.out or RESULTS_FOLDER / f"{datetime.now(timezone.utc):%Y-%m-%d-%H%M%S}.json"
+    header = {"model": ", ".join(models.values()), "when": _now(), "commit": _commit(), "repeat": args.repeat,
+              "all_tools": args.all_tools}
+    results = ResultsFile(path, header)
+    if args.resume and path.exists():
+        print(f"{results.resume()} finished answers kept from {path}")
+    elif path.exists():
+        raise ValueError(f"{path} is there already: add --resume to carry it on, or name another file")
+    return results
+
+
+def _ask_all(jobs: list[Job], setup: ModelSetup, results: ResultsFile, args: argparse.Namespace) -> None:
+    """
+    Asks every job, a line each as it's answered, saving each one.
+    """
+    limits = _Limits(args.max_cost)
+    done = 0
+    for result in run_jobs(jobs, setup, workers=args.workers, should_stop=limits.is_over):
+        done += 1
+        results.add(result)
+        limits.add(result)
+        print(_result_line(result, done, len(jobs)), flush=True)
+        if args.show and not result.passed or result.case.startswith("ask-"):
+            _show(result)
+    if done < len(jobs):
+        print(f"\nStopped with {len(jobs) - done} questions not asked: {limits.why()}")
+
+
+def _print_results(results: list[CaseResult]) -> None:
+    models = by_model(results)
+    if len(models) == 1:
+        print("\n" + render(summarize(results)))
+    print("\n" + scoreboard(results))
+    failed = weakest(results)
+    if failed:
+        print("\nWhere it fails most:\n  " + "\n  ".join(failed))
+    errors = sum(bool(result.error) for result in results)
+    if errors:
+        print(f"\n{errors} ended in an error, not an answer (a rate limit? lower --workers): --resume asks them again")
 
 
 def run(args: argparse.Namespace) -> int:
     """
-    The run command: every case asked --repeat times, a line each as it finishes, then the table; with --out, the
-    results as JSON for compare.
+    The run command: every case asked with every model, a line each as it finishes, then the scores; the results as
+    JSON for compare and --resume, and as an HTML page.
     """
-    cases = find_cases(args.cases)
-    model = pick_model(args.model, profile=args.profile, region=args.region)
-    os.environ.update(_FAKE_AWS)
-    os.environ.pop("AWS_PROFILE", None)
-    demo = _load_demo()
-    print(f"{len(cases)} cases x {args.repeat} with {model.label}", flush=True)
-    results = []
-    for case in cases:
-        for number in range(1, args.repeat + 1):
-            results.append(run_case(case, model, demo, run=number))
-            print(_run_line(results[-1], args.repeat), flush=True)
-    print("\n" + render(summarize(results)))
-    if args.show:
-        _show(results)
-    if args.out:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        record = {"model": model.label, "when": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                  "commit": _commit(), "repeat": args.repeat, "results": [asdict(r) for r in results]}
-        args.out.write_text(json.dumps(record, indent=1), encoding="utf-8")
-        print(f"\n(results: {args.out})")
+    cases = _asked_cases(args)
+    setup = ModelSetup(tuple(spec.strip() for spec in args.model.split(",")), args.profile, args.region,
+                       dict(args.price or []))
+    models = {spec: choice.label for spec, choice in setup.pick().items()}
+    results = _open_results(args, models)
+    planned = plan(cases, models, repeat=args.repeat, every_wording=args.wordings == "all", all_tools=args.all_tools)
+    jobs = [job for job in planned if job.key not in results.finished()]
+    print(f"{len(jobs)} questions to ask ({len(cases)} cases, {', '.join(models.values())}), {args.workers} at a time",
+          flush=True)
+    _ask_all(jobs, setup, results, args)
+
+    if results.results:
+        _print_results(results.results)
+        page = results.path.with_suffix(".html")
+        write_report(page, results.header, results.results)
+        print(f"\nresults: {results.path}\nreport:  {page}")
     return 0
 
 
-def load_results(path: Path) -> tuple[dict[str, Any], list[CaseResult]]:
+def check(args: argparse.Namespace) -> int:
     """
-    A results file run --out wrote: its header (model, when, commit) and its runs.
+    The check command: every case played by a stand-in that makes the case's own calls and gives its own right answer;
+    exits 1 when one doesn't pass, since then no model could.
     """
-    record = json.loads(path.read_text(encoding="utf-8"))
-    return record, [CaseResult(**result) for result in record.get("results", [])]
+    import os
+
+    from standin import can_be_checked, check_cases
+    from world import FAKE_AWS
+
+    os.environ.update(FAKE_AWS)
+    os.environ.pop("AWS_PROFILE", None)
+    cases = find_cases(args.cases)
+    results = []
+    for result in check_cases(cases, all_tools=args.all_tools):
+        results.append(result)
+        if not result.passed:
+            _show(result)
+    skipped = [case.name for case in cases if not can_be_checked(case)]
+    passed = sum(result.passed for result in results)
+    print(f"{passed}/{len(results)} cases can be passed" + (f" (not played: {', '.join(skipped)})" if skipped else ""))
+    return 0 if passed == len(results) else 1
 
 
-def _trend(change: float) -> str:
+def _pairs(before: list[CaseResult], after: list[CaseResult]) -> list[tuple[str, list[CaseResult], list[CaseResult]]]:
     """
-    ▲ for a case that passed more of its runs, ▼ for fewer, a blank for the same.
+    What to compare: each model in both files with itself, or, when each file holds one model, those two.
     """
-    if change > 0:
-        return "▲"
-    return "▼" if change < 0 else " "
-
-
-def compare_lines(before: list[CaseSummary], after: list[CaseSummary]) -> tuple[list[str], bool]:
-    """
-    Each case before and after (runs passed, facts, claims no tool returned, calls), marked ▲ better or ▼ worse by
-    the share of runs passed, and whether any case got worse.
-    """
-    old = {s.case: s for s in before}
-    lines = [f"{'case':<{_WIDTH}} {'passed':>13} {'facts':>11} {'ungrounded':>11} {'calls':>11}"]
-    worse = False
-    for s in after:
-        was = old.get(s.case)
-        if was is None:
-            lines.append(f"{s.case:<{_WIDTH}} {'new':>13} {s.facts:>11.0%}")
-            continue
-        change = s.passed / s.runs - was.passed / was.runs
-        worse = worse or change < 0
-        mark = _trend(change)
-        lines.append(f"{s.case:<{_WIDTH}} {f'{was.passed}/{was.runs} → {s.passed}/{s.runs}':>13} "
-                     f"{f'{was.facts:.0%} → {s.facts:.0%}':>11} {f'{was.ungrounded:.1f} → {s.ungrounded:.1f}':>11} "
-                     f"{f'{was.calls:.1f} → {s.calls:.1f}':>11} {mark}")
-    return lines, worse
+    old, new = by_model(before), by_model(after)
+    shared = [model for model in new if model in old]
+    if shared:
+        return [(model, old[model], new[model]) for model in shared]
+    if len(old) == len(new) == 1:
+        [(was, old_runs)], [(now, new_runs)] = old.items(), new.items()
+        return [(f"{was} → {now}", old_runs, new_runs)]
+    raise ValueError("The two files have no model in common")
 
 
 def compare(args: argparse.Namespace) -> int:
     """
-    The compare command: two results files case by case; exits 1 when a case passed fewer runs than before.
+    The compare command: two results files case by case, per model; exits 1 when a case passed fewer runs than before.
     """
     before_header, before = load_results(args.before)
     after_header, after = load_results(args.after)
-    print(f"before: {before_header.get('model')} at {before_header.get('commit') or '?'} "
-          f"({before_header.get('when')})")
-    print(f"after:  {after_header.get('model')} at {after_header.get('commit') or '?'} ({after_header.get('when')})\n")
-    lines, worse = compare_lines(summarize(before), summarize(after))
-    print("\n".join(lines))
-    print("\n" + render(summarize(after)).splitlines()[-1])
-    return 1 if worse else 0
+    for name, header in (("before", before_header), ("after", after_header)):
+        print(f"{name + ':':<8}{header.get('model')} at {header.get('commit') or '?'} ({header.get('when')})")
+    any_worse = False
+    for model, old, new in _pairs(before, after):
+        lines, worse = compare_lines(summarize(old), summarize(new))
+        any_worse = any_worse or worse
+        print(f"\n{model}\n" + "\n".join(lines))
+        print("\n" + overall_change(old, new))
+        print(render(summarize(new)).splitlines()[-1])
+    return 1 if any_worse else 0
 
 
-def list_cases(_: argparse.Namespace) -> int:
+def report(args: argparse.Namespace) -> int:
     """
-    The list command: each case's name, kind and what it tests.
+    The report command: a results file as an HTML page, beside it unless --out says where.
     """
-    for case in find_cases():
-        print(f"{case.name:<{_WIDTH}} {case.kind:<5} {case.about}")
+    header, results = load_results(args.results)
+    page = args.out or args.results.with_suffix(".html")
+    write_report(page, header, results)
+    _print_results(results)
+    print(f"\nreport: {page}")
     return 0
 
 
-def main() -> int:
+def list_cases(args: argparse.Namespace) -> int:
+    """
+    The list command: each case's name, area, kind and what it tests.
+    """
+    cases = find_cases(args.cases)
+    for case in cases:
+        print(f"{case.name:<{_NAME_WIDTH}} {case.area:<14} {case.kind:<5} {case.about}")
+    print(f"\n{len(cases)} cases, {sum(len(case.wordings()) for case in cases)} wordings")
+    return 0
+
+
+def _positive(text: str) -> int:
+    number = int(text)
+    if number < 1:
+        raise argparse.ArgumentTypeError("at least 1")
+    return number
+
+
+def _add_run_options(asking: argparse.ArgumentParser) -> None:
+    asking.add_argument("--model", default="", help="'openai:gpt-4.1', 'bedrock:sonnet', 'demo', ..., or several, "
+                                                    "comma-separated (default: the environment's)")
+    asking.add_argument("--repeat", type=_positive, default=1, help="runs per case: models vary, so 3+ to compare")
+    asking.add_argument("--wordings", choices=("one", "all"), default="one", help="ask each case in every wording")
+    asking.add_argument("--workers", type=_positive, default=4, help="questions asked at a time (default 4)")
+    asking.add_argument("--ask", action="append", metavar="QUESTION", help="your own question; can be given again")
+    asking.add_argument("--questions", type=Path, help="a file of your own: question | fact, fact (a line each)")
+    asking.add_argument("--max-cost", type=float, metavar="USD", help="ask nothing more once this much is spent")
+    asking.add_argument("--price", type=_price, action="append", metavar="MODEL=IN,OUT",
+                        help="$ per 1M tokens, for a model whose list price isn't known; can be given again")
+    asking.add_argument("--out", type=Path, help="the results file (default: agent-evals/<time>.json)")
+    asking.add_argument("--resume", action="store_true", help="keep --out's finished answers and ask the rest")
+    asking.add_argument("--show", action="store_true", help="print each failed run's reasons, calls and answer")
+    asking.add_argument("--profile", help="with a bedrock: model, the AWS profile to call it with")
+    asking.add_argument("--region", help="with a bedrock: model, its region (default us-east-1)")
+
+
+def _parser() -> argparse.ArgumentParser:
     intro, _, rest = (__doc__ or "").strip().partition("\n\n")
     parser = argparse.ArgumentParser(description=intro, epilog=rest,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    asking = commands.add_parser("run", help="ask the cases and grade the answers")
-    asking.add_argument("--model", default="", help="'openai:gpt-4.1', 'bedrock:sonnet', 'demo', ... (default: the "
-                                                    "environment's, as AgentView() picks it)")
-    asking.add_argument("--cases", default="", help="comma-separated case names (default: all; see list)")
-    asking.add_argument("--repeat", type=int, default=1, help="runs per case: models vary, so 3 or more to compare")
-    asking.add_argument("--out", type=Path, help="write the results as JSON, for compare")
-    asking.add_argument("--show", action="store_true", help="print each failed run's reasons, calls and answer")
-    asking.add_argument("--profile", help="with a bedrock: model, the AWS profile to call it with")
-    asking.add_argument("--region", help="with a bedrock: model, its region (default us-east-1)")
-    asking.set_defaults(handler=run)
-    comparing = commands.add_parser("compare", help="two results files, case by case")
+
+    def add(name: str, handler: Callable[[argparse.Namespace], int], about: str) -> argparse.ArgumentParser:
+        command = commands.add_parser(name, help=about)
+        command.set_defaults(handler=handler)
+        return command
+
+    asking = add("run", run, "ask the cases and grade the answers")
+    checking = add("check", check, "play every case with a stand-in model: is each one winnable?")
+    listing = add("list", list_cases, "the cases")
+    for command in (asking, checking, listing):
+        command.add_argument("--cases", default="", help="case names, areas (s3, lambda, mixed, ...) or kinds (fact, "
+                                                         "trap), comma-separated (default: all)")
+    for command in (asking, checking):
+        command.add_argument("--all-tools", action="store_true",
+                             help="every service's tools and data for each case, as AgentView() has")
+    _add_run_options(asking)
+    comparing = add("compare", compare, "two results files, case by case")
     comparing.add_argument("before", type=Path)
     comparing.add_argument("after", type=Path)
-    comparing.set_defaults(handler=compare)
-    commands.add_parser("list", help="the cases").set_defaults(handler=list_cases)
-    args = parser.parse_args()
+    reporting = add("report", report, "a results file as an HTML page")
+    reporting.add_argument("results", type=Path)
+    reporting.add_argument("--out", type=Path, help="where to write it (default: beside the results)")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """
+    Runs one command; what's wrong with its arguments is said in a line, not a traceback.
+    """
+    args = _parser().parse_args(argv)
     started = time.monotonic()
-    code = args.handler(args)
-    if args.command == "run":
+    try:
+        code = args.handler(args)
+    except (ValueError, FileNotFoundError) as error:
+        print(error, file=sys.stderr)
+        return 2
+    if args.command in ("run", "check"):
         print(f"({time.monotonic() - started:.0f}s)")
     return code
 
