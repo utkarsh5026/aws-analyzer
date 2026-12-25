@@ -125,6 +125,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 📚 **Browser: a question typed to a knowledge base's file stays typed** ([#529](https://github.com/utkarsh5026/aws-analyzer/pull/529))
+  - Typing in a file's question box the moment it appeared could empty it again.
 - 📊 **DynamoDB: throttled indexes are seen** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
   - A table whose index was throttled was called healthy. Now the page, `table_info()`, `tables()` and the agent say so, and on which index.
   - The cost of requests now counts what the indexes read and write, so an on-demand table's may go up.

@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-preact";
 import { useState } from "preact/hooks";
-import { type LabOptions, startTest, type TestSummary } from "../api";
+import { type LabOptions, type Service, startTest, type TestSummary } from "../api";
 import { countsLine, formatSeconds, markedIn } from "../test";
 import { ModelForm } from "./ModelForm";
 import { VerdictCells } from "./Verdict";
@@ -41,6 +41,24 @@ function ModelPick(props: {
   );
 }
 
+function ServicePick(props: { services: Service[]; value: Service; onPick: (key: string) => void }) {
+  const { services, value, onPick } = props;
+  return (
+    <select
+      class="blank"
+      aria-label="Service"
+      value={value.key}
+      onChange={(event) => onPick(event.currentTarget.value)}
+    >
+      {services.map(({ key, things }) => (
+        <option key={key} value={key}>
+          {things}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** What to test, as a sentence with blanks to fill in. */
 function Order({ lab, onChangeModel }: { lab: LabOptions; onChangeModel: () => void }) {
   const [questions, setQuestions] = useState(8);
@@ -50,7 +68,9 @@ function Order({ lab, onChangeModel }: { lab: LabOptions; onChangeModel: () => v
   const [marker, setMarker] = useState("");
   const [isStarting, setStarting] = useState(false);
   const [problem, setProblem] = useState("");
-  const service = lab.services[0];
+  const lastTested = lab.services.find(({ title }) => title === lab.tests[0]?.service);
+  const [serviceKey, setServiceKey] = useState(lastTested?.key ?? "");
+  const service = lab.services.find(({ key }) => key === serviceKey) ?? lab.services[0];
   if (!service) return null;
 
   const start = async (event: Event) => {
@@ -72,7 +92,8 @@ function Order({ lab, onChangeModel }: { lab: LabOptions; onChangeModel: () => v
     <form class="order" onSubmit={start}>
       <p>
         Write <NumberBox label="Questions" value={questions} most={lab.most_questions} onValue={setQuestions} />{" "}
-        questions about the <b>{service.title}</b> functions in <b>{lab.region}</b>, and have{" "}
+        questions about the <ServicePick services={lab.services} value={service} onPick={setServiceKey} /> in{" "}
+        <b>{service.place}</b>, and have{" "}
         <NumberBox label="Answered at once" value={atOnce} most={lab.most_side_by_side} onValue={setAtOnce} /> agents
         answer them side by side.
       </p>
@@ -121,7 +142,7 @@ function Order({ lab, onChangeModel }: { lab: LabOptions; onChangeModel: () => v
       <p class="small">
         {lab.is_demo
           ? "This account is made up and the model is a script with a few planned mistakes, so it shows how a test looks, not how good a real model is."
-          : `AWS is only read. Function names, errors and settings go to ${lab.model.place}, to write the questions and mark the answers.`}
+          : `AWS is only read. ${service.sends} go to ${lab.model.place}, to write the questions and mark the answers.`}
         {!lab.is_demo && lab.model.price && ` ${lab.model.price}`}
         {questions < FEWEST_TO_TRUST &&
           ` Ask ${FEWEST_TO_TRUST} or more to compare two models: with fewer, one lucky answer changes the score.`}
@@ -149,7 +170,7 @@ function Earlier({ tests }: { tests: TestSummary[] }) {
               <VerdictCells counts={test.verdicts} all={test.questions} />
               <span>{test.state === "running" ? "Running now" : countsLine(test.verdicts)}</span>
               <span class="earlier-about">
-                {test.model}, {formatSeconds(test.seconds)}, at {when(test.started_at)}
+                {test.service}, {test.model}, {formatSeconds(test.seconds)}, at {when(test.started_at)}
               </span>
             </a>
           </li>

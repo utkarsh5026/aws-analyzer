@@ -6,13 +6,13 @@ export type TestState = "running" | "done" | "stopped" | "failed";
 
 export interface Fact {
   key: string;
-  /** The function it's about, '' for the whole region. */
+  /** The function or bucket it's about, '' for all of them. */
   about: string;
   says: string;
 }
 
 export interface Sheet {
-  region: string;
+  place: string;
   names: number;
   looked_at: string[];
   problems: string[];
@@ -134,13 +134,22 @@ export interface Provider {
   suggestions: string[];
 }
 
+/** What a test can be about: "the S3 buckets in this account", and what of it goes to the model. */
+export interface Service {
+  key: string;
+  title: string;
+  things: string;
+  place: string;
+  sends: string;
+}
+
 export interface LabOptions {
   model: { is_ready: boolean; name: string; provider: string; place: string; price: string; hint: string };
   saved_models: string[];
   providers: Provider[];
   is_demo: boolean;
   region: string;
-  services: { key: string; title: string }[];
+  services: Service[];
   most_questions: number;
   most_side_by_side: number;
   tests: TestSummary[];

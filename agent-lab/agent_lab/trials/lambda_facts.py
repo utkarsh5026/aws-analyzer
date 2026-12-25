@@ -19,23 +19,20 @@ from aws_analyzer._kit.fmt import _plural, human_money
 from aws_analyzer._kit.text import _clip
 from aws_analyzer.agent.results import hide_secrets, share_pct
 from aws_analyzer.agent.toolkits.lambda_tools import _lambda_module, code_locations
-from .facts import REGION_WIDE, Fact, FactSheet
+from .facts import ABOUT_ALL, NAMES_LISTED, Fact, FactSheet, Subject, Tell, listed, minute, say_nothing
 
 if TYPE_CHECKING:
     from aws_analyzer.lambda_functions import (ErrorReport, Function, FunctionDetail, FunctionMetrics, LambdaAnalyzer,
                                      Performance)
 
+FUNCTIONS = Subject("function", "Lambda functions", "the whole region", "region.functions",
+                    "Asks why something fails, is slow or is throttled, the way someone who has just noticed it would.")
 LOOKED_AT = 8
-_NAMES_LISTED = 150
-_WORST_LISTED = 8
 _CAUSES = 4
 _WARNINGS = 4
 _NEAR_TIMEOUT = 0.9
 _MESSAGE_SHOWN = 200
 _READS = (ClientError, BotoCoreError)
-
-Tell = Callable[[str], None]
-
 
 @dataclass
 class _Region:
@@ -48,20 +45,11 @@ class _Region:
     week: dict[str, FunctionMetrics] = field(default_factory=dict)
 
 
-def _minute(moment: datetime) -> str:
-    return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-
-
 def _ms(value: float) -> str:
     """
     A run time both ways a person writes it: '812 ms' or '12,400 ms (12.4 s)'.
     """
     return f"{value:,.0f} ms" if value < 1000 else f"{value:,.0f} ms ({value / 1000:.1f} s)"
-
-
-def _joined(rows: list[str]) -> str:
-    more = len(rows) - _WORST_LISTED
-    return ", ".join(rows[:_WORST_LISTED]) + (f" and {more} more" if more > 0 else "")
 
 
 def _failed_words(m: FunctionMetrics) -> str:
@@ -79,9 +67,9 @@ def _is_near_timeout(fn: Function, m: FunctionMetrics | None) -> bool:
 
 def _failing_fact(region: _Region, key: str, numbers: dict[str, FunctionMetrics], window: str) -> Fact:
     failing = [f"{fn.name}: {_failed_words(m)}" for fn, m in _failing(region.functions, numbers)]
-    says = (f"In {window}, {_plural(len(failing), 'function')} had failed calls: {_joined(failing)}." if failing
+    says = (f"In {window}, {_plural(len(failing), 'function')} had failed calls: {listed(failing)}." if failing
             else f"In {window}, no function had a failed call.")
-    return Fact(key, REGION_WIDE, says, moves=True)
+    return Fact(key, ABOUT_ALL, says, moves=True)
 
 
 def _region_facts(region: _Region, where: str) -> list[Fact]:
@@ -91,25 +79,25 @@ def _region_facts(region: _Region, where: str) -> list[Fact]:
     lf = _lambda_module()
     functions, day, week = region.functions, region.day, region.week
     names = sorted(fn.name for fn in functions)
-    facts = [Fact("region.functions", REGION_WIDE, f"{where} has {_plural(len(names), 'Lambda function')}: "
-                                                   f"{', '.join(names[:_NAMES_LISTED])}.")]
+    facts = [Fact("region.functions", ABOUT_ALL, f"{where} has {_plural(len(names), 'Lambda function')}: "
+                                                   f"{', '.join(names[:NAMES_LISTED])}.")]
     old = [f"{fn.name} ({lf.runtime_status(fn.runtime, package_type=fn.package_type).label})" for fn in functions
            if lf.runtime_status(fn.runtime, package_type=fn.package_type).state in ("deprecated", "blocked", "ending")]
-    facts.append(Fact("region.old_runtimes", REGION_WIDE,
-                      f"Functions on a runtime AWS has stopped supporting, or soon will: {_joined(old)}." if old
+    facts.append(Fact("region.old_runtimes", ABOUT_ALL,
+                      f"Functions on a runtime AWS has stopped supporting, or soon will: {listed(old)}." if old
                       else "Every function is on a runtime AWS supports."))
     most_memory = max(functions, key=lambda fn: fn.memory)
-    facts.append(Fact("region.most_memory", REGION_WIDE,
+    facts.append(Fact("region.most_memory", ABOUT_ALL,
                       f"The most memory any function has is {most_memory.memory:,} MB: "
-                      f"{_joined([fn.name for fn in functions if fn.memory == most_memory.memory])}."))
+                      f"{listed([fn.name for fn in functions if fn.memory == most_memory.memory])}."))
     if day:
         facts += _day_facts(functions, day)
         facts.append(_failing_fact(region, "region.failed_24h", day, "the last 24 hours"))
     if week:
         facts.append(_failing_fact(region, "region.failed_7d", week, "the last 7 days"))
         idle = [fn.name for fn in functions if fn.arn in week and not week[fn.arn].invocations]
-        facts.append(Fact("region.not_called_7d", REGION_WIDE,
-                          f"Not called at all in the last 7 days: {_joined(idle)}." if idle
+        facts.append(Fact("region.not_called_7d", ABOUT_ALL,
+                          f"Not called at all in the last 7 days: {listed(idle)}." if idle
                           else "Every function was called at least once in the last 7 days.", moves=True))
     return facts
 
@@ -119,24 +107,24 @@ def _day_facts(functions: list[Function], day: dict[str, FunctionMetrics]) -> li
     The last 24 hours over every function: the totals, the busiest, the throttled and the ones near their timeout.
     """
     calls, errors = sum(m.invocations for m in day.values()), sum(m.errors for m in day.values())
-    facts = [Fact("region.totals_24h", REGION_WIDE,
+    facts = [Fact("region.totals_24h", ABOUT_ALL,
                   f"In the last 24 hours all functions together had {calls:,.0f} calls, of which {errors:,.0f} "
                   f"failed ({share_pct(errors, calls) or 0}%).", moves=True)]
     busiest = sorted((fn for fn in functions if fn.arn in day and day[fn.arn].invocations),
                      key=lambda fn: -day[fn.arn].invocations)
     if busiest:
         rows = [f"{fn.name} ({_plural(int(day[fn.arn].invocations), 'call')})" for fn in busiest]
-        facts.append(Fact("region.busiest_24h", REGION_WIDE,
-                          f"Most called in the last 24 hours, busiest first: {_joined(rows)}.", moves=True))
+        facts.append(Fact("region.busiest_24h", ABOUT_ALL,
+                          f"Most called in the last 24 hours, busiest first: {listed(rows)}.", moves=True))
     throttled = [f"{fn.name} ({day[fn.arn].throttles:,.0f})" for fn in functions
                  if fn.arn in day and day[fn.arn].throttles]
-    facts.append(Fact("region.throttled_24h", REGION_WIDE,
-                      f"Throttled in the last 24 hours, with how many calls: {_joined(throttled)}." if throttled
+    facts.append(Fact("region.throttled_24h", ABOUT_ALL,
+                      f"Throttled in the last 24 hours, with how many calls: {listed(throttled)}." if throttled
                       else "No function was throttled in the last 24 hours.", moves=True))
     near = [f"{fn.name} ({_ms(day[fn.arn].duration_max or 0)} of {fn.timeout} s)" for fn in functions
             if _is_near_timeout(fn, day.get(fn.arn))]
-    facts.append(Fact("region.near_timeout_24h", REGION_WIDE,
-                      f"Longest run within 10% of the timeout, or at it, in the last 24 hours: {_joined(near)}." if near
+    facts.append(Fact("region.near_timeout_24h", ABOUT_ALL,
+                      f"Longest run within 10% of the timeout, or at it, in the last 24 hours: {listed(near)}." if near
                       else "No function's longest run came within 10% of its timeout in the last 24 hours.", moves=True))
     return facts
 
@@ -167,7 +155,7 @@ def _setting_facts(fn: Function) -> list[Fact]:
              Fact(f"{fn.name}.timeout", fn.name, f"{fn.name}'s timeout is {fn.timeout:,} seconds.")]
     if fn.last_modified:
         facts.append(Fact(f"{fn.name}.changed", fn.name,
-                          f"{fn.name}'s code or settings were last changed at {_minute(fn.last_modified)}."))
+                          f"{fn.name}'s code or settings were last changed at {minute(fn.last_modified)}."))
     if fn.env_names:
         facts.append(Fact(f"{fn.name}.variables", fn.name, f"{fn.name}'s environment variables are named "
                                                            f"{', '.join(sorted(fn.env_names))} (values hidden)."))
@@ -200,7 +188,7 @@ def _error_facts(report: ErrorReport) -> list[Fact]:
         facts.append(Fact(f"{name}.cause_{number}", name,
                           f"Cause {number} of {name}'s errors in the last 24 hours: {group.kind}, "
                           f"\"{hide_secrets(_clip(group.message, _MESSAGE_SHOWN))}\", {_plural(group.count, 'time')} "
-                          f"({share_pct(group.count, grouped)}% of its errors){where}, last at {_minute(group.last)}.",
+                          f"({share_pct(group.count, grouped)}% of its errors){where}, last at {minute(group.last)}.",
                           moves=True))
     return facts
 
@@ -283,11 +271,7 @@ def _numbers(core: LambdaAnalyzer, functions: list[Function], since: str,
     return found
 
 
-def _quiet(_: str) -> None:
-    return None
-
-
-def read_lambda_facts(core: LambdaAnalyzer, *, looked_at: int = LOOKED_AT, tell: Tell = _quiet) -> FactSheet:
+def read_lambda_facts(core: LambdaAnalyzer, *, looked_at: int = LOOKED_AT, tell: Tell = say_nothing) -> FactSheet:
     """
     Lambda's facts in the analyzer's region now. `looked_at` is how many functions to look at closely, and `tell` hears
     what's being read. A part that can't be read is named in the sheet's problems; the list itself failing raises.
@@ -295,7 +279,7 @@ def read_lambda_facts(core: LambdaAnalyzer, *, looked_at: int = LOOKED_AT, tell:
     where = core.region
     tell(f"Listing the functions in {where}")
     functions = core.list_functions(where)
-    sheet = FactSheet("lambda", where, datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    sheet = FactSheet(FUNCTIONS, where, datetime.now(timezone.utc).isoformat(timespec="seconds"),
                       names=sorted(fn.name for fn in functions))
     if not functions:
         return sheet

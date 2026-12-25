@@ -2,7 +2,7 @@
 Testing the agent on what's true in the account right now. A bank of fixed questions only works on data whose answers
 someone knows beforehand; here nobody does, so each trial works them out first:
 
-1. facts: the service's analyzer reads the account as it is (lambda_facts.py for Lambda) into a FactSheet: short
+1. facts: the service's analyzer reads the account as it is (lambda_facts.py, s3_facts.py) into a FactSheet: short
    sentences, each with a key, and none written by a model.
 2. questions: a model (the helper) writes questions from that sheet, each with the points a right answer states and
    the facts they rest on (questions.py). A point holding a number or a name its facts don't is turned down, so the
@@ -18,13 +18,14 @@ happens, which is what the lab's page draws. A new service is a <service>_facts.
 
 from __future__ import annotations
 
-from .facts import Fact, FactSheet
+from .facts import Fact, FactSheet, Subject
 from .helper import Helper, TrialProblem, agent_like, agent_on
 from .lambda_facts import read_lambda_facts
 from .marking import Mark, PointMark, WrongClaim
-from .questions import QUESTION_KINDS, Point, TrialQuestion
+from .questions import Point, TrialQuestion, question_kinds
 from .runner import FACT_READERS, TrialEvent, TrialPlan, TrialRunner
+from .s3_facts import read_s3_facts
 
-__all__ = ["FACT_READERS", "QUESTION_KINDS", "Fact", "FactSheet", "Helper", "Mark", "Point", "PointMark", "TrialEvent",
-           "TrialPlan", "TrialProblem", "TrialQuestion", "TrialRunner", "WrongClaim", "agent_like",
-           "agent_on", "read_lambda_facts"]
+__all__ = ["FACT_READERS", "Fact", "FactSheet", "Helper", "Mark", "Point", "PointMark", "Subject", "TrialEvent",
+           "TrialPlan", "TrialProblem", "TrialQuestion", "TrialRunner", "WrongClaim", "agent_like", "agent_on",
+           "question_kinds", "read_lambda_facts", "read_s3_facts"]

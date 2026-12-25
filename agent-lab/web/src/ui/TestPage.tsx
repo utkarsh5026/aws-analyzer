@@ -32,9 +32,10 @@ function StopButton({ id }: { id: string }) {
   );
 }
 
-function modelsLine({ model, marker }: TestSummary, isRunning: boolean): string {
+function modelsLine({ service, model, marker }: TestSummary, isRunning: boolean): string {
   const [answers, marks] = isRunning ? ["answers", "marks"] : ["answered", "marked"];
-  return marker === model ? `${model} ${answers} and ${marks}.` : `${model} ${answers}, ${marker} ${marks}.`;
+  const who = marker === model ? `${model} ${answers} and ${marks}` : `${model} ${answers}, ${marker} ${marks}`;
+  return `Questions about ${service}: ${who}.`;
 }
 
 function markerWords(test: Test): string {

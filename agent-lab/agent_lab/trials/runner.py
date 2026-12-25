@@ -26,8 +26,9 @@ from .helper import Helper, TrialProblem, agent_like
 from .lambda_facts import read_lambda_facts
 from .marking import RIGHT, Mark, check_marker, mark_answer, rests_on_moving, undecided
 from .questions import QuestionWriter, TrialQuestion, plan_slots
+from .s3_facts import read_s3_facts
 
-FACT_READERS: dict[str, Callable[..., FactSheet]] = {"lambda": read_lambda_facts}
+FACT_READERS: dict[str, Callable[..., FactSheet]] = {"lambda": read_lambda_facts, "s3": read_s3_facts}
 MOST_QUESTIONS = 100
 MOST_SIDE_BY_SIDE = 6
 MARKER_CHECKED_ON = 2
@@ -294,7 +295,7 @@ class TrialRunner:
         """
         sheet = self._sheet = self._read_sheet(lambda text: self._tell("reading", text=text))
         if not sheet.names:
-            raise TrialProblem(f"There's nothing to ask about: no Lambda functions in {sheet.region}.")
+            raise TrialProblem(f"There's nothing to ask about: no {sheet.subject.many} in {sheet.place}.")
         self._tell("facts", sheet=sheet)
         for _ in range(min(self.plan.side_by_side, self.plan.questions)):
             agent = agent_like(self.agent)
