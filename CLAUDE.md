@@ -20,7 +20,7 @@ subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
 View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
 `ecs_pages.py` there) and `glue/` for Glue jobs and their runs (see `glue_pages.py` there; Glue's tables and crawlers
-are `athena/`'s). The code they
+are `athena/`'s) and `iam/` for IAM roles (see `iam_pages.py` there). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1901,6 +1901,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `telling_lines`, the traceback in its log). An argument's value is kept only when it's one of Glue's own settings
   (`SHOWN_ARGUMENTS`), else just its name. `tests/fake_glue.py`'s `acme()` is the scene, for the tests, demo.py's
   `seed_glue()` and `aws-analyzer demo`.
+- `iam_list.py`, `iam_pages.py`: IAM roles, pages only like ECS (`#/iam/roles` and `#/iam/@role/<name>`,
+  `web/src/ui/iam/`, loaded with import() on first open by `LazyIam.tsx`, pure side `lib/iamList.ts` and `lib/iam.ts`),
+  routes in `iam_routes.py`, imported on first use: `GET /api/iam/roles?step=list|policies&refresh=` (`RoleLister`),
+  `/role?name=&refresh=`, `/usage?name=` (slower: IAM writes a last-accessed report) and
+  `/check?name=&actions=&resource=` (IAM's policy simulator); what they share is `iam_parts.py`. Its core is
+  `src/aws_analyzer/iam/` (no View: `PAGES_ONLY`); `analysis/` is pure: `trust` (`who_can_use`, the trust policy in
+  words), `reach` (`role_reach`, a service's level from its actions' names; `is_admin`, `escalating_actions`),
+  `landscape` (`exposure_of`, `power_of`: a role's place on the list's map), `issues`, `usage`, `checks`, `commands`,
+  `listing` and `overview`. `ui/iam/RiskMap.tsx` is the list's map, `RoleMap.tsx` a role's picture, and `marks.tsx` the
+  icons and the four steps (read, use, change, everything). A role named on another page opens through `lib/links.ts`
+  or `ui/RoleName.tsx`. `tests/fake_iam.py`'s `acme()` is the scene, for the tests, demo.py's `seed_iam()` and
+  `aws-analyzer demo`.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
   `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
   `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,

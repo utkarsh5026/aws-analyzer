@@ -12,6 +12,7 @@ import { ecsTabOf, SERVICE_KIND } from "./ecs";
 import { EXECUTION_KIND } from "./executionPage";
 import { FILE_KIND, uriOfPage } from "./filePage";
 import { JOB_KIND, JOB_RUN_KIND, jobTabOf } from "./glue";
+import { ROLE_KIND, roleTabOf } from "./iam";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "./kbPages";
 import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
@@ -47,6 +48,7 @@ const PAGE_KINDS: Record<string, string> = {
   [VPC_KIND]: "VPC",
   [SERVICE_KIND]: "ECS service",
   [JOB_KIND]: "Glue job",
+  [ROLE_KIND]: "IAM role",
   [JOB_RUN_KIND]: "One Glue job run",
   [API_KIND]: "API",
   [MACHINE_KIND]: "State machine",
@@ -64,6 +66,7 @@ const PLACES: Record<string, string> = {
   "s3/browse": "Buckets and files to click through",
   "ecs/services": "Every ECS service in the region",
   "glue/jobs": "Every Glue job in the region",
+  "iam/roles": "Every IAM role in the account",
   "lambda_functions/": "Every function in a region",
   "lambda_functions/list": "Every function in a region",
   ...Object.fromEntries(BEDROCK_TABS.map((tab) => [`${BEDROCK_KB}/${tab.key}`, `Bedrock · ${tab.label} page`])),
@@ -86,6 +89,7 @@ function pageKind(route: Route): string {
   if (kind === VPC_KIND) return `${thing} · ${vpcTabOf(route.args).label} tab`;
   if (kind === SERVICE_KIND) return `${thing} · ${ecsTabOf(route.args).label} tab`;
   if (kind === JOB_KIND) return `${thing} · ${jobTabOf(route.args).label} tab`;
+  if (kind === ROLE_KIND) return `${thing} · ${roleTabOf(route.args).label} tab`;
   if (kind === API_KIND) return `${thing} · ${apiTabOf(route.args).label} tab`;
   if (kind === MACHINE_KIND) return `${thing} · ${machineTabOf(route.args).label} tab`;
   if (kind === TABLE_KIND) return `${thing} · ${tableTabOf(route.args).label} tab`;

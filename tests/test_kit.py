@@ -739,3 +739,11 @@ def test_a_command_s_quoted_json_argument_stays_one_piece_of_code():
             """'{"Version":"2012-10-17","Statement":[{"Effect":"Allow"}]}'. Then, carry on.""")
     page = _prose(text)
     assert page.count("<code") == 1 and "Allow&quot;}]}&#x27;</code>. Then, carry on." in page
+
+
+def test_a_command_in_brackets_ends_before_the_bracket():
+    from aws_analyzer._kit.render import _CALL_RE
+    command = "aws ecs update-service --service checkout-api --desired-count 2"
+    assert _CALL_RE.search(f"Run two ({command}).").group(0) == command
+    quoted = "aws iam put-role-policy --policy-document '{\"a\": \"(b)\"}'"
+    assert _CALL_RE.search(f"Allow it ({quoted}).").group(0) == quoted

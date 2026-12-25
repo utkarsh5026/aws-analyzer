@@ -13,6 +13,7 @@ import { ArrowRight } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import type { FunctionPage, SettingGroup, SettingRow } from "../../api/function";
 import { CopyButton, Prose } from "../../blocks/actions";
+import { rolePage } from "../../lib/iam";
 import { functionPage, LAMBDA } from "../../lib/pages";
 import { vpcPage } from "../../lib/vpcPage";
 import { CodeText } from "../Coloured";
@@ -67,6 +68,7 @@ const COMMAND_TEXT = "tw:flex-1 tw:min-w-0 tw:overflow-x-auto tw:whitespace-nowr
 
 export const NETWORK_GROUP = "network";
 const VPC_ROW = "vpc";
+const ROLE_ROW = "role";
 const LINK = "aa-st-link tw:font-medium tw:whitespace-nowrap tw:inline-flex tw:items-center tw:gap-1";
 
 interface RowLink {
@@ -75,11 +77,12 @@ interface RowLink {
 }
 
 /**
- * Where a setting's link goes: the VPC row to the VPC's own page (its subnets, routes and ways out), any other row
- * to the function page's tab that shows more; null when there's nowhere to go.
+ * Where a setting's link goes: the VPC row to the VPC's own page (its subnets, routes and ways out), the role row to
+ * the role's, any other row to the function page's tab that shows more; null when there's nowhere to go.
  */
 function rowLink(row: SettingRow, name: string, vpcId: string): RowLink | null {
   if (row.key === VPC_ROW && vpcId) return { href: vpcPage(vpcId), label: "Open the VPC's page" };
+  if (row.key === ROLE_ROW && row.is_code) return { href: rolePage(row.value), label: "See what it can do" };
   if (row.tab) return { href: functionPage(name, row.tab), label: row.link };
   return null;
 }

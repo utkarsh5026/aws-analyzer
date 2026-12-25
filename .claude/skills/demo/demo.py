@@ -2897,6 +2897,17 @@ def seed_glue() -> dict:
     return {"clients": clients(acme())}
 
 
+def seed_iam() -> dict:
+    """
+    acme's IAM roles from tests/fake_iam.py (one any GitHub repository can use, one that can make itself an
+    administrator, one unused for months, healthy ones), as the client IAMAnalyzer takes, for the web page's IAM roles.
+    """
+    sys.path.insert(0, str(FAKES))
+    from fake_iam import acme, clients
+
+    return {"clients": clients(acme())}
+
+
 SEEDERS = {"s3": seed_s3, "dynamodb": seed_dynamodb, "bedrock_kb": seed_bedrock_kb, "bedrock_chat": seed_bedrock_kb,
            "sagemaker_env": seed_sagemaker_env, "opensearch": seed_opensearch,
            "lambda_functions": seed_lambda_functions, "stepfunctions": seed_stepfunctions,

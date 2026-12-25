@@ -39,9 +39,18 @@ describe("readPasted", () => {
     expect(readPasted(` "arn:aws:lambda:${HOME}:function:orders-etl", `)?.name).toBe("orders-etl");
   });
 
+  it("reads a role from its ARN, one it's being used as, and the console, none of which name a region", () => {
+    const role = { service: "iam", name: "etl", region: "" };
+    expect(readPasted("arn:aws:iam::123456789012:role/service-role/etl")).toEqual(role);
+    expect(readPasted("arn:aws:sts::123456789012:assumed-role/etl/session")).toEqual(role);
+    expect(
+      readPasted("https://us-east-1.console.aws.amazon.com/iam/home#/roles/details/etl?section=permissions"),
+    ).toEqual(role);
+  });
+
   it("leaves alone an ARN of something it can't search, or one half typed", () => {
     expect(readPasted(`arn:aws:ec2:${HOME}:instance/i-1`)).toBeNull();
-    expect(readPasted(`arn:aws:iam::123456789012:role/etl`)).toBeNull();
+    expect(readPasted(`arn:aws:iam::123456789012:user/ana`)).toBeNull();
     expect(readPasted(`arn:aws:events:${HOME}:rule/nightly`)).toBeNull();
     expect(readPasted(`arn:aws:lambda:${HOME}:function:`)).toBeNull();
     expect(readPasted("arn:aws:lambda:")).toBeNull();

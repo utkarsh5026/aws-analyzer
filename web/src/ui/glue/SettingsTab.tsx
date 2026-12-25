@@ -8,6 +8,7 @@ import { dateWords } from "../../lib/ecs";
 import { filePage } from "../../lib/filePage";
 import { timeoutWords } from "../../lib/glue";
 import { OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
+import { RoleName } from "../RoleName";
 import { FACTS, Fact } from "./parts";
 
 function JobFacts({ page }: { page: JobPage }) {
@@ -32,7 +33,9 @@ function JobFacts({ page }: { page: JobPage }) {
         </Fact>
         <Fact label="Retries">{job.max_retries || "none"}</Fact>
         <Fact label="Runs at once">{job.most_at_once}</Fact>
-        <Fact label="Role">{job.role ? <code>{job.role}</code> : "none"}</Fact>
+        <Fact label="Role">
+          <RoleName role={job.role} />
+        </Fact>
         <Fact label="Connections">{job.connections.join(", ") || "none"}</Fact>
         <Fact label="Encryption">{job.security_configuration || "no security configuration"}</Fact>
         <Fact label="Made">{job.created ? dateWords(job.created) : "—"}</Fact>

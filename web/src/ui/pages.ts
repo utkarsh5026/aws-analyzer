@@ -1,7 +1,7 @@
 /**
  * The pages a service has besides its commands: S3's browser with its Analytics, at #/s3 (and #/s3/browse), and Why 403?, at #/s3/why403, Lambda's function list, at
  * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions (and #/stepfunctions/machines), API Gateway's API list, at #/apigateway (and #/apigateway/apis, in place of apis()), the VPC list, at #/vpc (and #/vpc/vpcs, in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), DynamoDB's table list, at #/dynamodb/tables (in place of tables()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, test runs and models, at #/bedrock_kb/chat, test and models, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
- * tab (#/messaging, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Amazon ECS's services are at #/ecs (and #/ecs/services), Glue's jobs at #/glue (and #/glue/jobs). Each is drawn by the page itself from
+ * tab (#/messaging, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Amazon ECS's services are at #/ecs (and #/ecs/services), Glue's jobs at #/glue (and #/glue/jobs), IAM's roles at #/iam (and #/iam/roles). Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
  */
@@ -15,6 +15,7 @@ import { WHY403_PAGE } from "../lib/bucketPages";
 import { ECS, SERVICE_LIST_PAGE } from "../lib/ecs";
 import { LIST_PAGE } from "../lib/functionList";
 import { GLUE, JOB_LIST_PAGE } from "../lib/glue";
+import { IAM, ROLE_LIST_PAGE } from "../lib/iam";
 import { KB_LIST_PAGE } from "../lib/kbList";
 import { CLOUDWATCH_LOGS, LINES_TAB, LOGS_TABS } from "../lib/logsPage";
 import { MACHINES_PAGE } from "../lib/machinePage";
@@ -33,6 +34,7 @@ import { ChatPage } from "./chat/ChatPage";
 import { LazyTableList } from "./dynamodb/LazyTableList";
 import { LazyEcsList } from "./ecs/LazyEcs";
 import { LazyGlueList } from "./glue/LazyGlue";
+import { LazyRoleList } from "./iam/LazyIam";
 import { LazyRegionConnections } from "./kb/LazyConnections";
 import { LazyKbList } from "./kb/LazyKbList";
 import { FunctionList } from "./lambda/FunctionList";
@@ -122,6 +124,16 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every ECS service in every cluster, the ones that are down first, with why their tasks stopped and what they cost.",
       Page: LazyEcsList,
+      isWholeService: true,
+    },
+  ],
+  [IAM]: [
+    {
+      name: ROLE_LIST_PAGE,
+      title: "Roles",
+      about:
+        "Every IAM role in the account, the ones that are too open or can do too much first, with who uses each and when.",
+      Page: LazyRoleList,
       isWholeService: true,
     },
   ],

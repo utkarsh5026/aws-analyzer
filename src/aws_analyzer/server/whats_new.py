@@ -26,7 +26,7 @@ AGENT = "agent"
 SERVICE_BY_EMOJI = {
     "🪣": "s3", "🧭": "s3", "📊": "dynamodb", "🗂️": "dynamodb", "📚": "bedrock_kb", "💬": "bedrock_chat",
     "🧪": "sagemaker_env", "🔎": "opensearch", "⚡": "lambda_functions", "🔀": "stepfunctions", "🚪": "apigateway",
-    "🏛️": "athena", "📨": "messaging", "🛜": "vpc", "🪵": "cloudwatch_logs", "🚢": "ecs", "🧩": "glue",
+    "🏛️": "athena", "📨": "messaging", "🛜": "vpc", "🪵": "cloudwatch_logs", "🚢": "ecs", "🧩": "glue", "🔑": "iam",
     "🤖": AGENT,
 }
 

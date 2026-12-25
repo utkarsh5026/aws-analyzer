@@ -91,7 +91,7 @@ describe("the Overview tab", () => {
     );
     expect(target("On failure", "arn:aws:sqs:us-east-1:2:their-queue")).toBeNull();
     expect(target("Logs", "/aws/lambda/etl")).toBe("#/lambda_functions/@function/etl?tab=logs");
-    expect(target("Allowed to use", "arn:aws:iam::1:role/etl-role")).toBeNull();
+    expect(target("Allowed to use", "arn:aws:iam::1:role/etl-role")).toBe("#/iam/@role/etl-role");
     expect(target("Function URL", "")).toBeNull();
   });
 });

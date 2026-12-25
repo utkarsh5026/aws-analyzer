@@ -56,6 +56,11 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "glue:ListJobs", "glue:GetJobs", "glue:GetJob", "glue:GetTriggers", "glue:GetJobRuns", "glue:GetJobRun",
         "cloudwatch:GetMetricData", "logs:DescribeLogStreams", "logs:GetLogEvents",
     ),
+    "iam": (
+        "iam:GetAccountAuthorizationDetails", "iam:ListRoles", "iam:GetRole", "iam:ListAttachedRolePolicies",
+        "iam:ListRolePolicies", "iam:GetRolePolicy", "iam:GetPolicy", "iam:GetPolicyVersion",
+        "iam:GenerateServiceLastAccessedDetails", "iam:GetServiceLastAccessedDetails", "iam:SimulatePrincipalPolicy",
+    ),
     "messaging": (
         "sqs:ListQueues", "sqs:GetQueueAttributes", "sqs:GetQueueUrl", "sqs:ListDeadLetterSourceQueues",
         "sns:ListTopics", "sns:GetTopicAttributes", "sns:ListSubscriptions", "sns:ListSubscriptionsByTopic",

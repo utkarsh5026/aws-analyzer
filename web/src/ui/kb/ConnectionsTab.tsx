@@ -17,6 +17,7 @@ import {
 } from "../../api/connections";
 import { readAgo } from "../../lib/ago";
 import { INDEX_KEY, ROLE_KEY, roleWords, withNews } from "../../lib/connections";
+import { rolePage } from "../../lib/iam";
 import { CONNECTIONS_TAB, kbPage } from "../../lib/kbPages";
 import { Canvas, type CanvasTools, Lane } from "../connections/Canvas";
 import { CARD, CARD_FLAT, CardFace, MAP_AND_PANEL, ThingPanel } from "../connections/parts";
@@ -176,6 +177,7 @@ function RoleFoot({ page, checks, picked, onPick }: Omit<MapProps, "nodes">) {
         <Icon of={KeyRound} />
         Runs as an IAM role
       </button>
+      <a href={rolePage(page.role.name)}>See all it can do</a>
       {!checks ? <span>Checking what it may do…</span> : null}
       {checks?.role.length ? <span class={isRefused ? "tw:text-bad" : ""}>{roleWords(checks.role)}</span> : null}
       {checks && !checks.role.length && checks.role_note ? <span>{checks.role_note}</span> : null}
