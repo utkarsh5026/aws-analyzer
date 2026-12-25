@@ -21,6 +21,10 @@ LangChain's create_agent with one service's tools and instructions of its own, n
 the conversation (it keeps no checkpoints), so what it reads stays out of the main model's context and only its
 conclusion goes back. Its model messages are counted on the question like the main loop's (_Run.count_model).
 
+A conversation too long for the model's window is summarized by deepagents, with a model call of its own inside the
+agent's next one. Its reply never reaches the stream's updates, so _SummaryCounter, a callback on every stream, counts
+it on the question it was made for: without it a summary would cost nothing and pass the dollar limit unseen.
+
 A question ends with the model's reply (reply=True): LangChain's ToolStrategy with REPLY_SCHEMA, which makes the model
 call final_answer (REPLY_TOOL) with the answer's markdown and its findings, read from the stream by _stream() into
 the answer. ToolStrategy makes the model call a tool on every turn (tool_choice "any"), which a few models can't
@@ -35,12 +39,14 @@ import inspect
 import time
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable
+from uuid import UUID
 
 from deepagents import create_deep_agent
 from langchain.agents import create_agent
 from langchain.agents.middleware import TodoListMiddleware
 from langchain.agents.middleware.types import AgentMiddleware
 from langchain.agents.structured_output import OutputToolBinding, ToolStrategy
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
@@ -82,6 +88,7 @@ _NAMED_CHOICE = "tool"
 _INVESTIGATION_STEPS = 40
 _HUMAN_MESSAGES = ("HumanMessage", "HumanMessageChunk")
 _AI_MESSAGES = ("AIMessage", "AIMessageChunk")
+_SUMMARY_SOURCE = "summarization"
 
 
 def new_checkpointer() -> Any:
@@ -189,8 +196,8 @@ def investigate(graph: Any, task: str, *, run: _Run, provider: str = "") -> Inve
 
 def _count_for(run: _Run, message: Any) -> None:
     """
-    Counts a model message an investigator's loop made on its question, one at a time: investigations run side by
-    side, each on its own thread.
+    Counts a model message made outside the main loop's stream (an investigator's, a summary's) on its question, one
+    at a time: investigations run side by side, each on its own thread.
     """
     if run.count_model is None:
         return
@@ -222,6 +229,42 @@ def _langchain_tools(tools: list[Callable[..., Any]]) -> list[Any]:
         made.append(StructuredTool(name=fn.__name__, description=inspect.getdoc(fn) or fn.__name__,
                                args_schema=_object_schema(schema), func=fn))
     return made
+
+
+class _SummaryCounter(BaseCallbackHandler):
+    """
+    Counts the model calls that summarize a long conversation on the question `run`. deepagents and LangChain mark
+    each with lc_source 'summarization' in its metadata; every other call reaches the stream's updates, or an
+    investigator's, and is counted there.
+    """
+
+    def __init__(self, run: _Run) -> None:
+        self._run = run
+        self._summaries: set[UUID] = set()
+
+    def on_chat_model_start(self, serialized: dict[str, Any], messages: list[list[Any]], *, run_id: UUID,
+                            metadata: dict[str, Any] | None = None, **_: Any) -> None:
+        """
+        Remembers a call that writes a summary, until it ends.
+        """
+        if (metadata or {}).get("lc_source") == _SUMMARY_SOURCE:
+            self._summaries.add(run_id)
+
+    def on_llm_end(self, response: Any, *, run_id: UUID, **_: Any) -> None:
+        """
+        Counts a summary's reply once it's whole.
+        """
+        if run_id not in self._summaries:
+            return
+        self._summaries.discard(run_id)
+        for generation in response.generations[0]:
+            _count_for(self._run, generation.message)
+
+    def on_llm_error(self, error: BaseException, *, run_id: UUID, **_: Any) -> None:
+        """
+        Forgets a summary that failed: it returned no tokens to count.
+        """
+        self._summaries.discard(run_id)
 
 
 def stream_turn(graph: Any, content: str, *, thread: str, run: _Run, answer: AgentAnswer,  # noqa: PLR0913
@@ -293,7 +336,8 @@ def _stream(graph: Any, start: Any, *, thread: str, run: _Run, answer: AgentAnsw
     run.count_model = count
     steps = 0
     text = ""
-    config = {"configurable": {"thread_id": thread}, "recursion_limit": run.budget.steps}
+    config = {"configurable": {"thread_id": thread}, "recursion_limit": run.budget.steps,
+              "callbacks": [_SummaryCounter(run)]}
     try:
         for update in graph.stream(start, config=config, stream_mode="updates"):
             for msg in _model_messages(update):

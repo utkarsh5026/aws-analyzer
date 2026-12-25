@@ -2,7 +2,8 @@
  * What a DynamoDB table's page reads: the table (GET /api/dynamodb/tables/<table>, server/ddb_pages.py), a page of its
  * items (GET /api/dynamodb/items/<table>), one item whole (GET /api/dynamodb/item/<table>, server/ddb_items.py) and what a
  * sample of its items looks like (GET /api/dynamodb/schema/<table>, server/ddb_schema.py), a SELECT's items (GET
- * /api/dynamodb/partiql/<table>, server/ddb_sql.py) and a read of many items (POST /api/dynamodb/reads, server/ddb_reads.py).
+ * /api/dynamodb/partiql/<table>, server/ddb_sql.py), the best way to ask for some items (GET
+ * /api/dynamodb/advice/<table>, server/ddb_advice.py) and a read of many items (POST /api/dynamodb/reads, server/ddb_reads.py).
  */
 
 import type { PageFinding } from "./errors";
@@ -52,6 +53,10 @@ export interface AccessPath {
   size_bytes: number | null;
   capacity: string;
   state: string;
+  /** What it used and had throttled in the day read; null when CloudWatch wasn't read, or for a local index. */
+  read_units: number | null;
+  write_units: number | null;
+  throttles: number | null;
 }
 
 export interface TableCostPart {
@@ -98,6 +103,69 @@ export interface ItemsPage {
   /** What the next page starts from, '' at the end. */
   next: string;
   call: string;
+  /** The same read as code to copy, none for a sample. */
+  snippets?: Snippet[];
+}
+
+/** One way to write a read in a program: 'python', 'shell' or 'javascript', which colours it. */
+export interface Snippet {
+  language: string;
+  label: string;
+  code: string;
+}
+
+/** What trying a way took; `is_partial` when it stopped before the end, so the real read takes more. */
+export interface MeasuredWay {
+  items: number;
+  scanned: number;
+  read_units: number;
+  is_partial: boolean;
+}
+
+/** A way to ask for some items: by a key ('get', 'query'), or reading the whole table ('scan'). */
+export interface AdvisedWay {
+  kind: string;
+  index: string;
+  /** What DynamoDB finds the items by, checks after reading them, and leaves to the program, in words. */
+  keys: string[];
+  filters: string[];
+  in_code: string[];
+  is_ordered: boolean;
+  notes: string[];
+  measured: MeasuredWay | null;
+  asked: { index: string; partition: string; op: string; sort: string; descending: boolean; where: string };
+  snippets: Snippet[];
+}
+
+/** An index that would answer it: what it would hold and cost, and the command that creates it. */
+export interface IndexIdea {
+  name: string;
+  partition_key: string;
+  partition_type: string;
+  sort_key: string;
+  sort_type: string;
+  items: number;
+  size_bytes: number;
+  storage_monthly: number;
+  /** Null when CloudWatch wasn't read. */
+  writes_monthly: number | null;
+  build_cost: number;
+  command: string;
+  notes: string[];
+}
+
+export interface AdvicePage {
+  verdict: { headline: string; detail: string; tone: string };
+  ways: AdvisedWay[];
+  refused: { index: string; why: string }[];
+  scan_units: number | null;
+  scan_cost: number | null;
+  index: IndexIdea | null;
+  no_index: string;
+  index_snippets: Snippet[];
+  attributes: string[];
+  /** The read units the advice itself used. */
+  spent: number;
 }
 
 export interface ItemField {
@@ -114,6 +182,7 @@ export interface OneItem {
   paths: { index: string; attribute: string; value: string }[];
   json: string;
   call: string;
+  snippets: Snippet[];
 }
 
 /** Items whose keys have the same shape ('ORDER#<number>'), and the conditions that find them (none when nothing can). */

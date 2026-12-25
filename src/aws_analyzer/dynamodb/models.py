@@ -123,10 +123,29 @@ class TableInfo:
 
 
 @dataclass
+class IndexMetrics:
+    """
+    CloudWatch usage of one global index, which has a throughput and a bill of its own: units consumed (None without
+    data points) and throttle events.
+    """
+
+    index: str
+    read_units: float | None = None
+    write_units: float | None = None
+    read_throttles: int = 0
+    write_throttles: int = 0
+
+    @property
+    def throttles(self) -> int:
+        return self.read_throttles + self.write_throttles
+
+
+@dataclass
 class TableMetrics:
     """
-    CloudWatch usage of a table (not its indexes) over the last `hours`, in `period`-second buckets. `hourly_reads` and
-    `hourly_writes` are the units consumed each hour, the oldest first.
+    CloudWatch usage of a table over the last `hours`, in `period`-second buckets. The fields are the table's own: its
+    global indexes, which CloudWatch counts apart, are in `indexes`, and the all_* properties and `throttles` add both
+    up. So do `hourly_reads` and `hourly_writes`, the units consumed each hour, the oldest first.
     """
 
     table: str
@@ -142,10 +161,49 @@ class TableMetrics:
     write_throttles: int = 0
     hourly_reads: list[float] = field(default_factory=list)
     hourly_writes: list[float] = field(default_factory=list)
+    indexes: list[IndexMetrics] = field(default_factory=list)
 
     @property
     def has_data(self) -> bool:
-        return self.read_units is not None or self.write_units is not None
+        """
+        Whether anything read or wrote the table or one of its indexes: a query on an index counts only there.
+        """
+        return any(part.read_units is not None or part.write_units is not None for part in (self, *self.indexes))
+
+    @property
+    def all_read_units(self) -> float:
+        """
+        Read units of the table and its global indexes, as they're billed.
+        """
+        return sum(part.read_units or 0.0 for part in (self, *self.indexes))
+
+    @property
+    def all_write_units(self) -> float:
+        """
+        Write units of the table and its global indexes: each write is billed again on every index it changes.
+        """
+        return sum(part.write_units or 0.0 for part in (self, *self.indexes))
+
+    @property
+    def all_read_throttles(self) -> int:
+        return sum(part.read_throttles for part in (self, *self.indexes))
+
+    @property
+    def all_write_throttles(self) -> int:
+        return sum(part.write_throttles for part in (self, *self.indexes))
+
+    @property
+    def throttles(self) -> int:
+        """
+        Throttle events in all: reads and writes, on the table and its global indexes.
+        """
+        return self.all_read_throttles + self.all_write_throttles
+
+    def index(self, name: str) -> IndexMetrics | None:
+        """
+        One global index's usage, or None for one that has none of its own (a local index uses the table's).
+        """
+        return next((each for each in self.indexes if each.index == name), None)
 
 
 @dataclass

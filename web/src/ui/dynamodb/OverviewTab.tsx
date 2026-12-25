@@ -14,6 +14,7 @@ import {
   itemsRoute,
   NO_QUERY,
   pathName,
+  pathUseWords,
   pathWords,
   tableLabelFor,
   tablePageForAction,
@@ -108,21 +109,24 @@ function Strip({ page }: { page: TablePage }) {
   );
 }
 
-function pathFacts(path: AccessPath): string {
+function pathFacts(path: AccessPath, hours: number): string {
   const held = path.items === null ? "" : `about ${countWords(path.items)} item${path.items === 1 ? "" : "s"}`;
   const size = path.size_bytes ? humanSize(path.size_bytes) : "";
-  return [path.kind, path.projection, held, size, path.capacity].filter(Boolean).join(" · ");
+  return [path.kind, path.projection, held, size, path.capacity, pathUseWords(path, hours)].filter(Boolean).join(" · ");
 }
 
-function PathRow({ table, path }: { table: string; path: AccessPath }) {
+function PathRow({ table, path, hours }: { table: string; path: AccessPath; hours: number }) {
   return (
     <li class={PATH}>
       <div class="tw:min-w-0">
         <strong class="tw:block tw:text-[.92rem] tw:font-semibold tw:[overflow-wrap:anywhere]">
           {pathName(path)}
           {path.state ? <span class={`${PILL} aa-tone-warn tw:ml-2`}>{path.state}</span> : null}
+          {path.throttles ? (
+            <span class={`${PILL} aa-tone-bad tw:ml-2`}>{`${countWords(path.throttles)} throttled`}</span>
+          ) : null}
         </strong>
-        <span class="tw:text-muted tw:text-[.78rem]">{pathFacts(path)}</span>
+        <span class="tw:text-muted tw:text-[.78rem]">{pathFacts(path, hours)}</span>
       </div>
       <div class="tw:min-w-0">
         <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
@@ -163,7 +167,7 @@ function Paths({ page }: { page: TablePage }) {
       </div>
       <ul class="tw:m-0 tw:p-0 tw:list-none">
         {page.paths.map((path) => (
-          <PathRow key={path.index} table={page.table.name} path={path} />
+          <PathRow key={path.index} table={page.table.name} path={path} hours={page.usage?.hours ?? 0} />
         ))}
       </ul>
     </section>

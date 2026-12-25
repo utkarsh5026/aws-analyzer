@@ -41,7 +41,8 @@ class TableVerdict:
 class AccessPath:
     """
     One way to ask for items: the table's own key (`index` is '') or an index's, each key with its type in words, what
-    an index copies (`projection`), DynamoDB's estimate of what it holds, and its state when it isn't ready.
+    an index copies (`projection`), DynamoDB's estimate of what it holds, its state when it isn't ready, and the units
+    it used and its throttle events (None when CloudWatch wasn't read, or for a local index, which uses the table's).
     """
 
     index: str
@@ -55,6 +56,9 @@ class AccessPath:
     size_bytes: int | None
     capacity: str
     state: str
+    read_units: float | None = None
+    write_units: float | None = None
+    throttles: int | None = None
 
 
 @dataclass
@@ -82,16 +86,29 @@ class TableOverview:
 
 
 def _throttles(metrics: TableMetrics | None) -> int:
-    return metrics.read_throttles + metrics.write_throttles if metrics else 0
+    return metrics.throttles if metrics else 0
 
 
 def _throttled_words(metrics: TableMetrics) -> str:
     """
     What was throttled, leaving out a kind that wasn't: '12 writes were', '3 reads and 1 write were'.
     """
-    counts = [(metrics.read_throttles, "read"), (metrics.write_throttles, "write")]
+    counts = [(metrics.all_read_throttles, "read"), (metrics.all_write_throttles, "write")]
     said = [_plural(count, noun) for count, noun in counts if count]
     return f"{' and '.join(said)} {'was' if _throttles(metrics) == 1 else 'were'}"
+
+
+def _throttled_places(metrics: TableMetrics) -> str:
+    """
+    Which indexes the throttling was on, for the verdict's facts: ' All of it was on the index by-status.', '' when
+    it was on the table alone.
+    """
+    names = [usage.index for usage in sorted(metrics.indexes, key=lambda usage: -usage.throttles) if usage.throttles]
+    if not names:
+        return ""
+    is_all = sum(usage.throttles for usage in metrics.indexes) == metrics.throttles
+    noun = "the index" if len(names) == 1 else "the indexes"
+    return f" {'All' if is_all else 'Some'} of it was on {noun} {', '.join(names)}."
 
 
 def _throttles_first(findings: list[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -135,7 +152,8 @@ def table_verdict(info: TableInfo, metrics: TableMetrics | None, findings: list[
     if metrics and throttled:
         return TableVerdict(
             f"{_plural(throttled, 'request')} throttled in the last {metrics.hours} hours",
-            f"{_throttled_words(metrics)} rejected and had to be tried again, which slows whatever uses the table.",
+            f"{_throttled_words(metrics)} rejected and had to be tried again, which slows whatever uses the table."
+            f"{_throttled_places(metrics)}",
             "bad")
     if info.status and info.status != "ACTIVE":
         return TableVerdict(f"The table is {info.status.lower()}", _size_words(info), "warn")
@@ -173,7 +191,7 @@ def _index_state(index: IndexInfo) -> str:
     return index.status.lower() if index.status and index.status != "ACTIVE" else ""
 
 
-def access_paths(info: TableInfo) -> list[AccessPath]:
+def access_paths(info: TableInfo, metrics: TableMetrics | None = None) -> list[AccessPath]:
     """
     Every way to ask for the table's items by key: the table itself first, then its indexes.
     """
@@ -184,8 +202,13 @@ def access_paths(info: TableInfo) -> list[AccessPath]:
     def path(source: TableInfo | IndexInfo, index: str, kind: str, projection: str, state: str) -> AccessPath:
         has_capacity = source.read_capacity is not None
         capacity = _capacity_label(source.read_capacity, source.write_capacity) if has_capacity else ""
-        return AccessPath(index, kind, source.partition_key, type_of(source.partition_key), source.sort_key or "",
-                          type_of(source.sort_key), projection, source.item_count, source.size_bytes, capacity, state)
+        found = AccessPath(index, kind, source.partition_key, type_of(source.partition_key), source.sort_key or "",
+                           type_of(source.sort_key), projection, source.item_count, source.size_bytes, capacity, state)
+        usage = metrics.index(index) if metrics and index else metrics
+        if usage is not None:
+            found.read_units, found.write_units = usage.read_units or 0.0, usage.write_units or 0.0
+            found.throttles = usage.read_throttles + usage.write_throttles
+        return found
 
     indexes = [path(each, each.name, f"{each.kind} index", _projection_label(each), _index_state(each))
                for each in info.indexes]
@@ -198,7 +221,7 @@ def _cost_basis(part: str, info: TableInfo, metrics: TableMetrics | None) -> str
     if part == "capacity":
         return "today's units, used or not"
     if part == "requests" and metrics:
-        return f"the last {metrics.hours}h, extended to a month"
+        return f"the last {metrics.hours}h on the table and its indexes, extended to a month"
     return "continuous backups of the table"
 
 
@@ -218,6 +241,6 @@ def table_overview(info: TableInfo, metrics: TableMetrics | None, prices: dict[s
     findings = _throttles_first(table_findings(info, metrics, prices))
     return TableOverview(
         verdict=table_verdict(info, metrics, findings), findings=findings,
-        passing=table_passing(info, metrics, prices), paths=access_paths(info),
+        passing=table_passing(info, metrics, prices), paths=access_paths(info, metrics),
         cost=table_cost_parts(info, metrics, prices),
     )

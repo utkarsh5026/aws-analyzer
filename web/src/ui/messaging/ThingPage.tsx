@@ -1,16 +1,18 @@
 /**
  * A queue's, topic's or EventBridge rule's own page (`#/messaging/@queue/orders`, `@topic/orders-events`,
  * `@rule/shop/order-placed`; GET /api/messaging/thing, server/messaging_things.py): whether messages get through it in
- * one sentence, its numbers in one strip, the part of the region's map about it, who a policy keeps out and the
+ * one sentence, its numbers in one strip, a queue as it is right now (LiveQueue.tsx), the part of the region's map about it, who a policy keeps out and the
  * command that lets them in, what to fix, what sends to it and what it reaches, its days, and its settings in plain
- * words. It comes from the read the region's page keeps, so opening one after another reads nothing.
+ * words. It comes from the read the region's page keeps, so opening one after another reads
+ * nothing but a queue's counts, followed live.
  */
 
 import { useEffect } from "preact/hooks";
-import type { Neighbour, ThingPage as Page, Setting, StripNumber, ThingStory } from "../../api/messaging";
+import type { Neighbour, ThingPage as Page, QueueSample, Setting, StripNumber, ThingStory } from "../../api/messaging";
 import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
 import { monthlyMoney } from "../../lib/functionList";
+import { liveStrip } from "../../lib/liveQueue";
 import {
   ANY_KIND,
   daysOf,
@@ -38,8 +40,10 @@ import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { WatchPageButton } from "../watch/WatchButton";
 import { ThingFlow } from "./FlowMap";
+import { LiveQueue } from "./LiveQueue";
 import { Controls, LetThemIn, Notes, useMessagingActions, useRegionRead } from "./parts";
 import { SidesChart } from "./SidesChart";
+import { type LiveQueueState, useLiveQueue } from "./useLiveQueue";
 
 const JSON_INDENT = 2;
 const CODE = [
@@ -73,10 +77,11 @@ function StripStat({ number }: { number: StripNumber }) {
   );
 }
 
-function Strip({ story }: { story: ThingStory }) {
+/** The strip, its messages waiting kept as the live panel's while it follows, so the page never says two counts. */
+function Strip({ story, sample }: { story: ThingStory; sample: QueueSample | null }) {
   return (
     <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
-      {story.strip.map((number) => (
+      {liveStrip(story.strip, sample).map((number) => (
         <StripStat key={number.label} number={number} />
       ))}
     </dl>
@@ -187,12 +192,13 @@ function Settings({ settings, source }: { settings: Setting[]; source: ThingStor
   );
 }
 
-function Body({ page, offered }: { page: Page; offered: Set<string> }) {
+function Body({ page, live, offered }: { page: Page; live: LiveQueueState; offered: Set<string> }) {
   const { story } = page;
   return (
     <>
       <VerdictPanel verdict={story.verdict} findings={page.findings} links={thingLinks(page)} />
-      <Strip story={story} />
+      <Strip story={story} sample={live.sample} />
+      {page.kind === "queue" ? <LiveQueue key={page.name} live={live} days={page.days} /> : null}
       <Notes notes={page.notes} />
       <ThingFlow map={page.map} days={page.days} />
       <LetThemIn letIns={page.let_in} />
@@ -263,6 +269,7 @@ export function ThingPage({ service, route }: { service: Service; route: Route }
   const base = `api/${MESSAGING}/thing?${asked}`;
   const read = useRegionRead<Page>(base);
   const page = read.data;
+  const live = useLiveQueue(page?.kind === "queue" ? page.name : "");
   const actions = useMessagingActions(service, days);
   useEffect(() => {
     if (page && kind === ANY_KIND) location.replace(thingPage(page.kind, page.name, days));
@@ -281,7 +288,7 @@ export function ThingPage({ service, route }: { service: Service; route: Route }
         {!page && read.reading ? (
           <Waiting service="messaging">Reading what sends to it, what reads it and their numbers…</Waiting>
         ) : null}
-        {page ? <Body key={page.read_at} page={page} offered={actions.offered} /> : null}
+        {page ? <Body key={page.read_at} page={page} live={live} offered={actions.offered} /> : null}
       </div>
     </ActionsContext.Provider>
   );

@@ -178,6 +178,12 @@ class _MetricReads:
                 found[metric.owner] = max(points)[1]
         return found
 
+    def oldest_age(self, queue: Queue) -> float | None:
+        """
+        How old a queue's oldest message is now, in seconds; None when CloudWatch says nothing for the last hour.
+        """
+        return self._oldest_now([queue]).get(queue.arn)
+
     def queue_numbers(self, queues: list[Queue], *, days: int = 7, daily: bool = False) -> dict[str, QueueNumbers]:
         """
         Each queue's numbers over the last `days` whole UTC days (by ARN), with the age of its oldest message now,

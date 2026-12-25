@@ -1,6 +1,6 @@
 /**
  * One item whole, beside the list: every attribute with its type, nested ones as a tree to fold, when it expires, the
- * other items that share its keys (a link each), and its JSON to copy. Esc or the ✕ closes it.
+ * other items that share its keys (a link each), its JSON to copy, and reading it as code. Esc or the ✕ closes it.
  */
 
 import { ArrowRight, X } from "lucide-preact";
@@ -16,6 +16,7 @@ import { B_PRE, B_WRAP, GHOST, OV_PANEL, QUIET, SEG, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
+import { CodeTabs } from "./CodeTabs";
 
 const OPEN_LEVELS = 1;
 const PANEL = [
@@ -25,6 +26,9 @@ const PANEL = [
 ].join(" ");
 const FIELD = "aa-ddb-field tw:py-2 tw:[&+&]:border-t tw:[&+&]:border-line tw:min-w-0";
 const VALUE = "aa-ddb-value tw:font-mono tw:text-[.82rem] tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]";
+
+const LOOKS = ["Attributes", "JSON", "Code"] as const;
+type Look = (typeof LOOKS)[number];
 
 type TreeValue = Parameters<typeof JsonTree>[0]["value"];
 
@@ -83,7 +87,7 @@ interface ItemPanelProps {
 
 /** The item with this key, read whole when it's opened. */
 export function ItemPanel({ table, ttlAttribute, itemKey, onClose }: ItemPanelProps) {
-  const [showsJson, setShowsJson] = useState(false);
+  const [look, setLook] = useState<Look>("Attributes");
   const { data: item, error } = useRead<OneItem>(itemAddress(table, itemKey));
   useEscape(onClose);
   return (
@@ -102,30 +106,30 @@ export function ItemPanel({ table, ttlAttribute, itemKey, onClose }: ItemPanelPr
           <Related table={table} item={item} />
           <div class="tw:flex tw:items-center tw:gap-2">
             <div class={SEG}>
-              <button type="button" class={showsJson ? "" : "aa-on"} onClick={() => setShowsJson(false)}>
-                Attributes
-              </button>
-              <button type="button" class={showsJson ? "aa-on" : ""} onClick={() => setShowsJson(true)}>
-                JSON
-              </button>
+              {LOOKS.map((each) => (
+                <button key={each} type="button" class={look === each ? "aa-on" : ""} onClick={() => setLook(each)}>
+                  {each}
+                </button>
+              ))}
             </div>
             <span class="tw:ml-auto" />
             <CopyButton text={item.json} label="Copy JSON" />
-            <CopyButton text={item.call} label="Copy as cell" />
           </div>
-          {showsJson ? (
+          {look === "Code" ? <CodeTabs snippets={item.snippets} call={item.call} /> : null}
+          {look === "JSON" ? (
             <div class={B_PRE}>
               <pre class={B_WRAP}>
                 <JsonText text={item.json} />
               </pre>
             </div>
-          ) : (
+          ) : null}
+          {look === "Attributes" ? (
             <dl class="tw:m-0">
               {item.fields.map((field) => (
                 <Field key={field.name} field={field} expires={field.name === ttlAttribute} />
               ))}
             </dl>
-          )}
+          ) : null}
         </>
       ) : null}
     </aside>

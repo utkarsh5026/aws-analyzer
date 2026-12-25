@@ -1,16 +1,16 @@
 ---
 name: agent-eval
-description: Measure how well the agent (src/aws_analyzer/agent/) answers - ask it a fixed set of questions about demo.py's Lambda data in moto with a real model, and grade each answer on the facts it states, what it gets wrong, the tools it calls, how many calls it takes and what in it no tool returned. Use before and after changing the agent's prompt, toolkits, tools' results, grounding or model handling, to show the change helped and broke nothing, or to compare two models.
+description: Measure how well the agent (src/aws_analyzer/agent/) answers - ask it a fixed set of questions about demo.py's Lambda, S3 and Step Functions data in moto with a real model, and grade each answer on the facts it states, what it gets wrong, the tools it calls, how many calls it takes and what in it no tool returned. Use before and after changing the agent's prompt, toolkits, tools' results, grounding or model handling, to show the change helped and broke nothing, or to compare two models.
 argument-hint: "[--model openai:gpt-4.1 | bedrock:sonnet | demo] [--cases a,b] [--repeat 3]"
 allowed-tools: Bash(.venv/bin/python .claude/skills/agent-eval/evals.py:*), Bash(python .claude/skills/agent-eval/evals.py:*)
 ---
 
 # Agent eval
 
-`evals.py` seeds demo.py's Lambda data in moto (fresh for every run), asks the agent each question in `cases.py`,
-and grades the answer. The data is synthetic and known (orders-etl's KeyError, AccessDenied and timeouts, report-api's
+`evals.py` seeds demo.py's data in moto (fresh for every run, only the services a case names), asks the agent each
+question in `cases.py`, and grades the answer. The data is synthetic and known (orders-etl's KeyError, AccessDenied and timeouts, report-api's
 reserved concurrency of 10, churn-scoring's idle provisioned concurrency, feature-backfill never called, gdpr-export in
-eu-west-1), so every case has a right answer on any day. Only the model is real.
+eu-west-1, demo-lake's logs/ folder, order-pipeline failing since orders-etl's last version), so every case has a right answer on any day. Only the model is real.
 
 ```bash
 .venv/bin/python .claude/skills/agent-eval/evals.py list
@@ -45,7 +45,11 @@ A run passes when the answer (its text and its findings' messages):
 | tools | `tools`, regexes of tool names | it never called one (a cause given without reading the logs) |
 | calls | `max_calls` | it took more tool calls than a sensible route |
 | grounding | the agent's `check_grounding()` | the answer it gave has a name, ID, number or region no tool returned, "none" over an incomplete read, or a citation ("[9]") that names no tool call |
-| error | | the model or the loop failed |
+| error | | the model or the loop failed, in any question of a conversation |
+| summary | `window` | the conversation was never summarized, so the run tested nothing |
+
+`long-conversation` asks seven questions before the one it grades, with the model taken to hold only 16,000 tokens, so
+deepagents has to summarize on the way; its cost, tokens and seconds are the whole conversation's.
 
 The table gives each case's runs passed, its facts stated, runs that said something wrong, claims per answer that no
 tool returned, the share of sentences stating a fact that cite a tool call (`cited`: not graded, but a model that
@@ -62,7 +66,7 @@ doing, but say so.
 ## Adding a case
 
 A case is an `EvalCase` in `cases.py`: a question about what the demo data holds (read demo.py's
-`seed_lambda_functions()` for the facts), the facts as regexes loose enough for any right wording, and what a wrong
+`seed_lambda_functions()`, `seed_s3()` or `seed_stepfunctions()` for the facts, and name the `services` it needs), the facts as regexes loose enough for any right wording, and what a wrong
 answer would say. A `trap` tests what the agent does when the data can't answer or tries to mislead; its `setup`
 changes the seeded world first (`deny_log_reads`, `inject_log_line`) and returns settings for the agent. Check a new
 case with `run --model demo --cases <name> --show` (the harness runs it), then with a real model, and keep its facts

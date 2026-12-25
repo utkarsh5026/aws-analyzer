@@ -831,6 +831,17 @@ A click on a name opens its page: whether messages get through, what sends to it
 `orders` keeps up, but 42 messages failed three times and wait in its dead-letter queue.
 { .muted }
 
+**A queue is followed live.** Its *Right now* panel looks every 5 seconds, so you can send a message, or deploy a fix, and see what happens:
+
+- **Is it keeping up?** Draining and when it will be empty, growing and how fast, or holding level.
+- **Is anything reading it?** When messages wait and none is being worked on, it says what to check: no function reads it, or the function's trigger is off.
+- **Did my message fail?** The moment one lands in the dead-letter queue is marked in red, with a button to the errors of the function that reads the queue.
+
+It stops after 15 minutes, or when you press *Stop*. SQS's counts are approximate and can lag by up to a minute, so give a change that long.
+
+??? more "What following a queue reads"
+    Every look is one GetQueueAttributes request for the queue and one for its dead-letter queue, about 1,440 requests an hour, or $0.0006. Who reads it (ListEventSourceMappings) and how old its oldest message is (one CloudWatch metric) are read once a minute.
+
 !!! tip "Worth knowing"
     The messages themselves are never shown. Receiving one hides it from its readers and counts as a try, so these pages use only counts, ages and settings, and every fix is a command to copy.
 
@@ -1526,15 +1537,15 @@ It reads in two steps, so the names show at once: first each table's settings, t
 Each DynamoDB table has a page of its own: whether it's healthy, how you can ask it for items, and the items themselves.
 { .gist }
 
-![A DynamoDB table's page in the browser, sessions on its Overview tab: the verdict that 12 requests were throttled in the last 24 hours, with Schema and Browse items; a strip of its 200 items, the units read and written with a line by the hour, 4% of its capacity used at its busiest, 12 throttled requests and $33.21 a month; how you can ask it for items, by session_id; the throttles as the first thing to fix, and beside it how the table is set up](images/browser-table-light.webp#only-light){ width="984" height="738" loading=lazy }
-![A DynamoDB table's page in the browser, sessions on its Overview tab: the verdict that 12 requests were throttled in the last 24 hours, with Schema and Browse items; a strip of its 200 items, the units read and written with a line by the hour, 4% of its capacity used at its busiest, 12 throttled requests and $33.21 a month; how you can ask it for items, by session_id; the throttles as the first thing to fix, and beside it how the table is set up](images/browser-table-dark.webp#only-dark){ width="984" height="738" loading=lazy }
+![A DynamoDB table's page in the browser, sessions on its Overview tab: the verdict that 12 requests were throttled in the last 24 hours, with Write a query and Browse items; a strip of its 200 items, the units read and written with a line by the hour, 4% of its capacity used at its busiest, 12 throttled requests and $33.21 a month; how you can ask it for items, by session_id; the throttles as the first thing to fix, and beside it how the table is set up](images/browser-table-light.webp#only-light){ width="984" height="738" loading=lazy }
+![A DynamoDB table's page in the browser, sessions on its Overview tab: the verdict that 12 requests were throttled in the last 24 hours, with Write a query and Browse items; a strip of its 200 items, the units read and written with a line by the hour, 4% of its capacity used at its busiest, 12 throttled requests and $33.21 a month; how you can ask it for items, by session_id; the throttles as the first thing to fix, and beside it how the table is set up](images/browser-table-dark.webp#only-dark){ width="984" height="738" loading=lazy }
 
 The sessions table's Overview, throttled although its capacity is mostly unused.
 { .muted }
 
 Open one from the [list](#tables), from the search, or from whatever uses it, such as a state machine's step.
 
-**Overview** says in a sentence what matters most, then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
+**Overview** says in a sentence what matters most, then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you, how much it was used in the last day, and whether it was throttled. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
 
 ![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](images/browser-items-light.webp#only-light){ width="984" height="615" loading=lazy }
 ![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](images/browser-items-dark.webp#only-dark){ width="984" height="615" loading=lazy }
@@ -1548,7 +1559,21 @@ One customer's orders, the failed one open.
 - **Add a filter** keeps the items whose other attributes match. DynamoDB filters after it reads, so a filtered page stops after 5,000 items read and says how many it read; *More items* carries on.
 - **Count them all** gives the exact number, of every item or of those your filter keeps. DynamoDB only counts by reading them all, so it says first what that takes.
 - **A click on a row** opens the whole item beside the list: every attribute with its type, nested ones to unfold, its JSON to copy, when it expires, and links to the other items that share its keys.
+- **Code** writes the same read as Python, an AWS CLI command, JavaScript or a notebook cell, ready to copy: reserved words and value types are taken care of. An open item has it too.
 - **The line above the list** says what the read cost in read units. The address holds what you asked for, so a reload or a bookmark shows the same items.
+
+![The orders table's Query advisor: I know status is failed, and want 5 of them by created, highest or newest first; the verdict Query the index by-status, with See these items; 5 items read for 1 read unit; the query as Python, with AWS CLI and JavaScript beside it; and why the table's own key can't answer it](images/browser-advisor-light.webp#only-light){ width="984" height="1015" loading=lazy }
+![The orders table's Query advisor: I know status is failed, and want 5 of them by created, highest or newest first; the verdict Query the index by-status, with See these items; 5 items read for 1 read unit; the query as Python, with AWS CLI and JavaScript beside it; and why the table's own key can't answer it](images/browser-advisor-dark.webp#only-dark){ width="984" height="1015" loading=lazy }
+
+The five newest failed orders: which index to ask, and the code that asks it.
+{ .muted }
+
+**Query advisor** answers "how should my code ask for this?". Say what your program knows about the items, with an example value, how many it wants and in what order.
+
+- **It tries each key that fits** on your example, so what it says a way reads is what it did read, and puts the cheapest first. Reading the whole table is beside it, to compare.
+- **It says why the other keys can't**: one needs an exact value you don't have, or an index doesn't copy an attribute you ask about.
+- **When no key fits**, it designs the index that would, with what it would hold, about what it would cost a month, and the command that creates it. The page never runs that command.
+- **It reads a little of the table**: up to about 1 MB for each way it tries, and at most 200 items to design an index. It says how many read units that took.
 
 ![The orders table's Schema tab: the verdict that amount is a number in 366 items but a string in 1, with See the odd items; 408 items read for 120 read units; 3 kinds of item, 14 attributes, the largest item 330 KB; a grid of each attribute's type and which of ORDER, PROFILE and EXPORT items have it; beside it status open, its values shipped 54%, paid 33%, refunded 6% and failed 5%](images/browser-schema-light.webp#only-light){ width="984" height="738" loading=lazy }
 ![The orders table's Schema tab: the verdict that amount is a number in 366 items but a string in 1, with See the odd items; 408 items read for 120 read units; 3 kinds of item, 14 attributes, the largest item 330 KB; a grid of each attribute's type and which of ORDER, PROFILE and EXPORT items have it; beside it status open, its values shipped 54%, paid 33%, refunded 6% and failed 5%](images/browser-schema-dark.webp#only-dark){ width="984" height="738" loading=lazy }

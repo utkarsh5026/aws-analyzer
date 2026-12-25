@@ -159,8 +159,8 @@ def _table_row(report: TableReport, prices: dict[str, float]) -> dict[str, Any]:
 def _usage(metrics: TableMetrics | None) -> dict[str, Any]:
     if metrics is None:
         return {"read_units_used": None, "write_units_used": None, "throttles": None}
-    return {"read_units_used": metrics.read_units, "write_units_used": metrics.write_units,
-            "throttles": metrics.read_throttles + metrics.write_throttles}
+    return {"read_units_used": metrics.all_read_units if metrics.has_data else None,
+            "write_units_used": metrics.all_write_units if metrics.has_data else None, "throttles": metrics.throttles}
 
 
 _TABLE_COLUMNS = [

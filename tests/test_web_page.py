@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -51,6 +51,7 @@ from aws_analyzer.glue import GlueAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
+from aws_analyzer.server import feeds as feeds_module
 from aws_analyzer.server.app import create_app
 from aws_analyzer.server.catalog import SERVICES, PagesOnlyView
 from aws_analyzer.server.demo import simulated
@@ -836,6 +837,31 @@ def test_messagings_tabs_are_lists_whose_lines_open_a_page_of_their_own(page, se
         expect(page.locator(".aa-crumbs")).to_contain_text(tab.title())
         expect(page.locator(".aa-ov-verdict, .aa-nothing").first).to_be_visible()
     expect(page.locator(".aa-report, .aa-side .aa-cmds")).to_have_count(0)
+
+
+def test_a_queues_page_follows_it_live_until_stopped(page, served, watched_queue, monkeypatch):
+    """
+    A queue's Right now panel counts a message as it arrives, says when one fails, and stops and starts again.
+    """
+    monkeypatch.setitem(feeds_module.FEEDS, ("messaging", "queue"),
+                        replace(feeds_module.FEEDS["messaging", "queue"], every=0.3))
+    sqs = boto3.client("sqs", region_name="us-east-1")
+    _open(page, served, "#/messaging/queues")
+    page.get_by_role("button", name="Read again").click()
+    page.locator(".aa-mx-line", has=page.get_by_text("refunds", exact=True)).click()
+    live = page.locator(".aa-mx-live")
+    expect(live.locator(".aa-mx-live-head")).to_have_text("Nothing waits")
+    sqs.send_message(QueueUrl=sqs.get_queue_url(QueueName="refunds")["QueueUrl"], MessageBody="{}")
+    expect(live.locator(".aa-mx-live-head")).to_have_text("1 message waits")
+    expect(page.locator(".aa-ov-strip")).to_contain_text("Waiting now1")
+    sqs.send_message(QueueUrl=watched_queue, MessageBody="{}")
+    expect(live.locator(".aa-mx-live-head")).to_have_text("1 message just failed")
+    expect(live.locator(".aa-mx-live-failed")).to_have_count(1)
+    expect(live.locator("a", has_text=f"Open {WATCHED_QUEUE}")).to_be_visible()
+    live.get_by_role("button", name="Stop").click()
+    expect(live.locator("h2")).to_have_text("Stopped")
+    live.get_by_role("button", name="Look again").click()
+    expect(live.locator("h2")).to_have_text("Right now")
 
 
 def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served, plain_service):
@@ -3834,6 +3860,49 @@ def test_a_tables_items_are_asked_for_by_key_filtered_and_opened_whole(page, ser
     page.reload()
     expect(page.get_by_label("pk, a string")).to_have_value("USER#1")
     expect(rows.first).to_contain_text("USER#1")
+
+
+def test_the_code_that_reads_the_same_items_is_there_to_copy(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=items&pk=USER%231")
+    page.get_by_role("button", name="Code", exact=True).click()
+    code = page.locator(".aa-ddb-snippets")
+    expect(code).to_contain_text('Key("pk").eq("USER#1")')
+    code.get_by_role("button", name="JavaScript").click()
+    expect(code).to_contain_text("paginateQuery")
+    page.locator(".aa-ddb-row").first.click()
+    item = page.get_by_label("Item", exact=True)
+    item.get_by_role("button", name="Code", exact=True).click()
+    expect(item).to_contain_text("GetCommand")
+
+
+def test_the_query_advisor_finds_the_way_that_reads_the_least(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=advisor")
+    ask = page.get_by_role("button", name="Find the best way")
+    expect(ask).to_be_disabled()
+    page.get_by_label("Attribute to ask by").fill("status")
+    page.get_by_label("Value to ask by").fill("failed")
+    page.get_by_label("Attribute to order by").fill("created")
+    page.get_by_label("Which end comes first").select_option("1")
+    page.get_by_label("How many items").fill("5")
+    page.keyboard.press("Enter")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Query the index by-status")
+    expect(page.locator(".aa-ddb-tried")).to_have_text("5 items read, all of them wanted")
+    expect(page.locator(".aa-ddb-others")).to_contain_text("it needs an exact pk, which you don't have")
+    page.reload()
+    expect(page.get_by_label("Value to ask by")).to_have_value("failed")
+    page.get_by_role("link", name="See these items").first.click()
+    expect(page.locator(".aa-chip.aa-on")).to_have_text("by-status")
+    expect(page.locator(".aa-ddb-row").first).to_contain_text("failed")
+
+
+def test_the_query_advisor_designs_the_index_that_is_missing(page, served):
+    _open(page, served, "#/dynamodb/@table/orders?tab=advisor&known=%5B%5B%22email%22%2C%22%3D%22%2C%22user1%40example.com%22%5D%5D")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("No key fits")
+    index = page.get_by_label("An index on email")
+    expect(index).to_contain_text("aws dynamodb update-table --table-name orders")
+    expect(index).to_contain_text("by-email")
+    page.get_by_label("Value to ask by").fill("")
+    expect(page.get_by_text("Give an example value for email.")).to_be_visible()
 
 
 def test_a_tables_schema_shows_what_each_kind_of_item_holds(page, served):

@@ -75,7 +75,10 @@ def _metrics_row(metrics: TableMetrics | None) -> dict[str, Any] | None:
     return {"hours": metrics.hours, "has_data": metrics.has_data, "read_units": metrics.read_units,
             "write_units": metrics.write_units, "peak_reads_per_second": metrics.peak_reads,
             "peak_writes_per_second": metrics.peak_writes, "read_throttles": metrics.read_throttles,
-            "write_throttles": metrics.write_throttles}
+            "write_throttles": metrics.write_throttles,
+            "indexes": [{"name": usage.index, "read_units": usage.read_units, "write_units": usage.write_units,
+                         "read_throttles": usage.read_throttles, "write_throttles": usage.write_throttles}
+                        for usage in metrics.indexes] or None}
 
 
 def _billing(info: TableInfo) -> str:
@@ -102,7 +105,7 @@ def _listed_table(report: TableReport, prices: dict[str, float]) -> dict[str, An
                            "items": info.item_count, "size": human_size(info.size_bytes),
                            "billing": _billing(info), "indexes": [i.name for i in info.indexes],
                            "stream": info.stream, "estimated_monthly_cost": human_money(cost),
-                           "throttles_last_day": (metrics.read_throttles + metrics.write_throttles) if metrics else None,
+                           "throttles_last_day": metrics.throttles if metrics else None,
                            "warnings": sum(level == "warn" for level, _ in found)}
     errors = dict(info.errors)
     if report.metrics_error:

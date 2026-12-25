@@ -139,7 +139,7 @@ ui.tables()
 `table_info()` tells you how to read a table (every index with the `query(...)` call for it) and what's risky or wasteful about it.
 { .gist }
 
-Its findings catch no point-in-time recovery, throttled requests, and provisioned capacity far above or close to what's used. It also shows the last 24 hours of usage from CloudWatch, TTL, the stream, encryption and tags.
+Its findings catch no point-in-time recovery, throttled requests (on the table or on one of its indexes, and which), and provisioned capacity far above or close to what's used. It also shows the last 24 hours of usage from CloudWatch, the table's and each index's, TTL, the stream, encryption and tags.
 
 ```python
 ui.table_info("acme-app")

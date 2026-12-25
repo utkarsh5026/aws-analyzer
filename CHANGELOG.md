@@ -11,10 +11,19 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- ☁️ **Browser: ask Nim why, how serious it is and what to do first**
+- ☁️ **Browser: ask Nim why, how serious it is and what to do first** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
   - Questions under a page's verdict open an answer in a bubble, with the command to copy, made from what was read (no AI).
   - A failing Lambda function's say why it fails, and whether its failed events are lost or kept.
   - An error can say what to do about it: the server that stopped, a sign-in that ran out, AWS asking for a pause.
+- 📨 **Browser: a queue, live on its page** ([#522](https://github.com/utkarsh5026/aws-analyzer/pull/522))
+  - *Right now* says if a queue is draining and when it's empty, growing, or if nothing is taking its messages and what to check.
+  - It marks the moment messages fail for good, with buttons to the errors of the function that reads the queue.
+  - It looks every 5 seconds while the page is open, for 15 minutes at most; *Stop* ends it, and no message is ever received.
+- 📊 **Browser: a query advisor for DynamoDB tables** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
+  - Say what your code knows about the items it wants: it tries each key and index, and shows the one that reads the least.
+  - When no key fits, it designs the index that would, with its cost and the command that creates it.
+- 📊 **Browser: DynamoDB reads as code to copy** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
+  - *Code* on the Items tab and on an open item writes the same read in Python, the AWS CLI or JavaScript.
 - 🌐 **Browser: watch DynamoDB tables and API Gateway APIs** ([#516](https://github.com/utkarsh5026/aws-analyzer/pull/516))
   - A table needs attention when it keeps throttling, and says if it's reads or writes, and on which index.
   - An API needs attention when its requests end in a 5xx, and names the route and the error from its access log.
@@ -120,6 +129,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 📊 **DynamoDB: throttled indexes are seen** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
+  - A table whose index was throttled was called healthy. Now the page, `table_info()`, `tables()` and the agent say so, and on which index.
+  - The cost of requests now counts what the indexes read and write, so an on-demand table's may go up.
+- 🤖 **Agent: a long conversation's summaries count in its cost** ([#524](https://github.com/utkarsh5026/aws-analyzer/pull/524))
+  - A conversation too long for the model is summarized by a model call of its own, which an answer's cost and tokens left out.
+  - Your dollar limit per question (`Budget(usd=)`) now counts it too, so a question that needs a summary can reach it sooner.
 - 🔎 **Browser: a page opened right after the server starts no longer says `_DeadlockError`** ([#511](https://github.com/utkarsh5026/aws-analyzer/pull/511))
   - It happened when several parts of a page loaded the same service for the first time at once.
 - 📜 **Browser: live logs no longer lose lines** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
@@ -2337,7 +2352,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   items and how deep the file nests. A `.json` file bigger than the 512 KB preview window now shows its start as a
   tree (or a table of its first records) instead of raw text.
   ([#24](https://github.com/utkarsh5026/aws-analyzer/pull/24))
-- Every report's title chip starts with an icon for its service (🪣 S3, 🗄️ DynamoDB, 📚 Bedrock KB, 💬 Bedrock chat,
+- Every report's title chip starts with an icon for its service (🪣 S3, 📊 DynamoDB, 📚 Bedrock KB, 💬 Bedrock chat,
   🧪 SageMaker), so in a notebook that mixes them you can tell at a glance where each report came from. `help()`
   gives each group of commands an icon too (💰 Cut cost, 🔎 Search and answer, 💻 This notebook, ...).
   ([#26](https://github.com/utkarsh5026/aws-analyzer/pull/26))

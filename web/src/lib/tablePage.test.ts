@@ -10,6 +10,7 @@ import {
   itemsQueryOf,
   itemsRoute,
   NO_QUERY,
+  pathUseWords,
   pathWords,
   readWords,
   tablePage,
@@ -165,7 +166,18 @@ describe("the page's words", () => {
     size_bytes: 1,
     capacity: "",
     state: "",
+    read_units: null,
+    write_units: null,
+    throttles: null,
   };
+
+  it("say what each key was used for, when CloudWatch was read", () => {
+    expect(pathUseWords(path, 24)).toBe("");
+    expect(pathUseWords({ ...path, read_units: 0, write_units: 0 }, 24)).toBe("not used in 24 h");
+    expect(pathUseWords({ ...path, read_units: 1204, write_units: 80 }, 24)).toBe(
+      "1,204 read and 80 write units in 24 h",
+    );
+  });
 
   it("say what each key lets you ask", () => {
     expect(pathWords(path)).toBe("Give a pk to get its items in sk order, or only a range of sk.");
