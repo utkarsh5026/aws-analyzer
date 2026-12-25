@@ -1509,15 +1509,19 @@ nothing in `src/`, `web/` or `docs/` may import, ship or link to the lab, and `a
 there. Its look is its own too (`agent-lab/web/src/lab.css`), so `/web`'s and `/redesign`'s design rules don't apply to
 it; the code style above does.
 
-- `agent_lab/trials/` is the testing, with no web in it: `lambda_facts.py` (a `FactSheet`, sentences with keys, none
-  written by a model; another service is a `<service>_facts.py` and its line in `runner.py`'s `FACT_READERS`),
-  `questions.py` (a point whose numbers, names or errors its facts don't hold is turned down), `marking.py` (a mark must
+- `agent_lab/trials/` is the testing, with no web in it: `lambda_facts.py` and `s3_facts.py` (a `FactSheet`, sentences with keys,
+  none written by a model; a part that can't be read, or is too big, becomes a problem and never a partial fact),
+  `facts.py` (what they share, and `Subject`, the words a service's questions are asked in: 'function', 'bucket'),
+  `questions.py` (a point whose numbers, names, paths or errors its facts don't hold is turned down), `marking.py` (a mark must
   quote the answer; `check_marker` tests the marker itself), `helper.py` (`agent_like`: a copy of the agent with an
   analyzer of its own) and `runner.py` (`TrialRunner`, telling a listener each `TrialEvent`; facts that move are read
   again before an answer resting on them is called wrong).
 - `lab.py` holds the tests a running lab has (`TestRun`, one at a time), `events.py` writes events as JSON, `app.py` is
   the server (a long poll per batch of events, so it's live through any proxy) and `cli.py` is `agent-lab`, with `--demo`
-  on `scripted_model.py`, which plays the writer, the agent and the marker and slips on purpose.
+  on `scripted_model.py`, which plays the writer, the agent and the marker and slips on purpose (what it asks is
+  `<service>_topics.py`).
+- **Another service** is a `<service>_facts.py` with its `Subject`, its line in `runner.py`'s `FACT_READERS`, its words
+  in `lab.py`'s `SERVICES`, its topics, and its data in `demo.py`.
 - `web/` is the page (Preact; pure side `test.ts`, `scale.ts`, `quote.ts`), built into `agent_lab/site/`, committed:
   `npm run build` there after a change, which `tests/test_site.py` checks.
 - `cd agent-lab && python -m pytest` runs its tests; CI's Agent Lab job does too. `/agent-eval` is the other way to

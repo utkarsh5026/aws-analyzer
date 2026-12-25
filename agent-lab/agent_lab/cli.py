@@ -19,6 +19,7 @@ from aws_analyzer.server.links import notebook_instance_address, page_link
 from .app import create_app
 from .demo import demo_agent
 from .lab import Lab
+from .trials import FACT_READERS
 
 PORT = 8790
 
@@ -41,7 +42,7 @@ def _agent(args: argparse.Namespace) -> Iterator[AgentAnalyzer]:
         with demo_agent() as agent:
             yield agent
         return
-    yield AgentAnalyzer(region=args.region, profile=args.profile, toolkits=["lambda"], mcp=False)
+    yield AgentAnalyzer(region=args.region, profile=args.profile, toolkits=list(FACT_READERS), mcp=False)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
