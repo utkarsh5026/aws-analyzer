@@ -831,6 +831,17 @@ A click on a name opens its page: whether messages get through, what sends to it
 `orders` keeps up, but 42 messages failed three times and wait in its dead-letter queue.
 { .muted }
 
+**A queue is followed live.** Its *Right now* panel looks every 5 seconds, so you can send a message, or deploy a fix, and see what happens:
+
+- **Is it keeping up?** Draining and when it will be empty, growing and how fast, or holding level.
+- **Is anything reading it?** When messages wait and none is being worked on, it says what to check: no function reads it, or the function's trigger is off.
+- **Did my message fail?** The moment one lands in the dead-letter queue is marked in red, with a button to the errors of the function that reads the queue.
+
+It stops after 15 minutes, or when you press *Stop*. SQS's counts are approximate and can lag by up to a minute, so give a change that long.
+
+??? more "What following a queue reads"
+    Every look is one GetQueueAttributes request for the queue and one for its dead-letter queue, about 1,440 requests an hour, or $0.0006. Who reads it (ListEventSourceMappings) and how old its oldest message is (one CloudWatch metric) are read once a minute.
+
 !!! tip "Worth knowing"
     The messages themselves are never shown. Receiving one hides it from its readers and counts as a try, so these pages use only counts, ages and settings, and every fix is a command to copy.
 
