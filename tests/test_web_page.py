@@ -47,6 +47,7 @@ from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.athena import AthenaAnalyzer, AthenaView
 from aws_analyzer.ecs import ECSAnalyzer
+from aws_analyzer.glue import GlueAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
@@ -210,6 +211,13 @@ def _ecs_view() -> PagesOnlyView:
     return PagesOnlyView(ECSAnalyzer(region="us-east-1", **_demo_module().seed_ecs()))
 
 
+def _glue_view() -> PagesOnlyView:
+    """
+    Glue's reads over acme's jobs, which have pages only too.
+    """
+    return PagesOnlyView(GlueAnalyzer(region="us-east-1", **_demo_module().seed_glue()))
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -226,6 +234,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["opensearch"] = _opensearch_view()
         SERVED_VIEWS["athena"] = _athena_view()
         SERVED_VIEWS["ecs"] = _ecs_view()
+        SERVED_VIEWS["glue"] = _glue_view()
         _demo_module().seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
@@ -345,6 +354,25 @@ def _hash(page: Page) -> str:
     return page.evaluate("decodeURIComponent(location.hash)")
 
 
+def _assert_centred(panel) -> None:
+    """
+    The panel has the same room on its left as on its right, in the box around it.
+    """
+    box, around = panel.bounding_box(), panel.locator("..").bounding_box()
+    left_of, right_of = box["x"] - around["x"], around["x"] + around["width"] - box["x"] - box["width"]
+    assert left_of > 0 and abs(left_of - right_of) < 2
+
+
+def test_a_missing_permission_is_centred_on_a_list_page(page, served):
+    message = ("AWS refused it (AccessDeniedException): User: arn:aws:iam::123456789012:user/ana is not authorized to "
+               "perform: dynamodb:ListTables on resource: * because no identity-based policy allows it")
+    page.route("**/api/dynamodb/tables*", lambda route: route.fulfill(status=502, json={"message": message}))
+    _open(page, served, "#/dynamodb/tables")
+    panel = page.locator("section.aa-access")
+    expect(panel.locator("h3")).to_have_text("Couldn't read the tables: a permission is missing")
+    _assert_centred(panel)
+
+
 def test_a_missing_permission_shows_the_policy_to_add(page, served):
     message = ("AWS refused it (AccessDeniedException): User: arn:aws:sts::123456789012:assumed-role/notebook-role/i-0 "
                "is not authorized to perform: lambda:GetFunction on resource: "
@@ -357,6 +385,9 @@ def test_a_missing_permission_shows_the_policy_to_add(page, served):
     expect(panel).to_contain_text("The role notebook-role isn't allowed lambda:GetFunction")
     expect(panel.locator("pre")).to_contain_text("function:orders-etl")
     expect(panel.locator("pre")).not_to_contain_text("lambda:ListFunctions")
+    expect(panel.locator("pre .tok-propertyName", has_text="Action")).to_be_visible()
+    expect(panel.locator("pre .tok-string", has_text="lambda:GetFunction")).to_be_visible()
+    _assert_centred(panel)
     panel.get_by_role("button", name="Everything for Lambda").click()
     expect(panel.locator("pre")).to_contain_text("lambda:ListFunctions")
 
@@ -522,7 +553,7 @@ SCENE_ADDRESSES = {
     "dynamodb": "#/dynamodb/@table/orders", "stepfunctions": "#/stepfunctions/@machine/order-pipeline",
     "apigateway": "#/apigateway/@api/orders-api", "vpc": "#/vpc/@vpc/acme-prod",
     "bedrock_kb": "#/bedrock_kb/@kb/support-docs", "opensearch": "#/opensearch/@store/vectors-prod",
-    "ecs": "#/ecs/@service/prod%2Fcheckout-api",
+    "ecs": "#/ecs/@service/prod%2Fcheckout-api", "glue": "#/glue/@job/orders-daily-etl",
 }
 
 
@@ -3376,6 +3407,43 @@ def test_an_ecs_services_page_leads_from_its_verdict_to_what_the_task_said_last(
     expect(page.locator(".aa-ecs-events li").first).to_be_visible()
     page.evaluate("location.hash = '#/ecs/@service/prod%2Femail-sender?tab=settings'")
     expect(page.locator(".aa-ecs-container")).to_contain_text("SMTP_PASSWORD")
+
+
+def test_the_glue_list_leads_with_the_job_thats_failing_and_narrows(page, served):
+    _open(page, served, "#/glue")
+    expect(page.locator(".aa-gl-banner")).to_contain_text("orders-daily-etl: The column discount_code isn't there")
+    expect(page.locator(".aa-gl-row").first).to_contain_text("Failing")
+    expect(page.locator(".aa-gl-bars").first).to_be_visible()
+    page.locator(".aa-fl-views button", has_text="Runs failed").click()
+    expect(page.locator(".aa-gl-name")).to_have_text(["orders-daily-etl", "clickstream-sessions"])
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.locator("#aa-gl-find").fill("arn:aws:glue:us-east-1:123456789012:job/customer-dedupe")
+    expect(page.locator(".aa-gl-name")).to_have_text(["customer-dedupe"])
+
+
+def test_a_glue_jobs_page_leads_from_its_verdict_to_the_line_that_failed(page, served):
+    _open(page, served, "#/glue/@job/orders-daily-etl")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("Its last 8 runs failed")
+    expect(page.locator(".aa-gl-bar")).to_have_count(11)
+    page.get_by_role("link", name="See why it failed").click()
+    expect(page).to_have_url(re.compile(r"#/glue/@job_run/jr_\w+\?job=orders-daily-etl$"))
+    expect(page.locator(".aa-gl-said")).to_contain_text("UNRESOLVED_COLUMN")
+    expect(page.locator(".aa-gl-lines .aa-telling").first).to_contain_text("Traceback")
+    page.locator(".aa-gl-log button", has_text="Output").click()
+    expect(page.locator(".aa-gl-lines")).to_contain_text("reading raw_orders")
+    page.locator(".aa-crumbs a", has_text="orders-daily-etl").click()
+    expect(page).to_have_url(re.compile(r"#/glue/@job/orders-daily-etl$"))
+
+
+def test_a_glue_jobs_runs_narrow_and_its_settings_hide_values(page, served):
+    _open(page, served, "#/glue/@job/clickstream-sessions")
+    page.locator(".aa-gl-causes a", has_text="Ran out of memory").click()
+    expect(page.locator(".aa-gl-run")).to_have_count(6)
+    page.get_by_role("button", name="Worked 50").click()
+    expect(page.locator(".aa-gl-run")).to_have_count(50)
+    page.evaluate("location.hash = '#/glue/@job/finance-month-end?tab=settings'")
+    expect(page.locator(".aa-gl-arguments")).to_contain_text("--ledger_db_password")
+    expect(page.locator(".aa-gl-arguments")).to_contain_text("not shown")
 
 
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):

@@ -19,7 +19,8 @@ EventBridge rules read as one map (where did my message go?), and `vpc/` (a pack
 subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda function behind an internet gateway
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
 View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
-`ecs_pages.py` there). The code they
+`ecs_pages.py` there) and `glue/` for Glue jobs and their runs (see `glue_pages.py` there; Glue's tables and crawlers
+are `athena/`'s). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1844,6 +1845,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `problem_rank`) and `overview` (`service_overview`, which a line in the list and the page both draw). ECS keeps a
   stopped task about an hour and 100 events, which the pages say. `tests/fake_ecs.py`'s `acme()` is the scene, for the
   tests, demo.py's `seed_ecs()` and `/redesign`'s server.
+- `glue_list.py`, `glue_pages.py`: Glue jobs, pages only like ECS (`#/glue/jobs`, `#/glue/@job/<name>` and
+  `#/glue/@job_run/<run id>?job=<name>`, `web/src/ui/glue/`, loaded with import() on first open by `LazyGlue.tsx`, pure
+  side `lib/glueList.ts` and `lib/glue.ts`), routes in `glue_routes.py`, imported on first use: `GET
+  /api/glue/jobs?step=list|runs&refresh=` (`JobLister`, kept for `LIST_KEPT`), `/job?name=&since=&until=&refresh=`
+  (`JobPage`, kept for `PAGE_KEPT`), `/run?job=&run=` and `/run-log?job=&run=&stream=`; what they share is
+  `glue_parts.py`. Its core is `src/aws_analyzer/glue/` (no View: `PAGES_ONLY`); `analysis/` is pure: `failures`
+  (`explain_failure` over `KNOWN_FAILURES`; `failure_causes`), `versions` (each Glue version's end of support), `history`
+  (`failing_streak`, `last_good`, `what_changed`, `slowdown`, `worker_use`), `cost` (a run costs only its share of the
+  window), `findings`, `listing` (`job_status`, `problem_rank`), `overview` and `run_story` (one run's verdict;
+  `telling_lines`, the traceback in its log). An argument's value is kept only when it's one of Glue's own settings
+  (`SHOWN_ARGUMENTS`), else just its name. `tests/fake_glue.py`'s `acme()` is the scene, for the tests, demo.py's
+  `seed_glue()` and `aws-analyzer demo`.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
   `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
   `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,

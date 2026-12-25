@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A table needs attention when it keeps throttling, and says if it's reads or writes, and on which index.
   - An API needs attention when its requests end in a 5xx, and names the route and the error from its access log.
   - *Tell me when…* a table's new index is ready, or an API's next 50 requests had no server error.
+- 🧩 **Browser: Glue jobs, which are failing and why** ([#515](https://github.com/utkarsh5026/aws-analyzer/pull/515))
+  - *Glue jobs* lists the region's jobs, the ones in trouble first, with their newest runs, what starts them and what they cost a month.
+  - A job's page says in one sentence whether it works, why runs fail and what that cost, and when fewer workers or a newer version would cost less.
+  - A run's page explains its error in plain words, with the line of the script and the log lines that say so.
 - 🌐 **Browser: save what you watch as a set** ([#513](https://github.com/utkarsh5026/aws-analyzer/pull/513))
   - Press *Sets* on the Watch tab to keep the wall under a name, like Checkout, and open it again with a click.
   - It asks before dropping something that's in no set, and keeps what you're waiting to be told about.

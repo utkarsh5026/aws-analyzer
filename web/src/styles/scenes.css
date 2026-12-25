@@ -20,7 +20,7 @@
 .aa-scene-stepfunctions { --aa-loop: 8s; }
 .aa-scene-apigateway, .aa-scene-dynamodb { --aa-loop: 5.4s; }
 .aa-scene-athena, .aa-scene-sagemaker_env, .aa-scene-cloudwatch_logs { --aa-loop: 4.4s; }
-.aa-scene-ecs { --aa-loop: 5s; }
+.aa-scene-ecs, .aa-scene-glue { --aa-loop: 5s; }
 .aa-scene-opensearch { --aa-loop: 3.2s; }
 .aa-scene-bedrock_chat { --aa-loop: 5s; }
 .aa-scene-agent { --aa-loop: 7s; }
@@ -198,6 +198,11 @@
 }
 .aa-sc-crate { left: 48px; top: 52px; }
 
+/* Glue */
+.aa-sc-pipe { width: 80px; height: 22px; box-sizing: border-box; border-radius: 4px; border: 1.5px solid currentColor; }
+.aa-sc-drop { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.aa-sc-record { width: 12px; height: 6px; border-radius: 2px; background: var(--accent); }
+
 /* VPC */
 .aa-sc-packet {
   left: 19px;
@@ -233,6 +238,10 @@
   .aa-scene-vpc > .aa-sc-lead { animation-name: aa-lead-vpc; }
   .aa-scene-cloudwatch_logs > .aa-sc-lead { animation-name: aa-lead-cloudwatch-logs; }
   .aa-scene-ecs > .aa-sc-lead { animation-name: aa-lead-ecs; }
+  .aa-scene-glue > .aa-sc-lead { animation-name: aa-lead-glue; }
+  .aa-sc-pipe { animation-name: aa-sc-pipe; }
+  .aa-sc-drop { animation-name: aa-sc-drop; }
+  .aa-sc-record { animation-name: aa-sc-record; }
   .aa-scene-agent > .aa-sc-lead { animation-name: aa-lead-agent; }
 
   .aa-sc-front { animation: aa-sc-jiggle var(--aa-loop) ease-in-out var(--aa-rounds); transform-origin: 44% 95%; }
@@ -637,6 +646,19 @@
 }
 @keyframes aa-sc-crate { 0%, 48% { opacity: 1; scale: 1; } 48.5%, 92% { opacity: 0; scale: 1; } 93% { opacity: 0; scale: .5; } 100% { opacity: 1; scale: 1; } }
 @keyframes aa-sc-stowed { 0%, 47.9% { opacity: 0; } 48%, 88% { opacity: 1; translate: 0 0; } 96%, 100% { opacity: 0; } }
+
+/* Glue: pushes the loose pipe on by 30%, lets go at 40%, hops as the data runs through, and pulls it off again. */
+@keyframes aa-lead-glue {
+  0% { translate: 34px 0; rotate: 0deg; }
+  30% { translate: 0 0; rotate: -8deg; }
+  38% { translate: 2px 0; rotate: 0deg; scale: 1.05 .94; }
+  50% { translate: 2px -12px; scale: .97 1.04; }
+  58%, 80% { translate: 2px 0; scale: 1; }
+  100% { translate: 34px 0; rotate: 0deg; }
+}
+@keyframes aa-sc-pipe { 0% { translate: 34px 0; } 30%, 80% { translate: 0 0; } 100% { translate: 34px 0; } }
+@keyframes aa-sc-drop { 0%, 24% { opacity: 0; scale: .3; } 32% { opacity: 1; scale: 1.6 1; } 42%, 80% { opacity: 1; scale: 1; } 90%, 100% { opacity: 0; scale: .3; } }
+@keyframes aa-sc-record { 0%, 42% { opacity: 0; translate: 0 0; } 46% { opacity: 1; } 68% { opacity: 1; } 74%, 100% { opacity: 0; translate: 134px 0; } }
 
 /* VPC: into the wall at 15%, through the route by 42%, the packet delivered at 60%, home again. */
 @keyframes aa-lead-vpc {

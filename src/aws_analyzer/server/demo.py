@@ -148,6 +148,7 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
     from ..bedrock_chat import BedrockChatAnalyzer
     from ..bedrock_kb import BedrockKBAnalyzer
     from ..ecs import ECSAnalyzer
+    from ..glue import GlueAnalyzer
     from ..lambda_functions import LambdaAnalyzer
     from ..opensearch import OpenSearchAnalyzer
     from ..s3 import S3Analyzer
@@ -179,7 +180,8 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
                  "stepfunctions": StepFunctionsAnalyzer(region=REGION, **states),
                  "opensearch": OpenSearchAnalyzer(region=REGION, **demo.seed_opensearch()),
                  "athena": AthenaAnalyzer(region=REGION, **demo.seed_athena()),
-                 "ecs": ECSAnalyzer(region=REGION, **demo.seed_ecs())}
+                 "ecs": ECSAnalyzer(region=REGION, **demo.seed_ecs()),
+                 "glue": GlueAnalyzer(region=REGION, **demo.seed_glue())}
     demo.seed_cloudwatch_logs()
     return analyzers
 
