@@ -120,7 +120,9 @@ mkdocs serve                                   # preview docs/ at http://127.0.0
 mkdocs build --strict                          # what the Docs workflow runs: broken links and anchors fail
 python .claude/skills/check/snapshot.py run OUT [--root CHECKOUT]  # every report as text and HTML (pip install time-machine)
 python .claude/skills/check/snapshot.py compare BASE NEW           # what a refactor changed in them (see /check)
-python .claude/skills/agent-eval/evals.py run --model M --repeat 3 --out A.json   # the agent graded on demo data
+python .claude/skills/agent-eval/evals.py check   # every question the agent is graded on can be answered (no model)
+python .claude/skills/agent-eval/evals.py run --model M,N --repeat 3 --workers 8 --out A.json   # the agent graded on
+                                               # demo data, models side by side, with an HTML report beside A.json
 python .claude/skills/agent-eval/evals.py compare A.json B.json   # what an agent change did to it (see /agent-eval)
 make <task>                                    # or python makefile.py <task>: setup, test, lint, check, build, docs, demo, ...
 make local                                     # the wheel in a fresh venv (.local-check/), installed as pip does,
@@ -2408,8 +2410,11 @@ notebook cell and this page isn't opened from one.
   downloads Pyodide's files once for the tests that run `LocalSandbox` for real (into `AWS_ANALYZER_TEST_PYODIDE` when
   it's set, so a second run reuses them; skipped without Deno or the internet); `test_asking_through_azure_openai` runs `AzureChatOpenAI` itself over an `httpx.MockTransport` that answers as
   Azure does. `tests/test_agent_evals.py` checks the eval set
-  (`.claude/skills/agent-eval`: `cases.py`'s questions about demo.py's Lambda, S3 and Step Functions data, `evals.py`'s grading) and runs a
-  case end to end with demo.py's scripted model; the evals themselves need a real model, so run `/agent-eval` before
+  (`.claude/skills/agent-eval`: `bank/`, over a hundred questions about demo.py's data, a module per service;
+  `grading.py`, pure; `world.py`, all nine toolkits' data seeded per run; `runner.py`, questions asked in parallel, a
+  process each since moto's mock is process-wide; `report.py`): every case is played by `standin.py`'s `Follower`, which
+  makes the case's own `route` of calls and gives its `right` answer, so a change to a tool's result or to demo.py that
+  leaves a case unanswerable fails there; the evals themselves need a real model, so run `/agent-eval` before
   and after changing the agent's prompt, toolkits or grounding.
 - UI tests build the View with `mode="text"` and assert on `capsys` output through a small `run(capsys, fn, ...)`
   helper. Each service's help test checks that `set(_commands(<Service>View))` is what its `_GROUPS` list.
