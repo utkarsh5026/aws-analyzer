@@ -1,8 +1,9 @@
 """
-Asks the agent each eval case (cases.py) on demo.py's Lambda data in moto, with the model you name, and grades the
-answers: the facts a right answer states, what a wrong one says, the tools it should call, how many calls it took,
+Asks the agent each eval case (cases.py) on demo.py's Lambda, S3 and Step Functions data in moto, with the model you
+name, and grades the answers: the facts a right answer states, what a wrong one says, the tools it should call, how many calls it took,
 and what in the answer no tool returned (the agent's own check_grounding). Each run starts from freshly seeded data,
-so cases can't leak into each other.
+so cases can't leak into each other. A case that is a conversation asks its earlier questions first and grades the last
+answer; its cost, tokens and seconds are the whole conversation's.
 
     python .claude/skills/agent-eval/evals.py run --model openai:gpt-4.1 --repeat 3 --out <scratchpad>/evals/a.json
     python .claude/skills/agent-eval/evals.py run --model bedrock:sonnet --profile dev --region us-east-1
@@ -49,13 +50,14 @@ REGION = "us-east-1"
 _FAKE_AWS = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
              "AWS_DEFAULT_REGION": REGION}
 _BEDROCK_SERVICES = ("bedrock-runtime", "bedrock")
+_SUMMARY_STATE = "_summarization_event"
 _ANSWER_SHOWN = 1200
 _WIDTH = 18
 
 
 def _load_demo() -> Any:
     """
-    demo.py, which seeds the Lambda data and holds the scripted model.
+    demo.py, which seeds the data and holds the scripted model.
     """
     spec = importlib.util.spec_from_file_location("aws_analyzer_demo", ROOT / ".claude/skills/demo/demo.py")
     module = importlib.util.module_from_spec(spec)
@@ -77,6 +79,7 @@ class CaseResult:
         cited                the share of its sentences stating a fact that cite a tool call ('[2]'), None when
                              none states one
         rechecked            whether its first draft was sent back to be corrected (verify=True)
+        not_summarized       a case that needs its conversation summarized, in which it never was: it tested nothing
     """
 
     case: str
@@ -101,12 +104,15 @@ class CaseResult:
     cache_read_tokens: int = 0
     answer: str = ""
     calls: list[str] = field(default_factory=list)
+    not_summarized: bool = False
 
     def reasons(self) -> list[str]:
         """
         Why the run failed, a line each; empty when it passed.
         """
         found = [f"error: {self.error}"] if self.error else []
+        if self.not_summarized:
+            found.append("the conversation was never summarized: ask more before the question, or lower its window")
         found += [f"missed: {pattern}" for pattern in self.missed]
         found += [f"said: {text!r}" for text in self.said_wrong]
         found += [f"didn't call: {pattern}" for pattern in self.tools_missing]
@@ -143,15 +149,31 @@ def _wrong_things_said(case: EvalCase, said: str) -> list[str]:
     return wrong
 
 
-def score(case: EvalCase, answer: Any, *, run: int = 1) -> CaseResult:
+def _whole_cost(answers: list[Any]) -> float | None:
+    """
+    What a conversation's answers cost together; None when one's cost isn't known.
+    """
+    costs = [answer.cost for answer in answers]
+    return None if None in costs else sum(costs)
+
+
+def _first_error(answers: list[Any]) -> str:
+    return next((answer.error for answer in answers if answer.error), "")
+
+
+def score(case: EvalCase, answer: Any, *, run: int = 1, earlier: list[Any] | None = None,
+          summarized: bool = False) -> CaseResult:
     """
     How an AgentAnswer did on a case: the facts it states, what it said wrong, the tools it missed, its calls and what
-    no tool returned. Pure: it reads the answer only.
+    no tool returned. `earlier` are the conversation's answers before it, whose cost, tokens and seconds are added and
+    whose errors fail the run; `summarized` is whether the conversation was. Pure: it reads the answers only.
     """
     from aws_analyzer.agent import check_grounding
 
     said = _said(answer)
-    grounding = check_grounding(answer)
+    earlier = earlier or []
+    answers = [*earlier, answer]
+    grounding = check_grounding(answer, earlier)
     missed = [pattern for pattern in case.must if not re.search(pattern, said, re.I)]
     called = [call.name for call in answer.calls if call.refused is None]
     tools_missing = [pattern for pattern in case.tools if not any(re.fullmatch(pattern, name) for name in called)]
@@ -160,9 +182,11 @@ def score(case: EvalCase, answer: Any, *, run: int = 1) -> CaseResult:
         said_wrong=_wrong_things_said(case, said), tools_missing=tools_missing, tool_calls=len(called),
         max_calls=case.max_calls, ungrounded=_ungrounded(grounding), rechecked=answer.recheck is not None,
         cited=grounding.cited,
-        error=answer.error or "", stopped=answer.stopped or "", seconds=round(answer.seconds, 1), cost=answer.cost,
-        tokens=answer.input_tokens + answer.output_tokens, input_tokens=answer.input_tokens,
-        cache_read_tokens=answer.cache_read_tokens, answer=answer.text, calls=[call.call for call in answer.calls])
+        error=_first_error(answers), stopped=answer.stopped or "", seconds=round(sum(a.seconds for a in answers), 1),
+        cost=_whole_cost(answers), tokens=sum(a.input_tokens + a.output_tokens for a in answers),
+        input_tokens=sum(a.input_tokens for a in answers),
+        cache_read_tokens=sum(a.cache_read_tokens for a in answers), answer=answer.text,
+        calls=[call.call for call in answer.calls], not_summarized=case.window is not None and not summarized)
 
 
 @dataclass
@@ -207,10 +231,27 @@ def pick_model(spec: str, *, profile: str | None = None, region: str | None = No
     return ModelChoice(f"{probe.provider}:{probe.model_id}", {"model": spec} if spec else {})
 
 
-@contextlib.contextmanager
-def seeded_world(demo: Any, model: ModelChoice) -> Iterator[dict[str, Any]]:
+def _seed_services(demo: Any, services: tuple[str, ...]) -> dict[str, Any]:
     """
-    moto with demo.py's Lambda data, for one run; the model's own AWS services pass through to AWS.
+    Seeds each service's demo data and returns what the agent reads it through: `clients` (Lambda's, for a case's
+    setup to wrap) and `cores`, the analyzers of the services moto alone can't answer for.
+    """
+    from aws_analyzer.stepfunctions import StepFunctionsAnalyzer
+
+    world: dict[str, Any] = {"clients": {}, "cores": {}}
+    if "s3" in services:
+        demo.seed_s3()
+    if "lambda" in services:
+        world["clients"] = demo.seed_lambda_functions()["clients"]
+    if "stepfunctions" in services:
+        world["cores"]["stepfunctions"] = StepFunctionsAnalyzer(region=REGION, **demo.seed_stepfunctions())
+    return world
+
+
+@contextlib.contextmanager
+def seeded_world(demo: Any, model: ModelChoice, services: tuple[str, ...] = ("lambda",)) -> Iterator[dict[str, Any]]:
+    """
+    moto with these services' demo data, for one run; the model's own AWS services pass through to AWS.
     """
     from moto import mock_aws
 
@@ -218,23 +259,46 @@ def seeded_world(demo: Any, model: ModelChoice) -> Iterator[dict[str, Any]]:
     mock = mock_aws(config=config) if model.passthrough else mock_aws()
     mock.start()
     try:
-        yield demo.seed_lambda_functions()
+        yield _seed_services(demo, services)
     finally:
         mock.stop()
 
 
+def _shrink_window(core: Any, tokens: int) -> None:
+    """
+    Has the agent take its model to hold only this many input tokens, so it summarizes sooner. The model is copied: a
+    chat model passed in is shared by every case.
+    """
+    chat_model = core._chat()
+    profile = {**(chat_model.profile or {}), "max_input_tokens": tokens}
+    core.chat_model = chat_model.model_copy(update={"profile": profile})
+
+
+def _was_summarized(core: Any) -> bool:
+    """
+    Whether the agent's conversation has been summarized: deepagents keeps the newest summary beside its messages.
+    """
+    state = core._harness().get_state({"configurable": {"thread_id": core.thread}})
+    return state.values.get(_SUMMARY_STATE) is not None
+
+
 def run_case(case: EvalCase, model: ModelChoice, demo: Any, *, run: int = 1) -> CaseResult:
     """
-    Asks one case once, on freshly seeded data, and grades the answer.
+    Asks one case once, on freshly seeded data, its earlier questions first, and grades the last answer.
     """
     from aws_analyzer.agent import AgentAnalyzer
 
-    with seeded_world(demo, model) as world:
-        settings = {"lambda_clients": world["clients"], **(case.setup(world) if case.setup else {})}
-        core = AgentAnalyzer(region=REGION, toolkits=["lambda"], interrupt_on=False, ask_more=False,
+    with seeded_world(demo, model, case.services) as world:
+        settings = {"lambda_clients": world["clients"], "cores": world["cores"],
+                    **(case.setup(world) if case.setup else {})}
+        core = AgentAnalyzer(region=REGION, toolkits=list(case.services), interrupt_on=False, ask_more=False,
                              **model.settings, **settings)
+        if case.window is not None:
+            _shrink_window(core, case.window)
+        earlier = [core.ask(question) for question in case.before]
         answer = core.ask(case.question)
-    return score(case, answer, run=run)
+        summarized = _was_summarized(core)
+    return score(case, answer, run=run, earlier=earlier, summarized=summarized)
 
 
 @dataclass

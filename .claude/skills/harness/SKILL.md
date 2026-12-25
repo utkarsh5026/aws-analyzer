@@ -43,7 +43,7 @@ Checked in the code on 25 December 2026, with deepagents 0.7.53.
 | Step history | `step` events live in a `Job`, kept 15 minutes after it ends | An old session can't show how it got there | 3 |
 | Token streaming | Whole messages only (`stream_mode="updates"`) | Long silences | 4 |
 | Steering | Stop, and in the notebook a queue | Can't correct it while it works | 4 |
-| Compaction | deepagents summarizes near the window's end by default | Invisible to the user, and missing from the cost (phase 0) | 0, 4 |
+| Compaction | deepagents summarizes near the window's end by default, counted in the question's cost | Invisible to the user | 0, 4 |
 | Prompt caching | On, counted and priced | None | |
 | Rewind, fork | LangGraph keeps the checkpoints; nothing uses them | No way to try another path | 4 |
 | Permissions | Read-only guard; Go / Smaller / Skip before big reads; budgets | No standing rules; no "always" | 5 |
@@ -125,12 +125,14 @@ Size: S, M or L is one small, normal or large pull request. Each numbered item i
 
 ### Phase 0: know where we stand
 
-1. **Count the summaries (S).** deepagents summarizes inside its model-call middleware, and `_stream` counts only the
-   messages in the graph's updates, so a summary's tokens are missing from `answer.cost` and the dollar limit.
-   Confirmed with a scripted model whose `profile` has `max_input_tokens` of 6,000: a question that summarized made two
-   model calls and counted one. Make that a test, then count it.
-2. **Evals beyond Lambda (M).** Add cases to `/agent-eval` for S3, Step Functions and one question that spans services,
-   plus a long conversation that has to be summarized. Record a baseline for the later phases.
+1. **Count the summaries (S).** deepagents summarizes inside its model-call middleware, and its reply never reaches the
+   graph's updates, which was all `_stream` counted, so a summary was missing from `answer.cost` and the dollar limit.
+   Done: `harness._SummaryCounter`, a callback on every stream, counts the calls marked `lc_source: summarization`
+   (`tests/test_agent_summaries.py`).
+2. **Evals beyond Lambda (M).** `/agent-eval` has cases for S3, Step Functions and one question that spans Lambda and Step
+   Functions, plus `long-conversation`, which has to be summarized. What's left is the baseline for the later phases: it
+   needs a real model's key (`evals.py run --model ... --repeat 3 --out ...`), and must be recorded before phase 1
+   changes how a question runs.
 
 **Done when:** a summarized conversation's cost includes its summary, and there's a saved baseline to compare with.
 
@@ -293,7 +295,7 @@ started, needs the user.
 
 | Phase | Status | PR | Notes |
 |---|---|---|---|
-| 0: know where we stand | not started | | |
+| 0: know where we stand | needs the user | [#523](https://github.com/utkarsh5026/aws-analyzer/pull/523) | Summaries counted, cases added. The baseline needs a run with a real model's key |
 | 1: sessions, the core | not started | | |
 | 2: sessions, the page | not started | | |
 | 3: nothing is lost | not started | | |
