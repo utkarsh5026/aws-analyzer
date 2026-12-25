@@ -22,13 +22,39 @@ from aws_analyzer.agent.model_picks import suggested_models
 from aws_analyzer.agent.window.model_panel import form_for, price_text, shown_model
 
 from .events import event_json
-from .trials import FACT_READERS, QUESTION_KINDS, TrialEvent, TrialPlan, TrialProblem, TrialRunner, agent_on
+from .trials import FACT_READERS, TrialEvent, TrialPlan, TrialProblem, TrialRunner, agent_on
 from .trials.runner import MOST_QUESTIONS, MOST_SIDE_BY_SIDE
 
 log = logging.getLogger("agent_lab")
 TESTS_KEPT = 20
 RUNNING, DONE, STOPPED, FAILED = "running", "done", "stopped", "failed"
-SERVICE_TITLES = {"lambda": "Lambda"}
+
+
+@dataclass(frozen=True)
+class Service:
+    """
+    A service as the page's sentence names it: what the questions are about, what of it a model is sent, and whether a
+    test reads one region of it or the whole account.
+    """
+
+    title: str
+    things: str
+    sends: str
+    is_regional: bool = True
+
+    def as_option(self, key: str, region: str) -> dict[str, str]:
+        """
+        The service as the page offers it.
+        """
+        return {"key": key, "title": self.title, "things": self.things, "sends": self.sends,
+                "place": region if self.is_regional else "this account"}
+
+
+SERVICES = {
+    "lambda": Service("Lambda", "Lambda functions", "Function names, errors and settings"),
+    "s3": Service("S3", "S3 buckets", "Bucket, folder and file names, sizes and settings, but never what's in a file,",
+                  is_regional=False),
+}
 
 
 class CantTest(ValueError):
@@ -75,7 +101,7 @@ class TestRun:
         The test as a list shows it.
         """
         return {"id": self.id, "state": self.state, "started_at": self.started_at, "seconds": self.seconds,
-                "service": SERVICE_TITLES[self.plan.service], "questions": self.plan.questions,
+                "service": SERVICES[self.plan.service].title, "questions": self.plan.questions,
                 "side_by_side": self.plan.side_by_side, "model": self.model, "marker": self.marker,
                 "verdicts": dict(self.verdicts)}
 
@@ -151,11 +177,11 @@ class Lab:
         """
         What the page opens with: the model, the saved ones, what a test can be, and the tests so far, newest first.
         """
-        services = [{"key": key, "title": SERVICE_TITLES[key]} for key in FACT_READERS]
+        services = [SERVICES[key].as_option(key, self.agent.region) for key in FACT_READERS]
         return {"model": model_json(self.agent), "saved_models": self.agent.saved_models.names(),
                 "providers": _providers_json(), "is_demo": self.is_demo, "region": self.agent.region,
-                "services": services, "kinds": QUESTION_KINDS, "most_questions": MOST_QUESTIONS,
-                "most_side_by_side": MOST_SIDE_BY_SIDE, "tests": [test.summary() for test in self.tests]}
+                "services": services, "most_questions": MOST_QUESTIONS, "most_side_by_side": MOST_SIDE_BY_SIDE,
+                "tests": [test.summary() for test in self.tests]}
 
     def use_model(self, provider: str, model: str, **settings: str | None) -> None:
         """

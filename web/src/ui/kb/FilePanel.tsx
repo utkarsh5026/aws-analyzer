@@ -7,7 +7,7 @@
  */
 
 import { ChevronLeft, ChevronRight, Waypoints, X } from "lucide-preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import {
   type ChunkSummary,
   type FilePage,
@@ -308,9 +308,17 @@ function Probe({ kb, uri, question }: { kb: string; uri: string; question: strin
   );
 }
 
+/**
+ * The box that asks the file a question. It takes the address's question while it's drawn, not in an effect: one runs
+ * after the box is on screen, and would erase what was typed meanwhile.
+ */
 function AskBox({ question, onAsk }: { question: string; onAsk: (question: string) => void }) {
   const [typed, setTyped] = useState(question);
-  useEffect(() => setTyped(question), [question]);
+  const [followed, setFollowed] = useState(question);
+  if (followed !== question) {
+    setFollowed(question);
+    setTyped(question);
+  }
   return (
     <form
       class={KB_ASK}

@@ -19,6 +19,7 @@ from agent_lab import lab as lab_module
 from agent_lab.app import SITE, create_app
 from agent_lab.lab import Lab
 from agent_lab.scripted_model import TrialModel
+from agent_lab.trials import FACT_READERS
 from aws_analyzer.agent import AgentAnalyzer
 
 TOKEN = "test-token"
@@ -31,8 +32,8 @@ WAIT_MS = 30_000
 
 
 @pytest.fixture
-def lab(seeded):
-    return Lab(AgentAnalyzer(toolkits=["lambda"], **{**seeded, "chat_model": TrialModel()}))
+def lab(buckets):
+    return Lab(AgentAnalyzer(toolkits=list(FACT_READERS), **{**buckets, "chat_model": TrialModel()}))
 
 
 @pytest.fixture
@@ -67,6 +68,13 @@ def test_a_test_is_followed_from_its_facts_to_its_marks(client):
     assert client.get("/api/lab", headers=HEADERS).json()["tests"][0]["id"] == summary["id"]
 
 
+def test_every_service_can_be_picked_and_says_what_it_sends(client):
+    offered = client.get("/api/lab", headers=HEADERS).json()["services"]
+    assert [each["key"] for each in offered] == list(FACT_READERS)
+    assert {each["key"]: each["place"] for each in offered} == {"lambda": "us-east-1", "s3": "this account"}
+    assert "never what's in a file" in offered[1]["sends"]
+
+
 def test_one_runs_at_a_time_and_stop_ends_it(client, monkeypatch):
     monkeypatch.setattr(lab_module.TrialRunner, "run", lambda self: self.stop.wait(10))
     first = client.post("/api/tests", headers=HEADERS, json={}).json()
@@ -75,7 +83,7 @@ def test_one_runs_at_a_time_and_stop_ends_it(client, monkeypatch):
     assert _follow(client, first["id"])[0]["state"] == "stopped"
 
 
-@pytest.mark.parametrize(("asked", "why"), [({"questions": 0}, "between 1 and 100"), ({"service": "s3"}, "'s3' yet"),
+@pytest.mark.parametrize(("asked", "why"), [({"questions": 0}, "between 1 and 100"), ({"service": "ec2"}, "'ec2' yet"),
                                             ({"marker": "nobody"}, "No model is saved yet")])
 def test_a_test_that_cannot_be_run_is_refused_in_words(client, asked, why):
     refused = client.post("/api/tests", headers=HEADERS, json=asked)
@@ -170,3 +178,18 @@ def test_the_page_runs_a_test_and_opens_a_question(address, page):
     page.locator("button.row").nth(3).wait_for()
     page.get_by_role("link", name="New test").click()
     page.locator(".earlier a").wait_for()
+
+
+def test_the_page_tests_the_service_picked(address, page):
+    page.goto(address)
+    page.get_by_label("Service").select_option("S3 buckets")
+    assert "S3 buckets" in page.locator(".order").inner_text() and "this account" in page.locator(".order").inner_text()
+    page.get_by_label("Questions").fill("3")
+    page.get_by_role("button", name="Run the test").click()
+    page.get_by_role("link", name="New test").wait_for()
+    assert "Questions about S3" in page.locator(".verdict").inner_text()
+    assert page.locator("button.row").count() == 3
+
+    page.get_by_role("link", name="New test").click()
+    page.locator(".earlier a").wait_for()
+    assert page.get_by_label("Service").input_value() == "s3"

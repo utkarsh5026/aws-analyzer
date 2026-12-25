@@ -18,13 +18,14 @@ from agent_lab.trials import (Fact, FactSheet, Point, TrialPlan, TrialProblem, T
                                        agent_like, read_lambda_facts)
 from agent_lab.trials import runner
 from agent_lab.trials.facts import errors_in, numbers_in
+from agent_lab.trials.lambda_facts import FUNCTIONS
 from agent_lab.trials.helper import json_in
 from agent_lab.trials.marking import read_mark
 from agent_lab.trials.questions import Slot, check_question, plan_slots
 from aws_analyzer.agent import AgentAnalyzer
 from aws_analyzer.lambda_functions import LambdaAnalyzer
 
-SHEET = FactSheet("lambda", "us-east-1", "2026-12-25T10:00:00+00:00", names=["orders", "orders-etl", "report-api"],
+SHEET = FactSheet(FUNCTIONS, "us-east-1", "2026-12-25T10:00:00+00:00", names=["orders", "orders-etl", "report-api"],
                   looked_at=["orders-etl", "report-api"], facts=[
                       Fact("region.functions", "", "us-east-1 has 3 functions: orders, orders-etl, report-api."),
                       Fact("orders-etl.calls_24h", "orders-etl", "orders-etl: 50 of 1,673 calls failed (3.0%).", moves=True),
@@ -279,7 +280,7 @@ def test_an_account_with_no_functions_has_nothing_to_ask_about():
             _run(agent)
 
 
-@pytest.mark.parametrize("wrong", [{"service": "s3"}, {"questions": 0}, {"side_by_side": 9}, {"usd": 0}])
+@pytest.mark.parametrize("wrong", [{"service": "ec2"}, {"questions": 0}, {"side_by_side": 9}, {"usd": 0}])
 def test_a_plan_that_cannot_be_run_is_refused(wrong):
     with pytest.raises(ValueError):
         TrialPlan(**wrong)

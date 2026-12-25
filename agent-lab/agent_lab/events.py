@@ -64,7 +64,7 @@ def answer_json(answer: AgentAnswer, unbacked: list[str]) -> dict[str, Any]:
 
 
 def _sheet_json(sheet: FactSheet) -> dict[str, Any]:
-    return {"region": sheet.region, "read_at": sheet.read_at, "names": len(sheet.names), "looked_at": sheet.looked_at,
+    return {"place": sheet.place, "read_at": sheet.read_at, "names": len(sheet.names), "looked_at": sheet.looked_at,
             "problems": sheet.problems,
             "facts": [{"key": fact.key, "about": fact.about, "says": fact.says} for fact in sheet.facts]}
 

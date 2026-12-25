@@ -1370,6 +1370,26 @@ def test_a_question_asked_of_a_file_says_where_it_ranks(page, served):
     assert "ask=How" in page.url
 
 
+TYPES_AS_IT_APPEARS = """
+new MutationObserver((_, watcher) => {
+  const box = document.querySelector(".aa-kb-ask input");
+  if (!box) return;
+  watcher.disconnect();
+  box.value = "How long does the warranty last?";
+  box.dispatchEvent(new InputEvent("input", { bubbles: true }));
+}).observe(document, { childList: true, subtree: true });
+"""
+
+
+def test_a_question_typed_as_the_box_appears_is_kept(page, served):
+    page.add_init_script(TYPES_AS_IT_APPEARS)
+    _open(page, served, f"{KB_FILES}&file=policies%2Fwarranty.pdf")
+    expect(page.locator(".aa-kb-ask input")).to_be_visible()
+    page.wait_for_timeout(300)
+    expect(page.locator(".aa-kb-ask input")).to_have_value("How long does the warranty last?")
+    expect(page.locator(".aa-kb-ask button")).to_be_enabled()
+
+
 def _errors_tab(page: Page, served: str, options: str = "") -> None:
     _open(page, served, f"#/lambda_functions/@function/orders-etl?tab=errors{options}")
     expect(page.locator(".aa-chart .recharts-surface")).to_be_visible()

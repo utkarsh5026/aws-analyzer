@@ -1,5 +1,5 @@
 """
-Fake AWS credentials and no real model or saved file, and the demo's Lambda functions in moto.
+Fake AWS credentials and no real model or saved file, and the demo's Lambda functions and S3 buckets in moto.
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ for name in MODEL_SETTINGS:
 @pytest.fixture
 def seeded():
     """
-    What AgentAnalyzer() takes to read the demo's Lambda functions (lambda_clients, and a chat_model to replace).
+    The demo's account, and what AgentAnalyzer() takes to read its Lambda functions (lambda_clients, and a chat_model
+    to replace).
     """
     from moto import mock_aws
 
@@ -31,3 +32,16 @@ def seeded():
 
     with mock_aws():
         yield _data("demo").seed_agent()
+
+
+@pytest.fixture
+def buckets(seeded):
+    """
+    The demo's S3 buckets beside its functions.
+    """
+    from agent_lab.demo import seed_buckets
+    from aws_analyzer.server.demo import _data, start_no_containers
+
+    start_no_containers()
+    seed_buckets(_data)
+    return seeded
