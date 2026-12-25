@@ -128,7 +128,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 📊 **DynamoDB: throttled indexes are seen** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
   - A table whose index was throttled was called healthy. Now the page, `table_info()`, `tables()` and the agent say so, and on which index.
   - The cost of requests now counts what the indexes read and write, so an on-demand table's may go up.
-- 🤖 **Agent: a long conversation's summaries count in its cost** ([#523](https://github.com/utkarsh5026/aws-analyzer/pull/523))
+- 🤖 **Agent: a long conversation's summaries count in its cost** ([#524](https://github.com/utkarsh5026/aws-analyzer/pull/524))
   - A conversation too long for the model is summarized by a model call of its own, which an answer's cost and tokens left out.
   - Your dollar limit per question (`Budget(usd=)`) now counts it too, so a question that needs a summary can reach it sooner.
 - 🔎 **Browser: a page opened right after the server starts no longer says `_DeadlockError`** ([#511](https://github.com/utkarsh5026/aws-analyzer/pull/511))

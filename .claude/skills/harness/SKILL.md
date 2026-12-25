@@ -295,7 +295,7 @@ started, needs the user.
 
 | Phase | Status | PR | Notes |
 |---|---|---|---|
-| 0: know where we stand | needs the user | [#523](https://github.com/utkarsh5026/aws-analyzer/pull/523) | Summaries counted, cases added. The baseline needs a run with a real model's key |
+| 0: know where we stand | needs the user | [#524](https://github.com/utkarsh5026/aws-analyzer/pull/524) | Summaries counted, cases added. The baseline needs a run with a real model's key |
 | 1: sessions, the core | not started | | |
 | 2: sessions, the page | not started | | |
 | 3: nothing is lost | not started | | |
