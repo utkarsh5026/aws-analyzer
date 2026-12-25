@@ -7,11 +7,11 @@
 
 import type { EmptyPage } from "../../api/s3plans";
 import { emptyAddress } from "../../api/s3plans";
-import { CopyButton } from "../../blocks/actions";
 import { Findings } from "../../blocks/Shared";
 import { humanSize } from "../../lib/progress";
 import { money, unreadWords } from "../../lib/s3Plans";
-import { B_FOLD, B_H, B_NOTE, B_PRE, B_WRAP, PLAN, PLAN_NOTE } from "../look";
+import { CodeCard } from "../CodeCard";
+import { B_FOLD, B_H, B_NOTE, PLAN, PLAN_NOTE } from "../look";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 
@@ -35,15 +35,6 @@ const PLAN_TWO = [
   "aa-plan-two tw:grid tw:grid-cols-[repeat(auto-fit,minmax(320px,1fr))] tw:gap-4",
   "tw:[align-items:start]",
 ].join(" ");
-
-function Code({ text }: { text: string }) {
-  return (
-    <div class={B_PRE}>
-      <CopyButton text={text} />
-      <pre class={B_WRAP}>{text}</pre>
-    </div>
-  );
-}
 
 function Cards({ page }: { page: EmptyPage }) {
   const plan = page.plan;
@@ -80,9 +71,9 @@ function DeleteNow({ page, isSuggested }: { page: EmptyPage; isSuggested: boolea
         listing takes {page.list_requests.toLocaleString("en-US")} requests ({money(page.list_cost_usd)}). Best for up
         to 100,000 {plan.is_versioned ? "versions" : "files"}.
       </p>
-      <Code text={plan.delete_code} />
+      <CodeCard code={plan.delete_code} />
       <p class={PLAN_NOTE}>Then, once it's empty:</p>
-      <Code text={plan.delete_bucket_command} />
+      <CodeCard code={plan.delete_bucket_command} />
     </section>
   );
 }
@@ -97,13 +88,13 @@ function LetS3({ page, isSuggested }: { page: EmptyPage; isSuggested: boolean })
         upload a day on. S3 works through it in the background over a few days; expiring is free, and billing stops once
         files are marked expired.
       </p>
-      <Code text={plan.lifecycle_command} />
+      <CodeCard code={plan.lifecycle_command} />
       <details class={B_FOLD}>
         <summary>The rule as JSON</summary>
-        <Code text={plan.lifecycle_json} />
+        <CodeCard code={plan.lifecycle_json} />
       </details>
       <p class={PLAN_NOTE}>When the bucket is empty:</p>
-      <Code text={plan.delete_bucket_command} />
+      <CodeCard code={plan.delete_bucket_command} />
     </section>
   );
 }

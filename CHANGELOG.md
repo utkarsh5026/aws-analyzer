@@ -64,6 +64,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🌐 **Browser: code and commands in colour** ([#517](https://github.com/utkarsh5026/aws-analyzer/pull/517))
+  - Every AWS CLI command is coloured by its parts: the service, the options, the paths and any JSON in it.
+  - S3's snippets sit in a small window that says what runs them, the AWS CLI's with AWS's logo, and are set in Cascadia Code.
 - 🪵 **Browser: CloudWatch Logs shows when each error started, and whether it's new** ([#508](https://github.com/utkarsh5026/aws-analyzer/pull/508))
   - Each error has a row of dots over the time you picked, compared with as much time before, and a busy log group's older errors are counted too.
   - Drag across the chart to read only that stretch.

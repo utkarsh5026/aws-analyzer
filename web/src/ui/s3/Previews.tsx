@@ -49,7 +49,7 @@ const PV_TABLE = [
 ].join(" ");
 const PV_TEXT = [
   "aa-pv-text tw:[.aa-pv-full_&]:max-h-none tw:max-h-[var(--aa-pv-tall,62vh)] tw:m-0 tw:py-2.5 tw:px-3 tw:overflow-auto",
-  "tw:border tw:border-line tw:rounded-[9px] tw:bg-surface tw:text-ink tw:[font:.78rem/1.5_var(--mono)]",
+  "tw:border tw:border-line tw:rounded-[9px] tw:bg-surface tw:text-ink tw:[font:.78rem/1.5_var(--code)]",
   "tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere] tw:[font-feature-settings:'calt'_0,'liga'_0]",
 ].join(" ");
 const PV = "aa-pv tw:flex tw:flex-col tw:gap-2 tw:min-w-0";

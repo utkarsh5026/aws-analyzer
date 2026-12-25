@@ -91,7 +91,9 @@ commands that read them. What was decided, in order of how much it shapes the co
 - **The look:** the guides' calm look, polished for reading all day: warm paper (`#f6f1e9` page, `#fffdf9` cards),
   soft ink, a terracotta accent (`#a85a26`); verdicts on the card colour with a thin red border, not red blocks;
   quiet pills with a fine border; tabular numbers, numbers right-aligned in tables; monospace for every identifier,
-  ligatures off; a visible focus ring; short hover transitions, none under reduced motion. **Dark mode**: warm charcoal
+  ligatures off; code and commands to copy in Cascadia Code (`--code`), always in colour, never a bare `<pre>`: a
+  snippet of its own is `ui/CodeCard.tsx` (AWS's mark over an AWS CLI command), one inside another box
+  `ui/Coloured.tsx`'s `<CodeText>`, a shell command coloured by the pure `lib/shell.ts`; a visible focus ring; short hover transitions, none under reduced motion. **Dark mode**: warm charcoal
   (`#24201c` page, `#2d2823` cards), never black, an apricot accent (`#e3a56c`); a Light / Dark / Auto switch in the
   top bar's Appearance menu (`ui/Appearance.tsx`, a palette button), Auto (the system's) by default, kept in
   localStorage. **Colour schemes**: a tile per scheme in the same menu, a tiny app window in its colours (`lib/scheme.ts`, `styles/schemes.css`, `<html data-scheme>`, kept as `aa-scheme`) swaps the page's colour variables

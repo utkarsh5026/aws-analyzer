@@ -15,6 +15,7 @@ import { changedAgo } from "../../lib/ago";
 import { chunkOf, followFile } from "../../lib/connections";
 import { FILES_TAB, isStillInS3, kbPage } from "../../lib/kbPages";
 import { humanSize } from "../../lib/progress";
+import { CodeText } from "../Coloured";
 import { ThingPicture } from "../connections/parts";
 import { Icon } from "../Icon";
 import { GHOST, OV_ENTER, PILL, QUIET } from "../look";
@@ -235,7 +236,9 @@ function StopLine({ page }: { page: TracePage }) {
       </p>
       {command ? (
         <>
-          <code>{command}</code>
+          <code>
+            <CodeText text={command} />
+          </code>
           <CopyButton text={command} label="Copy the sync command" />
         </>
       ) : null}

@@ -12,6 +12,7 @@ import type { Catalog } from "./api/types";
 import { followServerJobs } from "./jobs";
 import { applyTheme, catalog, loadError } from "./state";
 import { App } from "./ui/App";
+import "@fontsource-variable/cascadia-code";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles/index.css";

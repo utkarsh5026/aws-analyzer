@@ -54,6 +54,7 @@
   --font-*: initial;
   --font-sans: var(--sans);
   --font-mono: var(--mono);
+  --font-code: var(--code);
   --shadow-page: var(--shadow);
 }
 

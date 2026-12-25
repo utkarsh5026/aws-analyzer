@@ -12,6 +12,7 @@ import { Network } from "lucide-preact";
 import type { NetworkPage, SubnetPath } from "../../api/function";
 import { CopyButton } from "../../blocks/actions";
 import { LAMBDA } from "../../lib/pages";
+import { CodeText } from "../Coloured";
 import { Icon } from "../Icon";
 import { PILL, QUIET, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
@@ -52,7 +53,9 @@ function Command({ text }: { text: string }) {
   if (!text) return null;
   return (
     <div class={COMMAND}>
-      <code class={COMMAND_TEXT}>{text}</code>
+      <code class={COMMAND_TEXT}>
+        <CodeText text={text} />
+      </code>
       <CopyButton text={text} />
     </div>
   );

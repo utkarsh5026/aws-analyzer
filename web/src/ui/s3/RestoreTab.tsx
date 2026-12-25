@@ -16,13 +16,13 @@ import {
   restoreAddress,
   restoreScriptAddress,
 } from "../../api/s3plans";
-import { CopyButton } from "../../blocks/actions";
 import { Findings } from "../../blocks/Shared";
 import { bucketPage, RESTORE_TAB } from "../../lib/bucketPages";
 import { humanSize } from "../../lib/progress";
 import { CLASS_NAMES, money, restoreStateWords, scriptName } from "../../lib/s3Plans";
+import { CodeCard } from "../CodeCard";
 import { Icon } from "../Icon";
-import { B_NOTE, B_PRE, B_WRAP, GHOST, PLAN, PLAN_NOTE, RUN } from "../look";
+import { B_NOTE, GHOST, PLAN, PLAN_NOTE, RUN } from "../look";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { saveText } from "./saveText";
@@ -180,10 +180,7 @@ function RunThis({
   return (
     <section class={PLAN_CARD}>
       <h3>Run this</h3>
-      <div class={B_PRE}>
-        <CopyButton text={tier.sample_command} />
-        <pre class={B_WRAP}>{tier.sample_command}</pre>
-      </div>
+      <CodeCard code={tier.sample_command} language="shell" />
       <p class={PLAN_NOTE}>
         That's one file. The script has a line for each of the {page.files.toLocaleString("en-US")} archived files; over
         a thousand, S3 Batch Operations can run them for you.
