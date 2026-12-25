@@ -477,6 +477,22 @@ const glue: Drawing = {
   ],
 };
 
+/** Nim fills a warehouse shelf: a slab of data lands with each bounce, then a query's beam reads down across them. */
+const redshift: Drawing = {
+  behind: (
+    <>
+      <path class="aa-faint" d="M6 104 H194" stroke-linecap="round" />
+      <path d="M116 34 V104 M180 34 V104" stroke-linecap="round" />
+      <path class="aa-faint" d="M116 58 H180 M116 80 H180" stroke-linecap="round" />
+    </>
+  ),
+  nim: { left: 24, top: 36 },
+  pieces: [
+    ...[88, 64, 42].map((top, place) => ({ name: "slab", left: 126, top, delay: place * 0.8 })),
+    { name: "beam", left: 128, top: 42 },
+  ],
+};
+
 /** The scenes by their service's key in the catalog, and the agent's. */
 export const DRAWINGS: Record<string, Drawing> = {
   s3,
@@ -490,6 +506,7 @@ export const DRAWINGS: Record<string, Drawing> = {
   cloudwatch_logs: cloudwatchLogs,
   ecs,
   glue,
+  redshift,
   bedrock_kb: bedrockKb,
   bedrock_chat: bedrockChat,
   opensearch,

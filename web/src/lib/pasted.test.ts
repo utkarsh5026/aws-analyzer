@@ -53,6 +53,9 @@ describe("readPasted", () => {
     const service =
       "https://us-east-1.console.aws.amazon.com/ecs/v2/clusters/prod/services/checkout-api/health?region=us-east-1";
     expect(readPasted(service)).toEqual({ service: "ecs", name: "prod/checkout-api", region: "us-east-1" });
+    const cluster =
+      "https://us-east-1.console.aws.amazon.com/redshiftv2/home?region=us-east-1#/cluster-details?cluster=orders-dw";
+    expect(readPasted(cluster)).toEqual({ service: "redshift", name: "orders-dw", region: "us-east-1" });
     expect(readPasted("https://example.com/lambda/")).toBeNull();
     expect(readPasted("orders")).toBeNull();
   });

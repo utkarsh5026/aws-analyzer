@@ -24,6 +24,7 @@ import { JOB_KIND, JOB_RUN_KIND, jobTabOf, shortRunId } from "../lib/glue";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
+import { nameOfRef, WAREHOUSE_KIND, warehouseTabOf } from "../lib/redshift";
 import { isPage, parseRoute, type Route } from "../lib/route";
 import { RUN_KIND, shortRun } from "../lib/runPage";
 import { ANALYTICS_VIEW, isAnalytics, lookOf, SPACE_LOOK } from "../lib/s3Analytics";
@@ -155,6 +156,7 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   ),
   "ecs/services": () => "ECS services",
   "glue/jobs": () => "Glue jobs",
+  "redshift/warehouses": () => "Redshift",
   "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
   "cloudwatch_logs/request": () => "Follow a request",
   "cloudwatch_logs/groups": () => "Log groups",
@@ -202,6 +204,11 @@ function pageLabel(route: Route): string {
   if (route.command === `@${JOB_KIND}`) {
     const jobTab = jobTabOf(route.args);
     return jobTab.key === OVERVIEW_TAB ? name : `${name} · ${jobTab.label.toLowerCase()}`;
+  }
+  if (route.command === `@${WAREHOUSE_KIND}`) {
+    const warehouseTab = warehouseTabOf(route.args);
+    const shortName = nameOfRef(name);
+    return warehouseTab.key === OVERVIEW_TAB ? shortName : `${shortName} · ${warehouseTab.label.toLowerCase()}`;
   }
   if (route.command === `@${API_KIND}`) {
     const apiTab = apiTabOf(route.args);

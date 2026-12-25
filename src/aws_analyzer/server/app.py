@@ -22,7 +22,9 @@ and POST /api/athena/plan Athena and the Glue catalog's pages (athena_routes.py)
 GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.py), GET /api/cloudwatch_logs/lines,
 /groups and /around the region's logs (logs_pages.py, their routes in logs_routes.py), GET /api/ecs/services, /service and /task-log the ECS
 services (ecs_list.py, ecs_pages.py, their routes in ecs_routes.py), GET /api/glue/jobs, /job, /run and /run-log the Glue
-jobs and their runs (glue_list.py, glue_pages.py, their routes in glue_routes.py), GET /api/sagemaker_env/<tab> SageMaker's tabs, from its disk to who got in (sagemaker_pages.py, their routes in sagemaker_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
+jobs and their runs (glue_list.py, glue_pages.py, their routes in glue_routes.py), GET /api/redshift/warehouses and
+/warehouse Redshift's clusters and Serverless workgroups (redshift_list.py, redshift_pages.py, their routes in
+redshift_routes.py), GET /api/sagemaker_env/<tab> SageMaker's tabs, from its disk to who got in (sagemaker_pages.py, their routes in sagemaker_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
 its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/opensearch/... the domain and Serverless collection list,
 one's page, its indexes, documents and search (os_list.py, os_pages.py, os_documents.py, os_search.py, their routes in
 os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py), the largest, newest and oldest files (s3_ranked.py) and what takes a folder's space (POST /api/s3/space, s3_space.py), its copies, old versions, differences from another folder and contents (POST /api/s3/looks/<look>, s3_looks.py), and for now
@@ -83,6 +85,7 @@ from .vpc_routes import add_vpc_routes
 from .logs_routes import add_logs_routes
 from .ecs_routes import add_ecs_routes
 from .glue_routes import add_glue_routes
+from .redshift_routes import add_redshift_routes
 from .machine_routes import add_machine_routes
 from .sagemaker_routes import add_sagemaker_routes
 from .live import LiveHub, add_live_routes
@@ -262,6 +265,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_logs_routes(app, runner, check_token)
     add_ecs_routes(app, runner, check_token)
     add_glue_routes(app, runner, check_token)
+    add_redshift_routes(app, runner, check_token)
     add_machine_routes(app, runner, check_token)
     add_sagemaker_routes(app, runner, check_token)
     add_api_routes(app, runner, check_token)

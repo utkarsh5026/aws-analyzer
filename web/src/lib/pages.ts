@@ -17,6 +17,7 @@ import { BEDROCK_KB, kbPage } from "./kbPages";
 import { MACHINE_COMMANDS, placeOfCall, placeOfCommand } from "./machineCommands";
 import { STEPFUNCTIONS } from "./machinePage";
 import { MESSAGING, messagingPlaceOfCall, messagingPlaceOfCommand } from "./messagingPage";
+import { REDSHIFT, warehousePage } from "./redshift";
 import { pageRoute, routeFor } from "./route";
 import { S3_COMMANDS, s3PlaceOfCall, s3PlaceOfCommand } from "./s3Analytics";
 import { MACHINE_TAB, sagemakerPage, sagemakerPageForAction } from "./sagemakerPage";
@@ -342,6 +343,7 @@ export function pageForCommand(service: string, command: string, args: Record<st
   const isKbInfo = service === BEDROCK_KB && command === "kb_info" && Boolean(args.kb);
   if (isKbInfo) return kbPage(args.kb as string);
   if (service === ECS && command === "service") return args.name ? servicePage(args.name) : null;
+  if (service === REDSHIFT && command === "warehouse") return args.name ? warehousePage(args.name) : null;
   if (service === GLUE && command === "job") return args.name ? jobPage(args.name) : null;
   if (service === VPC) return vpcPlaceOfCommand(command, args);
   if (service === MESSAGING) return messagingPlaceOfCommand(command, args);

@@ -179,7 +179,7 @@ export function deploysOn(points: UsagePoint[], deployments: EcsDeployment[]): {
 }
 
 /** The first hour of each day on the chart, for its axis. */
-export function dayTicks(points: UsagePoint[]): { index: number; label: string }[] {
+export function dayTicks(points: { time: string }[]): { index: number; label: string }[] {
   const ticks: { index: number; label: string }[] = [];
   let before = "";
   points.forEach((point, index) => {

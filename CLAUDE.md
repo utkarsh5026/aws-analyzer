@@ -20,7 +20,7 @@ subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
 View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
 `ecs_pages.py` there) and `glue/` for Glue jobs and their runs (see `glue_pages.py` there; Glue's tables and crawlers
-are `athena/`'s). The code they
+are `athena/`'s) and `redshift/` for Redshift clusters and Serverless workgroups (see `redshift_pages.py` there). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1906,6 +1906,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `telling_lines`, the traceback in its log). An argument's value is kept only when it's one of Glue's own settings
   (`SHOWN_ARGUMENTS`), else just its name. `tests/fake_glue.py`'s `acme()` is the scene, for the tests, demo.py's
   `seed_glue()` and `aws-analyzer demo`.
+- `redshift_list.py`, `redshift_pages.py`: Redshift, pages only like Glue (`#/redshift/warehouses` and
+  `#/redshift/@warehouse/<cluster|serverless>/<name>`, `web/src/ui/redshift/`, loaded with import() on first open by
+  `LazyRedshift.tsx`, pure side `lib/redshiftList.ts` and `lib/redshift.ts`), routes in `redshift_routes.py`, imported on
+  first use: `GET /api/redshift/warehouses?step=list|usage&refresh=` (kept for `LIST_KEPT`) and
+  `/warehouse?ref=&days=&refresh=` (`WarehousePage`, kept for `PAGE_KEPT`). Its core is `src/aws_analyzer/redshift/` (no
+  View: `PAGES_ONLY`): clusters and workgroups are one `Warehouse` each, named by a `ref` (`parse_warehouse_ref`).
+  `analysis/` is pure: `usage` (shares of the hours CloudWatch answered for: `idle_share`, `waiting_share`), `cost` (None,
+  never $0, for a paused cluster: only its storage is billed, which CloudWatch doesn't say then), `findings`, `standing`
+  (one `Standing` is both the list's pill and the page's verdict, so they can't disagree), `questions` (the SQL to copy)
+  and `overview`. **It never runs SQL**: that needs a database login and Serverless bills for it, so what only the
+  database knows is a `SqlQuestion`, never a Redshift Data API call. `tests/fake_redshift.py`'s `acme()` is the scene,
+  for the tests, demo.py's `seed_redshift()` and `aws-analyzer demo`.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
   `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
   `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,

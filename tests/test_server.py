@@ -704,7 +704,8 @@ def test_attention_from_the_page(client):
     assert client.get("/api/attention/ec2", headers=headers).status_code == 400
     assert client.get("/api/attention/s3").status_code == 403
     services = client.get("/api/catalog", headers=headers).json()["services"]
-    assert {service["key"] for service in services if not service["checkable"]} == {"cloudwatch_logs", "ecs", "glue"}
+    assert {service["key"] for service in services if not service["checkable"]} == {
+        "cloudwatch_logs", "ecs", "glue", "redshift"}
     overviews = {service["key"]: service["overview"] for service in services}
     assert overviews["s3"] == "overview" and overviews["lambda_functions"] == "functions"
 

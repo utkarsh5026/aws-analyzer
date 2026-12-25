@@ -225,6 +225,15 @@ def glue_resources(core: Any) -> list[Resource]:
     return [Resource("glue job", name, "Glue job", "job", {"name": name}, []) for name in core.job_names()]
 
 
+def redshift_resources(core: Any) -> list[Resource]:
+    """
+    The region's Redshift clusters (DescribeClusters) and Serverless workgroups (ListWorkgroups), each opening its page.
+    """
+    words = {"cluster": "Redshift cluster", "serverless": "Redshift Serverless workgroup"}
+    return [Resource("redshift warehouse", ref.name, words[ref.kind], "warehouse", {"name": f"{ref.kind}/{ref.name}"}, [])
+            for ref in core.warehouse_names()]
+
+
 def cloudwatch_logs_resources(core: Any) -> list[Resource]:
     """
     The region's log groups (DescribeLogGroups), each opening its lines on the Logs page.
@@ -288,6 +297,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "cloudwatch_logs": cloudwatch_logs_resources,
     "ecs": ecs_resources,
     "glue": glue_resources,
+    "redshift": redshift_resources,
     "opensearch": opensearch_resources,
     "athena": athena_resources,
 }
