@@ -357,6 +357,12 @@ def ui(core):
     return MessagingView(core, mode="text", progress="off")
 
 
+def test_a_queue_that_keeps_two_senders_out_gets_one_command_for_both(ui, capsys):
+    out = run(capsys, ui.queue_info, "audit-events")
+    assert out.count("aws sqs set-queue-attributes") == 1
+    assert "Allow-orders-events" in out and "Allow-shop-order-placed" in out
+
+
 def test_help_lists_every_command(ui, capsys):
     assert set(_commands(MessagingView)) == {n for names in MessagingView._GROUPS.values() for n in names}
     out = run(capsys, ui.help)

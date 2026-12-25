@@ -15,6 +15,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 from .._kit.errors import _why
+from .._kit.fmt import human_money
 from .._kit.text import _clip
 
 _SECRETS = (
@@ -164,6 +165,13 @@ def model_findings(found: list[tuple[str, str]]) -> list[dict[str, str]]:
     """
     ordered = sorted(found, key=lambda pair: pair[0] != "warn")
     return [{"level": level, "message": hide_secrets(text)} for level, text in ordered]
+
+
+def _money(value: float | None) -> str | None:
+    """
+    An amount as reports write it ('$12.40'), or None when it isn't known.
+    """
+    return human_money(value) if value is not None else None
 
 
 def clamp_count(value: Any, default: int, most: int) -> int:

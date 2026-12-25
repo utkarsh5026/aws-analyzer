@@ -1185,7 +1185,10 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   attribute types, counts, number ranges, lengths and key shapes, never a value; the guard's `SEARCHES` let
   `dynamodb:Scan` through by name) and `OpenSearchToolkit` (`opensearch_tools.py`: `find_vector_stores`,
   `store_indexes`, `index_details`, `check_vectors`, over the analyzer's own read-only REST requests; no question is
-  embedded). `CloudWatchToolkit` (`cloudwatch_tools.py`: `compare_metric`, `find_alarms`) is about every service's
+  embedded). `MessagingToolkit` (`messaging_tools.py`: `messaging_health`, `follow_message`, `dead_letters`,
+  `queue_details`, `topic_details`, `rule_details`, over `MessagingAnalyzer`; never `ReceiveMessage`, so its prompt says
+  it can't read a message; `private_text` hides subscribers' addresses, numbers and webhook paths, keeping AWS's own
+  URLs, which the commands need) names the Lambda functions whose errors say why a message failed. `CloudWatchToolkit` (`cloudwatch_tools.py`: `compare_metric`, `find_alarms`) is about every service's
   numbers, so it reads through its own `MetricReader` (`cloudwatch_reads.py`: GetMetricData for the window and the
   same window a day and a week back, ListMetrics for a SageMaker endpoint's variants, a state machine's ARN or an HTTP
   API's stage, DescribeAlarmsForMetric, DescribeAlarms), not an analyzer; `baselines.py` (pure) holds
@@ -1193,7 +1196,7 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   the floor), `judge` (off when over `OFF_RATIO` times both baselines by the floor), `off_since` (the run of 5-minute
   points that were off) and `says`, the sentence the model copies. Their `summarize_*` are pure, and `results.py`'s `model_findings` / `clamp_count` and the base's
   `_region_text` / `_count_cloudwatch` are what they share. `TOOLKITS` names the built-in ones and `DEFAULT_TOOLKITS` what an
-  agent gets (all eight services); `AgentAnalyzer(toolkits=[...])` takes names, `Toolkit` subclasses or objects (a user's own too), and
+  agent gets (all nine services); `AgentAnalyzer(toolkits=[...])` takes names, `Toolkit` subclasses or objects (a user's own too), and
   `lambda_core=` / `lambda_clients=` / `prices=` go to the Lambda toolkit it makes, `s3_core=` to the S3 one, and
   `cores={name: analyzer}` to any (`_toolkit_settings`). Two toolkits can't share a tool
   name (`tools()` refuses). **A new service** is a `<service>_tools.py` here with its toolkit, its name in `TOOLKITS`
@@ -2455,7 +2458,7 @@ notebook cell and this page isn't opened from one.
   it's set, so a second run reuses them; skipped without Deno or the internet); `test_asking_through_azure_openai` runs `AzureChatOpenAI` itself over an `httpx.MockTransport` that answers as
   Azure does. `tests/test_agent_evals.py` checks the eval set
   (`.claude/skills/agent-eval`: `bank/`, over a hundred questions about demo.py's data, a module per service;
-  `grading.py`, pure; `world.py`, all nine toolkits' data seeded per run; `runner.py`, questions asked in parallel, a
+  `grading.py`, pure; `world.py`, all ten toolkits' data seeded per run; `runner.py`, questions asked in parallel, a
   process each since moto's mock is process-wide; `report.py`): every case is played by `standin.py`'s `Follower`, which
   makes the case's own `route` of calls and gives its `right` answer, so a change to a tool's result or to demo.py that
   leaves a case unanswerable fails there; the evals themselves need a real model, so run `/agent-eval` before

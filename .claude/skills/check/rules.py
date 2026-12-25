@@ -9,7 +9,7 @@ Errors (exit 1):
   - a top-level import that isn't the standard library, boto3 or botocore (optional packages load lazily)
   - an import of another analyzer (shared code goes in _kit/), except a companion importing the analyzers it
     builds on (COMPANIONS: the agent/ package on lambda_functions/, s3/, bedrock_kb/, stepfunctions/, apigateway/,
-    sagemaker_env/, dynamodb/ and opensearch/, stepfunctions/ on
+    sagemaker_env/, dynamodb/, opensearch/ and messaging/, stepfunctions/ on
     lambda_functions/ for a Lambda step's logs, apigateway/ on lambda_functions/ for the run behind a call); an
     import of a module a few analyzers share by any other analyzer (SHARED: _bedrock/, for bedrock_kb.py, bedrock_chat.py and
     agent/); a shared module importing an analyzer;
@@ -69,9 +69,9 @@ NOT_ANALYZERS = {"__init__", "__main__"}
 # A companion builds on analyzers: it imports them (lazily, so it still imports alone), its UI class is a
 # <Service>View or <Service>Explorer, and its AWS calls are checked against those analyzers' services. The agent
 # builds on every analyzer one of its toolkits reads through (agent/toolkits/: LambdaToolkit on LambdaAnalyzer,
-# S3Toolkit on S3Analyzer, and one toolkit each on Step Functions, API Gateway, SageMaker, DynamoDB and OpenSearch).
+# S3Toolkit on S3Analyzer, and one toolkit each on the others listed here).
 COMPANIONS = {"agent": ("lambda_functions", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker_env",
-                        "dynamodb", "opensearch"), "stepfunctions": ("lambda_functions",),
+                        "dynamodb", "opensearch", "messaging"), "stepfunctions": ("lambda_functions",),
               "apigateway": ("lambda_functions",)}
 ALIASES = {"s3_explorer": "s3"}
 # Code a few analyzers share that the others must not load: a module of the package beside them -> the analyzers

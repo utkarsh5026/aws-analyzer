@@ -2,7 +2,7 @@
 order: 4
 description: Exposure, permissions and settings worth tightening, read-only.
 title: Security review
-services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch
+services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging
 target: optional
 ---
 ## With a target
@@ -44,3 +44,7 @@ Use table_details: encryption key, point-in-time recovery, deletion protection.
 ## On opensearch
 
 Use find_vector_stores: access policies, network and encryption settings.
+
+## On messaging
+
+Use messaging_health, queue_details and topic_details: queues without encryption, keys SNS and EventBridge can't use, subscriptions to addresses outside the company. Say that the tools don't show a whole access policy.

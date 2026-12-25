@@ -303,7 +303,7 @@ To ask about what an explorer window shows, pass the window as `focus=`: `agent.
 
 ## What it can call { #tools }
 
-Eighteen read-only tools over Lambda and S3, seven for [Bedrock knowledge bases](#knowledge-bases), and more for [Step Functions, API Gateway](#across-services), SageMaker, DynamoDB, OpenSearch and [what normal looks like](#normal) in CloudWatch. Each returns a compact summary with what it covered, never raw AWS data.
+Eighteen read-only tools over Lambda and S3, seven for [Bedrock knowledge bases](#knowledge-bases), and more for [Step Functions, API Gateway](#across-services), SageMaker, DynamoDB, OpenSearch, [SQS, SNS and EventBridge](#messages) and [what normal looks like](#normal) in CloudWatch. Each returns a compact summary with what it covered, never raw AWS data.
 { .gist }
 
 `agent.tools()` lists them with the AWS reads each makes. `agent.core.tools()` returns the functions themselves, with type hints and docstrings, so another agent framework can use them too.
@@ -410,6 +410,15 @@ Eighteen read-only tools over Lambda and S3, seven for [Bedrock knowledge bases]
     | `index_details(index)` | One index's vector fields in plain words (engine, similarity, what a score means), the fields to filter on, and the findings |
     | `check_vectors(index, documents)` | A sample of its stored vectors measured: dimensions, lengths, zero and repeated vectors, documents without one. No document's fields or vectors reach the model |
 
+    **SQS, SNS and EventBridge**, which [never receive a message](#messages):
+
+    | Tool | What it returns |
+    |---|---|
+    | `messaging_health(match, days)` | Every queue, topic and rule, the ones with warnings first: messages waiting and how old the oldest is, who reads each queue, failed deliveries, the estimated cost, and the commands that let in the senders a policy keeps out |
+    | `follow_message(name, days)` | Where a message goes from a queue, topic, rule or bus, hop by hop, with the numbers and the problem at each: a policy or key that keeps the sender out, a subscription nobody confirmed, a function that's gone |
+    | `dead_letters(days)` | Each dead-letter queue: how many messages it holds, how long until the oldest is deleted, what it catches, the Lambda functions whose errors say why, and the command that moves the messages back |
+    | `queue_details(queue, days)`, `topic_details(topic, days)`, `rule_details(rule, days)` | One of them in full: its traffic by day, settings in words, senders, subscriptions or targets and whether each policy lets them in, and the findings |
+
 ### Across services { #across-services }
 
 A failure in a workflow or an API often starts in a Lambda function, and the agent follows it there.
@@ -425,6 +434,21 @@ Step Functions records the request ID of the Lambda run behind each task, and an
 
 !!! tip "Worth knowing"
     Every agent has these toolkits, and their tools' descriptions go to the model with each question: about 20,000 tokens in all, cached on Amazon Bedrock after the first question. `toolkits=["lambda", "s3"]` keeps only what you need. Nothing here starts, redrives, stops or deletes anything: the findings give the command for you to run.
+
+### Where a message went { #messages }
+
+Ask why something never arrived, and the agent follows the message from where it was sent to where it got lost.
+{ .gist }
+
+```python
+agent.ask("Messages published to orders-events never reach partner-webhooks. Why?")
+agent.ask("/where-did-it-go shop")          # every hop after the shop event bus
+agent.ask("/dead-letters")                  # what failed for good, why, and when it's deleted
+```
+
+A dead-letter queue says how many messages failed, not why. So `dead_letters` names the Lambda function that failed on them, and the agent goes on to that function's errors before it suggests moving the messages back.
+
+It can't tell you what a message says. Reading one from SQS means receiving it, which hides it from its real reader and counts as a failed try, so the tools use counts, ages and settings only. Subscribers' email addresses, phone numbers and webhook paths are hidden before anything goes to the model.
 
 ### What normal looks like { #normal }
 
@@ -713,6 +737,7 @@ Five are shared, each worded for the service it runs on: `/health` (what's wrong
 | SageMaker | `/running-now`, `/training-failed`, `/idle-endpoints` |
 | DynamoDB | `/table-review table`, `/capacity` |
 | OpenSearch | `/vector-check` |
+| SQS, SNS and EventBridge | `/where-did-it-go name`, `/dead-letters` |
 
 A name in brackets is optional: without it the command covers every one in the region, worst first. A command is a question like any other, so it's recorded, budgeted and followed up the same way; the answer shows it as typed, with a **Command** mark. In the [browser tab](browser.md#agent), a service's side lists its commands, and on a function's, bucket's or knowledge base's page they run on that one.
 
@@ -844,7 +869,7 @@ Nothing is hidden from you. In the report's "What it checked" table and in the c
 
 ??? more "What an investigator can and can't do"
 
-    It's the same model, with instructions of its own and the tools of one service: an agent with the default toolkits has one for each of Lambda, S3, Bedrock knowledge bases, Step Functions, API Gateway, SageMaker, DynamoDB, OpenSearch and CloudWatch, and one for each toolkit of your own. It starts from nothing but the task, so the model writes the task whole: what to find, the exact names, the window in UTC, the regions.
+    It's the same model, with instructions of its own and the tools of one service: an agent with the default toolkits has one for each of Lambda, S3, Bedrock knowledge bases, Step Functions, API Gateway, SageMaker, DynamoDB, OpenSearch, SQS / SNS / EventBridge and CloudWatch, and one for each toolkit of your own. It starts from nothing but the task, so the model writes the task whole: what to find, the exact names, the window in UTC, the regions.
 
     - **The same budget.** Its calls are the question's tool calls: they count against `tool_calls`, the time and the cost, and a call past the budget is refused. One task ends after 40 steps.
     - **The same guard.** Its tools read through the same analyzers, so anything but a read is refused before its request is built.
@@ -1043,7 +1068,8 @@ core = AgentAnalyzer(
     chats=True,                                      # saves every conversation with a title; a path picks the file
     budget={"tool_calls": 60, "log_days": 7, "s3_keys": 500_000},
     toolkits=["lambda", "s3"],                       # the default adds "bedrock_kb", "stepfunctions", "apigateway",
-                                                     # "sagemaker", "dynamodb" and "opensearch"; ["s3"] for S3 alone
+                                                     # "sagemaker", "dynamodb", "opensearch", "messaging" and
+                                                     # "cloudwatch"; ["s3"] for S3 alone
     read_files=True,                                 # adds preview_file; off by default
     plan=False,                                      # no plan; on by default, written first for every question
     runbooks="~/team-runbooks",                      # your runbooks beside the built-in ones; False for none
@@ -1066,7 +1092,7 @@ agent = AgentView(core)
 
 ### Your own tools { #toolkits }
 
-The agent's tools come in toolkits, one per AWS service: `toolkits=["lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker", "dynamodb", "opensearch"]` is the default. A toolkit of your own adds tools beside them. Give it a name, a sentence for the model on what it covers, and `tools()`: plain functions whose type hints and docstrings tell the model how to call them, each returning a dict.
+The agent's tools come in toolkits, one per AWS service: `toolkits=["lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway", "sagemaker", "dynamodb", "opensearch", "messaging", "cloudwatch"]` is the default. A toolkit of your own adds tools beside them. Give it a name, a sentence for the model on what it covers, and `tools()`: plain functions whose type hints and docstrings tell the model how to call them, each returning a dict.
 
 ```python
 from aws_analyzer.agent import AgentView, Toolkit
@@ -1103,7 +1129,7 @@ On the AWS side, the CloudWatch metrics it reads cost $0.01 per 1,000, and S3's 
 
 ## Permissions { #permissions }
 
-The Lambda tools read through `LambdaAnalyzer`, so the role needs the [Lambda guide's read-only policy](lambda_functions.md#permissions). The S3 tools read through `S3Analyzer`, so they need the [S3 guide's read-only policy](s3.md#permissions) (with `s3:GetBucketNotification`, which `bucket_details` and `s3_triggers` read the bucket's event notifications with). `s3_triggers` needs both. The Bedrock knowledge base tools read through `BedrockKBAnalyzer`, so they need the [knowledge base guide's read-only policy](bedrock_kb.md#permissions): `bedrock:ListKnowledgeBases`, `bedrock:GetKnowledgeBase`, `bedrock:ListDataSources`, `bedrock:GetDataSource`, `bedrock:ListIngestionJobs`, `bedrock:GetIngestionJob`, `bedrock:ListKnowledgeBaseDocuments`, `bedrock:ListTagsForResource`, `bedrock:Retrieve`, and for `answer_kb` `bedrock:RetrieveAndGenerate` with `bedrock:InvokeModel` on the model or inference profile that answers (plus `bedrock:ListFoundationModels` and `bedrock:ListInferenceProfiles` to find it by a short name), and `s3:ListBucket` on each data source's bucket. The Step Functions, API Gateway, SageMaker, DynamoDB and OpenSearch tools need their guides' read-only policies ([Step Functions](stepfunctions.md#permissions), [API Gateway](apigateway.md#permissions), [SageMaker](sagemaker_env.md#permissions), [DynamoDB](dynamodb.md#permissions), [OpenSearch](opensearch.md#permissions)), with `logs:FilterLogEvents` and `lambda:GetFunction` for the Lambda run behind a step or call, `logs:DescribeLogStreams` and `logs:GetLogEvents` for a training job's log, and `dynamodb:Scan` for `table_shape`. The CloudWatch tools need `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics`, `cloudwatch:DescribeAlarmsForMetric` and `cloudwatch:DescribeAlarms`. Nothing more, and no permission to change anything. With a model on Amazon Bedrock, add `bedrock:InvokeModel` on the model and its inference profile (the Converse API, which only generates text), and `bedrock:ListFoundationModels` and `bedrock:ListInferenceProfiles` to find a model by a short name like `"sonnet"`, and `bedrock:GetInferenceProfile` for an application inference profile's ARN (to read which model it calls). A permission that's missing shows up in the answer as what couldn't be read, and the rest of the answer still stands. With `memory=True`, the agent reads its account ID with `sts:GetCallerIdentity`, which needs no permission.
+The Lambda tools read through `LambdaAnalyzer`, so the role needs the [Lambda guide's read-only policy](lambda_functions.md#permissions). The S3 tools read through `S3Analyzer`, so they need the [S3 guide's read-only policy](s3.md#permissions) (with `s3:GetBucketNotification`, which `bucket_details` and `s3_triggers` read the bucket's event notifications with). `s3_triggers` needs both. The Bedrock knowledge base tools read through `BedrockKBAnalyzer`, so they need the [knowledge base guide's read-only policy](bedrock_kb.md#permissions): `bedrock:ListKnowledgeBases`, `bedrock:GetKnowledgeBase`, `bedrock:ListDataSources`, `bedrock:GetDataSource`, `bedrock:ListIngestionJobs`, `bedrock:GetIngestionJob`, `bedrock:ListKnowledgeBaseDocuments`, `bedrock:ListTagsForResource`, `bedrock:Retrieve`, and for `answer_kb` `bedrock:RetrieveAndGenerate` with `bedrock:InvokeModel` on the model or inference profile that answers (plus `bedrock:ListFoundationModels` and `bedrock:ListInferenceProfiles` to find it by a short name), and `s3:ListBucket` on each data source's bucket. The Step Functions, API Gateway, SageMaker, DynamoDB, OpenSearch and messaging tools need their guides' read-only policies ([Step Functions](stepfunctions.md#permissions), [API Gateway](apigateway.md#permissions), [SageMaker](sagemaker_env.md#permissions), [DynamoDB](dynamodb.md#permissions), [OpenSearch](opensearch.md#permissions), [SQS, SNS and EventBridge](messaging.md#permissions)), with `logs:FilterLogEvents` and `lambda:GetFunction` for the Lambda run behind a step or call, `logs:DescribeLogStreams` and `logs:GetLogEvents` for a training job's log, and `dynamodb:Scan` for `table_shape`. The CloudWatch tools need `cloudwatch:GetMetricData`, `cloudwatch:ListMetrics`, `cloudwatch:DescribeAlarmsForMetric` and `cloudwatch:DescribeAlarms`. Nothing more, and no permission to change anything. With a model on Amazon Bedrock, add `bedrock:InvokeModel` on the model and its inference profile (the Converse API, which only generates text), and `bedrock:ListFoundationModels` and `bedrock:ListInferenceProfiles` to find a model by a short name like `"sonnet"`, and `bedrock:GetInferenceProfile` for an application inference profile's ARN (to read which model it calls). A permission that's missing shows up in the answer as what couldn't be read, and the rest of the answer still stands. With `memory=True`, the agent reads its account ID with `sts:GetCallerIdentity`, which needs no permission.
 
 On the Azure side, an API key of the Azure OpenAI resource, or a Microsoft Entra ID identity with the **Cognitive Services OpenAI User** role on it.
 

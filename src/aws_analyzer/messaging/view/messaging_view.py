@@ -15,11 +15,10 @@ from ..._kit.errors import _Hint
 from ..._kit.view import _BaseView, _friendly_errors
 
 from ..analysis import (
-    Blocked, access_fixes, dead_letters_from, describe_pattern, dlq_holding, dlq_too_short, overview_findings,
-    queue_findings, queue_monthly, queue_policy_command, queue_policy_with, queue_statement, rule_findings,
+    Blocked, access_fixes, dead_letters_from, describe_pattern, dlq_holding, dlq_too_short, feeder_fixes,
+    overview_findings, queue_findings, queue_monthly, rule_findings,
     topic_findings, topic_monthly,
 )
-from ..analysis.policy import EVENTS_PRINCIPAL, SNS_PRINCIPAL
 from ..analyzer import MessagingAnalyzer
 from ..blocks import _HopMap
 from ..helpers import seconds_words
@@ -252,15 +251,13 @@ class MessagingView(_BaseView):
     def _queue_blocks(self, report: QueueReport) -> list[Any]:
         queue = report.queue
         findings = queue_findings(report, self.core.prices)
-        blocked = [Blocked(f.name, queue.name, "SQS queue", self._queue_fix(report, f.arn, f.kind))
-                   for f in report.feeders if f.allowed is False]
         kind = "dead-letter queue" if queue.is_dlq else ("FIFO queue" if queue.fifo else "standard queue")
         blocks: list[Any] = [
             _Title(queue.name, f"SQS {kind} · {queue.url} · the last {_plural(report.days, 'day')} (UTC days)"),
             _Cards([_card(c) for c in self._queue_cards(report, findings)]),
             _Findings(findings, empty="Nothing to fix: messages are read as they come, and failures have somewhere "
                                       "to go."),
-            *_fixes_block(blocked),
+            *_fixes_block(feeder_fixes(report)),
             *_error_notes({**queue.errors, **report.errors}, report.metrics_read, self.core.prices["metric_read"]),
             queue_settings(queue),
         ]
@@ -274,12 +271,6 @@ class MessagingView(_BaseView):
             blocks.append(_Note(_CANT_PEEK))
         blocks.append(_Next(self._queue_next(report)))
         return blocks
-
-    def _queue_fix(self, report: QueueReport, sender_arn: str, kind: str) -> str:
-        service = SNS_PRINCIPAL if kind == "SNS topic" else EVENTS_PRINCIPAL
-        queue = report.queue
-        statement = queue_statement(queue.arn, service=service, source_arn=sender_arn)
-        return queue_policy_command(queue.url, queue_policy_with(queue.policy, statement))
 
     def _queue_next(self, report: QueueReport) -> list[tuple[str, str]]:
         queue = report.queue

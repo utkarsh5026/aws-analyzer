@@ -1,7 +1,7 @@
 """
-The agent's toolkits for Step Functions, API Gateway, SageMaker, DynamoDB and OpenSearch, each run on the fakes its
-own service's tests use, and through the agent's runtime: what the model reads, the Lambda run a failed step or call
-leads to, what the guard lets through, and what never reaches the model.
+The agent's toolkits for Step Functions, API Gateway, SageMaker, DynamoDB, OpenSearch and SQS / SNS /
+EventBridge, each run on the fakes its own service's tests use, and through the agent's runtime: what the model reads,
+the Lambda run a failed step or call leads to, what the guard lets through, and what never reaches the model.
 """
 
 import json
@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 import boto3
 import pytest
 from fake_apigateway import TIMEOUT_RUN, cloudwatch as apigw_cloudwatch, now_utc, seed as seed_apis
+from fake_messaging import seed as seed_messaging
 from fake_sagemaker import fake_clients as sagemaker_clients
 from fake_stepfunctions import FAILED_RUN, clients as sfn_clients, lambda_lines
 from moto import mock_aws
@@ -20,17 +21,19 @@ from aws_analyzer.agent import (
     AgentAnalyzer, AgentView, Budget, DEFAULT_TOOLKITS, ReadOnlyError, summarize_running,
 )
 from aws_analyzer.agent.toolkits.apigateway_tools import APIGatewayToolkit
+from aws_analyzer.agent.toolkits.messaging_tools import private_text
 from aws_analyzer.agent.window.chat import _SERVICES, _badges, _tool_words
 from aws_analyzer.agent.window.tool_words import _TOOL_WORDS
 from aws_analyzer.agent.answers import ToolCall, services_of
 from aws_analyzer.apigateway import APIGatewayAnalyzer
 from aws_analyzer.lambda_functions import LambdaAnalyzer
+from aws_analyzer.messaging import MessagingAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer
 from aws_analyzer.sagemaker_env import Billable, RunningReport, SageMakerAnalyzer
 from aws_analyzer.stepfunctions import StepFunctionsAnalyzer
 
 REGION = "us-east-1"
-NEW_KITS = ("stepfunctions", "apigateway", "sagemaker", "dynamodb", "opensearch")
+NEW_KITS = ("stepfunctions", "apigateway", "sagemaker", "dynamodb", "opensearch", "messaging")
 
 
 def tool(core, name):
@@ -43,7 +46,7 @@ def test_every_agent_gets_the_new_toolkits_by_default():
     names = [fn.__name__ for fn in core.tools()]
     assert len(names) == len(set(names))
     for expected in ("find_state_machines", "execution_details", "api_errors", "training_job", "table_shape",
-                     "check_vectors"):
+                     "check_vectors", "follow_message"):
         assert expected in names
     reads = core.reads
     assert reads["api_errors"][0] == "apigateway:GET" and "states:GetExecutionHistory" in reads["execution_details"]
@@ -338,3 +341,110 @@ def test_the_failures_tool_says_what_changed_just_before():
     assert charge["would_a_retry_help"]["answer"] is True
     assert any("4 minutes after orders-etl version 2" in f["message"] for f in summary["findings"])
     json.dumps(summary, default=str)
+
+
+@pytest.fixture
+def messaging():
+    """
+    An agent on acme's queues, topics and rules in moto, with the Lambda toolkit beside them.
+    """
+    with mock_aws():
+        seed_messaging()
+        yield AgentAnalyzer(region=REGION, toolkits=["lambda", "messaging"],
+                            cores={"messaging": MessagingAnalyzer(region=REGION)})
+
+
+def test_messaging_health_puts_what_needs_attention_first(messaging):
+    out = tool(messaging, "messaging_health")()
+    assert out["complete"] and out["counts"] == {"queues": 9, "topics": 3, "rules": 4}
+    assert out["totals"] == {"messages_waiting": 135, "messages_in_dead_letter_queues": 42,
+                             "failed_topic_deliveries": 2310, "failed_rule_deliveries": 410}
+    warnings = [row["warnings"] for row in out["queues"]]
+    assert warnings == sorted(warnings, reverse=True) and warnings[0] > 0
+    queues = {row["name"]: row for row in out["queues"]}
+    assert queues["email-jobs"]["waiting"] == 120 and "no Lambda function" in queues["email-jobs"]["read_by"]
+    assert queues["orders"]["read_by"][0]["lambda_function"] == "orders-etl" and "read_by" not in queues["orders-dlq"]
+    assert {fix["receiver"] for fix in out["let_them_in"]} == {"partner-webhooks", "audit-events"}
+    narrowed = tool(messaging, "messaging_health")(match="orders*")
+    assert {row["name"] for row in narrowed["queues"]} == {"orders", "orders-dlq"} and narrowed["rules"] == []
+    assert narrowed["counts"]["queues"] == 9
+
+
+def test_a_message_is_followed_to_where_it_gets_lost(messaging):
+    out = tool(messaging, "follow_message")("orders-events")
+    hops = {(hop["from"], hop["to"]): hop for hop in out["hops"]}
+    assert hops[("orders-events", "partner-webhooks")]["problem"] == "its policy keeps the topic out"
+    assert ("shipping-updates", "shipping-notifier") in hops and out["start"]["kind"] == "SNS topic"
+    assert "shipping-notifier" in out["lambda_functions"]
+    command = next(f["command"] for f in out["let_them_in"] if f["receiver"] == "partner-webhooks")
+    assert command.startswith("aws sqs set-queue-attributes") and "partner-webhooks" in command
+    upstream = tool(messaging, "follow_message")("audit-events")
+    assert {hop["name"] for hop in upstream["sent_to_it_by"]} >= {"orders-events", "shop/order-placed"}
+
+
+def test_dead_letters_say_whose_errors_to_read_and_when_they_go(messaging):
+    out = tool(messaging, "dead_letters")()
+    orders = out["dead_letter_queues"][0]
+    assert (out["messages"], orders["name"], orders["messages"]) == (42, "orders-dlq", 42)
+    assert orders["oldest_deleted_in"] == "1.5 days" and orders["failing_lambda_functions"] == ["orders-etl"]
+    assert "start-message-move-task" in orders["move_back_command"]
+    assert "move_back_command" not in out["dead_letter_queues"][1], "nothing to move back from an empty one"
+    assert "function_errors(function)" in messaging.instructions()
+    alone = AgentAnalyzer(region=REGION, toolkits=["messaging"])
+    assert "function_errors" not in alone.instructions()
+
+
+def test_one_command_lets_every_blocked_sender_into_a_queue(messaging):
+    out = tool(messaging, "queue_details")("audit-events")
+    assert [f["allowed_by_policy"] for f in out["sent_to_it_by"]] == [False, False]
+    [fix] = out["let_them_in"]
+    assert "Allow-orders-events" in fix["command"] and "Allow-shop-order-placed" in fix["command"]
+    assert "alias/aws/sqs" in fix["note"]
+
+
+def test_topic_and_rule_details(messaging):
+    topic = tool(messaging, "topic_details")("orders-events")
+    assert (topic["failed_deliveries"], topic["failed_pct"], len(topic["by_day"])) == (2310, 4.3, 7)
+    rows = {row["to"]: row for row in topic["subscriptions"]}
+    assert rows["partner-webhooks"]["allowed_by_policy"] is False and rows["shipping-updates"]["allowed_by_policy"]
+    rule = tool(messaging, "rule_details")("shop/refund-requested")
+    assert rule["enabled"] is False and any("doesn't exist" in f["message"] for f in rule["findings"])
+
+
+def test_no_message_is_received_and_no_subscriber_named(messaging):
+    results = [tool(messaging, "messaging_health")(), tool(messaging, "follow_message")("orders-events"),
+               tool(messaging, "topic_details")("ops-alarms"), tool(messaging, "topic_details")("orders-events")]
+    said = json.dumps(results, ensure_ascii=False)
+    assert "oncall@" not in said and "\u2026@acme.example" in said
+    assert "https://hooks.partner.example/\u2026" in said
+    assert not any("ReceiveMessage" in operation for operation in messaging._guard.counts)
+    with pytest.raises(ReadOnlyError, match="ReceiveMessage"):
+        messaging.toolkit("messaging").analyzer.client.receive_message(QueueUrl="https://sqs/orders")
+
+
+def test_private_text_keeps_what_commands_need():
+    assert private_text("POST https://hooks.slack.example/services/T0/B0/x9") == "POST https://hooks.slack.example/…"
+    queue_url = "https://sqs.us-east-1.amazonaws.com/123456789012/orders"
+    assert private_text(f"--queue-url {queue_url}") == f"--queue-url {queue_url}"
+    assert private_text("sms +14155550123, mail ana@acme.example") == "sms +…23, mail …@acme.example"
+    arn = "arn:aws:sqs:us-east-1:123456789012:orders-dlq"
+    assert private_text(arn) == arn
+
+
+def test_a_queue_that_isnt_there_names_the_close_ones(messaging):
+    out = tool(messaging, "queue_details")("order")
+    assert out["complete"] is False and "'orders'" in out["error"]
+
+
+def test_a_messaging_section_that_cant_be_read_makes_the_answer_partial(messaging, monkeypatch):
+    core = messaging.toolkit("messaging").analyzer
+    read = core.overview
+
+    def without_topics(**params):
+        overview = read(**params)
+        overview.errors["topics"] = "AccessDenied; needs sns:ListTopics"
+        return overview
+
+    monkeypatch.setattr(core, "overview", without_topics)
+    out = tool(messaging, "messaging_health")()
+    assert out["complete"] is False and "sns:ListTopics" in out["errors"]["topics"]
