@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Agent evaluation</title>
+<style>
+:root { color-scheme: light; --ink: #2b2622; --muted: #6e655c; --accent: #a85a26; --page: #f6f1e9; --surface: #fffdf9;
+  --line: #e8dfd2; --track: #efe7db; --bad: #a3241a; --bad-soft: #fcefed; --ok: #2f8f7f; --warn: #94620f; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --ink: #ece4d9; --muted: #b3a89b; --accent: #e3a56c;
+  --page: #24201c; --surface: #2d2823; --line: #433b33; --track: #3d352e; --bad: #f4b0a6; --bad-soft: #3d2724;
+  --ok: #6cc0ad; --warn: #e6bf72; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.55 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 1160px; margin: 0 auto; padding: 36px 24px 80px; }
+h1 { font-size: 24px; line-height: 1.3; font-weight: 600; margin: 0 0 6px; max-width: 46em; }
+h2 { font-size: 16px; font-weight: 600; margin: 36px 0 10px; }
+.muted { color: var(--muted); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 8px 14px; border-top: 1px solid var(--line); vertical-align: middle; }
+thead th { border-top: 0; font-weight: 600; } tbody th { font-weight: 400; white-space: nowrap; }
+tr.kinds > * { border-top: 2px solid var(--line); } tr.total > * { font-weight: 600; }
+td:nth-child(2) { white-space: nowrap; }
+td { font-variant-numeric: tabular-nums; }
+.rate { display: flex; align-items: center; gap: 10px; min-width: 190px; }
+.track { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--track); }
+.fill { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; background: var(--accent); }
+.range { position: absolute; top: 0; height: 8px; border-radius: 4px; background: var(--accent); opacity: .4; }
+.dot { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1px; border-radius: 1px;
+  background: var(--accent); }
+.number { min-width: 104px; text-align: right; white-space: nowrap; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+select, input { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 7px; padding: 6px 10px; } input { flex: 1; min-width: 200px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+details.case { border-top: 1px solid var(--line); } details.case:first-child { border-top: 0; }
+summary { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 10px 14px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; } summary:hover { background: var(--track); }
+.question { display: block; } .marks { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; justify-content: end; }
+.model-marks { display: inline-flex; gap: 3px; align-items: center; }
+.mark { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-size: 12px;
+  font-weight: 700; border: 1px solid currentColor; }
+.pass { color: var(--ok); } .fail { color: var(--bad); background: var(--bad-soft); } .error { color: var(--warn); }
+.right { margin: 12px 14px; }
+.run { margin: 0 14px 14px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 8px; }
+.run p { margin: 0 0 8px; } .answer { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
+.run ul { margin: 0 0 8px; padding-left: 20px; color: var(--bad); }
+code { font: 12.5px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.empty { padding: 24px 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="verdict"></h1>
+  <div class="muted" id="about"></div>
+  <h2>How often each model was right</h2>
+  <div class="panel" id="models"></div>
+  <h2>By service</h2>
+  <div class="panel" id="areas"></div>
+  <h2 id="cases-title">Every question</h2>
+  <div class="filters">
+    <select id="outcome" aria-label="Outcome"><option value="">Passed and failed</option>
+      <option value="failed">With a failed run</option><option value="error">With an error</option>
+      <option value="passed">Passed every run</option></select>
+    <select id="area" aria-label="Service"><option value="">Every service</option></select>
+    <select id="model" aria-label="Model"><option value="">Every model</option></select>
+    <select id="kind" aria-label="Kind"><option value="">Facts and traps</option><option value="fact">Facts</option>
+      <option value="trap">Traps</option></select>
+    <input id="search" type="search" placeholder="Search questions, answers and reasons" aria-label="Search">
+  </div>
+  <div class="panel" id="cases"></div>
+</main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const data = JSON.parse(document.getElementById("data").textContent);
+const byId = (id) => document.getElementById(id);
+
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+const percent = (share) => `${Math.round(share * 100)}%`;
+const outcomeOf = (run) => (run.error ? "error" : run.passed ? "pass" : "fail");
+const MARKS = { pass: ["✓", "passed"], fail: ["✗", "failed"], error: ["!", "ended in an error"] };
+
+function markOf(run) {
+  const [sign, words] = MARKS[outcomeOf(run)];
+  return el("span", { class: `mark ${outcomeOf(run)}`, title: `${run.model}, run ${run.run}: ${words}` }, sign);
+}
+
+function rate(passed, runs) {
+  if (!runs) return el("span", { class: "muted" }, "not asked");
+  const bar = el("div", { class: "track" });
+  if (passed) bar.append(el("div", { class: "fill", style: `width:${(passed / runs) * 100}%` }));
+  return el("div", { class: "rate", title: `${passed} of ${runs} runs passed` }, bar,
+    el("span", { class: "number" }, `${percent(passed / runs)} `, el("span", { class: "muted" }, `${passed}/${runs}`)));
+}
+
+function likely(score) {
+  const bar = el("div", { class: "track" },
+    el("div", { class: "range", style: `left:${score.low * 100}%;width:${(score.high - score.low) * 100}%` }),
+    el("div", { class: "dot", style: `left:${score.rate * 100}%` }));
+  return el("div", { class: "rate", title: "Where the true pass rate probably lies (95% of the time)" }, bar,
+    el("span", { class: "number muted" }, `${percent(score.low)}–${percent(score.high)}`));
+}
+
+function table(head, rows) {
+  const line = (cells, tag) => cells.map((cell, place) => el(place && tag === "td" ? "td" : "th", {}, cell));
+  return el("table", {}, el("thead", {}, el("tr", {}, ...line(head, "th"))),
+    el("tbody", {}, ...rows.map((cells) => el("tr", {}, ...line(cells, "td")))));
+}
+
+function drawModels() {
+  byId("models").append(table(
+    ["Model", "Right", "Likely range", "Facts stated", "Said wrong", "Made up / answer", "Errors", "Typical time", "Cost / question"],
+    data.scores.map((score) => [score.model, `${percent(score.rate)} (${score.passed}/${score.runs})`, likely(score),
+      percent(score.facts), String(score.wrong), score.ungrounded.toFixed(1), String(score.errors),
+      `${score.seconds.toFixed(1)} s`, score.cost === null ? "unknown" : `$${score.cost.toFixed(4)}`])));
+}
+
+function drawAreas() {
+  const models = data.scores.map((score) => score.model);
+  const cell = (model, matches) => {
+    const runs = data.results.filter((run) => run.model === model && matches(run));
+    return rate(runs.filter((run) => run.passed).length, runs.length);
+  };
+  const line = (name, matches) => [name, ...models.map((model) => cell(model, matches))];
+  const areas = [...new Set(data.results.map((run) => run.area))].sort();
+  const drawn = table(["Service", ...models], [
+    ...areas.map((area) => line(area || "other", (run) => run.area === area)),
+    line("facts", (run) => run.kind === "fact"), line("traps", (run) => run.kind === "trap"), line("all", () => true)]);
+  const rows = drawn.querySelectorAll("tbody tr");
+  rows[areas.length].className = "kinds";
+  rows[rows.length - 1].className = "total";
+  byId("areas").append(drawn);
+}
+
+function runCard(run) {
+  const cost = run.cost === null ? "" : ` · $${run.cost.toFixed(4)}`;
+  const card = el("div", { class: "run" }, el("p", {}, markOf(run), ` ${run.model}, run ${run.run} `,
+    el("span", { class: "muted" }, `· ${run.seconds.toFixed(1)} s · ${run.tool_calls} tool calls${cost}`)));
+  if (run.reasons.length) card.append(el("ul", {}, ...run.reasons.map((reason) => el("li", {}, reason))));
+  card.append(el("div", { class: "answer" }, run.answer || "(no answer)"));
+  if (run.calls.length) card.append(el("div", { class: "muted" }, "Calls: ", el("code", {}, run.calls.join(" → "))));
+  return card;
+}
+
+function caseLine(runs) {
+  const [first] = runs;
+  const models = [...new Set(runs.map((run) => run.model))];
+  const marks = models.map((model) => el("span", { class: "model-marks" },
+    ...(data.scores.length > 1 ? [el("span", { class: "muted" }, `${model} `)] : []),
+    ...runs.filter((run) => run.model === model).map(markOf)));
+  const about = data.about[first.case] ? ` · ${data.about[first.case]}` : "";
+  const line = el("details", { class: "case" }, el("summary", {},
+    el("span", {}, el("span", { class: "question" }, first.question || first.case),
+      el("span", { class: "muted" }, `${first.case} · ${first.kind}${about}`)),
+    el("span", { class: "marks" }, ...marks)));
+  line.addEventListener("toggle", () => {
+    if (!line.open || line.children.length > 1) return;
+    const right = data.right[first.case];
+    if (right) line.append(el("div", { class: "right" }, el("span", { class: "muted" }, "A right answer: "), right));
+    line.append(...runs.map(runCard));
+  });
+  return line;
+}
+
+const OUTCOMES = {
+  "": () => true, failed: (runs) => runs.some((run) => !run.passed), error: (runs) => runs.some((run) => run.error),
+  passed: (runs) => runs.every((run) => run.passed),
+};
+
+function drawCases() {
+  const words = byId("search").value.trim().toLowerCase();
+  const kept = data.results.filter((run) => ["area", "model", "kind"].every((part) => !byId(part).value || run[part] === byId(part).value));
+  const groups = grouped(kept);
+  const said = (runs) => runs.map((run) => [run.case, run.question, run.answer, ...run.reasons].join(" ")).join(" ").toLowerCase();
+  const shown = groups.filter((runs) => OUTCOMES[byId("outcome").value](runs) && said(runs).includes(words));
+  byId("cases-title").textContent = `${shown.length} of ${groups.length} questions`;
+  byId("cases").replaceChildren(...(shown.length ? shown.map(caseLine)
+    : [el("div", { class: "empty muted" }, "No question matches these filters.")]));
+}
+
+function grouped(runs) {
+  const groups = new Map();
+  for (const run of runs) {
+    const key = `${run.case}\n${run.question}`;
+    groups.set(key, [...(groups.get(key) || []), run]);
+  }
+  return [...groups.values()];
+}
+
+byId("verdict").textContent = data.verdict;
+byId("about").textContent = data.header;
+for (const [id, values] of [["area", data.results.map((run) => run.area)], ["model", data.scores.map((score) => score.model)]]) {
+  for (const value of [...new Set(values)].sort()) byId(id).append(el("option", { value }, value));
+}
+for (const id of ["outcome", "area", "model", "kind", "search"]) byId(id).addEventListener("input", drawCases);
+drawModels();
+drawAreas();
+drawCases();
+</script>
+</body>
+</html>

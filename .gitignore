@@ -226,3 +226,6 @@ __marimo__/
 
 # The web page's packages (web/package-lock.json pins them; `make web` installs them)
 web/node_modules/
+
+# The agent evaluations /agent-eval saves (results and their HTML reports)
+agent-evals/

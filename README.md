@@ -422,6 +422,8 @@ ruff check .                           # lint
 mkdocs serve                           # the guide site, from docs/ (pip install -r requirements-docs.txt)
 ```
 
+[Agent Lab](agent-lab/README.md) is a separate site in this repository that tests the agent on your own account, live.
+
 ## License
 
 [Apache License 2.0](LICENSE).

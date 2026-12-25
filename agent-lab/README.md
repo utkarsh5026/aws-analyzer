@@ -1,0 +1,83 @@
+# Agent Lab
+
+A site of its own that tests [aws-analyzer](../README.md)'s agent on your AWS account as it is right now, and shows you
+everything as it happens.
+
+It's a separate project: aws-analyzer never imports it, isn't shipped with it and doesn't link to it. The lab installs
+aws-analyzer the way anyone would, because its agent is what's being tested.
+
+![A test that has ended: 6 of 8 answers right, every question on one time chart, and the wrong answer open beside what a right one says](images/end.webp)
+
+## Try it
+
+No AWS account and no key, on a made-up account with a scripted model:
+
+```bash
+pip install -e ".[demo]" -e agent-lab     # from the repository's root
+agent-lab --demo
+```
+
+On your own account (it only reads):
+
+```bash
+agent-lab                                 # --region eu-west-1, --profile dev
+```
+
+Open the link it prints. If the agent has no model yet, the first page asks for one (Amazon Bedrock, OpenAI, Azure
+OpenAI, Anthropic, ...). Fill in the sentence, press **Run the test** and watch.
+
+## How it decides what's right
+
+Nobody knows the right answers about your account beforehand, so each test works them out first:
+
+1. **Facts.** Plain code, not a model, reads your Lambda functions, their CloudWatch numbers and their errors, and
+   writes down short sentences: "orders-etl: 50 of 1,673 calls failed in the last 24 hours".
+2. **Questions.** A model turns those facts into questions someone would ask, each with the points a right answer
+   makes. A point holding a number, a name or an error its facts don't is thrown away, so the model can't invent an
+   answer. Some questions are traps about a function that doesn't exist.
+3. **Answers.** The agent answers each question with its own tools. It never sees the facts or the points.
+4. **Marks.** The model compares each answer with the points, and must quote the answer's own words for every mark. A
+   quote that isn't there counts for nothing. Counts that move by themselves are read again before an answer is called
+   wrong.
+5. **The marker is tested too**, on answers known to be right and wrong. The page says so when it fails.
+
+## Reading the chart
+
+![A test under way: three agents at work, each question a bar that grows as time passes](images/live.webp)
+
+Every question is a row against one clock: a thin line while it waits, a light bar while the agent thinks, dark blocks
+where it reads AWS, stripes while it's marked, then its verdict. Click a row to see the answer beside the points, with
+the quoted words highlighted. While a test runs the page follows whichever question is being worked on, until you
+click one.
+
+| Verdict | Means |
+| --- | --- |
+| Right | It makes every point, and says nothing untrue |
+| Incomplete | What it says is right, but it left something out |
+| Missed it | Nothing untrue, but it doesn't answer the question |
+| Wrong | It says something the account contradicts |
+| Check it | The marker couldn't settle it, so read this one yourself |
+| No answer | The agent failed first |
+
+## What to know
+
+- **Only Lambda so far.** Another service is a `<service>_facts.py` in `agent_lab/trials/` and its line in
+  `FACT_READERS`.
+- **What leaves AWS.** Function names, settings and error messages go to the model you pick, to write the questions and
+  mark the answers.
+- **It costs what the models cost.** Set a limit on the first page; it only holds for a model whose price is known.
+- **Marks come from a model.** Use a stronger one to mark than to answer when you can, and ask 20 questions or more
+  before you compare two models.
+- **Tests are kept until the lab stops**, the newest 20.
+
+## Working on it
+
+```bash
+cd agent-lab
+python -m pytest                          # the engine, the server and the page (in Chromium, when there is one)
+cd web && npm ci && npm run check         # types, Biome, Vitest
+npm run build                             # into agent_lab/site/, which is committed
+```
+
+`agent_lab/trials/` is the testing, with no web in it; `lab.py` holds the tests a running lab has; `app.py` is the
+server; `web/` is the page (Preact and TypeScript).
