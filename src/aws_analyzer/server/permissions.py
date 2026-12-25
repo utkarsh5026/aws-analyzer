@@ -61,6 +61,11 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "redshift:DescribeEvents", "redshift:ListRecommendations", "redshift-serverless:ListWorkgroups",
         "redshift-serverless:ListNamespaces", "redshift-serverless:ListUsageLimits", "cloudwatch:GetMetricData",
     ),
+    "iam": (
+        "iam:GetAccountAuthorizationDetails", "iam:ListRoles", "iam:GetRole", "iam:ListAttachedRolePolicies",
+        "iam:ListRolePolicies", "iam:GetRolePolicy", "iam:GetPolicy", "iam:GetPolicyVersion",
+        "iam:GenerateServiceLastAccessedDetails", "iam:GetServiceLastAccessedDetails", "iam:SimulatePrincipalPolicy",
+    ),
     "messaging": (
         "sqs:ListQueues", "sqs:GetQueueAttributes", "sqs:GetQueueUrl", "sqs:ListDeadLetterSourceQueues",
         "sns:ListTopics", "sns:GetTopicAttributes", "sns:ListSubscriptions", "sns:ListSubscriptionsByTopic",

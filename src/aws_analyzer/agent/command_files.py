@@ -73,6 +73,7 @@ TARGET_KINDS: dict[str, str] = {
     "sagemaker": "job or endpoint",
     "dynamodb": "table",
     "opensearch": "index",
+    "messaging": "queue, topic or rule",
 }
 SERVICE_WORDS: dict[str, str] = {
     "lambda": "Lambda functions",
@@ -83,6 +84,7 @@ SERVICE_WORDS: dict[str, str] = {
     "sagemaker": "SageMaker (the notebook, training jobs, endpoints and pipelines)",
     "dynamodb": "DynamoDB tables",
     "opensearch": "OpenSearch vector indexes",
+    "messaging": "SQS queues, SNS topics and EventBridge rules",
 }
 
 

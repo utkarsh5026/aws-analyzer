@@ -114,6 +114,8 @@ _SERVICES = {
     "states": _Service("AWS Step Functions", "step functions", _INTEGRATION, "flow"),
     "apigateway": _Service("Amazon API Gateway", "api gateway", _NETWORKING, "gate"),
     "sqs": _Service("Amazon SQS", "sqs", _INTEGRATION, "flow"),
+    "sns": _Service("Amazon SNS", "sns", _INTEGRATION, "flow"),
+    "events": _Service("Amazon EventBridge", "eventbridge", _INTEGRATION, "flow"),
     "elasticloadbalancing": _Service("Elastic Load Balancing", "elb", _NETWORKING, "gate"),
     "es": _Service("Amazon OpenSearch Service", "opensearch", _ANALYTICS, "search"),
     "aoss": _Service("Amazon OpenSearch Serverless", "opensearch", _ANALYTICS, "search"),
@@ -178,6 +180,7 @@ _SUGGESTIONS = (
                 ("states", "lambda", "logs")),
     _Suggestion(frozenset({"apigateway", "lambda"}), "Why is my API returning 5xx errors?",
                 ("apigateway", "lambda", "logs")),
+    _Suggestion(frozenset({"messaging"}), "Which messages are stuck, and why?", ("sqs", "sns", "events")),
 )
 
 

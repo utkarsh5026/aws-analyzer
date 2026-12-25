@@ -50,7 +50,7 @@ def test_investigators_are_off_unless_asked_for(seeded):
     asked = make(scripted(says("ok")), subagents=True)
     assert isinstance(asked.investigator_kit, InvestigatorToolkit)
     assert list(asked.investigator_kit.offered) == ["lambda", "s3", "bedrock_kb", "stepfunctions", "apigateway",
-                                                    "sagemaker", "dynamodb", "opensearch", "cloudwatch"]
+                                                    "sagemaker", "dynamodb", "opensearch", "messaging", "cloudwatch"]
     section = asked.instructions().split("Investigators\n", 1)[1]
     assert "investigate(service, task) hands one task to an investigator" in section and "- lambda: Lambda" in section
     assert "runbooks:" not in section.split("How to answer")[0].split("- The services:")[1].split("\n\n")[0]

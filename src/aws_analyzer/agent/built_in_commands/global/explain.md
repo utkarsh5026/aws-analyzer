@@ -2,7 +2,7 @@
 order: 2
 description: What it is, what it does, what it's wired to and how it's set up, in plain words.
 title: Explain it
-services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch
+services: lambda s3 bedrock_kb stepfunctions apigateway sagemaker dynamodb opensearch messaging
 target: optional
 ---
 ## With a target
@@ -44,3 +44,7 @@ Use table_details and table_shape: keys, indexes and the query each serves, item
 ## On opensearch
 
 Use store_indexes and index_details: mappings, vector fields, dimensions and engine.
+
+## On messaging
+
+Use follow_message from it: what sends to it, every hop after it and what reads it in the end; then queue_details, topic_details or rule_details for its settings.

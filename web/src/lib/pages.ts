@@ -13,6 +13,7 @@ import { BEDROCK_CHAT } from "./bedrock";
 import { S3 } from "./bucketPages";
 import { ECS, servicePage } from "./ecs";
 import { GLUE, jobPage } from "./glue";
+import { IAM, rolePage } from "./iam";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { MACHINE_COMMANDS, placeOfCall, placeOfCommand } from "./machineCommands";
 import { STEPFUNCTIONS } from "./machinePage";
@@ -344,6 +345,7 @@ export function pageForCommand(service: string, command: string, args: Record<st
   if (isKbInfo) return kbPage(args.kb as string);
   if (service === ECS && command === "service") return args.name ? servicePage(args.name) : null;
   if (service === REDSHIFT && command === "warehouse") return args.name ? warehousePage(args.name) : null;
+  if (service === IAM && command === "role") return args.name ? rolePage(args.name) : null;
   if (service === GLUE && command === "job") return args.name ? jobPage(args.name) : null;
   if (service === VPC) return vpcPlaceOfCommand(command, args);
   if (service === MESSAGING) return messagingPlaceOfCommand(command, args);

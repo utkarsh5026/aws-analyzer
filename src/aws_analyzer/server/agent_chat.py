@@ -90,6 +90,7 @@ TOOLKIT_OF: dict[str, str] = {
     "sagemaker_env": "sagemaker",
     "dynamodb": "dynamodb",
     "opensearch": "opensearch",
+    "messaging": "messaging",
 }
 
 

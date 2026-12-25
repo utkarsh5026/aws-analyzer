@@ -48,7 +48,7 @@ Or in a browser tab, with more room: `aws-analyzer serve` in a terminal (or `pyt
 the address to open; on SageMaker it's the notebook's own address with /proxy/8765/ after it (aws_analyzer.server).
 
 Modules: s3, s3_explorer, dynamodb, bedrock_kb, bedrock_chat, sagemaker_env, opensearch, lambda_functions,
-stepfunctions, apigateway, athena, messaging, vpc, cloudwatch_logs, ecs, glue, redshift, agent, server.
+stepfunctions, apigateway, athena, messaging, vpc, cloudwatch_logs, ecs, glue, iam, redshift, agent, server.
 Importing this package loads none of them; each loads the first time one of its names is used.
 """
 
@@ -75,6 +75,7 @@ if TYPE_CHECKING:
     from .ecs import ECSAnalyzer
     from .glue import GlueAnalyzer
     from .redshift import RedshiftAnalyzer
+    from .iam import IAMAnalyzer
     from .vpc import VPCAnalyzer, VPCView
     from .opensearch import OpenSearchAnalyzer, OpenSearchExplorer, OpenSearchView
     from .s3 import S3Analyzer, S3Explorer, S3Navigator, S3View
@@ -122,6 +123,7 @@ __all__ = [
     "ECSAnalyzer",
     "GlueAnalyzer",
     "RedshiftAnalyzer",
+    "IAMAnalyzer",
     "VPCAnalyzer",
     "VPCView",
     "AgentAnalyzer",
@@ -170,6 +172,7 @@ _EXPORTS = {  # name -> the module it comes from
     "ECSAnalyzer": "ecs",
     "GlueAnalyzer": "glue",
     "RedshiftAnalyzer": "redshift",
+    "IAMAnalyzer": "iam",
     "VPCAnalyzer": "vpc",
     "VPCView": "vpc",
     "AgentAnalyzer": "agent",
@@ -182,7 +185,7 @@ _EXPORTS = {  # name -> the module it comes from
 }
 _MODULES = ("s3", "s3_explorer", "dynamodb", "bedrock_kb", "bedrock_chat", "sagemaker_env", "opensearch",
             "lambda_functions", "stepfunctions", "apigateway", "athena", "messaging", "vpc", "cloudwatch_logs",
-            "ecs", "glue", "redshift", "agent", "server")
+            "ecs", "glue", "iam", "redshift", "agent", "server")
 
 
 def __getattr__(name: str) -> Any:

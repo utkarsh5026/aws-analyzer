@@ -269,14 +269,14 @@ class AgentAnalyzer(_BaseAnalyzer):
 
     What it reads: toolkits= picks the services it has tools for (names like 'lambda' and 's3', or Toolkit objects;
     the default is DEFAULT_TOOLKITS: Lambda, S3, Bedrock knowledge bases, Step Functions, API Gateway, SageMaker,
-    DynamoDB and OpenSearch, with s3_triggers joining the first two). The Lambda toolkit reads through LambdaAnalyzer: lambda_core= to pass your own, lambda_clients= its clients (for tests), prices= its prices. The
+    DynamoDB, OpenSearch, SQS / SNS / EventBridge and CloudWatch, with s3_triggers joining the first two). The Lambda toolkit reads through LambdaAnalyzer: lambda_core= to pass your own, lambda_clients= its clients (for tests), prices= its prices. The
     S3 toolkit reads through S3Analyzer: s3_core= to pass your own (with its prices=). It never reads what's inside a
     file unless read_files=True, which adds preview_file: a file's first rows, lines or text, with anything that
     looks like a secret hidden, sent to the model's provider (budget's file_bytes and file_chars cap it).
     The Bedrock knowledge base toolkit ('bedrock_kb') reads through BedrockKBAnalyzer in the session's region (kb_core= to pass your own): health, syncs, files, Retrieve searches and RetrieveAndGenerate
     answers, whose passages and answers go to the model's provider (budget's kb_searches caps them). The Step
-    Functions ('stepfunctions'), API Gateway ('apigateway'), SageMaker ('sagemaker'), DynamoDB ('dynamodb') and
-    OpenSearch ('opensearch') toolkits read through those services' analyzers in the session's region; a failed
+    Functions ('stepfunctions'), API Gateway ('apigateway'), SageMaker ('sagemaker'), DynamoDB ('dynamodb'),
+    OpenSearch ('opensearch') and SQS, SNS and EventBridge ('messaging') toolkits read through those services' analyzers in the session's region; a failed
     step's or call's Lambda run is read through the Lambda toolkit's LambdaAnalyzer, so the Lambda tools go on from
     it. DynamoDB's table_shape scans a sample of items (budget's dynamodb_items caps it) and sends the model only
     their shape. cores= passes your own analyzer to any toolkit by its name ({'stepfunctions': core}). python= takes a

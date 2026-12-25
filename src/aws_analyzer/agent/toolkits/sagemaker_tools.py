@@ -30,7 +30,7 @@ from ..._kit.fmt import HOURS_PER_MONTH, _plural, human_money, human_size
 from ..._kit.text import _clip
 from ..budget import Budget
 from ..results import (
-    _MOST_LINES, _asked_lines, _iso, _numbered, _window, _with_permissions, clamp_count, hide_secrets, model_findings,
+    _MOST_LINES, _asked_lines, _iso, _money, _numbered, _window, _with_permissions, clamp_count, hide_secrets, model_findings,
 )
 from .base import Toolkit
 
@@ -90,10 +90,6 @@ def _sm_module() -> Any:
     from ... import sagemaker_env
 
     return sagemaker_env
-
-
-def _money(value: float | None) -> str | None:
-    return human_money(value) if value is not None else None
 
 
 def _seconds(value: float | None) -> float | None:

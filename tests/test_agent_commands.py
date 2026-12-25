@@ -62,7 +62,7 @@ def test_every_command_is_named_well_and_needs_only_known_toolkits():
 def test_every_built_in_command_is_a_markdown_file_that_loads():
     files = sorted(path.stem for path in BUILT_IN.glob("*/*.md"))
     assert files == sorted(command.name for command in COMMANDS)
-    assert len(files) == 25
+    assert len(files) == 27
     assert not list(BUILT_IN.glob("*.md"))
 
 

@@ -20,7 +20,8 @@ subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
 View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
 `ecs_pages.py` there) and `glue/` for Glue jobs and their runs (see `glue_pages.py` there; Glue's tables and crawlers
-are `athena/`'s) and `redshift/` for Redshift clusters and Serverless workgroups (see `redshift_pages.py` there). The code they
+are `athena/`'s), `iam/` for IAM roles (see `iam_pages.py` there) and `redshift/` for Redshift clusters and
+Serverless workgroups (see `redshift_pages.py` there). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1185,7 +1186,10 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   attribute types, counts, number ranges, lengths and key shapes, never a value; the guard's `SEARCHES` let
   `dynamodb:Scan` through by name) and `OpenSearchToolkit` (`opensearch_tools.py`: `find_vector_stores`,
   `store_indexes`, `index_details`, `check_vectors`, over the analyzer's own read-only REST requests; no question is
-  embedded). `CloudWatchToolkit` (`cloudwatch_tools.py`: `compare_metric`, `find_alarms`) is about every service's
+  embedded). `MessagingToolkit` (`messaging_tools.py`: `messaging_health`, `follow_message`, `dead_letters`,
+  `queue_details`, `topic_details`, `rule_details`, over `MessagingAnalyzer`; never `ReceiveMessage`, so its prompt says
+  it can't read a message; `private_text` hides subscribers' addresses, numbers and webhook paths, keeping AWS's own
+  URLs, which the commands need) names the Lambda functions whose errors say why a message failed. `CloudWatchToolkit` (`cloudwatch_tools.py`: `compare_metric`, `find_alarms`) is about every service's
   numbers, so it reads through its own `MetricReader` (`cloudwatch_reads.py`: GetMetricData for the window and the
   same window a day and a week back, ListMetrics for a SageMaker endpoint's variants, a state machine's ARN or an HTTP
   API's stage, DescribeAlarmsForMetric, DescribeAlarms), not an analyzer; `baselines.py` (pure) holds
@@ -1193,7 +1197,7 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   the floor), `judge` (off when over `OFF_RATIO` times both baselines by the floor), `off_since` (the run of 5-minute
   points that were off) and `says`, the sentence the model copies. Their `summarize_*` are pure, and `results.py`'s `model_findings` / `clamp_count` and the base's
   `_region_text` / `_count_cloudwatch` are what they share. `TOOLKITS` names the built-in ones and `DEFAULT_TOOLKITS` what an
-  agent gets (all eight services); `AgentAnalyzer(toolkits=[...])` takes names, `Toolkit` subclasses or objects (a user's own too), and
+  agent gets (all nine services); `AgentAnalyzer(toolkits=[...])` takes names, `Toolkit` subclasses or objects (a user's own too), and
   `lambda_core=` / `lambda_clients=` / `prices=` go to the Lambda toolkit it makes, `s3_core=` to the S3 one, and
   `cores={name: analyzer}` to any (`_toolkit_settings`). Two toolkits can't share a tool
   name (`tools()` refuses). **A new service** is a `<service>_tools.py` here with its toolkit, its name in `TOOLKITS`
@@ -1918,6 +1922,18 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and `overview`. **It never runs SQL**: that needs a database login and Serverless bills for it, so what only the
   database knows is a `SqlQuestion`, never a Redshift Data API call. `tests/fake_redshift.py`'s `acme()` is the scene,
   for the tests, demo.py's `seed_redshift()` and `aws-analyzer demo`.
+- `iam_list.py`, `iam_pages.py`: IAM roles, pages only like ECS (`#/iam/roles` and `#/iam/@role/<name>`,
+  `web/src/ui/iam/`, loaded with import() on first open by `LazyIam.tsx`, pure side `lib/iamList.ts` and `lib/iam.ts`),
+  routes in `iam_routes.py`, imported on first use: `GET /api/iam/roles?step=list|policies&refresh=` (`RoleLister`),
+  `/role?name=&refresh=`, `/usage?name=` (slower: IAM writes a last-accessed report) and
+  `/check?name=&actions=&resource=` (IAM's policy simulator); what they share is `iam_parts.py`. Its core is
+  `src/aws_analyzer/iam/` (no View: `PAGES_ONLY`); `analysis/` is pure: `trust` (`who_can_use`, the trust policy in
+  words), `reach` (`role_reach`, a service's level from its actions' names; `is_admin`, `escalating_actions`),
+  `landscape` (`exposure_of`, `power_of`: a role's place on the list's map), `issues`, `usage`, `checks`, `commands`,
+  `listing` and `overview`. `ui/iam/RiskMap.tsx` is the list's map, `RoleMap.tsx` a role's picture, and `marks.tsx` the
+  icons and the four steps (read, use, change, everything). A role named on another page opens through `lib/links.ts`
+  or `ui/RoleName.tsx`. `tests/fake_iam.py`'s `acme()` is the scene, for the tests, demo.py's `seed_iam()` and
+  `aws-analyzer demo`.
 - `vpc_list.py`: the VPC list (`#/vpc/vpcs`, `web/src/ui/vpc/VpcList.tsx`, loaded with import() on first open by
   `LazyVpcList.tsx`, pure side `web/src/lib/vpcList.ts`; the page takes the place of the `vpcs()` report,
   `DONE_BY_PAGES`), the API list its model: route in `vpc_routes.py`, `GET /api/vpc/vpcs?step=list|traffic&refresh=`,
@@ -2455,7 +2471,7 @@ notebook cell and this page isn't opened from one.
   it's set, so a second run reuses them; skipped without Deno or the internet); `test_asking_through_azure_openai` runs `AzureChatOpenAI` itself over an `httpx.MockTransport` that answers as
   Azure does. `tests/test_agent_evals.py` checks the eval set
   (`.claude/skills/agent-eval`: `bank/`, over a hundred questions about demo.py's data, a module per service;
-  `grading.py`, pure; `world.py`, all nine toolkits' data seeded per run; `runner.py`, questions asked in parallel, a
+  `grading.py`, pure; `world.py`, all ten toolkits' data seeded per run; `runner.py`, questions asked in parallel, a
   process each since moto's mock is process-wide; `report.py`): every case is played by `standin.py`'s `Follower`, which
   makes the case's own `route` of calls and gives its `right` answer, so a change to a tool's result or to demo.py that
   leaves a case unanswerable fails there; the evals themselves need a real model, so run `/agent-eval` before

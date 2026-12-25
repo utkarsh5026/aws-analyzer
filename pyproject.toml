@@ -108,6 +108,7 @@ packages = ["src/aws_analyzer"]
 "tests/fake_athena.py" = "aws_analyzer/server/demo_data/fake_athena.py"
 "tests/fake_cloudwatch.py" = "aws_analyzer/server/demo_data/fake_cloudwatch.py"
 "tests/fake_compute_optimizer.py" = "aws_analyzer/server/demo_data/fake_compute_optimizer.py"
+"tests/fake_iam.py" = "aws_analyzer/server/demo_data/fake_iam.py"
 "tests/fake_ecs.py" = "aws_analyzer/server/demo_data/fake_ecs.py"
 "tests/fake_glue.py" = "aws_analyzer/server/demo_data/fake_glue.py"
 "tests/fake_redshift.py" = "aws_analyzer/server/demo_data/fake_redshift.py"

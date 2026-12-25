@@ -44,11 +44,12 @@ from .models import (
     QueueSample, Redrive, Rule, RuleNumbers, RuleReport, Subscription, Target, Topic, TopicNumbers, TopicReport, Trend,
 )
 from .analysis import (
-    Blocked, access_fixes, allows, backlog_trend, dead_letters_from, delivery_logging_command, describe_filter, describe_pattern,
-    enable_rule_command, feeders_of, follow_map, lambda_permission_command, move_back_command, overview_findings,
-    parse_consumer, parse_queue, parse_rule, parse_subscription, parse_target, parse_topic, queue_attribute_command,
-    queue_findings, queue_monthly, queue_policy_command, queue_statement, redrive_command, rule_findings,
-    subscription_dlq_command, target_dlq_command, topic_findings, topic_monthly,
+    Blocked, access_fixes, allows, backlog_trend, dead_letters_from, delivery_logging_command, describe_filter,
+    describe_pattern, enable_rule_command, feeder_fixes, feeders_of, follow_map, lambda_permission_command,
+    move_back_command, overview_findings, parse_consumer, parse_queue, parse_rule, parse_subscription, parse_target,
+    parse_topic, queue_attribute_command, queue_findings, queue_monthly, queue_policy_command, queue_report_from,
+    queue_statement, redrive_command, rule_findings, rule_report_from, subscriber_allowed, subscription_dlq_command,
+    target_allowed, target_dlq_command, topic_findings, topic_monthly, topic_report_from,
 )
 from .analyzer import MessagingAnalyzer
 from .view import MessagingView
@@ -94,6 +95,7 @@ __all__ = [
     "describe_pattern",
     "enable_rule_command",
     "explore",
+    "feeder_fixes",
     "feeders_of",
     "follow_map",
     "lambda_permission_command",
@@ -110,13 +112,18 @@ __all__ = [
     "queue_findings",
     "queue_monthly",
     "queue_policy_command",
+    "queue_report_from",
     "queue_statement",
     "queue_url",
     "redrive_command",
     "rule_findings",
+    "rule_report_from",
     "seconds_words",
+    "subscriber_allowed",
     "subscription_dlq_command",
+    "target_allowed",
     "target_dlq_command",
     "topic_findings",
     "topic_monthly",
+    "topic_report_from",
 ]

@@ -62,6 +62,8 @@ const ARN_SHAPES: Record<string, ArnShape[]> = {
     { service: "sagemaker_env", kind: "pipeline", names: /^pipeline\/([^/]+)/ },
     { service: "sagemaker_env", kind: "", names: /^[a-z-]+\/([^/]+)/ },
   ],
+  iam: [{ service: "iam", kind: "role", names: /^role\/(?:.*\/)?([^/]+)$/ }],
+  sts: [{ service: "iam", kind: "role", names: /^assumed-role\/([^/]+)/ }],
   ec2: [{ service: "vpc", kind: "vpc", names: /^vpc\/([^/]+)/ }],
 };
 

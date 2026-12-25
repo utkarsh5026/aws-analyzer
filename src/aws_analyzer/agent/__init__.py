@@ -73,8 +73,8 @@ One concern per module, so a new service's tools or a new agent capability goes 
                      functions that turn an analyzer's results into what the model reads. lambda_tools.py is
                      Lambda's and s3_tools.py S3's, with s3_triggers, which joins the two when the agent has both;
                      bedrock_kb_tools.py is Bedrock Knowledge Bases'; stepfunctions_tools.py, apigateway_tools.py
-                     (both reading the Lambda run behind a failed step or call), sagemaker_tools.py, dynamodb_tools.py
-                     and opensearch_tools.py the other services'. cloudwatch_tools.py is about every service's
+                     (both reading the Lambda run behind a failed step or call), sagemaker_tools.py, dynamodb_tools.py,
+                     opensearch_tools.py and messaging_tools.py (SQS, SNS, EventBridge) the other services'. cloudwatch_tools.py is about every service's
                      numbers: compare_metric holds one against the same hour yesterday and last week and reads the
                      alarms on it (baselines.py works it out, pure; cloudwatch_reads.py reads CloudWatch). TOOLKITS
                      (toolkits/__init__.py) names them.
@@ -227,6 +227,16 @@ from .toolkits.cloudwatch_tools import (
     summarize_comparisons,
 )
 from .toolkits.dynamodb_tools import DYNAMODB_TOOL_READS, DynamoDBToolkit, summarize_shape, summarize_table, summarize_tables
+from .toolkits.messaging_tools import (
+    MESSAGING_TOOL_READS,
+    MessagingToolkit,
+    summarize_dead_letters,
+    summarize_message_map,
+    summarize_messaging,
+    summarize_queue,
+    summarize_rule,
+    summarize_topic,
+)
 from .toolkits.opensearch_tools import (
     OPENSEARCH_TOOL_READS,
     OpenSearchToolkit,
@@ -323,8 +333,10 @@ __all__ = [
     "expand_command",
     "offered_commands",
     "parse_command",
+    "MESSAGING_TOOL_READS",
     "OTHER_SETUPS",
     "SETUPS",
+    "MessagingToolkit",
     "ProviderSetup",
     "SetupVar",
     "provider_setup",
@@ -381,6 +393,7 @@ __all__ = [
     "McpToolkit",
     "ServerState",
     "parse_server_text",
+    "summarize_dead_letters",
     "summarize_mcp_result",
     "Runbook",
     "RunbookProblem",
@@ -388,6 +401,10 @@ __all__ = [
     "load_runbooks",
     "parse_front_matter",
     "runbook_findings",
+    "summarize_message_map",
+    "summarize_messaging",
+    "summarize_queue",
+    "summarize_rule",
     "summarize_runbook",
     "summarize_investigation",
     "LocalSandbox",
@@ -397,6 +414,7 @@ __all__ = [
     "PythonRun",
     "clean_path",
     "summarize_run",
+    "summarize_topic",
     "summarize_workspace",
     "Chart",
     "CHARTS_FOLDER",

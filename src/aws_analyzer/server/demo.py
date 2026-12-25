@@ -149,6 +149,7 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
     from ..bedrock_kb import BedrockKBAnalyzer
     from ..ecs import ECSAnalyzer
     from ..glue import GlueAnalyzer
+    from ..iam import IAMAnalyzer
     from ..lambda_functions import LambdaAnalyzer
     from ..opensearch import OpenSearchAnalyzer
     from ..redshift import RedshiftAnalyzer
@@ -183,7 +184,8 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
                  "athena": AthenaAnalyzer(region=REGION, **demo.seed_athena()),
                  "ecs": ECSAnalyzer(region=REGION, **demo.seed_ecs()),
                  "glue": GlueAnalyzer(region=REGION, **demo.seed_glue()),
-                 "redshift": RedshiftAnalyzer(region=REGION, **demo.seed_redshift())}
+                 "redshift": RedshiftAnalyzer(region=REGION, **demo.seed_redshift()),
+                 "iam": IAMAnalyzer(region=REGION, **demo.seed_iam())}
     demo.seed_cloudwatch_logs()
     return analyzers
 

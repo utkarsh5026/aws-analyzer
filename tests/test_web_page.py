@@ -48,6 +48,7 @@ from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.athena import AthenaAnalyzer, AthenaView
 from aws_analyzer.ecs import ECSAnalyzer
 from aws_analyzer.glue import GlueAnalyzer
+from aws_analyzer.iam import IAMAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.redshift import RedshiftAnalyzer
 from aws_analyzer.s3 import S3Analyzer, S3View
@@ -213,6 +214,13 @@ def _ecs_view() -> PagesOnlyView:
     return PagesOnlyView(ECSAnalyzer(region="us-east-1", **_demo_module().seed_ecs()))
 
 
+def _iam_view() -> PagesOnlyView:
+    """
+    acme's IAM roles (tests/fake_iam.py).
+    """
+    return PagesOnlyView(IAMAnalyzer(region="us-east-1", **_demo_module().seed_iam()))
+
+
 def _glue_view() -> PagesOnlyView:
     """
     Glue's reads over acme's jobs, which have pages only too.
@@ -245,6 +253,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["ecs"] = _ecs_view()
         SERVED_VIEWS["glue"] = _glue_view()
         SERVED_VIEWS["redshift"] = _redshift_view()
+        SERVED_VIEWS["iam"] = _iam_view()
         _demo_module().seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
@@ -565,6 +574,7 @@ SCENE_ADDRESSES = {
     "bedrock_kb": "#/bedrock_kb/@kb/support-docs", "opensearch": "#/opensearch/@store/vectors-prod",
     "ecs": "#/ecs/@service/prod%2Fcheckout-api", "glue": "#/glue/@job/orders-daily-etl",
     "redshift": "#/redshift/@warehouse/cluster%2Forders-dw",
+    "iam": "#/iam/@role/acme-lambda-role",
 }
 
 
@@ -3390,11 +3400,18 @@ def test_this_machine_shows_the_notebook_live_and_what_to_fix(page, served):
     expect(page.locator("#aa-mx-disk")).to_be_in_viewport()
 
 
+FIRST_COUNT_MS = 3000
+
+
 def test_the_cost_so_far_moves_on_from_where_it_was_instead_of_counting_from_zero_each_second(page, served):
+    """
+    The first count up from 0 starts again from where it is at each second's tick, so it takes a little over two
+    seconds to settle, depending on when in that second the page's data came. The cost is read once it has.
+    """
     _open(page, served, "#/sagemaker_env/machine")
     cost = page.locator(".aa-ov-strip > div", has_text="Cost so far").locator("dd")
     expect(cost).to_contain_text("$")
-    page.wait_for_timeout(1500)
+    page.wait_for_timeout(FIRST_COUNT_MS)
     shown = cost.evaluate("""async (cell) => {
         const read = [];
         const until = performance.now() + 2500;
@@ -3612,6 +3629,49 @@ def test_a_glue_jobs_runs_narrow_and_its_settings_hide_values(page, served):
     page.evaluate("location.hash = '#/glue/@job/finance-month-end?tab=settings'")
     expect(page.locator(".aa-gl-arguments")).to_contain_text("--ledger_db_password")
     expect(page.locator(".aa-gl-arguments")).to_contain_text("not shown")
+
+
+def test_the_role_list_leads_with_the_role_to_close_and_its_map_narrows_it(page, served):
+    _open(page, served, "#/iam")
+    expect(page.locator(".aa-iam-lead")).to_contain_text("Close github-deploy first. Any GitHub repository can use")
+    names = page.locator(".aa-rl-name")
+    expect(names).to_have_count(16)
+    expect(names.first).to_have_text("github-deploy")
+    page.get_by_role("button", name="AWS services: anything, 2: show them in the list").click()
+    expect(names).to_have_text(["platform-automation", "report-api"])
+    page.get_by_role("button", name="Show every role").click()
+    page.locator("#aa-rl-find").fill("arn:aws:iam::123456789012:role/checkout-api")
+    expect(names).to_have_text(["checkout-api"])
+    page.locator("#aa-rl-find").fill("")
+    page.locator(".aa-iam-chip", has_text="github-deploy").click()
+    expect(page).to_have_url(re.compile(r"#/iam/@role/github-deploy$"))
+
+
+def test_a_roles_page_shows_what_it_opens_and_what_it_never_uses(page, served):
+    _open(page, served, "#/iam/@role/acme-lambda-role")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("Lambda can change DynamoDB")
+    expect(page.locator(".aa-iam-tile.aa-idle")).to_contain_text("SQS")
+    page.locator(".aa-pagetabs a", has_text="What it can do").click()
+    expect(page.locator(".aa-iam-reach")).to_have_count(4)
+    page.locator(".aa-iam-reaches button", has_text="Never used").click()
+    expect(page.locator(".aa-iam-reach")).to_have_count(1)
+    page.locator(".aa-iam-reach-face").click()
+    expect(page.locator(".aa-iam-reach-detail")).to_contain_text("sqs:SendMessage")
+    page.locator(".aa-pagetabs a", has_text="Who can use it").click()
+    expect(page.locator(".aa-iam-trust")).to_contain_text("lambda.amazonaws.com")
+    page.locator(".aa-pagetabs a", has_text="Policies").click()
+    expect(page.locator(".aa-iam-policy")).to_have_count(4)
+
+
+def test_a_pasted_refusal_is_asked_of_iam_and_answered_with_the_policy(page, served):
+    _open(page, served, "#/iam/@role/acme-lambda-role?tab=check")
+    page.get_by_label("What it should do, or the error it got").fill(
+        "User: arn:aws:sts::123456789012:assumed-role/acme-lambda-role/orders-etl is not authorized to perform: "
+        "s3:PutObject on resource: arn:aws:s3:::acme-raw/a.csv because no identity-based policy allows it")
+    expect(page.get_by_label("To what (blank: anything)")).to_have_value("arn:aws:s3:::acme-raw/a.csv")
+    page.get_by_role("button", name="Ask IAM").click()
+    expect(page.locator(".aa-iam-answer")).to_contain_text("No, it may not s3:PutObject")
+    expect(page.locator(".aa-iam-fix")).to_contain_text("aws iam put-role-policy --role-name acme-lambda-role")
 
 
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):

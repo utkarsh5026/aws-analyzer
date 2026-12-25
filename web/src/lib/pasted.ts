@@ -41,6 +41,7 @@ function fromConsole(text: string): Pasted | null {
   const url = new URL(text);
   if (url.pathname.startsWith("/gluestudio/")) return fromGlueConsole(text);
   if (url.pathname.startsWith("/redshiftv2/")) return fromRedshiftConsole(text);
+  if (url.pathname.startsWith("/iam/")) return fromIamConsole(text);
   if (url.pathname.startsWith("/ecs/")) return fromEcsConsole(text);
   const found = CONSOLE_SERVICES.find(([pattern]) => pattern.test(url.pathname));
   if (!found) return null;
@@ -61,6 +62,12 @@ function fromGlueConsole(text: string): Pasted {
 function fromRedshiftConsole(text: string): Pasted {
   const name = new URL(text).hash.match(/[?&](?:cluster|workgroup)=([^&]+)/)?.[1] ?? "";
   return { service: "redshift", name: decodeURIComponent(name), region: regionIn(text) ?? "" };
+}
+
+/** An IAM console link's role: `#/roles/details/orders-etl?section=permissions`. IAM has no region. */
+function fromIamConsole(text: string): Pasted {
+  const name = new URL(text).hash.match(/\/roles\/(?:details\/)?([^/?]+)/)?.[1] ?? "";
+  return { service: "iam", name: decodeURIComponent(name), region: "" };
 }
 
 /** An ECS console link's service as the pages name it: 'prod/checkout-api', or its cluster alone. */

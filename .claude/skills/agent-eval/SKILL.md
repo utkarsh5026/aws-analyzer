@@ -26,7 +26,7 @@ E=.claude/skills/agent-eval/evals.py
 Arguments: `$ARGUMENTS`, passed to `run`. With none, run every case once with the environment's model.
 
 How many questions are asked is cases × wordings × `--repeat` × models. `--cases` takes names, areas (`lambda`, `s3`,
-`stepfunctions`, `bedrock_kb`, `apigateway`, `dynamodb`, `opensearch`, `sagemaker`, `mixed`) and kinds (`fact`,
+`stepfunctions`, `bedrock_kb`, `apigateway`, `dynamodb`, `opensearch`, `messaging`, `sagemaker`, `mixed`) and kinds (`fact`,
 `trap`); `list` shows them. Real models cost money: start with a few cases, and give `--max-cost`. A model whose price
 isn't known needs `--price model=input,output` ($ per 1M tokens) for that, or the run stops after the first answers.
 

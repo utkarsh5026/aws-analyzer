@@ -20,7 +20,7 @@
 .aa-scene-stepfunctions { --aa-loop: 8s; }
 .aa-scene-apigateway, .aa-scene-dynamodb { --aa-loop: 5.4s; }
 .aa-scene-athena, .aa-scene-sagemaker_env, .aa-scene-cloudwatch_logs { --aa-loop: 4.4s; }
-.aa-scene-ecs, .aa-scene-glue, .aa-scene-redshift { --aa-loop: 5s; }
+.aa-scene-ecs, .aa-scene-glue, .aa-scene-iam, .aa-scene-redshift { --aa-loop: 5s; }
 .aa-scene-opensearch { --aa-loop: 3.2s; }
 .aa-scene-bedrock_chat { --aa-loop: 5s; }
 .aa-scene-agent { --aa-loop: 7s; }
@@ -198,6 +198,35 @@
 }
 .aa-sc-crate { left: 48px; top: 52px; }
 
+/* IAM */
+.aa-sc-badge { left: 50px; top: 34px; width: 26px; height: 10px; }
+.aa-sc-badge::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 10px;
+  box-sizing: border-box;
+  border: 2.5px solid var(--accent);
+  border-radius: 50%;
+}
+.aa-sc-badge::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 4px;
+  width: 16px;
+  height: 6px;
+  background: linear-gradient(var(--accent) 0 0) 0 0 / 100% 2.5px no-repeat, linear-gradient(var(--accent) 0 0) 100% 0 / 2.5px 6px no-repeat, linear-gradient(var(--accent) 0 0) 9px 0 / 2.5px 6px no-repeat;
+}
+.aa-sc-shackle {
+  width: 30px;
+  height: 26px;
+  border: 5px solid var(--accent);
+  border-bottom: 0;
+  border-radius: 15px 15px 0 0;
+  transform-origin: 90% 100%;
+}
+
 /* Glue */
 .aa-sc-pipe { width: 80px; height: 22px; box-sizing: border-box; border-radius: 4px; border: 1.5px solid currentColor; }
 .aa-sc-drop { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
@@ -242,6 +271,7 @@
   .aa-scene-vpc > .aa-sc-lead { animation-name: aa-lead-vpc; }
   .aa-scene-cloudwatch_logs > .aa-sc-lead { animation-name: aa-lead-cloudwatch-logs; }
   .aa-scene-ecs > .aa-sc-lead { animation-name: aa-lead-ecs; }
+  .aa-scene-iam > .aa-sc-lead { animation-name: aa-lead-iam; }
   .aa-scene-glue > .aa-sc-lead { animation-name: aa-lead-glue; }
   .aa-scene-redshift > .aa-sc-lead { animation-name: aa-lead-redshift; }
   .aa-sc-slab { animation-name: aa-sc-slab; }
@@ -283,6 +313,8 @@
   .aa-sc-lead > .aa-sc-key { animation-name: aa-sc-key; }
   .aa-sc-lead > .aa-sc-beam { animation-name: aa-sc-beam; }
   .aa-sc-lead > .aa-sc-passage { animation-name: aa-sc-passage; }
+  .aa-sc-lead > .aa-sc-badge { animation-name: aa-sc-badge; }
+  .aa-sc-shackle { animation-name: aa-sc-shackle; }
   .aa-sc-lead > .aa-sc-crate { animation-name: aa-sc-crate; }
   .aa-sc-stowed { animation-name: aa-sc-stowed; }
   .aa-sc-lead > .aa-sc-packet { animation-name: aa-sc-packet; }
@@ -653,6 +685,19 @@
 }
 @keyframes aa-sc-crate { 0%, 48% { opacity: 1; scale: 1; } 48.5%, 92% { opacity: 0; scale: 1; } 93% { opacity: 0; scale: .5; } 100% { opacity: 1; scale: 1; } }
 @keyframes aa-sc-stowed { 0%, 47.9% { opacity: 0; } 48%, 88% { opacity: 1; translate: 0 0; } 96%, 100% { opacity: 0; } }
+
+/* IAM: over to the lock by 34%, the key turns to 48%, the shackle springs up at 50%, a hop, locked again at 82%. */
+@keyframes aa-lead-iam {
+  0%, 4% { translate: 0 0; rotate: 0deg; }
+  10% { translate: 6px -5px; rotate: 5deg; }
+  30% { translate: 54px -4px; rotate: 4deg; }
+  34%, 48% { translate: 60px 0; rotate: 0deg; }
+  54% { translate: 56px -12px; scale: .96 1.05; }
+  62%, 78% { translate: 54px 0; scale: 1; }
+  95%, 100% { translate: 0 0; rotate: 0deg; }
+}
+@keyframes aa-sc-badge { 0%, 36% { rotate: 0deg; } 46%, 74% { rotate: 90deg; } 82%, 100% { rotate: 0deg; } }
+@keyframes aa-sc-shackle { 0%, 48% { translate: 0 0; rotate: 0deg; } 53%, 74% { translate: 0 -5px; rotate: 24deg; } 82%, 100% { translate: 0 0; rotate: 0deg; } }
 
 /* Glue: pushes the loose pipe on by 30%, lets go at 40%, hops as the data runs through, and pulls it off again. */
 @keyframes aa-lead-glue {

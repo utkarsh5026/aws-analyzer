@@ -8,6 +8,7 @@ import { groupLinesPage } from "../../lib/logsPage";
 import { isServerless, kindWords, limitWords } from "../../lib/redshift";
 import { CodeCard } from "../CodeCard";
 import { OV_PANEL, OV_PANEL_HEAD } from "../look";
+import { RoleName } from "../RoleName";
 
 const FACTS = [
   "tw:grid tw:grid-cols-[11em_minmax(0,1fr)] tw:gap-x-4 tw:gap-y-2 tw:m-0 tw:text-[.88rem] tw:[&_dt]:text-muted",
@@ -29,6 +30,17 @@ function Names({ names }: { names: string[] }) {
     <span class="tw:flex tw:flex-wrap tw:gap-1.5">
       {names.map((name) => (
         <code key={name}>{name}</code>
+      ))}
+    </span>
+  );
+}
+
+function Roles({ names }: { names: string[] }) {
+  if (!names.length) return <>none</>;
+  return (
+    <span class="tw:flex tw:flex-wrap tw:gap-x-3 tw:gap-y-1">
+      {names.map((name) => (
+        <RoleName key={name} role={name} />
       ))}
     </span>
   );
@@ -140,7 +152,7 @@ function Size({ warehouse }: { warehouse: WarehouseInfo }) {
       )}
       <Fact label="Version">{warehouse.version || "unknown"}</Fact>
       <Fact label="Roles it can use">
-        <Names names={warehouse.roles} />
+        <Roles names={warehouse.roles} />
       </Fact>
       <Fact label="ARN">
         <code>{warehouse.arn}</code>

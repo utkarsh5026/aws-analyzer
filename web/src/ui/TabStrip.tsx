@@ -21,6 +21,7 @@ import { S3 } from "../lib/bucketPages";
 import { ecsTabOf, SERVICE_KIND } from "../lib/ecs";
 import { FILE_KIND, fileTabLabel } from "../lib/filePage";
 import { JOB_KIND, JOB_RUN_KIND, jobTabOf, shortRunId } from "../lib/glue";
+import { ROLE_KIND, roleTabOf } from "../lib/iam";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
@@ -157,6 +158,7 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
   "ecs/services": () => "ECS services",
   "glue/jobs": () => "Glue jobs",
   "redshift/warehouses": () => "Redshift",
+  "iam/roles": () => "IAM roles",
   "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
   "cloudwatch_logs/request": () => "Follow a request",
   "cloudwatch_logs/groups": () => "Log groups",
@@ -209,6 +211,10 @@ function pageLabel(route: Route): string {
     const warehouseTab = warehouseTabOf(route.args);
     const shortName = nameOfRef(name);
     return warehouseTab.key === OVERVIEW_TAB ? shortName : `${shortName} · ${warehouseTab.label.toLowerCase()}`;
+  }
+  if (route.command === `@${ROLE_KIND}`) {
+    const roleTab = roleTabOf(route.args);
+    return roleTab.key === OVERVIEW_TAB ? name : `${name} · ${roleTab.label.toLowerCase()}`;
   }
   if (route.command === `@${API_KIND}`) {
     const apiTab = apiTabOf(route.args);

@@ -11,6 +11,7 @@ import { athenaPage, CRAWLERS_TAB, glueTablePage, QUERIES_TAB, TABLES_TAB } from
 import { bucketPage } from "./bucketPages";
 import { servicePage } from "./ecs";
 import { jobPage } from "./glue";
+import { rolePage } from "./iam";
 import { kbPage } from "./kbPages";
 import { groupLinesPage } from "./logsPage";
 import { machinePage } from "./machinePage";
@@ -56,6 +57,7 @@ const PAGE_OF_KIND: Record<string, (name: string, tab: string, options: Options)
   domain: storePage,
   store: storePage,
   vpc: (name) => vpcPage(name),
+  role: (name) => rolePage(name),
   glue_job: (name) => jobPage(name),
   redshift_cluster: (name) => warehousePage(`cluster/${name}`),
   redshift_workgroup: (id) => warehousePage(`serverless/${id}`),
