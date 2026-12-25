@@ -7,17 +7,7 @@
  */
 
 export type PreviewKind =
-  | "table"
-  | "parquet"
-  | "json"
-  | "jsonl"
-  | "text"
-  | "image"
-  | "audio"
-  | "video"
-  | "pdf"
-  | "word"
-  | "report";
+  "table" | "parquet" | "json" | "jsonl" | "text" | "image" | "audio" | "video" | "pdf" | "word" | "report";
 
 export interface Rows {
   columns: string[];

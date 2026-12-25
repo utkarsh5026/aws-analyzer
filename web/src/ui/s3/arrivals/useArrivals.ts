@@ -9,8 +9,7 @@ import type { BrowsedEntry } from "../../../api/types";
 import { type Batch, batchesOf, filesFromDrop, filesFromPaste, type LocalFile } from "./incoming";
 
 export type Arriving =
-  | { kind: "upload"; batches: Batch[]; text: string }
-  | { kind: "copy"; picks: BrowsedEntry[]; text: string };
+  { kind: "upload"; batches: Batch[]; text: string } | { kind: "copy"; picks: BrowsedEntry[]; text: string };
 
 /** What a dragged row carries: its address isn't enough, since ticked rows go together. */
 export const ROWS_DRAGGED = "application/x-aws-analyzer-s3";

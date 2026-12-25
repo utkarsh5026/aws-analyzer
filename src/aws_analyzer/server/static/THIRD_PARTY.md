@@ -5,13 +5,13 @@ follows in full.
 
 | Library | Version | Licence | Home |
 |---|---|---|---|
-| preact | 11.2.0 | MIT | https://preactjs.com |
+| preact | 11.3.0 | MIT | https://preactjs.com |
 | tailwindcss | 4.3.5 | MIT | https://tailwindcss.com |
-| @preact/signals | 2.11.4 | MIT | https://github.com/preactjs/signals |
-| @preact/signals-core | 1.14.5 | MIT | https://github.com/preactjs/signals |
-| lucide-preact | 1.83.0 | ISC | https://lucide.dev |
-| hyparquet | 1.33.2 | MIT | https://github.com/hyparam/hyparquet |
-| recharts | 3.11.2 | MIT | https://github.com/recharts/recharts |
+| @preact/signals | 2.12.0 | MIT | https://github.com/preactjs/signals |
+| @preact/signals-core | 1.15.0 | MIT | https://github.com/preactjs/signals |
+| lucide-preact | 1.94.0 | ISC | https://lucide.dev |
+| hyparquet | 1.35.2 | MIT | https://github.com/hyparam/hyparquet |
+| recharts | 3.11.3 | MIT | https://github.com/recharts/recharts |
 | react-is | 19.3.1 | MIT | https://react.dev/ |
 | @reduxjs/toolkit | 2.15.0 | MIT | https://redux-toolkit.js.org |
 | react-redux | 9.3.1 | MIT | https://github.com/reduxjs/react-redux |
@@ -37,19 +37,19 @@ follows in full.
 | @lezer/common | 1.5.7 | MIT | https://lezer.codemirror.net |
 | @lezer/lr | 1.4.13 | MIT | https://lezer.codemirror.net |
 | @lezer/highlight | 1.2.5 | MIT | https://lezer.codemirror.net |
-| @lezer/python | 1.1.20 | MIT | https://lezer.codemirror.net |
-| @lezer/javascript | 1.5.7 | MIT | https://lezer.codemirror.net |
+| @lezer/python | 1.1.22 | MIT | https://lezer.codemirror.net |
+| @lezer/javascript | 1.5.8 | MIT | https://lezer.codemirror.net |
 | @lezer/json | 1.0.3 | MIT | https://lezer.codemirror.net |
-| @lezer/yaml | 1.0.4 | MIT | https://lezer.codemirror.net |
-| @codemirror/view | 6.43.15 | MIT | https://codemirror.net |
+| @lezer/yaml | 1.1.0 | MIT | https://lezer.codemirror.net |
+| @codemirror/view | 6.44.3 | MIT | https://codemirror.net |
 | @codemirror/state | 6.7.6 | MIT | https://codemirror.net |
 | @codemirror/language | 6.13.1 | MIT | https://codemirror.net |
-| @codemirror/commands | 6.11.1 | MIT | https://codemirror.net |
-| @codemirror/search | 6.7.2 | MIT | https://codemirror.net |
+| @codemirror/commands | 6.11.2 | MIT | https://codemirror.net |
+| @codemirror/search | 6.7.3 | MIT | https://codemirror.net |
 | @codemirror/lang-python | 6.2.1 | MIT | https://codemirror.net |
 | @codemirror/lang-javascript | 6.2.5 | MIT | https://codemirror.net |
 | @codemirror/lang-json | 6.0.2 | MIT | https://codemirror.net |
-| @codemirror/lang-yaml | 6.1.3 | MIT | https://codemirror.net |
+| @codemirror/lang-yaml | 6.1.4 | MIT | https://codemirror.net |
 | @codemirror/autocomplete | 6.20.4 | MIT | https://codemirror.net |
 | @codemirror/lint | 6.9.8 | MIT | https://codemirror.net |
 | @codemirror/streamparser | 6.0.0 | MIT | https://codemirror.net |
@@ -66,8 +66,8 @@ follows in full.
 | immediate | 3.0.6 | MIT | https://github.com/calvinmetcalf/immediate |
 | setimmediate | 1.0.5 | MIT | https://github.com/YuzuJS/setImmediate |
 | @fontsource-variable/cascadia-code | 5.3.1 | OFL-1.1 | https://github.com/microsoft/cascadia-code |
-| @fontsource-variable/geist | 5.3.0 | OFL-1.1 | https://github.com/vercel/geist-font |
-| @fontsource-variable/geist-mono | 5.3.0 | OFL-1.1 | https://github.com/vercel/geist-font |
+| @fontsource-variable/geist | 5.3.1 | OFL-1.1 | https://github.com/vercel/geist-font |
+| @fontsource-variable/geist-mono | 5.3.1 | OFL-1.1 | https://github.com/vercel/geist-font |
 
 ## tailwindcss 4.3.5
 
@@ -97,7 +97,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## preact 11.2.0
+## preact 11.3.0
 
 ```text
 The MIT License (MIT)
@@ -123,7 +123,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @preact/signals 2.11.4
+## @preact/signals 2.12.0
 
 ```text
 The MIT License (MIT)
@@ -149,7 +149,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## @preact/signals-core 1.14.5
+## @preact/signals-core 1.15.0
 
 ```text
 The MIT License (MIT)
@@ -175,7 +175,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## lucide-preact 1.83.0
+## lucide-preact 1.94.0
 
 ```text
 ISC License
@@ -223,7 +223,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## hyparquet 1.33.2
+## hyparquet 1.35.2
 
 ```text
 The MIT License (MIT)
@@ -235,7 +235,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## recharts 3.11.2
+## recharts 3.11.3
 
 ```text
 The MIT License (MIT)
@@ -969,7 +969,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @lezer/python 1.1.20
+## @lezer/python 1.1.22
 
 ```text
 MIT License
@@ -995,7 +995,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @lezer/javascript 1.5.7
+## @lezer/javascript 1.5.8
 
 ```text
 MIT License
@@ -1047,7 +1047,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @lezer/yaml 1.0.4
+## @lezer/yaml 1.1.0
 
 ```text
 MIT License
@@ -1073,7 +1073,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/view 6.43.15
+## @codemirror/view 6.44.3
 
 ```text
 MIT License
@@ -1151,7 +1151,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/commands 6.11.1
+## @codemirror/commands 6.11.2
 
 ```text
 MIT License
@@ -1177,7 +1177,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/search 6.7.2
+## @codemirror/search 6.7.3
 
 ```text
 MIT License
@@ -1281,7 +1281,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/lang-yaml 6.1.3
+## @codemirror/lang-yaml 6.1.4
 
 ```text
 MIT License
@@ -2579,7 +2579,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-## @fontsource-variable/geist 5.3.0 (the font files the page ships)
+## @fontsource-variable/geist 5.3.1 (the font files the page ships)
 
 ```text
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)
@@ -2677,7 +2677,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ```
 
-## @fontsource-variable/geist-mono 5.3.0 (the font files the page ships)
+## @fontsource-variable/geist-mono 5.3.1 (the font files the page ships)
 
 ```text
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git) GeistMono-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)

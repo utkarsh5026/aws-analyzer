@@ -6,8 +6,9 @@
 import { Eye, EyeOff } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { LinesPage, PagePattern } from "../../api/logs";
-import { type PatternOrder, PLATFORM, patternsInOrder, signatureParts } from "../../lib/logsPage";
+import { type PatternOrder, patternsInOrder, signatureParts } from "../../lib/logsPage";
 import { Icon } from "../Icon";
+import { LevelBadge } from "../LogLook";
 import { GHOST, QUIET, SEG } from "../look";
 import { whole } from "../overview/Parts";
 import { LINE_LEVEL, levelClass } from "./LineList";
@@ -19,7 +20,7 @@ const ROW = [
   "tw:[&+&]:border-t-line tw:hover:bg-paper tw:[&.aa-hidden]:opacity-50",
 ].join(" ");
 const FACE = [
-  "tw:grid tw:grid-cols-[4.2em_96px_3.6em_minmax(0,1fr)] tw:gap-3 tw:items-center tw:w-full tw:py-2 tw:pl-3.5 tw:pr-2",
+  "tw:grid tw:grid-cols-[4.2em_96px_4.8em_minmax(0,1fr)] tw:gap-3 tw:items-center tw:w-full tw:py-2 tw:pl-3.5 tw:pr-2",
   "tw:border-0 tw:[background:none] tw:[font:inherit] tw:text-ink tw:text-left tw:cursor-pointer",
   "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:-2px]",
 ].join(" ");
@@ -60,7 +61,9 @@ function Kind({ pattern, labels, isHidden, onPick, onHide }: KindProps) {
           {whole(pattern.count)}
         </span>
         <Trend pattern={pattern} />
-        <span class={LINE_LEVEL}>{pattern.level === PLATFORM ? "" : pattern.level}</span>
+        <span class={LINE_LEVEL}>
+          <LevelBadge level={pattern.level} />
+        </span>
         <span class="tw:min-w-0">
           <span class="tw:block tw:font-mono tw:text-[.78rem] tw:leading-[1.6] tw:line-clamp-2 tw:[overflow-wrap:anywhere]">
             {signatureParts(pattern.signature).map((part, index) =>

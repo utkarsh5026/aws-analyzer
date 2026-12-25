@@ -1474,6 +1474,7 @@ def test_live_holds_still_while_paused_and_keeps_its_runs_once_stopped(page, ser
     sockets: list[str] = []
     page.on("websocket", lambda socket: sockets.append(socket.url))
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=1h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
     live_button = page.locator(".aa-runs-live-button")
     live_button.click()
     expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
@@ -4466,6 +4467,16 @@ def _open_lines(page: Page, served: str, search: str = "") -> None:
     _open(page, served)
     page.evaluate(f"location.hash = '#/cloudwatch_logs/lines{search}'")
     page.locator(LINE).first.wait_for()
+
+
+def test_a_line_s_level_is_a_badge_and_its_request_id_stands_out(page, served):
+    _open_lines(page, served, "?groups=/ecs/checkout-api,/ecs/payments-worker")
+    placed = page.locator(LINE, has_text="Order placed").first
+    expect(placed.locator(".aa-level")).to_have_text("OK")
+    charged = page.locator(LINE, has_text="charge accepted").first
+    expect(charged.locator(".aa-level")).to_have_text("INFO")
+    expect(charged.locator(".aa-log-id")).to_have_text(re.compile(r"^[0-9a-f-]{36}$"))
+    expect(page.locator(f"{LINE}.aa-error .aa-level").first).to_have_text("ERROR")
 
 
 def test_each_error_says_whether_it_is_new(page, served):

@@ -8,6 +8,7 @@ import type { Cell, LogLine, Sift, Span } from "../../../lib/liveRun";
 import { endingWords } from "../../../lib/liveWords";
 import { secondsWords } from "../../../lib/machinePage";
 import { Icon } from "../../Icon";
+import { LevelMark, LogText } from "../../LogLook";
 import type { Watch } from "./useWatch";
 
 const LANE_COLOURS = ["var(--accent)", "var(--ft-array)", "var(--ft-image)", "var(--ft-table)"];
@@ -30,6 +31,8 @@ const LINE = [
 ].join(" ");
 const FIELD = "tw:ml-2.5 tw:text-muted tw:font-normal tw:text-[.94em]";
 const FOUND = "tw:bg-[var(--code-found)] tw:text-inherit tw:rounded-xs";
+/** A drawing on every line would say nothing: only the lines that say how something went get one. */
+const MARKED_LEVELS = new Set(["error", "warn", "ok"]);
 const ENDING = [
   "aa-lx-ending tw:flex tw:flex-wrap tw:items-center tw:gap-x-1.5 tw:text-[.76rem] tw:pt-0.5 tw:pb-2 tw:text-ok",
   "tw:[&.aa-failed]:text-bad tw:[&.aa-stopped]:text-muted",
@@ -66,10 +69,12 @@ export function Marked({ text, words }: { text: string; words: string }): Compon
 export function Line({ line, sift }: { line: LogLine; sift: Sift }) {
   return (
     <div class={`${LINE} aa-lv-${line.level || "info"}`} data-line={line.key}>
-      <Marked text={line.text} words={sift.words} />
+      {MARKED_LEVELS.has(line.level) ? <LevelMark level={line.level} /> : null}
+      <LogText text={line.text} words={[sift.words]} markClass={FOUND} />
       {line.fields.map((field) => (
         <span key={field.key} class={FIELD}>
-          <span class="tw:text-accent-deep">{field.key}</span> <Marked text={field.value} words={sift.words} />
+          <span class="tw:text-accent-deep">{field.key}</span>{" "}
+          <LogText text={field.value} words={[sift.words]} markClass={FOUND} />
         </span>
       ))}
     </div>

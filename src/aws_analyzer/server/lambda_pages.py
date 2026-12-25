@@ -59,7 +59,7 @@ from ..lambda_functions.analysis.suggestions import (
 from ..lambda_functions.analysis.headline import cost_verdict, overview_verdict, passing_checks
 from ..lambda_functions.analysis.settings import FunctionSettings, function_settings
 from ..lambda_functions.analysis.wiring import Wiring, function_wiring
-from ..lambda_functions.analysis.logs import line_level, readable_line
+from ..lambda_functions.analysis.logs import readable_line, shown_level
 from ..lambda_functions.analyzer import LambdaAnalyzer
 from ..lambda_functions.prices import LAMBDA_PRICES
 from ..lambda_functions.models import (
@@ -314,7 +314,7 @@ def _change_json(effect: ChangeEffect | None) -> dict[str, Any] | None:
 
 def _page_line(event: LogEvent) -> PageLine:
     return PageLine(event.time, event.request_id, event.stream, _clip(event.message, LINE_CHARS),
-                    _clip(readable_line(event.message), LINE_CHARS), line_level(event.message), event.matched)
+                    _clip(readable_line(event.message), LINE_CHARS), shown_level(event.message), event.matched)
 
 
 def _page_cause(case: CauseCase) -> PageCause:
