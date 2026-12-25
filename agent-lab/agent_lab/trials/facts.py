@@ -55,7 +55,8 @@ class FactSheet:
     """
     A service's facts in one place ('us-east-1', 'this account') at one moment (`read_at`, ISO UTC): what they're about
     (`subject`), the facts, the name of everything there is (`names`, so a made-up one can be told apart), the ones it
-    looks at closely (`looked_at`) and what couldn't be read (`problems`).
+    looks at closely (`looked_at`), the names inside those a point may only copy from its facts (`parts`: a state, an
+    execution) and what couldn't be read (`problems`).
     """
 
     subject: Subject
@@ -64,6 +65,7 @@ class FactSheet:
     facts: list[Fact] = field(default_factory=list)
     names: list[str] = field(default_factory=list)
     looked_at: list[str] = field(default_factory=list)
+    parts: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
 
     def get(self, key: str) -> Fact | None:
@@ -83,7 +85,17 @@ class FactSheet:
         """
         The things a text names, a name inside a longer one not counted ('orders' in 'orders-etl').
         """
-        return {name for name in self.names if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text)}
+        return _names_in(self.names, text)
+
+    def parts_in(self, text: str) -> set[str]:
+        """
+        The names inside them a text holds: {'LoadOrders', 'ord-7f3a'}.
+        """
+        return _names_in(self.parts, text)
+
+
+def _names_in(names: Iterable[str], text: str) -> set[str]:
+    return {name for name in names if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text)}
 
 
 def minute(moment: datetime) -> str:

@@ -19,7 +19,10 @@ export function findingLevel(finding: Finding): FindingLevel {
   return finding.level === "warn" ? "warn" : "info";
 }
 
-function allParts(finding: Finding): Part[] {
+/** What a finding says: all that's needed to read the calls and amounts in it. */
+export type Said = Pick<Finding, "headline" | "points">;
+
+function allParts(finding: Said): Part[] {
   return [...finding.headline, ...finding.points.flat()];
 }
 
@@ -31,7 +34,7 @@ export function findingImpact(finding: Finding): string {
   return "";
 }
 
-function callsOf(finding: Finding): Action[] {
+function callsOf(finding: Said): Action[] {
   const actions: Action[] = [];
   const seen = new Set<string>();
   for (const part of allParts(finding)) {
@@ -50,7 +53,7 @@ export function runnableCalls(finding: Finding, offered: Set<string>): Action[] 
 }
 
 /** The AWS CLI commands the finding gives, each once, to show whole with a Copy button. */
-export function cliCommands(finding: Finding): Action[] {
+export function cliCommands(finding: Said): Action[] {
   return callsOf(finding).filter((action) => action.cli);
 }
 

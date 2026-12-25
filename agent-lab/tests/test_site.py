@@ -17,7 +17,8 @@ from fastapi.testclient import TestClient
 
 from agent_lab import lab as lab_module
 from agent_lab.app import SITE, create_app
-from agent_lab.lab import Lab
+from agent_lab.demo import toolkits_on
+from agent_lab.lab import SERVICES, Lab
 from agent_lab.scripted_model import TrialModel
 from agent_lab.trials import FACT_READERS
 from aws_analyzer.agent import AgentAnalyzer
@@ -32,8 +33,8 @@ WAIT_MS = 30_000
 
 
 @pytest.fixture
-def lab(buckets):
-    return Lab(AgentAnalyzer(toolkits=list(FACT_READERS), **{**buckets, "chat_model": TrialModel()}))
+def lab(buckets, workflows):
+    return Lab(AgentAnalyzer(toolkits=toolkits_on(workflows), **{**buckets, "chat_model": TrialModel()}))
 
 
 @pytest.fixture
@@ -71,8 +72,9 @@ def test_a_test_is_followed_from_its_facts_to_its_marks(client):
 def test_every_service_can_be_picked_and_says_what_it_sends(client):
     offered = client.get("/api/lab", headers=HEADERS).json()["services"]
     assert [each["key"] for each in offered] == list(FACT_READERS)
-    assert {each["key"]: each["place"] for each in offered} == {"lambda": "us-east-1", "s3": "this account"}
-    assert "never what's in a file" in offered[1]["sends"]
+    assert {each["key"]: each["place"] for each in offered} == {"lambda": "us-east-1", "s3": "this account",
+                                                                   "stepfunctions": "us-east-1"}
+    assert "never what's in a file" in offered[1]["sends"] and "but not their values" in offered[2]["sends"]
 
 
 def test_one_runs_at_a_time_and_stop_ends_it(client, monkeypatch):
@@ -180,16 +182,18 @@ def test_the_page_runs_a_test_and_opens_a_question(address, page):
     page.locator(".earlier a").wait_for()
 
 
-def test_the_page_tests_the_service_picked(address, page):
+@pytest.mark.parametrize(("key", "place"), [("s3", "this account"), ("stepfunctions", "us-east-1")])
+def test_the_page_tests_the_service_picked(address, page, key, place):
+    service = SERVICES[key]
     page.goto(address)
-    page.get_by_label("Service").select_option("S3 buckets")
-    assert "S3 buckets" in page.locator(".order").inner_text() and "this account" in page.locator(".order").inner_text()
+    page.get_by_label("Service").select_option(service.things)
+    assert service.things in page.locator(".order").inner_text() and place in page.locator(".order").inner_text()
     page.get_by_label("Questions").fill("3")
     page.get_by_role("button", name="Run the test").click()
     page.get_by_role("link", name="New test").wait_for()
-    assert "Questions about S3" in page.locator(".verdict").inner_text()
+    assert f"Questions about {service.title}" in page.locator(".verdict").inner_text()
     assert page.locator("button.row").count() == 3
 
     page.get_by_role("link", name="New test").click()
     page.locator(".earlier a").wait_for()
-    assert page.get_by_label("Service").input_value() == "s3"
+    assert page.get_by_label("Service").input_value() == key

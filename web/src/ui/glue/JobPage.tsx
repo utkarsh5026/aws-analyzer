@@ -134,7 +134,7 @@ function Strip({ page }: { page: Page }) {
 function OverviewBody({ page, options }: { page: Page; options: Options }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={jobLinks(page, options)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={jobLinks(page, options)} />
       <Strip page={page} />
       <RunsChart page={page} />
       <div class={COLUMNS}>

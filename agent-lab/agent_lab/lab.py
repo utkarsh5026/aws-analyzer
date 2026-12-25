@@ -54,6 +54,9 @@ SERVICES = {
     "lambda": Service("Lambda", "Lambda functions", "Function names, errors and settings"),
     "s3": Service("S3", "S3 buckets", "Bucket, folder and file names, sizes and settings, but never what's in a file,",
                   is_regional=False),
+    "stepfunctions": Service("Step Functions", "Step Functions state machines",
+                             "State machine, state and execution names, settings, error messages and the names of an input's "
+                             "fields, but not their values,"),
 }
 
 

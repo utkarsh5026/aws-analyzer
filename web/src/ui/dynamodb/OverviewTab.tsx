@@ -178,7 +178,7 @@ function Paths({ page }: { page: TablePage }) {
 export function OverviewTab({ page, offered }: { page: TablePage; offered: Set<string> }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={tableVerdictLinks(page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={tableVerdictLinks(page)} />
       <Strip page={page} />
       {Object.entries(page.errors).map(([part, code]) => (
         <p key={part} class={`${B_NOTE} aa-b-warn`}>

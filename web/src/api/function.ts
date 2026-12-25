@@ -5,6 +5,7 @@
  */
 
 import type { Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding, PublishedVersion } from "./errors";
 
 /** One box of the Wired to diagram (lambda_functions' WireNode). */
@@ -180,6 +181,8 @@ export interface FunctionPage {
   settings: SettingsPage;
   /** The Cost tab's first sentence: what it costs a month and the part that's most of it; null with no numbers. */
   cost_verdict: OverviewVerdict | null;
+  /** What Nim can answer beside the verdict while its calls fail: whether it's serious. */
+  answers: NimAnswer[];
   errors: Record<string, string>;
 }
 

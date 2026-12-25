@@ -220,7 +220,7 @@ function Found({ found, name, ask, open, offered, isReading, onAgain }: FoundPro
   };
   return (
     <>
-      <VerdictPanel verdict={found.verdict} links={[]} />
+      <VerdictPanel verdict={found.verdict} findings={found.findings} links={[]} />
       {found.check && found.documents.length ? (
         <CheckStrip check={found.check} sampled={found.documents.length} />
       ) : null}

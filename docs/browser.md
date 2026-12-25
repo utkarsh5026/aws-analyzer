@@ -1057,6 +1057,18 @@ or stretches now and then, and is still in between:
 | Heavy eyes beside an hourglass | A read has gone on for more than 12 seconds, or AWS asked the page to slow down |
 | An empty box and a moth | There's nothing here: an empty folder, no runs in the time you picked |
 
+<span id="ask-nim"></span>**Ask it what the weather means.** Where there's something to act on, the sentence at the top of a page has questions
+under it. Click one and Nim answers in a bubble, with the command to copy when there is one; click it again to put the
+bubble away:
+
+- **What do I do first?** The most urgent of the page's fixes, and how many are left after it.
+- **Why is it failing?** On a Lambda function: the error behind most of its failures, the line it fails at and what to do. It reads the function's error logs from the last 7 days when you ask, not before.
+- **Is it serious?** On a Lambda function: whether the events that failed are lost, kept in a queue or tried again.
+- On an error: how to get a stopped server back, sign in again, or what to check when a name isn't found.
+
+The answers are worked out from what the page read, with no AI model, so nothing you ask leaves your machine but the
+reads of your own AWS account. A question that can't be answered isn't shown.
+
 <span id="mascot"></span>**Rather not have a mascot?** Open the Appearance menu (the palette button at the top right) and turn off
 *Cloud mascot*. Plain icons in the same colours say how things went, the services' scenes go, a wait shows a turning
 ring, the agent gets a plain mark, and a replay moves a dot. Your browser remembers it; turn it back on in the same place.

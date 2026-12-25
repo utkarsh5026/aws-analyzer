@@ -169,7 +169,7 @@ function Strip({ page }: { page: Page }) {
 function OverviewBody({ page, offered }: { page: Page; offered: Set<string> }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={messagingVerdictLinks(page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={messagingVerdictLinks(page)} />
       <Strip page={page} />
       <Notes notes={page.notes} />
       <FlowMap page={page} />

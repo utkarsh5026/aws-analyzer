@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Ask why a message never arrived: it follows it hop by hop, and names where it's lost and the command that fixes it.
   - `/where-did-it-go shop` and `/dead-letters` ask it for you; `/health`, `/cost`, `/security`, `/explain` and `/unusual` work on queues, topics and rules too.
   - It never receives a message, so it can't say what one holds; `toolkits=` without `"messaging"` leaves it out.
+- ☁️ **Browser: ask Nim why, how serious it is and what to do first** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
+  - Questions under a page's verdict open an answer in a bubble, with the command to copy, made from what was read (no AI).
+  - A failing Lambda function's say why it fails, and whether its failed events are lost or kept.
+  - An error can say what to do about it: the server that stopped, a sign-in that ran out, AWS asking for a pause.
 - 📨 **Browser: a queue, live on its page** ([#522](https://github.com/utkarsh5026/aws-analyzer/pull/522))
   - *Right now* says if a queue is draining and when it's empty, growing, or if nothing is taking its messages and what to check.
   - It marks the moment messages fail for good, with buttons to the errors of the function that reads the queue.
@@ -131,6 +135,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 - 📨 **SQS: one command lets every blocked sender in** ([#PRNUM](https://github.com/utkarsh5026/aws-analyzer/pull/PRNUM))
   - `queue_info()` gave a command per sender, and running the second undid the first: each replaces the queue's whole policy.
+- 🧰 **Browser: a right-click menu stays open** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
+  - It no longer closes by itself when the tabs or a live list scroll; scrolling yourself still closes it.
 - 📚 **Browser: a question typed to a knowledge base's file stays typed** ([#529](https://github.com/utkarsh5026/aws-analyzer/pull/529))
   - Typing in a file's question box the moment it appeared could empty it again.
 - 📊 **DynamoDB: throttled indexes are seen** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))

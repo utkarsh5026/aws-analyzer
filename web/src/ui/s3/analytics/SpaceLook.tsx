@@ -180,10 +180,10 @@ function Months({ space }: { space: SpacePage }) {
 
 function SpaceBody({ space, service }: { space: SpacePage; service: Service }) {
   const types = space.types.slice(0, MOST_TYPES).map((part) => ({ ...part, name: part.name || "no extension" }));
-  if (!space.files) return <VerdictPanel verdict={space.verdict} links={[]} />;
+  if (!space.files) return <VerdictPanel verdict={space.verdict} findings={space.findings} links={[]} />;
   return (
     <>
-      <VerdictPanel verdict={space.verdict} links={verdictLinks(space)} />
+      <VerdictPanel verdict={space.verdict} findings={space.findings} links={verdictLinks(space)} />
       <Numbers space={space} />
       <PlaceMap uri={space.uri} parts={space.landscape.places} others={space.landscape.other_places} />
       <div class={GRID}>

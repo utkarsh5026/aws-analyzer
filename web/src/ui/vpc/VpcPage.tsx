@@ -181,7 +181,7 @@ function Notes({ page }: { page: Page }) {
 function OverviewBody({ page, names, offered }: { page: Page; names: string[]; offered: Set<string> }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={vpcVerdictLinks(page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={vpcVerdictLinks(page)} />
       <Strip page={page} />
       <Notes page={page} />
       <VpcMap page={page} />

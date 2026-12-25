@@ -240,3 +240,31 @@ def test_the_code_marks_say_which_lines_are_worth_a_look(client):
     page = _get(client, "etl-nightly/code/marks").json()
     assert page["note"] is None and page["marks"] == []
     assert _get(client, "nothing-here/code/marks").status_code == 404
+
+
+def test_nim_answers_why_it_fails_and_whether_that_is_serious(client):
+    errors = _get(client, "etl-nightly/errors", since="7d").json()
+    questions = [answer["question"] for answer in errors["answers"]]
+    assert questions[0] == "Why is it failing?"
+    assert set(errors["answers"][0]) == {"question", "headline", "points", "tone"}
+
+    why = _get(client, "etl-nightly/why", since="7d")
+    assert why.status_code == 200 and why.json()["headline"] == errors["answers"][0]["headline"]
+    assert _get(client, "no-such-function/why").status_code == 404
+
+
+def test_the_overview_says_whether_failing_calls_are_serious_and_nothing_while_they_work(client, core, monkeypatch):
+    failing = _get(client, "etl-nightly").json()
+    assert [answer["question"] for answer in failing["answers"]] == ["Is it serious?"]
+
+    describe = core.describe
+
+    def without_errors(*args, **kwargs):
+        detail = describe(*args, **kwargs)
+        detail.metrics.errors = 0
+        for day in detail.metrics.daily:
+            day.errors = 0
+        return detail
+
+    monkeypatch.setattr(core, "describe", without_errors)
+    assert _get(client, "etl-nightly").json()["answers"] == []

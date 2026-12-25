@@ -3,8 +3,7 @@ A scripted chat model that plays all three parts of an agent trial (agent_lab.tr
 and `agent-lab --demo`: it writes questions from the facts it's sent, answers them as the agent, calling the real
 tools and saying what they returned, and marks the answers. So everything around the model runs for real, on whatever
 data the account holds. It slips where a model would: it first writes a question with a number no fact holds, and some of
-its answers are wrong on purpose (lambda_topics.py, s3_topics.py). A question that isn't one of its own goes to
-`fallback`.
+its answers are wrong on purpose (<service>_topics.py). A question that isn't one of its own goes to `fallback`.
 """
 
 from __future__ import annotations
@@ -23,6 +22,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from .lambda_topics import LAMBDA_TOPICS
 from .s3_topics import S3_TOPICS
 from .scripted_topics import Facts, Topic
+from .stepfunctions_topics import STEPFUNCTIONS_TOPICS
 from .trials.facts import errors_in, numbers_in
 
 WRITES = "You write questions that test an assistant"
@@ -33,11 +33,11 @@ SLOT = re.compile(r"^slot (\d+): (\w+), about (.+)$", re.MULTILINE)
 POINT = re.compile(r"^(\d+)\. (.+) \(facts: [^)]*\)$", re.MULTILINE)
 ALL_NUMBERS = re.compile(r"\d[\d,]*")
 MOVED = re.compile(r"^\[[^\]\s]+\] (.+) \(read again after the answers: (.+)\)$", re.MULTILINE)
-TOPICS = (*LAMBDA_TOPICS, *S3_TOPICS)
-LISTS = ("region.functions", "account.buckets")
-NAME = re.compile(r"\b[a-z]+(?:-[a-z]+)+\b")
-NOT_THERE = re.compile(r"^There is (no \w+) called")
-COUNTED = ("calls failed", "files were written")
+TOPICS = (*LAMBDA_TOPICS, *S3_TOPICS, *STEPFUNCTIONS_TOPICS)
+LISTS = ("region.functions", "account.buckets", "region.machines")
+NAME = re.compile(r"\b(?:[a-z]+(?:-[a-z0-9]+)+|(?:[A-Z][a-z]+){2,})\b")
+NOT_THERE = re.compile(r"^There is (no [\w ]+?) called")
+COUNTED = ("calls failed", "files were written", "executions didn't succeed")
 
 
 def _written(slot: tuple[str, str, str], facts: Facts, asked: str) -> dict[str, Any] | None:
