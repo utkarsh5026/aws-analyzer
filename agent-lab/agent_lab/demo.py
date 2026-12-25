@@ -1,7 +1,7 @@
 """
-`agent-lab --demo`: a test on a made-up account in this process (the Lambda functions and S3 buckets of aws-analyzer's own
-demo), where a scripted model writes the questions, answers them and marks them. Nothing reaches AWS or a model, and it
-needs no key.
+`agent-lab --demo`: a test on a made-up account in this process (the Lambda functions, S3 buckets and Step Functions
+state machines of aws-analyzer's own demo), where a scripted model writes the questions, answers them and marks them.
+Nothing reaches AWS or a model, and it needs no key.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from functools import partial
 from typing import Any
 
 from aws_analyzer.agent import AgentAnalyzer
+from aws_analyzer.agent.toolkits import StepFunctionsToolkit
 
 from .scripted_model import TrialModel
 from .trials import FACT_READERS
@@ -65,10 +66,33 @@ def seed_buckets(data: Any) -> None:
             {"LambdaFunctionArn": function, "Events": ["s3:ObjectCreated:*"], "Filter": {"Key": {"FilterRules": rules}}}]})
 
 
+class DemoWorkflows(StepFunctionsToolkit):
+    """
+    The Step Functions tools on the demo's state machines. Each copy of the agent makes an analyzer of its own, so what
+    to make it from (`seeded`: seed_stepfunctions()'s fake clients) stays on the toolkit.
+    """
+
+    def __init__(self, seeded: dict[str, Any]):
+        super().__init__()
+        self._seeded = seeded
+
+    def make_analyzer(self, session: Any) -> Any:
+        from aws_analyzer.stepfunctions import StepFunctionsAnalyzer
+
+        return StepFunctionsAnalyzer(session, region=REGION, **self._seeded)
+
+
+def toolkits_on(workflows: dict[str, Any]) -> list[Any]:
+    """
+    A toolkit per service the lab tests, Step Functions' on the demo's state machines.
+    """
+    return [DemoWorkflows(workflows) if name == DemoWorkflows.name else name for name in FACT_READERS]
+
+
 @contextlib.contextmanager
 def demo_agent(pace: float = PACE_SECONDS) -> Iterator[AgentAnalyzer]:
     """
-    An agent on the made-up account's functions and buckets, for as long as it's open. ImportError says what to install when
+    An agent on the made-up account's functions, buckets and state machines, for as long as it's open. ImportError says what to install when
     moto isn't there.
     """
     try:
@@ -84,5 +108,6 @@ def demo_agent(pace: float = PACE_SECONDS) -> Iterator[AgentAnalyzer]:
         warnings.simplefilter("ignore")
         clients = demo._data("demo").seed_lambda_functions()["clients"]
         seed_buckets(demo._data)
-        yield AgentAnalyzer(region=REGION, toolkits=list(FACT_READERS), chat_model=TrialModel(pace=pace),
+        workflows = demo._data("demo").seed_stepfunctions()
+        yield AgentAnalyzer(region=REGION, toolkits=toolkits_on(workflows), chat_model=TrialModel(pace=pace),
                             lambda_clients=clients, remember_model=False, mcp=False)

@@ -27,8 +27,10 @@ from .lambda_facts import read_lambda_facts
 from .marking import RIGHT, Mark, check_marker, mark_answer, rests_on_moving, undecided
 from .questions import QuestionWriter, TrialQuestion, plan_slots
 from .s3_facts import read_s3_facts
+from .stepfunctions_facts import read_stepfunctions_facts
 
-FACT_READERS: dict[str, Callable[..., FactSheet]] = {"lambda": read_lambda_facts, "s3": read_s3_facts}
+FACT_READERS: dict[str, Callable[..., FactSheet]] = {"lambda": read_lambda_facts, "s3": read_s3_facts,
+                                                 "stepfunctions": read_stepfunctions_facts}
 MOST_QUESTIONS = 100
 MOST_SIDE_BY_SIDE = 6
 MARKER_CHECKED_ON = 2
