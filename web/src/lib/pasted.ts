@@ -40,6 +40,7 @@ function fromArn(text: string): Pasted | null {
 function fromConsole(text: string): Pasted | null {
   const url = new URL(text);
   if (url.pathname.startsWith("/gluestudio/")) return fromGlueConsole(text);
+  if (url.pathname.startsWith("/redshiftv2/")) return fromRedshiftConsole(text);
   if (url.pathname.startsWith("/iam/")) return fromIamConsole(text);
   if (url.pathname.startsWith("/ecs/")) return fromEcsConsole(text);
   const found = CONSOLE_SERVICES.find(([pattern]) => pattern.test(url.pathname));
@@ -55,6 +56,12 @@ function fromConsole(text: string): Pasted | null {
 function fromGlueConsole(text: string): Pasted {
   const name = new URL(text).hash.match(/\/job\/([^/?]+)/)?.[1] ?? "";
   return { service: "glue", name: decodeURIComponent(name), region: regionIn(text) ?? "" };
+}
+
+/** A Redshift console link's cluster (`#cluster-details?cluster=orders-dw`) or Serverless workgroup (`?workgroup=`). */
+function fromRedshiftConsole(text: string): Pasted {
+  const name = new URL(text).hash.match(/[?&](?:cluster|workgroup)=([^&]+)/)?.[1] ?? "";
+  return { service: "redshift", name: decodeURIComponent(name), region: regionIn(text) ?? "" };
 }
 
 /** An IAM console link's role: `#/roles/details/orders-etl?section=permissions`. IAM has no region. */

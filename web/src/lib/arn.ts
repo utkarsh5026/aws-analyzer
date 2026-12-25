@@ -54,6 +54,8 @@ const ARN_SHAPES: Record<string, ArnShape[]> = {
     { service: "athena", kind: "database", names: /^database\/([^/]+)/ },
     { service: "athena", kind: "crawler", names: /^crawler\/([^/]+)/ },
   ],
+  redshift: [{ service: "redshift", kind: "redshift_cluster", names: /^cluster:([^/]+)/ }],
+  "redshift-serverless": [{ service: "redshift", kind: "redshift_workgroup", names: /^workgroup\/([^/]+)/ }],
   sagemaker: [
     { service: "sagemaker_env", kind: "training_job", names: /^training-job\/([^/]+)/ },
     { service: "sagemaker_env", kind: "endpoint", names: /^endpoint\/([^/]+)/ },

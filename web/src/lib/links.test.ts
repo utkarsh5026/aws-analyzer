@@ -23,6 +23,8 @@ describe("where an ARN opens", () => {
     [`arn:aws:bedrock:${AT}:knowledge-base/KB12345678`, "#/bedrock_kb/@kb/KB12345678"],
     [`arn:aws:aoss:${AT}:collection/abc123`, "#/opensearch/@store/abc123"],
     [`arn:aws:ecs:${AT}:service/prod/checkout-api`, "#/ecs/@service/prod%2Fcheckout-api"],
+    [`arn:aws:redshift:${AT}:cluster:orders-dw`, "#/redshift/@warehouse/cluster%2Forders-dw"],
+    [`arn:aws:redshift-serverless:${AT}:workgroup/0f1e`, "#/redshift/@warehouse/serverless%2F0f1e"],
     ["arn:aws:iam::123456789012:role/service-role/etl", "#/iam/@role/etl"],
     ["arn:aws:sts::123456789012:assumed-role/etl/session", "#/iam/@role/etl"],
     [`arn:aws:sagemaker:${AT}:training-job/churn-1`, "#/sagemaker_env/@training_job/churn-1"],

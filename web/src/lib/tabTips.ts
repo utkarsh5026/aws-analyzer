@@ -18,6 +18,7 @@ import { CLOUDWATCH_LOGS, LOGS_TABS } from "./logsPage";
 import { MACHINE_KIND, machineTabOf } from "./machinePage";
 import { MESSAGING, MESSAGING_TABS, QUEUE_KIND, RULE_KIND, TOPIC_KIND } from "./messagingPage";
 import { FUNCTION_KIND, tabOf } from "./pages";
+import { WAREHOUSE_KIND, warehouseTabOf } from "./redshift";
 import { isPage, type Route } from "./route";
 import { RUN_KIND } from "./runPage";
 import { isAnalytics, lookOf } from "./s3Analytics";
@@ -48,6 +49,7 @@ const PAGE_KINDS: Record<string, string> = {
   [VPC_KIND]: "VPC",
   [SERVICE_KIND]: "ECS service",
   [JOB_KIND]: "Glue job",
+  [WAREHOUSE_KIND]: "Redshift warehouse",
   [ROLE_KIND]: "IAM role",
   [JOB_RUN_KIND]: "One Glue job run",
   [API_KIND]: "API",
@@ -66,6 +68,7 @@ const PLACES: Record<string, string> = {
   "s3/browse": "Buckets and files to click through",
   "ecs/services": "Every ECS service in the region",
   "glue/jobs": "Every Glue job in the region",
+  "redshift/warehouses": "Every Redshift warehouse in the region",
   "iam/roles": "Every IAM role in the account",
   "lambda_functions/": "Every function in a region",
   "lambda_functions/list": "Every function in a region",
@@ -89,6 +92,7 @@ function pageKind(route: Route): string {
   if (kind === VPC_KIND) return `${thing} · ${vpcTabOf(route.args).label} tab`;
   if (kind === SERVICE_KIND) return `${thing} · ${ecsTabOf(route.args).label} tab`;
   if (kind === JOB_KIND) return `${thing} · ${jobTabOf(route.args).label} tab`;
+  if (kind === WAREHOUSE_KIND) return `${thing} · ${warehouseTabOf(route.args).label} tab`;
   if (kind === ROLE_KIND) return `${thing} · ${roleTabOf(route.args).label} tab`;
   if (kind === API_KIND) return `${thing} · ${apiTabOf(route.args).label} tab`;
   if (kind === MACHINE_KIND) return `${thing} · ${machineTabOf(route.args).label} tab`;

@@ -56,6 +56,11 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "glue:ListJobs", "glue:GetJobs", "glue:GetJob", "glue:GetTriggers", "glue:GetJobRuns", "glue:GetJobRun",
         "cloudwatch:GetMetricData", "logs:DescribeLogStreams", "logs:GetLogEvents",
     ),
+    "redshift": (
+        "redshift:DescribeClusters", "redshift:DescribeReservedNodes", "redshift:DescribeLoggingStatus",
+        "redshift:DescribeEvents", "redshift:ListRecommendations", "redshift-serverless:ListWorkgroups",
+        "redshift-serverless:ListNamespaces", "redshift-serverless:ListUsageLimits", "cloudwatch:GetMetricData",
+    ),
     "iam": (
         "iam:GetAccountAuthorizationDetails", "iam:ListRoles", "iam:GetRole", "iam:ListAttachedRolePolicies",
         "iam:ListRolePolicies", "iam:GetRolePolicy", "iam:GetPolicy", "iam:GetPolicyVersion",

@@ -50,6 +50,7 @@ from aws_analyzer.ecs import ECSAnalyzer
 from aws_analyzer.glue import GlueAnalyzer
 from aws_analyzer.iam import IAMAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
+from aws_analyzer.redshift import RedshiftAnalyzer
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server import feeds as feeds_module
@@ -227,6 +228,13 @@ def _glue_view() -> PagesOnlyView:
     return PagesOnlyView(GlueAnalyzer(region="us-east-1", **_demo_module().seed_glue()))
 
 
+def _redshift_view() -> PagesOnlyView:
+    """
+    Redshift's reads over acme's clusters and workgroups, which have pages only too.
+    """
+    return PagesOnlyView(RedshiftAnalyzer(region="us-east-1", **_demo_module().seed_redshift()))
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -244,6 +252,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["athena"] = _athena_view()
         SERVED_VIEWS["ecs"] = _ecs_view()
         SERVED_VIEWS["glue"] = _glue_view()
+        SERVED_VIEWS["redshift"] = _redshift_view()
         SERVED_VIEWS["iam"] = _iam_view()
         _demo_module().seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
@@ -564,6 +573,7 @@ SCENE_ADDRESSES = {
     "apigateway": "#/apigateway/@api/orders-api", "vpc": "#/vpc/@vpc/acme-prod",
     "bedrock_kb": "#/bedrock_kb/@kb/support-docs", "opensearch": "#/opensearch/@store/vectors-prod",
     "ecs": "#/ecs/@service/prod%2Fcheckout-api", "glue": "#/glue/@job/orders-daily-etl",
+    "redshift": "#/redshift/@warehouse/cluster%2Forders-dw",
     "iam": "#/iam/@role/acme-lambda-role",
 }
 
@@ -3574,6 +3584,40 @@ def test_a_glue_jobs_page_leads_from_its_verdict_to_the_line_that_failed(page, s
     expect(page.locator(".aa-gl-lines")).to_contain_text("reading raw_orders")
     page.locator(".aa-crumbs a", has_text="orders-daily-etl").click()
     expect(page).to_have_url(re.compile(r"#/glue/@job/orders-daily-etl$"))
+
+
+def test_the_redshift_list_leads_with_what_stopped_and_narrows(page, served):
+    _open(page, served, "#/redshift")
+    expect(page.locator(".aa-rl-banner")).to_contain_text("adhoc: Its queries are turned off")
+    expect(page.locator(".aa-rl-row", has_text="orders-dw")).to_contain_text("34%")
+    page.locator(".aa-fl-views button", has_text="Billed while idle").click()
+    expect(page.locator(".aa-rl-name")).to_have_text(["ml-sandbox", "bi-reports"])
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.locator("#aa-rl-find").fill("arn:aws:redshift:us-east-1:123456789012:cluster:legacy-dw")
+    expect(page.locator(".aa-rl-name")).to_have_text(["legacy-dw"])
+    page.locator(".aa-rl-row a").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("91% full")
+
+
+def test_a_redshift_clusters_page_leads_from_waiting_queries_to_the_sql_that_names_them(page, served):
+    _open(page, served, "#/redshift/@warehouse/cluster%2Forders-dw")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("queries spend 34% of their time waiting in line")
+    expect(page.locator(".aa-rs-use svg")).to_be_visible()
+    page.get_by_role("link", name="Find the slow ones").click()
+    expect(page).to_have_url(re.compile(r"tab=queries$"))
+    expect(page.locator(".aa-rs-questions")).to_contain_text("from sys_query_history")
+    expect(page.locator(".aa-rs-advice")).to_contain_text("Set a sort key on orders_items")
+    page.locator(".aa-pagetabs a", has_text="Events").click()
+    expect(page.locator(".aa-rs-events li").first).to_be_visible()
+
+
+def test_a_redshift_workgroup_has_no_events_and_a_paused_cluster_no_made_up_cost(page, served):
+    _open(page, served, "#/redshift/@warehouse/serverless%2Fanalytics?tab=settings")
+    expect(page.locator(".aa-rs")).to_contain_text("no ceiling set")
+    expect(page.locator(".aa-pagetabs a", has_text="Events")).to_have_count(0)
+    page.evaluate("location.hash = '#/redshift/@warehouse/cluster%2Ffinance-archive'")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("It's paused")
+    expect(page.locator(".aa-ov-strip")).to_contain_text("not known")
 
 
 def test_a_glue_jobs_runs_narrow_and_its_settings_hide_values(page, served):

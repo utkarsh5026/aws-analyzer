@@ -17,6 +17,7 @@ import { groupLinesPage } from "./logsPage";
 import { machinePage } from "./machinePage";
 import { messagingPage } from "./messagingPage";
 import { functionPage, openRoute } from "./pages";
+import { warehousePage } from "./redshift";
 import { routeFor } from "./route";
 import { ENDPOINTS_TAB, sagemakerPage } from "./sagemakerPage";
 import { storePage } from "./storePage";
@@ -58,6 +59,8 @@ const PAGE_OF_KIND: Record<string, (name: string, tab: string, options: Options)
   vpc: (name) => vpcPage(name),
   role: (name) => rolePage(name),
   glue_job: (name) => jobPage(name),
+  redshift_cluster: (name) => warehousePage(`cluster/${name}`),
+  redshift_workgroup: (id) => warehousePage(`serverless/${id}`),
   ecs_service: (ref) => servicePage(ref),
   log_group: (name) => groupLinesPage([name]),
 };

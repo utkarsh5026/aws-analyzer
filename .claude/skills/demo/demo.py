@@ -2897,6 +2897,18 @@ def seed_glue() -> dict:
     return {"clients": clients(acme())}
 
 
+def seed_redshift() -> dict:
+    """
+    acme's Redshift warehouses from tests/fake_redshift.py (a cluster whose queries wait, one nearly full on retired
+    nodes, one nobody uses, a paused one, a Serverless workgroup nothing caps, one whose limit stopped its queries), as
+    the clients RedshiftAnalyzer takes, for the web page's Redshift.
+    """
+    sys.path.insert(0, str(FAKES))
+    from fake_redshift import acme, clients
+
+    return {"clients": clients(acme())}
+
+
 def seed_iam() -> dict:
     """
     acme's IAM roles from tests/fake_iam.py (one any GitHub repository can use, one that can make itself an

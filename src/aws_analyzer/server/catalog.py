@@ -80,6 +80,7 @@ SERVICES = (
     Service("glue", "Glue jobs", "Glue", "glue", pages_only=True),
     Service("messaging", "SQS, SNS & EventBridge", "Messaging", "messaging"),
     Service("vpc", "VPC", "VPC", "vpc"),
+    Service("redshift", "Redshift", "Redshift", "redshift", pages_only=True),
     Service("athena", "Athena & Glue", "Athena", "athena"),
     Service("bedrock_kb", "Bedrock", "BedrockKB", "bedrock"),
     Service("bedrock_chat", "Bedrock", "BedrockChat", "bedrock"),

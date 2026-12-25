@@ -49,6 +49,7 @@
   img[src$="/messaging.svg"] { --aa-gesture: aa-icon-send; }
   img[src$="/iam.svg"] { --aa-gesture: aa-icon-guard; }
   img[src$="/glue.svg"] { --aa-gesture: aa-icon-pull; }
+  img[src$="/redshift.svg"] { --aa-gesture: aa-icon-drop; }
   img[src$="/ecs.svg"] { --aa-gesture: aa-icon-drop; }
   img[src$="/vpc.svg"] { --aa-gesture: aa-icon-guard; }
   img[src$="/athena.svg"] { --aa-gesture: aa-icon-owl; }
