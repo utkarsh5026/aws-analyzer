@@ -207,7 +207,7 @@ export const FL = [
 ].join(" ");
 export const FL_TOP = [
   "aa-fl-top tw:flex tw:flex-wrap tw:items-end tw:justify-between tw:gap-[12px_24px]",
-  "tw:[&:is(html_*)_h1]:mb-0.5",
+  "tw:[&:is(html_*)_h1]:mb-0.5 tw:has-[section.aa-access]:justify-center",
 ].join(" ");
 export const FL_AGAIN = [
   "aa-fl-again tw:[&_svg]:[transition:transform_.2s]",

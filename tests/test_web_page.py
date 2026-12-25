@@ -345,6 +345,25 @@ def _hash(page: Page) -> str:
     return page.evaluate("decodeURIComponent(location.hash)")
 
 
+def _assert_centred(panel) -> None:
+    """
+    The panel has the same room on its left as on its right, in the box around it.
+    """
+    box, around = panel.bounding_box(), panel.locator("..").bounding_box()
+    left_of, right_of = box["x"] - around["x"], around["x"] + around["width"] - box["x"] - box["width"]
+    assert left_of > 0 and abs(left_of - right_of) < 2
+
+
+def test_a_missing_permission_is_centred_on_a_list_page(page, served):
+    message = ("AWS refused it (AccessDeniedException): User: arn:aws:iam::123456789012:user/ana is not authorized to "
+               "perform: dynamodb:ListTables on resource: * because no identity-based policy allows it")
+    page.route("**/api/dynamodb/tables*", lambda route: route.fulfill(status=502, json={"message": message}))
+    _open(page, served, "#/dynamodb/tables")
+    panel = page.locator("section.aa-access")
+    expect(panel.locator("h3")).to_have_text("Couldn't read the tables: a permission is missing")
+    _assert_centred(panel)
+
+
 def test_a_missing_permission_shows_the_policy_to_add(page, served):
     message = ("AWS refused it (AccessDeniedException): User: arn:aws:sts::123456789012:assumed-role/notebook-role/i-0 "
                "is not authorized to perform: lambda:GetFunction on resource: "
@@ -357,6 +376,9 @@ def test_a_missing_permission_shows_the_policy_to_add(page, served):
     expect(panel).to_contain_text("The role notebook-role isn't allowed lambda:GetFunction")
     expect(panel.locator("pre")).to_contain_text("function:orders-etl")
     expect(panel.locator("pre")).not_to_contain_text("lambda:ListFunctions")
+    expect(panel.locator("pre .tok-propertyName", has_text="Action")).to_be_visible()
+    expect(panel.locator("pre .tok-string", has_text="lambda:GetFunction")).to_be_visible()
+    _assert_centred(panel)
     panel.get_by_role("button", name="Everything for Lambda").click()
     expect(panel.locator("pre")).to_contain_text("lambda:ListFunctions")
 
