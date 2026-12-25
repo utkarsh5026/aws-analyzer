@@ -218,6 +218,13 @@ def ecs_resources(core: Any) -> list[Resource]:
             for ref in core.service_names()]
 
 
+def glue_resources(core: Any) -> list[Resource]:
+    """
+    The region's Glue jobs (ListJobs, names only), each opening its page.
+    """
+    return [Resource("glue job", name, "Glue job", "job", {"name": name}, []) for name in core.job_names()]
+
+
 def cloudwatch_logs_resources(core: Any) -> list[Resource]:
     """
     The region's log groups (DescribeLogGroups), each opening its lines on the Logs page.
@@ -280,6 +287,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "vpc": vpc_resources,
     "cloudwatch_logs": cloudwatch_logs_resources,
     "ecs": ecs_resources,
+    "glue": glue_resources,
     "opensearch": opensearch_resources,
     "athena": athena_resources,
 }

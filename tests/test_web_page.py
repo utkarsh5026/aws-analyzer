@@ -47,6 +47,7 @@ from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.lambda_functions import LambdaAnalyzer, LambdaView
 from aws_analyzer.athena import AthenaAnalyzer, AthenaView
 from aws_analyzer.ecs import ECSAnalyzer
+from aws_analyzer.glue import GlueAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
@@ -210,6 +211,13 @@ def _ecs_view() -> PagesOnlyView:
     return PagesOnlyView(ECSAnalyzer(region="us-east-1", **_demo_module().seed_ecs()))
 
 
+def _glue_view() -> PagesOnlyView:
+    """
+    Glue's reads over acme's jobs, which have pages only too.
+    """
+    return PagesOnlyView(GlueAnalyzer(region="us-east-1", **_demo_module().seed_glue()))
+
+
 @pytest.fixture(scope="module")
 def served() -> Iterator[str]:
     """
@@ -226,6 +234,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["opensearch"] = _opensearch_view()
         SERVED_VIEWS["athena"] = _athena_view()
         SERVED_VIEWS["ecs"] = _ecs_view()
+        SERVED_VIEWS["glue"] = _glue_view()
         _demo_module().seed_cloudwatch_logs()
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
@@ -544,7 +553,7 @@ SCENE_ADDRESSES = {
     "dynamodb": "#/dynamodb/@table/orders", "stepfunctions": "#/stepfunctions/@machine/order-pipeline",
     "apigateway": "#/apigateway/@api/orders-api", "vpc": "#/vpc/@vpc/acme-prod",
     "bedrock_kb": "#/bedrock_kb/@kb/support-docs", "opensearch": "#/opensearch/@store/vectors-prod",
-    "ecs": "#/ecs/@service/prod%2Fcheckout-api",
+    "ecs": "#/ecs/@service/prod%2Fcheckout-api", "glue": "#/glue/@job/orders-daily-etl",
 }
 
 
@@ -3398,6 +3407,43 @@ def test_an_ecs_services_page_leads_from_its_verdict_to_what_the_task_said_last(
     expect(page.locator(".aa-ecs-events li").first).to_be_visible()
     page.evaluate("location.hash = '#/ecs/@service/prod%2Femail-sender?tab=settings'")
     expect(page.locator(".aa-ecs-container")).to_contain_text("SMTP_PASSWORD")
+
+
+def test_the_glue_list_leads_with_the_job_thats_failing_and_narrows(page, served):
+    _open(page, served, "#/glue")
+    expect(page.locator(".aa-gl-banner")).to_contain_text("orders-daily-etl: The column discount_code isn't there")
+    expect(page.locator(".aa-gl-row").first).to_contain_text("Failing")
+    expect(page.locator(".aa-gl-bars").first).to_be_visible()
+    page.locator(".aa-fl-views button", has_text="Runs failed").click()
+    expect(page.locator(".aa-gl-name")).to_have_text(["orders-daily-etl", "clickstream-sessions"])
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.locator("#aa-gl-find").fill("arn:aws:glue:us-east-1:123456789012:job/customer-dedupe")
+    expect(page.locator(".aa-gl-name")).to_have_text(["customer-dedupe"])
+
+
+def test_a_glue_jobs_page_leads_from_its_verdict_to_the_line_that_failed(page, served):
+    _open(page, served, "#/glue/@job/orders-daily-etl")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("Its last 8 runs failed")
+    expect(page.locator(".aa-gl-bar")).to_have_count(11)
+    page.get_by_role("link", name="See why it failed").click()
+    expect(page).to_have_url(re.compile(r"#/glue/@job_run/jr_\w+\?job=orders-daily-etl$"))
+    expect(page.locator(".aa-gl-said")).to_contain_text("UNRESOLVED_COLUMN")
+    expect(page.locator(".aa-gl-lines .aa-telling").first).to_contain_text("Traceback")
+    page.locator(".aa-gl-log button", has_text="Output").click()
+    expect(page.locator(".aa-gl-lines")).to_contain_text("reading raw_orders")
+    page.locator(".aa-crumbs a", has_text="orders-daily-etl").click()
+    expect(page).to_have_url(re.compile(r"#/glue/@job/orders-daily-etl$"))
+
+
+def test_a_glue_jobs_runs_narrow_and_its_settings_hide_values(page, served):
+    _open(page, served, "#/glue/@job/clickstream-sessions")
+    page.locator(".aa-gl-causes a", has_text="Ran out of memory").click()
+    expect(page.locator(".aa-gl-run")).to_have_count(6)
+    page.get_by_role("button", name="Worked 50").click()
+    expect(page.locator(".aa-gl-run")).to_have_count(50)
+    page.evaluate("location.hash = '#/glue/@job/finance-month-end?tab=settings'")
+    expect(page.locator(".aa-gl-arguments")).to_contain_text("--ledger_db_password")
+    expect(page.locator(".aa-gl-arguments")).to_contain_text("not shown")
 
 
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):

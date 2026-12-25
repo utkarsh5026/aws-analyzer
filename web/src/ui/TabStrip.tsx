@@ -20,6 +20,7 @@ import { BEDROCK_TABS } from "../lib/bedrock";
 import { S3 } from "../lib/bucketPages";
 import { ecsTabOf, SERVICE_KIND } from "../lib/ecs";
 import { FILE_KIND, fileTabLabel } from "../lib/filePage";
+import { JOB_KIND, JOB_RUN_KIND, jobTabOf, shortRunId } from "../lib/glue";
 import { BEDROCK_KB, KB_KIND, kbTabOf } from "../lib/kbPages";
 import { MACHINE_KIND, machineTabOf } from "../lib/machinePage";
 import { FIRST_TAB, tabOf } from "../lib/pages";
@@ -153,6 +154,7 @@ const PAGE_LABELS: Record<string, (serviceTitle: string) => string> = {
     BEDROCK_TABS.slice(1).map((tab) => [`${BEDROCK_KB}/${tab.key}`, () => `Bedrock · ${tab.label.toLowerCase()}`]),
   ),
   "ecs/services": () => "ECS services",
+  "glue/jobs": () => "Glue jobs",
   "cloudwatch_logs/lines": (serviceTitle) => serviceTitle,
   "cloudwatch_logs/request": () => "Follow a request",
   "cloudwatch_logs/groups": () => "Log groups",
@@ -195,6 +197,11 @@ function pageLabel(route: Route): string {
   if (route.command === `@${SERVICE_KIND}`) {
     const ecsTab = ecsTabOf(route.args);
     return ecsTab.key === OVERVIEW_TAB ? name : `${name} · ${ecsTab.label.toLowerCase()}`;
+  }
+  if (route.command === `@${JOB_RUN_KIND}`) return `${route.args.job ?? "run"} · ${shortRunId(route.name)}`;
+  if (route.command === `@${JOB_KIND}`) {
+    const jobTab = jobTabOf(route.args);
+    return jobTab.key === OVERVIEW_TAB ? name : `${name} · ${jobTab.label.toLowerCase()}`;
   }
   if (route.command === `@${API_KIND}`) {
     const apiTab = apiTabOf(route.args);

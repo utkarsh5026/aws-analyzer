@@ -460,6 +460,23 @@ const ecs: Drawing = {
   pieces: [{ name: "stowed", left: 154, top: 63 }, ...burst(166, 60, 2.45)],
 };
 
+/** Nim glues two halves of a pipe: it slides the loose one over from the right, holds it on, and data runs through. */
+const glue: Drawing = {
+  behind: (
+    <>
+      <path class="aa-faint" d="M6 103 H194" stroke-linecap="round" />
+      <rect x="8" y="74" width="74" height="22" rx="4" />
+      <path class="aa-faint" d="M18 74 V96 M72 74 V96" stroke-linecap="round" />
+    </>
+  ),
+  nim: { left: 112, top: 6 },
+  pieces: [
+    { name: "pipe", left: 84, top: 74 },
+    { name: "drop", left: 79, top: 81 },
+    ...[0, 0.18, 0.36].map((delay) => ({ name: "record", left: 14, top: 82, delay })),
+  ],
+};
+
 /** The scenes by their service's key in the catalog, and the agent's. */
 export const DRAWINGS: Record<string, Drawing> = {
   s3,
@@ -472,6 +489,7 @@ export const DRAWINGS: Record<string, Drawing> = {
   athena,
   cloudwatch_logs: cloudwatchLogs,
   ecs,
+  glue,
   bedrock_kb: bedrockKb,
   bedrock_chat: bedrockChat,
   opensearch,

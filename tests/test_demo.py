@@ -39,6 +39,7 @@ from aws_analyzer.server.runner import ReportRunner, Settings
 HEADERS = {TOKEN_HEADER: "t"}
 PAGES = ["api/attention/" + key for key in ("s3", "lambda_functions", "dynamodb", "messaging", "vpc", "athena")]
 PAGES += ["api/lambda_functions/functions/orders-etl", "api/stepfunctions/machines?step=numbers", "api/ecs/services",
+          "api/glue/jobs?step=runs",
           "api/apigateway/apis?step=numbers", "api/bedrock_kb/kbs?step=details", "api/opensearch/stores?step=details",
           "api/cloudwatch_logs/lines?since=1h", "api/sagemaker_env/running", "api/athena/overview"]
 

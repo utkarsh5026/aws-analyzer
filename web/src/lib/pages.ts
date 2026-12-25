@@ -12,6 +12,7 @@ import { ATHENA, athenaPage, athenaPageForAction } from "./athenaPage";
 import { BEDROCK_CHAT } from "./bedrock";
 import { S3 } from "./bucketPages";
 import { ECS, servicePage } from "./ecs";
+import { GLUE, jobPage } from "./glue";
 import { BEDROCK_KB, kbPage } from "./kbPages";
 import { MACHINE_COMMANDS, placeOfCall, placeOfCommand } from "./machineCommands";
 import { STEPFUNCTIONS } from "./machinePage";
@@ -341,6 +342,7 @@ export function pageForCommand(service: string, command: string, args: Record<st
   const isKbInfo = service === BEDROCK_KB && command === "kb_info" && Boolean(args.kb);
   if (isKbInfo) return kbPage(args.kb as string);
   if (service === ECS && command === "service") return args.name ? servicePage(args.name) : null;
+  if (service === GLUE && command === "job") return args.name ? jobPage(args.name) : null;
   if (service === VPC) return vpcPlaceOfCommand(command, args);
   if (service === MESSAGING) return messagingPlaceOfCommand(command, args);
   if (service === APIGATEWAY) return apiPlaceOfCommand(command, args);

@@ -39,6 +39,7 @@ function fromArn(text: string): Pasted | null {
 
 function fromConsole(text: string): Pasted | null {
   const url = new URL(text);
+  if (url.pathname.startsWith("/gluestudio/")) return fromGlueConsole(text);
   if (url.pathname.startsWith("/ecs/")) return fromEcsConsole(text);
   const found = CONSOLE_SERVICES.find(([pattern]) => pattern.test(url.pathname));
   if (!found) return null;
@@ -47,6 +48,12 @@ function fromConsole(text: string): Pasted | null {
   const fromQuery = url.searchParams.get("name") ?? url.searchParams.get("bucket") ?? "";
   const region = found[1] === "s3" ? "" : (regionIn(text) ?? "");
   return { service: found[1], name: decodeURIComponent(named?.[1] ?? fromQuery), region };
+}
+
+/** A Glue Studio link's job: `#/editor/job/orders-daily-etl/runs`, or a run's `#/job/orders-daily-etl/run/jr_...`. */
+function fromGlueConsole(text: string): Pasted {
+  const name = new URL(text).hash.match(/\/job\/([^/?]+)/)?.[1] ?? "";
+  return { service: "glue", name: decodeURIComponent(name), region: regionIn(text) ?? "" };
 }
 
 /** An ECS console link's service as the pages name it: 'prod/checkout-api', or its cluster alone. */
