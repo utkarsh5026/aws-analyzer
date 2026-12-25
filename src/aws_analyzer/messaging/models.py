@@ -453,13 +453,14 @@ class MessageMap:
 class QueueSample:
     """
     One look at a queue's counts, as Live takes them every few seconds: when, and how many messages were visible,
-    being processed and delayed.
+    being processed and delayed, and how many its dead-letter queue held (None without one, or when it wasn't read).
     """
 
     at: datetime
     visible: int
     in_flight: int = 0
     delayed: int = 0
+    dead: int | None = None
 
 
 @dataclass

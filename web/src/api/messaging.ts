@@ -238,6 +238,36 @@ export interface ThingStory {
   source: Record<string, unknown> | null;
 }
 
+/** One look at a queue; `dead` is what its dead-letter queue held, null without one or when it wasn't read. */
+export interface QueueLook {
+  at: string;
+  visible: number;
+  in_flight: number;
+  delayed: number;
+  dead: number | null;
+}
+
+/** A queue as its live stream sends it (GET /api/live/messaging/queue?name=, server/queue_live.py). */
+export interface QueueSample {
+  read_at: string;
+  queue: string;
+  visible: number;
+  in_flight: number;
+  delayed: number;
+  dead: number | null;
+  dead_letter_queue: string;
+  /** CloudWatch's, a few minutes behind; null for an empty queue or when it wasn't read. */
+  oldest_s: number | null;
+  /** Whether it catches other queues' failures. */
+  is_catcher: boolean;
+  /** The Lambda functions that read it. */
+  readers: string[];
+  /** What it's doing right now, and how many messages failed over the looks kept. */
+  story: RegionVerdict & { failed: number };
+  /** Every look the server keeps, oldest first. */
+  history: QueueLook[];
+}
+
 export interface ThingPage {
   kind: "queue" | "topic" | "rule";
   name: string;

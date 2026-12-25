@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 📨 **Browser: a queue, live on its page** ([#522](https://github.com/utkarsh5026/aws-analyzer/pull/522))
+  - *Right now* says if a queue is draining and when it's empty, growing, or if nothing is taking its messages and what to check.
+  - It marks the moment messages fail for good, with buttons to the errors of the function that reads the queue.
+  - It looks every 5 seconds while the page is open, for 15 minutes at most; *Stop* ends it, and no message is ever received.
 - 📊 **Browser: a query advisor for DynamoDB tables** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
   - Say what your code knows about the items it wants: it tries each key and index, and shows the one that reads the least.
   - When no key fits, it designs the index that would, with its cost and the command that creates it.

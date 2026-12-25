@@ -21,7 +21,7 @@ from .analysis import parse_json, parse_subscription, parse_topic
 from .helpers import DEFAULT_BUS, Ref, arn_name, arn_service, function_of, parse_ref, queue_url
 from .metrics import _MetricReads
 from .models import (
-    Bus, DeadLetter, FunctionFacts, MessageMap, Overview, Queue, QueueReport, Rule, RuleReport, Subscription, Topic,
+    Consumer, Bus, DeadLetter, FunctionFacts, MessageMap, Overview, Queue, QueueReport, Rule, RuleReport, Subscription, Topic,
     TopicReport,
 )
 from .prices import MESSAGING_PRICES
@@ -447,6 +447,18 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
         """
         urls = self._pages(self.client, "list_dead_letter_source_queues", "queueUrls", QueueUrl=queue.url)
         return [url.rsplit("/", 1)[-1] for url in urls]
+
+    def readers_of(self, queue: Queue) -> list[Consumer]:
+        """
+        The Lambda functions that read a queue and whether each one's trigger is on, without the functions' timeouts.
+        """
+        return [parse_consumer(mapping) for mapping in self._mappings(queue.arn)]
+
+    def dead_letter_queue(self, queue: Queue) -> Queue | None:
+        """
+        The queue its failed messages go to, with what it holds now; None without one or when it's gone.
+        """
+        return self._read_queue_safely(queue_url(queue.redrive.dlq_arn)) if queue.redrive else None
 
     def _feeders(self, queue: Queue) -> tuple[list[Topic], list[Rule]]:
         """

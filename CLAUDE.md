@@ -1716,7 +1716,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   or `@any/<name>` for a name alone, which moves to its kind's address) is `messaging_things.py`'s `GET
   /api/messaging/thing?kind=&name=&days=&refresh=` (`ThingPage`, from the same read kept): `analysis/story.py`'s
   `queue_story` / `topic_story` / `rule_story` (verdict, strip, settings in words, what's on either side, its days) and
-  `region.py`'s `thing_map`, the part of the map about it. It's all messaging has here (`isWholeService`): every command
+  `region.py`'s `thing_map`, the part of the map about it. A queue's page also follows it live
+  (`ui/messaging/LiveQueue.tsx`, pure side `lib/liveQueue.ts`): the feed `messaging/queue` is `server/queue_live.py`'s
+  `QueueWatch` (its counts and its dead-letter queue's every look; its readers and oldest message once a minute), its
+  sentence the pure `analysis/live.py`'s `live_story` (`rate_per_minute`, a median, so a batch that lands isn't
+  growth). It's all messaging has here (`isWholeService`): every command
   is in `DONE_BY_PAGES`, and an old command address or a report's call opens its place (`messagingPlaceOfCommand`,
   `messagingPlaceOfCall`). A new command needs a place there. With it every service is whole, so `ServicePage.tsx` and
   the side's command menu are only what a service without pages of its own starts on (`test_web_page.py`'s

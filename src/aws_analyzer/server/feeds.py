@@ -11,8 +11,9 @@ service's analyzer, the same reads the explorer windows' live tabs make:
                                (whole, as the Logs tab lists them, so the page merges them by key), and the runs going
                                now (a START line without a REPORT line), every LINES_SECONDS; the Invoke tab's job
                                reads it too, from the moment its call was sent
-    messaging/queue            one SQS queue's counts (GetQueueAttributes; never ReceiveMessage) and which way its
-                               backlog is going, every QUEUE_SECONDS
+    messaging/queue            one SQS queue's counts and its dead-letter queue's (GetQueueAttributes; never
+                               ReceiveMessage), which way its backlog is going and who reads it, every QUEUE_SECONDS
+                               (queue_live.py)
     cloudwatch_logs/lines      the new lines of many log groups (FilterLogEvents) that match a search: the ones named, else
                                the FOLLOWED_GROUPS busiest of a kind, every FOLLOW_SECONDS
     stepfunctions/execution    one execution as it runs: its steps so far (GetExecutionHistory, only the new events)
@@ -49,7 +50,6 @@ LATE_OVERLAP = timedelta(minutes=5)
 LATE_EVERY = timedelta(minutes=1)
 LINES_SENT = 500
 RUNS_SENT = 300
-QUEUE_LOOKS_KEPT = 120
 
 Reader = Callable[[], dict[str, Any] | None]
 """
@@ -232,23 +232,11 @@ def _lambda_lines(core: Any, params: dict[str, str]) -> Reader:
 
 def _queue(core: Any, params: dict[str, str]) -> Reader:
     """
-    One queue's counts now and which way its backlog is going over the last QUEUE_LOOKS_KEPT looks.
+    One queue as it is now, which way its backlog goes and whether messages just failed (queue_live.py).
     """
-    from ..messaging.analysis.trend import backlog_trend
-    from ..messaging.models import QueueSample
+    from .queue_live import queue_reader
 
-    named = params["name"]
-    url = named if named.startswith("https://") else core.client.get_queue_url(QueueName=named)["QueueUrl"]
-    looks: list[QueueSample] = []
-
-    def read() -> dict[str, Any]:
-        queue = core.read_queue(url)
-        looks.append(QueueSample(_utcnow(), queue.visible, queue.in_flight, queue.delayed))
-        del looks[:-QUEUE_LOOKS_KEPT]
-        return {"read_at": _stamp(), "queue": queue.name, "visible": queue.visible, "in_flight": queue.in_flight,
-                "delayed": queue.delayed, "trend": asdict(backlog_trend(looks)), "looks": len(looks)}
-
-    return read
+    return queue_reader(core, params["name"])
 
 
 def _region_lines(core: Any, params: dict[str, str]) -> Reader:

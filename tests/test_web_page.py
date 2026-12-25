@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -51,6 +51,7 @@ from aws_analyzer.glue import GlueAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
+from aws_analyzer.server import feeds as feeds_module
 from aws_analyzer.server.app import create_app
 from aws_analyzer.server.catalog import SERVICES, PagesOnlyView
 from aws_analyzer.server.demo import simulated
@@ -783,6 +784,31 @@ def test_messagings_tabs_are_lists_whose_lines_open_a_page_of_their_own(page, se
         expect(page.locator(".aa-crumbs")).to_contain_text(tab.title())
         expect(page.locator(".aa-ov-verdict, .aa-nothing").first).to_be_visible()
     expect(page.locator(".aa-report, .aa-side .aa-cmds")).to_have_count(0)
+
+
+def test_a_queues_page_follows_it_live_until_stopped(page, served, watched_queue, monkeypatch):
+    """
+    A queue's Right now panel counts a message as it arrives, says when one fails, and stops and starts again.
+    """
+    monkeypatch.setitem(feeds_module.FEEDS, ("messaging", "queue"),
+                        replace(feeds_module.FEEDS["messaging", "queue"], every=0.3))
+    sqs = boto3.client("sqs", region_name="us-east-1")
+    _open(page, served, "#/messaging/queues")
+    page.get_by_role("button", name="Read again").click()
+    page.locator(".aa-mx-line", has=page.get_by_text("refunds", exact=True)).click()
+    live = page.locator(".aa-mx-live")
+    expect(live.locator(".aa-mx-live-head")).to_have_text("Nothing waits")
+    sqs.send_message(QueueUrl=sqs.get_queue_url(QueueName="refunds")["QueueUrl"], MessageBody="{}")
+    expect(live.locator(".aa-mx-live-head")).to_have_text("1 message waits")
+    expect(page.locator(".aa-ov-strip")).to_contain_text("Waiting now1")
+    sqs.send_message(QueueUrl=watched_queue, MessageBody="{}")
+    expect(live.locator(".aa-mx-live-head")).to_have_text("1 message just failed")
+    expect(live.locator(".aa-mx-live-failed")).to_have_count(1)
+    expect(live.locator("a", has_text=f"Open {WATCHED_QUEUE}")).to_be_visible()
+    live.get_by_role("button", name="Stop").click()
+    expect(live.locator("h2")).to_have_text("Stopped")
+    live.get_by_role("button", name="Look again").click()
+    expect(live.locator("h2")).to_have_text("Right now")
 
 
 def test_the_services_beside_fold_to_their_icons_and_stay_folded(page, served, plain_service):
