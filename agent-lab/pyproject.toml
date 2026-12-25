@@ -1,0 +1,21 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-lab"
+version = "0.1.0"
+description = "Tests aws-analyzer's agent on your AWS account as it is right now, live in a browser tab"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = ["aws-analyzer"]
+
+[project.optional-dependencies]
+demo = ["aws-analyzer[demo]"]
+
+[project.scripts]
+agent-lab = "agent_lab.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["agent_lab"]

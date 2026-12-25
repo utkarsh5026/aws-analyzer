@@ -1,0 +1,33 @@
+"""
+Fake AWS credentials and no real model or saved file, and the demo's Lambda functions in moto.
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+FAKE_AWS = {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing",
+            "AWS_DEFAULT_REGION": "us-east-1"}
+KEPT_FILES = ("AWS_ANALYZER_MODEL_FILE", "AWS_ANALYZER_MCP", "AWS_ANALYZER_COMMANDS", "AWS_ANALYZER_HISTORY")
+MODEL_SETTINGS = ("AWS_ANALYZER_AGENT_MODEL", "OPENAI_API_KEY", "OPENAI_BASE_URL", "ANTHROPIC_API_KEY",
+                  "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT")
+
+os.environ.update(FAKE_AWS)
+os.environ.update(dict.fromkeys(KEPT_FILES, "off"))
+for name in MODEL_SETTINGS:
+    os.environ.pop(name, None)
+
+
+@pytest.fixture
+def seeded():
+    """
+    What AgentAnalyzer() takes to read the demo's Lambda functions (lambda_clients, and a chat_model to replace).
+    """
+    from moto import mock_aws
+
+    from aws_analyzer.server.demo import _data
+
+    with mock_aws():
+        yield _data("demo").seed_agent()

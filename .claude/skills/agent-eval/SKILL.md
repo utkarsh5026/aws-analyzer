@@ -34,6 +34,10 @@ Every answer is saved as it comes, in `agent-evals/<time>.json` (git-ignored) un
 report is written beside it. The run stops after eight errors in a row (a wrong key, a spent quota). `--resume` keeps
 the answers in `--out`, asks what's left and asks again what ended in an error (a rate limit: use fewer `--workers`).
 
+
+These questions are fixed, on demo data. To test the agent on what's true in a real account now, with questions a model
+writes, use Agent Lab (`agent-lab/`, a site of its own).
+
 ## The model
 
 `--model` takes what `AgentView(model=)` does (`openai:gpt-4.1`, `anthropic:claude-...`; `azure` with the
