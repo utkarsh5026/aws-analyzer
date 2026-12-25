@@ -31,6 +31,7 @@ from .alerts import Known, next_known
 from .kinds import NotFound, WatchKind, built_in_kinds
 from .model import BAD, READING, UNREAD, Event, Found, Number, Reading, Seen, Tile, Wait, WaitShown, Wall, Watch
 from .planner import Batch, by_minute, chart_window, plan_batches, watching_cost
+from .sets import opened_wall, shown_sets, unsaved_names
 from .store import WatchStore
 from .story import Clock, story, trouble_began
 from .waits import TOLD, after_check, begin
@@ -110,6 +111,7 @@ class Watcher:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._asked_at = time.monotonic()
+        self._shelf = store.load_sets()
         for watch in store.load():
             self._hold(watch)
 
@@ -124,7 +126,10 @@ class Watcher:
         self._held[watch.id] = _Held(watch, kind)
 
     def _save(self) -> None:
-        self.store.save([held.watch for held in self._held.values()] + self._others)
+        self.store.save(self._watches() + self._others, self._shelf)
+
+    def _watches(self) -> list[Watch]:
+        return [held.watch for held in self._held.values()]
 
     def add(self, kind_key: str, name: str) -> str:
         """
@@ -219,6 +224,41 @@ class Watcher:
             if self._held.pop(watch_id, None) is not None:
                 self._save()
 
+    def save_set(self, name: str) -> None:
+        """
+        Saves what's on the wall as a set, in place of one of the same name. A ValueError in words when it can't be.
+        """
+        with self._lock:
+            self._shelf = self._shelf.with_set(name, self._watches())
+            self._save()
+
+    def open_set(self, name: str) -> None:
+        """
+        Puts a set's things on the wall in place of what's there. Nothing is read to answer it: a thing that was
+        there goes on as it was, a new one is found by the next round, which starts at once.
+        """
+        with self._lock:
+            wanted = self._shelf.named(name)
+            if wanted is None:
+                raise NotFound(f"There's no set called {name} here.")
+            before, self._held = self._held, {}
+            for watch in opened_wall(wanted, [held.watch for held in before.values()]):
+                if watch.id in before:
+                    self._held[watch.id] = before[watch.id]
+                elif watch.kind in self.kinds:
+                    self._hold(watch)
+            self._shelf = replace(self._shelf, open=wanted.name)
+            self._save()
+        self._go()
+
+    def forget_set(self, name: str) -> None:
+        """
+        Deletes a saved set. What's on the wall stays.
+        """
+        with self._lock:
+            self._shelf = self._shelf.without(name)
+            self._save()
+
     def wall(self) -> Wall:
         """
         Everything as it's known now. Nothing is read here; asking keeps the watcher going.
@@ -226,7 +266,7 @@ class Watcher:
         self._asked_at = time.monotonic()
         self._go(wakes=False)
         with self._lock:
-            held, now = list(self._held.values()), _utcnow()
+            held, now, watches = list(self._held.values()), _utcnow(), self._watches()
             events = list(self.events)
             clock = Clock(max((each.series_from for each in held if each.series_from), default=chart_window(now)[0]),
                           events)
@@ -234,7 +274,8 @@ class Watcher:
             return Wall(tiles=tiles, events=events, clock=clock.since, story=story(tiles, events, now),
                         kinds=[kind.offered() for kind in self.kinds.values()], most=MOST_WATCHES,
                         cost=watching_cost(sum(self._metric_count(each) for each in held), COST_HOURS),
-                        cost_hours=COST_HOURS, problem=self.problem,
+                        cost_hours=COST_HOURS, problem=self.problem, sets=shown_sets(self._shelf, watches),
+                        unsaved=unsaved_names(self._shelf, watches),
                         read_at=max((each.read_at for each in held if each.read_at), default=None))
 
     def _metric_count(self, held: _Held) -> int:

@@ -31,6 +31,7 @@ from aws_analyzer.server.watch.model import (
     BAD, CHART_MINUTES, OK, QUIET, READING, UNREAD, WARN, Event, Found, Mark, Metric, Reading, Seen, Tile, Wait, Watch,
 )
 from aws_analyzer.server.watch.planner import METRICS_PER_CALL, by_minute, chart_window, plan_batches, watching_cost
+from aws_analyzer.server.watch.sets import MOST_SETS, SetShelf, WatchSet
 from aws_analyzer.server.watch.store import WatchStore
 from aws_analyzer.server.watch.story import Clock, failing_since, story
 from aws_analyzer.server.watch.waits import TOLD, Checked
@@ -778,4 +779,104 @@ def test_the_routes_tell_when_and_take_it_back(account):
     assert (refused.status_code, refused.json()["message"]) == (400, "orders-dlq is empty already.")
     params = {"id": "queue|orders", "wait": "empty|"}
     assert not client.delete("/api/watch/waits", params=params, headers=headers).json()["tiles"][0]["waits"]
+    client.delete("/api/watch", params={"id": "queue|orders"}, headers=headers)
+
+
+def test_a_wall_is_saved_as_a_set_and_comes_back_after_a_restart(account, tmp_path):
+    path = tmp_path / "watches.json"
+    watcher = watcher_here(path)
+    watcher.add("function", "etl")
+    watcher.add("queue", "orders")
+    assert watcher.wall().unsaved == ["etl", "orders"]
+    watcher.save_set("  Night   ETL ")
+    watcher.remove("queue|orders")
+    again = watcher_here(path)
+    shown = again.wall().sets[0]
+    assert (shown.name, shown.things, shown.is_open, shown.is_changed) == ("Night ETL", ["etl", "orders"], True, True)
+    again.open_set("night etl")
+    assert [tile.id for tile in again.wall().tiles] == ["function|etl", "queue|orders"]
+    assert not again.wall().sets[0].is_changed and not again.wall().unsaved
+    assert json.loads(path.read_text())["here"] == [{"kind": "function", "name": "etl"}, {"kind": "queue", "name": "orders"}]
+
+
+def test_opening_a_set_keeps_what_was_read_and_what_is_waited_for(account):
+    watcher = watcher_here()
+    watcher.add("function", "etl")
+    watcher.save_set("ETL")
+    watcher.read()
+    watcher.add("queue", "orders-dlq")
+    watcher.tell_when("queue", "orders", "empty")
+    assert watcher.wall().unsaved == ["orders-dlq"]
+    watcher.open_set("ETL")
+    etl, orders = watcher.wall().tiles
+    assert etl.reading.state == BAD
+    assert (orders.name, [wait.key for wait in orders.waits]) == ("orders", ["empty"])
+    assert not watcher.wall().sets[0].is_changed
+
+
+def test_a_set_with_something_deleted_since_says_so_on_its_tile(account):
+    watcher = watcher_here()
+    watcher.add("queue", "orders")
+    watcher.add("function", "etl")
+    watcher.save_set("Orders")
+    watcher.remove("queue|orders")
+    account.sqs.delete_queue(QueueUrl=account.orders)
+    watcher.open_set("Orders")
+    watcher.read()
+    assert {tile.name: tile.reading.state for tile in watcher.wall().tiles} == {"orders": UNREAD, "etl": BAD}
+
+
+def test_saving_under_a_name_again_replaces_it_and_deleting_leaves_the_wall(account):
+    watcher = watcher_here()
+    with pytest.raises(ValueError, match="nothing on the wall"):
+        watcher.save_set("Empty")
+    watcher.add("function", "etl")
+    watcher.save_set("Checkout")
+    watcher.add("queue", "orders")
+    watcher.save_set("checkout")
+    assert [(each.name, each.things) for each in watcher.wall().sets] == [("checkout", ["etl", "orders"])]
+    watcher.forget_set("Checkout")
+    assert not watcher.wall().sets and len(watcher.wall().tiles) == 2
+    with pytest.raises(NotFound, match="no set called Checkout"):
+        watcher.open_set("Checkout")
+
+
+def test_a_set_that_cant_be_saved_says_why():
+    things = [Watch("queue", "orders")]
+    with pytest.raises(ValueError, match="a name"):
+        SetShelf().with_set("  ", things)
+    with pytest.raises(ValueError, match="40 characters"):
+        SetShelf().with_set("x" * 41, things)
+    full = SetShelf(tuple(WatchSet(f"set {number}", tuple(things)) for number in range(MOST_SETS)))
+    with pytest.raises(ValueError, match="delete one first"):
+        full.with_set("one more", things)
+    assert len(full.with_set("set 3", things).sets) == MOST_SETS
+
+
+def test_sets_are_kept_by_place_and_a_broken_one_is_left_out(tmp_path):
+    path = tmp_path / "watches.json"
+    here, there = WatchStore(path, "here"), WatchStore(path, "there")
+    shelf = SetShelf().with_set("Checkout", [Watch("queue", "orders")])
+    here.save([], shelf)
+    there.save([Watch("function", "etl")], SetShelf())
+    assert here.load_sets() == shelf and there.load_sets() == SetShelf()
+    kept = json.loads(path.read_text())
+    kept["sets"]["here"]["sets"] += [{"name": 3}, "x", {"name": "Hollow", "things": [{"kind": 1}]}]
+    path.write_text(json.dumps(kept))
+    assert here.load_sets() == shelf
+
+
+def test_the_routes_save_open_and_delete_a_set(account):
+    client = TestClient(create_app(runner_here(), TOKEN))
+    headers = {TOKEN_HEADER: TOKEN}
+    refused = client.post("/api/watch/sets", json={"name": "Checkout"}, headers=headers)
+    assert (refused.status_code, refused.json()["message"][:20]) == (400, "There's nothing on t")
+    client.post("/api/watch", json={"kind": "queue", "name": "orders"}, headers=headers)
+    saved = client.post("/api/watch/sets", json={"name": "Checkout"}, headers=headers).json()
+    assert saved["sets"] == [{"name": "Checkout", "things": ["orders"], "is_open": True, "is_changed": False}]
+    client.delete("/api/watch", params={"id": "queue|orders"}, headers=headers)
+    opened = client.post("/api/watch/sets/open", json={"name": "Checkout"}, headers=headers).json()
+    assert [tile["id"] for tile in opened["tiles"]] == ["queue|orders"]
+    assert client.post("/api/watch/sets/open", json={"name": "Nope"}, headers=headers).status_code == 404
+    assert not client.delete("/api/watch/sets", params={"name": "Checkout"}, headers=headers).json()["sets"]
     client.delete("/api/watch", params={"id": "queue|orders"}, headers=headers)

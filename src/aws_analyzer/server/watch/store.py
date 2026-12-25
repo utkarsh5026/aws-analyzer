@@ -2,7 +2,7 @@
 What's watched, kept in one small JSON file so it survives a closed tab and a restarted server: watches.json in the
 cache's watch/ folder, or AWS_ANALYZER_WATCHES's path (off keeps nothing on disk). It holds kinds and names, by the
 profile and region the server reads, so a server on another account shows that account's own, and what someone asked to
-be told about each (waits.py), so a restarted server goes on waiting. Written to
+be told about each (waits.py), so a restarted server goes on waiting, and the saved sets (sets.py). Written to
 <name>.part then renamed, readable by this user only; nothing deletes it.
 """
 
@@ -17,10 +17,12 @@ from typing import Any
 from ..._kit.history import _OFF
 from ..._kit.local_files import sandbox_cache
 from .model import Wait, Watch
+from .sets import SetShelf, WatchSet
 
 WATCHES_ENV = "AWS_ANALYZER_WATCHES"
 WATCHES_FOLDER = "watch"
 WATCHES_FILE = "watches.json"
+SETS_KEY = "sets"
 
 
 def watches_path() -> Path | None:
@@ -80,6 +82,22 @@ def _watch_of(entry: Any) -> Watch | None:
     return Watch(kind, name, tuple(wait for wait in waits if wait is not None))
 
 
+def _set_of(entry: Any) -> WatchSet | None:
+    """
+    A saved set from the file, None for what isn't one or holds nothing.
+    """
+    if not isinstance(entry, dict) or not isinstance(entry.get("name"), str) or not isinstance(entry.get("things"), list):
+        return None
+    things = [_watch_of(each) for each in entry["things"]]
+    known = tuple(thing for thing in things if thing is not None)
+    return WatchSet(entry["name"], known) if known else None
+
+
+def _shelf_entry(shelf: SetShelf) -> dict[str, Any]:
+    sets = [{"name": each.name, "things": [_watch_entry(thing) for thing in each.things]} for each in shelf.sets]
+    return {"open": shelf.open, "sets": sets}
+
+
 class WatchStore:
     """
     The watches of one place (a profile and region) in the file.
@@ -99,15 +117,29 @@ class WatchStore:
         found = [_watch_of(entry) for entry in entries] if isinstance(entries, list) else []
         return [watch for watch in found if watch is not None]
 
-    def save(self, watches: list[Watch]) -> bool:
+    def load_sets(self) -> SetShelf:
         """
-        Keeps these as what's watched here, other places' as they are. False when it couldn't be written (they're
-        watched all the same, until the server stops).
+        The sets saved here; none when the file isn't there or can't be read.
+        """
+        shelves = _read_all(self.path).get(SETS_KEY) if self.path else None
+        entry = shelves.get(self.place) if isinstance(shelves, dict) else None
+        if not isinstance(entry, dict) or not isinstance(entry.get("sets"), list):
+            return SetShelf()
+        sets = [_set_of(each) for each in entry["sets"]]
+        return SetShelf(tuple(each for each in sets if each is not None), str(entry.get("open") or ""))
+
+    def save(self, watches: list[Watch], shelf: SetShelf | None = None) -> bool:
+        """
+        Keeps these as what's watched here, and as the saved sets when they're given; other places' stay as they are.
+        False when it couldn't be written (they're watched all the same, until the server stops).
         """
         if self.path is None:
             return False
         kept = _read_all(self.path)
         kept[self.place] = [_watch_entry(watch) for watch in watches]
+        if shelf is not None:
+            shelves = kept.get(SETS_KEY)
+            kept[SETS_KEY] = {**(shelves if isinstance(shelves, dict) else {}), self.place: _shelf_entry(shelf)}
         part = self.path.with_name(f"{self.path.name}.part")
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
