@@ -12,6 +12,7 @@ import math
 import re
 from collections import Counter, defaultdict
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any, Iterable, Iterator
 
 from boto3.dynamodb.conditions import Attr, ConditionBase, ConditionExpressionBuilder, Key
@@ -21,9 +22,9 @@ from .._kit.fmt import HOURS_PER_MONTH, Stat, _band, _plural, human_money, human
 
 from .prices import DYNAMODB_PRICES
 from .helpers import (
-    GB, KB, TYPE_NAMES, _MISSING, _units, dynamo_type, get_path, item_size, read_units, to_dynamo, to_json,
+    GB, KB, TYPE_NAMES, _MISSING, _number, _units, dynamo_type, get_path, item_size, read_units, to_dynamo, to_json,
 )
-from .models import AttributeProfile, IndexInfo, TableInfo, TableMetrics, TableProfile, ValueCounts
+from .models import AttributeProfile, IndexInfo, IndexMetrics, TableInfo, TableMetrics, TableProfile, ValueCounts
 
 
 ITEM_SIZE_BANDS: list[
@@ -255,6 +256,36 @@ def build_filter(where: Any) -> ConditionBase | None:
     return functools.reduce(lambda a, b: a & b, conditions) if conditions else None
 
 
+def key_value(info: TableInfo, name: str, value: Any) -> Any:
+    """
+    A key's value matched to its declared type, so '42' works for a number key and 42 for a string key.
+    """
+    kind = info.attribute_types.get(name)
+    if kind == "N" and isinstance(value, str):
+        try:
+            return _number(value.strip())
+        except InvalidOperation:
+            raise ValueError(f"{name} is a number key, and {value!r} isn't a number") from None
+    is_number = isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+    return str(value) if kind == "S" and is_number else value
+
+
+def key_condition(info: TableInfo, partition: Any, sort: Any = None, *, index: str | None = None) -> ConditionBase:
+    """
+    The boto3 key condition that asks a table (or its index) for one partition key, its sort key narrowed by `sort`: a
+    value, or ('begins_with', 'ORDER#'), ('>=', x) ...; each value matched to its key's type.
+    """
+    keys = info.index(index).keys if index else info.keys
+    condition = Key(keys[0]).eq(key_value(info, keys[0], partition))
+    if sort is None:
+        return condition
+    if len(keys) < 2:
+        raise ValueError(f"{index or info.name} has no sort key, so sort= can't be used")
+    op, *args = sort if isinstance(sort, tuple) else ("=", sort)
+    values = [key_value(info, keys[1], each) for each in args]
+    return condition & _condition(Key(keys[1]), (op, *values), key=True)
+
+
 def describe_condition(name: str, spec: Any) -> str:
     """
     ('total', ('>', 100)) -> 'total > 100', ('sk', ('between', 'a', 'c')) -> "sk between 'a' and 'c'".
@@ -448,9 +479,7 @@ def table_monthly_cost(
         )
         cost["capacity"] = capacity_cost(reads, writes, prices)
     if info.on_demand and metrics is not None and metrics.has_data:
-        spent = request_cost(
-            metrics.read_units or 0.0, metrics.write_units or 0.0, prices
-        )
+        spent = request_cost(metrics.all_read_units, metrics.all_write_units, prices)
         cost["requests"] = spent * HOURS_PER_MONTH / metrics.hours
     if info.pitr:
         cost["backup"] = (info.size_bytes or 0) / GB * prices["pitr"]
@@ -643,6 +672,51 @@ def _capacity_findings(
     return found
 
 
+def _throttled_table(info: TableInfo, metrics: TableMetrics) -> str:
+    """
+    The finding about throttle events on the table itself.
+    """
+    if info.on_demand:
+        fix = ("On an on-demand table this usually means one partition key gets most of the traffic, or traffic "
+               "more than doubled suddenly")
+    else:
+        fix = "Raise the capacity or turn on auto scaling; if that doesn't help, one partition key may be hot"
+    key = info.partition_key or "<partition key>"
+    return (f"{metrics.read_throttles:,} read and {metrics.write_throttles:,} write throttle events in the last "
+            f"{metrics.hours}h: some requests were rejected and retried, which slows the application. {fix}. "
+            f"value_counts({info.name!r}, {key!r}) shows whether a few partition keys hold most of the items.")
+
+
+def _throttled_index(info: TableInfo, index: IndexInfo, usage: IndexMetrics, hours: int) -> str:
+    """
+    The finding about throttle events on a global index, whose throughput is its own.
+    """
+    held_back = ("DynamoDB rejects a write to the table when its index can't keep up, so the table's own writes are "
+                 "held back too" if usage.write_throttles else "queries on it were rejected and retried")
+    if info.on_demand:
+        fix = "Usually one of its partition keys gets most of the traffic"
+    else:
+        fix = (f"Raise the index's own capacity ({_units(index.read_capacity)} read / {_units(index.write_capacity)} "
+               "write units a second) or turn on its auto scaling; if that doesn't help, one of its partition keys "
+               "may be hot")
+    return (f"Index {index.name} had {usage.read_throttles:,} read and {usage.write_throttles:,} write throttle events "
+            f"in the last {hours}h: {held_back}. {fix}. value_counts({info.name!r}, {index.partition_key!r}) shows "
+            "whether a few of its keys hold most of the items.")
+
+
+def _throttle_findings(info: TableInfo, metrics: TableMetrics) -> list[tuple[str, str]]:
+    """
+    A warning for the table and one for each global index that had requests rejected, the most first.
+    """
+    found = []
+    if metrics.read_throttles or metrics.write_throttles:
+        found.append((metrics.read_throttles + metrics.write_throttles, _throttled_table(info, metrics)))
+    for usage in metrics.indexes:
+        if usage.throttles:
+            found.append((usage.throttles, _throttled_index(info, info.index(usage.index), usage, metrics.hours)))
+    return [("warn", message) for _, message in sorted(found, key=lambda each: -each[0])]
+
+
 def table_findings(
     info: TableInfo,
     metrics: TableMetrics | None = None,
@@ -653,7 +727,6 @@ def table_findings(
     """
     prices = DYNAMODB_PRICES if prices is None else prices
     found: list[tuple[str, str]] = []
-    pk = info.partition_key or "<partition key>"
     if info.status and info.status != "ACTIVE":
         found.append(("info", f"The table is {info.status}."))
     for idx in info.indexes:
@@ -688,23 +761,8 @@ def table_findings(
                 f"aws dynamodb update-table --table-name {info.name} --deletion-protection-enabled",
             )
         )
-    if metrics and (metrics.read_throttles or metrics.write_throttles):
-        if info.on_demand:
-            fix = (
-                "On an on-demand table this usually means one partition key gets most of the traffic, or traffic "
-                "more than doubled suddenly"
-            )
-        else:
-            fix = "Raise the capacity or turn on auto scaling; if that doesn't help, one partition key may be hot"
-        found.append(
-            (
-                "warn",
-                f"{metrics.read_throttles:,} read and {metrics.write_throttles:,} write throttle "
-                f"events in the last {metrics.hours}h: some requests were rejected and retried, which "
-                f"slows the application. {fix}. value_counts({info.name!r}, {pk!r}) shows whether a "
-                "few partition keys hold most of the items.",
-            )
-        )
+    if metrics and metrics.throttles:
+        found += _throttle_findings(info, metrics)
     if metrics and metrics.has_data and not info.on_demand:
         found += _capacity_findings(info, metrics, prices)
     if info.avg_item_size and info.avg_item_size > 4 * KB:

@@ -18,18 +18,19 @@ import base64
 import functools
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from boto3.dynamodb.conditions import Attr, ConditionBase
 
 from .._kit.render import _call
-from ..dynamodb.analysis import request_cost
+from ..dynamodb.analysis import key_condition, request_cost
 from ..dynamodb.analyzer import DynamoDBAnalyzer
 from ..dynamodb.helpers import (
     TYPE_NAMES, _number, _plain, dynamo_type, format_value, from_dynamo_item, item_size, to_dynamo, to_json,
 )
 from ..dynamodb.models import ItemPage, TableInfo, items_table
+from ..dynamodb.snippets import ReadRequest, Snippet, get_snippets, read_snippets
 
 ITEMS_PER_PAGE = 50
 SCAN_LIMIT = 5_000
@@ -89,7 +90,8 @@ class ItemRow:
 class ItemsPage:
     """
     A page of items: the key attributes, which come first in `columns`, what the read did ('scan', 'query', 'sample' or
-    'sql'), read and cost, `next` to carry on with ('' at the end), and the same read as a call for a notebook cell.
+    'sql'), read and cost, `next` to carry on with ('' at the end), the same read as a call for a notebook cell, and as
+    code to copy (`snippets`, none for a sample, which no single request makes).
     """
 
     operation: str
@@ -101,6 +103,7 @@ class ItemsPage:
     cost: float | None
     next: str
     call: str
+    snippets: list[Snippet] = field(default_factory=list)
 
 
 @dataclass
@@ -131,7 +134,7 @@ class ItemPath:
 class OneItem:
     """
     An item whole: its attributes with the key's first, its size, what reading it took, the item collections it's in,
-    its JSON, and the call that shows it in a notebook cell.
+    its JSON, the call that shows it in a notebook cell, and reading it as code to copy.
     """
 
     size: int
@@ -139,6 +142,7 @@ class OneItem:
     paths: list[ItemPath]
     json: str
     call: str
+    snippets: list[Snippet] = field(default_factory=list)
 
 
 def key_text(key: dict[str, dict[str, Any]]) -> str:
@@ -266,6 +270,15 @@ def _call_of(asked: ItemsAsked) -> str:
     return f"ui.{_call('query', asked.table, asked.partition, **options)}"
 
 
+def request_of(info: TableInfo, region: str, asked: ItemsAsked) -> ReadRequest:
+    """
+    What the tab asks for as one Query or Scan, to write as code.
+    """
+    sort = (asked.op, asked.sort) if asked.sort else None
+    key = key_condition(info, asked.partition, sort, index=asked.index or None) if asked.partition else None
+    return ReadRequest(info.name, region, asked.index, key, filter_of(asked.where), asked.descending)
+
+
 def _read(core: DynamoDBAnalyzer, asked: ItemsAsked) -> ItemPage:
     options = {"where": filter_of(asked.where), "index": asked.index or None,
                "start_key": read_key(asked.start) if asked.start else None, "scan_limit": SCAN_LIMIT}
@@ -298,9 +311,10 @@ def items_page(core: DynamoDBAnalyzer, asked: ItemsAsked) -> ItemsPage:
     columns, _ = items_table(page.items, page.keys, flatten=False)
     cost = request_cost(page.stats.read_units, 0.0, core.prices) if info.on_demand else None
     scanned = page.stats.scanned if asked.where or not asked.spread else len(page.items)
+    snippets = [] if page.operation == "sample" else read_snippets(request_of(info, core.region or "", asked))
     return ItemsPage(page.operation, page.keys, columns, [item_row(item, info.keys) for item in page.items],
                      scanned, page.stats.read_units, cost, key_text(page.last_key) if page.last_key else "",
-                     _call_of(asked))
+                     _call_of(asked), snippets)
 
 
 def _exact(value: Any) -> Any:
@@ -341,4 +355,5 @@ def item_page(core: DynamoDBAnalyzer, table: str, key: str) -> OneItem:
                         _exact(_plain(item[name]))) for name in names]
     call = f"ui.{_call('get', table, *[primary[name] for name in info.keys if name in primary])}"
     ordered = {name: item[name] for name in names}
-    return OneItem(item_size(item), fields, _item_paths(info, item), to_json(ordered, indent=2), call)
+    return OneItem(item_size(item), fields, _item_paths(info, item), to_json(ordered, indent=2), call,
+                   get_snippets(info.name, {name: item[name] for name in info.keys}, core.region or ""))

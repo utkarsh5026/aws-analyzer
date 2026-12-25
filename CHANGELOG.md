@@ -11,6 +11,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 📊 **Browser: a query advisor for DynamoDB tables** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
+  - Say what your code knows about the items it wants: it tries each key and index, and shows the one that reads the least.
+  - When no key fits, it designs the index that would, with its cost and the command that creates it.
+- 📊 **Browser: DynamoDB reads as code to copy** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
+  - *Code* on the Items tab and on an open item writes the same read in Python, the AWS CLI or JavaScript.
 - 🌐 **Browser: watch DynamoDB tables and API Gateway APIs** ([#516](https://github.com/utkarsh5026/aws-analyzer/pull/516))
   - A table needs attention when it keeps throttling, and says if it's reads or writes, and on which index.
   - An API needs attention when its requests end in a 5xx, and names the route and the error from its access log.
@@ -116,6 +121,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 📊 **DynamoDB: throttled indexes are seen** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))
+  - A table whose index was throttled was called healthy. Now the page, `table_info()`, `tables()` and the agent say so, and on which index.
+  - The cost of requests now counts what the indexes read and write, so an on-demand table's may go up.
 - 🔎 **Browser: a page opened right after the server starts no longer says `_DeadlockError`** ([#511](https://github.com/utkarsh5026/aws-analyzer/pull/511))
   - It happened when several parts of a page loaded the same service for the first time at once.
 - 📜 **Browser: live logs no longer lose lines** ([#507](https://github.com/utkarsh5026/aws-analyzer/pull/507))
@@ -2333,7 +2341,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   items and how deep the file nests. A `.json` file bigger than the 512 KB preview window now shows its start as a
   tree (or a table of its first records) instead of raw text.
   ([#24](https://github.com/utkarsh5026/aws-analyzer/pull/24))
-- Every report's title chip starts with an icon for its service (🪣 S3, 🗄️ DynamoDB, 📚 Bedrock KB, 💬 Bedrock chat,
+- Every report's title chip starts with an icon for its service (🪣 S3, 📊 DynamoDB, 📚 Bedrock KB, 💬 Bedrock chat,
   🧪 SageMaker), so in a notebook that mixes them you can tell at a glance where each report came from. `help()`
   gives each group of commands an icon too (💰 Cut cost, 🔎 Search and answer, 💻 This notebook, ...).
   ([#26](https://github.com/utkarsh5026/aws-analyzer/pull/26))

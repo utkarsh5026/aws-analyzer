@@ -16,8 +16,8 @@ from fastapi.testclient import TestClient
 from moto import mock_aws
 
 from aws_analyzer.dynamodb import (
-    DYNAMODB_PRICES, DynamoDBAnalyzer, DynamoDBView, TableInfo, TableMetrics, item_kinds, table_overview, table_shape,
-    to_dynamo,
+    DYNAMODB_PRICES, DynamoDBAnalyzer, DynamoDBView, IndexMetrics, TableInfo, TableMetrics, item_kinds, table_overview,
+    table_shape, to_dynamo,
 )
 from aws_analyzer.dynamodb.analysis import units_per_hour
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
@@ -219,6 +219,31 @@ def test_throttles_lead_the_verdict_and_a_sound_table_passes_its_checks():
     assert sound.passing[0] == "No throttles in 24h" and "Deletion protection on" in sound.passing
     unread = table_overview(_table(), None, DYNAMODB_PRICES)
     assert unread.verdict.tone == "" and "CloudWatch wasn't read" in unread.verdict.detail
+
+
+def test_a_throttled_index_is_the_tables_problem_and_its_writes_are_billed(client):
+    moment = datetime.now(timezone.utc) - timedelta(hours=2)
+    table = {"Name": "TableName", "Value": "orders"}
+    index = {"Name": "GlobalSecondaryIndexName", "Value": "by-status"}
+    boto3.client("cloudwatch", REGION).put_metric_data(Namespace="AWS/DynamoDB", MetricData=[
+        {"MetricName": metric, "Dimensions": whose, "Timestamp": moment, "Value": value}
+        for metric, whose, value in (("ConsumedWriteCapacityUnits", [table], 1000.0),
+                                     ("ConsumedWriteCapacityUnits", [table, index], 1000.0),
+                                     ("WriteThrottleEvents", [table, index], 5000.0))])
+    page = _get(client, "tables", "orders", refresh=True).json()
+    assert page["verdict"]["headline"] == "5,000 requests throttled in the last 24 hours"
+    assert page["verdict"]["detail"].endswith("All of it was on the index by-status.")
+    assert not any("No throttles" in passed for passed in page["passing"])
+    assert page["usage"]["write_units"] == 2000 and page["usage"]["write_throttles"] == 5000
+    assert [(path["index"], path["write_units"], path["throttles"]) for path in page["paths"]] == [
+        ("", 1000, 0), ("by-status", 1000, 5000)]
+    requests = next(part for part in page["cost"] if part["label"] == "Reads and writes")
+    assert requests["monthly"] == pytest.approx(2000 * 0.625 / 1e6 * 730 / 24)
+
+
+def test_an_index_that_is_only_queried_counts_as_use():
+    metrics = TableMetrics("orders", 24, 300, indexes=[IndexMetrics("by-status", read_units=5.0)])
+    assert metrics.has_data and metrics.all_read_units == 5.0 and not metrics.throttles
 
 
 def test_units_are_added_up_by_hour():

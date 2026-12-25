@@ -12,10 +12,8 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Iterable, Iterator
 
-from boto3.dynamodb.conditions import Key
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
@@ -23,14 +21,22 @@ from .._kit.errors import _error_name
 from .._kit.fmt import _as_count, _as_int, _plural, _utcnow
 
 from .prices import DYNAMODB_PRICES
-from .helpers import _number, from_dynamo_item, item_size, to_dynamo
-from .models import ItemPage, ReadStats, TableInfo, TableMetrics, TableProfile, TableReport, ValueCounts
-from .analysis import _condition, _expression_params, build_filter, count_values, parse_table, profile_items, units_per_hour
+from .helpers import from_dynamo_item, item_size, to_dynamo
+from .models import IndexMetrics, ItemPage, ReadStats, TableInfo, TableMetrics, TableProfile, TableReport, ValueCounts
+from .analysis import (
+    _expression_params, build_filter, count_values, key_condition, key_value, parse_table, profile_items, units_per_hour,
+)
 
 
 _FROM_RE = re.compile(
     r'\bFROM\s+(?:"([^"]+)"|([\w.-]+))(?:\."([^"]+)")?', re.IGNORECASE
 )
+_MOST_POINTS = 1440
+_READ_UNITS = "ConsumedReadCapacityUnits"
+_WRITE_UNITS = "ConsumedWriteCapacityUnits"
+_READ_THROTTLES = "ReadThrottleEvents"
+_WRITE_THROTTLES = "WriteThrottleEvents"
+_METRICS = (_READ_UNITS, _WRITE_UNITS, _READ_THROTTLES, _WRITE_THROTTLES)
 
 
 class DynamoDBAnalyzer(_BaseAnalyzer):
@@ -226,67 +232,78 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
 
     def table_metrics(self, table: str, *, hours: int = 24) -> TableMetrics:
         """
-        Read / write units consumed (in total and in the busiest period) and throttle events from
-        CloudWatch, for the table itself (not its indexes). Needs cloudwatch:GetMetricData.
+        Read / write units consumed (in total and in the busiest period) and throttle events from CloudWatch, for the
+        table and each of its global indexes, which CloudWatch counts apart. Needs cloudwatch:GetMetricData.
         """
-        period = max(
-            300, math.ceil(hours * 3600 / 1440 / 60) * 60
-        )  # at most ~1,440 points per metric
-        names = [
-            "ConsumedReadCapacityUnits",
-            "ConsumedWriteCapacityUnits",
-            "ReadThrottleEvents",
-            "WriteThrottleEvents",
-        ]
-        queries = [
-            {
-                "Id": f"m{i}",
-                "MetricStat": {
-                    "Metric": {
-                        "Namespace": "AWS/DynamoDB",
-                        "MetricName": name,
-                        "Dimensions": [{"Name": "TableName", "Value": table}],
-                    },
-                    "Period": period,
-                    "Stat": "Sum",
-                },
-            }
-            for i, name in enumerate(names)
-        ]
+        period = max(300, math.ceil(hours * 3600 / _MOST_POINTS / 60) * 60)
         now = _utcnow()
         start = now - timedelta(hours=hours)
-        points: dict[str, list[tuple[datetime, float]]] = {name: [] for name in names}
-        values: dict[str, list[float]] = {name: [] for name in names}
-        for page in (
-            self._cloudwatch()
-            .get_paginator("get_metric_data")
-            .paginate(
-                MetricDataQueries=queries,
-                StartTime=start,
-                EndTime=now,
-            )
-        ):
-            for series in page["MetricDataResults"]:
-                name = names[int(series["Id"][1:])]
-                values[name] += series.get("Values", [])
-                points[name] += zip(series.get("Timestamps", []), series.get("Values", []))
-        reads, writes = (
-            values["ConsumedReadCapacityUnits"],
-            values["ConsumedWriteCapacityUnits"],
-        )
+        indexes = [index.name for index in self.table(table).indexes if index.kind == "global"]
+        points = self._metric_points(table, ["", *indexes], period, start, now)
+
+        def total(source: str, metric: str) -> float | None:
+            values = [value for _, value in points[source, metric]]
+            return sum(values) if values else None
+
+        def busiest(metric: str) -> float | None:
+            values = [value for _, value in points["", metric]]
+            return max(values) / period if values else None
+
+        def by_hour(metric: str) -> list[float]:
+            every_point = [point for source in ["", *indexes] for point in points[source, metric]]
+            return units_per_hour(every_point, start, hours)
+
         return TableMetrics(
             table,
             hours,
             period,
-            read_units=sum(reads) if reads else None,
-            write_units=sum(writes) if writes else None,
-            peak_reads=max(reads) / period if reads else None,
-            peak_writes=max(writes) / period if writes else None,
-            read_throttles=int(sum(values["ReadThrottleEvents"])),
-            write_throttles=int(sum(values["WriteThrottleEvents"])),
-            hourly_reads=units_per_hour(points["ConsumedReadCapacityUnits"], start, hours),
-            hourly_writes=units_per_hour(points["ConsumedWriteCapacityUnits"], start, hours),
+            read_units=total("", _READ_UNITS),
+            write_units=total("", _WRITE_UNITS),
+            peak_reads=busiest(_READ_UNITS),
+            peak_writes=busiest(_WRITE_UNITS),
+            read_throttles=int(total("", _READ_THROTTLES) or 0),
+            write_throttles=int(total("", _WRITE_THROTTLES) or 0),
+            hourly_reads=by_hour(_READ_UNITS),
+            hourly_writes=by_hour(_WRITE_UNITS),
+            indexes=[
+                IndexMetrics(
+                    name,
+                    read_units=total(name, _READ_UNITS),
+                    write_units=total(name, _WRITE_UNITS),
+                    read_throttles=int(total(name, _READ_THROTTLES) or 0),
+                    write_throttles=int(total(name, _WRITE_THROTTLES) or 0),
+                )
+                for name in indexes
+            ],
         )
+
+    def _metric_points(
+        self, table: str, sources: list[str], period: int, start: datetime, end: datetime
+    ) -> dict[tuple[str, str], list[tuple[datetime, float]]]:
+        """
+        Each source's _METRICS as (moment, sum) points, by (source, metric): the table is the source '', a global
+        index its name.
+        """
+        asked = [(source, metric) for source in sources for metric in _METRICS]
+        queries = []
+        for place, (source, metric) in enumerate(asked):
+            dimensions = [{"Name": "TableName", "Value": table}]
+            if source:
+                dimensions.append({"Name": "GlobalSecondaryIndexName", "Value": source})
+            stat = {
+                "Metric": {"Namespace": "AWS/DynamoDB", "MetricName": metric, "Dimensions": dimensions},
+                "Period": period,
+                "Stat": "Sum",
+            }
+            queries.append({"Id": f"m{place}", "MetricStat": stat})
+
+        points: dict[tuple[str, str], list[tuple[datetime, float]]] = {each: [] for each in asked}
+        pages = self._cloudwatch().get_paginator("get_metric_data").paginate(
+            MetricDataQueries=queries, StartTime=start, EndTime=end)
+        for page in pages:
+            for series in page["MetricDataResults"]:
+                points[asked[int(series["Id"][1:])]] += zip(series.get("Timestamps", []), series.get("Values", []))
+        return points
 
     # -------------------------------------------------------------------- keys
 
@@ -311,21 +328,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         """
         Match a key value to its declared type, so '42' works for a number key and 42 for a string key.
         """
-        kind = self.table(table).attribute_types.get(name)
-        if kind == "N" and isinstance(value, str):
-            try:
-                return _number(value.strip())
-            except InvalidOperation:
-                raise ValueError(
-                    f"{name} is a number key, and {value!r} isn't a number"
-                ) from None
-        if (
-            kind == "S"
-            and isinstance(value, (int, float, Decimal))
-            and not isinstance(value, bool)
-        ):
-            return str(value)
-        return value
+        return key_value(self.table(table), name, value)
 
     def primary_key(self, table: str, key: tuple | list | dict) -> dict[str, Any]:
         """
@@ -446,19 +449,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         sort narrows the sort key: a value, or ('begins_with', 'ORDER#'), ('between', a, b), ('>=', x) ...
         descending=True starts from the highest sort key.
         """
-        keys = self.keys(table, index)
-        condition = Key(keys[0]).eq(self._key_value(table, keys[0], partition))
-        if sort is not None:
-            if len(keys) < 2:
-                raise ValueError(
-                    f"{index or table} has no sort key, so sort= can't be used"
-                )
-            op, *args = sort if isinstance(sort, tuple) else ("=", sort)
-            condition &= _condition(
-                Key(keys[1]),
-                (op, *(self._key_value(table, keys[1], a) for a in args)),
-                key=True,
-            )
+        condition = key_condition(self.table(table), partition, sort, index=index)
         params = {
             "TableName": table,
             "ScanIndexForward": not descending,
