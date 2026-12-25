@@ -18,10 +18,7 @@ const FZ_SAID = [
 ].join(" ");
 
 type Zipping =
-  | { state: "idle" }
-  | { state: "counting" }
-  | { state: "sent"; words: string }
-  | { state: "refused"; words: string };
+  { state: "idle" } | { state: "counting" } | { state: "sent"; words: string } | { state: "refused"; words: string };
 
 function saidOf(zipping: Zipping): string {
   if (zipping.state === "idle") return "";

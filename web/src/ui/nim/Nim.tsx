@@ -321,17 +321,7 @@ const WEATHERS: Partial<Record<Mood, ComponentChildren>> = {
 };
 
 type Look =
-  | "open"
-  | "shut"
-  | "glad"
-  | "starry"
-  | "squeezed"
-  | "uneven"
-  | "tired"
-  | "teary"
-  | "cross"
-  | "up"
-  | "surprised";
+  "open" | "shut" | "glad" | "starry" | "squeezed" | "uneven" | "tired" | "teary" | "cross" | "up" | "surprised";
 
 const LOOKS: Partial<Record<Mood, Look>> = {
   napping: "shut",
