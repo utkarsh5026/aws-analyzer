@@ -13,7 +13,6 @@ import {
   lineTime,
   listedGroups,
   liveLinesAddress,
-  markedParts,
   patternsInOrder,
   readMarks,
   runLink,
@@ -189,15 +188,6 @@ describe("the lines shown", () => {
     expect(withNewLines(lines, [line("7"), line("12")]).map((each) => each.id)).toEqual(["12", "9", "7", "5", "1"]);
     const many = Array.from({ length: LINES_KEPT }, (_, index) => line(`old${index}`));
     expect(withNewLines(many, [line("3")])).toHaveLength(LINES_KEPT);
-  });
-
-  it("mark the words searched for in any case, whatever they hold", () => {
-    expect(markedParts("a (B) c", ["(b)"])).toEqual([
-      { text: "a ", isMarked: false },
-      { text: "(B)", isMarked: true },
-      { text: " c", isMarked: false },
-    ]);
-    expect(markedParts("a", [])).toEqual([{ text: "a", isMarked: false }]);
   });
 
   it("open a Lambda run by its request, or the function when it names none", () => {

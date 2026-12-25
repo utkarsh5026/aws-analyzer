@@ -1527,6 +1527,7 @@ def test_live_holds_still_while_paused_and_keeps_its_runs_once_stopped(page, ser
     sockets: list[str] = []
     page.on("websocket", lambda socket: sockets.append(socket.url))
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=logs&since=1h")
+    expect(page.locator(".aa-run-row").first).to_be_visible()
     live_button = page.locator(".aa-runs-live-button")
     live_button.click()
     expect(page.locator(".aa-runs-live")).to_contain_text("Following new lines every 5", timeout=20_000)
@@ -3452,7 +3453,8 @@ def test_the_ecs_list_leads_with_the_service_thats_down_and_narrows(page, served
     expect(page.locator(".aa-fl-empty")).to_contain_text("No service matches")
     failed_job = page.locator(".aa-el-lone .aa-ecs-task", has_text="Crashed (exit code 1)")
     failed_job.locator("button").first.click()
-    expect(failed_job.locator(".aa-ecs-lines")).to_contain_text("ValueError")
+    failed = failed_job.locator(".aa-ecs-lines li", has_text="ValueError")
+    expect(failed.locator(".aa-level")).to_have_text("ERROR")
 
 
 def test_an_ecs_services_page_leads_from_its_verdict_to_what_the_task_said_last(page, served):
@@ -3489,6 +3491,7 @@ def test_a_glue_jobs_page_leads_from_its_verdict_to_the_line_that_failed(page, s
     expect(page).to_have_url(re.compile(r"#/glue/@job_run/jr_\w+\?job=orders-daily-etl$"))
     expect(page.locator(".aa-gl-said")).to_contain_text("UNRESOLVED_COLUMN")
     expect(page.locator(".aa-gl-lines .aa-telling").first).to_contain_text("Traceback")
+    expect(page.locator(".aa-gl-lines .aa-telling .aa-level").first).to_have_text("ERROR")
     page.locator(".aa-gl-log button", has_text="Output").click()
     expect(page.locator(".aa-gl-lines")).to_contain_text("reading raw_orders")
     page.locator(".aa-crumbs a", has_text="orders-daily-etl").click()
@@ -4519,6 +4522,16 @@ def _open_lines(page: Page, served: str, search: str = "") -> None:
     _open(page, served)
     page.evaluate(f"location.hash = '#/cloudwatch_logs/lines{search}'")
     page.locator(LINE).first.wait_for()
+
+
+def test_a_line_s_level_is_a_badge_and_its_request_id_stands_out(page, served):
+    _open_lines(page, served, "?groups=/ecs/checkout-api,/ecs/payments-worker")
+    placed = page.locator(LINE, has_text="Order placed").first
+    expect(placed.locator(".aa-level")).to_have_text("OK")
+    charged = page.locator(LINE, has_text="charge accepted").first
+    expect(charged.locator(".aa-level")).to_have_text("INFO")
+    expect(charged.locator(".aa-log-id")).to_have_text(re.compile(r"^[0-9a-f-]{36}$"))
+    expect(page.locator(f"{LINE}.aa-error .aa-level").first).to_have_text("ERROR")
 
 
 def test_each_error_says_whether_it_is_new(page, served):

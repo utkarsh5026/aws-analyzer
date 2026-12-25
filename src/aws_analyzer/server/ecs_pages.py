@@ -30,6 +30,7 @@ from ..ecs.analyzer import LONGEST_DAYS, PERMISSIONS, USAGE_DAYS
 from ..ecs.helpers import last_part, size_words
 from ..ecs.models import FARGATE_SPOT, ContainerDef, Deployment, ServiceFacts, TaskLog, UsagePoint
 from .ecs_parts import PageTask, page_task
+from .log_lines import WrittenLine, written_line
 from .page_parts import PageFinding, page_findings
 from .runner import ReportRunner
 
@@ -202,6 +203,28 @@ def service_page(facts: ServiceFacts, prices: dict[str, float], read_at: datetim
     )
 
 
+@dataclass
+class TaskLogPage:
+    """
+    The last lines one container of a task wrote, each with its level, or why there are none.
+    """
+
+    container: str
+    containers: list[str]
+    group: str
+    stream: str
+    lines: list[WrittenLine]
+    missing: str
+
+
+def task_log_page(log: TaskLog) -> TaskLogPage:
+    """
+    A task's log as the page draws it.
+    """
+    lines = [written_line(at, text) for at, text in log.lines]
+    return TaskLogPage(log.container, log.containers, log.group, log.stream, lines, log.missing)
+
+
 class EcsPages:
     """
     The services' pages, each kept for PAGE_KEPT seconds.
@@ -229,8 +252,8 @@ class EcsPages:
             self._kept[key] = (time.monotonic(), page)
             return page
 
-    def task_log(self, cluster: str, task: str, container: str) -> TaskLog:
+    def task_log(self, cluster: str, task: str, container: str) -> TaskLogPage:
         """
         The last lines one of a task's containers wrote.
         """
-        return self.runner.core(SERVICE).task_log(cluster, task, container)
+        return task_log_page(self.runner.core(SERVICE).task_log(cluster, task, container))

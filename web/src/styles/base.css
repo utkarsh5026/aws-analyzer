@@ -20,6 +20,11 @@
   --warn: #94620f;
   --ok: #2f8f7f;
   --focus: #a85a26;
+  /* A log line's levels that --bad and --warn don't say, and the IDs in it (ui/LogLook.tsx). */
+  --level-info: #2a6592;
+  --level-ok: color-mix(in srgb, var(--ok) 78%, var(--ink));
+  --log-id: #74569a;
+  --warn-wash: color-mix(in srgb, var(--warn-soft) 45%, var(--surface));
   --shadow: 0 1px 2px rgba(43, 38, 34, .04);
   --glint: color-mix(in srgb, var(--surface) 92%, transparent);
   --sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -56,6 +61,8 @@
   --warn: #e6bf72;
   --ok: #6cc0ad;
   --focus: #e3a56c;
+  --level-info: #8fc1e8;
+  --log-id: #c6aeea;
   --shadow: none;
   --glint: color-mix(in srgb, var(--ink) 11%, transparent);
 }

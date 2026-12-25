@@ -8,13 +8,14 @@ import { ChevronDown } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { EcsTask, TaskLog } from "../../api/ecs";
 import { changedAgo } from "../../lib/ago";
-import { clockTime, momentWords, taskLogAddress, taskTime } from "../../lib/ecs";
+import { momentWords, taskLogAddress, taskTime } from "../../lib/ecs";
 import { groupLinesPage } from "../../lib/logsPage";
 import { Icon } from "../Icon";
 import { FL_STATUS, FL_STATUS_DOT } from "../listLook";
 import { B_NOTE, QUIET, SEG, SHINE } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { useRead } from "../useRead";
+import { WrittenLines } from "../WrittenLines";
 
 const ROW = "aa-ecs-task tw:border-t tw:border-line tw:first:border-t-0";
 const FACE = [
@@ -23,26 +24,16 @@ const FACE = [
   "tw:cursor-pointer tw:hover:bg-paper",
 ].join(" ");
 const BODY = "aa-ecs-task-body tw:flex tw:flex-col tw:gap-3 tw:px-4.5 tw:pt-1 tw:pb-4.5 tw:text-[.88rem] tw:[&_p]:m-0";
-const LINES = [
-  "aa-ecs-lines tw:m-0 tw:p-0 tw:list-none tw:font-mono tw:text-[.78rem] tw:leading-[1.65] tw:bg-paper tw:border",
-  "tw:border-line tw:rounded-lg tw:py-2.5 tw:overflow-x-auto tw:[font-variant-ligatures:none]",
-].join(" ");
-const LINE = "tw:grid tw:grid-cols-[6em_minmax(0,1fr)] tw:gap-3 tw:px-3.5";
 const FACT = "tw:text-muted tw:[&_code]:text-ink tw:[&_code]:text-[.82rem]";
 
 function LogLines({ log }: { log: TaskLog }) {
   if (log.missing) return <p class={`${B_NOTE} aa-b-info`}>{log.missing}</p>;
   return (
-    <ol class={LINES} aria-label={`The last lines ${log.container} wrote`}>
-      {log.lines.map(([time, text], index) => (
-        <li key={index} class={LINE}>
-          <time class="tw:text-muted" dateTime={time}>
-            {clockTime(time)}
-          </time>
-          <span class="tw:whitespace-pre-wrap tw:wrap-anywhere">{text}</span>
-        </li>
-      ))}
-    </ol>
+    <WrittenLines
+      lines={log.lines}
+      label={`The last lines ${log.container} wrote`}
+      box="aa-ecs-lines tw:overflow-x-auto"
+    />
   );
 }
 

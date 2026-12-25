@@ -63,7 +63,9 @@ def test_a_services_page(client):
     assert page["service"]["log_groups"] == ["/ecs/checkout-api"] and page["findings"][0]["level"] == "warn"
     dead = next(task for task in page["tasks"] if task["is_stopped"])
     log = _get(client, "task-log", cluster="prod", task=dead["id"]).json()
-    assert log["group"] == "/ecs/checkout-api" and log["lines"]
+    assert log["group"] == "/ecs/checkout-api"
+    said = {line["text"]: line["level"] for line in log["lines"]}
+    assert said["serving"] == "info" and said["GC overhead: 71% of the last 10 s"] == "warn"
 
 
 def test_a_version_with_no_task_up_isnt_called_running(client):

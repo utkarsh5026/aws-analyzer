@@ -25,6 +25,7 @@ const PROBLEM_LEVELS = new Set(["error", "warn"]);
 const BADGES: Record<string, string> = {
   error: "ERROR",
   warn: "WARN",
+  ok: "OK",
   info: "INFO",
   debug: "DEBUG",
   report: "REPORT",

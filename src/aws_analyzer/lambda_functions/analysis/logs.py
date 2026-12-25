@@ -15,6 +15,7 @@ from typing import Any, Iterable
 from urllib.parse import quote
 
 from ..._kit.deps import _require
+from ..._kit.loglevels import fields_say_success, text_says_success
 
 from ..helpers import _lambda_time, human_ms
 from ..models import Function, Invocation, LogEvent
@@ -370,6 +371,19 @@ _LEVELS = {"ERROR": "error", "CRITICAL": "error", "FATAL": "error", "WARNING": "
            "INFO": "info", "DEBUG": "debug", "TRACE": "debug"}
 
 
+def _json_document(text: str) -> dict[str, Any]:
+    """
+    A JSON line's fields, empty for a line of text.
+    """
+    if not text.startswith("{"):
+        return {}
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
 def line_level(message: str) -> str:
     """
     What kind of line a log line is: 'report' (the REPORT line that ends a run), 'platform' (Lambda's START, END and
@@ -397,6 +411,19 @@ def line_level(message: str) -> str:
         return _LEVELS[parts[2].strip()]
     word = re.match(r"^(WARNING|WARN|INFO|DEBUG)\b", text)
     return _LEVELS[word.group(1)] if word else ""
+
+
+def shown_level(message: str) -> str:
+    """
+    line_level, but 'ok' for a line that says something worked (the level SUCCESS, or JSON with an HTTP 2xx status):
+    what the web page's badges show.
+    """
+    level = line_level(message)
+    if level not in ("", "info"):
+        return level
+    text = message.strip()
+    fields = _json_document(text)
+    return "ok" if fields_say_success(fields) or text_says_success(text) else level
 
 
 _LINE_PREFIX_RE = re.compile(

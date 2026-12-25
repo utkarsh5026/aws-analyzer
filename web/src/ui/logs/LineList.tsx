@@ -15,13 +15,13 @@ import {
   groupLinesPage,
   isAskable,
   lineTime,
-  markedParts,
   PLATFORM,
   type ReadMark,
   runLink,
 } from "../../lib/logsPage";
 import { lineRequestPage } from "../../lib/logsTrace";
 import { Icon } from "../Icon";
+import { LevelBadge, LogText } from "../LogLook";
 import { GHOST, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
 import { useRead } from "../useRead";
@@ -35,16 +35,16 @@ const ITEM = [
   "tw:[contain-intrinsic-size:auto_30px]",
 ].join(" ");
 const FACE = [
-  "aa-lg-face tw:grid tw:grid-cols-[max-content_11.5em_3.8em_minmax(0,1fr)] tw:gap-3 tw:items-baseline tw:w-full tw:py-1.5",
+  "aa-lg-face tw:grid tw:grid-cols-[max-content_11.5em_6em_minmax(0,1fr)] tw:gap-3 tw:items-baseline tw:w-full tw:py-1.5",
   "tw:px-3.5 tw:border-0 tw:[background:none] tw:[font:inherit] tw:text-ink tw:text-left tw:cursor-pointer",
-  "tw:[.aa-quieter_>_&]:text-muted tw:hover:bg-paper tw:[.aa-error_>_&]:bg-bad-soft tw:[.aa-open_>_&]:bg-accent-soft",
+  "tw:[.aa-quieter_>_&]:text-muted tw:hover:bg-paper tw:[.aa-warn_>_&]:bg-warn-wash tw:[.aa-error_>_&]:bg-bad-soft tw:[.aa-open_>_&]:bg-accent-soft",
   "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:-2px]",
 ].join(" ");
 const ONE_LINE = "tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap";
-export const LINE_LEVEL = [
-  "aa-lg-level tw:text-[.68rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.04em] tw:text-muted",
-  "tw:[.aa-error_&]:text-bad tw:[.aa-warn_&]:text-warn",
-].join(" ");
+/** The cell of a line's level. */
+export const LINE_LEVEL = "aa-lg-level tw:self-center tw:flex";
+/** What a line says, in red when it's an error. */
+export const HEADLINE = "aa-lg-headline tw:[.aa-error_&]:text-bad tw:[.aa-error_&]:font-medium";
 const WHOLE = [
   "aa-lg-whole tw:flex tw:flex-col tw:gap-2.5 tw:pt-2.5 tw:pb-3.5 tw:px-3.5 tw:bg-paper tw:border-t",
   "tw:border-t-line",
@@ -67,7 +67,6 @@ const MARK_ROW = [
   "aa-lg-mark tw:flex tw:flex-wrap tw:gap-2 tw:py-1.5 tw:px-3.5 tw:border-y tw:border-y-line tw:text-muted",
   "tw:font-sans tw:text-[.8rem] tw:[background:repeating-linear-gradient(135deg,var(--paper-2)_0_3px,var(--surface)_3px_8px)]",
 ].join(" ");
-const MARK = "tw:bg-warn-soft tw:text-ink tw:rounded-[2px] tw:shadow-[0_0_0_1px_var(--warn-ring)]";
 
 /** Hues a turn apart that read on light and dark, none of them the red that means an error. */
 const HUES = [28, 205, 265, 165, 48, 310, 230, 95];
@@ -84,22 +83,6 @@ export function GroupDot({ place }: { place: number }) {
       style={{ background: groupColour(place) }}
       aria-hidden="true"
     />
-  );
-}
-
-function Marked({ text, words }: { text: string; words: string[] }) {
-  return (
-    <>
-      {markedParts(text, words).map((part, index) =>
-        part.isMarked ? (
-          <mark key={index} class={MARK}>
-            {part.text}
-          </mark>
-        ) : (
-          part.text
-        ),
-      )}
-    </>
   );
 }
 
@@ -158,7 +141,7 @@ export function WholeLine({ line, words, isFollowed = false, onTerm, onHide }: W
   return (
     <div class={WHOLE}>
       <pre class={MESSAGE}>
-        <Marked text={line.message} words={words} />
+        <LogText text={line.message} words={words} />
       </pre>
       {line.fields.length ? (
         <dl class={FIELDS}>
@@ -166,7 +149,7 @@ export function WholeLine({ line, words, isFollowed = false, onTerm, onHide }: W
             <Fragment key={key}>
               <dt>{key}</dt>
               <dd>
-                <Marked text={value} words={words} />
+                <LogText text={value} words={words} />
                 {onTerm && isAskable(key, value) ? (
                   <button
                     type="button"
@@ -238,9 +221,11 @@ function LineRow({ line, words, colour, now, onPoint, ...doing }: LineRowProps) 
           <GroupDot place={colour} />
           <span class={ONE_LINE}>{line.label}</span>
         </span>
-        <span class={LINE_LEVEL}>{line.level === PLATFORM ? "" : line.level}</span>
-        <span class={`aa-lg-headline ${ONE_LINE}`}>
-          <Marked text={line.headline} words={words} />
+        <span class={LINE_LEVEL}>
+          <LevelBadge level={line.level} />
+        </span>
+        <span class={`${HEADLINE} ${ONE_LINE}`}>
+          <LogText text={line.headline} words={words} />
         </span>
       </button>
       {isOpen ? <WholeLine line={line} words={words} {...doing} /> : null}

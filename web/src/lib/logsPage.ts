@@ -217,19 +217,6 @@ export function withNewLines(held: PageLine[], fresh: PageLine[]): PageLine[] {
   return [...added, ...held].sort(newestFirst).slice(0, LINES_KEPT);
 }
 
-export interface TextPart {
-  text: string;
-  isMarked: boolean;
-}
-
-/** A line's text cut where the words searched for are, in any case, so they can be marked. */
-export function markedParts(text: string, words: string[]): TextPart[] {
-  const wanted = words.filter(Boolean).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (!wanted.length) return [{ text, isMarked: false }];
-  const pieces = text.split(new RegExp(`(${wanted.join("|")})`, "gi"));
-  return pieces.map((piece, index) => ({ text: piece, isMarked: index % 2 === 1 })).filter((part) => part.text);
-}
-
 /** Which of the group colours each log group read gets, by its place among them. */
 export function groupColours(names: string[]): Map<string, number> {
   return new Map(names.map((name, index) => [name, index % GROUP_COLOURS]));

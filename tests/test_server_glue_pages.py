@@ -61,6 +61,9 @@ def test_a_runs_page_and_its_log(client):
     assert page["line"] == 41 and page["before"]["tone"] == "ok" and len(page["attempts"]) == 2
     assert page["said"].startswith("AnalysisException")
     log = _get(client, "run-log", job=fake_glue.ORDERS, run=run).json()
+    levels = {line["text"]: line["level"] for line in log["lines"]}
+    assert levels["SparkContext: Invoking stop() from shutdown hook"] == "info"
+    assert levels["Traceback (most recent call last):"] == "error" and levels["    main()"] == ""
     telling = [line["text"] for line in log["lines"] if line["is_telling"]]
     assert telling[0].startswith("Traceback") and "discount_code" in telling[-1]
     output = next(stream for stream in log["streams"] if stream["label"] == "Output")
