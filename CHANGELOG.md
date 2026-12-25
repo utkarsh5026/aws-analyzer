@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Agent: reads SQS, SNS and EventBridge** ([#531](https://github.com/utkarsh5026/aws-analyzer/pull/531))
+  - Ask why a message never arrived: it follows it hop by hop, and names where it's lost and the command that fixes it.
+  - `/where-did-it-go shop` and `/dead-letters` ask it for you; `/health`, `/cost`, `/security`, `/explain` and `/unusual` work on queues, topics and rules too.
+  - It never receives a message, so it can't say what one holds; `toolkits=` without `"messaging"` leaves it out.
 - ☁️ **Browser: ask Nim why, how serious it is and what to do first** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
   - Questions under a page's verdict open an answer in a bubble, with the command to copy, made from what was read (no AI).
   - A failing Lambda function's say why it fails, and whether its failed events are lost or kept.
@@ -129,6 +133,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 📨 **SQS: one command lets every blocked sender in** ([#531](https://github.com/utkarsh5026/aws-analyzer/pull/531))
+  - `queue_info()` gave a command per sender, and running the second undid the first: each replaces the queue's whole policy.
 - 🧰 **Browser: a right-click menu stays open** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
   - It no longer closes by itself when the tabs or a live list scroll; scrolling yourself still closes it.
 - 📚 **Browser: a question typed to a knowledge base's file stays typed** ([#529](https://github.com/utkarsh5026/aws-analyzer/pull/529))
