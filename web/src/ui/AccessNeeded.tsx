@@ -18,10 +18,17 @@ import { LiveNim } from "./nim/LiveNim";
 const NIM_SIZE = 76;
 
 const PANEL = [
-  "aa-access tw:flex tw:items-start tw:gap-5 tw:my-3 tw:py-4 tw:px-4.5 tw:max-w-[760px] tw:text-left",
+  "aa-access tw:flex tw:flex-col tw:items-center tw:gap-3 tw:box-border tw:w-full tw:max-w-[760px] tw:my-3 tw:mx-auto",
   "tw:border tw:border-line tw:rounded-xl tw:bg-surface tw:text-ink tw:text-[.9rem]",
 ].join(" ");
-const POLICY = `${B_PRE} tw:[&_pre]:max-h-[260px] tw:[&_pre]:overflow-y-auto tw:[&_pre]:text-[.8rem]`;
+const WHOLE_PAGE = "aa-trouble tw:py-7 tw:px-8";
+const SIDE_PANEL = "tw:py-4 tw:px-4.5";
+/** The policy's keys are blue: beside its green values, the grey other code gives a key reads as no colour at all. */
+const POLICY = [
+  `${B_PRE} tw:text-left tw:[&_pre]:max-h-[260px] tw:[&_pre]:overflow-y-auto tw:[&_pre]:text-[.8rem]`,
+  "tw:[&_.tok-propertyName]:[color:var(--code-function)] tw:[&_.tok-punctuation]:text-muted",
+].join(" ");
+const ROW = "tw:flex tw:flex-wrap tw:items-center tw:justify-center tw:gap-2";
 const CODE = "tw:font-semibold tw:[overflow-wrap:anywhere]";
 
 /** The service whose page this is, for the permissions its pages read with; none on Home or the agent's page. */
@@ -42,7 +49,7 @@ function addWords(denied: Denied): string {
 function Refused({ denied }: { denied: Denied }) {
   const who = denied.who || "your AWS role";
   return (
-    <p class="tw:m-0">
+    <p class="tw:m-0 tw:text-center">
       {`${who.charAt(0).toUpperCase()}${who.slice(1)} isn't allowed `}
       <code class={CODE}>{denied.action}</code>
       {denied.resource === "*" ? null : (
@@ -72,15 +79,15 @@ export function AccessNeeded({ denied, words, isSmall }: { denied: Denied; words
   const policy = isWhole ? servicePolicy(denied, permissions) : smallestPolicy(denied);
   const blocked = blockerWords(denied);
   return (
-    <section class={isSmall ? PANEL : `aa-trouble ${PANEL}`} role="alert">
+    <section class={`${PANEL} ${isSmall ? SIDE_PANEL : WHOLE_PAGE}`} role="alert">
       {isSmall ? null : <LiveNim mood="locked" size={NIM_SIZE} />}
-      <div class="tw:flex-1 tw:min-w-0 tw:flex tw:flex-col tw:gap-2.5">
-        <h3 class="tw:m-0 tw:text-[1.02rem] tw:font-semibold">
+      <div class="tw:w-full tw:min-w-0 tw:flex tw:flex-col tw:gap-3">
+        <h3 class="tw:m-0 tw:text-center tw:text-[1.02rem] tw:font-semibold">
           {denied.doing ? `${denied.doing}: a permission is missing` : "A permission is missing"}
         </h3>
         <Refused denied={denied} />
-        {blocked ? <p class="aa-access-blocked aa-bad tw:m-0">{blocked}</p> : null}
-        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        {blocked ? <p class="aa-access-blocked aa-bad tw:m-0 tw:text-center">{blocked}</p> : null}
+        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mt-2">
           <span>{addWords(denied)}</span>
           {service && permissions.length ? (
             <fieldset class={`${SEG} tw:ml-auto`} aria-label="How much to allow">
@@ -94,15 +101,15 @@ export function AccessNeeded({ denied, words, isSmall }: { denied: Denied; words
             <JsonText text={policy} />
           </pre>
         </div>
-        <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <div class={ROW}>
           <CopyButton text={policy} label="Copy policy" />
           <CopyButton text={requestText(denied, policy)} label="Copy a message for your admin" />
           <button type="button" class={GHOST} onClick={() => location.reload()}>
             <Icon of={RotateCw} />
             Try again
           </button>
-          <span class={QUIET}>A new permission can take a minute to work.</span>
         </div>
+        <p class={`${QUIET} tw:m-0 tw:text-center`}>A new permission can take a minute to work.</p>
         <details class={B_FOLD}>
           <summary>The full error</summary>
           <p class="tw:m-0 tw:[overflow-wrap:anywhere]">{words}</p>

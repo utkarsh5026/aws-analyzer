@@ -357,6 +357,11 @@ def test_a_missing_permission_shows_the_policy_to_add(page, served):
     expect(panel).to_contain_text("The role notebook-role isn't allowed lambda:GetFunction")
     expect(panel.locator("pre")).to_contain_text("function:orders-etl")
     expect(panel.locator("pre")).not_to_contain_text("lambda:ListFunctions")
+    expect(panel.locator("pre .tok-propertyName", has_text="Action")).to_be_visible()
+    expect(panel.locator("pre .tok-string", has_text="lambda:GetFunction")).to_be_visible()
+    box, around = panel.bounding_box(), panel.locator("..").bounding_box()
+    left_of, right_of = box["x"] - around["x"], around["x"] + around["width"] - box["x"] - box["width"]
+    assert left_of > 0 and abs(left_of - right_of) < 2
     panel.get_by_role("button", name="Everything for Lambda").click()
     expect(panel.locator("pre")).to_contain_text("lambda:ListFunctions")
 
