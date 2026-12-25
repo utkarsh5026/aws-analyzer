@@ -302,5 +302,5 @@ started, needs the user.
 | 4: a conversation you can steer | not started | | |
 | 5: control | not started | | |
 | 6: a team | not started | | |
-| 7: make it yours | in progress | PRLINK | 7.4 started: the messaging toolkit, six tools and 11 eval cases. Left: CloudWatch Logs, ECS, Glue, Athena, VPC |
+| 7: make it yours | in progress | [#531](https://github.com/utkarsh5026/aws-analyzer/pull/531) | 7.4 started: the messaging toolkit, six tools and 11 eval cases. Left: CloudWatch Logs, ECS, Glue, Athena, VPC |
 | 8: working while you don't | not started | | |
