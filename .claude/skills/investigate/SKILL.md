@@ -57,6 +57,18 @@ Four pure pieces, each in the service's own `analysis/`, each on its own useful 
   start with "did the job run", not with schemas.
 - These are big companies' and vendors' incidents. Our users' may differ: the user's own war stories outrank them.
 
+**What people write about** (a second research report, 24 incidents; its main sources reopened and checked here).
+- Many had no change behind them: something **grew into a fixed limit** (a subnet's addresses, a 256 KiB state, a
+  concurrency setting) or took a **path nobody looked at** (one route table without the S3 endpoint). So ask "what ran
+  out?" beside "what changed?".
+- It's a small sample of blog posts, with no first-hand case for KMS, VPC timeouts, RDS, EventBridge or Glue memory. It
+  says which incidents exist, not how common they are, so it doesn't overturn Google's numbers.
+- In one team's tool, engineers agreed with 35% of the answers while it blamed the latest deploy, and three stopped
+  using it within two weeks; it later reached 70%
+  ([post](https://dev.to/karthikreddy_n/building-incident-ai-that-engineers-actually-trust-2obf), unverifiable).
+- AWS's own failures take the evidence with them: in July 2024 CloudWatch Logs was one of the services impaired
+  ([AWS](https://aws.amazon.com/message/073024/)). Missing lines or datapoints are "couldn't tell", never "no errors".
+
 **How well machines find causes.**
 - On OpenRCA 2.0, 11 frontier models found the exact set of causes in 20.7% of cases. They named one right service in
   76%, but could show the path to it in 61.5% ([paper](https://arxiv.org/html/2606.27154v2)).
@@ -84,6 +96,8 @@ down to the line, data science services, and a published score.
 | `SimulatePrincipalPolicy` | No RCPs, no resource policies for roles, doesn't fetch resource policies, may differ from live ([API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_SimulatePrincipalPolicy.html)) | One witness among several, never the verdict |
 | Reachability Analyzer | [$0.10 an analysis](https://aws.amazon.com/vpc/pricing/), and it stores the path and analysis it's given | Not read-only: walk routes, groups and NACLs ourselves; show it as a command |
 | Cost Explorer API | [$0.01 a request](https://aws.amazon.com/aws-cost-management/aws-cost-explorer/pricing/) | Only on a click that says the price |
+| AWS Health API | Needs a Business Support+, Enterprise or Unified Operations plan, else `SubscriptionRequiredException` ([docs](https://docs.aws.amazon.com/health/latest/ug/health-api.html)) | Try it; without it, say AWS's side wasn't checked |
+| What no API shows | An app's own settings (Node's keep-alive), SageMaker's health checker's timings, who sent S3 requests when logging was off | "Most likely" at best; say what to turn on or test |
 | AWS Config | Charged per recorded item | Read it when it's already on; never suggest it as a requirement |
 
 ## The rules
@@ -147,15 +161,28 @@ Each is a few pull requests, and useful released alone.
 - `_kit/things.py`, the scorecard's runner and Phase 1's five incidents, all failing.
 - **Done when** the spike's numbers are written here and the scorecard prints 0 of 5.
 
-### Phase 1: what changed ("it worked yesterday")
+### Phase 1: what changed, or ran out ("it worked yesterday")
+
+- **What ran out** comes first, because it needs no CloudTrail and so doesn't wait for the spike. The services already
+  find much of it one at a time (`vpc/analysis/findings.py`, `messaging/analysis/queues.py`,
+  `lambda_functions/analysis/limits.py`); turn those into `Check`s that name the symptom they explain. Missing today: a
+  Step Functions state over 256 KiB whose error a Catch swallowed.
 
 - `changes/` and `#/changes`: a region's changes on one timeline: who, what, from where, in words. A thing's page gets
   its own changes, first on Lambda's, marked on the Errors chart, each suspect with rule 3's three answers.
 - What it was before, where AWS keeps it: Lambda versions, IAM policy versions, the previous event on the same thing.
 - Global services (IAM) are recorded in us-east-1, so that Region is read too.
-- **Incidents:** a function's timeout lowered; an environment variable removed; a role's policy detached; a bad deploy
-  (code); an innocent deploy just before a failure that comes from elsewhere.
-- **Services:** Lambda, IAM.
+- **The first five incidents:**
+  1. The NAT bill jumps: one subnet's route table lacks the S3 endpoint the VPC has. Decoy: a bucket policy edit.
+  2. Good messages reach the dead-letter queue while the function shows no errors: its reserved concurrency throttles
+     them, and each throttle counts as a try. Decoy: a deploy.
+  3. A workflow says SUCCEEDED with half its results: a state passed 256 KiB and a Catch hid it. Decoy: the Lambda
+     function succeeded.
+  4. An API's 5xx: its table was switched to provisioned with 1 unit. The change *is* the cause. Decoy: a later deploy.
+  5. No answer yet: a security group changed 2 minutes ago and CloudTrail doesn't show it.
+- **Then:** a function's timeout lowered; an environment variable removed; a role's policy detached; a bad deploy
+  (code).
+- **Services:** Lambda, IAM, and the checks of VPC, SQS, Step Functions and DynamoDB.
 
 ### Phase 2: the map ("everything is on fire", "what breaks if I delete this?")
 
@@ -181,20 +208,25 @@ Each is a few pull requests, and useful released alone.
 - **It just hangs:** the path from a function, task or notebook to where it's going: route, NAT gateway, security
   groups both ways, NACLs both ways, endpoint and its policy, private DNS.
 - **Incidents:** a key policy edit that stops a queue; a bucket policy requiring an endpoint; a role that lost
-  `kms:Decrypt`; a subnet moved off its NAT gateway; a NACL without return ports; private DNS off.
+  `kms:Decrypt`; a subnet moved off its NAT gateway; a NACL without return ports; private DNS off; tasks that can't pull
+  their image because ECR's endpoints are there and S3's isn't; tasks that can't start because the subnet has no free
+  addresses.
 - **Services:** KMS, IAM in full, network ACLs, Secrets Manager.
 
 ### Phase 5: data that's late, missing or wrong
 
 - From a table, file or knowledge base back to what writes it; when it last arrived and how much against usual.
 - **Incidents:** a crawler that changed a column's type; a job that succeeded and wrote nothing; a partition never
-  added; a training job failing on yesterday's file; a knowledge base answering from a stale file.
+  added; a training job failing on yesterday's file; a knowledge base answering from a stale file; a partition
+  projection whose range ended yesterday (no rows, no error; the failed crawler is the decoy); an endpoint whose model
+  loads too slowly to answer `/ping`.
 - **Services:** Glue jobs, then what the incidents ask for (EMR, Kinesis).
 
 ### Phase 6: the bill doubled
 
 - What grew, since when, and the change behind it, from CloudWatch usage at list prices; Cost Explorer on a click.
-- **Incidents:** a function calling itself through a bucket; logs at DEBUG; an endpoint left running; NAT traffic to S3.
+- **Incidents:** a function calling itself through a bucket; logs at DEBUG; an endpoint left running; S3 requests nobody
+  logged (no answer in the data).
 
 ### Phase 7: before it breaks
 
@@ -204,8 +236,8 @@ Each is a few pull requests, and useful released alone.
 ### New services
 
 One is added when investigations dead-end there. *Dead ends* are counted by the scorecard and shown on the page ("the
-trail goes to an RDS database, which aws-analyzer can't read yet"). Likely next: load balancers, RDS, Glue jobs,
-Secrets Manager. It then gives the contract's four pieces first, and gets pages of its own later.
+trail goes to an RDS database, which aws-analyzer can't read yet"). Likely next: load balancers (502s
+the app never logs), Service Quotas, Glue jobs, RDS, Secrets Manager. It then gives the contract's four pieces first, and gets pages of its own later.
 
 ## Open decisions (ask the user)
 
@@ -222,7 +254,7 @@ Secrets Manager. It then gives the contract's four pieces first, and gets pages 
 | Phase | Status | PR | Scorecard | Notes |
 |---|---|---|---|---|
 | 0: prove the ground | not started | | | the spike needs a real account |
-| 1: what changed | not started | | | |
+| 1: what changed, or ran out | not started | | | |
 | 2: the map | not started | | | |
 | 3: Investigate | not started | | | |
 | 4: denied and hanging | not started | | | |
