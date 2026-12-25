@@ -7,7 +7,7 @@
  * beside the results; under them, "Checked so far" and every service's commands.
  */
 
-import { ChevronDown, ExternalLink, RotateCw, Search, ShieldCheck, Upload } from "lucide-preact";
+import { ChevronDown, ExternalLink, FlaskConical, RotateCw, Search, ShieldCheck, Upload } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api/client";
 import type { Catalog, Resource, ResourceIndex, Service } from "../api/types";
@@ -521,21 +521,27 @@ function SearchBox({ services, service, query, onType, onKey }: SearchBoxProps) 
   );
 }
 
+function accessIcon(uploads: boolean, isDemo: boolean) {
+  if (isDemo) return FlaskConical;
+  return uploads ? Upload : ShieldCheck;
+}
+
 interface HeroProps {
   region: string;
   uploads: boolean;
+  isDemo: boolean;
   service: string;
   isReading: boolean;
 }
 
-function Hero({ region, uploads, service, isReading }: HeroProps) {
-  const access = accessOf(uploads);
+function Hero({ region, uploads, isDemo, service, isReading }: HeroProps) {
+  const access = accessOf(uploads, isDemo);
   return (
     <header class="aa-hero tw:flex tw:flex-col tw:items-center tw:gap-2.5 tw:text-center tw:mb-2">
       <Scene key={service} service={service} isWorking={isReading} />
       <p class="aa-hero-pills tw:flex tw:flex-wrap tw:justify-center tw:gap-2 tw:m-0">
         <span class={`${HERO_PILL} aa-access`} title={access.about}>
-          <Icon of={uploads ? Upload : ShieldCheck} />
+          <Icon of={accessIcon(uploads, isDemo)} />
           {access.label}
         </span>
         <span class={HERO_PILL}>
@@ -632,6 +638,7 @@ export function Home({ loaded }: { loaded: Catalog }) {
       <Hero
         region={loaded.region}
         uploads={loaded.uploads}
+        isDemo={loaded.demo}
         service={key}
         isReading={Boolean(reading && !reading.error)}
       />

@@ -19,6 +19,7 @@ import { daysOf } from "../../lib/apiPage";
 import {
   besideOther,
   COMPARE_VIEW,
+  canTellEnd,
   EXECUTION_TABS,
   executionReadAddress,
   LOGS_VIEW,
@@ -61,6 +62,7 @@ import { Trouble } from "../nim/Said";
 import { Counted, Fixes, STRIP, Stat, VerdictPanel, whole } from "../overview/Parts";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
+import { TellWhenFinished } from "../watch/TellMe";
 import { CompareView } from "./CompareView";
 import { InputOutput, StatusPill } from "./ExecutionParts";
 import { LiveLogs } from "./live/LiveLogs";
@@ -164,6 +166,9 @@ function Controls(props: { route: Route; view: ExecutionView | null; reading: bo
           <Icon of={RotateCcw} />
           Start again
         </a>
+      ) : null}
+      {view && canTellEnd(view.execution) ? (
+        <TellWhenFinished machine={view.machine} execution={view.execution.arn} />
       ) : null}
       {view ? <CopyButton text={view.execution.arn} label="Copy ARN" /> : null}
       {view?.console ? (

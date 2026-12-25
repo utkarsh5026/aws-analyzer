@@ -344,8 +344,8 @@ Each starts with a list of things, one page per thing, a watch tile and its fixe
 
 The repository has 1 star after three months and 86 minor versions, so more features alone won't bring users.
 
-- **`aws-analyzer demo`:** the app on made-up data, no AWS account needed. We already have the data for tests and
-  screenshots; it needs to become something users can run. Best single step for adoption, and the link to share.
+- **`aws-analyzer demo`:** done. The app on made-up data, no AWS account needed, from the seeds the tests and
+  screenshots use. Still to come: a page to link to, for someone who won't install anything.
 - **One line to start:** document and test `uvx aws-analyzer serve`, which needs no install.
 - **A first run that can't fail:** find the profiles on the machine, test them, and say what's wrong in words
   ("your SSO sign-in expired, run this").
@@ -361,8 +361,8 @@ The repository has 1 star after three months and 86 minor versions, so more feat
 |---|---|---|---|
 | 1 | Fixes 0.1 to 0.4, 0.10, 0.11: done (0.4's button to another region comes with 0.5) | 6 small pull requests | nothing |
 | 2 | Ctrl K (0.6), your time zone (0.12) | 2 | nothing |
-| 3 | **Watch**: Lambda, SQS and Step Functions are in; other services, the wall on one clock with merged logs too; "Tell me when" and sets next | 7 | nothing |
-| 4 | `aws-analyzer demo`, first run, **launch** | 3 | 3 |
+| 3 | **Watch**: Lambda, SQS and Step Functions are in; other services, the wall on one clock with merged logs too, and "Tell me when" with desktop notifications; sets next | 7 | nothing |
+| 4 | `aws-analyzer demo` (done), first run, **launch** | 3 | 3 |
 | 5 | Region and profile switcher (0.5) | 2 to 3 | best before 2 grows |
 | 6 | **Since you left** | 4 | 3 for pins |
 | 7 | **Fix it** | 6 | your decision |

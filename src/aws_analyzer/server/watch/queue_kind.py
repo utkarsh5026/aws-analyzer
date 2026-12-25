@@ -16,6 +16,7 @@ from ..._kit.fmt import _plural
 from ...messaging import Queue, QueueSample, arn_name, backlog_trend, seconds_words
 from .kinds import NotFound, WatchKind
 from .model import BAD, CHART_MINUTES, OK, QUIET, WARN, Chart, Found, Link, Metric, Reading, Seen
+from .waits import Begun, Checked, WaitKind
 
 GROWING_MINUTES = 15
 FEWEST_WAITING = 10
@@ -24,6 +25,7 @@ OLD_SECONDS = 300
 STUCK_SECONDS = 3600
 EXPIRING_SHARE = 0.8
 TREND_LOOKS = 10
+EMPTY_LOOKS = 2
 
 
 @dataclass(frozen=True)
@@ -244,9 +246,34 @@ def _keeping_up(seen: Seen, backlog: _Backlog, chart: Chart, links: list[Link]) 
     return Reading(OK, "Empty", _words_and(arrived, old_failures), chart, links)
 
 
+def _begin_emptying(core: Any, found: Found, _about: str) -> Begun:
+    if not core.read_queue(found.thing.queue.url).messages:
+        raise ValueError(f"{found.name} is empty already.")
+    return Begun({"empty_looks": 0})
+
+
+def check_emptied(_core: Any, seen: Seen, state: dict[str, Any]) -> Checked:
+    """
+    Whether the queue holds nothing: waiting, being processed or delayed. SQS's counts are approximate and can dip to 0
+    for a moment, so only EMPTY_LOOKS looks in a row count.
+    """
+    held = seen.looks[-1][1].queue.messages if seen.looks else None
+    if held is None:
+        return Checked(state)
+    if held:
+        empty_in = _backlog(seen).empty_in
+        left = f", about {seconds_words(empty_in)} to go" if empty_in else ""
+        return Checked({"empty_looks": 0}, f"{_plural(held, 'message')} left{left}")
+    looks = state.get("empty_looks", 0) + 1
+    if looks < EMPTY_LOOKS:
+        return Checked({"empty_looks": looks}, "Looks empty, checking once more")
+    return Checked({"empty_looks": looks}, "The queue is empty", is_done=True)
+
+
 def make_kind() -> WatchKind:
     """
     SQS queues, as Watch reads them.
     """
     return WatchKind(key="queue", service="messaging", title="SQS queue", find=_find, metrics=_metrics,
-                     page=queue_page, pages=("messaging/@queue", "messaging/queue_info"), judge=judge, look=_look)
+                     page=queue_page, pages=("messaging/@queue", "messaging/queue_info"), judge=judge, look=_look,
+                     waits=(WaitKind("empty", "it's empty", _begin_emptying, check_emptied),))

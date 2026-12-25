@@ -60,6 +60,8 @@ METHOD_COLOURS = {"GET": BLUE, "POST": MAGENTA, "DELETE": RED, "PUT": YELLOW, "W
 _request_number: ContextVar[int | None] = ContextVar("aws_analyzer_request", default=None)
 _numbers = itertools.count(1)
 
+QUIET_THREADS = frozenset({"demo-queue"})
+
 
 def wants_colour(stream: TextIO, environ: MutableMapping[str, str] | None = None) -> bool:
     """
@@ -343,6 +345,8 @@ def install_aws_log(log: ConsoleLog) -> Callable[[], None]:
     _installed["original"] = original
 
     def logged_call(client: BaseClient, operation: str, params: MutableMapping[str, Any]) -> Any:
+        if threading.current_thread().name in QUIET_THREADS:
+            return original(client, operation, params)
         started = time.perf_counter()
         try:
             response = original(client, operation, params)

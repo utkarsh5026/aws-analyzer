@@ -4,7 +4,7 @@
  * service: what can be watched, and the addresses that show it, come from the server with the wall.
  */
 
-import type { Tile, TileChart, Wall, WatchEvent, WatchedKind } from "../api/watch";
+import type { Tile, TileChart, TileWait, Wall, WatchEvent, WatchedKind } from "../api/watch";
 import type { Route } from "./route";
 
 export const WATCH_PAGE = "watch";
@@ -93,13 +93,41 @@ export function tileOf(wall: Wall | null, thing: Watchable, home: string): Tile 
   });
 }
 
+/** What an event is about: a thing, or one of the things waited for about it, which are told apart. */
+export function eventKey(event: WatchEvent): string {
+  return event.wait ? `${event.tile_id} ${event.wait}` : event.tile_id;
+}
+
+/** What an event says as a notice: its title, the line under it, and whether it's bad news. */
+export function noticeWords(event: WatchEvent): { title: string; more: string; isBad: boolean } {
+  if (event.what === "recovered") return { title: `${event.shown} is back to normal`, more: event.says, isBad: false };
+  const isBad = event.what === "started" || event.is_bad;
+  return { title: `${event.shown}: ${event.says}`, more: event.more, isBad };
+}
+
+/** Whether anything watched is still waited for. */
+export function isWaiting(wall: Wall | null): boolean {
+  return wall?.tiles.some((tile) => tile.waits.some((wait) => !wait.done_at)) ?? false;
+}
+
+/** The wait of a thing that's still on, when it was asked for. */
+export function pendingWait(tile: Tile | undefined, key: string, about = ""): TileWait | undefined {
+  return tile?.waits.find((wait) => wait.key === key && wait.about === about && !wait.done_at);
+}
+
+/** A wait in a line: 'Telling you when it's empty', or how it ended and when. */
+export function waitWords(wait: TileWait): { lead: string; more: string } {
+  if (!wait.done_at) return { lead: `Telling you when ${wait.label}`, more: wait.says };
+  return { lead: wait.says, more: `at ${dayWords(wait.done_at)}${clockAt(wait.done_at)}` };
+}
+
 /** What's news since `heard` (an event's time, '' for never): the newest event of each thing, oldest first. */
 export function newsSince(events: WatchEvent[], heard: string): WatchEvent[] {
   const newest = new Map<string, WatchEvent>();
   for (const event of events) {
     if (heard && Date.parse(event.at) <= Date.parse(heard)) continue;
-    newest.delete(event.tile_id);
-    newest.set(event.tile_id, event);
+    newest.delete(eventKey(event));
+    newest.set(eventKey(event), event);
   }
   return [...newest.values()];
 }

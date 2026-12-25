@@ -22,14 +22,37 @@ UNREAD = "unread"
 
 
 @dataclass(frozen=True)
+class Wait:
+    """
+    Something to be told about once: which of its kind's waits it is, what it's about besides the watched thing (an
+    execution's ARN, else ''), what finishes "Tell me when ...", when it was asked for, and what its checks keep.
+    `says` is how far it is, or how it ended once `done_at` is there.
+    """
+
+    key: str
+    about: str
+    label: str
+    asked: datetime
+    state: dict[str, Any] = field(default_factory=dict)
+    says: str = ""
+    is_bad: bool = False
+    done_at: datetime | None = None
+
+    @property
+    def id(self) -> str:
+        return f"{self.key}|{self.about}"
+
+
+@dataclass(frozen=True)
 class Watch:
     """
-    One thing someone watches, as it's kept: its kind ('function') and its name as the page writes it (a name, or an
-    ARN from a list of every region).
+    One thing someone watches, as it's kept: its kind ('function'), its name as the page writes it (a name, or an
+    ARN from a list of every region), and what to tell about it once.
     """
 
     kind: str
     name: str
+    waits: tuple[Wait, ...] = ()
 
     @property
     def id(self) -> str:
@@ -71,7 +94,8 @@ class Seen:
     """
     Everything known about a thing when it's judged: when, its metrics over the last CHART_MINUTES (a value a minute,
     oldest first, None for a minute CloudWatch has nothing for), what each look between them saw (`looks`, oldest
-    first: when, and what the kind's look() returned) and what digging into its failure found (`cause`).
+    first: when, and what the kind's look() returned) and what digging into its failure found (`cause`). The metrics'
+    first minute is `series_from`.
     """
 
     found: Found
@@ -79,6 +103,7 @@ class Seen:
     series: dict[str, list[float | None]] = field(default_factory=dict)
     looks: list[tuple[datetime, Any]] = field(default_factory=list)
     cause: Any = None
+    series_from: datetime | None = None
 
     def values(self, key: str, minutes: int = CHART_MINUTES) -> list[float]:
         """
@@ -175,11 +200,27 @@ class Mark:
 
 
 @dataclass(frozen=True)
+class WaitShown:
+    """
+    A wait as the page shows it, without what its checks keep.
+    """
+
+    id: str
+    key: str
+    about: str
+    label: str
+    asked: datetime
+    says: str
+    is_bad: bool
+    done_at: datetime | None
+
+
+@dataclass(frozen=True)
 class Tile:
     """
     One watched thing as the wall draws it, its chart and numbers on the wall's clock. `began` is when its trouble
     began, as far as that's known (`began_earlier`: then or before), `since` when Watch noticed it, and `log_groups`
-    the log groups it writes to in the server's region.
+    the log groups it writes to in the server's region, and `waits` what to tell about it once.
     """
 
     id: str
@@ -198,12 +239,14 @@ class Tile:
     numbers: list[Number] = field(default_factory=list)
     marks: list[Mark] = field(default_factory=list)
     log_groups: list[str] = field(default_factory=list)
+    waits: list[WaitShown] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class Event:
     """
-    Something that started failing ('started') or came back ('recovered'), told once.
+    Something that started failing ('started'), came back ('recovered'), or that someone waited for ('told', with the
+    `wait` it was and whether it ended badly), told once.
     """
 
     what: str
@@ -213,19 +256,32 @@ class Event:
     says: str
     more: str
     at: datetime
+    wait: str = ""
+    is_bad: bool = False
+
+
+@dataclass(frozen=True)
+class WaitOffered:
+    """
+    What a thing of some kind can be waited for: its key, and what finishes "Tell me when ...".
+    """
+
+    key: str
+    label: str
 
 
 @dataclass(frozen=True)
 class KindOffered:
     """
     A kind of thing the page can offer to watch: whose names it searches (`service`, and `kind` among its resources),
-    what it's called, and the page addresses that show one ('lambda_functions/@function').
+    what it's called, the page addresses that show one ('lambda_functions/@function'), and what it can be waited for.
     """
 
     kind: str
     service: str
     title: str
     pages: list[str]
+    waits: list[WaitOffered] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

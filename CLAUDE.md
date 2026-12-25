@@ -121,6 +121,7 @@ make local-agent                               # the same for the agent: a Pytho
                                                # sandbox's Pyodide files, and the agent's demo question
 aws-analyzer serve                             # every service's reports in a browser tab (server/; see below)
 aws-analyzer serve --allow-uploads             # the same, able to upload and copy files in S3
+aws-analyzer demo                              # the page on a made-up account in moto (server/demo.py; the demo extra)
 make clean                                     # what the tasks built in the checkout; ARGS="--all" also the
                                                # sandbox's ~/.cache/aws-analyzer, ARGS="--dry-run" only says
 make envs                                      # the Python environments here (sagemaker_env's environments())
@@ -280,7 +281,7 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   user's `forget()` / `forget_all()` change it, and nothing deletes the file), the agent's saved chats
   (`AgentAnalyzer(chats=True)`: one SQLite file, `~/.cache/aws-analyzer/agent/chats.sqlite` or the path given, holding
   each answer as JSON and LangGraph's checkpoints; only answers and the user's `rename_chat()` / `delete_chat()` change
-  it, and nothing deletes the file), the S3 and Lambda explorers' recent places (`_kit/history.py`'s `PlaceHistory`, `history=True` by default: one SQLite file, `~/.cache/aws-analyzer/history/places.sqlite`, `AWS_ANALYZER_HISTORY`'s path or the `history=` path given, holding each folder's s3:// path or function's ARN and when it was opened, per account and explorer, the newest `KEPT_VISITS`, and a `Snapshot` of each (`save_snapshot`, JSON: S3's `FolderLook`, counts and size, in `s3/explorer/changes.py`; Lambda's `FunctionLook`, the CodeSha256, settings and a hash of each error cause, in `lambda_functions/analysis/changes.py`), at most `SNAPSHOTS_KEPT` per place, looks within `VISIT_GAP_MINUTES` one visit, so `snapshot_before()` is an earlier visit's, which the S3 overview (`folder_changes`, ● on new rows) and the Lambda explorer (the Changed chip, `change_findings` merged into the Overview's findings by `_with_findings`, `new_causes_finding` on the Errors tab) compare with; only opening a place and the user's `forget_recent()` change it, and nothing deletes the file; `tests/conftest.py` sets `AWS_ANALYZER_HISTORY=off`, and so do the explorers' `*_shots.py` but for their recent figures), `aws-analyzer serve`'s watched things (`server/watch/store.py`: one JSON file of names, `~/.cache/aws-analyzer/watch/watches.json` or `AWS_ANALYZER_WATCHES`'s path or off, which `tests/conftest.py` sets, written to `<name>.part` then renamed; only Watch and its ✕ change it), `aws-analyzer serve`'s link (`server/running.py`: one `<port>.json` in the cache's `servers/`, mode 0600, removed
+  it, and nothing deletes the file), the S3 and Lambda explorers' recent places (`_kit/history.py`'s `PlaceHistory`, `history=True` by default: one SQLite file, `~/.cache/aws-analyzer/history/places.sqlite`, `AWS_ANALYZER_HISTORY`'s path or the `history=` path given, holding each folder's s3:// path or function's ARN and when it was opened, per account and explorer, the newest `KEPT_VISITS`, and a `Snapshot` of each (`save_snapshot`, JSON: S3's `FolderLook`, counts and size, in `s3/explorer/changes.py`; Lambda's `FunctionLook`, the CodeSha256, settings and a hash of each error cause, in `lambda_functions/analysis/changes.py`), at most `SNAPSHOTS_KEPT` per place, looks within `VISIT_GAP_MINUTES` one visit, so `snapshot_before()` is an earlier visit's, which the S3 overview (`folder_changes`, ● on new rows) and the Lambda explorer (the Changed chip, `change_findings` merged into the Overview's findings by `_with_findings`, `new_causes_finding` on the Errors tab) compare with; only opening a place and the user's `forget_recent()` change it, and nothing deletes the file; `tests/conftest.py` sets `AWS_ANALYZER_HISTORY=off`, and so do the explorers' `*_shots.py` but for their recent figures), `aws-analyzer serve`'s watched things (`server/watch/store.py`: one JSON file of names and what to tell about each, `~/.cache/aws-analyzer/watch/watches.json` or `AWS_ANALYZER_WATCHES`'s path or off, which `tests/conftest.py` sets, written to `<name>.part` then renamed; only Watch, Tell me when…, their ✕ and a wait moving on change it), `aws-analyzer serve`'s link (`server/running.py`: one `<port>.json` in the cache's `servers/`, mode 0600, removed
   by `serve` when it stops and by `aws-analyzer url` once its server is gone, never another file), the agent's `LocalSandbox.prepare()` (Pyodide's files, each checked against its SHA-256 and written
   to `<name>.part` then renamed, in `~/.cache/aws-analyzer/pyodide/<version>/` or the `cache=` given; the model's code
   itself writes nothing on disk: its files stay in memory), the agent's `save_charts()` (`charts.write_charts`: an
@@ -1629,9 +1630,9 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   the wall (a kind names its `pages`, which is where the Watch button shows; a page or list drawn by a component of its
   own places `WatchPageButton` / `WatchLineButton` itself). A kind imports its analyzer's package,
   never a module inside it (two threads importing at once can deadlock; a test checks). `alerts.py` (pure) says when
-  one started and recovered, `store.py` keeps the list in `watches.json`, and `routes.py` answers GET / POST / DELETE
-  `/api/watch`, reading nothing from AWS itself. The page is `web/src/ui/watch/`, `web/src/watch.ts` (the wall as a
-  signal, its polling and notices) and the pure `lib/watch.ts`; the wall is one clock: `story.py` (pure) moves each
+  one started and recovered, `waits.py` (pure) is "Tell me when…": a kind's `WaitKind`s (`begin`, refusing what's so already, and `check` after every round), told once as a `told` event and kept with the watch, `store.py` keeps the list in `watches.json`, and `routes.py` answers GET / POST / DELETE
+  `/api/watch` and POST / DELETE `/api/watch/waits`, reading nothing from AWS itself. The page is `web/src/ui/watch/`, `web/src/watch.ts` (the wall as a
+  signal, its polling and notices, `desktopNotice.ts` the browser's own while the page is hidden) and the pure `lib/watch.ts`; the wall is one clock: `story.py` (pure) moves each
   thing's minutes onto the shared hour (`Clock`), works out when its trouble began (a kind may say, `Reading.began`)
   and writes the line saying which went first, nothing when the order isn't known; `Lane.tsx` is a thing's row, with its
   marks and, unfolded, each `Number`, `Plot.tsx` shares the minute pointed at, and `WatchedLines.tsx` merges their log
@@ -2137,7 +2138,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   run: `serve` writes a `RunningServer` to `<port>.json` in the cache's `servers/` (`servers_folder`,
   `AWS_ANALYZER_SERVERS`'s path or off, which `tests/conftest.py` sets; `.part` then renamed, mode 0600; in
   `KEPT_IN_CACHE`) and removes it when it stops (`forget_server`, only its own pid's); `running_servers` removes the
-  file of a server whose process or port is gone, and nothing else.
+  file of a server whose process or port is gone, and nothing else. `serve` and `demo` import every service's package
+  before they answer (`catalog.load_services`), since threads importing one at once deadlock.
+- `demo.py`: `aws-analyzer demo`, the page on acme's made-up account (`demo_account()`, which `/redesign`'s serve.py
+  serves too). Its data is demo.py and `tests/fake_*.py`, which the wheel ships in `server/demo_data/` (pyproject's
+  `force-include`: a new `fake_*.py` the scene needs goes there; `tests/test_demo.py` checks), so those files run
+  installed too: they import nothing from the repo but each other. `leave_aws_behind()` drops the process's AWS settings and
+  `refuse_aws()` makes botocore refuse whatever moto didn't answer. `Settings.is_demo` is the catalog's `demo`, the bar's
+  *Demo data* mark. A new service's seed goes in `_analyzers`.
 - `console_log.py`: what `serve` writes to its terminal unless `--quiet`: `RequestLog` (ASGI middleware, a line per
   request and WebSocket, numbered, the token hidden by `shown_path`) and `install_aws_log` (wraps botocore's
   `BaseClient._make_api_call`, a line per AWS call with its request's number, or the job's thread name), coloured by
@@ -2255,7 +2263,7 @@ notebook cell and this page isn't opened from one.
   as 1.45 takes it; lift the cap once FastAPI follows). Dependabot's
   `versioning-strategy: increase-if-necessary` bumps the `==` pins in requirements files but leaves `>=` floors alone.
 - Optional packages are extras: `data` (pandas, pyarrow), `files` (the S3 file readers), `notebook` (IPython,
-  ipywidgets, tqdm), `sandbox` (deno, for the agent's `LocalSandbox`), and `all`; `agent` is empty, kept so
+  ipywidgets, tqdm), `sandbox` (deno, for the agent's `LocalSandbox`), `demo` (moto, for `aws-analyzer demo`; not in `all`), and `all`; `agent` is empty, kept so
   `pip install "aws-analyzer[agent]"` still works. A new optional package goes in one of them as well as in README's install lines.
 - PyPI shows README.md, through `hatch-fancy-pypi-readme`, which points its relative links and pictures at GitHub
   and turns `> [!NOTE]` callouts into bold labels (PyPI renders neither). `twine check --strict` with

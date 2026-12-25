@@ -128,9 +128,16 @@ aws-analyzer serve                    # or: python -m aws_analyzer serve
 aws-analyzer url                      # in another terminal: that link again, once the log has scrolled it away
 ```
 
+No AWS account at hand? The same page runs on a made-up one. Nothing reaches AWS or costs anything:
+
+```bash
+pip install "aws-analyzer[demo]"
+aws-analyzer demo
+```
+
 Open the link it prints: search one service at a time for a function, bucket, table, queue or knowledge base, open it
 in a tab, and read the same reports as in a cell, with a form for every read-only command, next steps you run with a
-click, a Watch tab that keeps several functions, queues and state machines current, Ctrl K to jump anywhere, and light or dark. In S3, *Analytics* shows what takes the space in a folder or bucket, what it costs and what to fix. Start it with `aws-analyzer serve --allow-uploads` to upload files, folders and zips to S3 and copy them between
+click, a Watch tab that keeps several functions, queues and state machines current, *Tell me when…* for a queue that empties or an execution that finishes, Ctrl K to jump anywhere, and light or dark. In S3, *Analytics* shows what takes the space in a folder or bucket, what it costs and what to fix. Start it with `aws-analyzer serve --allow-uploads` to upload files, folders and zips to S3 and copy them between
 folders too (it's off otherwise, and nothing is ever deleted or moved). It goes through JupyterLab's own proxy, behind the notebook's
 sign-in, and stops with Ctrl+C. SageMaker's page says what's billing, why a training job or pipeline failed and who got in, and its **This machine** tab watches the notebook live: CPU, memory, GPU,
 disk and cost every 5 seconds, and each kernel with its notebook, busy or idle (it asks the notebook's own Jupyter

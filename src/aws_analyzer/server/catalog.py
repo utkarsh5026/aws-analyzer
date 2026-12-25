@@ -87,6 +87,17 @@ SERVICES = (
 BY_KEY = {service.key: service for service in SERVICES}
 
 
+def load_services() -> None:
+    """
+    Imports every service's package, one after another. The server does it before it answers anything: a page opens
+    with several requests at once, and two threads that import a package and a module inside it for the first time
+    deadlock (Python's _DeadlockError).
+    """
+    for service in SERVICES:
+        service.module()
+
+
+
 @dataclass(frozen=True)
 class Parameter:
     """

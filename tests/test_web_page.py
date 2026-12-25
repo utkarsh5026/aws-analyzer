@@ -52,6 +52,7 @@ from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server.app import create_app
 from aws_analyzer.server.catalog import SERVICES, PagesOnlyView
+from aws_analyzer.server.demo import simulated
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer.server.watch import watcher as watcher_module
@@ -100,13 +101,6 @@ def _free_port() -> int:
         return probe.getsockname()[1]
 
 
-def _simulated(facts, action: str, resource: str, *, policy: dict | None) -> tuple[str, list]:
-    """
-    IAM's policy simulator, which moto hasn't got: a role named etl is allowed nothing, anyone else everything.
-    """
-    return ("implicitDeny" if facts.principal.endswith("/etl") else "allowed"), []
-
-
 SERVED_AGENT: dict = {}
 
 
@@ -125,7 +119,7 @@ def _demo_views() -> dict:
     SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
                                      lambda_clients=lambda_clients.get("clients"), chat_model=demo._demo_model())
     s3_core = S3Analyzer(region="us-east-1")
-    s3_core._simulate = _simulated
+    s3_core._simulate = simulated
     return {"s3": S3View(s3_core, mode="html", progress="off"),
             "bedrock_kb": BedrockKBView(BedrockKBAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
                                         progress="off"),
@@ -4076,6 +4070,31 @@ def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, se
     expect(notice).to_have_count(0)
     page.locator(".aa-tab a", has_text="Home").click()
     expect(page.locator(".aa-watch-home")).to_contain_text("Watching 1: 1 needs attention")
+
+
+def test_a_queue_says_once_on_any_page_when_its_empty(page, served, watched_queue):
+    sqs = boto3.client("sqs", region_name="us-east-1")
+    sqs.send_message(QueueUrl=watched_queue, MessageBody="{}")
+    page.goto(f"{served}/?token={TOKEN}#/messaging/@queue/{WATCHED_QUEUE}")
+    page.locator(".aa-pagetitle .aa-tell").click()
+    page.locator(".aa-tell-choice", has_text="it's empty").click()
+    expect(page.locator(".aa-pagetitle .aa-watch")).to_have_text("Watching")
+    page.locator(".aa-tab-watch a").click()
+    waiting = page.locator(".aa-watch-tile .aa-wait")
+    expect(waiting).to_contain_text("Telling you when it's empty · 1 message left")
+    page.locator(".aa-tab a", has_text="Home").click()
+    sqs.purge_queue(QueueUrl=watched_queue)
+    page.wait_for_timeout(8 * WATCH_LOOK_SECONDS * 1000)
+    _ask_for_the_wall(page)
+    notice = page.locator(".aa-watch-notice", has_text="The queue is empty")
+    expect(notice).to_contain_text("You asked to be told when it's empty")
+    notice.locator("a", has_text="Open Watch").click()
+    expect(waiting).to_contain_text("The queue is empty · at ")
+    waiting.locator("button").click()
+    expect(waiting).to_have_count(0)
+    page.locator(".aa-watch-ask").click()
+    page.locator(".aa-tell-choices button", has_text="it's empty").click()
+    expect(page.locator(".aa-watch-notice")).to_contain_text(f"{WATCHED_QUEUE} is empty already")
 
 
 def test_w_watches_a_function_on_its_page_but_not_while_typing(page, served, watched_queue):

@@ -60,6 +60,8 @@ export interface Catalog {
   profile: string;
   /** Whether the server was started with --allow-uploads. */
   uploads: boolean;
+  /** Whether the account is made up (`aws-analyzer demo`). */
+  demo: boolean;
   services: Service[];
 }
 

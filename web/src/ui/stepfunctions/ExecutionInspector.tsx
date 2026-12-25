@@ -26,7 +26,7 @@ import { useState } from "preact/hooks";
 import type { ExecutionView, FlowLayout, PageExecution } from "../../api/stepfunctions";
 import { CopyButton } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
-import { COMPARE_VIEW, executionPage, logsOf } from "../../lib/executionPage";
+import { COMPARE_VIEW, canTellEnd, executionPage, logsOf } from "../../lib/executionPage";
 import { EXECUTION_VIEWS, noOutputWords, pickedStep, stepNamed, tookSeconds } from "../../lib/executions";
 import { executionRoute, secondsWords } from "../../lib/machinePage";
 import { startPage } from "../../lib/startExecution";
@@ -37,6 +37,7 @@ import { B_NOTE, GHOST, QUIET, SEG, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { Fixes, VerdictPanel } from "../overview/Parts";
 import { useRead } from "../useRead";
+import { TellWhenFinished } from "../watch/TellMe";
 import { CompareView } from "./CompareView";
 import { InputOutput, PartHead, StatusPill } from "./ExecutionParts";
 import { ReplayGraph } from "./ReplayGraph";
@@ -79,6 +80,7 @@ function Head(props: {
       <StatusPill status={execution.status} />
       <h3 class="tw:m-0 tw:font-mono tw:text-[1.02rem] tw:font-semibold tw:min-w-0 tw:break-all">{execution.name}</h3>
       <span class="tw:ml-auto tw:inline-flex tw:gap-1">
+        {canTellEnd(execution) ? <TellWhenFinished machine={view.machine} execution={execution.arn} /> : null}
         <a
           class={`${GHOST} aa-sfn-logs`}
           href={logsOf(ownPage)}

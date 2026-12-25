@@ -29,10 +29,11 @@ from ..._kit.fmt import _utcnow
 from ..runner import ReportRunner
 from .alerts import Known, next_known
 from .kinds import NotFound, WatchKind, built_in_kinds
-from .model import BAD, READING, UNREAD, Event, Found, Number, Reading, Seen, Tile, Wall, Watch
+from .model import BAD, READING, UNREAD, Event, Found, Number, Reading, Seen, Tile, Wait, WaitShown, Wall, Watch
 from .planner import Batch, by_minute, chart_window, plan_batches, watching_cost
 from .store import WatchStore
 from .story import Clock, story, trouble_began
+from .waits import TOLD, after_check, begin
 
 LOOK_SECONDS = 20.0
 METRIC_SECONDS = 58.0
@@ -41,6 +42,7 @@ UNSEEN_HOURS = 12
 LOOKS_KEPT = 180
 EVENTS_KEPT = 30
 MOST_WATCHES = 30
+MOST_WAITS = 10
 COST_HOURS = 8
 READERS = 8
 
@@ -124,9 +126,10 @@ class Watcher:
     def _save(self) -> None:
         self.store.save([held.watch for held in self._held.values()] + self._others)
 
-    def add(self, kind_key: str, name: str) -> None:
+    def add(self, kind_key: str, name: str) -> str:
         """
-        Watches one more thing, once it's found in the account; one already watched stays as it is.
+        Watches one more thing, once it's found in the account; one already watched stays as it is. The ID it's
+        watched by.
         """
         kind = self.kinds.get(kind_key)
         if kind is None:
@@ -136,23 +139,73 @@ class Watcher:
             raise NotFound(f"Say which {kind.title} to watch.")
         with self._lock:
             if watch.id in self._held:
-                return
+                return watch.id
             self._check_room()
         found = kind.find(self.runner.core(kind.service), watch.name)
         with self._lock:
-            if self._is_held(kind_key, found):
-                return
+            known = self._held_as(kind_key, found)
+            if known:
+                return known
             self._check_room()
             self._held[watch.id] = _Held(watch, kind, found, time.monotonic())
             self._save()
         self._go()
+        return watch.id
 
-    def _is_held(self, kind_key: str, found: Found) -> bool:
+    def _held_as(self, kind_key: str, found: Found) -> str:
         """
-        Whether this very thing is watched already, whichever way it was named (its name, its ARN).
+        The ID this very thing is watched by already, whichever way it was named (its name, its ARN), '' when it isn't.
         """
-        return any(held.watch.kind == kind_key and held.found is not None and held.found.name == found.name
-                   and held.found.region == found.region for held in self._held.values())
+        return next((held.watch.id for held in self._held.values()
+                     if held.watch.kind == kind_key and held.found is not None and held.found.name == found.name
+                     and held.found.region == found.region), "")
+
+    def tell_when(self, kind_key: str, name: str, wait_key: str, about: str = "") -> None:
+        """
+        Tells once when something of a thing is over (its kind's waits), watching the thing too. Asked for again it
+        goes on, and one that was told starts anew. A ValueError when it's so already, and the thing is then watched
+        only if it was before.
+        """
+        kind = self.kinds.get(kind_key)
+        wait_kind = next((each for each in kind.waits if each.key == wait_key), None) if kind else None
+        if kind is None or wait_kind is None:
+            raise NotFound(f"There's no telling when that happens to a {kind.title if kind else kind_key}.")
+        before = set(self._held)
+        watch_id = self.add(kind_key, name)
+        held = self._held.get(watch_id)
+        if held is None:
+            return
+        core = self.runner.core(kind.service)
+        try:
+            found = held.found or kind.find(core, held.watch.name)
+            wait = begin(wait_kind, core, found, about, _utcnow())
+            self._keep_new(held, wait)
+        except (ValueError, ClientError, BotoCoreError):
+            if watch_id not in before:
+                self.remove(watch_id)
+            raise
+        self._go()
+
+    def _keep_new(self, held: _Held, wait: Wait) -> None:
+        with self._lock:
+            same = next((each for each in held.watch.waits if each.id == wait.id), None)
+            if same is not None and same.done_at is None:
+                return
+            others = tuple(each for each in held.watch.waits if each.id != wait.id)
+            if len(others) >= MOST_WAITS:
+                raise TooMany(f"That's {MOST_WAITS} things to tell about {held.watch.name}: take one away first.")
+            held.watch = replace(held.watch, waits=(*others, wait))
+            self._save()
+
+    def forget_wait(self, watch_id: str, wait_id: str) -> None:
+        """
+        Takes one thing to tell away, over or not.
+        """
+        with self._lock:
+            held = self._held.get(watch_id)
+            if held is not None:
+                held.watch = replace(held.watch, waits=tuple(each for each in held.watch.waits if each.id != wait_id))
+                self._save()
 
     def _check_room(self) -> None:
         if len(self._held) >= MOST_WATCHES:
@@ -217,7 +270,9 @@ class Watcher:
                     region=found.region if found else "", href=held.kind.page(held.watch.name), reading=reading,
                     since=held.known.since, read_at=held.read_at, began=began.at if began else None,
                     began_earlier=began is not None and began.is_older, numbers=self._numbers(held, clock),
-                    marks=clock.marks(held.watch.id, changed), log_groups=self._log_groups(held))
+                    marks=clock.marks(held.watch.id, changed), log_groups=self._log_groups(held),
+                    waits=[WaitShown(wait.id, wait.key, wait.about, wait.label, wait.asked, wait.says, wait.is_bad,
+                                     wait.done_at) for wait in held.watch.waits])
 
     def _go(self, *, wakes: bool = True) -> None:
         """
@@ -265,6 +320,7 @@ class Watcher:
                 list(pool.map(lambda each: self._find_and_look(each, moment), held))
                 fresh = self._read_metrics([each for each in held if self._is_due(each)], moment)
                 list(pool.map(lambda each: self._judge(each, moment, is_fresh=each.watch.id in fresh), held))
+                list(pool.map(lambda each: self._check_waits(each, moment), held))
 
     def _is_due(self, held: _Held) -> bool:
         return held.found is not None and time.monotonic() - held.metrics_at >= METRIC_SECONDS
@@ -344,7 +400,7 @@ class Watcher:
             held.metrics_at, held.series_from = time.monotonic(), since
 
     def _seen(self, held: _Held, now: datetime) -> Seen:
-        return Seen(held.found, now, dict(held.series), list(held.looks), held.cause)
+        return Seen(held.found, now, dict(held.series), list(held.looks), held.cause, held.series_from)
 
     def _judge(self, held: _Held, now: datetime, *, is_fresh: bool) -> None:
         """
@@ -368,6 +424,42 @@ class Watcher:
             held.reading, held.read_at = reading, now
             if is_fresh or held.kind.look is not None:
                 self._tell(held, reading, now)
+
+    def _check_waits(self, held: _Held, now: datetime) -> None:
+        """
+        Moves each thing to tell about on, and tells the ones that are over. A round that couldn't read the thing, or
+        a check AWS refused, leaves them waiting.
+        """
+        if held.found is None or held.problem:
+            return
+        core = self.runner.core(held.kind.service)
+        checks = {each.key: each.check for each in held.kind.waits}
+        for wait in held.watch.waits:
+            if wait.done_at is not None or wait.key not in checks:
+                continue
+            try:
+                checked = checks[wait.key](core, self._seen(held, now), wait.state)
+            except (ClientError, BotoCoreError, KeyError, TypeError, ValueError) as exc:
+                log.info("Watch couldn't check whether %s of %s: %s", wait.label, held.watch.name, refusal_words(exc))
+                continue
+            self._keep_checked(held, wait, after_check(wait, checked, now))
+
+    def _keep_checked(self, held: _Held, before: Wait, after: Wait) -> None:
+        """
+        Puts a checked wait in the place of the one it was, unless that was taken away meanwhile.
+        """
+        with self._lock:
+            is_there = any(each is before for each in held.watch.waits)
+            if not is_there or held.watch.id not in self._held:
+                return
+            held.watch = replace(held.watch, waits=tuple(after if each is before else each for each in held.watch.waits))
+            if after.state != before.state or after.done_at:
+                self._save()
+            if after.done_at:
+                self.events.append(Event(what=TOLD, tile_id=held.watch.id, shown=held.found.name,
+                                         service=held.kind.service, says=after.says,
+                                         more=f"You asked to be told when {after.label}", at=after.done_at,
+                                         wait=after.id, is_bad=after.is_bad))
 
     def _dig(self, held: _Held, core: Any, now: datetime) -> Any:
         """

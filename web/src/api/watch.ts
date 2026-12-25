@@ -37,6 +37,22 @@ export interface TileMark {
   says: string;
 }
 
+/** Something to be told about once: "Tell me when it's empty". */
+export interface TileWait {
+  id: string;
+  key: string;
+  /** What it's about besides the watched thing: an execution's ARN, else ''. */
+  about: string;
+  /** What finishes "Tell me when ...". */
+  label: string;
+  asked: string;
+  /** How far it is ('3 messages left'), or how it ended. */
+  says: string;
+  is_bad: boolean;
+  /** When it was over, null while it's waited for. */
+  done_at: string | null;
+}
+
 /** One watched thing. */
 export interface Tile {
   id: string;
@@ -61,11 +77,12 @@ export interface Tile {
   marks: TileMark[];
   /** The log groups it writes to, in the server's region. */
   log_groups: string[];
+  waits: TileWait[];
 }
 
-/** Something that started needing attention, or came back to normal. */
+/** Something that started needing attention, came back to normal, or was waited for and is over. */
 export interface WatchEvent {
-  what: "started" | "recovered";
+  what: "started" | "recovered" | "told";
   tile_id: string;
   shown: string;
   service: string;
@@ -73,6 +90,9 @@ export interface WatchEvent {
   more: string;
   /** ISO 8601. */
   at: string;
+  /** The wait that's over, '' for the others. */
+  wait: string;
+  is_bad: boolean;
 }
 
 /** A kind of thing that can be watched, and the 'service/command' addresses that show one. */
@@ -81,6 +101,8 @@ export interface WatchedKind {
   service: string;
   title: string;
   pages: string[];
+  /** What "Tell me when..." offers for one. */
+  waits: { key: string; label: string }[];
 }
 
 export interface Wall {

@@ -98,7 +98,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "src"))
+HERE = Path(__file__).resolve().parent
+IS_INSTALLED = (HERE / "fake_ecs.py").exists()
+FAKES = HERE if IS_INSTALLED else ROOT / "tests"
+if not IS_INSTALLED:
+    sys.path.insert(0, str(ROOT / "src"))
 
 NOW = datetime.now(timezone.utc).replace(tzinfo=None)  # moto keeps naive UTC timestamps
 
@@ -1390,7 +1394,7 @@ def seed_sagemaker_env() -> dict:
                 "SpaceSharingSettings": {"SharingType": "Private"},
                 "Url": f"https://{DomainId}.studio.{REGION}.sagemaker.aws/jupyterlab/default"}
 
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_sagemaker import FakeLogs, FakeSageMaker, scene
 
     finished_jobs, _, pipeline_runs = scene(now)
@@ -1605,7 +1609,7 @@ def seed_opensearch() -> dict:
     """
     import boto3
 
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_opensearch import FakeCluster, FakeIndex, topic_vector, unit
 
     es = boto3.client("opensearch", region_name=REGION)
@@ -2392,7 +2396,7 @@ def seed_lambda_functions() -> dict:
 
         return _Patched(client, {"describe_log_groups": describe_log_groups})
 
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_compute_optimizer import FakeOptimizer
 
     return {"clients": {"lambda": lambda_client, "logs": logs_client, "compute-optimizer": FakeOptimizer()}}
@@ -2561,7 +2565,21 @@ def seed_agent() -> dict:
     return {"lambda_clients": seeded["clients"], "chat_model": _demo_model()}
 
 
-def _demo_model():
+ITS_QUESTION = re.compile(r"\blambdas?\b.*\bfail|\bfail.*\blambdas?\b", re.IGNORECASE)
+
+
+def _question_of(message: str) -> str:
+    """
+    The question in what the model is sent, without the lines about when it was asked and what's open.
+    """
+    return "\n".join(line for line in message.splitlines() if not line.startswith("[")).strip()
+
+
+def _demo_model(only_answers: str = ""):
+    """
+    The scripted model. `only_answers` is what it says to any question but its own (`aws-analyzer demo`, where anyone
+    can type one); without it, it answers every question with its one plan.
+    """
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration, ChatResult
@@ -2637,7 +2655,10 @@ def _demo_model():
                     {"name": name, "args": args, "id": f"{name}-{i}", "type": "tool_call"}
                     for i, (name, args) in enumerate(steps)])
 
-            if not read and has_runbook:
+            if only_answers and not ITS_QUESTION.search(_question_of(str(messages[start].content))):
+                reply = (calls(("final_answer", {"answer": only_answers, "findings": [], "follow_ups": []}))
+                         if self.replies else AIMessage(content=only_answers, usage_metadata=usage))
+            elif not read and has_runbook:
                 reply = calls(("read_runbook", {"name": "lambda-failing"}))
             elif not results:
                 reply = calls(("function_health", {"since": "24h"}))
@@ -2737,7 +2758,7 @@ def seed_stepfunctions() -> dict:
 
     import boto3
 
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_stepfunctions import (
         ACCOUNT, RESIZE_FAILED_RUN, clients, express_arn, express_runs, ok_run_lines, story_logs,
     )
@@ -2784,7 +2805,7 @@ def seed_apigateway() -> dict:
     """
     from datetime import datetime, timezone
 
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_apigateway import cloudwatch, seed
 
     from aws_analyzer.lambda_functions import LambdaAnalyzer
@@ -2798,7 +2819,7 @@ def seed_athena() -> dict:
     acme's Athena and Glue Data Catalog from tests/fake_athena.py: fake Athena and Glue clients (moto's Athena keeps
     no history) and the tables' folders in moto's S3.
     """
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_athena import scene, seed_buckets
 
     now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -2814,7 +2835,7 @@ def seed_messaging() -> dict:
     """
     from datetime import datetime, timezone
 
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_messaging import seed
 
     seed(datetime.now(timezone.utc).replace(microsecond=0))
@@ -2828,7 +2849,7 @@ def seed_vpc() -> dict:
     """
     from datetime import datetime, timezone
 
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_vpc import seed
 
     seed(datetime.now(timezone.utc).replace(microsecond=0))
@@ -2843,7 +2864,7 @@ def seed_cloudwatch_logs() -> dict:
     """
     from datetime import datetime, timezone
 
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_logs import count_other_lines, seed
 
     now = datetime.now(timezone.utc).replace(microsecond=0)
@@ -2858,7 +2879,7 @@ def seed_ecs() -> dict:
     deployment that failed, a web front that's too big, tasks run on their own), as the clients ECSAnalyzer takes, for
     the web page's ECS.
     """
-    sys.path.insert(0, str(ROOT / "tests"))
+    sys.path.insert(0, str(FAKES))
     from fake_ecs import acme, clients
 
     return {"clients": clients(acme())}

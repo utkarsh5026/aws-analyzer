@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import io
 import json
+import threading
 import zipfile
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -271,3 +272,38 @@ def seed_beside(now: datetime | None = None) -> dict[str, str]:
     for url in sqs.list_queues(QueueNamePrefix="orders-dlq").get("QueueUrls", []):
         sqs.delete_queue(QueueUrl=url)
     return seed(now)
+
+
+WORK_SECONDS = 5
+TAKES = 5
+RESTS_FOR = 24
+BRINGS = 60
+
+
+def _fill_orders(sqs: Any, url: str) -> None:
+    for number in range(BRINGS):
+        sqs.send_message(QueueUrl=url, MessageBody=json.dumps({"order": f"ord-{number:04d}"}))
+
+
+def work_orders(stopping: threading.Event) -> None:
+    """
+    For a demo that's left open: fills the orders queue, works it down to empty, lets it rest, and fills it again until
+    `stopping`, a queue to watch drain and to be told about when it's empty. moto would hand each message to
+    orders-etl, which reads the queue, the moment it's sent, so it's told not to.
+    """
+    from moto.sqs.models import sqs_backends
+
+    sqs_backends[ACCOUNT][REGION].get_queue("orders").lambda_event_source_mappings.clear()
+    sqs = boto3.client("sqs", region_name=REGION)
+    url = sqs.get_queue_url(QueueName="orders")["QueueUrl"]
+    sqs.purge_queue(QueueUrl=url)
+    _fill_orders(sqs, url)
+    rested = 0
+    while not stopping.wait(WORK_SECONDS):
+        taken = sqs.receive_message(QueueUrl=url, MaxNumberOfMessages=TAKES).get("Messages", [])
+        for message in taken:
+            sqs.delete_message(QueueUrl=url, ReceiptHandle=message["ReceiptHandle"])
+        rested = 0 if taken else rested + 1
+        if rested >= RESTS_FOR:
+            rested = 0
+            _fill_orders(sqs, url)
