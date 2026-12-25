@@ -111,6 +111,11 @@
   opacity: 0;
 }
 
+@keyframes aa-word { from { opacity: 0; } }
+@keyframes aa-nim-puff { from { opacity: 0; scale: .96; } }
+@keyframes aa-nim-talk { 0%, 100% { scale: 1 .75; } 50% { scale: 1.12 1.5; } }
+@keyframes aa-nim-nod { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.6%; rotate: 1.2deg; } }
+
 @media (prefers-reduced-motion: no-preference) {
   .aa-nim :is(svg, span, i) {
     animation-delay: var(--aa-wait, 0s);
@@ -122,6 +127,11 @@
   .aa-mood-icon:is(.aa-is-working, .aa-is-thinking) > svg { animation: aa-turn 1s linear infinite; }
   .aa-live-nim { animation: aa-nim-land .75s cubic-bezier(.3, .9, .4, 1) backwards; }
   .aa-nim-gaze { transition: translate .18s ease-out; }
+
+  /* What Nim says appears word by word, and its mouth and body go along until the last one (ui/nim/Talk.tsx). */
+  .aa-word { animation: aa-word .25s ease-out backwards; animation-delay: calc(var(--aa-i) * var(--aa-word)); }
+  .aa-talking .aa-nim .aa-nim-mouth { animation: aa-nim-talk .19s ease-in-out infinite; }
+  .aa-talking .aa-nim .aa-nim-self { animation: aa-nim-nod .57s ease-in-out infinite; }
 
   .aa-nim-self { animation: aa-nim-float 2.6s; }
   .aa-nim-eyes { animation: aa-nim-blink 3.9s; }

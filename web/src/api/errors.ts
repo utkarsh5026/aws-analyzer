@@ -5,6 +5,7 @@
  */
 
 import type { Action, Finding, Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 
 /** Where a traceback says the function's own code failed (lambda_functions' CodeFrame). */
 export interface CodeFrame {
@@ -126,6 +127,8 @@ export interface ErrorsPage {
   /** The read stopped at its limit, back to covered_from. */
   truncated: boolean;
   covered_from: string | null;
+  /** What Nim can answer beside the verdict: why it fails, and whether it's serious. */
+  answers: NimAnswer[];
   errors: Record<string, string>;
   fate_errors: Record<string, string>;
 }

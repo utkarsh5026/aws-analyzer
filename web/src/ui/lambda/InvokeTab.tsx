@@ -605,6 +605,7 @@ function Result(props: {
       <VerdictPanel
         key={page.request_id || page.verdict.headline}
         verdict={page.verdict}
+        findings={page.findings}
         links={verdictLinks(name, page)}
         mood={page.ok ? "cheering" : "flopped"}
       />

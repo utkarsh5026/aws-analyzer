@@ -110,7 +110,7 @@ function Body({ page, name, offered }: { page: KbOverview; name: string; offered
   const hasFiles = page.tally.total > 0;
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={kbVerdictLinks(page, name)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={kbVerdictLinks(page, name)} />
       <Strip page={page} />
       <Unread page={page} />
       {hasFiles ? <FilesPanel page={page} name={name} /> : <SyncLanes page={page} />}

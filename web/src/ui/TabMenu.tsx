@@ -1,7 +1,8 @@
 /**
  * The menu a right-click on a tab, a group's chip or a line of the S3 browser opens at the pointer: a list of buttons
- * (Close, Close others, Open in new tab...). One open at a time, held in `menu`; a click elsewhere, Escape, scrolling or resizing
- * closes it, and the arrow keys move between its buttons.
+ * (Close, Close others, Open in new tab...). One open at a time, held in `menu`; a click elsewhere, Escape, resizing or
+ * the person scrolling closes it (not the page scrolling itself, as the tab strip and live lists do), and the arrow keys
+ * move between its buttons.
  */
 
 import { signal } from "@preact/signals";
@@ -92,12 +93,14 @@ export function TabMenu() {
     document.addEventListener("pointerdown", onPointer, true);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", closeMenu);
-    window.addEventListener("scroll", closeMenu, true);
+    window.addEventListener("wheel", closeMenu, { capture: true, passive: true });
+    window.addEventListener("touchmove", closeMenu, { capture: true, passive: true });
     return () => {
       document.removeEventListener("pointerdown", onPointer, true);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", closeMenu);
-      window.removeEventListener("scroll", closeMenu, true);
+      window.removeEventListener("wheel", closeMenu, true);
+      window.removeEventListener("touchmove", closeMenu, true);
     };
   }, [open]);
 

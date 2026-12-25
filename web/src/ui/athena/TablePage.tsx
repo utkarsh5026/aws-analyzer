@@ -234,7 +234,7 @@ function Readers({ page, options }: BodyProps) {
 function Body({ page, options, offered }: BodyProps & { offered: Set<string> }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={[]} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={[]} />
       <Strip page={page} />
       {page.notes.map((note) => (
         <p key={note} class={`${B_NOTE} aa-b-info`}>

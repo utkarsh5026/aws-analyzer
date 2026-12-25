@@ -669,6 +669,59 @@ def test_the_appearance_menu_picks_a_colour_scheme_and_closes_on_escape(page, se
     expect(page.locator(".aa-appearance-panel")).to_have_count(0)
 
 
+def test_nim_answers_why_a_function_fails_and_what_to_do_first(page, served):
+    """
+    The chips under a verdict: one question open at a time, its answer in the bubble with Nim's mood going along, the
+    error logs read only once someone asks why, and a second click putting the bubble away.
+    """
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url) if "/why?" in request.url else None)
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    panel = page.locator(".aa-ov-verdict")
+    why = panel.get_by_role("button", name="Why is it failing?")
+    expect(why).to_be_visible(timeout=20_000)
+    bubble = panel.locator(".aa-nim-bubble-box")
+    expect(bubble).to_have_count(0)
+    assert asked == []
+
+    why.click()
+    expect(bubble).to_contain_text("errors in its logs", timeout=20_000)
+    expect(why).to_have_attribute("aria-expanded", "true")
+    assert len(asked) == 1
+
+    panel.get_by_role("button", name="What do I do first?").click()
+    expect(bubble.locator(".aa-nim-says")).to_contain_text("Start with this:")
+    expect(panel.locator(".aa-nim")).to_have_class(re.compile("aa-is-worried"))
+    expect(why).to_have_attribute("aria-expanded", "false")
+
+    panel.get_by_role("button", name="What do I do first?").click()
+    expect(bubble).to_have_count(0)
+    expect(panel.locator(".aa-nim")).to_have_class(re.compile("aa-is-flopped"))
+
+
+def test_nim_answers_with_the_mascot_off_and_without_motion(page, served):
+    page.add_init_script("localStorage.setItem('aa-mascot', 'off')")
+    page.emulate_media(reduced_motion="reduce")
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    panel = page.locator(".aa-ov-verdict")
+    panel.get_by_role("button", name="Is it serious?").click(timeout=20_000)
+    expect(panel.locator(".aa-nim-says")).to_have_text("Yes: an event that keeps failing is lost for good.")
+    expect(panel.locator(".aa-b-command")).to_contain_text("aws lambda put-function-event-invoke-config")
+    expect(panel.locator(".aa-mood-icon")).to_be_visible()
+    expect(page.locator(".aa-nim, .aa-talking")).to_have_count(0)
+
+
+def test_nim_says_how_to_get_back_a_server_that_is_gone(page, served, troubles):
+    _open(page, served)
+    page.route("**/api/lambda_functions/functions/report-api*", lambda route: route.abort())
+    page.evaluate("location.hash = '#/lambda_functions/@function/report-api'")
+    trouble = page.locator(".aa-trouble")
+    trouble.get_by_role("button", name="How do I get it back?").click()
+    expect(trouble.locator(".aa-b-command")).to_contain_text("aws-analyzer serve")
+    trouble.get_by_role("button", name="Did I lose anything?").click()
+    expect(trouble.locator(".aa-nim-says")).to_contain_text("Nothing in your AWS account changed")
+
+
 def test_the_mascot_can_be_turned_off_for_plain_icons(page, served):
     """
     The Appearance menu's switch takes Nim off every page, a plain icon saying how things went, and a reload keeps it.
@@ -1938,6 +1991,21 @@ def test_a_command_open_already_switches_to_its_tab_and_tabs_close_together(page
     expect(page.locator(OPEN_TABS)).to_have_count(2)
     page.keyboard.press("Alt+KeyW")
     expect(page.locator(OPEN_TABS)).to_have_count(1)
+
+
+def test_a_tab_s_menu_stays_when_the_page_scrolls_itself_and_closes_when_you_scroll(page, served):
+    _open(page, served, "#/s3/find")
+    page.locator(".aa-tab.aa-on .aa-tab-link").click(button="right")
+    menu = page.locator(".aa-menu")
+    expect(menu).to_be_visible()
+    page.evaluate("""() => new Promise((drawn) => {
+      document.querySelector(".aa-tabs").dispatchEvent(new Event("scroll"));
+      requestAnimationFrame(() => requestAnimationFrame(drawn));
+    })""")
+    expect(menu).to_be_visible()
+    page.mouse.move(700, 600)
+    page.mouse.wheel(0, 200)
+    expect(menu).to_have_count(0)
 
 
 def test_a_service_s_tabs_fold_into_one_label_and_open_again(page, served):

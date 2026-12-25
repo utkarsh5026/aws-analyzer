@@ -416,7 +416,7 @@ function OverviewBody(props: { page: Page; names: string[]; offered: Set<string>
   };
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={machineVerdictLinks(page)} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={machineVerdictLinks(page)} />
       <Strip page={page} />
       <Notes page={page} />
       {page.daily.some((day) => day.started > 0) ? <ExecutionsChart page={page} /> : null}

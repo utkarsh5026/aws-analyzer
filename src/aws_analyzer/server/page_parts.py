@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable
 
-from .._kit.blockjson import _finding_json
+from .._kit.blockjson import _finding_json, _prose_parts
 from .._kit.datasets import json_value
 
 
@@ -32,6 +32,27 @@ def page_findings(pairs: list[tuple[str, str]]) -> list[PageFinding]:
     """
     ordered = sorted(pairs, key=lambda pair: pair[0] != "warn")
     return [PageFinding(**_finding_json(level, message)) for level, message in ordered]
+
+
+@dataclass
+class PageAnswer:
+    """
+    An answer Nim gives beside a verdict: the question, the sentence that answers it and the facts behind it as parts,
+    and the tone of the news. A service's own answers have these four fields, in words.
+    """
+
+    question: str
+    headline: list[dict[str, Any]]
+    points: list[list[dict[str, Any]]]
+    tone: str
+
+
+def page_answers(answers: Iterable[Any]) -> list[PageAnswer]:
+    """
+    A service's answers as the page draws them; None is a question its facts can't answer, which isn't offered.
+    """
+    return [PageAnswer(a.question, _prose_parts(a.headline), [_prose_parts(point) for point in a.points], a.tone)
+            for a in answers if a is not None]
 
 
 @dataclass

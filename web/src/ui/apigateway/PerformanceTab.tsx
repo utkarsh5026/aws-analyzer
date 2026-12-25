@@ -283,7 +283,7 @@ function verdictLinks(tab: Tab, place: TabPlace) {
 function Body({ tab, place }: { tab: Tab; place: TabPlace }) {
   return (
     <>
-      <VerdictPanel verdict={tab.verdict} links={verdictLinks(tab, place)} />
+      <VerdictPanel verdict={tab.verdict} findings={tab.findings} links={verdictLinks(tab, place)} />
       <LogNote api={tab.api} log={tab.log} />
       <Unread errors={tab.errors} />
       {tab.calls.length ? (

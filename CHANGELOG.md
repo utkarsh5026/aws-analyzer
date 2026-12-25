@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ☁️ **Browser: ask Nim why, how serious it is and what to do first** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
+  - Questions under a page's verdict open an answer in a bubble, with the command to copy, made from what was read (no AI).
+  - A failing Lambda function's say why it fails, and whether its failed events are lost or kept.
+  - An error can say what to do about it: the server that stopped, a sign-in that ran out, AWS asking for a pause.
 - 📨 **Browser: a queue, live on its page** ([#522](https://github.com/utkarsh5026/aws-analyzer/pull/522))
   - *Right now* says if a queue is draining and when it's empty, growing, or if nothing is taking its messages and what to check.
   - It marks the moment messages fail for good, with buttons to the errors of the function that reads the queue.
@@ -125,6 +129,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🧰 **Browser: a right-click menu stays open** ([#526](https://github.com/utkarsh5026/aws-analyzer/pull/526))
+  - It no longer closes by itself when the tabs or a live list scroll; scrolling yourself still closes it.
 - 📚 **Browser: a question typed to a knowledge base's file stays typed** ([#529](https://github.com/utkarsh5026/aws-analyzer/pull/529))
   - Typing in a file's question box the moment it appeared could empty it again.
 - 📊 **DynamoDB: throttled indexes are seen** ([#521](https://github.com/utkarsh5026/aws-analyzer/pull/521))

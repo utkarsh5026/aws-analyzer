@@ -265,6 +265,7 @@ function InsideBody({ page, service }: { page: LookPage<Inside>; service: Servic
     <>
       <VerdictPanel
         verdict={page.verdict}
+        findings={page.findings}
         links={
           body.is_whole || body.limit >= MORE_FILES
             ? []

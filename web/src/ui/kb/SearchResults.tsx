@@ -183,7 +183,7 @@ export function SearchFound({ page, kb }: { page: KbSearchPage; kb: string }) {
   const inChat = { label: "Ask it in the chat", href: kbChatPage(kb, page.question), isPrimary: true };
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={best ? [inChat] : []} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={best ? [inChat] : []} />
       <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
         <Stat label="Passages found" tone={page.passages.length ? "" : "bad"}>
           <dd>
@@ -343,7 +343,7 @@ export function QuestionsChecked({ page, kb }: { page: KbCheckPage; kb: string }
   const found = page.cases.filter((tested) => tested.rank !== null).length;
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={[]} />
+      <VerdictPanel verdict={page.verdict} findings={page.findings} links={[]} />
       <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
         <Stat label="Found their file" tone={found < page.cases.length ? "warn" : ""}>
           <dd>
