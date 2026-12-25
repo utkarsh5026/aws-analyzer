@@ -54,6 +54,14 @@ cells, explorer and chat windows) are frozen, getting fixes but no new features,
 web app covers them; the core stays a library. `/web`'s "What blocks a JavaScript-first page" lists what in the shared
 code still stops a page drawing data with JavaScript.
 
+## Next: solving problems across services (`/investigate`)
+
+The next goal is to take a symptom ("checkout is broken since 2pm") to its cause, with the evidence and the fix. It's
+built incident by incident, not service by service, and measured by a scorecard of accounts broken on purpose. The
+research, the contract a service fulfils (links, trouble, changes, checks), the rules, the phases, the open decisions
+and the progress table are in `.claude/skills/investigate/SKILL.md` (`/investigate`). Read it before adding a service or
+a check that reads across services.
+
 ## Restyling a web page (`/redesign`)
 
 A page that reads like a grid of equal cards is redesigned the way the Lambda function page's Overview was: a
