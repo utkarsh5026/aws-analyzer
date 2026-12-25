@@ -159,17 +159,36 @@ def _seed_services(demo: Any, services: tuple[str, ...]) -> dict[str, Any]:
 
 
 @contextlib.contextmanager
+def _class_put_back(cls: type) -> Iterator[None]:
+    """
+    Puts a class's own attributes back afterwards: demo.py's SageMaker machine replaces some of its analyzer's reads.
+    """
+    before = dict(vars(cls))
+    try:
+        yield
+    finally:
+        for name in set(vars(cls)) - set(before):
+            delattr(cls, name)
+        for name, value in before.items():
+            if vars(cls)[name] is not value:
+                setattr(cls, name, value)
+
+
+@contextlib.contextmanager
 def seeded_world(demo: Any, model: ModelChoice, services: tuple[str, ...] = ("lambda",)) -> Iterator[dict[str, Any]]:
     """
     moto with these services' demo data, for one run; the model's own AWS services pass through to AWS.
     """
     from moto import mock_aws
 
+    from aws_analyzer.sagemaker_env import SageMakerAnalyzer
+
     config = {"core": {"passthrough": {"services": list(model.passthrough), "urls": []}}}
     mock = mock_aws(config=config) if model.passthrough else mock_aws()
     mock.start()
     try:
-        yield _seed_services(demo, services)
+        with _class_put_back(SageMakerAnalyzer):
+            yield _seed_services(demo, services)
     finally:
         mock.stop()
 

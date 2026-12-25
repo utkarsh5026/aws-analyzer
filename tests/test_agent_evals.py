@@ -175,6 +175,15 @@ def reader(plan, text):
                                         "plan": False, "verify": False, "model_prices": {"gpt-test": (1.0, 1.0)}})
 
 
+def test_the_demo_machine_is_put_back_after_a_run():
+    from aws_analyzer.sagemaker_env import SageMakerAnalyzer
+
+    before = dict(vars(SageMakerAnalyzer))
+    with world.seeded_world(world.load_demo(), world.ModelChoice("none"), ("sagemaker",)):
+        assert dict(vars(SageMakerAnalyzer)) != before
+    assert dict(vars(SageMakerAnalyzer)) == before
+
+
 def test_the_question_across_services_needs_both(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", urllib.request.urlopen)
     case = cases.find_cases("across-services")[0]
