@@ -19,8 +19,9 @@ Points = list[tuple[str, str]]
 @dataclass(frozen=True)
 class Topic:
     """
-    A question it knows: its kind, its words ({n} is the function or bucket), what it thinks aloud, the tools it calls, the points
-    it writes from the facts ([] when they don't hold one) and the answer it gives from the tools' results.
+    A question it knows: its kind, its words ({n} is the function, bucket or state machine), what it thinks aloud, the
+    tools it calls, the points it writes from the facts ([] when they don't hold one) and the answer it gives from the
+    tools' results.
     """
 
     kind: str
@@ -32,7 +33,7 @@ class Topic:
 
     def name_in(self, text: str) -> str | None:
         """
-        The function or bucket a question of this topic is about ('' for one about them all), None for another question.
+        What a question of this topic is about ('' for one about them all), None for another question.
         """
         pattern = re.escape(self.asks).replace(re.escape("{n}"), "(?P<n>\\S+?)")
         found = re.search(pattern, text)

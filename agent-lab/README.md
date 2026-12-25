@@ -25,7 +25,7 @@ agent-lab                                 # --region eu-west-1, --profile dev
 
 Open the link it prints. If the agent has no model yet, the first page asks for one (Amazon Bedrock, OpenAI, Azure
 OpenAI, Anthropic, ...). Fill in the sentence, starting with what to ask
-about (your Lambda functions or your S3 buckets), press **Run the test** and watch.
+about (your Lambda functions, S3 buckets or Step Functions state machines), press **Run the test** and watch.
 
 ## How it decides what's right
 
@@ -34,10 +34,12 @@ Nobody knows the right answers about your account beforehand, so each test works
 1. **Facts.** Plain code, not a model, reads what you picked and writes down short sentences. For Lambda, the
    functions, their CloudWatch numbers and their errors: "orders-etl: 50 of 1,673 calls failed in the last 24 hours".
    For S3, every bucket's size and settings, then what the files in a few of them add up to: "demo-lake holds 1,123
-   files, 3.9 MB in all".
+   files, 3.9 MB in all". For Step Functions, the state machines and their counts, then why a few of them fail, followed
+   from the execution to the state it stopped at and the Lambda run behind it: "3 executions stopped at LoadOrders (the
+   Lambda function orders-etl) with KeyError".
 2. **Questions.** A model turns those facts into questions someone would ask, each with the points a right answer
    makes. A point holding a number, a name, a path or an error its facts don't is thrown away, so the model can't
-   invent an answer. Some questions are traps about a function or bucket that doesn't exist.
+   invent an answer. Some questions are traps about a function, bucket or state machine that doesn't exist.
 3. **Answers.** The agent answers each question with its own tools. It never sees the facts or the points.
 4. **Marks.** The model compares each answer with the points, and must quote the answer's own words for every mark. A
    quote that isn't there counts for nothing. Counts that move by themselves are read again before an answer is called
@@ -64,14 +66,17 @@ click one.
 
 ## What to know
 
-- **Lambda and S3 so far.** Another service is a `<service>_facts.py` in `agent_lab/trials/`, its line in
+- **Lambda, S3 and Step Functions so far.** Another service is a `<service>_facts.py` in `agent_lab/trials/`, its line in
   `FACT_READERS`, and its words in `SERVICES` (`lab.py`).
 - **What leaves AWS.** For Lambda: function names, settings and error messages. For S3: bucket, folder and file names,
-  sizes and settings, never what's in a file. They go to the model you pick, to write the questions and mark the
-  answers.
+  sizes and settings, never what's in a file. For Step Functions: state machine, state and execution names, settings,
+  error messages and the names of an input's fields, but not their values. They go to the model you pick, to write the
+  questions and mark the answers.
 - **Big S3 accounts are read in part.** Up to 8 buckets are looked at closely, and one with more than 20,000 files isn't
   listed, so no question asks about its files. With more than 60 buckets, none compares them all. The page says what was
   left out.
+- **Step Functions is read a week back.** Up to 8 state machines are looked at closely, the newest 50 failures of each.
+  An Express workflow with logging off keeps no record of its executions, so nothing is asked about why they fail.
 - **It costs what the models cost.** Set a limit on the first page; it only holds for a model whose price is known.
 - **Marks come from a model.** Use a stronger one to mark than to answer when you can, and ask 20 questions or more
   before you compare two models.
