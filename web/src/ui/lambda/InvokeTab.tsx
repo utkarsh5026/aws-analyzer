@@ -44,6 +44,7 @@ import { actionLabel, overviewActionRoute } from "../../lib/overview";
 import { ERRORS_TAB, functionPage, LOGS_TAB, pageForAction } from "../../lib/pages";
 import { dollars } from "../../lib/performance";
 import { mergeRuns, runTime } from "../../lib/runs";
+import { CodeText } from "../Coloured";
 import { Icon } from "../Icon";
 import { JsonEditor } from "../JsonEditor";
 import { B_NOTE, CHIP, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
@@ -550,7 +551,9 @@ function CallFacts({ page }: { page: InvokePage }) {
           </>
         ) : null}
       </dl>
-      <pre class={COMMAND}>{page.command}</pre>
+      <pre class={COMMAND}>
+        <CodeText text={page.command} />
+      </pre>
       <CopyButton text={page.command} label="Copy the command" />
     </section>
   );

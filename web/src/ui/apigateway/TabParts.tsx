@@ -12,6 +12,7 @@ import { CopyButton } from "../../blocks/actions";
 import { apiLabelFor, apiPageForAction } from "../../lib/apiPage";
 import { apiTabAddress, apiTabPage, tabWindow, windowOptions } from "../../lib/apiTabs";
 import { readArgs, type TimeWindow } from "../../lib/timeWindow";
+import { CodeText } from "../Coloured";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV_ENTER } from "../look";
 import { Trouble } from "../nim/Said";
@@ -141,7 +142,7 @@ export function Passing({ checks, step = 6 }: { checks: string[]; step?: number 
 export function Command({ text }: { text: string }) {
   return (
     <pre class={CODE}>
-      {text}
+      <CodeText text={text} />
       <CopyButton text={text} />
     </pre>
   );

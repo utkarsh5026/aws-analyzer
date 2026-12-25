@@ -7,7 +7,6 @@ import { CircleAlert, CircleCheck, Copy, CopyPlus, Upload } from "lucide-preact"
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { ArrivalPlan } from "../../../api/s3arrivals";
-import { CopyButton } from "../../../blocks/actions";
 import {
   buttonWords,
   type Choices,
@@ -21,8 +20,9 @@ import {
   rowsOf,
   topNames,
 } from "../../../lib/arrivals";
+import { CodeCard } from "../../CodeCard";
 import { Icon } from "../../Icon";
-import { B_PRE, GHOST, RUN, SPIN } from "../../look";
+import { GHOST, RUN, SPIN } from "../../look";
 import { DestinationField } from "./DestinationField";
 import { Layout } from "./Layout";
 import { AR_LABEL, AR_LINK, AR_SUB, AR_TITLE } from "./look";
@@ -86,8 +86,9 @@ function InPython({ code }: { code: string }) {
   return (
     <details class="aa-ar-python tw:mt-2.5 tw:text-muted tw:text-[.85rem]">
       <summary class="tw:cursor-pointer">The same thing in Python, for the first file</summary>
-      <pre class={`${B_PRE} tw:my-2 tw:mx-0`}>{code}</pre>
-      <CopyButton text={code} />
+      <div class="tw:mt-2">
+        <CodeCard code={code} language="python" />
+      </div>
     </details>
   );
 }

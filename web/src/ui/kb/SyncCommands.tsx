@@ -5,6 +5,7 @@
 
 import type { SyncStep } from "../../api/kb";
 import { CopyButton } from "../../blocks/actions";
+import { CodeText } from "../Coloured";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD } from "../look";
 
 const LINE = [
@@ -26,7 +27,9 @@ export function SyncCommands({ steps, step = 2 }: { steps: SyncStep[]; step?: nu
         {steps.map((each) => (
           <li key={each.data_source_id} class={LINE}>
             <span class="aa-kb-sync-name tw:font-semibold tw:text-[.84rem]">{each.data_source}</span>
-            <code>{each.command}</code>
+            <code>
+              <CodeText text={each.command} />
+            </code>
             <CopyButton text={each.command} />
           </li>
         ))}

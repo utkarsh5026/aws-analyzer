@@ -43,23 +43,12 @@ import type {
 import { CopyButton } from "../../blocks/actions";
 import { changedAgo } from "../../lib/ago";
 import { dateTimeWords, fileFacts, untilWords } from "../../lib/fileDetails";
-import { useCodeLines } from "../Coloured";
+import { CodeCard } from "../CodeCard";
 import { S3_READING, SPIN, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { useMinuteClock } from "../useClock";
 import { useRead } from "../useRead";
 
-const CODE_LINES = [
-  "aa-code-lines tw:[.aa-s3-code_&]:max-h-[260px] tw:[.aa-s3-code_&]:pt-2 tw:[.aa-s3-code_&]:pr-16",
-  "tw:[.aa-s3-code_&]:pb-2 tw:[.aa-s3-code_&]:pl-3 tw:[.aa-s3-code_&]:rounded-lg",
-  "tw:[.aa-s3-code_&]:bg-paper tw:[.aa-s3-code_&]:text-[.76rem] tw:[.aa-s3-code_&]:whitespace-pre-wrap",
-  "tw:[.aa-s3-code_&]:[overflow-wrap:anywhere]",
-  "tw:[.aa-s3-code_&]:[font-feature-settings:'calt'_0,'liga'_0] tw:[&:is(pre)]:m-0",
-  "tw:[&:is(pre)]:list-none tw:[&:is(pre)]:border tw:[&:is(pre)]:border-line tw:[&:is(pre)]:rounded-lg",
-  "tw:[&:is(pre)]:bg-surface tw:[&:is(pre)]:[font:.8rem/1.6_var(--mono)] tw:[&:is(pre)]:relative",
-  "tw:[&:is(pre)]:max-h-[calc(100vh_-_220px)] tw:[&:is(pre)]:overflow-auto tw:[&:is(pre)]:py-1.5",
-  "tw:[&:is(pre)]:px-0",
-].join(" ");
 const S3_TILE = [
   "aa-s3-tile tw:flex tw:flex-col tw:gap-0.5 tw:min-w-0 tw:py-2.5 tw:px-3 tw:border tw:border-line",
   "tw:rounded-[10px] tw:bg-surface",
@@ -188,30 +177,6 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
   "How it's protected": Lock,
 };
 
-function CodeBlock({ code, language }: { code: string; language: string }) {
-  const lines = useCodeLines(code, language);
-  return (
-    <div class="aa-s3-code tw:relative tw:mt-0.5">
-      <pre class={CODE_LINES}>
-        {lines.map((pieces, index) => (
-          <span class="aa-s3-code-line" key={index}>
-            {language === "shell" && index === 0 ? (
-              <span class="aa-s3-prompt tw:text-muted tw:select-none">$ </span>
-            ) : null}
-            {pieces.map((piece, at) => (
-              <span key={at} class={piece.style}>
-                {piece.text}
-              </span>
-            ))}
-            {"\n"}
-          </span>
-        ))}
-      </pre>
-      <CopyButton text={code} />
-    </div>
-  );
-}
-
 function TileCard({ tile }: { tile: Tile }) {
   const isUnprotected = tile.icon === "lock" && tile.tone !== "ok";
   const Icon = isUnprotected ? ShieldAlert : (TILE_ICONS[tile.icon] ?? Info);
@@ -273,7 +238,7 @@ function AdviceRow({ advice }: { advice: Advice }) {
         {advice.command ? (
           <details class={S3_ADVICE_FIX} open={advice.level === "warn"}>
             <summary>The command that does it</summary>
-            <CodeBlock code={advice.command} language="shell" />
+            <CodeCard code={advice.command} language="shell" />
           </details>
         ) : null}
       </div>
@@ -321,7 +286,7 @@ function UseIt({ samples, console }: { samples: CodeSample[]; console: string })
             </button>
           ))}
         </div>
-        <CodeBlock code={sample.code} language={sample.language} />
+        <CodeCard code={sample.code} language={sample.language} />
         {sample.note ? (
           <p class="aa-s3-use-note tw:m-0 tw:text-muted tw:text-[.78rem] tw:leading-[1.45]">{sample.note}</p>
         ) : null}

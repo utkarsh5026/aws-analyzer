@@ -7,12 +7,12 @@
 import { FileArchive, FolderInput, FolderOpen, FolderPlus, Upload, X } from "lucide-preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { type ArrivalPlan, planUpload } from "../../../api/s3arrivals";
-import { CopyButton } from "../../../blocks/actions";
 import { type Choices, count, goingOf, NO_CHOICES, type Row } from "../../../lib/arrivals";
 import { md5 } from "../../../lib/md5";
 import { humanSize } from "../../../lib/progress";
+import { CodeCard } from "../../CodeCard";
 import { Icon } from "../../Icon";
-import { B_PRE, GHOST, RUN, SPIN } from "../../look";
+import { GHOST, RUN, SPIN } from "../../look";
 import { FileIcon } from "../FileIcon";
 import { type Batch, filesFromBox, type LocalFile, type PackedBatch, sentBy } from "./incoming";
 import { AR_CARD, AR_SUB, AR_TITLE } from "./look";
@@ -58,10 +58,7 @@ export function UploadsOff({ onClose }: { onClose: () => void }) {
         This page only reads your AWS account unless you say otherwise. To upload and copy files, stop the server and
         start it again with:
       </p>
-      <pre class={`${B_PRE} tw:m-0`}>{TURN_ON}</pre>
-      <div>
-        <CopyButton text={TURN_ON} />
-      </div>
+      <CodeCard code={TURN_ON} language="shell" />
       <p class={AR_SUB}>
         It never deletes or moves anything, and it asks before it replaces a file. The role needs s3:PutObject on the
         bucket.

@@ -11,7 +11,8 @@ import { type SharePage, shareAddress } from "../../api/s3plans";
 import type { BrowsedEntry } from "../../api/types";
 import { CopyButton } from "../../blocks/actions";
 import { clockWords, lifetimeWords } from "../../lib/s3Plans";
-import { B_NOTE, B_PRE, B_WRAP, CHIP, LOADING, PLAN, PLAN_NOTE } from "../look";
+import { CodeCard } from "../CodeCard";
+import { B_NOTE, CHIP, LOADING, PLAN, PLAN_NOTE } from "../look";
 
 const PLAN_CHIPS = [
   "aa-plan-chips tw:flex tw:flex-wrap tw:gap-2 tw:m-0 tw:p-0 tw:border-0 tw:[&_legend]:w-full",
@@ -139,10 +140,7 @@ export function ShareLink({ entry }: { entry: BrowsedEntry }) {
         A link can't be taken back once it's sent: it stops only when it expires, or when the credentials that signed it
         are revoked. For a longer one, sign it with a profile that has an IAM user's key:
       </p>
-      <div class={B_PRE}>
-        <CopyButton text={`${page.command} --profile <profile>`} />
-        <pre class={B_WRAP}>{`${page.command} --profile <profile>`}</pre>
-      </div>
+      <CodeCard code={`${page.command} --profile <profile>`} language="shell" />
     </div>
   );
 }
