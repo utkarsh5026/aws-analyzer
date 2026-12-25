@@ -298,13 +298,27 @@ A notice says so on whatever page you're on. While the page is hidden, your brow
 
 An Express workflow's executions can't be waited for, because Step Functions doesn't list them. A function's calls are counted from CloudWatch, which is about three minutes behind.
 
+### Saved sets { #watch-sets }
+
+Keep a wall under a name, like *Checkout* or *Nightly ETL*, and bring it back with a click.
+{ .gist }
+
+- **Save one:** press **Sets** on the Watch tab, type a name and press <kbd>Enter</kbd>. The button then shows that name.
+- **Open one:** pick it in the same list. Its things take the place of what's on the wall. Anything you asked to be told about stays, and if something on the wall is in no set, it asks before dropping it.
+- **Change one:** open it, add or remove things, then press *Save changes to Checkout*.
+- **Delete one:** press the bin beside it, twice. What's on the wall stays.
+
+**Watch a whole workflow:** on a state machine's page, under *What it calls*, press **Watch it and what it calls**. The state machine goes on the wall with every function, queue and state machine its steps name. A table or topic can't be watched yet, and neither can something the workflow picks while it runs.
+
+Only the open set is read, so the others cost nothing and don't tell you anything. You can keep 20.
+
 ??? more "How often it reads, what it costs, and what it keeps"
 
     `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage) and a Standard state machine's newest executions (ListExecutions) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, and the end of a failed execution's history, are read only while it's failing. The list of lines is read only while the tab is open (FilterLogEvents, which costs nothing). The wall says what that costs, about 7 cents for four things over a working day.
 
     It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
 
-    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, and what to tell you about each), so it's there next time and a restarted server goes on waiting. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
+    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, and what to tell you about each), so it's there next time and a restarted server goes on waiting. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
 
 ## Every function, at a glance { #functions }
 

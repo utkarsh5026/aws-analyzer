@@ -2,7 +2,8 @@
 Watch's routes: GET /api/watch the wall as it's known now (nothing is read from AWS to answer it, so the page asks
 often), POST /api/watch {kind, name} watches one more thing, DELETE /api/watch?id= stops watching one. POST
 /api/watch/waits {kind, name, wait, about} tells once when something of a thing is over ("Tell me when..."), watching it
-too, and DELETE /api/watch/waits?id=&wait= takes that away. Each answers the whole wall.
+too, and DELETE /api/watch/waits?id=&wait= takes that away. POST /api/watch/sets {name} saves the wall as a set, POST
+/api/watch/sets/open {name} puts a set on it and DELETE /api/watch/sets?name= deletes one. Each answers the whole wall.
 """
 
 from __future__ import annotations
@@ -40,6 +41,14 @@ class WaitAsked(WatchAsked):
 
     wait: str
     about: str = ""
+
+
+class SetAsked(BaseModel):
+    """
+    A saved set, by its name.
+    """
+
+    name: str
 
 
 class LazyWatcher:
@@ -119,4 +128,19 @@ def add_watch_routes(app: FastAPI, watcher: LazyWatcher, check_token: Callable[.
     @app.delete("/api/watch/waits", dependencies=[Depends(check_token)])
     def forget_wait(id: str, wait: str) -> dict[str, Any]:
         watcher.get().forget_wait(id, wait)
+        return page_json(watcher.get().wall())
+
+    @app.post("/api/watch/sets", dependencies=[Depends(check_token)])
+    def save_set(asked: SetAsked) -> dict[str, Any]:
+        _refusing(lambda: watcher.get().save_set(asked.name))
+        return page_json(watcher.get().wall())
+
+    @app.post("/api/watch/sets/open", dependencies=[Depends(check_token)])
+    def open_set(asked: SetAsked) -> dict[str, Any]:
+        _refusing(lambda: watcher.get().open_set(asked.name))
+        return page_json(watcher.get().wall())
+
+    @app.delete("/api/watch/sets", dependencies=[Depends(check_token)])
+    def forget_set(name: str) -> dict[str, Any]:
+        watcher.get().forget_set(name)
         return page_json(watcher.get().wall())

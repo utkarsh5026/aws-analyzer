@@ -354,6 +354,25 @@ def _hash(page: Page) -> str:
     return page.evaluate("decodeURIComponent(location.hash)")
 
 
+def _assert_centred(panel) -> None:
+    """
+    The panel has the same room on its left as on its right, in the box around it.
+    """
+    box, around = panel.bounding_box(), panel.locator("..").bounding_box()
+    left_of, right_of = box["x"] - around["x"], around["x"] + around["width"] - box["x"] - box["width"]
+    assert left_of > 0 and abs(left_of - right_of) < 2
+
+
+def test_a_missing_permission_is_centred_on_a_list_page(page, served):
+    message = ("AWS refused it (AccessDeniedException): User: arn:aws:iam::123456789012:user/ana is not authorized to "
+               "perform: dynamodb:ListTables on resource: * because no identity-based policy allows it")
+    page.route("**/api/dynamodb/tables*", lambda route: route.fulfill(status=502, json={"message": message}))
+    _open(page, served, "#/dynamodb/tables")
+    panel = page.locator("section.aa-access")
+    expect(panel.locator("h3")).to_have_text("Couldn't read the tables: a permission is missing")
+    _assert_centred(panel)
+
+
 def test_a_missing_permission_shows_the_policy_to_add(page, served):
     message = ("AWS refused it (AccessDeniedException): User: arn:aws:sts::123456789012:assumed-role/notebook-role/i-0 "
                "is not authorized to perform: lambda:GetFunction on resource: "
@@ -366,6 +385,9 @@ def test_a_missing_permission_shows_the_policy_to_add(page, served):
     expect(panel).to_contain_text("The role notebook-role isn't allowed lambda:GetFunction")
     expect(panel.locator("pre")).to_contain_text("function:orders-etl")
     expect(panel.locator("pre")).not_to_contain_text("lambda:ListFunctions")
+    expect(panel.locator("pre .tok-propertyName", has_text="Action")).to_be_visible()
+    expect(panel.locator("pre .tok-string", has_text="lambda:GetFunction")).to_be_visible()
+    _assert_centred(panel)
     panel.get_by_role("button", name="Everything for Lambda").click()
     expect(panel.locator("pre")).to_contain_text("lambda:ListFunctions")
 
@@ -4044,6 +4066,8 @@ def watched_queue(served, monkeypatch) -> Iterator[str]:
     headers = {"X-AWS-Analyzer-Token": TOKEN}
     for tile in httpx.get(f"{served}/api/watch", headers=headers).json()["tiles"]:
         httpx.delete(f"{served}/api/watch", params={"id": tile["id"]}, headers=headers)
+    for saved in httpx.get(f"{served}/api/watch", headers=headers).json()["sets"]:
+        httpx.delete(f"{served}/api/watch/sets", params={"name": saved["name"]}, headers=headers)
     for url in (dead, source):
         sqs.delete_queue(QueueUrl=url)
 
@@ -4141,6 +4165,66 @@ def test_a_queue_says_once_on_any_page_when_its_empty(page, served, watched_queu
     page.locator(".aa-watch-ask").click()
     page.locator(".aa-tell-choices button", has_text="it's empty").click()
     expect(page.locator(".aa-watch-notice")).to_contain_text(f"{WATCHED_QUEUE} is empty already")
+
+
+def test_a_wall_is_saved_as_a_set_opened_and_deleted(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/messaging/@queue/{WATCHED_QUEUE}")
+    page.locator(".aa-pagetitle .aa-watch").click()
+    page.locator(".aa-tab-watch a").click()
+    sets, box = page.locator(".aa-sets"), page.locator(".aa-sets-box")
+    sets.click()
+    box.locator("input").fill("Refunds")
+    page.keyboard.press("Enter")
+    expect(sets).to_have_text("Refunds")
+    page.goto(f"{served}/?token={TOKEN}#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-pagetitle .aa-watch").click()
+    page.locator(".aa-tab-watch a").click()
+    tiles = page.locator(".aa-watch-tile")
+    expect(tiles).to_have_count(2)
+    expect(page.locator(".aa-set-keep")).to_have_text("Save changes to Refunds")
+    sets.click()
+    box.locator(".aa-set-open").click()
+    expect(box.locator(".aa-set-ask")).to_contain_text("orders-etl isn't in a set, so opening this one drops it.")
+    expect(tiles).to_have_count(2)
+    box.locator("button", has_text="Open Refunds anyway").click()
+    expect(tiles).to_have_count(1)
+    expect(page.locator(".aa-set-keep")).to_have_count(0)
+    tiles.locator(".aa-watch-drop").click()
+    page.locator(".aa-sets-first button", has_text="Open Refunds").click()
+    expect(tiles).to_contain_text(WATCHED_QUEUE)
+    sets.click()
+    box.locator(".aa-set-drop").click()
+    box.locator(".aa-set-drop", has_text="Delete?").click()
+    expect(box).to_contain_text("Give this wall a name")
+    expect(tiles).to_have_count(1)
+
+
+@pytest.fixture
+def called_functions() -> Iterator[None]:
+    """
+    The functions order-pipeline calls that the account doesn't have.
+    """
+    functions = boto3.client("lambda", region_name="us-east-1")
+    role = functions.get_function(FunctionName="orders-etl")["Configuration"]["Role"]
+    names = ("validate-order", "charge-card", "resize-image")
+    for name in names:
+        functions.create_function(FunctionName=name, Runtime="python3.13", Role=role, Handler="app.handler",
+                                  Code={"ZipFile": b"code"})
+    yield
+    for name in names:
+        functions.delete_function(FunctionName=name)
+
+
+def test_a_state_machine_is_watched_with_what_it_calls(page, served, watched_queue, called_functions):
+    page.goto(f"{served}/?token={TOKEN}#/stepfunctions/@machine/order-pipeline")
+    button = page.locator(".aa-watch-all")
+    expect(button).to_have_text(re.compile(r"Watch it and what it calls \(\d\)"))
+    count = int(re.search(r"\d", button.inner_text())[0])
+    button.click()
+    expect(button).to_have_text(f"Watching all {count}")
+    button.click()
+    expect(page.locator(".aa-watch-tile")).to_have_count(count)
+    expect(page.locator(".aa-watch-grid")).to_contain_text("order-pipeline")
 
 
 def test_w_watches_a_function_on_its_page_but_not_while_typing(page, served, watched_queue):

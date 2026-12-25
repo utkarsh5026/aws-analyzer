@@ -296,11 +296,25 @@ class Story:
 
 
 @dataclass(frozen=True)
+class SetShown:
+    """
+    A saved set as the page lists it: its name, its things' names, whether it's the one open, and whether the wall has
+    changed since.
+    """
+
+    name: str
+    things: list[str]
+    is_open: bool = False
+    is_changed: bool = False
+
+
+@dataclass(frozen=True)
 class Wall:
     """
     Everything on the wall: a tile per thing in the order they were added, what started and recovered lately, what
     can be watched, how many things at most, what watching costs for COST_HOURS hours, and why the last read of
     CloudWatch failed ('' when it didn't). Every lane's minutes start at `clock`, and `story` says what went first.
+    `sets` are the saved sets, and `unsaved` the names of the things that are in none and would leave with the wall.
     """
 
     tiles: list[Tile]
@@ -313,3 +327,5 @@ class Wall:
     problem: str = ""
     clock: datetime | None = None
     story: Story = field(default_factory=Story)
+    sets: list[SetShown] = field(default_factory=list)
+    unsaved: list[str] = field(default_factory=list)

@@ -62,7 +62,7 @@ export const HEAD = [
   "aa-head tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
   "tw:[:where(&)_a]:text-accent tw:[&_h1]:mt-0 tw:[&_h1]:mx-0 tw:[&_h1]:mb-1.5 tw:[&_h1]:text-[1.55rem]",
   "tw:[&_h1]:font-semibold tw:[&_h1]:[letter-spacing:-.01em] tw:[&_h1_code]:text-[.92em]",
-  "tw:[.aa-fl-top_&]:m-0",
+  "tw:[.aa-fl-top_&]:m-0 tw:[.aa-fl-top_&]:has-[section.aa-access]:basis-full",
 ].join(" ");
 
 export const STATUS = [
