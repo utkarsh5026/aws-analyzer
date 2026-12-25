@@ -2,6 +2,7 @@
 
 import type { Part } from "../blocks/types";
 import type { PageFinding } from "./errors";
+import type { WrittenLine } from "./logLine";
 
 export type EcsListStep = "list" | "usage";
 
@@ -154,6 +155,6 @@ export interface TaskLog {
   containers: string[];
   group: string;
   stream: string;
-  lines: [string, string][];
+  lines: WrittenLine[];
   missing: string;
 }

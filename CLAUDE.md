@@ -1844,8 +1844,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   exit codes and words into a `Stop`, a routine one not a failure), `events` (what ECS writes about a service),
   `findings`, `cost` (`service_cost` at Fargate's prices, none for EC2; `smaller_size`), `listing` (`service_status`,
   `problem_rank`) and `overview` (`service_overview`, which a line in the list and the page both draw). ECS keeps a
-  stopped task about an hour and 100 events, which the pages say. `tests/fake_ecs.py`'s `acme()` is the scene, for the
-  tests, demo.py's `seed_ecs()` and `/redesign`'s server.
+  stopped task about an hour and 100 events, which the pages say. A task's lines get their badges' levels from
+  `server/log_lines.py` (`written_line`, over `cloudwatch_logs`' `read_line`), as a Glue run's do, drawn by
+  `ui/WrittenLines.tsx`. `tests/fake_ecs.py`'s `acme()` is the scene, for the tests, demo.py's `seed_ecs()` and
+  `/redesign`'s server.
 - `glue_list.py`, `glue_pages.py`: Glue jobs, pages only like ECS (`#/glue/jobs`, `#/glue/@job/<name>` and
   `#/glue/@job_run/<run id>?job=<name>`, `web/src/ui/glue/`, loaded with import() on first open by `LazyGlue.tsx`, pure
   side `lib/glueList.ts` and `lib/glue.ts`), routes in `glue_routes.py`, imported on first use: `GET

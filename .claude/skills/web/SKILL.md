@@ -678,7 +678,7 @@ not started, needs the user.
 | Live logs | in progress | #507 | First part: no line lost (streams go on from their last read, `lib/following.ts`; `feeds.py`'s `_LogReads`), and Pause (`ui/Pause.tsx`). Next: one live view for Lambda, CloudWatch Logs and Watch (search while live, verdict and problems kept current, repeats folded), then reading faster while lines come. |
 | A calmer frame | in review | #504 | The bar's search on one line and the region alone; one Ask button, in the bar, opening the drawer; tabs that narrow, then wait in the list; the rail's icons grey but for the open one; the S3 list at full width with *Info* for the folder's panel (`folderInfoShown`), *Filters* inside the box, the rest in ⋯. |
 | An S3 file's own page | in review | #510 | Right-click a line of the S3 list for its menu (`ui/s3/rowMenu.ts`); a file opens at `#/s3/@file/<bucket>/<key>` (`ui/s3/FilePage.tsx`) with the panel's looks (`ui/s3/FileLooks.tsx`) over the whole page. |
-| Log lines in colour | in review | #519 | One badge per level and IDs in violet wherever a log line shows (`ui/LogLook.tsx`, `lib/logText.ts`); *OK* only from a SUCCESS level or a 2xx (`_kit/loglevels.py`). Not yet: ECS task and Glue run logs, which send no level. |
+| Log lines in colour | in review | #519 | One badge per level and IDs in violet wherever a log line shows (`ui/LogLook.tsx`, `lib/logText.ts`); *OK* only from a SUCCESS level or a 2xx (`_kit/loglevels.py`). ECS tasks and Glue runs read each level with `server/log_lines.py`. |
 
 ### Motion (December 2026)
 

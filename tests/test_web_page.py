@@ -3400,7 +3400,8 @@ def test_the_ecs_list_leads_with_the_service_thats_down_and_narrows(page, served
     expect(page.locator(".aa-fl-empty")).to_contain_text("No service matches")
     failed_job = page.locator(".aa-el-lone .aa-ecs-task", has_text="Crashed (exit code 1)")
     failed_job.locator("button").first.click()
-    expect(failed_job.locator(".aa-ecs-lines")).to_contain_text("ValueError")
+    failed = failed_job.locator(".aa-ecs-lines li", has_text="ValueError")
+    expect(failed.locator(".aa-level")).to_have_text("ERROR")
 
 
 def test_an_ecs_services_page_leads_from_its_verdict_to_what_the_task_said_last(page, served):
@@ -3437,6 +3438,7 @@ def test_a_glue_jobs_page_leads_from_its_verdict_to_the_line_that_failed(page, s
     expect(page).to_have_url(re.compile(r"#/glue/@job_run/jr_\w+\?job=orders-daily-etl$"))
     expect(page.locator(".aa-gl-said")).to_contain_text("UNRESOLVED_COLUMN")
     expect(page.locator(".aa-gl-lines .aa-telling").first).to_contain_text("Traceback")
+    expect(page.locator(".aa-gl-lines .aa-telling .aa-level").first).to_have_text("ERROR")
     page.locator(".aa-gl-log button", has_text="Output").click()
     expect(page.locator(".aa-gl-lines")).to_contain_text("reading raw_orders")
     page.locator(".aa-crumbs a", has_text="orders-daily-etl").click()

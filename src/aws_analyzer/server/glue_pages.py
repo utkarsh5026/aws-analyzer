@@ -33,8 +33,9 @@ from ..glue.analysis import (
     runs_cost, telling_lines, trigger_words, version_words, worker_use,
 )
 from ..glue.analyzer import LIST_DAYS, LONGEST_DAYS, PERMISSIONS
-from ..glue.models import ON_DEMAND, GlueJob, GlueTrigger, JobFacts, LogStream, MetricPoint, RunFacts, RunLog
+from ..glue.models import ON_DEMAND, GlueJob, GlueTrigger, JobFacts, LogLine, LogStream, MetricPoint, RunFacts, RunLog
 from .glue_parts import PageRun, page_run
+from .log_lines import WrittenLine, written_line
 from .page_parts import PageFinding, page_findings
 from .runner import ReportRunner
 
@@ -155,13 +156,11 @@ class RunPage:
 
 
 @dataclass
-class PageLine:
+class PageLine(WrittenLine):
     """
     One line of a log, and whether it's among those that say what went wrong.
     """
 
-    at: datetime
-    text: str
     is_telling: bool
 
 
@@ -253,13 +252,18 @@ def run_page(found: RunFacts, prices: dict[str, float], read_at: datetime) -> Ru
     )
 
 
+def _page_line(line: LogLine, *, is_telling: bool) -> PageLine:
+    written = written_line(line.at, line.text)
+    return PageLine(written.at, written.text, written.level, is_telling)
+
+
 def log_page(log: RunLog) -> RunLogPage:
     """
     A run's log as the page draws it, the lines that say what went wrong marked.
     """
     telling = telling_lines(log.lines)
     marked = range(telling.start, telling.end + 1) if telling else range(0)
-    lines = [PageLine(line.at, line.text, place in marked) for place, line in enumerate(log.lines)]
+    lines = [_page_line(line, is_telling=place in marked) for place, line in enumerate(log.lines)]
     group = next((stream.group for stream in log.streams if stream.key == log.picked), "")
     return RunLogPage(log.streams, log.picked, group, lines, telling.script_line if telling else None, log.missing)
 

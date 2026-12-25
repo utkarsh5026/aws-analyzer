@@ -67,7 +67,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🌐 **Browser: log lines in colour, by level** ([#519](https://github.com/utkarsh5026/aws-analyzer/pull/519))
   - Each line's level is a badge with its own icon: red error, amber warning, green OK, blue info, violet debug.
   - A line is *OK* when its level is `SUCCESS` or it logs an HTTP 2xx status, never from what its words say.
-  - Request and trace IDs are in violet, in CloudWatch Logs, Lambda runs, Step Functions' live logs and Watch.
+  - Request and trace IDs are in violet, in CloudWatch Logs, Lambda runs, Step Functions' live logs, ECS tasks, Glue runs and Watch.
 - 🌐 **Browser: code and commands in colour** ([#517](https://github.com/utkarsh5026/aws-analyzer/pull/517))
   - Every AWS CLI command is coloured by its parts: the service, the options, the paths and any JSON in it.
   - S3's snippets sit in a small window that says what runs them, the AWS CLI's with AWS's logo, and are set in Cascadia Code.
