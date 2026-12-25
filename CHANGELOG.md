@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🌐 **Browser: save what you watch as a set**
+- 🌐 **Browser: save what you watch as a set** ([#513](https://github.com/utkarsh5026/aws-analyzer/pull/513))
   - Press *Sets* on the Watch tab to keep the wall under a name, like Checkout, and open it again with a click.
   - It asks before dropping something that's in no set, and keeps what you're waiting to be told about.
   - A state machine's page has *Watch it and what it calls*, which puts the whole workflow on the wall.
