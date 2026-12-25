@@ -28,7 +28,7 @@ import {
   verdictLinks,
 } from "../../lib/ecs";
 import { monthlyMoney } from "../../lib/functionList";
-import type { Route } from "../../lib/route";
+import { parseRoute, type Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET } from "../look";
@@ -39,6 +39,7 @@ import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
+import { WatchPageButton } from "../watch/WatchButton";
 import { EcsSide } from "./EcsSide";
 import { EventsTab } from "./EventsTab";
 import { SettingsTab } from "./SettingsTab";
@@ -223,6 +224,7 @@ function Head({ service, name, page }: { service: Service; name: string; page: P
         <ServiceIcon service={service} />
         <code>{page?.service.name ?? name.split("/").at(-1)}</code>
         {page ? <RegionTag code={page.service.region} /> : null}
+        <WatchPageButton route={parseRoute(servicePage(name))} />
       </h1>
     </div>
   );

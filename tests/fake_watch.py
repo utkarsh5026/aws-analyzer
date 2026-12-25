@@ -1,8 +1,9 @@
 """
-The last hour of acme's functions, queues, state machines, tables and APIs for Watch, put in moto minute by minute beside what the other seeds made:
+The last hour of acme's functions, queues, state machines, tables, APIs and ECS services for Watch, put in moto minute
+by minute beside what the other seeds made:
 orders-etl failing since nine minutes ago with a KeyError, report-api answering as usual, an email-jobs queue
-with a few messages waiting, image-resize-express running often, the sessions table in use and orders-api answering
-5xx since a minute after orders-etl began to fail. Used by the page's tests, its demo server and the guide's
+with a few messages waiting, image-resize-express running often, the sessions table in use, orders-api answering
+5xx since a minute after orders-etl began to fail, and checkout-api's tasks filling their memory. Used by the page's tests, its demo server and the guide's
 screenshots.
 """
 
@@ -72,6 +73,27 @@ def _put_table(now: datetime, minutes: int) -> None:
         *_points("ConsumedWriteCapacityUnits", "TableName", "sessions", now, _wave(60, 15, minutes))])
 
 
+def _put_service(name: str, now: datetime, memory: list[float], cpu: list[float]) -> None:
+    """
+    The share of their memory and CPU that the tasks of a service of the prod cluster use, a minute at a time.
+    """
+    cluster = {"Name": "ClusterName", "Value": "prod"}
+    points = [*_points("MemoryUtilization", "ServiceName", name, now, memory),
+              *_points("CPUUtilization", "ServiceName", name, now, cpu)]
+    boto3.client("cloudwatch", region_name=REGION).put_metric_data(Namespace="AWS/ECS", MetricData=[
+        {**point, "Dimensions": [cluster, *point["Dimensions"]]} for point in points])
+
+
+def put_services(now: datetime, minutes: int) -> None:
+    """
+    checkout-api's memory filling up again and again until its tasks are killed, and payments-worker's use, which is
+    as usual.
+    """
+    filling = [62 + 7.4 * (minute % 6) for minute in range(minutes)]
+    _put_service("checkout-api", now, filling, _wave(40, 8, minutes))
+    _put_service("payments-worker", now, _wave(61, 3, minutes), _wave(48, 6, minutes))
+
+
 def _wave(middle: float, height: float, minutes: int = MINUTES) -> list[float]:
     return [round(middle + height * math.sin(minute / 5) + (minute * 7) % 3) for minute in range(minutes)]
 
@@ -103,8 +125,8 @@ def _log_errors(group: str, now: datetime) -> None:
 
 def seed_minutes(now: datetime) -> None:
     """
-    The hour before `now` for orders-etl, report-api, image-resize-express, orders-api, the sessions table and the
-    email-jobs queue.
+    The hour before `now` for orders-etl, report-api, image-resize-express, orders-api, the sessions table, two
+    ECS services and the email-jobs queue.
     """
     _forget_days(now)
     cloudwatch = boto3.client("cloudwatch", region_name=REGION)
@@ -124,6 +146,7 @@ def seed_minutes(now: datetime) -> None:
     cloudwatch.put_metric_data(Namespace="AWS/States", MetricData=_points(
         "ExecutionsSucceeded", "StateMachineArn", machine_arn("image-resize-express"), now, _wave(18, 6)))
     _put_table(now, MINUTES)
+    put_services(now, MINUTES)
     _put_api(now, MINUTES, range(MINUTES - FAILING_FOR + 1, MINUTES))
     _log_errors("/aws/lambda/orders-etl", now)
     sqs = boto3.client("sqs", region_name=REGION)
@@ -151,6 +174,7 @@ def seed_ahead(now: datetime) -> None:
         "ExecutionsSucceeded", "StateMachineArn", machine_arn("image-resize-express"), end,
         _wave(18, 6, AHEAD_MINUTES)))
     _put_table(end, AHEAD_MINUTES)
+    put_services(end, AHEAD_MINUTES)
     _put_api(end, AHEAD_MINUTES, range(FAILING_ON))
 
 

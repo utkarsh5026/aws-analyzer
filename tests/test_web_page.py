@@ -4206,6 +4206,24 @@ def test_a_wall_is_saved_as_a_set_opened_and_deleted(page, served, watched_queue
     expect(tiles).to_have_count(1)
 
 
+def test_an_ecs_service_is_watched_from_its_line_and_waited_for_on_its_page(page, served, watched_queue):
+    _open(page, served, "#/ecs")
+    line = page.locator(".aa-el-row", has_text="checkout-api").first
+    line.hover()
+    line.locator(".aa-watch").click()
+    expect(line.locator(".aa-watch")).to_have_text("Watching")
+    page.goto(f"{served}/?token={TOKEN}#/ecs/@service/prod%2Fcheckout-api")
+    expect(page.locator(".aa-pagetitle .aa-watch")).to_have_text("Watching")
+    page.locator(".aa-pagetitle .aa-tell").click()
+    page.locator(".aa-tell-choice", has_text="its deployment has finished").click()
+    page.locator(".aa-tab-watch a").click()
+    tile = page.locator(".aa-watch-tile")
+    expect(tile).to_contain_text("Short of tasks: 2 of 4 tasks running")
+    expect(tile.locator(".aa-wait")).to_contain_text("0 of 4 tasks on checkout-api:42, 6 failed")
+    tile.locator("a", has_text="See why").click()
+    expect(page.locator(".aa-ecs-task").first).to_contain_text("Ran out of memory")
+
+
 @pytest.fixture
 def called_functions() -> Iterator[None]:
     """

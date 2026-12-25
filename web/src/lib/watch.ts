@@ -147,8 +147,9 @@ function rounded(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: value < 10 ? 1 : 0 });
 }
 
-/** A metric's value with its unit: '11', '4.2 s', '320 ms', '3 min'. */
+/** A metric's value with its unit: '11', '4.2 s', '320 ms', '3 min', '61%'. */
 export function amountWords(value: number, unit: string): string {
+  if (unit === "%") return `${rounded(value)}%`;
   if (unit === "ms" && value < MS_PER_SECOND) return `${Math.round(value)} ms`;
   const seconds = unit === "ms" ? value / MS_PER_SECOND : value;
   if (unit !== "ms" && unit !== "s") return `${rounded(value)}${unit ? ` ${unit}` : ""}`;

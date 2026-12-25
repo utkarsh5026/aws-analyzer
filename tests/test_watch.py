@@ -16,6 +16,7 @@ from typing import Any
 
 import boto3
 import fake_apigateway
+import fake_ecs
 import pytest
 from botocore.client import BaseClient
 from fastapi.testclient import TestClient
@@ -23,11 +24,12 @@ from moto import mock_aws
 
 from aws_analyzer.apigateway import Api, ErrorGroup, Stage
 from aws_analyzer.dynamodb import IndexInfo, TableInfo
+from aws_analyzer.ecs import Deployment, ECSAnalyzer, EcsService, EcsTask, ServiceEvent, ServiceFacts, TaskContainer
 from aws_analyzer.messaging import MessagingAnalyzer, MessagingView
 from aws_analyzer.messaging.models import Queue
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
-from aws_analyzer.server.watch import api_kind, lambda_kind, machine_kind, queue_kind, table_kind
+from aws_analyzer.server.watch import api_kind, ecs_kind, lambda_kind, machine_kind, queue_kind, table_kind
 from aws_analyzer.server.watch.alerts import RECOVERED, STARTED, Known, next_known
 from aws_analyzer.server.watch.counting import check_counted
 from aws_analyzer.server.watch.kinds import NotFound, WatchKind, built_in_kinds
@@ -42,7 +44,7 @@ from aws_analyzer.server.watch.waits import TOLD, Checked
 from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher
 from aws_analyzer.stepfunctions import Execution, FailureGroup, StateMachine, StepFunctionsAnalyzer, StepFunctionsView
 from fake_stepfunctions import clients, machine_arn
-from fake_watch import fail_order_pipeline, seed_minutes
+from fake_watch import fail_order_pipeline, put_services, seed_minutes
 from test_lambda_functions import create, put_logs
 
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
@@ -496,7 +498,7 @@ def test_a_service_that_only_names_its_numbers_can_be_watched(account):
 def test_the_built_in_kinds_name_services_the_page_can_search():
     from aws_analyzer.server.resources import is_searchable
 
-    assert set(built_in_kinds()) == {"function", "queue", "state machine", "table", "api"}
+    assert set(built_in_kinds()) == {"function", "queue", "state machine", "table", "api", "ecs service"}
     assert all(is_searchable(kind.service) for kind in built_in_kinds().values())
 
 
@@ -779,7 +781,7 @@ def test_the_routes_tell_when_and_take_it_back(account):
     assert [wait["id"] for wait in wall["tiles"][0]["waits"]] == ["empty|"]
     offers = {kind["kind"]: [wait["key"] for wait in kind["waits"]] for kind in wall["kinds"]}
     assert offers == {"function": ["worked_10", "worked_50"], "queue": ["empty"], "state machine": ["running", "next"],
-                      "table": ["ready"], "api": ["worked_50"]}
+                      "table": ["ready"], "api": ["worked_50"], "ecs service": ["deployed", "running"]}
     refused = client.post("/api/watch/waits", json={**asked, "name": "orders-dlq"}, headers=headers)
     assert (refused.status_code, refused.json()["message"]) == (400, "orders-dlq is empty already.")
     params = {"id": "queue|orders", "wait": "empty|"}
@@ -1068,3 +1070,189 @@ def test_an_http_api_is_watched_by_its_name_and_a_deleted_one_says_so(apis):
     apis._held["api|search-api"].found_at -= 3600
     apis.read()
     assert apis.wall().tiles[0].reading.more == "There's no API search-api in us-east-1."
+
+
+def deployment(rollout: str = "COMPLETED", *, version: int = 42, minutes: int = 600, reason: str = "",
+               status: str = "PRIMARY", **more: int) -> Deployment:
+    made = NOW - timedelta(minutes=minutes)
+    counts = {"desired": 4, "running": 4, "pending": 0, "failed": 0, **more}
+    return Deployment(f"ecs-svc/{version}", status, f"arn:x:task-definition/checkout:{version}",
+                      counts["desired"], counts["running"], counts["pending"], counts["failed"], rollout, reason, made,
+                      made)
+
+
+def crashed(minutes: float, *, exit_code: int = 1, said: str = "") -> EcsTask:
+    return EcsTask(f"task{minutes}", "arn", "prod", "service:checkout", "checkout:42", "STOPPED",
+                   stopped=NOW - timedelta(minutes=minutes), stop_code="EssentialContainerExited",
+                   containers=[TaskContainer("web", "STOPPED", exit_code, said)])
+
+
+def ecs_facts(running: int = 4, desired: int = 4, *, pending: int = 0, status: str = "ACTIVE", failed: tuple = (),
+              deployments: list[Deployment] | None = None, events: list[ServiceEvent] | None = None) -> ServiceFacts:
+    service = EcsService("checkout", "prod", "arn", status, desired, running, pending, "FARGATE", "checkout:42",
+                         deployments=[deployment()] if deployments is None else deployments, events=events or [])
+    return ServiceFacts(service, REGION, stopped=list(failed))
+
+
+def ecs_seen(*looks: tuple[float, ServiceFacts], cause: str = "", **series: list[float | None]) -> Seen:
+    """
+    A service as looks some minutes ago saw it, the newest last.
+    """
+    seen = [(NOW - timedelta(minutes=minutes), facts) for minutes, facts in looks]
+    return Seen(Found("prod/checkout", REGION, looks[-1][1]), NOW, series, seen, cause)
+
+
+def ecs_judged(*looks: tuple[float, ServiceFacts], **more: Any) -> Reading:
+    return ecs_kind.judge(ecs_seen(*looks, **more), "prod/checkout")
+
+
+def test_a_service_whose_tasks_keep_stopping_is_failing_and_says_why():
+    memory = "OutOfMemoryError: Container killed due to memory usage"
+    short = ecs_facts(2, failed=(crashed(3, said=memory), crashed(8, said=memory), crashed(20, said=memory)))
+    reading = ecs_judged((0, short))
+    assert (reading.state, reading.says) == (BAD, "Short of tasks: 2 of 4 tasks running")
+    assert reading.more == "3 tasks ran out of memory"
+    assert reading.links[0].href == "#/ecs/@service/prod%2Fcheckout?tab=tasks&task=task3"
+    assert (reading.began.at, reading.began.is_older) == (NOW - timedelta(minutes=20), False)
+    replaced = ecs_judged((0, ecs_facts(failed=(crashed(3), crashed(8)))), cause="ValueError: no price")
+    assert (replaced.state, replaced.says) == (BAD, "Tasks keep failing: 2 in 15 minutes")
+    assert replaced.more == "2 tasks crashed (exit code 1): ValueError: no price"
+    once = ecs_judged((0, ecs_facts(failed=(crashed(3),))))
+    assert (once.state, once.more) == (WARN, "1 task crashed (exit code 1), and was replaced")
+    assert ecs_judged((0, ecs_facts(failed=(crashed(20), crashed(30))))).state == OK
+
+
+def test_a_spell_of_failing_tasks_began_after_the_last_long_gap():
+    spell = ecs_judged((0, ecs_facts(failed=(crashed(2), crashed(12), crashed(40)))))
+    assert (spell.more, spell.began.at) == ("2 tasks crashed (exit code 1)", NOW - timedelta(minutes=12))
+    hourly = ecs_judged((0, ecs_facts(failed=tuple(crashed(minutes) for minutes in range(2, 58, 6)))))
+    assert hourly.began.is_older
+
+
+def test_a_failure_from_before_the_deployment_that_finished_is_over():
+    failed = (crashed(6), crashed(8))
+    assert ecs_judged((0, ecs_facts(failed=failed, deployments=[deployment(minutes=4)]))).state == OK
+    assert ecs_judged((0, ecs_facts(failed=failed, deployments=[deployment("IN_PROGRESS", minutes=4)]))).state == BAD
+
+
+def test_a_service_scaled_up_is_starting_until_it_takes_too_long():
+    before, now = ecs_facts(2, 2), ecs_facts(2, 6, pending=4)
+    starting = ecs_judged((1, before), (0, now))
+    assert (starting.state, starting.says, starting.more) == (WARN, "2 of 6 tasks running", "The rest are starting")
+    slow = ecs_judged((7, before), (6, now), (0, now))
+    assert (slow.state, slow.more) == (BAD, "ECS hasn't said why. Its events may")
+    assert slow.began.at == NOW - timedelta(minutes=6)
+    assert ecs_judged((1, ecs_facts(0, 0)), (0, ecs_facts(0, 1))).state == WARN
+
+
+def test_a_service_that_lost_every_task_is_down_at_once():
+    down = ecs_judged((1, ecs_facts(2, 2)), (0, ecs_facts(0, 2, pending=2)))
+    assert (down.state, down.says, down.began.at) == (BAD, "Down: 0 of 2 tasks running", NOW)
+    says = ("(service checkout) was unable to place a task because no container instance met all of its requirements.")
+    no_room = ecs_judged((0, ecs_facts(0, 2, events=[ServiceEvent("1", NOW, says)])))
+    assert no_room.more == "No room for a task: no container instance met all of its requirements."
+    assert [link.label for link in no_room.links] == ["See its events"] and no_room.began is None
+    refused = ecs_facts(0, 2)
+    refused.errors["stopped"] = "AccessDeniedException"
+    assert ecs_judged((0, refused)).more == "The tasks that stopped couldn't be read (AccessDeniedException)"
+
+
+def test_a_deployment_under_way_is_fine_and_one_that_failed_isnt():
+    rolling = deployment("IN_PROGRESS", minutes=30, running=1, failed=1)
+    under_way = ecs_judged((20, ecs_facts(3, deployments=[rolling])), (0, ecs_facts(3, deployments=[rolling])))
+    assert (under_way.state, under_way.more) == (WARN, "1 of 4 tasks on checkout:42, 1 failed")
+    assert ecs_judged((0, ecs_facts(deployments=[rolling]))).says == "Deploying"
+    broken = deployment("FAILED", version=43, minutes=9, reason="tasks failed to start.", status="ACTIVE")
+    failed = ecs_judged((0, ecs_facts(deployments=[deployment(), broken])))
+    assert (failed.state, failed.says) == (BAD, "Deployment of checkout:43 failed")
+    assert (failed.more, failed.began.at) == ("tasks failed to start.", NOW - timedelta(minutes=9))
+
+
+def test_a_service_near_its_limits_fine_scaled_to_zero_and_deleted():
+    full, busy, usual = hour(m0=96, m1=94, m2=95), hour(m0=92, m1=90, m2=91), hour(m0=61, m1=60, m2=62)
+    low = ecs_judged((0, ecs_facts()), memory=full)
+    assert (low.state, low.more) == (WARN, "A task uses 95% of its memory: at 100% it's killed")
+    assert ecs_judged((0, ecs_facts()), memory=usual, cpu=busy).says == "Short of CPU"
+    fine = ecs_judged((0, ecs_facts()), memory=usual, cpu=usual)
+    assert (fine.state, fine.more) == (OK, "4 of 4 tasks running, memory 61%, CPU 61%")
+    assert ecs_judged((0, ecs_facts(0, 0, failed=(crashed(1), crashed(2))))).says == "Scaled to zero"
+    assert ecs_judged((0, ecs_facts(1, 0, status="DRAINING"))).says == "Being deleted"
+
+
+def test_a_deployment_is_told_however_it_ends():
+    asked = {"deployment": "ecs-svc/42"}
+
+    def checked(*deployments: Deployment) -> Checked:
+        return ecs_kind.check_deployed(None, ecs_seen((0, ecs_facts(deployments=list(deployments)))), asked)
+
+    going = checked(deployment("IN_PROGRESS", running=1))
+    assert (going.is_done, going.says) == (False, "1 of 4 tasks on checkout:42")
+    assert checked(deployment()).says == "checkout:42 is running: 4 tasks"
+    back = deployment("IN_PROGRESS", version=41, reason="ECS deployment circuit breaker: rolling back to ecs-svc/41.")
+    broken = checked(back, deployment("FAILED", status="ACTIVE"))
+    assert (broken.is_bad, broken.says) == (True, "The deployment of checkout:42 failed")
+    gone = checked(back)
+    assert (gone.is_bad, gone.says) == (True, "The deployment failed, and it went back to checkout:41")
+    newer = checked(deployment("IN_PROGRESS", version=43), deployment("IN_PROGRESS", status="ACTIVE"))
+    assert not newer.is_done and newer.state == {"deployment": "ecs-svc/43"}
+
+
+@pytest.fixture
+def services(account):
+    """
+    A watcher over acme's ECS services, and their made-up ECS.
+    """
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    world = fake_ecs.acme(now)
+    put_services(now, CHART_MINUTES)
+    watcher = watcher_here()
+    core = ECSAnalyzer(region=REGION, clients=fake_ecs.clients(world))
+    real = watcher.runner.core
+    watcher.runner.core = lambda service: core if service == "ecs" else real(service)
+    return SimpleNamespace(watcher=watcher, world=world)
+
+
+def test_services_are_read_with_why_their_tasks_stop(services):
+    watcher = services.watcher
+    for name in ("prod/checkout-api", "prod/search-indexer", "prod/payments-worker", "prod/monthly-reports"):
+        watcher.add("ecs service", name)
+    watcher.read()
+    checkout, indexer, payments, reports = watcher.wall().tiles
+    assert (checkout.reading.state, checkout.shown) == (BAD, "prod/checkout-api")
+    assert checkout.reading.more == "6 tasks ran out of memory"
+    assert checkout.log_groups == ["/ecs/checkout-api"] and len(checkout.numbers) == 2
+    assert indexer.reading.more.startswith("No room for a task: no container instance met all")
+    assert payments.reading.state == OK and "memory 6" in payments.reading.more
+    assert reports.reading.state == QUIET
+    for name, said in (("prod/nope", "no service called nope"), ("nowhere/web", "no cluster nowhere")):
+        with pytest.raises(NotFound, match=said):
+            watcher.add("ecs service", name)
+
+
+def test_a_crashed_tasks_last_line_is_on_the_wall(services):
+    for task in services.world.tasks:
+        if task.get("stopCode") == "EssentialContainerExited":
+            task["containers"][0] = {**task["containers"][0], "exitCode": 1, "reason": ""}
+    services.watcher.add("ecs service", "prod/checkout-api")
+    services.watcher.read()
+    more = services.watcher.wall().tiles[0].reading.more
+    assert more == "6 tasks crashed (exit code 1): INFO price cache holds 441,000 items (987 MB)"
+
+
+def test_a_service_is_told_deployed_and_running_once(services):
+    watcher, world = services.watcher, services.world
+    for wait, said in (("deployed", "isn't being deployed now"), ("running", "runs all 3 tasks already")):
+        with pytest.raises(ValueError, match=said):
+            watcher.tell_when("ecs service", "prod/payments-worker", wait)
+    assert not watcher.wall().tiles
+    for wait in ("deployed", "running"):
+        watcher.tell_when("ecs service", "prod/checkout-api", wait)
+    watcher.read()
+    assert [wait.says for wait in watcher.wall().tiles[0].waits] == ["0 of 4 tasks on checkout-api:42, 6 failed",
+                                                                    "2 of 4 tasks running"]
+    checkout = next(each for each in world.services if each["serviceName"] == "checkout-api")
+    checkout["runningCount"] = 4
+    checkout["deployments"] = [{**checkout["deployments"][0], "runningCount": 4, "rolloutState": "COMPLETED"}]
+    watcher.read()
+    assert [event.says for event in watcher.wall().events if event.what == TOLD] == [
+        "checkout-api:42 is running: 4 tasks", "4 of 4 tasks running"]

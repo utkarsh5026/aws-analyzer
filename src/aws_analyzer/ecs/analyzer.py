@@ -209,10 +209,11 @@ class ECSAnalyzer(_BaseAnalyzer):
         return [UsagePoint(moment, **{name: points.get(moment) for (name, _, _), points in zip(_USAGE, series)})
                 for moment in moments]
 
-    def service(self, ref: str, *, days: int = USAGE_DAYS) -> ServiceFacts:
+    def service_now(self, ref: str) -> ServiceFacts:
         """
-        One service ('cluster/service' or its ARN) with its tasks, the ones that stopped lately, its task definition and
-        its CPU and memory over the last `days`. Raises _Hint when there's no such service.
+        One service ('cluster/service' or its ARN) as it stands: its counts, deployments, events and task definition, and
+        the tasks that stopped lately. Three free requests, so it can be asked again and again. Raises _Hint when there's
+        no such service.
         """
         named = parse_service_ref(ref)
         answer = self.client.describe_services(cluster=named.cluster, services=[named.service])
@@ -222,9 +223,15 @@ class ECSAnalyzer(_BaseAnalyzer):
         errors: dict[str, str] = {}
         stopped = self._try(errors, "stopped", lambda: self._tasks_of(
             named.cluster, serviceName=named.service, desiredStatus="STOPPED"), [])
-        facts = self._facts(found[0], stopped, errors)
+        return self._facts(found[0], stopped, errors)
+
+    def service(self, ref: str, *, days: int = USAGE_DAYS) -> ServiceFacts:
+        """
+        One service as service_now() reads it, with its running tasks and its CPU and memory over the last `days`.
+        """
+        facts = self.service_now(ref)
         facts.tasks = self._try(facts.errors, "tasks", lambda: self._tasks_of(
-            named.cluster, serviceName=named.service), [])
+            facts.service.cluster, serviceName=facts.service.name), [])
         self.add_usage([facts], days=days)
         return facts
 

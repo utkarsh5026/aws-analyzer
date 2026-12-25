@@ -90,6 +90,10 @@ class Deployment:
     created: datetime | None
     updated: datetime | None
 
+    @property
+    def definition_label(self) -> str:
+        return last_part(self.definition)
+
 
 @dataclass
 class ServiceEvent:

@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🚢 **Browser: watch ECS services**
+  - A service needs attention when it's down, short of tasks, or its tasks keep stopping, and its row says why.
+  - *Tell me when…* its deployment has finished, whichever way it ends, or all its tasks are running.
 - 🌐 **Browser: watch DynamoDB tables and API Gateway APIs** ([#516](https://github.com/utkarsh5026/aws-analyzer/pull/516))
   - A table needs attention when it keeps throttling, and says if it's reads or writes, and on which index.
   - An API needs attention when its requests end in a 5xx, and names the route and the error from its access log.

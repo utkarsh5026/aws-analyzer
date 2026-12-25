@@ -33,17 +33,19 @@ from .models import (
     TaskDefinition, TaskLog, UsagePoint,
 )
 from .analysis import (
-    CostPart, EventLine, ServiceNumbers, ServiceOverview, ServiceStatus, SmallerSize, Stop, StopGroup, Verdict,
-    event_lines, explain_stop, failing_stops, lone_task_rank, monthly_cost, problem_rank, service_cost,
-    service_findings, service_overview, service_status, smaller_size, stop_groups,
+    CPU_HIGH, MEMORY_HIGH, CostPart, EventLine, ServiceNumbers, ServiceOverview, ServiceStatus, SmallerSize, Stop,
+    StopGroup, Verdict, event_lines, explain_stop, failed_deployment, failing_stops, is_rolling_out, is_short_of_room,
+    lone_task_rank, monthly_cost, problem_rank, service_cost, service_findings, service_overview, service_status,
+    smaller_size, stop_groups,
 )
 from .analyzer import ECSAnalyzer
 
 __all__ = [
-    "ECS_PRICES", "FARGATE_SIZES", "ContainerDef", "CostPart", "Deployment", "ECSAnalyzer", "EcsService", "EcsTask",
+    "CPU_HIGH", "ECS_PRICES", "FARGATE_SIZES", "MEMORY_HIGH", "ContainerDef", "CostPart", "Deployment", "ECSAnalyzer", "EcsService", "EcsTask",
     "EventLine", "RegionServices", "ServiceEvent", "ServiceFacts", "ServiceNumbers", "ServiceOverview", "ServiceRef",
     "ServiceStatus", "SmallerSize", "Stop", "StopGroup", "TaskContainer", "TaskDefinition", "TaskLog", "UsagePoint",
-    "Verdict", "event_lines", "explain_stop", "failing_stops", "lone_task_rank", "looks_secret", "monthly_cost",
+    "Verdict", "event_lines", "explain_stop", "failed_deployment", "failing_stops",
+    "is_rolling_out", "is_short_of_room", "lone_task_rank", "looks_secret", "monthly_cost",
     "parse_service_ref", "problem_rank", "service_cost", "service_findings", "service_overview", "service_status",
     "smaller_size", "stop_groups",
 ]

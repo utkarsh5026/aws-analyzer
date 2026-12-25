@@ -63,6 +63,7 @@ import { B_NOTE, GHOST, HEAD, QUIET, RISE, SEG, SHEEN, SHINE, SPIN, SR } from ".
 import { Trouble } from "../nim/Said";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
+import { WatchLineButton } from "../watch/WatchButton";
 import { TaskRow } from "./TaskRow";
 
 /** The list read this session, kept so coming back to the page shows it at once. */
@@ -329,6 +330,7 @@ function Who({ item }: { item: ListedService }) {
         <span class="aa-el-name tw:font-mono tw:font-semibold tw:[font-variant-ligatures:none] tw:truncate">
           {item.name}
         </span>
+        <WatchLineButton href={servicePage(item.ref)} />
       </span>
       <span class="tw:truncate tw:mt-1 tw:text-[.78rem] tw:text-muted">{setup}</span>
     </span>

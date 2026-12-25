@@ -272,13 +272,14 @@ Two of five need attention, and the line under the headline says which failed fi
 
 When it can't tell which failed first, it doesn't say. Queues and tables write no log, a Standard state machine's isn't read, and an API's lines are its access log, if it keeps one: without a log, a thing has a row and no lines. It follows 10 log groups at a time, what's failing first, in the region the page reads.
 
-Press **Watch** on a thing's page, or on its line in a list, or press <kbd>W</kbd> on its page; *Watch something* on the tab finds any of them by name. You can watch Lambda functions, SQS queues, Step Functions state machines, DynamoDB tables and API Gateway APIs, up to 30, in any region the thing's address names.
+Press **Watch** on a thing's page, or on its line in a list, or press <kbd>W</kbd> on its page; *Watch something* on the tab finds any of them by name. You can watch Lambda functions, SQS queues, Step Functions state machines, DynamoDB tables, API Gateway APIs and ECS services, up to 30, in any region the thing's address names.
 
 - **A function needs attention** when its calls fail or are throttled, and its row names the most common error. One a little out of the ordinary, close to its timeout for example, is amber.
 - **A queue needs attention** when messages wait and nothing takes them, or when it's a dead-letter queue holding any. A queue that's emptying says when it will be done.
 - **A state machine needs attention** when its last execution failed, until one works, so a nightly run that failed is still there in the morning. One that runs many times an hour needs it when a share of its executions fail. The row names the state it stopped at and the error; an execution running far longer than the others is amber.
 - **A table needs attention** when it keeps turning requests away (throttling), and its row says whether they were reads or writes and on which index. A short burst, or using over 90% of the capacity it's set to, is amber.
 - **An API needs attention** when its requests end in a server error (5xx), and its row names the route and the error, read from its access log: `504 on POST /orders: Endpoint request timed out`. Refusing half its requests (4xx), or taking nearly as long as API Gateway waits, is amber. Its main stage is the one watched.
+- **An ECS service needs attention** when it's down or short of tasks, when a deployment fails, or when two of its tasks fail within 15 minutes. Its row says why: they ran out of memory, there's no room for them, or the last line a crashed one wrote. Tasks that are only starting, a single failure, or memory over 90% is amber.
 
 When something starts needing attention, a notice says so on whatever page you're on, and the count shows on the Watch tab and in the browser tab's title. It stays until you close it or open the wall. When the thing recovers, a short notice says that too.
 
@@ -297,6 +298,7 @@ Press **Tell me when…** on a thing's page, or the bell on its row in *Watch*, 
 | A Lambda function | its next 10 or 50 calls have worked, or as soon as one fails: press it right after a deploy |
 | An API | its next 50 requests had no server error, or as soon as one does |
 | A table | it and its indexes are ready, after you add an index or change its capacity |
+| An ECS service | its deployment has finished, or as soon as it fails or is rolled back; or all its tasks are running |
 
 A notice says so on whatever page you're on. While the page is hidden, your browser shows a desktop notification instead; it asks for your permission the first time. The thing's row in *Watch* says how far it is ("12 of 50 so far, none failed"), then how it ended, until you dismiss it.
 
@@ -318,7 +320,7 @@ Only the open set is read, so the others cost nothing and don't tell you anythin
 
 ??? more "How often it reads, what it costs, and what it keeps"
 
-    `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage), a Standard state machine's newest executions (ListExecutions) and a table's status (DescribeTable, never its items) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, an API's access log and the end of a failed execution's history are read only while it's failing. The list of lines is read only while the tab is open (FilterLogEvents, which costs nothing). The wall says what that costs, about 7 cents for four things over a working day.
+    `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage), a Standard state machine's newest executions (ListExecutions) a table's status (DescribeTable, never its items) and an ECS service with its stopped tasks (DescribeServices, ListTasks and DescribeTasks) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, an API's access log, a crashed task's last lines and the end of a failed execution's history are read only while it's failing. The list of lines is read only while the tab is open (FilterLogEvents, which costs nothing). The wall says what that costs, about 7 cents for four things over a working day.
 
     It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
 

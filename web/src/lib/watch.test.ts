@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Tile, TileWait, Wall, WatchEvent, WatchState } from "../api/watch";
 import { parseRoute } from "./route";
 import {
+  amountWords,
   beganWords,
   clockTicks,
   costWords,
@@ -250,5 +251,11 @@ describe("tell me when", () => {
     expect(noticeWords({ ...told, is_bad: true }).isBad).toBe(true);
     expect(noticeWords(failing).isBad).toBe(true);
     expect(noticeWords(event("recovered", "a", 3)).title).toContain("is back to normal");
+  });
+});
+
+describe("amountWords", () => {
+  it("writes a share with its sign right after it and other units apart", () => {
+    expect([amountWords(61.4, "%"), amountWords(4200, "ms"), amountWords(7, "")]).toEqual(["61%", "4.2 s", "7"]);
   });
 });
