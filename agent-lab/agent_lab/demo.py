@@ -1,6 +1,6 @@
 """
 `agent-lab --demo`: a test on a made-up account in this process (the Lambda functions, S3 buckets, Step Functions
-state machines and APIs of aws-analyzer's own demo), where a scripted model writes the questions, answers them and marks
+state machines, APIs and DynamoDB tables of aws-analyzer's own demo), where a scripted model writes the questions, answers them and marks
 them. Nothing reaches AWS or a model, and it needs no key.
 """
 
@@ -17,6 +17,7 @@ from typing import Any
 from aws_analyzer.agent import AgentAnalyzer
 from aws_analyzer.agent.toolkits import APIGatewayToolkit, StepFunctionsToolkit
 
+from .demo_tables import seed_tables
 from .scripted_model import TrialModel
 from .trials import FACT_READERS
 
@@ -109,8 +110,8 @@ def toolkits_on(workflows: dict[str, Any], apis: dict[str, Any]) -> list[Any]:
 @contextlib.contextmanager
 def demo_agent(pace: float = PACE_SECONDS) -> Iterator[AgentAnalyzer]:
     """
-    An agent on the made-up account's functions, buckets, state machines and APIs, for as long as it's open. ImportError
-    says what to install when moto isn't there.
+    An agent on the made-up account's functions, buckets, state machines, APIs and tables, for as long as it's open.
+    ImportError says what to install when moto isn't there.
     """
     try:
         from moto import mock_aws
@@ -127,5 +128,6 @@ def demo_agent(pace: float = PACE_SECONDS) -> Iterator[AgentAnalyzer]:
         seed_buckets(demo._data)
         workflows = demo._data("demo").seed_stepfunctions()
         apis = demo._data("demo").seed_apigateway()
+        seed_tables(demo._data, REGION)
         yield AgentAnalyzer(region=REGION, toolkits=toolkits_on(workflows, apis), chat_model=TrialModel(pace=pace),
                             lambda_clients=clients, remember_model=False, mcp=False)

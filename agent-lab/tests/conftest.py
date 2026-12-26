@@ -66,3 +66,15 @@ def apis(seeded):
     from aws_analyzer.server.demo import _data
 
     return _data("demo").seed_apigateway()
+
+
+@pytest.fixture
+def tables(seeded):
+    """
+    The demo's DynamoDB tables, beside its functions.
+    """
+    from agent_lab.demo_tables import seed_tables
+    from aws_analyzer.server.demo import _data
+
+    seed_tables(_data, "us-east-1")
+    return seeded

@@ -290,6 +290,36 @@ def test_dynamodb_tools_describe_tables_and_sample_their_shape_without_values(ta
     assert "capped_at" in capped and capped["items_read"] == 20
 
 
+def test_a_small_table_is_read_whole_unless_told_how_many(tables):
+    client = tables
+    for order in range(5, 65):
+        client.put_item(TableName="orders", Item={"pk": {"S": f"USER#{order % 4}"}, "sk": {"S": f"ORDER#{order:04d}"},
+                                                  "total": {"N": "1"}})
+    client.put_item(TableName="orders", Item={"pk": {"S": "USER#9"}, "sk": {"S": "EXPORT"}, "payload": {"S": "x" * 50_000}})
+    shape = tool(AgentAnalyzer(region=REGION, toolkits=["dynamodb"]), "table_shape")
+
+    whole = shape("orders")
+    assert whole["items_read"] == 81 and not whole["cut_short"] and whole["note"].startswith("Every item was read.")
+    assert whole["largest_item_size"] == "48.8 KB"
+    asked = shape("orders", items=10)
+    assert asked["items_read"] == 10 and asked["cut_short"] and asked["note"].startswith("A sample, not every item")
+
+
+def test_a_table_over_the_budget_is_sampled(tables, monkeypatch):
+    core = AgentAnalyzer(region=REGION, toolkits=["dynamodb"])
+    core.toolkit("dynamodb").analyzer.table("orders").size_bytes = 5 * 1024 * 1024
+    monkeypatch.setattr("aws_analyzer.agent.toolkits.dynamodb_tools._DEFAULT_SAMPLE", 7)
+    assert tool(core, "table_shape")("orders")["items_read"] == 7
+
+
+def test_find_tables_says_how_each_table_is_protected_and_used(tables):
+    tables.update_continuous_backups(TableName="orders",
+                                     PointInTimeRecoverySpecification={"PointInTimeRecoveryEnabled": True})
+    row = tool(AgentAnalyzer(region=REGION, toolkits=["dynamodb"]), "find_tables")()["tables"][0]
+    assert row["point_in_time_recovery"] is True and row["deletion_protection"] is False and row["ttl_attribute"] is None
+    assert row["units_used_last_day"] == {"read": 0.0, "write": 0.0}
+
+
 def test_the_guard_lets_a_dynamodb_scan_through_and_nothing_that_writes(tables):
     core = AgentAnalyzer(region=REGION, toolkits=["dynamodb"])
     client = core.toolkit("dynamodb").analyzer.client

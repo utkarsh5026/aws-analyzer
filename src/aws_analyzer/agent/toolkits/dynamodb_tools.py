@@ -17,7 +17,8 @@ The summarize_* functions are pure: they run on any list of TableReport, TableIn
 DYNAMODB_TOOL_READS is what each tool reads (its IAM permissions), for tools() and README. The analyzer's types are
 imported for the type hints only, since its module loads when the first tool runs (_ddb_module). Tables are
 regional: the toolkit reads the agent's region. find_tables lists at most _LISTED_TABLES tables, table_shape at most
-_LISTED_ATTRIBUTES attributes and _KEY_SHAPES shapes per key.
+_LISTED_ATTRIBUTES attributes and _KEY_SHAPES shapes per key. Not told how many items to sample, it reads every item of a
+table of up to _WHOLE_TABLE_BYTES, which costs about what a sample does and misses nothing.
 """
 
 from __future__ import annotations
@@ -50,6 +51,7 @@ _LISTED_TABLES = 60
 _LISTED_ATTRIBUTES = 60
 _KEY_SHAPES = 8
 _DEFAULT_SAMPLE = 200
+_WHOLE_TABLE_BYTES = 1024 * 1024
 _METRIC_HOURS = 24
 _SECTION_PERMISSIONS = {"describe": "dynamodb:DescribeTable", "ttl": "dynamodb:DescribeTimeToLive",
                         "pitr": "dynamodb:DescribeContinuousBackups", "tags": "dynamodb:ListTagsOfResource",
@@ -90,10 +92,19 @@ def _billing(info: TableInfo) -> str:
     return f"provisioned {info.read_capacity or 0:,} reads / {info.write_capacity or 0:,} writes a second"
 
 
+def _units_used(metrics: TableMetrics | None) -> dict[str, float] | None:
+    """
+    The capacity a table and its indexes used, as it's billed: 0 of both when nothing read or wrote it.
+    """
+    if metrics is None:
+        return None
+    return {"read": round(metrics.all_read_units, 1), "write": round(metrics.all_write_units, 1)}
+
+
 def _listed_table(report: TableReport, prices: dict[str, float]) -> dict[str, Any]:
     """
-    One table in find_tables' list: its keys, items and size (DynamoDB's own estimate), billing, its last day's
-    throttles, its estimated monthly cost and how many warnings its findings have.
+    One table in find_tables' list: its keys, items and size (DynamoDB's own estimate), billing, how it's protected, its
+    last day's use and throttles, its estimated monthly cost and how many warnings its findings have.
     """
     ddb = _ddb_module()
     info, metrics = report.info, report.metrics
@@ -104,7 +115,9 @@ def _listed_table(report: TableReport, prices: dict[str, float]) -> dict[str, An
     row: dict[str, Any] = {"name": info.name, "status": info.status, "keys": info.keys,
                            "items": info.item_count, "size": human_size(info.size_bytes),
                            "billing": _billing(info), "indexes": [i.name for i in info.indexes],
-                           "stream": info.stream, "estimated_monthly_cost": human_money(cost),
+                           "stream": info.stream, "ttl_attribute": info.ttl_attribute,
+                           "point_in_time_recovery": info.pitr, "deletion_protection": info.deletion_protection,
+                           "estimated_monthly_cost": human_money(cost), "units_used_last_day": _units_used(metrics),
                            "throttles_last_day": metrics.throttles if metrics else None,
                            "warnings": sum(level == "warn" for level, _ in found)}
     errors = dict(info.errors)
@@ -223,7 +236,8 @@ def summarize_shape(profile: TableProfile, prices: dict[str, float]) -> dict[str
                  "seconds": round(stats.seconds, 2)},
         "cut_short": stats.truncated,
         "findings": model_findings(ddb.profile_findings(profile)),
-        "note": "A sample, not every item: counts and ranges are the sample's. Item values aren't shown.",
+        "note": ("A sample, not every item: counts, sizes and ranges are the sample's." if stats.truncated
+                 else "Every item was read.") + " Item values aren't shown.",
     }
     if len(attributes) > _LISTED_ATTRIBUTES:
         out["more"] = f"{len(attributes) - _LISTED_ATTRIBUTES:,} more attributes not listed"
@@ -270,7 +284,7 @@ class DynamoDBToolkit(Toolkit):
 Amazon DynamoDB
 - Tables are regional: these tools read {self._region_text()}. Name a table exactly.
 - For "which tables do I have" or "what does DynamoDB cost me", find_tables lists every table with its items,
-  size, billing, throttles and estimated cost. table_details reads one: keys, indexes (with the query that reads
+  size, billing, backups and protection, last day's use and throttles, and estimated cost. table_details reads one: keys, indexes (with the query that reads
   each), capacity, stream, TTL, backups and its last day of use.
 - For "what's in this table" or "why does my query miss items", table_shape samples up to {budget.dynamodb_items:,}
   items across the table: each attribute's types (an attribute with mixed types drops out of filters) and the
@@ -288,8 +302,9 @@ Amazon DynamoDB
     def find_tables(self, match: str = "") -> dict[str, Any]:
         """
         Lists the DynamoDB tables in the region: each one's keys, items and size (DynamoDB's estimate), billing
-        (on-demand or provisioned), indexes, stream, throttles in the last day, estimated monthly cost and its share
-        of the total, and how many warnings it has (the ones with warnings first). match: a name glob like 'prod-*'.
+        (on-demand or provisioned), indexes, stream, TTL, point-in-time recovery and deletion protection, the units used
+        and requests throttled in the last day, estimated monthly cost and its share of the total, and how many warnings
+        it has (the ones with warnings first). match: a name glob like 'prod-*'.
         """
         core = self.analyzer
         reports = core.table_reports(match=str(match or "").strip() or None)
@@ -327,18 +342,27 @@ Amazon DynamoDB
         out["_next"] = [(self._view_call("table_info", info.name), "keys, indexes and how to query each")]
         return out
 
-    def table_shape(self, table: str, items: int = _DEFAULT_SAMPLE, index: str = "") -> dict[str, Any]:
+    def _sample_size(self, table: str, items: int) -> int:
+        """
+        How many items table_shape reads: as many as asked for, up to the budget. Not told, as many as the budget allows
+        of a table small enough to read whole, else _DEFAULT_SAMPLE.
+        """
+        most = max(self.budget.dynamodb_items, 1)
+        info = self.analyzer.table(table)
+        is_small = (info.item_count or 0) <= most and (info.size_bytes or 0) <= _WHOLE_TABLE_BYTES
+        return clamp_count(items, most if is_small else _DEFAULT_SAMPLE, most)
+
+    def table_shape(self, table: str, items: int = 0, index: str = "") -> dict[str, Any]:
         """
         What a DynamoDB table's items look like, from a sample spread over the whole table (a parallel Scan): each
         attribute's types and how many items have it (an attribute with several types silently drops out of
         filters), distinct values, number ranges and lengths, the shapes of the key values ('USER#<number>',
         'ORDER#<date>'), item sizes, what the scan read and cost, and the findings. Item values aren't returned.
-        table: its exact name. items: how many to sample (capped by the budget). index: read a secondary index
-        instead ('' for the table).
+        table: its exact name. items: how many to sample (capped by the budget); leave it out to read every item of a
+        table of up to 1 MB and sample 200 of a larger one. index: read a secondary index instead ('' for the table).
         """
         core = self.analyzer
-        most = self.budget.dynamodb_items
-        wanted = clamp_count(items, _DEFAULT_SAMPLE, max(most, 1))
+        wanted = self._sample_size(table, items)
         profile = core.profile(table, wanted, index=str(index or "").strip() or None)
         self._count_scan(profile.stats.read_units)
         out = summarize_shape(profile, core.prices)
@@ -347,7 +371,8 @@ Amazon DynamoDB
             out["capped_at"] = (f"{wanted:,} items, this question's limit (budget dynamodb_items): a scan costs read "
                                 "capacity")
         mixed = [a["attribute"] for a in out["attributes"] if len(a["types"]) > 1]
-        out["_summary"] = (f"{_plural(profile.items, 'item')} sampled, {_plural(len(profile.attributes), 'attribute')}"
+        read = "sampled" if profile.stats.truncated else "read, all there are"
+        out["_summary"] = (f"{_plural(profile.items, 'item')} {read}, {_plural(len(profile.attributes), 'attribute')}"
                            + (f", mixed types in {', '.join(mixed[:3])}" if mixed else ""))
         out["_next"] = [(self._view_call("schema", profile.table, index=profile.index),
                          "the same shape with example values, in your notebook")]

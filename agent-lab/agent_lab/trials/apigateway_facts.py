@@ -8,7 +8,6 @@ a wrong answer. Of a call only its route, status, error and times are kept, neve
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
@@ -21,7 +20,7 @@ from aws_analyzer.agent.toolkits.apigateway_tools import _apigw_module
 from aws_analyzer.agent.toolkits.lambda_tools import code_locations
 
 from .facts import ABOUT_ALL, NAMES_LISTED, Fact, FactSheet, Subject, Tell, listed, minute, say_nothing
-from .reading import Found, region_fact, took
+from .reading import Found, is_told_apart, region_fact, took
 
 if TYPE_CHECKING:
     from aws_analyzer.apigateway import (Api, ApiNumbers, APIGatewayAnalyzer, ApiReport, CallPage, ErrorGroup,
@@ -461,18 +460,11 @@ def _failure_facts(core: APIGatewayAnalyzer, api: Api) -> Found:
 # ================================================================ the sheet
 
 
-def _is_told_apart(name: str) -> bool:
-    """
-    Whether a function's name can't be mistaken for a word: 'orders-etl' and 'loadOrders', not 'reports'.
-    """
-    return re.search(r"[\W\d_]|[a-z][A-Z]", name) is not None
-
-
 def _api_facts(core: APIGatewayAnalyzer, api: Api, whole: ApiNumbers | None) -> Found:
     """
     Everything looked up about one API. Without an access log, why a call failed can't be known.
     """
-    found = Found(_setup_facts(api), {*(route.key for route in api.routes), *filter(_is_told_apart, api.functions)})
+    found = Found(_setup_facts(api), {*(route.key for route in api.routes), *filter(is_told_apart, api.functions)})
     reads: list[tuple[str, Callable[[], Found]]] = [("numbers", lambda: _report_facts(core, api, whole))]
     if api.stages and _main_stage(api).has_access_log:
         reads.append(("access log", lambda: _failure_facts(core, api)))

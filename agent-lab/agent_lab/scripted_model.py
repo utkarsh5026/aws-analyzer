@@ -20,6 +20,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 from .apigateway_topics import APIGATEWAY_TOPICS
+from .dynamodb_topics import DYNAMODB_TOPICS
 from .lambda_topics import LAMBDA_TOPICS
 from .s3_topics import S3_TOPICS
 from .scripted_topics import Facts, Topic
@@ -35,12 +36,15 @@ POINT = re.compile(r"^(\d+)\. (.+) \(facts: [^)]*\)$", re.MULTILINE)
 ALL_NUMBERS = re.compile(r"\d[\d,]*")
 MOVED = re.compile(r"^\[[^\]\s]+\] (.+) \(read again after the answers: (.+)\)$", re.MULTILINE)
 TOPICS_BY_LIST = {"region.functions": LAMBDA_TOPICS, "account.buckets": S3_TOPICS, "region.machines": STEPFUNCTIONS_TOPICS,
-                  "region.apis": APIGATEWAY_TOPICS}
+                  "region.apis": APIGATEWAY_TOPICS, "region.tables": DYNAMODB_TOPICS}
 TOPICS = tuple(topic for topics in TOPICS_BY_LIST.values() for topic in topics)
 NAME = re.compile(r"\b(?:[a-z]+(?:-[a-z0-9]+)+|(?:[A-Z][a-z]+){2,})\b")
 NOT_THERE = re.compile(r"^There is (no [\w ]+?) called")
-MISSING = re.compile(r"no access log|no request limit|wasn't called")
-COUNTED = ("calls failed", "files were written", "executions didn't succeed", "calls got a server error")
+MISSING = re.compile(r"no access log|no request limit|wasn't called|no secondary index|nothing read or wrote|"
+                     r"one type of value|recovery is o(?:n|ff)")
+COUNTED = ("calls failed", "files were written", "executions didn't succeed", "calls got a server error",
+           "were throttled")
+ABOUT = re.compile(r"^([\w-]+): ")
 
 
 def _written(slot: tuple[str, str, str], facts: Facts, asked: str) -> dict[str, Any] | None:
@@ -90,10 +94,17 @@ def _both_readings(says: str, text: str) -> list[set[str]]:
     return [numbers, *readings]
 
 
+def _holds(line: str, name: str) -> bool:
+    """
+    Whether a line names a thing, a longer name that starts the same not counted.
+    """
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", line) is not None
+
+
 def _marked(number: str, says: str, answer: str, text: str) -> dict[str, Any]:
     """
     A point's mark: stated when a line of the answer holds its numbers, errors, names and what it says is missing, wrong
-    when a line says the same thing with another number.
+    when no line does and one says the same thing with another number.
     """
     made_up = NOT_THERE.search(says)
     if made_up:
@@ -101,10 +112,13 @@ def _marked(number: str, says: str, answer: str, text: str) -> dict[str, Any]:
         return {"number": int(number), "verdict": "stated" if line else "missing", "quote": line}
     words = errors_in(says) | set(NAME.findall(says)) | set(MISSING.findall(says))
     wanted = [words | numbers for numbers in _both_readings(says, text)]
-    for line in answer.splitlines():
+    about = ABOUT.findall(says)
+    lines = [line for line in answer.splitlines() if all(_holds(line, name) for name in about)]
+    for line in lines:
         held = numbers_in(line) | errors_in(line) | set(NAME.findall(line)) | set(MISSING.findall(line))
         if any(each and each <= held for each in wanted):
             return {"number": int(number), "verdict": "stated", "quote": line}
+    for line in lines:
         if any(counted in says and counted in line for counted in COUNTED):
             return {"number": int(number), "verdict": "wrong", "quote": line}
     return {"number": int(number), "verdict": "missing", "quote": ""}

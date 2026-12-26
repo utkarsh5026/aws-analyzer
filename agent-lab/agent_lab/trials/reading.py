@@ -5,6 +5,7 @@ problem and never takes the others with it, and the words more than one service'
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
@@ -51,6 +52,13 @@ def why(exc: Exception) -> str:
     Why a read failed: AWS's code for it, or the hint's own words.
     """
     return _error_name(exc) if isinstance(exc, (ClientError, BotoCoreError)) else str(exc)
+
+
+def is_told_apart(name: str) -> bool:
+    """
+    Whether a name can't be mistaken for a word: 'orders-etl' and 'loadOrders', not 'reports'.
+    """
+    return re.search(r"[\W\d_]|[a-z][A-Z]", name) is not None
 
 
 def took(seconds: float) -> str:

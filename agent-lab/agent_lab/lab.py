@@ -60,6 +60,9 @@ SERVICES = {
     "apigateway": Service("API Gateway", "API Gateway APIs",
                           "API, route and function names, settings, status codes and error messages, but not who called or "
                           "what they sent,"),
+    "dynamodb": Service("DynamoDB", "DynamoDB tables",
+                        "Table, index and attribute names, settings, sizes, and the types and key shapes of items, but not "
+                        "their values,"),
 }
 
 

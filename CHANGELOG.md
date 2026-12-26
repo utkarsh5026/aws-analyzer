@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Fixed
+
+- 🤖 **Agent: three slips about API Gateway** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
+  - It no longer says an API's access log lacks Lambda's request IDs when the log records them.
+  - A WebSocket API's routes behind `$connect` aren't called open to anyone.
+  - An API or state machine that doesn't exist is a plain answer, no longer a failed read the agent checks twice.
+
 ## [0.90.0] - 2026-12-26
 
 ### Added
@@ -32,13 +39,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Covers S3 uploads and copies, Lambda's *Invoke*, Step Functions' *Start*, Bedrock's *Sync now* and signed API test calls; nothing stops half way.
   - It checks the role that does the work too: a sync whose role can't read the bucket is stopped before it starts.
   - It gives the IAM policy to add, and *Try anyway*; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
-
-### Fixed
-
-- 🤖 **Agent: three slips about API Gateway** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
-  - It no longer says an API's access log lacks Lambda's request IDs when the log records them.
-  - A WebSocket API's routes behind `$connect` aren't called open to anyone.
-  - An API or state machine that doesn't exist is a plain answer, no longer a failed read the agent checks twice.
 
 ## [0.89.0] - 2026-12-26
 
