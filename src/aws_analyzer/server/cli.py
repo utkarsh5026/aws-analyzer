@@ -19,7 +19,7 @@ from functools import partial
 from typing import Any
 
 import uvicorn
-from botocore.exceptions import BotoCoreError
+from botocore.exceptions import BotoCoreError, ProfileNotFound
 
 from .. import __version__
 from .._kit.fmt import human_age
@@ -31,6 +31,7 @@ from .links import PageLink, notebook_instance_address, page_link
 from .region import region_in_use
 from .runner import ReportRunner, Settings
 from .running import RunningServer, forget_server, now_iso, record_server, running_servers, servers_folder
+from .sign_in import profiles_here
 
 DEFAULT_PORT = 8765
 PORTS_TRIED = 20
@@ -111,12 +112,20 @@ def demo_welcome(link: PageLink) -> str:
     return "\n".join(lines)
 
 
+def _no_such_profile(problem: ProfileNotFound) -> str:
+    names = ", ".join(profile.name for profile in profiles_here())
+    here = f"The ones here: {names}." if names else "There are none on this machine: `aws configure sso` makes one."
+    return f"There's no AWS profile called {problem.kwargs['profile']}. {here}"
+
+
 def _region_in_use(settings: Settings) -> str:
     """
     The region the Views will read, or that there's none and what to do about it. Nothing is asked of AWS.
     """
     try:
         found = region_in_use(settings)
+    except ProfileNotFound as exc:
+        raise SystemExit(_no_such_profile(exc)) from exc
     except BotoCoreError as exc:
         raise SystemExit(f"Can't read AWS with these settings: {exc}") from exc
     return found or "no region yet (the page asks for one; --region us-east-1 or AWS_DEFAULT_REGION sets it)"
@@ -174,6 +183,9 @@ def _logged(app: Any) -> RequestLog:
 
 
 def serve(args: argparse.Namespace) -> int:
+    """
+    `aws-analyzer serve`. The link is printed once everything is loaded, so it works for whoever clicks it at once.
+    """
     settings = Settings(region=args.region, profile=args.profile, max_rows=args.max_rows,
                         allow_uploads=args.allow_uploads)
     port = free_port(args.host, args.port)
@@ -185,7 +197,9 @@ def serve(args: argparse.Namespace) -> int:
     find_address = partial(notebook_instance_address, profile=settings.profile)
     link = page_link(port, token, host=args.host, find_address=find_address)
     logs_requests = not args.quiet
-    print(welcome(link, settings, args.host, moved_from=moved_from, logs_requests=logs_requests), flush=True)
+    greeting = welcome(link, settings, args.host, moved_from=moved_from, logs_requests=logs_requests)
+    load_services()
+    print(greeting, flush=True)
     _run_until_stopped(app, link, host=args.host, region=settings.region or "", logs_requests=logs_requests)
     return 0
 
@@ -194,7 +208,6 @@ def _run_until_stopped(app: Any, link: PageLink, *, host: str, region: str, logs
     """
     Runs the server until Ctrl+C, its link kept meanwhile for `aws-analyzer url`.
     """
-    load_services()
     running = RunningServer(url=link.url, local=link.local, host=host, port=link.port, pid=os.getpid(),
                             region=region, started=now_iso())
     record = record_server(running, servers_folder())
@@ -222,6 +235,7 @@ def demo(args: argparse.Namespace) -> int:
             settings = Settings(region=REGION, allow_uploads=True, is_demo=True)
             app = create_app(ReportRunner(settings, views=scene.views), token, cookie=f"aws_analyzer_{port}",
                              agent=scene.agent)
+            load_services()
             print(demo_welcome(link), flush=True)
             _run_until_stopped(app, link, host=host, region=REGION, logs_requests=not args.quiet)
     except ImportError as exc:

@@ -9,7 +9,7 @@
 
 import { signal } from "@preact/signals";
 import { VERSION } from "./api/client";
-import type { Attention, Catalog, Report, ResourceIndex } from "./api/types";
+import type { Attention, Catalog, Report, ResourceIndex, SignIn } from "./api/types";
 import { AGENT_PAGE } from "./lib/agent";
 import { askWidthFrom } from "./lib/askWidth";
 import { mascotShownFrom } from "./lib/nim";
@@ -61,6 +61,8 @@ function keep(key: string, value: string) {
 
 export const catalog = signal<Catalog | null>(null);
 export const loadError = signal("");
+/** How the server stands with AWS, null until it's been asked. */
+export const signIn = signal<SignIn | null>(null);
 export const hash = signal(normalHash(location.hash));
 export const finderOpen = signal(false);
 export const tabs = signal<Tabs>(afterNavigation(tabsFromText(kept(TABS_KEY)), hash.value));

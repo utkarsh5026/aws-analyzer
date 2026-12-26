@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A failing state machine, API, queue, topic, rule, Glue job, ECS service or throttled DynamoDB table says why, whether it's serious or anything is lost, and the command that helps.
   - A knowledge base says why some files aren't found, and whether its answers can be wrong.
   - Only what was read is used (no AI); a question that can't be answered isn't shown.
+- 🌐 **Browser: signs you in to AWS, or says how** ([#538](https://github.com/utkarsh5026/aws-analyzer/pull/538))
+  - With no sign-in, or one that ran out, the page shows the command to run; *Try again* goes on without a restart.
+  - Pick one of the machine's AWS profiles with a click when nothing says which to use.
+  - One line on any machine, nothing to install: `uvx aws-analyzer serve`, or `uvx "aws-analyzer[demo]" demo` without an account.
 - 🔔 **Browser: a bell for everything that finished or failed** ([#536](https://github.com/utkarsh5026/aws-analyzer/pull/536))
   - Invoke a function, start an execution, ask the agent or copy files, then leave: Nim tells you on any page when it's over.
   - The bell keeps it all, what needs you first, with what's still running and what Watch saw fail and recover.

@@ -229,6 +229,7 @@ class ReportRunner:
     """
     The Views the server runs commands on, one per service. views= gives some ready-made ({'s3': S3View(...)}),
     which tests and demos use for Views on fake data; the rest are made from settings when first asked for.
+    `times_moved` counts how often the region or profile was set since, for whoever keeps something made from them.
     """
 
     def __init__(self, settings: Settings | None = None, *, views: dict[str, Any] | None = None):
@@ -236,6 +237,7 @@ class ReportRunner:
         self._services = {key: _Service([_Lane(view)]) for key, view in (views or {}).items()}
         self._making = threading.Lock()
         self.jobs = JobBoard()
+        self.times_moved = 0
         self.center = LazyCenter(self.settings)
         self.jobs.desk = ErrandDesk(self.center)
         self.executions = ExecutionWatch(lambda: self.core("stepfunctions"), self.center)
@@ -246,7 +248,26 @@ class ReportRunner:
         """
         with self._making:
             self.settings.region = region
-            self._services.clear()
+            self._forget()
+
+    def read_profile(self, profile: str | None) -> None:
+        """
+        Sets the AWS profile a server that wasn't signed in reads with (None: boto3's own), and forgets the Views made
+        before it was.
+        """
+        with self._making:
+            self.settings.profile = profile
+            self._forget()
+
+    def _forget(self) -> None:
+        self._services.clear()
+        self.times_moved += 1
+
+    def settings_with(self, *, profile: str) -> Settings:
+        """
+        This server's settings with another profile, to try it before reading with it.
+        """
+        return replace(self.settings, profile=profile)
 
     def _service(self, key: str) -> _Service:
         _service_named(key)
