@@ -1,179 +1,4 @@
 {
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-javascript/dist/index.js": {
-    "file": "assets/dist-Cg6N1MXL.js",
-    "name": "dist",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-javascript/dist/index.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/javascript/dist/index.js",
-      "_dist-eySnkcKN.js",
-      "_dist-39iUR5WU.js",
-      "_tokens-BhRdBI4B.js"
-    ]
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-json/dist/index.js": {
-    "file": "assets/dist-Dnllih2I.js",
-    "name": "dist",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-json/dist/index.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_dist-CCgPqLUB.js",
-      "_dist-eySnkcKN.js"
-    ]
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-python/dist/index.js": {
-    "file": "assets/dist-cjaaFg92.js",
-    "name": "dist",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-python/dist/index.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/python/dist/index.js",
-      "_dist-eySnkcKN.js",
-      "_tokens-BhRdBI4B.js",
-      "_dist-39iUR5WU.js"
-    ]
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-yaml/dist/index.js": {
-    "file": "assets/dist-CQMzaRXw.js",
-    "name": "dist",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-yaml/dist/index.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/yaml/dist/index.js",
-      "_dist-eySnkcKN.js",
-      "_tokens-BhRdBI4B.js",
-      "_dist-s6_Bpac3.js"
-    ]
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-arabic-wght-normal.woff2": {
-    "file": "assets/cascadia-code-arabic-wght-normal-BxRhwSzF.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-arabic-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-braille-wght-normal.woff2": {
-    "file": "assets/cascadia-code-braille-wght-normal-Cj7wfYns.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-braille-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-cyrillic-ext-wght-normal.woff2": {
-    "file": "assets/cascadia-code-cyrillic-ext-wght-normal-Bq2rGQtZ.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-cyrillic-ext-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-cyrillic-wght-normal.woff2": {
-    "file": "assets/cascadia-code-cyrillic-wght-normal-DC72kP-V.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-cyrillic-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-greek-wght-normal.woff2": {
-    "file": "assets/cascadia-code-greek-wght-normal-DmKacV-0.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-greek-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-hebrew-wght-normal.woff2": {
-    "file": "assets/cascadia-code-hebrew-wght-normal-CYieC9BD.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-hebrew-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-latin-ext-wght-normal.woff2": {
-    "file": "assets/cascadia-code-latin-ext-wght-normal-CeKCfnVW.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-latin-ext-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-latin-wght-normal.woff2": {
-    "file": "assets/cascadia-code-latin-wght-normal-CCwG33-X.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-latin-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-symbols2-wght-normal.woff2": {
-    "file": "assets/cascadia-code-symbols2-wght-normal-o0G5EPJ1.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-symbols2-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-vietnamese-wght-normal.woff2": {
-    "file": "assets/cascadia-code-vietnamese-wght-normal-DXbdGs8p.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-vietnamese-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-ext-wght-normal.woff2": {
-    "file": "assets/geist-mono-cyrillic-ext-wght-normal-X_5orZeX.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-ext-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-wght-normal.woff2": {
-    "file": "assets/geist-mono-cyrillic-wght-normal-DiZS0aHC.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-ext-wght-normal.woff2": {
-    "file": "assets/geist-mono-latin-ext-wght-normal-Bwz-egvJ.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-ext-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2": {
-    "file": "assets/geist-mono-latin-wght-normal-XN7g48iV.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-symbols2-wght-normal.woff2": {
-    "file": "assets/geist-mono-symbols2-wght-normal-CO5SzqOn.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-symbols2-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-vietnamese-wght-normal.woff2": {
-    "file": "assets/geist-mono-vietnamese-wght-normal-DadHysG0.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist-mono/files/geist-mono-vietnamese-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2": {
-    "file": "assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2": {
-    "file": "assets/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2": {
-    "file": "assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2": {
-    "file": "assets/geist-latin-wght-normal-BgDaEnEv.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2": {
-    "file": "assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2"
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/javascript/dist/index.js": {
-    "file": "assets/dist-CYRN3pAh.js",
-    "name": "dist",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/javascript/dist/index.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_dist-s6_Bpac3.js",
-      "_tokens-BhRdBI4B.js"
-    ]
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/python/dist/index.js": {
-    "file": "assets/dist-B47HOMTN.js",
-    "name": "dist",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/python/dist/index.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_dist-s6_Bpac3.js",
-      "_tokens-BhRdBI4B.js"
-    ]
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/yaml/dist/index.js": {
-    "file": "assets/dist-DcYiGgn7.js",
-    "name": "dist",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/yaml/dist/index.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "_dist-s6_Bpac3.js",
-      "_tokens-BhRdBI4B.js"
-    ]
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/docx-preview/dist/docx-preview.mjs": {
-    "file": "assets/docx-preview-VGQTKHxo.js",
-    "name": "docx-preview",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/docx-preview/dist/docx-preview.mjs",
-    "isDynamicEntry": true,
-    "imports": [
-      "src/main.tsx"
-    ]
-  },
-  "../../../../../../../home/user/aws-analyzer/web/node_modules/hyparquet/src/index.js": {
-    "file": "assets/src-CpMwKBDD.js",
-    "name": "src",
-    "src": "../../../../../../../home/user/aws-analyzer/web/node_modules/hyparquet/src/index.js",
-    "isDynamicEntry": true
-  },
   "_Canvas-CqHP8Sfr.js": {
     "file": "assets/Canvas-CqHP8Sfr.js",
     "name": "Canvas",
@@ -406,6 +231,181 @@
       "src/main.tsx"
     ]
   },
+  "node_modules/@codemirror/lang-javascript/dist/index.js": {
+    "file": "assets/dist-Cg6N1MXL.js",
+    "name": "dist",
+    "src": "node_modules/@codemirror/lang-javascript/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "node_modules/@lezer/javascript/dist/index.js",
+      "_dist-eySnkcKN.js",
+      "_dist-39iUR5WU.js",
+      "_tokens-BhRdBI4B.js"
+    ]
+  },
+  "node_modules/@codemirror/lang-json/dist/index.js": {
+    "file": "assets/dist-Dnllih2I.js",
+    "name": "dist",
+    "src": "node_modules/@codemirror/lang-json/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-CCgPqLUB.js",
+      "_dist-eySnkcKN.js"
+    ]
+  },
+  "node_modules/@codemirror/lang-python/dist/index.js": {
+    "file": "assets/dist-cjaaFg92.js",
+    "name": "dist",
+    "src": "node_modules/@codemirror/lang-python/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "node_modules/@lezer/python/dist/index.js",
+      "_dist-eySnkcKN.js",
+      "_tokens-BhRdBI4B.js",
+      "_dist-39iUR5WU.js"
+    ]
+  },
+  "node_modules/@codemirror/lang-yaml/dist/index.js": {
+    "file": "assets/dist-CQMzaRXw.js",
+    "name": "dist",
+    "src": "node_modules/@codemirror/lang-yaml/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "node_modules/@lezer/yaml/dist/index.js",
+      "_dist-eySnkcKN.js",
+      "_tokens-BhRdBI4B.js",
+      "_dist-s6_Bpac3.js"
+    ]
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-arabic-wght-normal.woff2": {
+    "file": "assets/cascadia-code-arabic-wght-normal-BxRhwSzF.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-arabic-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-braille-wght-normal.woff2": {
+    "file": "assets/cascadia-code-braille-wght-normal-Cj7wfYns.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-braille-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-cyrillic-ext-wght-normal.woff2": {
+    "file": "assets/cascadia-code-cyrillic-ext-wght-normal-Bq2rGQtZ.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-cyrillic-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-cyrillic-wght-normal.woff2": {
+    "file": "assets/cascadia-code-cyrillic-wght-normal-DC72kP-V.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-cyrillic-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-greek-wght-normal.woff2": {
+    "file": "assets/cascadia-code-greek-wght-normal-DmKacV-0.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-greek-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-hebrew-wght-normal.woff2": {
+    "file": "assets/cascadia-code-hebrew-wght-normal-CYieC9BD.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-hebrew-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-latin-ext-wght-normal.woff2": {
+    "file": "assets/cascadia-code-latin-ext-wght-normal-CeKCfnVW.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-latin-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-latin-wght-normal.woff2": {
+    "file": "assets/cascadia-code-latin-wght-normal-CCwG33-X.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-latin-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-symbols2-wght-normal.woff2": {
+    "file": "assets/cascadia-code-symbols2-wght-normal-o0G5EPJ1.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-symbols2-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-vietnamese-wght-normal.woff2": {
+    "file": "assets/cascadia-code-vietnamese-wght-normal-DXbdGs8p.woff2",
+    "src": "node_modules/@fontsource-variable/cascadia-code/files/cascadia-code-vietnamese-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-ext-wght-normal.woff2": {
+    "file": "assets/geist-mono-cyrillic-ext-wght-normal-X_5orZeX.woff2",
+    "src": "node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-wght-normal.woff2": {
+    "file": "assets/geist-mono-cyrillic-wght-normal-DiZS0aHC.woff2",
+    "src": "node_modules/@fontsource-variable/geist-mono/files/geist-mono-cyrillic-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-ext-wght-normal.woff2": {
+    "file": "assets/geist-mono-latin-ext-wght-normal-Bwz-egvJ.woff2",
+    "src": "node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2": {
+    "file": "assets/geist-mono-latin-wght-normal-XN7g48iV.woff2",
+    "src": "node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist-mono/files/geist-mono-symbols2-wght-normal.woff2": {
+    "file": "assets/geist-mono-symbols2-wght-normal-CO5SzqOn.woff2",
+    "src": "node_modules/@fontsource-variable/geist-mono/files/geist-mono-symbols2-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist-mono/files/geist-mono-vietnamese-wght-normal.woff2": {
+    "file": "assets/geist-mono-vietnamese-wght-normal-DadHysG0.woff2",
+    "src": "node_modules/@fontsource-variable/geist-mono/files/geist-mono-vietnamese-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2": {
+    "file": "assets/geist-cyrillic-ext-wght-normal-DjL33-gN.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-cyrillic-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2": {
+    "file": "assets/geist-cyrillic-wght-normal-BEAKL7Jp.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-cyrillic-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2": {
+    "file": "assets/geist-latin-ext-wght-normal-DC-KSUi6.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2": {
+    "file": "assets/geist-latin-wght-normal-BgDaEnEv.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2"
+  },
+  "node_modules/@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2": {
+    "file": "assets/geist-vietnamese-wght-normal-6IgcOCM7.woff2",
+    "src": "node_modules/@fontsource-variable/geist/files/geist-vietnamese-wght-normal.woff2"
+  },
+  "node_modules/@lezer/javascript/dist/index.js": {
+    "file": "assets/dist-CYRN3pAh.js",
+    "name": "dist",
+    "src": "node_modules/@lezer/javascript/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-s6_Bpac3.js",
+      "_tokens-BhRdBI4B.js"
+    ]
+  },
+  "node_modules/@lezer/python/dist/index.js": {
+    "file": "assets/dist-B47HOMTN.js",
+    "name": "dist",
+    "src": "node_modules/@lezer/python/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-s6_Bpac3.js",
+      "_tokens-BhRdBI4B.js"
+    ]
+  },
+  "node_modules/@lezer/yaml/dist/index.js": {
+    "file": "assets/dist-DcYiGgn7.js",
+    "name": "dist",
+    "src": "node_modules/@lezer/yaml/dist/index.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_dist-s6_Bpac3.js",
+      "_tokens-BhRdBI4B.js"
+    ]
+  },
+  "node_modules/docx-preview/dist/docx-preview.mjs": {
+    "file": "assets/docx-preview-VGQTKHxo.js",
+    "name": "docx-preview",
+    "src": "node_modules/docx-preview/dist/docx-preview.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "src/main.tsx"
+    ]
+  },
+  "node_modules/hyparquet/src/index.js": {
+    "file": "assets/src-CpMwKBDD.js",
+    "name": "src",
+    "src": "node_modules/hyparquet/src/index.js",
+    "isDynamicEntry": true
+  },
   "src/charts/ErrorsChart.tsx": {
     "file": "assets/ErrorsChart-C5AysgUS.js",
     "name": "ErrorsChart",
@@ -439,10 +439,10 @@
       "_tokens-BhRdBI4B.js"
     ],
     "dynamicImports": [
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-python/dist/index.js",
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-javascript/dist/index.js",
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-json/dist/index.js",
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-yaml/dist/index.js"
+      "node_modules/@codemirror/lang-python/dist/index.js",
+      "node_modules/@codemirror/lang-javascript/dist/index.js",
+      "node_modules/@codemirror/lang-json/dist/index.js",
+      "node_modules/@codemirror/lang-yaml/dist/index.js"
     ]
   },
   "src/code/highlight.ts": {
@@ -455,10 +455,10 @@
       "src/main.tsx"
     ],
     "dynamicImports": [
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/python/dist/index.js",
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/javascript/dist/index.js",
+      "node_modules/@lezer/python/dist/index.js",
+      "node_modules/@lezer/javascript/dist/index.js",
       "_dist-CCgPqLUB.js",
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@lezer/yaml/dist/index.js"
+      "node_modules/@lezer/yaml/dist/index.js"
     ]
   },
   "src/code/jsonInput.ts": {
@@ -468,7 +468,7 @@
     "isDynamicEntry": true,
     "imports": [
       "_dist-eySnkcKN.js",
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/@codemirror/lang-json/dist/index.js",
+      "node_modules/@codemirror/lang-json/dist/index.js",
       "_tokens-BhRdBI4B.js"
     ]
   },
@@ -494,8 +494,8 @@
       "src/ui/glue/RunPage.tsx",
       "src/ui/apigateway/ApiList.tsx",
       "src/ui/chat/ModelList.tsx",
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/docx-preview/dist/docx-preview.mjs",
-      "../../../../../../../home/user/aws-analyzer/web/node_modules/hyparquet/src/index.js",
+      "node_modules/docx-preview/dist/docx-preview.mjs",
+      "node_modules/hyparquet/src/index.js",
       "src/ui/dynamodb/TableList.tsx",
       "src/ui/iam/RoleList.tsx",
       "src/ui/iam/RolePage.tsx",
