@@ -326,9 +326,11 @@ Only the open set is read, so the others cost nothing and don't tell you anythin
 
     `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage), a Standard state machine's newest executions (ListExecutions) and a table's status (DescribeTable, never its items) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, an API's access log and the end of a failed execution's history are read only while it's failing. The list of lines is read only while the tab is open (FilterLogEvents, which costs nothing). The wall says what that costs, about 7 cents for four things over a working day.
 
-    It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
+    It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does. Start it again and it goes on watching by itself, before you open a page, for those 12 hours. Something that began failing while it was stopped is told then; something that failed and recovered meanwhile isn't.
 
-    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, and what to tell you about each), so it's there next time and a restarted server goes on waiting. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
+    Run two servers on the same profile and region and they share one wall. One of them reads AWS and the other shows what it read, so you pay once; stop the one that reads and the other takes over. On Windows, each reads for itself.
+
+    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, what to tell you about each, and a week of what failed and recovered), so it's there next time and a restarted server goes on waiting. Small files beside it hold the newest wall and say which server reads. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
 
 ## Every function, at a glance { #functions }
 
