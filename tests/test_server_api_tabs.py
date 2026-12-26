@@ -154,5 +154,6 @@ def test_nim_answers_on_the_errors_tab_and_the_apis_page(client):
     tab = _tab(client, "errors", "orders-api")
     assert [answer["question"] for answer in tab["answers"]] == ["Why is it failing?", "Is it serious?"]
     page = client.get("/api/apigateway/apis/orders-api", headers={TOKEN_HEADER: TOKEN}).json()
-    assert page["answers"] == tab["answers"]
+    assert page["answers"][:2] == tab["answers"]
+    assert "Where do calls stop?" in [answer["question"] for answer in page["answers"][2:]]
     assert _tab(client, "errors", "legacy-v1")["answers"] == []
