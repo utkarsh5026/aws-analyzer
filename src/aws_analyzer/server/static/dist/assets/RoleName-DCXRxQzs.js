@@ -1,0 +1,1 @@
+import{cd as e,eg as t,qh as n,wr as r}from"./main-BRyvFCV3.js";t();function i({role:t}){return t?r(`a`,{href:e(t.split(`/`).at(-1)??t),children:r(`code`,{children:t})}):r(n,{children:`none`})}export{i as t};

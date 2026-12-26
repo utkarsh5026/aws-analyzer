@@ -163,7 +163,7 @@ apigw.routes("partner-api")
 apigw.stages("orders-api")       # each stage's throttling, logs, tracing, cache and WAF
 ```
 
-A route anyone can call (no authorizer, no IAM, no API key) is a warning, unless it's meant to be public. The curl command leaves credentials as `$TOKEN`, `$API_KEY` or your AWS keys, and a WebSocket API gets `wscat` instead. The command is there to copy: nothing here sends it.
+A route anyone can call (no authorizer, no IAM, no API key) is a warning, unless it's meant to be public. The curl command leaves credentials as `$TOKEN`, `$API_KEY` or your AWS keys, and a WebSocket API gets `wscat` instead. The command is there to copy: no command here sends it. The [browser tab](#browser) can send a GET for you.
 
 ## How long calls take { #performance }
 
@@ -218,6 +218,13 @@ apigw.to_excel()         # aws-analyzer-exports/apigateway-errors-orders-api.xls
     | `performance()` | `routes` (the slowest first), `calls` (the slowest first, each with where its time went) |
 
     A report with nothing to read, such as `calls()` on a stage without an access log, gives no tables and says why.
+
+## In the browser tab { #browser }
+
+`aws-analyzer serve` gives each API a page of its own, with four tabs the notebook doesn't have.
+{ .gist }
+
+*Why it failed* takes what a caller saw and says which reason it is. *Test* sends a call to a route that only reads, when you press Send. *Check-up* holds every route against its settings. *What changed* shows what was deployed or edited around the day errors began. [How they work](browser.md#api-why).
 
 <p class="part"><strong>That's the guide.</strong> Everything below is reference for when you need it: the data in Python, cost, permissions, troubleshooting and every command.</p>
 
@@ -278,12 +285,18 @@ Everything is read-only. Anything the notebook's role can't read shows up as a n
       "Effect": "Allow",
       "Action": ["logs:FilterLogEvents", "lambda:GetFunction"],
       "Resource": "*"
+    },
+    {
+      "Sid": "CheckLambdaPermissionsInTheBrowser",
+      "Effect": "Allow",
+      "Action": ["lambda:GetPolicy", "lambda:ListVersionsByFunction"],
+      "Resource": "*"
     }
   ]
 }
 ```
 
-The last statement is for the access logs and the Lambda run behind a call; without it `calls()` and `errors()` say the log couldn't be read, and the counts still show.
+`ReadAccessLogsAndLambdaRuns` is for the access logs and the Lambda run behind a call; without it `calls()` and `errors()` say the log couldn't be read, and the counts still show. The last statement is only for the [browser tab](#browser): whether each function lets the API in, and when it last changed. A test call to a route that uses IAM is signed with the same credentials, so it needs `execute-api:Invoke` on that route.
 
 ## Troubleshooting { #troubleshooting }
 

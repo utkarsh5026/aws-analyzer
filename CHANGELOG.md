@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *RDS & Aurora* opens with what runs out next, such as a disk that's full in 6 days, and shows how much each database uses of every limit.
   - A database's page shows each limit hour by hour, a filling disk up to the day it's full, its cost and the commands that fix it, and what a version past its support adds to the bill.
   - Its *Queries* tab shows when queries wait their turn, the statement behind it and what usually helps. It never signs in to a database or runs SQL.
+- 🚪 **Browser: find out why an API call failed, and test one** ([#540](https://github.com/utkarsh5026/aws-analyzer/pull/540))
+  - *Why it failed*: paste what the caller saw, and Nim shows where the call stopped, checks every reason for that error and gives the command that fixes it.
+  - *Test* calls a route when you press Send (GET, HEAD and OPTIONS only) and shows how far it got, what came back and what its Lambda function logged.
+  - *Check-up* holds every route against its settings without calling it, and *What changed* shows what was deployed or edited around the day errors began.
 - 📚 **Browser: sync a knowledge base from its page** ([#537](https://github.com/utkarsh5026/aws-analyzer/pull/537))
   - Each data source says how many of its files are synced and what the next sync would add, update and remove.
   - *Sync now* starts it and counts the files as they're done, then says what changed and which files failed.

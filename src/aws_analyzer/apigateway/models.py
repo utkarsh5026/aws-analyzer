@@ -41,7 +41,8 @@ class Authorizer:
 class Integration:
     """
     Where a route sends a request: a Lambda function (AWS_PROXY / AWS), an HTTP URL (HTTP_PROXY / HTTP), an AWS
-    service call, or a mock answer, with how long API Gateway waits for it.
+    service call, or a mock answer, with how long API Gateway waits for it and the IAM role it calls it with, if it
+    was given one.
     """
 
     type: str
@@ -53,6 +54,7 @@ class Integration:
     connection: str = "INTERNET"
     payload_version: str = ""
     subtype: str = ""
+    role: str = ""
 
     @property
     def kind(self) -> str:
@@ -376,6 +378,9 @@ class Call:
     ip: str = ""
     user: str = ""
     message: str = ""
+    error_type: str = ""
+    auth_error: str = ""
+    firewall: str = ""
 
     @property
     def failed(self) -> bool:
