@@ -16,7 +16,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
-from .._kit.errors import _error_code, _Hint
+from .._kit.errors import _error_code, _Hint, _NotThere
 from .._kit.fmt import _as_count, _utcnow, parse_time
 
 from .helpers import parse_api_ref
@@ -212,7 +212,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
 
     def resolve(self, ref: str) -> Api:
         """
-        An API (as listed) from its name, ID, 'name/stage', invoke URL or console link; an unknown one raises a _Hint
+        An API (as listed) from its name, ID, 'name/stage', invoke URL or console link; an unknown one raises _NotThere
         with the closest names.
         """
         wanted, _ = parse_api_ref(ref)
@@ -225,7 +225,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         names = [a.name for a in self._listed or []]
         close = difflib.get_close_matches(wanted, names, n=3, cutoff=0.5)
         hint = f" Did you mean {', '.join(repr(c) for c in close)}?" if close else ""
-        raise _Hint(f"No API named {wanted!r} in {self.region}.{hint} apis() lists them.")
+        raise _NotThere(f"No API named {wanted!r} in {self.region}.{hint} apis() lists them.")
 
     def forget(self) -> None:
         """

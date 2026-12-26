@@ -61,3 +61,9 @@ class _Hint(ValueError):
     """
     A question back to the user (e.g. which knowledge base), shown as a plain note rather than an error.
     """
+
+
+class _NotThere(_Hint):
+    """
+    A name that was looked up and isn't there, with the closest ones: an answer in itself, not a read that failed.
+    """

@@ -57,6 +57,9 @@ SERVICES = {
     "stepfunctions": Service("Step Functions", "Step Functions state machines",
                              "State machine, state and execution names, settings, error messages and the names of an input's "
                              "fields, but not their values,"),
+    "apigateway": Service("API Gateway", "API Gateway APIs",
+                          "API, route and function names, settings, status codes and error messages, but not who called or "
+                          "what they sent,"),
 }
 
 

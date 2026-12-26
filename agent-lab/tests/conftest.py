@@ -1,6 +1,6 @@
 """
-Fake AWS credentials and no real model or saved file, and the demo's Lambda functions, S3 buckets and Step
-Functions state machines.
+Fake AWS credentials and no real model or saved file, and the demo's Lambda functions, S3 buckets, Step
+Functions state machines and APIs.
 """
 
 from __future__ import annotations
@@ -56,3 +56,13 @@ def workflows(seeded):
     from aws_analyzer.server.demo import _data
 
     return _data("demo").seed_stepfunctions()
+
+
+@pytest.fixture
+def apis(seeded):
+    """
+    What APIGatewayAnalyzer() takes to read the demo's APIs (clients, lambda_core), beside its functions.
+    """
+    from aws_analyzer.server.demo import _data
+
+    return _data("demo").seed_apigateway()

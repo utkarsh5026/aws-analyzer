@@ -14,6 +14,7 @@ from fake_messaging import seed as seed_messaging
 from fake_sagemaker import fake_clients as sagemaker_clients
 from fake_stepfunctions import FAILED_RUN, clients as sfn_clients, lambda_lines
 from moto import mock_aws
+from test_agent import calls, says, scripted
 from test_lambda_functions import create, lambda_clients, put_logs
 from test_opensearch import bedrock, cloudwatch as os_cloudwatch, cluster, make_domain, serverless, sts
 
@@ -132,8 +133,8 @@ def test_the_stepfunctions_toolkit_reads_lambda_through_the_lambda_toolkit():
 
 def test_an_execution_that_isnt_there_names_the_close_machines(sfn_world):
     out = tool(sfn_world, "state_machine_details")("order-pipe")
-    assert out["complete"] is False and "No state machine named 'order-pipe'" in out["message"]
-    assert "order-pipeline" in out["message"]
+    assert out["complete"] is False and "No state machine named 'order-pipe'" in out["error"]
+    assert "order-pipeline" in out["error"]
 
 
 
@@ -170,6 +171,28 @@ def test_a_504_leads_to_the_lambda_run_that_took_too_long(apigw_world):
     details = tool(core, "api_details")("orders-api")
     post = next(r for r in details["routes"] if r["route"] == "POST /orders")
     assert post["lambda_function"] == "orders-etl" and post["timeout_ms"] == 29_000
+
+
+def test_a_log_that_records_lambdas_request_ids_is_not_said_to_lack_them(apigw_world):
+    api_calls = tool(apigw_world, "api_calls")
+    assert "no_lambda_request_ids" not in api_calls("orders-api", since="24h")
+    assert "no_lambda_request_ids" in api_calls("search-api", since="24h")
+
+
+def test_a_websocket_apis_routes_are_only_as_open_as_its_connect(apigw_world):
+    api_details = tool(apigw_world, "api_details")
+    assert not [row["route"] for row in api_details("chat-ws")["routes"] if row["open_to_anyone"]]
+    assert [row["route"] for row in api_details("partner-api")["routes"] if row["open_to_anyone"]] == [
+        "GET /partners", "POST /webhook"]
+
+
+def test_an_api_that_is_not_there_is_an_answer_and_not_a_failed_read(apigw_world):
+    apigw_world.chat_model = scripted(calls(("api_errors", {"api": "orders-ap"})),
+                                      says("There's no API called orders-ap, so none of its calls failed [1]."))
+    answer = apigw_world.ask("Why does orders-ap fail?")
+
+    assert answer.calls[0].result["error"].startswith("No API named 'orders-ap' in us-east-1. Did you mean 'orders-api'")
+    assert not answer.calls[0].error and answer.recheck is None
 
 
 def test_api_gateway_reads_need_apigateway_get():
