@@ -20,8 +20,8 @@ subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
 View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
 `ecs_pages.py` there) and `glue/` for Glue jobs and their runs (see `glue_pages.py` there; Glue's tables and crawlers
-are `athena/`'s), `iam/` for IAM roles (see `iam_pages.py` there) and `redshift/` for Redshift clusters and
-Serverless workgroups (see `redshift_pages.py` there). The code they
+are `athena/`'s), `iam/` for IAM roles (see `iam_pages.py` there), `redshift/` for Redshift clusters and
+Serverless workgroups (see `redshift_pages.py` there) and `rds/` for RDS and Aurora databases (see `rds_pages.py` there). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -1929,6 +1929,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and `overview`. **It never runs SQL**: that needs a database login and Serverless bills for it, so what only the
   database knows is a `SqlQuestion`, never a Redshift Data API call. `tests/fake_redshift.py`'s `acme()` is the scene,
   for the tests, demo.py's `seed_redshift()` and `aws-analyzer demo`.
+- `rds_list.py`, `rds_pages.py`: RDS and Aurora, pages only like Redshift (`#/rds/databases` and
+  `#/rds/@database/<instance|cluster>/<name>`, `web/src/ui/rds/`, loaded with import() on first open by `LazyRds.tsx`,
+  pure side `lib/rdsList.ts` and `lib/rds.ts`), routes in `rds_routes.py`, imported on first use: `GET
+  /api/rds/databases?step=list|usage&refresh=` (kept for `LIST_KEPT`), `/database?ref=&days=&refresh=` (`DatabasePage`,
+  kept for `PAGE_KEPT`) and `/load?ref=&member=&hours=` (Performance Insights, over time and by statement, read when the Queries tab opens). Its core
+  is `src/aws_analyzer/rds/` (no View: `PAGES_ONLY`): an instance and a cluster are one `Database` each, of `Member`s,
+  named by a `ref` (`parse_database_ref`); RDS's API also lists DocumentDB and Neptune, which are left out. `analysis/` is
+  pure: `limits` (what each member could run out of, a `Limit` with the share used: a new limit goes there, in
+  `LIMIT_ORDER`, with its words in `standing`'s `_STRAINED`), `formula` (`max_connections` from its parameter group's
+  formula, read with `ast`, never run), `usage`, `cost`, `findings`, `standing` (one `Standing` is both the list's pill and
+  the page's verdict), `load` (over time, against the vCPUs), `statements` (what helps one), `questions` (the SQL to copy) and `overview`. **It never signs in to a database.** A
+  command in a finding quotes a value holding a comma, or the page cuts it there. `tests/fake_rds.py`'s `acme()` is the
+  scene, for the tests, demo.py's `seed_rds()` and `aws-analyzer demo`.
 - `iam_list.py`, `iam_pages.py`: IAM roles, pages only like ECS (`#/iam/roles` and `#/iam/@role/<name>`,
   `web/src/ui/iam/`, loaded with import() on first open by `LazyIam.tsx`, pure side `lib/iamList.ts` and `lib/iam.ts`),
   routes in `iam_routes.py`, imported on first use: `GET /api/iam/roles?step=list|policies&refresh=` (`RoleLister`),
