@@ -26,7 +26,6 @@ import {
   tallestBin,
   typicalChange,
 } from "../../lib/performance";
-import { routeFor } from "../../lib/route";
 import { describeWindow, readArgs, type TimeWindow, windowArgs, windowFromArgs } from "../../lib/timeWindow";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
@@ -442,7 +441,6 @@ export function PerformanceTab({
       if (route) location.hash = route;
     },
   };
-  const report = routeFor(LAMBDA, "performance", { name, since: windowArgs(window).since ?? "", run: "1" });
   return (
     <ActionsContext.Provider value={actions}>
       <div class={OV}>
@@ -458,9 +456,6 @@ export function PerformanceTab({
               </>
             )}
           </button>
-          <a class={GHOST} href={report}>
-            See it as a report
-          </a>
         </div>
         {read.error ? <Trouble>{`Couldn't read its runs: ${read.error}`}</Trouble> : null}
         {!read.data && read.reading ? (

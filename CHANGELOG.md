@@ -16,6 +16,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The bell keeps it all, what needs you first, with what's still running and what Watch saw fail and recover.
   - Nim says where to start, and a failure has *Ask the agent why*.
 
+### Changed
+
+- ⚡ **Browser: Lambda links open the function's own page** ([#545](https://github.com/utkarsh5026/aws-analyzer/pull/545))
+  - A link to a function's errors, logs, runs, performance or code opens that tab, from the agent's answers too, not a notebook report.
+  - Old bookmarks go there by themselves, and *See it as a report* is gone; in a notebook nothing changes.
+
 ## [0.89.0] - 2026-12-26
 
 ### Added

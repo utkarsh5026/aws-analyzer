@@ -2320,7 +2320,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`#/<service>/<command>?<name>=<text>&run=1`, and `#/<service>/@<kind>/<name>?tab=...` for a thing's own page,
   `lib/route.ts`'s `pageRoute` / `isPage`), so back, forward, reload and bookmarks work. A Lambda function's page
   (`ui/FunctionPage.tsx`; `lib/pages.ts`, pure: `FUNCTION_TABS`, `pageForAction` turns a report's call about this
-  function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has Overview
+  function into its tab, `openRoute` / `pageForCommand` send links and old addresses of every Lambda command but `diff` and `how_it_works`, which have no page yet, to their tab, `lambdaPlaceOfCommand`) has Overview
   (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
   with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
   (`wireTarget`, through `lib/links.ts`: `thingPage(kind, name)` and `arnPage(arn, home)` are the one table of where a thing opens,

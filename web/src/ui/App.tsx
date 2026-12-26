@@ -103,7 +103,7 @@ const SHELL = [
 const HAS_NO_REPORTS = new Set([OPENSEARCH, ATHENA, SAGEMAKER, DYNAMODB, STEPFUNCTIONS, APIGATEWAY, VPC, MESSAGING]);
 const TITLE = "aws-analyzer";
 
-/** A report's address from before its pages (OpenSearch's, Athena's, SageMaker's, DynamoDB's, API Gateway's, VPC's, messaging's, Bedrock chat's): it opens the page that took its place. */
+/** A report's address from before its pages (Lambda's, OpenSearch's, Athena's, SageMaker's, DynamoDB's, API Gateway's, VPC's, messaging's, Bedrock chat's): it opens the page that took its place. */
 function Moved({ target }: { target: string }) {
   useEffect(() => location.replace(target), [target]);
   return <p class={LOADING}>Opening its page…</p>;
@@ -182,6 +182,8 @@ function Page({ loaded }: { loaded: Catalog }) {
   if (service && page) return <page.Page service={service} args={route.args} />;
   if (service && command && HAS_NO_REPORTS.has(service.key))
     return <Moved target={pageForCommand(service.key, command.name, route.args) ?? `#/${service.key}`} />;
+  const lambdaPlace = service?.key === LAMBDA && command ? pageForCommand(LAMBDA, command.name, route.args) : null;
+  if (lambdaPlace) return <Moved target={lambdaPlace} />;
   if (service && command)
     return (
       <>

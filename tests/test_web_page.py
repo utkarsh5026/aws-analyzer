@@ -993,12 +993,9 @@ def test_the_form_writes_the_call_as_in_a_notebook(page, served):
 
 
 def test_a_list_typed_in_a_box_keeps_its_commas_in_the_call(page, served):
-    _open(page, served, "#/lambda_functions/functions")
-    _wait_for_report(page)
-    page.click(".aa-options")
-    page.click(".aa-callswitch")
-    page.fill("#f-regions", "['us-east-1', 'eu-west-1']")
-    expect(page.locator(".aa-callbox input")).to_have_value("functions(regions=['us-east-1', 'eu-west-1'])")
+    _open(page, served, "#/bedrock_chat/ask_all")
+    page.fill("#f-questions", "['Refunds, how long?', 'Is it covered?']")
+    expect(page.locator(".aa-callbox input")).to_have_value("ask_all(questions=['Refunds, how long?', 'Is it covered?'])")
 
 
 def test_a_list_runs_as_soon_as_its_opened_with_a_filter_box_in_place_of_match(page, served):
@@ -1065,9 +1062,9 @@ def test_back_and_forward_show_a_report_again_without_running_it(page, served):
 
 
 def test_an_address_with_run_runs_its_command_when_opened(page, served):
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
     _wait_for_report(page)
-    expect(_status(page).locator("code")).to_have_text("errors('orders-etl')")
+    expect(_status(page).locator("code")).to_have_text("diff('orders-etl')")
     expect(page.locator("#f-name")).to_have_value("orders-etl")
 
 
@@ -1129,29 +1126,26 @@ def test_a_next_step_opens_its_place_in_the_s3_browser(page, served):
 
 
 def test_a_long_report_opens_in_parts_one_at_a_time(page, served):
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
     _wait_for_report(page)
     parts = page.locator(".aa-b-partlist [role=tab]")
-    expect(parts.first).to_have_text("When it failed")
     expect(parts.first).to_have_attribute("aria-selected", "true")
-    expect(page.locator(".aa-b-verdict")).to_be_visible()
-    expect(page.locator(".aa-report")).not_to_contain_text("Errors by cause (from its log lines")
-    page.locator(".aa-b-partlist [role=tab]", has_text="Errors by cause").click()
-    expect(page.locator(".aa-report")).to_contain_text("KeyError")
-    expect(page.locator(".aa-report")).not_to_contain_text("When it failed, a column per hour")
+    parts.filter(has_text="Settings that changed").click()
+    expect(page.locator(".aa-b-partlist [aria-selected=true]")).to_have_text("Settings that changed")
+    expect(page.locator(".aa-report table")).to_have_count(1)
     page.keyboard.press("ArrowDown")
-    expect(page.locator(".aa-b-partlist [aria-selected=true]")).to_have_text("The newest error lines")
+    expect(page.locator(".aa-b-partlist [aria-selected=true]")).to_have_text(re.compile("^AWS calls new in"))
     expect(page.locator(".aa-b-next")).to_be_visible()
     expect(page.locator(".aa-report")).not_to_contain_text("Ran with")
 
 
 def test_a_report_in_parts_can_be_read_as_one_page_and_the_page_remembers(page, served):
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
     _wait_for_report(page)
     page.locator("button", has_text="Show as one page").click()
     expect(page.locator(".aa-b-partlist")).to_have_count(0)
-    expect(page.locator(".aa-report")).to_contain_text("When it failed, a column per hour")
-    expect(page.locator(".aa-report")).to_contain_text("KeyError")
+    expect(page.locator(".aa-report")).to_contain_text("Settings that changed")
+    expect(page.locator(".aa-report")).to_contain_text("Its own files that changed")
     page.reload()
     _wait_for_report(page)
     expect(page.locator(".aa-b-partlist")).to_have_count(0)
@@ -1159,15 +1153,26 @@ def test_a_report_in_parts_can_be_read_as_one_page_and_the_page_remembers(page, 
     expect(page.locator(".aa-b-partlist")).to_be_visible()
 
 
-def test_a_call_in_a_finding_runs_with_a_click(page, served):
-    _open(page, served, "#/lambda_functions/function_info?name=orders-etl&run=1")
+def test_a_call_in_a_lambda_report_opens_its_tab_on_the_functions_page(page, served):
+    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
     _wait_for_report(page)
-    call = page.locator(".aa-b-finding .aa-call-run", has_text="errors('orders-etl')").first
-    expect(call).to_have_attribute("title", "Run errors('orders-etl') here")
-    call.click()
-    expect(page.locator(".aa-switch h1 code")).to_have_text("errors")
-    _wait_for_report(page)
-    assert _hash(page) == "#/lambda_functions/errors?name=orders-etl&run=1"
+    page.locator(".aa-b-next li", has_text="errors('orders-etl')").locator(".aa-step-run").click()
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Errors")
+    assert _hash(page) == "#/lambda_functions/@function/orders-etl?tab=errors"
+
+
+@pytest.mark.parametrize("address, goes_to", [
+    ("errors?name=orders-etl&since=7d&run=1", "@function/orders-etl?tab=errors&since=7d"),
+    ("performance?name=orders-etl&run=1", "@function/orders-etl?tab=performance"),
+    ("runs?name=orders-etl&where=cold&run=1", "@function/orders-etl?tab=logs&search=cold"),
+    ("function_info?name=orders-etl&run=1", "@function/orders-etl"),
+    ("functions", "list"),
+])
+def test_an_old_lambda_report_address_opens_the_page_that_took_its_place(page, served, address, goes_to):
+    _open(page, served, f"#/lambda_functions/{address}")
+    expect(page.locator(".aa-pagetitle, .aa-head h1").first).to_be_visible()
+    expect(page.locator(".aa-switch")).to_have_count(0)
+    assert _hash(page) == f"#/lambda_functions/{goes_to}"
 
 
 def test_the_switcher_lists_the_services_commands_and_opens_one(page, served):
@@ -1213,20 +1218,20 @@ def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, serve
 
 
 def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
     _wait_for_report(page)
     expect(page.locator(".aa-callbox")).to_be_hidden()
-    expect(page.locator(".aa-options")).to_have_text("3 options")
+    expect(page.locator(".aa-options")).to_have_text("2 options")
     page.locator(".aa-callswitch").click()
-    expect(page.locator(".aa-callbox input")).to_have_value("errors('orders-etl')")
+    expect(page.locator(".aa-callbox input")).to_have_value("diff('orders-etl')")
 
 
 def test_the_form_folds_away_under_a_report(page, served):
-    _open(page, served, "#/lambda_functions/errors?name=orders-etl&run=1")
+    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
     _wait_for_report(page)
-    expect(page.locator("#f-since")).to_be_hidden()
+    expect(page.locator("#f-region")).to_be_hidden()
     page.locator(".aa-options").click()
-    expect(page.locator("#f-since")).to_be_visible()
+    expect(page.locator("#f-region")).to_be_visible()
 
 
 def test_a_functions_settings_tab_reads_each_setting_in_words(page, served):
@@ -1494,7 +1499,7 @@ def test_dragging_across_the_chart_counts_the_causes_in_that_range(page, served)
     assert [int(text) for text in counts.all_inner_texts()] == whole
 
 
-def test_the_errors_tab_keeps_its_window_in_the_address_and_links_its_report(page, served):
+def test_the_errors_tab_keeps_its_window_in_the_address(page, served):
     _errors_tab(page, served)
     expect(page.locator(".aa-tp-label")).to_have_text("Last 24 hours")
     page.locator(".aa-tp-field").click()
@@ -1502,9 +1507,6 @@ def test_the_errors_tab_keeps_its_window_in_the_address_and_links_its_report(pag
     expect(page.locator(".aa-tp-label")).to_have_text("Last 7 days")
     expect(page.locator(".aa-tp-pop")).to_have_count(0)
     assert _hash(page) == "#/lambda_functions/@function/orders-etl?tab=errors&since=7d"
-    page.locator(".aa-err-report").click()
-    _wait_for_report(page)
-    expect(page.locator(".aa-report")).to_contain_text("Errors in orders-etl")
 
 
 def test_a_causes_run_opens_in_the_logs_tab(page, served):

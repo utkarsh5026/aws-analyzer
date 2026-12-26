@@ -12,6 +12,7 @@ import { ATHENA, athenaPage, athenaPageForAction } from "./athenaPage";
 import { BEDROCK_CHAT } from "./bedrock";
 import { S3 } from "./bucketPages";
 import { ECS, servicePage } from "./ecs";
+import { listPage } from "./functionList";
 import { GLUE, jobPage } from "./glue";
 import { IAM, rolePage } from "./iam";
 import { BEDROCK_KB, kbPage } from "./kbPages";
@@ -20,6 +21,7 @@ import { STEPFUNCTIONS } from "./machinePage";
 import { MESSAGING, messagingPlaceOfCall, messagingPlaceOfCommand } from "./messagingPage";
 import { DATABASE_KIND, databasePage, RDS } from "./rds";
 import { REDSHIFT, warehousePage } from "./redshift";
+import { EVERY_REGION } from "./regions";
 import { pageRoute, routeFor } from "./route";
 import { S3_COMMANDS, s3PlaceOfCall, s3PlaceOfCommand } from "./s3Analytics";
 import { MACHINE_TAB, sagemakerPage, sagemakerPageForAction } from "./sagemakerPage";
@@ -263,7 +265,6 @@ export const FUNCTION_TABS: PageTab[] = [
 const TAB_OF_COMMAND = new Map(FUNCTION_TABS.filter((tab) => tab.command).map((tab) => [tab.command, tab.key]));
 const LOGS_COMMAND = "logs";
 const LOGS_OPTIONS: Record<string, string> = { request_id: "request", since: "since", search: "search" };
-const PAGE_ONLY = new Set(["tab", "request"]);
 
 /** The tab an address names, the first when it names none or one there isn't. */
 export function tabOf(args: Record<string, string>): PageTab {
@@ -273,12 +274,6 @@ export function tabOf(args: Record<string, string>): PageTab {
 /** A function's page, on a tab (the first when '') with options for it. */
 export function functionPage(name: string, tab = "", options: Record<string, string> = {}): string {
   return pageRoute(LAMBDA, FUNCTION_KIND, name, tab && tab !== FIRST_TAB ? { tab, ...options } : options);
-}
-
-/** A tab's options as its command's form texts: the address's, without what only the page reads (tab, request). */
-export function commandArguments(name: string, args: Record<string, string>): Record<string, string> {
-  const options = Object.entries(args).filter(([key]) => !PAGE_ONLY.has(key));
-  return { name, ...Object.fromEntries(options) };
 }
 
 /** A call's option as a form box holds it, or null for one a box can't (a list, a dict). */
@@ -326,6 +321,61 @@ export function pageForAction(name: string, action: Action): string | null {
   return tab ? functionPage(name, tab, options) : null;
 }
 
+/** The options each command's tab reads, by the command's own names for them: runs(where=...) is the Logs tab's search. */
+const TAB_OPTIONS: Record<string, { tab: string; options: Record<string, string> }> = {
+  function_info: { tab: FIRST_TAB, options: {} },
+  errors: { tab: ERRORS_TAB, options: { since: "since" } },
+  performance: { tab: PERFORMANCE_TAB, options: { since: "since" } },
+  logs: { tab: LOGS_TAB, options: LOGS_OPTIONS },
+  runs: { tab: LOGS_TAB, options: { since: "since", where: "search", sort: "sort", group_by: "group" } },
+  code: { tab: CODE_TAB, options: { file: "file" } },
+};
+const FUNCTIONS_COMMAND = "functions";
+/** What a Lambda call's values are when it doesn't name them: code('etl', 'app.py') is a name, then a file. */
+const LAMBDA_IN_ORDER = ["name", "file"];
+
+/** A time a tab can read: a moment ('2026-12-25T14:00Z') as its whole day, which holds it; any other as it is. */
+function asTabTime(since: string): string {
+  return /^\d{4}-\d{2}-\d{2}[T ]/.test(since) ? since.slice(0, "2026-12-25".length) : since;
+}
+
+/** The function list for functions(regions=...): one region's, or every region's when it names several. */
+function functionListPlace(regions: string): string {
+  const isOneRegion = /^[a-z0-9-]*$/.test(regions);
+  return listPage(isOneRegion ? regions : EVERY_REGION);
+}
+
+/**
+ * Where a Lambda command's address goes: functions() -> the function list, one about a function -> its tab on the
+ * function's page, with the options that tab reads (the list when it names no function). Null, so its report is drawn,
+ * for a command no page does (diff, how_it_works) and for a name in another region, since a function's page reads the
+ * server's own unless it's named by its ARN.
+ */
+function lambdaPlaceOfCommand(command: string, args: Record<string, string>): string | null {
+  if (command === FUNCTIONS_COMMAND) return functionListPlace(args.regions ?? "");
+  const place = TAB_OPTIONS[command];
+  if (!place) return null;
+  if (!args.name) return listPage();
+  const isElsewhere = Boolean(args.region) && !args.name.startsWith("arn:");
+  if (isElsewhere) return null;
+  const given: Record<string, string> = { ...args, since: asTabTime(args.since ?? "") };
+  const options = Object.entries(place.options).map(([option, onPage]) => [onPage, given[option] ?? ""]);
+  return functionPage(args.name, place.tab, Object.fromEntries(options));
+}
+
+/** Where a Lambda call in a report goes (errors('orders-etl', since='7d') -> its Errors tab), or null to run it. */
+function lambdaPlaceOfCall(action: Action): string | null {
+  const args = optionsOf(action);
+  if (!action.command || action.cli || args === null) return null;
+  for (const [index, value] of (action.args ?? []).entries()) {
+    const name = LAMBDA_IN_ORDER[index];
+    const text = asText(value);
+    if (!name || text === null) return null;
+    args[name] = text;
+  }
+  return lambdaPlaceOfCommand(action.command, args);
+}
+
 /** An old report's options without its address's run=1, which said to run it, not which pipeline run to show. */
 function withoutRunFlag(args: Record<string, string>): Record<string, string> {
   const { run: _flag, ...options } = args;
@@ -333,15 +383,14 @@ function withoutRunFlag(args: Record<string, string>): Record<string, string> {
 }
 
 /**
- * The page a command's address is about, when it has one: function_info's for a function -> its page, kb_info's for a
+ * The page a command's address is about, when it has one: a Lambda command's -> its tab on the function's page, kb_info's for a
  * knowledge base -> its page, an S3 command's -> its place in the browser, its Analytics or the bucket's page, a VPC or API Gateway command's -> its tab on
  * the VPC's or API's page, or the list when it names none, a DynamoDB command's -> its table's, or the list when it names none, an OpenSearch command's -> its store's,
  * or the list when it names none (a Step Functions one likewise), and an Athena command's -> its tab or its table's page,
  * and a messaging one -> its tab or the queue's, topic's or rule's own page.
  */
 export function pageForCommand(service: string, command: string, args: Record<string, string>): string | null {
-  const isFunctionInfo = service === LAMBDA && command === "function_info" && Boolean(args.name);
-  if (isFunctionInfo) return functionPage(args.name as string);
+  if (service === LAMBDA) return lambdaPlaceOfCommand(command, args);
   const isKbInfo = service === BEDROCK_KB && command === "kb_info" && Boolean(args.kb);
   if (isKbInfo) return kbPage(args.kb as string);
   if (service === ECS && command === "service") return args.name ? servicePage(args.name) : null;
@@ -373,7 +422,7 @@ export function openRoute(service: string, command: string, args: Record<string,
  * The page a DynamoDB call in a report opens instead of running: table_info('orders') -> the table's page,
  * query('orders', 'USER#1') -> those items on it, an OpenSearch call -> its place on its store's page, an Athena
  * or SageMaker one -> its tab, a Step Functions one -> its state machine's or execution's page, a VPC or API Gateway one -> its
- * tab on the VPC's or API's page, an S3 one -> its place in the browser or on the bucket's page; null for a call that has none, or another service's.
+ * tab on the VPC's or API's page, a Lambda one -> its tab on the function's page, an S3 one -> its place in the browser or on the bucket's page; null for a call that has none, or another service's.
  */
 export function pageForCall(service: string, action: Action): string | null {
   if (service === MESSAGING) return messagingPlaceOfCall(action);
@@ -384,6 +433,7 @@ export function pageForCall(service: string, action: Action): string | null {
   if (service === VPC) return vpcPlaceOfCall(action);
   if (service === APIGATEWAY) return apiPlaceOfCall(action);
   if (service === S3) return s3PlaceOfCall(action);
+  if (service === LAMBDA) return lambdaPlaceOfCall(action);
   if (service !== DYNAMODB) return null;
   return action.command === "tables" ? routeFor(DYNAMODB, TABLE_LIST_PAGE) : tablePageForAction(action);
 }

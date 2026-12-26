@@ -172,7 +172,7 @@ It runs in JupyterLab's terminal, on the same machine as your notebook, with the
 
     Lost the link under the log of requests? Open another terminal and run `aws-analyzer url`: it prints the link of each server running on this machine (`--port 8765` for one, `--plain` for only the link).
 
-3. **Open the link** in a new browser tab. Bookmark pages as you go: the address says which command is open and with what (`#/lambda_functions/errors?name=orders-etl`), so a bookmark or a reload opens it again.
+3. **Open the link** in a new browser tab. Bookmark pages as you go: the address says which command is open and with what (`#/lambda_functions/@function/orders-etl?tab=errors`), so a bookmark or a reload opens it again.
 
 </div>
 
@@ -1182,8 +1182,6 @@ orders-etl's Overview: the verdict first, then the numbers, the failed share spl
 - **Fix first** lists the warnings, numbered, the first one open, each with what to do and its command whole, with Copy; notes wait under **When you have time**. A call about this function, like `errors('orders-etl')`, opens its tab here. **Passing** names the checks it passed.
 - **Beside it**: the run time each day against the timeout; **Wired to**, what calls it and where its failed events and logs go, a caller whose rule clashes with the function's settings in red (a box opens its own page: the queue, API, state machine, bucket or table); and **where its cost goes**, one bar of its parts.
 
-*See it as a report* shows `function_info`, the same report a notebook cell draws.
-
 ### How fast it runs: the Performance tab { #performance }
 
 The Performance tab shows every run of the last 24 hours, how long it took against the timeout, and what the memory says.
@@ -1235,7 +1233,7 @@ orders-etl's code, searched for `environ`: the second line found is open in etl.
 - **Search its code** lists every line of its own files that holds the text, like `grep -rn`, with the lines around it, and marks the text in the file. Tick `.*` to search with a regular expression.
 - In a Python file, **Ctrl click a name** (Cmd click on a Mac), press **F12** on it, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
 
-*Open in Code* on the Errors tab opens the failing line here. The file, line, search and name are in the address, so back, reload and bookmarks bring you back to the same view. *See it as a report* opens the `code` report as a notebook draws it.
+*Open in Code* on the Errors tab opens the failing line here. The file, line, search and name are in the address, so back, reload and bookmarks bring you back to the same view.
 
 #### The editor, full window { #code-editor }
 
@@ -1276,7 +1274,7 @@ The causes are listed still failing first, each with how many lines, the version
 -   the line of the function's own code it fails at, with the lines around it (*Open in Code* opens the whole file on that line);
 -   the runs that hit it, each run's lines a click away (*Open this run in Logs* opens it there, and *Find every run it failed in* searches the Logs tab for the cause).
 
-Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The [time picker](#time) picks the window, which the address keeps. *See it as a report* opens the `errors` report as a notebook draws it.
+Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The [time picker](#time) picks the window, which the address keeps.
 
 ??? more "What it reads"
 
@@ -1391,16 +1389,16 @@ Commands that write files or change something (`download`, `invoke`, `new_env`, 
 
 ## Long reports, in parts { #parts }
 
-A long report opens in parts: its answer on top, then one part at a time, picked from the list on its right.
+A long report opens in parts: its answer on top, then one part at a time, picked from the tabs above it.
 { .gist }
 
-![The errors report for orders-etl in parts: the verdict, 8 events were lost, 2 causes are still failing and 1 stopped, and the cards across the top; under them, on the right, a list of 5 parts, When it failed, What happened to the failed events, Findings with 1 warning, Errors by cause (picked) and The newest error lines, and on the left the part picked: the causes, KeyError: 'customer_id' 8 times and Task timed out after 60.00 seconds 3 times, each with what it means and what to do](images/browser-parts-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The errors report for orders-etl in parts: the verdict, 8 events were lost, 2 causes are still failing and 1 stopped, and the cards across the top; under them, on the right, a list of 5 parts, When it failed, What happened to the failed events, Findings with 1 warning, Errors by cause (picked) and The newest error lines, and on the left the part picked: the causes, KeyError: 'customer_id' 8 times and Task timed out after 60.00 seconds 3 times, each with what it means and what to do](images/browser-parts-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![What changed in orders-etl, in parts: the cards across the top, version 1 against $LATEST, 2 of 7 files changed, +3 −1 lines; under them the parts as tabs, Findings, Settings that changed, AWS calls new in $LATEST, Its own files that changed (picked) and the change to etl.py; the part picked, a table of the two files with their lines; then the next steps](images/browser-parts-light.webp#only-light){ width="984" height="615" loading=lazy }
+![What changed in orders-etl, in parts: the cards across the top, version 1 against $LATEST, 2 of 7 files changed, +3 −1 lines; under them the parts as tabs, Findings, Settings that changed, AWS calls new in $LATEST, Its own files that changed (picked) and the change to etl.py; the part picked, a table of the two files with their lines; then the next steps](images/browser-parts-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-`errors('orders-etl')` in parts, on *Errors by cause*.
+`diff('orders-etl')` in parts, on *Its own files that changed*.
 { .muted }
 
-The verdict and the cards stay on top, so the answer is always in view. Each table, chart or panel of the report is a part in the list, named by its title, with a count where it holds warnings; ↑ and ↓ move through it, and *Next part* under each part goes on to the next. The next steps sit under whichever part is open. A report of one or two parts is drawn as it is.
+The verdict and the cards stay on top, so the answer is always in view. Each table, chart or panel of the report is a tab, named by its title, with a count where it holds warnings; ↑ and ↓ move through it, and *Next part* under each part goes on to the next. The next steps sit under whichever part is open. A report of one or two parts is drawn as it is.
 
 Rather scroll? *Show as one page* draws every report top to bottom, as in a notebook cell, and the page remembers it; *Show in parts* goes back.
 
@@ -1497,15 +1495,15 @@ It's the first tab of SageMaker's page. The verdict says what to deal with first
 
 ## Next steps, with a click { #next }
 
-A report's Next steps each get a ▶ Run button: it runs the step here and fills in the form it opens.
+A report's Next steps each get a Run button: it opens the step on its own page, or runs it here when it has none.
 { .gist }
 
-A call inside a finding or a note works the same way: click it to run it here. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
+A call inside a finding or a note works the same way: click it to open or run it. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
 
-![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows, under the Errors by cause part, with the list of parts on the right](images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows, under the Errors by cause part, with the list of parts on the right](images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The end of a report on what changed in orders-etl: the Next box with two steps, code('orders-etl', 'etl.py') and errors('orders-etl'), each with a Run button, a Copy button and what it shows](images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The end of a report on what changed in orders-etl: the Next box with two steps, code('orders-etl', 'etl.py') and errors('orders-etl'), each with a Run button, a Copy button and what it shows](images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-The errors report's next steps. ▶ Run beside the first opens the run behind the newest error.
+The next steps of `diff('orders-etl')`. Run beside the second opens the function's Errors tab.
 { .muted }
 
 Back and forward go between the reports you've opened, and show each again without asking AWS; ↻ Run again reads it afresh.
