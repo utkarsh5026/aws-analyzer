@@ -14,6 +14,7 @@ from aws_analyzer.server import cli, sign_in
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
 from aws_analyzer.server.sign_in import EXPIRED, MISSING, OK, REFUSED, UNCHECKED
+from aws_analyzer.server.watch.routes import LazyWatcher
 
 TOKEN = "sign-in-token"
 HEADERS = {TOKEN_HEADER: TOKEN}
@@ -192,6 +193,17 @@ def test_signing_in_again_forgets_what_was_made_without_it(machine, monkeypatch)
     assert desk.check().account == "111122223333" and runner.core("s3") is not before
     kept = runner.core("s3")
     assert desk.check().state == OK and runner.core("s3") is kept
+
+
+def test_picking_a_profile_shows_that_profiles_watches(machine, monkeypatch, tmp_path):
+    monkeypatch.setenv("AWS_ANALYZER_WATCHES", str(tmp_path / "watches.json"))
+    runner = ReportRunner(Settings(region="us-east-1"))
+    lazy = LazyWatcher(runner)
+    before = lazy.get()
+    assert before.store.place == "default|us-east-1" and lazy.get() is before
+    runner.read_profile("work")
+    assert lazy.get().store.place == "work|us-east-1" and before._stop.is_set()
+    lazy.stop()
 
 
 def test_a_mistyped_profile_in_the_terminal_names_the_ones_there(machine):

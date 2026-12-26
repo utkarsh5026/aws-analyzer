@@ -226,6 +226,7 @@ class ReportRunner:
     """
     The Views the server runs commands on, one per service. views= gives some ready-made ({'s3': S3View(...)}),
     which tests and demos use for Views on fake data; the rest are made from settings when first asked for.
+    `times_moved` counts how often the region or profile was set since, for whoever keeps something made from them.
     """
 
     def __init__(self, settings: Settings | None = None, *, views: dict[str, Any] | None = None):
@@ -233,6 +234,7 @@ class ReportRunner:
         self._services = {key: _Service([_Lane(view)]) for key, view in (views or {}).items()}
         self._making = threading.Lock()
         self.jobs = JobBoard()
+        self.times_moved = 0
 
     def read_region(self, region: str) -> None:
         """
@@ -240,7 +242,7 @@ class ReportRunner:
         """
         with self._making:
             self.settings.region = region
-            self._services.clear()
+            self._forget()
 
     def read_profile(self, profile: str | None) -> None:
         """
@@ -249,7 +251,11 @@ class ReportRunner:
         """
         with self._making:
             self.settings.profile = profile
-            self._services.clear()
+            self._forget()
+
+    def _forget(self) -> None:
+        self._services.clear()
+        self.times_moved += 1
 
     def settings_with(self, *, profile: str) -> Settings:
         """
