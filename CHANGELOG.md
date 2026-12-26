@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- ⚡ **Browser: what changed between two versions of a function**
+- ⚡ **Browser: what changed between two versions of a function** ([#553](https://github.com/utkarsh5026/aws-analyzer/pull/553))
   - A new *Changes* tab shows the code line by line, old against new, with the settings, libraries and AWS calls that differ.
   - It says first whether the change breaks runs by itself, and marks a line that needs a new permission.
   - Pick any two versions; with none published, it gives the command that keeps a copy of each deploy.
