@@ -80,6 +80,9 @@ One concern per module, so a new service's tools or a new agent capability goes 
                      (toolkits/__init__.py) names them.
     runtime.py       How any tool runs: the budget checked first, the call recorded, errors turned into its result,
                      and a pause to ask the user before a big read (ask_user; interrupt_on=).
+    query_writer.py  QueryWriter: an agent of its own, on the same model, that writes and checks DynamoDB queries for
+                     one table (the browser's Query writer tab), with toolkits/query_tools.py's tools: each read tried
+                     before it's shown, its code made from the read, not by the model.
     guard.py         The read-only guard every toolkit's AWS clients go through.
     budget.py        How far a question may go (Budget) and the question being answered (_Run).
     results.py       What tools hand the model: JSON-ready values, UTC windows, secrets hidden, permissions named.

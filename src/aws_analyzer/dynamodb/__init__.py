@@ -54,7 +54,7 @@ from .analysis import (
     key_pattern, parse_table, profile_findings, profile_items, request_cost, table_findings, table_monthly_cost,
 )
 from .analyzer import DynamoDBAnalyzer
-from .advisor import IndexIdea, Known, Need, NoWay, Way, design_index, scan_units, ways_to_ask
+from .advisor import IndexIdea, Known, Need, NoWay, Way, design_index, scan_units, ways_to_ask, with_sampled_size
 from .snippets import ReadRequest, Snippet, get_snippets, read_snippets
 from .overview import AccessPath, TableOverview, TableVerdict, access_paths, table_overview, table_verdict
 from .shapes import ItemKind, SchemaAttribute, TableShape, item_kinds, schema_verdict, table_shape
@@ -65,6 +65,9 @@ from .datasets import (
     table_info_data,
     tables_data,
     value_counts_data,
+)
+from .native import (
+    NativeRead, in_plain_words, native_params, native_snippets, program_problems, read_notes, read_problems,
 )
 from .listing import TableStatus, busiest_share, leading_finding, table_status
 from .view import DynamoDBView
@@ -99,6 +102,7 @@ __all__ = [
     "ItemKind",
     "ItemPage",
     "Known",
+    "NativeRead",
     "Need",
     "NoWay",
     "ReadRequest",
@@ -135,15 +139,21 @@ __all__ = [
     "human_age",
     "human_money",
     "human_size",
+    "in_plain_words",
     "item_kinds",
     "item_size",
     "items_table",
     "items_to_df",
     "key_pattern",
     "leading_finding",
+    "native_params",
+    "native_snippets",
     "parse_table",
     "profile_findings",
     "profile_items",
+    "program_problems",
+    "read_notes",
+    "read_problems",
     "read_snippets",
     "read_units",
     "request_cost",
@@ -159,5 +169,6 @@ __all__ = [
     "to_json",
     "value_size",
     "ways_to_ask",
+    "with_sampled_size",
     "write_units",
 ]
