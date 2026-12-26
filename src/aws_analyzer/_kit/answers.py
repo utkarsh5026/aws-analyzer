@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 WHY = "Why is it failing?"
 SERIOUS = "Is it serious?"
+COST = "Why does it cost this?"
 
 
 @dataclass

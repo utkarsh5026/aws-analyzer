@@ -17,6 +17,7 @@ import {
   verdictLinks,
 } from "../../lib/athenaPage";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
 import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import {
@@ -216,7 +217,12 @@ function CrawlerGlance({ page, window }: { page: AthenaPage; window: Record<stri
 export function Overview({ page, window, offered }: TabProps) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(page, window)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers.overview)}
+        findings={page.findings}
+        links={verdictLinks(page, window)}
+      />
       <Strip page={page} />
       {page.notes.map((note) => (
         <p key={note} class={`${B_NOTE} aa-b-warn`}>

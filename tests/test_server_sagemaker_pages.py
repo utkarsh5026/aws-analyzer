@@ -225,3 +225,13 @@ def test_an_error_s_own_frame_is_the_script_s_not_the_library_s():
     ]
     assert own_frame(error) == ("/opt/ml/code/train.py", 12)
     assert own_frame(["ValueError: no"]) == ("", 0)
+
+
+def test_the_tabs_answer_what_someone_asks_next(client):
+    def asked(part: str, **params: object) -> list[str]:
+        return [answer["question"] for answer in _read(client, part, **params)["answers"]]
+
+    assert asked("disk") == ["What can I delete safely?", "What happens when it fills?"]
+    assert asked("running") == ["Is it safe to stop them?"] and asked("training") == ["What do I do first?"]
+    assert asked("endpoints") == ["Can I delete the idle ones?"]
+    assert asked("job", name="churn-xgb-0517") == ["What do I do first?", "Did I lose the work?"]

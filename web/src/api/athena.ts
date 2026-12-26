@@ -4,6 +4,7 @@
  * Times are ISO UTC, sizes bytes, costs dollars.
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 /** A page's or a tab's first sentence, what's behind it, its tone, and the tab that shows more ('' for none). */
@@ -141,6 +142,8 @@ export interface AthenaPage {
   read_at: string;
   verdict: AthenaVerdict;
   verdicts: Record<string, AthenaVerdict>;
+  /** What Nim can say when asked, per tab. */
+  answers: Record<string, NimAnswer[]>;
   passing: string[];
   totals: AthenaTotals;
   daily: AthenaDay[];

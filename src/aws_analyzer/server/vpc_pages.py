@@ -28,6 +28,7 @@ from typing import Any
 from .._kit.blockjson import _report_json
 from .._kit.fmt import _utcnow
 from .._kit.themes import _theme_name
+from ..vpc.analysis.answers import vpc_answers
 from ..vpc.analysis import CostPart, SubnetWay, VpcNumbers, VpcOverview, VpcVerdict, vpc_overview
 from ..vpc.analysis.cost import LEFT_OUT
 from ..vpc.analysis.routing import BROKEN, OUT, PUBLIC, gateway_services, nat_problems, nat_zones
@@ -36,7 +37,7 @@ from ..vpc.models import VpcFacts
 from ..vpc.prices import GB
 from ..vpc.style import _LOOK
 from ..vpc.view.reports import endpoints_blocks, groups_blocks, inside_blocks, routes_blocks, subnets_blocks
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "vpc"
@@ -174,6 +175,7 @@ class VpcPage:
     numbers: VpcNumbers
     map: VpcMap
     findings: list[PageFinding]
+    answers: list[PageAnswer]
     passing: list[str]
     things: list[PageThing]
     nat_daily: list[DayGb]
@@ -289,7 +291,8 @@ def vpc_page(facts: VpcFacts, core: Any, read_at: datetime) -> VpcPage:
     return VpcPage(
         vpc=PageVpc(vpc.id, vpc.name, vpc.label, vpc.cidr, facts.region, vpc.is_default), days=facts.days,
         read_at=read_at, verdict=overview.verdict, numbers=overview.numbers, map=vpc_map(overview),
-        findings=page_findings(overview.findings), passing=overview.passing, things=_things(overview),
+        findings=page_findings(overview.findings), answers=page_answers(vpc_answers(overview, core.prices)),
+        passing=overview.passing, things=_things(overview),
         nat_daily=[DayGb(d.day, d.bytes / GB) for d in facts.nat_daily], cost=overview.cost,
         monthly=overview.numbers.monthly, notes=_notes(core), errors=dict(facts.errors),
         tables=_tables(overview),

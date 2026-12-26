@@ -4,6 +4,7 @@
  * the checks that passed. Times are ISO UTC.
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 import type { ListedFile } from "./s3looks";
 
@@ -109,6 +110,8 @@ export interface SpacePage {
   largest: SpaceFile[];
   verdict: { tone: string; headline: string; detail: string };
   findings: PageFinding[];
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   passing: string[];
   landscape: Landscape;
 }

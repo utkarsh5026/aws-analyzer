@@ -25,6 +25,7 @@ from typing import Any, Callable
 
 from .._kit.errors import _why
 from .._kit.fmt import _utcnow
+from ..rds.analysis.answers import database_answers
 from ..rds.analysis import (
     CostPart, Limit, LoadPeak, LoadVerdict, SqlQuestion, StatementHelp, database_overview, iops_allowed, load_peak,
     load_verdict, member_limits, merged_waits, sql_questions, statement_help, wait_words,
@@ -32,7 +33,7 @@ from ..rds.analysis import (
 from ..rds.analyzer import LOAD_HOURS, LONGEST_DAYS, LONGEST_LOAD_HOURS, PERMISSIONS, USAGE_DAYS
 from ..rds.helpers import class_vcpus
 from ..rds.models import DatabaseEvent, DatabaseFacts, DatabaseLoad, HourUse, Maintenance, Member, QueryLoad, Storage, Support
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "rds"
@@ -130,6 +131,7 @@ class DatabasePage:
     limits: list[Limit]
     members: list[PageMember]
     findings: list[PageFinding]
+    answers: list[PageAnswer]
     passing: list[str]
     support: Support | None
     maintenance: list[Maintenance]
@@ -258,7 +260,8 @@ def database_page(facts: DatabaseFacts, prices: dict[str, float]) -> DatabasePag
         database=_page_database(facts), days=facts.days, read_at=facts.read_at,
         verdict=PageVerdict(stands.headline, stands.detail, stands.tone, stands.label), limits=overview.limits,
         members=[_page_member(facts, member) for member in facts.database.members],
-        findings=page_findings(overview.findings), passing=overview.passing, support=facts.support,
+        findings=page_findings(overview.findings), answers=page_answers(database_answers(overview, prices)),
+        passing=overview.passing, support=facts.support,
         maintenance=facts.maintenance, questions=sql_questions(facts.database), events=facts.events, cost=overview.cost,
         cost_note=cost_note(facts), notes=_notes(facts),
     )

@@ -32,6 +32,7 @@ import {
   withTerm,
 } from "../../lib/logsPage";
 import { foundIn } from "../../lib/logsStory";
+import { asksOf } from "../../lib/nimAnswers";
 import { Icon } from "../Icon";
 import { B_NOTE, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SEG } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
@@ -299,7 +300,7 @@ function Found({ page, newLines, search, onSearch }: FoundProps) {
     onSearch({ ...search, words: withTerm(search.words, name, value, { isOut }) });
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={[]} />
+      <VerdictPanel verdict={page.verdict} asks={asksOf(page.answers)} links={[]} />
       <Notes notes={page.notes} />
       {isEmpty ? <p class={QUIET}>Try a longer time, other words, or more log groups.</p> : null}
       {page.totals.lines ? (

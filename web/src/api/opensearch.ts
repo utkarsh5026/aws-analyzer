@@ -4,6 +4,7 @@
  */
 
 import type { Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 /** The steps the list is read in, in order: the names, then each one's settings and Serverless's capacity. */
@@ -155,6 +156,8 @@ export interface StorePage {
   numbers: StoreNumbers | null;
   indexes: PageIndex[];
   findings: PageFinding[];
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   passing: string[];
   cost: StoreCost;
   cost_parts: { label: string; monthly: number | null }[];
@@ -197,6 +200,8 @@ export interface IndexPage {
   vectors: PageVector[];
   filters: FilterField[];
   findings: PageFinding[];
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   /** A k-NN search as Python to copy; '' for an index without vectors. */
   query: string;
   mapping: Record<string, unknown>;
