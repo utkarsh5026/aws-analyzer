@@ -1,14 +1,16 @@
-/** The Overview's side column: what the database costs a month by part, how long its version is supported, its instances. */
+/** The Overview's side column: the statements that keep it busy, what the database costs a month by part, how long its version is supported, its instances. */
 
 import { Fragment } from "preact";
-import type { DatabasePage } from "../../api/rds";
+import type { DatabasePage, LoadPage } from "../../api/rds";
 import { dateWords } from "../../lib/ecs";
 import { monthlyMoney } from "../../lib/functionList";
-import { databasePage, QUERIES_TAB, supportWords } from "../../lib/rds";
+import { databasePage, loadAddress, QUERIES_TAB, supportWords } from "../../lib/rds";
 import { shareWords } from "../../lib/redshift";
+import { SqlText } from "../athena/parts";
 import { FL_STATUS, FL_STATUS_DOT } from "../listLook";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD } from "../look";
 import { COST_BAR, COST_ROWS, GROW_RIGHT, partColour } from "../overview/Parts";
+import { useRead } from "../useRead";
 
 const SIDE_NOTE = "tw:mt-2 tw:mb-0 tw:text-muted tw:text-[.78rem] tw:leading-normal";
 const PERCENT = 100;
@@ -104,9 +106,47 @@ function Instances({ page }: { page: DatabasePage }) {
   );
 }
 
+const SHOWN_STATEMENTS = 3;
+
+/** The statements that keep it busy, the heaviest first, read once the page is drawn; the Queries tab has them all. */
+function Busiest({ page }: { page: DatabasePage }) {
+  const member = page.members.find((each) => each.load_days > 0);
+  const address = member && !page.database.is_stopped ? loadAddress(page.database.ref, member.name) : null;
+  const { data } = useRead<LoadPage>(address);
+  if (!member || !data?.queries.length) return null;
+  return (
+    <section class={`${OV_PANEL} aa-db-busiest ${OV_ENTER}`} style={{ "--aa-step": 4 }} aria-label="What keeps it busy">
+      <div class={OV_PANEL_HEAD}>
+        <h2>What keeps it busy</h2>
+        <a href={databasePage(page.database.ref, QUERIES_TAB, { member: member.name })}>All of them</a>
+      </div>
+      <ol class="tw:m-0 tw:p-0 tw:list-none">
+        {data.queries.slice(0, SHOWN_STATEMENTS).map((query) => (
+          <li key={query.id} class="tw:py-2.5 tw:border-t tw:border-line tw:first:border-t-0 tw:first:pt-1">
+            <code class="tw:block tw:text-[.74rem] tw:leading-normal tw:line-clamp-2" title={query.text}>
+              <SqlText sql={query.text} />
+            </code>
+            <span class="tw:flex tw:items-center tw:gap-2 tw:mt-1.5 tw:text-[.76rem] tw:text-muted">
+              <b class="tw:w-9 tw:text-ink tw:font-semibold">{shareWords(query.share)}</b>
+              <span class="tw:flex-1 tw:h-1.5 tw:rounded-[3px] tw:bg-paper-2 tw:overflow-hidden" aria-hidden="true">
+                <i
+                  class={`tw:block tw:h-full tw:rounded-[3px] tw:bg-accent ${GROW_RIGHT}`}
+                  style={{ width: `${query.share * PERCENT}%` }}
+                />
+              </span>
+            </span>
+            <span class="tw:block tw:mt-1 tw:text-[.76rem] tw:text-muted">{query.waits[0]?.says}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export function DatabaseSide({ page }: { page: DatabasePage }) {
   return (
     <aside class="aa-db-side tw:sticky tw:top-4 tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
+      <Busiest page={page} />
       <Cost page={page} />
       <Instances page={page} />
       <Version page={page} />

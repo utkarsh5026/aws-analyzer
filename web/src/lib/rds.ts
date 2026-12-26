@@ -3,7 +3,17 @@
  * addresses, the verdict's buttons, and the arithmetic of its chart. The region's list is rdsList.ts.
  */
 
-import type { DatabasePage, HourUse, Limit, LimitKey, LoadPage, PageMember, PageQuery, Support } from "../api/rds";
+import type {
+  DatabaseEvent,
+  DatabasePage,
+  HourUse,
+  Limit,
+  LimitKey,
+  LoadPage,
+  PageMember,
+  PageQuery,
+  Support,
+} from "../api/rds";
 import { pageRoute } from "./route";
 
 export const RDS = "rds";
@@ -16,8 +26,6 @@ export const EVENTS_TAB = "events";
 export const SETTINGS_TAB = "settings";
 const BYTES_PER_GB = 1024 ** 3;
 const FULL_PERCENT = 100;
-const NEAR_ENOUGH = 0.4;
-const HEADROOM = 1.05;
 
 export interface DatabaseTab {
   key: string;
@@ -154,20 +162,61 @@ export function linesOf(page: DatabasePage, key: LimitKey): Line[] {
     .map((member) => ({ member, values: member.hours.map((hour) => usedIn(hour, key, page, member)) }));
 }
 
-const NICE_STEPS = [1, 2, 4, 6, 8, 10];
+const HOURS_PER_DAY = 24;
+const LONGEST_FORECAST_DAYS = 14;
 
-function niceTop(highest: number): number {
-  if (!highest) return 1;
-  const power = 10 ** Math.floor(Math.log10(highest));
-  return (NICE_STEPS.find((step) => step * power >= highest) ?? 10) * power;
+/** The limits with the one closest to running out first; what's off always leads. */
+export function limitsInOrder(limits: Limit[]): Limit[] {
+  const isOff = (limit: Limit) => Number(limit.tone !== "ok");
+  return [...limits].sort((one, other) => isOff(other) - isOff(one) || other.share - one.share);
 }
 
-/** The top of the axis, and the ceiling when it's near enough to draw without flattening the lines. */
-export function axisOf(lines: Line[], ceiling: number | null): { top: number; ceiling: number | null } {
-  const highest = Math.max(0, ...lines.flatMap((line) => line.values.map((value) => value ?? 0)));
-  if (ceiling !== null && highest >= ceiling * NEAR_ENOUGH)
-    return { top: Math.max(ceiling, highest) * HEADROOM, ceiling };
-  return { top: niceTop(highest), ceiling: null };
+/** For how many hours past now a disk that fills is drawn, up to when it's full; 0 for anything else. */
+export function forecastHours(limit: Limit): number {
+  const { days, tone } = limit;
+  return days === null || tone === "ok" || days > LONGEST_FORECAST_DAYS ? 0 : Math.max(days * HOURS_PER_DAY, 1);
+}
+
+/** The highest value of the lines and where it is; null with none. */
+export function peakOf(lines: Line[]): { index: number; value: number } | null {
+  let peak: { index: number; value: number } | null = null;
+  for (const line of lines)
+    line.values.forEach((value, index) => {
+      if (value !== null && value > (peak?.value ?? 0)) peak = { index, value };
+    });
+  return peak;
+}
+
+/** 'Friday, Jan 1': the day `days` after a moment. */
+export function dayAfter(iso: string, days: number): string {
+  const moment = new Date(new Date(iso).getTime() + days * HOURS_PER_DAY * 3_600_000);
+  return moment.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+}
+
+/** What a limit's history says, as its chart's heading. */
+export function limitStory(limit: Limit, readAt: string): string {
+  if (forecastHours(limit)) return `Full around ${dayAfter(readAt, limit.days ?? 0)} if it keeps growing like this`;
+  const worry = limit.tone !== "ok";
+  const stories: Record<LimitKey, [string, string]> = {
+    storage: ["Its disk is nearly full", "Its disk has room"],
+    connections: ["Close to turning connections away", "Plenty of connections left"],
+    memory: ["Almost no memory left when it's busy", "It has the memory it needs"],
+    capacity: ["It hits its ceiling when it's busy", "It has room to scale up"],
+    cpu: ["Its CPU has nothing left when it's busy", "Its CPU keeps up"],
+    speed: ["Its disk is as fast as it may go", "Its disk is fast enough"],
+  };
+  return stories[limit.key][worry ? 0 : 1];
+}
+
+/** The events worth a mark that happened within the hours drawn, each with the place of its hour. */
+export function eventMarks(events: DatabaseEvent[], hours: HourUse[]): { index: number; event: DatabaseEvent }[] {
+  const first = hours[0];
+  if (!first) return [];
+  const start = new Date(first.time).getTime();
+  return events
+    .filter((event) => eventTone(event.categories) !== "idle")
+    .map((event) => ({ event, index: Math.floor((new Date(event.time).getTime() - start) / 3_600_000) }))
+    .filter(({ index }) => index >= 0 && index < hours.length);
 }
 
 /** A line through its values, broken where an hour has none. x and y are where a place and a value go. */
@@ -255,4 +304,20 @@ export function connectCommand(database: DatabasePage["database"]): string {
   if (engine.includes("mysql") || engine === "mariadb")
     return `mysql -h ${endpoint} -P ${port} -u <user> -p ${name}`.trim();
   return "";
+}
+
+/** What it is and runs on, in a line: 'PostgreSQL 16.4 · db.m7g.large · 2 vCPUs, 8 GB · a standby in another zone'. */
+export function machineWords({ database, members }: Pick<DatabasePage, "database" | "members">): string {
+  const [first] = members;
+  const version = database.version.split(".mysql_aurora")[0];
+  const machine = first?.vcpus && first.memory_gb ? `${first.vcpus} vCPUs, ${first.memory_gb} GB each` : "";
+  const standby = database.is_multi_az && database.kind === "instance" ? "a standby in another zone" : "";
+  return [
+    `${database.engine_title} ${version}`,
+    database.size,
+    members.length > 1 ? machine : machine.replace(" each", ""),
+    standby,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

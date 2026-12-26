@@ -2,22 +2,33 @@ import { describe, expect, it } from "vitest";
 import type { DatabaseListing, Limit, ListedDatabase } from "../api/rds";
 import {
   chipCounts,
+  costSlices,
   emptyWords,
   FIRST_SORT,
-  leadingDatabase,
+  limitIn,
   listAddress,
   matchesSearch,
   nextSorting,
   nextStep,
   offeredChips,
+  runningOut,
   setupWords,
   shownDatabases,
   sortDatabases,
   stepLines,
-  totalCost,
+  urgency,
 } from "./rdsList";
 
-const FULL: Limit = { key: "storage", label: "Storage", member: "", share: 0.9, says: "", tone: "warn", days: 6 };
+const FULL: Limit = {
+  key: "storage",
+  label: "Storage",
+  member: "",
+  share: 0.9,
+  says: "",
+  tone: "warn",
+  days: 6,
+  warns_at: 0.9,
+};
 
 function database(ref: string, overrides: Partial<ListedDatabase> = {}): ListedDatabase {
   const [kind = "", name = ""] = ref.split("/");
@@ -80,7 +91,7 @@ describe("the order", () => {
     expect(sortDatabases(all, FIRST_SORT).map((each) => each.name)).toEqual(["orders-db", "checkout", "orders-copy"]);
     for (const descending of [true, false])
       expect(sortDatabases(all, { column: "cost", descending }).at(-1)?.name).toBe("orders-copy");
-    expect(sortDatabases(all, { column: "closest", descending: true })[0]?.name).toBe("orders-db");
+    expect(sortDatabases(all, { column: "storage", descending: true })[0]?.name).toBe("orders-db");
   });
 
   it("turns round on a second click, and starts names from A", () => {
@@ -90,10 +101,32 @@ describe("the order", () => {
 });
 
 describe("words", () => {
-  it("leads with the worst, and adds up what's priced", () => {
-    expect(leadingDatabase(all)?.name).toBe("orders-db");
-    expect(leadingDatabase([checkout])).toBeUndefined();
-    expect(totalCost(all)).toBe(200);
+  it("leads with what runs out next", () => {
+    expect(runningOut(all).map(({ database: each }) => each.name)).toEqual(["orders-db"]);
+    expect(runningOut([checkout])).toEqual([]);
+  });
+
+  it("puts how urgent a limit is in one figure", () => {
+    expect(urgency(FULL)).toEqual({ figure: "6 days", words: "until its disk is full" });
+    expect(urgency({ ...FULL, days: 0.2 }).figure).toBe("Under a day");
+    expect(urgency({ ...FULL, key: "connections", share: 0.93, days: null }).figure).toBe("93%");
+  });
+
+  it("puts Serverless capacity under CPU, the closer of the two", () => {
+    const limits = [
+      { ...FULL, key: "cpu" as const, share: 0.5 },
+      { ...FULL, key: "capacity" as const, share: 1 },
+    ];
+    expect(limitIn(database("cluster/a", { limits }), "cpu")?.key).toBe("capacity");
+    expect(limitIn(copy, "storage")).toBeNull();
+  });
+
+  it("splits the bill, the largest first, and marks what nobody uses", () => {
+    const unused = database("instance/old", { status: "Not used", monthly_cost: 340 });
+    expect(costSlices([copy, checkout, unused])).toEqual([
+      { name: "old", monthly: 340, isUnused: true },
+      { name: "checkout", monthly: 100, isUnused: false },
+    ]);
   });
 
   it("says what a database is", () => {

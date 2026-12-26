@@ -12,8 +12,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 ### Added
 
 - 🛢️ **Browser: RDS and Aurora, is it full, slow or out of connections** ([#541](https://github.com/utkarsh5026/aws-analyzer/pull/541))
-  - *RDS & Aurora* lists a region's databases with what each is closest to running out of, such as a disk that's full in 6 days.
-  - A database's page shows each limit hour by hour, its cost and the commands that fix it, and what a version past its support adds to the bill.
+  - *RDS & Aurora* opens with what runs out next, such as a disk that's full in 6 days, and shows how much each database uses of every limit.
+  - A database's page shows each limit hour by hour, a filling disk up to the day it's full, its cost and the commands that fix it, and what a version past its support adds to the bill.
   - Its *Queries* tab names the statements that keep it busy and what they wait for. It never signs in to a database or runs SQL.
 - 🏬 **Browser: Redshift, is it up and worth its cost** ([#533](https://github.com/utkarsh5026/aws-analyzer/pull/533))
   - *Redshift warehouses* lists a region's clusters and Serverless workgroups together, the ones in trouble first.

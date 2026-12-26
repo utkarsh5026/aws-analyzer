@@ -5,7 +5,7 @@ Limit with how much of it is used. A database that's slow or refuses people has 
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ..._kit.fmt import human_size
 from ..helpers import is_mysql, is_postgres
@@ -29,7 +29,7 @@ _SEVERITY = {"ok": 0, "warn": 1, "bad": 2}
 class Limit:
     """
     One thing a member could run out of: the share of it in use (0 to 1), what that is in words, and its tone. `days` is
-    in how many it's full, for a disk that fills.
+    in how many it's full, for a disk that fills, and `warns_at` the share from which it's a worry.
     """
 
     key: str
@@ -39,6 +39,10 @@ class Limit:
     says: str
     tone: str
     days: float | None = None
+    warns_at: float = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.warns_at = _WARN_AT[self.key]
 
 
 def _toned(key: str, share: float) -> str:

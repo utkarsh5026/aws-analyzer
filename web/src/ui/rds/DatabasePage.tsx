@@ -1,7 +1,7 @@
 /**
  * An RDS or Aurora database's own page (`#/rds/@database/instance/orders-db`), drawn from one read (GET
  * /api/rds/database, server/rds_pages.py). The Overview says how it stands in one sentence, then everything it could run
- * out of in one strip, the one picked hour by hour, and what to fix beside its cost. Queries reads what kept it busy when
+ * out of beside the one picked, hour by hour, and what to fix beside what keeps it busy and its cost. Queries reads what kept it busy when
  * it's opened; Events and Settings read nothing more.
  */
 
@@ -19,6 +19,7 @@ import {
   databaseTabOf,
   EVENTS_TAB,
   limitShown,
+  machineWords,
   OVERVIEW_TAB,
   pageAddress,
   QUERIES_TAB,
@@ -39,7 +40,7 @@ import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { DatabaseSide } from "./DatabaseSide";
 import { EventsTab } from "./EventsTab";
-import { LimitChart, LimitStrip } from "./LimitChart";
+import { LimitPanel } from "./LimitPanel";
 import { QueriesTab } from "./QueriesTab";
 import { SettingsTab } from "./SettingsTab";
 
@@ -94,8 +95,7 @@ function OverviewBody({ page, look }: { page: Page; look: string }) {
   return (
     <>
       <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(page)} />
-      <LimitStrip page={page} shown={shown} />
-      <LimitChart page={page} limit={shown} />
+      <LimitPanel page={page} shown={shown} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">
         <Fixes
           findings={page.findings}
@@ -119,7 +119,7 @@ function TabBody({ tab, page, args }: { tab: DatabaseTab; page: Page; args: Reco
 }
 
 function Controls({ page, reading, onRead }: { page: Page | null; reading: boolean; onRead: () => void }) {
-  const about = page ? `${page.database.engine_title} ${page.database.version} · ${page.database.size}` : "";
+  const about = page ? machineWords(page) : "";
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
       <span class="tw:text-muted tw:text-[.86rem]">{about}</span>

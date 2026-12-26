@@ -1,11 +1,11 @@
 /**
  * The region's RDS and Aurora databases (#/rds), instances and clusters in one list, read in two steps so it shows at once
- * and fills in (what there is, then a week of their CloudWatch numbers). A banner leads with the worst problem. A line
- * each: its name, engine and size, its status with why, what it's closest to running out of as a bar, its connections and
- * its cost a month. The Redshift list (redshift/WarehouseList.tsx) is its model.
+ * and fills in (what there is, then a week of their CloudWatch numbers). It opens with
+ * what runs out next (RunningOut.tsx). A line each: its name, engine and size, its status with why, how much it uses of
+ * each limit, and its cost a month. The Redshift list (redshift/WarehouseList.tsx) is its model.
  */
 
-import { Check, CircleAlert, RotateCw, TriangleAlert } from "lucide-preact";
+import { Check, CircleAlert, RotateCw } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../../api/client";
 import type { DatabaseListStep, ListedDatabase, DatabaseListing as Listing } from "../../api/rds";
@@ -20,7 +20,8 @@ import {
   emptyWords,
   FIRST_SORT,
   isWorthALook,
-  leadingDatabase,
+  type LimitColumn,
+  limitIn,
   listAddress,
   monthlyMoney,
   nextSorting,
@@ -30,7 +31,6 @@ import {
   shownDatabases,
   stepLines,
   tookWords,
-  totalCost,
 } from "../../lib/rdsList";
 import { shareWords } from "../../lib/redshift";
 import { Crumbs } from "../bits";
@@ -61,12 +61,14 @@ import { B_NOTE, GHOST, HEAD, RISE, SEG, SHEEN, SHINE, SPIN, SR } from "../look"
 import { Trouble } from "../nim/Said";
 import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
+import { RunningOut } from "./RunningOut";
 
 /** The list read this session, kept so coming back to the page shows it at once. */
 let kept: Listing | null = null;
 
-/** The list's four columns: the database, its status, what it's closest to running out of, and the cost. */
-const DL_GRID = "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:text-[.9rem] tw:grid-cols-[minmax(0,1fr)_14em_19em_6em]";
+/** The list's columns: the database, its status, how much of each limit it uses, and the cost. */
+const DL_GRID =
+  "tw:grid tw:items-center tw:gap-x-5 tw:px-5 tw:text-[.88rem] tw:grid-cols-[minmax(0,1fr)_11.5rem_repeat(5,5rem)_4.5rem]";
 const DL_HEAD = `aa-dbl-head ${DL_GRID} tw:py-2.5 tw:border-b tw:border-b-line`;
 const DL_ROW = [
   `aa-dbl-row ${DL_GRID} tw:relative tw:min-h-19 tw:py-2 tw:border-t tw:border-t-line`,
@@ -74,11 +76,6 @@ const DL_ROW = [
   "tw:[&_>_:not(.aa-fl-open)]:pointer-events-none",
 ].join(" ");
 const DL_SMALL = "tw:block tw:mt-1 tw:text-[.76rem] tw:text-muted";
-const DL_BANNER = [
-  "aa-dbl-banner tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-4 tw:py-3.5 tw:px-4.5",
-  "tw:rounded-xl tw:bg-bad-soft tw:[border:1px_solid_color-mix(in_srgb,var(--bad)_30%,transparent)]",
-  "tw:[&_>_svg]:text-bad tw:[&_p]:m-0 tw:[&_p]:text-[.92rem] tw:[&_p]:leading-[1.55]",
-].join(" ");
 const DL_BAR = [
   "aa-dbl-bar tw:relative tw:block tw:h-1.5 tw:mt-1.5 tw:rounded-[3px] tw:bg-paper-2 tw:overflow-hidden",
   "tw:[&_i]:absolute tw:[&_i]:inset-y-0 tw:[&_i]:left-0 tw:[&_i]:rounded-[3px] tw:[&_i]:bg-line-2",
@@ -97,14 +94,19 @@ const COLUMNS: { column: DatabaseSortColumn; label: string; title: string; align
     title: "Problems first: what's down or about to run out, then what's strained or unused",
     align: LEFT,
   },
+  { column: "storage", label: "Storage", title: "How full its disk is. An Aurora one grows by itself", align: LEFT },
+  { column: "connections", label: "Connections", title: "The most open at once, of what it allows", align: LEFT },
+  { column: "memory", label: "Memory", title: "How much it uses when it's busiest", align: LEFT },
+  { column: "cpu", label: "CPU", title: "In its busiest hours. For Serverless, the capacity it may use", align: LEFT },
   {
-    column: "closest",
-    label: "Closest to its limit",
-    title: "Of storage, connections, memory, CPU and disk speed, the one it has least left of",
+    column: "speed",
+    label: "Disk speed",
+    title: "Reads and writes a second, of the most its disk may do",
     align: LEFT,
   },
   { column: "cost", label: "$ / month", title: "Sort by the estimated monthly cost", align: RIGHT },
 ];
+const LIMIT_COLUMNS: LimitColumn[] = ["storage", "connections", "memory", "cpu", "speed"];
 
 interface Reading {
   listing: Listing | null;
@@ -193,32 +195,7 @@ function StatusLine({ reading }: { reading: Reading }) {
         {` in ${listing.region}`}
       </span>
       {worth ? <span class="tw:text-bad tw:font-medium">{`${worth} worth a look`}</span> : <span>nothing to fix</span>}
-      <span>{`about ${monthlyMoney(totalCost(listing.databases))} a month at list prices`}</span>
     </p>
-  );
-}
-
-/** The worst problem in the region in a sentence, and the button to its database. */
-function Banner({ databases }: { databases: ListedDatabase[] }) {
-  const leading = leadingDatabase(databases);
-  const warning = leading?.findings.find((finding) => finding.level === "warn");
-  if (!leading || !warning) return null;
-  const meaning = warning.points[0];
-  return (
-    <div class={`${DL_BANNER} ${RISE}`} role="note">
-      <Icon of={TriangleAlert} />
-      <p>
-        <b class="tw:font-semibold">
-          {`${leading.name}: `}
-          <Prose parts={warning.headline} />
-        </b>
-        {". "}
-        {meaning ? <Prose parts={meaning} /> : null}
-      </p>
-      <a class={GHOST} href={databasePage(leading.ref)}>
-        {`Open ${leading.name}`}
-      </a>
-    </div>
   );
 }
 
@@ -342,24 +319,25 @@ function StatusPill({ item }: { item: ListedDatabase }) {
   );
 }
 
-/** What it's closest to running out of, as a bar with the numbers behind it. */
-function Closest({ item }: { item: ListedDatabase }) {
-  const { closest } = item;
-  if (!closest) return <span class="tw:text-muted">—</span>;
+/** How much of one limit it uses: quiet while there's room, in the warning's colour when there isn't. */
+function LimitCell({ item, column }: { item: ListedDatabase; column: LimitColumn }) {
+  const limit = limitIn(item, column);
+  if (!limit) {
+    const grows = column === "storage" && item.engine.startsWith("Aurora");
+    return <span class="tw:text-[.78rem] tw:text-muted">{grows ? "grows" : "—"}</span>;
+  }
+  const isOff = limit.tone !== "ok";
   return (
-    <span>
-      <span class="tw:flex tw:justify-between tw:gap-3">
-        <span>{closest.label}</span>
-        <span
-          class={`tw:[font-variant-numeric:tabular-nums]${closest.tone === "ok" ? " tw:text-muted" : " tw:font-medium"}`}
-        >
-          {shareWords(closest.share)}
-        </span>
+    <span title={`${limit.label}: ${limit.says}`}>
+      <span
+        class={`tw:[font-variant-numeric:tabular-nums]${isOff ? " tw:text-bad tw:font-semibold" : " tw:text-muted"}`}
+      >
+        {shareWords(limit.share)}
       </span>
-      <span class={`${DL_BAR} aa-tone-${closest.tone}`} aria-hidden="true">
-        <i style={{ width: `${closest.share * FULL}%` }} />
+      {limit.key === "capacity" ? <small class="tw:ml-1 tw:text-[.7rem] tw:text-muted">ACUs</small> : null}
+      <span class={`${DL_BAR} aa-tone-${isOff ? "bad" : "ok"}`} aria-hidden="true">
+        <i style={{ width: `${limit.share * FULL}%` }} />
       </span>
-      <span class={DL_SMALL}>{closest.says}</span>
     </span>
   );
 }
@@ -384,7 +362,7 @@ function Row({ item, hasUsage, arrivingAt }: RowProps) {
       </a>
       <Who item={item} />
       <StatusPill item={item} />
-      {hasUsage ? <Closest item={item} /> : waiting}
+      {LIMIT_COLUMNS.map((column) => (hasUsage ? <LimitCell key={column} item={item} column={column} /> : waiting))}
       <span
         class={FL_NUM}
         title={
@@ -471,7 +449,7 @@ export function DatabaseList({ service }: { service: Service; args: Record<strin
       {listing ? (
         <>
           <Notes listing={listing} />
-          <Banner databases={listing.databases} />
+          <RunningOut listing={listing} />
           <DatabaseTable listing={listing} />
         </>
       ) : null}

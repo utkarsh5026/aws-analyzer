@@ -781,8 +781,8 @@ Its log opens at the end, with the lines that say what went wrong marked. With `
 Every database in the region, instances and Aurora clusters in one list, the ones about to run out of something first.
 { .gist }
 
-![RDS databases in the browser: a banner saying orders-db's disk is 89% full and fills in about 6 days; then a line per database, orders-db filling up, search-api at the most capacity it may use, sessions-db with few connections left, reports-db that nobody uses, each with a bar of what it's closest to running out of and its cost a month](images/browser-rds-light.webp#only-light){ width="1280" height="1000" loading=lazy }
-![RDS databases in the browser: a banner saying orders-db's disk is 89% full and fills in about 6 days; then a line per database, orders-db filling up, search-api at the most capacity it may use, sessions-db with few connections left, reports-db that nobody uses, each with a bar of what it's closest to running out of and its cost a month](images/browser-rds-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+![RDS databases in the browser: three drums for what runs out next, orders-db with 6 days until its disk is full, search-api at 100% of its capacity and sessions-db at 93% of its connections, beside the bill split by database; then a line per database with how much it uses of its storage, connections, memory, CPU and disk speed](images/browser-rds-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![RDS databases in the browser: three drums for what runs out next, orders-db with 6 days until its disk is full, search-api at 100% of its capacity and sessions-db at 93% of its connections, beside the bill split by database; then a line per database with how much it uses of its storage, connections, memory, CPU and disk speed](images/browser-rds-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
 
 The databases of a region, on demo data.
 { .muted }
@@ -795,7 +795,7 @@ A database runs on a machine of a fixed size, so nearly everything that goes wro
 - **CPU** and **disk speed**: past their most, queries queue.
 - **Capacity**: how far Aurora Serverless may scale up.
 
-*Closest to its limit* is the one each database has least left of, in its busiest hours of the last 7 days. **Status** says what that means: *Filling up, full in about 6 days*, *Few connections left, 93% used*, *Not used, nobody connected in 7 days*.
+**Runs out next** puts the most urgent on top, each as a drum filled as far as it's used. Under it, a line per database says how much it uses of each limit in its busiest hours of the last 7 days, in red where there's little left. **Status** says what that means: *Filling up, full in about 6 days*, *Few connections left, 93% used*, *Not used, nobody connected in 7 days*.
 
 *Near a limit* keeps the ones that need room soon. Click a database to open its page, or paste its name, ARN or console link in the search.
 
@@ -804,13 +804,13 @@ A database runs on a machine of a fixed size, so nearly everything that goes wro
 How it stands in one sentence, then everything it could run out of, side by side.
 { .gist }
 
-![The page of the PostgreSQL database orders-db: the verdict that its disk is full in about 6 days at this rate; storage 89% used in red beside connections, memory, CPU, disk speed and cost; its disk hour by hour under the line where it's full; the fixes beside its cost](images/browser-rds-database-light.webp#only-light){ width="1280" height="1000" loading=lazy }
-![The page of the PostgreSQL database orders-db: the verdict that its disk is full in about 6 days at this rate; storage 89% used in red beside connections, memory, CPU, disk speed and cost; its disk hour by hour under the line where it's full; the fixes beside its cost](images/browser-rds-database-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+![The page of the PostgreSQL database orders-db: the verdict that its disk is full in about 6 days at this rate; every limit in a list with its week as a small line; a drum 89% full beside its disk hour by hour, drawn on to the day it's full; the fixes beside the statements that keep it busy](images/browser-rds-database-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The page of the PostgreSQL database orders-db: the verdict that its disk is full in about 6 days at this rate; every limit in a list with its week as a small line; a drum 89% full beside its disk hour by hour, drawn on to the day it's full; the fixes beside the statements that keep it busy](images/browser-rds-database-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
 
 A database whose disk fills, on demo data.
 { .muted }
 
-Click one of the limits to see it hour by hour in the chart. The red line is the most it may use, drawn when the database comes near it. An Aurora cluster has a line per instance.
+Click a limit to see it hour by hour. The drum and the chart share one scale: the rim is the most the database may use, and the level is how much it does when it's busiest. A disk that fills is drawn on to the day it's full. The dots under the chart are what RDS wrote about it, such as a failover. An Aurora cluster has a line per instance.
 
 Under it are the fixes, worst first, each with its command: a disk to grow, connections or memory that run short, a copy that falls behind, a version past its support, no backups, a public address, a certificate that ends, and an instance twice the size it needs.
 

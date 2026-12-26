@@ -1,10 +1,10 @@
 /**
  * What the RDS list does with the databases it read, none of it asking AWS: the views that keep some of them and how many
- * each keeps, the search, the order a click on a column sorts by, and the database the banner leads with. The Redshift
+ * each keeps, the search, the order a click on a column sorts by, the databases about to run out of something, and what each costs. The Redshift
  * list (redshiftList.ts) is its model.
  */
 
-import type { DatabaseListing, DatabaseListStep, ListedDatabase } from "../api/rds";
+import type { DatabaseListing, DatabaseListStep, Limit, ListedDatabase } from "../api/rds";
 import { monthlyMoney, type StepState, tookWords } from "./functionList";
 import { matchesTyped } from "./pasted";
 import { RDS } from "./rds";
@@ -60,7 +60,17 @@ export function matchesSearch(database: ListedDatabase, text: string): boolean {
   return matchesTyped({ service: RDS, names: [name, ref, ...members], text: searched }, text);
 }
 
-export type DatabaseSortColumn = "name" | "problems" | "closest" | "cost";
+/** The list's columns of limits. Serverless capacity shares CPU's: it's how much computing it may use. */
+export type LimitColumn = "storage" | "connections" | "memory" | "cpu" | "speed";
+
+/** What a database could run out of under a column, the closest when two share it; null when it has none. */
+export function limitIn(database: ListedDatabase, column: LimitColumn): Limit | null {
+  const keys = column === "cpu" ? ["cpu", "capacity"] : [column];
+  const found = database.limits.filter((limit) => keys.includes(limit.key));
+  return found.sort((one, other) => other.share - one.share)[0] ?? null;
+}
+
+export type DatabaseSortColumn = "name" | "problems" | LimitColumn | "cost";
 
 export interface DatabaseSorting {
   column: DatabaseSortColumn;
@@ -78,7 +88,11 @@ function compareRanks(one: number[], other: number[]): number {
 }
 
 const COLUMN_VALUES: Partial<Record<DatabaseSortColumn, (database: ListedDatabase) => number | null>> = {
-  closest: (database) => database.closest?.share ?? null,
+  storage: (database) => limitIn(database, "storage")?.share ?? null,
+  connections: (database) => limitIn(database, "connections")?.share ?? null,
+  memory: (database) => limitIn(database, "memory")?.share ?? null,
+  cpu: (database) => limitIn(database, "cpu")?.share ?? null,
+  speed: (database) => limitIn(database, "speed")?.share ?? null,
   cost: (database) => database.monthly_cost,
 };
 
@@ -113,16 +127,53 @@ export function shownDatabases(
   return sortDatabases(kept, options.sorting);
 }
 
-/** The database the banner leads with: the first, in problems-first order, with a warning; undefined with none. */
-export function leadingDatabase(databases: ListedDatabase[]): ListedDatabase | undefined {
-  return sortDatabases(databases, FIRST_SORT).find((database) =>
-    database.findings.some((finding) => finding.level === "warn"),
-  );
+const MOST_SHORT = 3;
+
+/** The databases about to run out of something, the most urgent first: what the list opens with. */
+export function runningOut(databases: ListedDatabase[]): { database: ListedDatabase; limit: Limit }[] {
+  return sortDatabases(databases, FIRST_SORT)
+    .flatMap((database) => {
+      const { closest } = database;
+      return closest && closest.tone !== "ok" ? [{ database, limit: closest }] : [];
+    })
+    .slice(0, MOST_SHORT);
 }
 
-/** What the databases cost a month together, those with no price left out. */
-export function totalCost(databases: ListedDatabase[]): number {
-  return databases.reduce((sum, database) => sum + (database.monthly_cost ?? 0), 0);
+const LEFT_WORDS: Record<Limit["key"], string> = {
+  storage: "of its disk used",
+  connections: "of its connections used",
+  memory: "of its memory used",
+  capacity: "of its capacity used",
+  cpu: "of its CPU used",
+  speed: "of its disk speed used",
+};
+
+/** A limit as one big figure and what it counts: '6 days' 'until its disk is full', '93%' 'of its connections used'. */
+export function urgency(limit: Limit): { figure: string; words: string } {
+  if (limit.key === "storage" && limit.days !== null) {
+    const days = Math.round(limit.days);
+    const figure = days < 1 ? "Under a day" : `${days} day${days === 1 ? "" : "s"}`;
+    return { figure, words: "until its disk is full" };
+  }
+  return { figure: `${Math.round(limit.share * 100)}%`, words: LEFT_WORDS[limit.key] };
+}
+
+export interface CostSlice {
+  name: string;
+  monthly: number;
+  isUnused: boolean;
+}
+
+/** What each database costs, the largest first, those with no price left out. */
+export function costSlices(databases: ListedDatabase[]): CostSlice[] {
+  return databases
+    .map(({ name, monthly_cost: monthly, status }) => ({
+      name,
+      monthly: monthly ?? 0,
+      isUnused: status === "Not used",
+    }))
+    .filter((slice) => slice.monthly > 0)
+    .sort((one, other) => other.monthly - one.monthly);
 }
 
 /** The step to read after the ones done, or null once every step is. */

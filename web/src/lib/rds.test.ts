@@ -2,18 +2,22 @@ import { describe, expect, it } from "vitest";
 import type { DatabasePage, HourUse, Limit, LoadPage, PageMember } from "../api/rds";
 import {
   amountWords,
-  axisOf,
   ceilingOf,
   connectCommand,
   databasePage,
   databaseTabOf,
+  eventMarks,
   eventTone,
+  forecastHours,
   latencyWords,
   limitShown,
+  limitStory,
+  limitsInOrder,
   linePath,
   linesOf,
   loadAddress,
   pageAddress,
+  peakOf,
   rateWords,
   supportWords,
   usedIn,
@@ -26,7 +30,7 @@ import { parseRoute } from "./route";
 const GB = 1024 ** 3;
 
 function limit(key: Limit["key"], share: number, tone = "ok"): Limit {
-  return { key, label: key, member: "orders-db", share, says: "", tone, days: null };
+  return { key, label: key, member: "orders-db", share, says: "", tone, days: null, warns_at: 0.9 };
 }
 
 function hour(overrides: Partial<HourUse> = {}): HourUse {
@@ -97,11 +101,31 @@ describe("the limits", () => {
     expect(linePath([1, 2, null, 3], Number, Number)).toBe("M0.0,1.0L1.0,2.0M3.0,3.0");
   });
 
-  it("draws the ceiling only when the lines come near it", () => {
-    const line = (value: number) => [{ member, values: [value] }];
-    expect(axisOf(line(80), 100)).toEqual({ top: 105, ceiling: 100 });
-    expect(axisOf(line(33), 5000)).toEqual({ top: 40, ceiling: null });
-    expect(axisOf(line(0), null).top).toBe(1);
+  it("puts what's off first, then the most used", () => {
+    const limits = [limit("cpu", 0.95), limit("memory", 0.5), limit("storage", 0.8, "warn")];
+    expect(limitsInOrder(limits).map((each) => each.key)).toEqual(["storage", "cpu", "memory"]);
+  });
+
+  it("draws the days to come only for a disk that fills soon", () => {
+    const filling = { ...limit("storage", 0.9, "warn"), days: 6 };
+    expect(forecastHours(filling)).toBe(144);
+    expect(forecastHours({ ...filling, days: 60 })).toBe(0);
+    expect(forecastHours({ ...filling, tone: "ok" })).toBe(0);
+    expect(limitStory(filling, "2026-12-26T12:00:00Z")).toContain("Full around Friday, Jan 1");
+    expect(limitStory(limit("cpu", 0.2), "")).toBe("Its CPU keeps up");
+  });
+
+  it("finds the peak, and the hour of each event worth a mark", () => {
+    expect(peakOf([{ member, values: [1, null, 5, 2] }])).toEqual({ index: 2, value: 5 });
+    expect(peakOf([{ member, values: [null, 0] }])).toBeNull();
+    const hours = ["00", "01", "02"].map((at) => hour({ time: `2026-12-20T${at}:00:00Z` }));
+    const event = (time: string, category: string) => ({ time, source: "", message: "", categories: [category] });
+    const events = [
+      event("2026-12-20T01:20:00Z", "failover"),
+      event("2026-12-20T01:30:00Z", "backup"),
+      event("2026-12-19T01:30:00Z", "failure"),
+    ];
+    expect(eventMarks(events, hours).map((mark) => mark.index)).toEqual([1]);
   });
 });
 

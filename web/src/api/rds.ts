@@ -17,6 +17,8 @@ export interface Limit {
   tone: string;
   /** In how many days a disk that fills is full. */
   days: number | null;
+  /** The share from which it's a worry, 0 to 1. */
+  warns_at: number;
 }
 
 export interface ListedDatabase {
