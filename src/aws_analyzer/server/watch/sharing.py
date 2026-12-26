@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from ... import __version__
+from ..kept_file import write_private
 
 try:
     import fcntl
@@ -86,22 +87,6 @@ def locked(path: Path | None) -> Iterator[None]:
     finally:
         if lock is not None:
             lock.release()
-
-
-def write_private(path: Path, value: Any) -> bool:
-    """
-    Writes a value as JSON to <name>.part, readable by this user only, then renames it. False when it couldn't.
-    """
-    part = path.with_name(f"{path.name}.part")
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-            json.dump(value, file, indent=2)
-        os.replace(part, path)
-    except OSError:
-        return False
-    return True
 
 
 def with_tiles_of(own: dict[str, Any], theirs: dict[str, Any]) -> dict[str, Any]:

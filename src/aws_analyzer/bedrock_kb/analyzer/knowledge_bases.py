@@ -332,6 +332,15 @@ class _KnowledgeBaseReads:
             return
         job.failure_reasons = list(desc.get("failureReasons") or [])
 
+    def ingestion_job(self, kb: str, data_source_id: str, job_id: str) -> IngestionJob:
+        """
+        One sync as it stands now, its counts so far while it's running, and why it failed if it did.
+        """
+        kb_id = self.resolve(kb)
+        found = self.client.get_ingestion_job(
+            knowledgeBaseId=kb_id, dataSourceId=data_source_id, ingestionJobId=job_id)
+        return parse_ingestion_job(found["ingestionJob"])
+
     def ingestion_jobs(
         self, kb: str, data_source: str | None = None, n: int = 10
     ) -> list[IngestionJob]:

@@ -15,6 +15,7 @@ export const ITEMS_TAB = "items";
 export const SCHEMA_TAB = "schema";
 export const PARTIQL_TAB = "partiql";
 export const ADVISOR_TAB = "advisor";
+export const WRITER_TAB = "writer";
 
 const MINUTE = 60;
 const HOUR = 3600;
@@ -50,6 +51,19 @@ export const TABLE_TABS: TableTab[] = [
       "How many there are exactly",
     ],
     reads: "Query or Scan, which use the table's read units",
+  },
+  {
+    key: WRITER_TAB,
+    label: "Query writer",
+    about: "Can I just say what I want?",
+    shows: [
+      "The query for what you ask in plain words, tried on the table",
+      "Its code in Python, AWS CLI or JavaScript",
+      "What's wrong with a query of yours, and one that works",
+      "Why it's built this way, and a cheaper one when you ask",
+    ],
+    reads:
+      "the table's structure and a sample of items' shapes, then a short try of each query. The model never sees an item",
   },
   {
     key: ADVISOR_TAB,
@@ -368,7 +382,7 @@ export function tablePageForCommand(command: string, args: Record<string, string
 export function tableVerdictLinks(page: TablePage) {
   const { name } = page.table;
   return [
-    { label: "Write a query", href: tablePage(name, ADVISOR_TAB), isPrimary: false },
+    { label: "Write a query", href: tablePage(name, WRITER_TAB), isPrimary: false },
     { label: "Browse items", href: tablePage(name, ITEMS_TAB), isPrimary: true },
   ];
 }

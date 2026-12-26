@@ -14,7 +14,7 @@ ipywidgets, the page does with what this module serves:
 The routes are kb_routes.py's, which imports this module the first time a knowledge base's page is asked for, so the
 server loads no analyzer before. `KbPages` keeps each knowledge base's settings and file list for INVENTORY_KEPT seconds, so opening its files one
 after another reads only the file. Text from a knowledge base is untrusted: it goes out as JSON, which the page draws
-as text. Nothing here writes to AWS: findings show the `aws bedrock-agent start-ingestion-job` command, never run it.
+as text. Nothing here writes to AWS: a sync is started only by kb_sync_start.py, from the page's Sync now button.
 """
 
 from __future__ import annotations
@@ -34,10 +34,11 @@ from ..bedrock_kb.analysis.files import (
     file_findings, file_state, file_steps, find_files, inventory_findings, probe_findings, sort_files, sync_needed,
 )
 from ..bedrock_kb.analysis.overview import OverviewVerdict, overview_verdict
+from ..bedrock_kb.analysis.syncs import SyncPlan, sync_plan
 from ..bedrock_kb.blocks import _Chunks, _chunks_payload
 from ..bedrock_kb.helpers import file_type, sync_command
 from ..bedrock_kb.models import (
-    FILE_STATES, DocumentChunks, FileInventory, FileProbe, KBFile, KnowledgeBaseInfo, MetadataFile,
+    FILE_STATES, DocumentChunks, FileInventory, FileProbe, IngestionJob, KBFile, KnowledgeBaseInfo, MetadataFile,
 )
 from .page_parts import PageFinding, page_findings
 from .runner import ReportRunner
@@ -101,19 +102,43 @@ class StateCount:
 @dataclass
 class SyncStep:
     """
-    A data source that needs a sync: its name, and the AWS CLI command that syncs it (to copy: nothing here runs it).
+    A data source as the page offers to sync it: whether a sync would change what's searchable, what it has to do
+    (None when its files can't be listed), the ID of the sync that's running ('' for none), when it last synced, and
+    the AWS CLI command that does the same.
     """
 
     data_source_id: str
     data_source: str
     command: str
+    needs_sync: bool
+    plan: SyncPlan | None
+    running: str
+    last_synced: datetime | None
+
+
+def sync_steps(info: KnowledgeBaseInfo, inventory: FileInventory, region: str,
+               newest: dict[str, IngestionJob] | None = None) -> list[SyncStep]:
+    """
+    Every data source as a SyncStep, the ones that need a sync first. `newest` is each one's newest sync when it was
+    read after `info` was.
+    """
+    needed = set(sync_needed(inventory)) | {ds.id for ds in info.data_sources
+                                            if ds.last_sync is None and "ingestion" not in ds.errors}
+    steps = []
+    for ds in info.data_sources:
+        job = (newest or {}).get(ds.id) or ds.last_sync
+        steps.append(SyncStep(
+            data_source_id=ds.id, data_source=ds.name or ds.id, command=sync_command(info.id, ds.id, region),
+            needs_sync=ds.id in needed, plan=sync_plan(inventory, ds.id), running=job.id if job and job.running else "",
+            last_synced=ds.last_success.started if ds.last_success else None))
+    return sorted(steps, key=lambda step: not step.needs_sync)
 
 
 @dataclass
 class FilesPage:
     """
     A knowledge base's files, problems first: the verdict on them, each as a PageFile, the counts per state (worst first), the findings
-    about them, the data sources that need a sync with the command for each, the data sources looked at, what
+    about them, every data source as it can be synced (`syncs`, the ones that need it first), the data sources looked at, what
     stopped at the limit (`truncated`: data source ID -> 'documents' or 'files') and what couldn't be read.
     """
 
@@ -360,6 +385,13 @@ class KbPages:
             self._kept[kb_id] = kept
             return kept, False
 
+    def forget(self, kb_id: str) -> None:
+        """
+        Drops what's kept about a knowledge base, once a sync has changed it: the next page reads it afresh.
+        """
+        with self._read_lock(kb_id):
+            self._kept.pop(kb_id, None)
+
     def files_page(self, kb: str, *, refresh: bool = False) -> FilesPage:
         """
         A knowledge base's files, problems first, with their counts, findings and the syncs they need.
@@ -367,12 +399,11 @@ class KbPages:
         kb_id = self._kb_id(kb)
         kept, from_memory = self._files(kb_id, refresh=refresh)
         inventory, region = kept.inventory, self._core().region
-        syncs = [SyncStep(ds_id, inventory.sources.get(ds_id, ds_id), sync_command(kb_id, ds_id, region))
-                 for ds_id in sync_needed(inventory)]
         return FilesPage(
             kb=_kb_json(kept.info, region), verdict=overview_verdict(kept.info, inventory, 0, _utcnow()),
             files=[_page_file(f, inventory.sources) for f in sort_files(inventory.files, "problems")],
-            counts=_state_counts(inventory), findings=page_findings(inventory_findings(inventory)), syncs=syncs,
+            counts=_state_counts(inventory), findings=page_findings(inventory_findings(inventory)),
+            syncs=sync_steps(kept.info, inventory, region),
             sources=dict(inventory.sources), kinds=dict(inventory.kinds), last_sync=_last_syncs(inventory),
             truncated=dict(inventory.truncated), errors=dict(inventory.errors), limit=inventory.limit,
             read_at=kept.read_when, seconds=inventory.seconds, from_memory=from_memory,

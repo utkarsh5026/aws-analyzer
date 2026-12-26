@@ -78,7 +78,7 @@ def parse_rest_integration(item: dict[str, Any] | None) -> Integration | None:
     function, region = lambda_of_uri(uri)
     return Integration(type=item.get("type", ""), uri=uri, method=item.get("httpMethod", ""), function=function,
                        function_region=region, timeout_ms=item.get("timeoutInMillis"),
-                       connection=item.get("connectionType", "INTERNET"))
+                       connection=item.get("connectionType", "INTERNET"), role=item.get("credentials") or "")
 
 
 def parse_v2_integration(item: dict[str, Any]) -> Integration:
@@ -90,7 +90,8 @@ def parse_v2_integration(item: dict[str, Any]) -> Integration:
     return Integration(type=item.get("IntegrationType", ""), uri=uri, method=item.get("IntegrationMethod", ""),
                        function=function, function_region=region, timeout_ms=item.get("TimeoutInMillis"),
                        connection=item.get("ConnectionType", "INTERNET"),
-                       payload_version=item.get("PayloadFormatVersion", ""), subtype=item.get("IntegrationSubtype", ""))
+                       payload_version=item.get("PayloadFormatVersion", ""), subtype=item.get("IntegrationSubtype", ""),
+                       role=item.get("CredentialsArn", ""))
 
 
 def _rest_auth_type(method: dict[str, Any]) -> str:

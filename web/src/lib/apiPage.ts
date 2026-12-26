@@ -13,6 +13,10 @@ export const API_KIND = "api";
 /** The list of APIs: #/apigateway/apis, which the service's own address opens too. */
 export const API_LIST_PAGE = "apis";
 export const OVERVIEW_TAB = "overview";
+export const WHY_TAB = "why";
+export const TEST_TAB = "test";
+export const CHECKUP_TAB = "checkup";
+export const CHANGES_TAB = "changes";
 export const DEFAULT_DAYS = 7;
 export const MOST_DAYS = 30;
 
@@ -24,7 +28,7 @@ const SLOW_ROUTE_SHARE = 0.8;
 export interface ApiTab {
   key: string;
   label: string;
-  /** The command whose calls open the tab. */
+  /** The command whose calls open the tab, '' for a tab the notebook has no command for. */
   command: string;
   about: string;
   shows: string[];
@@ -39,6 +43,45 @@ export const API_TABS: ApiTab[] = [
     about: "Is this API failing its callers, on which route, and what do I fix first?",
     shows: ["Server errors a day", "Each route and the backend it calls", "What to fix first, and what it costs"],
     reads: "API Gateway's routes and stages, CloudWatch's AWS/ApiGateway numbers and a day of its access log",
+  },
+  {
+    key: WHY_TAB,
+    label: "Why it failed",
+    command: "",
+    about: "Someone got an error from this API. What does it mean, and how do I fix it?",
+    shows: [
+      "Where calls stop on their way in",
+      "Every reason for the error, checked for you",
+      "The command that fixes it",
+    ],
+    reads: "The API's settings and what's really deployed, its Lambda permissions, and a day of its access log",
+  },
+  {
+    key: TEST_TAB,
+    label: "Test",
+    command: "",
+    about: "Does this route work right now?",
+    shows: [
+      "A real call to a route that only reads, sent when you press Send",
+      "How far it got, what came back, its log",
+    ],
+    reads: "The API's settings. Send calls your API; routes that can change data are only checked, never sent",
+  },
+  {
+    key: CHECKUP_TAB,
+    label: "Check-up",
+    command: "",
+    about: "Is every route set up to work, before anyone calls it?",
+    shows: ["Each route at each check: deployed, who gets in, the backend's permission, its time limit, CORS"],
+    reads: "The API's settings and its Lambda functions' policies. Nothing is called until you ask",
+  },
+  {
+    key: CHANGES_TAB,
+    label: "What changed",
+    command: "",
+    about: "It worked before. What changed around the day errors began?",
+    shows: ["Deployments and function changes over the errors a day", "Edits not deployed yet, and how stages differ"],
+    reads: "CloudWatch's numbers, the API's deployments and what each stage serves",
   },
   {
     key: "errors",
@@ -82,10 +125,11 @@ export const API_TABS: ApiTab[] = [
   },
 ];
 
-const TAB_OF_COMMAND = new Map(API_TABS.map((tab) => [tab.command, tab.key]));
+const COMMAND_TABS = API_TABS.filter((tab) => tab.command);
+const TAB_OF_COMMAND = new Map(COMMAND_TABS.map((tab) => [tab.command, tab.key]));
 
 /** The commands an API's page and the list of APIs do: every one API Gateway has on the page. */
-export const API_COMMANDS = [API_LIST_PAGE, ...API_TABS.map((tab) => tab.command)];
+export const API_COMMANDS = [API_LIST_PAGE, ...COMMAND_TABS.map((tab) => tab.command)];
 
 /** The tabs that read a window of time, so since= and until= mean something on them. */
 const WINDOWED_TABS = new Set(["errors", "performance", "calls"]);
@@ -187,7 +231,7 @@ export function apiVerdictLinks(page: ApiPage): { label: string; href: string; i
   if (page.verdict.tone === "bad") {
     return [
       { label: "See why calls fail", href: at("errors"), isPrimary: true },
-      { label: "Where the time goes", href: at("performance"), isPrimary: false },
+      { label: "What changed", href: at(CHANGES_TAB), isPrimary: false },
     ];
   }
   if (isSlow(page)) {

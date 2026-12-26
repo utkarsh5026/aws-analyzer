@@ -12,7 +12,7 @@ import pytest
 
 from aws_analyzer._kit.answers import QuickAnswer
 from aws_analyzer.apigateway.analysis.access_log import group_errors
-from aws_analyzer.apigateway.analysis.answers import failing_answers
+from aws_analyzer.apigateway.analysis.failure_answers import failing_answers
 from aws_analyzer.apigateway.models import Api, ApiNumbers, Call, CallPage, Integration, Route, Stage
 from aws_analyzer.apigateway.models import ErrorReport as ApiErrorReport
 from aws_analyzer.bedrock_kb.analysis.answers import missing_answer, wrong_answer

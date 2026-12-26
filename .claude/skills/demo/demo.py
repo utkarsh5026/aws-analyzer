@@ -733,6 +733,9 @@ def _demo_role_policy(PolicySourceArn, ActionNames, ResourceArns, ContextEntries
                                    "EvalDecision": "implicitDeny" if is_refused else "allowed"}]}
 
 
+SYNC_SECONDS = 15.0
+
+
 def seed_bedrock_kb() -> dict:
     """
     moto S3 for the files behind support-docs, and fake Bedrock clients for everything else.
@@ -884,6 +887,70 @@ def seed_bedrock_kb() -> dict:
                         reasons=["Couldn't connect to the Aurora cluster kb-aurora."])],
     }
 
+    synced: dict[str, set[str]] = {}
+    failed_files = {f"s3://support-docs-bucket/policies/{name}" for name in ("scanned-invoice.pdf", "catalogue-2019.pdf")}
+
+    def source_files(ds_id: str) -> set[str]:
+        """
+        The files a sync of an S3 data source finds in its bucket, as s3:// paths.
+        """
+        s3_config = by_source[ds_id]["dataSourceConfiguration"].get("s3Configuration")
+        if s3_config is None:
+            return set()
+        bucket = s3_config["bucketArn"].rsplit(":", 1)[-1]
+        if bucket not in {each["Name"] for each in s3.list_buckets()["Buckets"]}:
+            return set()
+        under = tuple(s3_config.get("inclusionPrefixes") or [""])
+        keys = [each["Key"] for each in s3.list_objects_v2(Bucket=bucket).get("Contents", [])]
+        return {f"s3://{bucket}/{key}" for key in keys
+                if key.startswith(under) and not key.endswith((".metadata.json", ".pptx"))}
+
+    def start_ingestion_job(knowledgeBaseId, dataSourceId, **_):
+        if any(advance(ds_id)["status"] == "IN_PROGRESS" for ds_id in jobs if jobs[ds_id]
+               and jobs[ds_id][0][0]["knowledgeBaseId"] == knowledgeBaseId):
+            raise _client_error("ConflictException", f"Knowledge base {knowledgeBaseId} has an ongoing ingestion job.",
+                                "StartIngestionJob")
+        files = source_files(dataSourceId)
+        recorded = {each["identifier"]["s3"]["uri"]
+                    for each in list_documents(knowledgeBaseId, dataSourceId)["documentDetails"]} if files else set()
+        stamp = datetime.now(timezone.utc)
+        changed = {"s3://support-docs-bucket/policies/refund-policy.pdf"} & files if dataSourceId not in synced else set()
+        goal = {"scanned": len(files) or 214, "new": len(files - recorded), "modified": len(changed),
+                "deleted": len(recorded - files), "failed": len(failed_files & files)}
+        summary, _ = job(f"SYNC{int(stamp.timestamp()) % 1000000:06d}", dataSourceId, knowledgeBaseId, 0, "IN_PROGRESS",
+                         minutes=0, scanned=0, metadata=0, modified=0)
+        summary.update(startedAt=stamp, updatedAt=stamp)
+        goals[summary["ingestionJobId"]] = goal
+        jobs[dataSourceId].insert(0, (summary, []))
+        return {"ingestionJob": summary}
+
+    goals: dict[str, dict[str, int]] = {}
+
+    def advance(ds_id: str) -> dict:
+        """
+        The data source's newest sync, one started here moved on by the clock: it looks at the files for the first
+        third of SYNC_SECONDS, then deals with what changed.
+        """
+        summary, _ = jobs[ds_id][0]
+        goal = goals.get(summary["ingestionJobId"])
+        if goal is None or summary["status"] == "COMPLETE":
+            return summary
+        share = min(1.0, (datetime.now(timezone.utc) - summary["startedAt"]).total_seconds() / SYNC_SECONDS)
+        looked, dealt = min(1.0, share * 3), max(0.0, (share - 1 / 3) * 1.5)
+        summary["statistics"].update({
+            "numberOfDocumentsScanned": int(goal["scanned"] * looked),
+            "numberOfNewDocumentsIndexed": int(goal["new"] * dealt),
+            "numberOfModifiedDocumentsIndexed": int(goal["modified"] * dealt),
+            "numberOfDocumentsDeleted": int(goal["deleted"] * dealt),
+            "numberOfDocumentsFailed": int(goal["failed"] * dealt)})
+        if share >= 1:
+            summary.update(status="COMPLETE", updatedAt=datetime.now(timezone.utc))
+            summary["statistics"].update({
+                "numberOfNewDocumentsIndexed": goal["new"], "numberOfModifiedDocumentsIndexed": goal["modified"],
+                "numberOfDocumentsDeleted": goal["deleted"], "numberOfDocumentsFailed": goal["failed"]})
+            synced[ds_id] = source_files(ds_id)
+        return summary
+
     def find_kb(knowledgeBaseId, **_):
         if knowledgeBaseId not in kbs:
             raise _client_error("ResourceNotFoundException", f"Knowledge base {knowledgeBaseId} not found",
@@ -891,12 +958,15 @@ def seed_bedrock_kb() -> dict:
         return kbs[knowledgeBaseId]
 
     def list_ingestion_jobs(knowledgeBaseId, dataSourceId, maxResults=10, filters=None, **_):
+        if jobs[dataSourceId]:
+            advance(dataSourceId)
         found = [summary for summary, _ in jobs[dataSourceId]]
         if filters:
             found = [s for s in found if s["status"] in filters[0]["values"]]
         return {"ingestionJobSummaries": found[:maxResults]}
 
     def get_ingestion_job(knowledgeBaseId, dataSourceId, ingestionJobId):
+        advance(dataSourceId)
         summary, reasons = next(j for j in jobs[dataSourceId] if j[0]["ingestionJobId"] == ingestionJobId)
         return {"ingestionJob": {**summary, "failureReasons": reasons}}
 
@@ -910,11 +980,20 @@ def seed_bedrock_kb() -> dict:
                  "updatedAt": now - timedelta(days=40),
                  "identifier": {"dataSourceType": "S3", "s3": {"uri": f"s3://hr-policies-bucket/{name}"}}}
                 for name in HR_FILES]}
+        when = jobs[dataSourceId][0][0]["updatedAt"] if dataSourceId in synced else now - timedelta(days=3)
+        if dataSourceId in synced and dataSourceId != DOCS_S3:
+            return {"documentDetails": [
+                {"knowledgeBaseId": knowledgeBaseId, "dataSourceId": dataSourceId, "status": "INDEXED",
+                 "updatedAt": when, "identifier": {"dataSourceType": "S3", "s3": {"uri": uri}}}
+                for uri in sorted(synced[dataSourceId])]}
         if dataSourceId != DOCS_S3:  # sales was never synced; the legacy one's index is gone with its cluster
             return {"documentDetails": []}
         keys = sorted({c[0] for c in CHUNKS}) + [f"faq/answer-{i:02d}.md" for i in range(30)]
+        if dataSourceId in synced:
+            keys = [uri.removeprefix("s3://support-docs-bucket/") for uri in sorted(synced[dataSourceId] - failed_files)
+                    if not uri.endswith(".mp4")]
         details = [{"knowledgeBaseId": knowledgeBaseId, "dataSourceId": dataSourceId, "status": "INDEXED",
-                    "updatedAt": now - timedelta(days=3),
+                    "updatedAt": when,
                     "identifier": {"dataSourceType": "S3", "s3": {"uri": f"s3://support-docs-bucket/{k}"}}}
                    for k in keys]
         for key, status, reason in [
@@ -923,7 +1002,7 @@ def seed_bedrock_kb() -> dict:
                 ("policies/catalogue-2019.pdf", "FAILED", "The file is encrypted and can't be read."),
                 ("faq/training-video.mp4", "IGNORED", "Unsupported file type: .mp4")]:
             details.append({"knowledgeBaseId": knowledgeBaseId, "dataSourceId": dataSourceId, "status": status,
-                            "statusReason": reason, "updatedAt": now - timedelta(days=3),
+                            "statusReason": reason, "updatedAt": when,
                             "identifier": {"dataSourceType": "S3", "s3": {"uri": f"s3://support-docs-bucket/{key}"}}})
         return {"documentDetails": details}
 
@@ -1072,6 +1151,7 @@ def seed_bedrock_kb() -> dict:
         "get_data_source": lambda knowledgeBaseId, dataSourceId: {"dataSource": by_source[dataSourceId]},
         "list_ingestion_jobs": list_ingestion_jobs,
         "get_ingestion_job": get_ingestion_job,
+        "start_ingestion_job": start_ingestion_job,
         "list_knowledge_base_documents": list_documents,
         **_demo_agents(now, {SUPPORT: "ENABLED", HR: "DISABLED"}, SUPPORT),
         "list_tags_for_resource": lambda resourceArn: {"tags": {"team": "customer-support", "cost-center": "cx-42"}
@@ -2578,11 +2658,15 @@ def _question_of(message: str) -> str:
 def _demo_model(only_answers: str = ""):
     """
     The scripted model. `only_answers` is what it says to any question but its own (`aws-analyzer demo`, where anyone
-    can type one); without it, it answers every question with its one plan.
+    can type one); without it, it answers every question with its one plan. Given the query writer's tools, it writes
+    queries instead (tests/fake_query_writer.py).
     """
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration, ChatResult
+
+    sys.path.insert(0, str(FAKES))
+    from fake_query_writer import next_step
 
     def answer(health: dict, reports: list[dict]) -> str:
         failed = health.get("failed") or []
@@ -2633,6 +2717,7 @@ def _demo_model(only_answers: str = ""):
     class DemoModel(BaseChatModel):
         model_name: str = "demo-model (scripted)"
         replies: bool = False
+        writes: bool = False
 
         @property
         def _llm_type(self) -> str:
@@ -2640,7 +2725,7 @@ def _demo_model(only_answers: str = ""):
 
         def bind_tools(self, tools, **kwargs):
             offered = {getattr(t, "name", None) or (t.get("name") if isinstance(t, dict) else None) for t in tools}
-            return self.model_copy(update={"replies": "final_answer" in offered})
+            return self.model_copy(update={"replies": "final_answer" in offered, "writes": "show_query" in offered})
 
         def _generate(self, messages, stop=None, run_manager=None, **kwargs):
             start = max(i for i, m in enumerate(messages) if m.type == "human")
@@ -2655,7 +2740,11 @@ def _demo_model(only_answers: str = ""):
                     {"name": name, "args": args, "id": f"{name}-{i}", "type": "tool_call"}
                     for i, (name, args) in enumerate(steps)])
 
-            if only_answers and not ITS_QUESTION.search(_question_of(str(messages[start].content))):
+            if self.writes:
+                step = next_step(messages)
+                reply = calls(*step.calls) if step.calls else AIMessage(content="", usage_metadata=usage)
+                reply.content = step.text
+            elif only_answers and not ITS_QUESTION.search(_question_of(str(messages[start].content))):
                 reply = (calls(("final_answer", {"answer": only_answers, "findings": [], "follow_ups": []}))
                          if self.replies else AIMessage(content=only_answers, usage_metadata=usage))
             elif not read and has_runbook:
@@ -2905,6 +2994,18 @@ def seed_redshift() -> dict:
     """
     sys.path.insert(0, str(FAKES))
     from fake_redshift import acme, clients
+
+    return {"clients": clients(acme())}
+
+
+def seed_rds() -> dict:
+    """
+    acme's RDS and Aurora databases from tests/fake_rds.py (one whose disk fills in days, one nearly out of connections,
+    one past its version's support, one nobody uses, a Serverless cluster at its most capacity, healthy ones), as the
+    clients RDSAnalyzer takes, for the web page's RDS.
+    """
+    sys.path.insert(0, str(FAKES))
+    from fake_rds import acme, clients
 
     return {"clients": clients(acme())}
 

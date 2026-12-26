@@ -20,8 +20,8 @@ subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
 View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
 `ecs_pages.py` there) and `glue/` for Glue jobs and their runs (see `glue_pages.py` there; Glue's tables and crawlers
-are `athena/`'s), `iam/` for IAM roles (see `iam_pages.py` there) and `redshift/` for Redshift clusters and
-Serverless workgroups (see `redshift_pages.py` there). The code they
+are `athena/`'s), `iam/` for IAM roles (see `iam_pages.py` there), `redshift/` for Redshift clusters and
+Serverless workgroups (see `redshift_pages.py` there) and `rds/` for RDS and Aurora databases (see `rds_pages.py` there). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -264,7 +264,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   import check (`AGENT_TOP_LEVEL` in `rules.py`); no other analyzer imports them. Deno (the `sandbox` extra) and a
   third provider's LangChain package (langchain-ollama, ...) stay optional.
 - **Read-only against AWS.** Nothing writes to a bucket, table or knowledge base (e.g. S3 `deleted()` shows the
-  restore call but never runs it, and Bedrock findings show the `start-ingestion-job` command instead of syncing),
+  restore call but never runs it, and Bedrock findings show the `start-ingestion-job` command instead of syncing; only the web page's Sync now button starts
+  a sync, `bedrock_kb/start.py`),
   but for the web page's S3 uploads and copies, only under `serve --allow-uploads` (`s3/writer.py`'s `S3Writer`, its
   calls marked `# writes-on-request:`; see `s3_uploads.py` under "The web page"; nothing deletes or moves an object),
   and nothing stops a notebook, deletes an app or endpoint, or deletes a local file (`sagemaker_env` shows the
@@ -294,7 +295,7 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   user's `forget()` / `forget_all()` change it, and nothing deletes the file), the agent's saved chats
   (`AgentAnalyzer(chats=True)`: one SQLite file, `~/.cache/aws-analyzer/agent/chats.sqlite` or the path given, holding
   each answer as JSON and LangGraph's checkpoints; only answers and the user's `rename_chat()` / `delete_chat()` change
-  it, and nothing deletes the file), the S3 and Lambda explorers' recent places (`_kit/history.py`'s `PlaceHistory`, `history=True` by default: one SQLite file, `~/.cache/aws-analyzer/history/places.sqlite`, `AWS_ANALYZER_HISTORY`'s path or the `history=` path given, holding each folder's s3:// path or function's ARN and when it was opened, per account and explorer, the newest `KEPT_VISITS`, and a `Snapshot` of each (`save_snapshot`, JSON: S3's `FolderLook`, counts and size, in `s3/explorer/changes.py`; Lambda's `FunctionLook`, the CodeSha256, settings and a hash of each error cause, in `lambda_functions/analysis/changes.py`), at most `SNAPSHOTS_KEPT` per place, looks within `VISIT_GAP_MINUTES` one visit, so `snapshot_before()` is an earlier visit's, which the S3 overview (`folder_changes`, ● on new rows) and the Lambda explorer (the Changed chip, `change_findings` merged into the Overview's findings by `_with_findings`, `new_causes_finding` on the Errors tab) compare with; only opening a place and the user's `forget_recent()` change it, and nothing deletes the file; `tests/conftest.py` sets `AWS_ANALYZER_HISTORY=off`, and so do the explorers' `*_shots.py` but for their recent figures), `aws-analyzer serve`'s watched things (`server/watch/store.py`: one JSON file of names and what to tell about each, `~/.cache/aws-analyzer/watch/watches.json` or `AWS_ANALYZER_WATCHES`'s path or off, which `tests/conftest.py` sets, written to `<name>.part` then renamed; only Watch, Tell me when…, Sets, their ✕, a wait moving on and news change it; beside it, `<name>.lock` and per place `<name>.<hash>.watching`, empty files servers lock, and `<name>.<hash>.wall`, the reading server's newest wall, `watch/sharing.py`), `aws-analyzer serve`'s link (`server/running.py`: one `<port>.json` in the cache's `servers/`, mode 0600, removed
+  it, and nothing deletes the file), the S3 and Lambda explorers' recent places (`_kit/history.py`'s `PlaceHistory`, `history=True` by default: one SQLite file, `~/.cache/aws-analyzer/history/places.sqlite`, `AWS_ANALYZER_HISTORY`'s path or the `history=` path given, holding each folder's s3:// path or function's ARN and when it was opened, per account and explorer, the newest `KEPT_VISITS`, and a `Snapshot` of each (`save_snapshot`, JSON: S3's `FolderLook`, counts and size, in `s3/explorer/changes.py`; Lambda's `FunctionLook`, the CodeSha256, settings and a hash of each error cause, in `lambda_functions/analysis/changes.py`), at most `SNAPSHOTS_KEPT` per place, looks within `VISIT_GAP_MINUTES` one visit, so `snapshot_before()` is an earlier visit's, which the S3 overview (`folder_changes`, ● on new rows) and the Lambda explorer (the Changed chip, `change_findings` merged into the Overview's findings by `_with_findings`, `new_causes_finding` on the Errors tab) compare with; only opening a place and the user's `forget_recent()` change it, and nothing deletes the file; `tests/conftest.py` sets `AWS_ANALYZER_HISTORY=off`, and so do the explorers' `*_shots.py` but for their recent figures), `aws-analyzer serve`'s watched things (`server/watch/store.py`: one JSON file of names and what to tell about each, `~/.cache/aws-analyzer/watch/watches.json` or `AWS_ANALYZER_WATCHES`'s path or off, which `tests/conftest.py` sets, written to `<name>.part` then renamed; only Watch, Tell me when…, Sets, their ✕, a wait moving on and news change it; beside it, `<name>.lock` and per place `<name>.<hash>.watching`, empty files servers lock, and `<name>.<hash>.wall`, the reading server's newest wall, `watch/sharing.py`), its notifications (`server/notifications/`: one JSON file beside it, `<name>.notifications.json`, with a `.lock` of its own, written the same way and shared by servers the same way; what happened, reading and Clear change it), `aws-analyzer serve`'s link (`server/running.py`: one `<port>.json` in the cache's `servers/`, mode 0600, removed
   by `serve` when it stops and by `aws-analyzer url` once its server is gone, never another file), the agent's `LocalSandbox.prepare()` (Pyodide's files, each checked against its SHA-256 and written
   to `<name>.part` then renamed, in `~/.cache/aws-analyzer/pyodide/<version>/` or the `cache=` given; the model's code
   itself writes nothing on disk: its files stay in memory), the agent's `save_charts()` (`charts.write_charts`: an
@@ -334,9 +335,10 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   the explorer's Logs tab has it as ▶ Invoke, `explorer/invoke.py`'s `_InvokeBox`: an event box, the run merged into
   the runs first and opened (`_mine`, request ID -> Invoked; `_with_mine`, `_mine_first`, the You ran chip), what was
   sent and returned above its lines (`_mine_html`), ▶ Invoke with this event under a run whose event is known;
-  the client call carries `# runs-on-request:`, which `rules.py` accepts for Lambda's Invoke and Step Functions'
-  StartExecution only (`RUNS_ON_REQUEST`; the second only in `stepfunctions/start.py`'s `ExecutionStarter`, for the web
-  page's Start tab, a class of its own so the View and the agent have no way to start one); it's in the View's `_CHANGES`, so `next()` never runs it, and in the agent's
+  the client call carries `# runs-on-request:`, which `rules.py` accepts for Lambda's Invoke, Step Functions'
+  StartExecution and Bedrock's StartIngestionJob only (`RUNS_ON_REQUEST`; the last two only in the modules `STARTERS`
+  names, `stepfunctions/start.py`'s `ExecutionStarter` and `bedrock_kb/start.py`'s `SyncStarter`, for the web page's
+  Start tab and Sync now button, classes of their own so the View and the agent have no way to start one); it's in the View's `_CHANGES`, so `next()` never runs it, and in the agent's
   `_NOT_SUGGESTED`, whose guard refuses Invoke anyway); its `filter_log_events` call lines carry `# read-only:`
   comments (`FilterLogEvents` isn't a Get/List/Describe name), and `code()` and `download()` download the deployment
   package with urllib from the short-lived S3 link `GetFunction` returns (`LambdaAnalyzer._download`, https only),
@@ -364,8 +366,9 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   (`analysis/access_log.py`: `read_format` maps a JSON format's keys to the `$context` variables they hold, or turns
   a text format into a regex, `parse_access_line` into a `Call`), so any format works; `suggested_format` and
   `access_log_command` are the format and the `aws apigateway update-stage` command findings show. IAM authorizes
-  every read as `apigateway:GET`, so `IAM_ACTION` in `rules.py` maps each operation to it. Nothing sends a request to
-  an API: `routes()` shows `curl_command` / `curl_lines` (`analysis/try_it.py`) to copy.
+  every read as `apigateway:GET`, so `IAM_ACTION` in `rules.py` maps each operation to it. Only the web page's Test
+  tab sends a request to an API (`calling.py`'s `ApiCaller`, a class of its own so the View and the agent have no way to:
+  GET, HEAD and OPTIONS, to `execute-api` addresses only); `routes()` shows `curl_command` / `curl_lines` (`analysis/try_it.py`) to copy.
 - `athena/` reads Athena (workgroups; past queries: `ListQueryExecutions` per workgroup, IDs newest first, stopping
   at the first page older than `since`, then `BatchGetQueryExecution`; a query's saved results with `GetQueryResults`),
   the Glue Data Catalog (databases, tables, partitions, crawlers and their metrics) and S3 (`check_location`: one
@@ -447,8 +450,9 @@ anyway, but don't reformat files you aren't otherwise touching.
   - the `# ====` section banners in an analyzer file,
   - the `# read-only:` markers `rules.py` reads on `Converse`, `InvokeModel` and `filter_log_events` call lines,
   - the `# writes-on-request:` markers on `s3/writer.py`'s write calls,
-  - the `# runs-on-request:` markers on the one `invoke` call line (`lambda_functions/invoke.py`) and the one
-    `start_execution` call line (`stepfunctions/start.py`),
+  - the `# runs-on-request:` markers on the one `invoke` call line (`lambda_functions/invoke.py`), the one
+    `start_execution` call line (`stepfunctions/start.py`) and the one `start_ingestion_job` call line
+    (`bedrock_kb/start.py`),
   - tool directives: `# noqa: ...`, `# type: ignore[...]`, `# pragma: no cover`.
 - **Docstrings open and close on their own lines**, the text between them, even when it's one sentence:
 
@@ -1684,6 +1688,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   marks and, unfolded, each `Number`, `Plot.tsx` shares the minute pointed at, and `WatchedLines.tsx` merges their log
   groups (a kind's `logs`, the server's region only) through CloudWatch Logs' lines read and live feed; the tab is pinned beside Home (`lib/tabs.ts`'s
   `WATCH_PLACE`). `tests/fake_watch.py` puts a failing last hour in moto for `/redesign`'s server and the figures.
+- `notifications/`: the notification centre behind the bell (`GET` / `DELETE /api/notifications`, `POST` `.../read`,
+  `.../command`, `.../upload`): `center.py`'s `NotificationCenter` keeps `Notification`s in one file (`kept_file.py`,
+  shared with Watch's store) and what's `UnderWay` in memory; one incident is one notification, which a recovery ends.
+  **Work that goes on after its page is left is an errand** (`errands.py`): give its `Job` an `errand` and set
+  `job.outcome` before it finishes, and the `ErrandDesk` does the rest; a stopped one is no news. A started Standard
+  execution is followed by `execution_watch.py`'s thread (DescribeExecution, 2 s to 60 s apart). On the page,
+  `web/src/notifications.ts` holds the list, and a part that shows an errand's end itself calls `useFollowedHere(id)`, so
+  it isn't told twice; `ui/notifications/` draws the bell (`Bell.tsx`, `NewsLine.tsx`, and `NimBriefing.tsx` over the pure
+  `lib/briefing.ts`, all that Nim says and answers), `ui/Notices.tsx` the corner; pure side `lib/notifications.ts`. A
+  notification's `thing` (`function|orders-etl`) is what `agentLook` opens the agent on.
 - `lambda_list.py`: Lambda's function list, which is all Lambda has besides a function's page (`isWholeService`: `#/lambda_functions` opens it, the side is the rail alone; `#/lambda_functions/list` with a `region=`, `web/src/ui/lambda/FunctionList.tsx`, pure side `web/src/lib/functionList.ts`; the address is `list` because the View has a `functions` command): `GET /api/lambda_functions/functions?region=&step=list|numbers|extras`, the explorer's three steps (`overview(metrics=False, details=False)`, `overview_numbers()`, `overview_extras()`), each answering the whole `FunctionList` as far as it's read; `FunctionLister` keeps each region's `Overview` for `LIST_KEPT` and its steps done, a later step asked first making the earlier ones. Each `ListedFunction` comes from `lambda_functions/analysis/listing.py` (pure, shared with the explorer's Functions tab: `function_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `function_findings`; the page reads the steps in turn (a tracker of them, skeleton rows until the first answers, the region's last list from localStorage, `aa-fl:<region>`, shown meanwhile) and filters, sorts and opens the panel itself. `overview()` reads a region's functions and `_region_sections` at once (`_scan_region`), and `overview_numbers()` its regions and GetMetricData batches side by side. Its *Running now* button opens `ui/LiveActivity.tsx` (the `activity` feed, the server's own region only).
 - `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
   in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`
@@ -1775,7 +1789,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,
-  `inventory_findings`, a `SyncStep` per data source `sync_needed` names; `?refresh=true`), `.../file?uri=`
+  `inventory_findings`, a `SyncStep` per data source, those `sync_needed` names first; `?refresh=true`), `.../file?uri=`
   (`FilePage`: `file_steps`, `document_chunks()` as `PageChunk`s with tokens, overlap and span, `metadata_file()`,
   `file_findings`; an unchecked file looked up with `document_status()`) and `.../probe?uri=&question=` (`ProbePage`,
   `probe_file()`) and `.../overview` (`kb_overview.py`'s `OverviewPage`: `bedrock_kb/analysis/overview.py`'s
@@ -1783,7 +1797,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   last `SYNC_DAYS`, how it's built and the cost; drawn by `ui/kb/OverviewTab.tsx` on the parts both Overviews share,
   `ui/overview/Parts.tsx`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Its Files and Syncs tabs open with
   a verdict too (`FilesPage.verdict`; `kb_syncs.py`'s `.../syncs`, `SyncsPage`, over the pure
-  `bedrock_kb/analysis/syncs.py`: `syncs_verdict`, `sync_outcome`, `sync_totals`), and no tab draws a report; `kbPageForAction` sends `file()`, `files()`,
+  `bedrock_kb/analysis/syncs.py`: `syncs_verdict`, `sync_outcome`, `sync_totals`), and no tab draws a report. Both start a sync too
+  (`ui/kb/SyncPanel.tsx`): `kb_sync_start.py`'s `SyncDesk`, `POST .../kbs/<kb>/sync` (one StartIngestionJob per click, 409
+  while one runs) and `GET` of the same path, which the page asks until it's done (`SyncLook`), over `syncs.py`'s
+  `sync_plan` (what the next sync would do), `files_handled` and `sync_story`; `kbPageForAction` sends `file()`, `files()`,
   `search_file()`, `syncs()` and `kb_info()` calls to their place on the page. `page_parts.py` holds what the pages
   share (`PageFinding`, `page_findings`, `page_json`). Knowledge bases are in the search (`resources.py`'s
   `bedrock_kb_resources`, ListKnowledgeBases without describing each).
@@ -1923,6 +1940,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and `overview`. **It never runs SQL**: that needs a database login and Serverless bills for it, so what only the
   database knows is a `SqlQuestion`, never a Redshift Data API call. `tests/fake_redshift.py`'s `acme()` is the scene,
   for the tests, demo.py's `seed_redshift()` and `aws-analyzer demo`.
+- `rds_list.py`, `rds_pages.py`: RDS and Aurora, pages only like Redshift (`#/rds/databases` and
+  `#/rds/@database/<instance|cluster>/<name>`, `web/src/ui/rds/`, loaded with import() on first open by `LazyRds.tsx`,
+  pure side `lib/rdsList.ts` and `lib/rds.ts`), routes in `rds_routes.py`, imported on first use: `GET
+  /api/rds/databases?step=list|usage&refresh=` (kept for `LIST_KEPT`), `/database?ref=&days=&refresh=` (`DatabasePage`,
+  kept for `PAGE_KEPT`) and `/load?ref=&member=&hours=` (Performance Insights, over time and by statement, read when the Queries tab opens). Its core
+  is `src/aws_analyzer/rds/` (no View: `PAGES_ONLY`): an instance and a cluster are one `Database` each, of `Member`s,
+  named by a `ref` (`parse_database_ref`); RDS's API also lists DocumentDB and Neptune, which are left out. `analysis/` is
+  pure: `limits` (what each member could run out of, a `Limit` with the share used: a new limit goes there, in
+  `LIMIT_ORDER`, with its words in `standing`'s `_STRAINED`), `formula` (`max_connections` from its parameter group's
+  formula, read with `ast`, never run), `usage`, `cost`, `findings`, `standing` (one `Standing` is both the list's pill and
+  the page's verdict), `load` (over time, against the vCPUs), `statements` (what helps one), `questions` (the SQL to copy) and `overview`. **It never signs in to a database.** A
+  command in a finding quotes a value holding a comma, or the page cuts it there. `tests/fake_rds.py`'s `acme()` is the
+  scene, for the tests, demo.py's `seed_rds()` and `aws-analyzer demo`.
 - `iam_list.py`, `iam_pages.py`: IAM roles, pages only like ECS (`#/iam/roles` and `#/iam/@role/<name>`,
   `web/src/ui/iam/`, loaded with import() on first open by `LazyIam.tsx`, pure side `lib/iamList.ts` and `lib/iam.ts`),
   routes in `iam_routes.py`, imported on first use: `GET /api/iam/roles?step=list|policies&refresh=` (`RoleLister`),
@@ -1957,6 +1987,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ui/apigateway/*Tab.tsx` on `TabParts.tsx`, pure side `lib/apiTabs.ts`. It's all API Gateway
   has here besides its list (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address or a
   report's call opens its tab (`apiPlaceOfCommand`, `apiPlaceOfCall`). A new command needs a place there.
+- `api_checks.py`: an API's *Why it failed*, *Test*, *Check-up* and *What changed* tabs (routes in `api_check_routes.py`,
+  under `/api/apigateway/api-checks/<why|test|trace|checkup|changes>/<api>`; what's pasted and a test's token come only in
+  a POST's body, and are kept nowhere). The reads are `apigateway/setup_reads.py`'s `_SetupReads` (an `ApiSetup`: what the
+  stage really serves, from its export, deployments, error answers, usage plans, domains, each function's policy); the
+  rest is pure, in `apigateway/analysis/`: `gates` (the six gates every call goes through, which every view of a failure
+  uses), `said` (an error read from a paste), `reasons` and `why` (each reason checked: 'it', 'likely', 'no',
+  'unknown'; a new error is a line in `ERRORS_KNOWN`, `ERROR_KINDS` and `BUILDERS`), `checkup`, `changes`, `testing`
+  (`make_request` refuses any method but GET, HEAD and OPTIONS) and `answers` (what Nim says). The page is
+  `ui/apigateway/WhyTab.tsx`, `TestTab.tsx`, `CheckupTab.tsx` and `ChangesTab.tsx`, pure side `lib/apiChecks.ts`;
+  `Gates.tsx` draws the gates, with Nim walking them while a call is out, and `NimNote.tsx` is Nim explaining one thing.
+  `tests/fake_apigateway_setup.py`'s `tell_story` is the scene, its `Caller` standing in for the internet.
 - `ddb_pages.py`: a DynamoDB table's page as data (`#/dynamodb/@table/<name>`, `web/src/ui/dynamodb/`, loaded with
   import() on first open, pure side `lib/tablePage.ts`), routes in `ddb_routes.py`, imported on first use: `GET
   /api/dynamodb/tables/<table>?refresh=` (`TablePage`, kept for `PAGE_KEPT`: `describe()` and a day of
@@ -1973,7 +2014,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ddb_advice.py`: `GET /api/dynamodb/advice/<table>?known=[[attribute, op, value]]&order=&descending=&count=`
   (`AdvicePage`) over the pure `dynamodb/advisor.py` (`ways_to_ask`: what each key can answer and why the others can't;
   `design_index`, from a small sample; `advice_verdict`), each likely way tried with a capped Query so its cost is
-  measured; drawn by `AdvisorTab.tsx`, pure side `lib/queryAdvisor.ts`. A read as code is the pure
+  measured; drawn by `AdvisorTab.tsx`, pure side `lib/queryAdvisor.ts`. The Query writer tab (and
+  the Overview's box, `AskForQuery.tsx`) is an agent of its own per table, on the main agent's model: `ddb_writer.py`'s
+  `TableWriters` (routes in `ddb_writer_routes.py`: `GET` / `POST /api/dynamodb/writer/<table>`, `.../new`, `.../rows?read=`)
+  over `agent/query_writer.py`'s `QueryWriter` and `toolkits/query_tools.py`'s `QueryWriterToolkit` (not in `TOOLKITS`;
+  `try_query` runs a `NativeRead`, `show_query` takes only reads it tried). The pure `dynamodb/native.py` checks a read
+  before it's sent (`read_problems`) and writes its code (`native_snippets`), so the code shown is the read tried. The
+  model never gets an item, and an attribute's values only with the request's `shares_values`. Drawn by `WriterTab.tsx`,
+  `WriterBox.tsx` and `QueryCard.tsx` on `useWriter.ts`, pure side `lib/queryWriter.ts`; `tests/fake_query_writer.py`
+  scripts it for the demo and the tests. A read as code is the pure
   `dynamodb/snippets.py` (`read_snippets`, `get_snippets`: Python, AWS CLI, JavaScript, written from the boto3
   conditions the read ran with, so the code can't ask for something else), on `ItemsPage`, `OneItem` and each way, drawn
   by `CodeTabs.tsx`. A table's `TableMetrics.indexes` hold each global index's own units and throttles

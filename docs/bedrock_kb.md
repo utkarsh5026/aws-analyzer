@@ -621,6 +621,7 @@ Everything is read-only. Anything the notebook's role can't read shows up as a n
 | `bedrock:ListFoundationModels`, `bedrock:ListInferenceProfiles` | `models`, and turning `model="sonnet"` into an ID |
 | `bedrock:ListAgents`, `bedrock:GetAgent`, `bedrock:ListAgentKnowledgeBases`, `bedrock:ListAgentActionGroups`, `bedrock:GetAgentActionGroup` | The [Connections tab](browser.md#kb-connections) in the browser: which agents search a knowledge base, and the Lambda functions they run |
 | `iam:SimulatePrincipalPolicy` | The Connections tab: whether the knowledge base's role may do what it needs |
+| `bedrock:StartIngestionJob` | Only [*Sync now*](browser.md#kb-syncs) on the knowledge base's page in the browser. Nothing in a notebook starts a sync, so leave it out if you don't want one started from the page |
 | `s3:ListBucket` on the data source's bucket | `unsynced`, `files`, `save_file_list`, `file`, `search_file`, `explore` |
 | `s3:GetObject` on the data source's files | `file` and `explore` read a file's `.metadata.json`, and a `.txt` or `.md` file's text to place its chunks in it. Opening a file from its link (`link`, `save_file_list(link="https")`, and the file names in reports) uses it too, in your browser |
 

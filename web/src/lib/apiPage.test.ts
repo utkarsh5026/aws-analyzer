@@ -82,11 +82,13 @@ function page(overrides: Partial<ApiPage> = {}): ApiPage {
     causes_from: "",
     findings: [],
     passing: [],
-    answers: [],
     cost: [],
     monthly: 0,
     notes: [],
     errors: {},
+    gates: [],
+    gates_say: "",
+    answers: [],
     ...overrides,
   };
 }

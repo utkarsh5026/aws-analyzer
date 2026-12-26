@@ -25,7 +25,7 @@ from ..apigateway.analysis import (
     timing_verdict, window_words,
 )
 from ..apigateway.analysis.access_log import _percentile, missing_fields, read_format
-from ..apigateway.analysis.answers import failing_answers
+from ..apigateway.analysis.failure_answers import failing_answers
 from ..apigateway.analysis.findings import _waits_ms, error_findings
 from ..apigateway.analysis.timing import is_at_limit
 from ..apigateway.models import Api, ApiReport, Call, ErrorReport
@@ -85,7 +85,7 @@ class ErrorsTab:
     """
     The Errors tab: its verdict, the numbers of its strip (failed, server errors, refused, by status), the calls a
     slice at a time, each way calls failed, CloudWatch's counts over the window, the findings, the checks passed and
-    what Nim answers when calls failed (apigateway/analysis/answers.py).
+    what Nim answers when calls failed (apigateway/analysis/failure_answers.py).
     """
 
     api: TabApi

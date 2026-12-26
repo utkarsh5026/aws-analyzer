@@ -1,8 +1,8 @@
 """
 A Bedrock knowledge base's Syncs tab as data (GET /api/bedrock_kb/kbs/<kb>/syncs): the verdict on its history
 (bedrock_kb/analysis/syncs.py), its last SYNCS_MOST syncs newest first with what each did and why it failed, the last
-SYNC_DAYS added up and drawn on a lane per data source, the patterns in them worth fixing (sync_findings), and the
-command that syncs each data source that needs it, to copy. Its settings and files are the ones KbPages keeps, so what
+SYNC_DAYS added up and drawn on a lane per data source, the patterns in them worth fixing (sync_findings), and
+each data source with what its next sync has to do, for the page's Sync now button (kb_sync_start.py). Its settings and files are the ones KbPages keeps, so what
 waits for a sync agrees with the Files tab. Nothing here starts a sync.
 """
 
@@ -12,14 +12,12 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from .._kit.fmt import _utcnow
-from ..bedrock_kb.analysis.files import sync_needed
 from ..bedrock_kb.analysis.findings import sync_findings
 from ..bedrock_kb.analysis.overview import OverviewVerdict, tally_files
 from ..bedrock_kb.analysis.syncs import SyncTotals, sync_outcome, sync_totals, syncs_since, syncs_verdict
-from ..bedrock_kb.helpers import sync_command
 from ..bedrock_kb.models import IngestionJob
 from .kb_overview import SYNC_DAYS, PageSource, PageSync, _sources
-from .kb_pages import KbPages, SyncStep, _kb_json
+from .kb_pages import KbPages, SyncStep, _kb_json, sync_steps
 from .page_parts import PageFinding, page_findings
 
 SYNCS_MOST = 50
@@ -79,14 +77,13 @@ def syncs_page(pages: KbPages, kb: str, *, refresh: bool = False) -> SyncsPage:
     jobs = core.ingestion_jobs(kb_id, n=SYNCS_MOST)
     since, waiting = syncs_since(now, SYNC_DAYS), tally_files(inventory).waiting
     history = [_listed(job, names) for job in jobs]
-    needed = sync_needed(inventory) if jobs else [ds.id for ds in info.data_sources]
+    newest = {job.data_source_id: job for job in reversed(jobs)}
     return SyncsPage(
         kb=_kb_json(info, core.region), verdict=syncs_verdict(info, jobs, waiting, now),
         totals=sync_totals(jobs, since), history=history,
         syncs=[sync for sync in reversed(history) if sync.started and sync.started >= since],
         newest_sync=history[0] if history else None, sync_days=SYNC_DAYS, most=SYNCS_MOST,
         sources=_sources(info, inventory), waiting=waiting, findings=page_findings(sync_findings(jobs, names)),
-        sync_steps=[SyncStep(ds_id, names.get(ds_id) or ds_id, sync_command(kb_id, ds_id, core.region))
-                    for ds_id in needed],
+        sync_steps=sync_steps(info, inventory, core.region, newest),
         read_at=now,
     )

@@ -5,6 +5,7 @@
  */
 
 import type { NimAnswer } from "../lib/nimAnswers";
+import type { GateStep } from "./apiChecks";
 import type { PageFinding } from "./errors";
 
 export interface PageApi {
@@ -118,6 +119,9 @@ export interface ApiPage {
   monthly: number;
   notes: string[];
   errors: Record<string, string>;
-  /** What Nim answers when asked; empty when nothing's wrong. */
+  /** Where the log's calls stop, empty when the stage keeps no access log. */
+  gates: GateStep[];
+  gates_say: string;
+  /** What Nim can be asked about the API. */
   answers: NimAnswer[];
 }
