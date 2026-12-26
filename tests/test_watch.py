@@ -44,10 +44,10 @@ from aws_analyzer.server.watch.planner import METRICS_PER_CALL, by_minute, chart
 from aws_analyzer.server.watch.routes import LazyWatcher
 from aws_analyzer.server.watch.sets import MOST_SETS, SetShelf, WatchSet
 from aws_analyzer.server.watch.sharing import SharedWall
-from aws_analyzer.server.watch.store import News, WatchStore
+from aws_analyzer.server.watch.store import News, WatchStore, watch_place
 from aws_analyzer.server.watch.story import Clock, failing_since, story
 from aws_analyzer.server.watch.waits import TOLD, Checked
-from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher, watch_place
+from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher
 from aws_analyzer.stepfunctions import Execution, FailureGroup, StateMachine, StepFunctionsAnalyzer, StepFunctionsView
 from fake_stepfunctions import clients, machine_arn
 from fake_watch import fail_order_pipeline, seed_minutes
@@ -1245,7 +1245,7 @@ def test_a_server_that_starts_goes_on_watching_without_a_page(account, tmp_path,
     path = tmp_path / "watches.json"
     monkeypatch.setenv("AWS_ANALYZER_WATCHES", str(path))
     runner = runner_here()
-    place = watch_place(runner)
+    place = watch_place(runner.settings)
     WatchStore(path, place).save([Watch("function", "etl")])
     with TestClient(create_app(runner, TOKEN, cookie="aws_analyzer_test")):
         assert until(lambda: WatchStore(path, place).load_news().known.get("function|etl", Known()).is_failing)

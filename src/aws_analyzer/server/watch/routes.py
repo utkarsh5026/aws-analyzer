@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from ..region import region_shown
 from ..runner import ReportRunner
 from .kinds import NotFound
-from .store import WatchStore, watches_path
+from .store import WatchStore, watch_place, watches_path
 
 _AWS_REFUSED = 502
 _WALL_FULL = 409
@@ -66,11 +66,12 @@ class LazyWatcher:
         """
         The watcher.
         """
-        from .watcher import Watcher, watch_place
+        from .watcher import Watcher
 
         with self._making:
             if self._watcher is None:
-                self._watcher = Watcher(self.runner, WatchStore(watches_path(), watch_place(self.runner)))
+                store = WatchStore(watches_path(), watch_place(self.runner.settings))
+                self._watcher = Watcher(self.runner, store, center=self.runner.center())
             return self._watcher
 
     def resume(self) -> None:
@@ -79,9 +80,7 @@ class LazyWatcher:
         own, since the analyzers are imported first. Nothing is made when nothing was watched, or no region is known
         to read.
         """
-        from .watcher import watch_place
-
-        if WatchStore(watches_path(), watch_place(self.runner)).load() and region_shown(self.runner.settings):
+        if WatchStore(watches_path(), watch_place(self.runner.settings)).load() and region_shown(self.runner.settings):
             threading.Thread(target=lambda: self.get().resume(), name="aws-analyzer-watch-start", daemon=True).start()
 
     def stop(self) -> None:

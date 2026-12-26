@@ -20,8 +20,8 @@ subnet where something runs can get out (its route table's `0.0.0.0/0`, a Lambda
 stranded), free addresses, NAT gateways' and endpoints' cost and security groups open to the internet. `cloudwatch_logs/` (a package too) reads any log group's lines and what each costs, for the web page alone (it has no
 View; see `logs_pages.py` under "The web page"), and so does `ecs/` for ECS services and their tasks (see
 `ecs_pages.py` there) and `glue/` for Glue jobs and their runs (see `glue_pages.py` there; Glue's tables and crawlers
-are `athena/`'s), `iam/` for IAM roles (see `iam_pages.py` there) and `redshift/` for Redshift clusters and
-Serverless workgroups (see `redshift_pages.py` there). The code they
+are `athena/`'s), `iam/` for IAM roles (see `iam_pages.py` there), `redshift/` for Redshift clusters and
+Serverless workgroups (see `redshift_pages.py` there) and `rds/` for RDS and Aurora databases (see `rds_pages.py` there). The code they
 all share lives once in `src/aws_analyzer/_kit/`, and what the two Bedrock modules share in
 `src/aws_analyzer/_bedrock/` (see "Hard constraints"). `sagemaker_env` isn't `sagemaker` so it's
 never mixed up with the SageMaker Python SDK (when each analyzer was a file next to the notebook, a `sagemaker.py`
@@ -294,7 +294,7 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   user's `forget()` / `forget_all()` change it, and nothing deletes the file), the agent's saved chats
   (`AgentAnalyzer(chats=True)`: one SQLite file, `~/.cache/aws-analyzer/agent/chats.sqlite` or the path given, holding
   each answer as JSON and LangGraph's checkpoints; only answers and the user's `rename_chat()` / `delete_chat()` change
-  it, and nothing deletes the file), the S3 and Lambda explorers' recent places (`_kit/history.py`'s `PlaceHistory`, `history=True` by default: one SQLite file, `~/.cache/aws-analyzer/history/places.sqlite`, `AWS_ANALYZER_HISTORY`'s path or the `history=` path given, holding each folder's s3:// path or function's ARN and when it was opened, per account and explorer, the newest `KEPT_VISITS`, and a `Snapshot` of each (`save_snapshot`, JSON: S3's `FolderLook`, counts and size, in `s3/explorer/changes.py`; Lambda's `FunctionLook`, the CodeSha256, settings and a hash of each error cause, in `lambda_functions/analysis/changes.py`), at most `SNAPSHOTS_KEPT` per place, looks within `VISIT_GAP_MINUTES` one visit, so `snapshot_before()` is an earlier visit's, which the S3 overview (`folder_changes`, ● on new rows) and the Lambda explorer (the Changed chip, `change_findings` merged into the Overview's findings by `_with_findings`, `new_causes_finding` on the Errors tab) compare with; only opening a place and the user's `forget_recent()` change it, and nothing deletes the file; `tests/conftest.py` sets `AWS_ANALYZER_HISTORY=off`, and so do the explorers' `*_shots.py` but for their recent figures), `aws-analyzer serve`'s watched things (`server/watch/store.py`: one JSON file of names and what to tell about each, `~/.cache/aws-analyzer/watch/watches.json` or `AWS_ANALYZER_WATCHES`'s path or off, which `tests/conftest.py` sets, written to `<name>.part` then renamed; only Watch, Tell me when…, Sets, their ✕, a wait moving on and news change it; beside it, `<name>.lock` and per place `<name>.<hash>.watching`, empty files servers lock, and `<name>.<hash>.wall`, the reading server's newest wall, `watch/sharing.py`), `aws-analyzer serve`'s link (`server/running.py`: one `<port>.json` in the cache's `servers/`, mode 0600, removed
+  it, and nothing deletes the file), the S3 and Lambda explorers' recent places (`_kit/history.py`'s `PlaceHistory`, `history=True` by default: one SQLite file, `~/.cache/aws-analyzer/history/places.sqlite`, `AWS_ANALYZER_HISTORY`'s path or the `history=` path given, holding each folder's s3:// path or function's ARN and when it was opened, per account and explorer, the newest `KEPT_VISITS`, and a `Snapshot` of each (`save_snapshot`, JSON: S3's `FolderLook`, counts and size, in `s3/explorer/changes.py`; Lambda's `FunctionLook`, the CodeSha256, settings and a hash of each error cause, in `lambda_functions/analysis/changes.py`), at most `SNAPSHOTS_KEPT` per place, looks within `VISIT_GAP_MINUTES` one visit, so `snapshot_before()` is an earlier visit's, which the S3 overview (`folder_changes`, ● on new rows) and the Lambda explorer (the Changed chip, `change_findings` merged into the Overview's findings by `_with_findings`, `new_causes_finding` on the Errors tab) compare with; only opening a place and the user's `forget_recent()` change it, and nothing deletes the file; `tests/conftest.py` sets `AWS_ANALYZER_HISTORY=off`, and so do the explorers' `*_shots.py` but for their recent figures), `aws-analyzer serve`'s watched things (`server/watch/store.py`: one JSON file of names and what to tell about each, `~/.cache/aws-analyzer/watch/watches.json` or `AWS_ANALYZER_WATCHES`'s path or off, which `tests/conftest.py` sets, written to `<name>.part` then renamed; only Watch, Tell me when…, Sets, their ✕, a wait moving on and news change it; beside it, `<name>.lock` and per place `<name>.<hash>.watching`, empty files servers lock, and `<name>.<hash>.wall`, the reading server's newest wall, `watch/sharing.py`), its notifications (`server/notifications/`: one JSON file beside it, `<name>.notifications.json`, with a `.lock` of its own, written the same way and shared by servers the same way; what happened, reading and Clear change it), `aws-analyzer serve`'s link (`server/running.py`: one `<port>.json` in the cache's `servers/`, mode 0600, removed
   by `serve` when it stops and by `aws-analyzer url` once its server is gone, never another file), the agent's `LocalSandbox.prepare()` (Pyodide's files, each checked against its SHA-256 and written
   to `<name>.part` then renamed, in `~/.cache/aws-analyzer/pyodide/<version>/` or the `cache=` given; the model's code
   itself writes nothing on disk: its files stay in memory), the agent's `save_charts()` (`charts.write_charts`: an
@@ -1687,6 +1687,16 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   marks and, unfolded, each `Number`, `Plot.tsx` shares the minute pointed at, and `WatchedLines.tsx` merges their log
   groups (a kind's `logs`, the server's region only) through CloudWatch Logs' lines read and live feed; the tab is pinned beside Home (`lib/tabs.ts`'s
   `WATCH_PLACE`). `tests/fake_watch.py` puts a failing last hour in moto for `/redesign`'s server and the figures.
+- `notifications/`: the notification centre behind the bell (`GET` / `DELETE /api/notifications`, `POST` `.../read`,
+  `.../command`, `.../upload`): `center.py`'s `NotificationCenter` keeps `Notification`s in one file (`kept_file.py`,
+  shared with Watch's store) and what's `UnderWay` in memory; one incident is one notification, which a recovery ends.
+  **Work that goes on after its page is left is an errand** (`errands.py`): give its `Job` an `errand` and set
+  `job.outcome` before it finishes, and the `ErrandDesk` does the rest; a stopped one is no news. A started Standard
+  execution is followed by `execution_watch.py`'s thread (DescribeExecution, 2 s to 60 s apart). On the page,
+  `web/src/notifications.ts` holds the list, and a part that shows an errand's end itself calls `useFollowedHere(id)`, so
+  it isn't told twice; `ui/notifications/` draws the bell (`Bell.tsx`, `NewsLine.tsx`, and `NimBriefing.tsx` over the pure
+  `lib/briefing.ts`, all that Nim says and answers), `ui/Notices.tsx` the corner; pure side `lib/notifications.ts`. A
+  notification's `thing` (`function|orders-etl`) is what `agentLook` opens the agent on.
 - `lambda_list.py`: Lambda's function list, which is all Lambda has besides a function's page (`isWholeService`: `#/lambda_functions` opens it, the side is the rail alone; `#/lambda_functions/list` with a `region=`, `web/src/ui/lambda/FunctionList.tsx`, pure side `web/src/lib/functionList.ts`; the address is `list` because the View has a `functions` command): `GET /api/lambda_functions/functions?region=&step=list|numbers|extras`, the explorer's three steps (`overview(metrics=False, details=False)`, `overview_numbers()`, `overview_extras()`), each answering the whole `FunctionList` as far as it's read; `FunctionLister` keeps each region's `Overview` for `LIST_KEPT` and its steps done, a later step asked first making the earlier ones. Each `ListedFunction` comes from `lambda_functions/analysis/listing.py` (pure, shared with the explorer's Functions tab: `function_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `function_findings`; the page reads the steps in turn (a tracker of them, skeleton rows until the first answers, the region's last list from localStorage, `aa-fl:<region>`, shown meanwhile) and filters, sorts and opens the panel itself. `overview()` reads a region's functions and `_region_sections` at once (`_scan_region`), and `overview_numbers()` its regions and GetMetricData batches side by side. Its *Running now* button opens `ui/LiveActivity.tsx` (the `activity` feed, the server's own region only).
 - `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
   in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`
@@ -1929,6 +1939,19 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   and `overview`. **It never runs SQL**: that needs a database login and Serverless bills for it, so what only the
   database knows is a `SqlQuestion`, never a Redshift Data API call. `tests/fake_redshift.py`'s `acme()` is the scene,
   for the tests, demo.py's `seed_redshift()` and `aws-analyzer demo`.
+- `rds_list.py`, `rds_pages.py`: RDS and Aurora, pages only like Redshift (`#/rds/databases` and
+  `#/rds/@database/<instance|cluster>/<name>`, `web/src/ui/rds/`, loaded with import() on first open by `LazyRds.tsx`,
+  pure side `lib/rdsList.ts` and `lib/rds.ts`), routes in `rds_routes.py`, imported on first use: `GET
+  /api/rds/databases?step=list|usage&refresh=` (kept for `LIST_KEPT`), `/database?ref=&days=&refresh=` (`DatabasePage`,
+  kept for `PAGE_KEPT`) and `/load?ref=&member=&hours=` (Performance Insights, over time and by statement, read when the Queries tab opens). Its core
+  is `src/aws_analyzer/rds/` (no View: `PAGES_ONLY`): an instance and a cluster are one `Database` each, of `Member`s,
+  named by a `ref` (`parse_database_ref`); RDS's API also lists DocumentDB and Neptune, which are left out. `analysis/` is
+  pure: `limits` (what each member could run out of, a `Limit` with the share used: a new limit goes there, in
+  `LIMIT_ORDER`, with its words in `standing`'s `_STRAINED`), `formula` (`max_connections` from its parameter group's
+  formula, read with `ast`, never run), `usage`, `cost`, `findings`, `standing` (one `Standing` is both the list's pill and
+  the page's verdict), `load` (over time, against the vCPUs), `statements` (what helps one), `questions` (the SQL to copy) and `overview`. **It never signs in to a database.** A
+  command in a finding quotes a value holding a comma, or the page cuts it there. `tests/fake_rds.py`'s `acme()` is the
+  scene, for the tests, demo.py's `seed_rds()` and `aws-analyzer demo`.
 - `iam_list.py`, `iam_pages.py`: IAM roles, pages only like ECS (`#/iam/roles` and `#/iam/@role/<name>`,
   `web/src/ui/iam/`, loaded with import() on first open by `LazyIam.tsx`, pure side `lib/iamList.ts` and `lib/iam.ts`),
   routes in `iam_routes.py`, imported on first use: `GET /api/iam/roles?step=list|policies&refresh=` (`RoleLister`),
@@ -1990,7 +2013,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ddb_advice.py`: `GET /api/dynamodb/advice/<table>?known=[[attribute, op, value]]&order=&descending=&count=`
   (`AdvicePage`) over the pure `dynamodb/advisor.py` (`ways_to_ask`: what each key can answer and why the others can't;
   `design_index`, from a small sample; `advice_verdict`), each likely way tried with a capped Query so its cost is
-  measured; drawn by `AdvisorTab.tsx`, pure side `lib/queryAdvisor.ts`. A read as code is the pure
+  measured; drawn by `AdvisorTab.tsx`, pure side `lib/queryAdvisor.ts`. The Query writer tab (and
+  the Overview's box, `AskForQuery.tsx`) is an agent of its own per table, on the main agent's model: `ddb_writer.py`'s
+  `TableWriters` (routes in `ddb_writer_routes.py`: `GET` / `POST /api/dynamodb/writer/<table>`, `.../new`, `.../rows?read=`)
+  over `agent/query_writer.py`'s `QueryWriter` and `toolkits/query_tools.py`'s `QueryWriterToolkit` (not in `TOOLKITS`;
+  `try_query` runs a `NativeRead`, `show_query` takes only reads it tried). The pure `dynamodb/native.py` checks a read
+  before it's sent (`read_problems`) and writes its code (`native_snippets`), so the code shown is the read tried. The
+  model never gets an item, and an attribute's values only with the request's `shares_values`. Drawn by `WriterTab.tsx`,
+  `WriterBox.tsx` and `QueryCard.tsx` on `useWriter.ts`, pure side `lib/queryWriter.ts`; `tests/fake_query_writer.py`
+  scripts it for the demo and the tests. A read as code is the pure
   `dynamodb/snippets.py` (`read_snippets`, `get_snippets`: Python, AWS CLI, JavaScript, written from the boto3
   conditions the read ran with, so the code can't ask for something else), on `ItemsPage`, `OneItem` and each way, drawn
   by `CodeTabs.tsx`. A table's `TableMetrics.indexes` hold each global index's own units and throttles

@@ -15,6 +15,23 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The panel checks every permission the job needs first, so it no longer stops with half the files sent.
   - It names what's missing and why, with the IAM policy and a message for your admin to copy; *Try anyway* starts it regardless.
   - It asks IAM's simulator, which tries nothing; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
+- 🔔 **Browser: a bell for everything that finished or failed** ([#536](https://github.com/utkarsh5026/aws-analyzer/pull/536))
+  - Invoke a function, start an execution, ask the agent or copy files, then leave: Nim tells you on any page when it's over.
+  - The bell keeps it all, what needs you first, with what's still running and what Watch saw fail and recover.
+  - Nim says where to start, and a failure has *Ask the agent why*.
+
+## [0.89.0] - 2026-12-26
+
+### Added
+
+- 🛢️ **Browser: RDS and Aurora, is it full, slow or out of connections** ([#541](https://github.com/utkarsh5026/aws-analyzer/pull/541))
+  - *RDS & Aurora* opens with what runs out next, such as a disk that's full in 6 days, and shows how much each database uses of every limit.
+  - A database's page shows each limit hour by hour, a filling disk up to the day it's full, its cost and the commands that fix it, and what a version past its support adds to the bill.
+  - Its *Queries* tab shows when queries wait their turn, the statement behind it and what usually helps. It never signs in to a database or runs SQL.
+- 📊 **Browser: say what you want from a DynamoDB table, get the query** ([#534](https://github.com/utkarsh5026/aws-analyzer/pull/534))
+  - Type it in plain words on a table's Overview: an agent reads its keys, indexes and items' shapes, then writes and tries the query.
+  - *Check my query* takes one that fails: it says what's wrong and why, and writes one that works.
+  - Ask it why, or for a cheaper one. The model never sees an item, only values you tick *Let it see values* for.
 - 🚪 **Browser: find out why an API call failed, and test one** ([#540](https://github.com/utkarsh5026/aws-analyzer/pull/540))
   - *Why it failed*: paste what the caller saw, and Nim shows where the call stopped, checks every reason for that error and gives the command that fixes it.
   - *Test* calls a route when you press Send (GET, HEAD and OPTIONS only) and shows how far it got, what came back and what its Lambda function logged.
@@ -87,11 +104,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 💬 **Browser: ask a knowledge base only some of its files** ([#495](https://github.com/utkarsh5026/aws-analyzer/pull/495))
   - *All files*, in the chat's question box, lists the knowledge base's files to search and tick, on its *Chat* tab and on Bedrock's Chat page.
   - Each answer says which files it was kept to.
-- 📚 **Browser: see everything a knowledge base is connected to**
+- 📚 **Browser: see everything a knowledge base is connected to** ([#497](https://github.com/utkarsh5026/aws-analyzer/pull/497))
   - Its *Connections* tab maps its buckets, model, vector database, index and fields, and the agents that ask it. Click one to open it or see what stops without it.
   - *Follow it into the index*, on a file, shows each chunk and the fields that hold it, or where the file got stuck.
   - Bedrock's *Connections* page shows what the region's knowledge bases share, and collections nothing uses.
-- 📚 **Browser: open a knowledge base's file in S3**
+- 📚 **Browser: open a knowledge base's file in S3** ([#498](https://github.com/utkarsh5026/aws-analyzer/pull/498))
   - *Open in S3*, on a file of its *Files* tab, shows the file in its folder, in a new tab.
   - A file that's gone from the bucket has no button.
 - 🪣 **Browser: open an S3 file in a tab of its own** ([#510](https://github.com/utkarsh5026/aws-analyzer/pull/510))
@@ -143,11 +160,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🪣 **Browser: S3 opens on its buckets, with no menu beside them** ([#501](https://github.com/utkarsh5026/aws-analyzer/pull/501))
   - Everything the menu had is in the browser, its *Analytics* or a bucket's own page. Old links still work.
   - *Why 403?* is in the browser's ⋯ menu, and a file's *Versions* tab shows what it was before.
-- 🚪 **API Gateway and VPC: open on their lists in the browser, with no menu beside them**
+- 🚪 **API Gateway and VPC: open on their lists in the browser, with no menu beside them** ([#496](https://github.com/utkarsh5026/aws-analyzer/pull/496))
   - Click API Gateway or VPC to see every API or VPC, the ones with a problem first, then click one to explore it.
   - What the side menu listed is a tab on that page: *Errors*, *Calls*, *Routes*; *Subnets*, *Security groups*, *Endpoints*.
   - Old bookmarks still work: they open the tab.
-- 🔀 **Step Functions: a step's input and output have room to read in the browser**
+- 🔀 **Step Functions: a step's input and output have room to read in the browser** ([#499](https://github.com/utkarsh5026/aws-analyzer/pull/499))
   - They show one at a time, as wide as the page allows, so long ARNs and S3 keys are easy to read.
   - *Input* and *Output* each say how much they hold, or that there's none.
 
@@ -2506,7 +2523,8 @@ notebook with only boto3.
 - Every report starts with the numbers that matter, explains its findings in plain English with the command to run
   next, and shows a short note instead of a traceback. Nothing writes to AWS.
 
-[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.88.0...HEAD
+[Unreleased]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.89.0...HEAD
+[0.89.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.88.0...v0.89.0
 [0.88.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.87.0...v0.88.0
 [0.87.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.86.0...v0.87.0
 [0.86.0]: https://github.com/utkarsh5026/aws-analyzer/compare/v0.85.0...v0.86.0

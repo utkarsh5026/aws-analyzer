@@ -2,7 +2,7 @@
  * The bar along the top, in two rows so nothing in it fights for room. The first holds the controls, each 32px tall on
  * one centre line: the name (as wide as the side column, so the search starts where the page does), the search
  * (Ctrl K), the commands running (each with its progress and a Stop), the results waiting to be looked at, what the
- * server reads, the agent, what's new and the Appearance menu. The second holds only the tabs (ui/TabStrip.tsx), the full width,
+ * server reads, the agent, the notifications (notifications/Bell.tsx), what's new and the Appearance menu. The second holds only the tabs (ui/TabStrip.tsx), the full width,
  * with the list of every tab (ui/OpenTabs.tsx) at its end.
  */
 
@@ -20,6 +20,7 @@ import { shownFocus } from "./agent/shownFocus";
 import { Icon } from "./Icon";
 import { GHOST, SPIN, SR } from "./look";
 import { UpdateNews } from "./news/UpdateNews";
+import { Bell } from "./notifications/Bell";
 import { OpenTabs, ReadyTabs } from "./OpenTabs";
 import { RegionTag } from "./RegionPicker";
 import { TabMenu } from "./TabMenu";
@@ -215,6 +216,7 @@ export function Bar() {
         <ReadyTabs />
         <Where />
         <AskAgent />
+        {catalog.value?.region ? <Bell /> : null}
         <UpdateNews />
         <AppearanceMenu />
       </div>
