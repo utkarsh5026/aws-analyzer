@@ -8,6 +8,7 @@ import type { FilterField, IndexPage, PageIndex, PageVector, StorePage } from ".
 import { CopyButton } from "../../blocks/actions";
 import { JsonTree } from "../../blocks/JsonTree";
 import { countWords } from "../../lib/apiPage";
+import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
 import {
   documentsPage,
@@ -184,7 +185,7 @@ function Detail({ name, detail, offered }: { name: string; detail: IndexPage; of
   if (detail.vectors.length) links.push({ label: "Search it", href: searchPage(name, index.name), isPrimary: true });
   return (
     <>
-      <VerdictPanel verdict={detail.verdict} findings={detail.findings} links={links} />
+      <VerdictPanel verdict={detail.verdict} asks={asksOf(detail.answers)} findings={detail.findings} links={links} />
       {detail.notes.map((note) => (
         <p key={note} class={`${QUIET} tw:m-0`}>
           {note}

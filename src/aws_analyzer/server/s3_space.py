@@ -21,6 +21,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from .._kit.fmt import Stat, _utcnow
+from ..s3.analysis.answers import space_answers
 from ..s3.analysis.landscape import FIELD_AGES, FIELD_SIZES, LandscapeBuilder, field_verdict
 from ..s3.analysis.space import cold_saving, space_checks, space_findings, space_verdict
 from ..s3.analysis.summary import SummaryBuilder
@@ -36,7 +37,7 @@ from ..s3.prices import (
     TRANSITION_ORDER,
 )
 from .jobs import PROGRESS_EVERY, Job
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 from .s3_look_jobs import CantRead, LookJobs, bucket_folder
 
@@ -202,6 +203,7 @@ class SpacePage:
     largest: list[SpaceFile]
     verdict: dict[str, Any]
     findings: list[PageFinding]
+    answers: list[PageAnswer]
     passing: list[str]
     landscape: Landscape
 
@@ -317,6 +319,7 @@ def space_page(
         largest=[file for file in map(_space_file, summary.largest) if file],
         verdict={"tone": verdict.tone, "headline": verdict.headline, "detail": verdict.detail},
         findings=page_findings(space_findings(summary, prices)),
+        answers=page_answers(space_answers(summary, prices)),
         passing=space_checks(summary),
         landscape=folder_landscape(landscape, summary.uri),
     )

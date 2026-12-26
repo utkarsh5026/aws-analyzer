@@ -9,6 +9,7 @@ import type { AthenaPage, QueryKind } from "../../api/athena";
 import { changedAgo } from "../../lib/ago";
 import { athenaPage, COSTS_TAB, glueTablePage, pickedKind, QUERIES_TAB } from "../../lib/athenaPage";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
 import { PANEL, PANEL_HEAD } from "../apigateway/TabParts";
 import { OV_ENTER, QUIET } from "../look";
@@ -207,7 +208,7 @@ export function Costs(props: { page: AthenaPage; window: Record<string, string>;
   if (!picked) return <Nothing>No query ran in this window, so there's nothing to pay for.</Nothing>;
   return (
     <>
-      {verdict ? <VerdictPanel verdict={verdict} links={[]} /> : null}
+      {verdict ? <VerdictPanel verdict={verdict} asks={asksOf(page.answers.costs)} links={[]} /> : null}
       <Strip page={page} />
       <DayChart page={page} picked={index} />
       <div class={`${LAYOUT} ${OV_ENTER}`} style={{ "--aa-step": 3 }}>

@@ -5,6 +5,7 @@
  * (server/sagemaker_pages.py).
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 export interface MachineWhere {
@@ -182,6 +183,8 @@ export interface BigFile {
 /** The Disk tab (GET /api/sagemaker_env/disk). */
 export interface DiskPage {
   verdict: TabVerdict;
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   path: string;
   home: string;
   label: string;
@@ -296,6 +299,8 @@ export interface BillingTotals {
 /** The Running now tab (GET /api/sagemaker_env/running). */
 export interface RunningPage {
   verdict: TabVerdict;
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   region: string;
   days: number;
   running: BilledThing[];
@@ -333,6 +338,8 @@ export interface JobLine {
 /** The Training jobs tab (GET /api/sagemaker_env/training). */
 export interface TrainingPage {
   verdict: TabVerdict;
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   region: string;
   since: string | null;
   until: string;
@@ -368,6 +375,8 @@ export interface HostStory {
 export interface JobPage {
   name: string;
   verdict: TabVerdict;
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   job: JobLine;
   phases: JobPhase[];
   broke: BrokeAt | null;
@@ -405,6 +414,8 @@ export interface EndpointLine {
 /** The Endpoints tab (GET /api/sagemaker_env/endpoints). */
 export interface EndpointsPage {
   verdict: TabVerdict;
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   region: string;
   days: number;
   endpoints: EndpointLine[];

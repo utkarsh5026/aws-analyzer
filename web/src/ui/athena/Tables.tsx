@@ -9,6 +9,7 @@ import type { AthenaPage, ListedTable } from "../../api/athena";
 import { changedAgo } from "../../lib/ago";
 import { filterTables, glueTablePage, TABLE_CHIPS, tableCounts, valuesOf } from "../../lib/athenaPage";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import { OV_ENTER } from "../look";
 import { Nothing } from "../nim/Said";
 import { VerdictPanel } from "../overview/Parts";
@@ -64,7 +65,7 @@ export function Tables(props: { page: AthenaPage; window: Record<string, string>
   const verdict = page.verdicts.tables;
   return (
     <>
-      {verdict ? <VerdictPanel verdict={verdict} links={[]} /> : null}
+      {verdict ? <VerdictPanel verdict={verdict} asks={asksOf(page.answers.tables)} links={[]} /> : null}
       <div class={`aa-at-filters tw:flex tw:flex-wrap tw:items-center tw:gap-2 ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
         <SearchBox value={text} label="Search a table, a format, a partition or a folder…" onType={setText} />
         <Chips chips={TABLE_CHIPS} counts={tableCounts(page.tables)} picked={chip} onPick={setChip} />

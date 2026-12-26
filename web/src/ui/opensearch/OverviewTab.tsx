@@ -9,6 +9,7 @@ import type { PageIndex, StoreNumbers, StorePage } from "../../api/opensearch";
 import { Prose } from "../../blocks/actions";
 import { countWords } from "../../lib/apiPage";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
 import { INDEXES_TAB, storeLabelFor, storePage, storePageForAction, storeVerdictLinks } from "../../lib/storePage";
 import { Icon } from "../Icon";
@@ -175,7 +176,12 @@ export function Unread({ page }: { page: StorePage }) {
 export function OverviewTab({ page, name, offered }: TabProps) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={storeVerdictLinks(page, name)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={storeVerdictLinks(page, name)}
+      />
       <Strip page={page} />
       <Unread page={page} />
       <Indexes page={page} name={name} />

@@ -8,6 +8,7 @@ import type { ComponentChildren } from "preact";
 import type { BilledThing, NotebookSettings, RunningPage, StoppedDisk } from "../../api/sagemaker";
 import { CopyButton } from "../../blocks/actions";
 import { changedAgo } from "../../lib/ago";
+import { asksOf } from "../../lib/nimAnswers";
 import {
   dollars,
   ENDPOINTS_TAB,
@@ -216,7 +217,7 @@ export function Running({ page, args }: { page: RunningPage; args: Record<string
     : [];
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={links} />
+      <VerdictPanel verdict={page.verdict} asks={asksOf(page.answers)} links={links} />
       <Numbers page={page} />
       <Notes notes={page.notes} />
       {isNotRunning(page.running, args.pick) ? (

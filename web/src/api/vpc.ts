@@ -5,6 +5,7 @@
  * as report blocks.
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 import type { ReportBlocks } from "./types";
 
@@ -123,6 +124,8 @@ export interface VpcPage {
   numbers: VpcNumbers;
   map: VpcMap;
   findings: PageFinding[];
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   passing: string[];
   things: PageThing[];
   nat_daily: DayGb[];

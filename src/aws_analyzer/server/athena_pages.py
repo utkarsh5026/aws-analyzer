@@ -11,18 +11,20 @@ from __future__ import annotations
 import math
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 
+from .._kit.answers import QuickAnswer
 from .._kit.fmt import _utcnow, human_money, parse_time
+from ..athena.analysis.answers import region_answers
 from ..athena.analysis import cost, listing, region
 from ..athena.analysis.failures import did_not_finish, failure_kind
 from ..athena.analysis.findings import monthly, overview_findings
 from ..athena.analysis.sql import normalize_sql, tables_in_sql
 from ..athena.helpers import one_line
 from ..athena.models import Crawler, Overview, Query, QueryShape
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "athena"
@@ -204,6 +206,7 @@ class AthenaPage:
     read_at: datetime
     verdict: region.RegionVerdict
     verdicts: dict[str, region.RegionVerdict]
+    answers: dict[str, list[PageAnswer]]
     passing: list[str]
     totals: Totals
     daily: list[cost.DayOfQueries]
@@ -232,6 +235,10 @@ def in_page(findings: list[tuple[str, str]]) -> list[PageFinding]:
     Findings as the page draws them, in its own words.
     """
     return page_findings([(level, in_page_words(text)) for level, text in findings])
+
+
+def _in_page_answer(answer: QuickAnswer) -> QuickAnswer:
+    return replace(answer, headline=in_page_words(answer.headline), points=[in_page_words(p) for p in answer.points])
 
 
 def listed_query(query: Query, prices: dict[str, Any], kind: int | None = None) -> ListedQuery:
@@ -272,6 +279,8 @@ class _Reading:
             region=overview.region, days=overview.days, read_at=self.now,
             verdict=region.region_verdict(overview, self.standings, self.shapes, self.now),
             verdicts=region.tab_verdicts(overview, self.standings, self.shapes, self.now),
+            answers={tab: page_answers([_in_page_answer(answer) for answer in answers if answer]) for tab, answers in
+                     region_answers(overview, self.standings, self.shapes).items()},
             passing=region.passing_checks(overview, self.standings, self.now), totals=self.totals(),
             daily=cost.cost_days(history, self.shapes[:CHART_KINDS], self.prices) if history else [],
             findings=in_page(overview_findings(overview, self.prices, self.now)), queries=self.listed(),

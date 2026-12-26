@@ -11,10 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🔐 **Browser: missing permissions are caught before a job starts** ([#542](https://github.com/utkarsh5026/aws-analyzer/pull/542))
-  - Covers S3 uploads and copies, Lambda's *Invoke*, Step Functions' *Start*, Bedrock's *Sync now* and signed API test calls; nothing stops half way.
-  - It checks the role that does the work too: a sync whose role can't read the bucket is stopped before it starts.
-  - It gives the IAM policy to add, and *Try anyway*; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
+- ☁️ **Browser: Nim answers on every service** ([#546](https://github.com/utkarsh5026/aws-analyzer/pull/546))
+  - S3, IAM, RDS, Redshift, VPC, OpenSearch, Athena, SageMaker and CloudWatch Logs now have questions of their own under the page's first sentence.
+  - It says why something is wrong, how bad that is, whether the fix is safe (*Can I delete it?*, *Will fixing it interrupt anyone?*) and what the money is for.
 - ☁️ **Browser: Nim answers on seven more services** ([#539](https://github.com/utkarsh5026/aws-analyzer/pull/539))
   - A failing state machine, API, queue, topic, rule, Glue job, ECS service or throttled DynamoDB table says why, whether it's serious or anything is lost, and the command that helps.
   - A knowledge base says why some files aren't found, and whether its answers can be wrong.
@@ -27,6 +26,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Invoke a function, start an execution, ask the agent or copy files, then leave: Nim tells you on any page when it's over.
   - The bell keeps it all, what needs you first, with what's still running and what Watch saw fail and recover.
   - Nim says where to start, and a failure has *Ask the agent why*.
+- 🔐 **Browser: missing permissions are caught before a job starts** ([#542](https://github.com/utkarsh5026/aws-analyzer/pull/542))
+  - Covers S3 uploads and copies, Lambda's *Invoke*, Step Functions' *Start*, Bedrock's *Sync now* and signed API test calls; nothing stops half way.
+  - It checks the role that does the work too: a sync whose role can't read the bucket is stopped before it starts.
+  - It gives the IAM policy to add, and *Try anyway*; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
 
 ## [0.89.0] - 2026-12-26
 

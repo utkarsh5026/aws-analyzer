@@ -1382,6 +1382,15 @@ bubble away:
 | An ECS service | Why its tasks stop, and whether anything still runs for its users |
 | A DynamoDB table | Whether throttling comes from its capacity or from one busy key, and what a throttled write needs from your code |
 | A Bedrock knowledge base | Why some files aren't found, and whether its answers can come from files that changed or are gone |
+| An S3 folder's Analytics | What its storage bill is for, and whether its old files can be moved to a cheaper class safely |
+| An IAM role | Who can get in and how bad that is, what breaks if you close it, and whether an unused one can be deleted |
+| An RDS or Aurora database | How soon a filling disk stops it, whether the fix interrupts anyone, and why an old version costs extra |
+| A Redshift warehouse | Why queries wait, what an idle one costs, and whether it's safe to pause |
+| A VPC | Why a function can't reach the internet and how many of its runs that hits, whether strangers can get in, and what the bill is for |
+| An OpenSearch domain, collection or index | Why search misses some documents, and what an empty one costs |
+| Athena | Why queries fail and whether you paid for them, why a table returns no rows, and how to spend less |
+| SageMaker's tabs | What you can delete from a full disk, what stopping a notebook loses, and what a failed training job lost |
+| CloudWatch Logs | Whether an error is still happening and where to look first, and what a retention would delete |
 
 The answers are worked out from what the page read, with no AI model, so nothing you ask leaves your machine but the
 reads of your own AWS account. A question that can't be answered isn't shown.

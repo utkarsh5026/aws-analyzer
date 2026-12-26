@@ -2338,7 +2338,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   over the service's pure `analysis/answers.py` (`dynamodb/answers.py`), each a `QuickAnswer` or None, a question the
   facts can't answer, which isn't offered. Nothing is made up, no model is asked, and a healthy thing has none. The page
   passes `asks={asksOf(page.answers)}` to `VerdictPanel`; one that takes a slower read is an address read when it's asked
-  (Lambda's `.../why`, `GET /api/stepfunctions/why/<machine>`). `tests/test_nim_answers.py` tests them (see `/web`'s "Nim").
+  (Lambda's `.../why`, `GET /api/stepfunctions/why/<machine>`). `tests/test_nim_answers.py` and `test_nim_more_answers.py` test them (see `/web`'s "Nim").
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and
   `PageAssets.tags()` is what `index.html`'s `__ASSETS__` becomes; without a build, `MissingBuild` and a page saying
   to run `make web`.

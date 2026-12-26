@@ -139,3 +139,10 @@ def test_every_database_can_be_searched(core):
 
 def test_the_routes_need_the_token(client):
     assert client.get("/api/rds/databases", headers={TOKEN_HEADER: "wrong"}).status_code == 403
+
+
+def test_a_databases_page_answers_what_someone_asks_next(client):
+    page = _get(client, "database", ref="instance/orders-db").json()
+    assert [answer["question"] for answer in page["answers"]] == [
+        "Why is its disk filling?", "Is it serious?", "Will fixing it interrupt anyone?"]
+    assert _get(client, "database", ref="instance/reports-db").json()["answers"] == []
