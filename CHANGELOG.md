@@ -9,6 +9,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- ⚡ **Browser: Lambda links open the function's own page** ([#545](https://github.com/utkarsh5026/aws-analyzer/pull/545))
+  - A link to a function's errors, logs, runs, performance or code opens that tab, from the agent's answers too, not a notebook report.
+  - Old bookmarks go there by themselves, and *See it as a report* is gone; in a notebook nothing changes.
+
 ## [0.90.0] - 2026-12-26
 
 ### Added
@@ -32,12 +38,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Covers S3 uploads and copies, Lambda's *Invoke*, Step Functions' *Start*, Bedrock's *Sync now* and signed API test calls; nothing stops half way.
   - It checks the role that does the work too: a sync whose role can't read the bucket is stopped before it starts.
   - It gives the IAM policy to add, and *Try anyway*; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
-
-### Changed
-
-- ⚡ **Browser: Lambda links open the function's own page** ([#545](https://github.com/utkarsh5026/aws-analyzer/pull/545))
-  - A link to a function's errors, logs, runs, performance or code opens that tab, from the agent's answers too, not a notebook report.
-  - Old bookmarks go there by themselves, and *See it as a report* is gone; in a notebook nothing changes.
 
 ## [0.89.0] - 2026-12-26
 
