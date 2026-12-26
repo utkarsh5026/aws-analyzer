@@ -29,9 +29,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from .._kit.preflight import ALLOWED, MISSING, PolicyAnswer
 from .catalog import BY_KEY
 
 REGION = "us-east-1"
+LOCKED_BUCKET = "demo-models"
 INSTALLED_DATA = Path(__file__).with_name("demo_data")
 CHECKOUT = Path(__file__).resolve().parents[3]
 CHECKOUT_DATA = (CHECKOUT / ".claude" / "skills" / "demo", CHECKOUT / "tests")
@@ -118,11 +120,15 @@ def _data(name: str) -> Any:
     return importlib.import_module(name)
 
 
-def simulated(facts: Any, action: str, resource: str, *, policy: dict | None) -> tuple[str, list]:
+def simulated(principal: str, actions: list[str], resource: str) -> dict[str, PolicyAnswer]:
     """
-    IAM's policy simulator, which moto hasn't got: a role named etl is allowed nothing, anyone else everything.
+    IAM's policy simulator, which moto hasn't got: a role named etl is allowed nothing, and anyone else everything but
+    writing to LOCKED_BUCKET, so the check before a copy has something to stop.
     """
-    return ("implicitDeny" if facts.principal.endswith("/etl") else "allowed"), []
+    nothing = PolicyAnswer(MISSING, "None of your IAM policies allows it.")
+    is_locked = resource.startswith(f"arn:aws:s3:::{LOCKED_BUCKET}/")
+    return {action: nothing if principal.endswith("/etl") or (is_locked and action.startswith("s3:Put"))
+            else PolicyAnswer(ALLOWED) for action in actions}
 
 
 def _live_executions(now: datetime) -> dict[str, tuple[str, datetime]]:

@@ -18,6 +18,7 @@ from moto import mock_aws
 
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.server.app import create_app
+from aws_analyzer.server.demo import LOCKED_BUCKET, simulated
 from aws_analyzer.server.runner import ReportRunner, Settings
 from test_web_page import (
     SERVER_START_SECONDS,
@@ -60,9 +61,12 @@ def _serve(*, uploads: bool) -> Iterator[Served]:
         s3 = boto3.client("s3", region_name="us-east-1")
         s3.create_bucket(Bucket=BUCKET)
         s3.create_bucket(Bucket=ANOTHER)
+        s3.create_bucket(Bucket=LOCKED_BUCKET)
         for key, body in {"raw/orders.csv": b"id\n1\n", "raw/same.csv": b"same", "notes.md": b"old"}.items():
             s3.put_object(Bucket=BUCKET, Key=key, Body=body)
-        view = S3View(core=S3Analyzer(region="us-east-1"), mode="html", progress="off")
+        core = S3Analyzer(region="us-east-1")
+        core._simulate = simulated
+        view = S3View(core=core, mode="html", progress="off")
         settings = Settings(region="us-east-1", allow_uploads=uploads)
         port = _free_port()
         app = create_app(ReportRunner(settings, views={"s3": view}), TOKEN, cookie=f"aws_analyzer_{port}")
@@ -317,3 +321,19 @@ def test_without_the_flag_the_page_says_how_to_turn_uploads_on(page, served_read
     _drop(page, ".aa-s3-rows", {"a.csv": "1"})
     expect(page.locator(".aa-ar")).to_contain_text("aws-analyzer serve --allow-uploads")
     assert "a.csv" not in served_read_only.keys()
+
+
+def test_nothing_is_sent_when_a_permission_is_missing_unless_told_to_try(page, served):
+    _open(page, served)
+    _pick(page, _file("a.csv", "id\n1\n"))
+    expect(page.locator(".aa-pf summary").first).to_contain_text("You have the permission this needs")
+    _go_to(page, f"s3://{LOCKED_BUCKET}/in/")
+    check = page.locator("section.aa-pf")
+    expect(check).to_contain_text("Upload not started: the permission it needs is missing")
+    expect(check).to_contain_text("s3:PutObject to put the files there.")
+    expect(check.locator("pre")).to_contain_text(f"arn:aws:s3:::{LOCKED_BUCKET}/in/*")
+    expect(page.locator(".aa-ar-start")).to_be_disabled()
+    assert served.keys(LOCKED_BUCKET) == []
+    page.locator(".aa-ar-anyway").click()
+    expect(page.locator(".aa-tray")).to_contain_text("1 file uploaded")
+    assert served.keys(LOCKED_BUCKET) == ["in/a.csv"]

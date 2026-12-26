@@ -7,10 +7,13 @@ read that fails is noted in the facts' `errors` and its check says it couldn't t
 from __future__ import annotations
 
 import json
+import threading
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from ..._kit import preflight
 from ..._kit.errors import _error_code, _error_name
+from ..._kit.preflight import PolicyAnswer, PolicyReader
 
 from ..helpers import parse_s3_uri
 from ..analysis.access import (
@@ -18,18 +21,20 @@ from ..analysis.access import (
     ALLOWED,
     DENIED,
     GET_OBJECT,
+    KMS_DECRYPT,
     MISSING,
     PUT_OBJECT,
     AccessFacts,
     AccessReport,
     access_report,
     key_policy_trust,
-    principal_arn,
     resource_arn,
 )
+from ..analysis.bucket_policy import bucket_policy_says
 
 _DENIED_CODES = {"AccessDenied", "AllAccessDisabled", "403"}
 _MISSING_CODES = {"NoSuchKey", "404"}
+_DECISION_OF = {preflight.ALLOWED: "allowed", preflight.MISSING: "implicitDeny", preflight.REFUSED: "explicitDeny"}
 _BUCKET_OWNER_ENFORCED = "BucketOwnerEnforced"
 
 
@@ -38,9 +43,12 @@ class _AccessReads:
     S3Analyzer's reads for why_denied().
     """
 
+    _policies: PolicyReader | None
+    _policy_lock: threading.Lock
+
     def _read_caller(self, facts: AccessFacts) -> None:
         try:
-            identity = self.session.client("sts", config=self._quick_config).get_caller_identity()
+            identity = self._policy_reader().sts.get_caller_identity()
         except (ClientError, BotoCoreError) as exc:
             facts.errors["caller"] = _error_name(exc)
             return
@@ -112,34 +120,49 @@ class _AccessReads:
         facts.kms_key = head.get("SSEKMSKeyId") or facts.kms_key
         self._read_owners(facts, ownership)
 
-    def _simulate(self, facts: AccessFacts, action: str, resource: str, *, policy: dict | None) -> tuple[str, list]:
-        iam = self.session.client("iam", config=self._quick_config)
-        params: dict = {"PolicySourceArn": facts.principal, "ActionNames": [action], "ResourceArns": [resource]}
-        if policy and facts.account:
-            params["ResourcePolicy"] = json.dumps(policy)
-            params["ResourceOwner"] = f"arn:aws:iam::{facts.account}:root"
-        answer = iam.simulate_principal_policy(**params)  # read-only: IAM's policy simulator evaluates, changes nothing
-        result = answer.get("EvaluationResults", [{}])[0]
-        matched = [each.get("SourcePolicyId", "") for each in result.get("MatchedStatements", [])]
-        return result.get("EvalDecision", ""), [name for name in matched if name]
+    def _policy_reader(self) -> PolicyReader:
+        """
+        Who is signed in and what IAM says they may do, on clients that give up fast (made once).
+        """
+        with self._policy_lock:
+            if self._policies is None:
+                self._policies = PolicyReader(iam=self.session.client("iam", config=self._quick_config),
+                                              sts=self.session.client("sts", config=self._quick_config))
+            return self._policies
+
+    def _simulate(self, principal: str, actions: list[str], resource: str) -> dict[str, PolicyAnswer]:
+        """
+        What the principal's own IAM policies say of each action on the resource. The bucket's policy isn't sent with
+        it: IAM's simulator doesn't take one for a role, so bucket_policy_says reads it here.
+        """
+        return self._policy_reader().answers(principal, actions, resource)
+
+    def _key_policy(self, key: str, bucket: str) -> dict:
+        """
+        A KMS key's own policy, read in the bucket's region.
+        """
+        kms = self.session.client("kms", region_name=self._safe_region(bucket), config=self._quick_config)
+        return json.loads(kms.get_key_policy(KeyId=key, PolicyName="default")["Policy"])
 
     def _read_decisions(self, facts: AccessFacts) -> None:
         resource = resource_arn(facts.bucket, facts.key, facts.action)
         try:
-            facts.iam_decision, facts.iam_matched = self._simulate(facts, facts.action, resource, policy=facts.policy)
+            answer = self._simulate(facts.principal, [facts.action], resource)[facts.action]
+            facts.iam_decision, facts.iam_why = _DECISION_OF.get(answer.decision), answer.why
         except (ClientError, BotoCoreError) as exc:
             facts.errors["simulate"] = _error_name(exc)
+        facts.policy_says = bucket_policy_says(facts.policy, facts.principal, facts.action, resource)
         if not facts.kms_key:
             return
         try:
-            kms = self.session.client("kms", region_name=self._safe_region(facts.bucket), config=self._quick_config)
-            facts.key_policy = json.loads(kms.get_key_policy(KeyId=facts.kms_key, PolicyName="default")["Policy"])
+            facts.key_policy = self._key_policy(facts.kms_key, facts.bucket)
         except (ClientError, BotoCoreError, ValueError) as exc:
             facts.errors["kms"] = type(exc).__name__ if isinstance(exc, ValueError) else _error_name(exc)
         if key_policy_trust(facts.key_policy, facts.principal, facts.account) != "account":
             return
         try:
-            facts.kms_decision, _ = self._simulate(facts, "kms:Decrypt", facts.kms_key, policy=None)
+            decided = self._simulate(facts.principal, [KMS_DECRYPT], facts.kms_key)[KMS_DECRYPT]
+            facts.kms_decision = _DECISION_OF.get(decided.decision)
         except (ClientError, BotoCoreError) as exc:
             facts.errors["simulate_kms"] = _error_name(exc)
 
@@ -154,7 +177,7 @@ class _AccessReads:
         bucket, key = parse_s3_uri(uri)
         facts = AccessFacts(bucket=bucket, key=key, action=action, principal="")
         self._read_caller(facts)
-        facts.principal = principal_arn(principal or facts.caller or "")
+        facts.principal = self._policy_reader().role_with_path(principal or facts.caller or "")
         if not facts.principal:
             raise ValueError("Couldn't tell who you are: pass principal= the role's or user's ARN")
         if facts.is_self and action != PUT_OBJECT:

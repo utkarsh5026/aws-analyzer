@@ -6,6 +6,7 @@
  */
 
 import { api, apiDelete, tokenHeaders } from "./client";
+import type { Preflight } from "./preflight";
 
 export interface PathStep {
   name: string;
@@ -64,6 +65,8 @@ export interface ArrivalPlan {
   storage_price: number;
   put_price: number;
   parts_over: number;
+  /** Whether the role may do all of it. */
+  access: Preflight | null;
 }
 
 /** One file of a copy, exactly as the page showed it. */

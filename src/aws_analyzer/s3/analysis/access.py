@@ -8,8 +8,11 @@ Pays). Pure: what was read comes in as AccessFacts, and nothing here asks AWS an
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
+
+from ..._kit.preflight import principal_arn as principal_arn
+from ..._kit.preflight import without_path
+from .bucket_policy import ALLOWS, DENIES, MAY_ALLOW, SILENT, _listed, matches
 
 PASSED = "passed"
 FAILED = "failed"
@@ -18,12 +21,12 @@ SKIPPED = "skipped"
 GET_OBJECT = "s3:GetObject"
 PUT_OBJECT = "s3:PutObject"
 LIST_BUCKET = "s3:ListBucket"
+KMS_DECRYPT = "kms:Decrypt"
 ACTIONS = {GET_OBJECT: "download it", PUT_OBJECT: "upload to it", LIST_BUCKET: "list it"}
 ALLOWED = "allowed"
 DENIED = "denied"
 MISSING = "missing"
 AWS_MANAGED_S3_KEY = "alias/aws/s3"
-_ASSUMED_ROLE = re.compile(r"^arn:(aws[a-z-]*):sts::(\d{12}):assumed-role/([^/]+)/.+$")
 _GUARDS = ("service control policy", "resource control policy")
 _EXPLICIT_RESOURCE = "explicit deny in a resource-based policy"
 _EXPLICIT_IDENTITY = "explicit deny in an identity-based policy"
@@ -58,7 +61,8 @@ class AccessFacts:
     bucket_block: dict[str, bool] | None = None
     policy: dict | None = None
     iam_decision: str | None = None
-    iam_matched: list[str] = field(default_factory=list)
+    iam_why: str = ""
+    policy_says: str = SILENT
     kms_key: str | None = None
     key_policy: dict | None = None
     kms_decision: str | None = None
@@ -68,7 +72,7 @@ class AccessFacts:
 
     @property
     def is_self(self) -> bool:
-        return self.caller is not None and principal_arn(self.caller) == self.principal
+        return self.caller is not None and principal_arn(self.caller) == without_path(self.principal)
 
     @property
     def is_object_action(self) -> bool:
@@ -106,18 +110,6 @@ class AccessReport:
         return self.facts.tried == ALLOWED
 
 
-def principal_arn(caller: str) -> str:
-    """
-    The IAM ARN that policies name for a caller: an assumed role's session ARN
-    ('arn:aws:sts::123456789012:assumed-role/etl/i-0abc') -> its role ('arn:aws:iam::123456789012:role/etl').
-    """
-    match = _ASSUMED_ROLE.match(caller)
-    if not match:
-        return caller
-    partition, account, role = match.groups()
-    return f"arn:{partition}:iam::{account}:role/{role}"
-
-
 def resource_arn(bucket: str, key: str, action: str) -> str:
     """
     The resource a policy must name for `action`: the bucket for ListBucket, the object for the others.
@@ -132,16 +124,8 @@ def short_name(arn: str) -> str:
     return arn.rsplit(":", 1)[-1] if arn.startswith("arn:") else arn
 
 
-def _listed(value: object) -> list:
-    if value is None:
-        return []
-    return value if isinstance(value, list) else [value]
-
-
 def _names_action(statement: dict, action: str) -> bool:
-    actions = [str(each).lower() for each in _listed(statement.get("Action"))]
-    service = action.split(":")[0].lower()
-    return action.lower() in actions or "*" in actions or f"{service}:*" in actions
+    return any(matches(str(each).lower(), action.lower()) for each in _listed(statement.get("Action")))
 
 
 def resource_mistakes(policy: dict | None, bucket: str, action: str) -> list[str]:
@@ -184,9 +168,19 @@ def deny_conditions(policy: dict | None, action: str) -> list[str]:
     return sorted(set(refused))
 
 
-def key_policy_trust(key_policy: dict | None, principal: str, account: str | None) -> str | None:
+def _names_callers_account(statement: dict, account: str | None) -> bool:
     """
-    How a KMS key's policy treats `principal` for kms:Decrypt: 'direct' (it names it), 'account' (it lets IAM
+    Whether a statement for everyone is held to the account's own callers, as in the policy of AWS's own aws/s3 key,
+    which every one of them may use through S3 without a permission of their own.
+    """
+    named = (keys.get("kms:CallerAccount") for keys in (statement.get("Condition") or {}).values())
+    return account is not None and any(account in map(str, _listed(each)) for each in named)
+
+
+def key_policy_trust(key_policy: dict | None, principal: str, account: str | None,
+                     action: str = KMS_DECRYPT) -> str | None:
+    """
+    How a KMS key's policy treats `principal` for an action: 'direct' (it lets it in itself), 'account' (it lets IAM
     decide, by naming the account), 'none', or None when the policy wasn't read.
     """
     if key_policy is None:
@@ -194,9 +188,10 @@ def key_policy_trust(key_policy: dict | None, principal: str, account: str | Non
     root = f"arn:aws:iam::{account}:root" if account else ""
     trust = "none"
     for statement in _listed(key_policy.get("Statement")):
-        is_allow = statement.get("Effect") == "Allow" and _names_action(statement, "kms:Decrypt")
-        named = [str(each) for each in _listed((statement.get("Principal") or {}).get("AWS"))]
-        if is_allow and principal in named:
+        is_allow = statement.get("Effect") == "Allow" and _names_action(statement, action)
+        who = statement.get("Principal") or {}
+        named = ["*"] if who == "*" else [str(each) for each in _listed(who.get("AWS"))]
+        if is_allow and (principal in named or ("*" in named and _names_callers_account(statement, account))):
             return "direct"
         if is_allow and (root in named or account in named or "*" in named):
             trust = "account"
@@ -267,11 +262,16 @@ def _message_cause(facts: AccessFacts) -> str:
     return ""
 
 
+def _is_let_in_by_bucket(facts: AccessFacts) -> bool:
+    return facts.policy_says in (ALLOWS, MAY_ALLOW)
+
+
 def _decision_cause(facts: AccessFacts) -> str:
+    if facts.policy_says == DENIES:
+        return "The bucket policy explicitly denies it."
     if facts.iam_decision == "explicitDeny":
-        matched = f" ({', '.join(facts.iam_matched)})" if facts.iam_matched else ""
-        return f"A policy explicitly denies {facts.action}{matched}."
-    if facts.iam_decision == "implicitDeny":
+        return f"A policy explicitly denies {facts.action}. {facts.iam_why}".strip()
+    if facts.iam_decision == "implicitDeny" and not _is_let_in_by_bucket(facts):
         return f"Nothing allows {facts.action} for {short_name(facts.principal)}."
     return ""
 
@@ -291,12 +291,18 @@ def _policies_check(facts: AccessFacts) -> AccessCheck:
     if mistakes:
         says = f"{cause} {mistakes[0]}.".strip()
         return AccessCheck(4, title, FAILED, says, fix="Name the right resource in that statement.")
-    is_nothing_allows = facts.iam_decision == "implicitDeny" or _NO_IDENTITY_ALLOW in facts.denied_message.lower()
-    if cause and is_nothing_allows:
+    is_missing = facts.iam_decision == "implicitDeny" and facts.policy_says != DENIES
+    if cause and (is_missing or _NO_IDENTITY_ALLOW in facts.denied_message.lower()):
         fix = f"Add to {short_name(facts.principal)}'s IAM policy:"
         return AccessCheck(4, title, FAILED, cause, fix=fix, fix_code=_policy_fix(facts))
     if cause:
         return AccessCheck(4, title, FAILED, cause)
+    if facts.iam_decision == "implicitDeny":
+        says = (
+            f"No IAM policy on {short_name(facts.principal)} allows it, but the bucket policy seems to, which is "
+            "enough when both are in one account."
+        )
+        return AccessCheck(4, title, UNKNOWN, says)
     if refused:
         says = f"Allowed, but the bucket policy denies {', '.join(refused)}: check where the request comes from."
         return AccessCheck(4, title, UNKNOWN, says)

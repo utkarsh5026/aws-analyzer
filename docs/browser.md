@@ -1637,6 +1637,27 @@ Tick lines and pick **Copy to…**, drag them onto a folder, or use Ctrl+C, open
 
 Files keep their storage class, tags and metadata. A file archived in Glacier has to be restored before it can be copied. There's no move and no delete.
 
+### Checked before it starts { #permission-check }
+
+An upload or a copy asks AWS whether you may do all of it first, so a missing permission stops it before the first file rather than half way.
+{ .gist }
+
+A copy of a folder can need several permissions: reading the files, writing them, their tags, the bucket's KMS key. AWS only refuses the one that's missing when it gets there, which leaves some files copied and the rest not. So the panel lists every permission the job needs and says one of three things:
+
+-   **You have them.** One line, which opens to the list.
+-   **Some are missing.** The button is off. You see which ones, why, and the IAM policy that adds them, with **Copy policy** and **Copy a message for your admin**. **Check again** asks once they're added.
+-   **It can't tell.** Your role may not be allowed to ask, or a rule depends on something only AWS sees. It says so, and you can start.
+
+The check can be wrong, so **Try anyway** starts a job it stopped. If AWS then refuses a file, the card at the bottom right says how many went and which didn't.
+
+??? more "How it knows, and what it can't see"
+
+    Nothing is tried. IAM's policy simulator (`iam:SimulatePrincipalPolicy`) works out the answer from your policies, your permissions boundary and your organization's policies, for a few of the real files: one for each folder and kind of file, 8 at most. The bucket's own policy and the KMS key's are read beside it, since the simulator leaves them out.
+
+    When only the tag permissions are missing, it looks at the first 200 files for tags, since a copy without tags doesn't need them.
+
+    It can't see a policy put on your session when you signed in, or one on your network's VPC endpoint. Those can still refuse.
+
 ### Share a file { #s3-share }
 
 A file's *Share link* tab makes a link anyone can open, and says how long it really works.
@@ -2014,7 +2035,7 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
 !!! warning ""
 
-    With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
+    With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care. The [check before it starts](#permission-check) asks with `iam:SimulatePrincipalPolicy`, `iam:GetRole`, `kms:GetKeyPolicy`, `s3:GetBucketPolicy` and `s3:GetEncryptionConfiguration`; without them it says it can't tell.
 
 The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. *ECS* is only on the page too, and needs `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTasks`, `ecs:DescribeTasks`, `cloudwatch:GetMetricData` and `logs:GetLogEvents`. *Glue jobs*, on the page only as well, needs `glue:GetJobs`, `glue:GetJob`, `glue:ListJobs`, `glue:GetJobRuns`, `glue:GetJobRun`, `glue:GetTriggers`, `cloudwatch:GetMetricData`, `logs:DescribeLogStreams` and `logs:GetLogEvents`. *IAM roles*, on the page only too, needs `iam:GetAccountAuthorizationDetails`, `iam:ListRoles`, `iam:GetRole`, `iam:ListAttachedRolePolicies`, `iam:ListRolePolicies`, `iam:GetRolePolicy`, `iam:GetPolicy`, `iam:GetPolicyVersion`, `iam:GenerateServiceLastAccessedDetails`, `iam:GetServiceLastAccessedDetails` and `iam:SimulatePrincipalPolicy`. *Redshift*, on the page only too, needs `redshift:DescribeClusters`, `redshift:DescribeReservedNodes`, `redshift:DescribeLoggingStatus`, `redshift:DescribeEvents`, `redshift:ListRecommendations`, `redshift-serverless:ListWorkgroups`, `redshift-serverless:ListNamespaces`, `redshift-serverless:ListUsageLimits` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 

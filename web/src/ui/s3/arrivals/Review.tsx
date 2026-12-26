@@ -23,6 +23,7 @@ import {
 import { CodeCard } from "../../CodeCard";
 import { Icon } from "../../Icon";
 import { GHOST, RUN, SPIN } from "../../look";
+import { PermissionsCheck } from "../../PermissionsCheck";
 import { DestinationField } from "./DestinationField";
 import { Layout } from "./Layout";
 import { AR_LABEL, AR_LINK, AR_SUB, AR_TITLE } from "./look";
@@ -105,6 +106,10 @@ export function Review(props: ReviewProps) {
   const { plan } = planned;
   const rows = plan ? rowsOf(plan, kind, choices) : [];
   const going = goingOf(rows);
+  const access = plan && going.length ? plan.access : null;
+  const isBlocked = access?.state === "blocked";
+  const verb = kind === "upload" ? "Upload" : "Copy";
+  const start = () => plan && props.onStart(plan, rows);
   const coming = topNames(going);
   useEffect(() => props.onComing?.(coming), [coming.join("\n")]);
   return (
@@ -143,6 +148,7 @@ export function Review(props: ReviewProps) {
       ) : null}
       {plan ? (
         <>
+          {access ? <PermissionsCheck access={access} verb={verb} onAgain={() => setAgain(again + 1)} /> : null}
           <section>
             <h3 class={`${AR_LABEL} tw:[&]:mt-1`}>How it will be laid out</h3>
             <Layout key={sending} plan={plan} rows={rows} kind={kind} choices={choices} onChoices={onChoices} />
@@ -155,12 +161,22 @@ export function Review(props: ReviewProps) {
         <button
           type="button"
           class={`${RUN} aa-ar-start`}
-          disabled={!plan || !going.length}
-          onClick={() => plan && props.onStart(plan, rows)}
+          disabled={!plan || !going.length || isBlocked}
+          onClick={start}
         >
           <Icon of={kind === "upload" ? Upload : going.length > 1 ? CopyPlus : Copy} alone />
-          {plan ? buttonWords(rows, kind) : kind === "upload" ? "Upload" : "Copy"}
+          {plan ? buttonWords(rows, kind) : verb}
         </button>
+        {isBlocked ? (
+          <button
+            type="button"
+            class={`${GHOST} aa-ar-anyway`}
+            title="The check can be wrong. If AWS refuses a file, it stops there, and files already sent stay."
+            onClick={start}
+          >
+            Try anyway
+          </button>
+        ) : null}
         <button type="button" class={GHOST} onClick={props.onCancel}>
           {props.cancelWords}
         </button>

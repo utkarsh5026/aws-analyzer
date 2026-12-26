@@ -113,7 +113,9 @@ class S3Copies:
             raise CantWrite("There are no files in what's picked.", 404)
         if len(incoming) > MOST_FILES:
             raise CantWrite(f"That's more than {MOST_FILES:,} files: pick fewer, or use `aws s3 cp --recursive`.", 413)
-        return said_in_words(lambda: core.plan_arrivals(asked.destination, incoming, kind="copy"), asked.destination)
+        plan = said_in_words(lambda: core.plan_arrivals(asked.destination, incoming, kind="copy"), asked.destination)
+        plan.access = core.arrival_access(plan, "copy")
+        return plan
 
     def start(self, asked: CopyStart) -> Job:
         writer = writer_of(self.runner)

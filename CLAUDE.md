@@ -2193,6 +2193,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   lists and unpacks zips and tars in the browser, `lib/md5.ts` tells a file already there): `useArrivals` hears drops,
   paste and Ctrl+C, `Review` is what both panels share, `transfers.ts` keeps what's under way in signals and `Tray`
   draws it in the app's shell. `tests/test_s3_writer.py` and `tests/test_web_uploads.py` (Chromium) test them.
+- **A write is checked before it starts**, so a job that needs ten permissions and lacks two does none of it. The shared
+  part is `_kit/preflight.py` (core): a service lists `PermissionNeed`s (action, what it's for, the very ARNs, the ARN a
+  policy would name, `if_missing` for one the job can go without), `PolicyReader` asks IAM's simulator (nothing is
+  tried; `role_with_path`, since a session's ARN leaves the role's path out), and `preflight_of` makes the `Preflight`:
+  'ready', 'blocked' (a denied one it can't go without) or 'unsure', with the policy to add. The page draws it with
+  `web/src/ui/PermissionsCheck.tsx` (pure side `lib/preflight.ts`), which stops the button and offers *Try anyway*. S3's
+  is `S3Analyzer.arrival_access(plan, kind)` (`s3/analyzer/write_access.py`), sent as `ArrivalPlan.access`, over the pure
+  `s3/analysis/write_needs.py` (`WRITE_PERMISSIONS`: each write call's permissions) and `bucket_policy.py` (the bucket's
+  own policy, which the simulator doesn't take for a role; *Why 403?* reads it there too). It never raises: what can't
+  be read is 'unknown'. **A new write** adds its permissions there: `tests/test_preflight.py` fails on a marked call
+  without them, but for the three single calls in its `ASKED_LATER`. Tests and the demo replace `core._simulate`.
 - `s3_ranked.py`: S3's largest, newest and oldest files as data (`GET /api/s3/ranked?uri=&ranking=&n=`): one listing
   through `S3Analyzer.rank_files()` (a `Ranking`: the top files and what the scan read), then the pure
   `s3/analysis/ranking.py` (`ranking_verdict`, `ranking_findings`, `leading_folder`, `stale_in_standard`,

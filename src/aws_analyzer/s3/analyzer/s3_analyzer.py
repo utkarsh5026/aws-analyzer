@@ -11,6 +11,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.analyzer import _BaseAnalyzer
+from ..._kit.preflight import PolicyReader
 
 from ..helpers import parse_s3_uri
 from ..prices import S3_PRICES
@@ -24,6 +25,7 @@ from .downloads import _DownloadReads
 from .plans import _PlanReads
 from .access import _AccessReads
 from .arrivals import _ArrivalReads
+from .write_access import _WriteAccessReads
 from .page_processes import _FastListing
 
 
@@ -32,7 +34,7 @@ MAX_WORKERS = 8
 
 class S3Analyzer(
     _BucketReads, _ListingReads, _VersionReads, _FileReads, _PreviewReads, _DownloadReads, _PlanReads, _AccessReads,
-    _ArrivalReads, _FastListing, _BaseAnalyzer
+    _ArrivalReads, _WriteAccessReads, _FastListing, _BaseAnalyzer
 ):
     """
     Pure-logic S3 analysis: every method returns data, nothing is printed.
@@ -67,6 +69,8 @@ class S3Analyzer(
         self._listing_client: Any = None
         self._listing_lock = threading.Lock()
         self.downloads = downloads or DOWNLOADS  # where downloads go without a path (see downloads_folder())
+        self._policies: PolicyReader | None = None
+        self._policy_lock = threading.Lock()
         self._regional_clients: dict[str, Any] = {}
         self._cloudwatch_clients: dict[str, Any] = {}
         self._regions: dict[str, str] = {}

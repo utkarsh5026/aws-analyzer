@@ -17,7 +17,7 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "s3:GetBucketLogging", "s3:GetBucketTagging", "s3:GetInventoryConfiguration",
         "s3:GetBucketNotification", "s3:GetAccountPublicAccessBlock", "cloudwatch:ListMetrics",
         "cloudwatch:GetMetricData", "cloudtrail:DescribeTrails", "s3:GetBucketRequestPayment",
-        "s3:GetObjectAcl", "s3:GetBucketAcl", "iam:SimulatePrincipalPolicy", "kms:GetKeyPolicy",
+        "s3:GetObjectAcl", "s3:GetBucketAcl", "iam:SimulatePrincipalPolicy", "iam:GetRole", "kms:GetKeyPolicy",
     ),
     "lambda_functions": (
         "lambda:ListFunctions", "lambda:GetFunction", "lambda:GetPolicy", "lambda:ListEventSourceMappings",

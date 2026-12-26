@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
+from aws_analyzer._kit.preflight import ALLOWED, PolicyAnswer
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.s3.analysis.access import (
     FAILED,
@@ -212,6 +213,22 @@ def test_a_key_policy_trusts_a_role_directly_or_through_the_account():
     assert key_policy_trust(None, ROLE, "123456789012") is None
 
 
+def test_the_bucket_policy_can_let_a_role_in_that_iam_doesnt():
+    report = access_report(_facts(caller=ROLE, iam_decision="implicitDeny", policy_says="allows", key_exists=True))
+    assert report.checks[3].state == UNKNOWN and "bucket policy seems to" in report.checks[3].says
+    denied = access_report(_facts(caller=ROLE, iam_decision="implicitDeny", policy_says="denies", key_exists=True))
+    assert denied.checks[3].state == FAILED and "bucket policy explicitly denies" in denied.checks[3].says
+    assert not denied.checks[3].fix_code
+
+
+def test_awss_own_key_lets_the_whole_account_in():
+    managed = {"Statement": [{"Effect": "Allow", "Principal": {"AWS": "*"},
+                              "Action": ["kms:Encrypt", "kms:Decrypt", "kms:GenerateDataKey*"],
+                              "Condition": {"StringEquals": {"kms:CallerAccount": "123456789012"}}}]}
+    assert key_policy_trust(managed, ROLE, "123456789012", "kms:GenerateDataKey") == "direct"
+    assert key_policy_trust(managed, ROLE, "210987654321") == "account"
+
+
 def test_the_kms_key_is_the_cause_when_its_policy_leaves_the_role_out():
     key_policy = {"Statement": [{"Effect": "Allow", "Action": "kms:Decrypt",
                                  "Principal": {"AWS": "arn:aws:iam::123456789012:role/ingest"}}]}
@@ -275,7 +292,7 @@ def _versions(s3) -> list:
 @pytest.fixture
 def client(lake):
     core = S3Analyzer(region="us-east-1")
-    core._simulate = lambda facts, action, resource, policy: ("allowed", [])
+    core._simulate = lambda principal, actions, resource: dict.fromkeys(actions, PolicyAnswer(ALLOWED))
     runner = ReportRunner(Settings(region="us-east-1"), views={"s3": S3View(core, mode="html", progress="off")})
     return TestClient(create_app(runner, TOKEN, cookie="aws_analyzer_8765"))
 
