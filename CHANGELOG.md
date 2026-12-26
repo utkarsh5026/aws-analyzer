@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 📊 **Browser: say what you want from a DynamoDB table, get the query** ([#534](https://github.com/utkarsh5026/aws-analyzer/pull/534))
+  - Type it in plain words on a table's Overview: an agent reads its keys, indexes and items' shapes, then writes and tries the query.
+  - *Check my query* takes one that fails: it says what's wrong and why, and writes one that works.
+  - Ask it why, or for a cheaper one. The model never sees an item, only values you tick *Let it see values* for.
 - 🏬 **Browser: Redshift, is it up and worth its cost** ([#533](https://github.com/utkarsh5026/aws-analyzer/pull/533))
   - *Redshift warehouses* lists a region's clusters and Serverless workgroups together, the ones in trouble first.
   - A warehouse's page says if its queries wait, how many hours nobody uses it and what it costs, with the commands that fix it.

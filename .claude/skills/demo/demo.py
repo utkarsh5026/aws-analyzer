@@ -2578,11 +2578,15 @@ def _question_of(message: str) -> str:
 def _demo_model(only_answers: str = ""):
     """
     The scripted model. `only_answers` is what it says to any question but its own (`aws-analyzer demo`, where anyone
-    can type one); without it, it answers every question with its one plan.
+    can type one); without it, it answers every question with its one plan. Given the query writer's tools, it writes
+    queries instead (tests/fake_query_writer.py).
     """
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration, ChatResult
+
+    sys.path.insert(0, str(FAKES))
+    from fake_query_writer import next_step
 
     def answer(health: dict, reports: list[dict]) -> str:
         failed = health.get("failed") or []
@@ -2633,6 +2637,7 @@ def _demo_model(only_answers: str = ""):
     class DemoModel(BaseChatModel):
         model_name: str = "demo-model (scripted)"
         replies: bool = False
+        writes: bool = False
 
         @property
         def _llm_type(self) -> str:
@@ -2640,7 +2645,7 @@ def _demo_model(only_answers: str = ""):
 
         def bind_tools(self, tools, **kwargs):
             offered = {getattr(t, "name", None) or (t.get("name") if isinstance(t, dict) else None) for t in tools}
-            return self.model_copy(update={"replies": "final_answer" in offered})
+            return self.model_copy(update={"replies": "final_answer" in offered, "writes": "show_query" in offered})
 
         def _generate(self, messages, stop=None, run_manager=None, **kwargs):
             start = max(i for i, m in enumerate(messages) if m.type == "human")
@@ -2655,7 +2660,11 @@ def _demo_model(only_answers: str = ""):
                     {"name": name, "args": args, "id": f"{name}-{i}", "type": "tool_call"}
                     for i, (name, args) in enumerate(steps)])
 
-            if only_answers and not ITS_QUESTION.search(_question_of(str(messages[start].content))):
+            if self.writes:
+                step = next_step(messages)
+                reply = calls(*step.calls) if step.calls else AIMessage(content="", usage_metadata=usage)
+                reply.content = step.text
+            elif only_answers and not ITS_QUESTION.search(_question_of(str(messages[start].content))):
                 reply = (calls(("final_answer", {"answer": only_answers, "findings": [], "follow_ups": []}))
                          if self.replies else AIMessage(content=only_answers, usage_metadata=usage))
             elif not read and has_runbook:

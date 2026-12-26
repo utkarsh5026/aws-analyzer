@@ -1,5 +1,5 @@
 /**
- * A DynamoDB table's Overview: the verdict with a button to its items, its numbers in one strip, the ways its items can
+ * A DynamoDB table's Overview: the verdict with a button to its items, its numbers in one strip, a box that takes what you want from it in plain words (AskForQuery), the ways its items can
  * be asked for (its own key, then each index, each a link to those items), and what to fix, beside its traffic by the
  * hour, how it's set up and what it costs.
  */
@@ -25,6 +25,7 @@ import { Icon } from "../Icon";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL } from "../look";
 import { Counted, Fixes, METER, METER_FILL, STRIP, Stat, VerdictPanel } from "../overview/Parts";
+import { AskForQuery } from "./AskForQuery";
 import { OverviewSide } from "./OverviewSide";
 
 const PERCENT = 100;
@@ -160,7 +161,7 @@ function PathRow({ table, path, hours }: { table: string; path: AccessPath; hour
 function Paths({ page }: { page: TablePage }) {
   const indexes = page.paths.length - 1;
   return (
-    <section class={`${OV_PANEL} aa-ddb-paths ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="Asking for items">
+    <section class={`${OV_PANEL} aa-ddb-paths ${OV_ENTER}`} style={{ "--aa-step": 3 }} aria-label="Asking for items">
       <div class={OV_PANEL_HEAD}>
         <h2>How you can ask it for items</h2>
         <span>{indexes ? `its key and ${indexes} index${indexes === 1 ? "" : "es"}` : "by its key only"}</span>
@@ -185,6 +186,7 @@ export function OverviewTab({ page, offered }: { page: TablePage; offered: Set<s
           {`Its ${part} couldn't be read (${code}): README lists the read-only permissions.`}
         </p>
       ))}
+      <AskForQuery page={page} />
       <Paths page={page} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">
         <Fixes

@@ -1972,7 +1972,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ddb_advice.py`: `GET /api/dynamodb/advice/<table>?known=[[attribute, op, value]]&order=&descending=&count=`
   (`AdvicePage`) over the pure `dynamodb/advisor.py` (`ways_to_ask`: what each key can answer and why the others can't;
   `design_index`, from a small sample; `advice_verdict`), each likely way tried with a capped Query so its cost is
-  measured; drawn by `AdvisorTab.tsx`, pure side `lib/queryAdvisor.ts`. A read as code is the pure
+  measured; drawn by `AdvisorTab.tsx`, pure side `lib/queryAdvisor.ts`. The Query writer tab (and
+  the Overview's box, `AskForQuery.tsx`) is an agent of its own per table, on the main agent's model: `ddb_writer.py`'s
+  `TableWriters` (routes in `ddb_writer_routes.py`: `GET` / `POST /api/dynamodb/writer/<table>`, `.../new`, `.../rows?read=`)
+  over `agent/query_writer.py`'s `QueryWriter` and `toolkits/query_tools.py`'s `QueryWriterToolkit` (not in `TOOLKITS`;
+  `try_query` runs a `NativeRead`, `show_query` takes only reads it tried). The pure `dynamodb/native.py` checks a read
+  before it's sent (`read_problems`) and writes its code (`native_snippets`), so the code shown is the read tried. The
+  model never gets an item, and an attribute's values only with the request's `shares_values`. Drawn by `WriterTab.tsx`,
+  `WriterBox.tsx` and `QueryCard.tsx` on `useWriter.ts`, pure side `lib/queryWriter.ts`; `tests/fake_query_writer.py`
+  scripts it for the demo and the tests. A read as code is the pure
   `dynamodb/snippets.py` (`read_snippets`, `get_snippets`: Python, AWS CLI, JavaScript, written from the boto3
   conditions the read ran with, so the code can't ask for something else), on `ItemsPage`, `OneItem` and each way, drawn
   by `CodeTabs.tsx`. A table's `TableMetrics.indexes` hold each global index's own units and throttles

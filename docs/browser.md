@@ -1681,7 +1681,7 @@ The sessions table's Overview, throttled although its capacity is mostly unused.
 
 Open one from the [list](#tables), from the search, or from whatever uses it, such as a state machine's step.
 
-**Overview** says in a sentence what matters most, then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you, how much it was used in the last day, and whether it was throttled. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
+**Overview** says in a sentence what matters most, then has a box for a query in plain words (the *Query writer*, below), then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you, how much it was used in the last day, and whether it was throttled. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
 
 ![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](images/browser-items-light.webp#only-light){ width="984" height="615" loading=lazy }
 ![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](images/browser-items-dark.webp#only-dark){ width="984" height="615" loading=lazy }
@@ -1697,6 +1697,31 @@ One customer's orders, the failed one open.
 - **A click on a row** opens the whole item beside the list: every attribute with its type, nested ones to unfold, its JSON to copy, when it expires, and links to the other items that share its keys.
 - **Code** writes the same read as Python, an AWS CLI command, JavaScript or a notebook cell, ready to copy: reserved words and value types are taken care of. An open item has it too.
 - **The line above the list** says what the read cost in read units. The address holds what you asked for, so a reload or a bookmark shows the same items.
+
+![The orders table's Query writer: asked for the latest failed orders, newest first, it answers that it asks the index by-status and nothing else, with Why this way?, Make it cheaper and What could go wrong? to ask next; beside it the query: 8 items found, 8 read, 1 read unit, under $0.01 for a thousand runs, and its code in Python, AWS CLI or JavaScript](images/browser-query-writer-light.webp#only-light){ width="984" height="738" loading=lazy }
+![The orders table's Query writer: asked for the latest failed orders, newest first, it answers that it asks the index by-status and nothing else, with Why this way?, Make it cheaper and What could go wrong? to ask next; beside it the query: 8 items found, 8 read, 1 read unit, under $0.01 for a thousand runs, and its code in Python, AWS CLI or JavaScript](images/browser-query-writer-dark.webp#only-dark){ width="984" height="738" loading=lazy }
+
+Asked in plain words, tried on the table, then shown.
+{ .muted }
+
+**Query writer** turns what you want into the query that gets it. Type it on the Overview (*Say what you want, get the query*) or in the tab, as complicated as you like: "the ten customers who spent the most in six months".
+
+- **An agent does the work.** It reads the table's keys, its indexes and the shape of its items, writes the reads, and tries each one, so a query you're shown has already run on your table. Open *Worked for…* to see what it did.
+- **The query comes with its numbers**: what it finds, what it reads to find it, and what a thousand runs cost. *See what it finds* shows the items.
+- **When one read can't do it**, since DynamoDB doesn't join, group or add up, it shows each read and a Python program that puts them together. The page tries the reads, but doesn't run that program: test it before you rely on it.
+- **Ask it anything next**: *Why this way?*, *Make it cheaper*, *What could go wrong?*, or your own words. Each change is a new version, and the earlier ones stay a click away.
+
+![The orders table's Query writer checking a query: the pasted query and its ValidationException on the left; on the right What was wrong, numbered: it gives status to the table, whose keys are pk and sk, and it has no start date and no order, each with why and what the new query does instead; then the query that works](images/browser-query-check-light.webp#only-light){ width="984" height="738" loading=lazy }
+![The orders table's Query writer checking a query: the pasted query and its ValidationException on the left; on the right What was wrong, numbered: it gives status to the table, whose keys are pk and sk, and it has no start date and no order, each with why and what the new query does instead; then the query that works](images/browser-query-check-dark.webp#only-dark){ width="984" height="738" loading=lazy }
+
+A query that DynamoDB refuses: what's wrong, why, and one that works.
+{ .muted }
+
+**Check my query** is for one that fails, or finds the wrong items. Paste it with its error: it says what's wrong, why DynamoDB behaves that way, and writes one that works.
+
+- **It needs a model**, the one you set up on the [Agent page](#agent), and each question costs what that model charges.
+- **What the model sees**: names, types and counts, never an item. It does see what you type or paste. *Let it see values* also lets it look at how an attribute's values are written (`FAILED` or `failed`); it's off until you tick it, table by table.
+- **It only reads.** An index it suggests is a command for you to copy, with about what it would cost.
 
 ![The orders table's Query advisor: I know status is failed, and want 5 of them by created, highest or newest first; the verdict Query the index by-status, with See these items; 5 items read for 1 read unit; the query as Python, with AWS CLI and JavaScript beside it; and why the table's own key can't answer it](images/browser-advisor-light.webp#only-light){ width="984" height="1015" loading=lazy }
 ![The orders table's Query advisor: I know status is failed, and want 5 of them by created, highest or newest first; the verdict Query the index by-status, with See these items; 5 items read for 1 read unit; the query as Python, with AWS CLI and JavaScript beside it; and why the table's own key can't answer it](images/browser-advisor-dark.webp#only-dark){ width="984" height="1015" loading=lazy }

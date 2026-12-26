@@ -58,7 +58,7 @@ const TONE = { "": "", warn: "tw:text-warn", bad: "tw:text-bad" } as const;
 const TROUBLE = "tw:m-0 tw:py-2.5 tw:px-3.5 tw:rounded-lg tw:bg-warn-soft tw:text-[.9rem]";
 
 /** The [n] numbers a sentence cites, each opening its source. */
-function Cites({
+export function Cites({
   text,
   calls,
   picked,
