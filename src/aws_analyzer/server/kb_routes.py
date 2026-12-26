@@ -2,7 +2,8 @@
 The routes of the Bedrock knowledge base pages: GET /api/bedrock_kb/kbs[?step=list|details][&refresh=true], the
 region's knowledge base list read in two steps (kb_list.py), and a knowledge base's page (kb_pages.py):
 GET /api/bedrock_kb/kbs/<kb>/overview[?refresh=true] (kb_overview.py), .../files[?refresh=true], .../file?uri= and
-.../probe?uri=&question=, .../syncs[?refresh=true] (kb_syncs.py), .../search?question=, .../compare?question= and
+.../probe?uri=&question=, .../syncs[?refresh=true] (kb_syncs.py), .../sync
+(kb_sync_start.py: a POST starts a sync of a data source, a GET says how it stands), .../search?question=, .../compare?question= and
 .../check?cases=[[question, file], ...] (kb_search.py), .../connections, .../connections/checks and .../trace?uri=
 (kb_connections.py, with the region's map at GET /api/bedrock_kb/connections), where <kb> is a knowledge base's name, ID or ARN. These modules, and the bedrock_kb analyzer
 with them, are imported the first time one is asked for, so `aws_analyzer.server.app` alone loads no analyzer.
@@ -15,6 +16,7 @@ from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
+from pydantic import BaseModel
 
 from .._kit.errors import _aws_refusal, _error_code
 from .page_parts import page_json
@@ -23,6 +25,15 @@ from .runner import ReportRunner
 SERVICE = "bedrock_kb"
 _NOT_FOUND = "ResourceNotFoundException"
 _AWS_REFUSED = 502
+_CONFLICT = 409
+
+
+class SyncRequest(BaseModel):
+    """
+    A sync to start: the data source, by its ID.
+    """
+
+    data_source: str
 
 
 def _kb_pages() -> ModuleType:
@@ -41,6 +52,12 @@ def _kb_syncs() -> ModuleType:
     from . import kb_syncs
 
     return kb_syncs
+
+
+def _kb_sync_start() -> ModuleType:
+    from . import kb_sync_start
+
+    return kb_sync_start
 
 
 def _kb_search() -> ModuleType:
@@ -137,8 +154,43 @@ def add_kb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...,
     def syncs(kb: str, refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: _kb_syncs().syncs_page(pages.get(), kb, refresh=refresh))
 
+    _add_sync_routes(app, pages, base, check_token, changed=lister.clear)
     _add_search_routes(app, pages, base, check_token)
     _add_connection_routes(app, pages, base, check_token)
+
+
+def _add_sync_routes(app: FastAPI, pages: _LazyPages, base: str, check_token: Callable[..., None], *,
+                     changed: Callable[[], None]) -> None:
+    """
+    A sync started (409 when one that's running is in its way) and followed. `changed` is called once one has started
+    or ended, so the knowledge base list reads it again.
+    """
+    kept: list[Any] = []
+
+    def desk() -> Any:
+        if not kept:
+            kept.append(_kb_sync_start().SyncDesk(pages.get()))
+        return kept[0]
+
+    @app.post(f"{base}/sync", dependencies=[Depends(check_token)])
+    def start_sync(kb: str, asked: SyncRequest) -> dict[str, Any]:
+        try:
+            started = _answer(lambda: desk().start(kb, asked.data_source))
+        except HTTPException as exc:
+            from ..bedrock_kb.start import AlreadySyncing
+
+            if isinstance(exc.__cause__, AlreadySyncing):
+                raise HTTPException(status_code=_CONFLICT, detail=exc.detail) from exc
+            raise
+        changed()
+        return started
+
+    @app.get(f"{base}/sync", dependencies=[Depends(check_token)])
+    def follow_sync(kb: str, data_source: str, id: str) -> dict[str, Any]:  # noqa: A002
+        look = _answer(lambda: desk().look(kb, data_source, id))
+        if not look["is_running"]:
+            changed()
+        return look
 
 
 def _add_connection_routes(app: FastAPI, pages: _LazyPages, base: str, check_token: Callable[..., None]) -> None:

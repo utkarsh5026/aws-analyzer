@@ -2,7 +2,7 @@
  * A Bedrock knowledge base's own page (`#/bedrock_kb/@kb/support-docs`): its name and what the search already knows
  * about it, then its tabs. Files (FilesTab: every file next to Bedrock's record of it, one open beside the list with
  * its chunks), Overview (OverviewTab: the verdict, its files as squares, what to fix), Connections (ConnectionsTab: everything it's connected to, on a map), Syncs (SyncsTab: what each
- * sync did, and the command for the next) and Search (SearchTab) asks it a question, compares search
+ * sync did, and the button that starts the next) and Search (SearchTab) asks it a question, compares search
  * settings and checks test questions, are drawn from data, each opening
  * with its verdict. Chat is the Chat page's own conversation (ChatPage), on this knowledge base only. A call in a finding opens its place here: file(...) opens that file.
  */

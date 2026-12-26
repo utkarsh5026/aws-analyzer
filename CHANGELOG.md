@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *RDS & Aurora* opens with what runs out next, such as a disk that's full in 6 days, and shows how much each database uses of every limit.
   - A database's page shows each limit hour by hour, a filling disk up to the day it's full, its cost and the commands that fix it, and what a version past its support adds to the bill.
   - Its *Queries* tab names the statements that keep it busy and what they wait for. It never signs in to a database or runs SQL.
+- 📚 **Browser: sync a knowledge base from its page** ([#537](https://github.com/utkarsh5026/aws-analyzer/pull/537))
+  - Each data source says how many of its files are synced and what the next sync would add, update and remove.
+  - *Sync now* starts it and counts the files as they're done, then says what changed and which files failed.
+  - It needs `bedrock:StartIngestionJob`; nothing in a notebook, and not the agent, can start one.
 - 🏬 **Browser: Redshift, is it up and worth its cost** ([#533](https://github.com/utkarsh5026/aws-analyzer/pull/533))
   - *Redshift warehouses* lists a region's clusters and Serverless workgroups together, the ones in trouble first.
   - A warehouse's page says if its queries wait, how many hours nobody uses it and what it costs, with the commands that fix it.

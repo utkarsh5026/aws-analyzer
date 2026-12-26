@@ -263,7 +263,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   import check (`AGENT_TOP_LEVEL` in `rules.py`); no other analyzer imports them. Deno (the `sandbox` extra) and a
   third provider's LangChain package (langchain-ollama, ...) stay optional.
 - **Read-only against AWS.** Nothing writes to a bucket, table or knowledge base (e.g. S3 `deleted()` shows the
-  restore call but never runs it, and Bedrock findings show the `start-ingestion-job` command instead of syncing),
+  restore call but never runs it, and Bedrock findings show the `start-ingestion-job` command instead of syncing; only the web page's Sync now button starts
+  a sync, `bedrock_kb/start.py`),
   but for the web page's S3 uploads and copies, only under `serve --allow-uploads` (`s3/writer.py`'s `S3Writer`, its
   calls marked `# writes-on-request:`; see `s3_uploads.py` under "The web page"; nothing deletes or moves an object),
   and nothing stops a notebook, deletes an app or endpoint, or deletes a local file (`sagemaker_env` shows the
@@ -333,9 +334,10 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   the explorer's Logs tab has it as ▶ Invoke, `explorer/invoke.py`'s `_InvokeBox`: an event box, the run merged into
   the runs first and opened (`_mine`, request ID -> Invoked; `_with_mine`, `_mine_first`, the You ran chip), what was
   sent and returned above its lines (`_mine_html`), ▶ Invoke with this event under a run whose event is known;
-  the client call carries `# runs-on-request:`, which `rules.py` accepts for Lambda's Invoke and Step Functions'
-  StartExecution only (`RUNS_ON_REQUEST`; the second only in `stepfunctions/start.py`'s `ExecutionStarter`, for the web
-  page's Start tab, a class of its own so the View and the agent have no way to start one); it's in the View's `_CHANGES`, so `next()` never runs it, and in the agent's
+  the client call carries `# runs-on-request:`, which `rules.py` accepts for Lambda's Invoke, Step Functions'
+  StartExecution and Bedrock's StartIngestionJob only (`RUNS_ON_REQUEST`; the last two only in the modules `STARTERS`
+  names, `stepfunctions/start.py`'s `ExecutionStarter` and `bedrock_kb/start.py`'s `SyncStarter`, for the web page's
+  Start tab and Sync now button, classes of their own so the View and the agent have no way to start one); it's in the View's `_CHANGES`, so `next()` never runs it, and in the agent's
   `_NOT_SUGGESTED`, whose guard refuses Invoke anyway); its `filter_log_events` call lines carry `# read-only:`
   comments (`FilterLogEvents` isn't a Get/List/Describe name), and `code()` and `download()` download the deployment
   package with urllib from the short-lived S3 link `GetFunction` returns (`LambdaAnalyzer._download`, https only),
@@ -446,8 +448,9 @@ anyway, but don't reformat files you aren't otherwise touching.
   - the `# ====` section banners in an analyzer file,
   - the `# read-only:` markers `rules.py` reads on `Converse`, `InvokeModel` and `filter_log_events` call lines,
   - the `# writes-on-request:` markers on `s3/writer.py`'s write calls,
-  - the `# runs-on-request:` markers on the one `invoke` call line (`lambda_functions/invoke.py`) and the one
-    `start_execution` call line (`stepfunctions/start.py`),
+  - the `# runs-on-request:` markers on the one `invoke` call line (`lambda_functions/invoke.py`), the one
+    `start_execution` call line (`stepfunctions/start.py`) and the one `start_ingestion_job` call line
+    (`bedrock_kb/start.py`),
   - tool directives: `# noqa: ...`, `# type: ignore[...]`, `# pragma: no cover`.
 - **Docstrings open and close on their own lines**, the text between them, even when it's one sentence:
 
@@ -1774,7 +1777,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
 - `kb_pages.py`: a Bedrock knowledge base's page as data (`#/bedrock_kb/@kb/<name>`, `web/src/ui/kb/`, pure side
   `lib/kbPages.ts`), routes in `kb_routes.py`, which imports it on first use: `GET /api/bedrock_kb/kbs/<kb>/files`
   (`FilesPage`: `file_inventory()` beside `describe()`, each file a `PageFile` problems first, `StateCount`s,
-  `inventory_findings`, a `SyncStep` per data source `sync_needed` names; `?refresh=true`), `.../file?uri=`
+  `inventory_findings`, a `SyncStep` per data source, those `sync_needed` names first; `?refresh=true`), `.../file?uri=`
   (`FilePage`: `file_steps`, `document_chunks()` as `PageChunk`s with tokens, overlap and span, `metadata_file()`,
   `file_findings`; an unchecked file looked up with `document_status()`) and `.../probe?uri=&question=` (`ProbePage`,
   `probe_file()`) and `.../overview` (`kb_overview.py`'s `OverviewPage`: `bedrock_kb/analysis/overview.py`'s
@@ -1782,7 +1785,10 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   last `SYNC_DAYS`, how it's built and the cost; drawn by `ui/kb/OverviewTab.tsx` on the parts both Overviews share,
   `ui/overview/Parts.tsx`). `KbPages` keeps each knowledge base's settings and files for `INVENTORY_KEPT`. Its Files and Syncs tabs open with
   a verdict too (`FilesPage.verdict`; `kb_syncs.py`'s `.../syncs`, `SyncsPage`, over the pure
-  `bedrock_kb/analysis/syncs.py`: `syncs_verdict`, `sync_outcome`, `sync_totals`), and no tab draws a report; `kbPageForAction` sends `file()`, `files()`,
+  `bedrock_kb/analysis/syncs.py`: `syncs_verdict`, `sync_outcome`, `sync_totals`), and no tab draws a report. Both start a sync too
+  (`ui/kb/SyncPanel.tsx`): `kb_sync_start.py`'s `SyncDesk`, `POST .../kbs/<kb>/sync` (one StartIngestionJob per click, 409
+  while one runs) and `GET` of the same path, which the page asks until it's done (`SyncLook`), over `syncs.py`'s
+  `sync_plan` (what the next sync would do), `files_handled` and `sync_story`; `kbPageForAction` sends `file()`, `files()`,
   `search_file()`, `syncs()` and `kb_info()` calls to their place on the page. `page_parts.py` holds what the pages
   share (`PageFinding`, `page_findings`, `page_json`). Knowledge bases are in the search (`resources.py`'s
   `bedrock_kb_resources`, ListKnowledgeBases without describing each).
