@@ -14,11 +14,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, Callable, Iterable
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from .._kit.blockjson import _prose_parts
 from .._kit.blocks import _Cards, _Findings, _Note, _Table, _Tone, _Verdict
 from .._kit.render import _prose_sentences, _split_lead
+
+if TYPE_CHECKING:
+    from .visits.changes import SinceThen
 
 ATTENTION_KEPT = 900
 _LEVEL_ORDER = {"bad": 0, "warn": 1, "info": 2}
@@ -104,7 +107,7 @@ class Attention:
     What one check of a service found: the call it ran, the report's verdict and cards, the concerns worst first,
     a note when the report couldn't be read (a missing permission), when, how long it took, whether it came
     from what the server kept, and, when the service has nothing in it, that ('No Lambda functions') and whether
-    another region may hold some.
+    another region may hold some. `since` is what changed since the last visit, None on a first one.
     """
 
     service: str
@@ -120,6 +123,7 @@ class Attention:
     from_memory: bool = False
     nothing: str = ""
     is_regional: bool = True
+    since: SinceThen | None = None
 
 
 def check_for(key: str) -> Check | None:
@@ -333,6 +337,13 @@ def note_of(reports: list[list[Any]]) -> str:
     warnings = [block.text for block in blocks if isinstance(block, _Note) and block.level == "warn"]
     notes = warnings or [block.text for block in blocks if isinstance(block, _Note)]
     return notes[0] if notes else ""
+
+
+def has_warning_note(reports: list[list[Any]]) -> bool:
+    """
+    Whether the check says a part of the service couldn't be read.
+    """
+    return any(isinstance(block, _Note) and block.level == "warn" for report in reports for block in report)
 
 
 def _holds_nothing(block: Any) -> bool:
