@@ -97,7 +97,13 @@ something **Breaking**), say so and ask. Then:
 .venv/bin/python .claude/skills/release/release.py bump <minor|patch|major|0.2.0>
 ```
 
-It moves the Unreleased entries under `## [<version>] - <today>`, leaves an empty Unreleased above them, updates
+Then remake the guides' tours, which show the version being installed (`tests/test_tours.py` fails without it):
+
+```bash
+.venv/bin/python .claude/skills/demo/tour_video.py --data
+```
+
+`bump` moves the Unreleased entries under `## [<version>] - <today>`, leaves an empty Unreleased above them, updates
 the compare links at the bottom and sets `__version__`. It refuses a version that isn't newer than the last tag,
 one the changelog already has, or an empty Unreleased.
 
@@ -111,11 +117,11 @@ one the changelog already has, or an empty Unreleased.
    can see has its picture. A pull request merged without one (from before the rule, or one whose screenshots
    were ticked off) gets one now: draw the report with `/demo <service> '<call>' --html <scratchpad>/x.html`,
    screenshot it, and add it to that pull request's Screenshots section, so `notes` picks it up.
-3. Commit only `CHANGELOG.md` and `src/aws_analyzer/__init__.py`, as `Release <version>`, push the branch and open
+3. Commit only `CHANGELOG.md`, `src/aws_analyzer/__init__.py` and `docs/javascripts/tours.js`, as `Release <version>`, push the branch and open
    the pull request with the notes as its body:
 
    ```bash
-   git commit -m "Release <version>" -- CHANGELOG.md src/aws_analyzer/__init__.py
+   git commit -m "Release <version>" -- CHANGELOG.md src/aws_analyzer/__init__.py docs/javascripts/tours.js
    git push -u origin release/v<version>
    gh pr create --title "Release <version>" --body-file <notes file in the scratchpad>
    gh pr checks <n> --watch

@@ -35,8 +35,7 @@ import {
 } from "../lib/errors";
 import { asksOf } from "../lib/nimAnswers";
 import { actionLabel } from "../lib/overview";
-import { CODE_TAB, functionPage, LAMBDA, LOGS_TAB, pageForAction, SETTINGS_TAB } from "../lib/pages";
-import { routeFor } from "../lib/route";
+import { CODE_TAB, functionPage, LOGS_TAB, pageForAction, SETTINGS_TAB } from "../lib/pages";
 import { runPage } from "../lib/runPage";
 import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
@@ -624,7 +623,6 @@ export function ErrorsTab({ name, args }: { name: string; args: Record<string, s
   const now = new Date();
   const window = windowOf(args, now);
   const read = useRead<ErrorsPage>(errorsAddress(name, window, now));
-  const report = routeFor(LAMBDA, "errors", { name, since: windowArgs(window).since ?? "", run: "1" });
   const pick = (picked: TimeWindow) => {
     location.hash = functionPage(name, ERRORS_TAB, windowArgs(picked));
   };
@@ -641,9 +639,6 @@ export function ErrorsTab({ name, args }: { name: string; args: Record<string, s
           <Icon of={RotateCw} />
           Read again
         </button>
-        <a class="aa-err-report tw:ml-auto tw:text-[.88rem] tw:text-accent" href={report}>
-          See it as a report
-        </a>
       </div>
       {read.reading && !read.data ? <Waiting service="lambda_functions">Reading the errors…</Waiting> : null}
       {read.error ? <Trouble>{read.error}</Trouble> : null}

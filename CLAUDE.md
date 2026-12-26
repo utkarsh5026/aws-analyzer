@@ -1708,6 +1708,13 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   it isn't told twice; `ui/notifications/` draws the bell (`Bell.tsx`, `NewsLine.tsx`, and `NimBriefing.tsx` over the pure
   `lib/briefing.ts`, all that Nim says and answers), `ui/Notices.tsx` the corner; pure side `lib/notifications.ts`. A
   notification's `thing` (`function|orders-etl`) is what `agentLook` opens the agent on.
+- `visits/`: what changed in a service since the last visit to it. Every attention check (`runner.py`'s
+  `_since_last_visit`, no AWS read of its own) is kept as a `Look` (`looks.py`, pure: `problem_key` is a finding without
+  its amounts, ages and asides, so a problem is the same one tomorrow; the cost card) in the explorers' history file
+  (`memory.py`, kind `service`, by profile and region, looks within an hour being one visit), and `changes.py`'s
+  `compare_looks` answers with a `SinceThen` (`Attention.since`): broke, worse, costs more, eased, cleared, costs less. A
+  problem missing from a check that couldn't read everything hasn't cleared (`settled` keeps it). A finding's headline
+  must therefore name its thing and differ from the next finding by more than a number.
 - `lambda_list.py`: Lambda's function list, which is all Lambda has besides a function's page (`isWholeService`: `#/lambda_functions` opens it, the side is the rail alone; `#/lambda_functions/list` with a `region=`, `web/src/ui/lambda/FunctionList.tsx`, pure side `web/src/lib/functionList.ts`; the address is `list` because the View has a `functions` command): `GET /api/lambda_functions/functions?region=&step=list|numbers|extras`, the explorer's three steps (`overview(metrics=False, details=False)`, `overview_numbers()`, `overview_extras()`), each answering the whole `FunctionList` as far as it's read; `FunctionLister` keeps each region's `Overview` for `LIST_KEPT` and its steps done, a later step asked first making the earlier ones. Each `ListedFunction` comes from `lambda_functions/analysis/listing.py` (pure, shared with the explorer's Functions tab: `function_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `function_findings`; the page reads the steps in turn (a tracker of them, skeleton rows until the first answers, the region's last list from localStorage, `aa-fl:<region>`, shown meanwhile) and filters, sorts and opens the panel itself. `overview()` reads a region's functions and `_region_sections` at once (`_scan_region`), and `overview_numbers()` its regions and GetMetricData batches side by side. Its *Running now* button opens `ui/LiveActivity.tsx` (the `activity` feed, the server's own region only).
 - `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
   in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`
@@ -2355,7 +2362,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`#/<service>/<command>?<name>=<text>&run=1`, and `#/<service>/@<kind>/<name>?tab=...` for a thing's own page,
   `lib/route.ts`'s `pageRoute` / `isPage`), so back, forward, reload and bookmarks work. A Lambda function's page
   (`ui/FunctionPage.tsx`; `lib/pages.ts`, pure: `FUNCTION_TABS`, `pageForAction` turns a report's call about this
-  function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has Overview
+  function into its tab, `openRoute` / `pageForCommand` send links and old addresses of every Lambda command but `diff` and `how_it_works`, which have no page yet, to their tab, `lambdaPlaceOfCommand`) has Overview
   (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
   with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
   (`wireTarget`, through `lib/links.ts`: `thingPage(kind, name)` and `arnPage(arn, home)` are the one table of where a thing opens,
