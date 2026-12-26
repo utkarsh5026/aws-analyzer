@@ -121,15 +121,43 @@ The whole page on a made-up account, on any machine with Python 3.11 or newer.
 { .gist }
 
 ```bash
-pip install "aws-analyzer[demo]"
-aws-analyzer demo
+uvx "aws-analyzer[demo]" demo
 ```
+
+`uvx` comes with [uv](https://docs.astral.sh/uv/getting-started/installation/) and leaves your own Python alone. With pip: `pip install "aws-analyzer[demo]"`, then `aws-analyzer demo`.
 
 It takes about 20 seconds to make the account, then prints the address to open. Start with the Lambda function `orders-etl`, which began failing a few minutes ago, or press *Watch* on a few things and see them move together.
 
 Nothing reaches AWS: your credentials aren't read, every request that would leave your machine is refused, and nothing costs anything. So press whatever you like: invoke a function, start an execution, upload a file. It's all in the server's memory and gone when you stop it with Ctrl+C. A *Demo data* mark stays at the top of the page.
 
 The agent there is a script that knows one question, "Which Lambda failed last night?". On your own account you pick a real model.
+
+## On your own machine { #laptop }
+
+One line, with the AWS sign-in you already have.
+{ .gist }
+
+```bash
+uvx aws-analyzer serve
+```
+
+Open the link it prints. It reads as the AWS CLI does: your environment variables, the default profile, or the one you name with `--profile acme-dev`. `--region eu-west-1` picks the region; without one, the page asks.
+
+When the sign-in doesn't work, the page says so before anything else, with the command to copy:
+
+- **No sign-in on this machine:** how to set one up, or the profiles you have, to pick one with a click.
+- **It ran out:** the `aws sso login` for your profile. Run it in a terminal, then press *Try again*: no restart.
+- **AWS refuses the key:** what's wrong with it, and where it's kept.
+
+![The page before it can read anything: Which AWS profile should it read with? Nothing says which of the profiles on this machine to use. Three to pick: acme-dev and acme-prod, IAM Identity Center in eu-west-1, and personal, access keys](images/browser-sign-in-light.webp#only-light){ width="984" height="716" loading=lazy }
+![The page before it can read anything: Which AWS profile should it read with? Nothing says which of the profiles on this machine to use. Three to pick: acme-dev and acme-prod, IAM Identity Center in eu-west-1, and personal, access keys](images/browser-sign-in-dark.webp#only-dark){ width="984" height="716" loading=lazy }
+
+Profiles come from your `~/.aws` files. No key ever reaches the page.
+{ .muted }
+
+??? more "What it checks, and what it leaves alone"
+
+    It asks AWS who you are (`sts:GetCallerIdentity`, which needs no permission) when the page opens. If AWS can't be reached, or is only busy, nothing stands in your way. A profile that asks for an MFA code isn't tried, because the code would have to be typed in the terminal. Once it's signed in, changing the profile takes a restart.
 
 ## Set up in SageMaker { #setup }
 
@@ -262,6 +290,11 @@ Home's *Checked so far* lists the services checked and what each found, and says
 
 Pick the functions, queues, state machines, tables and APIs you care about, and one tab keeps them all current on the same clock: what needs attention, what went first, and what they were all writing then.
 { .gist }
+
+<video controls muted playsinline preload="none" poster="videos/watch-catches-a-failure.webp" width="984" style="width:100%;height:auto" aria-label="A 30-second video of Watch: five things on the wall, all fine; on another page a notice says order-pipeline's last execution failed; the wall shows it needs attention while the other four are fine; See the cause opens its failures, LoadOrders failing with KeyError in orders-etl"><source src="videos/watch-catches-a-failure.mp4" type="video/mp4"></video>
+
+Watch catching a failure, in 30 seconds, on the [demo's made-up account](#demo). It looks more often in the video than it does for you, and the wait for the notice is cut out.
+{ .muted }
 
 ![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention; orders-etl went first, 11 minutes ago, and order-pipeline followed 7 minutes later. Under it the last hour on one clock, a row each: orders-etl's calls a minute with the failed ones in red, KeyError: 'customer_id' and See the cause; order-pipeline's failed execution, stopped at LoadOrders; then report-api, email-jobs and image-resize-express, fine. Below, What they're writing: their log lines in one live list, the errors in red](images/browser-watch-light.webp#only-light){ width="984" height="815" loading=lazy }
 ![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention; orders-etl went first, 11 minutes ago, and order-pipeline followed 7 minutes later. Under it the last hour on one clock, a row each: orders-etl's calls a minute with the failed ones in red, KeyError: 'customer_id' and See the cause; order-pipeline's failed execution, stopped at LoadOrders; then report-api, email-jobs and image-resize-express, fine. Below, What they're writing: their log lines in one live list, the errors in red](images/browser-watch-dark.webp#only-dark){ width="984" height="815" loading=lazy }
@@ -2005,6 +2038,10 @@ What it never does: it never changes or deletes anything in AWS by itself (the c
 ??? question "*no region* or *Couldn't start Lambda*"
 
     boto3 found no region: start it with `--region us-east-1` (or set `AWS_DEFAULT_REGION`). On SageMaker the notebook's own region is found by itself.
+
+??? question "*Your AWS sign-in has run out*, or *This machine isn't signed in to AWS yet*"
+
+    Run the command the page shows in a terminal, then press *Try again*. Credentials in environment variables (`AWS_ACCESS_KEY_ID`, ...) belong to the terminal that started the server, so new ones take a restart. See [On your own machine](#laptop).
 
 ??? question "The terminal shows a second link, *Checking the proxy for live updates*"
 

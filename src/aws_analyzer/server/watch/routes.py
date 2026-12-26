@@ -54,12 +54,14 @@ class SetAsked(BaseModel):
 class LazyWatcher:
     """
     The runner's Watcher, made the first time the wall is asked for: making one imports the watched services'
-    analyzers.
+    analyzers. It's made anew once the server reads another region or profile, or is signed in at last: the old one
+    holds another account's watches, or clients that can't sign in.
     """
 
     def __init__(self, runner: ReportRunner) -> None:
         self.runner = runner
         self._watcher: Any = None
+        self._made_at = 0
         self._making = threading.Lock()
 
     def get(self) -> Any:
@@ -69,7 +71,11 @@ class LazyWatcher:
         from .watcher import Watcher, watch_place
 
         with self._making:
+            if self._watcher is not None and self._made_at != self.runner.times_moved:
+                self._watcher.stop()
+                self._watcher = None
             if self._watcher is None:
+                self._made_at = self.runner.times_moved
                 self._watcher = Watcher(self.runner, WatchStore(watches_path(), watch_place(self.runner)))
             return self._watcher
 

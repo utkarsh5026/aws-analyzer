@@ -1654,6 +1654,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `checkable`) and `GET /api/attention` (the checks kept, `ReportRunner.checked`, nothing read);
   the API needs the token in the `X-AWS-Analyzer-Token` header (another site can't add it), and every answer has
   `SECURITY_HEADERS`, a Content-Security-Policy that runs only the server's own scripts.
+- `sign_in.py`: whether the server's AWS sign-in works (`GET /api/sign-in`, asked as the page loads: `sign_in_of` calls
+  STS GetCallerIdentity, once and briefly; `explain` turns what botocore or AWS refused into a `SignIn`, its state,
+  headline, words and commands). Only a sure refusal stands in the way (`MISSING`, `EXPIRED`, `REFUSED`): a network or
+  throttling error is `UNCHECKED`, and so is an MFA profile, which is never tried. The page then shows
+  `ui/SignInGate.tsx` before every page but What's new, with `profiles_here()` (names and how each signs in, from
+  `~/.aws`, never a key) to pick from: `POST /api/sign-in {profile}` tries one again or another
+  (`ReportRunner.read_profile`), 409 once signed in, because every page keeps what it read. CI's Package job runs
+  `.github/scripts/check_uvx.py`: `serve` and `demo` from the wheel through `uvx`, with an empty home folder.
 - `region.py`: which region the server reads (`region_in_use`: `--region`, else boto3's), sent as the catalog's
   `region`. When it's empty the page shows `ui/RegionGate.tsx` in place of every page but What's new, and nothing reads
   AWS; `POST /api/region` sets it (`ReportRunner.read_region`), once: 409 when there is one, because every page keeps
@@ -2611,6 +2619,9 @@ notebook cell and this page isn't opened from one.
   ▶ Watch it run pill at the start of its caption plays the clip in its place (`clipButtons`, `openClip`, with a ✕),
   the picture coming back when it ends, on ✕ or on Esc (`closeClip`). A new figure or a changed caption only needs `--data`
   (`tests/test_tours.py` fails when clips.js is stale or a screenshot has no clip).
+- The browser guide's Watch video (`docs/videos/watch-catches-a-failure.mp4`, and its poster beside it) is
+  `.claude/skills/demo/watch_video.py`'s: the real page on the demo account, filmed while an execution fails. Remake it
+  when the wall, a notice or a state machine's Failures tab changes its look.
 - The home page's hero is a video (`docs/images/hero-demo.mp4`, its last frame `hero-poster.webp`), made with Remotion in
   `hero-video/` (scenes in `src/scenes/`; `npm run render` writes both, `npm run figures` copies the guide's pictures
   into its ignored `public/`). `motion.js`'s `heroVideo` plays it once on every visit and again on

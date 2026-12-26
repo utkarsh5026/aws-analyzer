@@ -108,6 +108,7 @@ from .s3_space import S3Space, add_s3_space_route
 from .s3_copies import S3Copies, add_copy_routes
 from .s3_uploads import S3Uploads, add_upload_routes
 from .region import add_region_route, region_shown
+from .sign_in import add_sign_in_routes
 from .runner import CantList, CantRun, NoData, ReportRunner, gives_data, style_of
 from .runs import CantReadRuns, RunsAsked, read_runs
 from .streams import (HEARTBEAT, HEARTBEAT_SECONDS, STREAM_HEADERS, STREAM_TYPE, WRONG_TOKEN, Said, last_seen,
@@ -177,7 +178,7 @@ def _overview_command(service: str) -> str:
 def _catalog(runner: ReportRunner) -> dict[str, Any]:
     """
     Every service and the commands the page offers for it (read from the View classes: nothing from AWS), but for the
-    region, which can be picked while the server runs.
+    region and profile, which can be picked while the server runs.
     """
     services = [{"key": service.key, "title": service.title, "icon": service.icon, "data": gives_data(service.key),
                  "searchable": is_searchable(service.key), "checkable": check_for(service.key) is not None,
@@ -185,8 +186,7 @@ def _catalog(runner: ReportRunner) -> dict[str, Any]:
                  "permissions": list(read_permissions(service.key)),
                  "commands": [asdict(command) for command in runner.commands(service.key)]} for service in SERVICES]
     settings = runner.settings
-    return {"version": __version__, "profile": settings.profile or "",
-            "uploads": settings.allow_uploads, "demo": settings.is_demo, "services": services}
+    return {"version": __version__, "uploads": settings.allow_uploads, "demo": settings.is_demo, "services": services}
 
 
 def _page_response(request: Request, token: str, cookie: str) -> Response:
@@ -231,7 +231,8 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     def services() -> dict[str, Any]:
         if not catalog:
             catalog.update(_catalog(runner))
-        return {**catalog, "region": region_shown(runner.settings)}
+        return {**catalog, "region": region_shown(runner.settings),
+                "profile": runner.settings.profile or ""}
 
     @app.post("/api/run", dependencies=[Depends(check_token)])
     def run(asked: RunRequest) -> dict[str, Any]:
@@ -246,6 +247,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
 
     add_whats_new_route(app, check_token)
     add_region_route(app, runner, check_token)
+    add_sign_in_routes(app, runner, check_token)
     _add_style_route(app, check_token)
     _add_data_routes(app, runner, check_token)
     _add_resource_routes(app, runner, check_token)

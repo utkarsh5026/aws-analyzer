@@ -25,6 +25,7 @@ import { REDSHIFT, WAREHOUSE_KIND } from "../lib/redshift";
 import { isPage } from "../lib/route";
 import { RUN_KIND } from "../lib/runPage";
 import { TRAINING_JOB_KIND } from "../lib/sagemakerPage";
+import { standsInTheWay } from "../lib/signIn";
 import { OPENSEARCH, STORE_KIND } from "../lib/storePage";
 import { DYNAMODB, TABLE_KIND } from "../lib/tablePage";
 import { titleCount } from "../lib/tabStatus";
@@ -32,7 +33,18 @@ import { SAGEMAKER } from "../lib/thisMachine";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
 import { failingTiles, WATCH_PAGE } from "../lib/watch";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
-import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded, sidePlace } from "../state";
+import {
+  askOpen,
+  askWidth,
+  catalog,
+  currentRoute,
+  finderOpen,
+  hash,
+  loadError,
+  sideFolded,
+  sidePlace,
+  signIn,
+} from "../state";
 import { unseen } from "../tabActivity";
 import { followWall, wall } from "../watch";
 import { AgentPage } from "./agent/AgentPage";
@@ -65,6 +77,7 @@ import { RegionGate } from "./RegionGate";
 import { LazyWarehousePage } from "./redshift/LazyRedshift";
 import { ServicePage } from "./ServicePage";
 import { Side } from "./Side";
+import { SignInGate } from "./SignInGate";
 import { Tray } from "./s3/arrivals/Tray";
 import { BucketPage } from "./s3/BucketPage";
 import { FilePage } from "./s3/FilePage";
@@ -149,7 +162,8 @@ function Page({ loaded }: { loaded: Catalog }) {
   }, [service, command, route.name, route.args.tab, page, waiting, isAgent, isWhatsNew, isWatch]);
 
   if (isWhatsNew) return <WhatsNewPage />;
-  if (!loaded.region) return <RegionGate />;
+  if (signIn.value && standsInTheWay(signIn.value)) return <SignInGate found={signIn.value} />;
+  if (!loaded.region) return signIn.value ? <RegionGate /> : <p class={LOADING}>Checking your AWS sign-in…</p>;
   if (isAgent) return <AgentPage />;
   if (isWatch) return <LazyWatchPage />;
 
@@ -209,7 +223,7 @@ function Main() {
 
 /** Whether the server can read AWS: the catalog is loaded, and it knows which region to read. */
 function canRead(): boolean {
-  return Boolean(catalog.value?.region);
+  return Boolean(catalog.value?.region) && !(signIn.value && standsInTheWay(signIn.value));
 }
 
 function isFinderKey(event: KeyboardEvent): boolean {

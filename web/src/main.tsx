@@ -8,14 +8,20 @@
 
 import { render } from "preact";
 import { api } from "./api/client";
-import type { Catalog } from "./api/types";
+import type { Catalog, SignIn } from "./api/types";
 import { followServerJobs } from "./jobs";
-import { applyTheme, catalog, loadError } from "./state";
+import { UNCHECKED } from "./lib/signIn";
+import { applyTheme, catalog, loadError, signIn } from "./state";
 import { App } from "./ui/App";
 import "@fontsource-variable/cascadia-code";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles/index.css";
+
+/** Whether the server is signed in to AWS; a check that fails stands in nobody's way. */
+async function checkSignIn() {
+  signIn.value = await api<SignIn>("api/sign-in").catch(() => UNCHECKED);
+}
 
 /** The catalog, once the jobs already running are known, so a command's page picks up its job rather than run it again. */
 async function loadCatalog() {
@@ -33,4 +39,5 @@ if (root) {
   root.replaceChildren();
   render(<App />, root);
   loadCatalog();
+  checkSignIn();
 }

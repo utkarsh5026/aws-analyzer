@@ -4,10 +4,14 @@
 
 # aws-analyzer
 
-**Understand your AWS data from a SageMaker notebook.**
+**See what's broken in your AWS account, why, and how to fix it. Runs on your machine.**
 
 Readable reports on your buckets, tables, knowledge bases, functions, workflows, APIs, queries and queues:<br>
-what's there, what it costs, and what to do next. Windows you click through. An agent you can just ask.
+what's there, what it costs, and what to do next. In a browser tab or a Jupyter notebook. An agent you can just ask.
+
+```bash
+uvx aws-analyzer serve
+```
 
 [![CI](https://github.com/utkarsh5026/aws-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/utkarsh5026/aws-analyzer/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/aws-analyzer?color=0f766e)](https://pypi.org/project/aws-analyzer/)
@@ -131,12 +135,18 @@ aws-analyzer serve                    # or: python -m aws_analyzer serve
 aws-analyzer url                      # in another terminal: that link again, once the log has scrolled it away
 ```
 
-No AWS account at hand? The same page runs on a made-up one. Nothing reaches AWS or costs anything:
+On your own machine it's one line, with nothing to install first but [uv](https://docs.astral.sh/uv/getting-started/installation/)
+(`uvx` fetches aws-analyzer into a cache of its own). It reads with the AWS sign-in the AWS CLI keeps, and when there is
+none, or it has run out, the page says which command to run and lists the profiles to pick from:
 
 ```bash
-pip install "aws-analyzer[demo]"
-aws-analyzer demo
+uvx aws-analyzer serve                          # --profile acme-dev --region eu-west-1 to choose them yourself
+uvx "aws-analyzer[demo]" demo                   # no AWS account at hand: a made-up one, nothing reaches AWS or costs anything
 ```
+
+<a href="https://utkarsh5026.github.io/aws-analyzer/browser.html#watch"><img src="docs/videos/watch-catches-a-failure.webp" alt="The Watch tab: order-pipeline needs attention, its last execution failed a minute ago, and the other four things watched are fine, a row each over the last hour. A click opens the 30-second video of it"></a>
+
+<p align="center"><sub>Watch catching a failure: <a href="https://utkarsh5026.github.io/aws-analyzer/browser.html#watch">the 30-second video</a>.</sub></p>
 
 Open the link it prints: search one service at a time for a function, bucket, table, queue or knowledge base, open it
 in a tab, and read the same reports as in a cell, with a form for every read-only command, next steps you run with a
