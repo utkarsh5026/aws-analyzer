@@ -14,6 +14,7 @@ from aws_analyzer.agent import AgentAnswer, AgentPage, AgentView, Budget, PageTo
 from aws_analyzer.agent.chats import answer_from_record, answer_record
 from aws_analyzer.agent.pages import (MAX_PAGE_BYTES, PAGE_CDNS, PAGE_FONTS, PAGE_MESSAGE, PAGE_POLICY, PAGE_STYLE,
                                       framed_html, page_file_name, page_of, page_title)
+from aws_analyzer.agent.sessions import SessionState
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
 
@@ -143,18 +144,23 @@ def served(request):
     view = AgentView(mode="html", progress="off", core=make(findings=False))
     page = AgentPage("How an upload reaches etl-nightly", PAGE)
     view.core.history.append(AgentAnswer("Show me", text="See the page.", pages=[page], thread=view.core.thread))
-    with TestClient(create_app(ReportRunner(Settings(region="us-east-1")), TOKEN, cookie=COOKIE, agent=view)) as client:
-        yield client, page
+    app = create_app(ReportRunner(Settings(region="us-east-1")), TOKEN, cookie=COOKIE, agent=view)
+    board = app.state.agent_sessions.board
+    session = board.new_session("Show me")
+    session.view, session.state = view, SessionState.DONE
+    board._sessions[session.id] = session
+    with TestClient(app) as client:
+        yield client, page, session.id
 
 
 def test_the_turn_names_its_pages(served):
-    client, page = served
-    turns = client.get("/api/agent/conversation", headers={TOKEN_HEADER: TOKEN}).json()["turns"]
+    client, page, session_id = served
+    turns = client.get(f"/api/agent/sessions/{session_id}", headers={TOKEN_HEADER: TOKEN}).json()["turns"]
     assert turns[-1]["pages"] == [{"id": page.id, "title": page.title, "size": page.size}]
 
 
 def test_a_page_is_served_sandboxed_only_with_the_cookie(served):
-    client, page = served
+    client, page, _ = served
     assert client.get(f"/api/agent/pages/{page.id}", headers={TOKEN_HEADER: TOKEN}).status_code == 403
     assert client.get(f"/api/agent/pages/{page.id}?token={TOKEN}").status_code == 403
 

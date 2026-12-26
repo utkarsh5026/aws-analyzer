@@ -37,8 +37,8 @@ Checked in the code on 25 December 2026, with deepagents 0.7.53.
 
 | Capability | Today | Gap | Phase |
 |---|---|---|---|
-| Several sessions | One `AgentView` per server, behind one lock (`AgentChats._asking`) | A second question is refused | 1, 2 |
-| Session list, states | Notebook only (🗂 chats), no live state | Nothing in the browser | 2 |
+| Several sessions | `agent/sessions/`'s board: 3 at once, the rest in line | Two side by side on screen; one question to several models | 2 |
+| Session list, states | In the browser, live (`SessionList.tsx`) | None | |
 | Survives a restart | `chats=True` saves answers and checkpoints; the server doesn't turn it on | The browser forgets everything; a paused question is lost even with it on | 3 |
 | Step history | `step` events live in a `Job`, kept 15 minutes after it ends | An old session can't show how it got there | 3 |
 | Token streaming | Whole messages only (`stream_mode="updates"`) | Long silences | 4 |
@@ -296,8 +296,8 @@ started, needs the user.
 | Phase | Status | PR | Notes |
 |---|---|---|---|
 | 0: know where we stand | needs the user | [#524](https://github.com/utkarsh5026/aws-analyzer/pull/524) | Summaries counted, cases added. The baseline needs a run with a real model's key |
-| 1: sessions, the core | not started | | |
-| 2: sessions, the page | not started | | |
+| 1: sessions, the core | in review | [#554](https://github.com/utkarsh5026/aws-analyzer/pull/554) | Both items. Built on the recommended limits ($10 a day, 3 at once; the day's limit changes on the page). An event is still a `Job`'s, not numbered per session: that comes with phase 3's store. Spend and limits are in memory. `/agent-eval`'s baseline is still missing; the prompt, tools and loop didn't change |
+| 2: sessions, the page | in progress | [#554](https://github.com/utkarsh5026/aws-analyzer/pull/554) | 2.1 and 2.2: the list, the bar's count, a session per thing in the Ask drawer, a notice through the bell. The list is asked for every 1.5 s while one works, not streamed. Left: 2.3, side by side and *Ask several models* |
 | 3: nothing is lost | not started | | |
 | 4: a conversation you can steer | not started | | |
 | 5: control | not started | | |

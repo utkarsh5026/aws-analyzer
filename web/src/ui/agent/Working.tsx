@@ -2,7 +2,7 @@
  * The question the agent is working on, live, as the Agent page and the Ask drawer show it: the question in its
  * bubble, then beside the agent's mark its work as it happens (its plan, its thoughts and each tool call, filling in as
  * each starts and ends), and a line saying what it's doing now (the call running, else its plan's step, else
- * thinking), for how long and how many calls so far.
+ * thinking, or that it waits for its turn), for how long and how many calls so far.
  */
 
 import { useEffect, useState } from "preact/hooks";
@@ -28,12 +28,15 @@ function doingNow(work: Work): string {
 export function Working({
   work,
   startedAt,
+  waiting = "",
   focus = [],
   picked = 0,
   onPick = () => undefined,
 }: {
   work: Work;
   startedAt: number;
+  /** Why it hasn't started, when it waits for its turn. */
+  waiting?: string;
   focus?: string[];
   /** The call open in the trail, 0 for none. */
   picked?: number;
@@ -55,7 +58,7 @@ export function Working({
           <Trail items={work.items} plan={work.plan} took={took} live picked={picked} onPick={onPick} />
           <p class="aa-ag-working tw:m-0 tw:flex tw:items-center tw:gap-2.5 tw:text-[.92rem] tw:pl-1.5">
             <span class={SPIN} aria-hidden="true" />
-            <span class={SHINE}>{doingNow(work)}</span>
+            <span class={SHINE}>{waiting || doingNow(work)}</span>
             <span class="tw:text-muted tw:text-[.8rem] tw:[font-variant-numeric:tabular-nums]">
               {seconds(took)}
               {calls.length ? ` · ${calls.length} ${calls.length === 1 ? "tool call" : "tool calls"} so far` : ""}

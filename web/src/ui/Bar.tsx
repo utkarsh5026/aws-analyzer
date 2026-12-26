@@ -6,14 +6,16 @@
  * with the list of every tab (ui/OpenTabs.tsx) at its end.
  */
 
-import { Search, Square } from "lucide-preact";
+import { Hourglass, Search, Square } from "lucide-preact";
+import { sessions } from "../agentSessions";
 import { VERSION } from "../api/client";
 import { runningJobs, stopJob, type TrackedJob } from "../jobs";
 import { accessOf } from "../lib/access";
 import { AGENT_PAGE } from "../lib/agent";
+import { sessionsBadge } from "../lib/agentSessions";
 import { progressText } from "../lib/progress";
 import { regionOf } from "../lib/regions";
-import { askOpen, catalog, currentRoute, finderOpen, signIn, toggleAsk } from "../state";
+import { askOpen, catalog, currentRoute, finderOpen, openAgent, signIn, toggleAsk } from "../state";
 import { AppearanceMenu } from "./Appearance";
 import { AgentMark } from "./agent/parts";
 import { shownFocus } from "./agent/shownFocus";
@@ -123,6 +125,36 @@ function AskAgent() {
   );
 }
 
+const AGENTS = [
+  "aa-agents tw:flex tw:flex-none tw:items-center tw:gap-2 tw:h-8 tw:px-3 tw:rounded-lg tw:border tw:border-line-2",
+  "tw:bg-surface tw:text-ink tw:text-[.82rem] tw:no-underline tw:whitespace-nowrap tw:hover:border-accent",
+  "tw:[&.aa-warn]:border-warn tw:[&.aa-warn]:bg-warn-soft tw:[&.aa-warn]:font-medium",
+].join(" ");
+
+/** How the agent's sessions stand, wherever the page is: how many need the user, else how many are at work. */
+function AgentsAtWork() {
+  const badge = sessionsBadge(sessions.value ?? []);
+  if (!badge) return null;
+  const { text, tone, target } = badge;
+  return (
+    <a
+      class={`${AGENTS}${tone === "warn" ? " aa-warn" : ""}`}
+      href={target}
+      title="The agent's sessions"
+      onClick={(event) => {
+        event.preventDefault();
+        openAgent(target);
+      }}
+    >
+      {tone === "warn" ? <Icon of={Hourglass} alone /> : <span class={SPIN} aria-hidden="true" />}
+      <span>
+        <span class={SR}>The agent: </span>
+        {text}
+      </span>
+    </a>
+  );
+}
+
 /** Where the page reads: the server's region and its profile; pointing at it says the place and what it may do. */
 function Where() {
   if (!catalog.value) return null;
@@ -216,6 +248,7 @@ export function Bar() {
         <RunningJobs />
         <ReadyTabs />
         <Where />
+        <AgentsAtWork />
         <AskAgent />
         {catalog.value?.region ? <Bell /> : null}
         <UpdateNews />

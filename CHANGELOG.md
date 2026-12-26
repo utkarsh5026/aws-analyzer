@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Added
+
+- 🤖 **Browser: several agents at work at once** ([#554](https://github.com/utkarsh5026/aws-analyzer/pull/554))
+  - Start a new session while others work: they're listed beside the conversation, what needs you first, each saying what it's doing now.
+  - *Ask the agent* beside a page keeps a session for each function, bucket or knowledge base, and the bar shows who is working or needs you on any page.
+  - Three work at a time, and all of them share a limit of $10 a day, which you can change under the list. Changing the model applies to new sessions.
+
 ## [0.90.0] - 2026-12-26
 
 ### Added

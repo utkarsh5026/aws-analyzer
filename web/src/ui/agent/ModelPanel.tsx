@@ -4,7 +4,7 @@
  * model picker (ModelPicker.tsx, loaded with import() the first time Bedrock is shown: the region's models, your
  * inference profiles and where requests may go), and for the others their model names as chips beside the box, and
  * what that provider needs (an endpoint, a key, Azure's deployment and API version). The model is made at once on the
- * server, so a missing key or package is said here, and the agent keeps the one it had. With no model set up, the
+ * server, so a missing key or package is said here, and the agent keeps the one it had. It's for new sessions. With no model set up, the
  * panel shows open, with the hint that says how.
  */
 
@@ -290,7 +290,7 @@ export function ModelPanel({
         <button class={RUN} type="submit" disabled={working}>
           {working ? "Trying it…" : "Use this model"}
         </button>
-        <span class="tw:text-muted tw:text-[.8rem]">It starts a new conversation.</span>
+        <span class="tw:text-muted tw:text-[.8rem]">New sessions answer with it. The ones here keep theirs.</span>
       </div>
     </form>
   );

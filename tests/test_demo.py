@@ -58,7 +58,7 @@ with demo_account() as scene:
     found = {page: client.get(page).status_code for page in PAGES}
     found["demo"] = client.get("api/catalog").json()["demo"]
     for name, question in (("its own", "Which Lambda failed last night, and why?"), ("another", "How big is my bucket?")):
-        asked = client.post("api/agent/ask", json={"question": question})
+        asked = client.post("api/agent/sessions", json={"question": question})
         found[name] = finish(client, asked.json()["job"]["id"])
     deadline = time.time() + 20
     while not (waiting := scene.views["s3"].core.session.client("sqs", region_name="us-east-1").get_queue_attributes(
@@ -98,6 +98,7 @@ def test_its_queue_fills_and_moto_runs_no_container(found):
 def test_the_agent_answers_its_question_and_owns_up_to_being_a_script_on_any_other(found):
     assert "orders-etl" in found["its own"] and "is a script" not in found["its own"]
     assert "is a script, not a model" in found["another"]
+    assert "read everything" not in found["its own"]
 
 
 def test_nothing_of_a_real_account_is_left(monkeypatch):

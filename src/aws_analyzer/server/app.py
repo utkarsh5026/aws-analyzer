@@ -12,7 +12,7 @@ GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page an
 errors as data (lambda_pages.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py),
 GET .../runs/<request id>[/story|/compare] one run's page (lambda_run.py, its routes in run_routes.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with every way to call each
-(bedrock_models.py), GET and POST /api/agent/... the agent, its steps streamed as it works (agent_chat.py),
+(bedrock_models.py), GET and POST /api/agent/... the agent, its sessions side by side, their steps streamed as they work (agent_chat.py, agent_sessions.py),
 GET /api/bedrock_kb/kbs the knowledge base list in two steps (kb_list.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overview SQS, SNS and EventBridge's page
 (messaging_pages.py, its route in messaging_routes.py), GET, POST and DELETE /api/watch the things watched all
@@ -73,6 +73,7 @@ from .catalog import SERVICES
 from .jobs import Job
 from .bedrock_models import BedrockModels, add_models_route
 from .agent_chat import AgentChats, add_agent_routes
+from .agent_sessions import AgentSessions, add_session_routes
 from .agent_models import AgentModels, add_agent_models_route
 from .kb_chat import KbChats, add_chat_routes
 from .invoke_routes import add_invoke_routes
@@ -271,7 +272,10 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_kb_routes(app, runner, check_token)
     _add_service_routes(app, runner, check_token)
     chats = AgentChats(runner, agent)
-    add_agent_routes(app, chats, check_token, lambda request: _is_token(request.cookies.get(cookie), token))
+    app.state.agent_sessions = AgentSessions(runner, chats)
+    add_agent_routes(app, chats, check_token)
+    add_session_routes(app, app.state.agent_sessions, check_token,
+                       lambda request: _is_token(request.cookies.get(cookie), token))
     add_agent_models_route(app, AgentModels(lambda: chats.view), check_token)
     add_writer_routes(app, runner, chats, check_token)
 

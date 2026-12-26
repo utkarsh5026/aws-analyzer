@@ -2,7 +2,7 @@
  * What a page shows, as the agent's focus (the pure side of the Ask drawer, ui/agent/AskDrawer.tsx): worked out
  * from the address alone, so the drawer knows a function's page and its tab, the file open in its Code tab, the run
  * picked in Logs, an S3 folder or file, a knowledge base and its file. The server checks it and tells the model
- * (POST /api/agent/ask's `focus`), the way the notebook's ✦ Ask drawer tells it what an explorer window shows. Also
+ * (a question's `focus`, api/agent.ts), the way the notebook's ✦ Ask drawer tells it what an explorer window shows. Also
  * the thing a command runs on there (`target`) and the place a link in an answer opens: on this page when it's about
  * this thing, else in a new tab.
  */
