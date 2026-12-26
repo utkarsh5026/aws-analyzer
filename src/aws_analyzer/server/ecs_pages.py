@@ -10,6 +10,7 @@ what the page draws with the pure analysis in ecs/analysis/:
     tasks        the running ones and those ECS still remembers, each stopped one with why
     events       what ECS wrote about it, newest first
     containers   its task definition's, the names of their environment variables and secrets, never a value
+    answers      why its tasks don't stay up and whether that's serious (ecs/analysis/answers.py), none when they do
 
 and a task's last log lines (GET /api/ecs/task-log?cluster=&task=&container=). A page is kept for PAGE_KEPT seconds per
 service and window, so moving between its tabs reads nothing. Nothing here writes to AWS: every fix is a command to copy.
@@ -19,19 +20,20 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from .._kit.errors import _why
 from .._kit.fmt import _utcnow
 from ..ecs.analysis import CostPart, EventLine, ServiceNumbers, Verdict, event_lines, service_overview
+from ..ecs.analysis.answers import serious_answer, why_answer
 from ..ecs.analyzer import LONGEST_DAYS, PERMISSIONS, USAGE_DAYS
 from ..ecs.helpers import last_part, size_words
 from ..ecs.models import FARGATE_SPOT, ContainerDef, Deployment, ServiceFacts, TaskLog, UsagePoint
 from .ecs_parts import PageTask, page_task
 from .log_lines import WrittenLine, written_line
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "ecs"
@@ -127,6 +129,7 @@ class ServicePage:
     cost: list[CostPart]
     cost_note: str
     notes: list[str]
+    answers: list[PageAnswer] = field(default_factory=list)
 
 
 def _page_service(facts: ServiceFacts) -> PageService:
@@ -199,7 +202,7 @@ def service_page(facts: ServiceFacts, prices: dict[str, float], read_at: datetim
         findings=page_findings(overview.findings), passing=overview.passing,
         tasks=[page_task(task) for task in [*facts.tasks, *stopped]], events=event_lines(facts.service.events),
         containers=[_page_container(each) for each in containers], cost=overview.cost, cost_note=cost_note(facts),
-        notes=_notes(facts),
+        notes=_notes(facts), answers=page_answers([why_answer(facts), serious_answer(facts)]),
     )
 
 

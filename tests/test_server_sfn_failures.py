@@ -146,3 +146,14 @@ def test_a_partial_read_is_said_in_the_notes(core):
     truncated, unread = reading_notes(report)
     assert "Only the newest 2 failed executions were read" in truncated
     assert "orders-etl (AccessDeniedException)" in unread
+
+
+def test_nim_answers_why_from_the_same_read_as_the_tab(client):
+    tab = _tab(client, "order-pipeline").json()
+    assert [answer["question"] for answer in tab["answers"]] == ["Why is it failing?", "Is it serious?"]
+    why = client.get("/api/stepfunctions/why/order-pipeline", params={"days": 7}, headers={TOKEN_HEADER: TOKEN})
+    assert why.status_code == 200 and why.json() == tab["answers"][0]
+    page = client.get("/api/stepfunctions/machines/order-pipeline", headers={TOKEN_HEADER: TOKEN}).json()
+    assert [answer["question"] for answer in page["answers"]] == ["Is it serious?"]
+    gone = client.get("/api/stepfunctions/why/nope", headers={TOKEN_HEADER: TOKEN})
+    assert gone.status_code == 404

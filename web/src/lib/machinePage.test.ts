@@ -12,6 +12,7 @@ import {
   drawnBox,
   enclosing,
   executionRoute,
+  failingAsks,
   fitZoom,
   LEAST_ZOOM,
   MOST_ZOOM,
@@ -158,6 +159,7 @@ function page(unsuccessful: number, started: number, keepsHistory = true): Machi
     cost_note: "",
     callees: [],
     definition: "{}",
+    answers: [],
     mermaid: "",
     notes: [],
     errors: {},
@@ -340,5 +342,24 @@ describe("the graph's shapes", () => {
     expect(fitZoom(LAYOUT, 0, 0)).toBe(1);
     expect(clampZoom(10)).toBe(MOST_ZOOM);
     expect(clampZoom(0)).toBe(LEAST_ZOOM);
+  });
+});
+
+describe("failingAsks", () => {
+  const serious = { question: "Is it serious?", headline: [{ text: "It can be." }], points: [], tone: "warn" };
+
+  it("asks nothing of a state machine that works", () => {
+    expect(failingAsks(page(0, 10))).toEqual([]);
+  });
+
+  it("offers why, read once it's asked, before how serious it is", () => {
+    const [why, second] = failingAsks({ ...page(3, 10), answers: [serious] });
+    expect(why).toMatchObject({ address: "api/stepfunctions/why/orders?days=7" });
+    expect(second?.question).toBe("Is it serious?");
+  });
+
+  it("leaves why out when no execution leaves a record", () => {
+    const asks = failingAsks({ ...page(3, 10, false), answers: [serious] });
+    expect(asks.map((ask) => ask.question)).toEqual(["Is it serious?"]);
   });
 });

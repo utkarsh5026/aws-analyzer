@@ -6,6 +6,7 @@
 import type { FlowLayout, MachinePage, PageExecution, StateLine, StateMark } from "../api/stepfunctions";
 import type { Action } from "../blocks/types";
 import { DEFAULT_DAYS } from "./apiPage";
+import { asksOf, type NimAsk } from "./nimAnswers";
 import { pageRoute } from "./route";
 
 export const STEPFUNCTIONS = "stepfunctions";
@@ -374,4 +375,15 @@ export function neighbours(layout: FlowLayout, name: string): Set<string> {
   if (node?.parent) near.add(node.parent);
   for (const inner of node?.inner ?? []) near.add(inner);
   return near;
+}
+
+/**
+ * What Nim can be asked while executions fail: why, from where they stopped, which is read only then, and how serious it
+ * is. An Express state machine that keeps no logs has no record to read, so why isn't offered.
+ */
+export function failingAsks(page: MachinePage): NimAsk[] {
+  const asks = asksOf(page.answers);
+  if (!asks.length || !page.machine.keeps_history) return asks;
+  const address = `api/${STEPFUNCTIONS}/why/${encodeURIComponent(page.machine.name)}?days=${page.days}`;
+  return [{ question: "Why is it failing?", address, reading: "Reading where its executions stopped…" }, ...asks];
 }

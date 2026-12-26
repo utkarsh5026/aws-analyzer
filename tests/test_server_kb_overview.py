@@ -160,3 +160,9 @@ def test_recent_syncs_leave_out_the_older_ones(core):
 
     assert len(recent) < len(every)
     assert [job.started for _, job in every] == sorted(job.started for _, job in every)
+
+
+def test_nim_answers_which_files_arent_found_and_whether_answers_can_be_wrong(client):
+    page = _overview(client, "support-docs")
+    assert [answer["question"] for answer in page["answers"]] == ["Why aren't some files found?", "Can its answers be wrong?"]
+    assert _overview(client, "hr-policies")["answers"] == []

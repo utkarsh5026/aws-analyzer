@@ -12,6 +12,7 @@ import type { FailureCase, ErrorsTab as Tab } from "../../api/apiTabs";
 import { readAgo } from "../../lib/ago";
 import { apiPage } from "../../lib/apiPage";
 import { apiTabPage, clock, lambdaRunRoute, timeShare, timeTicks, wholePercent } from "../../lib/apiTabs";
+import { asksOf } from "../../lib/nimAnswers";
 import { Icon } from "../Icon";
 import { OV_ENTER } from "../look";
 import { CAUSE, LAMBDA, RANK, RUN, STATE } from "../overview/causeLook";
@@ -406,7 +407,7 @@ function Body({ tab, place }: { tab: Tab; place: TabPlace }) {
   const cause = tab.cases.find((each) => each.key === picked) ?? tab.cases[0];
   return (
     <>
-      <VerdictPanel verdict={tab.verdict} links={verdictLinks(tab, place)} />
+      <VerdictPanel verdict={tab.verdict} asks={asksOf(tab.answers)} links={verdictLinks(tab, place)} />
       <LogNote api={tab.api} log={tab.log} />
       <Unread errors={tab.errors} />
       {tab.log.state === "read" ? <Strip tab={tab} /> : null}
