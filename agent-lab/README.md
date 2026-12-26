@@ -6,7 +6,7 @@ everything as it happens.
 It's a separate project: aws-analyzer never imports it, isn't shipped with it and doesn't link to it. The lab installs
 aws-analyzer the way anyone would, because its agent is what's being tested.
 
-![A test that has ended: 6 of 8 answers right, every question on one time chart, and the wrong answer open beside what a right one says](images/end.webp)
+![A test that has ended: 7 of 8 answers right, every question on one time chart, and the wrong answer open beside what a right one says](images/end.webp)
 
 ## Try it
 
