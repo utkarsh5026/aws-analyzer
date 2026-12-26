@@ -291,6 +291,11 @@ Home's *Checked so far* lists the services checked and what each found, and says
 Pick the functions, queues, state machines, tables and APIs you care about, and one tab keeps them all current on the same clock: what needs attention, what went first, and what they were all writing then.
 { .gist }
 
+<video controls muted playsinline preload="none" poster="videos/watch-catches-a-failure.webp" width="984" style="width:100%;height:auto" aria-label="A 30-second video of Watch: five things on the wall, all fine; on another page a notice says order-pipeline's last execution failed; the wall shows it needs attention while the other four are fine; See the cause opens its failures, LoadOrders failing with KeyError in orders-etl"><source src="videos/watch-catches-a-failure.mp4" type="video/mp4"></video>
+
+Watch catching a failure, in 30 seconds, on the [demo's made-up account](#demo). It looks more often in the video than it does for you, and the wait for the notice is cut out.
+{ .muted }
+
 ![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention; orders-etl went first, 11 minutes ago, and order-pipeline followed 7 minutes later. Under it the last hour on one clock, a row each: orders-etl's calls a minute with the failed ones in red, KeyError: 'customer_id' and See the cause; order-pipeline's failed execution, stopped at LoadOrders; then report-api, email-jobs and image-resize-express, fine. Below, What they're writing: their log lines in one live list, the errors in red](images/browser-watch-light.webp#only-light){ width="984" height="815" loading=lazy }
 ![The Watch tab beside Home, marked 2: orders-etl and order-pipeline need attention; orders-etl went first, 11 minutes ago, and order-pipeline followed 7 minutes later. Under it the last hour on one clock, a row each: orders-etl's calls a minute with the failed ones in red, KeyError: 'customer_id' and See the cause; order-pipeline's failed execution, stopped at LoadOrders; then report-api, email-jobs and image-resize-express, fine. Below, What they're writing: their log lines in one live list, the errors in red](images/browser-watch-dark.webp#only-dark){ width="984" height="815" loading=lazy }
 

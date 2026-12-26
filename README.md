@@ -144,6 +144,10 @@ uvx aws-analyzer serve                          # --profile acme-dev --region eu
 uvx "aws-analyzer[demo]" demo                   # no AWS account at hand: a made-up one, nothing reaches AWS or costs anything
 ```
 
+<a href="https://utkarsh5026.github.io/aws-analyzer/browser.html#watch"><img src="docs/videos/watch-catches-a-failure.webp" alt="The Watch tab: order-pipeline needs attention, its last execution failed a minute ago, and the other four things watched are fine, a row each over the last hour. A click opens the 30-second video of it"></a>
+
+<p align="center"><sub>Watch catching a failure: <a href="https://utkarsh5026.github.io/aws-analyzer/browser.html#watch">the 30-second video</a>.</sub></p>
+
 Open the link it prints: search one service at a time for a function, bucket, table, queue or knowledge base, open it
 in a tab, and read the same reports as in a cell, with a form for every read-only command, next steps you run with a
 click, a Watch tab that keeps several functions, queues, state machines, tables and APIs current, *Tell me when…* for a queue that empties or an execution that finishes, saved sets of them to open with a click, Ctrl K to jump anywhere, and light or dark. In S3, *Analytics* shows what takes the space in a folder or bucket, what it costs and what to fix. Start it with `aws-analyzer serve --allow-uploads` to upload files, folders and zips to S3 and copy them between

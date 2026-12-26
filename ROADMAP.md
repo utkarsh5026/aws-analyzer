@@ -356,7 +356,8 @@ The repository has 1 star after three months and 86 minor versions, so more feat
   policy that covers them to copy. The terminal already logs every call.
 - **Say who it's for (done on PyPI and in README).** "Analysis utilities for SageMaker notebooks" is no longer what this is. Suggested line: *"See
   what's broken in your AWS account, why, and fix it. Runs on your machine."*
-- **Launch once Watch is in**, with a 30-second video of the wall catching a failure.
+- **Launch now that Watch is in**, with the 30-second video of the wall catching a failure
+  (`docs/videos/watch-catches-a-failure.mp4`, made by `.claude/skills/demo/watch_video.py`).
 
 ## The order
 
@@ -365,7 +366,7 @@ The repository has 1 star after three months and 86 minor versions, so more feat
 | 1 | Fixes 0.1 to 0.4, 0.10, 0.11: done (0.4's button to another region comes with 0.5) | 6 small pull requests | nothing |
 | 2 | Ctrl K (0.6), your time zone (0.12) | 2 | nothing |
 | 3 | **Watch**: Lambda, SQS, Step Functions, DynamoDB and API Gateway are in, with the wall on one clock, merged logs, "Tell me when" with desktop notifications, and saved sets; more services next | 7 | nothing |
-| 4 | `aws-analyzer demo` (done), first run (done: the page checks the AWS sign-in, `uvx` is tested), **launch** (the video is next) | 3 | 3 |
+| 4 | `aws-analyzer demo` (done), first run (done: the page checks the AWS sign-in, `uvx` is tested), the Watch video (done), **launch** (a release, then telling people) | 3 | 3 |
 | 5 | Region and profile switcher (0.5) | 2 to 3 | best before 2 grows |
 | 6 | **Since you left** | 4 | 3 for pins |
 | 7 | **Fix it** | 6 | nothing (you said yes) |

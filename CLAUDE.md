@@ -2619,6 +2619,9 @@ notebook cell and this page isn't opened from one.
   ▶ Watch it run pill at the start of its caption plays the clip in its place (`clipButtons`, `openClip`, with a ✕),
   the picture coming back when it ends, on ✕ or on Esc (`closeClip`). A new figure or a changed caption only needs `--data`
   (`tests/test_tours.py` fails when clips.js is stale or a screenshot has no clip).
+- The browser guide's Watch video (`docs/videos/watch-catches-a-failure.mp4`, and its poster beside it) is
+  `.claude/skills/demo/watch_video.py`'s: the real page on the demo account, filmed while an execution fails. Remake it
+  when the wall, a notice or a state machine's Failures tab changes its look.
 - The home page's hero is a video (`docs/images/hero-demo.mp4`, its last frame `hero-poster.webp`), made with Remotion in
   `hero-video/` (scenes in `src/scenes/`; `npm run render` writes both, `npm run figures` copies the guide's pictures
   into its ignored `public/`). `motion.js`'s `heroVideo` plays it once on every visit and again on
