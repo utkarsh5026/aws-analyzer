@@ -7,10 +7,15 @@ on moto, a made-up service that only names its numbers, and the routes the page 
 from __future__ import annotations
 
 import json
+import os
 import stat
+import subprocess
+import sys
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -21,13 +26,14 @@ from botocore.client import BaseClient
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
+import aws_analyzer
 from aws_analyzer.apigateway import Api, ErrorGroup, Stage
 from aws_analyzer.dynamodb import IndexInfo, TableInfo
 from aws_analyzer.messaging import MessagingAnalyzer, MessagingView
 from aws_analyzer.messaging.models import Queue
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
 from aws_analyzer.server.runner import ReportRunner, Settings
-from aws_analyzer.server.watch import api_kind, lambda_kind, machine_kind, queue_kind, table_kind
+from aws_analyzer.server.watch import api_kind, lambda_kind, machine_kind, queue_kind, sharing, table_kind
 from aws_analyzer.server.watch.alerts import RECOVERED, STARTED, Known, next_known
 from aws_analyzer.server.watch.counting import check_counted
 from aws_analyzer.server.watch.kinds import NotFound, WatchKind, built_in_kinds
@@ -35,11 +41,13 @@ from aws_analyzer.server.watch.model import (
     BAD, CHART_MINUTES, OK, QUIET, READING, UNREAD, WARN, Event, Found, Mark, Metric, Reading, Seen, Tile, Wait, Watch,
 )
 from aws_analyzer.server.watch.planner import METRICS_PER_CALL, by_minute, chart_window, plan_batches, watching_cost
+from aws_analyzer.server.watch.routes import LazyWatcher
 from aws_analyzer.server.watch.sets import MOST_SETS, SetShelf, WatchSet
-from aws_analyzer.server.watch.store import WatchStore
+from aws_analyzer.server.watch.sharing import SharedWall
+from aws_analyzer.server.watch.store import News, WatchStore
 from aws_analyzer.server.watch.story import Clock, failing_since, story
 from aws_analyzer.server.watch.waits import TOLD, Checked
-from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher
+from aws_analyzer.server.watch.watcher import MOST_WATCHES, TooMany, Watcher, watch_place
 from aws_analyzer.stepfunctions import Execution, FailureGroup, StateMachine, StepFunctionsAnalyzer, StepFunctionsView
 from fake_stepfunctions import clients, machine_arn
 from fake_watch import fail_order_pipeline, seed_minutes
@@ -48,6 +56,7 @@ from test_lambda_functions import create, put_logs
 NOW = datetime.now(timezone.utc).replace(microsecond=0)
 TOKEN = "t0ken-for-tests"
 REGION = "us-east-1"
+needs_locks = pytest.mark.skipif(sharing.fcntl is None, reason="this system has no file locks")
 
 
 def hour(**last: float) -> list[float | None]:
@@ -1068,3 +1077,183 @@ def test_an_http_api_is_watched_by_its_name_and_a_deleted_one_says_so(apis):
     apis._held["api|search-api"].found_at -= 3600
     apis.read()
     assert apis.wall().tiles[0].reading.more == "There's no API search-api in us-east-1."
+
+
+def until(is_so: Callable[[], bool], seconds: float = 20) -> bool:
+    deadline = time.monotonic() + seconds
+    while not is_so() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    return is_so()
+
+
+def is_free(shared: SharedWall) -> bool:
+    """
+    Whether no server reads for a place now, without keeping its turn.
+    """
+    turn = shared.take()
+    if turn is not None:
+        turn.release()
+    return turn is not None
+
+
+def states(wall: dict[str, Any]) -> dict[str, str]:
+    return {tile["name"]: tile["reading"]["state"] for tile in wall["tiles"]}
+
+
+@pytest.fixture
+def servers(account, tmp_path):
+    """
+    Makes servers' watchers on one file, each stopped at the end.
+    """
+    made: list[Watcher] = []
+
+    def make() -> Watcher:
+        made.append(Watcher(runner_here(), WatchStore(tmp_path / "watches.json", "here")))
+        return made[-1]
+
+    yield make
+    for watcher in made:
+        end(watcher)
+
+
+def end(watcher: Watcher) -> None:
+    watcher.stop()
+    if watcher._thread is not None:
+        watcher._thread.join(timeout=20)
+
+
+def test_two_servers_keep_what_the_other_one_changed(account, tmp_path):
+    first, second = watcher_here(tmp_path / "watches.json"), watcher_here(tmp_path / "watches.json")
+    first.add("function", "etl")
+    second.add("queue", "orders")
+    second.save_set("Checkout")
+    first.add("queue", "orders-dlq")
+    for watcher in (first, second, watcher_here(tmp_path / "watches.json")):
+        wall = watcher.wall()
+        assert [tile.name for tile in wall.tiles] == ["etl", "orders", "orders-dlq"]
+        assert [each.name for each in wall.sets] == ["Checkout"]
+    first.remove("function|etl")
+    assert [tile.name for tile in second.wall().tiles] == ["orders", "orders-dlq"]
+
+
+def test_a_broken_or_deleted_file_leaves_the_wall_as_it_is(account, tmp_path):
+    path = tmp_path / "watches.json"
+    watcher = watcher_here(path)
+    watcher.add("function", "etl")
+    path.write_text("{", encoding="utf-8")
+    assert [tile.name for tile in watcher.wall().tiles] == ["etl"]
+    path.unlink()
+    assert [tile.name for tile in watcher.wall().tiles] == ["etl"]
+
+
+@needs_locks
+def test_one_server_reads_and_the_other_shows_what_it_read(servers):
+    reader, other = servers(), servers()
+    reader.add("function", "etl")
+    assert until(lambda: states(reader.shown()) == {"etl": BAD})
+    assert until(lambda: states(other.shown()) == {"etl": BAD})
+    assert other._thread is None
+    other.add("queue", "orders")
+    assert until(lambda: states(other.shown()) == {"etl": BAD, "orders": OK})
+    assert other._thread is None and states(reader.shown()) == {"etl": BAD, "orders": OK}
+
+
+@needs_locks
+def test_another_server_takes_over_when_the_one_that_reads_stops(servers):
+    reader, other = servers(), servers()
+    reader.add("function", "etl")
+    assert until(lambda: states(other.shown()) == {"etl": BAD}) and other._thread is None
+    end(reader)
+    other.wall()
+    assert other._thread is not None
+    assert until(lambda: other.wall().tiles[0].reading.state == BAD)
+
+
+@needs_locks
+def test_a_server_that_is_killed_lets_go_of_its_turn(tmp_path):
+    path = tmp_path / "watches.json"
+    code = ("import sys, time; from pathlib import Path; from aws_analyzer.server.watch.sharing import SharedWall\n"
+            f"lock = SharedWall(Path({str(path)!r}), 'here').take(); print(lock.descriptor, flush=True); time.sleep(60)")
+    env = {**os.environ, "PYTHONPATH": str(Path(aws_analyzer.__file__).parents[1])}
+    with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, env=env) as holder:
+        holder.stdout.readline()
+        shared = SharedWall(path, "here")
+        assert shared.take() is None
+        assert SharedWall(path, "elsewhere").take() is not None
+        holder.kill()
+        holder.wait()
+        assert shared.take() is not None
+
+
+def test_a_reader_that_stopped_answering_or_is_another_version_is_said(tmp_path):
+    shared = SharedWall(tmp_path / "watches.json", "here")
+    now = datetime.now(timezone.utc)
+    own = {"tiles": [{"id": "queue|new", "waits": []}], "problem": "", "story": "", "clock": "", "read_at": "", "cost": 0}
+    assert shared.shown(own, now) == own
+    shared.write({**own, "tiles": [], "cost": 3}, now)
+    assert shared.shown(own, now) == {**own, "cost": 3}
+    assert "stopped answering" in shared.shown(own, now + timedelta(minutes=5))["problem"]
+    shared.path.write_text(shared.path.read_text().replace(aws_analyzer.__version__, "0.0.1"))
+    assert "Another aws-analyzer (0.0.1)" in shared.shown(own, now)["problem"]
+
+
+def test_news_survives_a_restart_and_isnt_told_again(account, tmp_path):
+    path = tmp_path / "watches.json"
+    watcher = watcher_here(path)
+    watcher.add("queue", "orders-dlq")
+    watcher.read()
+    account.sqs.send_message(QueueUrl=account.dead, MessageBody="failed")
+    watcher.read()
+    told = watcher.wall().events
+    assert [event.what for event in told] == [STARTED]
+
+    again = watcher_here(path)
+    again.read()
+    assert again.wall().events == told and again.wall().tiles[0].since == told[0].at
+    account.sqs.purge_queue(QueueUrl=account.dead)
+    again.read()
+    again.read()
+    assert [event.what for event in watcher_here(path).wall().events] == [STARTED, RECOVERED]
+
+
+def test_what_began_failing_while_no_server_ran_is_news(account, tmp_path):
+    path = tmp_path / "watches.json"
+    watcher = watcher_here(path)
+    watcher.add("queue", "orders-dlq")
+    watcher.read()
+    account.sqs.send_message(QueueUrl=account.dead, MessageBody="failed")
+    again = watcher_here(path)
+    again.read()
+    assert [event.what for event in again.wall().events] == [STARTED]
+
+
+def test_old_news_and_broken_news_are_left_out(tmp_path):
+    path = tmp_path / "watches.json"
+    now = datetime.now(timezone.utc)
+    events = [Event(STARTED, "queue|q", "q", "messaging", "It fails", "", now - ago)
+              for ago in (timedelta(days=8), timedelta(hours=1))]
+    WatchStore(path, "here").save([], None, News(events))
+    assert WatchStore(path, "here").load_news().events == events[1:]
+    kept = json.loads(path.read_text())
+    kept["news"]["here"]["events"] += [{"at": "soon"}, 3, None]
+    kept["news"]["here"]["known"] = {"queue|q": 3}
+    path.write_text(json.dumps(kept))
+    assert WatchStore(path, "here").load_news() == News(events[1:], {"queue|q": Known()})
+
+
+def test_a_server_that_starts_goes_on_watching_without_a_page(account, tmp_path, monkeypatch):
+    path = tmp_path / "watches.json"
+    monkeypatch.setenv("AWS_ANALYZER_WATCHES", str(path))
+    runner = runner_here()
+    place = watch_place(runner)
+    WatchStore(path, place).save([Watch("function", "etl")])
+    with TestClient(create_app(runner, TOKEN, cookie="aws_analyzer_test")):
+        assert until(lambda: WatchStore(path, place).load_news().known.get("function|etl", Known()).is_failing)
+    assert until(lambda: is_free(SharedWall(path, place)))
+
+
+def test_a_server_with_nothing_to_watch_makes_no_watcher(tmp_path, monkeypatch):
+    monkeypatch.setenv("AWS_ANALYZER_WATCHES", str(tmp_path / "watches.json"))
+    lazy = LazyWatcher(runner_here())
+    lazy.resume()
+    assert lazy._watcher is None and not list(tmp_path.iterdir())
