@@ -164,7 +164,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   times `parse_time` reads are in that zone; `tests/conftest.py` sets UTC back after each test), `text.py` (`_esc`,
   `_clip`, `_pad`, `_width`, `_text_bar`, and the windows' search: `search_rank`, `_marked`), `deps.py` (`_require`, `_in_notebook`), `loglevels.py` (pure: when a log line
   says it worked, `fields_say_success`, `text_says_success`: a SUCCESS level or an HTTP 2xx, never its words), `errors.py`
-  (`_error_code`, `_error_name`, `_why`, `_Hint`), `blocks.py` (the
+  (`_error_code`, `_error_name`, `_why`, `_Hint`), `answers.py` (pure: `QuickAnswer`, what Nim says beside a verdict on
+  the web page, each service's made in its own `answers.py`), `blocks.py` (the
   render blocks every service uses, `_Title`, `_Cards`, `_Table`, `_Note`, `_Text`, `_Findings`, `_Verdict` (a report's answer in one coloured sentence), `_Next` and the
   `_Tone` cell, and the registry of how each kind is drawn: `_Report`, `@_draws`), `blockjson.py` (the blocks as JSON
   for the web page: each kind's `@_draws(kind, "json")`, `_report_json`, `_look_css`; a block without one also sends
@@ -2255,6 +2256,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   a part of one) show it by themselves, so draw every error with one of them. `permissions.py`'s `READ_PERMISSIONS`
   (the catalog's `permissions`) is what each service's pages read with: a new AWS read adds its permission there, in
   the service's guide and in README (`tests/test_server_permissions.py` compares them).
+- **What Nim answers** beside a page's verdict is the page's `answers: list[PageAnswer]`: `page_parts.py`'s `page_answers`
+  over the service's pure `analysis/answers.py` (`dynamodb/answers.py`), each a `QuickAnswer` or None, a question the
+  facts can't answer, which isn't offered. Nothing is made up, no model is asked, and a healthy thing has none. The page
+  passes `asks={asksOf(page.answers)}` to `VerdictPanel`; one that takes a slower read is an address read when it's asked
+  (Lambda's `.../why`, `GET /api/stepfunctions/why/<machine>`). `tests/test_nim_answers.py` tests them (see `/web`'s "Nim").
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and
   `PageAssets.tags()` is what `index.html`'s `__ASSETS__` becomes; without a build, `MissingBuild` and a page saying
   to run `make web`.

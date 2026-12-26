@@ -106,3 +106,10 @@ def test_a_refused_part_is_a_note_and_a_refused_job_an_error(core, client):
 def test_jobs_are_found_by_the_search(core):
     found = {resource.name: resource for resource in glue_resources(core)}
     assert found[fake_glue.ORDERS].command == "job" and found[fake_glue.ORDERS].arguments == {"name": fake_glue.ORDERS}
+
+
+def test_nim_answers_for_a_failing_job_only(client):
+    page = _get(client, "job", name=fake_glue.ORDERS).json()
+    assert [answer["question"] for answer in page["answers"]] == ["Why is it failing?", "Is it serious?"]
+    works = next(job["name"] for job in _get(client, "jobs", step="runs").json()["jobs"] if job["tone"] != "bad")
+    assert _get(client, "job", name=works).json()["answers"] == []

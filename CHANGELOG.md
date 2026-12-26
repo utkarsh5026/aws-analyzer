@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ☁️ **Browser: Nim answers on seven more services** ([#538](https://github.com/utkarsh5026/aws-analyzer/pull/538))
+  - A failing state machine, API, queue, topic, rule, Glue job, ECS service or throttled DynamoDB table says why, whether it's serious or anything is lost, and the command that helps.
+  - A knowledge base says why some files aren't found, and whether its answers can be wrong.
+  - Only what was read is used (no AI); a question that can't be answered isn't shown.
 - 🏬 **Browser: Redshift, is it up and worth its cost** ([#533](https://github.com/utkarsh5026/aws-analyzer/pull/533))
   - *Redshift warehouses* lists a region's clusters and Serverless workgroups together, the ones in trouble first.
   - A warehouse's page says if its queries wait, how many hours nobody uses it and what it costs, with the commands that fix it.

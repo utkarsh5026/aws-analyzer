@@ -1,6 +1,7 @@
 /** What the Glue pages read: the region's jobs (server/glue_list.py), one job, one of its runs and its log (glue_pages.py). */
 
 import type { Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 import type { WrittenLine } from "./logLine";
 
@@ -129,6 +130,8 @@ export interface JobPage {
   cost: { label: string; amount: number; basis: string }[];
   cost_note: string;
   notes: string[];
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }
 
 /** A run's Spark metrics at one moment: heaps and CPU as shares from 0 to 1, workers as counts. */

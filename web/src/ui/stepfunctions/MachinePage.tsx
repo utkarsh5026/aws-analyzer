@@ -30,6 +30,7 @@ import {
   defaultColouring,
   drawnBox,
   FAILURES_TAB,
+  failingAsks,
   MACHINE_TABS,
   MARK_WORDS,
   type MachineTab,
@@ -416,7 +417,12 @@ function OverviewBody(props: { page: Page; names: string[]; offered: Set<string>
   };
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={machineVerdictLinks(page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={failingAsks(page)}
+        findings={page.findings}
+        links={machineVerdictLinks(page)}
+      />
       <Strip page={page} />
       <Notes page={page} />
       {page.daily.some((day) => day.started > 0) ? <ExecutionsChart page={page} /> : null}

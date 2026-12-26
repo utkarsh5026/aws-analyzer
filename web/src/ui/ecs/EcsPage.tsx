@@ -28,6 +28,7 @@ import {
   verdictLinks,
 } from "../../lib/ecs";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import type { Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
 import { Icon } from "../Icon";
@@ -167,7 +168,12 @@ function Strip({ page }: { page: Page }) {
 function OverviewBody({ page }: { page: Page }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={verdictLinks(page)}
+      />
       <Strip page={page} />
       <UsageChart page={page} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">

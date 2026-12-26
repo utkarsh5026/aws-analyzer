@@ -30,6 +30,7 @@ import {
   redriveCommands,
 } from "../../lib/failures";
 import { machinePage, secondsWords, shareWords } from "../../lib/machinePage";
+import { asksOf } from "../../lib/nimAnswers";
 import { functionPage } from "../../lib/pages";
 import { AXIS, Command, MONO, PANEL, PANEL_HEAD } from "../apigateway/TabParts";
 import { Icon } from "../Icon";
@@ -412,7 +413,11 @@ function Body({ tab, days, cause }: { tab: Tab; days: number; cause: string }) {
   const pick = (failure: FailureCase) => location.replace(failureRoute(tab.machine, failure.key, days));
   return (
     <>
-      <VerdictPanel verdict={tab.verdict} links={verdictLinks(tab.cases[0], tab.machine, days)} />
+      <VerdictPanel
+        verdict={tab.verdict}
+        asks={tab.unsuccessful ? asksOf(tab.answers) : []}
+        links={verdictLinks(tab.cases[0], tab.machine, days)}
+      />
       {tab.notes.map((note) => (
         <p key={note} class={`${B_NOTE} aa-b-info`}>
           {note}

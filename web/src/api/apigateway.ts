@@ -4,6 +4,7 @@
  * backends the routes call, how calls failed in the access log's last day, what to fix and what it costs.
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 export interface PageApi {
@@ -117,4 +118,6 @@ export interface ApiPage {
   monthly: number;
   notes: string[];
   errors: Record<string, string>;
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }

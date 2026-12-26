@@ -29,7 +29,7 @@ from ..stepfunctions.analysis.inspection import (
 from ..stepfunctions.analysis.layout import FlowLayout
 from ..stepfunctions.analysis.machine_overview import MachineVerdict
 from ..stepfunctions.models import ExecutionDetail, ExecutionPage
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_findings
 from .runner import ReportRunner
 from .runs import run_json
 from .sfn_compare import ComparisonView, PairAsked, comparison_view, nothing_to_compare
@@ -245,6 +245,12 @@ class ExecutionReads:
             return failures_tab(report, days=days, now=_utcnow())
 
         return self._kept_or_read(("failures", name, days), refresh, read)
+
+    def why(self, name: str, *, days: int = 7) -> PageAnswer:
+        """
+        Why the state machine's executions fail, as Nim says it: the Failures tab's own read, kept for both.
+        """
+        return self.failures(name, days=days).answers[0]
 
     def execution(self, machine: str, ref: str, *, started: str = "", refresh: bool = False) -> ExecutionView:
         """

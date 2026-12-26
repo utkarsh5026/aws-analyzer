@@ -27,6 +27,7 @@ import {
   thingLinks,
   thingPage,
 } from "../../lib/messagingPage";
+import { asksOf } from "../../lib/nimAnswers";
 import type { Route } from "../../lib/route";
 import { PANEL, PANEL_HEAD } from "../apigateway/TabParts";
 import { Pill } from "../athena/parts";
@@ -196,7 +197,12 @@ function Body({ page, live, offered }: { page: Page; live: LiveQueueState; offer
   const { story } = page;
   return (
     <>
-      <VerdictPanel verdict={story.verdict} findings={page.findings} links={thingLinks(page)} />
+      <VerdictPanel
+        verdict={story.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={thingLinks(page)}
+      />
       <Strip story={story} sample={live.sample} />
       {page.kind === "queue" ? <LiveQueue key={page.name} live={live} days={page.days} /> : null}
       <Notes notes={page.notes} />

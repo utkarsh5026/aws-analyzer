@@ -148,3 +148,11 @@ def test_a_stage_without_a_throttle_gets_a_starting_one():
     rows = {row.setting: row for row in stage_rows(api)}
     assert "Deploys by itself" in rows and rows["Throttle"].differs
     assert throttle_command(api, api.stages[0], 5, 10).endswith("ThrottlingRateLimit=5,ThrottlingBurstLimit=10")
+
+
+def test_nim_answers_on_the_errors_tab_and_the_apis_page(client):
+    tab = _tab(client, "errors", "orders-api")
+    assert [answer["question"] for answer in tab["answers"]] == ["Why is it failing?", "Is it serious?"]
+    page = client.get("/api/apigateway/apis/orders-api", headers={TOKEN_HEADER: TOKEN}).json()
+    assert page["answers"] == tab["answers"]
+    assert _tab(client, "errors", "legacy-v1")["answers"] == []

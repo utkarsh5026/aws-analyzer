@@ -5,6 +5,7 @@
  * the graph (GET .../marks?by=failures|timings|execution).
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 import type { RunInfo } from "./types";
 
@@ -209,6 +210,8 @@ export interface MachinePage {
   callees: MachineCallee[];
   notes: string[];
   errors: Record<string, string>;
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }
 
 export interface PageStep {
@@ -473,6 +476,8 @@ export interface FailuresTab {
   changes: ChangeMark[];
   source: string;
   notes: string[];
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }
 
 /** One try of a live step: when it began and ended (null: still going), and how its Lambda run was found. */

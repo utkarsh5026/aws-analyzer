@@ -8,6 +8,7 @@ import { ArrowRight, KeyRound } from "lucide-preact";
 import type { AccessPath, TablePage, TableUsage } from "../../api/dynamodb";
 import { countWords } from "../../lib/apiPage";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
 import {
   capacityUsed,
@@ -178,7 +179,12 @@ function Paths({ page }: { page: TablePage }) {
 export function OverviewTab({ page, offered }: { page: TablePage; offered: Set<string> }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={tableVerdictLinks(page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={tableVerdictLinks(page)}
+      />
       <Strip page={page} />
       {Object.entries(page.errors).map(([part, code]) => (
         <p key={part} class={`${B_NOTE} aa-b-warn`}>

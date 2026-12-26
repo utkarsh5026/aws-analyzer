@@ -12,16 +12,19 @@ the pure analysis in bedrock_kb/analysis/overview.py:
     sources    each data source as the page's "how it's built" shows it, then the embedding model and vector store
     cost       what it costs before any question is asked, part by part
     findings   kb_findings and inventory_findings, worst first; `passing`, the checks it passed
+    answers    why some files aren't found and whether its answers can be wrong (bedrock_kb/analysis/answers.py), none
+               when every file is in and up to date
 
 Nothing here writes to AWS: the sync commands are to copy.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from .._kit.fmt import _utcnow
+from ..bedrock_kb.analysis.answers import missing_answer, wrong_answer
 from ..bedrock_kb.analysis.cost import vector_store_monthly_cost
 from ..bedrock_kb.analysis.files import inventory_findings, sort_files, sync_needed
 from ..bedrock_kb.analysis.findings import kb_findings
@@ -32,7 +35,7 @@ from ..bedrock_kb.analysis.settings import _STORE_BILLED_BY, describe_chunking, 
 from ..bedrock_kb.helpers import sync_command
 from ..bedrock_kb.models import FILE_STATES, DataSourceInfo, FileInventory, IngestionJob, KnowledgeBaseInfo
 from .kb_pages import KbPages, StateCount, SyncStep, _kb_json, _state_counts
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 
 SQUARES_MOST = 200
 SYNC_DAYS = 30
@@ -148,6 +151,7 @@ class OverviewPage:
     errors: dict[str, str]
     read_at: datetime
     from_memory: bool
+    answers: list[PageAnswer] = field(default_factory=list)
 
 
 def _page_sync(ds: DataSourceInfo, job: IngestionJob) -> PageSync:
@@ -249,4 +253,5 @@ def overview_page(pages: KbPages, kb: str, *, refresh: bool = False) -> Overview
         sync_steps=[SyncStep(ds_id, inventory.sources.get(ds_id, ds_id), sync_command(kb_id, ds_id, region))
                     for ds_id in sync_needed(inventory)],
         errors=dict(info.errors), read_at=kept.read_when, from_memory=from_memory,
+        answers=page_answers([missing_answer(info, inventory, region), wrong_answer(info, inventory, region)]),
     )

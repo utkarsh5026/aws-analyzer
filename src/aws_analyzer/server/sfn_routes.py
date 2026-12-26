@@ -5,8 +5,9 @@ a state machine's page, and GET .../marks?by=failures|timings|execution[&executi
 [&refresh=true], what colours its graph (sfn_pages.py), GET /api/stepfunctions/executions/<machine>?days= and GET
 /api/stepfunctions/execution?machine=&ref=[&started=], its Executions tab's list and one execution inspected
 (sfn_executions.py), GET /api/stepfunctions/compare?machine=&ref=[&other=], that execution beside another
-(sfn_compare.py), GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py), and GET and
-POST /api/stepfunctions/start/<machine>, its Start tab, the one route here that changes something (sfn_start.py). sfn_list,
+(sfn_compare.py), GET /api/stepfunctions/failures/<machine>?days=, its Failures tab (sfn_failures.py), GET
+/api/stepfunctions/why/<machine>?days=, what Nim says of why it fails, read only when it's asked, and GET and POST
+/api/stepfunctions/start/<machine>, its Start tab, the one route here that changes something (sfn_start.py). sfn_list,
 sfn_pages, sfn_executions and sfn_start, and the stepfunctions analyzer with them, are imported the first time they're asked for,
 so `aws_analyzer.server.app` alone loads no analyzer.
 """
@@ -159,6 +160,10 @@ def _add_execution_routes(app: FastAPI, runner: ReportRunner, check_token: Calla
     @app.get(f"/api/{SERVICE}/failures/{{machine:path}}", dependencies=[Depends(check_token)])
     def failure_cases(machine: str, days: int = 7, refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: kept_reads().failures(machine, days=days, refresh=refresh))
+
+    @app.get(f"/api/{SERVICE}/why/{{machine:path}}", dependencies=[Depends(check_token)])
+    def why_failing(machine: str, days: int = 7) -> dict[str, Any]:
+        return _answer(lambda: kept_reads().why(machine, days=days))
 
     @app.get(f"/api/{SERVICE}/execution", dependencies=[Depends(check_token)])
     def one_execution(machine: str, ref: str, started: str = "", refresh: bool = False) -> dict[str, Any]:

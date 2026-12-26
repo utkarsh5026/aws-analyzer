@@ -32,6 +32,7 @@ import {
   percentWords,
 } from "../../lib/apiPage";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import type { ChartDay } from "../../lib/overview";
 import type { Route } from "../../lib/route";
 import { parseRoute } from "../../lib/route";
@@ -277,7 +278,12 @@ function OverviewBody({ page, names, offered }: { page: Page; names: string[]; o
   const stage = page.api.stage;
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={apiVerdictLinks(page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={apiVerdictLinks(page)}
+      />
       <Strip page={page} />
       <Notes page={page} />
       {page.daily.some((day) => day.requests > 0) ? <CallsChart page={page} /> : null}
