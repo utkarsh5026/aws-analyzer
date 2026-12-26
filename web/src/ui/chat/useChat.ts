@@ -33,6 +33,7 @@ import {
   withTurn,
 } from "../../lib/chat";
 import { type SettingValues, startingValues, valuesFromText } from "../../lib/settings";
+import { useFollowedHere } from "../../notifications";
 
 const PLACE_KEY = "aa-kb-chat";
 const SETTINGS_KEY = "aa-kb-chat-settings";
@@ -145,6 +146,8 @@ export function useChat(settings: SettingValues, { asked = "", pinned = "" }: Op
   const [isOpening, setOpening] = useState(Boolean(place.chat));
   const earlier = useEarlierChats();
   const following = useRef<Following | null>(null);
+  const [lastJob, setLastJob] = useState("");
+  useFollowedHere(lastJob && `chat|${lastJob}`);
 
   useEffect(() => keep(PLACE_KEY, place), [place]);
 
@@ -239,6 +242,7 @@ export function useChat(settings: SettingValues, { asked = "", pinned = "" }: Op
       else setFailed({ ...asking, why: why || "It ended without an answer.", written });
     };
     setAnswering({ ...asking, written, job });
+    setLastJob(job);
     following.current = followJobEvents(
       job,
       {

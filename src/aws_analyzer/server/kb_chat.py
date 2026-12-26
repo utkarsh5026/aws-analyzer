@@ -42,9 +42,12 @@ from .._kit.blocks import _Findings, _Note
 from .._kit.errors import _error_code, _Hint
 from .._kit.themes import _theme_name
 from .jobs import DONE, FAILED, STOPPED, Job, JobStopped
+from .notifications.errands import CHAT, Errand, Outcome, first_words, quoted
 
 log = logging.getLogger("aws_analyzer.server")
 SERVICE = "bedrock_chat"
+CHAT_HOME = "bedrock_kb"
+CHAT_PAGE = f"#/{CHAT_HOME}/chat"
 CHAT_HOURS = 6
 CHATS_HELD = 30
 TEXT_EVERY = 0.1
@@ -100,6 +103,17 @@ class Conversation:
     lock: threading.Lock = field(default_factory=threading.Lock)
     used: float = field(default_factory=time.monotonic)
     job: Job | None = None
+
+
+def answer_outcome(answer: Any, question: str) -> Outcome:
+    """
+    How a question ended, as its notification says it: how the answer begins, or how many passages a search found.
+    """
+    if answer.retrieve_only:
+        passages = "1 passage" if len(answer.sources) == 1 else f"{len(answer.sources)} passages"
+        return Outcome(False, f"Your search for {quoted(question)} found {passages}", action="Read them")
+    return Outcome(False, f"Your knowledge base answered {quoted(question)}", first_words(answer.text),
+                   action="Read it")
 
 
 def _asking_json(job: Job | None) -> dict[str, Any] | None:
@@ -327,7 +341,7 @@ class KbChats:
             raise ChatBusy("This conversation is still answering: wait for it, or press Stop.")
         chat.used = time.monotonic()
         job = Job(SERVICE, "retrieve" if question.retrieve_only else "ask", f"ask({text!r})", {"question": text},
-                  shown=False)
+                  shown=False, errand=Errand(CHAT, CHAT_HOME, f"Answer to {quoted(text)}", CHAT_PAGE))
         chat.job = job
         try:
             self.runner.jobs.start(job, lambda started: self._answer(started, chat, question, text, settings))
@@ -388,6 +402,7 @@ class KbChats:
             sender = _TextSender(job)
             answer = view._turn(text, None if question.retrieve_only else sender.seen,
                                 retrieve_only=question.retrieve_only)
+            job.outcome = answer_outcome(answer, text)
             job.add("turn", {"chat": chat.id,
                              "turn": turn_json(view, answer, len(view.answers), self.runner.settings.max_rows)})
         except JobStopped:

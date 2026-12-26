@@ -4,7 +4,7 @@
  * wait to be looked at, "2 ready", which goes to the first of them.
  */
 
-import { BellDot, ChevronDown, Layers, X } from "lucide-preact";
+import { ChevronDown, Inbox, Layers, X } from "lucide-preact";
 import { closeService, closeTab, closeWhere, serviceOf, tabGroups } from "../lib/tabs";
 import { catalog, changeTabs, switchToTab, tabs, tabsLeftOut } from "../state";
 import { unseen } from "../tabActivity";
@@ -165,7 +165,7 @@ export function ReadyTabs() {
       href={first ?? "#/"}
       title={`Results not looked at yet in ${services === 1 ? "one service" : `${services} services`}: open the first`}
     >
-      <Icon of={BellDot} />
+      <Icon of={Inbox} />
       {`${waiting.size} ready`}
     </a>
   );

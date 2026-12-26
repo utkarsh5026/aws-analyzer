@@ -76,6 +76,7 @@ function wall(...tiles: Tile[]): Wall {
     story: { lead: "", rest: "" },
     sets: [],
     unsaved: [],
+    notified: "",
   };
 }
 
@@ -145,7 +146,18 @@ describe("tileOf", () => {
 
 function event(what: WatchEvent["what"], id: string, minute: number): WatchEvent {
   const at = `2026-12-22T10:0${minute}:00Z`;
-  return { what, tile_id: id, shown: id, service: "", says: "", more: "", at, wait: "", is_bad: false };
+  return {
+    what,
+    tile_id: id,
+    shown: id,
+    service: "",
+    says: "",
+    more: "",
+    at,
+    wait: "",
+    is_bad: false,
+    notification: "",
+  };
 }
 
 describe("newsSince", () => {

@@ -16,7 +16,8 @@ streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with e
 GET /api/bedrock_kb/kbs the knowledge base list in two steps (kb_list.py), GET /api/bedrock_kb/kbs/<kb>/... a knowledge base's files, one file's chunks and a question
 asked of it (kb_pages.py, its routes in kb_routes.py), GET /api/messaging/overview SQS, SNS and EventBridge's page
 (messaging_pages.py, its route in messaging_routes.py), GET, POST and DELETE /api/watch the things watched all
-at once (watch/), GET /api/athena/overview, /query/<id> and /tables/<name>
+at once (watch/), GET, POST and DELETE /api/notifications what happened (notifications/),
+GET /api/athena/overview, /query/<id> and /tables/<name>
 and POST /api/athena/plan Athena and the Glue catalog's pages (athena_routes.py), with --allow-uploads the uploads and copies to S3
 (s3_uploads.py, s3_copies.py; 403 without it), GET /api/vpc/vpcs the VPC list in two steps (vpc_list.py) and
 GET /api/vpc/vpcs/<vpc> a VPC's page (vpc_pages.py, their routes in vpc_routes.py), GET /api/cloudwatch_logs/lines,
@@ -91,6 +92,7 @@ from .redshift_routes import add_redshift_routes
 from .machine_routes import add_machine_routes
 from .sagemaker_routes import add_sagemaker_routes
 from .live import LiveHub, add_live_routes
+from .notifications.routes import add_notification_routes
 from .watch.routes import LazyWatcher, add_watch_routes
 from .permissions import read_permissions
 from .ping import add_ping_routes
@@ -739,6 +741,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
         watcher.stop()
+        runner.executions.stop()
         runner.jobs.shutdown()
         await run_in_threadpool(uploads.drop_all)
         await hub.close()
@@ -762,6 +765,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
 
     _add_routes(app, runner, token, cookie, agent)
     add_watch_routes(app, watcher, _token_check(token))
+    add_notification_routes(app, runner.center, _token_check(token))
     add_live_routes(app, hub, check=lambda request, given: _check_stream_token(request, given, token),
                     is_token=lambda given: _is_token(given, token),
                     header=TOKEN_HEADER)

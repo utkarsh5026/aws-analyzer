@@ -119,6 +119,8 @@ export interface JobSummary {
   progress: Progress | null;
   events: number;
   stopping: boolean;
+  /** Whether the server itself puts its end in the notification centre (server/notifications/errands.py). */
+  is_errand: boolean;
 }
 
 /** A report a job showed: as the notebook draws it, and as blocks. */

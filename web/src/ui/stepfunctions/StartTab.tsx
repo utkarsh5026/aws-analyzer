@@ -23,6 +23,7 @@ import {
   startedVerdict,
   startSetupAddress,
 } from "../../lib/startExecution";
+import { useFollowedHere } from "../../notifications";
 import { Icon } from "../Icon";
 import { JsonEditor } from "../JsonEditor";
 import { B_NOTE, CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
@@ -120,6 +121,7 @@ function useFollowed(machine: string, started: StartedExecution, isKept: boolean
 }
 
 function Followed({ setup, started, days }: { setup: StartSetup; started: StartedExecution; days: number }) {
+  useFollowedHere(`execution|${started.arn}`);
   const { view, stopped } = useFollowed(setup.machine, started, setup.keeps_history);
   const [picked, setPicked] = useState("");
   const page = executionPage(setup.machine, started, "", days);

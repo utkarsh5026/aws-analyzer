@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from ..page_parts import page_json
 from ..runner import ReportRunner
 from .kinds import NotFound
-from .store import WatchStore, watches_path
+from .store import WatchStore, watch_place, watches_path
 
 _AWS_REFUSED = 502
 _WALL_FULL = 409
@@ -66,11 +66,12 @@ class LazyWatcher:
         """
         The watcher.
         """
-        from .watcher import Watcher, watch_place
+        from .watcher import Watcher
 
         with self._making:
             if self._watcher is None:
-                self._watcher = Watcher(self.runner, WatchStore(watches_path(), watch_place(self.runner)))
+                store = WatchStore(watches_path(), watch_place(self.runner.settings))
+                self._watcher = Watcher(self.runner, store, center=self.runner.center())
             return self._watcher
 
     def stop(self) -> None:

@@ -284,7 +284,7 @@ Press **Watch** on a thing's page, or on its line in a list, or press <kbd>W</kb
 - **A table needs attention** when it keeps turning requests away (throttling), and its row says whether they were reads or writes and on which index. A short burst, or using over 90% of the capacity it's set to, is amber.
 - **An API needs attention** when its requests end in a server error (5xx), and its row names the route and the error, read from its access log: `504 on POST /orders: Endpoint request timed out`. Refusing half its requests (4xx), or taking nearly as long as API Gateway waits, is amber. Its main stage is the one watched.
 
-When something starts needing attention, a notice says so on whatever page you're on, and the count shows on the Watch tab and in the browser tab's title. It stays until you close it or open the wall. When the thing recovers, a short notice says that too.
+When something starts needing attention, a notice says so on whatever page you're on, and the count shows on the Watch tab and in the browser tab's title. It stays until you close it or open the wall. When the thing recovers, a short notice says that too. Both are kept [behind the bell](#notifications).
 
 ### Tell me when… { #tell-me }
 
@@ -327,6 +327,40 @@ Only the open set is read, so the others cost nothing and don't tell you anythin
     It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
 
     What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, and what to tell you about each), so it's there next time and a restarted server goes on waiting. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
+
+## Everything that happened, behind the bell { #notifications }
+
+Start something, go and do something else, and Nim tells you when it's over. What you missed waits behind the bell at the top of every page.
+{ .gist }
+
+![The bell's list open over the home page. Nim, under a small storm, says: One thing needs you. It's orders-etl: Failed with KeyError: 'customer_id'. The rest is good news: 2 things finished fine. Below, See its run, the questions What do I do first? and What finished?, then Needs you with the failed call, See its run and Ask the agent why, and Today with an order-pipeline execution that worked and the agent's answer](images/browser-bell-light.webp#only-light){ width="984" height="750" loading=lazy }
+![The bell's list open over the home page. Nim, under a small storm, says: One thing needs you. It's orders-etl: Failed with KeyError: 'customer_id'. The rest is good news: 2 things finished fine. Below, See its run, the questions What do I do first? and What finished?, then Needs you with the failed call, See its run and Ask the agent why, and Today with an order-pipeline execution that worked and the agent's answer](images/browser-bell-dark.webp#only-dark){ width="984" height="750" loading=lazy }
+
+Nim sums it up and says where to start; a question under it is answered from the list, with no AI.
+{ .muted }
+
+| It tells you about | When |
+|---|---|
+| A Lambda function you invoked | the call ends: whether it worked, or the error and its line |
+| A Step Functions execution you started | it ends, however long it takes, while `aws-analyzer serve` runs |
+| The agent, or a knowledge base's chat | the answer is ready |
+| Files you copied or uploaded in S3 | they're all there, or some aren't and why |
+| A command on another tab | it finishes or fails |
+| Anything you [watch](#watch) | it starts failing, recovers, or what you [asked to be told](#tell-me) happens |
+
+- **While it runs**, a dot on the bell says so, and *Under way* in its list shows for how long.
+- **When it ends**, Nim says so in the corner of whatever page you're on. Not if you stayed and saw it end.
+- **Needs you** comes first: what failed and you haven't looked at, and what's still failing.
+- **A watched thing that fails and recovers is one line**, with how long it lasted.
+- **Ask the agent why**, on a failure, asks the agent about that function, state machine, queue or API.
+
+Opening a line marks it as looked at. *Clear* forgets the list, but for what hasn't recovered yet.
+
+??? more "What isn't there, and where the list is kept"
+
+    Something you stopped yourself isn't news. An Express execution isn't followed once you leave it, because Step Functions doesn't say how one ended; its log does, on its page. What was still running when `aws-analyzer serve` stopped isn't told either.
+
+    The list is one file on the server, `~/.cache/aws-analyzer/watch/watches.notifications.json`, beside what you watch, so it's still there after a restart. It holds titles and a line each, never a call's event or answer in full.
 
 ## Every function, at a glance { #functions }
 

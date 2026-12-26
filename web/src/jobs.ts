@@ -31,6 +31,7 @@ export interface TrackedJob {
   /** When the page started following it (Date.now()), for the seconds while it runs. */
   started: number;
   stopping: boolean;
+  is_errand: boolean;
 }
 
 /** Every job followed, newest first. */

@@ -2,13 +2,11 @@
 What's watched, kept in one small JSON file so it survives a closed tab and a restarted server: watches.json in the
 cache's watch/ folder, or AWS_ANALYZER_WATCHES's path (off keeps nothing on disk). It holds kinds and names, by the
 profile and region the server reads, so a server on another account shows that account's own, and what someone asked to
-be told about each (waits.py), so a restarted server goes on waiting, and the saved sets (sets.py). Written to
-<name>.part then renamed, readable by this user only; nothing deletes it.
+be told about each (waits.py), so a restarted server goes on waiting, and the saved sets (sets.py).
 """
 
 from __future__ import annotations
 
-import json
 import os
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +14,7 @@ from typing import Any
 
 from ..._kit.history import _OFF
 from ..._kit.local_files import sandbox_cache
+from ..kept_file import read_kept, write_kept
 from .model import Wait, Watch
 from .sets import SetShelf, WatchSet
 
@@ -37,12 +36,11 @@ def watches_path() -> Path | None:
     return Path(sandbox_cache()) / WATCHES_FOLDER / WATCHES_FILE
 
 
-def _read_all(path: Path) -> dict[str, Any]:
-    try:
-        kept = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return kept if isinstance(kept, dict) else {}
+def watch_place(settings: Any) -> str:
+    """
+    Whose watches these are in the file: the profile and region the server was started with.
+    """
+    return f"{settings.profile or 'default'}|{settings.region or 'default'}"
 
 
 def _wait_of(entry: Any) -> Wait | None:
@@ -111,9 +109,7 @@ class WatchStore:
         """
         What's watched here, in the order it was added; nothing when the file isn't there or can't be read.
         """
-        if self.path is None:
-            return []
-        entries = _read_all(self.path).get(self.place)
+        entries = read_kept(self.path).get(self.place)
         found = [_watch_of(entry) for entry in entries] if isinstance(entries, list) else []
         return [watch for watch in found if watch is not None]
 
@@ -121,7 +117,7 @@ class WatchStore:
         """
         The sets saved here; none when the file isn't there or can't be read.
         """
-        shelves = _read_all(self.path).get(SETS_KEY) if self.path else None
+        shelves = read_kept(self.path).get(SETS_KEY)
         entry = shelves.get(self.place) if isinstance(shelves, dict) else None
         if not isinstance(entry, dict) or not isinstance(entry.get("sets"), list):
             return SetShelf()
@@ -133,20 +129,8 @@ class WatchStore:
         Keeps these as what's watched here, and as the saved sets when they're given; other places' stay as they are.
         False when it couldn't be written (they're watched all the same, until the server stops).
         """
-        if self.path is None:
-            return False
-        kept = _read_all(self.path)
-        kept[self.place] = [_watch_entry(watch) for watch in watches]
+        changed: dict[str, Any] = {self.place: [_watch_entry(watch) for watch in watches]}
         if shelf is not None:
-            shelves = kept.get(SETS_KEY)
-            kept[SETS_KEY] = {**(shelves if isinstance(shelves, dict) else {}), self.place: _shelf_entry(shelf)}
-        part = self.path.with_name(f"{self.path.name}.part")
-        try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-                json.dump(kept, file, indent=2)
-            os.replace(part, self.path)
-        except OSError:
-            return False
-        return True
+            shelves = read_kept(self.path).get(SETS_KEY)
+            changed[SETS_KEY] = {**(shelves if isinstance(shelves, dict) else {}), self.place: _shelf_entry(shelf)}
+        return write_kept(self.path, changed)

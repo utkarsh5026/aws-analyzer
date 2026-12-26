@@ -38,6 +38,9 @@ from .._kit.view import _commands, _parse_call
 from .attention import ATTENTION_KEPT, Attention, cards_of, check_for, concerns_of, note_of, nothing_of, opened, verdict_of
 from .catalog import BY_KEY, Parameter, Service, argument_value, served_names, view_commands
 from .jobs import DONE, FAILED, STOPPED, Job, JobBoard, JobStopped, job_progress
+from .notifications.errands import ErrandDesk
+from .notifications.execution_watch import ExecutionWatch
+from .notifications.lazy import LazyCenter
 from .opening import runs_on_open
 from .region import NO_REGION, region_shown
 from .resources import LISTERS, NAMES_KEPT, ResourceIndex, sorted_resources
@@ -233,6 +236,9 @@ class ReportRunner:
         self._services = {key: _Service([_Lane(view)]) for key, view in (views or {}).items()}
         self._making = threading.Lock()
         self.jobs = JobBoard()
+        self.center = LazyCenter(self.settings)
+        self.jobs.desk = ErrandDesk(self.center)
+        self.executions = ExecutionWatch(lambda: self.core("stepfunctions"), self.center)
 
     def read_region(self, region: str) -> None:
         """

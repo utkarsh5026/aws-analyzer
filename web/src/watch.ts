@@ -35,6 +35,8 @@ export interface WatchNotice {
   more: string;
   /** Whether it leads to the Watch tab. */
   isNews: boolean;
+  /** What the notification centre keeps it as, '' when it keeps nothing of it. */
+  kept: string;
 }
 
 export const watchNotices = signal<WatchNotice[]>([]);
@@ -77,8 +79,12 @@ function raise(notice: WatchNotice, staysFor?: number) {
 function tell(event: WatchEvent) {
   const { title, more, isBad } = noticeWords(event);
   const id = eventKey(event);
-  const notice: WatchNotice = { id, service: event.service, tone: isBad ? "bad" : "ok", title, more, isNews: true };
-  raise(notice, event.what === "recovered" ? RECOVERED_MS : undefined);
+  const tone = isBad ? "bad" : "ok";
+  const kept = event.notification;
+  raise(
+    { id, service: event.service, tone, title, more, isNews: true, kept },
+    event.what === "recovered" ? RECOVERED_MS : undefined,
+  );
   notifyDesktop(`aws-analyzer ${id}`, title, more, `#/${WATCH_PAGE}`);
 }
 
@@ -126,7 +132,8 @@ async function askNow() {
 function refused(problem: unknown, thing: string) {
   const more = problem instanceof Error ? problem.message : String(problem);
   const service = wall.value?.kinds.find((each) => thing.startsWith(each.kind))?.service ?? "";
-  raise({ id: `refused ${thing}`, service, tone: "bad", title: "That didn't work", more, isNews: false }, REFUSED_MS);
+  const id = `refused ${thing}`;
+  raise({ id, service, tone: "bad", title: "That didn't work", more, isNews: false, kept: "" }, REFUSED_MS);
 }
 
 /** The tile that watches a thing, if one does. */

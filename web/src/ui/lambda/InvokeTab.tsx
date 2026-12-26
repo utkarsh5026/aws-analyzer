@@ -44,6 +44,7 @@ import { actionLabel, overviewActionRoute } from "../../lib/overview";
 import { ERRORS_TAB, functionPage, LOGS_TAB, pageForAction } from "../../lib/pages";
 import { dollars } from "../../lib/performance";
 import { mergeRuns, runTime } from "../../lib/runs";
+import { useFollowedHere } from "../../notifications";
 import { CodeText } from "../Coloured";
 import { Icon } from "../Icon";
 import { JsonEditor } from "../JsonEditor";
@@ -133,9 +134,11 @@ interface CallState {
   page: InvokePage | null;
   notes: InvokeNote[];
   startedAt: number;
+  /** The job that makes the call, '' before there's one. */
+  job: string;
 }
 
-const IDLE: CallState = { phase: "idle", sent: null, runs: [], page: null, notes: [], startedAt: 0 };
+const IDLE: CallState = { phase: "idle", sent: null, runs: [], page: null, notes: [], startedAt: 0, job: "" };
 
 function useElapsed(isRunning: boolean, since: number): number {
   const [now, setNow] = useState(Date.now());
@@ -152,6 +155,7 @@ function useCall(name: string, onAnswered: (page: InvokePage) => void) {
   const [state, setState] = useState<CallState>(IDLE);
   const following = useRef<Following | null>(null);
   useEffect(() => () => following.current?.close(), []);
+  useFollowedHere(state.job && `invoke|${state.job}`);
 
   const call = async (event: string, qualifier: string, dryRun: boolean) => {
     following.current?.close();
@@ -164,6 +168,7 @@ function useCall(name: string, onAnswered: (page: InvokePage) => void) {
       setState({ ...IDLE, phase: "done", notes: [{ text, level: "warn" }] });
       return;
     }
+    setState((now) => ({ ...now, job }));
     following.current = followJobEvents(
       job,
       {
