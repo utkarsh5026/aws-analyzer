@@ -15,6 +15,11 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - It no longer says an API's access log lacks Lambda's request IDs when the log records them.
   - A WebSocket API's routes behind `$connect` aren't called open to anyone.
   - An API or state machine that doesn't exist is a plain answer, no longer a failed read the agent checks twice.
+- 🤖 **Agent: sees all of a small DynamoDB table** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
+  - Up to 1 MB, it reads every item instead of a sample, so a rare odd item isn't missed.
+  - One read of all your tables now says which are unused, expire items, or lack recovery or deletion protection.
+- 🤖 **Agent: compares what idle knowledge bases cost** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
+  - The list of knowledge bases has each one's cost while nobody asks anything, so it needn't open them one by one.
 
 ## [0.90.0] - 2026-12-26
 

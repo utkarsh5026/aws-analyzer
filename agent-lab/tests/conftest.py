@@ -78,3 +78,13 @@ def tables(seeded):
 
     seed_tables(_data, "us-east-1")
     return seeded
+
+
+@pytest.fixture
+def knowledge_bases(seeded):
+    """
+    What BedrockKBAnalyzer() takes to read the demo's knowledge bases (client, clients), beside its functions.
+    """
+    from aws_analyzer.server.demo import _data
+
+    return _data("demo").seed_bedrock_kb()

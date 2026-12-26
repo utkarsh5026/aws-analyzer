@@ -19,6 +19,7 @@ happens, which is what the lab's page draws. A new service is a <service>_facts.
 from __future__ import annotations
 
 from .apigateway_facts import read_apigateway_facts
+from .bedrock_kb_facts import read_bedrock_kb_facts
 from .dynamodb_facts import read_dynamodb_facts
 from .facts import Fact, FactSheet, Subject
 from .helper import Helper, TrialProblem, agent_like, agent_on
@@ -31,5 +32,5 @@ from .stepfunctions_facts import read_stepfunctions_facts
 
 __all__ = ["FACT_READERS", "Fact", "FactSheet", "Helper", "Mark", "Point", "PointMark", "Subject", "TrialEvent",
            "TrialPlan", "TrialProblem", "TrialQuestion", "TrialRunner", "WrongClaim", "agent_like", "agent_on",
-           "question_kinds", "read_apigateway_facts", "read_dynamodb_facts", "read_lambda_facts", "read_s3_facts",
-           "read_stepfunctions_facts"]
+           "question_kinds", "read_apigateway_facts", "read_bedrock_kb_facts", "read_dynamodb_facts", "read_lambda_facts",
+           "read_s3_facts", "read_stepfunctions_facts"]

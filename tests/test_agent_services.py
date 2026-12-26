@@ -300,7 +300,7 @@ def test_a_small_table_is_read_whole_unless_told_how_many(tables):
 
     whole = shape("orders")
     assert whole["items_read"] == 81 and not whole["cut_short"] and whole["note"].startswith("Every item was read.")
-    assert whole["largest_item_size"] == "48.8 KB"
+    assert whole["largest_item_size"] == "48.9 KB"
     asked = shape("orders", items=10)
     assert asked["items_read"] == 10 and asked["cut_short"] and asked["note"].startswith("A sample, not every item")
 

@@ -33,8 +33,9 @@ WAIT_MS = 30_000
 
 
 @pytest.fixture
-def lab(buckets, workflows, apis, tables):
-    return Lab(AgentAnalyzer(toolkits=toolkits_on(workflows, apis), **{**buckets, "chat_model": TrialModel()}))
+def lab(buckets, workflows, apis, tables, knowledge_bases):
+    toolkits = toolkits_on(workflows, apis, knowledge_bases)
+    return Lab(AgentAnalyzer(toolkits=toolkits, **{**buckets, "chat_model": TrialModel()}))
 
 
 @pytest.fixture
@@ -74,9 +75,10 @@ def test_every_service_can_be_picked_and_says_what_it_sends(client):
     assert [each["key"] for each in offered] == list(FACT_READERS)
     assert {each["key"]: each["place"] for each in offered} == {"lambda": "us-east-1", "s3": "this account",
                                                                    "stepfunctions": "us-east-1", "apigateway": "us-east-1",
-                                                                   "dynamodb": "us-east-1"}
+                                                                   "dynamodb": "us-east-1", "bedrock_kb": "us-east-1"}
     assert "never what's in a file" in offered[1]["sends"] and "but not their values" in offered[2]["sends"]
     assert "but not who called" in offered[3]["sends"] and "but not their values" in offered[4]["sends"]
+    assert "but not what's in the documents" in offered[5]["sends"]
 
 
 def test_one_runs_at_a_time_and_stop_ends_it(client, monkeypatch):
@@ -185,7 +187,8 @@ def test_the_page_runs_a_test_and_opens_a_question(address, page):
 
 
 @pytest.mark.parametrize(("key", "place"), [("s3", "this account"), ("stepfunctions", "us-east-1"),
-                                            ("apigateway", "us-east-1"), ("dynamodb", "us-east-1")])
+                                            ("apigateway", "us-east-1"), ("dynamodb", "us-east-1"),
+                                            ("bedrock_kb", "us-east-1")])
 def test_the_page_tests_the_service_picked(address, page, key, place):
     service = SERVICES[key]
     page.goto(address)

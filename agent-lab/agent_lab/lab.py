@@ -63,6 +63,9 @@ SERVICES = {
     "dynamodb": Service("DynamoDB", "DynamoDB tables",
                         "Table, index and attribute names, settings, sizes, and the types and key shapes of items, but not "
                         "their values,"),
+    "bedrock_kb": Service("Bedrock Knowledge Bases", "Bedrock knowledge bases",
+                          "Knowledge base, data source and file names, settings, sync counts and error messages, but not what's "
+                          "in the documents,"),
 }
 
 

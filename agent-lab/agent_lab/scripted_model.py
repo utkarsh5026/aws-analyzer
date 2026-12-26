@@ -20,6 +20,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 from .apigateway_topics import APIGATEWAY_TOPICS
+from .bedrock_kb_topics import BEDROCK_KB_TOPICS
 from .dynamodb_topics import DYNAMODB_TOPICS
 from .lambda_topics import LAMBDA_TOPICS
 from .s3_topics import S3_TOPICS
@@ -36,14 +37,16 @@ POINT = re.compile(r"^(\d+)\. (.+) \(facts: [^)]*\)$", re.MULTILINE)
 ALL_NUMBERS = re.compile(r"\d[\d,]*")
 MOVED = re.compile(r"^\[[^\]\s]+\] (.+) \(read again after the answers: (.+)\)$", re.MULTILINE)
 TOPICS_BY_LIST = {"region.functions": LAMBDA_TOPICS, "account.buckets": S3_TOPICS, "region.machines": STEPFUNCTIONS_TOPICS,
-                  "region.apis": APIGATEWAY_TOPICS, "region.tables": DYNAMODB_TOPICS}
+                  "region.apis": APIGATEWAY_TOPICS, "region.tables": DYNAMODB_TOPICS,
+                  "region.kbs": BEDROCK_KB_TOPICS}
 TOPICS = tuple(topic for topics in TOPICS_BY_LIST.values() for topic in topics)
 NAME = re.compile(r"\b(?:[a-z]+(?:-[a-z0-9]+)+|(?:[A-Z][a-z]+){2,})\b")
 NOT_THERE = re.compile(r"^There is (no [\w ]+?) called")
 MISSING = re.compile(r"no access log|no request limit|wasn't called|no secondary index|nothing read or wrote|"
-                     r"one type of value|recovery is o(?:n|ff)")
+                     r"one type of value|recovery is o(?:n|ff)|is (?:ACTIVE|FAILED|COMPLETE|DELETE|RETAIN)|none of the syncs|never been synced|"
+                     r"indexed as it is now")
 COUNTED = ("calls failed", "files were written", "executions didn't succeed", "calls got a server error",
-           "were throttled")
+           "were throttled", "are up to date")
 ABOUT = re.compile(r"^([\w-]+): ")
 
 

@@ -25,7 +25,8 @@ agent-lab                                 # --region eu-west-1, --profile dev
 
 Open the link it prints. If the agent has no model yet, the first page asks for one (Amazon Bedrock, OpenAI, Azure
 OpenAI, Anthropic, ...). Fill in the sentence, starting with what to ask about (your
-Lambda functions, S3 buckets, Step Functions state machines or API Gateway APIs), press **Run the test** and watch.
+Lambda functions, S3 buckets, Step Functions state machines, API Gateway APIs, DynamoDB tables or Bedrock knowledge
+bases), press **Run the test** and watch.
 
 ### With Azure OpenAI
 
@@ -53,10 +54,13 @@ Nobody knows the right answers about your account beforehand, so each test works
    from the execution to the state it stopped at and the Lambda run behind it: "3 executions stopped at LoadOrders (the
    Lambda function orders-etl) with KeyError". For API Gateway, every API's setup and counts, then what its access log
    says about the calls that failed, followed to the Lambda run behind them: "POST /orders, which goes to the Lambda
-   function orders-etl, answered 36 calls with status 504".
+   function orders-etl, answered 36 calls with status 504". For DynamoDB, every table's setup, use and throttles, then
+   what the items of the small ones look like: "126 requests to user-events were throttled: 0 on the table itself, 126
+   writes on its index by-kind". For Bedrock knowledge bases, how each is set up and synced, then which files searches miss
+   or find an old version of: "support-docs has 44 files: 2 failed to index, 1 changed since they were indexed".
 2. **Questions.** A model turns those facts into questions someone would ask, each with the points a right answer
    makes. A point holding a number, a name, a path or an error its facts don't is thrown away, so the model can't
-   invent an answer. Some questions are traps about a function, bucket, state machine or API that doesn't exist.
+   invent an answer. Some questions are traps about a function, a table or whatever you picked that doesn't exist.
 3. **Answers.** The agent answers each question with its own tools. It never sees the facts or the points.
 4. **Marks.** The model compares each answer with the points, and must quote the answer's own words for every mark. A
    quote that isn't there counts for nothing. Counts that move by themselves are read again before an answer is called
@@ -83,12 +87,14 @@ click one.
 
 ## What to know
 
-- **Lambda, S3, Step Functions and API Gateway so far.** Another service is a `<service>_facts.py` in `agent_lab/trials/`, its line in
+- **Lambda, S3, Step Functions, API Gateway, DynamoDB and Bedrock knowledge bases so far.** Another service is a `<service>_facts.py` in `agent_lab/trials/`, its line in
   `FACT_READERS`, and its words in `SERVICES` (`lab.py`).
 - **What leaves AWS.** For Lambda: function names, settings and error messages. For S3: bucket, folder and file names,
   sizes and settings, never what's in a file. For Step Functions: state machine, state and execution names, settings,
   error messages and the names of an input's fields, but not their values. For API Gateway: API, route and function
-  names, settings, status codes and error messages, never who called. They go to the model you pick, to write the
+  names, settings, status codes and error messages, never who called. For DynamoDB: table, index and attribute names,
+  settings, sizes and the types and key shapes of items, but not their values. For Bedrock knowledge bases: their names,
+  data sources, file names, settings, sync counts and error messages, never what's in the documents. They go to the model you pick, to write the
   questions and mark the answers.
 - **Big S3 accounts are read in part.** Up to 8 buckets are looked at closely, and one with more than 20,000 files isn't
   listed, so no question asks about its files. With more than 60 buckets, none compares them all. The page says what was
@@ -98,6 +104,13 @@ click one.
 - **API Gateway says why only with an access log.** Counts cover a week and failed calls the last 24 hours. An API whose
   stage keeps no access log is only asked about its setup and counts, and APIs that share a name aren't looked at
   closely.
+- **DynamoDB's items are read only from small tables**: at most 5,000 items and 1 MB, and not while its reads are being
+  turned away. That takes up to 128 read units a table each time the facts are read, which a test does up to 11 times. Of a
+  larger table, no question asks about its items. Up to 8 tables are looked at closely.
+- **Knowledge bases are tested on their files and syncs, not on their answers.** Whether a search found the right passage
+  is a matter of opinion, so no question asks it. The agent may still choose to search one, or to ask it, which runs a
+  Bedrock model in your account and shows it passages. Up to 8 are looked at closely, and one with more than 5,000 files
+  has none of them counted.
 - **It costs what the models cost.** Set a limit on the first page; it only holds for a model whose price is known.
 - **Marks come from a model.** Use a stronger one to mark than to answer when you can, and ask 20 questions or more
   before you compare two models.

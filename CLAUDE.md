@@ -1520,8 +1520,9 @@ nothing in `src/`, `web/` or `docs/` may import, ship or link to the lab, and `a
 there. Its look is its own too (`agent-lab/web/src/lab.css`), so `/web`'s and `/redesign`'s design rules don't apply to
 it; the code style above does.
 
-- `agent_lab/trials/` is the testing, with no web in it: `lambda_facts.py`, `s3_facts.py`, `stepfunctions_facts.py`
-  and `apigateway_facts.py`, on what `reading.py` shares
+- `agent_lab/trials/` is the testing, with no web in it: `lambda_facts.py`, `s3_facts.py`, `stepfunctions_facts.py`,
+  `apigateway_facts.py`, `dynamodb_facts.py` (reads the items of small tables only, and says none of their values) and
+  `bedrock_kb_facts.py` (files and syncs; it never searches, since how good a result is can't be marked), on what `reading.py` shares
   (a `FactSheet`, sentences with keys, none written by a model; a part that can't be read, or is too big, becomes a
   problem and never a partial fact), `facts.py` (what they share, and `Subject`, the words a service's questions are
   asked in: 'function', 'bucket'; `parts`, the names inside a thing, a state's or an execution's, that a point may
@@ -1534,8 +1535,9 @@ it; the code style above does.
   on `scripted_model.py`, which plays the writer, the agent and the marker and slips on purpose (what it asks is
   `<service>_topics.py`).
 - **Another service** is a `<service>_facts.py` with its `Subject`, its line in `runner.py`'s `FACT_READERS`, its
-  words in `lab.py`'s `SERVICES`, its topics, and its data in `demo.py` (a copy of the agent makes each analyzer anew,
-  so fake clients stay on the toolkit: `DemoWorkflows`, `DemoApis`).
+  words in `lab.py`'s `SERVICES`, its topics, and its data in `demo.py` (`demo_tables.py` for DynamoDB's; a copy of
+  the agent makes each analyzer anew, so fake clients stay on the toolkit: `DemoWorkflows`, `DemoApis`,
+  `DemoKnowledgeBases`).
 - `web/` is the page (Preact; pure side `test.ts`, `scale.ts`, `quote.ts`), built into `agent_lab/site/`, committed:
   `npm run build` there after a change, which `tests/test_site.py` checks.
 - `cd agent-lab && python -m pytest` runs its tests; CI's Agent Lab job does too. `/agent-eval` is the other way to
