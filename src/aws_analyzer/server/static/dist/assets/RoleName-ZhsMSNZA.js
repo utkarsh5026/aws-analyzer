@@ -1,0 +1,1 @@
+import{Rd as e,Rg as t,Xr as n,jg as r}from"./main-B-uidQDb.js";t();function i({role:t}){return t?n(`a`,{href:e(t.split(`/`).at(-1)??t),children:n(`code`,{children:t})}):n(r,{children:`none`})}export{i as t};

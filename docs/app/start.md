@@ -103,7 +103,7 @@ It runs in JupyterLab's terminal, on the same machine as your notebook, with the
 
     Lost the link under the log of requests? Open another terminal and run `aws-analyzer url`: it prints the link of each server running on this machine (`--port 8765` for one, `--plain` for only the link).
 
-3. **Open the link** in a new browser tab. Bookmark pages as you go: the address says which command is open and with what (`#/lambda_functions/errors?name=orders-etl`), so a bookmark or a reload opens it again.
+3. **Open the link** in a new browser tab. Bookmark pages as you go: the address says which command is open and with what (`#/lambda_functions/@function/orders-etl?tab=errors`), so a bookmark or a reload opens it again.
 
 </div>
 

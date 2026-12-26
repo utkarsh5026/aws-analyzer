@@ -368,7 +368,7 @@ The repository has 1 star after three months and 86 minor versions, so more feat
 | 3 | **Watch**: Lambda, SQS, Step Functions, DynamoDB and API Gateway are in, with the wall on one clock, merged logs, "Tell me when" with desktop notifications, and saved sets; more services next | 7 | nothing |
 | 4 | `aws-analyzer demo` (done), first run (done: the page checks the AWS sign-in, `uvx` is tested), the Watch video (done), **launch** (a release, then telling people) | 3 | 3 |
 | 5 | Region and profile switcher (0.5) | 2 to 3 | best before 2 grows |
-| 6 | **Since you left** | 4 | 3 for pins |
+| 6 | **Since you left**: part 1 is in (each service's check is remembered and compared with the last visit's, `server/visits/`); following, the new Home and sharing next | 4 | 3 for pins |
 | 7 | **Fix it** | 6 | nothing (you said yes) |
 | 8 | `aws-analyzer mcp` and `ask` | 2 | nothing, can move earlier |
 | 9 | **What changed** | 5 | snapshots from 6 |

@@ -15,6 +15,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Click the model's name beside Send, then a model: it switches at once, and asks first when that would end a conversation.
   - One searchable list with prices, suggested models first; one switch says how far requests may travel.
   - The other providers are in the same menu, each saying where what the agent reads goes.
+- ⚡ **Browser: Lambda links open the function's own page** ([#545](https://github.com/utkarsh5026/aws-analyzer/pull/545))
+  - A link to a function's errors, logs, runs, performance or code opens that tab, from the agent's answers too, not a notebook report.
+  - Old bookmarks go there by themselves, and *See it as a report* is gone; in a notebook nothing changes.
 
 ## [0.90.0] - 2026-12-26
 

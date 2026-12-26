@@ -23,7 +23,6 @@ import { languageOf } from "../../lib/codeTree";
 import { actionLabel } from "../../lib/overview";
 import { LAMBDA, pageForAction } from "../../lib/pages";
 import { humanSize } from "../../lib/progress";
-import { routeFor } from "../../lib/route";
 import { Icon } from "../Icon";
 import { B_NOTE, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, STATUS } from "../look";
 import { SmallTrouble, Trouble } from "../nim/Said";
@@ -273,7 +272,6 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
     );
   }
   const isEditing = args.editor === EDITOR_ON && page.files.length > 0;
-  const report = routeFor(LAMBDA, "code", { name, file: args.file ?? "", run: "1" });
   return (
     <div class="aa-code-tab tw:flex tw:flex-col tw:gap-4 tw:mt-4.5 tw:[:where(&)_a]:text-accent">
       {page.layout ? (
@@ -303,9 +301,7 @@ export function CodeTab({ name, args }: { name: string; args: Record<string, str
       ) : (
         <p class={B_NOTE}>{page.note ?? "The package holds no files."}</p>
       )}
-      <p class={QUIET}>
-        Nothing in the package is run, and a secrets file's text is never sent. <a href={report}>See it as a report</a>
-      </p>
+      <p class={QUIET}>Nothing in the package is run, and a secrets file's text is never sent.</p>
       {isEditing ? <CodeEditor name={name} args={args} page={page} marks={marks.marks} /> : null}
     </div>
   );
