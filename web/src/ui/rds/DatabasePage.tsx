@@ -112,7 +112,7 @@ function OverviewBody({ page, look }: { page: Page; look: string }) {
 }
 
 function TabBody({ tab, page, args }: { tab: DatabaseTab; page: Page; args: Record<string, string> }) {
-  if (tab.key === QUERIES_TAB) return <QueriesTab page={page} asked={args.member ?? ""} />;
+  if (tab.key === QUERIES_TAB) return <QueriesTab page={page} asked={args.member ?? ""} statement={args.query ?? ""} />;
   if (tab.key === EVENTS_TAB) return <EventsTab page={page} />;
   if (tab.key === SETTINGS_TAB) return <SettingsTab page={page} />;
   return <OverviewBody page={page} look={args.look ?? ""} />;

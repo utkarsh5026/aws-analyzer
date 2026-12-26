@@ -84,6 +84,10 @@ def test_the_statements_that_keep_it_busy(client):
     first = load["queries"][0]
     assert load["member"] == "orders-db" and first["share"] == max(query["share"] for query in load["queries"])
     assert first["waits"][0]["says"] == "Reading or writing the disk" and first["ms_per_call"] > 0
+    history = load["history"]
+    assert len(first["over_time"]) == len(history["times"]) == len(history["waits"][0]["values"])
+    assert history["waits"][0]["says"] == "Reading or writing the disk" and history["peak"]["load"] > load["vcpus"]
+    assert not load["notes"] and first["help"]["explain"].startswith("EXPLAIN SELECT")
 
 
 def test_a_page_is_kept_until_its_refreshed(client, core):

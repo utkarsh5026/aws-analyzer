@@ -14,7 +14,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🛢️ **Browser: RDS and Aurora, is it full, slow or out of connections** ([#541](https://github.com/utkarsh5026/aws-analyzer/pull/541))
   - *RDS & Aurora* opens with what runs out next, such as a disk that's full in 6 days, and shows how much each database uses of every limit.
   - A database's page shows each limit hour by hour, a filling disk up to the day it's full, its cost and the commands that fix it, and what a version past its support adds to the bill.
-  - Its *Queries* tab names the statements that keep it busy and what they wait for. It never signs in to a database or runs SQL.
+  - Its *Queries* tab shows when queries wait their turn, the statement behind it and what usually helps. It never signs in to a database or runs SQL.
 - 📚 **Browser: sync a knowledge base from its page** ([#537](https://github.com/utkarsh5026/aws-analyzer/pull/537))
   - Each data source says how many of its files are synced and what the next sync would add, update and remove.
   - *Sync now* starts it and counts the files as they're done, then says what changed and which files failed.

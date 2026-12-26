@@ -17,8 +17,9 @@ from aws_analyzer.rds import (
 from aws_analyzer.rds.analysis.cost import database_cost, monthly_cost
 from aws_analyzer.rds.analysis.formula import connections_allowed
 from aws_analyzer.rds.analysis.limits import database_limits, iops_allowed
-from aws_analyzer.rds.analysis.load import load_verdict, wait_words
+from aws_analyzer.rds.analysis.load import load_peak, load_verdict, wait_words
 from aws_analyzer.rds.analysis.questions import sql_questions
+from aws_analyzer.rds.analysis.statements import statement_help
 from aws_analyzer.rds.analysis.usage import percent_words
 from aws_analyzer.rds.helpers import class_memory_gb, class_vcpus, smaller_class
 from aws_analyzer.rds.prices import RDS_PRICES
@@ -135,6 +136,35 @@ def test_the_statements_behind_a_load(core):
     load = core.load("orders-db")
     assert load.queries[0].load == max(query.load for query in load.queries)
     assert load.queries[0].calls_per_second == pytest.approx(41) and load.total >= load.queries[0].load
+
+
+def test_the_load_over_time_agrees_with_its_average(core):
+    load = core.load("orders-db")
+    history = load.history
+    assert history.minutes == 5 and len(history.times) == 288 and len(history.statements) == 4
+    assert sum(history.totals) / len(history.totals) == pytest.approx(sum(query.load for query in load.queries))
+    peak, rest = load_peak(load), load_peak(load, without=load.queries[0].id)
+    assert peak.load > load.vcpus > rest.load and peak.hours_over > 5 and rest.hours_over == 0
+    assert load_verdict(load).tone == "warn"
+
+
+def test_a_load_that_cant_be_read_over_time_keeps_its_average(core):
+    core.load("orders-db")
+    core._insights().denied = {"get_resource_metrics"}
+    load = core.load("orders-db")
+    assert load.history is None and load.errors["history"] and load.queries
+    assert load_peak(load) is None and "on average" in load_verdict(load).detail
+    assert statement_help(load, load.queries[0]).without == ""
+
+
+def test_what_helps_a_statement_follows_its_wait(core):
+    load = core.load("orders-db")
+    read, insert, update, report = (statement_help(load, query) for query in load.queries)
+    assert "index" in read.says and "within its 2 vCPUs" in read.without
+    assert "Each commit waits" in insert.says and "What blocks what?" in update.says and "reader" in report.says
+    assert update.explain.startswith("EXPLAIN UPDATE")
+    load.queries[0].text = "SELECT " + "a, " * 300
+    assert statement_help(load, load.queries[0]).explain == ""
 
 
 def test_calls_the_engine_doesnt_count_are_left_unknown(core, world):

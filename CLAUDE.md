@@ -1932,13 +1932,13 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `#/rds/@database/<instance|cluster>/<name>`, `web/src/ui/rds/`, loaded with import() on first open by `LazyRds.tsx`,
   pure side `lib/rdsList.ts` and `lib/rds.ts`), routes in `rds_routes.py`, imported on first use: `GET
   /api/rds/databases?step=list|usage&refresh=` (kept for `LIST_KEPT`), `/database?ref=&days=&refresh=` (`DatabasePage`,
-  kept for `PAGE_KEPT`) and `/load?ref=&member=&hours=` (Performance Insights, read when the Queries tab opens). Its core
+  kept for `PAGE_KEPT`) and `/load?ref=&member=&hours=` (Performance Insights, over time and by statement, read when the Queries tab opens). Its core
   is `src/aws_analyzer/rds/` (no View: `PAGES_ONLY`): an instance and a cluster are one `Database` each, of `Member`s,
   named by a `ref` (`parse_database_ref`); RDS's API also lists DocumentDB and Neptune, which are left out. `analysis/` is
   pure: `limits` (what each member could run out of, a `Limit` with the share used: a new limit goes there, in
   `LIMIT_ORDER`, with its words in `standing`'s `_STRAINED`), `formula` (`max_connections` from its parameter group's
   formula, read with `ast`, never run), `usage`, `cost`, `findings`, `standing` (one `Standing` is both the list's pill and
-  the page's verdict), `load`, `questions` (the SQL to copy) and `overview`. **It never signs in to a database.** A
+  the page's verdict), `load` (over time, against the vCPUs), `statements` (what helps one), `questions` (the SQL to copy) and `overview`. **It never signs in to a database.** A
   command in a finding quotes a value holding a comma, or the page cuts it there. `tests/fake_rds.py`'s `acme()` is the
   scene, for the tests, demo.py's `seed_rds()` and `aws-analyzer demo`.
 - `iam_list.py`, `iam_pages.py`: IAM roles, pages only like ECS (`#/iam/roles` and `#/iam/@role/<name>`,

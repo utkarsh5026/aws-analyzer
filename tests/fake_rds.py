@@ -278,6 +278,16 @@ class FakeRDS(_Checked):
                            and (each["SourceIdentifier"], each["SourceType"]) == (SourceIdentifier, SourceType)]}
 
 
+def busyness(moment: datetime, ago: float) -> float:
+    """
+    How busy a database is at a moment `ago` hours ago, 0 to 1.
+    """
+    hour = moment.hour + moment.minute / 60
+    if moment.hour not in _WORK_HOURS:
+        return 0.15 + 0.03 * math.sin(ago)
+    return 0.72 + 0.28 * math.sin((hour - _WORK_HOURS.start) / len(_WORK_HOURS) * math.pi)
+
+
 class FakeNumbers(_Checked):
     """
     GetMetricData for AWS/RDS: a value an hour, high in working hours and low at night, from each instance's Use. A
@@ -290,17 +300,8 @@ class FakeNumbers(_Checked):
         super().__init__(region)
         self.world = world
 
-    def _busyness(self, ago: int) -> float:
-        """
-        How busy the hour `ago` hours ago was, 0 to 1.
-        """
-        hour = (self.world.now - ago * _HOUR).hour
-        if hour not in _WORK_HOURS:
-            return 0.15 + 0.03 * math.sin(ago)
-        return 0.72 + 0.28 * math.sin((hour - _WORK_HOURS.start) / len(_WORK_HOURS) * math.pi)
-
     def _value(self, metric: str, use: Use, ago: int) -> float:
-        busy = self._busyness(ago)
+        busy = busyness(self.world.now - ago * _HOUR, ago)
         return {
             "CPUUtilization": use.cpu * busy, "DatabaseConnections": round(use.connections * (0.4 + 0.6 * busy)),
             "FreeableMemory": use.memory_free_gb * (1.3 - 0.3 * busy) * _GB, "ReadIOPS": use.reads * busy,
@@ -335,7 +336,7 @@ class FakeNumbers(_Checked):
 
 class FakeInsights(_Checked):
     """
-    Performance Insights' DescribeDimensionKeys over a World's statements. An instance that keeps no counts of calls
+    Performance Insights' DescribeDimensionKeys and GetResourceMetrics over a World's statements. An instance that keeps no counts of calls
     (`counts_calls` off) refuses the metrics that ask for them, as AWS does.
     """
 
@@ -361,6 +362,39 @@ class FakeInsights(_Checked):
                     if AdditionalMetrics else {})}
                 for place, each in enumerate(statements)]
         return {"PartitionKeys": [{"Dimensions": {"db.wait_event.name": wait}} for wait in waits], "Keys": keys}
+
+    def _shape(self, place: int, times: list[datetime]) -> list[float]:
+        """
+        How a statement's load rises and falls around its average: with the working day, each with a ripple of its own.
+        """
+        busy = [busyness(moment, step) * (1 + 0.12 * math.sin(step * (0.31 + place / 7)) * math.sin(step / 5))
+                for step, moment in enumerate(times)]
+        average = sum(busy) / len(busy)
+        return [value / average for value in busy]
+
+    def _get_resource_metrics(self, Identifier: str, MetricQueries: list[dict[str, Any]], StartTime: datetime,
+                              EndTime: datetime, PeriodInSeconds: int, NextToken: str = "", **params: Any) -> dict[str, Any]:
+        """
+        One of the queries' series to a page, so a reader has to follow NextToken.
+        """
+        step = timedelta(seconds=PeriodInSeconds)
+        times = [StartTime + step * place for place in range(int((EndTime - StartTime) / step))]
+        statements = self.world.statements.get(Identifier, [])
+        shapes = [self._shape(place, times) for place in range(len(statements))]
+        page = int(NextToken or 0)
+        if MetricQueries[page]["GroupBy"]["Group"] == "db.wait_event":
+            loads = {wait: [sum(each.waits.get(wait, 0.0) * shape[at] for each, shape in zip(statements, shapes))
+                            for at in range(len(times))] for wait in sorted({w for each in statements for w in each.waits})}
+            dimension = "db.wait_event.name"
+        else:
+            loads = {f"digest-{place}": [sum(each.waits.values()) * value for value in shapes[place]]
+                     for place, each in enumerate(statements)}
+            dimension = "db.sql_tokenized.id"
+        found = [{"Key": {"Metric": "db.load.avg", "Dimensions": {dimension: name}},
+                  "DataPoints": [{"Timestamp": moment, "Value": value} for moment, value in zip(times, values)]}
+                 for name, values in loads.items()]
+        more = {"NextToken": str(page + 1)} if page + 1 < len(MetricQueries) else {}
+        return {"MetricList": found, **more}
 
 
 def clients(world: World) -> dict[str, Any]:

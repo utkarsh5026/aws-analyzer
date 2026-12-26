@@ -1,0 +1,1 @@
+import{Cr as e,Gh as t,Qh as n,ad as r}from"./main-C3UDlPlA.js";n();function i({role:n}){return n?e(`a`,{href:r(n.split(`/`).at(-1)??n),children:e(`code`,{children:n})}):e(t,{children:`none`})}export{i as t};

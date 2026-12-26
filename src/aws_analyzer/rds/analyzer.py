@@ -20,7 +20,7 @@ from .._kit.errors import _error_code, _error_name, _Hint
 from .._kit.fmt import _utcnow
 from .analysis.formula import connections_allowed
 from .analysis.parsing import (
-    parse_cluster, parse_event, parse_instance, parse_maintenance, parse_query_load, parse_support, parse_waits,
+    parse_cluster, parse_event, parse_history, parse_instance, parse_maintenance, parse_query_load, parse_support, parse_waits,
     support_of,
 )
 from .helpers import (
@@ -28,7 +28,7 @@ from .helpers import (
     parse_database_ref,
 )
 from .models import (
-    Database, DatabaseEvent, DatabaseFacts, DatabaseLoad, HourUse, Maintenance, Member, RegionDatabases, Support,
+    Database, DatabaseEvent, DatabaseFacts, DatabaseLoad, HourUse, LoadHistory, Maintenance, Member, RegionDatabases, Support,
 )
 from .prices import RDS_PRICES
 
@@ -38,6 +38,8 @@ EVENT_DAYS = 14
 LOAD_HOURS = 24
 LONGEST_LOAD_HOURS = 7 * 24
 TOP_QUERIES = 10
+MOST_WAITS = 25
+_HISTORY_MINUTES = ((1, 1), (24, 5), (LONGEST_LOAD_HOURS, 60))
 _HOUR = 3600
 _MS_PER_SECOND = 1000
 _MINUTES_PER_DAY = 24 * 60
@@ -55,6 +57,7 @@ PERMISSIONS = {
     "events": "rds:DescribeEvents",
     "usage": "cloudwatch:GetMetricData",
     "load": "pi:DescribeDimensionKeys",
+    "history": "pi:GetResourceMetrics",
 }
 """
 Each part a read can lose, and the permission it needs.
@@ -368,8 +371,13 @@ class RDSAnalyzer(_BaseAnalyzer):
         hours = min(max(hours, 1), LONGEST_LOAD_HOURS)
         waits, keys, calls, latency = self._statements(database, chosen, hours)
         queries = [parse_query_load(raw, waits, calls, latency) for raw in keys]
-        return DatabaseLoad(chosen.name, hours, self._total_load(chosen, hours), class_vcpus(chosen.instance_class),
-                            [query for query in queries if query.load > 0])
+        load = DatabaseLoad(chosen.name, hours, self._total_load(chosen, hours), class_vcpus(chosen.instance_class),
+                            [query for query in queries if query.load > 0], database.engine)
+        try:
+            load.history = self._load_history(chosen, hours)
+        except ClientError as exc:
+            load.errors["history"] = _error_code(exc)
+        return load
 
     def _statements(self, database: Database, member: Member,
                     hours: int) -> tuple[list[str], list[dict[str, Any]], str, str]:
@@ -396,8 +404,26 @@ class RDSAnalyzer(_BaseAnalyzer):
         The average sessions at work in all, which the heaviest statements are a share of.
         """
         answer = self._insights().describe_dimension_keys(
-            **self._load_window(member, hours), GroupBy={"Group": "db.wait_event", "Limit": 25})
+            **self._load_window(member, hours), GroupBy={"Group": "db.wait_event", "Limit": MOST_WAITS})
         return sum(each.get("Total") or 0.0 for each in answer.get("Keys") or [])
+
+    def _load_history(self, member: Member, hours: int) -> LoadHistory:
+        """
+        The load over time, by what sessions waited for and by statement: a value for each 5 minutes of a day.
+        """
+        minutes = next(minutes for longest, minutes in _HISTORY_MINUTES if hours <= longest)
+        window = self._load_window(member, hours)
+        metric = window.pop("Metric")
+        asked = {**window, "PeriodInSeconds": minutes * 60, "MetricQueries": [
+            {"Metric": metric, "GroupBy": {"Group": "db.wait_event", "Limit": MOST_WAITS}},
+            {"Metric": metric, "GroupBy": {"Group": "db.sql_tokenized", "Limit": TOP_QUERIES}}]}
+        series: list[dict[str, Any]] = []
+        while True:
+            answer = self._insights().get_resource_metrics(**asked)
+            series += answer.get("MetricList") or []
+            if not answer.get("NextToken"):
+                return parse_history(series, minutes)
+            asked["NextToken"] = answer["NextToken"]
 
     @staticmethod
     def _load_window(member: Member, hours: int) -> dict[str, Any]:

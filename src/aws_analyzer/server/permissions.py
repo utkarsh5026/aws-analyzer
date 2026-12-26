@@ -59,7 +59,7 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "rds": (
         "rds:DescribeDBInstances", "rds:DescribeDBClusters", "rds:DescribeDBMajorEngineVersions",
         "rds:DescribePendingMaintenanceActions", "rds:DescribeDBParameters", "rds:DescribeDBClusterParameters",
-        "rds:DescribeEvents", "cloudwatch:GetMetricData", "pi:DescribeDimensionKeys",
+        "rds:DescribeEvents", "cloudwatch:GetMetricData", "pi:DescribeDimensionKeys", "pi:GetResourceMetrics",
     ),
     "redshift": (
         "redshift:DescribeClusters", "redshift:DescribeReservedNodes", "redshift:DescribeLoggingStatus",

@@ -128,6 +128,9 @@ The Lambda function page's other tabs were done this way too (`PerformanceTab.ts
   (`web/src/ui/rds/LimitPanel.tsx`, `#/rds/@database/instance%2Forders-db`) now goes on to the day the disk is full,
   beside a drum (`Tank.tsx`) on the same scale. And when every row of a list was read for five numbers, show the five in
   columns (`DatabaseList.tsx`), not the worst one in words.
+- **An average hides when**: RDS's Queries tab said "1.6 sessions on 2 vCPUs", which looks fine, for a database that queued
+  12 hours a day. Read the numbers over time, draw them against the limit (`LoadChart.tsx`), and say what's left without the
+  worst one.
 - **Give each problem a lane on the chart's own clock**: CloudWatch Logs' Lines (`web/src/ui/logs/Story.tsx`, `#/cloudwatch_logs/lines`) draws the errors as bars and, in the same columns, a row of dots per error, so "when did this one start?" needs no click. A tag every row would carry (New, when all are) says nothing: the sentence above says it once (`tellsNewApart`).
 - **Never draw a count that was cut short as if it were whole**: a busy log group's lines stop at a limit, which looked like a spike at the end. The errors are read whole on their own, and the rest is striped.
 - **Demo data must be big enough to judge a page by**: `tests/fake_s3_lake.py` puts terabytes in moto without storing them; a folder of kilobytes made every price "under $0.01" and every design look alike.

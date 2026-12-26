@@ -26,17 +26,18 @@ from typing import Any, Callable
 from .._kit.errors import _why
 from .._kit.fmt import _utcnow
 from ..rds.analysis import (
-    CostPart, Limit, LoadVerdict, SqlQuestion, database_overview, iops_allowed, load_verdict, member_limits,
-    sql_questions, wait_words,
+    CostPart, Limit, LoadPeak, LoadVerdict, SqlQuestion, StatementHelp, database_overview, iops_allowed, load_peak,
+    load_verdict, member_limits, merged_waits, sql_questions, statement_help, wait_words,
 )
 from ..rds.analyzer import LOAD_HOURS, LONGEST_DAYS, LONGEST_LOAD_HOURS, PERMISSIONS, USAGE_DAYS
 from ..rds.helpers import class_vcpus
-from ..rds.models import DatabaseEvent, DatabaseFacts, DatabaseLoad, HourUse, Maintenance, Member, Storage, Support
+from ..rds.models import DatabaseEvent, DatabaseFacts, DatabaseLoad, HourUse, Maintenance, Member, QueryLoad, Storage, Support
 from .page_parts import PageFinding, page_findings
 from .runner import ReportRunner
 
 SERVICE = "rds"
 PAGE_KEPT = 60
+_LOAD_DIGITS = 3
 _PART_WORDS = {"instances": "Its instances", "clusters": "The region's clusters", "support": "Its version's support dates",
                "maintenance": "Its waiting maintenance", "connections": "How many connections it allows",
                "cluster_connections": "How many connections it allows", "events": "Its events", "usage": "Its numbers"}
@@ -151,9 +152,20 @@ class PageWait:
 
 
 @dataclass
+class PageSeries:
+    """
+    The sessions one kind of wait kept at work, at each time.
+    """
+
+    says: str
+    values: list[float]
+
+
+@dataclass
 class PageQuery:
     """
-    One statement with its values taken out, its share of the load (0 to 1) and what it waited for.
+    One statement with its values taken out, its share of the load (0 to 1), what it waited for, what usually
+    helps, and its load at each of the history's times (empty when it isn't known).
     """
 
     id: str
@@ -163,12 +175,27 @@ class PageQuery:
     waits: list[PageWait]
     calls_per_second: float | None
     ms_per_call: float | None
+    help: StatementHelp
+    over_time: list[float]
+
+
+@dataclass
+class PageHistory:
+    """
+    The load over time: `times`, `minutes` apart, the sessions at work at each by what they waited for, the largest
+    first, and the busiest moment.
+    """
+
+    minutes: int
+    times: list[datetime]
+    waits: list[PageSeries]
+    peak: LoadPeak | None
 
 
 @dataclass
 class LoadPage:
     """
-    What kept an instance busy.
+    What kept an instance busy; `history` is None, with a note saying why, when it couldn't be read over time.
     """
 
     member: str
@@ -177,6 +204,8 @@ class LoadPage:
     vcpus: int | None
     verdict: LoadVerdict
     queries: list[PageQuery]
+    history: PageHistory | None
+    notes: list[str]
     read_at: datetime
 
 
@@ -235,16 +264,36 @@ def database_page(facts: DatabaseFacts, prices: dict[str, float]) -> DatabasePag
     )
 
 
+def _page_history(load: DatabaseLoad) -> PageHistory | None:
+    history = load.history
+    if history is None or not history.times:
+        return None
+    waits = [PageSeries(says, _rounded(values)) for says, values in merged_waits(history).items()]
+    return PageHistory(history.minutes, history.times, waits, load_peak(load))
+
+
+def _rounded(values: list[float]) -> list[float]:
+    return [round(value, _LOAD_DIGITS) for value in values]
+
+
+def _page_query(load: DatabaseLoad, query: QueryLoad, whole: float) -> PageQuery:
+    over_time = load.history.statements.get(query.id, []) if load.history else []
+    return PageQuery(
+        id=query.id, text=query.text, load=query.load, share=query.load / whole,
+        waits=[PageWait(name, wait_words(name), amount) for name, amount in query.waits.items()],
+        calls_per_second=query.calls_per_second, ms_per_call=query.ms_per_call, help=statement_help(load, query),
+        over_time=_rounded(over_time))
+
+
 def load_page(load: DatabaseLoad, read_at: datetime) -> LoadPage:
     """
     What kept an instance busy, each statement as a share of all its load.
     """
     whole = max(load.total, sum(query.load for query in load.queries))
-    queries = [PageQuery(
-        id=query.id, text=query.text, load=query.load, share=query.load / whole,
-        waits=[PageWait(name, wait_words(name), amount) for name, amount in query.waits.items()],
-        calls_per_second=query.calls_per_second, ms_per_call=query.ms_per_call) for query in load.queries]
-    return LoadPage(load.member, load.hours, load.total, load.vcpus, load_verdict(load), queries, read_at)
+    notes = [f"Its load over time couldn't be read ({_why(code, PERMISSIONS[part])}), so this is the average alone."
+             for part, code in load.errors.items()]
+    return LoadPage(load.member, load.hours, load.total, load.vcpus, load_verdict(load),
+                    [_page_query(load, query, whole) for query in load.queries], _page_history(load), notes, read_at)
 
 
 class RDSPages:

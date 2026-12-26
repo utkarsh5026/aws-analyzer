@@ -260,9 +260,30 @@ class QueryLoad:
 
 
 @dataclass
+class LoadHistory:
+    """
+    A load over time: `times`, `minutes` apart, and the sessions at work at each by the wait's name (`waits`) and by the
+    statement's id (`statements`).
+    """
+
+    minutes: int
+    times: list[datetime]
+    waits: dict[str, list[float]]
+    statements: dict[str, list[float]]
+
+    @property
+    def totals(self) -> list[float]:
+        """
+        The sessions at work at each time, whatever they waited for.
+        """
+        return [sum(values) for values in zip(*self.waits.values())]
+
+
+@dataclass
 class DatabaseLoad:
     """
     What kept a member busy over `hours`: the average sessions at work, its vCPUs, and the statements behind them.
+    `history` is None, with why in `errors`, when the load over time couldn't be read.
     """
 
     member: str
@@ -270,3 +291,6 @@ class DatabaseLoad:
     total: float
     vcpus: int | None
     queries: list[QueryLoad]
+    engine: str = ""
+    history: LoadHistory | None = None
+    errors: dict[str, str] = field(default_factory=dict)

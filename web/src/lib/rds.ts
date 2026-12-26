@@ -9,6 +9,7 @@ import type {
   HourUse,
   Limit,
   LimitKey,
+  LoadHistory,
   LoadPage,
   PageMember,
   PageQuery,
@@ -232,6 +233,55 @@ export function linePath(
     isDrawing = value !== null;
   });
   return path;
+}
+
+const WAIT_COLOURS: Record<string, string> = {
+  "Reading or writing the disk": "var(--accent)",
+  "Using the CPU": "color-mix(in srgb, var(--ok) 72%, var(--surface))",
+  "Waiting for a lock": "color-mix(in srgb, var(--ink) 58%, var(--surface))",
+};
+
+/** A wait's colour, the same wherever it's drawn; the rarer kinds share a quiet one. */
+export function waitColour(says: string): string {
+  return WAIT_COLOURS[says] ?? "var(--line-2)";
+}
+
+export interface LoadBand {
+  says: string;
+  /** Where the band starts and ends at each time, in sessions, on top of the ones before it. */
+  from: number[];
+  to: number[];
+}
+
+/** The waits stacked on each other, the largest at the bottom. */
+export function loadBands(history: LoadHistory): LoadBand[] {
+  let under = history.times.map(() => 0);
+  return history.waits.map(({ says, values }) => {
+    const from = under;
+    under = from.map((base, place) => base + (values[place] ?? 0));
+    return { says, from, to: under };
+  });
+}
+
+/** The top of the chart: over the busiest moment and the vCPUs, so the line of what it can run always shows. */
+export function loadCeiling(history: LoadHistory, vcpus: number | null): number {
+  const ROOM = 1.15;
+  return Math.max(history.peak?.load ?? 0, vcpus ?? 0, 0.1) * ROOM;
+}
+
+/** The moments worth a label on a chart of `history`: every `every` hours on the reader's clock. */
+export function clockTicks(times: string[], every: number): { index: number; label: string }[] {
+  return times.flatMap((iso, index) => {
+    const moment = new Date(iso);
+    const before = index ? new Date(times[index - 1] as string).getHours() : moment.getHours();
+    const isNewHour = moment.getHours() !== before && moment.getHours() % every === 0;
+    return isNewHour ? [{ index, label: `${String(moment.getHours()).padStart(2, "0")}:00` }] : [];
+  });
+}
+
+/** 0.93 -> '0.93', 12.4 -> '12.4': sessions at work, which are often less than one. */
+export function sessionsWords(load: number): string {
+  return load >= 1 ? load.toFixed(1) : load.toFixed(2);
 }
 
 /** The waits behind a load, the largest first, each with what it means: the colours of the bars and their key. */

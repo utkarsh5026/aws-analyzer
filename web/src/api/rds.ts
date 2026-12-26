@@ -162,6 +162,18 @@ export interface PageQuery {
   waits: { name: string; says: string; load: number }[];
   calls_per_second: number | null;
   ms_per_call: number | null;
+  /** What usually helps, what the load would be without it, and its EXPLAIN; each '' when there's nothing to say. */
+  help: { says: string; without: string; explain: string };
+  /** Its load at each of the history's times; empty when it isn't known. */
+  over_time: number[];
+}
+
+/** The load over time: a value every `minutes`, by what the sessions waited for, the largest first. */
+export interface LoadHistory {
+  minutes: number;
+  times: string[];
+  waits: { says: string; values: number[] }[];
+  peak: { load: number; at: string; hours_over: number } | null;
 }
 
 export interface LoadPage {
@@ -172,5 +184,7 @@ export interface LoadPage {
   vcpus: number | null;
   verdict: { headline: string; detail: string; tone: string };
   queries: PageQuery[];
+  history: LoadHistory | null;
+  notes: string[];
   read_at: string;
 }

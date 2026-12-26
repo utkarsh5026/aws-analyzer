@@ -4,10 +4,11 @@ RDS's and Performance Insights' answers turned into the models, pure.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from ..helpers import CLUSTER, INSTANCE
-from ..models import Database, DatabaseEvent, Maintenance, Member, QueryLoad, Storage, Support
+from ..models import Database, DatabaseEvent, LoadHistory, Maintenance, Member, QueryLoad, Storage, Support
 
 _STANDARD = "standard-support"
 _EXTENDED = "extended-support"
@@ -190,3 +191,26 @@ def parse_waits(raw: list[dict[str, Any]]) -> list[str]:
     The partitions' names, in the order every statement's loads come in.
     """
     return [(each.get("Dimensions") or {}).get(_WAIT, _ON_CPU) for each in raw]
+
+
+def parse_history(raw: list[dict[str, Any]], minutes: int) -> LoadHistory:
+    """
+    GetResourceMetrics' series, some by wait and some by statement, on one clock; a time a series lacks is no load.
+    """
+    points = {id(series): {point["Timestamp"]: _known(point.get("Value")) for point in series.get("DataPoints") or []}
+              for series in raw}
+    times = sorted({moment for each in points.values() for moment in each})
+    waits: dict[str, list[float]] = {}
+    statements: dict[str, list[float]] = {}
+    for series in raw:
+        about = (series.get("Key") or {}).get("Dimensions") or {}
+        values = [points[id(series)].get(moment, 0.0) for moment in times]
+        if _WAIT in about:
+            waits[about[_WAIT]] = values
+        elif _STATEMENT_ID in about:
+            statements[about[_STATEMENT_ID]] = values
+    return LoadHistory(minutes, times, waits, statements)
+
+
+def _known(value: float | None) -> float:
+    return 0.0 if value is None or math.isnan(value) else value

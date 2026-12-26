@@ -3663,7 +3663,15 @@ def test_a_databases_page_leads_from_whats_running_out_to_the_statements_behind_
     page.locator(".aa-pagetabs a", has_text="Queries").click()
     expect(page.locator(".aa-ov-verdict-head")).to_contain_text("One statement is 58% of its load")
     expect(page.locator(".aa-db-query").first).to_contain_text("SELECT * FROM order_items")
+    expect(page.locator(".aa-db-load")).to_contain_text("2 vCPUs")
+    expect(page.locator(".aa-db-statement")).to_contain_text("Without it, the busiest moment goes from")
+    page.locator(".aa-db-query", has_text="UPDATE orders").click()
+    expect(page.locator(".aa-db-statement")).to_contain_text("EXPLAIN UPDATE orders")
+    expect(page.locator(".aa-db-statement")).to_contain_text("Another transaction holds the rows it wants")
+    assert "query=digest-2" in page.url
     expect(page.locator(".aa-db-questions")).to_contain_text("pg_stat_activity")
+    page.locator(".aa-db-question", has_text="What blocks what?").click()
+    expect(page.locator(".aa-db-questions pre")).to_contain_text("pg_blocking_pids")
     page.locator(".aa-pagetabs a", has_text="Settings").click()
     expect(page.locator(".aa-db")).to_contain_text("psql \"host=orders-db")
 

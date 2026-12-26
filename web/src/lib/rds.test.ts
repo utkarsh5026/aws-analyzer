@@ -3,6 +3,7 @@ import type { DatabasePage, HourUse, Limit, LoadPage, PageMember } from "../api/
 import {
   amountWords,
   ceilingOf,
+  clockTicks,
   connectCommand,
   databasePage,
   databaseTabOf,
@@ -16,12 +17,16 @@ import {
   linePath,
   linesOf,
   loadAddress,
+  loadBands,
+  loadCeiling,
   pageAddress,
   peakOf,
   rateWords,
+  sessionsWords,
   supportWords,
   usedIn,
   verdictLinks,
+  waitColour,
   waitShares,
   waitsOf,
 } from "./rds";
@@ -147,6 +152,33 @@ describe("the load", () => {
     const shares = waitShares(query as never, waitsOf(load));
     expect(shares.map((part) => part.says)).toEqual(["Disk", "CPU"]);
     expect(shares[0]?.share).toBeCloseTo(0.6);
+  });
+
+  it("stacks the waits and keeps the vCPUs' line on the chart", () => {
+    const history = {
+      minutes: 60,
+      times: ["2026-12-20T11:00:00", "2026-12-20T12:00:00"],
+      waits: [
+        { says: "Disk", values: [1, 2] },
+        { says: "CPU", values: [0.5, 1] },
+      ],
+      peak: { load: 3, at: "2026-12-20T12:00:00", hours_over: 1 },
+    };
+    const [disk, cpu] = loadBands(history);
+    expect([disk?.from, disk?.to, cpu?.from, cpu?.to]).toEqual([
+      [0, 0],
+      [1, 2],
+      [1, 2],
+      [1.5, 3],
+    ]);
+    expect(loadCeiling(history, 2)).toBeCloseTo(3.45);
+    expect(loadCeiling(history, 8)).toBeCloseTo(9.2);
+    expect(clockTicks(history.times, 6)).toEqual([{ index: 1, label: "12:00" }]);
+  });
+
+  it("gives an unknown wait a quiet colour and small loads two digits", () => {
+    expect(waitColour("Sleeping")).toBe("var(--line-2)");
+    expect([0.929, 12.44].map(sessionsWords)).toEqual(["0.93", "12.4"]);
   });
 });
 
