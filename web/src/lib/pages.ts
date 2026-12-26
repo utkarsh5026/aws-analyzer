@@ -41,12 +41,13 @@ export const COST_TAB = "cost";
 export const CODE_TAB = "code";
 export const ERRORS_TAB = "errors";
 export const INVOKE_TAB = "invoke";
+export const CHANGES_TAB = "changes";
 
 /**
  * Commands a page of the service's own does better, left out of its menus (the side, the service's page, the
  * command switcher and Ctrl K): Lambda's Functions page lists every function, and each function's page is
- * function_info() and more, with errors(), logs(), performance() and code() as its tabs; diff() and how_it_works() are
- * the agent's /what-changed and /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
+ * function_info() and more, with errors(), logs(), performance(), code() and diff() as its tabs; how_it_works() is
+ * the agent's /explain-code, asked from the page; runs() is the Logs tab's queries, sort and grouping.
  * S3's browser (#/s3/browse) is buckets(), ls(), find() and a file's preview(), document(), head(), link() and history(); its
  * Analytics (lib/s3Analytics.ts) overview(), summary(), tree(), largest(), duplicates(), what_if() and the like; and a bucket's page the rest.
  * They stay in the catalog, so a report's call to them, a quick look's Open and an old address still work (a call
@@ -249,6 +250,18 @@ export const FUNCTION_TABS: PageTab[] = [
     reads: "its deployment package, downloaded once",
   },
   {
+    key: CHANGES_TAB,
+    label: "Changes",
+    command: "diff",
+    about: "What changed between two versions, and could it be why it fails?",
+    shows: [
+      "Its code line by line, old against new",
+      "Settings, libraries and AWS calls that are different",
+      "What in the change fails runs by itself",
+    ],
+    reads: "both versions' deployment packages and settings",
+  },
+  {
     key: INVOKE_TAB,
     label: "Invoke",
     command: "invoke",
@@ -329,10 +342,12 @@ const TAB_OPTIONS: Record<string, { tab: string; options: Record<string, string>
   logs: { tab: LOGS_TAB, options: LOGS_OPTIONS },
   runs: { tab: LOGS_TAB, options: { since: "since", where: "search", sort: "sort", group_by: "group" } },
   code: { tab: CODE_TAB, options: { file: "file" } },
+  diff: { tab: CHANGES_TAB, options: { old: "old", new: "new" } },
 };
 const FUNCTIONS_COMMAND = "functions";
 /** What a Lambda call's values are when it doesn't name them: code('etl', 'app.py') is a name, then a file. */
 const LAMBDA_IN_ORDER = ["name", "file"];
+const VERSIONS_IN_ORDER = ["name", "old", "new"];
 
 /** A time a tab can read: a moment ('2026-12-25T14:00Z') as its whole day, which holds it; any other as it is. */
 function asTabTime(since: string): string {
@@ -348,7 +363,7 @@ function functionListPlace(regions: string): string {
 /**
  * Where a Lambda command's address goes: functions() -> the function list, one about a function -> its tab on the
  * function's page, with the options that tab reads (the list when it names no function). Null, so its report is drawn,
- * for a command no page does (diff, how_it_works) and for a name in another region, since a function's page reads the
+ * for a command no page does (how_it_works) and for a name in another region, since a function's page reads the
  * server's own unless it's named by its ARN.
  */
 function lambdaPlaceOfCommand(command: string, args: Record<string, string>): string | null {
@@ -367,8 +382,9 @@ function lambdaPlaceOfCommand(command: string, args: Record<string, string>): st
 function lambdaPlaceOfCall(action: Action): string | null {
   const args = optionsOf(action);
   if (!action.command || action.cli || args === null) return null;
+  const inOrder = action.command === "diff" ? VERSIONS_IN_ORDER : LAMBDA_IN_ORDER;
   for (const [index, value] of (action.args ?? []).entries()) {
-    const name = LAMBDA_IN_ORDER[index];
+    const name = inOrder[index];
     const text = asText(value);
     if (!name || text === null) return null;
     args[name] = text;

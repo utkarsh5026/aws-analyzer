@@ -1,1 +1,0 @@
-import{Pr as e,Sd as t,Sg as n,hg as r}from"./main-BftJRcm0.js";n();function i({role:n}){return n?e(`a`,{href:t(n.split(`/`).at(-1)??n),children:e(`code`,{children:n})}):e(r,{children:`none`})}export{i as t};
