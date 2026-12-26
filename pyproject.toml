@@ -105,6 +105,7 @@ packages = ["src/aws_analyzer"]
 # `aws-analyzer demo`'s made-up account (server/demo.py): the seeds the tests and the docs' figures use, once.
 ".claude/skills/demo/demo.py" = "aws_analyzer/server/demo_data/demo.py"
 "tests/fake_apigateway.py" = "aws_analyzer/server/demo_data/fake_apigateway.py"
+"tests/fake_apigateway_setup.py" = "aws_analyzer/server/demo_data/fake_apigateway_setup.py"
 "tests/fake_athena.py" = "aws_analyzer/server/demo_data/fake_athena.py"
 "tests/fake_cloudwatch.py" = "aws_analyzer/server/demo_data/fake_cloudwatch.py"
 "tests/fake_compute_optimizer.py" = "aws_analyzer/server/demo_data/fake_compute_optimizer.py"

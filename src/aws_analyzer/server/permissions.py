@@ -43,6 +43,7 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ),
     "apigateway": (
         "apigateway:GET", "cloudwatch:GetMetricData", "logs:FilterLogEvents", "lambda:GetFunction",
+        "lambda:GetPolicy", "lambda:ListVersionsByFunction",
     ),
     "cloudwatch_logs": (
         "logs:DescribeLogGroups", "logs:FilterLogEvents", "logs:GetLogEvents", "cloudwatch:GetMetricData",

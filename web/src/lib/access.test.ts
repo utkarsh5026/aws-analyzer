@@ -18,6 +18,7 @@ describe("what the server may do", () => {
 
   it("names the one thing a service's page does besides reading", () => {
     expect(serviceAccess("stepfunctions", false)).toContain("except Start execution");
+    expect(serviceAccess("apigateway", false)).toContain("GET, HEAD or OPTIONS only");
     expect(serviceAccess("s3", true)).toContain("upload or copy");
     expect(serviceAccess("s3", false)).toBe("Everything here only reads.");
     expect(serviceAccess("dynamodb", true)).toBe("Everything here only reads.");

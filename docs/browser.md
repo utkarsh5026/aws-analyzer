@@ -53,6 +53,7 @@ Using it
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
 -   [Which of my APIs are failing or open to anyone?](#apis) <span class="how">API Gateway</span>
+-   [Someone got a 403 from my API. Why?](#api-why) <span class="how">An API's page</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
 -   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
 -   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
@@ -324,9 +325,11 @@ Only the open set is read, so the others cost nothing and don't tell you anythin
 
     `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage), a Standard state machine's newest executions (ListExecutions) and a table's status (DescribeTable, never its items) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, an API's access log and the end of a failed execution's history are read only while it's failing. The list of lines is read only while the tab is open (FilterLogEvents, which costs nothing). The wall says what that costs, about 7 cents for four things over a working day.
 
-    It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
+    It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does. Start it again and it goes on watching by itself, before you open a page, for those 12 hours. Something that began failing while it was stopped is told then; something that failed and recovered meanwhile isn't.
 
-    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, and what to tell you about each), so it's there next time and a restarted server goes on waiting. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
+    Run two servers on the same profile and region and they share one wall. One of them reads AWS and the other shows what it read, so you pay once; stop the one that reads and the other takes over. On Windows, each reads for itself.
+
+    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, what to tell you about each, and a week of what failed and recovered), so it's there next time and a restarted server goes on waiting. Small files beside it hold the newest wall and say which server reads. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
 
 ## Every function, at a glance { #functions }
 
@@ -477,7 +480,34 @@ The worst API's first warning sits above the list in a sentence, with a link to 
 - **The views** show all of them, and, when any is, the failing ones, those open to anyone, those near their time limit, those that keep no access log and those no one called.
 - **The search** keeps the APIs with every word you type in their name, ID, kind, description, stages, who may call them or the Lambda functions behind them.
 - **A click on a column** sorts by it, the worst first; again, the other way. The list starts problems first.
-- **A click on a line** opens the API's own page, on its Overview. Its *Errors*, *Performance*, *Calls*, *Routes* and *Stages* are tabs there.
+- **A click on a line** opens the API's own page, on its Overview. Its *Errors*, *Performance*, *Calls*, *Routes* and *Stages* are tabs there, and so are four that help when something fails.
+
+## Find out why an API call failed { #api-why }
+
+Tell Nim what the caller saw. It shows where the call stopped, says which reason it is, and gives you the command that fixes it.
+{ .gist }
+
+![An API's Why it failed tab: Nim, stormy, saying It isn't about a token: GET /orders/{id}/items isn't on prod yet, with questions to ask it; a box to paste what the caller saw beside the errors to pick from, 403 Missing Authentication Token picked; six gates a call goes through, stopped at the first, Address; and every reason for the error checked, the route never deployed to prod marked This is it with the create-deployment command, the others ruled out or left open](images/browser-api-why-light.webp#only-light){ width="1236" height="1547" loading=lazy }
+![An API's Why it failed tab: Nim, stormy, saying It isn't about a token: GET /orders/{id}/items isn't on prod yet, with questions to ask it; a box to paste what the caller saw beside the errors to pick from, 403 Missing Authentication Token picked; six gates a call goes through, stopped at the first, Address; and every reason for the error checked, the route never deployed to prod marked This is it with the create-deployment command, the others ruled out or left open](images/browser-api-why-dark.webp#only-dark){ width="1236" height="1547" loading=lazy }
+
+A 403 about a token that isn't about a token, on demo data.
+{ .muted }
+
+Every call goes through six gates, in this order: its **address** (does the stage have the route?), the **firewall**, the **sign-in**, the **limits**, the **backend**, and the **answer**. An error means one of them stopped it, and API Gateway's messages often name the wrong one. So an API's page has a tab for each question you'd ask:
+
+- **Why it failed**: paste a response, a browser's CORS error, a curl or a request ID, or pick the error from the list. Each reason for it is checked against the API's settings and access log: *This is it*, *Likely*, *Ruled out* or *Can't tell*. Before you ask, the gates show where the last day's calls stopped. What you paste isn't saved.
+- **Test**: pick a route, fill in what it needs and press *Send*. Nim walks the call through the gates, then shows what came back, where the time went and what the Lambda function logged.
+- **Check-up**: every route at every check, from the settings alone: is it deployed, who gets in, may API Gateway run its function, can the function outlast the API's wait, can a web page read its errors. *Call the safe routes* then sends one GET to each route that needs nothing filled in.
+- **What changed**: server errors a day with each deployment and function change marked on it, the edits not deployed yet, and how two stages differ.
+
+![An API's Test tab: the routes to pick from on the left, POST and DELETE marked checked only, with a query, a token that Nim says is good for another 24 minutes, and Send; on the right Nim, sunny, saying 200: it works, the six gates all green with Nim standing at the answer, what came back as JSON, where its time went and the lines orders-read logged for the call](images/browser-api-test-light.webp#only-light){ width="1236" height="1464" loading=lazy }
+![An API's Test tab: the routes to pick from on the left, POST and DELETE marked checked only, with a query, a token that Nim says is good for another 24 minutes, and Send; on the right Nim, sunny, saying 200: it works, the six gates all green with Nim standing at the answer, what came back as JSON, where its time went and the lines orders-read logged for the call](images/browser-api-test-dark.webp#only-dark){ width="1236" height="1464" loading=lazy }
+
+A test call that worked, and the Lambda run behind it.
+{ .muted }
+
+!!! tip "Worth knowing"
+    A test call is a real one: your backend runs, and it's billed and logged like any other. Only GET, HEAD and OPTIONS are ever sent, once per press or 10 times if you pick that. A route that can change data is checked from its settings instead, with the curl command to run yourself. The token you paste goes to your own API with that call; it isn't saved, logged or put in the address.
 
 ## Every VPC, at a glance { #vpcs }
 
@@ -1768,7 +1798,7 @@ A knowledge base's page shows every file next to Bedrock's record of it, and ope
 support-docs's files, problems first, with warranty.pdf open beside them.
 { .muted }
 
-Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and the command that starts the next one. **Search** [tries its search](#kb-search), and **Chat** [asks it questions](#kb-chat). **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
+Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and [starts the next one](#kb-syncs). **Search** [tries its search](#kb-search), and **Chat** [asks it questions](#kb-chat). **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and a **Sync now** button for each data source that needs a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
 
 Click a file to open it beside the list, ‹ › to step through, Esc to close. You see what its state means, how it went from S3 into the vector store a step at a time, and its chunks in document order: a bar per chunk by size (click one to read it), each with its page and the text it repeats from the one before marked. Its metadata file is checked too. **Open in S3** shows the file itself in its folder, in a new tab (a file that's gone from the bucket has no button). Type a question it should answer and press **Ask** to see its own best passages and where it ranks among the whole knowledge base's. The file and the question go in the address, so you can link to them.
 
@@ -1802,15 +1832,27 @@ warranty.pdf's way into the index, its second chunk picked.
 
 Open a file on the Files tab, then **Follow it into the index**. Pick a chunk to see its own entry: which field holds its text, and what's in its metadata. A file that didn't get all the way stops where it stopped, with the reason, and the sync command to copy when a sync is what it needs.
 
-### How its syncs went { #kb-syncs }
+### Sync it, and see how its syncs went { #kb-syncs }
 
-![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-light.webp#only-light){ width="984" height="615" loading=lazy }
-![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+See how many of a data source's files are synced, bring the rest in with a click, and follow it file by file.
+{ .gist }
 
-support-docs's Syncs tab: a dot per sync, as big as what it changed.
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then Sync with your files: docs-s3 has 37 of 44 files synced, its next sync adds 1, updates 1, removes 1 and tries 2 that failed again, and help-center keeps no list of its files, each with a Sync now button](images/browser-kb-syncs-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then Sync with your files: docs-s3 has 37 of 44 files synced, its next sync adds 1, updates 1, removes 1 and tries 2 that failed again, and help-center keeps no list of its files, each with a Sync now button](images/browser-kb-syncs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Syncs tab: how many files are synced, and what the next sync would do.
 { .muted }
 
-Under the chart are what to fix, the command that starts the next sync, to copy, and every sync with what it did.
+Each data source has a line: how many of its files are synced, when it last was, and what the next sync would add, update, remove or try again. Files of a type Bedrock can't read are counted apart, since no sync brings them in. A web source or a connector keeps no list of its files, so only a sync can tell what changed there.
+
+Press **Sync now** to start one. While it runs you see how many files it has looked at and how many of the changed ones are done; then what it added, updated and removed, how many failed, and a link to those with Bedrock's reason. A sync already running, started here or anywhere else, shows the same way. You can leave the page: the sync goes on in Bedrock.
+
+- **It costs** what Bedrock's models charge to read and embed the files that changed. Files already up to date aren't embedded again.
+- **It needs** `bedrock:StartIngestionJob` on the knowledge base. Without it the page says so, and the rest of it works.
+- **One click starts one sync.** Bedrock runs one at a time per data source, so a second is refused, in words.
+- **Or run it yourself** folds out the AWS CLI command that does the same.
+
+Below is a dot per sync of the last 30 days, as big as what it changed, then what to fix and every sync with what it did.
 
 ### Try its search { #kb-search }
 
@@ -2003,7 +2045,7 @@ The page runs the same Views as the notebook, so it needs the same permissions: 
 
 <span id="missing-permission"></span>**When a permission is missing**, the page says which one, whose role needs it and on what, with the IAM policy to add. *Just this* allows only what was refused; *Everything for Lambda* (or the service you're on) allows all its pages read, so you ask once. *Copy a message for your admin* puts the policy in a message to send. When another policy blocks it (a service control policy, a permissions boundary), the page says so, because adding a permission isn't enough then.
 
-Two tabs run something in your account, each only when you click its button: a function's *Invoke* tab (`lambda:InvokeFunction`) and a state machine's [*Start* tab](#start) (`states:StartExecution`). Leave those permissions out of the role and the page can only read.
+Three buttons run something in your account, each only when you click it: a function's *Invoke* tab (`lambda:InvokeFunction`), a state machine's [*Start* tab](#start) (`states:StartExecution`) and a knowledge base's [*Sync now*](#kb-syncs) (`bedrock:StartIngestionJob`). Leave those permissions out of the role and the page can only read.
 
 What it never does: it never changes or deletes anything in AWS by itself (the commands that do are shown to copy, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
 

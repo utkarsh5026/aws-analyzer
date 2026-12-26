@@ -16,8 +16,9 @@ The package has two layers:
 
 A call's own record is in its stage's access log (CloudWatch keeps only counts), read by the stage's own log format.
 For a call that reached a Lambda function, its run's lines are read through aws_analyzer.lambda_functions, found by
-the Lambda request ID the access log recorded. Nothing here sends a request to an API or changes one: findings show
-the command instead.
+the Lambda request ID the access log recorded. Nothing here changes an API: findings show the
+command instead. No command sends a request to one either; only the web page's Test tab does, when asked, through
+calling.py's ApiCaller, which sends GET, HEAD and OPTIONS and nothing else.
 
 Quick start
 -----------

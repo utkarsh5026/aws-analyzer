@@ -22,13 +22,13 @@ export interface KbLink {
 }
 
 /**
- * The verdict's buttons: the failed files first when there are some, then the files waiting for a sync, else the
+ * The verdict's buttons: the failed files first when there are some, then the Syncs tab for the ones waiting for a sync, else the
  * Syncs tab when a sync failed or none ran; the first is filled.
  */
 export function kbVerdictLinks(page: KbOverview, name: string): KbLink[] {
   const links: Omit<KbLink, "isPrimary">[] = [];
   if (page.tally.failed) links.push({ label: "Failed files", href: kbPage(name, FILES_TAB, { state: "failed" }) });
-  if (page.tally.waiting) links.push({ label: "Files to sync", href: kbPage(name, FILES_TAB) });
+  if (page.tally.waiting) links.push({ label: "Sync them", href: kbPage(name, SYNCS_TAB) });
   const syncFailed = page.sources.some((source) => source.last_status === FAILED);
   const neverSynced = !page.last_sync && page.sources.length > 0;
   if (links.length < 2 && (syncFailed || neverSynced)) links.push({ label: "Syncs", href: kbPage(name, SYNCS_TAB) });

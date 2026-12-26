@@ -1,1 +1,0 @@
-import{Dh as e,Iu as t,Ph as n,jr as r}from"./main-_vC28Dai.js";n();function i({role:n}){return n?r(`a`,{href:t(n.split(`/`).at(-1)??n),children:r(`code`,{children:n})}):r(e,{children:`none`})}export{i as t};

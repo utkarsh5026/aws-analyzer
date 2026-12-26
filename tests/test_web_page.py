@@ -33,6 +33,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_apigateway_setup
 import fake_s3_lake
 import fake_live_execution
 import fake_logs
@@ -106,6 +107,7 @@ def _free_port() -> int:
 
 
 SERVED_AGENT: dict = {}
+DEMO_SYNC_SECONDS = 2.0
 
 
 def _demo_views() -> dict:
@@ -115,6 +117,7 @@ def _demo_views() -> dict:
     fake_s3_lake's warehouse beside them.
     """
     demo = _demo_module()
+    demo.SYNC_SECONDS = DEMO_SYNC_SECONDS
     demo.seed_s3()
     fake_s3_lake.seed(datetime.now(timezone.utc))
     demo.seed_dynamodb()
@@ -175,11 +178,15 @@ def _no_functions(now: datetime) -> None:
 
 def _apigateway_view() -> APIGatewayView:
     """
-    API Gateway's View over acme's six APIs and their CloudWatch numbers, without the Lambda functions behind them.
+    API Gateway's View over acme's six APIs and their CloudWatch numbers, without the Lambda functions behind them, and
+    what its Test tab sends calls through: a stand-in for the internet.
     """
     with patch.object(fake_apigateway, "_functions", _no_functions):
         seeded = _demo_module().seed_apigateway()
-    return APIGatewayView(APIGatewayAnalyzer(region="us-east-1", **seeded), mode="html", progress="off")
+    core = APIGatewayAnalyzer(region="us-east-1", **seeded)
+    fake_apigateway_setup.add_clients(core)
+    core.api_transport = fake_apigateway_setup.Caller(core)
+    return APIGatewayView(core, mode="html", progress="off")
 
 
 def _stepfunctions_view() -> StepFunctionsView:
@@ -1353,7 +1360,8 @@ def test_a_knowledge_base_with_no_files_to_list_draws_its_syncs_instead(page, se
 
 def test_the_files_tab_lists_problems_first_and_narrows_with_chips_and_the_search(page, served):
     _open(page, served, KB_FILES)
-    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs code").first).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs")).to_contain_text("37 of 44 files synced")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index")
     expect(page.locator(".aa-kb-file").first).to_be_in_viewport()
     page.locator(".aa-chip", has_text="Failed").click()
@@ -3674,6 +3682,23 @@ def test_a_pasted_refusal_is_asked_of_iam_and_answered_with_the_policy(page, ser
     expect(page.locator(".aa-iam-fix")).to_contain_text("aws iam put-role-policy --role-name acme-lambda-role")
 
 
+def test_a_refusal_typed_the_moment_the_check_form_appears_is_kept(page, served):
+    page.add_init_script("""
+        new MutationObserver((changes, watching) => {
+            const box = document.querySelector(".aa-iam-check-form input");
+            if (!box) return;
+            watching.disconnect();
+            box.value = "not authorized to perform: s3:PutObject on resource: arn:aws:s3:::acme-raw/a.csv because";
+            box.dispatchEvent(new Event("input", { bubbles: true }));
+            window.typedAtOnce = true;
+        }).observe(document, { childList: true, subtree: true });
+    """)
+    _open(page, served, "#/iam/@role/acme-lambda-role?tab=check")
+    page.wait_for_function("window.typedAtOnce")
+    page.wait_for_timeout(300)
+    expect(page.get_by_label("To what (blank: anything)")).to_have_value("arn:aws:s3:::acme-raw/a.csv")
+
+
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):
     _open(page, served, "#/vpc/vpcs")
     rows = page.locator(".aa-vl-row")
@@ -3738,7 +3763,7 @@ def test_the_syncs_tab_says_how_they_went_what_each_did_and_how_to_start_the_nex
     expect(page.locator(".aa-ov-verdict")).to_contain_text("The last sync of docs-s3 left 2 files out")
     expect(page.locator(".aa-kby-sync")).to_have_count(6)
     expect(page.locator(".aa-kby-sync", has_text="nothing indexed")).to_contain_text("s3:GetObject")
-    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs code").first).to_contain_text("start-ingestion-job")
     expect(page.locator(".aa-report")).to_have_count(0)
     page.locator(".aa-ov-verdict a", has_text="Failed files").click()
     expect(page.locator(".aa-kb-file")).to_have_count(2)
@@ -3828,6 +3853,68 @@ def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page,
     page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Stages").first.click()
     expect(page.locator(".aa-ov-verdict")).to_contain_text("dev has 3 settings to change")
     expect(page.locator(".aa-ag-stages")).to_contain_text("X-Ray tracing")
+
+
+def test_nim_finds_out_why_a_pasted_error_happened_and_keeps_it_out_of_the_address(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=why&stage=prod")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Tell me what the caller saw")
+    page.get_by_label("What the caller saw").fill('POST /prod/orders\n504 {"message": "Endpoint request timed out"}')
+    page.get_by_role("button", name="Find out why").click()
+    expect(page.locator(".aa-why-reason").first).to_be_visible()
+    expect(page.locator(".aa-gate-bad")).to_contain_text("Backend")
+    expect(page.locator(".aa-chip.aa-on")).to_have_text("504 Endpoint request timed out")
+    assert "timed" not in page.url
+    page.locator(".aa-chip", has_text="403 Missing Authentication Token").click()
+    page.wait_for_function("location.hash.includes('kind=missing-route')")
+    expect(page.locator(".aa-gate[aria-pressed=true]")).to_contain_text("Address")
+
+
+def test_a_test_call_goes_only_when_sent_and_its_token_stays_in_the_page(page, served):
+    sent = SERVED_VIEWS["apigateway"].core.api_transport.sent
+    before = len(sent)
+    _open(page, served, "#/apigateway/@api/orders-api?tab=test&stage=prod&route=GET+%2Forders")
+    expect(page.locator(".aa-test-form")).to_contain_text("never saved or logged")
+    page.locator(".aa-test-form input[type=password]").fill("page-only-token")
+    assert len(sent) == before
+    page.locator(".aa-test-send").click()
+    expect(page.locator(".aa-test-answer")).to_be_visible()
+    expect(page.locator(".aa-gates-panel h2")).to_have_text("How far it got")
+    assert len(sent) == before + 1
+    assert "page-only-token" not in page.url
+    assert "page-only-token" not in page.evaluate("JSON.stringify([{...localStorage}, {...sessionStorage}])")
+    expect(page.locator(".aa-test-answer")).not_to_contain_text("page-only-token")
+    page.locator(".aa-test-route", has_text="DELETE").click()
+    expect(page.locator(".aa-test-form")).to_contain_text("never sent from here")
+    expect(page.locator(".aa-test-send")).to_have_count(0)
+    expect(page.locator(".aa-test-answer")).to_have_count(0)
+
+
+def test_the_check_up_opens_a_cell_and_calls_the_safe_routes_when_asked(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=checkup&stage=prod")
+    cells = page.locator(".aa-checkup-cell")
+    expect(cells.first).to_be_visible()
+    expect(page.locator(".aa-checkup-cell[aria-pressed=true]")).to_have_count(1)
+    page.locator(".aa-checkup tbody tr", has_text="GET /health").locator(".aa-checkup-cell").first.click()
+    page.wait_for_function("decodeURIComponent(location.hash).replaceAll('+', ' ').includes('cell=GET /health|stage')")
+    expect(page.locator(".aa-nim-note")).to_contain_text("GET /health")
+    page.get_by_role("button", name="safe route").click()
+    expect(page.locator(".aa-checkup thead")).to_contain_text("Called just now")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("I just called")
+
+
+def test_what_changed_compares_two_stages(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=changes&stage=prod")
+    expect(page.locator(".aa-ov-verdict")).to_be_visible()
+    page.get_by_role("button", name="Compare with dev").click()
+    page.wait_for_function("location.hash.includes('other=dev')")
+    expect(page.locator("section[aria-label='Edits and stages'] h2")).to_have_text("dev, against prod")
+
+
+def test_an_apis_overview_leads_to_the_tab_that_answers(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api")
+    expect(page.locator(".aa-api-way")).to_have_count(4)
+    page.locator(".aa-api-way", has_text="It worked before").click()
+    page.wait_for_function("location.hash.includes('tab=changes')")
 
 
 def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page, served):
@@ -4447,7 +4534,7 @@ def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, se
     notice = page.locator(".aa-watch-notice")
     expect(notice).to_contain_text(f"{WATCHED_QUEUE}: 1 failed message")
     expect(page.locator(".aa-watch-count")).to_have_text("1")
-    assert page.title().startswith("(1) ")
+    expect(page).to_have_title(re.compile(r"^\(1\) "))
     notice.locator("a", has_text="Open Watch").click()
     expect(page.locator(".aa-watch-head h1")).to_have_text(f"{WATCHED_QUEUE} needs attention")
     expect(notice).to_have_count(0)
@@ -4973,3 +5060,14 @@ def test_a_functions_wires_open_the_things_they_name(page, served):
         expect(page.locator(".aa-ov-map, .aa-ov").first).to_be_visible()
     finally:
         lam.remove_permission(FunctionName="orders-etl", StatementId="wired-api")
+
+
+def test_syncing_a_data_source_says_how_many_files_it_dealt_with(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/sales-playbooks?tab=syncs")
+    panel = page.locator(".aa-kb-syncs")
+    expect(panel).to_contain_text("0 of 5 files synced", timeout=20_000)
+    panel.get_by_role("button", name="Sync crm-exports now").click()
+    expect(panel).to_contain_text("crm-exports is synced: 4 added", timeout=30_000)
+    expect(panel).to_contain_text("4 of 5 files synced", timeout=20_000)
+    expect(panel).to_contain_text("Nothing is waiting for a sync")
+    expect(panel.get_by_role("button", name="Sync crm-exports now")).to_be_enabled()

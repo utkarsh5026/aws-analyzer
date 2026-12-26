@@ -15,6 +15,14 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Type it in plain words on a table's Overview: an agent reads its keys, indexes and items' shapes, then writes and tries the query.
   - *Check my query* takes one that fails: it says what's wrong and why, and writes one that works.
   - Ask it why, or for a cheaper one. The model never sees an item, only values you tick *Let it see values* for.
+- 🚪 **Browser: find out why an API call failed, and test one** ([#540](https://github.com/utkarsh5026/aws-analyzer/pull/540))
+  - *Why it failed*: paste what the caller saw, and Nim shows where the call stopped, checks every reason for that error and gives the command that fixes it.
+  - *Test* calls a route when you press Send (GET, HEAD and OPTIONS only) and shows how far it got, what came back and what its Lambda function logged.
+  - *Check-up* holds every route against its settings without calling it, and *What changed* shows what was deployed or edited around the day errors began.
+- 📚 **Browser: sync a knowledge base from its page** ([#537](https://github.com/utkarsh5026/aws-analyzer/pull/537))
+  - Each data source says how many of its files are synced and what the next sync would add, update and remove.
+  - *Sync now* starts it and counts the files as they're done, then says what changed and which files failed.
+  - It needs `bedrock:StartIngestionJob`; nothing in a notebook, and not the agent, can start one.
 - 🏬 **Browser: Redshift, is it up and worth its cost** ([#533](https://github.com/utkarsh5026/aws-analyzer/pull/533))
   - *Redshift warehouses* lists a region's clusters and Serverless workgroups together, the ones in trouble first.
   - A warehouse's page says if its queries wait, how many hours nobody uses it and what it costs, with the commands that fix it.
@@ -145,6 +153,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🌐 **Browser: Watch goes on after a restart** ([#535](https://github.com/utkarsh5026/aws-analyzer/pull/535))
+  - A restarted `aws-analyzer serve` watches again at once, before you open a page, and remembers a week of what failed and recovered.
+  - Two servers on one profile and region no longer undo each other's changes, and only one of them reads AWS, so you pay once.
 - 🌐 **Browser: commands copied from a fix run as they are** ([#532](https://github.com/utkarsh5026/aws-analyzer/pull/532))
   - A command at the end of a sentence in brackets, as ECS's fixes have, was copied with the closing bracket.
 - 📨 **SQS: one command lets every blocked sender in** ([#531](https://github.com/utkarsh5026/aws-analyzer/pull/531))

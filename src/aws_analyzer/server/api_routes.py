@@ -2,7 +2,8 @@
 The routes of API Gateway's pages: GET /api/apigateway/apis[?step=list|numbers][&refresh=true], the region's API
 list read in two steps (apigw_list.py), and GET /api/apigateway/apis/<api>[?stage=][&days=7][&refresh=true], an API's
 page (api_pages.py), and GET /api/apigateway/api-tabs/<tab>/<api>[?stage=][&since=24h][&until=][&refresh=true],
-one of its other tabs (api_tabs.py). apigw_list, api_pages and api_tabs, and the apigateway analyzer with them, are
+one of its other tabs (api_tabs.py); its Why, Test, Check-up and What changed tabs are api_check_routes.py's. apigw_list,
+api_pages, api_tabs and api_checks, and the apigateway analyzer with them, are
 imported the first time they're asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
 
@@ -15,6 +16,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
 from .._kit.errors import _aws_refusal, _error_code, _Hint
+from .api_check_routes import _api_checks, add_check_routes
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -45,13 +47,14 @@ def _apigw_list() -> ModuleType:
 
 class _LazyPages:
     """
-    The runner's ApiPages and ApiTabs, made the first time a page or tab is asked for, sharing one ApiReads.
+    The runner's ApiPages, ApiTabs and ApiChecks, made the first time a page or tab is asked for, sharing one ApiReads.
     """
 
     def __init__(self, runner: ReportRunner) -> None:
         self.runner = runner
         self._pages: Any = None
         self._tabs: Any = None
+        self._checks: Any = None
 
     def get(self) -> Any:
         if self._pages is None:
@@ -62,6 +65,11 @@ class _LazyPages:
         if self._tabs is None:
             self._tabs = _api_tabs().ApiTabs(self.get().reads)
         return self._tabs
+
+    def checks(self) -> Any:
+        if self._checks is None:
+            self._checks = _api_checks().ApiChecks(self.get().reads)
+        return self._checks
 
 
 def _answer(read: Callable[[], Any]) -> dict[str, Any]:
@@ -93,6 +101,7 @@ def add_api_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
     stage, arrives whole.
     """
     pages = _LazyPages(runner)
+    add_check_routes(app, pages.checks, _answer, check_token)
     lister: list[Any] = []
 
     def kept_lister() -> Any:

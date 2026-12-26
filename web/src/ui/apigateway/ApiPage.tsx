@@ -7,7 +7,19 @@
  */
 
 import type { LucideIcon } from "lucide-preact";
-import { Activity, Gauge, Layers, LayoutDashboard, List, Route as RouteIcon, TriangleAlert } from "lucide-preact";
+import {
+  Activity,
+  ClipboardCheck,
+  Gauge,
+  History,
+  Layers,
+  LayoutDashboard,
+  List,
+  Route as RouteIcon,
+  SearchCheck,
+  Send,
+  TriangleAlert,
+} from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { ApiPage as Page } from "../../api/apigateway";
 import type { Service } from "../../api/types";
@@ -24,14 +36,20 @@ import {
   apiPlaceOfCall,
   apiTabOf,
   apiVerdictLinks,
+  CHANGES_TAB,
+  CHECKUP_TAB,
   countWords,
   daysOf,
   isSlow,
   msWords,
   OVERVIEW_TAB,
   percentWords,
+  TEST_TAB,
+  WHY_TAB,
 } from "../../lib/apiPage";
+import { apiTabPage } from "../../lib/apiTabs";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import type { ChartDay } from "../../lib/overview";
 import type { Route } from "../../lib/route";
 import { parseRoute } from "../../lib/route";
@@ -60,19 +78,28 @@ import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
 import { useRead } from "../useRead";
 import { WatchPageButton } from "../watch/WatchButton";
 import { CallsTab } from "./CallsTab";
+import { ChangesTab } from "./ChangesTab";
+import { CheckupTab } from "./CheckupTab";
 import { ErrorsTab } from "./ErrorsTab";
+import { Gates } from "./Gates";
 import { OverviewSide } from "./OverviewSide";
 import { PerformanceTab } from "./PerformanceTab";
 import { RouteMap } from "./RouteMap";
 import { RoutesTab } from "./RoutesTab";
 import { StagesTab } from "./StagesTab";
 import { ReadAgain, type TabPlace } from "./TabParts";
+import { TestTab } from "./TestTab";
+import { WhyTab } from "./WhyTab";
 
 const PERCENT = 100;
 const FAILING_SHARE = 0.001;
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [OVERVIEW_TAB]: LayoutDashboard,
+  [WHY_TAB]: SearchCheck,
+  [TEST_TAB]: Send,
+  [CHECKUP_TAB]: ClipboardCheck,
+  [CHANGES_TAB]: History,
   errors: TriangleAlert,
   performance: Gauge,
   calls: Activity,
@@ -273,14 +300,77 @@ function Notes({ page }: { page: Page }) {
   );
 }
 
+const WAYS_IN: { tab: string; words: string; says: string }[] = [
+  { tab: WHY_TAB, words: "Someone got an error", says: "Tell me what they saw. I find the reason." },
+  { tab: TEST_TAB, words: "Does a route work?", says: "Send it a call and watch how far it gets." },
+  { tab: CHECKUP_TAB, words: "Is it all set up right?", says: "Every route at every check, nothing called." },
+  { tab: CHANGES_TAB, words: "It worked before", says: "What changed around the day errors began." },
+];
+const WAY_IN = [
+  "aa-api-way tw:flex tw:items-start tw:gap-3 tw:py-3 tw:px-3.5 tw:border tw:border-line tw:rounded-xl tw:bg-surface",
+  "tw:text-ink! tw:no-underline tw:hover:border-accent tw:motion-safe:[transition:border-color_.15s]",
+].join(" ");
+
+/** What someone comes here to do, each a click from the tab that does it. */
+function WaysIn({ page }: { page: Page }) {
+  return (
+    <nav
+      class={`aa-api-ways tw:grid tw:grid-cols-4 tw:gap-3 ${OV_ENTER}`}
+      style={{ "--aa-step": 1 }}
+      aria-label="What do you want to do?"
+    >
+      {WAYS_IN.map((way) => (
+        <a key={way.tab} class={WAY_IN} href={apiTabPage(page.api.name, way.tab, page.api.stage)}>
+          <span class="tw:text-accent tw:pt-0.5">
+            <Icon of={TAB_ICONS[way.tab] ?? List} size={18} />
+          </span>
+          <span class="tw:min-w-0">
+            <b class="tw:block tw:font-semibold tw:text-[.92rem]">{way.words}</b>
+            <span class="tw:text-muted tw:text-[.82rem]">{way.says}</span>
+          </span>
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** Where its calls stop, for an API whose access log says so. */
+function WhereCallsStop({ page }: { page: Page }) {
+  if (!page.gates.length) return null;
+  const to = apiTabPage(page.api.name, WHY_TAB, page.api.stage);
+  return (
+    <div class={OV_ENTER} style={{ "--aa-step": 2 }}>
+      <Gates
+        title="Where calls stop"
+        sub={page.gates_say}
+        steps={page.gates}
+        more={(step) =>
+          step.stopped ? (
+            <a class={`${GHOST} tw:mt-2`} href={to}>
+              Find out why
+            </a>
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+
 function OverviewBody({ page, names, offered }: { page: Page; names: string[]; offered: Set<string> }) {
   const stage = page.api.stage;
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={apiVerdictLinks(page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        findings={page.findings}
+        links={apiVerdictLinks(page)}
+        asks={asksOf(page.answers)}
+      />
+      <WaysIn page={page} />
       <Strip page={page} />
       <Notes page={page} />
       {page.daily.some((day) => day.requests > 0) ? <CallsChart page={page} /> : null}
+      <WhereCallsStop page={page} />
       <RouteMap page={page} more={apiPage(page.api.name, "routes", stage, page.days)} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">
         <Fixes
@@ -303,6 +393,10 @@ function OverviewBody({ page, names, offered }: { page: Page; names: string[]; o
 }
 
 const TABS: Record<string, (props: { place: TabPlace }) => preact.JSX.Element> = {
+  [WHY_TAB]: WhyTab,
+  [TEST_TAB]: TestTab,
+  [CHECKUP_TAB]: CheckupTab,
+  [CHANGES_TAB]: ChangesTab,
   errors: ErrorsTab,
   performance: PerformanceTab,
   calls: CallsTab,
@@ -418,7 +512,7 @@ export function ApiPage({ service, route }: { service: Service; route: Route }) 
     <ActionsContext.Provider value={actions}>
       <Head service={service} name={name} page={page} />
       <TabBar place={{ name, stage: asked, days }} picked={tab} />
-      <div class={`${OV} aa-api`}>
+      <div class={`${OV} aa-api tw:[:where(&_button,&_select,&_small)]:font-sans`}>
         <Controls page={page} tab={tab} reading={read.reading} onRead={() => setReadings(readings + 1)} />
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
