@@ -1,0 +1,1 @@
+import{fg as e,jr as t,yd as n,yg as r}from"./main-dafdzq5k.js";r();function i({role:r}){return r?t(`a`,{href:n(r.split(`/`).at(-1)??r),children:t(`code`,{children:r})}):t(e,{children:`none`})}export{i as t};

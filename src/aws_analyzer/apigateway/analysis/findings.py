@@ -58,7 +58,7 @@ def access_log_command(api: Api, stage: Stage) -> str:
     fmt = suggested_format(api.kind).replace("'", "")
     if api.kind == "REST":
         return (f"aws apigateway update-stage --rest-api-id {api.id} --stage-name {stage.name} --patch-operations "
-                f"op=replace,path=/accessLogSettings/destinationArn,value={group} "
+                f"'op=replace,path=/accessLogSettings/destinationArn,value={group}' "
                 f"'op=replace,path=/accessLogSettings/format,value={fmt}'")
     return (f"aws apigatewayv2 update-stage --api-id {api.id} --stage-name {stage.name} --access-log-settings "
             f"'DestinationArn={group},Format={fmt}'")

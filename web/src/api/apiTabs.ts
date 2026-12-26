@@ -4,6 +4,7 @@
  * the access log recorded), Routes (who may call what) and Stages (the stages side by side).
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 /** Which API and stage a tab is about, and the window its log was read over. */
@@ -93,6 +94,8 @@ export interface ErrorsTab {
   passing: string[];
   read_at: string;
   errors: Record<string, string>;
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }
 
 export interface TimedCall {

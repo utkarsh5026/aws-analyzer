@@ -101,3 +101,9 @@ def test_requests_that_make_no_sense(client):
 def test_the_search_finds_services_by_cluster_and_name(core):
     names = [resource.arguments["name"] for resource in ecs_resources(core)]
     assert "prod/checkout-api" in names and "staging/checkout-api" in names
+
+
+def test_nim_answers_for_a_failing_service_only(client):
+    page = _get(client, "service", ref="prod/checkout-api").json()
+    assert [answer["question"] for answer in page["answers"]] == ["Why is it failing?", "Is it serious?"]
+    assert _get(client, "service", ref="prod/storefront-web").json()["answers"] == []

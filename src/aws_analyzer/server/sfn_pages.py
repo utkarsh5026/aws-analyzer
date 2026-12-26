@@ -12,6 +12,8 @@ stepfunctions/analysis/machine_overview.py:
     states    each state as its panel shows it: what it does, where it goes, its retries and catches, its limits, its
               own Amazon States Language and the lines it takes up in the definition
     recent    the newest executions, for the side column and the graph's "one execution" colouring
+    answers   whether a failed execution is serious, when some failed (stepfunctions/analysis/answers.py); why they
+              fail is read only when it's asked (GET /api/stepfunctions/why/<machine>)
     callees   everything its states call, whatever the service, each once with the states that call it
     findings  machine_findings, worst first; `passing`, the checks it passed
 
@@ -38,6 +40,7 @@ from ..stepfunctions.analysis import (
     MachineDay, MachineVerdict, StateLine, failure_marks, flow_layout, machine_overview, mermaid, monthly_cost,
     path_marks, timing_findings, timing_marks, transitions_per_execution, waterfall,
 )
+from ..stepfunctions.analysis.answers import serious_answer
 from ..stepfunctions.analysis.callees import MachineCallee, machine_callees
 from ..stepfunctions.analysis.cost import free_tier_note
 from ..stepfunctions.analysis.layout import FlowLayout, FlowMarks, inner_failure_marks, inner_path_marks, \
@@ -46,7 +49,7 @@ from ..stepfunctions.analysis.source_lines import pretty_definition
 from ..stepfunctions.models import (
     Execution, ExecutionDetail, ExecutionPage, FailureReport, MachineNumbers, StateMachine, TimingReport,
 )
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "stepfunctions"
@@ -145,6 +148,7 @@ class MachinePage:
     definition: str
     mermaid: str
     callees: list[MachineCallee] = field(default_factory=list)
+    answers: list[PageAnswer] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
 
@@ -310,6 +314,7 @@ def machine_page(read: MachineRead, prices: dict[str, float], read_at: datetime,
         monthly=monthly_cost(machine, numbers, prices), transitions=transitions_per_execution(machine),
         cost_note="" if machine.is_express else free_tier_note(), definition=pretty_definition(machine.definition),
         mermaid=mermaid(machine) if machine.states else "", callees=machine_callees(machine),
+        answers=page_answers([serious_answer(machine)] if numbers is not None and numbers.unsuccessful else []),
         notes=notes, errors={**machine.errors, **read_errors},
     )
 

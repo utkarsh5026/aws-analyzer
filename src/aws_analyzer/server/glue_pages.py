@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -32,11 +32,12 @@ from ..glue.analysis import (
     CostPart, FailureCause, JobNumbers, Verdict, WorkerUse, error_text, failing_streak, job_overview, run_story,
     runs_cost, telling_lines, trigger_words, version_words, worker_use,
 )
+from ..glue.analysis.answers import serious_answer, why_answer
 from ..glue.analyzer import LIST_DAYS, LONGEST_DAYS, PERMISSIONS
 from ..glue.models import ON_DEMAND, GlueJob, GlueTrigger, JobFacts, LogLine, LogStream, MetricPoint, RunFacts, RunLog
 from .glue_parts import PageRun, page_run
 from .log_lines import WrittenLine, written_line
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "glue"
@@ -109,7 +110,8 @@ class PageCause:
 @dataclass
 class JobPage:
     """
-    The page (see the module's docstring). `is_cut` is True when it had more runs than were read.
+    The page (see the module's docstring). `is_cut` is True when it had more runs than were read. `answers` are why it
+    fails and whether that's serious (glue/analysis/answers.py), none when its newest run worked.
     """
 
     job: PageJob
@@ -127,6 +129,7 @@ class JobPage:
     cost: list[CostPart]
     cost_note: str
     notes: list[str]
+    answers: list[PageAnswer] = field(default_factory=list)
 
 
 @dataclass
@@ -232,6 +235,7 @@ def job_page(facts: JobFacts, prices: dict[str, float], read_at: datetime) -> Jo
         findings=page_findings(overview.findings), passing=overview.passing,
         triggers=[_page_trigger(trigger) for trigger in facts.triggers], cost=overview.cost,
         cost_note=_cost_note(facts.job), notes=_notes(facts.errors),
+        answers=page_answers([why_answer(facts), serious_answer(facts, prices, read_at)]),
     )
 
 
