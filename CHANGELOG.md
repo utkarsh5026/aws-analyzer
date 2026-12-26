@@ -15,6 +15,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *RDS & Aurora* opens with what runs out next, such as a disk that's full in 6 days, and shows how much each database uses of every limit.
   - A database's page shows each limit hour by hour, a filling disk up to the day it's full, its cost and the commands that fix it, and what a version past its support adds to the bill.
   - Its *Queries* tab shows when queries wait their turn, the statement behind it and what usually helps. It never signs in to a database or runs SQL.
+- 📊 **Browser: say what you want from a DynamoDB table, get the query** ([#534](https://github.com/utkarsh5026/aws-analyzer/pull/534))
+  - Type it in plain words on a table's Overview: an agent reads its keys, indexes and items' shapes, then writes and tries the query.
+  - *Check my query* takes one that fails: it says what's wrong and why, and writes one that works.
+  - Ask it why, or for a cheaper one. The model never sees an item, only values you tick *Let it see values* for.
 - 🚪 **Browser: find out why an API call failed, and test one** ([#540](https://github.com/utkarsh5026/aws-analyzer/pull/540))
   - *Why it failed*: paste what the caller saw, and Nim shows where the call stopped, checks every reason for that error and gives the command that fixes it.
   - *Test* calls a route when you press Send (GET, HEAD and OPTIONS only) and shows how far it got, what came back and what its Lambda function logged.

@@ -4192,6 +4192,48 @@ def test_the_query_advisor_designs_the_index_that_is_missing(page, served):
     expect(page.get_by_text("Give an example value for email.")).to_be_visible()
 
 
+def test_the_overview_asks_the_query_writer_in_plain_words(page, served):
+    _open(page, served, "#/dynamodb/@table/orders")
+    ask = page.get_by_label("Ask for a query")
+    expect(ask.get_by_role("button", name="The 20 newest for one status, by created")).to_be_visible()
+    ask.get_by_label("What you want from the table").fill("The latest failed orders, newest first")
+    page.keyboard.press("Enter")
+    card = page.locator(".aa-qw-card")
+    expect(card).to_contain_text("Failed orders of the last six months, newest first", timeout=30_000)
+    expect(card).to_contain_text("Query on the index by-status")
+    expect(card.locator("pre").first).to_contain_text("KeyConditionExpression")
+    card.get_by_role("button", name="See what it finds").click()
+    expect(card.locator(".aa-ddb-row").first).to_contain_text("failed")
+    page.reload()
+    expect(page.locator(".aa-qw-card")).to_contain_text("Failed orders")
+    expect(page.locator(".aa-qw-turn")).to_have_count(1)
+    page.get_by_role("button", name="Start over").click()
+    expect(page.get_by_role("heading", name="What do you want from orders?")).to_be_visible()
+
+
+def test_the_query_writer_says_what_is_wrong_with_a_query_and_why(page, served):
+    _open(page, served, "#/dynamodb/@table/orders")
+    page.get_by_role("link", name="Check a query of mine").click()
+    expect(page.get_by_role("button", name="Ask", exact=True)).to_be_disabled()
+    page.get_by_label("Your query").fill('table.query(KeyConditionExpression=Key("status").eq("failed"))')
+    page.get_by_label("The error it gave").fill("ValidationException: Query condition missed key schema element: pk")
+    page.get_by_role("button", name="Ask", exact=True).click()
+    wrong = page.get_by_label("What was wrong")
+    expect(wrong).to_contain_text("It gives status to the table, whose keys are pk and sk", timeout=30_000)
+    expect(page.locator(".aa-qw-pasted").first).to_contain_text("KeyConditionExpression")
+    page.get_by_role("button", name="Why this way?").click()
+    expect(page.locator(".aa-qw-turn")).to_have_count(2, timeout=30_000)
+    expect(page.locator(".aa-qw-turn").last).to_contain_text("partition key")
+    expect(wrong).to_be_visible()
+    page.get_by_label("What you want").fill("What did each customer spend in total?")
+    page.keyboard.press("Enter")
+    expect(page.get_by_label("The whole program")).to_contain_text("defaultdict", timeout=30_000)
+    page.get_by_label("Versions").get_by_role("button", name="1").click()
+    expect(wrong).to_be_visible()
+    page.get_by_role("button", name="Start over").click()
+    expect(page.locator(".aa-qw-start")).to_be_visible()
+
+
 def test_a_tables_schema_shows_what_each_kind_of_item_holds(page, served):
     _open(page, served, "#/dynamodb/@table/orders?tab=schema")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("'amount' is a number in 366 items but a string in 1")

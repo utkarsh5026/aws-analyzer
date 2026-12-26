@@ -21,11 +21,12 @@ from .._kit.errors import _error_name
 from .._kit.fmt import _as_count, _as_int, _plural, _utcnow
 
 from .prices import DYNAMODB_PRICES
-from .helpers import from_dynamo_item, item_size, to_dynamo
+from .helpers import from_dynamo_item, item_size, read_units, to_dynamo
 from .models import IndexMetrics, ItemPage, ReadStats, TableInfo, TableMetrics, TableProfile, TableReport, ValueCounts
 from .analysis import (
     _expression_params, build_filter, count_values, key_condition, key_value, parse_table, profile_items, units_per_hour,
 )
+from .native import GET, NativeRead, native_params, read_problems
 
 
 _FROM_RE = re.compile(
@@ -539,6 +540,31 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         page.stats.matched = len(page.items)
         page.stats.truncated = page.last_key is not None
         page.stats.seconds = time.monotonic() - started
+        return page
+
+    def native(self, read: NativeRead, *, n: int | None = None, start_key: Any = None,
+               scan_limit: int | None = None) -> ItemPage:
+        """
+        What a read written in DynamoDB's own expressions finds (native.py), up to n items, examining at most scan_limit.
+        ValueError says what's wrong with one DynamoDB would refuse, before it's sent.
+        """
+        problems = read_problems(self.table(read.table), read)
+        if problems:
+            raise ValueError(" ".join(problems))
+        if read.operation == GET:
+            return self._native_get(read)
+        return self._read(read.operation, read.table, read.index or None, native_params(read), n=n,
+                          start_key=start_key, scan_limit=scan_limit)
+
+    def _native_get(self, read: NativeRead) -> ItemPage:
+        """
+        One item as a page of one, or of none, with what an eventually consistent read of it takes.
+        """
+        item = self.get(read.table, read.key)
+        page = ItemPage(table=read.table, index=None, operation=GET, keys=self.key_attributes(read.table))
+        page.items = [item] if item is not None else []
+        page.stats.scanned = page.stats.matched = len(page.items)
+        page.stats.read_units = read_units(item_size(item) if item else 1, consistent=False)
         return page
 
     def sample(
