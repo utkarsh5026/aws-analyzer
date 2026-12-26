@@ -68,9 +68,13 @@ export const KB_TABS: KbTab[] = [
   {
     key: SYNCS_TAB,
     label: "Syncs",
-    about: "When did it last sync, and what did each sync do?",
-    shows: ["Each ingestion job, newest first", "Files added, changed, deleted and failed"],
-    reads: "Bedrock's ingestion jobs",
+    about: "Are my files synced? Sync them from here",
+    shows: [
+      "How many files of each data source are synced",
+      "A button that starts a sync, followed file by file",
+      "What each sync added, changed, deleted and failed on",
+    ],
+    reads: "Bedrock's ingestion jobs; starting one needs bedrock:StartIngestionJob",
   },
   {
     key: SEARCH_TAB,
