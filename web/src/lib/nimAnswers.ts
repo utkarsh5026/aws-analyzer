@@ -100,7 +100,10 @@ const NOT_THERE = [
 const ERROR_ANSWERS: [RegExp, NimAnswer[]][] = [
   [/failed to fetch|networkerror|load failed/i, SERVER_GONE],
   [/could ?n.t connect|could not connect|connection (was )?(lost|refused|closed)/i, AWS_UNREACHABLE],
-  [/expired ?token|token.{0,40}expired|unable to locate credentials|no credentials/i, SIGN_IN],
+  [
+    /expired ?token|token.{0,40}expired|sso.{0,60}expired|loading sso token|unable to locate credentials|no credentials/i,
+    SIGN_IN,
+  ],
   [/throttl|too many requests|rate exceeded|slow ?down/i, THROTTLED],
   [/timed? ?out/i, TOO_SLOW],
 ];

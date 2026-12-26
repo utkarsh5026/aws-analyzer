@@ -1,1 +1,0 @@
-import{Mr as e,_g as t,bd as n,ug as r}from"./main-BMONP98N.js";t();function i({role:t}){return t?e(`a`,{href:n(t.split(`/`).at(-1)??t),children:e(`code`,{children:t})}):e(r,{children:`none`})}export{i as t};

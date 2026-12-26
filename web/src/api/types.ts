@@ -65,6 +65,30 @@ export interface Catalog {
   services: Service[];
 }
 
+/** An AWS profile on the server's machine: how it signs in, in words, and the region it names. */
+export interface AwsProfile {
+  name: string;
+  signs_in_with: string;
+  region: string;
+  needs_code: boolean;
+}
+
+/** How the server stands with AWS (server/sign_in.py): signed in, or what's wrong and the commands that fix it. */
+export interface SignIn {
+  state: "ok" | "missing" | "expired" | "refused" | "unchecked";
+  profile: string;
+  account: string;
+  who: string;
+  headline: string;
+  words: string;
+  steps: string[];
+  /** Whether the server has to be started again for the fix to count. */
+  restart: boolean;
+  error: string;
+  profiles: AwsProfile[];
+  region: string;
+}
+
 /** One block of a report as JSON (_kit/blockjson.py): its kind ('title', 'table', ..., 'html') and its parts. */
 export interface Block {
   kind: string;
