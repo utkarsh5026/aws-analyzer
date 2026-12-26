@@ -46,11 +46,36 @@ export interface StateCount {
   count: number;
 }
 
-/** A data source that needs a sync, and the AWS CLI command that syncs it (copied, never run). */
+/** A data source's files next to its index, and what its next sync has to do. */
+export interface SyncPlan {
+  total: number;
+  /** Indexed as they are in the source. */
+  current: number;
+  new: number;
+  changed: number;
+  deleted: number;
+  /** Files Bedrock couldn't index, which it tries again. */
+  failed: number;
+  unread: number;
+  /** New, changed, deleted and failed together. */
+  expected: number;
+  /** The files couldn't all be read, so there may be more. */
+  is_partial: boolean;
+}
+
+/** A data source as the page offers to sync it. */
 export interface SyncStep {
   data_source_id: string;
   data_source: string;
+  /** The AWS CLI command that does the same. */
   command: string;
+  /** Whether a sync would change what searches find. */
+  needs_sync: boolean;
+  /** null when Bedrock keeps no file list for it (a web crawler, ...). */
+  plan: SyncPlan | null;
+  /** The ID of the sync that's running, '' for none. */
+  running: string;
+  last_synced: string | null;
 }
 
 export interface FilesPage {
@@ -269,6 +294,28 @@ export interface ListedSync extends KbSync {
   outcome: string;
   tone: Tone;
   seconds: number | null;
+}
+
+/** A sync as it stands (server/kb_sync_start.py). */
+export interface SyncLook {
+  sync: ListedSync;
+  data_source_id: string;
+  is_running: boolean;
+  verdict: KbVerdict;
+  /** Files added, updated, removed or failed on so far. */
+  handled: number;
+  /** The files that were waiting when it started, null when that isn't known. */
+  expected: number | null;
+}
+
+/** Where a sync is started (POST), and how one stands is asked. */
+export function syncAddress(kb: string): string {
+  return `${kbBase(kb)}/sync`;
+}
+
+/** The address of how one sync stands. */
+export function syncLookAddress(kb: string, dataSourceId: string, id: string): string {
+  return `${syncAddress(kb)}?${new URLSearchParams({ data_source: dataSourceId, id })}`;
 }
 
 /** A knowledge base's Syncs tab (server/kb_syncs.py). */

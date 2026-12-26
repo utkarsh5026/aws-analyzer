@@ -1,7 +1,8 @@
 /**
  * The Syncs tab of a knowledge base's page, drawn from GET /api/bedrock_kb/kbs/<kb>/syncs (server/kb_syncs.py): the
- * verdict on its history, its numbers in one strip, the last days' syncs as dots on a lane per data source, then every
- * sync newest first with what it did and why it failed, beside the command that starts the next one.
+ * verdict on its history, its numbers in one strip, each data source with how many of its files are synced and the button
+ * that syncs it (SyncPanel), the last days' syncs as dots on a lane per data source, then every sync newest first with
+ * what it did and why it failed.
  */
 
 import { RotateCw } from "lucide-preact";
@@ -22,7 +23,7 @@ import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 import { kbActions, kbFixLabel } from "./kbActions";
 import { SyncLanes } from "./OverviewCharts";
-import { SyncCommands } from "./SyncCommands";
+import { SyncPanel } from "./SyncPanel";
 
 const FIRST_SHOWN = 12;
 const ROW = [
@@ -117,13 +118,20 @@ function History({ page }: { page: KbSyncsPage }) {
   );
 }
 
-function Body({ page, name, offered }: { page: KbSyncsPage; name: string; offered: Set<string> }) {
-  const commands = <SyncCommands steps={page.sync_steps} step={4} />;
+interface BodyProps {
+  page: KbSyncsPage;
+  name: string;
+  offered: Set<string>;
+  onChanged: () => void;
+}
+
+function Body({ page, name, offered, onChanged }: BodyProps) {
   return (
     <>
       <VerdictPanel verdict={page.verdict} findings={page.findings} links={syncsVerdictLinks(page, name)} />
       <Strip page={page} />
-      {page.history.length ? <SyncLanes page={page} /> : commands}
+      <SyncPanel kb={name} steps={page.sync_steps} onChanged={onChanged} />
+      {page.history.length ? <SyncLanes page={page} /> : null}
       {page.findings.length ? (
         <Fixes
           findings={page.findings}
@@ -134,7 +142,6 @@ function Body({ page, name, offered }: { page: KbSyncsPage; name: string; offere
           offered={offered}
         />
       ) : null}
-      {page.history.length ? commands : null}
       {page.history.length ? <History page={page} /> : null}
     </>
   );
@@ -159,7 +166,7 @@ export function SyncsTab({ service, name }: { service: Service; name: string }) 
         </div>
         {read.error ? <Trouble>{`Couldn't read ${name}'s syncs: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? <Waiting service={BEDROCK_KB}>Reading its syncs, and what waits…</Waiting> : null}
-        {page ? <Body page={page} name={name} offered={actions.offered} /> : null}
+        {page ? <Body page={page} name={name} offered={actions.offered} onChanged={read.readAgain} /> : null}
       </div>
     </ActionsContext.Provider>
   );

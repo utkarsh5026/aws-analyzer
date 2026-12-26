@@ -1745,7 +1745,7 @@ A knowledge base's page shows every file next to Bedrock's record of it, and ope
 support-docs's files, problems first, with warranty.pdf open beside them.
 { .muted }
 
-Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and the command that starts the next one. **Search** [tries its search](#kb-search), and **Chat** [asks it questions](#kb-chat). **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
+Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and [starts the next one](#kb-syncs). **Search** [tries its search](#kb-search), and **Chat** [asks it questions](#kb-chat). **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and a **Sync now** button for each data source that needs a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
 
 Click a file to open it beside the list, ‹ › to step through, Esc to close. You see what its state means, how it went from S3 into the vector store a step at a time, and its chunks in document order: a bar per chunk by size (click one to read it), each with its page and the text it repeats from the one before marked. Its metadata file is checked too. **Open in S3** shows the file itself in its folder, in a new tab (a file that's gone from the bucket has no button). Type a question it should answer and press **Ask** to see its own best passages and where it ranks among the whole knowledge base's. The file and the question go in the address, so you can link to them.
 
@@ -1779,15 +1779,27 @@ warranty.pdf's way into the index, its second chunk picked.
 
 Open a file on the Files tab, then **Follow it into the index**. Pick a chunk to see its own entry: which field holds its text, and what's in its metadata. A file that didn't get all the way stops where it stopped, with the reason, and the sync command to copy when a sync is what it needs.
 
-### How its syncs went { #kb-syncs }
+### Sync it, and see how its syncs went { #kb-syncs }
 
-![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-light.webp#only-light){ width="984" height="615" loading=lazy }
-![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+See how many of a data source's files are synced, bring the rest in with a click, and follow it file by file.
+{ .gist }
 
-support-docs's Syncs tab: a dot per sync, as big as what it changed.
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then Sync with your files: docs-s3 has 37 of 44 files synced, its next sync adds 1, updates 1, removes 1 and tries 2 that failed again, and help-center keeps no list of its files, each with a Sync now button](images/browser-kb-syncs-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then Sync with your files: docs-s3 has 37 of 44 files synced, its next sync adds 1, updates 1, removes 1 and tries 2 that failed again, and help-center keeps no list of its files, each with a Sync now button](images/browser-kb-syncs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Syncs tab: how many files are synced, and what the next sync would do.
 { .muted }
 
-Under the chart are what to fix, the command that starts the next sync, to copy, and every sync with what it did.
+Each data source has a line: how many of its files are synced, when it last was, and what the next sync would add, update, remove or try again. Files of a type Bedrock can't read are counted apart, since no sync brings them in. A web source or a connector keeps no list of its files, so only a sync can tell what changed there.
+
+Press **Sync now** to start one. While it runs you see how many files it has looked at and how many of the changed ones are done; then what it added, updated and removed, how many failed, and a link to those with Bedrock's reason. A sync already running, started here or anywhere else, shows the same way. You can leave the page: the sync goes on in Bedrock.
+
+- **It costs** what Bedrock's models charge to read and embed the files that changed. Files already up to date aren't embedded again.
+- **It needs** `bedrock:StartIngestionJob` on the knowledge base. Without it the page says so, and the rest of it works.
+- **One click starts one sync.** Bedrock runs one at a time per data source, so a second is refused, in words.
+- **Or run it yourself** folds out the AWS CLI command that does the same.
+
+Below is a dot per sync of the last 30 days, as big as what it changed, then what to fix and every sync with what it did.
 
 ### Try its search { #kb-search }
 
@@ -1980,7 +1992,7 @@ The page runs the same Views as the notebook, so it needs the same permissions: 
 
 <span id="missing-permission"></span>**When a permission is missing**, the page says which one, whose role needs it and on what, with the IAM policy to add. *Just this* allows only what was refused; *Everything for Lambda* (or the service you're on) allows all its pages read, so you ask once. *Copy a message for your admin* puts the policy in a message to send. When another policy blocks it (a service control policy, a permissions boundary), the page says so, because adding a permission isn't enough then.
 
-Two tabs run something in your account, each only when you click its button: a function's *Invoke* tab (`lambda:InvokeFunction`) and a state machine's [*Start* tab](#start) (`states:StartExecution`). Leave those permissions out of the role and the page can only read.
+Three buttons run something in your account, each only when you click it: a function's *Invoke* tab (`lambda:InvokeFunction`), a state machine's [*Start* tab](#start) (`states:StartExecution`) and a knowledge base's [*Sync now*](#kb-syncs) (`bedrock:StartIngestionJob`). Leave those permissions out of the role and the page can only read.
 
 What it never does: it never changes or deletes anything in AWS by itself (the commands that do are shown to copy, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
 
