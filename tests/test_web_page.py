@@ -3679,6 +3679,23 @@ def test_a_pasted_refusal_is_asked_of_iam_and_answered_with_the_policy(page, ser
     expect(page.locator(".aa-iam-fix")).to_contain_text("aws iam put-role-policy --role-name acme-lambda-role")
 
 
+def test_a_refusal_typed_the_moment_the_check_form_appears_is_kept(page, served):
+    page.add_init_script("""
+        new MutationObserver((changes, watching) => {
+            const box = document.querySelector(".aa-iam-check-form input");
+            if (!box) return;
+            watching.disconnect();
+            box.value = "not authorized to perform: s3:PutObject on resource: arn:aws:s3:::acme-raw/a.csv because";
+            box.dispatchEvent(new Event("input", { bubbles: true }));
+            window.typedAtOnce = true;
+        }).observe(document, { childList: true, subtree: true });
+    """)
+    _open(page, served, "#/iam/@role/acme-lambda-role?tab=check")
+    page.wait_for_function("window.typedAtOnce")
+    page.wait_for_timeout(300)
+    expect(page.get_by_label("To what (blank: anything)")).to_have_value("arn:aws:s3:::acme-raw/a.csv")
+
+
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):
     _open(page, served, "#/vpc/vpcs")
     rows = page.locator(".aa-vl-row")

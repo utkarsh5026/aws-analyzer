@@ -15,7 +15,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
-from ..page_parts import page_json
+from ..region import region_shown
 from ..runner import ReportRunner
 from .kinds import NotFound
 from .store import WatchStore, watches_path
@@ -73,6 +73,17 @@ class LazyWatcher:
                 self._watcher = Watcher(self.runner, WatchStore(watches_path(), watch_place(self.runner)))
             return self._watcher
 
+    def resume(self) -> None:
+        """
+        Goes on with what was watched when the server last ran, without waiting for a page to ask: on a thread of its
+        own, since the analyzers are imported first. Nothing is made when nothing was watched, or no region is known
+        to read.
+        """
+        from .watcher import watch_place
+
+        if WatchStore(watches_path(), watch_place(self.runner)).load() and region_shown(self.runner.settings):
+            threading.Thread(target=lambda: self.get().resume(), name="aws-analyzer-watch-start", daemon=True).start()
+
     def stop(self) -> None:
         """
         Ends the watcher's thread, if there's one.
@@ -106,41 +117,41 @@ def add_watch_routes(app: FastAPI, watcher: LazyWatcher, check_token: Callable[.
 
     @app.get("/api/watch", dependencies=[Depends(check_token)])
     def wall() -> dict[str, Any]:
-        return page_json(watcher.get().wall())
+        return watcher.get().shown()
 
     @app.post("/api/watch", dependencies=[Depends(check_token)])
     def add(asked: WatchAsked) -> dict[str, Any]:
         watching = watcher.get()
         _refusing(lambda: watching.add(asked.kind, asked.name))
-        return page_json(watching.wall())
+        return watching.shown()
 
     @app.delete("/api/watch", dependencies=[Depends(check_token)])
     def remove(id: str) -> dict[str, Any]:
         watcher.get().remove(id)
-        return page_json(watcher.get().wall())
+        return watcher.get().shown()
 
     @app.post("/api/watch/waits", dependencies=[Depends(check_token)])
     def tell_when(asked: WaitAsked) -> dict[str, Any]:
         watching = watcher.get()
         _refusing(lambda: watching.tell_when(asked.kind, asked.name, asked.wait, asked.about))
-        return page_json(watching.wall())
+        return watching.shown()
 
     @app.delete("/api/watch/waits", dependencies=[Depends(check_token)])
     def forget_wait(id: str, wait: str) -> dict[str, Any]:
         watcher.get().forget_wait(id, wait)
-        return page_json(watcher.get().wall())
+        return watcher.get().shown()
 
     @app.post("/api/watch/sets", dependencies=[Depends(check_token)])
     def save_set(asked: SetAsked) -> dict[str, Any]:
         _refusing(lambda: watcher.get().save_set(asked.name))
-        return page_json(watcher.get().wall())
+        return watcher.get().shown()
 
     @app.post("/api/watch/sets/open", dependencies=[Depends(check_token)])
     def open_set(asked: SetAsked) -> dict[str, Any]:
         _refusing(lambda: watcher.get().open_set(asked.name))
-        return page_json(watcher.get().wall())
+        return watcher.get().shown()
 
     @app.delete("/api/watch/sets", dependencies=[Depends(check_token)])
     def forget_set(name: str) -> dict[str, Any]:
         watcher.get().forget_set(name)
-        return page_json(watcher.get().wall())
+        return watcher.get().shown()

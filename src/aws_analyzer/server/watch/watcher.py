@@ -6,7 +6,9 @@ right away.
 
 It goes on with the page closed, so what started failing meanwhile is there on coming back, but not for ever: after
 UNSEEN_HOURS without any page asking for the wall it stops reading, and goes on when one does, so a forgotten server
-doesn't bill CloudWatch for weeks. It reads and never changes anything.
+doesn't bill CloudWatch for weeks. A server that starts with things to watch starts reading by itself. Of several
+servers on one profile and region, one reads and the others show what it read (sharing.py). It reads and never changes
+anything in AWS.
 """
 
 from __future__ import annotations
@@ -16,8 +18,9 @@ import math
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any
@@ -26,17 +29,20 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _aws_refusal
 from ..._kit.fmt import _utcnow
+from ..page_parts import page_json
 from ..runner import ReportRunner
 from .alerts import Known, next_known
 from .kinds import NotFound, WatchKind, built_in_kinds
 from .model import BAD, READING, UNREAD, Event, Found, Number, Reading, Seen, Tile, Wait, WaitShown, Wall, Watch
 from .planner import Batch, by_minute, chart_window, plan_batches, watching_cost
-from .sets import opened_wall, shown_sets, unsaved_names
-from .store import WatchStore
+from .sets import SetShelf, opened_wall, shown_sets, unsaved_names
+from .sharing import Lock, SharedWall
+from .store import News, WatchStore
 from .story import Clock, story, trouble_began
 from .waits import TOLD, after_check, begin
 
 LOOK_SECONDS = 20.0
+FILE_SECONDS = 1.0
 METRIC_SECONDS = 58.0
 FOUND_KEPT_SECONDS = 600.0
 UNSEEN_HOURS = 12
@@ -111,22 +117,65 @@ class Watcher:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._asked_at = time.monotonic()
-        self._shelf = store.load_sets()
-        for watch in store.load():
-            self._hold(watch)
+        self._shared = SharedWall(store.path, store.place)
+        self._turn: Lock | None = None
+        self._shelf = SetShelf()
+        self._load()
 
-    def _hold(self, watch: Watch) -> None:
+    @property
+    def _is_reader(self) -> bool:
         """
-        Holds a watch from the file; one of a kind this version doesn't know is kept in the file, unread.
+        Whether this is the server that reads, so what it knows is newer than the file (a watcher that never starts
+        its thread is read by hand).
         """
-        kind = self.kinds.get(watch.kind)
-        if kind is None:
-            self._others.append(watch)
+        return self._turn is not None or not self.starts
+
+    def _load(self) -> None:
+        """
+        Takes over what the file holds: the things on the wall, one that's there already keeping what was read about
+        it, the sets and the news. A thing of a kind this version doesn't know is kept in the file, unread.
+        """
+        if not self.store.catch_up():
             return
-        self._held[watch.id] = _Held(watch, kind)
+        news, before = self.store.load_news(), self._held
+        self._held, self._others = {}, []
+        for watch in self.store.load():
+            kind = self.kinds.get(watch.kind)
+            if kind is None:
+                self._others.append(watch)
+                continue
+            held = before.get(watch.id)
+            if held is None:
+                held = _Held(watch, kind, known=news.known.get(watch.id, Known()))
+            elif not self._is_reader:
+                held.known = news.known.get(watch.id, Known())
+            held.watch = watch
+            self._held[watch.id] = held
+        self._shelf = self.store.load_sets()
+        self.events = deque(news.events, maxlen=EVENTS_KEPT)
+        if self._held.keys() - before.keys():
+            self._wake.set()
+
+    def _sync(self) -> None:
+        """
+        Takes over what another server changed in the file since it was last read, if anything.
+        """
+        with self._lock:
+            if self.store.is_changed():
+                self._load()
+
+    @contextmanager
+    def _changing(self) -> Iterator[None]:
+        """
+        Holds the wall and its file, as every server left it, while something of it is changed and saved.
+        """
+        with self._lock, self.store.locked():
+            self._sync()
+            yield
 
     def _save(self) -> None:
-        self.store.save(self._watches() + self._others, self._shelf)
+        known = {held.watch.id: held.known for held in self._held.values()}
+        self.store.save(self._watches() + self._others, self._shelf, News(list(self.events), known))
 
     def _watches(self) -> list[Watch]:
         return [held.watch for held in self._held.values()]
@@ -143,12 +192,13 @@ class Watcher:
         if not watch.name:
             raise NotFound(f"Say which {kind.title} to watch.")
         with self._lock:
+            self._sync()
             if watch.id in self._held:
                 return watch.id
             self._check_room()
         found = kind.find(self.runner.core(kind.service), watch.name)
-        with self._lock:
-            known = self._held_as(kind_key, found)
+        with self._changing():
+            known = watch.id if watch.id in self._held else self._held_as(kind_key, found)
             if known:
                 return known
             self._check_room()
@@ -192,7 +242,7 @@ class Watcher:
         self._go()
 
     def _keep_new(self, held: _Held, wait: Wait) -> None:
-        with self._lock:
+        with self._changing():
             same = next((each for each in held.watch.waits if each.id == wait.id), None)
             if same is not None and same.done_at is None:
                 return
@@ -206,7 +256,7 @@ class Watcher:
         """
         Takes one thing to tell away, over or not.
         """
-        with self._lock:
+        with self._changing():
             held = self._held.get(watch_id)
             if held is not None:
                 held.watch = replace(held.watch, waits=tuple(each for each in held.watch.waits if each.id != wait_id))
@@ -220,7 +270,7 @@ class Watcher:
         """
         Stops watching a thing.
         """
-        with self._lock:
+        with self._changing():
             if self._held.pop(watch_id, None) is not None:
                 self._save()
 
@@ -228,7 +278,7 @@ class Watcher:
         """
         Saves what's on the wall as a set, in place of one of the same name. A ValueError in words when it can't be.
         """
-        with self._lock:
+        with self._changing():
             self._shelf = self._shelf.with_set(name, self._watches())
             self._save()
 
@@ -237,7 +287,7 @@ class Watcher:
         Puts a set's things on the wall in place of what's there. Nothing is read to answer it: a thing that was
         there goes on as it was, a new one is found by the next round, which starts at once.
         """
-        with self._lock:
+        with self._changing():
             wanted = self._shelf.named(name)
             if wanted is None:
                 raise NotFound(f"There's no set called {name} here.")
@@ -246,7 +296,7 @@ class Watcher:
                 if watch.id in before:
                     self._held[watch.id] = before[watch.id]
                 elif watch.kind in self.kinds:
-                    self._hold(watch)
+                    self._held[watch.id] = _Held(watch, self.kinds[watch.kind])
             self._shelf = replace(self._shelf, open=wanted.name)
             self._save()
         self._go()
@@ -255,7 +305,7 @@ class Watcher:
         """
         Deletes a saved set. What's on the wall stays.
         """
-        with self._lock:
+        with self._changing():
             self._shelf = self._shelf.without(name)
             self._save()
 
@@ -264,7 +314,24 @@ class Watcher:
         Everything as it's known now. Nothing is read here; asking keeps the watcher going.
         """
         self._asked_at = time.monotonic()
+        self._sync()
         self._go(wakes=False)
+        return self._wall()
+
+    def shown(self) -> dict[str, Any]:
+        """
+        The wall as the page gets it: what the server that reads knows, when that's another one.
+        """
+        wall = page_json(self.wall())
+        return wall if self._is_reader or not self._held else self._shared.shown(wall, _utcnow())
+
+    def resume(self) -> None:
+        """
+        Goes on watching what's on the wall, when the server starts.
+        """
+        self._go()
+
+    def _wall(self) -> Wall:
         with self._lock:
             held, now, watches = list(self._held.values()), _utcnow(), self._watches()
             events = list(self.events)
@@ -317,15 +384,21 @@ class Watcher:
 
     def _go(self, *, wakes: bool = True) -> None:
         """
-        Starts the thread when something is watched and it isn't running, or wakes it to read at once.
+        Starts the thread when something is watched, it isn't running and no other server reads, or wakes it to read
+        at once.
         """
         if not self.starts or not self._held or self._stop.is_set():
             return
         if wakes:
             self._wake.set()
         with self._lock:
-            if self._thread is not None and self._thread.is_alive():
+            if self._turn is not None:
                 return
+            turn = self._shared.take()
+            if turn is None:
+                return
+            self._sync()
+            self._turn = turn
             self._thread = threading.Thread(target=self._run, name="aws-analyzer-watch", daemon=True)
             self._thread.start()
 
@@ -340,13 +413,40 @@ class Watcher:
         return bool(self._held) and time.monotonic() - self._asked_at < UNSEEN_HOURS * 3600
 
     def _run(self) -> None:
+        """
+        Reads round after round while it's wanted, leaving the wall for the other servers, then lets another read.
+        """
+        try:
+            self._leave_wall()
+            self._read_on()
+        finally:
+            with self._lock:
+                self._turn.release()
+                self._turn = None
+
+    def _leave_wall(self) -> None:
+        self._shared.write(page_json(self._wall()), _utcnow())
+
+    def _rest(self) -> None:
+        """
+        Waits for the next round, LOOK_SECONDS away, or sooner: something was added here, or another server changed
+        the file.
+        """
+        until = time.monotonic() + LOOK_SECONDS
+        while time.monotonic() < until and not self._wake.wait(FILE_SECONDS):
+            if self.store.is_changed():
+                return
+
+    def _read_on(self) -> None:
         while not self._stop.is_set() and self._is_wanted():
             self._wake.clear()
             try:
+                self._sync()
                 self.read()
+                self._leave_wall()
             except Exception:  # noqa: BLE001
                 log.exception("Watch couldn't finish a read; it tries again in %.0f seconds", LOOK_SECONDS)
-            self._wake.wait(LOOK_SECONDS)
+            self._rest()
 
     def read(self, now: datetime | None = None) -> None:
         """
@@ -489,18 +589,20 @@ class Watcher:
         """
         Puts a checked wait in the place of the one it was, unless that was taken away meanwhile.
         """
-        with self._lock:
-            is_there = any(each is before for each in held.watch.waits)
-            if not is_there or held.watch.id not in self._held:
+        if after == before:
+            return
+        with self._changing():
+            waits = held.watch.waits
+            place = next((at for at, each in enumerate(waits) if (each.id, each.asked) == (before.id, before.asked)), None)
+            if place is None or held.watch.id not in self._held:
                 return
-            held.watch = replace(held.watch, waits=tuple(after if each is before else each for each in held.watch.waits))
-            if after.state != before.state or after.done_at:
-                self._save()
+            held.watch = replace(held.watch, waits=(*waits[:place], after, *waits[place + 1:]))
             if after.done_at:
                 self.events.append(Event(what=TOLD, tile_id=held.watch.id, shown=held.found.name,
                                          service=held.kind.service, says=after.says,
                                          more=f"You asked to be told when {after.label}", at=after.done_at,
                                          wait=after.id, is_bad=after.is_bad))
+            self._save()
 
     def _dig(self, held: _Held, core: Any, now: datetime) -> Any:
         """
@@ -514,10 +616,23 @@ class Watcher:
             return held.cause
 
     def _tell(self, held: _Held, reading: Reading, now: datetime) -> None:
-        held.known, news = next_known(held.known, reading.state, now)
-        if news and held.watch.id in self._held:
-            self.events.append(Event(what=news, tile_id=held.watch.id, shown=held.found.name,
-                                     service=held.kind.service, says=reading.says, more=reading.more, at=now))
+        """
+        Moves on what's known of a thing. What a restart would have to know (that it was read, that it's failing) is
+        saved with the news.
+        """
+        before = held.known
+        known, news = next_known(before, reading.state, now)
+        if (known.is_read, known.is_failing) == (before.is_read, before.is_failing):
+            held.known = known
+            return
+        with self._changing():
+            held.known = known
+            if held.watch.id not in self._held:
+                return
+            if news:
+                self.events.append(Event(what=news, tile_id=held.watch.id, shown=held.found.name,
+                                         service=held.kind.service, says=reading.says, more=reading.more, at=now))
+            self._save()
 
 
 def watch_place(runner: ReportRunner) -> str:
