@@ -10,6 +10,8 @@ package is imported here, so `aws-analyzer serve` (server/agent_sessions.py) is 
 - board.py: SessionBoard.
 """
 
+from __future__ import annotations
+
 from .board import SessionBoard
 from .models import DayLimitReached, SessionBusy, SessionGone, SessionLimits, SessionProblem, SessionState
 from .session import AgentSession, Turn, TurnListener
