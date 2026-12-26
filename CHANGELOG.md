@@ -141,7 +141,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- 🌐 **Browser: Watch goes on after a restart**
+- 🌐 **Browser: Watch goes on after a restart** ([#535](https://github.com/utkarsh5026/aws-analyzer/pull/535))
   - A restarted `aws-analyzer serve` watches again at once, before you open a page, and remembers a week of what failed and recovered.
   - Two servers on one profile and region no longer undo each other's changes, and only one of them reads AWS, so you pay once.
 - 🌐 **Browser: commands copied from a fix run as they are** ([#532](https://github.com/utkarsh5026/aws-analyzer/pull/532))
