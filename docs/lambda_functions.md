@@ -3,7 +3,7 @@ title: Lambda Functions Guide
 description: "How to see every AWS Lambda function, in one region or all of them, from a SageMaker notebook with aws-analyzer's lambda_functions.py: runtimes and their end of support, triggers and public access, calls, errors and cost, errors grouped by cause, logs run by run, memory and cold starts, and the code, in reports or in an explorer window you click through, with examples."
 ---
 
-<p class="eyebrow"><img class="aws-icon" src="images/aws/lambda.svg" alt="" width="32" height="32"> AWS Lambda <code>lambda_functions.py</code></p>
+<p class="eyebrow"><img class="aws-icon" src="images/aws/lambda.svg" alt="" width="32" height="32"> AWS Lambda <code>lambda_functions</code></p>
 
 # Find out which Lambda failed, and why, without the console
 

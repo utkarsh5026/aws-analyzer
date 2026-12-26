@@ -162,8 +162,8 @@ These come on top of CLAUDE.md's product goal and hard constraints, which still 
   don't spend work on it, and don't let it hold back a desktop layout.
 - **Tested like the rest.** API endpoints with Starlette's `TestClient` on moto. Pure TypeScript with Vitest. Pages
   with Playwright on demo.py's data, in CI. A test checks the committed build is fresh.
-- **Documented like the rest.** `docs/browser.md` grows with each phase. A rebuilt window gets a section or its own
-  page, with screenshots from a `web_shots.py` (light and dark, from demo data, like `shots.py`). README and CHANGELOG
+- **Documented like the rest.** The pages in `docs/app/` grow with each phase. A rebuilt window gets a section on its
+  service's page or a page of its own, with screenshots from a `web_shots.py` (light and dark, from demo data, like `shots.py`). README and CHANGELOG
   follow the usual rules.
 
 ### TypeScript style

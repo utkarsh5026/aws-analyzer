@@ -4,7 +4,7 @@
    - The amber highlighter sweeps across a <mark> the first time it's seen, as if someone marked it while you watched.
    - A thin bar under the header shows how far through the guide you are.
    - A click on a screenshot opens it full size over the page; Esc, a click or the close button puts it back.
-   - The home page's video plays by itself once it's on screen, and again on a click.
+   - The notebook overview's video plays by itself once it's on screen, and again on a click.
 
    Everything here is extra: without this script, or with "reduce motion" set in the system, every element is
    simply there (extra.css hides nothing unless this script has put .aa-motion on <html>). Elements already on
@@ -20,10 +20,10 @@
   var REVEAL = [
     ".md-content__inner > h2", ".md-content__inner > p.gist", ".md-content__inner > figure",
     ".md-content__inner > .admonition", ".md-content__inner > p.part", ".md-content__inner > .md-typeset__scrollwrap",
-    ".md-content__inner > .ref", ".home .section-lede", ".home .anatomy figure",
+    ".md-content__inner > .ref", ".home .section-lede", ".home .step", ".home .pair > div", ".home .anatomy figure",
   ].join(",");
   var GROUPS = [
-    ".quick > ul > li", ".grid.cards > ul > li", ".steps > ol > li", ".svc > li", ".never > div",
+    ".quick > ul > li", ".grid.cards > ul > li", ".steps > ol > li", ".never > div",
     ".anatomy ol > li", ".tr > .raw, .tr > .arrow, .tr > .said",
   ];
   var MAX_STAGGER = 8;
@@ -106,7 +106,9 @@
     draw();
   }
 
-  /* ---- Screenshots full size: a click opens one over the page, with its caption */
+  /* ---- Screenshots full size: a click opens one over the page, with its caption. A report's is in a figure, the
+     app's (images/browser-* and images/site-*) straight in the text */
+  var PICTURES = '.md-typeset figure img, .md-typeset p > img[src*="/browser-"], .md-typeset p > img[src*="/site-"]';
   var zoom = null;
   var opener = null;
 
@@ -139,7 +141,8 @@
     var picture = zoom.querySelector("img");
     picture.src = image.currentSrc || image.src;
     picture.alt = image.alt;
-    var caption = image.closest("figure").querySelector("figcaption");
+    var figure = image.closest("figure");
+    var caption = figure && figure.querySelector("figcaption");
     var words = caption ? caption.cloneNode(true) : null;
     if (words) words.querySelectorAll(".aa-clip-play").forEach(function (button) { button.remove(); });
     zoom.querySelector("figcaption").innerHTML = words ? words.innerHTML : "";
@@ -149,7 +152,7 @@
   }
 
   function zoomable(root) {
-    root.querySelectorAll(".md-typeset figure img").forEach(function (image) {
+    root.querySelectorAll(PICTURES).forEach(function (image) {
       if (image.closest(".aa-zoom")) return;
       image.classList.add("aa-zoomable");
       image.setAttribute("tabindex", "0");
@@ -175,14 +178,12 @@
     highlight(root);
   }
 
-  /* The hero's video plays by itself on every visit, but only while it's on screen and the tab is in front, so it
+  /* The video plays by itself on every visit, but only while it's on screen and the tab is in front, so it
      never decodes for nobody, and not before the page has loaded, so its download doesn't hold up the rest. Once it
-     has ended it stays on its last frame until it's clicked. While it plays, the dots behind it stop drifting: the
-     browser then repaints only the video. */
+     has ended it stays on its last frame until it's clicked. */
   function heroVideo(root) {
     var video = root.querySelector(".hero-video");
     if (!video || video.offsetParent === null) return;
-    var hero = video.closest(".hero");
     var visible = false;
     var wanted = true;
 
@@ -200,8 +201,6 @@
       video.currentTime = 0;
       play();
     });
-    video.addEventListener("play", function () { if (hero) hero.classList.add("aa-playing"); });
-    video.addEventListener("pause", function () { if (hero) hero.classList.remove("aa-playing"); });
     video.addEventListener("ended", function () { wanted = false; });
     document.addEventListener("visibilitychange", update);
 
