@@ -141,6 +141,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🌐 **Browser: Watch goes on after a restart**
+  - A restarted `aws-analyzer serve` watches again at once, before you open a page, and remembers a week of what failed and recovered.
+  - Two servers on one profile and region no longer undo each other's changes, and only one of them reads AWS, so you pay once.
 - 🌐 **Browser: commands copied from a fix run as they are** ([#532](https://github.com/utkarsh5026/aws-analyzer/pull/532))
   - A command at the end of a sentence in brackets, as ECS's fixes have, was copied with the closing bracket.
 - 📨 **SQS: one command lets every blocked sender in** ([#531](https://github.com/utkarsh5026/aws-analyzer/pull/531))
