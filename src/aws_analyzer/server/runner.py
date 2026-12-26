@@ -242,6 +242,21 @@ class ReportRunner:
             self.settings.region = region
             self._services.clear()
 
+    def read_profile(self, profile: str | None) -> None:
+        """
+        Sets the AWS profile a server that wasn't signed in reads with (None: boto3's own), and forgets the Views made
+        before it was.
+        """
+        with self._making:
+            self.settings.profile = profile
+            self._services.clear()
+
+    def settings_with(self, *, profile: str) -> Settings:
+        """
+        This server's settings with another profile, to try it before reading with it.
+        """
+        return replace(self.settings, profile=profile)
+
     def _service(self, key: str) -> _Service:
         _service_named(key)
         with self._making:

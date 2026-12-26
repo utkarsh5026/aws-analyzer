@@ -13,7 +13,7 @@ import { accessOf } from "../lib/access";
 import { AGENT_PAGE } from "../lib/agent";
 import { progressText } from "../lib/progress";
 import { regionOf } from "../lib/regions";
-import { askOpen, catalog, currentRoute, finderOpen, toggleAsk } from "../state";
+import { askOpen, catalog, currentRoute, finderOpen, signIn, toggleAsk } from "../state";
 import { AppearanceMenu } from "./Appearance";
 import { AgentMark } from "./agent/parts";
 import { shownFocus } from "./agent/shownFocus";
@@ -127,9 +127,10 @@ function Where() {
   if (!catalog.value) return null;
   const { region, profile, uploads, demo } = catalog.value;
   const access = accessOf(uploads, demo);
+  const who = signIn.value?.who ? `Signed in as ${signIn.value.who}. ` : "";
   const place = region ? `${regionOf(region).place} (${region}). ` : "";
   return (
-    <span class={WHERE} id="where" title={`${place}${access.label}: ${access.about}`}>
+    <span class={WHERE} id="where" title={`${place}${who}${access.label}: ${access.about}`}>
       {region ? <RegionTag code={region} codeOnly plain /> : "no region yet"}
       {profile ? <span>{`profile ${profile}`}</span> : null}
       <span class={demo ? DEMO : SR}>{access.label}</span>

@@ -1,7 +1,7 @@
 # Roadmap: from a tool you open to a tool you leave open
 
-Written 23 December 2026, against 0.86.0. This is a proposal: nothing here is built yet, and the choices under
-[Decisions for you](#decisions-for-you) come first. The web layer's own rules and phases stay in
+Written 23 December 2026, against 0.86.0, and kept up as it's built: [The order](#the-order) says what's done, and
+[Decisions for you](#decisions-for-you) what you chose. The web layer's own rules and phases stay in
 `.claude/skills/web/SKILL.md` (`/web`); this file says what to build next and why.
 
 ## The short version
@@ -184,7 +184,7 @@ of your 14 are fine."
   otherwise.
 
 This changes one of your rules: `/web` says nothing reads every service at once. Following is a choice you make per
-service and the cost is shown, so I think it keeps the rule's purpose, but it is [your decision](#decisions-for-you).
+service and the cost is shown, so I think it keeps the rule's purpose, and [you agreed](#decisions-for-you).
 
 **Pull requests:** (1) snapshots and "what's different" in the core; (2) follow and pin; (3) the new Home; (4) sharing
 and the weekly page.
@@ -349,12 +349,12 @@ The repository has 1 star after three months and 86 minor versions, so more feat
 
 - **`aws-analyzer demo`:** done. The app on made-up data, no AWS account needed, from the seeds the tests and
   screenshots use. Still to come: a page to link to, for someone who won't install anything.
-- **One line to start:** document and test `uvx aws-analyzer serve`, which needs no install.
-- **A first run that can't fail:** find the profiles on the machine, test them, and say what's wrong in words
+- **One line to start (done):** `uvx aws-analyzer serve`, which needs no install, documented and run in CI.
+- **A first run that can't fail (done):** find the profiles on the machine, test them, and say what's wrong in words
   ("your SSO sign-in expired, run this").
 - **Show the proof:** a panel on every page, "This page made 6 calls, all reads, about $0.0002", with the smallest IAM
   policy that covers them to copy. The terminal already logs every call.
-- **Say who it's for.** "Analysis utilities for SageMaker notebooks" is no longer what this is. Suggested line: *"See
+- **Say who it's for (done on PyPI and in README).** "Analysis utilities for SageMaker notebooks" is no longer what this is. Suggested line: *"See
   what's broken in your AWS account, why, and fix it. Runs on your machine."*
 - **Launch once Watch is in**, with a 30-second video of the wall catching a failure.
 
@@ -365,10 +365,10 @@ The repository has 1 star after three months and 86 minor versions, so more feat
 | 1 | Fixes 0.1 to 0.4, 0.10, 0.11: done (0.4's button to another region comes with 0.5) | 6 small pull requests | nothing |
 | 2 | Ctrl K (0.6), your time zone (0.12) | 2 | nothing |
 | 3 | **Watch**: Lambda, SQS, Step Functions, DynamoDB and API Gateway are in, with the wall on one clock, merged logs, "Tell me when" with desktop notifications, and saved sets; more services next | 7 | nothing |
-| 4 | `aws-analyzer demo` (done), first run, **launch** | 3 | 3 |
+| 4 | `aws-analyzer demo` (done), first run (done: the page checks the AWS sign-in, `uvx` is tested), **launch** (the video is next) | 3 | 3 |
 | 5 | Region and profile switcher (0.5) | 2 to 3 | best before 2 grows |
 | 6 | **Since you left** | 4 | 3 for pins |
-| 7 | **Fix it** | 6 | your decision |
+| 7 | **Fix it** | 6 | nothing (you said yes) |
 | 8 | `aws-analyzer mcp` and `ask` | 2 | nothing, can move earlier |
 | 9 | **What changed** | 5 | snapshots from 6 |
 | 10 | Follow one request, agent on shift, money, map | 4 to 6 each | 3, 7, 9 |
@@ -403,11 +403,14 @@ real users.
 
 ## Decisions for you
 
-1. **May the app change AWS, beyond uploads and Invoke?** Feature 3 depends on it, and it changes a hard rule in
-   CLAUDE.md. I recommend yes, off by default, with nothing that deletes data.
-2. **May Home read several services at once, if the user chose to follow them?** This softens your rule from November.
-   I recommend yes: without it there is no morning brief.
-3. **Who is it for?** Data scientists on SageMaker, or anyone on AWS? Your message says anyone. That puts CloudWatch
-   Logs, ECS and RDS ahead of more SageMaker and Bedrock work.
-4. **May alerts leave the machine**, such as to Slack? I recommend desktop notifications first, then Slack only if a
+The first two were answered on 26 December 2026. The last two weren't: they stand as recommended until you say
+otherwise.
+
+1. **May the app change AWS, beyond uploads and Invoke? Yes.** Off by default, with an Undo, and nothing that deletes
+   data. The rule in CLAUDE.md changes with the pull request that builds feature 3, not before.
+2. **May Home read several services at once, if the user chose to follow them? Yes.** Only what they chose to follow;
+   everything else is still read one service at a time.
+3. **Who is it for?** Recommended: anyone on AWS, not only data scientists on SageMaker. That puts CloudWatch Logs, ECS
+   and RDS ahead of more SageMaker and Bedrock work.
+4. **May alerts leave the machine**, such as to Slack? Recommended: desktop notifications first, then Slack only if a
    user sets it up.

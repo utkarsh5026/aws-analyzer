@@ -4288,6 +4288,44 @@ def test_a_server_without_a_region_asks_for_one_then_opens_the_page_asked_for(pa
     assert asked == [{"region": "us-east-1"}]
 
 
+def _sign_in(state, **parts):
+    """
+    What /api/sign-in answers (server/sign_in.py), as `state`.
+    """
+    dev = {"name": "dev", "signs_in_with": "IAM Identity Center", "region": "eu-west-1", "needs_code": False}
+    return {"state": state, "profile": "", "account": "", "who": "", "headline": "", "words": "", "steps": [],
+            "restart": False, "error": "", "profiles": [dev], "region": "", **parts}
+
+
+def test_a_server_that_is_not_signed_in_says_how_then_opens_the_page_asked_for(page, served):
+    asked = []
+    answers = [_sign_in("expired", headline="Your AWS sign-in has run out", profile="dev", region="us-east-1",
+                        steps=["aws sso login --profile dev"], error="The SSO session has expired"),
+               _sign_in("ok", profile="dev", region="us-east-1", who="arn:aws:iam::111122223333:user/me")]
+
+    def answer(route):
+        if route.request.method == "GET":
+            route.fulfill(json=_sign_in("missing", headline="Which AWS profile should it read with?"))
+            return
+        asked.append(route.request.post_data_json)
+        route.fulfill(json=answers.pop(0))
+
+    _answer_from(page, "api/catalog", lambda catalog: {**catalog, "region": ""})
+    page.route("**/api/sign-in", answer)
+    page.goto(f"{served}/?token={TOKEN}#/dynamodb")
+    gate = page.locator(".aa-sign-in")
+    expect(gate.locator("h1")).to_have_text("Which AWS profile should it read with?")
+    expect(gate.locator("button", has_text="Try again")).to_have_count(0)
+    gate.locator(".aa-sign-in-profiles button", has_text="IAM Identity Center · eu-west-1").click()
+    expect(gate.locator("h1")).to_have_text("Your AWS sign-in has run out")
+    expect(gate.locator(".aa-cc-code").first).to_contain_text("aws sso login --profile dev")
+    gate.locator("button", has_text="Try again").click()
+    expect(page.locator(".aa-fl-top h1")).to_have_text("Tables")
+    expect(gate).to_have_count(0)
+    expect(page.locator("#where")).to_contain_text("profile dev")
+    assert asked == [{"profile": "dev"}, {"profile": "dev"}]
+
+
 def test_uploads_on_is_said_the_same_on_the_bar_and_home(page, served):
     _answer_from(page, "api/catalog", lambda catalog: {**catalog, "uploads": True})
     _open(page, served)

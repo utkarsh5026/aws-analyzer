@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🌐 **Browser: signs you in to AWS, or says how** ([#537](https://github.com/utkarsh5026/aws-analyzer/pull/537))
+  - With no sign-in, or one that ran out, the page shows the command to run; *Try again* goes on without a restart.
+  - Pick one of the machine's AWS profiles with a click when nothing says which to use.
+  - One line on any machine, nothing to install: `uvx aws-analyzer serve`, or `uvx "aws-analyzer[demo]" demo` without an account.
 - 🏬 **Browser: Redshift, is it up and worth its cost** ([#533](https://github.com/utkarsh5026/aws-analyzer/pull/533))
   - *Redshift warehouses* lists a region's clusters and Serverless workgroups together, the ones in trouble first.
   - A warehouse's page says if its queries wait, how many hours nobody uses it and what it costs, with the commands that fix it.

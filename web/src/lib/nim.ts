@@ -33,7 +33,10 @@ export function mascotShownFrom(text: string | null): boolean {
 /** What an error's words say went wrong, the first that fits: a server that's gone may mention anything else too. */
 const TROUBLES: [RegExp, Mood][] = [
   [/failed to fetch|networkerror|load failed|could ?n.t connect|connection (was )?(lost|refused|closed)/i, "offline"],
-  [/access ?denied|not authori[sz]ed|unauthori[sz]ed|forbidden|permission|credential|expired ?token/i, "locked"],
+  [
+    /access ?denied|not authori[sz]ed|unauthori[sz]ed|forbidden|permission|credential|expired ?token|sso.{0,60}expired|loading sso token/i,
+    "locked",
+  ],
   [/throttl|too many requests|rate exceeded|timed? ?out|slow ?down/i, "waiting"],
   [/not ?found|no ?such|does ?n.t exist|there(.s| is| are) no\b|couldn.t find/i, "puzzled"],
 ];
