@@ -3,7 +3,7 @@ title: OpenSearch Vector Index Guide
 description: "How to inspect Amazon OpenSearch Service and OpenSearch Serverless vector (k-NN) indexes from a SageMaker notebook with aws-analyzer's opensearch.py: vector fields in plain English, memory, vector health and nearest-neighbour search, with examples."
 ---
 
-<p class="eyebrow"><img class="aws-icon" src="images/aws/opensearch.svg" alt="" width="32" height="32"> Amazon OpenSearch <code>opensearch.py</code></p>
+<p class="eyebrow"><img class="aws-icon" src="images/aws/opensearch.svg" alt="" width="32" height="32"> Amazon OpenSearch <code>opensearch</code></p>
 
 # See what your vector indexes really hold
 
@@ -306,7 +306,7 @@ ui.explore("vectors-prod/support-docs")           # straight to one index
 
 The [OpenSearch explorer guide](opensearch_explorer.md) covers every tab, with its own video tour.
 
-Rather a browser tab? `aws-analyzer serve` lists every collection and domain, and gives each a page with its indexes, documents and search ([the browser guide](browser.md#opensearch)).
+Rather a browser tab? `aws-analyzer serve` lists every collection and domain, and gives each a page with its indexes, documents and search ([the browser guide](app/opensearch.md#opensearch)).
 
 <p class="part"><strong>That's the guide.</strong> Everything below is reference for when you need it: the data in Python, cost, permissions, troubleshooting and every command.</p>
 

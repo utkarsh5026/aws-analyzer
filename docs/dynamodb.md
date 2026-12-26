@@ -3,7 +3,7 @@ title: DynamoDB Analyzer Guide
 description: "How to browse, query and understand Amazon DynamoDB tables from a SageMaker notebook with aws-analyzer's dynamodb.py, with examples."
 ---
 
-<p class="eyebrow"><img class="aws-icon" src="images/aws/dynamodb.svg" alt="" width="32" height="32"> Amazon DynamoDB <code>dynamodb.py</code></p>
+<p class="eyebrow"><img class="aws-icon" src="images/aws/dynamodb.svg" alt="" width="32" height="32"> Amazon DynamoDB <code>dynamodb</code></p>
 
 # Read your DynamoDB tables as plain tables
 

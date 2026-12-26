@@ -139,8 +139,8 @@ to the first boto3 release that has every operation the file calls, and put any 
 - `docs/images/aws/<service>.svg`: the service's 64 px icon from AWS's Architecture Icons package
   (https://aws.amazon.com/architecture/icons/), unchanged; the home page's line, the guide's eyebrow and README's Services table
   and section show it.
-- `docs/index.md`: add a line for the new guide to the `.svc` list (its icon, name, module and two or three
-  questions a data scientist would ask that it answers), and add the guide to `nav` in
+- `docs/index.md`: add a line for the new guide to the `.svc` list (its icon, name and the one
+  question it answers best), its page in `docs/app/` once the browser has it, and add the guide to `nav` in
   `mkdocs.yml`. Check it with `mkdocs build --strict` (`pip install -r requirements-docs.txt`).
 - `CHANGELOG.md`: a bullet under `## [Unreleased]` → `### Added` naming the service, its file and View, and its
   first commands.
