@@ -24,7 +24,7 @@ Questions it answers
 -   [How do I run a command?](#run) <span class="how">a form, or type the call</span>
 -   [How long will it take? Can I stop it?](#jobs) <span class="how">the progress line, ■ Stop</span>
 -   [A report is long: can I skip to a part?](#parts) <span class="how">the list of parts beside it</span>
--   [Can I run a report's next step?](#next) <span class="how">▶ Run beside it</span>
+-   [Can I run a report's next step?](#next) <span class="how">Run beside it</span>
 -   [How do I jump to something quickly?](#find) <span class="how">Ctrl K</span>
 -   [Is there a dark mode, or other colours?](#tabs) <span class="how">Light, Dark or Auto, and Colours</span>
 
@@ -125,16 +125,16 @@ Commands that write files or change something (`download`, `invoke`, `new_env`, 
 
 ## Long reports, in parts { #parts }
 
-A long report opens in parts: its answer on top, then one part at a time, picked from the list on its right.
+A long report opens in parts: its answer on top, then one part at a time, picked from the tabs above it.
 { .gist }
 
-![The errors report for orders-etl in parts: the verdict, 8 events were lost, 2 causes are still failing and 1 stopped, and the cards across the top; under them, on the right, a list of 5 parts, When it failed, What happened to the failed events, Findings with 1 warning, Errors by cause (picked) and The newest error lines, and on the left the part picked: the causes, KeyError: 'customer_id' 8 times and Task timed out after 60.00 seconds 3 times, each with what it means and what to do](../images/browser-parts-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The errors report for orders-etl in parts: the verdict, 8 events were lost, 2 causes are still failing and 1 stopped, and the cards across the top; under them, on the right, a list of 5 parts, When it failed, What happened to the failed events, Findings with 1 warning, Errors by cause (picked) and The newest error lines, and on the left the part picked: the causes, KeyError: 'customer_id' 8 times and Task timed out after 60.00 seconds 3 times, each with what it means and what to do](../images/browser-parts-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![What changed in orders-etl, in parts: the cards across the top, version 1 against $LATEST, 2 of 7 files changed, +3 −1 lines; under them the parts as tabs, Findings, Settings that changed, AWS calls new in $LATEST, Its own files that changed (picked) and the change to etl.py; the part picked, a table of the two files with their lines; then the next steps](../images/browser-parts-light.webp#only-light){ width="984" height="615" loading=lazy }
+![What changed in orders-etl, in parts: the cards across the top, version 1 against $LATEST, 2 of 7 files changed, +3 −1 lines; under them the parts as tabs, Findings, Settings that changed, AWS calls new in $LATEST, Its own files that changed (picked) and the change to etl.py; the part picked, a table of the two files with their lines; then the next steps](../images/browser-parts-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-`errors('orders-etl')` in parts, on *Errors by cause*.
+`diff('orders-etl')` in parts, on *Its own files that changed*.
 { .muted }
 
-The verdict and the cards stay on top, so the answer is always in view. Each table, chart or panel of the report is a part in the list, named by its title, with a count where it holds warnings; ↑ and ↓ move through it, and *Next part* under each part goes on to the next. The next steps sit under whichever part is open. A report of one or two parts is drawn as it is.
+The verdict and the cards stay on top, so the answer is always in view. Each table, chart or panel of the report is a tab, named by its title, with a count where it holds warnings; ↑ and ↓ move through it, and *Next part* under each part goes on to the next. The next steps sit under whichever part is open. A report of one or two parts is drawn as it is.
 
 Rather scroll? *Show as one page* draws every report top to bottom, as in a notebook cell, and the page remembers it; *Show in parts* goes back.
 
@@ -155,15 +155,15 @@ Move to another page, or reload, and the command goes on: *N running* in the top
 
 ## Next steps, with a click { #next }
 
-A report's Next steps each get a ▶ Run button: it runs the step here and fills in the form it opens.
+A report's Next steps each get a Run button: it opens the step on its own page, or runs it here when it has none.
 { .gist }
 
-A call inside a finding or a note works the same way: click it to run it here. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
+A call inside a finding or a note works the same way: click it to open or run it. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
 
-![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows, under the Errors by cause part, with the list of parts on the right](../images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The end of the errors report in the browser: the Next box with three steps, logs('orders-etl', request_id='c0ffee00-...'), performance('orders-etl') and function_info('orders-etl'), each with a ▶ Run button, a Copy button and what it shows, under the Errors by cause part, with the list of parts on the right](../images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The end of a report on what changed in orders-etl: the Next box with two steps, code('orders-etl', 'etl.py') and errors('orders-etl'), each with a Run button, a Copy button and what it shows](../images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The end of a report on what changed in orders-etl: the Next box with two steps, code('orders-etl', 'etl.py') and errors('orders-etl'), each with a Run button, a Copy button and what it shows](../images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-The errors report's next steps. ▶ Run beside the first opens the run behind the newest error.
+The next steps of `diff('orders-etl')`. Run beside the second opens the function's Errors tab.
 { .muted }
 
 Back and forward go between the reports you've opened, and show each again without asking AWS; ↻ Run again reads it afresh.

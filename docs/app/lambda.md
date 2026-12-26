@@ -114,8 +114,6 @@ orders-etl's Overview: the verdict first, then the numbers, the failed share spl
 - **Fix first** lists the warnings, numbered, the first one open, each with what to do and its command whole, with Copy; notes wait under **When you have time**. A call about this function, like `errors('orders-etl')`, opens its tab here. **Passing** names the checks it passed.
 - **Beside it**: the run time each day against the timeout; **Wired to**, what calls it and where its failed events and logs go, a caller whose rule clashes with the function's settings in red (a box opens its own page: the queue, API, state machine, bucket or table); and **where its cost goes**, one bar of its parts.
 
-*See it as a report* shows `function_info`, the same report a notebook cell draws.
-
 ### How fast it runs: the Performance tab { #performance }
 
 The Performance tab shows every run of the last 24 hours, how long it took against the timeout, and what the memory says.
@@ -167,7 +165,7 @@ orders-etl's code, searched for `environ`: the second line found is open in etl.
 - **Search its code** lists every line of its own files that holds the text, like `grep -rn`, with the lines around it, and marks the text in the file. Tick `.*` to search with a regular expression.
 - In a Python file, **Ctrl click a name** (Cmd click on a Mac), press **F12** on it, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
 
-*Open in Code* on the Errors tab opens the failing line here. The file, line, search and name are in the address, so back, reload and bookmarks bring you back to the same view. *See it as a report* opens the `code` report as a notebook draws it.
+*Open in Code* on the Errors tab opens the failing line here. The file, line, search and name are in the address, so back, reload and bookmarks bring you back to the same view.
 
 #### The editor, full window { #code-editor }
 
@@ -208,7 +206,7 @@ The causes are listed still failing first, each with how many lines, the version
 -   the line of the function's own code it fails at, with the lines around it (*Open in Code* opens the whole file on that line);
 -   the runs that hit it, each run's lines a click away (*Open this run in Logs* opens it there, and *Find every run it failed in* searches the Logs tab for the cause).
 
-Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The [time picker](around.md#time) picks the window, which the address keeps. *See it as a report* opens the `errors` report as a notebook draws it.
+Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The [time picker](around.md#time) picks the window, which the address keeps.
 
 ??? more "What it reads"
 
