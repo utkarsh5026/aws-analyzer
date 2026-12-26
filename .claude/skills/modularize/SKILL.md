@@ -496,9 +496,8 @@ A flat package, like the template, with no mixins expected. DynamoDB JSON ↔ Py
 
 - Update the `new-analyzer` skill to scaffold a package from the template, with dynamodb as its model.
 - Update CLAUDE.md: remove "Architecture of an analyzer file" and the five-sections rule in `rules.py`.
-- Update README / docs wherever they say "each service is one module", and the module name each guide's eyebrow
-  and `docs/index.md` show (`<code>opensearch.py</code>`). These were left alone so the split wouldn't collide
-  with the docs rewrite on `docs-skimmable`.
+- Update README / docs wherever they say "each service is one module", now that the guides' eyebrows name the package
+  (`<code>opensearch</code>`).
 - Make the private-names warning from Phase 0 an error.
 
 ## Phase 2 (needs its own plan and the user's go-ahead): findings that carry actions

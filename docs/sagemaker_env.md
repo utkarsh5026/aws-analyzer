@@ -3,7 +3,7 @@ title: SageMaker Guide
 description: "How to see what your SageMaker notebook is, what it costs, whether it stops when idle, what fills its disk and what else is running, why a training job failed, which endpoints are idle and where a pipeline broke, and how to make a Python environment with another version that survives restarts, with aws-analyzer's sagemaker_env.py."
 ---
 
-<p class="eyebrow"><img class="aws-icon" src="images/aws/sagemaker.svg" alt="" width="32" height="32"> Amazon SageMaker <code>sagemaker_env.py</code></p>
+<p class="eyebrow"><img class="aws-icon" src="images/aws/sagemaker.svg" alt="" width="32" height="32"> Amazon SageMaker <code>sagemaker_env</code></p>
 
 # Know what this notebook costs, and stop paying for idle
 
@@ -137,7 +137,7 @@ ui.instance()
 
 Its findings catch money spent on nothing and trouble ahead, each with the command or setting that fixes it: no idle shutdown, an idle GPU (with the CPU type that would do and what it saves), an instance far bigger than its use, a disk or memory over 85% full.
 
-To watch it live instead, run `aws-analyzer serve` in a terminal and open **This machine**: the same answer, with CPU, memory, GPU and cost moving every 5 seconds and each kernel by its notebook ([browser guide](browser.md#machine)).
+To watch it live instead, run `aws-analyzer serve` in a terminal and open **This machine**: the same answer, with CPU, memory, GPU and cost moving every 5 seconds and each kernel by its notebook ([browser guide](app/sagemaker.md#machine)).
 
 ??? more "What the rest of the report shows"
 

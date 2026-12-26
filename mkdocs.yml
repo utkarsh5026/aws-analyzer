@@ -1,4 +1,4 @@
-# The guide site: docs/*.md built with MkDocs and the Material theme, published to GitHub Pages by
+# The guide site: docs/ (the app's guide in docs/app/, the notebook's beside index.md) built with MkDocs and the Material theme, published to GitHub Pages by
 # .github/workflows/pages.yml. Preview it locally:
 #   pip install -r requirements-docs.txt
 #   mkdocs serve          # http://127.0.0.1:8000, rebuilds on save
@@ -6,9 +6,8 @@
 
 site_name: aws-analyzer
 site_description: >-
-  aws-analyzer explains your S3 buckets, DynamoDB tables, Bedrock knowledge bases, SageMaker notebooks, OpenSearch
-  vector indexes and Lambda functions in plain English from a SageMaker notebook: what's there, what it costs, what's
-  wrong and what to run next.
+  See what's broken in your AWS account, why, and how to fix it. An open-source app that runs on your machine, reads 17
+  AWS services with the sign-in you already have, and explains what it finds in plain words. In a notebook too.
 site_url: https://utkarsh5026.github.io/aws-analyzer/
 repo_url: https://github.com/utkarsh5026/aws-analyzer
 repo_name: utkarsh5026/aws-analyzer
@@ -25,30 +24,71 @@ use_directory_urls: false
 
 nav:
   - Home: index.md
-  - Amazon S3: s3.md
-  - S3 file explorer: s3_explorer.md
-  - Amazon DynamoDB: dynamodb.md
-  - DynamoDB explorer: dynamodb_explorer.md
-  - Bedrock Knowledge Bases: bedrock_kb.md
-  - Knowledge base explorer: bedrock_kb_explorer.md
-  - Bedrock chat: bedrock_chat.md
-  - Amazon SageMaker: sagemaker_env.md
-  - Amazon OpenSearch: opensearch.md
-  - OpenSearch explorer: opensearch_explorer.md
-  - AWS Lambda: lambda_functions.md
-  - Lambda explorer: lambda_explorer.md
-  - AWS Step Functions: stepfunctions.md
-  - Step Functions explorer: stepfunctions_explorer.md
-  - Amazon API Gateway: apigateway.md
-  - API Gateway explorer: apigateway_explorer.md
-  - Amazon Athena: athena.md
-  - Athena explorer: athena_explorer.md
-  - SQS, SNS and EventBridge: messaging.md
-  - Messaging explorer: messaging_explorer.md
-  - Amazon VPC: vpc.md
-  - Ask in plain English: agent.md
-  - In a browser tab: browser.md
+  - The app:
+      - Start here:
+          - Get started: app/start.md
+          - Find your way: app/around.md
+          - Watch: app/watch.md
+          - Ask the agent: app/agent.md
+      - Run code:
+          - Lambda: app/lambda.md
+          - Step Functions: app/stepfunctions.md
+          - API Gateway: app/apigateway.md
+          - ECS: app/ecs.md
+          - Glue jobs: app/glue.md
+          - SageMaker: app/sagemaker.md
+      - Store and query:
+          - S3: app/s3.md
+          - "S3: what it costs": app/s3_cost.md
+          - DynamoDB: app/dynamodb.md
+          - RDS and Aurora: app/rds.md
+          - Redshift: app/redshift.md
+          - Athena: app/athena.md
+          - OpenSearch: app/opensearch.md
+      - Knowledge bases:
+          - Bedrock: app/bedrock.md
+          - Bedrock chat: app/bedrock_chat.md
+      - Connect and secure:
+          - Messaging: app/messaging.md
+          - CloudWatch Logs: app/logs.md
+          - IAM roles: app/iam.md
+          - VPC: app/vpc.md
+      - Good to know:
+          - Permissions: app/permissions.md
+          - Troubleshooting: app/troubleshooting.md
+          - Meet Nim: app/nim.md
+          - For scripts: app/scripts.md
+  - In a notebook:
+      - Overview: notebook.md
+      - Guides:
+          - Amazon S3: s3.md
+          - Amazon DynamoDB: dynamodb.md
+          - AWS Lambda: lambda_functions.md
+          - AWS Step Functions: stepfunctions.md
+          - Amazon API Gateway: apigateway.md
+          - SQS, SNS and EventBridge: messaging.md
+          - Amazon Athena: athena.md
+          - Amazon VPC: vpc.md
+          - Bedrock Knowledge Bases: bedrock_kb.md
+          - Bedrock chat: bedrock_chat.md
+          - Amazon OpenSearch: opensearch.md
+          - Amazon SageMaker: sagemaker_env.md
+          - The agent: agent.md
+      - Windows to click through:
+          - S3 explorer: s3_explorer.md
+          - DynamoDB explorer: dynamodb_explorer.md
+          - Lambda explorer: lambda_explorer.md
+          - Step Functions explorer: stepfunctions_explorer.md
+          - API Gateway explorer: apigateway_explorer.md
+          - Messaging explorer: messaging_explorer.md
+          - Athena explorer: athena_explorer.md
+          - Knowledge base explorer: bedrock_kb_explorer.md
+          - OpenSearch explorer: opensearch_explorer.md
   - Changelog: https://github.com/utkarsh5026/aws-analyzer/blob/main/CHANGELOG.md
+
+# browser.md was the one long page the app's pages came from: it only sends its old links on.
+not_in_nav: |
+  browser.md
 
 theme:
   name: material
@@ -58,8 +98,8 @@ theme:
   icon:
     repo: fontawesome/brands/github
   font:
-    text: IBM Plex Sans
-    code: IBM Plex Mono
+    text: Geist
+    code: Geist Mono
   palette:
     # Follow the system's light or dark mode until the reader picks one.
     - media: "(prefers-color-scheme)"
@@ -83,6 +123,8 @@ theme:
   features:
     - content.code.copy
     - navigation.footer
+    - navigation.tabs
+    - navigation.sections
     - navigation.top
     - search.highlight
     - search.suggest
@@ -115,12 +157,13 @@ markdown_extensions:
   - md_in_html            # <div class="grid cards" markdown>
   - tables
   - toc:
+      title: On this page
       permalink: true
   - pymdownx.blocks.caption   # /// caption under a screenshot
   - pymdownx.details      # ??? question "..." in Troubleshooting
   - pymdownx.highlight
   - pymdownx.superfences
-  - pymdownx.tabbed:       # === "Console" tabs: the themes on the home page
+  - pymdownx.tabbed:       # === "Console" tabs: the themes in notebook.md
       alternate_style: true
 
 validation:
