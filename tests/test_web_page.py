@@ -376,6 +376,17 @@ def _wait_for_report(page: Page) -> None:
     expect(page.locator(".aa-report")).to_be_visible()
 
 
+def _wait_until(page, expression: str, arg: object = None) -> None:
+    """
+    Waits for a JavaScript expression to be true. Playwright's own wait_for_function repeats its check with eval()
+    inside the page, which the page's Content-Security-Policy refuses unless the first check already passed.
+    """
+    deadline = time.monotonic() + WAIT_MS / 1000
+    while not page.evaluate(expression, arg):
+        assert time.monotonic() < deadline, f"Not true after {WAIT_MS} ms: {expression}"
+        page.wait_for_timeout(50)
+
+
 def _hash(page: Page) -> str:
     return page.evaluate("decodeURIComponent(location.hash)")
 
@@ -2599,7 +2610,7 @@ def test_a_picture_is_shown_from_its_address_and_a_file_downloads(page, served):
     _open(page, served, "#/s3/browse?uri=s3://demo-scratch/pics/&file=s3://demo-scratch/pics/dot.png")
     picture = _panel(page).locator("img.aa-pv-image")
     expect(picture).to_be_visible()
-    page.wait_for_function("document.querySelector('img.aa-pv-image').naturalWidth === 1")
+    _wait_until(page, "document.querySelector('img.aa-pv-image').naturalWidth === 1")
     with page.expect_download() as saved:
         _panel(page).get_by_role("link", name="Download", exact=True).click()
     assert saved.value.suggested_filename == "dot.png"
@@ -3388,7 +3399,7 @@ def test_the_ask_drawer_is_made_wider_by_dragging_its_edge(page, served):
     assert drawer.bounding_box()["width"] < wider
 
     edge.dblclick()
-    page.wait_for_function("document.querySelector('.aa-ask').getBoundingClientRect().width < 470")
+    _wait_until(page, "document.querySelector('.aa-ask').getBoundingClientRect().width < 470")
     assert page.evaluate("localStorage.getItem('aa-ask-width')") == ""
 
 
@@ -3476,7 +3487,7 @@ def test_a_training_failure_opens_from_its_pipeline_and_its_list(page, served):
 ])
 def test_an_old_sagemaker_report_opens_the_page_that_took_its_place(page, served, old, new):
     _open(page, served, f"#/sagemaker_env/{old}")
-    page.wait_for_function("hash => location.hash === hash", arg=f"#/sagemaker_env/{new}")
+    _wait_until(page, "hash => location.hash === hash", arg=f"#/sagemaker_env/{new}")
     expect(page.locator(".aa-ov-verdict")).to_be_visible()
 
 
@@ -3694,7 +3705,7 @@ def test_a_refusal_typed_the_moment_the_check_form_appears_is_kept(page, served)
         }).observe(document, { childList: true, subtree: true });
     """)
     _open(page, served, "#/iam/@role/acme-lambda-role?tab=check")
-    page.wait_for_function("window.typedAtOnce")
+    _wait_until(page, "window.typedAtOnce")
     page.wait_for_timeout(300)
     expect(page.get_by_label("To what (blank: anything)")).to_have_value("arn:aws:s3:::acme-raw/a.csv")
 
@@ -3833,7 +3844,7 @@ def test_the_knowledge_base_list_leads_with_the_failed_one_and_opens_one(page, s
     page.locator(".aa-fl-analyze-go").click()
     expect(page.locator(".aa-fl-fixes")).to_contain_text("2 files failed to index")
     rows.first.get_by_text("support-docs", exact=True).click()
-    page.wait_for_function("location.hash.startsWith('#/bedrock_kb/@kb/support-docs')")
+    _wait_until(page, "location.hash.startsWith('#/bedrock_kb/@kb/support-docs')")
 
 
 def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page, served):
@@ -3865,7 +3876,7 @@ def test_nim_finds_out_why_a_pasted_error_happened_and_keeps_it_out_of_the_addre
     expect(page.locator(".aa-chip.aa-on")).to_have_text("504 Endpoint request timed out")
     assert "timed" not in page.url
     page.locator(".aa-chip", has_text="403 Missing Authentication Token").click()
-    page.wait_for_function("location.hash.includes('kind=missing-route')")
+    _wait_until(page, "location.hash.includes('kind=missing-route')")
     expect(page.locator(".aa-gate[aria-pressed=true]")).to_contain_text("Address")
 
 
@@ -3895,7 +3906,7 @@ def test_the_check_up_opens_a_cell_and_calls_the_safe_routes_when_asked(page, se
     expect(cells.first).to_be_visible()
     expect(page.locator(".aa-checkup-cell[aria-pressed=true]")).to_have_count(1)
     page.locator(".aa-checkup tbody tr", has_text="GET /health").locator(".aa-checkup-cell").first.click()
-    page.wait_for_function("decodeURIComponent(location.hash).replaceAll('+', ' ').includes('cell=GET /health|stage')")
+    _wait_until(page, "decodeURIComponent(location.hash).replaceAll('+', ' ').includes('cell=GET /health|stage')")
     expect(page.locator(".aa-nim-note")).to_contain_text("GET /health")
     page.get_by_role("button", name="safe route").click()
     expect(page.locator(".aa-checkup thead")).to_contain_text("Called just now")
@@ -3906,7 +3917,7 @@ def test_what_changed_compares_two_stages(page, served):
     _open(page, served, "#/apigateway/@api/orders-api?tab=changes&stage=prod")
     expect(page.locator(".aa-ov-verdict")).to_be_visible()
     page.get_by_role("button", name="Compare with dev").click()
-    page.wait_for_function("location.hash.includes('other=dev')")
+    _wait_until(page, "location.hash.includes('other=dev')")
     expect(page.locator("section[aria-label='Edits and stages'] h2")).to_have_text("dev, against prod")
 
 
@@ -3914,7 +3925,7 @@ def test_an_apis_overview_leads_to_the_tab_that_answers(page, served):
     _open(page, served, "#/apigateway/@api/orders-api")
     expect(page.locator(".aa-api-way")).to_have_count(4)
     page.locator(".aa-api-way", has_text="It worked before").click()
-    page.wait_for_function("location.hash.includes('tab=changes')")
+    _wait_until(page, "location.hash.includes('tab=changes')")
 
 
 def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page, served):
@@ -4019,7 +4030,7 @@ def test_dynamodb_opens_on_its_tables_the_worst_first(page, served):
 ])
 def test_an_old_dynamodb_report_opens_the_page_that_does_it(page, served, report, opens):
     _open(page, served, f"#/dynamodb/{report}")
-    page.wait_for_function("start => location.hash.startsWith(start)", arg=opens)
+    _wait_until(page, "start => location.hash.startsWith(start)", arg=opens)
     expect(page.locator(".aa-report, .aa-command")).to_have_count(0)
 
 
