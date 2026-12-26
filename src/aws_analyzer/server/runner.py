@@ -23,6 +23,7 @@ import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -35,7 +36,9 @@ from .._kit.fmt import _utcnow
 from .._kit.render import _call, _Look
 from .._kit.themes import _theme_name
 from .._kit.view import _commands, _parse_call
-from .attention import ATTENTION_KEPT, Attention, cards_of, check_for, concerns_of, note_of, nothing_of, opened, verdict_of
+from .attention import (
+    ATTENTION_KEPT, Attention, cards_of, check_for, concerns_of, has_warning_note, note_of, nothing_of, opened, verdict_of,
+)
 from .catalog import BY_KEY, Parameter, Service, argument_value, served_names, view_commands
 from .jobs import DONE, FAILED, STOPPED, Job, JobBoard, JobStopped, job_progress
 from .notifications.errands import ErrandDesk
@@ -45,6 +48,10 @@ from .opening import runs_on_open
 from .region import NO_REGION, region_shown
 from .resources import LISTERS, NAMES_KEPT, ResourceIndex, sorted_resources
 from .titles import TITLES
+from .visits.changes import SinceThen
+from .visits.looks import look_of
+from .visits.memory import remember_look
+from .watch.store import watch_place
 
 log = logging.getLogger("aws_analyzer.server")
 _GATHERING = (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
@@ -424,12 +431,23 @@ class ReportRunner:
         by_name = {resource.name: resource for resource in names}
         concerns = opened(concerns_of(blocks, list(by_name)), check, by_name)
         verdict, tone = verdict_of(blocks)
+        checked_at = _utcnow()
         found = Attention(key, report.call, check.command, verdict, tone, cards_of(blocks), concerns, note_of(blocks),
-                          _utcnow(), report.seconds, nothing=nothing_of(blocks, concerns, check),
-                          is_regional=check.is_regional)
+                          checked_at, report.seconds, nothing=nothing_of(blocks, concerns, check),
+                          is_regional=check.is_regional, since=self._since_last_visit(key, blocks, checked_at))
         with held.names_lock:
             held.attention = _KeptAttention(found, report, time.monotonic())
         return Checked(found, report)
+
+    def _since_last_visit(self, key: str, blocks: list[list[Any]], now: datetime) -> SinceThen | None:
+        """
+        What changed in a service since the last visit to it, this check being kept for the next; None on a first
+        visit, and when it couldn't be read at all.
+        """
+        if note_of(blocks):
+            return None
+        look = look_of(concerns_of(blocks), cards_of(blocks), is_whole=not has_warning_note(blocks))
+        return remember_look(watch_place(self.settings), key, look, now)
 
     def checked(self) -> list[Attention]:
         """
