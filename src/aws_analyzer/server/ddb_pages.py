@@ -8,6 +8,7 @@ table_metrics() over the last day, and turned into what the page draws with the 
     findings  table_findings, worst first; `passing`, the checks it passed
     cost      what it costs a month by part
     settings  how it's set up, each in plain words
+    answers   why requests were throttled and whether that's serious (dynamodb/answers.py), none when none were
 
 Nothing here reads an item (the Items tab does, ddb_items.py), and every fix is a command to copy.
 """
@@ -24,10 +25,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 from .._kit.errors import _error_name
 from .._kit.fmt import _utcnow
 from ..dynamodb.analysis import request_cost
+from ..dynamodb.answers import serious_answer, why_answer
 from ..dynamodb.models import TableInfo, TableMetrics
 from ..dynamodb.overview import AccessPath, TableCostPart, TableVerdict, table_overview
 from ..dynamodb.words import _STREAM_VIEWS, _TABLE_CLASSES, _TTL_STATES, _billing_label
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "dynamodb"
@@ -106,6 +108,7 @@ class TablePage:
     settings: list[PageSetting]
     tags: dict[str, str] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
+    answers: list[PageAnswer] = field(default_factory=list)
 
 
 def _region_of(arn: str) -> str:
@@ -177,6 +180,7 @@ def table_page(info: TableInfo, metrics: TableMetrics | None, prices: dict[str, 
         paths=overview.paths, findings=page_findings(overview.findings), passing=overview.passing,
         cost=overview.cost, monthly=sum(part.monthly for part in overview.cost), settings=_settings(info),
         tags=info.tags, errors=read_errors,
+        answers=page_answers([why_answer(info, metrics), serious_answer(metrics)]),
     )
 
 

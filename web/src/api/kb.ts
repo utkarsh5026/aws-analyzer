@@ -5,6 +5,7 @@
 
 import type { ChunksBlock, IndexStep } from "../blocks/bedrockTypes";
 import type { Tone } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 /** The knowledge base a page is about. */
@@ -260,6 +261,8 @@ export interface KbOverview {
   errors: Record<string, string>;
   read_at: string;
   from_memory: boolean;
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }
 
 /** A sync as the Syncs tab lists it. */

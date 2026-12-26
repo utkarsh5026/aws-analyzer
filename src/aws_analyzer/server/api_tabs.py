@@ -25,11 +25,12 @@ from ..apigateway.analysis import (
     timing_verdict, window_words,
 )
 from ..apigateway.analysis.access_log import _percentile, missing_fields, read_format
+from ..apigateway.analysis.answers import failing_answers
 from ..apigateway.analysis.findings import _waits_ms, error_findings
 from ..apigateway.analysis.timing import is_at_limit
 from ..apigateway.models import Api, ApiReport, Call, ErrorReport
 from .api_reads import ApiReads, LogRead
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 
 WINDOW_DAYS = 7
 
@@ -83,7 +84,8 @@ class LogState:
 class ErrorsTab:
     """
     The Errors tab: its verdict, the numbers of its strip (failed, server errors, refused, by status), the calls a
-    slice at a time, each way calls failed, CloudWatch's counts over the window, the findings and the checks passed.
+    slice at a time, each way calls failed, CloudWatch's counts over the window, the findings, the checks passed and
+    what Nim answers when calls failed (apigateway/analysis/answers.py).
     """
 
     api: TabApi
@@ -104,6 +106,7 @@ class ErrorsTab:
     passing: list[str]
     read_at: datetime
     errors: dict[str, str] = field(default_factory=dict)
+    answers: list[PageAnswer] = field(default_factory=list)
 
 
 @dataclass
@@ -272,7 +275,7 @@ def errors_tab(report: ApiReport, read: LogRead, read_at: datetime) -> ErrorsTab
         refused_words=refused_words, slice_minutes=_slice_minutes(slices), slices=slices, cases=cases,
         cloudwatch_5xx=numbers.errors_5xx if numbers else None, cloudwatch_4xx=numbers.errors_4xx if numbers else None,
         findings=page_findings(error_findings(log)), passing=errors_passing(log, cases), read_at=read_at,
-        errors={**report.errors, **log.errors, **read.errors},
+        errors={**report.errors, **log.errors, **read.errors}, answers=page_answers(failing_answers(log, numbers)),
     )
 
 

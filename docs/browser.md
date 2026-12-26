@@ -1202,7 +1202,18 @@ bubble away:
 - **What do I do first?** The most urgent of the page's fixes, and how many are left after it.
 - **Why is it failing?** On a Lambda function: the error behind most of its failures, the line it fails at and what to do. It reads the function's error logs from the last 7 days when you ask, not before.
 - **Is it serious?** On a Lambda function: whether the events that failed are lost, kept in a queue or tried again.
+- The other services have their own, in the table below.
 - On an error: how to get a stopped server back, sign in again, or what to check when a name isn't found.
+
+| On the page of | Nim can say |
+| --- | --- |
+| A Step Functions state machine | Which state its executions stop at and why, and whether they can be picked up from there (a *redrive*) or have to start over |
+| An API Gateway API | Which route fails and how, and whether the work may have been done although the caller got an error |
+| An SQS queue, SNS topic or EventBridge rule | Why messages failed, can't get in or aren't read, and whether anything is lost or something keeps it |
+| A Glue job | What stops it, the script's line, and how long what it writes has been out of date |
+| An ECS service | Why its tasks stop, and whether anything still runs for its users |
+| A DynamoDB table | Whether throttling comes from its capacity or from one busy key, and what a throttled write needs from your code |
+| A Bedrock knowledge base | Why some files aren't found, and whether its answers can come from files that changed or are gone |
 
 The answers are worked out from what the page read, with no AI model, so nothing you ask leaves your machine but the
 reads of your own AWS account. A question that can't be answered isn't shown.

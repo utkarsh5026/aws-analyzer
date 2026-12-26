@@ -1,6 +1,7 @@
 /** What the ECS pages read: the region's services (server/ecs_list.py), one service (ecs_pages.py) and a task's lines. */
 
 import type { Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 import type { WrittenLine } from "./logLine";
 
@@ -148,6 +149,8 @@ export interface EcsPage {
   cost: { label: string; monthly: number; basis: string }[];
   cost_note: string;
   notes: string[];
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }
 
 export interface TaskLog {

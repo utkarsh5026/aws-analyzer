@@ -16,6 +16,7 @@ import { changedAgo, readAgo } from "../../lib/ago";
 import { monthlyMoney } from "../../lib/functionList";
 import { kbVerdictLinks, waitingWords } from "../../lib/kbOverview";
 import { BEDROCK_KB, kbPageForAction } from "../../lib/kbPages";
+import { asksOf } from "../../lib/nimAnswers";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV, OV_ENTER, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
@@ -110,7 +111,12 @@ function Body({ page, name, offered }: { page: KbOverview; name: string; offered
   const hasFiles = page.tally.total > 0;
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={kbVerdictLinks(page, name)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={kbVerdictLinks(page, name)}
+      />
       <Strip page={page} />
       <Unread page={page} />
       {hasFiles ? <FilesPanel page={page} name={name} /> : <SyncLanes page={page} />}

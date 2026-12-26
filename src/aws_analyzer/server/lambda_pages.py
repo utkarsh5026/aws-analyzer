@@ -33,13 +33,14 @@ from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from .._kit.answers import QuickAnswer
 from .._kit.blockjson import _prose_parts
 from .._kit.errors import _error_code
 from .._kit.fmt import _utcnow
 from .._kit.text import _clip
 from .._kit.view import _which_prices
 
-from ..lambda_functions.analysis.answers import Answer, callers_answer, fates_answer, why_answer
+from ..lambda_functions.analysis.answers import callers_answer, fates_answer, why_answer
 from ..lambda_functions.analysis.causes import (
     CauseCase, ChartColumns, Verdict, cause_cases, chart_columns, errors_verdict, failure_pattern,
 )
@@ -369,7 +370,7 @@ def _window_findings(report: ErrorReport) -> list[tuple[str, str]]:
     return fate_findings(report.function, report.fates) + beside
 
 
-def _errors_answers(report: ErrorReport, cases: list[CauseCase]) -> list[Answer | None]:
+def _errors_answers(report: ErrorReport, cases: list[CauseCase]) -> list[QuickAnswer | None]:
     if not cases:
         return []
     return [why_answer(report, cases), fates_answer(report.function, report.fates)]

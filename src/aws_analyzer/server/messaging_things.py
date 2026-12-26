@@ -7,13 +7,15 @@ the region's Overview messaging_pages.py keeps, so opening one after another rea
     map        everything upstream that sends to it and everything a message reaches from it (region.py's thing_map)
     findings   its own findings, worst first
     let_in     the commands that let in the senders kept out on either side of it
+    answers    why something is wrong with it and whether anything is lost (messaging/analysis/answers.py); none when
+               nothing is
 
 Nothing here reads a message: receiving one hides it from its readers and counts as a try.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -22,10 +24,11 @@ from ..messaging.analysis import (
     queue_findings, queue_report_from, rule_findings, rule_report_from, topic_findings,
     topic_report_from,
 )
+from ..messaging.analysis.answers import thing_answers
 from ..messaging.analysis.region import RegionMap, thing_map
 from ..messaging.analysis.story import ThingStory, fixes_for, queue_story, rule_story, topic_story
 from ..messaging.models import Overview, Queue, Rule, Topic
-from .page_parts import LetIn, PageFinding, let_in_of, page_findings
+from .page_parts import LetIn, PageAnswer, PageFinding, let_in_of, page_answers, page_findings
 
 ANY_KIND = "any"
 THING_KINDS = ("queue", "topic", "rule")
@@ -60,6 +63,7 @@ class ThingPage:
     findings: list[PageFinding]
     let_in: list[LetIn]
     notes: list[str]
+    answers: list[PageAnswer] = field(default_factory=list)
 
 
 def _found(overview: Overview, core: Any, kind: str, name: str) -> Queue | Topic | Rule:
@@ -121,5 +125,5 @@ def thing_page(read: RegionRead, core: Any, *, kind: str, name: str) -> ThingPag
         kind=_kind_of(thing), name=thing.label if isinstance(thing, Rule) else thing.name, arn=thing.arn, region=overview.region,
         days=overview.days, read_at=read.read_at, story=story, map=thing_map(overview, thing.arn),
         findings=page_findings(findings), let_in=let_in_of(fixes_for(overview, thing)),
-        notes=read.notes,
+        notes=read.notes, answers=page_answers(thing_answers(overview, thing)),
     )

@@ -6,6 +6,7 @@
  * /api/dynamodb/advice/<table>, server/ddb_advice.py) and a read of many items (POST /api/dynamodb/reads, server/ddb_reads.py).
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 export interface PageTable {
@@ -78,6 +79,8 @@ export interface TablePage {
   settings: { label: string; value: string }[];
   tags: Record<string, string>;
   errors: Record<string, string>;
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }
 
 export interface ItemCell {

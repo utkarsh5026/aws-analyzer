@@ -5,6 +5,7 @@
  * (GET /api/messaging/thing, server/messaging_things.py).
  */
 
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 export interface RegionVerdict {
@@ -280,4 +281,6 @@ export interface ThingPage {
   findings: PageFinding[];
   let_in: LetIn[];
   notes: string[];
+  /** What Nim answers when asked; empty when nothing's wrong. */
+  answers: NimAnswer[];
 }
