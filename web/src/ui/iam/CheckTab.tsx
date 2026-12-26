@@ -5,7 +5,7 @@
  */
 
 import { Check, CircleHelp, type LucideIcon, X } from "lucide-preact";
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { ActionCheck, RoleCheck, RolePage } from "../../api/iam";
 import { checkAddress, checkPage, readRefusal, suggestedChecks } from "../../lib/iam";
 import { CodeCard } from "../CodeCard";
@@ -88,11 +88,14 @@ interface AskProps {
   resource: string;
 }
 
-/** The two boxes. An AccessDenied error pasted in the first fills both, from what it says. */
+/**
+ * The two boxes. An AccessDenied error pasted in the first fills both, from what it says. The address fills them before
+ * the page is painted (a layout effect), so it never wipes what was typed as soon as they showed.
+ */
 function Ask({ page, actions, resource }: AskProps) {
   const [typed, setTyped] = useState({ actions, resource });
   const [about, setAbout] = useState("");
-  useEffect(() => setTyped({ actions, resource }), [actions, resource]);
+  useLayoutEffect(() => setTyped({ actions, resource }), [actions, resource]);
   const typeActions = (text: string) => {
     const refused = readRefusal(text);
     if (!refused) {
