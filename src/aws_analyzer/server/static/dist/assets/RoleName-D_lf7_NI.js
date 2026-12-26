@@ -1,1 +1,0 @@
-import{Ih as e,Mr as t,kh as n,zu as r}from"./main-B29T0MD4.js";e();function i({role:e}){return e?t(`a`,{href:r(e.split(`/`).at(-1)??e),children:t(`code`,{children:e})}):t(n,{children:`none`})}export{i as t};
