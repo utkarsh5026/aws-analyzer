@@ -219,3 +219,13 @@ def test_an_empty_region_says_so():
         overview = core.overview()
         assert region_verdict(overview, warnings=0).headline.startswith("No queues, topics or rules")
         assert region_map(overview).boxes == []
+
+
+def test_nim_answers_why_a_queues_messages_are_stuck(client):
+    def questions(name: str) -> list[str]:
+        params = {"kind": "queue", "name": name}
+        page = client.get("/api/messaging/thing", params=params, headers={TOKEN_HEADER: TOKEN}).json()
+        return [answer["question"] for answer in page["answers"]]
+
+    assert questions("orders-dlq") == ["Why did they fail?", "Is it serious?"]
+    assert questions("shipping-updates") == []

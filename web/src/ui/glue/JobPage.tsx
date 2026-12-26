@@ -26,6 +26,7 @@ import {
   tookTime,
   windowOptions,
 } from "../../lib/glue";
+import { asksOf } from "../../lib/nimAnswers";
 import type { Route } from "../../lib/route";
 import type { TimeWindow } from "../../lib/timeWindow";
 import { ServiceIcon } from "../bits";
@@ -134,7 +135,12 @@ function Strip({ page }: { page: Page }) {
 function OverviewBody({ page, options }: { page: Page; options: Options }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={jobLinks(page, options)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={jobLinks(page, options)}
+      />
       <Strip page={page} />
       <RunsChart page={page} />
       <div class={COLUMNS}>

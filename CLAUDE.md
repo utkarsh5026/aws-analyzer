@@ -164,7 +164,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   times `parse_time` reads are in that zone; `tests/conftest.py` sets UTC back after each test), `text.py` (`_esc`,
   `_clip`, `_pad`, `_width`, `_text_bar`, and the windows' search: `search_rank`, `_marked`), `deps.py` (`_require`, `_in_notebook`), `loglevels.py` (pure: when a log line
   says it worked, `fields_say_success`, `text_says_success`: a SUCCESS level or an HTTP 2xx, never its words), `errors.py`
-  (`_error_code`, `_error_name`, `_why`, `_Hint`), `blocks.py` (the
+  (`_error_code`, `_error_name`, `_why`, `_Hint`), `answers.py` (pure: `QuickAnswer`, what Nim says beside a verdict on
+  the web page, each service's made in its own `answers.py`), `blocks.py` (the
   render blocks every service uses, `_Title`, `_Cards`, `_Table`, `_Note`, `_Text`, `_Findings`, `_Verdict` (a report's answer in one coloured sentence), `_Next` and the
   `_Tone` cell, and the registry of how each kind is drawn: `_Report`, `@_draws`), `blockjson.py` (the blocks as JSON
   for the web page: each kind's `@_draws(kind, "json")`, `_report_json`, `_look_css`; a block without one also sends
@@ -1660,6 +1661,14 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `checkable`) and `GET /api/attention` (the checks kept, `ReportRunner.checked`, nothing read);
   the API needs the token in the `X-AWS-Analyzer-Token` header (another site can't add it), and every answer has
   `SECURITY_HEADERS`, a Content-Security-Policy that runs only the server's own scripts.
+- `sign_in.py`: whether the server's AWS sign-in works (`GET /api/sign-in`, asked as the page loads: `sign_in_of` calls
+  STS GetCallerIdentity, once and briefly; `explain` turns what botocore or AWS refused into a `SignIn`, its state,
+  headline, words and commands). Only a sure refusal stands in the way (`MISSING`, `EXPIRED`, `REFUSED`): a network or
+  throttling error is `UNCHECKED`, and so is an MFA profile, which is never tried. The page then shows
+  `ui/SignInGate.tsx` before every page but What's new, with `profiles_here()` (names and how each signs in, from
+  `~/.aws`, never a key) to pick from: `POST /api/sign-in {profile}` tries one again or another
+  (`ReportRunner.read_profile`), 409 once signed in, because every page keeps what it read. CI's Package job runs
+  `.github/scripts/check_uvx.py`: `serve` and `demo` from the wheel through `uvx`, with an empty home folder.
 - `region.py`: which region the server reads (`region_in_use`: `--region`, else boto3's), sent as the catalog's
   `region`. When it's empty the page shows `ui/RegionGate.tsx` in place of every page but What's new, and nothing reads
   AWS; `POST /api/region` sets it (`ReportRunner.read_region`), once: 409 when there is one, because every page keeps
@@ -2325,6 +2334,11 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   a part of one) show it by themselves, so draw every error with one of them. `permissions.py`'s `READ_PERMISSIONS`
   (the catalog's `permissions`) is what each service's pages read with: a new AWS read adds its permission there, in
   the service's guide and in README (`tests/test_server_permissions.py` compares them).
+- **What Nim answers** beside a page's verdict is the page's `answers: list[PageAnswer]`: `page_parts.py`'s `page_answers`
+  over the service's pure `analysis/answers.py` (`dynamodb/answers.py`), each a `QuickAnswer` or None, a question the
+  facts can't answer, which isn't offered. Nothing is made up, no model is asked, and a healthy thing has none. The page
+  passes `asks={asksOf(page.answers)}` to `VerdictPanel`; one that takes a slower read is an address read when it's asked
+  (Lambda's `.../why`, `GET /api/stepfunctions/why/<machine>`). `tests/test_nim_answers.py` tests them (see `/web`'s "Nim").
 - `assets.py`: `page_assets()` reads `static/dist/manifest.json` for the built files the page loads, and
   `PageAssets.tags()` is what `index.html`'s `__ASSETS__` becomes; without a build, `MissingBuild` and a page saying
   to run `make web`.
@@ -2681,6 +2695,9 @@ notebook cell and this page isn't opened from one.
   ▶ Watch it run pill at the start of its caption plays the clip in its place (`clipButtons`, `openClip`, with a ✕),
   the picture coming back when it ends, on ✕ or on Esc (`closeClip`). A new figure or a changed caption only needs `--data`
   (`tests/test_tours.py` fails when clips.js is stale or a screenshot has no clip).
+- The browser guide's Watch video (`docs/videos/watch-catches-a-failure.mp4`, and its poster beside it) is
+  `.claude/skills/demo/watch_video.py`'s: the real page on the demo account, filmed while an execution fails. Remake it
+  when the wall, a notice or a state machine's Failures tab changes its look.
 - The home page's hero is a video (`docs/images/hero-demo.mp4`, its last frame `hero-poster.webp`), made with Remotion in
   `hero-video/` (scenes in `src/scenes/`; `npm run render` writes both, `npm run figures` copies the guide's pictures
   into its ignored `public/`). `motion.js`'s `heroVideo` plays it once on every visit and again on

@@ -14,7 +14,8 @@ from .center import NotificationCenter, notifications_path
 
 class LazyCenter:
     """
-    Calling it gives the centre of the profile and region in `settings` (the runner's Settings).
+    Calling it gives the centre of the profile and region in `settings` (the runner's Settings), another one once those
+    changed: a server that wasn't signed in may be given another profile, whose notifications are its own.
     """
 
     def __init__(self, settings: Any) -> None:
@@ -23,7 +24,8 @@ class LazyCenter:
         self._center: NotificationCenter | None = None
 
     def __call__(self) -> NotificationCenter:
+        place = watch_place(self._settings)
         with self._making:
-            if self._center is None:
-                self._center = NotificationCenter(notifications_path(watches_path()), watch_place(self._settings))
+            if self._center is None or self._center.place != place:
+                self._center = NotificationCenter(notifications_path(watches_path()), place)
             return self._center
