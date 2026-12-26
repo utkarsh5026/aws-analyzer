@@ -296,8 +296,8 @@ started, needs the user.
 | Phase | Status | PR | Notes |
 |---|---|---|---|
 | 0: know where we stand | needs the user | [#524](https://github.com/utkarsh5026/aws-analyzer/pull/524) | Summaries counted, cases added. The baseline needs a run with a real model's key |
-| 1: sessions, the core | in review | [#554](https://github.com/utkarsh5026/aws-analyzer/pull/554) | Both items. Built on the recommended limits ($10 a day, 3 at once; the day's limit changes on the page). An event is still a `Job`'s, not numbered per session: that comes with phase 3's store. Spend and limits are in memory. `/agent-eval`'s baseline is still missing; the prompt, tools and loop didn't change |
-| 2: sessions, the page | in progress | [#554](https://github.com/utkarsh5026/aws-analyzer/pull/554) | 2.1 and 2.2: the list, the bar's count, a session per thing in the Ask drawer, a notice through the bell. The list is asked for every 1.5 s while one works, not streamed. Left: 2.3, side by side and *Ask several models* |
+| 1: sessions, the core | in review | [#555](https://github.com/utkarsh5026/aws-analyzer/pull/555) | Both items. Built on the recommended limits ($10 a day, 3 at once; the day's limit changes on the page). An event is still a `Job`'s, not numbered per session: that comes with phase 3's store. Spend and limits are in memory. `/agent-eval`'s baseline is still missing; the prompt, tools and loop didn't change |
+| 2: sessions, the page | in progress | [#555](https://github.com/utkarsh5026/aws-analyzer/pull/555) | 2.1 and 2.2: the list, the bar's count, a session per thing in the Ask drawer, a notice through the bell. The list is asked for every 1.5 s while one works, not streamed. Left: 2.3, side by side and *Ask several models* |
 | 3: nothing is lost | not started | | |
 | 4: a conversation you can steer | not started | | |
 | 5: control | not started | | |
