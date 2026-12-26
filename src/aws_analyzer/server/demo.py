@@ -171,6 +171,7 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
     _data("fake_watch").seed_minutes(now)
     _data("fake_watch").seed_ahead(now)
     apis = APIGatewayAnalyzer(region=REGION, **demo.seed_apigateway())
+    _data("fake_apigateway_setup").tell_story(apis, now)
     sagemaker = SageMakerAnalyzer(region=REGION, **demo.seed_sagemaker_env())
     demo.fill_machine_history(sagemaker).ask()
     states = demo.seed_stepfunctions()

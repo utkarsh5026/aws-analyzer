@@ -53,6 +53,7 @@ Using it
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
 -   [Which of my APIs are failing or open to anyone?](#apis) <span class="how">API Gateway</span>
+-   [Someone got a 403 from my API. Why?](#api-why) <span class="how">An API's page</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
 -   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
 -   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
@@ -479,7 +480,34 @@ The worst API's first warning sits above the list in a sentence, with a link to 
 - **The views** show all of them, and, when any is, the failing ones, those open to anyone, those near their time limit, those that keep no access log and those no one called.
 - **The search** keeps the APIs with every word you type in their name, ID, kind, description, stages, who may call them or the Lambda functions behind them.
 - **A click on a column** sorts by it, the worst first; again, the other way. The list starts problems first.
-- **A click on a line** opens the API's own page, on its Overview. Its *Errors*, *Performance*, *Calls*, *Routes* and *Stages* are tabs there.
+- **A click on a line** opens the API's own page, on its Overview. Its *Errors*, *Performance*, *Calls*, *Routes* and *Stages* are tabs there, and so are four that help when something fails.
+
+## Find out why an API call failed { #api-why }
+
+Tell Nim what the caller saw. It shows where the call stopped, says which reason it is, and gives you the command that fixes it.
+{ .gist }
+
+![An API's Why it failed tab: Nim, stormy, saying It isn't about a token: GET /orders/{id}/items isn't on prod yet, with questions to ask it; a box to paste what the caller saw beside the errors to pick from, 403 Missing Authentication Token picked; six gates a call goes through, stopped at the first, Address; and every reason for the error checked, the route never deployed to prod marked This is it with the create-deployment command, the others ruled out or left open](images/browser-api-why-light.webp#only-light){ width="1236" height="1547" loading=lazy }
+![An API's Why it failed tab: Nim, stormy, saying It isn't about a token: GET /orders/{id}/items isn't on prod yet, with questions to ask it; a box to paste what the caller saw beside the errors to pick from, 403 Missing Authentication Token picked; six gates a call goes through, stopped at the first, Address; and every reason for the error checked, the route never deployed to prod marked This is it with the create-deployment command, the others ruled out or left open](images/browser-api-why-dark.webp#only-dark){ width="1236" height="1547" loading=lazy }
+
+A 403 about a token that isn't about a token, on demo data.
+{ .muted }
+
+Every call goes through six gates, in this order: its **address** (does the stage have the route?), the **firewall**, the **sign-in**, the **limits**, the **backend**, and the **answer**. An error means one of them stopped it, and API Gateway's messages often name the wrong one. So an API's page has a tab for each question you'd ask:
+
+- **Why it failed**: paste a response, a browser's CORS error, a curl or a request ID, or pick the error from the list. Each reason for it is checked against the API's settings and access log: *This is it*, *Likely*, *Ruled out* or *Can't tell*. Before you ask, the gates show where the last day's calls stopped. What you paste isn't saved.
+- **Test**: pick a route, fill in what it needs and press *Send*. Nim walks the call through the gates, then shows what came back, where the time went and what the Lambda function logged.
+- **Check-up**: every route at every check, from the settings alone: is it deployed, who gets in, may API Gateway run its function, can the function outlast the API's wait, can a web page read its errors. *Call the safe routes* then sends one GET to each route that needs nothing filled in.
+- **What changed**: server errors a day with each deployment and function change marked on it, the edits not deployed yet, and how two stages differ.
+
+![An API's Test tab: the routes to pick from on the left, POST and DELETE marked checked only, with a query, a token that Nim says is good for another 24 minutes, and Send; on the right Nim, sunny, saying 200: it works, the six gates all green with Nim standing at the answer, what came back as JSON, where its time went and the lines orders-read logged for the call](images/browser-api-test-light.webp#only-light){ width="1236" height="1464" loading=lazy }
+![An API's Test tab: the routes to pick from on the left, POST and DELETE marked checked only, with a query, a token that Nim says is good for another 24 minutes, and Send; on the right Nim, sunny, saying 200: it works, the six gates all green with Nim standing at the answer, what came back as JSON, where its time went and the lines orders-read logged for the call](images/browser-api-test-dark.webp#only-dark){ width="1236" height="1464" loading=lazy }
+
+A test call that worked, and the Lambda run behind it.
+{ .muted }
+
+!!! tip "Worth knowing"
+    A test call is a real one: your backend runs, and it's billed and logged like any other. Only GET, HEAD and OPTIONS are ever sent, once per press or 10 times if you pick that. A route that can change data is checked from its settings instead, with the curl command to run yourself. The token you paste goes to your own API with that call; it isn't saved, logged or put in the address.
 
 ## Every VPC, at a glance { #vpcs }
 

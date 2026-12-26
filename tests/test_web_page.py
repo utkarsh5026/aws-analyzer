@@ -33,6 +33,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_apigateway_setup
 import fake_s3_lake
 import fake_live_execution
 import fake_logs
@@ -177,11 +178,15 @@ def _no_functions(now: datetime) -> None:
 
 def _apigateway_view() -> APIGatewayView:
     """
-    API Gateway's View over acme's six APIs and their CloudWatch numbers, without the Lambda functions behind them.
+    API Gateway's View over acme's six APIs and their CloudWatch numbers, without the Lambda functions behind them, and
+    what its Test tab sends calls through: a stand-in for the internet.
     """
     with patch.object(fake_apigateway, "_functions", _no_functions):
         seeded = _demo_module().seed_apigateway()
-    return APIGatewayView(APIGatewayAnalyzer(region="us-east-1", **seeded), mode="html", progress="off")
+    core = APIGatewayAnalyzer(region="us-east-1", **seeded)
+    fake_apigateway_setup.add_clients(core)
+    core.api_transport = fake_apigateway_setup.Caller(core)
+    return APIGatewayView(core, mode="html", progress="off")
 
 
 def _stepfunctions_view() -> StepFunctionsView:
@@ -3850,6 +3855,68 @@ def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page,
     expect(page.locator(".aa-ag-stages")).to_contain_text("X-Ray tracing")
 
 
+def test_nim_finds_out_why_a_pasted_error_happened_and_keeps_it_out_of_the_address(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=why&stage=prod")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Tell me what the caller saw")
+    page.get_by_label("What the caller saw").fill('POST /prod/orders\n504 {"message": "Endpoint request timed out"}')
+    page.get_by_role("button", name="Find out why").click()
+    expect(page.locator(".aa-why-reason").first).to_be_visible()
+    expect(page.locator(".aa-gate-bad")).to_contain_text("Backend")
+    expect(page.locator(".aa-chip.aa-on")).to_have_text("504 Endpoint request timed out")
+    assert "timed" not in page.url
+    page.locator(".aa-chip", has_text="403 Missing Authentication Token").click()
+    page.wait_for_function("location.hash.includes('kind=missing-route')")
+    expect(page.locator(".aa-gate[aria-pressed=true]")).to_contain_text("Address")
+
+
+def test_a_test_call_goes_only_when_sent_and_its_token_stays_in_the_page(page, served):
+    sent = SERVED_VIEWS["apigateway"].core.api_transport.sent
+    before = len(sent)
+    _open(page, served, "#/apigateway/@api/orders-api?tab=test&stage=prod&route=GET+%2Forders")
+    expect(page.locator(".aa-test-form")).to_contain_text("never saved or logged")
+    page.locator(".aa-test-form input[type=password]").fill("page-only-token")
+    assert len(sent) == before
+    page.locator(".aa-test-send").click()
+    expect(page.locator(".aa-test-answer")).to_be_visible()
+    expect(page.locator(".aa-gates-panel h2")).to_have_text("How far it got")
+    assert len(sent) == before + 1
+    assert "page-only-token" not in page.url
+    assert "page-only-token" not in page.evaluate("JSON.stringify([{...localStorage}, {...sessionStorage}])")
+    expect(page.locator(".aa-test-answer")).not_to_contain_text("page-only-token")
+    page.locator(".aa-test-route", has_text="DELETE").click()
+    expect(page.locator(".aa-test-form")).to_contain_text("never sent from here")
+    expect(page.locator(".aa-test-send")).to_have_count(0)
+    expect(page.locator(".aa-test-answer")).to_have_count(0)
+
+
+def test_the_check_up_opens_a_cell_and_calls_the_safe_routes_when_asked(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=checkup&stage=prod")
+    cells = page.locator(".aa-checkup-cell")
+    expect(cells.first).to_be_visible()
+    expect(page.locator(".aa-checkup-cell[aria-pressed=true]")).to_have_count(1)
+    page.locator(".aa-checkup tbody tr", has_text="GET /health").locator(".aa-checkup-cell").first.click()
+    page.wait_for_function("decodeURIComponent(location.hash).replaceAll('+', ' ').includes('cell=GET /health|stage')")
+    expect(page.locator(".aa-nim-note")).to_contain_text("GET /health")
+    page.get_by_role("button", name="safe route").click()
+    expect(page.locator(".aa-checkup thead")).to_contain_text("Called just now")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("I just called")
+
+
+def test_what_changed_compares_two_stages(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=changes&stage=prod")
+    expect(page.locator(".aa-ov-verdict")).to_be_visible()
+    page.get_by_role("button", name="Compare with dev").click()
+    page.wait_for_function("location.hash.includes('other=dev')")
+    expect(page.locator("section[aria-label='Edits and stages'] h2")).to_have_text("dev, against prod")
+
+
+def test_an_apis_overview_leads_to_the_tab_that_answers(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api")
+    expect(page.locator(".aa-api-way")).to_have_count(4)
+    page.locator(".aa-api-way", has_text="It worked before").click()
+    page.wait_for_function("location.hash.includes('tab=changes')")
+
+
 def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page, served):
     listed = "#/stepfunctions/@machine/order-pipeline?tab=executions&execution=ord-7f3a"
     page.goto(f"{served}/?token={TOKEN}{listed}")
@@ -4425,7 +4492,7 @@ def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, se
     notice = page.locator(".aa-watch-notice")
     expect(notice).to_contain_text(f"{WATCHED_QUEUE}: 1 failed message")
     expect(page.locator(".aa-watch-count")).to_have_text("1")
-    assert page.title().startswith("(1) ")
+    expect(page).to_have_title(re.compile(r"^\(1\) "))
     notice.locator("a", has_text="Open Watch").click()
     expect(page.locator(".aa-watch-head h1")).to_have_text(f"{WATCHED_QUEUE} needs attention")
     expect(notice).to_have_count(0)

@@ -24,6 +24,8 @@ MOST_CAUSES = 5
 RUNS_OUT = " runs out of time:"
 TIMES_OUT = " times out:"
 CLOSE_TO_LIMIT = " is close to its time limit:"
+ROUTE_FAILS = " fails "
+API_FAILS = " returns 5xx on "
 
 STATUS_WORDS = {
     504: "timed out",
@@ -387,12 +389,12 @@ def _timed_out_routes(findings: list[tuple[str, str]]) -> list[str]:
 
 def _repeats(message: str, timed_out: list[str]) -> bool:
     """
-    Whether a finding says again what a route's 'runs out of time' finding says: the API being close to its time
-    limit, or that route's 504s from the access log.
+    Whether a finding says again what a route's 'runs out of time' finding says: the API failing calls or being close
+    to its time limit, or that route's own failed calls, from CloudWatch or the access log.
     """
-    if CLOSE_TO_LIMIT in message:
+    if CLOSE_TO_LIMIT in message or API_FAILS in message:
         return True
-    return any(message.startswith(f"{route}{TIMES_OUT}") for route in timed_out)
+    return any(message.startswith((f"{route}{TIMES_OUT}", f"{route}{ROUTE_FAILS}")) for route in timed_out)
 
 
 def _unique(findings: list[tuple[str, str]]) -> list[tuple[str, str]]:
