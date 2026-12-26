@@ -8,6 +8,7 @@
 import { effect, signal } from "@preact/signals";
 import { type TrackedJob, trackedJobs } from "./jobs";
 import { jobOfTab, tabShowing, type Unseen } from "./lib/tabStatus";
+import { commandNotification, keepCommand } from "./notifications";
 import { hash, keepTabsWhen, tabs } from "./state";
 
 /** How long a notice stays. */
@@ -23,6 +24,8 @@ export interface Notice {
   target: string;
   state: Unseen;
   seconds: number;
+  /** What the notification centre keeps it as. */
+  kept: string;
 }
 
 /** The tabs holding a result not looked at yet, by their address. */
@@ -54,15 +57,19 @@ function markUnseen(target: string, state: Unseen) {
   unseen.value = next;
 }
 
-/** A job that stopped running: done or failed, and not on the tab shown, marks its tab and raises a notice. */
+/** A job that stopped running: done or failed, and not on the tab shown, marks its tab and raises a notice, but for one
+ *  the server tells about itself. */
 function jobEnded(job: TrackedJob) {
-  if (job.state !== "done" && job.state !== "failed") return;
+  if (job.is_errand || (job.state !== "done" && job.state !== "failed")) return;
   const page = pagesOfReports.get(job.target);
   const tab = tabShowing(job.target, tabs.value.hashes) ?? (page ? tabShowing(page, tabs.value.hashes) : undefined);
   if (tab === hash.value) return;
   const state: Unseen = job.state === "done" ? "ready" : "failed";
   if (tab) markUnseen(tab, state);
-  raise({ service: job.service, call: job.call, target: tab ?? job.target, state, seconds: job.seconds });
+  const { service, call, seconds } = job;
+  const target = tab ?? job.target;
+  raise({ service, call, target, state, seconds, kept: commandNotification(job.id) });
+  keepCommand({ job: job.id, service, call, href: target, seconds, is_failed: state === "failed" });
 }
 
 /** Whether a tab must stay when room is made: its job is running, or its result hasn't been looked at. */
