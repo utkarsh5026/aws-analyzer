@@ -19,9 +19,12 @@ from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .._kit.fmt import _utcnow
+
+if TYPE_CHECKING:
+    from .notifications.errands import Errand, ErrandDesk, Outcome
 
 JOB_WORKERS = 8
 JOBS_KEPT = 15 * 60
@@ -60,7 +63,8 @@ class Job:
     A command running for the page: what it runs (service, command, the call as written in a notebook, its
     arguments as form texts), when it started, its state (running, done, failed or stopped), its events and the
     Event that Stop sets. `shown` False keeps it out of GET /api/jobs (and so the page's jobs): work a page starts
-    for itself, such as an S3 folder's listing, that it follows and stops on its own.
+    for itself, such as an S3 folder's listing, that it follows and stops on its own. `errand` makes its end a
+    notification (notifications/errands.py), and `outcome`, set before it finishes, says how it went.
     """
 
     service: str
@@ -68,6 +72,8 @@ class Job:
     call: str
     arguments: dict[str, str]
     shown: bool = True
+    errand: Errand | None = None
+    outcome: Outcome | None = None
     id: str = field(default_factory=lambda: secrets.token_urlsafe(9))
     started_at: str = field(default_factory=lambda: _utcnow().isoformat().replace("+00:00", "Z"))
     state: str = RUNNING
@@ -79,6 +85,7 @@ class Job:
     _progress: dict[str, Any] | None = None
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _listeners: list[_Listener] = field(default_factory=list)
+    _on_end: Callable[[Job], None] | None = None
 
     @property
     def is_running(self) -> bool:
@@ -109,6 +116,8 @@ class Job:
         self.state = state
         self._ended = time.monotonic()
         self.seconds = round(self._ended - self._started, 2)
+        if self._on_end is not None:
+            self._on_end(self)
         self.add("done", {"state": state, "seconds": self.seconds})
 
     def ended_before(self, moment: float) -> bool:
@@ -139,7 +148,8 @@ class Job:
             progress, count = self._progress, len(self._events)
         return {"id": self.id, "service": self.service, "command": self.command, "call": self.call,
                 "arguments": self.arguments, "started_at": self.started_at, "state": self.state,
-                "seconds": seconds, "progress": progress, "events": count, "stopping": self.stop.is_set()}
+                "seconds": seconds, "progress": progress, "events": count, "stopping": self.stop.is_set(),
+                "is_errand": self.errand is not None}
 
 
 class _ProgressSender:
@@ -192,6 +202,7 @@ class JobBoard:
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="aws-analyzer-job")
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
+        self.desk: ErrandDesk | None = None
 
     def start(self, job: Job, work: Callable[[Job], None]) -> Job:
         """
@@ -200,6 +211,9 @@ class JobBoard:
         with self._lock:
             self._forget_old()
             self._jobs[job.id] = job
+        if self.desk is not None:
+            job._on_end = self.desk.ended
+            self.desk.started(job)
         self._pool.submit(work, job)
         return job
 

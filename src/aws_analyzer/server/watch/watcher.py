@@ -26,8 +26,9 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _aws_refusal
 from ..._kit.fmt import _utcnow
+from ..notifications.center import BAD_NEWS, GOING_ON, GOOD_NEWS, WATCH, Notification, NotificationCenter
 from ..runner import ReportRunner
-from .alerts import Known, next_known
+from .alerts import RECOVERED, STARTED, Known, next_known
 from .kinds import NotFound, WatchKind, built_in_kinds
 from .model import BAD, READING, UNREAD, Event, Found, Number, Reading, Seen, Tile, Wait, WaitShown, Wall, Watch
 from .planner import Batch, by_minute, chart_window, plan_batches, watching_cost
@@ -91,15 +92,17 @@ def refusal_words(exc: Exception) -> str:
 class Watcher:
     """
     What's watched and what's known of it. `kinds` are the kinds it can watch (every built-in one), `store` where
-    the list is kept; `starts` False never starts the thread (tests call read() themselves).
+    the list is kept, `center` the notifications it adds to (its own when none is given); `starts` False never starts
+    the thread (tests call read() themselves).
     """
 
     def __init__(self, runner: ReportRunner, store: WatchStore, *, kinds: dict[str, WatchKind] | None = None,
-                 starts: bool = True) -> None:
+                 center: NotificationCenter | None = None, starts: bool = True) -> None:
         self.runner = runner
         self.store = store
         self.kinds = built_in_kinds() if kinds is None else kinds
         self.starts = starts
+        self.center = center or NotificationCenter()
         self.events: deque[Event] = deque(maxlen=EVENTS_KEPT)
         self.problem = ""
         self._held: dict[str, _Held] = {}
@@ -114,16 +117,20 @@ class Watcher:
         self._shelf = store.load_sets()
         for watch in store.load():
             self._hold(watch)
+        self.center.keep_going_on(self._held)
 
     def _hold(self, watch: Watch) -> None:
         """
-        Holds a watch from the file; one of a kind this version doesn't know is kept in the file, unread.
+        Holds a watch from the file; one of a kind this version doesn't know is kept in the file, unread. One that was
+        failing when the server stopped is known to be, so its recovery is still told.
         """
         kind = self.kinds.get(watch.kind)
         if kind is None:
             self._others.append(watch)
             return
-        self._held[watch.id] = _Held(watch, kind)
+        failure = self.center.going_on(watch.id)
+        known = Known(True, True, failure.at) if failure else Known()
+        self._held[watch.id] = _Held(watch, kind, known=known)
 
     def _save(self) -> None:
         self.store.save(self._watches() + self._others, self._shelf)
@@ -223,6 +230,7 @@ class Watcher:
         with self._lock:
             if self._held.pop(watch_id, None) is not None:
                 self._save()
+                self.center.keep_going_on(self._held)
 
     def save_set(self, name: str) -> None:
         """
@@ -249,6 +257,7 @@ class Watcher:
                     self._hold(watch)
             self._shelf = replace(self._shelf, open=wanted.name)
             self._save()
+            self.center.keep_going_on(self._held)
         self._go()
 
     def forget_set(self, name: str) -> None:
@@ -275,7 +284,7 @@ class Watcher:
                         kinds=[kind.offered() for kind in self.kinds.values()], most=MOST_WATCHES,
                         cost=watching_cost(sum(self._metric_count(each) for each in held), COST_HOURS),
                         cost_hours=COST_HOURS, problem=self.problem, sets=shown_sets(self._shelf, watches),
-                        unsaved=unsaved_names(self._shelf, watches),
+                        unsaved=unsaved_names(self._shelf, watches), notified=self.center.revision,
                         read_at=max((each.read_at for each in held if each.read_at), default=None))
 
     def _metric_count(self, held: _Held) -> int:
@@ -497,10 +506,10 @@ class Watcher:
             if after.state != before.state or after.done_at:
                 self._save()
             if after.done_at:
-                self.events.append(Event(what=TOLD, tile_id=held.watch.id, shown=held.found.name,
-                                         service=held.kind.service, says=after.says,
-                                         more=f"You asked to be told when {after.label}", at=after.done_at,
-                                         wait=after.id, is_bad=after.is_bad))
+                self._happened(held, Event(what=TOLD, tile_id=held.watch.id, shown=held.found.name,
+                                           service=held.kind.service, says=after.says,
+                                           more=f"You asked to be told when {after.label}", at=after.done_at,
+                                           wait=after.id, is_bad=after.is_bad))
 
     def _dig(self, held: _Held, core: Any, now: datetime) -> Any:
         """
@@ -516,13 +525,24 @@ class Watcher:
     def _tell(self, held: _Held, reading: Reading, now: datetime) -> None:
         held.known, news = next_known(held.known, reading.state, now)
         if news and held.watch.id in self._held:
-            self.events.append(Event(what=news, tile_id=held.watch.id, shown=held.found.name,
-                                     service=held.kind.service, says=reading.says, more=reading.more, at=now))
+            self._happened(held, Event(what=news, tile_id=held.watch.id, shown=held.found.name,
+                                       service=held.kind.service, says=reading.says, more=reading.more, at=now))
 
+    def _happened(self, held: _Held, event: Event) -> None:
+        self.events.append(replace(event, notification=self._notify(held, event)))
 
-def watch_place(runner: ReportRunner) -> str:
-    """
-    Whose watches these are in the file: the profile and region the server was started with.
-    """
-    settings = runner.settings
-    return f"{settings.profile or 'default'}|{settings.region or 'default'}"
+    def _notify(self, held: _Held, event: Event) -> str:
+        """
+        Keeps an event in the notification centre and returns its ID there. A recovery ends its failure's notification;
+        one of a thing that was failing already when it was added has none to end, and '' is returned.
+        """
+        if event.what == RECOVERED:
+            return self.center.recovered(event.tile_id, event.at)
+        has_started = event.what == STARTED
+        links = held.reading.links if has_started else []
+        href, action = (links[0].href, links[0].label) if links else (held.kind.page(held.watch.name), "Open it")
+        return self.center.add(Notification(
+            id=f"{WATCH}|{event.tile_id}|{event.wait}|{event.at.isoformat()}", source=WATCH, service=event.service,
+            tone=BAD_NEWS if has_started or event.is_bad else GOOD_NEWS, title=f"{event.shown}: {event.says}",
+            more=event.more, href=href, at=event.at, action=action, thing=event.tile_id,
+            state=GOING_ON if has_started else ""))

@@ -24,6 +24,8 @@ from ..s3.analysis.arrivals import ArrivalPlan
 from ..s3.helpers import parse_s3_uri
 from ..s3.writer import CopyAsked, CopyStopped, ObjectPlace, S3Writer
 from .jobs import DONE, FAILED, STOPPED, Job
+from .notifications.errands import COPY, Errand
+from .notifications.transfers import folder_page, shared_folder, transfer_outcome
 from .page_parts import page_json
 from .runner import ReportRunner
 from .s3_uploads import MOST_FILES, CantWrite, as_http, said_in_words, writer_of
@@ -68,13 +70,16 @@ class CopyStart(BaseModel):
 @dataclass
 class _CopyRun:
     """
-    A copy under way: its job, and what has been copied so far, counted by every thread.
+    A copy under way: its job, and what has been copied so far, counted by every thread. `why` is the first reason a
+    file couldn't be, and was_denied that AWS refused, which ended it.
     """
 
     job: Job
     files: int = 0
     bytes: int = 0
     failed: int = 0
+    why: str = ""
+    was_denied: bool = False
     said_at: float = 0.0
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -92,9 +97,18 @@ class _CopyRun:
     def fail(self, asked: CopyAsked, problem: CantWrite) -> None:
         with self.lock:
             self.failed += 1
+            self.why = self.why or str(problem)
         self.job.add("failed", {"key": asked.target.key, "why": str(problem)})
         if problem.status == DENIED:
+            self.was_denied = True
             self.job.stop.set()
+
+
+def _landing(copies: list[CopyAsked]) -> str:
+    """
+    The folder the copies land in, as an s3:// address.
+    """
+    return f"s3://{copies[0].target.bucket}/{shared_folder(copy.target.key for copy in copies)}"
 
 
 class S3Copies:
@@ -123,7 +137,8 @@ class S3Copies:
                             each.storage_class, each.replace) for each in asked.files]
         if any(copy.source == copy.target for copy in copies):
             raise CantWrite("A file can't be copied onto itself.", 400)
-        job = Job(SERVICE, "copy", f"copy {len(copies):,} files to s3://{asked.bucket}/", {}, shown=False)
+        job = Job(SERVICE, "copy", f"copy {len(copies):,} files to s3://{asked.bucket}/", {}, shown=False,
+                  errand=Errand(COPY, SERVICE, f"Copy to {_landing(copies)}", folder_page(_landing(copies))))
         return self.runner.jobs.start(job, lambda started: self._run(started, writer, copies))
 
     @staticmethod
@@ -148,10 +163,12 @@ class S3Copies:
         try:
             with ThreadPoolExecutor(max_workers=COPY_THREADS, thread_name_prefix="aws-analyzer-copy") as pool:
                 list(pool.map(lambda asked: self._copy_one(writer, run, asked), copies))
+            left = len(copies) - run.files - run.failed
             if job.stop.is_set():
                 state = STOPPED
-            job.add("finished", {"files": run.files, "bytes": run.bytes, "failed": run.failed,
-                                 "left": len(copies) - run.files - run.failed})
+            if state == DONE or run.was_denied:
+                job.outcome = transfer_outcome("copied", _landing(copies), run.files, run.failed + left, run.why)
+            job.add("finished", {"files": run.files, "bytes": run.bytes, "failed": run.failed, "left": left})
         except Exception as exc:  # noqa: BLE001 - the server's guard: the page gets a note, the log the traceback
             state = FAILED
             log.error("S3 copy failed:\n%s", traceback.format_exc())

@@ -6,6 +6,7 @@
 import { ArrowRight, Eye, X } from "lucide-preact";
 import type { WatchState } from "../../api/watch";
 import { failingTiles, headline, homeLine, WATCH_PAGE } from "../../lib/watch";
+import { markRead } from "../../notifications";
 import { catalog } from "../../state";
 import { dismissWatchNotice, type WatchNotice, wall, watchNotices } from "../../watch";
 import { Icon } from "../Icon";
@@ -91,6 +92,10 @@ export function WatchHomeLine() {
 }
 
 function WatchNoticeCard({ notice }: { notice: WatchNotice }) {
+  const close = () => {
+    dismissWatchNotice(notice.id);
+    if (notice.kept) markRead([notice.kept]);
+  };
   const service = catalog.value?.services.find((each) => each.key === notice.service);
   return (
     <li class={`${NOTICE} aa-watch-notice${notice.tone === "bad" ? " aa-bad" : ""}`}>
@@ -99,13 +104,13 @@ function WatchNoticeCard({ notice }: { notice: WatchNotice }) {
         <strong>{notice.title}</strong>
         <span>{notice.more}</span>
         {notice.isNews ? (
-          <a class={NOTICE_GO} href={WATCH_HREF} onClick={() => dismissWatchNotice(notice.id)}>
+          <a class={NOTICE_GO} href={WATCH_HREF} onClick={close}>
             Open Watch
             <Icon of={ArrowRight} />
           </a>
         ) : null}
       </div>
-      <button type="button" class={GHOST} aria-label="Dismiss" onClick={() => dismissWatchNotice(notice.id)}>
+      <button type="button" class={GHOST} aria-label="Dismiss" onClick={close}>
         <Icon of={X} alone />
       </button>
     </li>

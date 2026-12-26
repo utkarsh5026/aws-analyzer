@@ -32,6 +32,7 @@ import { SAGEMAKER } from "../lib/thisMachine";
 import { VPC, VPC_KIND } from "../lib/vpcPage";
 import { failingTiles, WATCH_PAGE } from "../lib/watch";
 import { WHATS_NEW_PAGE } from "../lib/whatsNew";
+import { followNotifications } from "../notifications";
 import { askOpen, askWidth, catalog, currentRoute, finderOpen, hash, loadError, sideFolded, sidePlace } from "../state";
 import { unseen } from "../tabActivity";
 import { followWall, wall } from "../watch";
@@ -227,7 +228,9 @@ export function App() {
   useWatchKey();
   const isReady = canRead();
   useEffect(() => {
-    if (isReady) followWall();
+    if (!isReady) return;
+    followWall();
+    followNotifications();
   }, [isReady]);
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {

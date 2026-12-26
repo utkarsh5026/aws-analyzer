@@ -4339,6 +4339,7 @@ def watched_queue(served, monkeypatch) -> Iterator[str]:
         httpx.delete(f"{served}/api/watch", params={"id": tile["id"]}, headers=headers)
     for saved in httpx.get(f"{served}/api/watch", headers=headers).json()["sets"]:
         httpx.delete(f"{served}/api/watch/sets", params={"name": saved["name"]}, headers=headers)
+    httpx.delete(f"{served}/api/notifications", headers=headers)
     for url in (dead, source):
         sqs.delete_queue(QueueUrl=url)
 
@@ -4411,6 +4412,114 @@ def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, se
     expect(notice).to_have_count(0)
     page.locator(".aa-tab a", has_text="Home").click()
     expect(page.locator(".aa-watch-home")).to_contain_text("Watching 1: 1 needs attention")
+
+
+def test_what_happened_stays_behind_the_bell_until_its_looked_at(page, served, watched_queue):
+    sqs = boto3.client("sqs", region_name="us-east-1")
+    page.goto(f"{served}/?token={TOKEN}#/messaging/@queue/{WATCHED_QUEUE}")
+    page.locator(".aa-pagetitle .aa-watch").click()
+    expect(page.locator(".aa-tab-watch .aa-watch-dot")).to_have_class(re.compile("aa-is-ok"))
+    page.locator(".aa-tab a", has_text="Home").click()
+    bell, panel = page.locator(".aa-bell summary"), page.locator(".aa-bell-panel")
+    bell.click()
+    expect(panel).to_contain_text("Nothing to tell you yet.")
+    page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
+    sqs.send_message(QueueUrl=watched_queue, MessageBody="{}")
+    page.wait_for_timeout(4 * WATCH_LOOK_SECONDS * 1000)
+    _ask_for_the_wall(page)
+    expect(page.locator(".aa-bell-count")).to_have_text("1")
+    page.reload()
+    expect(page.locator(".aa-watch-notice")).to_have_count(0)
+    expect(page.locator(".aa-bell-count")).to_have_text("1")
+    sqs.purge_queue(QueueUrl=watched_queue)
+    page.wait_for_timeout(8 * WATCH_LOOK_SECONDS * 1000)
+    _ask_for_the_wall(page)
+    bell.click()
+    line = panel.locator(".aa-bell-line")
+    expect(line).to_have_count(1)
+    expect(panel.locator(".aa-bell-headline")).to_have_text("One thing broke and came back.")
+    expect(line.locator("strong")).to_have_text(WATCHED_QUEUE)
+    expect(line).to_contain_text("1 failed message")
+    expect(line).to_contain_text(re.compile(r"Back to normal by \d\d:\d\d"))
+    line.locator(".aa-bell-open").click()
+    expect(panel).to_be_hidden()
+    expect(page.locator(".aa-pagetitle")).to_contain_text(WATCHED_QUEUE)
+    expect(page.locator(".aa-bell-count")).to_have_count(0)
+    bell.click()
+    panel.locator("button", has_text="Clear").click()
+    expect(panel).to_contain_text("Nothing to tell you yet.")
+
+
+@pytest.fixture
+def held_invoke(served, monkeypatch) -> Iterator[threading.Event]:
+    """
+    Calls to a Lambda function that answer only once the event is set; what the bell kept is forgotten after the test.
+    """
+    answer, invoke = threading.Event(), LambdaAnalyzer._invoke_function
+
+    def held(self, *args, **kwargs):
+        answer.wait(timeout=30)
+        return invoke(self, *args, **kwargs)
+
+    monkeypatch.setattr(LambdaAnalyzer, "_invoke_function", held)
+    yield answer
+    answer.set()
+    httpx.delete(f"{served}/api/notifications", headers={"X-AWS-Analyzer-Token": TOKEN})
+
+
+def _call_orders_etl(page, served) -> None:
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=invoke")
+    page.locator(".aa-iv-go").click()
+    expect(page.locator(".aa-bell-going")).to_have_count(1)
+
+
+def test_a_call_left_to_run_is_told_by_nim_when_it_ends(page, served, held_invoke):
+    _call_orders_etl(page, served)
+    page.locator(".aa-tab a", has_text="Home").click()
+    page.locator(".aa-bell summary").click()
+    panel = page.locator(".aa-bell-panel")
+    expect(panel.locator(".aa-bell-headline")).to_have_text("I'm keeping an eye on 1 thing for you.")
+    expect(panel.locator(".aa-bell-under-way")).to_contain_text("Call to orders-etl")
+    page.keyboard.press("Escape")
+    held_invoke.set()
+    told = page.locator(".aa-told")
+    expect(told).to_contain_text("orders-etl: ")
+    expect(page.locator(".aa-notices-nim")).to_be_visible()
+    page.locator(".aa-bell summary").click()
+    expect(told).to_have_count(0)
+    expect(panel.locator(".aa-bell-line strong")).to_have_text("orders-etl")
+    panel.locator(".aa-nim-ask").first.click()
+    expect(panel.locator(".aa-nim-bubble-box")).to_contain_text("orders-etl")
+    panel.locator(".aa-bell-start").click()
+    expect(page).to_have_url(re.compile("orders-etl"))
+    expect(page.locator(".aa-bell-count")).to_have_count(0)
+
+
+def test_a_call_watched_to_its_end_isnt_told_again(page, served, held_invoke):
+    _call_orders_etl(page, served)
+    held_invoke.set()
+    expect(page.locator(".aa-iv-command")).to_be_visible()
+    expect(page.locator(".aa-bell-going")).to_have_count(0)
+    expect(page.locator(".aa-told")).to_have_count(0)
+    expect(page.locator(".aa-bell-count")).to_have_count(0)
+    page.locator(".aa-bell summary").click()
+    expect(page.locator(".aa-bell-line")).to_have_count(1)
+
+
+def test_opening_the_wall_reads_what_it_still_says(page, served, watched_queue):
+    page.goto(f"{served}/?token={TOKEN}#/messaging/@queue/{WATCHED_QUEUE}")
+    page.locator(".aa-pagetitle .aa-watch").click()
+    expect(page.locator(".aa-tab-watch .aa-watch-dot")).to_have_class(re.compile("aa-is-ok"))
+    page.locator(".aa-tab a", has_text="Home").click()
+    boto3.client("sqs", region_name="us-east-1").send_message(QueueUrl=watched_queue, MessageBody="{}")
+    page.wait_for_timeout(4 * WATCH_LOOK_SECONDS * 1000)
+    _ask_for_the_wall(page)
+    expect(page.locator(".aa-bell-count")).to_have_text("1")
+    page.locator(".aa-tab-watch a").click()
+    expect(page.locator(".aa-bell-count")).to_have_count(0)
+    page.locator(".aa-bell summary").click()
+    expect(page.locator(".aa-bell-line")).to_contain_text("Not recovered yet")
 
 
 def test_a_queue_says_once_on_any_page_when_its_empty(page, served, watched_queue):

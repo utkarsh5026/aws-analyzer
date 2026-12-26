@@ -49,9 +49,11 @@ from pydantic import BaseModel
 
 from .catalog import SERVICES, served_names
 from .jobs import DONE, FAILED, STOPPED, Job
+from .notifications.errands import AGENT, Errand, Outcome, first_words, quoted
 
 log = logging.getLogger("aws_analyzer.server")
 SERVICE = "agent"
+AGENT_PAGE = "#/agent"
 QUESTION_MOST = 4_000
 RESULT_CHARACTERS = 6_000
 STEP_TEXT_CHARACTERS = 1_200
@@ -249,6 +251,20 @@ def _numbers_json(answer: Any) -> dict[str, Any]:
             "tokens": answer.input_tokens + answer.output_tokens, "model_calls": answer.model_calls,
             "cost": answer.cost, "aws_cost": round(answer.aws_cost, 6), "seconds": round(answer.seconds, 2),
             "operations": dict(sorted(answer.aws_calls.items(), key=lambda kv: (-kv[1], kv[0])))}
+
+
+def answer_outcome(answer: Any) -> Outcome:
+    """
+    How a question to the agent ended, as its notification says it: it waits for a choice, it couldn't answer, or how
+    its answer begins.
+    """
+    asked = quoted(answer.question)
+    if answer.waiting:
+        return Outcome(True, f"The agent needs your choice on {asked}", "It wants to read a lot: Go, Smaller or Skip.",
+                       action="Choose")
+    if answer.error:
+        return Outcome(True, f"The agent couldn't answer {asked}", answer.error, action="See why")
+    return Outcome(False, f"The agent answered {asked}", first_words(answer.text), action="Read it")
 
 
 def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
@@ -524,7 +540,8 @@ class AgentChats:
         if not self._asking.acquire(blocking=False):
             raise AgentBusy("The agent is still answering: wait for it, or press Stop.")
         call = f"ask({question!r})" if command == "ask" else "resume()"
-        job = Job(SERVICE, command, call, {"question": question})
+        job = Job(SERVICE, command, call, {"question": question},
+                  errand=Errand(AGENT, SERVICE, f"The agent on {quoted(question)}", AGENT_PAGE))
         self.running = job
         try:
             self.runner.jobs.start(job, lambda started: self._answer(started, work))
@@ -547,6 +564,8 @@ class AgentChats:
             number = sum(1 for each in core.history if each.thread == answer.thread)
             job.add("turn", {"turn": turn_json(self.view, answer, number)})
             state = STOPPED if job.stop.is_set() else (FAILED if answer.error else DONE)
+            if state != STOPPED:
+                job.outcome = answer_outcome(answer)
         except _Hint as hint:
             state = FAILED
             job.add("note", {"text": str(hint), "level": "warn"})

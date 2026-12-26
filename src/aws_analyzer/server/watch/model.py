@@ -246,7 +246,8 @@ class Tile:
 class Event:
     """
     Something that started failing ('started'), came back ('recovered'), or that someone waited for ('told', with the
-    `wait` it was and whether it ended badly), told once.
+    `wait` it was and whether it ended badly), told once. `notification` is what the notification centre keeps it as,
+    '' when it keeps nothing of it.
     """
 
     what: str
@@ -258,6 +259,7 @@ class Event:
     at: datetime
     wait: str = ""
     is_bad: bool = False
+    notification: str = ""
 
 
 @dataclass(frozen=True)
@@ -315,6 +317,7 @@ class Wall:
     can be watched, how many things at most, what watching costs for COST_HOURS hours, and why the last read of
     CloudWatch failed ('' when it didn't). Every lane's minutes start at `clock`, and `story` says what went first.
     `sets` are the saved sets, and `unsaved` the names of the things that are in none and would leave with the wall.
+    `notified` changes whenever the notification centre does.
     """
 
     tiles: list[Tile]
@@ -329,3 +332,4 @@ class Wall:
     story: Story = field(default_factory=Story)
     sets: list[SetShown] = field(default_factory=list)
     unsaved: list[str] = field(default_factory=list)
+    notified: str = ""

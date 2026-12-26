@@ -17,6 +17,7 @@ import {
   type Target,
 } from "../../../api/s3arrivals";
 import type { Kind } from "../../../lib/arrivals";
+import { expectNews, keepUpload } from "../../../notifications";
 import { type Running, runFanOut } from "../fanOut";
 
 const FILES_AT_ONCE = 4;
@@ -130,11 +131,21 @@ function guardLeaving() {
   else window.removeEventListener("beforeunload", warnBeforeLeaving);
 }
 
+/** Tells the notification centre an upload is over, unless it was stopped here; a copy's job tells it itself. */
+function tellCenter({ kind, state, problem, items, destination, landed }: Transfer) {
+  if (kind === "copy") return expectNews();
+  if (state === "stopped" && !problem) return;
+  const why = problem || (items.find((item) => item.why)?.why ?? "");
+  const missing = items.length - landed;
+  keepUpload({ upload: crypto.randomUUID(), folder: destination, landed, missing, why });
+}
+
 function end(drawn: Drawn, state: TransferState, problem = "") {
   for (const item of drawn.transfer.items)
     if (item.state === "waiting" || item.state === "sending") item.state = "left";
   drawn.change({ state, problem });
   guardLeaving();
+  tellCenter(drawn.transfer);
   if (drawn.transfer.landed) landedIn.value = { uri: drawn.transfer.destination, at: landedIn.value.at + 1 };
 }
 
@@ -385,6 +396,7 @@ export function startCopy(bucket: string, destination: string, files: CopyFile[]
   const onProblem = (text: string) => {
     if (!isStopped) problem = text;
   };
+  setTimeout(expectNews, DRAW_EVERY_MS);
   running = runFanOut("api/s3/copy", { bucket, files }, handlers, onProblem, finish);
   drawn.change({
     stop: () => {
