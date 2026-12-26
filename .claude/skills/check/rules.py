@@ -20,8 +20,9 @@ Errors (exit 1):
   - the five numbered `# N. ...` section banners missing or out of order (not in _kit/, a shared module or an
     analyzer that is a package, like agent/: one concern per module there, and one of them has the View)
   - an AWS operation that isn't read-only (Put*, Delete*, Create*, ...) - nothing may write; the one exception is
-    RUNS_ON_REQUEST (Lambda's Invoke, for LambdaView.invoke(), and Step Functions' StartExecution, only in
-    stepfunctions/start.py, for the web page's Start tab), and only on a client call marked `# runs-on-request: <why>`; and S3_WRITES (uploads and copies, never a delete), only in s3/writer.py, for
+    RUNS_ON_REQUEST (Lambda's Invoke, for LambdaView.invoke(), Step Functions' StartExecution, only in
+    stepfunctions/start.py, for the web page's Start tab, and Bedrock's StartIngestionJob, only in bedrock_kb/start.py,
+    for the page's Sync now button), and only on a client call marked `# runs-on-request: <why>`; and S3_WRITES (uploads and copies, never a delete), only in s3/writer.py, for
     `aws-analyzer serve --allow-uploads`, on a client call marked `# writes-on-request: <why>`
   - a public View method without @_friendly_errors (a companion's window: @_window_errors) or a docstring
     (help() lists the docstring's first line), or one that prints / displays directly instead of building blocks
@@ -94,8 +95,9 @@ READ_PREFIXES = ("Get", "List", "Describe", "Head", "Scan", "Query", "Select", "
 PARTIQL = {"ExecuteStatement", "BatchExecuteStatement", "ExecuteTransaction"}
 PRAGMA = "# read-only:"
 RUNS_PRAGMA = "# runs-on-request:"
-RUNS_ON_REQUEST = {("lambda", "Invoke"), ("stepfunctions", "StartExecution")}
-EXECUTION_STARTER = ("stepfunctions", "start.py")
+RUNS_ON_REQUEST = {("lambda", "Invoke"), ("stepfunctions", "StartExecution"),
+                   ("bedrock-agent", "StartIngestionJob")}
+STARTERS = {"StartExecution": ("stepfunctions", "start.py"), "StartIngestionJob": ("bedrock_kb", "start.py")}
 WRITES_PRAGMA = "# writes-on-request:"
 S3_WRITER = ("s3", "writer.py")
 S3_WRITES = {"PutObject", "CopyObject", "CreateMultipartUpload", "UploadPart", "UploadPartCopy",
@@ -619,10 +621,10 @@ def check_file(path: Path, report: Report, readme: str, apis: dict[str, set[str]
                                    f"through, then mark the line `{PRAGMA} <how>`")
         elif _runs_on_request(ops[name]):
             if RUNS_PRAGMA not in lines[lineno - 1]:
-                report.error(where, f"{name} ({candidates[0]}) runs something; only LambdaView.invoke() and "
-                                    f"ExecutionStarter.start() may, on a line marked `{RUNS_PRAGMA} <why>`")
-            elif op == "StartExecution" and (path.parent.name, path.name) != EXECUTION_STARTER:
-                report.error(where, f"{name} ({candidates[0]}) starts an execution; only stepfunctions/start.py may")
+                report.error(where, f"{name} ({candidates[0]}) runs something; only LambdaView.invoke(), "
+                                    f"ExecutionStarter.start() and SyncStarter.start() may, on a line marked `{RUNS_PRAGMA} <why>`")
+            elif op in STARTERS and (path.parent.name, path.name) != STARTERS[op]:
+                report.error(where, f"{name} ({candidates[0]}) starts something; only {'/'.join(STARTERS[op])} may")
         elif _is_s3_upload(path, ops[name]):
             if WRITES_PRAGMA not in lines[lineno - 1]:
                 report.error(where, f"{name} ({candidates[0]}) writes to a bucket; mark the line "
@@ -645,7 +647,8 @@ def _is_s3_upload(path: Path, candidates: list[tuple[str, str]]) -> bool:
 def _runs_on_request(candidates: list[tuple[str, str]]) -> bool:
     """
     Whether an operation name is one of the runs allowed when a user asks for one (RUNS_ON_REQUEST): Lambda's Invoke,
-    for LambdaView.invoke(), and Step Functions' StartExecution, for the web page's Start tab. Its name as a string ("invoke" in
+    for LambdaView.invoke(), Step Functions' StartExecution, for the web page's Start tab, and Bedrock's
+    StartIngestionJob, for its Sync now button. Its name as a string ("invoke" in
     _GROUPS, a next step's call) isn't a call to AWS, so only the client call itself is checked, for its marker.
     """
     return any(candidate in RUNS_ON_REQUEST for candidate in candidates)

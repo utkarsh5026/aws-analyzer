@@ -106,6 +106,7 @@ def _free_port() -> int:
 
 
 SERVED_AGENT: dict = {}
+DEMO_SYNC_SECONDS = 2.0
 
 
 def _demo_views() -> dict:
@@ -115,6 +116,7 @@ def _demo_views() -> dict:
     fake_s3_lake's warehouse beside them.
     """
     demo = _demo_module()
+    demo.SYNC_SECONDS = DEMO_SYNC_SECONDS
     demo.seed_s3()
     fake_s3_lake.seed(datetime.now(timezone.utc))
     demo.seed_dynamodb()
@@ -1353,7 +1355,8 @@ def test_a_knowledge_base_with_no_files_to_list_draws_its_syncs_instead(page, se
 
 def test_the_files_tab_lists_problems_first_and_narrows_with_chips_and_the_search(page, served):
     _open(page, served, KB_FILES)
-    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs code").first).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs")).to_contain_text("37 of 44 files synced")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index")
     expect(page.locator(".aa-kb-file").first).to_be_in_viewport()
     page.locator(".aa-chip", has_text="Failed").click()
@@ -3738,7 +3741,7 @@ def test_the_syncs_tab_says_how_they_went_what_each_did_and_how_to_start_the_nex
     expect(page.locator(".aa-ov-verdict")).to_contain_text("The last sync of docs-s3 left 2 files out")
     expect(page.locator(".aa-kby-sync")).to_have_count(6)
     expect(page.locator(".aa-kby-sync", has_text="nothing indexed")).to_contain_text("s3:GetObject")
-    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs code").first).to_contain_text("start-ingestion-job")
     expect(page.locator(".aa-report")).to_have_count(0)
     page.locator(".aa-ov-verdict a", has_text="Failed files").click()
     expect(page.locator(".aa-kb-file")).to_have_count(2)
@@ -4931,3 +4934,14 @@ def test_a_functions_wires_open_the_things_they_name(page, served):
         expect(page.locator(".aa-ov-map, .aa-ov").first).to_be_visible()
     finally:
         lam.remove_permission(FunctionName="orders-etl", StatementId="wired-api")
+
+
+def test_syncing_a_data_source_says_how_many_files_it_dealt_with(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/sales-playbooks?tab=syncs")
+    panel = page.locator(".aa-kb-syncs")
+    expect(panel).to_contain_text("0 of 5 files synced", timeout=20_000)
+    panel.get_by_role("button", name="Sync crm-exports now").click()
+    expect(panel).to_contain_text("crm-exports is synced: 4 added", timeout=30_000)
+    expect(panel).to_contain_text("4 of 5 files synced", timeout=20_000)
+    expect(panel).to_contain_text("Nothing is waiting for a sync")
+    expect(panel.get_by_role("button", name="Sync crm-exports now")).to_be_enabled()

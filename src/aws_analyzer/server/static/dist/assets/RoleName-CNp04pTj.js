@@ -1,0 +1,1 @@
+import{Cr as e,Tu as t,dh as n,vh as r}from"./main-B1y7nKCb.js";r();function i({role:r}){return r?e(`a`,{href:t(r.split(`/`).at(-1)??r),children:e(`code`,{children:r})}):e(n,{children:`none`})}export{i as t};
