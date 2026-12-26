@@ -491,6 +491,22 @@ const glue: Drawing = {
   ],
 };
 
+/** Nim tosses rows into a database's drum, a band of it filling with each, then leans over to see how much room is left. */
+const rds: Drawing = {
+  behind: (
+    <>
+      <path class="aa-faint" d="M6 104 H194" stroke-linecap="round" />
+      <ellipse cx="146" cy="42" rx="32" ry="8" />
+      <path d="M114 42 V94 C114 105 178 105 178 94 V42" stroke-linecap="round" />
+    </>
+  ),
+  nim: { left: 20, top: 36 },
+  pieces: [
+    ...[84, 69, 54].map((top, place) => ({ name: "level", left: 116, top, delay: place * 0.8 })),
+    ...[0, 0.8, 1.6].map((delay) => ({ name: "row", left: 56, top: 44, delay })),
+  ],
+};
+
 /** Nim fills a warehouse shelf: a slab of data lands with each bounce, then a query's beam reads down across them. */
 const redshift: Drawing = {
   behind: (
@@ -520,6 +536,7 @@ export const DRAWINGS: Record<string, Drawing> = {
   cloudwatch_logs: cloudwatchLogs,
   ecs,
   glue,
+  rds,
   redshift,
   iam,
   bedrock_kb: bedrockKb,

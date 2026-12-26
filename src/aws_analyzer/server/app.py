@@ -25,7 +25,8 @@ services (ecs_list.py, ecs_pages.py, their routes in ecs_routes.py), GET /api/gl
 jobs and their runs (glue_list.py, glue_pages.py, their routes in glue_routes.py), GET /api/iam/roles, /role, /usage and
 /check the IAM roles (iam_list.py, iam_pages.py, their routes in iam_routes.py), GET /api/redshift/warehouses and
 /warehouse Redshift's clusters and Serverless workgroups (redshift_list.py, redshift_pages.py, their routes in
-redshift_routes.py), GET /api/sagemaker_env/<tab> SageMaker's tabs, from its disk to who got in (sagemaker_pages.py, their routes in sagemaker_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
+redshift_routes.py), GET /api/rds/databases, /database and /load the RDS and Aurora databases (rds_list.py, rds_pages.py,
+their routes in rds_routes.py), GET /api/sagemaker_env/<tab> SageMaker's tabs, from its disk to who got in (sagemaker_pages.py, their routes in sagemaker_routes.py), GET /api/apigateway/apis/<api> an API's page (api_pages.py, its route in api_routes.py), GET /api/stepfunctions/machines/<machine>[/marks] a state machine's page and what colours
 its graph (sfn_pages.py, its routes in sfn_routes.py), GET /api/opensearch/... the domain and Serverless collection list,
 one's page, its indexes, documents and search (os_list.py, os_pages.py, os_documents.py, os_search.py, their routes in
 os_routes.py), GET /api/s3/... the S3 browser's folders (s3_browse.py), POST /api/s3/listing and /api/s3/search its listings and searches on many threads (s3_listing.py), files (s3_files.py), a file's details (s3_details.py), the largest, newest and oldest files (s3_ranked.py) and what takes a folder's space (POST /api/s3/space, s3_space.py), its copies, old versions, differences from another folder and contents (POST /api/s3/looks/<look>, s3_looks.py), and for now
@@ -87,6 +88,7 @@ from .logs_routes import add_logs_routes
 from .ecs_routes import add_ecs_routes
 from .iam_routes import add_iam_routes
 from .glue_routes import add_glue_routes
+from .rds_routes import add_rds_routes
 from .redshift_routes import add_redshift_routes
 from .machine_routes import add_machine_routes
 from .sagemaker_routes import add_sagemaker_routes
@@ -269,6 +271,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
     add_iam_routes(app, runner, check_token)
     add_glue_routes(app, runner, check_token)
     add_redshift_routes(app, runner, check_token)
+    add_rds_routes(app, runner, check_token)
     add_machine_routes(app, runner, check_token)
     add_sagemaker_routes(app, runner, check_token)
     add_api_routes(app, runner, check_token)

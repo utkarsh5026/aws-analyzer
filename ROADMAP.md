@@ -335,7 +335,7 @@ than more depth:
 1. **CloudWatch alarms.** Logs are done (*CloudWatch Logs*, every log group's lines in one list); alarms would extend
    Watch beyond our services.
 2. **ECS**: why did my task stop, what's deploying.
-3. **RDS**: is it full, slow, or out of connections.
+3. **RDS**: done, but for its Watch tile (*RDS & Aurora*: is it full, slow, or out of connections).
 4. **EC2**: what's running, idle, reachable.
 5. **CloudFormation**: which deploy is stuck, and on what.
 

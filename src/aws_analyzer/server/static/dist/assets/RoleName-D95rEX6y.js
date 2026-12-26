@@ -1,0 +1,1 @@
+import{Cr as e,Ju as t,Ph as n,Vh as r}from"./main-B-aeeMxB.js";r();function i({role:r}){return r?e(`a`,{href:t(r.split(`/`).at(-1)??r),children:e(`code`,{children:r})}):e(n,{children:`none`})}export{i as t};
