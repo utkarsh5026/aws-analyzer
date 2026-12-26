@@ -28,6 +28,7 @@ SERVICE = "stepfunctions"
 MARKS_SUFFIX = "/marks"
 _NOT_FOUND = 404
 _CONFLICT = 409
+_MACHINE_IN_ARN = 6
 _AWS_REFUSED = 502
 _MISSING = {"StateMachineDoesNotExist": "The State machines list has the region's.",
             "ExecutionDoesNotExist": "The state machine's Executions tab lists the ones there are."}
@@ -137,6 +138,8 @@ def _add_start_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[
                 raise HTTPException(status_code=_CONFLICT, detail=exc.detail) from exc
             raise
         started()
+        machine_name = answer["arn"].split(":")[_MACHINE_IN_ARN]
+        runner.executions.follow(machine_name, answer["arn"], answer["name"])
         return answer
 
 

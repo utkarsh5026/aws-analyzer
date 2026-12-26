@@ -24,6 +24,7 @@ import { stopQuestion } from "../../api/chat";
 import { type Following, followJobEvents } from "../../api/events";
 import { applyStep, startWork, turnKey, type Work, type WorkItem, withTurn } from "../../lib/agent";
 import { isCommandText } from "../../lib/agentCommands";
+import { useFollowedHere } from "../../notifications";
 
 export interface Asking {
   job: string;
@@ -67,6 +68,8 @@ export function useConversation(): Conversation {
   const following = useRef<Following | null>(null);
   const askingNow = useRef<Asking | null>(null);
   askingNow.current = asking;
+  const [lastJob, setLastJob] = useState("");
+  useFollowedHere(lastJob && `agent|${lastJob}`);
 
   const rejoins = useRef(0);
 
@@ -95,6 +98,7 @@ export function useConversation(): Conversation {
   const follow = useCallback((job: string, work: Work, startedAt = Date.now()) => {
     following.current?.close();
     setAsking({ job, work, startedAt });
+    setLastJob(job);
     const done = () => {
       following.current?.close();
       following.current = null;

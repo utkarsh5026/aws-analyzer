@@ -66,7 +66,8 @@ def file_type(uri: str | None) -> str:
 
 def sync_command(kb_id: str, data_source_id: str, region: str = "") -> str:
     """
-    The AWS CLI command that syncs one data source. This module never runs it: syncing changes the index.
+    The AWS CLI command that syncs one data source. Nothing runs it: the web page's Sync now
+    button asks Bedrock through `start.py` instead.
     """
     where = f" --region {region}" if region else ""
     return f"aws bedrock-agent start-ingestion-job --knowledge-base-id {kb_id} --data-source-id {data_source_id}{where}"

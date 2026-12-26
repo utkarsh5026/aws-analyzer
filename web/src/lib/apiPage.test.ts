@@ -86,6 +86,9 @@ function page(overrides: Partial<ApiPage> = {}): ApiPage {
     monthly: 0,
     notes: [],
     errors: {},
+    gates: [],
+    gates_say: "",
+    answers: [],
     ...overrides,
   };
 }

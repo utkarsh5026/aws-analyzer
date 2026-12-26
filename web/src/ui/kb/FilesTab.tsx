@@ -1,6 +1,6 @@
 /**
  * A knowledge base's Files tab, drawn from GET /api/bedrock_kb/kbs/<kb>/files: the verdict on its files
- * (what to fix is the Overview's), the command that syncs each data source that needs it, to copy, then every file next to Bedrock's record of it,
+ * (what to fix is the Overview's), each data source that needs a sync with the button that starts it (SyncPanel), then every file next to Bedrock's record of it,
  * problems first, a chip per state and a search that narrow the list in the page with no new read. A click opens the
  * file beside the list (FilePanel), ‹ › stepping through the files shown. The address holds the chip, the search,
  * the order and the file open, so any of them can be linked to;
@@ -9,8 +9,7 @@
 
 import { RotateCw } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
-import { api } from "../../api/client";
-import { type FilesPage, filesAddress, type KbFile, type StateCount } from "../../api/kb";
+import type { FilesPage, KbFile, StateCount } from "../../api/kb";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
 import { changedAgo, readAgo } from "../../lib/ago";
@@ -24,7 +23,8 @@ import { Waiting } from "../scenes/Scene";
 import { FilePanel } from "./FilePanel";
 import { kbActions } from "./kbActions";
 import { LazyFileTrace } from "./LazyConnections";
-import { SyncCommands } from "./SyncCommands";
+import { SyncPanel } from "./SyncPanel";
+import { useFiles } from "./useFiles";
 
 const RUNS_SEARCH = [
   "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface",
@@ -71,38 +71,6 @@ const RUN_LIST = [
   "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
   "tw:[&_>_li_+_li]:border-t tw:[&_>_li_+_li]:border-t-line",
 ].join(" ");
-
-const kept = new Map<string, FilesPage>();
-const REFRESH = "?refresh=true";
-
-/** A knowledge base's files, kept for the session; `readAgain` asks the server to read them afresh. */
-function useFiles(name: string) {
-  const address = filesAddress(name);
-  const [page, setPage] = useState<FilesPage | null>(kept.get(address) ?? null);
-  const [error, setError] = useState("");
-  const [reading, setReading] = useState(false);
-
-  const read = async (again: boolean) => {
-    if (!again && kept.has(address)) return;
-    setReading(true);
-    setError("");
-    try {
-      const answer = await api<FilesPage>(again ? `${address}${REFRESH}` : address);
-      kept.set(address, answer);
-      setPage(answer);
-    } catch (problem) {
-      setError(problem instanceof Error ? problem.message : String(problem));
-    } finally {
-      setReading(false);
-    }
-  };
-
-  useEffect(() => {
-    read(false);
-  }, [address]);
-
-  return { page, error, reading, readAgain: () => read(true) };
-}
 
 interface Place {
   state: string;
@@ -290,7 +258,7 @@ export function FilesTab({ service, name, args }: { service: Service; name: stri
           <>
             <div class="tw:flex tw:flex-col tw:gap-3 tw:mb-1">
               <VerdictPanel verdict={page.verdict} links={overviewLinks(page, name)} />
-              <SyncCommands steps={page.syncs} />
+              <SyncPanel kb={name} steps={page.syncs} onlyNeeded onChanged={readAgain} />
             </div>
             <Problems page={page} />
             <Controls

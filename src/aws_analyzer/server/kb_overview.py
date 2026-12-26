@@ -23,15 +23,14 @@ from datetime import datetime, timedelta
 
 from .._kit.fmt import _utcnow
 from ..bedrock_kb.analysis.cost import vector_store_monthly_cost
-from ..bedrock_kb.analysis.files import inventory_findings, sort_files, sync_needed
+from ..bedrock_kb.analysis.files import inventory_findings, sort_files
 from ..bedrock_kb.analysis.findings import kb_findings
 from ..bedrock_kb.analysis.overview import (
     FileTally, OverviewVerdict, overview_verdict, passing_checks, recent_syncs, tally_files, unlisted_sources,
 )
 from ..bedrock_kb.analysis.settings import _STORE_BILLED_BY, describe_chunking, describe_parsing, store_name
-from ..bedrock_kb.helpers import sync_command
 from ..bedrock_kb.models import FILE_STATES, DataSourceInfo, FileInventory, IngestionJob, KnowledgeBaseInfo
-from .kb_pages import KbPages, StateCount, SyncStep, _kb_json, _state_counts
+from .kb_pages import KbPages, StateCount, SyncStep, _kb_json, _state_counts, sync_steps
 from .page_parts import PageFinding, page_findings
 
 SQUARES_MOST = 200
@@ -246,7 +245,6 @@ def overview_page(pages: KbPages, kb: str, *, refresh: bool = False) -> Overview
         syncs=[_page_sync(ds, job) for ds, job in recent_syncs(info, since)], sync_days=SYNC_DAYS,
         sources=_sources(info, inventory), cost=cost, monthly=monthly, findings=page_findings(pairs),
         passing=passing_checks(info, inventory),
-        sync_steps=[SyncStep(ds_id, inventory.sources.get(ds_id, ds_id), sync_command(kb_id, ds_id, region))
-                    for ds_id in sync_needed(inventory)],
+        sync_steps=sync_steps(info, inventory, region),
         errors=dict(info.errors), read_at=kept.read_when, from_memory=from_memory,
     )

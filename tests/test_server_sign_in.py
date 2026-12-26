@@ -203,7 +203,16 @@ def test_picking_a_profile_shows_that_profiles_watches(machine, monkeypatch, tmp
     assert before.store.place == "default|us-east-1" and lazy.get() is before
     runner.read_profile("work")
     assert lazy.get().store.place == "work|us-east-1" and before._stop.is_set()
+    assert lazy.get().center is runner.center()
     lazy.stop()
+
+
+def test_picking_a_profile_shows_that_profiles_notifications():
+    runner = ReportRunner(Settings(region="us-east-1"))
+    before = runner.center()
+    assert before.place == "default|us-east-1" and runner.center() is before
+    runner.read_profile("work")
+    assert runner.center().place == "work|us-east-1"
 
 
 def test_a_mistyped_profile_in_the_terminal_names_the_ones_there(machine):

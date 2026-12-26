@@ -10,7 +10,6 @@ one that changes it holds locked() and reads what the others wrote first.
 
 from __future__ import annotations
 
-import json
 import os
 from contextlib import AbstractContextManager
 from dataclasses import asdict, dataclass, field
@@ -21,10 +20,11 @@ from typing import Any
 from ..._kit.fmt import _utcnow
 from ..._kit.history import _OFF
 from ..._kit.local_files import sandbox_cache
+from ..kept_file import read_kept, stamp_of, write_private
 from .alerts import Known
 from .model import Event, Wait, Watch
 from .sets import SetShelf, WatchSet
-from .sharing import locked, write_private
+from .sharing import locked
 
 WATCHES_ENV = "AWS_ANALYZER_WATCHES"
 WATCHES_FOLDER = "watch"
@@ -46,12 +46,11 @@ def watches_path() -> Path | None:
     return Path(sandbox_cache()) / WATCHES_FOLDER / WATCHES_FILE
 
 
-def _read_all(path: Path) -> dict[str, Any]:
-    try:
-        kept = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return kept if isinstance(kept, dict) else {}
+def watch_place(settings: Any) -> str:
+    """
+    Whose watches these are in the file: the profile and region the server was started with.
+    """
+    return f"{settings.profile or 'default'}|{settings.region or 'default'}"
 
 
 def _wait_of(entry: Any) -> Wait | None:
@@ -163,17 +162,7 @@ class WatchStore:
     def __init__(self, path: Path | None, place: str) -> None:
         self.path = path
         self.place = place
-        self._seen = self._stamp()
-
-    def _stamp(self) -> tuple[int, int, int] | None:
-        """
-        What tells one writing of the file from the next, None when it isn't there.
-        """
-        try:
-            there = os.stat(self.path) if self.path else None
-        except OSError:
-            return None
-        return (there.st_mtime_ns, there.st_ino, there.st_size) if there else None
+        self._seen = stamp_of(self.path)
 
     def locked(self) -> AbstractContextManager[None]:
         """
@@ -186,23 +175,21 @@ class WatchStore:
         Whether another server wrote the file since this one last read or wrote it. A file that's gone isn't a change:
         what's watched goes on.
         """
-        stamp = self._stamp()
+        stamp = stamp_of(self.path)
         return stamp is not None and stamp != self._seen
 
     def catch_up(self) -> bool:
         """
         Counts the file as read as it is now, and says whether it can be: one that's broken says nothing new.
         """
-        self._seen = self._stamp()
-        return self.path is not None and bool(_read_all(self.path))
+        self._seen = stamp_of(self.path)
+        return self.path is not None and bool(read_kept(self.path))
 
     def load(self) -> list[Watch]:
         """
         What's watched here, in the order it was added; nothing when the file isn't there or can't be read.
         """
-        if self.path is None:
-            return []
-        entries = _read_all(self.path).get(self.place)
+        entries = read_kept(self.path).get(self.place)
         found = [_watch_of(entry) for entry in entries] if isinstance(entries, list) else []
         return [watch for watch in found if watch is not None]
 
@@ -210,7 +197,7 @@ class WatchStore:
         """
         What the file keeps for this place under a key of its own.
         """
-        places = _read_all(self.path).get(key) if self.path else None
+        places = read_kept(self.path).get(key)
         return places.get(self.place) if isinstance(places, dict) else None
 
     def load_sets(self) -> SetShelf:
@@ -236,7 +223,7 @@ class WatchStore:
         """
         if self.path is None:
             return False
-        kept = _read_all(self.path)
+        kept = read_kept(self.path)
         kept[self.place] = [_watch_entry(watch) for watch in watches]
         if shelf is not None:
             self._put(kept, SETS_KEY, _shelf_entry(shelf))
@@ -244,7 +231,7 @@ class WatchStore:
             self._put(kept, NEWS_KEY, _news_entry(news))
         is_written = write_private(self.path, kept)
         if is_written:
-            self._seen = self._stamp()
+            self._seen = stamp_of(self.path)
         return is_written
 
     def _put(self, kept: dict[str, Any], key: str, entry: dict[str, Any]) -> None:

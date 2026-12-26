@@ -93,6 +93,8 @@ export interface WatchEvent {
   /** The wait that's over, '' for the others. */
   wait: string;
   is_bad: boolean;
+  /** What the notification centre keeps it as, '' when it keeps nothing of it. */
+  notification: string;
 }
 
 /** A kind of thing that can be watched, and the 'service/command' addresses that show one. */
@@ -134,4 +136,6 @@ export interface Wall {
   sets: WatchSet[];
   /** The names on the wall that are in no set, and would leave it when one is opened. */
   unsaved: string[];
+  /** Changes whenever the notification centre does. */
+  notified: string;
 }
