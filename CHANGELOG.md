@@ -9,6 +9,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- ⚡ **Browser: Lambda links open the function's own page** ([#545](https://github.com/utkarsh5026/aws-analyzer/pull/545))
+  - A link to a function's errors, logs, runs, performance or code opens that tab, from the agent's answers too, not a notebook report.
+  - Old bookmarks go there by themselves, and *See it as a report* is gone; in a notebook nothing changes.
+
 ### Fixed
 
 - 🤖 **Agent: three slips about API Gateway** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))

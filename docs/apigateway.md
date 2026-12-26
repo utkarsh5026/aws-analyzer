@@ -188,7 +188,7 @@ apigw.explore("orders-api", tab="calls")      # straight to its calls
 
 The [API Gateway explorer guide](apigateway_explorer.md) covers every tab, with its own video tour.
 
-Rather a browser tab? `aws-analyzer serve` has the same list, every API with its status, calls, errors and time limit, under API Gateway ([the browser guide](browser.md#apis)).
+Rather a browser tab? `aws-analyzer serve` has the same list, every API with its status, calls, errors and time limit, under API Gateway ([the browser guide](app/apigateway.md#apis)).
 
 ## Take a report into pandas or Excel { #as-data }
 
@@ -224,7 +224,7 @@ apigw.to_excel()         # aws-analyzer-exports/apigateway-errors-orders-api.xls
 `aws-analyzer serve` gives each API a page of its own, with four tabs the notebook doesn't have.
 { .gist }
 
-*Why it failed* takes what a caller saw and says which reason it is. *Test* sends a call to a route that only reads, when you press Send. *Check-up* holds every route against its settings. *What changed* shows what was deployed or edited around the day errors began. [How they work](browser.md#api-why).
+*Why it failed* takes what a caller saw and says which reason it is. *Test* sends a call to a route that only reads, when you press Send. *Check-up* holds every route against its settings. *What changed* shows what was deployed or edited around the day errors began. [How they work](app/apigateway.md#api-why).
 
 <p class="part"><strong>That's the guide.</strong> Everything below is reference for when you need it: the data in Python, cost, permissions, troubleshooting and every command.</p>
 
@@ -302,7 +302,7 @@ Everything is read-only. Anything the notebook's role can't read shows up as a n
 }
 ```
 
-`ReadAccessLogsAndLambdaRuns` is for the access logs and the Lambda run behind a call; without it `calls()` and `errors()` say the log couldn't be read, and the counts still show. `CheckLambdaPermissionsInTheBrowser` is only for the [browser tab](#browser): whether each function lets the API in, and when it last changed. A test call to a route that uses IAM is signed with the same credentials, so it needs `execute-api:Invoke` on that route. The last statement lets the page [check that first](browser.md#permission-check); it only reads.
+`ReadAccessLogsAndLambdaRuns` is for the access logs and the Lambda run behind a call; without it `calls()` and `errors()` say the log couldn't be read, and the counts still show. `CheckLambdaPermissionsInTheBrowser` is only for the [browser tab](#browser): whether each function lets the API in, and when it last changed. A test call to a route that uses IAM is signed with the same credentials, so it needs `execute-api:Invoke` on that route. The last statement lets the page [check that first](app/permissions.md#permission-check); it only reads.
 
 ## Troubleshooting { #troubleshooting }
 

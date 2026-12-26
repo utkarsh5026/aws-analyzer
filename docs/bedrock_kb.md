@@ -3,7 +3,7 @@ title: Bedrock Knowledge Bases Analyzer Guide
 description: "How to check, search and ask Amazon Bedrock Knowledge Bases from a SageMaker notebook with aws-analyzer's bedrock_kb.py, with examples."
 ---
 
-<p class="eyebrow"><img class="aws-icon" src="images/aws/bedrock.svg" alt="" width="32" height="32"> Amazon Bedrock Knowledge Bases <code>bedrock_kb.py</code></p>
+<p class="eyebrow"><img class="aws-icon" src="images/aws/bedrock.svg" alt="" width="32" height="32"> Amazon Bedrock Knowledge Bases <code>bedrock_kb</code></p>
 
 # Find out why your knowledge base answered that
 
@@ -170,7 +170,7 @@ ui.kb_info()                                 # the default knowledge base
 
 Its findings catch data sources never synced, a sync that failed or left documents out, no metadata files (so `where=` filters match nothing), chunking that's off, and what an OpenSearch Serverless store costs while idle.
 
-Rather a browser tab? `aws-analyzer serve` has the same list, each knowledge base with its status, files and last sync, under Bedrock ([the browser guide](browser.md#kbs)); click one for its files, syncs and a box to [try its search](browser.md#kb-search).
+Rather a browser tab? `aws-analyzer serve` has the same list, each knowledge base with its status, files and last sync, under Bedrock ([the browser guide](app/bedrock.md#kbs)); click one for its files, syncs and a box to [try its search](app/bedrock.md#kb-search).
 
 ## Syncs and documents { #syncs }
 
@@ -620,9 +620,9 @@ Everything is read-only. Anything the notebook's role can't read shows up as a n
 | `bedrock:RetrieveAndGenerate` and `bedrock:InvokeModel` | `ask`, `follow_up` |
 | `bedrock:InvokeModel` | `ask(engine="converse")`, `core.generate` |
 | `bedrock:ListFoundationModels`, `bedrock:ListInferenceProfiles` | `models`, and turning `model="sonnet"` into an ID |
-| `bedrock:ListAgents`, `bedrock:GetAgent`, `bedrock:ListAgentKnowledgeBases`, `bedrock:ListAgentActionGroups`, `bedrock:GetAgentActionGroup` | The [Connections tab](browser.md#kb-connections) in the browser: which agents search a knowledge base, and the Lambda functions they run |
-| `iam:SimulatePrincipalPolicy`, `iam:GetRole` | The Connections tab, and the [check before a sync](browser.md#permission-check): whether you may start it and whether the knowledge base's role may do what it needs |
-| `bedrock:StartIngestionJob` | Only [*Sync now*](browser.md#kb-syncs) on the knowledge base's page in the browser. Nothing in a notebook starts a sync, so leave it out if you don't want one started from the page |
+| `bedrock:ListAgents`, `bedrock:GetAgent`, `bedrock:ListAgentKnowledgeBases`, `bedrock:ListAgentActionGroups`, `bedrock:GetAgentActionGroup` | The [Connections tab](app/bedrock.md#kb-connections) in the browser: which agents search a knowledge base, and the Lambda functions they run |
+| `iam:SimulatePrincipalPolicy`, `iam:GetRole` | The Connections tab, and the [check before a sync](app/permissions.md#permission-check): whether you may start it and whether the knowledge base's role may do what it needs |
+| `bedrock:StartIngestionJob` | Only [*Sync now*](app/bedrock.md#kb-syncs) on the knowledge base's page in the browser. Nothing in a notebook starts a sync, so leave it out if you don't want one started from the page |
 | `s3:ListBucket` on the data source's bucket | `unsynced`, `files`, `save_file_list`, `file`, `search_file`, `explore` |
 | `s3:GetObject` on the data source's files | `file` and `explore` read a file's `.metadata.json`, and a `.txt` or `.md` file's text to place its chunks in it. Opening a file from its link (`link`, `save_file_list(link="https")`, and the file names in reports) uses it too, in your browser |
 

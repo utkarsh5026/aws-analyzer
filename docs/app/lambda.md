@@ -1,0 +1,213 @@
+---
+title: "AWS Lambda in the browser"
+description: "How to find failing, slow and costly Lambda functions in aws-analyzer: the function list, what is running now, and a page per function with its errors by cause, runs, performance, cost and code."
+---
+
+<p class="eyebrow"><img class="aws-icon" src="../images/aws/lambda.svg" alt="" width="32" height="32"> AWS Lambda</p>
+
+# Find which function fails, and the line that does it
+
+Every function in one list, worst first. Each has a page with its errors grouped by cause, its logs run by run, how fast it runs, what it costs and its code.
+{ .lede }
+
+<div class="quick" markdown>
+
+Questions it answers
+{ .qgroup }
+
+-   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
+-   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
+-   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
+-   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
+-   [Everything about one function, in one place?](#function) <span class="how">open it from the search</span>
+-   [Why is a function failing, and since when?](#errors) <span class="how">its Errors tab</span>
+-   [What's in its code, and where is something used?](#code) <span class="how">its Code tab</span>
+-   [Read several of its files side by side?](#code-editor) <span class="how">Open in editor, or Ctrl P</span>
+-   [What's running in Lambda right now?](#live) <span class="how">Lambda › Running now</span>
+
+</div>
+
+## Every function, at a glance { #functions }
+
+Click Lambda and you're on the list of every function in the region, the ones worth a look first. Click a function's name and you're on its page.
+{ .gist }
+
+![Lambda's page, its function list, with only the services' icons beside it: the region menu set to us-east-1, Running now and Read again, and 9 functions, 8 worth a look, read just now; a banner saying 3 of 9 functions are on a runtime past end of support; a search box and the views All, Worth a look, Healthy, Old runtime and Can save; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, support-agent-actions Healthy, charge-card Not used; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](../images/browser-functions-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Lambda's page, its function list, with only the services' icons beside it: the region menu set to us-east-1, Running now and Read again, and 9 functions, 8 worth a look, read just now; a banner saying 3 of 9 functions are on a runtime past end of support; a search box and the views All, Worth a look, Healthy, Old runtime and Can save; a line per function, problems first, each with its name and runtime, a status pill and its calls and errors: orders-etl Failing, report-api Runtime ended, churn-scoring Worth a look, support-agent-actions Healthy, charge-card Not used; beside the list orders-etl at a glance, its memory, timeout, last deploy, calls, average run and cost, called by SQS and S3, and after Analyze, 9 things worth fixing, the first python3.9 reached end of support](../images/browser-functions-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+The function list, orders-etl picked and analyzed beside it.
+{ .muted }
+
+A line per function, kept short: its name and runtime, its status in a word or two (Failing, Not used, Runtime ended, Worth a look or Healthy), then its calls, the share that failed, its average run time and what it costs a month, over the last 30 days.
+
+It reads in three steps, so the names show at once: first the functions, then CloudWatch's numbers, then who each one's resource policy lets call it. The line under the title says which step it's on; when it's done, pointing at it says how many CloudWatch metrics it read and what that cost. The server keeps what it read for 5 minutes, so another tab reads nothing; ↻ Read again reads it afresh.
+
+- **The views** show all the functions, only the ones worth a look, or only the healthy ones.
+- **The search** keeps the functions with every word you type in their name, description, runtime or triggers.
+- **A click on a column** sorts by it, the largest first; again, the other way. The list starts problems first.
+- **A click on a line** shows the function at a glance beside the list, from what the list already read: what's wrong in a sentence, its memory, timeout, last deploy, calls, average run and cost, and what calls it. ‹ › go to the lines either side, Esc closes it. Its name opens [its page](#function).
+- **Analyze** reads the function's settings, triggers and 30 days of numbers (about as long as opening its page), then lists what's worth fixing, a line each that opens the tab about it. Nothing more is read until you press it.
+- **The region picker** reads another region, or every region at once. Each line has the region's flag, city and code, and how many functions it holds once read; type a city, a country or a code to find one, or paste an ARN or a console link and it finds the region in it. Every command's `region` option is picked the same way.
+
+## What's running now in Lambda { #live }
+
+*Running now*, above Lambda's function list, shows which functions ran in the last 10 minutes and keeps it up to date while it's open.
+{ .gist }
+
+![Lambda's function list with Running now open above it: 2 functions ran in the last 10 minutes; report-api, 183 calls; orders-etl, 76 calls, 35 failed; each with a bar a minute, the failed part in red; under them, read just now, every 60 s, for up to 15 minutes, 27 CloudWatch metrics a read, about $0.02 an hour; then the list of functions](../images/browser-live-light.webp#only-light){ width="984" height="615" loading=lazy }
+![Lambda's function list with Running now open above it: 2 functions ran in the last 10 minutes; report-api, 183 calls; orders-etl, 76 calls, 35 failed; each with a bar a minute, the failed part in red; under them, read just now, every 60 s, for up to 15 minutes, 27 CloudWatch metrics a read, about $0.02 an hour; then the list of functions](../images/browser-live-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+*Running now*: a line per function that ran, its calls a minute, the failed part in red.
+{ .muted }
+
+Each line is a function's calls, failed calls and most runs at once in the last 10 minutes, from CloudWatch, which publishes each minute a minute or two late. A name opens its page. It reads the region `aws-analyzer serve` runs in, so the button isn't there while you look at another one, and nothing is read until you press it. The server reads once a minute however many tabs are open, and stops after 15 minutes so a forgotten tab doesn't read CloudWatch all day: *Watch again* goes on, and Pause stops it sooner. The line under the list says what reading costs.
+
+## A function's page { #function }
+
+Each Lambda function has a page of its own: its name and what the search knows about it, then a tab for each question about it.
+{ .gist }
+
+![orders-etl's page in the browser: its name, runtime python3.9, handler etl.handler, 1,024 MB, a 60 s timeout and x86_64 under it, then the tabs Overview, Errors, Logs, Performance and Code, Logs picked: the time picker set to Last 24 hours, a search box, the chips All 70, Failed 13, Timed out 3, Logged an error 0 and Cold starts 8, a line per run with its time, status, run time and what it logged, and beside them the failed run opened: KeyError: 'customer_id' in red, its start, run time, memory, version, and its log lines with the traceback](../images/browser-function-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's page in the browser: its name, runtime python3.9, handler etl.handler, 1,024 MB, a 60 s timeout and x86_64 under it, then the tabs Overview, Errors, Logs, Performance and Code, Logs picked: the time picker set to Last 24 hours, a search box, the chips All 70, Failed 13, Timed out 3, Logged an error 0 and Cold starts 8, a line per run with its time, status, run time and what it logged, and beside them the failed run opened: KeyError: 'customer_id' in red, its start, run time, memory, version, and its log lines with the traceback](../images/browser-function-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's Logs tab, its failed run open.
+{ .muted }
+
+**Logs** lists the function's runs, a line each: when, how it ended, run time, memory used, cold start and what failed. Chips keep the failed, timed-out or cold ones; the search box finds every line holding some words (AND, OR and NOT work) and brings back the runs they're in, whole. A click opens the run under its own row, the list's full width, in the page's colours (light or dark with the theme): each line with its level and its time from the run's start, a JSON line's fields as chips, the REPORT line's numbers, and a traceback with the function's own failing line picked out. A failed run opens on the lines around its error (*N lines before the problem* unfolds the rest), and *Every line*, *Its own* and *Errors and warnings* choose which lines show. Several runs can be open at once, and *Fold* closes them. The search box also asks the runs' fields, as `runs()` does in a notebook: `duration > 15s and cold`, `memory_share > 80%`, or a field the function logs, like `rows > 1000` (*Fields* lists them, Lambda's and its own, and a click puts one in the box). *Sort* orders the runs by any field, and *Group by* sums them up per error type, version, hour or one of its own fields, a click on a group keeping its runs in the list. **Live** follows the function's new lines every 5 seconds, as the notebook explorer's Live tab does: their runs join the list (the new ones marked green on the left), a run still going fills in when it ends, and it stops after 15 minutes or when you leave the tab. *Pause* holds the list still while you read, with the number of runs waiting on the button. Stopping keeps the runs it brought, and following again, or a connection that dropped, goes on from the last read. It's off while a search narrows the list.
+
+Every other tab opens the same way: one sentence that says what it found, with a button for the next step, a strip of the few numbers behind it, one chart, and the fixes numbered, worst first. **Settings** reads every setting in words, grouped (how it runs, memory and timeout, network and VPC, access, environment variable names, failures, logs, versions, layers), each with what it means for the function and, when a finding is about it, the command that changes it. **Performance** draws every run under the timeout, a run that hung in a lane of its own; **Errors** puts where the failed events went beside the fixes; **Cost** says which part is most of the bill and draws what each memory size would cost; **Code** opens with what the package is made of, its own code against the libraries packed with it, in one bar.
+
+A call in a report about this function opens its tab: an error's `logs('orders-etl', request_id='...')` opens that run in Logs, so you go from a cause to the run that shows it without leaving the page. The address holds the tab, the time and the search, so a run can be bookmarked or sent. *Copy as cell* copies `ui.function_info('orders-etl')` for a notebook.
+
+### One run, start to finish { #run }
+
+A run has a page of its own: what happened, where in the code, and why this run and not the others.
+{ .gist }
+
+Click **Open this run's page** under a run in **Logs**, or beside a cause in **Errors**.
+
+- **The verdict** says what went wrong in a sentence, and whether the line that failed is new since the last published version.
+- **The trip** goes box by box: what most likely called the function, then each place its code goes, marked *Ran*, *Stopped here*, *Not reached* or *May have run*. Under it is what happens to the event next: tried again, moved to a dead-letter queue, or dropped.
+- **The code beside the log**: shaded lines ran, faded ones weren't reached, and the red one is where it stopped. A long silence between two log lines is marked with how long it lasted.
+- **What to do** has the steps, and warns when the run wrote something before it failed, which a retry may write again.
+- **Why this run and not the others?** compares it with the function's other runs that day: a field most failing runs share and few good ones do, or this run beside the nearest one that worked.
+
+*Copy for my coding agent* copies all of it as text. A log can hold customer data, so read it before you paste it.
+
+??? more "How it knows, and what it can't know"
+    Lambda records a run's log, not its caller or the calls it made. The page works those out from the traceback, the log lines and the function's code, and says *most likely* or *may have run* when it isn't sure. Shared fields are a lead, not proof. Lines are marked for Python; other languages show the failing line. The more a function logs as JSON fields, the more the comparison can say. It only reads: `GetFunction`, `FilterLogEvents` and the settings the Overview reads.
+
+### What it is and what's wrong: the Overview tab { #overview }
+
+The Overview says how the function is doing, what to fix first, and what it's connected to.
+{ .gist }
+
+![orders-etl's Overview tab: the verdict Failing 7× more often since it was changed 3d ago, 3.0% of calls failed since against 0.4% in the 7 days before, with What changed and Errors by cause; a strip of 35,130 calls, 224 failed, 4.0 s average run and 58.2 s longest of 60 s, $18.63 a month; then the share of calls that failed a day for 30 days, flat at 0.4% and jumping to 3% after the change flagged on 1 Dec, with v1 flagged on 4 Dec; under it Fix first and the run time against the timeout](../images/browser-overview-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Overview tab: the verdict Failing 7× more often since it was changed 3d ago, 3.0% of calls failed since against 0.4% in the 7 days before, with What changed and Errors by cause; a strip of 35,130 calls, 224 failed, 4.0 s average run and 58.2 s longest of 60 s, $18.63 a month; then the share of calls that failed a day for 30 days, flat at 0.4% and jumping to 3% after the change flagged on 1 Dec, with v1 flagged on 4 Dec; under it Fix first and the run time against the timeout](../images/browser-overview-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's Overview: the verdict first, then the numbers, the failed share split at the change, and what to fix.
+{ .muted }
+
+- **The verdict** says in one sentence whether it's broken and why ("Failing 7× more often since it was changed 3d ago"), with the numbers behind it and a button to the next step: What changed, or Errors by cause.
+- **The numbers** are calls, failed calls, the average and longest run against the timeout, and the monthly cost, each with a line a day. A number is red or amber only when a finding on the page is about it.
+- **The chart** shows the share of calls that failed each day, with each deploy flagged. When calls began failing after a change, the line turns red at it and the level before and since is marked. Point at a day for its numbers.
+- **Fix first** lists the warnings, numbered, the first one open, each with what to do and its command whole, with Copy; notes wait under **When you have time**. A call about this function, like `errors('orders-etl')`, opens its tab here. **Passing** names the checks it passed.
+- **Beside it**: the run time each day against the timeout; **Wired to**, what calls it and where its failed events and logs go, a caller whose rule clashes with the function's settings in red (a box opens its own page: the queue, API, state machine, bucket or table); and **where its cost goes**, one bar of its parts.
+
+### How fast it runs: the Performance tab { #performance }
+
+The Performance tab shows every run of the last 24 hours, how long it took against the timeout, and what the memory says.
+{ .gist }
+
+![orders-etl's Performance tab: the verdict, typical run 4.81 s, 3 runs hung until the 60 s timeout, slower than the 24 hours before (median 3.76 s to 4.81 s); cards for 70 runs, 4.81 s typical, 8.02 s for 1 in 10, 8.66 s slowest, 3 timed out in red, 8 cold starts in amber; then every run as a dot by time and run time under the 60 s timeout line, the three timeouts in red on it, cold starts in orange, and under the chart the whole 24 hours' numbers, which a drag across the chart narrows](../images/browser-performance-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Performance tab: the verdict, typical run 4.81 s, 3 runs hung until the 60 s timeout, slower than the 24 hours before (median 3.76 s to 4.81 s); cards for 70 runs, 4.81 s typical, 8.02 s for 1 in 10, 8.66 s slowest, 3 timed out in red, 8 cold starts in amber; then every run as a dot by time and run time under the 60 s timeout line, the three timeouts in red on it, cold starts in orange, and under the chart the whole 24 hours' numbers, which a drag across the chart narrows](../images/browser-performance-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's runs: three hung until the timeout, in red on the dashed line.
+{ .muted }
+
+- **The verdict and cards** say how long a typical run takes, how close the slow ones come to the timeout, and how that compares with the same length of time before.
+- **Every run** is a dot by when it started and how long it took: grey warm, orange cold starts, red failed or timed out. **Drag across the chart** and the numbers under it cover only that stretch; **click a dot** to open that run's lines in Logs.
+- **How long runs take**, cold starts against warm runs, the memory used against what it has, and a container whose memory climbs run after run (a leak), then the findings.
+
+The time to read is picked with the [time picker](around.md#time) and kept in the address. It reads each run's REPORT line from CloudWatch Logs, and the same length of time before, to compare.
+
+### What it costs, and with other memory: the Cost tab { #cost }
+
+The Cost tab shows what the function costs a month, each part's sum written out, and what another memory size would mean.
+{ .gist }
+
+![orders-etl's Cost tab in the dark theme: compute $2.39, logs $15.43 and log storage $0.74 a month, each with what was measured, the price and the sum; then With more or less memory, its runs using at most 182 of 1,024 MB, the slider at 256 MB: compute $0.60 to $2.39 a month, a typical run 4.81 s to 19.22 s, 1 in 100 up to 34.64 s, memory fits, and the aws lambda update-function-configuration command that sets 256 MB](../images/browser-cost-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Cost tab in the dark theme: compute $2.39, logs $15.43 and log storage $0.74 a month, each with what was measured, the price and the sum; then With more or less memory, its runs using at most 182 of 1,024 MB, the slider at 256 MB: compute $0.60 to $2.39 a month, a typical run 4.81 s to 19.22 s, 1 in 100 up to 34.64 s, memory fits, and the aws lambda update-function-configuration command that sets 256 MB](../images/browser-cost-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl at 256 MB instead of 1,024: up to 75% less compute, if its runs don't slow down.
+{ .muted }
+
+Each part of the monthly estimate (requests, compute, logs, log storage) shows what CloudWatch measured, the price and the sum, so you can check it. The **memory slider** works out, in the page, what another size would cost a month and how long runs might take, and says whether the runs fit in it (red when a run used more). The command that sets it is ready to copy.
+
+!!! tip "Worth knowing"
+    Memory also sets the CPU: a full vCPU at 1,769 MB, in proportion below it. Code that waits on the network stays about as fast with less memory, and code that computes slows in proportion, so the cost and run times are a range between the two. Try a size, then check the Performance tab a day later.
+
+### What's in its code: the Code tab { #code }
+
+The Code tab shows what's in the function's deployment package in a read-only code editor: its files, each in colour, the AWS calls each line makes, what's worth changing under the line it's about, a search across them, and where a Python name is defined and used.
+{ .gist }
+
+![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in the editor with line numbers and fold arrows, environ marked wherever it appears, line 19 picked, a mark beside lines 17 and 22 for their AWS calls, and under line 22 a note that DynamoDB PutItem runs once per item where batch_writer() would send 25 at a time](../images/browser-code-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Code tab, searched for environ: on the left 2 lines in 1 file, each with the lines around it, and the two files too big to read named; on the right etl.py, its handler's file, in the editor with line numbers and fold arrows, environ marked wherever it appears, line 19 picked, a mark beside lines 17 and 22 for their AWS calls, and under line 22 a note that DynamoDB PutItem runs once per item where batch_writer() would send 25 at a time](../images/browser-code-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's code, searched for `environ`: the second line found is open in etl.py, its AWS calls marked.
+{ .muted }
+
+- **The cards and findings** say how big the package is, which file holds the handler, and what's wrong: a secrets file packed in it, a handler no file matches, size close to Lambda's limit, libraries the runtime already has.
+- **The files** are a tree, the function's own folders open and the libraries packed with it folded. Type in the filter to find a file by name. A dot beside a file says a line in it is worth a look. A secrets file (`.env`, keys) is listed with a lock, and its text is never sent to the page.
+- **The file** is in a code editor you can read but not change (Python, JavaScript, TypeScript, JSON and YAML in colour): fold a block with the arrow beside its line, **Ctrl F** to find in it, **Ctrl G** to go to a line, and **Wrap** for long lines. A click on a line number puts that line in the address, so you can send a link to it.
+- **Marks beside the lines** of a Python function: a square for each AWS call (point at it for the operation), and under a line, what's worth changing there and why: errors dropped, an HTTP request with no timeout, a list call that reads only its first page, one request per item where a batch call would do. The line under the file counts them.
+- **Search its code** lists every line of its own files that holds the text, like `grep -rn`, with the lines around it, and marks the text in the file. Tick `.*` to search with a regular expression.
+- In a Python file, **Ctrl click a name** (Cmd click on a Mac), press **F12** on it, or type one in *Find a Python name*, to see where it's defined and every line that uses it. Esc closes the panel.
+
+*Open in Code* on the Errors tab opens the failing line here. The file, line, search and name are in the address, so back, reload and bookmarks bring you back to the same view.
+
+#### The editor, full window { #code-editor }
+
+**Open in editor**, or **Ctrl P** anywhere on the tab, shows the same files over the whole page, for reading more than one at a time.
+{ .gist }
+
+![orders-etl's code full window: on the left the lines worth a look in etl.py (S3 GetObject on line 17, DynamoDB PutItem and one request per item on line 22); etl.py and db.py open as tabs, etl.py on line 22 with its note under it, and db.py open beside it; a status line at the bottom with the cursor, 26 lines, read-only and 2 AWS calls](../images/browser-code-editor-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's code full window: on the left the lines worth a look in etl.py (S3 GetObject on line 17, DynamoDB PutItem and one request per item on line 22); etl.py and db.py open as tabs, etl.py on line 22 with its note under it, and db.py open beside it; a status line at the bottom with the cursor, 26 lines, read-only and 2 AWS calls](../images/browser-code-editor-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+etl.py on line 22, with db.py beside it and the lines worth a look on the left.
+{ .muted }
+
+- **Go to** (Ctrl P) finds a file by part of its name: `pars` finds `parse.py`, `parse.py:12` opens it on line 12, and `:40` goes to line 40 of the file shown. Enter opens it; Ctrl Enter opens it beside.
+- **Each file you open is a tab.** The split icon on a tab opens that file beside the first, to read a caller and what it calls together.
+- **The rail on the left** switches between the files, the file's outline (its functions, classes and methods, a click on one going to its line) and its lines worth a look.
+- **Esc** closes Go to, then a name's panel, then the editor. The editor and the file beside are in the address too (`editor=1`, `beside=`).
+
+??? more "What it reads"
+
+    `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=`, `.../code/symbol?symbol=` and `.../code/marks`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file, searching or marking reads nothing new from AWS. Nothing in it is run: Python names and the lines worth marking are found by reading the code with Python's `ast`, as `how_it_works()` does. The editor is [CodeMirror](https://codemirror.net), read-only, loaded only when a file is first shown, with each language's support loaded when a file in it is.
+
+### Why it's failing: the Errors tab { #errors }
+
+The Errors tab answers "what's breaking, since when, and where in the code" on one screen, and a drag across its chart narrows it to the hours you care about.
+{ .gist }
+
+![orders-etl's Errors tab in the browser: the time picker set to Last 24 hours, Nov 30 13:50 to now in UTC, then the verdict "8 events were lost, 2 causes are still failing and 1 stopped" with 52 of 1,745 calls failing, a chart of calls and failed calls an hour on their own scales with version 1's deploy marked as a dashed line, a lane of dots under it for each cause (KeyError, Timeout, ClientError), and the causes as a list, KeyError: 'customer_id' picked and opened beside it](../images/browser-errors-light.webp#only-light){ width="984" height="615" loading=lazy }
+![orders-etl's Errors tab in the browser: the time picker set to Last 24 hours, Nov 30 13:50 to now in UTC, then the verdict "8 events were lost, 2 causes are still failing and 1 stopped" with 52 of 1,745 calls failing, a chart of calls and failed calls an hour on their own scales with version 1's deploy marked as a dashed line, a lane of dots under it for each cause (KeyError, Timeout, ClientError), and the causes as a list, KeyError: 'customer_id' picked and opened beside it](../images/browser-errors-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+orders-etl's Errors tab, its first cause open.
+{ .muted }
+
+Under the verdict, the chart shows calls and failed calls in each period, each on its own scale, with a dashed line where a version was published or the function changed. Under the chart, each cause has a lane with a dot in every period it logged a line, so you can see when one started, whether it lines up with a deploy, and which have stopped. **Drag across the chart** to pick a range: the causes count only their lines in it. *Show the whole window* puts it back. Nothing is read again.
+
+The causes are listed still failing first, each with how many lines, the versions that logged it and whether it's new, still failing or stopped. Pick one, from the list, its lane or the panel's ‹ ›, and the panel beside it shows:
+
+-   what it means and what to do, with commands to copy;
+-   the line of the function's own code it fails at, with the lines around it (*Open in Code* opens the whole file on that line);
+-   the runs that hit it, each run's lines a click away (*Open this run in Logs* opens it there, and *Find every run it failed in* searches the Logs tab for the cause).
+
+Below them, what happened to the failed events (lost, kept in a dead-letter queue, with the caller) and the findings that aren't one cause's own. The [time picker](around.md#time) picks the window, which the address keeps.
+
+??? more "What it reads"
+
+    `GET /api/lambda_functions/functions/<name>/errors?since=24h` (or `since=` and `until=` moments): the same reads as `errors()` (CloudWatch Logs' error lines, CloudWatch's numbers and what calls the function), plus the function's published versions for the deploys. The failing line comes from `.../source?file=&line=`, which reads the deployment package once, as `code()` does, and a run's lines from the Logs tab's read. The chart is drawn with [Recharts](https://recharts.org), loaded only when the tab opens.

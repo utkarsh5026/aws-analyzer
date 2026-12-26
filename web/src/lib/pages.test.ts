@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Command, Service } from "../api/types";
 import { findCommands } from "./find";
-import {
-  commandArguments,
-  functionPage,
-  listedCommands,
-  openRoute,
-  pageForAction,
-  pageForCommand,
-  tabOf,
-} from "./pages";
+import { functionPage, listedCommands, openRoute, pageForAction, pageForCall, pageForCommand, tabOf } from "./pages";
 
 const call = (command: string, args: unknown[], kwargs: Record<string, unknown> = {}) => ({
   call: `${command}(...)`,
@@ -30,13 +22,6 @@ describe("a function's page", () => {
   it("reads its tab from the address, the first for one there isn't", () => {
     expect(tabOf({ tab: "logs" }).label).toBe("Logs");
     expect(tabOf({ tab: "nope" }).key).toBe("overview");
-  });
-
-  it("passes the address's options to the tab's command, without the page's own", () => {
-    expect(commandArguments("etl", { tab: "errors", since: "7d", request: "r1" })).toEqual({
-      name: "etl",
-      since: "7d",
-    });
   });
 });
 
@@ -69,8 +54,48 @@ describe("the page a command's address is about", () => {
     expect(pageForCommand("lambda_functions", "function_info", { name: "etl", run: "1" })).toBe(
       "#/lambda_functions/@function/etl",
     );
-    expect(pageForCommand("lambda_functions", "errors", { name: "etl" })).toBeNull();
     expect(pageForCommand("s3", "bucket_info", { name: "b" })).toBeNull();
+  });
+});
+
+describe("where Lambda's commands went", () => {
+  const place = (command: string, args: Record<string, string>) => pageForCommand("lambda_functions", command, args);
+  const page = "#/lambda_functions/@function/etl";
+
+  it("is the function's tab, with the options the tab reads", () => {
+    expect(place("errors", { name: "etl", since: "7d", limit: "50", run: "1" })).toBe(`${page}?tab=errors&since=7d`);
+    expect(place("performance", { name: "etl" })).toBe(`${page}?tab=performance`);
+    expect(place("logs", { name: "etl", request_id: "c0ffee" })).toBe(`${page}?tab=logs&request=c0ffee`);
+    expect(place("runs", { name: "etl", where: "cold", sort: "-duration", group_by: "hour" })).toBe(
+      `${page}?tab=logs&search=cold&sort=-duration&group=hour`,
+    );
+    expect(place("code", { name: "etl", file: "app.py" })).toBe(`${page}?tab=code&file=app.py`);
+  });
+
+  it("reads the whole day a moment is in, since a tab reads whole days", () => {
+    expect(place("errors", { name: "etl", since: "2026-12-25T14:00:00Z" })).toBe(`${page}?tab=errors&since=2026-12-25`);
+  });
+
+  it("is the function list for functions(), or for a command that names no function", () => {
+    expect(place("functions", {})).toBe("#/lambda_functions/list");
+    expect(place("functions", { regions: "eu-west-1" })).toBe("#/lambda_functions/list?region=eu-west-1");
+    expect(place("functions", { regions: "['us-east-1', 'eu-west-1']" })).toBe("#/lambda_functions/list?region=all");
+    expect(place("errors", {})).toBe("#/lambda_functions/list");
+  });
+
+  it("is still the report for a command no page does, and for a name in another region", () => {
+    expect(place("diff", { name: "etl" })).toBeNull();
+    expect(place("how_it_works", { name: "etl" })).toBeNull();
+    expect(place("errors", { name: "etl", region: "eu-west-1" })).toBeNull();
+  });
+
+  it("is where a report's calls go too", () => {
+    const goes = (command: string, args: unknown[], kwargs = {}) =>
+      pageForCall("lambda_functions", call(command, args, kwargs));
+    expect(goes("errors", ["etl"], { since: "7d" })).toBe(`${page}?tab=errors&since=7d`);
+    expect(goes("code", ["etl", "app.py"])).toBe(`${page}?tab=code&file=app.py`);
+    expect(goes("diff", ["etl", 3])).toBeNull();
+    expect(pageForCall("lambda_functions", { call: "aws lambda get-function", cli: true })).toBeNull();
   });
 });
 

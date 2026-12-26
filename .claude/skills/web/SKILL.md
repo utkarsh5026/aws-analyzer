@@ -162,8 +162,8 @@ These come on top of CLAUDE.md's product goal and hard constraints, which still 
   don't spend work on it, and don't let it hold back a desktop layout.
 - **Tested like the rest.** API endpoints with Starlette's `TestClient` on moto. Pure TypeScript with Vitest. Pages
   with Playwright on demo.py's data, in CI. A test checks the committed build is fresh.
-- **Documented like the rest.** `docs/browser.md` grows with each phase. A rebuilt window gets a section or its own
-  page, with screenshots from a `web_shots.py` (light and dark, from demo data, like `shots.py`). README and CHANGELOG
+- **Documented like the rest.** The pages in `docs/app/` grow with each phase. A rebuilt window gets a section on its
+  service's page or a page of its own, with screenshots from a `web_shots.py` (light and dark, from demo data, like `shots.py`). README and CHANGELOG
   follow the usual rules.
 
 ### TypeScript style
@@ -493,7 +493,7 @@ axes, the deploys from `deployMarks` as `ReferenceLine`s, the dragged range as a
 under it in HTML, the causes as a triage list (counts in the dragged range, `causeRows`), the picked one in a panel
 (advice as `Prose`, the failing line from `.../source`, its runs through the Logs tab's read and `RunsTab`'s
 `RunLines`), the fates and the other findings (`Findings`). The window (`since=`, `ERROR_WINDOWS`) is in the address;
-*See it as a report* links the `errors` command's page. The list page came next (`ui/lambda/FunctionList.tsx`, `lib/functionList.ts`), then the Overview
+an old `errors` address opens this tab (`lib/pages.ts`'s `lambdaPlaceOfCommand`). The list page came next (`ui/lambda/FunctionList.tsx`, `lib/functionList.ts`), then the Overview
 (`ui/lambda/OverviewTab.tsx`, `lib/overview.ts`: the wiring and the cards' tones now pure in `analysis/wiring.py` and
 `analysis/health.py`, shared with function_info()). Then Performance and Cost (`ui/lambda/PerformanceTab.tsx`, `CostTab.tsx`, `charts/RunsChart.tsx`, `lib/performance.ts`; the what-if starts from CloudWatch's Compute line so both tabs agree). Then Code (`server/lambda_code.py`: the package's files with their kinds from the shared `analysis/source.py`'s `file_kinds`, one file's text, `.../code/search` and `.../code/symbol` over `search_code()` / `find_symbol()`; `ui/lambda/CodeTab.tsx`, pure side `lib/codeTree.ts`; since then each file in a read-only CodeMirror 6, `code/editor.ts`, lazy-loaded with each language's support, the lines `.../code/marks` names marked (each AWS call, and the findings' lines from the shared `analysis/codemap/marks.py`), and a full-window editor, `ui/lambda/CodeEditor.tsx`: tabs, a file beside, an outline from `code/outline.ts`, Go to with Ctrl P, pure side `lib/codeEditor.ts`). Next: comparing windows, a diff between versions (`diff()`), or another service's pages. Still the user's:
 whether comparing windows and live errors are Lambda's Phase 5 or Phase 7's.

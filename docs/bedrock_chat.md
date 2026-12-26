@@ -3,7 +3,7 @@ title: Bedrock Chat Guide
 description: "How to chat with an Amazon Bedrock knowledge base from a SageMaker notebook with aws-analyzer's bedrock_chat.py: pick the model, change any RetrieveAndGenerate setting, see the request as JSON, check the search apart from the answer, test a list of questions with many setups at once, keep the runs, and copy the setup as code."
 ---
 
-<p class="eyebrow"><img class="aws-icon" src="images/aws/bedrock.svg" alt="" width="32" height="32"> Amazon Bedrock <code>bedrock_chat.py</code></p>
+<p class="eyebrow"><img class="aws-icon" src="images/aws/bedrock.svg" alt="" width="32" height="32"> Amazon Bedrock <code>bedrock_chat</code></p>
 
 # Tune your knowledge base's answers, and see exactly what's sent
 

@@ -83,7 +83,7 @@ It covers AWS Lambda, Amazon S3 and Amazon Bedrock Knowledge Bases. The model is
 
     Without `provider=`, the agent works it out from the model's name and the environment: `AWS_ANALYZER_AGENT_MODEL` first (`os.environ["AWS_ANALYZER_AGENT_MODEL"] = "bedrock:sonnet"`, good for a lifecycle configuration), then the Azure settings, then `OPENAI_API_KEY`.
 
-    [`set_timezone()`](index.md#timezone) is the package's own: every report then shows its times in your zone too, and the agent's table of what it checked does. `AgentView(timezone="Europe/London")` gives the agent a zone of its own instead. Without either, the agent works in UTC and says so.
+    [`set_timezone()`](notebook.md#timezone) is the package's own: every report then shows its times in your zone too, and the agent's table of what it checked does. `AgentView(timezone="Europe/London")` gives the agent a zone of its own instead. Without either, the agent works in UTC and says so.
 
     ```python
     agent = AgentView(timezone="kolkata")   # a tz database name, its city, or an offset like "+05:30"
@@ -266,7 +266,7 @@ The model picks which read-only tools to call. For "Which Lambda failed last nig
 2. Calls `function_health` for that window: CloudWatch's counts for every function at once, in a few seconds.
 3. Calls `function_errors` for the functions that failed, which reads their logs and groups the errors by cause.
 4. Answers, and ends with the window and regions it checked. After each fact it cites the tool call it came from, `[2]`: the number in the `#` column of the report's "What it checked" table, and in the chat window the number at the start of each step. Point at a citation in the window to see the call.
-5. Fills in its findings: each problem it found, why it matters and what to do, with the call that shows more. The report shows them in its findings panel, warnings first, and their calls lead the commands to run next. It also writes two or three questions you may want to ask next, from the whole conversation (`answer.follow_ups`); the [browser tab](browser.md#agent) offers them under the answer and in the box.
+5. Fills in its findings: each problem it found, why it matters and what to do, with the call that shows more. The report shows them in its findings panel, warnings first, and their calls lead the commands to run next. It also writes two or three questions you may want to ask next, from the whole conversation (`answer.follow_ups`); the [browser tab](app/agent.md#agent) offers them under the answer and in the box.
 6. Is checked against what the tools returned before you see it. If a name, request ID, ARN, s3:// path or number in the draft came from no tool, or it says "no errors" over a read that failed or was cut short, or it names a root cause without showing what backs it, the model gets one more turn to read what it needs or take the claim out. What still doesn't check out becomes a warning, and a root cause still left bare reads "a possible cause".
 
 ??? more "How the findings are made"
@@ -739,7 +739,7 @@ Five are shared, each worded for the service it runs on: `/health` (what's wrong
 | OpenSearch | `/vector-check` |
 | SQS, SNS and EventBridge | `/where-did-it-go name`, `/dead-letters` |
 
-A name in brackets is optional: without it the command covers every one in the region, worst first. A command is a question like any other, so it's recorded, budgeted and followed up the same way; the answer shows it as typed, with a **Command** mark. In the [browser tab](browser.md#agent), a service's side lists its commands, and on a function's, bucket's or knowledge base's page they run on that one.
+A name in brackets is optional: without it the command covers every one in the region, worst first. A command is a question like any other, so it's recorded, budgeted and followed up the same way; the answer shows it as typed, with a **Command** mark. In the [browser tab](app/agent.md#agent), a service's side lists its commands, and on a function's, bucket's or knowledge base's page they run on that one.
 
 !!! tip "Worth knowing"
     Every command only reads. The guard refuses anything but reads whatever the model asks, and each command's request says so too: a fix is shown as the command for you to run, never run.

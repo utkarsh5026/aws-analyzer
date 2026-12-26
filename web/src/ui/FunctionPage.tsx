@@ -26,7 +26,6 @@ import { copyText } from "../blocks/actions";
 import {
   CODE_TAB,
   COST_TAB,
-  commandArguments,
   ERRORS_TAB,
   FIRST_TAB,
   FUNCTION_TABS,
@@ -36,7 +35,6 @@ import {
   LOGS_TAB,
   type PageTab,
   PERFORMANCE_TAB,
-  pageForAction,
   SETTINGS_TAB,
   tabOf,
 } from "../lib/pages";
@@ -51,9 +49,8 @@ import { InvokeTab } from "./lambda/InvokeTab";
 import { OverviewTab } from "./lambda/OverviewTab";
 import { PerformanceTab } from "./lambda/PerformanceTab";
 import { SettingsTab } from "./lambda/SettingsTab";
-import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE, QUIET } from "./look";
+import { CRUMBS, GHOST, HEAD, PAGETABS, PAGETITLE } from "./look";
 import { useGlide } from "./motion";
-import { ReportTab } from "./ReportTab";
 import { RunsTab } from "./RunsTab";
 import { pointerHandlers, type TipCard, WithTip } from "./TabTip";
 import { WatchPageButton } from "./watch/WatchButton";
@@ -146,19 +143,7 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
   if (tab.key === COST_TAB) return <CostTab key={route.name} name={route.name} args={route.args} />;
   if (tab.key === INVOKE_TAB) return <InvokeTab key={route.name} service={service} name={route.name} />;
   if (tab.key === ERRORS_TAB) return <ErrorsTab key={route.name} name={route.name} args={route.args} />;
-  if (!tab.command)
-    return <RunsTab key={`${route.name}|${JSON.stringify(route.args)}`} name={route.name} args={route.args} />;
-  const command = service.commands.find((each) => each.name === tab.command);
-  if (!command) return <p class={QUIET}>{`The page doesn't offer ${tab.command}(), which draws ${tab.label}.`}</p>;
-  return (
-    <ReportTab
-      key={`${tab.key}|${JSON.stringify(route.args)}`}
-      service={service}
-      command={command}
-      formTexts={commandArguments(route.name, route.args)}
-      pageFor={(action) => pageForAction(route.name, action)}
-    />
-  );
+  return <RunsTab key={`${route.name}|${JSON.stringify(route.args)}`} name={route.name} args={route.args} />;
 }
 
 export function FunctionPage({ service, route }: { service: Service; route: Route }) {

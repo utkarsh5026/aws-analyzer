@@ -1711,6 +1711,13 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   it isn't told twice; `ui/notifications/` draws the bell (`Bell.tsx`, `NewsLine.tsx`, and `NimBriefing.tsx` over the pure
   `lib/briefing.ts`, all that Nim says and answers), `ui/Notices.tsx` the corner; pure side `lib/notifications.ts`. A
   notification's `thing` (`function|orders-etl`) is what `agentLook` opens the agent on.
+- `visits/`: what changed in a service since the last visit to it. Every attention check (`runner.py`'s
+  `_since_last_visit`, no AWS read of its own) is kept as a `Look` (`looks.py`, pure: `problem_key` is a finding without
+  its amounts, ages and asides, so a problem is the same one tomorrow; the cost card) in the explorers' history file
+  (`memory.py`, kind `service`, by profile and region, looks within an hour being one visit), and `changes.py`'s
+  `compare_looks` answers with a `SinceThen` (`Attention.since`): broke, worse, costs more, eased, cleared, costs less. A
+  problem missing from a check that couldn't read everything hasn't cleared (`settled` keeps it). A finding's headline
+  must therefore name its thing and differ from the next finding by more than a number.
 - `lambda_list.py`: Lambda's function list, which is all Lambda has besides a function's page (`isWholeService`: `#/lambda_functions` opens it, the side is the rail alone; `#/lambda_functions/list` with a `region=`, `web/src/ui/lambda/FunctionList.tsx`, pure side `web/src/lib/functionList.ts`; the address is `list` because the View has a `functions` command): `GET /api/lambda_functions/functions?region=&step=list|numbers|extras`, the explorer's three steps (`overview(metrics=False, details=False)`, `overview_numbers()`, `overview_extras()`), each answering the whole `FunctionList` as far as it's read; `FunctionLister` keeps each region's `Overview` for `LIST_KEPT` and its steps done, a later step asked first making the earlier ones. Each `ListedFunction` comes from `lambda_functions/analysis/listing.py` (pure, shared with the explorer's Functions tab: `function_tone`, `leading_warning`, `trend_days`, `problem_rank`) and `function_findings`; the page reads the steps in turn (a tracker of them, skeleton rows until the first answers, the region's last list from localStorage, `aa-fl:<region>`, shown meanwhile) and filters, sorts and opens the panel itself. `overview()` reads a region's functions and `_region_sections` at once (`_scan_region`), and `overview_numbers()` its regions and GetMetricData batches side by side. Its *Running now* button opens `ui/LiveActivity.tsx` (the `activity` feed, the server's own region only).
 - `lambda_pages.py`: a Lambda function's page as data, not a drawn report (`/web`'s Phase 5, Lambda's page): routes
   in `app.py`'s `_add_lambda_routes`, which import it on first use (`_lambda_pages`), so `aws_analyzer.server.app`
@@ -2358,7 +2365,7 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   (`#/<service>/<command>?<name>=<text>&run=1`, and `#/<service>/@<kind>/<name>?tab=...` for a thing's own page,
   `lib/route.ts`'s `pageRoute` / `isPage`), so back, forward, reload and bookmarks work. A Lambda function's page
   (`ui/FunctionPage.tsx`; `lib/pages.ts`, pure: `FUNCTION_TABS`, `pageForAction` turns a report's call about this
-  function into its tab, `openRoute` / `pageForCommand` send links to `function_info` to the page) has Overview
+  function into its tab, `openRoute` / `pageForCommand` send links and old addresses of every Lambda command but `diff` and `how_it_works`, which have no page yet, to their tab, `lambdaPlaceOfCommand`) has Overview
   (`ui/lambda/OverviewTab.tsx`, pure side `lib/overview.ts`, shapes in `api/function.ts`: the function page as cards
   with sparklines, findings as cards whose calls open their tab, Wired to as boxes each linking to its page
   (`wireTarget`, through `lib/links.ts`: `thingPage(kind, name)` and `arnPage(arn, home)` are the one table of where a thing opens,
@@ -2428,8 +2435,8 @@ on a free port, over demo.py's S3 and Lambda data in moto, and each test clicks 
 failing on a script error or a Content-Security-Policy refusal. They skip without Playwright's Chromium (`python -m
 playwright install chromium`; `AWS_ANALYZER_TEST_CHROMIUM` names another executable, as the cloud session's
 `/opt/pw-browsers/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell`), and fail instead
-with `AWS_ANALYZER_PAGE_TESTS=required`, which CI's Page tests job sets after installing it. `docs/browser.md` is its
-guide; its screenshots have no `/// caption` (a plain `{ .muted }` line instead), since a clip types a call in a
+with `AWS_ANALYZER_PAGE_TESTS=required`, which CI's Page tests job sets after installing it. The pages in `docs/app/` are its
+guide; their screenshots have no `/// caption` (a plain `{ .muted }` line instead), since a clip types a call in a
 notebook cell and this page isn't opened from one.
 
 ## The PyPI package
@@ -2597,39 +2604,45 @@ notebook cell and this page isn't opened from one.
 - `docs/` is the guide site: Markdown built by MkDocs with the Material theme (`mkdocs.yml`, versions pinned in
   `requirements-docs.txt`) and published to GitHub Pages by `.github/workflows/pages.yml` on pushes to `main`;
   pull requests only build it, with `--strict`. `use_directory_urls: false` keeps the pages at `s3.html`, ... so
-  README links and old links still work. `index.md` is the home page, with no sidebars: a hero on a field of dots
-  (`.hero`: a `.chip`, the title's `.accent`, the install line, the buttons and `.works`, the services' icons) beside a
-  notebook cell drawn in HTML (`.nb`, under a JupyterLab tab, `.nb-bar`), lines from real reports beside the AWS data
-  they read (`.tr`), a card per service led by the questions it answers (`.svc`), how a report reads (`.anatomy`),
-  what it never does (`.never`, a card each with its icon), time zones (`#timezone`) and a closing band (`.cta`); each
-  section's label sits above its heading (`{ .kicker }`); each service has its own guide (`s3.md`, `dynamodb.md`, `bedrock_kb.md`, `bedrock_chat.md`,
-  `sagemaker_env.md`, `opensearch.md`, `lambda_functions.md`, `stepfunctions.md`, `apigateway.md`, `athena.md`, `messaging.md`), and so does each explorer window (`s3_explorer.md`, `lambda_explorer.md`, `stepfunctions_explorer.md`, `apigateway_explorer.md`, `opensearch_explorer.md`, `athena_explorer.md`, `messaging_explorer.md`, `dynamodb_explorer.md` and `bedrock_kb_explorer.md`, each after its service in `nav` and on the home page, with its service's icon, and its service guide's `#explorer` section a short pointer to it) and the agent (`agent.md`, with Lambda's icon, the service it covers). A new
-  analyzer gets its own `docs/<service>.md`, a line in `index.md`'s `.svc` list, an entry in `mkdocs.yml`'s `nav`
-  and a link in README. Each service shows its AWS Architecture icon (`docs/images/aws/<service>.svg`, the 64 px service icon from
+  README links and old links still work. The nav has a tab per part (`navigation.tabs`):
+  **The app** is `docs/app/`, a page per service or topic (`app/lambda.md`, `app/start.md`, ...; pictures as
+  `../images/...`), which leads the site because the browser is where people start; **In a notebook** is `notebook.md`
+  (the first report, how a report reads, `#pattern`, time zones, `#timezone`, themes, `#themes`) and the notebook
+  guides at the top level, one per service and one per explorer window. A service on the page only (ECS, Glue jobs, RDS,
+  Redshift, IAM, CloudWatch Logs) has just its `app/` page. An app page opens with its eyebrow, an H1 that says what
+  the reader gets, a `.lede` and, from three questions up, a `.quick` list; no video, no clip and no `/// caption`.
+  `browser.md` is the one long page `docs/app/` came from: out of the nav and the search, it only sends an old
+  `browser.html#section` to the page that has it now (`tests/test_docs_site.py` checks each is there), so a section that
+  moves or is renamed changes its line there. `index.md` is the home page, with no sidebars: the promise and the one
+  command (`.hero`), the app itself (`.shot`), from a failure to its line (`.walk`, a `.step` each), what's coming
+  (`.pair`), a line per service with the question it answers (`.svc`), lines from real reports beside the AWS data they
+  read (`.tr`), what it never does (`.never`) and the way to the notebook (`.cta`). Its pictures of the app, README's too, are
+  `images/site-*`, made by `.claude/skills/demo/site_shots.py` on the demo account. A new
+  service gets its `docs/app/<service>.md`, its `docs/<service>.md` when it has a View, a line in `index.md`'s `.svc`
+  list, entries in `mkdocs.yml`'s `nav`, its icon's line in `extra.css`'s navigation rules and a row in README's Services table. Each service shows its AWS Architecture icon (`docs/images/aws/<service>.svg`, the 64 px service icon from
   AWS's [icon package](https://aws.amazon.com/architecture/icons/), copied unchanged, never recoloured or
-  cropped) on its home-page line, in its guide's eyebrow, and in README's Services table and
-  section; a new service copies its icon in from the package. `index.md` ends with a script that forwards old `/#section` links (from when it was the S3 guide) to
-  `s3.html` when the id isn't on the home page. A guide's building blocks: section headings keep explicit ids
+  cropped) on its home-page line, in its guide's eyebrow, and in README's Services table;
+  a new service copies its icon in from the package. `index.md` ends with a script that forwards old `/#section` links that aren't there: the three
+  that moved to `notebook.html`, any other to `s3.html` (it was the S3 guide once). A guide's building blocks: section headings keep explicit ids
   (`## Permissions { #permissions }`) because README and other pages link to them; code blocks are fenced with a
   language and an optional `title="IAM policy"`; callouts are `!!! note ""` / `!!! warning ""`, troubleshooting
   entries `??? question "..."`, card grids `<div class="grid cards" markdown>`, the set-up steps
   `<div class="steps" markdown>` and the command reference `<div class="ref" markdown>`; `docs/stylesheets/extra.css`
-  styles them. The site's look is there too, and it's calm: warm paper (`--aa-page`, `--aa-paper`), soft ink
-  (`--aa-ink`) rather than black, and a light chrome (`--aa-chrome` is the page's own colour, a hairline under the
-  header, the footer on paper), a warm charcoal in dark mode, never near-black; `--aa-accent`, a muted AWS orange
-  close to terracotta (`#a85a26` on white, `#e3a56c` on dark), for links, the primary button and the bar beside every
-  screenshot, `--aa-orange` for the few fills; highlighter amber (`--aa-mark`, `<mark>`) only for what a report wants
-  noticed; Bricolage Grotesque headings at weight 600 over IBM Plex Sans (`.85rem`, line-height 1.78, paragraphs
-  under 40rem) and Mono (`theme.font`); room between everything, little shadow, no gradients on text and nothing
-  that jumps on hover; no green, no blue or violet. The logo, the tour player's title cards and captions
-  (`tour.css`, `tour.html`) and the hero video (`hero-video/src/theme.ts`) use the same colours. Content sits on soft cards (`--aa-surface`, `--aa-shadow`, `--aa-lift`):
+  styles them. The site looks like the app (`web/src/styles/base.css`), so a change to the app's colours or
+  type changes them here too: warm cream paper (`--aa-page`, `--aa-paper`), soft ink (`--aa-ink`) rather than black, a
+  warm charcoal in dark mode, never near-black; `--aa-accent`, terracotta (`#a85a26` on light, `#e3a56c` on dark), for
+  links, the primary button and the bar beside every report, `--aa-orange` for the few fills; highlighter amber
+  (`--aa-mark`, `<mark>`) only for what a report wants noticed; Geist for all text (headings at 600, `.85rem`,
+  paragraphs under 40rem) and Geist Mono for code (`theme.font`); room between everything, little shadow, no small label
+  above a heading, no gradients on text and nothing that jumps on hover; no blue or violet. The tour player (`tour.css`,
+  `tour.html`) uses the same type. Content sits on soft cards (`--aa-surface`, `--aa-shadow`, `--aa-lift`):
   screenshots are framed reports a click enlarges, questions and folds are cards that open, tables are rounded with
   small capitals over the columns, `p.part` is a quiet tinted band, and the navigation carries each service's AWS icon
   (`a.md-nav__link[href=...]::before`; a new guide adds its line). Line-drawn icons are `--aa-i-*` masks. Each sidebar has a button that folds it to a thin rail (`docs/javascripts/sidebars.js`, the "Folding the
   sidebars" rules in `extra.css`): the navigation to its icons, the contents to a dot per section (the active one
   orange), each link's name its tooltip; the choice is kept in localStorage (`aa-nav`, `aa-toc`) and put back before
   the page is drawn by `overrides/main.html` (`theme.custom_dir`), and only where the sidebars sit beside the page.
-  Its motion is in `docs/javascripts/motion.js` (`extra_javascript`) and the Motion section of `extra.css`: a guide's opening rises in, what's below the fold rises as it's scrolled to (`.aa-reveal` / `.aa-in`, a group's items one after another by `--aa-i`), the highlighter sweeps over each `<mark>`, the home page's notebook cell types and runs its call, a bar under the header shows how far through the page you are, and a click on a screenshot opens it full size. All of it is short and small, nothing is hidden unless the script has put `.aa-motion` on `<html>`, and `prefers-reduced-motion` turns it off. A guide opens with its
+  Its motion is in `docs/javascripts/motion.js` (`extra_javascript`) and the Motion section of `extra.css`: a guide's opening rises in, what's below the fold rises as it's scrolled to (`.aa-reveal` / `.aa-in`, a group's items one after another by `--aa-i`), the highlighter sweeps over each `<mark>`, a bar under the header shows how far through the page you are, and a click on a screenshot opens it full size. All of it is short and small, nothing is hidden unless the script has put `.aa-motion` on `<html>`, and `prefers-reduced-motion` turns it off. A guide opens with its
   eyebrow (icon, service name, module as code), an H1 that says what the reader gets ("Find out which Lambda failed,
   and why, without the console"), a short `.lede` and the `pills` it promises. Write for a data scientist: the
   question they have first, then what the page lets them do, in plain words. A guide reads in layers, so a reader who
@@ -2668,10 +2681,7 @@ notebook cell and this page isn't opened from one.
   after the intro, from `tour_shots.py`: a drawn pointer clicks and types through
   the window on the same demo data, each visit a `play_*` function. Remake the affected figures and tours when
   a report's or window's look changes, and check their captions and alt text still match, in the guides and in README,
-  which shows fifteen of them (`overview`, `dynamodb-table-info`, `preview-parquet`, `explorer-tour`,
-  `dynamodb-scan-filter`, `bedrock-ask`, `kb-explorer-tour`, `chat-tour`, `sagemaker-instance`, `opensearch-index-info`,
-  `lambda-functions`, `lambda-explorer-tour`, `sfn-explorer-tour`, `apigw-explorer-tour`, `agent-chat-tour`) as
-  `<picture>`s that switch to the `-dark` file in dark mode.
+  which shows `lambda-explorer-tour` as a `<picture>` that switches to the `-dark` file in dark mode, as it does the `site-*` ones.
 - Each service's guide has a video tour in its "Watch it run" section (`{ #video }`, before Set up): the player,
   `docs/javascripts/tour.js` (with `docs/stylesheets/tour.css`), types each call into a notebook cell, runs it and
   scrolls through the figure's screenshot under captions, light or dark with the page, and `docs/tour.html?service=`
@@ -2698,14 +2708,13 @@ notebook cell and this page isn't opened from one.
   ▶ Watch it run pill at the start of its caption plays the clip in its place (`clipButtons`, `openClip`, with a ✕),
   the picture coming back when it ends, on ✕ or on Esc (`closeClip`). A new figure or a changed caption only needs `--data`
   (`tests/test_tours.py` fails when clips.js is stale or a screenshot has no clip).
-- The browser guide's Watch video (`docs/videos/watch-catches-a-failure.mp4`, and its poster beside it) is
+- The Watch page's video (`docs/videos/watch-catches-a-failure.mp4`, and its poster beside it) is
   `.claude/skills/demo/watch_video.py`'s: the real page on the demo account, filmed while an execution fails. Remake it
   when the wall, a notice or a state machine's Failures tab changes its look.
-- The home page's hero is a video (`docs/images/hero-demo.mp4`, its last frame `hero-poster.webp`), made with Remotion in
+- The notebook overview opens with a video (`docs/images/hero-demo.mp4`, its last frame `hero-poster.webp`), made with Remotion in
   `hero-video/` (scenes in `src/scenes/`; `npm run render` writes both, `npm run figures` copies the guide's pictures
   into its ignored `public/`). `motion.js`'s `heroVideo` plays it once on every visit and again on
-  a click, only once the page has loaded and while it's on screen in a tab in front (the dots behind it stop drifting
-  meanwhile); `remotion.config.ts` keeps it H.264 level 4.0 with 4 reference frames, which every decoder plays; the `.nb` cell beside it shows instead on a narrow screen or with reduced motion. Remake it when a report it
+  a click, only once the page has loaded and while it's on screen in a tab in front; `remotion.config.ts` keeps it H.264 level 4.0 with 4 reference frames, which every decoder plays; the `.nb` cell beside it shows instead on a narrow screen or with reduced motion. Remake it when a report it
   shows changes. Remotion's agent skills stay out of git (`npx remotion skills add`). In a cloud session Remotion
   starts Chrome with `--no-proxy-server`, so the Google fonts time out: pass `--browser-executable` a wrapper script
   that drops the proxy flags and adds `--proxy-server="$HTTPS_PROXY"` (the browser's NSS store already trusts the
