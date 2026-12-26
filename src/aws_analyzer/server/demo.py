@@ -216,7 +216,8 @@ def _view(service: str, core: Any) -> Any:
 
 def seed_scene() -> DemoScene:
     """
-    Makes acme's account in the moto mock that's running.
+    Makes acme's account in the moto mock that's running. The agent lists acme's Bedrock models, and whichever is
+    picked is the scripted model too, since no real one can be reached.
     """
     from ..agent import AgentView
 
@@ -225,6 +226,9 @@ def seed_scene() -> DemoScene:
     analyzers = _analyzers(demo, now)
     agent = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
                       cores={"lambda": analyzers["lambda_functions"]}, chat_model=demo._demo_model(ONLY_ANSWERS))
+    agent.core._clients["bedrock"] = analyzers["bedrock_chat"]._clients["bedrock"]
+    agent.core._new_chat_model = lambda: demo._demo_model(ONLY_ANSWERS).model_copy(
+        update={"model_name": f"{agent.core.model_id} (scripted)"})
     return DemoScene({service: _view(service, core) for service, core in analyzers.items()}, agent)
 
 

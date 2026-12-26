@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
@@ -128,6 +129,7 @@ def _demo_views() -> dict:
     bedrock_clients = demo.seed_bedrock_kb() or {}
     SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
                                      lambda_clients=lambda_clients.get("clients"), chat_model=demo._demo_model())
+    SERVED_AGENT["view"].core._clients["bedrock"] = bedrock_clients["clients"]["bedrock"]
     s3_core = S3Analyzer(region="us-east-1")
     kb_core = BedrockKBAnalyzer(region="us-east-1", **bedrock_clients)
     s3_core._simulate = kb_core._simulate = simulated
@@ -3356,6 +3358,90 @@ def test_a_slash_in_the_agents_box_lists_its_commands(page, served):
     assert box.input_value() == "/slow "
     assert menu.count() == 0
     page.locator(".aa-ag-hint", has_text="Why is it slow?").wait_for()
+
+
+@pytest.fixture
+def switchable_agent(served) -> Iterator[Any]:
+    """
+    The served agent, whose model can be switched: whichever is picked is the scripted one, which is put back after.
+    """
+    core = SERVED_AGENT["view"].core
+    scripted = core.given_chat_model
+    core._new_chat_model = lambda: scripted.model_copy(update={"model_name": core.model_id})
+    core.new_conversation()
+    yield core
+    del core._new_chat_model
+    core.use_model(chat_model=scripted)
+
+
+def test_a_click_in_the_question_box_switches_the_model(page, served, switchable_agent):
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    button = page.locator(".aa-ag-model")
+    button.click()
+    menu = page.locator(".aa-mp-pop")
+
+    expect(menu.locator(".aa-mp-group").first).to_contain_text("Suggested")
+    expect(menu.locator(".aa-mp-line").first).to_contain_text("Claude Haiku 4.5")
+    menu.get_by_role("radio", name="Anywhere").click()
+    menu.locator(".aa-mp-line", has_text="Claude Sonnet 5").click()
+
+    expect(menu).to_have_count(0)
+    expect(button).to_contain_text("Claude Sonnet 5")
+    assert switchable_agent.model_id == "global.anthropic.claude-sonnet-5"
+
+
+def test_the_model_menu_works_from_the_keyboard_and_esc_closes_it(page, served, switchable_agent):
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-model").click()
+    page.locator(".aa-mp-line").first.wait_for()
+    page.keyboard.type("nova")
+    expect(page.locator(".aa-mp-line")).to_have_count(3)
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-mp-pop")).to_have_count(0)
+
+    page.keyboard.press("Enter")
+    page.locator(".aa-mp-line").first.wait_for()
+    page.keyboard.type("nova pro")
+    page.keyboard.press("Enter")
+
+    expect(page.locator(".aa-ag-model")).to_contain_text("Nova Pro")
+    assert switchable_agent.model_id == "amazon.nova-pro-v1:0"
+
+
+def test_another_model_asks_before_it_ends_a_conversation(page, served, switchable_agent):
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours, and why?")
+    page.locator(".aa-ag-input").press("Enter")
+    page.locator(".aa-ag-answer").wait_for()
+
+    page.locator(".aa-ag-model").click()
+    page.locator(".aa-mp-line", has_text="Claude Opus 5.5").first.click()
+    strip = page.locator(".aa-mp-strip")
+    expect(strip).to_contain_text("Switch to Claude Opus 5.5? It starts a new conversation.")
+    strip.get_by_role("button", name="Keep this one").click()
+    expect(strip).to_have_count(0)
+    expect(page.locator(".aa-ag-turn")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-mp-pop")).to_have_count(0)
+
+    page.locator(".aa-ag-model").click()
+    page.locator(".aa-mp-line", has_text="Claude Opus 5.5").first.click()
+    page.get_by_role("button", name="Switch", exact=True).click()
+    expect(page.locator(".aa-ag-model")).to_contain_text("Claude Opus 5.5")
+    expect(page.locator(".aa-ag-turn")).to_have_count(0)
+
+
+def test_a_provider_that_cant_be_used_says_why_in_the_menu(page, served, monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    SERVED_AGENT["view"].core.new_conversation()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-model").click()
+    page.get_by_role("tab", name="OpenAI", exact=True).click()
+    expect(page.locator(".aa-mp-other")).to_contain_text("What the agent reads goes to OpenAI, outside AWS.")
+    page.get_by_role("button", name="Use gpt-4.1", exact=True).click()
+
+    expect(page.locator(".aa-mp-strip")).to_contain_text("OPENAI_API_KEY")
+    assert SERVED_AGENT["view"].core.provider != "openai"
 
 
 def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(page, served):

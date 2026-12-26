@@ -9,6 +9,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ## [Unreleased]
 
+### Changed
+
+- 🤖 **Browser: the agent's model is picked in the question box** ([#553](https://github.com/utkarsh5026/aws-analyzer/pull/553))
+  - Click the model's name beside Send, then a model: it switches at once, and asks first when that would end a conversation.
+  - One searchable list with prices, suggested models first; one switch says how far requests may travel.
+  - The other providers are in the same menu, each saying where what the agent reads goes.
+
 ## [0.90.0] - 2026-12-26
 
 ### Added
