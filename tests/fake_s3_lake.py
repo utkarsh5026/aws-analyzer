@@ -69,12 +69,22 @@ class _Lake:
         return s3_backends[DEFAULT_ACCOUNT_ID]["aws"].buckets[BUCKET].keys.getlist(key)[-1]
 
 
+def month_folder(now: datetime, months_ago: int) -> str:
+    """
+    The folder of the month that many calendar months before now's: '2026/11'. Going back 30 days at a time instead
+    names a month with 31 days twice on some dates, and its files would be written over.
+    """
+    year, month = divmod(now.year * 12 + now.month - 1 - months_ago, 12)
+    return f"{year}/{month + 1:02d}"
+
+
 def _seed_events(lake: _Lake) -> None:
+    newest = lake.now - timedelta(days=2)
     for month in range(MONTHS):
-        when = lake.now - timedelta(days=30 * month + 2)
+        folder = month_folder(newest, month)
         for part in range(8):
             size = (240 + 37 * ((month * 5 + part * 3) % 11)) * MB
-            lake.put(f"events/{when:%Y}/{when:%m}/part-{part:03d}.parquet", days=30 * month + 2 + part / 8, size=size)
+            lake.put(f"events/{folder}/part-{part:03d}.parquet", days=30 * month + 2 + part / 8, size=size)
     for day in range(30):
         lake.put(f"events/live/{day:02d}.json.gz", days=day + 0.2, size=(8 + day % 5) * MB)
 

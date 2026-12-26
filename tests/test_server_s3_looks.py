@@ -7,7 +7,7 @@ that adds a lifecycle rule beside the ones a bucket has.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from botocore.exceptions import ClientError
@@ -71,6 +71,13 @@ def test_old_versions_come_with_each_files_history(client):
     first = body["histories"][0]
     assert first["key"] == "reports/dashboard.parquet" and first["versions"][0]["is_current"]
     assert sum(row[3] for row in body["by_age"]) == body["replaced"]["size"] + body["deleted"]["size"]
+
+
+def test_the_lake_names_each_month_once_whatever_the_date():
+    for day in range(366):
+        now = datetime(2026, 1, 1) + timedelta(days=day)
+        folders = [fake_s3_lake.month_folder(now, month) for month in range(fake_s3_lake.MONTHS)]
+        assert len(set(folders)) == fake_s3_lake.MONTHS and folders[0] == f"{now:%Y/%m}"
 
 
 def test_two_folders_come_side_by_side(client):

@@ -37,6 +37,9 @@ FIELD_VARIABLES = {
     "ip": ("$context.identity.sourceIp",),
     "user": ("$context.authorizer.claims.sub", "$context.authorizer.principalId", "$context.identity.user",
              "$context.identity.caller"),
+    "error_type": ("$context.error.responseType",),
+    "auth_error": ("$context.authorizer.error", "$context.authenticate.error", "$context.authorize.error"),
+    "firewall": ("$context.waf.status", "$context.wafResponseCode"),
 }
 
 FALLBACK_KEYS = {
@@ -54,6 +57,9 @@ FALLBACK_KEYS = {
     "lambda_request": ("integrationRequestId", "awsEndpointRequestId", "lambdaRequestId"),
     "ip": ("ip", "sourceIp", "source_ip"),
     "user": ("user", "caller", "principalId"),
+    "error_type": ("errorType", "responseType"),
+    "auth_error": ("authorizerError", "authError"),
+    "firewall": ("wafStatus", "wafResponseCode"),
 }
 
 NUMBER_FIELDS = ("latency_ms", "integration_ms", "authorizer_ms")
@@ -176,7 +182,7 @@ def _to_call(values: dict[str, Any], when: datetime, message: str) -> Call:
     for name in NUMBER_FIELDS:
         setattr(call, name, _number(clean.get(name)))
     for name in ("request_id", "method", "path", "route", "error", "integration_error", "integration_status",
-                 "lambda_request", "ip", "user"):
+                 "lambda_request", "ip", "user", "error_type", "auth_error", "firewall"):
         setattr(call, name, str(clean.get(name) or ""))
     return call
 
@@ -212,7 +218,9 @@ def missing_fields(log_format: LogFormat) -> list[str]:
 
 def suggested_format(kind: str) -> str:
     """
-    An access log format that logs what the Calls reports read, as JSON to paste into the stage's settings.
+    An access log format that logs what the Calls reports read, as JSON to paste into the stage's settings: with the
+    kind of error and why the authorizer refused a call, and for a REST API what its firewall (WAF) answered, which
+    are what tells one 401 or 403 from another.
     """
     route = "$context.routeKey" if kind != "REST" else "$context.resourcePath"
     fields = {
@@ -221,7 +229,10 @@ def suggested_format(kind: str) -> str:
         "integrationLatency": "$context.integration.latency", "integrationStatus": "$context.integration.status",
         "integrationRequestId": "$context.integration.requestId", "error": "$context.error.message",
         "integrationError": "$context.integrationErrorMessage", "authorizerLatency": "$context.authorizer.latency",
+        "errorType": "$context.error.responseType", "authorizerError": "$context.authorizer.error",
     }
+    if kind == "REST":
+        fields["wafStatus"] = "$context.waf.status"
     return json.dumps(fields, separators=(",", ":"))
 
 

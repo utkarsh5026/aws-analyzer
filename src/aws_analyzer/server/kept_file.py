@@ -24,21 +24,36 @@ def read_kept(path: Path | None) -> dict[str, Any]:
     return kept if isinstance(kept, dict) else {}
 
 
-def write_kept(path: Path | None, changed: dict[str, Any]) -> bool:
+def stamp_of(path: Path | None) -> tuple[int, int, int] | None:
     """
-    Puts these keys in the file and leaves its others as they are. False when there's no file to keep them in, or it
-    couldn't be written.
+    What tells one writing of a file from the next, None when it isn't there.
     """
-    if path is None:
-        return False
-    kept = {**read_kept(path), **changed}
+    try:
+        there = os.stat(path) if path else None
+    except OSError:
+        return None
+    return (there.st_mtime_ns, there.st_ino, there.st_size) if there else None
+
+
+def write_private(path: Path, value: Any) -> bool:
+    """
+    Writes a value as JSON to <name>.part, readable by this user only, then renames it. False when it couldn't.
+    """
     part = path.with_name(f"{path.name}.part")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         descriptor = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-            json.dump(kept, file, indent=2)
+            json.dump(value, file, indent=2)
         os.replace(part, path)
     except OSError:
         return False
     return True
+
+
+def write_kept(path: Path | None, changed: dict[str, Any]) -> bool:
+    """
+    Puts these keys in the file and leaves its others as they are. False when there's no file to keep them in, or it
+    couldn't be written.
+    """
+    return path is not None and write_private(path, {**read_kept(path), **changed})

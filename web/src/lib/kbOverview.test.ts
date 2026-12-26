@@ -35,7 +35,7 @@ function page(overrides: Partial<KbOverview>): KbOverview {
 describe("kbVerdictLinks", () => {
   it("puts the failed files first and fills the last button", () => {
     const links = kbVerdictLinks(page({ tally: { total: 9, current: 4, failed: 2, waiting: 3, unread: 0 } }), "kb");
-    expect(links.map((link) => link.label)).toEqual(["Failed files", "Files to sync"]);
+    expect(links.map((link) => link.label)).toEqual(["Failed files", "Sync them"]);
     expect(links[0]?.href).toContain("state=failed");
     expect(links.map((link) => link.isPrimary)).toEqual([false, true]);
   });

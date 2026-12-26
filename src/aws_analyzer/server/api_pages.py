@@ -12,10 +12,12 @@ the page draws with the pure analysis in apigateway/analysis/overview.py:
               wait marked
     causes    how calls failed in the access log's last day, server errors first
     findings  api_findings and error_findings, worst first; `passing`, the checks it passed
+    gates     how many of the log's calls stopped at each of the six gates; `answers`, what Nim says when asked
     cost      what it costs a month by part, and how each part was worked out
 
 What it read is kept by ApiReads (api_reads.py) for READ_KEPT seconds, so moving between the page's tabs reads nothing.
-Nothing here sends a request to the API or changes it: every fix is a command to copy.
+Nothing here sends a request to the API (api_checks.py's Test tab does, when asked) or changes it: every fix is a
+command to copy.
 """
 
 from __future__ import annotations
@@ -24,9 +26,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from .._kit.fmt import _utcnow
 from ..apigateway.analysis import ApiVerdict, Backend, Cause, CostPart, RouteLine, api_overview, cost_parts
+from ..apigateway.analysis.answers import gate_answers
+from ..apigateway.analysis.gates import GateStep, gate_counts, gates_sentence
 from ..apigateway.models import Api, ApiNumbers, ApiReport, ErrorReport
 from .api_reads import ApiReads
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 ERRORS_SINCE = "24h"
@@ -104,6 +108,9 @@ class ApiPage:
     passing: list[str]
     cost: list[CostPart]
     monthly: float
+    gates: list[GateStep] = field(default_factory=list)
+    gates_say: str = ""
+    answers: list[PageAnswer] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
 
@@ -156,12 +163,16 @@ def api_page(report: ApiReport, errors: ErrorReport | None, prices: dict[str, fl
     overview = api_overview(report, errors, prices)
     api = report.api
     cost = cost_parts(api, report.numbers, prices)
+    calls = errors.page.calls if errors is not None and errors.page is not None else []
+    steps = gate_counts(calls, report.stage)
     return ApiPage(
         api=_page_api(api, report), days=report.days, read_at=read_at, verdict=overview.verdict,
         numbers=_page_numbers(api, report.numbers), daily=_days(report.numbers, read_at), routes=overview.routes,
         routes_from=overview.routes_from, backends=overview.backends, causes=overview.causes,
         causes_from=overview.causes_from, findings=page_findings(overview.findings), passing=overview.passing,
         cost=cost, monthly=sum(part.monthly for part in cost), notes=_notes(report, errors),
+        gates=steps if calls else [], gates_say=gates_sentence(steps, len(calls)) if calls else "",
+        answers=page_answers(gate_answers(steps, calls)),
         errors={**api.errors, **report.errors, **read_errors},
     )
 

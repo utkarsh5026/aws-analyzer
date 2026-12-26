@@ -33,6 +33,7 @@ import uvicorn
 from moto import mock_aws
 
 import fake_apigateway
+import fake_apigateway_setup
 import fake_s3_lake
 import fake_live_execution
 import fake_logs
@@ -50,6 +51,7 @@ from aws_analyzer.ecs import ECSAnalyzer
 from aws_analyzer.glue import GlueAnalyzer
 from aws_analyzer.iam import IAMAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
+from aws_analyzer.rds import RDSAnalyzer
 from aws_analyzer.redshift import RedshiftAnalyzer
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
@@ -106,6 +108,7 @@ def _free_port() -> int:
 
 
 SERVED_AGENT: dict = {}
+DEMO_SYNC_SECONDS = 2.0
 
 
 def _demo_views() -> dict:
@@ -115,6 +118,7 @@ def _demo_views() -> dict:
     fake_s3_lake's warehouse beside them.
     """
     demo = _demo_module()
+    demo.SYNC_SECONDS = DEMO_SYNC_SECONDS
     demo.seed_s3()
     fake_s3_lake.seed(datetime.now(timezone.utc))
     demo.seed_dynamodb()
@@ -175,11 +179,15 @@ def _no_functions(now: datetime) -> None:
 
 def _apigateway_view() -> APIGatewayView:
     """
-    API Gateway's View over acme's six APIs and their CloudWatch numbers, without the Lambda functions behind them.
+    API Gateway's View over acme's six APIs and their CloudWatch numbers, without the Lambda functions behind them, and
+    what its Test tab sends calls through: a stand-in for the internet.
     """
     with patch.object(fake_apigateway, "_functions", _no_functions):
         seeded = _demo_module().seed_apigateway()
-    return APIGatewayView(APIGatewayAnalyzer(region="us-east-1", **seeded), mode="html", progress="off")
+    core = APIGatewayAnalyzer(region="us-east-1", **seeded)
+    fake_apigateway_setup.add_clients(core)
+    core.api_transport = fake_apigateway_setup.Caller(core)
+    return APIGatewayView(core, mode="html", progress="off")
 
 
 def _stepfunctions_view() -> StepFunctionsView:
@@ -228,6 +236,13 @@ def _glue_view() -> PagesOnlyView:
     return PagesOnlyView(GlueAnalyzer(region="us-east-1", **_demo_module().seed_glue()))
 
 
+def _rds_view() -> PagesOnlyView:
+    """
+    RDS's reads over acme's databases, which have pages only too.
+    """
+    return PagesOnlyView(RDSAnalyzer(region="us-east-1", **_demo_module().seed_rds()))
+
+
 def _redshift_view() -> PagesOnlyView:
     """
     Redshift's reads over acme's clusters and workgroups, which have pages only too.
@@ -252,6 +267,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["athena"] = _athena_view()
         SERVED_VIEWS["ecs"] = _ecs_view()
         SERVED_VIEWS["glue"] = _glue_view()
+        SERVED_VIEWS["rds"] = _rds_view()
         SERVED_VIEWS["redshift"] = _redshift_view()
         SERVED_VIEWS["iam"] = _iam_view()
         _demo_module().seed_cloudwatch_logs()
@@ -573,6 +589,7 @@ SCENE_ADDRESSES = {
     "apigateway": "#/apigateway/@api/orders-api", "vpc": "#/vpc/@vpc/acme-prod",
     "bedrock_kb": "#/bedrock_kb/@kb/support-docs", "opensearch": "#/opensearch/@store/vectors-prod",
     "ecs": "#/ecs/@service/prod%2Fcheckout-api", "glue": "#/glue/@job/orders-daily-etl",
+    "rds": "#/rds/@database/instance%2Forders-db",
     "redshift": "#/redshift/@warehouse/cluster%2Forders-dw",
     "iam": "#/iam/@role/acme-lambda-role",
 }
@@ -1353,7 +1370,8 @@ def test_a_knowledge_base_with_no_files_to_list_draws_its_syncs_instead(page, se
 
 def test_the_files_tab_lists_problems_first_and_narrows_with_chips_and_the_search(page, served):
     _open(page, served, KB_FILES)
-    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs code").first).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs")).to_contain_text("37 of 44 files synced")
     expect(page.locator(".aa-ov-verdict")).to_contain_text("2 files failed to index")
     expect(page.locator(".aa-kb-file").first).to_be_in_viewport()
     page.locator(".aa-chip", has_text="Failed").click()
@@ -3620,6 +3638,57 @@ def test_a_redshift_workgroup_has_no_events_and_a_paused_cluster_no_made_up_cost
     expect(page.locator(".aa-ov-strip")).to_contain_text("not known")
 
 
+def test_the_rds_list_leads_with_the_worst_and_narrows(page, served):
+    _open(page, served, "#/rds")
+    names = page.locator(".aa-dbl-name")
+    expect(names).to_have_count(8)
+    expect(page.locator(".aa-db-short")).to_have_count(3)
+    expect(page.locator(".aa-db-short").first).to_contain_text("6 daysuntil its disk is full")
+    expect(page.locator(".aa-db-money")).to_contain_text("nobody uses it")
+    expect(page.locator(".aa-dbl-row", has_text="Filling up")).to_contain_text("89%")
+    page.locator(".aa-fl-views button", has_text="Near a limit").click()
+    expect(names).to_have_text(["orders-db", "search-api", "sessions-db"])
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.locator("#aa-dbl-find").fill("arn:aws:rds:us-east-1:123456789012:db:sessions-db")
+    expect(names).to_have_text(["sessions-db"])
+    page.locator(".aa-dbl-row a").click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("of about 341")
+
+
+def test_a_databases_page_leads_from_whats_running_out_to_the_statements_behind_it(page, served):
+    _open(page, served, "#/rds/@database/instance%2Forders-db")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("Its disk is full in about 6 days")
+    expect(page.locator(".aa-db-chart")).to_contain_text("if it keeps growing like this")
+    expect(page.locator(".aa-db-forecast")).to_contain_text("Full,")
+    expect(page.locator(".aa-db-busiest")).to_contain_text("SELECT * FROM order_items")
+    page.locator(".aa-db-limit", has_text="CPU").click()
+    expect(page).to_have_url(re.compile(r"look=cpu$"))
+    expect(page.locator(".aa-db-chart")).to_contain_text("Its CPU keeps up")
+    expect(page.locator(".aa-db-forecast")).to_have_count(0)
+    page.locator(".aa-pagetabs a", has_text="Queries").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("One statement is 58% of its load")
+    expect(page.locator(".aa-db-query").first).to_contain_text("SELECT * FROM order_items")
+    expect(page.locator(".aa-db-load")).to_contain_text("2 vCPUs")
+    expect(page.locator(".aa-db-statement")).to_contain_text("Without it, the busiest moment goes from")
+    page.locator(".aa-db-query", has_text="UPDATE orders").click()
+    expect(page.locator(".aa-db-statement")).to_contain_text("EXPLAIN UPDATE orders")
+    expect(page.locator(".aa-db-statement")).to_contain_text("Another transaction holds the rows it wants")
+    assert "query=digest-2" in page.url
+    expect(page.locator(".aa-db-questions")).to_contain_text("pg_stat_activity")
+    page.locator(".aa-db-question", has_text="What blocks what?").click()
+    expect(page.locator(".aa-db-questions pre")).to_contain_text("pg_blocking_pids")
+    page.locator(".aa-pagetabs a", has_text="Settings").click()
+    expect(page.locator(".aa-db")).to_contain_text("psql \"host=orders-db")
+
+
+def test_a_database_that_records_no_queries_says_how_to_turn_it_on(page, served):
+    _open(page, served, "#/rds/@database/instance%2Flegacy-crm?tab=queries")
+    expect(page.locator(".aa-db-dark")).to_contain_text("--enable-performance-insights")
+    page.evaluate("location.hash = '#/rds/@database/cluster%2Fcheckout?tab=queries'")
+    page.locator(".aa-db-members-pick a", has_text="reader").click()
+    expect(page.locator(".aa-db-members-pick .aa-on")).to_contain_text("reader")
+
+
 def test_a_glue_jobs_runs_narrow_and_its_settings_hide_values(page, served):
     _open(page, served, "#/glue/@job/clickstream-sessions")
     page.locator(".aa-gl-causes a", has_text="Ran out of memory").click()
@@ -3672,6 +3741,23 @@ def test_a_pasted_refusal_is_asked_of_iam_and_answered_with_the_policy(page, ser
     page.get_by_role("button", name="Ask IAM").click()
     expect(page.locator(".aa-iam-answer")).to_contain_text("No, it may not s3:PutObject")
     expect(page.locator(".aa-iam-fix")).to_contain_text("aws iam put-role-policy --role-name acme-lambda-role")
+
+
+def test_a_refusal_typed_the_moment_the_check_form_appears_is_kept(page, served):
+    page.add_init_script("""
+        new MutationObserver((changes, watching) => {
+            const box = document.querySelector(".aa-iam-check-form input");
+            if (!box) return;
+            watching.disconnect();
+            box.value = "not authorized to perform: s3:PutObject on resource: arn:aws:s3:::acme-raw/a.csv because";
+            box.dispatchEvent(new Event("input", { bubbles: true }));
+            window.typedAtOnce = true;
+        }).observe(document, { childList: true, subtree: true });
+    """)
+    _open(page, served, "#/iam/@role/acme-lambda-role?tab=check")
+    page.wait_for_function("window.typedAtOnce")
+    page.wait_for_timeout(300)
+    expect(page.get_by_label("To what (blank: anything)")).to_have_value("arn:aws:s3:::acme-raw/a.csv")
 
 
 def test_the_vpc_list_leads_with_the_vpc_that_cant_get_out_and_opens_it(page, served):
@@ -3738,7 +3824,7 @@ def test_the_syncs_tab_says_how_they_went_what_each_did_and_how_to_start_the_nex
     expect(page.locator(".aa-ov-verdict")).to_contain_text("The last sync of docs-s3 left 2 files out")
     expect(page.locator(".aa-kby-sync")).to_have_count(6)
     expect(page.locator(".aa-kby-sync", has_text="nothing indexed")).to_contain_text("s3:GetObject")
-    expect(page.locator(".aa-kb-syncs code")).to_contain_text("start-ingestion-job")
+    expect(page.locator(".aa-kb-syncs code").first).to_contain_text("start-ingestion-job")
     expect(page.locator(".aa-report")).to_have_count(0)
     page.locator(".aa-ov-verdict a", has_text="Failed files").click()
     expect(page.locator(".aa-kb-file")).to_have_count(2)
@@ -3828,6 +3914,68 @@ def test_an_apis_other_tabs_say_why_calls_failed_and_how_the_stages_differ(page,
     page.locator(".aa-pagetabs a, .aa-pagetabs button", has_text="Stages").first.click()
     expect(page.locator(".aa-ov-verdict")).to_contain_text("dev has 3 settings to change")
     expect(page.locator(".aa-ag-stages")).to_contain_text("X-Ray tracing")
+
+
+def test_nim_finds_out_why_a_pasted_error_happened_and_keeps_it_out_of_the_address(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=why&stage=prod")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Tell me what the caller saw")
+    page.get_by_label("What the caller saw").fill('POST /prod/orders\n504 {"message": "Endpoint request timed out"}')
+    page.get_by_role("button", name="Find out why").click()
+    expect(page.locator(".aa-why-reason").first).to_be_visible()
+    expect(page.locator(".aa-gate-bad")).to_contain_text("Backend")
+    expect(page.locator(".aa-chip.aa-on")).to_have_text("504 Endpoint request timed out")
+    assert "timed" not in page.url
+    page.locator(".aa-chip", has_text="403 Missing Authentication Token").click()
+    page.wait_for_function("location.hash.includes('kind=missing-route')")
+    expect(page.locator(".aa-gate[aria-pressed=true]")).to_contain_text("Address")
+
+
+def test_a_test_call_goes_only_when_sent_and_its_token_stays_in_the_page(page, served):
+    sent = SERVED_VIEWS["apigateway"].core.api_transport.sent
+    before = len(sent)
+    _open(page, served, "#/apigateway/@api/orders-api?tab=test&stage=prod&route=GET+%2Forders")
+    expect(page.locator(".aa-test-form")).to_contain_text("never saved or logged")
+    page.locator(".aa-test-form input[type=password]").fill("page-only-token")
+    assert len(sent) == before
+    page.locator(".aa-test-send").click()
+    expect(page.locator(".aa-test-answer")).to_be_visible()
+    expect(page.locator(".aa-gates-panel h2")).to_have_text("How far it got")
+    assert len(sent) == before + 1
+    assert "page-only-token" not in page.url
+    assert "page-only-token" not in page.evaluate("JSON.stringify([{...localStorage}, {...sessionStorage}])")
+    expect(page.locator(".aa-test-answer")).not_to_contain_text("page-only-token")
+    page.locator(".aa-test-route", has_text="DELETE").click()
+    expect(page.locator(".aa-test-form")).to_contain_text("never sent from here")
+    expect(page.locator(".aa-test-send")).to_have_count(0)
+    expect(page.locator(".aa-test-answer")).to_have_count(0)
+
+
+def test_the_check_up_opens_a_cell_and_calls_the_safe_routes_when_asked(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=checkup&stage=prod")
+    cells = page.locator(".aa-checkup-cell")
+    expect(cells.first).to_be_visible()
+    expect(page.locator(".aa-checkup-cell[aria-pressed=true]")).to_have_count(1)
+    page.locator(".aa-checkup tbody tr", has_text="GET /health").locator(".aa-checkup-cell").first.click()
+    page.wait_for_function("decodeURIComponent(location.hash).replaceAll('+', ' ').includes('cell=GET /health|stage')")
+    expect(page.locator(".aa-nim-note")).to_contain_text("GET /health")
+    page.get_by_role("button", name="safe route").click()
+    expect(page.locator(".aa-checkup thead")).to_contain_text("Called just now")
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("I just called")
+
+
+def test_what_changed_compares_two_stages(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api?tab=changes&stage=prod")
+    expect(page.locator(".aa-ov-verdict")).to_be_visible()
+    page.get_by_role("button", name="Compare with dev").click()
+    page.wait_for_function("location.hash.includes('other=dev')")
+    expect(page.locator("section[aria-label='Edits and stages'] h2")).to_have_text("dev, against prod")
+
+
+def test_an_apis_overview_leads_to_the_tab_that_answers(page, served):
+    _open(page, served, "#/apigateway/@api/orders-api")
+    expect(page.locator(".aa-api-way")).to_have_count(4)
+    page.locator(".aa-api-way", has_text="It worked before").click()
+    page.wait_for_function("location.hash.includes('tab=changes')")
 
 
 def test_an_execution_opens_in_a_tab_of_its_own_with_everything_on_one_page(page, served):
@@ -4042,6 +4190,48 @@ def test_the_query_advisor_designs_the_index_that_is_missing(page, served):
     expect(index).to_contain_text("by-email")
     page.get_by_label("Value to ask by").fill("")
     expect(page.get_by_text("Give an example value for email.")).to_be_visible()
+
+
+def test_the_overview_asks_the_query_writer_in_plain_words(page, served):
+    _open(page, served, "#/dynamodb/@table/orders")
+    ask = page.get_by_label("Ask for a query")
+    expect(ask.get_by_role("button", name="The 20 newest for one status, by created")).to_be_visible()
+    ask.get_by_label("What you want from the table").fill("The latest failed orders, newest first")
+    page.keyboard.press("Enter")
+    card = page.locator(".aa-qw-card")
+    expect(card).to_contain_text("Failed orders of the last six months, newest first", timeout=30_000)
+    expect(card).to_contain_text("Query on the index by-status")
+    expect(card.locator("pre").first).to_contain_text("KeyConditionExpression")
+    card.get_by_role("button", name="See what it finds").click()
+    expect(card.locator(".aa-ddb-row").first).to_contain_text("failed")
+    page.reload()
+    expect(page.locator(".aa-qw-card")).to_contain_text("Failed orders")
+    expect(page.locator(".aa-qw-turn")).to_have_count(1)
+    page.get_by_role("button", name="Start over").click()
+    expect(page.get_by_role("heading", name="What do you want from orders?")).to_be_visible()
+
+
+def test_the_query_writer_says_what_is_wrong_with_a_query_and_why(page, served):
+    _open(page, served, "#/dynamodb/@table/orders")
+    page.get_by_role("link", name="Check a query of mine").click()
+    expect(page.get_by_role("button", name="Ask", exact=True)).to_be_disabled()
+    page.get_by_label("Your query").fill('table.query(KeyConditionExpression=Key("status").eq("failed"))')
+    page.get_by_label("The error it gave").fill("ValidationException: Query condition missed key schema element: pk")
+    page.get_by_role("button", name="Ask", exact=True).click()
+    wrong = page.get_by_label("What was wrong")
+    expect(wrong).to_contain_text("It gives status to the table, whose keys are pk and sk", timeout=30_000)
+    expect(page.locator(".aa-qw-pasted").first).to_contain_text("KeyConditionExpression")
+    page.get_by_role("button", name="Why this way?").click()
+    expect(page.locator(".aa-qw-turn")).to_have_count(2, timeout=30_000)
+    expect(page.locator(".aa-qw-turn").last).to_contain_text("partition key")
+    expect(wrong).to_be_visible()
+    page.get_by_label("What you want").fill("What did each customer spend in total?")
+    page.keyboard.press("Enter")
+    expect(page.get_by_label("The whole program")).to_contain_text("defaultdict", timeout=30_000)
+    page.get_by_label("Versions").get_by_role("button", name="1").click()
+    expect(wrong).to_be_visible()
+    page.get_by_role("button", name="Start over").click()
+    expect(page.locator(".aa-qw-start")).to_be_visible()
 
 
 def test_a_tables_schema_shows_what_each_kind_of_item_holds(page, served):
@@ -4406,7 +4596,7 @@ def test_a_watched_queue_that_gets_a_failed_message_says_so_on_any_page(page, se
     notice = page.locator(".aa-watch-notice")
     expect(notice).to_contain_text(f"{WATCHED_QUEUE}: 1 failed message")
     expect(page.locator(".aa-watch-count")).to_have_text("1")
-    assert page.title().startswith("(1) ")
+    expect(page).to_have_title(re.compile(r"^\(1\) "))
     notice.locator("a", has_text="Open Watch").click()
     expect(page.locator(".aa-watch-head h1")).to_have_text(f"{WATCHED_QUEUE} needs attention")
     expect(notice).to_have_count(0)
@@ -5040,3 +5230,14 @@ def test_a_functions_wires_open_the_things_they_name(page, served):
         expect(page.locator(".aa-ov-map, .aa-ov").first).to_be_visible()
     finally:
         lam.remove_permission(FunctionName="orders-etl", StatementId="wired-api")
+
+
+def test_syncing_a_data_source_says_how_many_files_it_dealt_with(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/sales-playbooks?tab=syncs")
+    panel = page.locator(".aa-kb-syncs")
+    expect(panel).to_contain_text("0 of 5 files synced", timeout=20_000)
+    panel.get_by_role("button", name="Sync crm-exports now").click()
+    expect(panel).to_contain_text("crm-exports is synced: 4 added", timeout=30_000)
+    expect(panel).to_contain_text("4 of 5 files synced", timeout=20_000)
+    expect(panel).to_contain_text("Nothing is waiting for a sync")
+    expect(panel.get_by_role("button", name="Sync crm-exports now")).to_be_enabled()

@@ -91,8 +91,22 @@ def test_theyre_kept_by_place_beside_the_watches(tmp_path):
     center.recovered("function|etl", NOW)
     NotificationCenter(path, "there").add(failure("other"))
     assert NotificationCenter(path, "here").shown().notifications == center.shown().notifications
-    assert path.stat().st_mode & 0o777 == 0o600 and [each.name for each in tmp_path.iterdir()] == [path.name]
+    assert path.stat().st_mode & 0o777 == 0o600 and {each.name for each in tmp_path.iterdir()} <= {path.name, f"{path.name}.lock"}
     assert notifications_path(None) is None
+
+
+def test_two_servers_keep_what_the_other_one_told(tmp_path):
+    path = tmp_path / "kept.json"
+    one, two = NotificationCenter(path, "here"), NotificationCenter(path, "here")
+    before = two.revision
+    first = one.add(failure("a", 1))
+    assert two.revision != before
+    two.add(failure("b"))
+    one.read([first])
+    assert [(each.thing, each.is_read) for each in two.shown().notifications] == [("b", False), ("a", True)]
+    assert one.shown().notifications == two.shown().notifications
+    path.write_text("broken")
+    assert len(one.shown().notifications) == 2
 
 
 @pytest.mark.parametrize("text", ["not json", "[]", '{"here": 3}', '{"here": [{"id": "x"}, 5]}'])
@@ -143,7 +157,7 @@ def test_a_watched_things_failure_is_kept_and_its_recovery_told_by_a_restarted_s
 
     again = watcher_here(tmp_path)
     again.read()
-    assert again.wall().events == [] and len(again.center.shown().notifications) == 1
+    assert [each.notification for each in again.wall().events] == [kept.id] and len(again.center.shown().notifications) == 1
     boto3.client("sqs", region_name=REGION).purge_queue(QueueUrl=dead_queue)
     again.read()
     again.read()

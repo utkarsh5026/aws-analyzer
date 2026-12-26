@@ -1,8 +1,8 @@
 """
 What an API Gateway API's page and its tabs read, once, on the service's analyzer (ReportRunner.core): its report
 (APIGatewayAnalyzer.report(), CloudWatch over some days) and what its stage's access log says over a window
-(APIGatewayAnalyzer.errors(): CloudWatch's counts and every call the log recorded, the failed ones grouped). Each is
-kept for READ_KEPT seconds, so moving between the page's tabs reads nothing again.
+(APIGatewayAnalyzer.errors(): CloudWatch's counts and every call the log recorded, the failed ones grouped), and how the
+stage is set up (APIGatewayAnalyzer.setup(): what it serves, its deployments, who may run its functions). Each is kept for READ_KEPT seconds, so moving between the page's tabs reads nothing again.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from .._kit.errors import _error_code
 from ..apigateway.analysis import group_errors
 from ..apigateway.models import ApiReport, ErrorReport
+from ..apigateway.setup_models import ApiSetup
 from .runner import ReportRunner
 
 SERVICE = "apigateway"
@@ -69,8 +70,20 @@ class ApiReads:
         """
         if not 1 <= days <= MOST_DAYS:
             raise ValueError(f"days must be from 1 to {MOST_DAYS}, not {days}.")
-        return self._kept_or_read(("report", name, stage, days),
-                                  lambda: self.core().report(name, stage=stage or None, days=days), refresh)
+
+        def read() -> ApiReport:
+            if refresh:
+                self.core().forget()
+            return self.core().report(name, stage=stage or None, days=days)
+
+        return self._kept_or_read(("report", name, stage, days), read, refresh)
+
+    def setup(self, report: ApiReport, *, refresh: bool = False) -> ApiSetup:
+        """
+        How the report's stage is set up.
+        """
+        key = ("setup", report.api.id, report.stage.name if report.stage is not None else "")
+        return self._kept_or_read(key, lambda: self.core().setup(report.api, report.stage), refresh)
 
     def log(self, report: ApiReport, *, since: str = "24h", until: str = "", refresh: bool = False) -> LogRead:
         """

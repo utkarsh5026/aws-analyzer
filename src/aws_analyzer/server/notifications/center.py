@@ -2,20 +2,23 @@
 What happened, newest first, and what was looked at. A failure is one notification from beginning to end: it's added
 when it starts, and its recovery ends that same one, so a night with three failures reads as three lines, each saying
 how it went. Kept in one small JSON file beside the watches' (off with them), by the profile and region the server
-reads, so a restarted server still knows; the oldest go once there are more than KEPT_MOST.
+reads, so a restarted server still knows; the oldest go once there are more than KEPT_MOST. Several servers may share the
+file, so one that changes it holds its lock and takes over what the others wrote first.
 """
 
 from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..kept_file import read_kept, write_kept
+from ..kept_file import read_kept, stamp_of, write_kept
+from ..watch.sharing import locked
 
 KEPT_MOST = 200
 
@@ -119,6 +122,7 @@ class NotificationCenter:
         self._made = f"{time.time_ns():x}"
         self._changes = 0
         self._under_way: dict[str, UnderWay] = {}
+        self._seen = stamp_of(path)
         self._kept = self._load()
 
     def _load(self) -> list[Notification]:
@@ -126,12 +130,41 @@ class NotificationCenter:
         found = [_notification_of(entry) for entry in entries] if isinstance(entries, list) else []
         return [notification for notification in found if notification is not None]
 
+    def _sync(self) -> None:
+        """
+        Takes over what another server wrote since the file was last read or written here. One that's gone or broken
+        changes nothing: what's kept in memory stays.
+        """
+        stamp = stamp_of(self.path)
+        if stamp is None or stamp == self._seen:
+            return
+        self._seen = stamp
+        if not read_kept(self.path):
+            return
+        kept = self._load()
+        if kept != self._kept:
+            self._kept = kept
+            self._changes += 1
+
+    @contextmanager
+    def _changing(self) -> Iterator[None]:
+        """
+        Holds the notifications and their file, as every server left them, while something of them is changed. Never
+        within another: the file's lock is taken anew each time.
+        """
+        lock_path = self.path.with_name(f"{self.path.name}.lock") if self.path else None
+        with self._lock, locked(lock_path):
+            self._sync()
+            yield
+
     @property
     def revision(self) -> str:
         """
         What changes whenever a notification does, and isn't the same in two servers.
         """
-        return f"{self._made}-{self._changes}"
+        with self._lock:
+            self._sync()
+            return f"{self._made}-{self._changes}"
 
     def _keep(self, notifications: list[Notification]) -> None:
         """
@@ -141,10 +174,11 @@ class NotificationCenter:
             return
         self._kept = notifications[:KEPT_MOST]
         self._changes += 1
-        write_kept(self.path, {self.place: [_entry(each) for each in self._kept]})
+        if write_kept(self.path, {self.place: [_entry(each) for each in self._kept]}):
+            self._seen = stamp_of(self.path)
 
     def _change(self, is_meant: Callable[[Notification], bool], **changes: Any) -> None:
-        with self._lock:
+        with self._changing():
             self._keep([replace(each, **changes) if is_meant(each) else each for each in self._kept])
 
     def shown(self) -> NotificationList:
@@ -152,7 +186,8 @@ class NotificationCenter:
         Every notification, newest first, and what's under way.
         """
         with self._lock:
-            return NotificationList(list(self._kept), self.revision, list(self._under_way.values()))
+            revision = self.revision
+            return NotificationList(list(self._kept), revision, list(self._under_way.values()))
 
     def begin(self, started: UnderWay) -> None:
         """
@@ -169,14 +204,14 @@ class NotificationCenter:
         with self._lock:
             if self._under_way.pop(started_id, None) is not None:
                 self._changes += 1
-            if notification is not None:
-                self.add(notification)
+        if notification is not None:
+            self.add(notification)
 
     def add(self, notification: Notification) -> str:
         """
         Adds one and returns its ID; one that's there already (two pages saw the same command finish) stays as it is.
         """
-        with self._lock:
+        with self._changing():
             if all(each.id != notification.id for each in self._kept):
                 newest_first = sorted([notification, *self._kept], key=lambda each: each.at, reverse=True)
                 self._keep(newest_first)
@@ -187,6 +222,7 @@ class NotificationCenter:
         The failure of a thing that hasn't ended, if there's one.
         """
         with self._lock:
+            self._sync()
             return next((each for each in self._kept if each.thing == thing and each.state == GOING_ON), None)
 
     def recovered(self, thing: str, at: datetime) -> str:
@@ -218,5 +254,5 @@ class NotificationCenter:
         """
         Forgets everything but the failures still going on, which are then read: they still have an ending to tell.
         """
-        with self._lock:
+        with self._changing():
             self._keep([replace(each, is_read=True) for each in self._kept if each.state == GOING_ON])

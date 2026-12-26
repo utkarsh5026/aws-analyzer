@@ -43,6 +43,7 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
     ),
     "apigateway": (
         "apigateway:GET", "cloudwatch:GetMetricData", "logs:FilterLogEvents", "lambda:GetFunction",
+        "lambda:GetPolicy", "lambda:ListVersionsByFunction",
     ),
     "cloudwatch_logs": (
         "logs:DescribeLogGroups", "logs:FilterLogEvents", "logs:GetLogEvents", "cloudwatch:GetMetricData",
@@ -55,6 +56,11 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "glue": (
         "glue:ListJobs", "glue:GetJobs", "glue:GetJob", "glue:GetTriggers", "glue:GetJobRuns", "glue:GetJobRun",
         "cloudwatch:GetMetricData", "logs:DescribeLogStreams", "logs:GetLogEvents",
+    ),
+    "rds": (
+        "rds:DescribeDBInstances", "rds:DescribeDBClusters", "rds:DescribeDBMajorEngineVersions",
+        "rds:DescribePendingMaintenanceActions", "rds:DescribeDBParameters", "rds:DescribeDBClusterParameters",
+        "rds:DescribeEvents", "cloudwatch:GetMetricData", "pi:DescribeDimensionKeys", "pi:GetResourceMetrics",
     ),
     "redshift": (
         "redshift:DescribeClusters", "redshift:DescribeReservedNodes", "redshift:DescribeLoggingStatus",

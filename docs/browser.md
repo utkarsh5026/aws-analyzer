@@ -53,6 +53,7 @@ Using it
 -   [What needs fixing in a service?](#attention) <span class="how">open its page</span>
 -   [Which of my functions need me?](#functions) <span class="how">click Lambda</span>
 -   [Which of my APIs are failing or open to anyone?](#apis) <span class="how">API Gateway</span>
+-   [Someone got a 403 from my API. Why?](#api-why) <span class="how">An API's page</span>
 -   [What's wrong with a function, and what's it connected to?](#overview) <span class="how">its Overview tab</span>
 -   [How fast does it run, and how close to the timeout?](#performance) <span class="how">its Performance tab</span>
 -   [Would less memory save money?](#cost) <span class="how">its Cost tab</span>
@@ -96,6 +97,8 @@ Using it
 -   [Why did this ECS task stop?](#ecs-tasks) <span class="how">its service's Tasks tab</span>
 -   [Which Glue job is failing, and what does it cost?](#glue-jobs) <span class="how">Glue jobs</span>
 -   [Why did this Glue run fail?](#glue-run) <span class="how">the run's page</span>
+-   [Is my RDS database full, slow or out of connections?](#rds) <span class="how">RDS & Aurora</span>
+-   [Which queries keep my database busy?](#rds-queries) <span class="how">its Queries tab</span>
 -   [Is my Redshift cluster paid for while nobody uses it?](#redshift) <span class="how">Redshift</span>
 -   [Why are Redshift queries slow?](#redshift-queries) <span class="how">the Queries tab</span>
 -   [Which roles are too open, or can do too much?](#iam) <span class="how">IAM roles</span>
@@ -324,9 +327,11 @@ Only the open set is read, so the others cost nothing and don't tell you anythin
 
     `aws-analyzer serve` does the reading, so it's the same however many browser tabs are open: a queue's counts (GetQueueAttributes, never ReceiveMessage), a Standard state machine's newest executions (ListExecutions) and a table's status (DescribeTable, never its items) every 20 seconds, and each thing's CloudWatch numbers once a minute, in one GetMetricData request for up to 500 metrics. A function's newest log lines, an API's access log and the end of a failed execution's history are read only while it's failing. The list of lines is read only while the tab is open (FilterLogEvents, which costs nothing). The wall says what that costs, about 7 cents for four things over a working day.
 
-    It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does.
+    It stops reading when no page has asked for 12 hours, and starts again when you open one. Closing the page doesn't stop it before that; stopping `aws-analyzer serve` does. Start it again and it goes on watching by itself, before you open a page, for those 12 hours. Something that began failing while it was stopped is told then; something that failed and recovered meanwhile isn't.
 
-    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, and what to tell you about each), so it's there next time and a restarted server goes on waiting. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
+    Run two servers on the same profile and region and they share one wall. One of them reads AWS and the other shows what it read, so you pay once; stop the one that reads and the other takes over. On Windows, each reads for itself.
+
+    What you watch is kept in one small file on your machine, `~/.cache/aws-analyzer/watch/watches.json` (names, your saved sets, what to tell you about each, and a week of what failed and recovered), so it's there next time and a restarted server goes on waiting. Small files beside it hold the newest wall and say which server reads. `AWS_ANALYZER_WATCHES` names another file, or `off` to keep nothing.
 
 ## Everything that happened, behind the bell { #notifications }
 
@@ -511,7 +516,34 @@ The worst API's first warning sits above the list in a sentence, with a link to 
 - **The views** show all of them, and, when any is, the failing ones, those open to anyone, those near their time limit, those that keep no access log and those no one called.
 - **The search** keeps the APIs with every word you type in their name, ID, kind, description, stages, who may call them or the Lambda functions behind them.
 - **A click on a column** sorts by it, the worst first; again, the other way. The list starts problems first.
-- **A click on a line** opens the API's own page, on its Overview. Its *Errors*, *Performance*, *Calls*, *Routes* and *Stages* are tabs there.
+- **A click on a line** opens the API's own page, on its Overview. Its *Errors*, *Performance*, *Calls*, *Routes* and *Stages* are tabs there, and so are four that help when something fails.
+
+## Find out why an API call failed { #api-why }
+
+Tell Nim what the caller saw. It shows where the call stopped, says which reason it is, and gives you the command that fixes it.
+{ .gist }
+
+![An API's Why it failed tab: Nim, stormy, saying It isn't about a token: GET /orders/{id}/items isn't on prod yet, with questions to ask it; a box to paste what the caller saw beside the errors to pick from, 403 Missing Authentication Token picked; six gates a call goes through, stopped at the first, Address; and every reason for the error checked, the route never deployed to prod marked This is it with the create-deployment command, the others ruled out or left open](images/browser-api-why-light.webp#only-light){ width="1236" height="1547" loading=lazy }
+![An API's Why it failed tab: Nim, stormy, saying It isn't about a token: GET /orders/{id}/items isn't on prod yet, with questions to ask it; a box to paste what the caller saw beside the errors to pick from, 403 Missing Authentication Token picked; six gates a call goes through, stopped at the first, Address; and every reason for the error checked, the route never deployed to prod marked This is it with the create-deployment command, the others ruled out or left open](images/browser-api-why-dark.webp#only-dark){ width="1236" height="1547" loading=lazy }
+
+A 403 about a token that isn't about a token, on demo data.
+{ .muted }
+
+Every call goes through six gates, in this order: its **address** (does the stage have the route?), the **firewall**, the **sign-in**, the **limits**, the **backend**, and the **answer**. An error means one of them stopped it, and API Gateway's messages often name the wrong one. So an API's page has a tab for each question you'd ask:
+
+- **Why it failed**: paste a response, a browser's CORS error, a curl or a request ID, or pick the error from the list. Each reason for it is checked against the API's settings and access log: *This is it*, *Likely*, *Ruled out* or *Can't tell*. Before you ask, the gates show where the last day's calls stopped. What you paste isn't saved.
+- **Test**: pick a route, fill in what it needs and press *Send*. Nim walks the call through the gates, then shows what came back, where the time went and what the Lambda function logged.
+- **Check-up**: every route at every check, from the settings alone: is it deployed, who gets in, may API Gateway run its function, can the function outlast the API's wait, can a web page read its errors. *Call the safe routes* then sends one GET to each route that needs nothing filled in.
+- **What changed**: server errors a day with each deployment and function change marked on it, the edits not deployed yet, and how two stages differ.
+
+![An API's Test tab: the routes to pick from on the left, POST and DELETE marked checked only, with a query, a token that Nim says is good for another 24 minutes, and Send; on the right Nim, sunny, saying 200: it works, the six gates all green with Nim standing at the answer, what came back as JSON, where its time went and the lines orders-read logged for the call](images/browser-api-test-light.webp#only-light){ width="1236" height="1464" loading=lazy }
+![An API's Test tab: the routes to pick from on the left, POST and DELETE marked checked only, with a query, a token that Nim says is good for another 24 minutes, and Send; on the right Nim, sunny, saying 200: it works, the six gates all green with Nim standing at the answer, what came back as JSON, where its time went and the lines orders-read logged for the call](images/browser-api-test-dark.webp#only-dark){ width="1236" height="1464" loading=lazy }
+
+A test call that worked, and the Lambda run behind it.
+{ .muted }
+
+!!! tip "Worth knowing"
+    A test call is a real one: your backend runs, and it's billed and logged like any other. Only GET, HEAD and OPTIONS are ever sent, once per press or 10 times if you pick that. A route that can change data is checked from its settings instead, with the curl command to run yourself. The token you paste goes to your own API with that call; it isn't saved, logged or put in the address.
 
 ## Every VPC, at a glance { #vpcs }
 
@@ -805,6 +837,77 @@ Its log opens at the end, with the lines that say what went wrong marked. With `
     Costs are estimates from us-east-1 list prices per DPU-hour, billed by the second with a one-minute minimum. S3, data transfer, logs and crawlers aren't in them.
 
     It only reads: nothing here starts, stops or changes a job. Fixes are commands to copy. In a script, `GET /api/glue/jobs?step=runs` answers the list, `GET /api/glue/job?name=orders-daily-etl` a job's page, and `GET /api/glue/run?job=orders-daily-etl&run=<id>` a run's.
+
+## RDS and Aurora: is it full, slow or out of connections? { #rds }
+
+Every database in the region, instances and Aurora clusters in one list, the ones about to run out of something first.
+{ .gist }
+
+![RDS databases in the browser: three drums for what runs out next, orders-db with 6 days until its disk is full, search-api at 100% of its capacity and sessions-db at 93% of its connections, beside the bill split by database; then a line per database with how much it uses of its storage, connections, memory, CPU and disk speed](images/browser-rds-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![RDS databases in the browser: three drums for what runs out next, orders-db with 6 days until its disk is full, search-api at 100% of its capacity and sessions-db at 93% of its connections, beside the bill split by database; then a line per database with how much it uses of its storage, connections, memory, CPU and disk speed](images/browser-rds-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+The databases of a region, on demo data.
+{ .muted }
+
+A database runs on a machine of a fixed size, so nearly everything that goes wrong with it is one of a few things running out:
+
+- **Storage**: a full disk stops the database until it's given more.
+- **Connections**: each one takes memory, so there's a most it allows. Past it, new ones are refused.
+- **Memory**: what doesn't fit is read from disk, which is far slower.
+- **CPU** and **disk speed**: past their most, queries queue.
+- **Capacity**: how far Aurora Serverless may scale up.
+
+**Runs out next** puts the most urgent on top, each as a drum filled as far as it's used. Under it, a line per database says how much it uses of each limit in its busiest hours of the last 7 days, in red where there's little left. **Status** says what that means: *Filling up, full in about 6 days*, *Few connections left, 93% used*, *Not used, nobody connected in 7 days*.
+
+*Near a limit* keeps the ones that need room soon. Click a database to open its page, or paste its name, ARN or console link in the search.
+
+### A database's page { #rds-database }
+
+How it stands in one sentence, then everything it could run out of, side by side.
+{ .gist }
+
+![The page of the PostgreSQL database orders-db: the verdict that its disk is full in about 6 days at this rate; every limit in a list with its week as a small line; a drum 89% full beside its disk hour by hour, drawn on to the day it's full; the fixes beside the statements that keep it busy](images/browser-rds-database-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The page of the PostgreSQL database orders-db: the verdict that its disk is full in about 6 days at this rate; every limit in a list with its week as a small line; a drum 89% full beside its disk hour by hour, drawn on to the day it's full; the fixes beside the statements that keep it busy](images/browser-rds-database-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+A database whose disk fills, on demo data.
+{ .muted }
+
+Click a limit to see it hour by hour. The drum and the chart share one scale: the rim is the most the database may use, and the level is how much it does when it's busiest. A disk that fills is drawn on to the day it's full. The dots under the chart are what RDS wrote about it, such as a failover. An Aurora cluster has a line per instance.
+
+Under it are the fixes, worst first, each with its command: a disk to grow, connections or memory that run short, a copy that falls behind, a version past its support, no backups, a public address, a certificate that ends, and an instance twice the size it needs.
+
+!!! tip "Worth knowing"
+
+    A version past its standard support still runs, but AWS bills it for every vCPU, every hour. On a small database that can cost more than the database. Its page says how much, and which versions it can move to.
+
+*Events* is what RDS wrote about it in the last 14 days, and the updates that wait. *Settings* has its address with the command to connect, its disk, backups, network and roles, and opens its logs when it sends them to CloudWatch.
+
+### Which queries keep it busy { #rds-queries }
+
+When its queries wait their turn, which statement is behind it, and what to try first.
+{ .gist }
+
+![The Queries tab of orders-db: one statement is 58% of its load, mostly reading the disk; a day of its load stacked by what sessions waited for, over the line of its 2 vCPUs in working hours; the statements behind it by their share, and beside them the one picked with how often it runs, where its time goes and what would help](images/browser-rds-queries-light.webp#only-light){ width="1280" height="1000" loading=lazy }
+![The Queries tab of orders-db: one statement is 58% of its load, mostly reading the disk; a day of its load stacked by what sessions waited for, over the line of its 2 vCPUs in working hours; the statements behind it by their share, and beside them the one picked with how often it runs, where its time goes and what would help](images/browser-rds-queries-dark.webp#only-dark){ width="1280" height="1000" loading=lazy }
+
+What kept a database busy over the last day, on demo data.
+{ .muted }
+
+*Load* is how many sessions were working or waiting at the same moment. The dashed line is the database's vCPUs, the most it can run at once, so when the load is above it (in red) some of them wait. The colours say why it's slow: reading the disk, using the CPU, or waiting for a lock another statement holds.
+
+Click a statement to draw its own part of the load as the dark line. Beside the list is how often it runs, how long each run takes, what usually helps, and how busy the worst moment would be without it. If that brings the load under the line, fix the statement before you pay for a bigger instance. *See how it runs* has its `EXPLAIN` to copy, which shows the plan without running it.
+
+This comes from Performance Insights, which RDS records when it's turned on. A week of it is free. Where it's off, the tab has the command that turns it on. Statements come with their values taken out, so no customer's data is on the page.
+
+*Ask the database* has SQL to copy for what only the database knows: who holds the connections, what's been running longest, what blocks what, and which tables take the space.
+
+??? more "What it reads, and what it costs"
+
+    It reads each database's settings, which is free, and a week of its CloudWatch numbers ($0.01 per 1,000 metrics). The most connections it allows is worked out from its parameter group, so it's marked *about*.
+
+    Costs are estimates from us-east-1 list prices. With reserved instances you pay less. Backups past the free size, data sent out and CPU credits aren't in them. An engine with no price here, such as Oracle or SQL Server, shows its cost as not known.
+
+    It never signs in to a database or runs SQL, and nothing here starts, stops or changes one. Fixes are commands to copy. In a script, `GET /api/rds/databases?step=usage` answers the list, `GET /api/rds/database?ref=instance/orders-db` a database's page, and `GET /api/rds/load?ref=instance/orders-db` its statements and its load over time.
 
 ## Redshift: is it up, and is it worth its cost? { #redshift }
 
@@ -1715,7 +1818,7 @@ The sessions table's Overview, throttled although its capacity is mostly unused.
 
 Open one from the [list](#tables), from the search, or from whatever uses it, such as a state machine's step.
 
-**Overview** says in a sentence what matters most, then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you, how much it was used in the last day, and whether it was throttled. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
+**Overview** says in a sentence what matters most, then has a box for a query in plain words (the *Query writer*, below), then *How you can ask it for items*: DynamoDB only finds items quickly by a key, so it lists the table's own key and each index, with what giving that key gets you, how much it was used in the last day, and whether it was throttled. *Browse* opens the Items tab on it. The fixes are numbered below, beside how the table is set up and what it costs. This tab reads no items.
 
 ![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](images/browser-items-light.webp#only-light){ width="984" height="615" loading=lazy }
 ![The orders table's Items tab: Ask by the key of The table or by-status, pk filled in with USER#1, any sk, Lowest first and Read; 13 items for 1 read unit, a row each with pk, sk, status, created, total and amount; beside them one item open, with links to all with pk = USER#1 and all with status = failed on by-status, then its attributes with their types](images/browser-items-dark.webp#only-dark){ width="984" height="615" loading=lazy }
@@ -1731,6 +1834,31 @@ One customer's orders, the failed one open.
 - **A click on a row** opens the whole item beside the list: every attribute with its type, nested ones to unfold, its JSON to copy, when it expires, and links to the other items that share its keys.
 - **Code** writes the same read as Python, an AWS CLI command, JavaScript or a notebook cell, ready to copy: reserved words and value types are taken care of. An open item has it too.
 - **The line above the list** says what the read cost in read units. The address holds what you asked for, so a reload or a bookmark shows the same items.
+
+![The orders table's Query writer: asked for the latest failed orders, newest first, it answers that it asks the index by-status and nothing else, with Why this way?, Make it cheaper and What could go wrong? to ask next; beside it the query: 8 items found, 8 read, 1 read unit, under $0.01 for a thousand runs, and its code in Python, AWS CLI or JavaScript](images/browser-query-writer-light.webp#only-light){ width="984" height="738" loading=lazy }
+![The orders table's Query writer: asked for the latest failed orders, newest first, it answers that it asks the index by-status and nothing else, with Why this way?, Make it cheaper and What could go wrong? to ask next; beside it the query: 8 items found, 8 read, 1 read unit, under $0.01 for a thousand runs, and its code in Python, AWS CLI or JavaScript](images/browser-query-writer-dark.webp#only-dark){ width="984" height="738" loading=lazy }
+
+Asked in plain words, tried on the table, then shown.
+{ .muted }
+
+**Query writer** turns what you want into the query that gets it. Type it on the Overview (*Say what you want, get the query*) or in the tab, as complicated as you like: "the ten customers who spent the most in six months".
+
+- **An agent does the work.** It reads the table's keys, its indexes and the shape of its items, writes the reads, and tries each one, so a query you're shown has already run on your table. Open *Worked for…* to see what it did.
+- **The query comes with its numbers**: what it finds, what it reads to find it, and what a thousand runs cost. *See what it finds* shows the items.
+- **When one read can't do it**, since DynamoDB doesn't join, group or add up, it shows each read and a Python program that puts them together. The page tries the reads, but doesn't run that program: test it before you rely on it.
+- **Ask it anything next**: *Why this way?*, *Make it cheaper*, *What could go wrong?*, or your own words. Each change is a new version, and the earlier ones stay a click away.
+
+![The orders table's Query writer checking a query: the pasted query and its ValidationException on the left; on the right What was wrong, numbered: it gives status to the table, whose keys are pk and sk, and it has no start date and no order, each with why and what the new query does instead; then the query that works](images/browser-query-check-light.webp#only-light){ width="984" height="738" loading=lazy }
+![The orders table's Query writer checking a query: the pasted query and its ValidationException on the left; on the right What was wrong, numbered: it gives status to the table, whose keys are pk and sk, and it has no start date and no order, each with why and what the new query does instead; then the query that works](images/browser-query-check-dark.webp#only-dark){ width="984" height="738" loading=lazy }
+
+A query that DynamoDB refuses: what's wrong, why, and one that works.
+{ .muted }
+
+**Check my query** is for one that fails, or finds the wrong items. Paste it with its error: it says what's wrong, why DynamoDB behaves that way, and writes one that works.
+
+- **It needs a model**, the one you set up on the [Agent page](#agent), and each question costs what that model charges.
+- **What the model sees**: names, types and counts, never an item. It does see what you type or paste. *Let it see values* also lets it look at how an attribute's values are written (`FAILED` or `failed`); it's off until you tick it, table by table.
+- **It only reads.** An index it suggests is a command for you to copy, with about what it would cost.
 
 ![The orders table's Query advisor: I know status is failed, and want 5 of them by created, highest or newest first; the verdict Query the index by-status, with See these items; 5 items read for 1 read unit; the query as Python, with AWS CLI and JavaScript beside it; and why the table's own key can't answer it](images/browser-advisor-light.webp#only-light){ width="984" height="1015" loading=lazy }
 ![The orders table's Query advisor: I know status is failed, and want 5 of them by created, highest or newest first; the verdict Query the index by-status, with See these items; 5 items read for 1 read unit; the query as Python, with AWS CLI and JavaScript beside it; and why the table's own key can't answer it](images/browser-advisor-dark.webp#only-dark){ width="984" height="1015" loading=lazy }
@@ -1777,7 +1905,7 @@ A knowledge base's page shows every file next to Bedrock's record of it, and ope
 support-docs's files, problems first, with warranty.pdf open beside them.
 { .muted }
 
-Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and the command that starts the next one. **Search** [tries its search](#kb-search), and **Chat** [asks it questions](#kb-chat). **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and the command that syncs each data source that needs it, to copy. The page never starts a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
+Pick one in the [list](#kbs), or search for it on Home: everything about it is in its tabs. **Overview** says in one sentence whether it can answer from all its files ("2 files failed to index, and 3 more wait for a sync"), then draws every file as a square in its state's colour (click one to open it in Files), the fixes numbered, worst first, and beside them its syncs of the last 30 days, how it's built and what it costs. **Syncs** says how the last ones went, draws the last 30 days on a line per data source, and lists what each sync added, changed and deleted, why it failed, and [starts the next one](#kb-syncs). **Search** [tries its search](#kb-search), and **Chat** [asks it questions](#kb-chat). **Files** lists every file of its S3 and custom data sources, problems first: failed, changed in S3 since the sync, not synced yet, skipped, deleted from S3, ignored, indexed. Above the list are what's wrong and a **Sync now** button for each data source that needs a sync. The chips and the search (`.pdf` keeps PDFs) narrow the list without reading again, and **↻ Read again** lists the files afresh.
 
 Click a file to open it beside the list, ‹ › to step through, Esc to close. You see what its state means, how it went from S3 into the vector store a step at a time, and its chunks in document order: a bar per chunk by size (click one to read it), each with its page and the text it repeats from the one before marked. Its metadata file is checked too. **Open in S3** shows the file itself in its folder, in a new tab (a file that's gone from the bucket has no button). Type a question it should answer and press **Ask** to see its own best passages and where it ranks among the whole knowledge base's. The file and the question go in the address, so you can link to them.
 
@@ -1811,15 +1939,27 @@ warranty.pdf's way into the index, its second chunk picked.
 
 Open a file on the Files tab, then **Follow it into the index**. Pick a chunk to see its own entry: which field holds its text, and what's in its metadata. A file that didn't get all the way stops where it stopped, with the reason, and the sync command to copy when a sync is what it needs.
 
-### How its syncs went { #kb-syncs }
+### Sync it, and see how its syncs went { #kb-syncs }
 
-![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-light.webp#only-light){ width="984" height="615" loading=lazy }
-![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then the last 30 days as dots on a line for docs-s3 and one for help-center, the failed one red](images/browser-kb-syncs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+See how many of a data source's files are synced, bring the rest in with a click, and follow it file by file.
+{ .gist }
 
-support-docs's Syncs tab: a dot per sync, as big as what it changed.
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then Sync with your files: docs-s3 has 37 of 44 files synced, its next sync adds 1, updates 1, removes 1 and tries 2 that failed again, and help-center keeps no list of its files, each with a Sync now button](images/browser-kb-syncs-light.webp#only-light){ width="984" height="615" loading=lazy }
+![support-docs's Syncs tab in the browser: The last sync of docs-s3 left 2 files out, last synced 1d ago, with a Failed files button; last sync 1 d ago, 5 syncs in 30 days with 1 failed, 63 files changed, a sync usually takes 40 min and 3 files wait for the next; then Sync with your files: docs-s3 has 37 of 44 files synced, its next sync adds 1, updates 1, removes 1 and tries 2 that failed again, and help-center keeps no list of its files, each with a Sync now button](images/browser-kb-syncs-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+support-docs's Syncs tab: how many files are synced, and what the next sync would do.
 { .muted }
 
-Under the chart are what to fix, the command that starts the next sync, to copy, and every sync with what it did.
+Each data source has a line: how many of its files are synced, when it last was, and what the next sync would add, update, remove or try again. Files of a type Bedrock can't read are counted apart, since no sync brings them in. A web source or a connector keeps no list of its files, so only a sync can tell what changed there.
+
+Press **Sync now** to start one. While it runs you see how many files it has looked at and how many of the changed ones are done; then what it added, updated and removed, how many failed, and a link to those with Bedrock's reason. A sync already running, started here or anywhere else, shows the same way. You can leave the page: the sync goes on in Bedrock.
+
+- **It costs** what Bedrock's models charge to read and embed the files that changed. Files already up to date aren't embedded again.
+- **It needs** `bedrock:StartIngestionJob` on the knowledge base. Without it the page says so, and the rest of it works.
+- **One click starts one sync.** Bedrock runs one at a time per data source, so a second is refused, in words.
+- **Or run it yourself** folds out the AWS CLI command that does the same.
+
+Below is a dot per sync of the last 30 days, as big as what it changed, then what to fix and every sync with what it did.
 
 ### Try its search { #kb-search }
 
@@ -2008,11 +2148,11 @@ A job's events are numbered, so a stream opened late, or again, gets what it mis
 
     With `--allow-uploads` the page can also write to S3, which needs `s3:PutObject` and `s3:AbortMultipartUpload` on the bucket, `s3:PutObjectTagging` to copy files that have tags, and `kms:GenerateDataKey` and `kms:Decrypt` when the bucket uses its own KMS key. Anyone with the link can then upload as you, so share it with care.
 
-The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. *ECS* is only on the page too, and needs `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTasks`, `ecs:DescribeTasks`, `cloudwatch:GetMetricData` and `logs:GetLogEvents`. *Glue jobs*, on the page only as well, needs `glue:GetJobs`, `glue:GetJob`, `glue:ListJobs`, `glue:GetJobRuns`, `glue:GetJobRun`, `glue:GetTriggers`, `cloudwatch:GetMetricData`, `logs:DescribeLogStreams` and `logs:GetLogEvents`. *IAM roles*, on the page only too, needs `iam:GetAccountAuthorizationDetails`, `iam:ListRoles`, `iam:GetRole`, `iam:ListAttachedRolePolicies`, `iam:ListRolePolicies`, `iam:GetRolePolicy`, `iam:GetPolicy`, `iam:GetPolicyVersion`, `iam:GenerateServiceLastAccessedDetails`, `iam:GetServiceLastAccessedDetails` and `iam:SimulatePrincipalPolicy`. *Redshift*, on the page only too, needs `redshift:DescribeClusters`, `redshift:DescribeReservedNodes`, `redshift:DescribeLoggingStatus`, `redshift:DescribeEvents`, `redshift:ListRecommendations`, `redshift-serverless:ListWorkgroups`, `redshift-serverless:ListNamespaces`, `redshift-serverless:ListUsageLimits` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
+The page runs the same Views as the notebook, so it needs the same permissions: each service's guide lists them ([Lambda](lambda_functions.md#permissions), [S3](s3.md#permissions), ...). *CloudWatch Logs*, which only the page has, needs `logs:DescribeLogGroups`, `logs:FilterLogEvents`, `logs:GetLogEvents` and `cloudwatch:GetMetricData`. *ECS* is only on the page too, and needs `ecs:ListClusters`, `ecs:DescribeClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:ListTasks`, `ecs:DescribeTasks`, `cloudwatch:GetMetricData` and `logs:GetLogEvents`. *Glue jobs*, on the page only as well, needs `glue:GetJobs`, `glue:GetJob`, `glue:ListJobs`, `glue:GetJobRuns`, `glue:GetJobRun`, `glue:GetTriggers`, `cloudwatch:GetMetricData`, `logs:DescribeLogStreams` and `logs:GetLogEvents`. *IAM roles*, on the page only too, needs `iam:GetAccountAuthorizationDetails`, `iam:ListRoles`, `iam:GetRole`, `iam:ListAttachedRolePolicies`, `iam:ListRolePolicies`, `iam:GetRolePolicy`, `iam:GetPolicy`, `iam:GetPolicyVersion`, `iam:GenerateServiceLastAccessedDetails`, `iam:GetServiceLastAccessedDetails` and `iam:SimulatePrincipalPolicy`. *RDS and Aurora*, on the page only as well, needs `rds:DescribeDBInstances`, `rds:DescribeDBClusters`, `rds:DescribeDBMajorEngineVersions`, `rds:DescribePendingMaintenanceActions`, `rds:DescribeDBParameters`, `rds:DescribeDBClusterParameters`, `rds:DescribeEvents`, `cloudwatch:GetMetricData` and, for the queries behind a database's load, `pi:DescribeDimensionKeys` and `pi:GetResourceMetrics`. *Redshift*, on the page only too, needs `redshift:DescribeClusters`, `redshift:DescribeReservedNodes`, `redshift:DescribeLoggingStatus`, `redshift:DescribeEvents`, `redshift:ListRecommendations`, `redshift-serverless:ListWorkgroups`, `redshift-serverless:ListNamespaces`, `redshift-serverless:ListUsageLimits` and `cloudwatch:GetMetricData`. It reads with the credentials the terminal has: on SageMaker, the notebook's execution role. On a notebook instance, `aws-analyzer serve` also calls `sagemaker:DescribeNotebookInstance` once at start, for the notebook's address.
 
 <span id="missing-permission"></span>**When a permission is missing**, the page says which one, whose role needs it and on what, with the IAM policy to add. *Just this* allows only what was refused; *Everything for Lambda* (or the service you're on) allows all its pages read, so you ask once. *Copy a message for your admin* puts the policy in a message to send. When another policy blocks it (a service control policy, a permissions boundary), the page says so, because adding a permission isn't enough then.
 
-Two tabs run something in your account, each only when you click its button: a function's *Invoke* tab (`lambda:InvokeFunction`) and a state machine's [*Start* tab](#start) (`states:StartExecution`). Leave those permissions out of the role and the page can only read.
+Three buttons run something in your account, each only when you click it: a function's *Invoke* tab (`lambda:InvokeFunction`), a state machine's [*Start* tab](#start) (`states:StartExecution`) and a knowledge base's [*Sync now*](#kb-syncs) (`bedrock:StartIngestionJob`). Leave those permissions out of the role and the page can only read.
 
 What it never does: it never changes or deletes anything in AWS by itself (the commands that do are shown to copy, and the Views only read), saves no files but the list of what you [watch](#watch), and never sends anything off the machine except to AWS and to your browser. The live streams read what the explorers' Live tabs read: Lambda's CloudWatch numbers (GetMetricData) and log lines (FilterLogEvents), an SQS queue's counts (GetQueueUrl, GetQueueAttributes; never ReceiveMessage, which would hide a message from its readers), and the SageMaker machine's own files.
 

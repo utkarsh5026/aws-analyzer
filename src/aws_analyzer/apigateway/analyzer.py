@@ -2,7 +2,8 @@
 APIGatewayAnalyzer: talks to API Gateway (apigateway for REST APIs, apigatewayv2 for HTTP and WebSocket APIs),
 CloudWatch and CloudWatch Logs, and returns the dataclasses in models. For a call that reached a Lambda function it
 reads that run's log lines through the Lambda analyzer (aws_analyzer.lambda_functions, loaded the first time it's
-needed). Never prints, never sends a request to an API, and never changes one.
+needed). Never prints, never sends a request to an API (calling.py's ApiCaller does,
+for the web page's Test tab), and never changes one.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from .models import (
     Api, ApiNumbers, ApiReport, Call, CallPage, ErrorGroup, ErrorReport, LambdaRun, Overview, RouteNumbers, RunLine, Stage,
 )
 from .prices import APIGATEWAY_PRICES
+from .setup_reads import _SetupReads
 from .analysis import (
     count_metrics, group_errors, metric_dimensions, parse_access_line, parse_rest_api, parse_rest_authorizer, parse_rest_routes, parse_rest_stage,
     parse_v2_api, parse_v2_authorizer, parse_v2_integration, parse_v2_routes, parse_v2_stage, read_format,
@@ -106,14 +108,15 @@ def _route_metric(api: Api, metric: str) -> str:
     return metric
 
 
-class APIGatewayAnalyzer(_BaseAnalyzer):
+class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
     """
     Pure-logic API Gateway analysis: every method returns data; nothing is printed, called or changed.
 
     Methods about one API take its name, its ID, 'name/stage', its invoke URL or a console link. `prices` overrides
     APIGATEWAY_PRICES. `client` is the apigateway (REST) client and `clients` other boto3 clients by service name
     ('apigateway', 'apigatewayv2', 'cloudwatch', 'logs'). `lambda_core` is the LambdaAnalyzer that reads a call's
-    Lambda run (one is made on this session when it's first needed).
+    Lambda run (one is made on this session when it's first needed). `api_transport` is what calling.py's ApiCaller,
+    which this class never uses, sends a test call through: None for the internet; the demo and the tests put their own.
     """
 
     _LIST_PRICES = APIGATEWAY_PRICES
@@ -136,6 +139,7 @@ class APIGatewayAnalyzer(_BaseAnalyzer):
         self._lock = threading.Lock()
         self.max_workers = 8
         self._lambda_core = lambda_core
+        self.api_transport: Any = None
         self._listed: list[Api] | None = None
         self._read: dict[str, Api] = {}
 
@@ -222,6 +226,13 @@ class APIGatewayAnalyzer(_BaseAnalyzer):
         close = difflib.get_close_matches(wanted, names, n=3, cutoff=0.5)
         hint = f" Did you mean {', '.join(repr(c) for c in close)}?" if close else ""
         raise _Hint(f"No API named {wanted!r} in {self.region}.{hint} apis() lists them.")
+
+    def forget(self) -> None:
+        """
+        Forgets every API read so far, so the next read sees the edits made since.
+        """
+        self._listed = None
+        self._read = {}
 
     def api(self, ref: str | Api) -> Api:
         """
