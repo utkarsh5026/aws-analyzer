@@ -335,7 +335,7 @@ export function VerdictPanel({
 }: {
   verdict: { headline: string; detail: string; tone: string };
   links: VerdictLink[];
-  mood?: Mood;
+  mood?: Mood | undefined;
   /** The page's findings: the first warning is what Nim says to do first. */
   findings?: PageFinding[] | undefined;
   /** What else Nim can be asked here. */

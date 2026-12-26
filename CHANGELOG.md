@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🚪 **Browser: find out why an API call failed, and test one** ([#PR](https://github.com/utkarsh5026/aws-analyzer/pull/PR))
+  - *Why it failed*: paste what the caller saw, and Nim shows where the call stopped, checks every reason for that error and gives the command that fixes it.
+  - *Test* calls a route when you press Send (GET, HEAD and OPTIONS only) and shows how far it got, what came back and what its Lambda function logged.
+  - *Check-up* holds every route against its settings without calling it, and *What changed* shows what was deployed or edited around the day errors began.
 - 🏬 **Browser: Redshift, is it up and worth its cost** ([#533](https://github.com/utkarsh5026/aws-analyzer/pull/533))
   - *Redshift warehouses* lists a region's clusters and Serverless workgroups together, the ones in trouble first.
   - A warehouse's page says if its queries wait, how many hours nobody uses it and what it costs, with the commands that fix it.

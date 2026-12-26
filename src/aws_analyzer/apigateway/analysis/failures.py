@@ -205,10 +205,16 @@ def _refused_advice(api: Api, group: ErrorGroup) -> tuple[str, list[str]]:
         means = ("API Gateway answers a path or method no route matches with 403 Missing Authentication Token, so "
                  "these callers asked for something the API hasn't got.")
         return means, ["Check the URLs callers use against the Routes tab."]
-    means = (f"API Gateway refused these calls before they reached {_backend_words(api, group.route)}: usually an expired "
-             "or missing token, or an API key without a usage plan.")
+    backend = _backend_words(api, group.route)
+    if group.status == 403:
+        means = (f"API Gateway turned these calls away before they reached {backend}. A 403 has several causes: an API key "
+                 "without a usage plan for the stage, a firewall (AWS WAF), the API's own policy, or a role or "
+                 "authorizer that says no.")
+        return means, ["Open Why did it fail? and pick the 403: it checks each cause against this API's settings."]
+    means = (f"API Gateway refused these calls before they reached {backend}: the token was missing, had expired, or came "
+             "from somewhere else.")
     steps = ["Check the caller sends a token that hasn't expired, in the header the authorizer reads.",
-             "If only some callers fail, compare their tokens with one that works."]
+             "If only some callers fail, compare their tokens with one that works: Test a route reads a token for you."]
     return means, steps
 
 

@@ -363,8 +363,9 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   (`analysis/access_log.py`: `read_format` maps a JSON format's keys to the `$context` variables they hold, or turns
   a text format into a regex, `parse_access_line` into a `Call`), so any format works; `suggested_format` and
   `access_log_command` are the format and the `aws apigateway update-stage` command findings show. IAM authorizes
-  every read as `apigateway:GET`, so `IAM_ACTION` in `rules.py` maps each operation to it. Nothing sends a request to
-  an API: `routes()` shows `curl_command` / `curl_lines` (`analysis/try_it.py`) to copy.
+  every read as `apigateway:GET`, so `IAM_ACTION` in `rules.py` maps each operation to it. Only the web page's Test
+  tab sends a request to an API (`calling.py`'s `ApiCaller`, a class of its own so the View and the agent have no way to:
+  GET, HEAD and OPTIONS, to `execute-api` addresses only); `routes()` shows `curl_command` / `curl_lines` (`analysis/try_it.py`) to copy.
 - `athena/` reads Athena (workgroups; past queries: `ListQueryExecutions` per workgroup, IDs newest first, stopping
   at the first page older than `since`, then `BatchGetQueryExecution`; a query's saved results with `GetQueryResults`),
   the Glue Data Catalog (databases, tables, partitions, crawlers and their metrics) and S3 (`check_location`: one
@@ -1956,6 +1957,17 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `ui/apigateway/*Tab.tsx` on `TabParts.tsx`, pure side `lib/apiTabs.ts`. It's all API Gateway
   has here besides its list (`isWholeService`): every command is in `DONE_BY_PAGES`, and an old command address or a
   report's call opens its tab (`apiPlaceOfCommand`, `apiPlaceOfCall`). A new command needs a place there.
+- `api_checks.py`: an API's *Why it failed*, *Test*, *Check-up* and *What changed* tabs (routes in `api_check_routes.py`,
+  under `/api/apigateway/api-checks/<why|test|trace|checkup|changes>/<api>`; what's pasted and a test's token come only in
+  a POST's body, and are kept nowhere). The reads are `apigateway/setup_reads.py`'s `_SetupReads` (an `ApiSetup`: what the
+  stage really serves, from its export, deployments, error answers, usage plans, domains, each function's policy); the
+  rest is pure, in `apigateway/analysis/`: `gates` (the six gates every call goes through, which every view of a failure
+  uses), `said` (an error read from a paste), `reasons` and `why` (each reason checked: 'it', 'likely', 'no',
+  'unknown'; a new error is a line in `ERRORS_KNOWN`, `ERROR_KINDS` and `BUILDERS`), `checkup`, `changes`, `testing`
+  (`make_request` refuses any method but GET, HEAD and OPTIONS) and `answers` (what Nim says). The page is
+  `ui/apigateway/WhyTab.tsx`, `TestTab.tsx`, `CheckupTab.tsx` and `ChangesTab.tsx`, pure side `lib/apiChecks.ts`;
+  `Gates.tsx` draws the gates, with Nim walking them while a call is out, and `NimNote.tsx` is Nim explaining one thing.
+  `tests/fake_apigateway_setup.py`'s `tell_story` is the scene, its `Caller` standing in for the internet.
 - `ddb_pages.py`: a DynamoDB table's page as data (`#/dynamodb/@table/<name>`, `web/src/ui/dynamodb/`, loaded with
   import() on first open, pure side `lib/tablePage.ts`), routes in `ddb_routes.py`, imported on first use: `GET
   /api/dynamodb/tables/<table>?refresh=` (`TablePage`, kept for `PAGE_KEPT`: `describe()` and a day of

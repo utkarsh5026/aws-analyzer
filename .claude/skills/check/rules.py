@@ -139,6 +139,16 @@ IAM_ACTION = {
     "apigatewayv2:GetAuthorizers": "apigateway:GET",
     "apigateway:GetAuthorizer": "apigateway:GET",
     "apigatewayv2:GetStages": "apigateway:GET",
+    "apigateway:GetExport": "apigateway:GET",
+    "apigateway:GetRestApi": "apigateway:GET",
+    "apigateway:GetDeployments": "apigateway:GET",
+    "apigateway:GetGatewayResponses": "apigateway:GET",
+    "apigateway:GetUsagePlans": "apigateway:GET",
+    "apigatewayv2:ExportApi": "apigateway:GET",
+    "apigatewayv2:GetApi": "apigateway:GET",
+    "apigatewayv2:GetApiMappings": "apigateway:GET",
+    "apigatewayv2:GetDeployments": "apigateway:GET",
+    "apigatewayv2:GetDomainNames": "apigateway:GET",
     "sts:GetCallerIdentity": None,  # needs no permission
     "lambda:Invoke": "lambda:InvokeFunction",
 }
