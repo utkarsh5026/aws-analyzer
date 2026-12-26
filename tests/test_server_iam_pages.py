@@ -104,3 +104,8 @@ def test_a_refusal_from_aws(client, core):
 def test_roles_are_in_the_search(core):
     found = {resource.name: resource for resource in iam_resources(core)}
     assert found[fake_iam.ETL].command == "role" and found[fake_iam.ETL].arguments == {"name": fake_iam.ETL}
+
+
+def test_a_roles_page_answers_what_someone_asks_next(client):
+    page = _get(client, "role", name=fake_iam.GLUE).json()
+    assert [answer["question"] for answer in page["answers"]] == ["Who can get in?", "Is it serious?"]

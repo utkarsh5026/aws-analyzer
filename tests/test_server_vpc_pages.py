@@ -115,3 +115,9 @@ def test_a_vpc_named_with_its_cidr_block_and_a_slash_opens(client):
 def test_an_address_no_route_matches_says_which(client):
     answer = client.get("/api/vpc/nowhere", headers={TOKEN_HEADER: TOKEN})
     assert answer.status_code == 404 and answer.json() == {"message": "This server has nothing at /api/vpc/nowhere."}
+
+
+def test_the_page_answers_what_someone_asks_next(client):
+    page = _get(client, "acme-prod").json()
+    assert [answer["question"] for answer in page["answers"]] == [
+        "Why can't it get out?", "Is it serious?", "Can the internet get in?", "Why does it cost this?"]

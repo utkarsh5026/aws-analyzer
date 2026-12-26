@@ -197,3 +197,12 @@ def test_the_small_words():
     assert table_status(Table(name="v", database="d", kind="VIRTUAL_VIEW"), []).label == "View"
     assert crawler_status(Crawler(name="c", last_status="FAILED", last_start=NOW), NOW).tone == "bad"
     assert schedule_words(Crawler(name="c")) == "on demand"
+
+
+def test_each_tab_answers_what_someone_asks_next_in_the_pages_words(client):
+    answers = _read(client, "overview")["answers"]
+    asked = {tab: [answer["question"] for answer in said] for tab, said in answers.items()}
+    assert asked["failures"] == ["Why do queries fail?", "Do I pay for the failed ones?"]
+    assert asked["tables"] == ["Why do some tables return no rows?"] and asked["costs"] == ["How do I spend less?"]
+    assert asked["overview"] == [*asked["failures"], *asked["tables"], *asked["costs"]]
+    assert "in the Tables tab" in str(answers["failures"]) and "catalog()" not in str(answers)

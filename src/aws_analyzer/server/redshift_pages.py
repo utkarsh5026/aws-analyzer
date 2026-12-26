@@ -25,10 +25,11 @@ from typing import Any
 
 from .._kit.errors import _why
 from .._kit.fmt import _utcnow
+from ..redshift.analysis.answers import warehouse_answers
 from ..redshift.analysis import CostPart, SqlQuestion, WarehouseNumbers, is_reserved, sql_questions, warehouse_overview
 from ..redshift.analyzer import LONGEST_DAYS, PERMISSIONS, USAGE_DAYS
 from ..redshift.models import LENGTHS, STAGES, WAITING_STAGE, Advice, HourUse, UsageLimit, WarehouseEvent, WarehouseFacts
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "redshift"
@@ -115,6 +116,7 @@ class WarehousePage:
     numbers: WarehouseNumbers
     hours: list[HourUse]
     findings: list[PageFinding]
+    answers: list[PageAnswer]
     passing: list[str]
     stages: list[PagePart]
     lengths: list[PagePart]
@@ -172,7 +174,8 @@ def warehouse_page(facts: WarehouseFacts, prices: dict[str, float], read_at: dat
     return WarehousePage(
         warehouse=_page_warehouse(facts), days=facts.days, read_at=read_at,
         verdict=PageVerdict(stands.headline, stands.detail, stands.tone, stands.label), numbers=overview.numbers,
-        hours=facts.hours, findings=page_findings(overview.findings), passing=overview.passing,
+        hours=facts.hours, findings=page_findings(overview.findings),
+        answers=page_answers(warehouse_answers(facts, prices)), passing=overview.passing,
         stages=_parts(facts.queries.stages, STAGES, _STAGE_WORDS),
         lengths=_parts(facts.queries.lengths, LENGTHS, _LENGTH_WORDS), advice=facts.advice,
         questions=sql_questions(facts.warehouse, prices), events=facts.events, cost=overview.cost,

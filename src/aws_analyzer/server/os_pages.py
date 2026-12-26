@@ -20,6 +20,7 @@ from typing import Any
 from .._kit.blockjson import _prose_parts
 from .._kit.errors import _why
 from .._kit.fmt import _utcnow
+from ..opensearch.analysis.answers import index_answers, store_answers
 from ..opensearch.analysis.capacity import ServerlessCapacity, group_of, region_capacity
 from ..opensearch.analysis.cost import domain_monthly_cost
 from ..opensearch.analysis.filter_text import FilterField, filterable_fields
@@ -40,7 +41,7 @@ from ..opensearch.http import OpenSearchError
 from ..opensearch.models import Collection, Domain, Endpoint, IndexInfo, Overview, StoreReport, VectorField
 from ..opensearch.prices import EMBEDDING_MODELS, usual_model
 from .os_list import StoreCost, store_cost
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "opensearch"
@@ -148,6 +149,7 @@ class StorePage:
     numbers: StoreNumbers | None
     indexes: list[PageIndex]
     findings: list[PageFinding]
+    answers: list[PageAnswer]
     passing: list[str]
     cost: StoreCost
     cost_parts: list[PageCostPart]
@@ -201,6 +203,7 @@ class IndexPage:
     vectors: list[PageVector]
     filters: list[FilterField]
     findings: list[PageFinding]
+    answers: list[PageAnswer]
     query: str
     mapping: dict[str, Any]
     settings: list[PageSetting]
@@ -359,7 +362,9 @@ def store_page(read: StoreRead, prices: dict[str, float], region: str) -> StoreP
         store=_page_store(store, region), read_at=read.read_at,
         verdict=store_verdict(store, report, warnings=warnings, knn_memory=read.knn_memory, monthly=paid_alone),
         numbers=_numbers(read), indexes=[page_index(info, read) for info in report.indexes] if report else [],
-        findings=page_findings(found), passing=passing_checks(store, report, read.knn_memory), cost=cost,
+        findings=page_findings(found),
+        answers=page_answers(store_answers(store, report, knn_memory=read.knn_memory, monthly=paid_alone)),
+        passing=passing_checks(store, report, read.knn_memory), cost=cost,
         cost_parts=_cost_parts(store, prices), capacity=capacity, settings=_settings(store),
         unread=_prose_parts(read.problem) if read.problem else [],
         notes=[*_read_notes(report.errors if report else {}), *_capacity_notes(read.region)],
@@ -403,7 +408,8 @@ def index_page(info: IndexInfo, read: StoreRead) -> IndexPage:
         index=page_index(info, read), verdict=index_verdict(info, warnings=warnings, knn_memory=read.knn_memory),
         shards="managed by Serverless" if _is_serverless(read.store) else _shards_label(info),
         vectors=[_page_vector(info, vf) for vf in info.vectors], filters=filterable_fields(info),
-        findings=page_findings(found), query=_example_query(info), mapping=info.mapping or {},
+        findings=page_findings(found),
+        answers=page_answers(index_answers(read.store, info, knn_memory=read.knn_memory)), query=_example_query(info), mapping=info.mapping or {},
         settings=[PageSetting(key, str(value)) for key, value in sorted((info.settings or {}).items())],
         notes=_read_notes(info.errors),
     )

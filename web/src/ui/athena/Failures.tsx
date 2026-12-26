@@ -15,6 +15,7 @@ import {
   QUERIES_TAB,
   queriesOfCause,
 } from "../../lib/athenaPage";
+import { asksOf } from "../../lib/nimAnswers";
 import { shortDate } from "../../lib/overviewCharts";
 import { PANEL, PANEL_HEAD } from "../apigateway/TabParts";
 import { OV_ENTER } from "../look";
@@ -141,7 +142,11 @@ export function Failures(props: { page: AthenaPage; window: Record<string, strin
   const verdict = page.verdicts.failures;
   const pick = (cause: FailureCause) => location.replace(athenaPage(FAILURES_TAB, { ...window, cause: cause.kind }));
   if (!picked) {
-    return verdict ? <VerdictPanel verdict={verdict} links={[]} /> : <Nothing>No query failed.</Nothing>;
+    return verdict ? (
+      <VerdictPanel verdict={verdict} asks={asksOf(page.answers.failures)} links={[]} />
+    ) : (
+      <Nothing>No query failed.</Nothing>
+    );
   }
   const propsOf = (cause: FailureCause): CauseProps => ({
     cause,
@@ -152,7 +157,7 @@ export function Failures(props: { page: AthenaPage; window: Record<string, strin
   });
   return (
     <>
-      {verdict ? <VerdictPanel verdict={verdict} links={[]} /> : null}
+      {verdict ? <VerdictPanel verdict={verdict} asks={asksOf(page.answers.failures)} links={[]} /> : null}
       <section class={`${PANEL} aa-at-lanes ${OV_ENTER}`} style={{ "--aa-step": 1 }} aria-label="When they failed">
         <div class={PANEL_HEAD}>
           <h2>When they failed, by cause</h2>

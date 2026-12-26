@@ -193,3 +193,10 @@ def test_a_service_with_pages_only_has_no_commands_or_stylesheet(client):
     assert style_of("cloudwatch_logs") == ""
     found = client.get("/api/resources/cloudwatch_logs").json()["resources"]
     assert found[0]["command"] == "lines" and found[0]["arguments"] == {"groups": found[0]["name"]}
+
+
+def test_the_lines_and_the_groups_answer_what_someone_asks_next(client):
+    lines = _get(client, "lines", since="24h").json()["answers"]
+    assert [answer["question"] for answer in lines] == ["Is it still happening?", "Where do I look first?"]
+    groups = _get(client, "groups", step="activity").json()["answers"]
+    assert "What does a retention delete?" in [answer["question"] for answer in groups]

@@ -1,6 +1,7 @@
 /** What the RDS pages read: the region's databases (server/rds_list.py), one of them and its load (rds_pages.py). */
 
 import type { Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 import type { SqlQuestion } from "./redshift";
 
@@ -143,6 +144,8 @@ export interface DatabasePage {
   limits: Limit[];
   members: PageMember[];
   findings: PageFinding[];
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   passing: string[];
   support: Support | null;
   maintenance: { action: string; about: string; applied_at: string | null; is_forced: boolean }[];

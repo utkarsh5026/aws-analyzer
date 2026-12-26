@@ -11,6 +11,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ☁️ **Browser: Nim answers on every service** ([#546](https://github.com/utkarsh5026/aws-analyzer/pull/546))
+  - S3, IAM, RDS, Redshift, VPC, OpenSearch, Athena, SageMaker and CloudWatch Logs now have questions of their own under the page's first sentence.
+  - It says why something is wrong, how bad that is, whether the fix is safe (*Can I delete it?*, *Will fixing it interrupt anyone?*) and what the money is for.
 - ☁️ **Browser: Nim answers on seven more services** ([#539](https://github.com/utkarsh5026/aws-analyzer/pull/539))
   - A failing state machine, API, queue, topic, rule, Glue job, ECS service or throttled DynamoDB table says why, whether it's serious or anything is lost, and the command that helps.
   - A knowledge base says why some files aren't found, and whether its answers can be wrong.

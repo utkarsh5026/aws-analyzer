@@ -12,6 +12,7 @@ import type { DatabasePage as Page } from "../../api/rds";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { asksOf } from "../../lib/nimAnswers";
 import {
   DATABASE_TABS,
   type DatabaseTab,
@@ -94,7 +95,12 @@ function OverviewBody({ page, look }: { page: Page; look: string }) {
   const shown = limitShown(page.limits, look);
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={verdictLinks(page)}
+      />
       <LimitPanel page={page} shown={shown} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">
         <Fixes

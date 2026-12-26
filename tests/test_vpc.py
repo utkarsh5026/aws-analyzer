@@ -10,6 +10,7 @@ from aws_analyzer.vpc import (
     Vpc, VpcFacts, open_doors, parse_vpc_ref, subnet_size, subnet_ways, vpc_cost, vpc_findings, vpc_overview,
 )
 from aws_analyzer.vpc.analysis import interface_owner, lambda_function_of, nat_gb_a_month
+from aws_analyzer.vpc.analysis.answers import vpc_answers
 from aws_analyzer.vpc.analysis.routing import BROKEN, OUT, PRIVATE, PUBLIC
 from aws_analyzer.vpc.analysis.security import revoke_command
 from aws_analyzer.vpc.models import DayBytes
@@ -220,3 +221,27 @@ def test_vpc_info_draws_as_html(core):
     ui = VPCView(core, mode="html", progress="off")
     blocks = ui._info_blocks(ui._overview("acme-prod", 30))
     assert 'class="vpc' in _render_html(blocks, 50)
+
+
+def answers_of(facts: VpcFacts) -> dict:
+    said = vpc_answers(vpc_overview(facts, VPC_PRICES), VPC_PRICES)
+    return {answer.question: answer for answer in said if answer is not None}
+
+
+def test_nim_says_why_a_function_cant_get_out_and_how_often_it_hits():
+    fine = network(routes={"priv": Route("0.0.0.0/0", "nat-1", "active")}, interfaces=[lambda_in("priv")])
+    assert "Why can't it get out?" not in answers_of(fine) and "Is it serious?" not in answers_of(fine)
+    routes = {"good": Route("0.0.0.0/0", "nat-1", "active"), "stuck": Route("0.0.0.0/0", "igw-1", "active")}
+    half = answers_of(network(routes=routes, interfaces=[lambda_in("good"), lambda_in("stuck")]))
+    assert half["Why can't it get out?"].headline.startswith("Where orders-etl runs")
+    assert "about 1 in 2 runs of orders-etl" in half["Is it serious?"].headline
+    every = answers_of(network(routes={"stuck": routes["stuck"]}, interfaces=[lambda_in("stuck")]))
+    assert "every run of orders-etl" in every["Is it serious?"].headline
+
+
+def test_nim_says_an_open_port_is_reachable_only_with_a_public_address():
+    facts = network(routes={"priv": Route("0.0.0.0/0", "nat-1", "active")}, interfaces=[lambda_in("priv")])
+    facts.security_groups = [SecurityGroup("sg-1", "open-sg", "", [Rule("tcp", 22, 22, ["0.0.0.0/0"])], [])]
+    assert answers_of(facts)["Can the internet get in?"].headline.startswith("Not today")
+    facts.interfaces[0].public_ip = "3.4.5.6"
+    assert answers_of(facts)["Can the internet get in?"].tone == "bad"

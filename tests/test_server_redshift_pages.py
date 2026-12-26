@@ -119,3 +119,10 @@ def test_every_warehouse_can_be_searched(core):
 
 def test_the_routes_need_the_token(client):
     assert client.get("/api/redshift/warehouses", headers={TOKEN_HEADER: "wrong"}).status_code == 403
+
+
+def test_a_warehouses_page_answers_what_someone_asks_next(client):
+    page = _get(client, "warehouse", ref="cluster/orders-dw").json()
+    assert [answer["question"] for answer in page["answers"]] == ["Why do queries wait?", "Is it serious?"]
+    idle = _get(client, "warehouse", ref="cluster/ml-sandbox").json()
+    assert [answer["question"] for answer in idle["answers"]] == ["Why does it cost this?", "Is it safe to pause?"]
