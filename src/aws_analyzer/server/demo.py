@@ -29,9 +29,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from .._kit.preflight import ALLOWED, MISSING, NOTHING_ALLOWS, PolicyAnswer
 from .catalog import BY_KEY
 
 REGION = "us-east-1"
+LOCKED_BUCKET = "demo-models"
+HALF_ROLE = "/sfn-refund-approvals"
 INSTALLED_DATA = Path(__file__).with_name("demo_data")
 CHECKOUT = Path(__file__).resolve().parents[3]
 CHECKOUT_DATA = (CHECKOUT / ".claude" / "skills" / "demo", CHECKOUT / "tests")
@@ -118,11 +121,20 @@ def _data(name: str) -> Any:
     return importlib.import_module(name)
 
 
-def simulated(facts: Any, action: str, resource: str, *, policy: dict | None) -> tuple[str, list]:
+def simulated(principal: str, actions: list[str], resource: str) -> dict[str, PolicyAnswer]:
     """
-    IAM's policy simulator, which moto hasn't got: a role named etl is allowed nothing, anyone else everything.
+    IAM's policy simulator, which moto hasn't got: a role named etl is allowed nothing, the role of the state machine
+    refund-approvals can't call its last function, and anyone else may do everything but write to LOCKED_BUCKET, so the
+    check before a job has something to stop.
     """
-    return ("implicitDeny" if facts.principal.endswith("/etl") else "allowed"), []
+    nothing = PolicyAnswer(MISSING, NOTHING_ALLOWS)
+    is_locked = resource.startswith(f"arn:aws:s3:::{LOCKED_BUCKET}/")
+
+    def is_missing(action: str) -> bool:
+        return (principal.endswith("/etl") or (is_locked and action.startswith("s3:Put"))
+                or (principal.endswith(HALF_ROLE) and action == "lambda:InvokeFunction"))
+
+    return {action: nothing if is_missing(action) else PolicyAnswer(ALLOWED) for action in actions}
 
 
 def _live_executions(now: datetime) -> dict[str, tuple[str, datetime]]:
@@ -189,6 +201,8 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
                  "rds": RDSAnalyzer(region=REGION, **demo.seed_rds()),
                  "redshift": RedshiftAnalyzer(region=REGION, **demo.seed_redshift()),
                  "iam": IAMAnalyzer(region=REGION, **demo.seed_iam())}
+    for service in ("bedrock_kb", "stepfunctions", "apigateway"):
+        analyzers[service]._simulate = simulated
     demo.seed_cloudwatch_logs()
     return analyzers
 

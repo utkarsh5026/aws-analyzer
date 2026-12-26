@@ -16,6 +16,7 @@ from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 from .._kit.analyzer import _BaseAnalyzer
 from .._kit.errors import _error_code, _Hint
 from .._kit.fmt import _as_count, _utcnow, parse_time
+from .._kit.preflight import JobAccess, _PermissionAsker, as_role, job_access
 
 from .helpers import EXECUTION_ARN_RE, FAILED_STATUSES, STATE_MACHINE_ARN_RE, execution_arn, parse_execution_ref
 from .models import (
@@ -28,6 +29,7 @@ from .changes import _ChangeReads
 from .comparing import _CompareReads
 from .express import _ExpressReads
 from .following import ExecutionFollower
+from .analysis.start_access import role_run_needs, start_need
 from .analysis import fill_detail, group_failures, parse_execution, parse_state_machine
 from .analysis.story import ExecutionStory, LogLine, StoryRun, lambda_steps, merge_log, step_lines
 from .analysis.timing import timing_report
@@ -115,7 +117,7 @@ def _midnight_after(now: datetime) -> datetime:
     return today + timedelta(days=1)
 
 
-class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _BaseAnalyzer):
+class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _PermissionAsker, _BaseAnalyzer):
     """
     Pure-logic Step Functions analysis: every method returns data; nothing is printed, started or changed.
 
@@ -217,6 +219,16 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _BaseAna
             described = self.client.describe_state_machine(stateMachineArn=arn)
             self._machines[arn] = parse_state_machine(described)
         return self._machines[arn]
+
+    def access_to_start(self, ref: str) -> JobAccess:
+        """
+        Whether an execution would be allowed from start to end, asked before it starts: whether you may start it, and
+        whether the state machine's role may make the calls its states make. IAM's simulator answers, trying nothing.
+        """
+        machine = self.state_machine(ref)
+        needs = role_run_needs(machine) if machine.role else []
+        role = self._preflight(as_role(machine.role), needs, runs="an execution") if needs else None
+        return job_access(self._my_preflight([start_need(machine)]), role)
 
     def read_lambda_settings(self, machine: StateMachine) -> StateMachine:
         """

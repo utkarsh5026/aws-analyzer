@@ -21,6 +21,7 @@ from statistics import median
 
 from .._kit.errors import _Hint
 from .._kit.fmt import _utcnow
+from .._kit.preflight import JobAccess
 from ..apigateway.analysis import changes, checkup, gates, testing, why
 from ..apigateway.analysis.answers import changes_answers, checkup_answers, gate_answers, send_answers, why_answers
 from ..apigateway.analysis.said import SaidError, from_call, read_error
@@ -328,6 +329,17 @@ class ApiChecks:
         routes = [_test_route(report, setup, route, calls) for route in report.api.routes]
         return TestPage(_tab_api(report, log.report), routes, bool(report.stage and report.stage.has_access_log), _utcnow(),
                         {**report.api.errors, **setup.errors, **log.errors})
+
+    def access(self, name: str, *, stage: str, route: str) -> JobAccess:
+        """
+        Whether a signed call to an IAM-guarded route would be let in, asked before it's sent.
+        """
+        report = self.reads.report(name, stage=stage, days=REPORT_DAYS)
+        wanted = report.api.route(route)
+        if wanted is None or report.stage is None:
+            raise _Hint(f"{report.api.name} has no route {route!r}.")
+        setup = self.reads.setup(report)
+        return self.reads.core().call_access(setup, live_route(setup, wanted) or wanted, report.stage.name)
 
     def send(self, name: str, *, stage: str, route: str, ask: TestAsk, times: int = 1) -> TestResult:
         """

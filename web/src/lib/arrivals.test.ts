@@ -45,6 +45,7 @@ function planOf(files: PlannedFile[], change: Partial<ArrivalPlan> = {}): Arriva
     storage_price: 0.023,
     put_price: 0.000005,
     parts_over: 8 * 1024 ** 2,
+    access: null,
     ...change,
   };
 }

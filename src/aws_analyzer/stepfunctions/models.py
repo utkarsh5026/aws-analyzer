@@ -48,7 +48,7 @@ class StateDef:
     A Map's max_concurrency is its MaxConcurrency (None or 0: as many as Step Functions allows) and distributed says
     whether it runs its items as child executions (Mode DISTRIBUTED) rather than inline. child is the state machine
     a states:startExecution task starts (its ARN; '' when taken from the input at run time). calls is everything it
-    calls, whatever the service.
+    calls, whatever the service, and borrows_role says it does so with another role's credentials.
     """
 
     name: str
@@ -71,6 +71,7 @@ class StateDef:
     distributed: bool = False
     child: str = ""
     calls: list[Callee] = field(default_factory=list)
+    borrows_role: bool = False
 
     @property
     def waits_for_child(self) -> bool:

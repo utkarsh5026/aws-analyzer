@@ -4,6 +4,7 @@ The routes of an API's Why, Test, Check-up and What changed tabs (api_checks.py)
     GET  why/<api>[?stage=][&kind=][&route=]         where calls stop, and why they get one kind of error
     POST why/<api>                                   why one call failed, from what its caller pasted
     GET  test/<api>[?stage=]                         every route, with how far a call would get
+    GET  access/<api>?route=[&stage=]                whether a signed call to a route would be let in
     POST test/<api>                                  one test call: GET, HEAD or OPTIONS, 400 for any other
     GET  trace/<api>?request=[&stage=]               what a test left in the logs
     GET  checkup/<api>[?stage=]                      every route at every check
@@ -86,6 +87,10 @@ def add_check_routes(app: FastAPI, checks: Callable[[], Any], answer: Callable[.
     @app.get(f"{base}/test/{{api:path}}", dependencies=guarded)
     def test(api: str, stage: str = "", refresh: bool = False) -> dict[str, Any]:
         return answer(lambda: checks().test(api, stage=stage, refresh=refresh))
+
+    @app.get(f"{base}/access/{{api:path}}", dependencies=guarded)
+    def access(api: str, route: str, stage: str = "") -> dict[str, Any]:
+        return answer(lambda: checks().access(api, stage=stage, route=route))
 
     @app.post(f"{base}/test/{{api:path}}", dependencies=guarded)
     def send(api: str, call: TestCall) -> dict[str, Any]:

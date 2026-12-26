@@ -19,12 +19,14 @@ import {
   inputInUse,
   nameProblem,
   openingInput,
+  startAccessAddress,
   startAddress,
   startedVerdict,
   startSetupAddress,
 } from "../../lib/startExecution";
 import { useFollowedHere } from "../../notifications";
 import { Icon } from "../Icon";
+import { JobCheck, TryAnyway, useJobCheck } from "../JobCheck";
 import { JsonEditor } from "../JsonEditor";
 import { B_NOTE, CHIP, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
 import { Trouble } from "../nim/Said";
@@ -170,9 +172,12 @@ function Composer({ setup, days }: { setup: StartSetup; days: number }) {
   const inUse = inputInUse(setup, input, picked);
   const check = checkEvent(input, setup.max_input_bytes, "Step Functions");
   const badName = nameProblem(name, setup.max_name_chars);
-  const canStart = check.ok && !badName && !isStarting;
+  const checking = useJobCheck(startAccessAddress(setup.machine));
+  const isReady = check.ok && !badName && !isStarting;
+  const canStart = isReady && !checking.isBlocked && !checking.isChecking;
+  const startIt = () => start(input, name.trim());
   const go = () => {
-    if (canStart) start(input, name.trim());
+    if (canStart) startIt();
   };
   return (
     <>
@@ -240,11 +245,13 @@ function Composer({ setup, days }: { setup: StartSetup; days: number }) {
             {isStarting ? <span class={SPIN} aria-hidden="true" /> : <Icon of={Play} size={14} />}
             {isStarting ? "Starting…" : "Start execution"}
           </button>
+          {checking.isBlocked && isReady ? <TryAnyway onClick={startIt} /> : null}
           <p class="tw:m-0 tw:text-muted tw:text-[.76rem]">
             {`Runs ${setup.machine} in ${setup.region} as it's defined now, which may have changed since an earlier execution.`}
           </p>
         </div>
       </section>
+      {isStarting || (started && !checking.isBlocked) ? null : <JobCheck checking={checking} verb="Execution" />}
       {problem ? <p class={`${B_NOTE} aa-b-warn`} role="alert">{`Not started: ${problem}`}</p> : null}
       {started ? <Followed key={started.arn} setup={setup} started={started} days={days} /> : null}
     </>

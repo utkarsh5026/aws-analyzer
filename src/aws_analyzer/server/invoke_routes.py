@@ -1,6 +1,6 @@
 """
 The routes of a Lambda function's Invoke tab (lambda_invoke.py): GET /api/lambda_functions/functions/<name>/invoke/setup
-(what the tab starts from) and POST .../invoke (the call, as a job the page follows like any other: its events are
+(what the tab starts from), .../invoke/access (whether you may run it, from a dry run) and POST .../invoke (the call, as a job the page follows like any other: its events are
 'sent', 'lines', 'invoked', 'note' and 'done'). lambda_invoke, and the lambda_functions analyzer with it, is imported
 the first time one is asked for, so `aws_analyzer.server.app` alone loads no analyzer.
 """
@@ -74,7 +74,7 @@ def _setup_answer(read: Callable[[], Any], name: str) -> dict[str, Any]:
 
 def add_invoke_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    GET .../invoke/setup[?region=] and POST .../invoke (see the module's docstring). The call answers at once with its
+    GET .../invoke/setup[?region=], GET .../invoke/access[?qualifier=&region=] and POST .../invoke (see the module's docstring). The call answers at once with its
     job; 400 for an event that can't be sent, 409 while a call to the same function is under way.
     """
     base = f"/api/{SERVICE}/functions/{{name}}/invoke"
@@ -83,6 +83,12 @@ def add_invoke_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[
     @app.get(f"{base}/setup", dependencies=[Depends(check_token)])
     def setup(name: str, region: str = "") -> dict[str, Any]:
         return _setup_answer(lambda: invokes.get().setup(name, region or None), name)
+
+    @app.get(f"{base}/access", dependencies=[Depends(check_token)])
+    def access(name: str, qualifier: str = "", region: str = "") -> dict[str, Any]:
+        core = runner.core(SERVICE)
+        return _setup_answer(
+            lambda: core.invoke_access(name, qualifier=qualifier or None, region=region or None), name)
 
     @app.post(base, dependencies=[Depends(check_token)])
     def call(name: str, asked: InvokeRequest) -> dict[str, Any]:

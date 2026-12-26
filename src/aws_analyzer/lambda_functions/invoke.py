@@ -14,9 +14,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.errors import _error_code
 from .._kit.fmt import _utcnow
+from .._kit.preflight import (
+    ALLOWED, UNKNOWN, JobAccess, PolicyAnswer, SignedIn, _PermissionAsker, check_permission, job_access, preflight_of,
+)
 
 from .models import Function, LogEvent
 from .analysis.invoke import Invoked, call_cost, decode_tail, event_payload, tail_events, tail_is_whole
+from .analysis.invoke_access import invoke_need, refused_dry_run
 
 _READ_SLACK = 30
 
@@ -25,7 +29,7 @@ _LOG_POLL_SECONDS = 2
 _LOG_LOOK_BACK = timedelta(minutes=1)
 
 
-class _InvokeRuns:
+class _InvokeRuns(_PermissionAsker):
     """
     LambdaAnalyzer's invoke() (a mixin: it uses the analyzer's session, clients, prices and log reads).
     """
@@ -78,6 +82,35 @@ class _InvokeRuns:
             function_error=response.get("FunctionError"), payload=data, tail=tail, dry_run=dry_run,
             events=tail_events(tail, request_id=request_id, started=started), headers=headers,
         )
+
+    def _dry_run_answer(self, fn: Function, qualifier: str | None) -> PolicyAnswer:
+        """
+        What Lambda says to a dry run, which checks the caller against every policy and runs nothing.
+        """
+        try:
+            self._sent(fn, event_payload(None), qualifier=qualifier, dry_run=True)
+        except ClientError as exc:
+            error = exc.response.get("Error", {})
+            return refused_dry_run(_error_code(exc), str(error.get("Message", "")))
+        except BotoCoreError as exc:
+            return PolicyAnswer(UNKNOWN, f"Lambda couldn't be reached to ask ({type(exc).__name__}).")
+        return PolicyAnswer(ALLOWED)
+
+    def _caller_if_known(self) -> SignedIn | None:
+        try:
+            return self._policy_reader().caller()
+        except (ClientError, BotoCoreError):
+            return None
+
+    def invoke_access(self, ref: str, *, qualifier: str | None = None, region: str | None = None) -> JobAccess:
+        """
+        Whether you may invoke a function (or one alias or version of it), asked before it's invoked, with Lambda's own
+        dry run: nothing runs, and no other permission is needed to ask.
+        """
+        fn = self.function(ref, region=region)
+        answer = self._dry_run_answer(fn, qualifier)
+        caller = None if answer.decision == ALLOWED else self._caller_if_known()
+        return job_access(preflight_of(caller, [check_permission(invoke_need(fn, qualifier), [answer])]))
 
     def _whole_run(self, invoked: Invoked, wait: float) -> list[LogEvent] | None:
         """

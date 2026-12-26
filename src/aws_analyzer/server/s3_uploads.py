@@ -142,7 +142,10 @@ class S3Uploads:
         if len(files) > MOST_FILES:
             raise CantWrite(f"That's more than {MOST_FILES:,} files: send a folder further down, or use "
                             "`aws s3 cp --recursive`.", 413)
-        return said_in_words(lambda: self.runner.core("s3").plan_arrivals(destination, files), destination)
+        core = self.runner.core("s3")
+        plan = said_in_words(lambda: core.plan_arrivals(destination, files), destination)
+        plan.access = core.arrival_access(plan, "upload")
+        return plan
 
     def send_whole(self, place: ObjectPlace, body: bytes, *, replace: bool) -> None:
         writer = writer_of(self.runner)

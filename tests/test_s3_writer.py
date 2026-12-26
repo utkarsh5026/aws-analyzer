@@ -13,6 +13,7 @@ from botocore.exceptions import ClientError
 from fastapi.testclient import TestClient
 from moto import mock_aws
 
+from aws_analyzer._kit.preflight import ALLOWED, PolicyAnswer
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.s3 import writer as writer_module
 from aws_analyzer.s3.analysis import arrivals
@@ -47,7 +48,9 @@ def aws():
 
 @pytest.fixture
 def core(aws):
-    return S3Analyzer(region=REGION)
+    core = S3Analyzer(region=REGION)
+    core._simulate = lambda principal, actions, resource: dict.fromkeys(actions, PolicyAnswer(ALLOWED))
+    return core
 
 
 def _client(core: S3Analyzer, *, allow_uploads: bool = True) -> TestClient:

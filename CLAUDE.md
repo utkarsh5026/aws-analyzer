@@ -199,6 +199,8 @@ cd src && for f in aws_analyzer/[!_]*.py aws_analyzer/[!_]*/__init__.py; do m="$
   window, with the theme it opened with (`self._theme`, its `_theme_css` held once in the window's style and dropped
   from each page by `_html`), while the chat windows call `_render_html` with none, so they keep their own look; a new rule in `_BASE_RULES` for a shared block may need a
   line in each theme, and `demo.py --look` / a `Figure(theme=)` in `shots.py` show one)
+  `preflight.py` and `resource_policy.py` (core: whether a job would be allowed, asked before it starts; see "A write is
+  checked before it starts" under "The web page"),
   `focus.py` (`Focus` and `FocusPart`: what an explorer window is showing, as data, pure; each explorer's `focus`
   property builds one in its own `explorer/focus.py`, a `_FocusReads` mixin, and `chips()` / `value(key)` /
   `without(key)` read it),
@@ -2233,6 +2235,25 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   lists and unpacks zips and tars in the browser, `lib/md5.ts` tells a file already there): `useArrivals` hears drops,
   paste and Ctrl+C, `Review` is what both panels share, `transfers.ts` keeps what's under way in signals and `Tray`
   draws it in the app's shell. `tests/test_s3_writer.py` and `tests/test_web_uploads.py` (Chromium) test them.
+- **A write is checked before it starts**, so a job that needs ten permissions and lacks two does none of it. The shared
+  part is `_kit/preflight.py` (core): a service lists `PermissionNeed`s (action, what it's for, the very ARNs, the ARN a
+  policy would name, `if_missing` for one the job can go without), the `_PermissionAsker` mixin asks IAM's simulator
+  (`_my_preflight(needs)` about you, `_preflight(as_role(arn), needs, runs=)` about a role; nothing is tried), and
+  `preflight_of` makes the `Preflight`: 'ready', 'blocked' (a denied one it can't go without) or 'unsure', with the
+  policy to add. `_kit/resource_policy.py` reads a bucket's or an API's own policy (`policy_says`,
+  `with_resource_policy`), which the simulator doesn't take for a role. It never raises: what can't be read is
+  'unknown'. A job a role does the work of is a `JobAccess` of two `Preflight`s, yours and the role's (`runs` names what
+  the role does). S3's is `S3Analyzer.arrival_access(plan, kind)` (`s3/analyzer/write_access.py`, over
+  `s3/analysis/write_needs.py`), sent as `ArrivalPlan.access`. The others each have an address of their own, so a slow
+  IAM never holds a page: `LambdaAnalyzer.invoke_access` (`.../invoke/access`; Lambda's own dry run,
+  `lambda_functions/analysis/invoke_access.py`), `StepFunctionsAnalyzer.access_to_start`
+  (`/api/stepfunctions/start-access/<machine>`; `stepfunctions/analysis/start_access.py`: only a state every execution
+  reaches, `certain_states`, can block), `BedrockKBAnalyzer.sync_access` (`.../sync/access`;
+  `bedrock_kb/analysis/sync_access.py`) and `APIGatewayAnalyzer.call_access` (`api-checks/access/<api>`;
+  `apigateway/analysis/call_access.py`). The page draws a check with `web/src/ui/PermissionsCheck.tsx` (pure side
+  `lib/preflight.ts`), and `ui/JobCheck.tsx` (`useJobCheck`, `<JobCheck>`, `<TryAnyway>`) for these. **A new write** adds
+  its permissions to its service's `<X>_PERMISSIONS`: `tests/test_preflight.py` fails on a marked call without them.
+  Tests and the demo replace `core._simulate`.
 - `s3_ranked.py`: S3's largest, newest and oldest files as data (`GET /api/s3/ranked?uri=&ranking=&n=`): one listing
   through `S3Analyzer.rank_files()` (a `Ranking`: the top files and what the scan read), then the pure
   `s3/analysis/ranking.py` (`ranking_verdict`, `ranking_findings`, `leading_folder`, `stale_in_standard`,

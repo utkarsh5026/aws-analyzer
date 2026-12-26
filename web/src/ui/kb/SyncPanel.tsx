@@ -8,7 +8,8 @@
 import { RefreshCw } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api } from "../../api/client";
-import { type SyncLook, type SyncStep, syncAddress, syncLookAddress } from "../../api/kb";
+import { type SyncLook, type SyncStep, syncAccessAddress, syncAddress, syncLookAddress } from "../../api/kb";
+import { type JobAccess, jobAccess } from "../../api/preflight";
 import { CopyButton } from "../../blocks/actions";
 import { changedAgo } from "../../lib/ago";
 import { FILES_TAB, kbPage } from "../../lib/kbPages";
@@ -16,6 +17,7 @@ import { followEvery, planWords, stepsShown, syncCounts, syncedWords } from "../
 import { duration } from "../../lib/progress";
 import { CodeText } from "../Coloured";
 import { Icon } from "../Icon";
+import { JobAccessParts, TryAnyway } from "../JobCheck";
 import { GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, SPIN, STATUS } from "../look";
 import { SmallTrouble } from "../nim/Said";
 import { BUTTON } from "../overview/Parts";
@@ -62,6 +64,7 @@ function useSync(kb: string, step: SyncStep, onChanged: () => void) {
   const [look, setLook] = useState<SyncLook | null>(null);
   const [problem, setProblem] = useState("");
   const [isStarting, setStarting] = useState(false);
+  const [refused, setRefused] = useState<JobAccess | null>(null);
   const [tries, setTries] = useState(0);
   const isBusy = useRef(false);
   const changed = useRef(onChanged);
@@ -69,12 +72,18 @@ function useSync(kb: string, step: SyncStep, onChanged: () => void) {
   const isOver = look !== null && !look.is_running;
   const followed = look?.is_running ? look.sync.id : isOver && look.sync.id === step.running ? "" : step.running;
 
-  const start = async () => {
+  const start = async (isAnyway = false) => {
     if (isBusy.current) return;
     isBusy.current = true;
     setStarting(true);
     setProblem("");
+    setRefused(null);
     try {
+      const access = isAnyway ? null : await jobAccess(syncAccessAddress(kb, step.data_source_id));
+      if (access?.state === "blocked") {
+        setRefused(access);
+        return;
+      }
       setLook(await api<SyncLook>(syncAddress(kb), { data_source: step.data_source_id }));
       forgetKb(kb);
       changed.current();
@@ -118,7 +127,7 @@ function useSync(kb: string, step: SyncStep, onChanged: () => void) {
     setProblem("");
     setTries(tries + 1);
   };
-  return { look, problem, isStarting, isRunning: Boolean(followed), start, followAgain };
+  return { look, problem, refused, isStarting, isRunning: Boolean(followed), start, followAgain };
 }
 
 function Bar({ share, label }: { share: number; label: string }) {
@@ -166,7 +175,7 @@ function Look({ look, kb }: { look: SyncLook; kb: string }) {
 }
 
 function SyncRow({ kb, step, onChanged }: { kb: string; step: SyncStep; onChanged: () => void }) {
-  const { look, problem, isStarting, isRunning, start, followAgain } = useSync(kb, step, onChanged);
+  const { look, problem, refused, isStarting, isRunning, start, followAgain } = useSync(kb, step, onChanged);
   const { plan } = step;
   const isBusy = isStarting || isRunning;
   const synced = step.last_synced ? `last synced ${changedAgo(step.last_synced)}` : "never synced";
@@ -191,12 +200,20 @@ function SyncRow({ kb, step, onChanged }: { kb: string; step: SyncStep; onChange
           class={`${BUTTON}${step.needs_sync ? " aa-primary" : ""} aa-kb-sync-go tw:disabled:opacity-60 tw:disabled:cursor-default`}
           disabled={isBusy}
           aria-label={`Sync ${step.data_source} now`}
-          onClick={start}
+          onClick={() => start()}
         >
           {isBusy ? <span class={SPIN} aria-hidden="true" /> : <Icon of={RefreshCw} size={14} />}
           {isStarting ? "Starting…" : isRunning ? "Syncing…" : "Sync now"}
         </button>
       </div>
+      {refused ? (
+        <div class="aa-kb-sync-refused">
+          <JobAccessParts access={refused} verb="Sync" onAgain={() => start()} />
+          <div class="tw:mt-2">
+            <TryAnyway onClick={() => start(true)} />
+          </div>
+        </div>
+      ) : null}
       {look ? <Look look={look} kb={kb} /> : null}
       {problem ? (
         <div class="tw:mt-2">
