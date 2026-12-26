@@ -14,6 +14,7 @@ import { ActionsContext } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { percentWords } from "../../lib/ecs";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import {
   daysOf,
   EVENTS_TAB,
@@ -179,7 +180,12 @@ function Strip({ page }: { page: Page }) {
 function OverviewBody({ page }: { page: Page }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={verdictLinks(page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={verdictLinks(page)}
+      />
       <Strip page={page} />
       <UseChart page={page} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_320px] tw:gap-5 tw:items-start tw:mt-1">

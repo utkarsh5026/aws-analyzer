@@ -314,3 +314,12 @@ def test_vectors_left_out_of_what_comes_back_are_not_called_missing():
     sample = _sample([None, None], excludes=["v"])
     states = document_states(sample, sample.info.vectors[0])
     assert states == ["", ""] and sample_verdict(sample, states).tone == ""
+
+
+def test_a_stores_and_an_indexs_page_answer_what_someone_asks_next(client):
+    page = _read(client, "store", store="vectors-prod")
+    assert [answer["question"] for answer in page["answers"]] == ["Why can't it find some documents?", "Is it serious?"]
+    [cost] = _read(client, "store", store="kb-sandbox")["answers"]
+    assert cost["question"] == "Why does it cost this?"
+    index = _read(client, "index", store="vectors-prod", index="support-docs")
+    assert index["answers"][0]["question"] == "Why can't it find some documents?"

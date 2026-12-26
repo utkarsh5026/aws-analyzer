@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Hashable
 
 from .._kit.fmt import _utcnow, parse_time
+from ..sagemaker_env.analysis.answers import disk_answers, endpoint_answers, job_answers, stopping_answer, training_answer
 from ..sagemaker_env.analysis.access_story import AccessLane, AccessTotals, access_story
 from ..sagemaker_env.analysis.billing_story import BilledThing, BillingTotals, StoppedDisk, billing_story
 from ..sagemaker_env.analysis.common import TabVerdict, _couldnt_read
@@ -32,6 +33,7 @@ from ..sagemaker_env.analysis.training_story import (
 from ..sagemaker_env.helpers import _tilde, human_runtime
 from ..sagemaker_env.models import TrainingJob
 from .machine_pages import DISK_FILES, ClearablePart
+from .page_parts import PageAnswer, page_answers
 from .runner import ReportRunner
 
 SERVICE = "sagemaker_env"
@@ -50,6 +52,7 @@ class DiskPage:
     """
 
     verdict: TabVerdict
+    answers: list[PageAnswer]
     path: str
     home: str
     label: str
@@ -107,6 +110,7 @@ class RunningPage:
     """
 
     verdict: TabVerdict
+    answers: list[PageAnswer]
     region: str
     days: int
     running: list[BilledThing]
@@ -134,6 +138,7 @@ class TrainingPage:
     """
 
     verdict: TabVerdict
+    answers: list[PageAnswer]
     region: str
     since: datetime | None
     until: datetime
@@ -154,6 +159,7 @@ class JobPage:
 
     name: str
     verdict: TabVerdict
+    answers: list[PageAnswer]
     job: JobLine
     phases: list[JobPhase]
     broke: BrokeAt | None
@@ -176,6 +182,7 @@ class EndpointsPage:
     """
 
     verdict: TabVerdict
+    answers: list[PageAnswer]
     region: str
     days: int
     endpoints: list[EndpointLine]
@@ -335,7 +342,8 @@ class SageMakerPages:
         story = disk_story(report, core.environment(), core.prices)
         volume = report.volume
         return DiskPage(
-            verdict=story.verdict, path=report.path, home=core._shown(core.home()),
+            verdict=story.verdict, answers=page_answers(disk_answers(report, story)), path=report.path,
+            home=core._shown(core.home()),
             label=volume.label if volume else "", note=volume.note if volume else "",
             total=volume.total if volume else None, used=volume.used if volume else None,
             free=volume.free if volume else None, is_elastic=bool(volume and volume.elastic),
@@ -372,7 +380,8 @@ class SageMakerPages:
         core = self.core
         report = core.running(days=RUNNING_DAYS)
         story = billing_story(report, core.prices)
-        return RunningPage(verdict=story.verdict, region=report.region, days=report.days, running=story.running,
+        return RunningPage(verdict=story.verdict, answers=page_answers([stopping_answer(story)]),
+                           region=report.region, days=report.days, running=story.running,
                            stopped=story.stopped, totals=story.totals, notes=_notes(report.errors), read_at=_utcnow())
 
     def notebook(self, name: str) -> NotebookPage:
@@ -401,7 +410,8 @@ class SageMakerPages:
         report = core.training_jobs(since=since)
         lines = problems_first([job_line(job, None, core.prices, now) for job in report.jobs])
         return TrainingPage(
-            verdict=training_verdict(report, now), region=report.region, since=report.since, until=now, jobs=lines,
+            verdict=training_verdict(report, now), answers=page_answers([training_answer(lines)]),
+            region=report.region, since=report.since, until=now, jobs=lines,
             totals=training_totals(lines), cut_short=report.cut_short, limit=report.limit, notes=_notes(report.errors),
             read_at=now)
 
@@ -416,7 +426,8 @@ class SageMakerPages:
         detail = core.training_job(name, lines=JOB_LOG_LINES)
         story, job = job_story(detail, core.prices), detail.job
         return JobPage(
-            name=job.name, verdict=story.verdict, job=story.line, phases=story.phases, broke=story.broke,
+            name=job.name, verdict=story.verdict, answers=page_answers(job_answers(job, story)),
+            job=story.line, phases=story.phases, broke=story.broke,
             steps=story.steps, steps_note=story.steps_note, hosts=story.hosts, facts=_setup_facts(job),
             inputs=list(job.inputs), outputs=_job_outputs(job), hyperparameters=sorted(job.hyperparameters.items()),
             failure=job.failure, notes=_notes(detail.errors), read_at=_utcnow())
@@ -432,7 +443,8 @@ class SageMakerPages:
         core = self.core
         report = core.endpoints(days=days)
         story = endpoint_story(report, core.prices)
-        return EndpointsPage(verdict=story.verdict, region=report.region, days=days, endpoints=story.endpoints,
+        return EndpointsPage(verdict=story.verdict, answers=page_answers(endpoint_answers(story, days)),
+                             region=report.region, days=days, endpoints=story.endpoints,
                              totals=story.totals, notes=_notes(report.errors), read_at=_utcnow())
 
     def pipelines(self, *, refresh: bool = False) -> PipelinesPage:

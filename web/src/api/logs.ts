@@ -5,6 +5,7 @@
  */
 
 import type { Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 export interface LogsVerdict {
@@ -109,6 +110,8 @@ export interface LinesPage {
   start: string;
   end: string;
   verdict: LogsVerdict;
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   totals: {
     lines: number;
     errors: number;
@@ -199,6 +202,8 @@ export interface GroupsPage {
   steps: string[];
   days: number;
   verdict: LogsVerdict;
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   groups: ListedGroup[];
   kinds: KindCount[];
   notes: LogsNote[];

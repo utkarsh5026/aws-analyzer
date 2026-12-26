@@ -16,6 +16,7 @@ import { PlainReport } from "../../blocks/Report";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
 import { monthlyMoney } from "../../lib/functionList";
+import { asksOf } from "../../lib/nimAnswers";
 import type { Route } from "../../lib/route";
 import {
   daysOf,
@@ -181,7 +182,12 @@ function Notes({ page }: { page: Page }) {
 function OverviewBody({ page, names, offered }: { page: Page; names: string[]; offered: Set<string> }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} findings={page.findings} links={vpcVerdictLinks(page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        asks={asksOf(page.answers)}
+        findings={page.findings}
+        links={vpcVerdictLinks(page)}
+      />
       <Strip page={page} />
       <Notes page={page} />
       <VpcMap page={page} />

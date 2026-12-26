@@ -6,6 +6,7 @@
 
 import type { JobLine, TrainingPage } from "../../api/sagemaker";
 import { changedAgo } from "../../lib/ago";
+import { asksOf } from "../../lib/nimAnswers";
 import {
   dollars,
   jobBar,
@@ -181,7 +182,7 @@ export function Training({ page, args }: { page: TrainingPage; args: Record<stri
     : [];
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={links} />
+      <VerdictPanel verdict={page.verdict} asks={asksOf(page.answers)} links={links} />
       <Notes notes={page.notes} />
       {shown ? (
         <>

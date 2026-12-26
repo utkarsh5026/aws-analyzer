@@ -7,6 +7,7 @@
 import type { BigFile, DiskPage, DiskTile } from "../../api/sagemaker";
 import { CopyButton } from "../../blocks/actions";
 import { changedAgo } from "../../lib/ago";
+import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
 import { DISK_TAB, dollars, sagemakerPage } from "../../lib/sagemakerPage";
 import { squarify } from "../../lib/treemap";
@@ -218,7 +219,7 @@ function MapPanel({ page }: { page: DiskPage }) {
 export function Disk({ page }: { page: DiskPage }) {
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={[]} />
+      <VerdictPanel verdict={page.verdict} asks={asksOf(page.answers)} links={[]} />
       <Numbers page={page} />
       <div class={TWO}>
         <MapPanel page={page} />

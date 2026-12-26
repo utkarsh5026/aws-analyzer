@@ -6,6 +6,7 @@
 
 import type { EndpointLine, EndpointsPage } from "../../api/sagemaker";
 import { changedAgo } from "../../lib/ago";
+import { asksOf } from "../../lib/nimAnswers";
 import { dollars, wholeDollars } from "../../lib/sagemakerPage";
 import { Command } from "../apigateway/TabParts";
 import { Pill } from "../athena/parts";
@@ -129,7 +130,7 @@ export function Endpoints({ page }: { page: EndpointsPage }) {
   const idle = page.endpoints.filter((endpoint) => endpoint.can_go);
   return (
     <>
-      <VerdictPanel verdict={page.verdict} links={[]} />
+      <VerdictPanel verdict={page.verdict} asks={asksOf(page.answers)} links={[]} />
       <Notes notes={page.notes} />
       {page.endpoints.length ? (
         <>

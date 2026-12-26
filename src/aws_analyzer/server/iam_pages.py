@@ -24,13 +24,14 @@ from datetime import datetime
 from typing import Any
 
 from .._kit.fmt import _utcnow
+from ..iam.analysis.answers import role_answers
 from ..iam.analysis import (
     RoleStatus, ServiceReach, Verdict, allow_command, allow_document, is_admin, reach_words, role_overview, usage_story,
 )
 from ..iam.helpers import ANYTHING, parse_role_ref, resource_words
 from ..iam.models import ActionCheck, Policy, Role, ServiceUse
 from .iam_parts import PageTrusted, owner_of, page_trusted, unread_notes
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "iam"
@@ -107,6 +108,7 @@ class RolePage:
     policies: list[PagePolicy]
     trust_document: dict[str, Any]
     findings: list[PageFinding]
+    answers: list[PageAnswer]
     passing: list[str]
     notes: list[str]
 
@@ -137,7 +139,8 @@ def role_page(role: Role, errors: dict[str, str], now: datetime) -> RolePage:
         role=_page_role(role), read_at=now, status=overview.status, verdict=overview.verdict,
         trusted=page_trusted(overview), can=reach_words(overview.reach),
         reach=[_page_reach(each) for each in overview.reach], policies=[_page_policy(each) for each in role.policies],
-        trust_document=role.trust_document, findings=page_findings(overview.findings), passing=overview.passing,
+        trust_document=role.trust_document, findings=page_findings(overview.findings),
+        answers=page_answers(role_answers(overview, now)), passing=overview.passing,
         notes=unread_notes(errors, "it may be able to do more than the page says"),
     )
 

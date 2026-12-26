@@ -8,6 +8,7 @@ import type { SpacePage, SpacePart } from "../../../api/s3space";
 import type { Service } from "../../../api/types";
 import type { Action } from "../../../blocks/types";
 import { changedAgo } from "../../../lib/ago";
+import { asksOf } from "../../../lib/nimAnswers";
 import { pageForCall } from "../../../lib/pages";
 import { humanSize } from "../../../lib/progress";
 import { classWords } from "../../../lib/ranked";
@@ -183,7 +184,12 @@ function SpaceBody({ space, service }: { space: SpacePage; service: Service }) {
   if (!space.files) return <VerdictPanel verdict={space.verdict} findings={space.findings} links={[]} />;
   return (
     <>
-      <VerdictPanel verdict={space.verdict} findings={space.findings} links={verdictLinks(space)} />
+      <VerdictPanel
+        verdict={space.verdict}
+        asks={asksOf(space.answers)}
+        findings={space.findings}
+        links={verdictLinks(space)}
+      />
       <Numbers space={space} />
       <PlaceMap uri={space.uri} parts={space.landscape.places} others={space.landscape.other_places} />
       <div class={GRID}>

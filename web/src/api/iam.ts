@@ -1,6 +1,7 @@
 /** What the IAM pages read: the account's roles (server/iam_list.py), one role, what it uses and may do (iam_pages.py). */
 
 import type { Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 export type RoleListStep = "list" | "policies";
@@ -109,6 +110,8 @@ export interface RolePage {
   policies: RolePolicy[];
   trust_document: unknown;
   findings: PageFinding[];
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   passing: string[];
   notes: string[];
 }

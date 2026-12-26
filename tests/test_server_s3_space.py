@@ -108,6 +108,13 @@ def test_the_page_says_where_each_folder_opens_and_what_each_class_costs():
     assert page.largest[0].uri == f"{ROOT}raw/a.csv"
 
 
+def test_the_page_answers_what_someone_asks_next():
+    old = _summary([_file("raw/old.csv", size=900 * GB, days=200)])
+    page = space_page(old, _landscape([]), prices=S3_PRICES, has_own_prices=False, is_stopped=False)
+    assert [answer.question for answer in page.answers] == [
+        "Why does it cost this?", "Is it safe to move the old files?"]
+
+
 def test_the_field_says_how_few_files_hold_half_and_how_much_is_old():
     few = field_verdict(_landscape([_file("a", size=6 * GB, days=200), *[_file(f"b{n}", size=GB) for n in range(4)]]))
     assert few.headline == "1 file holds half of the 10.0 GB here"

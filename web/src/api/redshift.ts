@@ -1,6 +1,7 @@
 /** What the Redshift pages read: the region's warehouses (server/redshift_list.py) and one of them (redshift_pages.py). */
 
 import type { Part } from "../blocks/types";
+import type { NimAnswer } from "../lib/nimAnswers";
 import type { PageFinding } from "./errors";
 
 export type WarehouseListStep = "list" | "usage";
@@ -138,6 +139,8 @@ export interface WarehousePage {
   };
   hours: HourUse[];
   findings: PageFinding[];
+  /** What Nim can say when asked. */
+  answers: NimAnswer[];
   passing: string[];
   stages: SharePart[];
   lengths: SharePart[];

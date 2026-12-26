@@ -9,6 +9,7 @@ import type { BrokeAt, HostStory, JobPage } from "../../api/sagemaker";
 import type { Service } from "../../api/types";
 import { agentAbout } from "../../lib/agentCommands";
 import { browseRoute } from "../../lib/folder";
+import { asksOf } from "../../lib/nimAnswers";
 import type { Route } from "../../lib/route";
 import {
   errorPieces,
@@ -201,6 +202,7 @@ function Body({ page }: { page: JobPage }) {
     <>
       <VerdictPanel
         verdict={page.verdict}
+        asks={asksOf(page.answers)}
         links={isBad ? [{ label: "Ask the agent", href: ask, isPrimary: true }] : []}
       />
       <Notes notes={page.notes} />

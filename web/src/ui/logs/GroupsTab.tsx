@@ -13,6 +13,7 @@ import { cliCommands } from "../../blocks/findingParts";
 import { readAgo } from "../../lib/ago";
 import { countWords } from "../../lib/apiPage";
 import { type GroupOrder, groupLinesPage, keptWords, listedGroups, toggleGroup } from "../../lib/logsPage";
+import { asksOf } from "../../lib/nimAnswers";
 import { humanSize } from "../../lib/progress";
 import { money } from "../../lib/s3Plans";
 import { Icon } from "../Icon";
@@ -313,7 +314,7 @@ export function GroupsTab({ onRegion }: { onRegion: (region: string) => void }) 
       {!page && isReading ? <Waiting service="cloudwatch_logs">Listing the region's log groups…</Waiting> : null}
       {page ? (
         <>
-          <VerdictPanel verdict={page.verdict} links={[]} />
+          <VerdictPanel verdict={page.verdict} asks={asksOf(page.answers)} links={[]} />
           {page.notes.map((note, index) => (
             <p key={index} class={`${B_NOTE} aa-b-${note.level}`}>
               <Prose parts={note.parts} />

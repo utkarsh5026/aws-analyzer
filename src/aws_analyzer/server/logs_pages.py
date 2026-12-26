@@ -21,6 +21,7 @@ from typing import Any
 from .._kit.blockjson import _prose_parts
 from .._kit.errors import _why
 from .._kit.fmt import _fmt_dt, _utcnow
+from ..cloudwatch_logs.analysis.answers import groups_answers, lines_answers
 from ..cloudwatch_logs.analysis import (
     SEARCHED_MOST, Facet, FoundLine, LineBucket, LineKind, Totals, Verdict, busiest_groups, counts_over, found_lines,
     group_findings, group_problems, groups_verdict, kind_key, kind_state, line_buckets, line_facets, line_headline,
@@ -30,7 +31,7 @@ from ..cloudwatch_logs.analyzer import ACTIVITY_DAYS, GROUPS_MOST, PERMISSIONS
 from ..cloudwatch_logs.analysis.lines import field_text
 from ..cloudwatch_logs.helpers import KIND_BY_KEY, function_of, group_kind, short_name
 from ..cloudwatch_logs.models import GroupList, GroupRead, LogGroup, LogLine
-from .page_parts import PageFinding, page_findings
+from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 
 GROUPS_KEPT = 300.0
 LINES_SENT = 600
@@ -161,6 +162,7 @@ class LinesPage:
     start: datetime
     end: datetime
     verdict: Verdict
+    answers: list[PageAnswer]
     totals: dict[str, int]
     buckets: list[LineBucket]
     problems: list[PageProblem]
@@ -226,6 +228,7 @@ class GroupsPage:
     steps: list[str]
     days: int
     verdict: Verdict
+    answers: list[PageAnswer]
     groups: list[ListedGroup]
     kinds: list[KindCount]
     notes: list[PageNote]
@@ -383,7 +386,8 @@ class LogsPages:
         groups = kept.listing.groups
         return GroupsPage(
             region=core.region, steps=list(kept.steps), days=ACTIVITY_DAYS,
-            verdict=groups_verdict(groups, core.prices), groups=[_listed_group(each, core.prices) for each in groups],
+            verdict=groups_verdict(groups, core.prices), answers=page_answers(groups_answers(groups, core.prices)),
+            groups=[_listed_group(each, core.prices) for each in groups],
             kinds=_kind_counts(groups), notes=_listing_notes(kept.listing), metrics_read=kept.metrics_read,
             read_cost=kept.metrics_read * core.prices["metric_read"], read_at=kept.read_at)
 
@@ -418,7 +422,8 @@ class LogsPages:
         listing = self._listed(core, step="list" if asked.groups else "activity").listing
         return LinesPage(
             region=core.region, start=start, end=end,
-            verdict=lines_verdict(query, totals, errors_only=asked.errors_only), totals=_numbers(totals),
+            verdict=lines_verdict(query, totals, errors_only=asked.errors_only),
+            answers=page_answers(lines_answers(totals, start, end)), totals=_numbers(totals),
             buckets=line_buckets(found, start, end),
             problems=[_page_problem(problem, start, end) for problem in problems],
             groups=_searched_groups(reads, found), kinds=_kind_counts(listing.groups),
