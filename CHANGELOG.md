@@ -11,10 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🪣 **Browser: missing permissions are caught before an S3 upload or copy starts** ([#542](https://github.com/utkarsh5026/aws-analyzer/pull/542))
-  - The panel checks every permission the job needs first, so it no longer stops with half the files sent.
-  - It names what's missing and why, with the IAM policy and a message for your admin to copy; *Try anyway* starts it regardless.
-  - It asks IAM's simulator, which tries nothing; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
+- 🔐 **Browser: missing permissions are caught before a job starts** ([#542](https://github.com/utkarsh5026/aws-analyzer/pull/542))
+  - Covers S3 uploads and copies, Lambda's *Invoke*, Step Functions' *Start*, Bedrock's *Sync now* and signed API test calls; nothing stops half way.
+  - It checks the role that does the work too: a sync whose role can't read the bucket is stopped before it starts.
+  - It gives the IAM policy to add, and *Try anyway*; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
 - 🔔 **Browser: a bell for everything that finished or failed** ([#536](https://github.com/utkarsh5026/aws-analyzer/pull/536))
   - Invoke a function, start an execution, ask the agent or copy files, then leave: Nim tells you on any page when it's over.
   - The bell keeps it all, what needs you first, with what's still running and what Watch saw fail and recover.

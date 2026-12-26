@@ -11,7 +11,6 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.analyzer import _BaseAnalyzer
-from ..._kit.preflight import PolicyReader
 
 from ..helpers import parse_s3_uri
 from ..prices import S3_PRICES
@@ -69,8 +68,6 @@ class S3Analyzer(
         self._listing_client: Any = None
         self._listing_lock = threading.Lock()
         self.downloads = downloads or DOWNLOADS  # where downloads go without a path (see downloads_folder())
-        self._policies: PolicyReader | None = None
-        self._policy_lock = threading.Lock()
         self._regional_clients: dict[str, Any] = {}
         self._cloudwatch_clients: dict[str, Any] = {}
         self._regions: dict[str, str] = {}

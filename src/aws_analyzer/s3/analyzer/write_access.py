@@ -16,13 +16,13 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code, _is_denied
 from ..._kit.preflight import (
-    UNKNOWN, PermissionCheck, PermissionNeed, PolicyAnswer, Preflight, SignedIn, cant_ask_words, check_permission,
-    preflight_of,
+    PermissionCheck, PermissionNeed, PolicyAnswer, Preflight, SignedIn, _PermissionAsker, cant_ask_words, cant_tell_who,
+    check_permission, preflight_of, unasked,
 )
+from ..._kit.resource_policy import policy_says, with_resource_policy
 
 from ..analysis.access import AWS_MANAGED_S3_KEY, key_policy_trust
 from ..analysis.arrivals import ArrivalPlan
-from ..analysis.bucket_policy import bucket_policy_says, with_bucket_policy
 from ..analysis.write_needs import (
     TagLook, WriteKeys, arrival_needs, going_files, needs_tag_look, sampled, with_key_policy, with_tags,
 )
@@ -49,17 +49,14 @@ def _bucket_of(arn: str) -> str:
     return arn.split(":::", 1)[-1].split("/", 1)[0]
 
 
-class _WriteAccessReads:
+class _WriteAccessReads(_PermissionAsker):
     """
     S3Analyzer's arrival_access().
     """
 
-    _policy_reader: Callable[[], Any]
-    _simulate: Callable[..., dict[str, PolicyAnswer]]
     _key_policy: Callable[[str, str], dict]
     _client_for: Callable[[str], Any]
     _safe_region: Callable[[str], str | None]
-    _map: Callable[..., list]
 
     def _bucket_policy(self, bucket: str) -> dict | None:
         try:
@@ -126,19 +123,6 @@ class _WriteAccessReads:
                 found.unread.add(name)
         return found
 
-    def _ask(self, caller: SignedIn, needs: list[PermissionNeed]) -> dict[tuple[str, str], PolicyAnswer]:
-        """
-        IAM's answers by (action, resource), one request per resource.
-        """
-        actions_on: dict[str, list[str]] = {}
-        for need in needs:
-            for resource in need.resources:
-                actions_on.setdefault(resource, []).append(need.action)
-        asked = [(resource, list(dict.fromkeys(actions))) for resource, actions in actions_on.items()]
-        answers = self._map(lambda each: self._simulate(caller.principal, each[1], each[0]), asked)
-        return {(action, resource): answer for (resource, _), found in zip(asked, answers, strict=True)
-                for action, answer in found.items()}
-
     @staticmethod
     def _with_own_policies(caller: SignedIn, policies: _Policies, action: str, resource: str,
                            own: PolicyAnswer) -> PolicyAnswer:
@@ -149,8 +133,8 @@ class _WriteAccessReads:
             policy = None if resource in policies.unread else policies.keys.get(resource)
             return with_key_policy(own, key_policy_trust(policy, caller.principal, caller.account, action))
         bucket = _bucket_of(resource)
-        says = bucket_policy_says(policies.buckets.get(bucket), caller.principal, action, resource)
-        return with_bucket_policy(own, says, is_read=bucket not in policies.unread)
+        says = policy_says(policies.buckets.get(bucket), caller.principal, action, resource)
+        return with_resource_policy(own, says, "bucket", is_read=bucket not in policies.unread)
 
     def _has_tags(self, uri: str) -> bool:
         bucket, key = parse_s3_uri(uri)
@@ -179,15 +163,13 @@ class _WriteAccessReads:
         try:
             caller = self._policy_reader().caller()
         except (ClientError, BotoCoreError) as exc:
-            return preflight_of(None, [], f"AWS didn't say who you are ({_error_code(exc)})."
-                                if isinstance(exc, ClientError) else "AWS couldn't be reached to ask who you are.")
+            return preflight_of(None, [], cant_tell_who(exc))
         keys, unread = self._write_keys(plan, kind, caller.account)
         needs = arrival_needs(plan, kind, keys)
         try:
-            answers = self._ask(caller, needs)
+            answers = self._ask_policies(caller.principal, needs)
         except (ClientError, BotoCoreError) as exc:
-            unasked = [check_permission(need, [PolicyAnswer(UNKNOWN)] * len(need.resources)) for need in needs]
-            return preflight_of(caller, unasked, cant_ask_words(exc))
+            return preflight_of(caller, unasked(needs), cant_ask_words(exc))
 
         judge = partial(self._with_own_policies, caller, self._read_policies(plan, needs))
         checks: list[PermissionCheck] = []

@@ -117,6 +117,11 @@ export function setupAddress(name: string): string {
   return `${invokePath(name)}/setup`;
 }
 
+/** The address of whether you may run it, or one alias or version of it. */
+export function invokeAccessAddress(name: string, qualifier: string): string {
+  return `${invokePath(name)}/access${qualifier ? `?${new URLSearchParams({ qualifier })}` : ""}`;
+}
+
 /** POSTs the call and answers the job that makes it. */
 export async function startInvoke(name: string, asked: InvokeAsked): Promise<string> {
   const answer = await api<{ job: { id: string } }>(invokePath(name), asked);

@@ -40,10 +40,11 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "states:DescribeExecution", "states:GetExecutionHistory", "states:DescribeStateMachineForExecution",
         "cloudwatch:GetMetricData", "lambda:GetFunction", "lambda:ListVersionsByFunction",
         "lambda:GetAccountSettings", "logs:FilterLogEvents",
+        "iam:SimulatePrincipalPolicy", "iam:GetRole",
     ),
     "apigateway": (
         "apigateway:GET", "cloudwatch:GetMetricData", "logs:FilterLogEvents", "lambda:GetFunction",
-        "lambda:GetPolicy", "lambda:ListVersionsByFunction",
+        "lambda:GetPolicy", "lambda:ListVersionsByFunction", "iam:SimulatePrincipalPolicy", "iam:GetRole",
     ),
     "cloudwatch_logs": (
         "logs:DescribeLogGroups", "logs:FilterLogEvents", "logs:GetLogEvents", "cloudwatch:GetMetricData",
@@ -97,7 +98,8 @@ READ_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "bedrock:ListKnowledgeBaseDocuments", "bedrock:GetKnowledgeBaseDocuments",
         "bedrock:ListTagsForResource", "bedrock:Retrieve", "bedrock:RetrieveAndGenerate", "bedrock:ListAgents",
         "bedrock:GetAgent", "bedrock:ListAgentKnowledgeBases", "bedrock:ListAgentActionGroups",
-        "bedrock:GetAgentActionGroup", "iam:SimulatePrincipalPolicy", "bedrock:ListFoundationModels",
+        "bedrock:GetAgentActionGroup", "iam:SimulatePrincipalPolicy", "iam:GetRole",
+        "bedrock:ListFoundationModels",
         "bedrock:ListInferenceProfiles", "bedrock:InvokeModel", "s3:ListBucket", "s3:GetObject",
     ),
     "opensearch": (

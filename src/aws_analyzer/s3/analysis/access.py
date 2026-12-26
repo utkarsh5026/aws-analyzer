@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from ..._kit.preflight import principal_arn as principal_arn
 from ..._kit.preflight import without_path
-from .bucket_policy import ALLOWS, DENIES, MAY_ALLOW, SILENT, _listed, matches
+from ..._kit.resource_policy import ALLOWS, DENIES, MAY_ALLOW, SILENT, _as_items, pattern_covers
 
 PASSED = "passed"
 FAILED = "failed"
@@ -125,7 +125,7 @@ def short_name(arn: str) -> str:
 
 
 def _names_action(statement: dict, action: str) -> bool:
-    return any(matches(str(each).lower(), action.lower()) for each in _listed(statement.get("Action")))
+    return any(pattern_covers(str(each).lower(), action.lower()) for each in _as_items(statement.get("Action")))
 
 
 def resource_mistakes(policy: dict | None, bucket: str, action: str) -> list[str]:
@@ -136,9 +136,9 @@ def resource_mistakes(policy: dict | None, bucket: str, action: str) -> list[str
     """
     bucket_arn = f"arn:aws:s3:::{bucket}"
     mistakes = []
-    for index, statement in enumerate(_listed((policy or {}).get("Statement"))):
+    for index, statement in enumerate(_as_items((policy or {}).get("Statement"))):
         is_allow = statement.get("Effect") == "Allow" and _names_action(statement, action)
-        resources = [str(each) for each in _listed(statement.get("Resource"))]
+        resources = [str(each) for each in _as_items(statement.get("Resource"))]
         if not is_allow or not resources or any(_is_right_kind(each, bucket_arn, action) for each in resources):
             continue
         name = statement.get("Sid") or f"statement {index + 1}"
@@ -160,7 +160,7 @@ def deny_conditions(policy: dict | None, action: str) -> list[str]:
     What the bucket policy's Deny statements on `action` refuse, in words: 'requests over plain HTTP', ...
     """
     refused = []
-    for statement in _listed((policy or {}).get("Statement")):
+    for statement in _as_items((policy or {}).get("Statement")):
         if statement.get("Effect") != "Deny" or not _names_action(statement, action):
             continue
         for keys in (statement.get("Condition") or {}).values():
@@ -174,7 +174,7 @@ def _names_callers_account(statement: dict, account: str | None) -> bool:
     which every one of them may use through S3 without a permission of their own.
     """
     named = (keys.get("kms:CallerAccount") for keys in (statement.get("Condition") or {}).values())
-    return account is not None and any(account in map(str, _listed(each)) for each in named)
+    return account is not None and any(account in map(str, _as_items(each)) for each in named)
 
 
 def key_policy_trust(key_policy: dict | None, principal: str, account: str | None,
@@ -187,10 +187,10 @@ def key_policy_trust(key_policy: dict | None, principal: str, account: str | Non
         return None
     root = f"arn:aws:iam::{account}:root" if account else ""
     trust = "none"
-    for statement in _listed(key_policy.get("Statement")):
+    for statement in _as_items(key_policy.get("Statement")):
         is_allow = statement.get("Effect") == "Allow" and _names_action(statement, action)
         who = statement.get("Principal") or {}
-        named = ["*"] if who == "*" else [str(each) for each in _listed(who.get("AWS"))]
+        named = ["*"] if who == "*" else [str(each) for each in _as_items(who.get("AWS"))]
         if is_allow and (principal in named or ("*" in named and _names_callers_account(statement, account))):
             return "direct"
         if is_allow and (root in named or account in named or "*" in named):

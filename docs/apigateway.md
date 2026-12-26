@@ -291,12 +291,18 @@ Everything is read-only. Anything the notebook's role can't read shows up as a n
       "Effect": "Allow",
       "Action": ["lambda:GetPolicy", "lambda:ListVersionsByFunction"],
       "Resource": "*"
+    },
+    {
+      "Sid": "CheckBeforeItStartsInTheBrowser",
+      "Effect": "Allow",
+      "Action": ["iam:SimulatePrincipalPolicy", "iam:GetRole"],
+      "Resource": "*"
     }
   ]
 }
 ```
 
-`ReadAccessLogsAndLambdaRuns` is for the access logs and the Lambda run behind a call; without it `calls()` and `errors()` say the log couldn't be read, and the counts still show. The last statement is only for the [browser tab](#browser): whether each function lets the API in, and when it last changed. A test call to a route that uses IAM is signed with the same credentials, so it needs `execute-api:Invoke` on that route.
+`ReadAccessLogsAndLambdaRuns` is for the access logs and the Lambda run behind a call; without it `calls()` and `errors()` say the log couldn't be read, and the counts still show. `CheckLambdaPermissionsInTheBrowser` is only for the [browser tab](#browser): whether each function lets the API in, and when it last changed. A test call to a route that uses IAM is signed with the same credentials, so it needs `execute-api:Invoke` on that route. The last statement lets the page [check that first](browser.md#permission-check); it only reads.
 
 ## Troubleshooting { #troubleshooting }
 

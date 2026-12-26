@@ -1,5 +1,7 @@
 /** Whether a job would be allowed, asked before it starts, as the server sends it (_kit/preflight.py). */
 
+import { api } from "./client";
+
 export interface PermissionCheck {
   /** The permission, as IAM names it: 's3:PutObject'. */
   action: string;
@@ -25,4 +27,21 @@ export interface Preflight {
   problem: string;
   /** The IAM policy that adds what's missing, as JSON, '' when none would help. */
   policy: string;
+  /** '' when it's about you; else the part of the job a role, `who`, does by itself: 'the sync'. */
+  runs: string;
+}
+
+/** Whether a job would be allowed from start to end: you, who start it, and the role that does the work, if any. */
+export interface JobAccess {
+  state: Preflight["state"];
+  parts: Preflight[];
+}
+
+/** How long a job waits for its check: where IAM can't be reached, it goes ahead rather than hang. */
+export const CHECK_MOST_MS = 8000;
+
+/** Whether a job would be allowed, or null when that can't be told in time: AWS then says so itself. */
+export async function jobAccess(address: string): Promise<JobAccess | null> {
+  const tooLong = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), CHECK_MOST_MS));
+  return Promise.race([api<JobAccess>(address).catch(() => null), tooLong]);
 }

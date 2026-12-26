@@ -14,11 +14,30 @@ export function sorted(access: Preflight): { open: PermissionCheck[]; allowed: P
   };
 }
 
+/** The headline about the role that does a job's work, which isn't you. */
+function roleHeadline(access: Preflight, verb: string): string {
+  const all = access.checks.length;
+  const needs = `the ${all === 1 ? "permission" : permissions(all)} ${access.runs} needs`;
+  if (access.state === "ready") return `And ${access.who} has ${needs}`;
+  if (access.state === "blocked") {
+    const lacks = all === 1 ? needs : `${refusedCount(access)} of ${needs}`;
+    return `${verb} not started: ${access.who} is missing ${lacks}`;
+  }
+  const open = sorted(access).open.length;
+  if (access.problem || open === all) return `Couldn't check what ${access.who} may do`;
+  return `${access.who.replace(/^t/, "T")} may be missing ${open} of ${needs}`;
+}
+
+function refusedCount(access: Preflight): number {
+  return access.checks.filter((check) => check.decision === "denied" && check.is_essential).length;
+}
+
 export function checkHeadline(access: Preflight, verb: string): string {
+  if (access.runs) return roleHeadline(access, verb);
   const all = access.checks.length;
   if (access.state === "ready") return `You have the ${all === 1 ? "permission" : permissions(all)} this needs`;
   if (access.state === "blocked") {
-    const refused = access.checks.filter((check) => check.decision === "denied" && check.is_essential).length;
+    const refused = refusedCount(access);
     if (all === 1) return `${verb} not started: the permission it needs is missing`;
     return `${verb} not started: ${refused} of the ${permissions(all)} it needs ${refused === 1 ? "is" : "are"} missing`;
   }
@@ -30,10 +49,14 @@ export function checkHeadline(access: Preflight, verb: string): string {
 /** What it means for the job, under the headline. */
 export function checkMeaning(access: Preflight): string {
   if (access.state === "ready") return "";
-  if (access.state === "blocked") {
-    return "It would stop part way, so nothing was sent. Add what's missing, then check again.";
+  if (access.state === "blocked" && access.runs) {
+    return `You can start it, but ${access.runs} would stop part way. Add what's missing to the role, then check again.`;
   }
-  return "You can start it, but AWS may refuse it part way. Files already sent would stay.";
+  if (access.state === "blocked") {
+    const lost = access.checks.length === 1 ? "AWS would refuse it" : "It would stop part way";
+    return `${lost}, so nothing was sent. Add what's missing, then check again.`;
+  }
+  return "You can start it, but AWS may refuse it on the way, and what's done by then stays.";
 }
 
 /** A message for whoever manages the AWS account, with the policy in it. */

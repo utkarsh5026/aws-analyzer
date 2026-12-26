@@ -12,6 +12,7 @@ from ..models import DataSourceInfo, KnowledgeBaseInfo
 
 ALLOWED, DENIED, UNKNOWN = "allowed", "denied", "unknown"
 _ALLOWED_DECISION = "allowed"
+_EXPLICIT_DENY = "explicitDeny"
 _ARN_ACCOUNT = 4
 
 
@@ -33,13 +34,15 @@ class RoleNeed:
 class RoleCheck:
     """
     What the role's IAM policies say about one need: 'allowed', 'denied', or 'unknown' with the `error` that stopped
-    the check or the condition keys (`missing`) its answer depends on.
+    the check or the condition keys (`missing`) its answer depends on. `is_refused` says a policy denies it outright,
+    which no added permission undoes.
     """
 
     need: RoleNeed
     decision: str = UNKNOWN
     error: str = ""
     missing: list[str] = field(default_factory=list)
+    is_refused: bool = False
 
 
 def _account_of(arn: str) -> str:
@@ -115,6 +118,8 @@ def decision_of(need: RoleNeed, answer: dict[str, Any]) -> RoleCheck:
     'unknown', not 'denied'.
     """
     result = (answer.get("EvaluationResults") or [{}])[0]
+    if result.get("EvalDecision") == _EXPLICIT_DENY:
+        return RoleCheck(need, DENIED, is_refused=True)
     missing = list(result.get("MissingContextValues") or [])
     if result.get("EvalDecision") == _ALLOWED_DECISION:
         return RoleCheck(need, ALLOWED)

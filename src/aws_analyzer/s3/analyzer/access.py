@@ -7,13 +7,13 @@ read that fails is noted in the facts' `errors` and its check says it couldn't t
 from __future__ import annotations
 
 import json
-import threading
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit import preflight
 from ..._kit.errors import _error_code, _error_name
-from ..._kit.preflight import PolicyAnswer, PolicyReader
+from ..._kit.preflight import _PermissionAsker
+from ..._kit.resource_policy import policy_says
 
 from ..helpers import parse_s3_uri
 from ..analysis.access import (
@@ -30,7 +30,6 @@ from ..analysis.access import (
     key_policy_trust,
     resource_arn,
 )
-from ..analysis.bucket_policy import bucket_policy_says
 
 _DENIED_CODES = {"AccessDenied", "AllAccessDisabled", "403"}
 _MISSING_CODES = {"NoSuchKey", "404"}
@@ -38,13 +37,10 @@ _DECISION_OF = {preflight.ALLOWED: "allowed", preflight.MISSING: "implicitDeny",
 _BUCKET_OWNER_ENFORCED = "BucketOwnerEnforced"
 
 
-class _AccessReads:
+class _AccessReads(_PermissionAsker):
     """
     S3Analyzer's reads for why_denied().
     """
-
-    _policies: PolicyReader | None
-    _policy_lock: threading.Lock
 
     def _read_caller(self, facts: AccessFacts) -> None:
         try:
@@ -120,23 +116,6 @@ class _AccessReads:
         facts.kms_key = head.get("SSEKMSKeyId") or facts.kms_key
         self._read_owners(facts, ownership)
 
-    def _policy_reader(self) -> PolicyReader:
-        """
-        Who is signed in and what IAM says they may do, on clients that give up fast (made once).
-        """
-        with self._policy_lock:
-            if self._policies is None:
-                self._policies = PolicyReader(iam=self.session.client("iam", config=self._quick_config),
-                                              sts=self.session.client("sts", config=self._quick_config))
-            return self._policies
-
-    def _simulate(self, principal: str, actions: list[str], resource: str) -> dict[str, PolicyAnswer]:
-        """
-        What the principal's own IAM policies say of each action on the resource. The bucket's policy isn't sent with
-        it: IAM's simulator doesn't take one for a role, so bucket_policy_says reads it here.
-        """
-        return self._policy_reader().answers(principal, actions, resource)
-
     def _key_policy(self, key: str, bucket: str) -> dict:
         """
         A KMS key's own policy, read in the bucket's region.
@@ -151,7 +130,7 @@ class _AccessReads:
             facts.iam_decision, facts.iam_why = _DECISION_OF.get(answer.decision), answer.why
         except (ClientError, BotoCoreError) as exc:
             facts.errors["simulate"] = _error_name(exc)
-        facts.policy_says = bucket_policy_says(facts.policy, facts.principal, facts.action, resource)
+        facts.policy_says = policy_says(facts.policy, facts.principal, facts.action, resource)
         if not facts.kms_key:
             return
         try:

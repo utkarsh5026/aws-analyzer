@@ -473,7 +473,7 @@ The page follows the new execution as it runs, a bar per state, and says how it 
 - **Its name** is picked for you, or type one. A name can be used only once in 90 days, and the page says so when it's taken.
 - **One click starts one execution.** The request is never sent twice, and a double click counts once. If the connection drops, the page says it may have started, so look at *Executions* before you try again.
 - **To go on from the state that failed** instead of the beginning, copy the redrive command on the *Failures* tab. The page doesn't redrive for you.
-- **It needs** `states:StartExecution` on the state machine. Without it, the tab says which permission is missing and everything else works.
+- **It's [checked first](#permission-check).** You need `states:StartExecution`, and the state machine's role needs what its states call. If something is missing, the tab says what before you start.
 
 ## Why a state machine fails { #failures }
 
@@ -1746,10 +1746,10 @@ Files keep their storage class, tags and metadata. A file archived in Glacier ha
 
 ### Checked before it starts { #permission-check }
 
-An upload or a copy asks AWS whether you may do all of it first, so a missing permission stops it before the first file rather than half way.
+Whatever the page is about to do in your account, it first asks AWS whether all of it is allowed, so a missing permission stops it before it begins rather than half way.
 { .gist }
 
-A copy of a folder can need several permissions: reading the files, writing them, their tags, the bucket's KMS key. AWS only refuses the one that's missing when it gets there, which leaves some files copied and the rest not. So the panel lists every permission the job needs and says one of three things:
+A copy of a folder can need several permissions: reading the files, writing them, their tags, the bucket's KMS key. AWS only refuses the one that's missing when it gets there, which leaves some files copied and the rest not. So the page lists every permission the job needs and says one of three things:
 
 -   **You have them.** One line, which opens to the list.
 -   **Some are missing.** The button is off. You see which ones, why, and the IAM policy that adds them, with **Copy policy** and **Copy a message for your admin**. **Check again** asks once they're added.
@@ -1757,13 +1757,27 @@ A copy of a folder can need several permissions: reading the files, writing them
 
 The check can be wrong, so **Try anyway** starts a job it stopped. If AWS then refuses a file, the card at the bottom right says how many went and which didn't.
 
+Some jobs are started by you and carried out by a role. You may be allowed to start a sync while the knowledge base's role can't read the bucket: it would start, then fail. So both are checked, each with its own list and its own policy:
+
+| Job | What's checked about you | What's checked about the role that does it |
+|---|---|---|
+| An S3 [upload or copy](#s3-upload) | Reading, writing, tags and the KMS key, on the real files | |
+| *Invoke* a Lambda function | `lambda:InvokeFunction` on the function, or the alias or version you pick | |
+| [*Start*](#start) an execution | `states:StartExecution` | Each call its states make: functions, tables, topics, queues |
+| [*Sync now*](#kb-syncs) | `bedrock:StartIngestionJob` | Reading the files, calling the embedding model, writing to the vector store |
+| A signed [*Test*](#api-why) call | `execute-api:Invoke` on the route, with the API's own policy | |
+
+A state machine may never reach some of its states: they come after a choice, or only when something fails. A permission missing there is a warning, and you can still start.
+
 ??? more "How it knows, and what it can't see"
 
     Nothing is tried. IAM's policy simulator (`iam:SimulatePrincipalPolicy`) works out the answer from your policies, your permissions boundary and your organization's policies, for a few of the real files: one for each folder and kind of file, 8 at most. The bucket's own policy and the KMS key's are read beside it, since the simulator leaves them out.
 
+    Lambda is asked in its own way: a *dry run*, which checks you against every policy and doesn't run the function.
+
     When only the tag permissions are missing, it looks at the first 200 files for tags, since a copy without tags doesn't need them.
 
-    It can't see a policy put on your session when you signed in, or one on your network's VPC endpoint. Those can still refuse.
+    Except for Lambda's dry run, it can't see a policy put on your session when you signed in, or one on your network's VPC endpoint. Those can still refuse. For a role, it doesn't read the policies on what it reaches (a bucket's, a queue's), a function whose name is only known as the execution runs, or a state that borrows another role.
 
 ### Share a file { #s3-share }
 
@@ -1976,7 +1990,7 @@ Each data source has a line: how many of its files are synced, when it last was,
 Press **Sync now** to start one. While it runs you see how many files it has looked at and how many of the changed ones are done; then what it added, updated and removed, how many failed, and a link to those with Bedrock's reason. A sync already running, started here or anywhere else, shows the same way. You can leave the page: the sync goes on in Bedrock.
 
 - **It costs** what Bedrock's models charge to read and embed the files that changed. Files already up to date aren't embedded again.
-- **It needs** `bedrock:StartIngestionJob` on the knowledge base. Without it the page says so, and the rest of it works.
+- **It's [checked first](#permission-check).** You need `bedrock:StartIngestionJob`, and the knowledge base's role needs to read the files, call the model and write to the store. If something is missing, the sync doesn't start and the page says what.
 - **One click starts one sync.** Bedrock runs one at a time per data source, so a second is refused, in words.
 - **Or run it yourself** folds out the AWS CLI command that does the same.
 

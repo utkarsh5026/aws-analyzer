@@ -28,6 +28,11 @@ export function startAddress(machine: string): string {
   return `api/${STEPFUNCTIONS}/start/${encodeURIComponent(machine)}`;
 }
 
+/** The address of whether an execution would be allowed all the way. */
+export function startAccessAddress(machine: string): string {
+  return `api/${STEPFUNCTIONS}/start-access/${encodeURIComponent(machine)}`;
+}
+
 export function startSetupAddress(machine: string, args: Record<string, string>): string {
   const query = new URLSearchParams();
   if (args.execution) query.set("execution", args.execution);

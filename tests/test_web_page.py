@@ -30,6 +30,7 @@ import boto3
 import httpx
 import pytest
 import uvicorn
+from botocore.exceptions import ClientError
 from moto import mock_aws
 
 import fake_apigateway
@@ -58,6 +59,7 @@ from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
 from aws_analyzer.server import feeds as feeds_module
 from aws_analyzer.server.app import create_app
 from aws_analyzer.server.catalog import SERVICES, PagesOnlyView
+from aws_analyzer._kit.preflight import ALLOWED, MISSING, NOTHING_ALLOWS, PolicyAnswer
 from aws_analyzer.server.demo import simulated
 from aws_analyzer.server.machine_watch import watch_for
 from aws_analyzer.server.runner import ReportRunner, Settings
@@ -127,10 +129,10 @@ def _demo_views() -> dict:
     SERVED_AGENT["view"] = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
                                      lambda_clients=lambda_clients.get("clients"), chat_model=demo._demo_model())
     s3_core = S3Analyzer(region="us-east-1")
-    s3_core._simulate = simulated
+    kb_core = BedrockKBAnalyzer(region="us-east-1", **bedrock_clients)
+    s3_core._simulate = kb_core._simulate = simulated
     return {"s3": S3View(s3_core, mode="html", progress="off"),
-            "bedrock_kb": BedrockKBView(BedrockKBAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
-                                        progress="off"),
+            "bedrock_kb": BedrockKBView(kb_core, mode="html", progress="off"),
             "bedrock_chat": BedrockChatView(BedrockChatAnalyzer(region="us-east-1", **bedrock_clients), mode="html",
                                             progress="off"),
             "lambda_functions": LambdaView(LambdaAnalyzer(region="us-east-1", **lambda_clients), mode="html",
@@ -187,6 +189,7 @@ def _apigateway_view() -> APIGatewayView:
     core = APIGatewayAnalyzer(region="us-east-1", **seeded)
     fake_apigateway_setup.add_clients(core)
     core.api_transport = fake_apigateway_setup.Caller(core)
+    core._simulate = simulated
     return APIGatewayView(core, mode="html", progress="off")
 
 
@@ -196,6 +199,7 @@ def _stepfunctions_view() -> StepFunctionsView:
     """
     fakes = fake_stepfunctions.clients(datetime.now(timezone.utc).replace(microsecond=0))
     core = StepFunctionsAnalyzer(region="us-east-1", clients=fakes)
+    core._simulate = simulated
     return StepFunctionsView(core, mode="html", progress="off")
 
 
@@ -3203,6 +3207,64 @@ def test_start_again_opens_the_start_tab_with_its_input_and_follows_the_new_exec
     expect(page.locator(".aa-note, .aa-b-warn")).to_have_count(0)
     page.locator(".aa-pagetabs a", has_text="Executions").click()
     expect(page.locator(".aa-sfn-exec", has_text="ord-again")).to_have_count(1)
+
+
+def test_a_call_you_may_not_make_is_stopped_before_it_runs(page, served, monkeypatch):
+    refusal = ClientError({"Error": {"Code": "AccessDeniedException", "Message": "no identity-based policy allows it"}},
+                          "Invoke")
+    asked = []
+
+    def refuse(self, fn, payload, *, qualifier, dry_run):
+        asked.append(dry_run)
+        raise refusal
+
+    monkeypatch.setattr(LambdaAnalyzer, "_sent", refuse)
+    _open(page, served, "#/lambda_functions/@function/orders-etl?tab=invoke")
+    check = page.locator(".aa-job-check")
+    expect(check).to_contain_text("lambda:InvokeFunction", timeout=20_000)
+    expect(page.locator(".aa-iv-go")).to_be_disabled()
+    assert asked == [True]
+    monkeypatch.undo()
+    check.get_by_role("button", name="Check again").click()
+    expect(page.locator(".aa-iv-go")).to_be_enabled(timeout=20_000)
+
+
+@pytest.fixture
+def forgotten_news(served) -> Iterator[None]:
+    """
+    What the bell kept is forgotten after the test, so the next one finds it empty.
+    """
+    yield
+    httpx.delete(f"{served}/api/notifications", headers={"X-AWS-Analyzer-Token": TOKEN})
+
+
+def test_an_execution_whose_role_lacks_a_call_is_stopped_and_can_be_tried_anyway(page, served, monkeypatch, forgotten_news):
+    core = SERVED_VIEWS["stepfunctions"].core
+
+    def simulate(principal: str, actions: list[str], resource: str) -> dict[str, PolicyAnswer]:
+        is_missing = principal.endswith("sfn-order-pipeline") and resource.endswith(":validate-order")
+        return {action: PolicyAnswer(MISSING, NOTHING_ALLOWS) if is_missing else PolicyAnswer(ALLOWED)
+                for action in actions}
+
+    monkeypatch.setattr(core, "_simulate", simulate)
+    _open(page, served, "#/stepfunctions/@machine/order-pipeline?tab=start")
+    check = page.locator(".aa-job-check")
+    expect(check).to_contain_text("the role sfn-order-pipeline is missing 1 of", timeout=20_000)
+    expect(page.locator(".aa-sfn-start-go")).to_be_disabled()
+    page.locator(".aa-sfn-start-name").fill("ord-anyway")
+    page.locator(".aa-try-anyway").click()
+    expect(page.locator(".aa-sfn-started")).to_contain_text("ord-anyway", timeout=20_000)
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("Succeeded", timeout=20_000)
+
+
+def test_a_sync_whose_role_cant_read_the_bucket_never_starts(page, served):
+    _open(page, served, "#/bedrock_kb/@kb/legacy-faq?tab=syncs")
+    page.locator(".aa-kb-sync-go").click(timeout=20_000)
+    refused = page.locator(".aa-kb-sync-refused")
+    expect(refused).to_contain_text("Sync not started", timeout=20_000)
+    expect(refused).to_contain_text("s3:GetObject")
+    expect(refused.locator(".aa-try-anyway")).to_be_visible()
+    expect(page.locator(".aa-bell-going")).to_have_count(0)
 
 
 def test_the_invoke_tab_takes_its_event_from_a_json_file(page, served, tmp_path):

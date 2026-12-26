@@ -9,10 +9,11 @@ import { useEffect, useState } from "preact/hooks";
 import type { TestPage, TestResult, TestRoute } from "../../api/apiChecks";
 import { api } from "../../api/client";
 import { checksAddress, EMPTY_DRAFT, openedRoute, type TestDraft } from "../../lib/apiChecks";
-import { CHECKUP_TAB, TEST_TAB, WHY_TAB } from "../../lib/apiPage";
+import { ACCESS_READ, CHECKUP_TAB, TEST_TAB, WHY_TAB } from "../../lib/apiPage";
 import { apiTabPage } from "../../lib/apiTabs";
 import { asksOf } from "../../lib/nimAnswers";
 import { CodeCard } from "../CodeCard";
+import { JobCheck, type JobChecking, useJobCheck } from "../JobCheck";
 import { OV_ENTER, QUIET } from "../look";
 import { Nothing, Trouble } from "../nim/Said";
 import { VerdictPanel } from "../overview/Parts";
@@ -98,14 +99,15 @@ function gatesWords(sent: Sending): [string, string] {
   return ["How far a call would get", "from the settings, nothing sent yet"];
 }
 
-function RouteView(props: { page: TestPage; route: TestRoute; place: TabPlace; sent: Sending }) {
-  const { page, route, place, sent } = props;
+function RouteView(props: { page: TestPage; route: TestRoute; place: TabPlace; sent: Sending; checking: JobChecking }) {
+  const { page, route, place, sent, checking } = props;
   const walk = useWalk(sent.sending, sent.result?.gates ?? null);
   const steps = sent.result?.gates ?? route.gates;
   const [title, sub] = gatesWords(sent);
   return (
     <div class="tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
       <Said place={place} stage={page.api.stage} route={route} sent={sent} />
+      {sent.sending || (sent.result && !checking.isBlocked) ? null : <JobCheck checking={checking} verb="Call" />}
       <Gates key={route.key} title={title} sub={sub} steps={steps} walk={walk} />
       {sent.result ? <TestAnswer result={sent.result} /> : null}
       {sent.result && page.has_log && sent.result.request_id ? (
@@ -128,6 +130,9 @@ function Body({ page, place }: { page: TestPage; place: TabPlace }) {
   const route = openedRoute(page.routes, place.args.route ?? "");
   const [draft, setDraft] = useState<TestDraft>(EMPTY_DRAFT);
   const sent = useSend(place, page.api.stage, route?.key ?? "", draft);
+  const isSigned = Boolean(route?.is_signed && route.sends);
+  const access = { route: route?.key ?? "", stage: page.api.stage };
+  const checking = useJobCheck(isSigned ? checksAddress(ACCESS_READ, place.name, access) : "");
   if (!route) return <Nothing>This API has no routes to test yet.</Nothing>;
   const pick = (key: string) => {
     location.hash = apiTabPage(place.name, TEST_TAB, place.stage, { route: key });
@@ -139,11 +144,12 @@ function Body({ page, place }: { page: TestPage; place: TabPlace }) {
         route={route}
         draft={draft}
         sending={sent.sending}
+        checking={checking}
         onPick={pick}
         onChange={(changed) => setDraft({ ...draft, ...changed })}
         onSend={sent.send}
       />
-      <RouteView page={page} route={route} place={place} sent={sent} />
+      <RouteView page={page} route={route} place={place} sent={sent} checking={checking} />
     </div>
   );
 }

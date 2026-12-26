@@ -1,0 +1,1 @@
+import{Cd as e,Fr as t,bg as n,pg as r}from"./main-C2zpWn78.js";n();function i({role:n}){return n?t(`a`,{href:e(n.split(`/`).at(-1)??n),children:t(`code`,{children:n})}):t(r,{children:`none`})}export{i as t};

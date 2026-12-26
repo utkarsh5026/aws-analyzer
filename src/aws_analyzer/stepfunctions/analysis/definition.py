@@ -171,6 +171,7 @@ def _state(name: str, body: dict[str, Any], path: str, depth: int, branch: int =
         distributed=_is_distributed(body),
         child=_child_of(resource, parameters if isinstance(parameters, dict) else {}),
         calls=state_callees(body),
+        borrows_role=bool(body.get("Credentials")),
     )
 
 

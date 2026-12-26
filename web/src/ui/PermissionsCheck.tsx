@@ -30,7 +30,7 @@ const MARK_TOP = "tw:flex-none tw:mt-[3px]";
 
 function Line({ check }: { check: PermissionCheck }) {
   const isLoss = check.decision === "denied" && !check.is_essential;
-  const mark = isLoss ? { ...MARK.unknown, words: "Missing, but it can go without" } : MARK[check.decision];
+  const mark = isLoss ? { ...MARK.unknown, words: "Missing, though it may not be needed" } : MARK[check.decision];
   return (
     <li>
       <span class={`${MARK_TOP} ${mark.tone}`} role="img" aria-label={mark.words} title={mark.words}>
@@ -115,7 +115,7 @@ export function PermissionsCheck({ access, verb, onAgain }: PermissionsCheckProp
       <PolicyToAdd access={access} />
       {allowed.length ? (
         <details class="aa-pf-allowed tw:mt-2">
-          <summary>{`${allowed.length} you have`}</summary>
+          <summary>{`${allowed.length} ${access.runs ? "it has" : "you have"}`}</summary>
           <Lines checks={allowed} />
         </details>
       ) : null}

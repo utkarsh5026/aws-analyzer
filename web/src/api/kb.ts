@@ -313,6 +313,11 @@ export function syncAddress(kb: string): string {
   return `${kbBase(kb)}/sync`;
 }
 
+/** The address of whether a sync of a data source would be allowed all the way. */
+export function syncAccessAddress(kb: string, dataSourceId: string): string {
+  return `${syncAddress(kb)}/access?${new URLSearchParams({ data_source: dataSourceId })}`;
+}
+
 /** The address of how one sync stands. */
 export function syncLookAddress(kb: string, dataSourceId: string, id: string): string {
   return `${syncAddress(kb)}?${new URLSearchParams({ data_source: dataSourceId, id })}`;

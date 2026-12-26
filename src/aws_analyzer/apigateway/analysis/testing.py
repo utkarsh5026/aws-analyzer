@@ -27,7 +27,7 @@ from .said import error_kind
 SAFE_METHODS = ("GET", "HEAD", "OPTIONS")
 PLACEHOLDER = "aws-analyzer-check"
 SLOWER = 2.0
-_PARAMETER_RE = re.compile(r"\{([^}+]+)(\+?)\}")
+PATH_PARAMETER_RE = re.compile(r"\{([^}+]+)(\+?)\}")
 _HEADER_NAME_RE = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]+")
 _BREAKS_A_HEADER = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -136,7 +136,7 @@ def parameters(route: Route) -> list[str]:
     """
     The names of the values a route's path needs, in order: ['id'] for /orders/{id}.
     """
-    return [found.group(1) for found in _PARAMETER_RE.finditer(route.path)]
+    return [found.group(1) for found in PATH_PARAMETER_RE.finditer(route.path)]
 
 
 def identity_field(route: Route) -> IdentityField:
@@ -167,7 +167,7 @@ def _filled_path(route: Route, params: dict[str, str]) -> str:
     def value(found: re.Match[str]) -> str:
         return quote(params[found.group(1)].strip(), safe="/" if found.group(2) else "")
 
-    path = _PARAMETER_RE.sub(value, route.path)
+    path = PATH_PARAMETER_RE.sub(value, route.path)
     if any(part in (".", "..") for part in path.split("/")):
         raise CantTest("A value can't be . or .. in an address.")
     return path

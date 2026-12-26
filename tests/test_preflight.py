@@ -18,14 +18,17 @@ from aws_analyzer._kit.preflight import (
     ALLOWED, BLOCKED, DENIED, MISSING, READY, REFUSED, UNKNOWN, UNSURE, PermissionNeed, PolicyAnswer, PolicyReader,
     SignedIn, check_permission, policy_answer, preflight_of, without_path,
 )
+from aws_analyzer.bedrock_kb.analysis.sync_access import SYNC_PERMISSIONS
+from aws_analyzer.lambda_functions.analysis.invoke_access import INVOKE_PERMISSIONS
 from aws_analyzer.s3 import S3Analyzer
 from aws_analyzer.s3.analysis.arrivals import PIECE_BYTES, Incoming
-from aws_analyzer.s3.analysis.bucket_policy import bucket_policy_says
+from aws_analyzer._kit.resource_policy import policy_says
 from aws_analyzer.s3.analysis.write_needs import WRITE_PERMISSIONS, WriteKeys, arrival_needs, sampled
+from aws_analyzer.stepfunctions.analysis.start_access import START_PERMISSIONS
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "aws_analyzer"
 WRITE_LINE = re.compile(r"\.(\w+)\(\*\*\w+\).*(?:writes|runs)-on-request:")
-ASKED_LATER = {"invoke", "start_execution", "start_ingestion_job"}
+ASKED_ABOUT = {**WRITE_PERMISSIONS, **INVOKE_PERMISSIONS, **START_PERMISSIONS, **SYNC_PERMISSIONS}
 ROLE = "arn:aws:iam::123456789012:role/etl"
 USER = "arn:aws:sts::123456789012:user/moto"
 LAKE, MODELS = "acme-lake", "acme-models"
@@ -35,14 +38,14 @@ KEY = "arn:aws:kms:us-east-1:123456789012:key/k1"
 
 def test_every_write_says_which_permissions_it_needs():
     """
-    A new `# writes-on-request:` or `# runs-on-request:` call fails here until its permissions are in
-    WRITE_PERMISSIONS, so they're asked about before it runs. ASKED_LATER holds the single calls not checked yet.
+    A new `# writes-on-request:` or `# runs-on-request:` call fails here until its service says which permissions it
+    needs, so they're asked about before it runs.
     """
     lines = [line for path in SOURCE.rglob("*.py") for line in path.read_text(encoding="utf-8").splitlines()
              if re.search(r"\S  # (writes|runs)-on-request:", line)]
     calls = [match[1] for line in lines if (match := WRITE_LINE.search(line))]
     assert len(calls) == len(lines), "a marked call isn't written as client.operation(**params)"
-    assert set(calls) - ASKED_LATER == set(WRITE_PERMISSIONS)
+    assert set(calls) == set(ASKED_ABOUT)
 
 
 def _result(decision: str, **more: object) -> dict:
@@ -129,7 +132,7 @@ def _statement(effect: str, **more: object) -> dict:
     ({"Statement": [{"Effect": "Deny", "Principal": "*", "NotAction": "s3:PutObject", "Resource": "*"}]}, ""),
 ])
 def test_what_a_bucket_policy_says_of_a_caller(policy, says):
-    assert bucket_policy_says(policy, ROLE, "s3:PutObject", FILE) == says
+    assert policy_says(policy, ROLE, "s3:PutObject", FILE) == says
 
 
 @pytest.fixture

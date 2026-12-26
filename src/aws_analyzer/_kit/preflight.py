@@ -3,17 +3,22 @@ Whether a job that changes something would be allowed, asked before its first re
 when it arrives, so a job missing its last permission would stop half done. A write lists its needs (each action, on
 what, and what for), PolicyReader asks IAM's policy simulator about them, which tries nothing, and preflight_of puts
 the answers together: ready, blocked, or not sure. What a service's own resource policies say (a bucket's, a KMS
-key's) is the service's to add, since the simulator reads only the caller's side.
+key's) is the service's to add (resource_policy.py), since the simulator reads only the caller's side.
+
+A job can need permissions twice over: you start it, and a role it was given does the work (a state machine's, a
+knowledge base's), which stops half way when that role lacks one. Each side is a Preflight, and a JobAccess holds both.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable
+import threading
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .errors import _error_name, _why
@@ -21,9 +26,12 @@ from .errors import _error_name, _why
 ALLOWED, DENIED, UNKNOWN = "allowed", "denied", "unknown"
 MISSING, REFUSED = "missing", "refused"
 READY, BLOCKED, UNSURE = "ready", "blocked", "unsure"
+NOTHING_ALLOWS = "No IAM policy allows it."
 _ASSUMED_ROLE = re.compile(r"^arn:(aws[a-z-]*):sts::(\d{12}):assumed-role/([^/]+)/.+$")
 _ROOT_USER = re.compile(r"^arn:aws[a-z-]*:iam::\d{12}:root$")
 _POLICY_VERSION = "2012-10-17"
+_ASK_QUICKLY = Config(connect_timeout=5, read_timeout=15, retries={"max_attempts": 2})
+_MAKING_READER = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -73,7 +81,8 @@ class Preflight:
     """
     Every permission a job needs, the refused ones first: `state` is READY, BLOCKED (one it can't go without is
     refused) or UNSURE. `who` is who AWS would refuse, `problem` why IAM couldn't be asked, and `policy` the IAM
-    policy, as JSON, that adds what's missing ('' when none would help).
+    policy, as JSON, that adds what's missing ('' when none would help). `runs` is '' when it's about you, else the
+    part of the job that `who`, a role, does by itself: 'the sync'.
     """
 
     state: str
@@ -82,6 +91,18 @@ class Preflight:
     checks: list[PermissionCheck]
     problem: str = ""
     policy: str = ""
+    runs: str = ""
+
+
+@dataclass
+class JobAccess:
+    """
+    Whether a job would be allowed from start to end: `state` is the worst of its `parts`, what you need to start it
+    and, when a role does the work, what that role needs to finish it.
+    """
+
+    state: str
+    parts: list[Preflight]
 
 
 @dataclass(frozen=True)
@@ -146,17 +167,17 @@ def policy_answer(result: dict[str, Any]) -> PolicyAnswer:
     if decision == "allowed":
         return PolicyAnswer(ALLOWED)
     if organization.get("AllowedByOrganizations") is False:
-        return PolicyAnswer(REFUSED, "Your organization's policies don't allow it, which nothing in this account can "
+        return PolicyAnswer(REFUSED, "The organization's policies don't allow it, which nothing in this account can "
                                      "change. Ask whoever runs the organization.")
     if boundary.get("AllowedByPermissionsBoundary") is False:
-        return PolicyAnswer(REFUSED, "Your permissions boundary doesn't allow it, so it has to be changed first.")
+        return PolicyAnswer(REFUSED, "The permissions boundary doesn't allow it, so it has to be changed first.")
     if decision == "explicitDeny":
-        named = _denied_by(specific) or _denied_by(result) or "One of your IAM policies"
+        named = _denied_by(specific) or _denied_by(result) or "An IAM policy"
         return PolicyAnswer(REFUSED, f"{named} denies it, and a denial wins over any permission.")
     if missing or not decision:
         depends = f"It depends on {', '.join(missing)}, known only when the request is made." if missing else ""
         return PolicyAnswer(UNKNOWN, depends or "IAM gave no answer.")
-    return PolicyAnswer(MISSING, "None of your IAM policies allows it.")
+    return PolicyAnswer(MISSING, NOTHING_ALLOWS)
 
 
 class PolicyReader:
@@ -255,9 +276,11 @@ def policy_for(checks: Iterable[PermissionCheck]) -> str:
     return json.dumps({"Version": _POLICY_VERSION, "Statement": statements}, indent=2)
 
 
-def preflight_of(caller: SignedIn | None, checks: list[PermissionCheck], problem: str = "") -> Preflight:
+def preflight_of(caller: SignedIn | None, checks: list[PermissionCheck], problem: str = "", *,
+                 runs: str = "") -> Preflight:
     """
-    The checks put together, what stops the job first. One the job can go without never blocks it.
+    The checks put together, what stops the job first. One the job can go without never blocks it. `runs` names what
+    the caller does by itself when it's a role rather than you.
     """
     order = {DENIED: 0, UNKNOWN: 1, ALLOWED: 2}
     ordered = sorted(checks, key=lambda check: (order[check.decision], not check.is_essential))
@@ -265,4 +288,98 @@ def preflight_of(caller: SignedIn | None, checks: list[PermissionCheck], problem
     is_unsure = bool(problem) or any(check.decision != ALLOWED for check in checks)
     state = BLOCKED if is_blocked else UNSURE if is_unsure else READY
     who, account = (caller.words, caller.account) if caller else ("", "")
-    return Preflight(state, who, account, ordered, problem, policy_for(ordered))
+    return Preflight(state, who, account, ordered, problem, policy_for(ordered), runs)
+
+
+def job_access(*parts: Preflight | None) -> JobAccess:
+    """
+    The sides of a job put together, leaving out the ones it hasn't got: as good as the worst of them.
+    """
+    found = [part for part in parts if part is not None]
+    states = {part.state for part in found}
+    return JobAccess(next((state for state in (BLOCKED, UNSURE) if state in states), READY), found)
+
+
+def as_role(arn: str) -> SignedIn:
+    """
+    A role that does a job's work, as who the job runs as.
+    """
+    return SignedIn(arn, arn, arn.split(":")[4] if arn.count(":") >= 5 else "")
+
+
+def cant_tell_who(exc: ClientError | BotoCoreError) -> str:
+    """
+    Why it isn't known who is signed in.
+    """
+    if isinstance(exc, ClientError):
+        return f"AWS didn't say who you are ({_error_name(exc)})."
+    return "AWS couldn't be reached to ask who you are."
+
+
+def unasked(needs: list[PermissionNeed]) -> list[PermissionCheck]:
+    """
+    The needs with nothing known about any, for when IAM can't be asked.
+    """
+    return [check_permission(need, [PolicyAnswer(UNKNOWN)] * len(need.resources)) for need in needs]
+
+
+class _PermissionAsker:
+    """
+    What an analyzer asks before a job that changes something (a mixin: it uses the analyzer's session and _map).
+    """
+
+    session: Any
+    _map: Callable[..., list]
+    _policies: PolicyReader | None = None
+
+    def _policy_reader(self) -> PolicyReader:
+        """
+        Who is signed in and what IAM says they may do, on clients that give up fast (made once).
+        """
+        with _MAKING_READER:
+            if self._policies is None:
+                self._policies = PolicyReader(iam=self.session.client("iam", config=_ASK_QUICKLY),
+                                              sts=self.session.client("sts", config=_ASK_QUICKLY))
+            return self._policies
+
+    def _simulate(self, principal: str, actions: list[str], resource: str) -> dict[str, PolicyAnswer]:
+        """
+        What the principal's own IAM policies say of each action on the resource. A resource's own policy isn't sent
+        with it: IAM's simulator doesn't take one for a role, so policy_says reads it here.
+        """
+        return self._policy_reader().answers(principal, actions, resource)
+
+    def _ask_policies(self, principal: str, needs: list[PermissionNeed]) -> dict[tuple[str, str], PolicyAnswer]:
+        """
+        IAM's answers by (action, resource), one request per resource.
+        """
+        actions_on: dict[str, list[str]] = {}
+        for need in needs:
+            for resource in need.resources:
+                actions_on.setdefault(resource, []).append(need.action)
+        asked = [(resource, list(dict.fromkeys(actions))) for resource, actions in actions_on.items()]
+        answers = self._map(lambda each: self._simulate(principal, each[1], each[0]), asked)
+        return {(action, resource): answer for (resource, _), found in zip(asked, answers, strict=True)
+                for action, answer in found.items()}
+
+    def _preflight(self, principal: SignedIn, needs: list[PermissionNeed], *, runs: str = "") -> Preflight:
+        """
+        Whether `principal`, you or a role that does the job's work, has what the needs ask, by its IAM policies.
+        IAM that can't be asked is said, never raised.
+        """
+        try:
+            answers = self._ask_policies(principal.principal, needs)
+        except (ClientError, BotoCoreError) as exc:
+            return preflight_of(principal, unasked(needs), cant_ask_words(exc), runs=runs)
+        checks = [check_permission(need, [answers[need.action, each] for each in need.resources]) for need in needs]
+        return preflight_of(principal, checks, runs=runs)
+
+    def _my_preflight(self, needs: list[PermissionNeed]) -> Preflight:
+        """
+        _preflight() for whoever is signed in.
+        """
+        try:
+            caller = self._policy_reader().caller()
+        except (ClientError, BotoCoreError) as exc:
+            return preflight_of(None, unasked(needs), cant_tell_who(exc))
+        return self._preflight(caller, needs)

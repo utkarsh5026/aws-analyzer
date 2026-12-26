@@ -11,18 +11,29 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._bedrock.helpers import _model_id
 from ..._kit.errors import _error_name
+from ..._kit.preflight import JobAccess, _PermissionAsker, job_access
 
 from ..analysis.role import RoleCheck, RoleNeed, decision_of
-from ..models import AgentFunction, AgentLink, AgentLinks
+from ..analysis.sync_access import sync_need, sync_role_needs, sync_role_preflight
+from ..models import AgentFunction, AgentLink, AgentLinks, DataSourceInfo, KnowledgeBaseInfo
 
 AGENTS_MOST = 100
 _DRAFT = "DRAFT"
 
 
-class _ConnectionReads:
+class _ConnectionReads(_PermissionAsker):
     """
     BedrockKBAnalyzer's reads about the services around a knowledge base.
     """
+
+    def sync_access(self, info: KnowledgeBaseInfo, source: DataSourceInfo) -> JobAccess:
+        """
+        Whether a sync of one data source would be allowed from start to end, asked before it starts: whether you may
+        start it, and whether the knowledge base's role may read the files, call the model and write to the store.
+        """
+        needs = sync_role_needs(info, source)
+        role = sync_role_preflight(info.role_arn, self.check_role(info.role_arn, needs) if needs else [])
+        return job_access(self._my_preflight([sync_need(info, source)]), role)
 
     def agents(self) -> AgentLinks:
         """

@@ -7,7 +7,7 @@ function check(action: string, decision: PermissionCheck["decision"], isEssentia
 }
 
 function access(state: Preflight["state"], checks: PermissionCheck[]): Preflight {
-  return { state, checks, who: "the role etl", account: "123456789012", problem: "", policy: "{}" };
+  return { state, checks, who: "the role etl", account: "123456789012", problem: "", policy: "{}", runs: "" };
 }
 
 describe("the check before a job", () => {
@@ -23,6 +23,31 @@ describe("the check before a job", () => {
     const unsure = access("unsure", [check("a", "unknown"), check("b", "allowed")]);
     expect(checkHeadline(unsure, "Copy")).toBe("1 permission of 2 may be missing");
     expect(checkHeadline(access("unsure", [check("a", "unknown")]), "Copy")).toBe("Couldn't check every permission");
+  });
+
+  it("says when it's the role doing the work that would stop half way", () => {
+    const role = (state: Preflight["state"], checks: PermissionCheck[]) => ({
+      ...access(state, checks),
+      who: "the role kb",
+      runs: "the sync",
+    });
+    const blocked = role("blocked", [check("a", "denied"), check("b", "allowed")]);
+    expect(checkHeadline(blocked, "Sync")).toBe(
+      "Sync not started: the role kb is missing 1 of the 2 permissions the sync needs",
+    );
+    expect(checkMeaning(blocked)).toContain("the sync would stop part way");
+    expect(checkHeadline(role("ready", [check("a", "allowed")]), "Sync")).toBe(
+      "And the role kb has the permission the sync needs",
+    );
+    const unsure = role("unsure", [check("a", "denied", false), check("b", "allowed")]);
+    expect(checkHeadline(unsure, "Sync")).toBe("The role kb may be missing 1 of the 2 permissions the sync needs");
+    expect(checkHeadline(role("unsure", [check("a", "unknown")]), "Sync")).toBe(
+      "Couldn't check what the role kb may do",
+    );
+  });
+
+  it("says a single call would be refused, not stopped part way", () => {
+    expect(checkMeaning(access("blocked", [check("a", "denied")]))).toContain("AWS would refuse it");
   });
 
   it("asks the admin for the policy, for who it is", () => {
