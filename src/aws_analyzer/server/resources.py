@@ -225,6 +225,14 @@ def glue_resources(core: Any) -> list[Resource]:
     return [Resource("glue job", name, "Glue job", "job", {"name": name}, []) for name in core.job_names()]
 
 
+def rds_resources(core: Any) -> list[Resource]:
+    """
+    The region's RDS and Aurora databases (DescribeDBInstances, DescribeDBClusters), each opening its page.
+    """
+    return [Resource("rds database", database.name, f"{database.engine_title} · {database.size}", "database",
+                     {"name": database.ref}, []) for database in core.database_names()]
+
+
 def redshift_resources(core: Any) -> list[Resource]:
     """
     The region's Redshift clusters (DescribeClusters) and Serverless workgroups (ListWorkgroups), each opening its page.
@@ -310,6 +318,7 @@ LISTERS: dict[str, Callable[[Any], list[Resource]]] = {
     "ecs": ecs_resources,
     "iam": iam_resources,
     "glue": glue_resources,
+    "rds": rds_resources,
     "redshift": redshift_resources,
     "opensearch": opensearch_resources,
     "athena": athena_resources,

@@ -152,6 +152,7 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
     from ..iam import IAMAnalyzer
     from ..lambda_functions import LambdaAnalyzer
     from ..opensearch import OpenSearchAnalyzer
+    from ..rds import RDSAnalyzer
     from ..redshift import RedshiftAnalyzer
     from ..s3 import S3Analyzer
     from ..sagemaker_env import SageMakerAnalyzer
@@ -185,6 +186,7 @@ def _analyzers(demo: Any, now: datetime) -> dict[str, Any]:
                  "athena": AthenaAnalyzer(region=REGION, **demo.seed_athena()),
                  "ecs": ECSAnalyzer(region=REGION, **demo.seed_ecs()),
                  "glue": GlueAnalyzer(region=REGION, **demo.seed_glue()),
+                 "rds": RDSAnalyzer(region=REGION, **demo.seed_rds()),
                  "redshift": RedshiftAnalyzer(region=REGION, **demo.seed_redshift()),
                  "iam": IAMAnalyzer(region=REGION, **demo.seed_iam())}
     demo.seed_cloudwatch_logs()

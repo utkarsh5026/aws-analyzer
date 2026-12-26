@@ -51,6 +51,7 @@ from aws_analyzer.ecs import ECSAnalyzer
 from aws_analyzer.glue import GlueAnalyzer
 from aws_analyzer.iam import IAMAnalyzer
 from aws_analyzer.opensearch import OpenSearchAnalyzer, OpenSearchView
+from aws_analyzer.rds import RDSAnalyzer
 from aws_analyzer.redshift import RedshiftAnalyzer
 from aws_analyzer.s3 import S3Analyzer, S3View
 from aws_analyzer.sagemaker_env import SageMakerAnalyzer, SageMakerView
@@ -235,6 +236,13 @@ def _glue_view() -> PagesOnlyView:
     return PagesOnlyView(GlueAnalyzer(region="us-east-1", **_demo_module().seed_glue()))
 
 
+def _rds_view() -> PagesOnlyView:
+    """
+    RDS's reads over acme's databases, which have pages only too.
+    """
+    return PagesOnlyView(RDSAnalyzer(region="us-east-1", **_demo_module().seed_rds()))
+
+
 def _redshift_view() -> PagesOnlyView:
     """
     Redshift's reads over acme's clusters and workgroups, which have pages only too.
@@ -259,6 +267,7 @@ def served() -> Iterator[str]:
         SERVED_VIEWS["athena"] = _athena_view()
         SERVED_VIEWS["ecs"] = _ecs_view()
         SERVED_VIEWS["glue"] = _glue_view()
+        SERVED_VIEWS["rds"] = _rds_view()
         SERVED_VIEWS["redshift"] = _redshift_view()
         SERVED_VIEWS["iam"] = _iam_view()
         _demo_module().seed_cloudwatch_logs()
@@ -580,6 +589,7 @@ SCENE_ADDRESSES = {
     "apigateway": "#/apigateway/@api/orders-api", "vpc": "#/vpc/@vpc/acme-prod",
     "bedrock_kb": "#/bedrock_kb/@kb/support-docs", "opensearch": "#/opensearch/@store/vectors-prod",
     "ecs": "#/ecs/@service/prod%2Fcheckout-api", "glue": "#/glue/@job/orders-daily-etl",
+    "rds": "#/rds/@database/instance%2Forders-db",
     "redshift": "#/redshift/@warehouse/cluster%2Forders-dw",
     "iam": "#/iam/@role/acme-lambda-role",
 }
@@ -3626,6 +3636,57 @@ def test_a_redshift_workgroup_has_no_events_and_a_paused_cluster_no_made_up_cost
     page.evaluate("location.hash = '#/redshift/@warehouse/cluster%2Ffinance-archive'")
     expect(page.locator(".aa-ov-verdict-head")).to_contain_text("It's paused")
     expect(page.locator(".aa-ov-strip")).to_contain_text("not known")
+
+
+def test_the_rds_list_leads_with_the_worst_and_narrows(page, served):
+    _open(page, served, "#/rds")
+    names = page.locator(".aa-dbl-name")
+    expect(names).to_have_count(8)
+    expect(page.locator(".aa-db-short")).to_have_count(3)
+    expect(page.locator(".aa-db-short").first).to_contain_text("6 daysuntil its disk is full")
+    expect(page.locator(".aa-db-money")).to_contain_text("nobody uses it")
+    expect(page.locator(".aa-dbl-row", has_text="Filling up")).to_contain_text("89%")
+    page.locator(".aa-fl-views button", has_text="Near a limit").click()
+    expect(names).to_have_text(["orders-db", "search-api", "sessions-db"])
+    page.locator(".aa-fl-views button", has_text="All").click()
+    page.locator("#aa-dbl-find").fill("arn:aws:rds:us-east-1:123456789012:db:sessions-db")
+    expect(names).to_have_text(["sessions-db"])
+    page.locator(".aa-dbl-row a").click()
+    expect(page.locator(".aa-ov-verdict")).to_contain_text("of about 341")
+
+
+def test_a_databases_page_leads_from_whats_running_out_to_the_statements_behind_it(page, served):
+    _open(page, served, "#/rds/@database/instance%2Forders-db")
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("Its disk is full in about 6 days")
+    expect(page.locator(".aa-db-chart")).to_contain_text("if it keeps growing like this")
+    expect(page.locator(".aa-db-forecast")).to_contain_text("Full,")
+    expect(page.locator(".aa-db-busiest")).to_contain_text("SELECT * FROM order_items")
+    page.locator(".aa-db-limit", has_text="CPU").click()
+    expect(page).to_have_url(re.compile(r"look=cpu$"))
+    expect(page.locator(".aa-db-chart")).to_contain_text("Its CPU keeps up")
+    expect(page.locator(".aa-db-forecast")).to_have_count(0)
+    page.locator(".aa-pagetabs a", has_text="Queries").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_contain_text("One statement is 58% of its load")
+    expect(page.locator(".aa-db-query").first).to_contain_text("SELECT * FROM order_items")
+    expect(page.locator(".aa-db-load")).to_contain_text("2 vCPUs")
+    expect(page.locator(".aa-db-statement")).to_contain_text("Without it, the busiest moment goes from")
+    page.locator(".aa-db-query", has_text="UPDATE orders").click()
+    expect(page.locator(".aa-db-statement")).to_contain_text("EXPLAIN UPDATE orders")
+    expect(page.locator(".aa-db-statement")).to_contain_text("Another transaction holds the rows it wants")
+    assert "query=digest-2" in page.url
+    expect(page.locator(".aa-db-questions")).to_contain_text("pg_stat_activity")
+    page.locator(".aa-db-question", has_text="What blocks what?").click()
+    expect(page.locator(".aa-db-questions pre")).to_contain_text("pg_blocking_pids")
+    page.locator(".aa-pagetabs a", has_text="Settings").click()
+    expect(page.locator(".aa-db")).to_contain_text("psql \"host=orders-db")
+
+
+def test_a_database_that_records_no_queries_says_how_to_turn_it_on(page, served):
+    _open(page, served, "#/rds/@database/instance%2Flegacy-crm?tab=queries")
+    expect(page.locator(".aa-db-dark")).to_contain_text("--enable-performance-insights")
+    page.evaluate("location.hash = '#/rds/@database/cluster%2Fcheckout?tab=queries'")
+    page.locator(".aa-db-members-pick a", has_text="reader").click()
+    expect(page.locator(".aa-db-members-pick .aa-on")).to_contain_text("reader")
 
 
 def test_a_glue_jobs_runs_narrow_and_its_settings_hide_values(page, served):

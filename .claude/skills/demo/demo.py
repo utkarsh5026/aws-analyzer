@@ -2998,6 +2998,18 @@ def seed_redshift() -> dict:
     return {"clients": clients(acme())}
 
 
+def seed_rds() -> dict:
+    """
+    acme's RDS and Aurora databases from tests/fake_rds.py (one whose disk fills in days, one nearly out of connections,
+    one past its version's support, one nobody uses, a Serverless cluster at its most capacity, healthy ones), as the
+    clients RDSAnalyzer takes, for the web page's RDS.
+    """
+    sys.path.insert(0, str(FAKES))
+    from fake_rds import acme, clients
+
+    return {"clients": clients(acme())}
+
+
 def seed_iam() -> dict:
     """
     acme's IAM roles from tests/fake_iam.py (one any GitHub repository can use, one that can make itself an

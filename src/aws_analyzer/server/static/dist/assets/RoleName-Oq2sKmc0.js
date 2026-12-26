@@ -1,0 +1,1 @@
+import{Mr as e,gg as t,lg as n,yd as r}from"./main-BLlvivWB.js";t();function i({role:t}){return t?e(`a`,{href:r(t.split(`/`).at(-1)??t),children:e(`code`,{children:t})}):e(n,{children:`none`})}export{i as t};

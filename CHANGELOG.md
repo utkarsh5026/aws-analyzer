@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🛢️ **Browser: RDS and Aurora, is it full, slow or out of connections** ([#541](https://github.com/utkarsh5026/aws-analyzer/pull/541))
+  - *RDS & Aurora* opens with what runs out next, such as a disk that's full in 6 days, and shows how much each database uses of every limit.
+  - A database's page shows each limit hour by hour, a filling disk up to the day it's full, its cost and the commands that fix it, and what a version past its support adds to the bill.
+  - Its *Queries* tab shows when queries wait their turn, the statement behind it and what usually helps. It never signs in to a database or runs SQL.
 - 📊 **Browser: say what you want from a DynamoDB table, get the query** ([#534](https://github.com/utkarsh5026/aws-analyzer/pull/534))
   - Type it in plain words on a table's Overview: an agent reads its keys, indexes and items' shapes, then writes and tries the query.
   - *Check my query* takes one that fails: it says what's wrong and why, and writes one that works.

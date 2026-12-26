@@ -1,7 +1,7 @@
 /**
  * The pages a service has besides its commands: S3's browser with its Analytics, at #/s3 (and #/s3/browse), and Why 403?, at #/s3/why403, Lambda's function list, at
  * #/lambda_functions (and #/lambda_functions/list, with a region), Step Functions' state machine list, at #/stepfunctions (and #/stepfunctions/machines), API Gateway's API list, at #/apigateway (and #/apigateway/apis, in place of apis()), the VPC list, at #/vpc (and #/vpc/vpcs, in place of vpcs()), the knowledge base list, at #/bedrock_kb/kbs (in place of kbs()), DynamoDB's table list, at #/dynamodb/tables (in place of tables()), the OpenSearch list, at #/opensearch/stores (in place of overview()), Bedrock's chat, test runs and models, at #/bedrock_kb/chat, test and models, SageMaker's This machine, at #/sagemaker_env/machine, and SQS, SNS and EventBridge's page and Athena's, a page per
- * tab (#/messaging, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Amazon ECS's services are at #/ecs (and #/ecs/services), Glue's jobs at #/glue (and #/glue/jobs), IAM's roles at #/iam (and #/iam/roles), Redshift's warehouses at #/redshift (and #/redshift/warehouses). Each is drawn by the page itself from
+ * tab (#/messaging, #/athena/queries, #/sagemaker_env/training, ...), which take the place of the commands of those names. Amazon ECS's services are at #/ecs (and #/ecs/services), Glue's jobs at #/glue (and #/glue/jobs), IAM's roles at #/iam (and #/iam/roles), RDS's databases at #/rds (and #/rds/databases), Redshift's warehouses at #/redshift (and #/redshift/warehouses). Each is drawn by the page itself from
  * what the server's own endpoints read (not from a View's report), and is listed first on its service's page and down
  * the side.
  */
@@ -20,6 +20,7 @@ import { KB_LIST_PAGE } from "../lib/kbList";
 import { CLOUDWATCH_LOGS, LINES_TAB, LOGS_TABS } from "../lib/logsPage";
 import { MACHINES_PAGE } from "../lib/machinePage";
 import { OVERVIEW_TAB as MESSAGING_OVERVIEW, MESSAGING_TABS } from "../lib/messagingPage";
+import { DATABASE_LIST_PAGE, RDS } from "../lib/rds";
 import { REDSHIFT, WAREHOUSE_LIST_PAGE } from "../lib/redshift";
 import { analyticsRoute } from "../lib/s3Analytics";
 import { MACHINE_TAB, SAGEMAKER_TABS } from "../lib/sagemakerPage";
@@ -42,6 +43,7 @@ import { FunctionList } from "./lambda/FunctionList";
 import { logsTabPage } from "./logs/LazyLogs";
 import { messagingTabPage } from "./messaging/LazyMessaging";
 import { LazyStoreList } from "./opensearch/LazyStoreList";
+import { LazyDatabaseList } from "./rds/LazyRds";
 import { LazyWarehouseList } from "./redshift/LazyRedshift";
 import { S3Browser } from "./s3/S3Browser";
 import { Why403Page } from "./s3/Why403Page";
@@ -146,6 +148,16 @@ const PAGES: Record<string, ServicePage[]> = {
       about:
         "Every Glue job in the region, the ones that are failing first, with why, how long they take and their cost.",
       Page: LazyGlueList,
+      isWholeService: true,
+    },
+  ],
+  [RDS]: [
+    {
+      name: DATABASE_LIST_PAGE,
+      title: "Databases",
+      about:
+        "Every RDS and Aurora database in the region, what needs a look first, what each is closest to running out of and its cost.",
+      Page: LazyDatabaseList,
       isWholeService: true,
     },
   ],

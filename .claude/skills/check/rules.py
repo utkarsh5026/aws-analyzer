@@ -80,7 +80,7 @@ ALIASES = {"s3_explorer": "s3"}
 # analyzers that import it don't define its names again.
 SHARED = {"_bedrock": {"bedrock_kb", "bedrock_chat", "agent"}}  # the agent shows its answers with _bedrock's _Answer
 FRONTENDS = {"server"}
-PAGES_ONLY = {"cloudwatch_logs", "ecs", "glue", "iam", "redshift"}
+PAGES_ONLY = {"cloudwatch_logs", "ecs", "glue", "iam", "rds", "redshift"}
 TOP_LEVEL_BY_OWNER = {"agent": AGENT_TOP_LEVEL, "server": SERVER_TOP_LEVEL}
 # An analyzer can be a package (agent/): its modules are checked like an analyzer's file, as one analyzer.
 PACKAGES = {p.parent.name for p in ANALYZERS.glob("*/__init__.py") if not p.parent.name.startswith("_")} - FRONTENDS
