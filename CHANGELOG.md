@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🪣 **Browser: missing permissions are caught before an S3 upload or copy starts** ([#542](https://github.com/utkarsh5026/aws-analyzer/pull/542))
+  - The panel checks every permission the job needs first, so it no longer stops with half the files sent.
+  - It names what's missing and why, with the IAM policy and a message for your admin to copy; *Try anyway* starts it regardless.
+  - It asks IAM's simulator, which tries nothing; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
 - 🚪 **Browser: find out why an API call failed, and test one** ([#540](https://github.com/utkarsh5026/aws-analyzer/pull/540))
   - *Why it failed*: paste what the caller saw, and Nim shows where the call stopped, checks every reason for that error and gives the command that fixes it.
   - *Test* calls a route when you press Send (GET, HEAD and OPTIONS only) and shows how far it got, what came back and what its Lambda function logged.
