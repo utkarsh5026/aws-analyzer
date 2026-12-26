@@ -10,8 +10,7 @@ import type { Action } from "../blocks/types";
 import { readArn } from "./arn";
 import { formTextsOf } from "./kbPages";
 import { arnPage } from "./links";
-import { FUNCTION_TABS, functionPage, LAMBDA, LOGS_TAB, pageForAction } from "./pages";
-import { routeFor } from "./route";
+import { FUNCTION_TABS, functionPage, LAMBDA, LOGS_TAB, openRoute, pageForAction } from "./pages";
 
 const DAY_MS = 86_400_000;
 
@@ -105,13 +104,13 @@ export function wireTarget(node: WireNode, functionName: string, functionArn: st
   return arnPage(node.arn, { region, account: readArn(functionArn)?.account ?? "" });
 }
 
-/** Where a call in the Overview goes: its tab on this function's page, else its command's page, run. */
+/** Where a call in the Overview goes: its tab on this function's page, else where its command's address goes. */
 export function overviewActionRoute(name: string, action: Action, commands: Command[]): string | null {
   const onPage = pageForAction(name, action);
   if (onPage) return onPage;
   const command = commands.find((each) => each.name === action.command);
   const texts = command ? formTextsOf(command, action) : null;
-  return command && texts ? routeFor(LAMBDA, command.name, { ...texts, run: "1" }) : null;
+  return command && texts ? openRoute(LAMBDA, command.name, texts) : null;
 }
 
 /** What a button to a call's place on the page says: 'Open the Errors tab', or the call itself elsewhere. */

@@ -4,8 +4,7 @@
  * one sentence with where to go next, its headline numbers in one strip (each counting up, a line of its days under
  * it), the share of calls that failed each day with the last change marked, then what to fix (warnings first, numbered,
  * each opening to why, the command to copy and where on the page to look) beside the function at a glance (its runs
- * against the timeout, what it's wired to, what it costs), and the checks it passed. The notebook's report is one
- * click away (See it as a report).
+ * against the timeout, what it's wired to, what it costs), and the checks it passed.
  */
 
 import { RotateCw } from "lucide-preact";
@@ -232,7 +231,6 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
       if (route) location.hash = route;
     },
   };
-  const report = routeFor(LAMBDA, "function_info", { name, run: "1" });
   return (
     <ActionsContext.Provider value={actions}>
       <div class={OV}>
@@ -250,9 +248,6 @@ export function OverviewTab({ service, name }: { service: Service; name: string 
               </>
             )}
           </button>
-          <a class={GHOST} href={report}>
-            See it as a report
-          </a>
         </div>
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (

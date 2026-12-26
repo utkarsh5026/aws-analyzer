@@ -16,6 +16,12 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Ask the agent* beside a page keeps a session for each function, bucket or knowledge base, and the bar shows who is working or needs you on any page.
   - Three work at a time, and all of them share a limit of $10 a day, which you can change under the list. Changing the model applies to new sessions.
 
+### Changed
+
+- ⚡ **Browser: Lambda links open the function's own page** ([#545](https://github.com/utkarsh5026/aws-analyzer/pull/545))
+  - A link to a function's errors, logs, runs, performance or code opens that tab, from the agent's answers too, not a notebook report.
+  - Old bookmarks go there by themselves, and *See it as a report* is gone; in a notebook nothing changes.
+
 ## [0.90.0] - 2026-12-26
 
 ### Added

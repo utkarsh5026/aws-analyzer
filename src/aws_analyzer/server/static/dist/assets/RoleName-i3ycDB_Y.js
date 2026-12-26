@@ -1,0 +1,1 @@
+import{Nr as e,Sg as t,hg as n,xd as r}from"./main-ecwOutKa.js";t();function i({role:t}){return t?e(`a`,{href:r(t.split(`/`).at(-1)??t),children:e(`code`,{children:t})}):e(n,{children:`none`})}export{i as t};
