@@ -737,6 +737,7 @@ def create_app(runner: ReportRunner, token: str, *, cookie: str = "aws_analyzer_
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        watcher.resume()
         yield
         watcher.stop()
         runner.jobs.shutdown()

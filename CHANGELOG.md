@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- ☁️ **Browser: Nim answers on seven more services** ([#538](https://github.com/utkarsh5026/aws-analyzer/pull/538))
+- ☁️ **Browser: Nim answers on seven more services** ([#539](https://github.com/utkarsh5026/aws-analyzer/pull/539))
   - A failing state machine, API, queue, topic, rule, Glue job, ECS service or throttled DynamoDB table says why, whether it's serious or anything is lost, and the command that helps.
   - A knowledge base says why some files aren't found, and whether its answers can be wrong.
   - Only what was read is used (no AI); a question that can't be answered isn't shown.
@@ -145,6 +145,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
+- 🌐 **Browser: Watch goes on after a restart** ([#535](https://github.com/utkarsh5026/aws-analyzer/pull/535))
+  - A restarted `aws-analyzer serve` watches again at once, before you open a page, and remembers a week of what failed and recovered.
+  - Two servers on one profile and region no longer undo each other's changes, and only one of them reads AWS, so you pay once.
 - 🌐 **Browser: commands copied from a fix run as they are** ([#532](https://github.com/utkarsh5026/aws-analyzer/pull/532))
   - A command at the end of a sentence in brackets, as ECS's fixes have, was copied with the closing bracket.
 - 📨 **SQS: one command lets every blocked sender in** ([#531](https://github.com/utkarsh5026/aws-analyzer/pull/531))

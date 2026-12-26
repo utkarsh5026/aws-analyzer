@@ -1,0 +1,1 @@
+import{Sr as e,bh as t,ph as n,wu as r}from"./main-DrMjH1Ss.js";t();function i({role:t}){return t?e(`a`,{href:r(t.split(`/`).at(-1)??t),children:e(`code`,{children:t})}):e(n,{children:`none`})}export{i as t};
