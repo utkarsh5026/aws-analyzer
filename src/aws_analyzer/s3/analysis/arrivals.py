@@ -12,6 +12,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from ..._kit.preflight import Preflight
+
 from ..helpers import GB, MB
 from ..models import ObjectInfo
 from ..prices import ARCHIVE_CLASSES, S3_PRICES
@@ -89,7 +91,8 @@ class ArrivalPlan:
     What would happen to a set of files sent to s3://bucket/prefix: each file's fate, the folders below the prefix
     that are there already, whether the bucket keeps old versions ('Enabled', 'Suspended', 'Disabled', or '' when that
     couldn't be read), what new files set off, and what the cost estimate is made of. `errors` holds the settings that
-    couldn't be read, by section.
+    couldn't be read, by section, and `access` whether the role may do it (S3Analyzer.arrival_access; None when that
+    wasn't asked).
     """
 
     bucket: str
@@ -102,6 +105,7 @@ class ArrivalPlan:
     storage_price: float = S3_PRICES["STANDARD"]
     put_price: float = PUT_PRICE_PER_1000 / 1000
     parts_over: int = PIECE_BYTES
+    access: Preflight | None = None
 
 
 def path_problem(path: str) -> str:

@@ -404,12 +404,18 @@ Everything in the notebook is read-only (the browser page's [Start tab](browser.
         "lambda:GetFunction", "lambda:ListVersionsByFunction", "lambda:GetAccountSettings", "logs:FilterLogEvents"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "CheckBeforeItStartsInTheBrowser",
+      "Effect": "Allow",
+      "Action": ["iam:SimulatePrincipalPolicy", "iam:GetRole"],
+      "Resource": "*"
     }
   ]
 }
 ```
 
-The last statement is only for the Lambda lines in `execution()`, the deploys `failures()` compares with when each kind of failure began, and the functions' timeouts and concurrency `state_machine()` holds its tasks against (`lambda:GetAccountSettings` only when a Map runs a function without reserved concurrency); without it the report says what it couldn't read and shows the call that reads it. `states:DescribeStateMachineForExecution` dates the definition a failure ran with.
+`ReadLambdaRuns` is only for the Lambda lines in `execution()`, the deploys `failures()` compares with when each kind of failure began, and the functions' timeouts and concurrency `state_machine()` holds its tasks against (`lambda:GetAccountSettings` only when a Map runs a function without reserved concurrency); without it the report says what it couldn't read and shows the call that reads it. `states:DescribeStateMachineForExecution` dates the definition a failure ran with. The last statement is only for the browser page, which [checks your permissions and the state machine's role](browser.md#permission-check) before an execution starts; both only read.
 
 ## Troubleshooting { #troubleshooting }
 

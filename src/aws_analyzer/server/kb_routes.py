@@ -162,7 +162,7 @@ def add_kb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...,
 def _add_sync_routes(app: FastAPI, pages: _LazyPages, base: str, check_token: Callable[..., None], *,
                      changed: Callable[[], None]) -> None:
     """
-    A sync started (409 when one that's running is in its way) and followed. `changed` is called once one has started
+    Whether a sync would be allowed all the way, a sync started (409 when one that's running is in its way) and followed. `changed` is called once one has started
     or ended, so the knowledge base list reads it again.
     """
     kept: list[Any] = []
@@ -184,6 +184,10 @@ def _add_sync_routes(app: FastAPI, pages: _LazyPages, base: str, check_token: Ca
             raise
         changed()
         return started
+
+    @app.get(f"{base}/sync/access", dependencies=[Depends(check_token)])
+    def sync_access(kb: str, data_source: str) -> dict[str, Any]:
+        return _answer(lambda: desk().access(kb, data_source))
 
     @app.get(f"{base}/sync", dependencies=[Depends(check_token)])
     def follow_sync(kb: str, data_source: str, id: str) -> dict[str, Any]:  # noqa: A002

@@ -14,9 +14,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from .._kit.preflight import JobAccess
 from ..bedrock_kb.analysis.overview import OverviewVerdict
 from ..bedrock_kb.analysis.syncs import files_handled, sync_plan, sync_story
-from ..bedrock_kb.models import IngestionJob
+from ..bedrock_kb.models import DataSourceInfo, IngestionJob, KnowledgeBaseInfo
 from ..bedrock_kb.start import CantSync, SyncStarter
 from .kb_pages import KbPages
 from .kb_syncs import ListedSync, _listed
@@ -55,6 +56,21 @@ class SyncDesk:
         kept, _ = self.pages._files(kb_id)
         return {ds.id: ds.name for ds in kept.info.data_sources}
 
+    @staticmethod
+    def _source(info: KnowledgeBaseInfo, data_source_id: str) -> DataSourceInfo:
+        found = next((source for source in info.data_sources if source.id == data_source_id), None)
+        if found is None:
+            raise CantSync(f"{info.name or info.id} has no data source {data_source_id!r}.")
+        return found
+
+    def access(self, kb: str, data_source_id: str) -> JobAccess:
+        """
+        Whether a sync of a data source would be allowed all the way: to you, who start it, and to the knowledge
+        base's role, which does it.
+        """
+        kept, _ = self.pages._files(self.pages._kb_id(kb))
+        return self._core().sync_access(kept.info, self._source(kept.info, data_source_id))
+
     def start(self, kb: str, data_source_id: str) -> SyncLook:
         """
         Starts one sync of a knowledge base's data source, by its ID.
@@ -62,8 +78,7 @@ class SyncDesk:
         kb_id = self.pages._kb_id(kb)
         kept, _ = self.pages._files(kb_id)
         names = {ds.id: ds.name for ds in kept.info.data_sources}
-        if data_source_id not in names:
-            raise CantSync(f"{kept.info.name or kb_id} has no data source {data_source_id!r}.")
+        self._source(kept.info, data_source_id)
         plan = sync_plan(kept.inventory, data_source_id)
         job = SyncStarter(self._core()).start(kb_id, data_source_id)
         if plan is not None and not plan.is_partial:

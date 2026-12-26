@@ -15,6 +15,7 @@ import {
   type InvokeNote,
   type InvokePage,
   type InvokeSetup,
+  invokeAccessAddress,
   type LiveLines,
   type Sent,
   setupAddress,
@@ -47,6 +48,7 @@ import { mergeRuns, runTime } from "../../lib/runs";
 import { useFollowedHere } from "../../notifications";
 import { CodeText } from "../Coloured";
 import { Icon } from "../Icon";
+import { JobCheck, type JobChecking, TryAnyway, useJobCheck } from "../JobCheck";
 import { JsonEditor } from "../JsonEditor";
 import { B_NOTE, CHIP, GHOST, OV, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET, SPIN, SR } from "../look";
 import { Trouble } from "../nim/Said";
@@ -224,9 +226,12 @@ function RunSide(props: {
   onChange: (asked: Composing) => void;
   canSend: boolean;
   isRunning: boolean;
+  isStopped: boolean;
+  isBlocked: boolean;
   onSend: () => void;
 }) {
   const { setup, asked } = props;
+  const cantSend = !props.canSend || props.isRunning;
   return (
     <div class={RUN_SIDE}>
       <label class="tw:flex tw:flex-col tw:gap-1">
@@ -262,10 +267,11 @@ function RunSide(props: {
           This runs it for real: whatever it writes, sends or calls happens, and the run is billed.
         </p>
       )}
-      <button type="button" class={GO} disabled={!props.canSend || props.isRunning} onClick={props.onSend}>
+      <button type="button" class={GO} disabled={cantSend || props.isStopped} onClick={props.onSend}>
         {props.isRunning ? <span class={SPIN} aria-hidden="true" /> : <Icon of={Play} size={14} />}
         {props.isRunning ? "Running…" : asked.dryRun ? "Check" : "Invoke"}
       </button>
+      {props.isBlocked && !cantSend ? <TryAnyway onClick={props.onSend} /> : null}
       <p class="tw:m-0 tw:text-muted tw:text-[.76rem]">
         {`Times out after ${setup.timeout_s} s · ${whole(setup.memory_mb)} MB · ${setup.runtime || "container"} · ${setup.architecture}`}
       </p>
@@ -333,9 +339,12 @@ function Composer(props: {
   asked: Composing;
   onChange: (asked: Composing) => void;
   isRunning: boolean;
+  checking: JobChecking;
   onSend: () => void;
 }) {
-  const { setup, asked, onChange } = props;
+  const { setup, asked, onChange, checking } = props;
+  const isBlocked = !asked.dryRun && checking.isBlocked;
+  const isStopped = isBlocked || (!asked.dryRun && checking.isChecking);
   const check = checkEvent(asked.event, setup.max_event_bytes);
   const file = useEventFile(setup.max_event_bytes, (event) => onChange({ ...asked, event }));
   const edit = (event: string) => {
@@ -357,7 +366,7 @@ function Composer(props: {
           isBad={!check.ok || Boolean(file.problem)}
           onChange={edit}
           onSubmit={() => {
-            if (check.ok && !props.isRunning) props.onSend();
+            if (check.ok && !props.isRunning && !isStopped) props.onSend();
           }}
           onFile={file.load}
         />
@@ -385,6 +394,8 @@ function Composer(props: {
         onChange={onChange}
         canSend={check.ok}
         isRunning={props.isRunning}
+        isStopped={isStopped}
+        isBlocked={isBlocked}
         onSend={props.onSend}
       />
     </section>
@@ -669,13 +680,15 @@ function Invoker({ service, name, setup }: { service: Service; name: string; set
     setCalls(made);
   });
 
+  const qualifier = asked.qualifier === firstQualifier ? "" : asked.qualifier;
+  const checking = useJobCheck(invokeAccessAddress(name, qualifier));
   const change = (next: Composing) => {
     setAsked(next);
     keepEvent(name, next.event, storage());
   };
   const send = () => {
     sentEvent.current = asked.event;
-    call(asked.event, asked.qualifier === firstQualifier ? "" : asked.qualifier, asked.dryRun);
+    call(asked.event, qualifier, asked.dryRun);
   };
   const offered = new Set(service.commands.map((command) => command.name));
   const actions = {
@@ -688,7 +701,10 @@ function Invoker({ service, name, setup }: { service: Service; name: string; set
   const isRunning = state.phase === "running";
   return (
     <ActionsContext.Provider value={actions}>
-      <Composer setup={setup} asked={asked} onChange={change} isRunning={isRunning} onSend={send} />
+      <Composer setup={setup} asked={asked} onChange={change} isRunning={isRunning} checking={checking} onSend={send} />
+      {asked.dryRun || isRunning || (state.page && !checking.isBlocked) ? null : (
+        <JobCheck checking={checking} verb="Call" />
+      )}
       <Notes notes={state.notes} />
       {isRunning && !state.page ? <Running state={state} timeout={setup.timeout_s} /> : null}
       {state.page ? (

@@ -115,7 +115,8 @@ def _answer(read: Callable[[], Any]) -> dict[str, Any]:
 def _add_start_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None], *,
                       started: Callable[[], None]) -> None:
     """
-    What a state machine's Start tab starts from, and the start itself (see sfn_start.py): 400 for one that can't be
+    What a state machine's Start tab starts from, whether an execution would be allowed all the way
+    (StepFunctionsAnalyzer.access_to_start), and the start itself (see sfn_start.py): 400 for one that can't be
     started, 409 for a name that's taken. `started` is called once one has.
     """
     path = f"/api/{SERVICE}/start/{{machine:path}}"
@@ -124,6 +125,10 @@ def _add_start_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[
     def start_setup(machine: str, execution: str = "", started: str = "") -> dict[str, Any]:
         return _answer(lambda: _sfn_start().start_setup(runner.core(SERVICE), machine, execution=execution,
                                                         started=started))
+
+    @app.get(f"/api/{SERVICE}/start-access/{{machine:path}}", dependencies=[Depends(check_token)])
+    def start_access(machine: str) -> dict[str, Any]:
+        return _answer(lambda: runner.core(SERVICE).access_to_start(machine))
 
     @app.post(path, dependencies=[Depends(check_token)])
     def start(machine: str, asked: StartRequest) -> dict[str, Any]:

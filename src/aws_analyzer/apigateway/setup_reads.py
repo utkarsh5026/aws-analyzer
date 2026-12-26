@@ -14,11 +14,16 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.errors import _error_code
+from .._kit.preflight import (
+    JobAccess, _PermissionAsker, cant_ask_words, cant_tell_who, check_permission, job_access, preflight_of, unasked,
+)
+from .._kit.resource_policy import policy_says, with_resource_policy
 
 from .analysis.setup import (
     account_of, parse_cors, parse_document, parse_export, parse_gateway_responses, parse_mappings, parse_usage_plans,
     qualifier_of,
 )
+from .analysis.call_access import call_need
 from .models import Api, Route, Stage
 from .setup_models import ApiSetup, BackendFunction, Deployment
 
@@ -33,7 +38,7 @@ def _code(exc: Exception) -> str:
     return _error_code(exc) if isinstance(exc, ClientError) else type(exc).__name__
 
 
-class _SetupReads:
+class _SetupReads(_PermissionAsker):
     """
     An API's setup as one ApiSetup (see the module's docstring).
     """
@@ -76,6 +81,26 @@ class _SetupReads:
             answer = self._v2().export_api(  # read-only: ExportApi writes the API's own description, as OpenAPI
                 ApiId=api.id, StageName=stage.name, Specification="OAS30", OutputType="JSON")
         return parse_export(json.loads(answer["body"].read()))
+
+    def call_access(self, setup: ApiSetup, route: Route, stage: str) -> JobAccess:
+        """
+        Whether a call to an IAM-guarded route, signed with the credentials this runs on, would be let in: what IAM's
+        simulator says of them, put together with the API's own policy. Nothing is called.
+        """
+        try:
+            caller = self._policy_reader().caller()
+        except (ClientError, BotoCoreError) as exc:
+            need = call_need(setup.api, route, stage, setup.account)
+            return job_access(preflight_of(None, unasked([need]), cant_tell_who(exc)))
+        need = call_need(setup.api, route, stage, setup.account or caller.account)
+        arn = need.resources[0]
+        try:
+            own = self._simulate(caller.principal, [need.action], arn)[need.action]
+        except (ClientError, BotoCoreError) as exc:
+            return job_access(preflight_of(caller, unasked([need]), cant_ask_words(exc)))
+        says = policy_says(setup.policy, caller.principal, need.action, arn)
+        answer = with_resource_policy(own, says, "API", is_read=setup.could_read("policy"))
+        return job_access(preflight_of(caller, [check_permission(need, [answer])]))
 
     def _rest_parts(self, found: ApiSetup) -> list[tuple[str, Callable[[], None]]]:
         api = found.api

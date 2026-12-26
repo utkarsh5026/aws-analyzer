@@ -10,6 +10,7 @@ import type { TestPage, TestRoute } from "../../api/apiChecks";
 import { draftUrl, missingWords, type TestDraft, tokenWords } from "../../lib/apiChecks";
 import type { Mood } from "../../lib/nim";
 import { Icon } from "../Icon";
+import { type JobChecking, TryAnyway } from "../JobCheck";
 import { QUIET, SEG } from "../look";
 import { BUTTON } from "../overview/Parts";
 import { NimNote } from "./NimNote";
@@ -34,6 +35,7 @@ interface FormProps {
   route: TestRoute;
   draft: TestDraft;
   sending: boolean;
+  checking: JobChecking;
   onPick: (key: string) => void;
   onChange: (changed: Partial<TestDraft>) => void;
   onSend: () => void;
@@ -141,15 +143,16 @@ function Times({ draft, onChange }: Pick<FormProps, "draft" | "onChange">) {
 }
 
 function Fill(props: FormProps) {
-  const { route, draft, sending, onChange, onSend } = props;
+  const { route, draft, sending, checking, onChange, onSend } = props;
   const missing = missingWords(route, draft);
+  const isStopped = checking.isBlocked || checking.isChecking;
   const count = draft.times > 1 ? ` ${draft.times} times` : "";
   return (
     <form
       class="tw:flex tw:flex-col tw:gap-3 tw:pt-3.5 tw:border-t tw:border-line"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!missing && !sending) onSend();
+        if (!missing && !sending && !isStopped) onSend();
       }}
     >
       {route.params.map((name) => (
@@ -174,11 +177,12 @@ function Fill(props: FormProps) {
         <button
           type="submit"
           class={`${BUTTON} aa-primary aa-test-send tw:cursor-pointer tw:disabled:opacity-50 tw:disabled:cursor-default`}
-          disabled={Boolean(missing) || sending}
+          disabled={Boolean(missing) || sending || isStopped}
         >
           <Icon of={Send} size={14} />
           {sending ? "Sending…" : `Send ${route.method}${count}`}
         </button>
+        {checking.isBlocked && !missing && !sending ? <TryAnyway onClick={onSend} /> : null}
         <span class={QUIET}>{missing || "Really calls your API, so its backend runs."}</span>
       </div>
     </form>

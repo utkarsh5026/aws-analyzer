@@ -15,6 +15,8 @@ export const API_LIST_PAGE = "apis";
 export const OVERVIEW_TAB = "overview";
 export const WHY_TAB = "why";
 export const TEST_TAB = "test";
+/** Not a tab: whether a signed test call would be let in, read beside the Test tab. */
+export const ACCESS_READ = "access";
 export const CHECKUP_TAB = "checkup";
 export const CHANGES_TAB = "changes";
 export const DEFAULT_DAYS = 7;
