@@ -11,24 +11,24 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🤖 **Browser: turn any answer into a page to keep and share**
+- 🤖 **Browser: turn any answer into a page to keep and share** ([#576](https://github.com/utkarsh5026/aws-analyzer/pull/576))
   - *Make an artifact* under an answer makes a report, a walkthrough or a short summary for someone else, and opens it beside the conversation; `/artifact` and what it should show asks for anything else.
   - Pages have charts, causes beside their fixes, steps to click through and commands to copy, and look the same whichever model you use.
   - Download one as an HTML file, or open it full window. The agent is told which names and numbers in it no read returned.
-- 🤖 **Browser: a page can show your code, explained**
+- 🤖 **Browser: a page can show your code, explained** ([#576](https://github.com/utkarsh5026/aws-analyzer/pull/576))
   - *The code*, or `/artifact code`, shows the lines that matter with notes in plain words, and the error pinned to its line.
   - The lines are copied from what the agent read, never retyped. A change it suggests is marked as not run, with a button to copy it.
-- 🤖 **Browser: a page can draw a map, and compare ways to go**
+- 🤖 **Browser: a page can draw a map, and compare ways to go** ([#576](https://github.com/utkarsh5026/aws-analyzer/pull/576))
   - *Where the money goes*, or `/artifact cost`, draws what uses a function and what it pays for, each line as wide as its cost. Click a thing to follow its lines.
   - Ways to fix something can stand side by side: what each gives, the work and the risk.
-- 🤖 **Browser: try a change to a Lambda function's bill on a page**
+- 🤖 **Browser: try a change to a Lambda function's bill on a page** ([#576](https://github.com/utkarsh5026/aws-analyzer/pull/576))
   - A page about costs has a calculator: move what each call logs, the calls or the memory, and see what a month would come to.
   - It starts from what was measured and AWS's prices, and aws-analyzer does the sums, not the model.
-- 🤖 **Browser: pick how a page looks**
+- 🤖 **Browser: pick how a page looks** ([#576](https://github.com/utkarsh5026/aws-analyzer/pull/576))
   - *Design*, over a page, redraws it at once as Ember, Newspaper, Compact, Big screen or Print, in any accent colour. New pages start with your pick.
   - Print writes out everything a click would show. Downloads keep the style.
   - Asking works too: "make it ready to print", "for a meeting". Pages you already have can be switched.
-- 🤖 **Browser: change one part of a page, and go back**
+- 🤖 **Browser: change one part of a page, and go back** ([#576](https://github.com/utkarsh5026/aws-analyzer/pull/576))
   - *Change this* on a part of a page asks for a change to it alone (*Shorter*, *Plainer words*, or your own words); *Change* asks about the whole page.
   - Each change is a new version, and the version menu goes back to any of them.
 - 🪣 **Browser: describe the S3 files you want in a sentence** ([#573](https://github.com/utkarsh5026/aws-analyzer/pull/573))
