@@ -82,7 +82,8 @@ class QueryWriter:
             agent.session, region=agent.region, timezone=agent.timezone, budget=WRITER_BUDGET,
             max_tokens=agent.max_tokens, temperature=agent.temperature, toolkits=[self.toolkit],
             chat_model=agent._chat(), plan=False, runbooks=False, commands=False, mcp=False, findings=False,
-            follow_ups=False, verify=False, interrupt_on=False, pages=False, remember_model=False)
+            follow_ups=False, verify=False, interrupt_on=False, pages=False, files=False,
+            remember_model=False)
         self._follow_model()
 
     def _follow_model(self) -> None:

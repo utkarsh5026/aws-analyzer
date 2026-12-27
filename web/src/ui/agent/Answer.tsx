@@ -2,7 +2,7 @@
  * A question and its answer, as a conversation: the question in a bubble on the right, and on the left, beside the
  * agent's mark, what it did (the trail of its words, steps and helpers, folded once it has answered), what an
  * investigation found (investigate/CaseView), the answer's markdown (each [n] a small number that opens the call it cites in the trail), the charts it drew, the pages it
- * designed (PageFrame), then what to do (the agent's findings as a numbered list, each with the command that shows more and the calls it rests on), notes
+ * designed (PageFrame), the files it made (FileCard), then what to do (the agent's findings as a numbered list, each with the command that shows more and the calls it rests on), notes
  * about how the answer was reached, the commands worth a closer look, and one quiet line of what it took. A question
  * that paused before a big read shows the choice instead: Go, Smaller or Skip.
  */
@@ -18,6 +18,7 @@ import { type Mood, moodOfError } from "../../lib/nim";
 import { openRoute } from "../../lib/pages";
 import { LazyCaseView } from "../investigate/LazyCaseView";
 import { GHOST } from "../look";
+import { FileCard } from "./FileCard";
 import { OpenLink } from "./opening";
 import { PageFrame } from "./PageFrame";
 import { AgentMark } from "./parts";
@@ -373,6 +374,13 @@ export function Answered({
                   <div class="aa-ag-pages tw:flex tw:flex-col tw:gap-3 tw:mt-6">
                     {turn.pages.map((page) => (
                       <PageFrame key={page.id} page={page} />
+                    ))}
+                  </div>
+                ) : null}
+                {turn.files?.length ? (
+                  <div class="aa-ag-files tw:flex tw:flex-col tw:gap-3 tw:mt-6">
+                    {turn.files.map((file) => (
+                      <FileCard key={file.id} file={file} cites={cites} />
                     ))}
                   </div>
                 ) : null}

@@ -41,7 +41,6 @@ from .chats import (
     no_chats_hint,
     open_checkpointer,
 )
-from .workspace.charts import CHARTS_FOLDER, write_charts
 from .guard import _Guard
 from .memory import (
     UNKNOWN_ACCOUNT,
@@ -104,7 +103,8 @@ from .saved_model import (
 )
 from .runbooks import runbook_sources
 from .runtime import as_tool
-from .toolkits import (DEFAULT_TOOLKITS, TOOLKITS, InvestigatorToolkit, PageToolkit, PythonToolkit, RunbookToolkit,
+from .saving import _Saving
+from .toolkits import (DEFAULT_TOOLKITS, TOOLKITS, FileToolkit, InvestigatorToolkit, PageToolkit, PythonToolkit, RunbookToolkit,
                        Toolkit, make_toolkits)
 from .toolkits.mcp_tools import McpToolkit, mcp_toolkit
 from .workspace import Workspace, workspace_of
@@ -228,7 +228,7 @@ def _checked_zone(timezone: str | tzinfo | None) -> str | tzinfo | None:
     return timezone
 
 
-class AgentAnalyzer(_BaseAnalyzer):
+class AgentAnalyzer(_Saving, _BaseAnalyzer):
     """
     Answers questions about your AWS account with an agent: a model (on Amazon Bedrock, OpenAI, Azure OpenAI or any
     provider LangChain supports) calling read-only tools built on the package's analyzers, in LangChain's deepagents
@@ -338,6 +338,11 @@ in plain text, as does a model that can't be made to call a tool.
     your account or the network; answer.pages holds them (each page's .html is the document). pages=False leaves
     the tool out.
 
+    Files (files=True, the default): the model gets save_file(name, source, ...), which makes a CSV, TSV, JSON or JSON
+    Lines file from a check's rows, a file in S3 or data you pasted. It says where the rows are and which to keep;
+    code copies the values and compares each with its source, so none is made up. answer.files holds them, and
+    save_files() writes them beside the notebook.
+
     Big reads: before a read that would take a long time or cost money (an S3 listing past the budget's ask_keys, a
     log read longer than log_days, a save into the workspace past ask_bytes, or a save that finds more files than
     the model asked for) the agent pauses and asks: ask() returns the answer with .waiting set (each call's .waiting
@@ -401,6 +406,7 @@ in plain text, as does a model that can't be made to call a tool.
         ask_more: bool | None = None,
         subagents: bool = False,
         pages: bool = True,
+        files: bool = True,
         remember_model: bool | str | os.PathLike = True,
     ):
         super().__init__(session, region=region, profile=profile, prices=model_prices)
@@ -443,6 +449,8 @@ in plain text, as does a model that can't be made to call a tool.
             self.toolkits.append(mcp_kit.bind(self))
         if pages:
             self.toolkits.append(PageToolkit().bind(self))
+        if files:
+            self.toolkits.append(FileToolkit().bind(self))
         if runbooks is not False and runbooks is not None:
             self.toolkits.append(RunbookToolkit(runbook_sources(runbooks)).bind(self))
         self.command_files = command_sources(commands)
@@ -1266,7 +1274,7 @@ in plain text, as does a model that can't be made to call a tool.
         self._run = run
         try:
             asked = prompt or (command.prompt if command is not None else question)
-            run.asked = self._message(asked, moment, shown)
+            run.asked, run.question = self._message(asked, moment, shown), question
             answer.text = harness.stream_turn(graph, run.asked,
                                               thread=self.thread, run=run, answer=answer, model_prices=self.prices,
                                               progress=progress, provider=self.provider)
@@ -1453,24 +1461,6 @@ in plain text, as does a model that can't be made to call a tool.
         if self.chats_file is not None:
             self._chats().save(answer)
         return answer
-
-    def save_charts(self, folder: str | os.PathLike = CHARTS_FOLDER, *, answer: int = -1) -> list[Path]:
-        """
-        Saves the charts of an answer (the last one; answer= picks another from history) as files in `folder`
-        ('agent-charts', beside the notebook; made when it isn't there), each named after its title, and returns
-        their paths. A file that's there already is never replaced: the new one gets a number.
-        """
-        if not self.history:
-            raise _Hint("Nothing asked yet: ask a question that needs a chart first, like ask('Chart the errors per "
-                        "day of each function this week').")
-        try:
-            picked = self.history[answer]
-        except IndexError:
-            raise _Hint(f"There's no answer {answer}: {len(self.history)} so far (answer=-1 is the last)") from None
-        if not picked.charts:
-            raise _Hint(f"The answer to {picked.question!r} has no charts. Ask for one (it needs a Python workspace: "
-                        "AgentView(python='local')).")
-        return write_charts(picked.charts, folder)
 
     def tools(self) -> list[Callable[..., dict[str, Any]]]:
         """
