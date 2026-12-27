@@ -89,6 +89,8 @@ INSTALL_HOLD = 1.0
 END_SECONDS = 6.5
 VIDEO_WIDTH, VIDEO_HEIGHT = 1280, 720
 FPS = 24
+FONTS_LOADED = """() => ["Geist", "Geist Mono"].every(name =>
+  [...document.fonts].some(font => font.family.replaceAll('"', "") === name && font.status === "loaded"))"""
 QUALITY = 28
 
 
@@ -1223,6 +1225,8 @@ def record(browser: Any, service: str, *, theme: str, fps: int, scale: float) ->
     page.goto(f"{PAGE.as_uri()}?service={service}&record&theme={theme}")
     page.wait_for_function("window.aaTour !== undefined")
     page.evaluate("async () => { aaTour.pause(); await aaTour.ready(); await document.fonts.ready; }")
+    if not page.evaluate(FONTS_LOADED):
+        sys.exit("Geist didn't load from fonts.googleapis.com, so the video would be in another font: try again")
     duration = page.evaluate("aaTour.duration")
     frames = int(duration * fps)
     screen = page.locator(".tour-screen")
