@@ -1289,6 +1289,16 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `_evidence_of` skips it, `_cited_calls` reads a citation of it as its nested calls). `tests/test_agent_investigators.py`
   scripts both loops with one `scripted(...)` model, whose replies the loops take in turn, and `ByPrompt` for
   investigations side by side.
+- **Investigations** (`cases/`, pure, with `toolkits/case_tools.py`): what a page's Investigate button asks. `case_prompt`
+  words a `CaseRequest` (the thing, the page's problems as data inside `<page>`, the one clicked or none);
+  `for_cases(agent, issues)` gives that agent `CaseToolkit` (`"case"`, in no other agent), whose one tool, `show_case`,
+  the model calls again and again, so the case fills in live (`AgentStep('case')`, `_Run.case`, `AgentAnswer.case`).
+  `checked_case` holds it to the calls' results: a step no complete read shows, or that says what no tool returned, is a
+  guess; a cause that's a guess makes 'found' 'likely'; what a cut-short read ruled out is left out. On the web page it's
+  a session (`server/agent_cases.py`, `POST /api/agent/investigations`). **Another service** is a line in `INVESTIGABLE`
+  and `<Investigations service name tab>` round its page (`web/src/ui/investigate/`, pure side `lib/investigate.ts` and
+  `lib/caseMap.ts`): `VerdictPanel` and `Fixes` then have the buttons and the panel by themselves.
+  `tests/fake_investigator.py` plays the model for the demo and the tests.
 - **The runtime** (`runtime.py`, `as_tool`) wraps every toolkit's tools alike: it records a `ToolCall` on the
   question's `_Run`, checks the `Budget` first (`budget.py`'s `check_budget`: tool calls, time, cost; a toolkit that
   reads logs checks `log_days` itself, as `LambdaToolkit._log_window` does), turns `_Refused` into a refusal the model

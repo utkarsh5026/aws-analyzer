@@ -8,7 +8,8 @@
  * of its versions, line by line) and Invoke (lambda/InvokeTab: runs it once with an event,
  * its log lines arriving while it runs) are the page's own; a tab with a command and no component
  * of its own would show that command's report. A call in a report about this function opens its tab here, so following a failure from
- * its cause to its run stays on one page.
+ * its cause to its run stays on one page. Its problems can each be looked into by the agent, whose case is drawn under
+ * the verdict (investigate/Investigations).
  */
 
 import type { LucideIcon } from "lucide-preact";
@@ -46,6 +47,7 @@ import { indexes } from "../state";
 import { ServiceIcon } from "./bits";
 import { ErrorsTab } from "./ErrorsTab";
 import { Icon } from "./Icon";
+import { Investigations } from "./investigate/Investigations";
 import { CodeTab } from "./lambda/CodeTab";
 import { CostTab } from "./lambda/CostTab";
 import { InvokeTab } from "./lambda/InvokeTab";
@@ -181,7 +183,9 @@ export function FunctionPage({ service, route }: { service: Service; route: Rout
         <Facts name={name} />
       </div>
       <TabBar name={name} picked={tab} />
-      <TabBody service={service} route={route} tab={tab} />
+      <Investigations key={name} service={LAMBDA} name={name} tab={tab.key}>
+        <TabBody service={service} route={route} tab={tab} />
+      </Investigations>
     </>
   );
 }

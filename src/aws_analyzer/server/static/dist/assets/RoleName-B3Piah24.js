@@ -1,0 +1,1 @@
+import{ef as e,l_ as t,n_ as n,oi as r}from"./main-DRZiM2r9.js";t();function i({role:t}){return t?r(`a`,{href:e(t.split(`/`).at(-1)??t),children:r(`code`,{children:t})}):r(n,{children:`none`})}export{i as t};

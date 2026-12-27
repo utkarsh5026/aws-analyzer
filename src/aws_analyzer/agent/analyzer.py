@@ -1225,6 +1225,7 @@ in plain text, as does a model that can't be made to call a tool.
         now: datetime | None = None,
         service: str = "",
         target: str = "",
+        prompt: str = "",
     ) -> AgentAnswer:
         """
         Answers a question: the model calls the tools until it can answer, within the budget. Follow-up questions
@@ -1240,6 +1241,7 @@ in plain text, as does a model that can't be made to call a tool.
         answer keeps it as .focus. A question that starts with / is a command (commands() lists them):
         ask('/why-failing orders-etl') asks it the way commands.py words it; service= and target= are the toolkit and
         the thing it's about when the command names none ('lambda', 'orders-etl'), as the web page passes them.
+        prompt= is sent to the model in the question's place, which stays what the conversation shows.
         """
         question = str(question or "").strip()
         if not question:
@@ -1259,12 +1261,13 @@ in plain text, as does a model that can't be made to call a tool.
         run = _Run(self.budget, stop=stop or threading.Event(), listener=on_step, ask_more=self.ask_more,
                    first_ref=self._next_ref(self.thread))
         answer = AgentAnswer(question=question, model=self.model, provider=self.provider, thread=self.thread,
-                             asked=moment, focus=shown, command=command.command.name if command else "")
+                             asked=moment, focus=shown, command=command.command.name if command else "", prompt=prompt)
         self._guard.reset()
         self._run = run
         try:
-            asked = command.prompt if command is not None else question
-            answer.text = harness.stream_turn(graph, self._message(asked, moment, shown),
+            asked = prompt or (command.prompt if command is not None else question)
+            run.asked = self._message(asked, moment, shown)
+            answer.text = harness.stream_turn(graph, run.asked,
                                               thread=self.thread, run=run, answer=answer, model_prices=self.prices,
                                               progress=progress, provider=self.provider)
             self._recheck(graph, run, answer, progress)
@@ -1423,14 +1426,10 @@ in plain text, as does a model that can't be made to call a tool.
         Fills in the answer from what the question's run, the guard and the model counted, and keeps it as paused
         when a tool is waiting for the user's choice.
         """
-        answer.calls = list(run.calls)
+        run.fill(answer)
         check_findings(answer.findings, self._view_commands())
-        answer.plan = list(run.plan)
-        answer.charts = list(run.charts)
-        answer.pages = list(run.pages)
         answer.aws_calls = dict(self._guard.counts)
         answer.blocked = list(self._guard.blocked)
-        answer.metrics_read = run.metrics_read
         answer.aws_cost = run.aws_cost + sum(t.request_cost(answer.aws_calls) for t in self.toolkits)
         answer.rates = model_rates(answer.model, self.prices, self.provider)
         answer.cost = answer_cost(answer.model, answer.input_tokens, answer.output_tokens, self.prices,

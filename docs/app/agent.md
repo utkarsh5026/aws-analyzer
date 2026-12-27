@@ -34,6 +34,13 @@ Three work at a time, and the next ones wait in line. All of them share a limit 
 !!! note ""
     Sessions live as long as `aws-analyzer serve` runs: stopping it forgets them, along with what was spent and a limit you changed.
 
+## Have it find a cause { #investigate }
+
+On a Lambda function's page, **Investigate** on a problem has the agent find what's behind it, and shows the case right there.
+{ .gist }
+
+It's a session like any other, so it's listed here too, with everything it read, and you can ask it more. [What a case shows](lambda.md#investigate) is in Lambda's guide.
+
 ## Ask beside a page { #ask-drawer }
 
 On a function's, a bucket's or a knowledge base's page, and on a folder or file in the S3 browser, **Ask the agent**, at the top, opens the agent in a panel on the right, so you can ask while you look. Click it again to close the panel.

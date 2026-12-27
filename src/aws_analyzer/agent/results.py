@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timezone
-from typing import Any
+from typing import Any, Mapping
 
 from .._kit.errors import _why
 from .._kit.fmt import human_money
@@ -40,6 +40,31 @@ def hide_secrets(text: Any) -> str:
     for pattern, replacement in _SECRETS:
         out = pattern.sub(replacement, out)
     return out
+
+
+_SECRET_KEY = re.compile(r"(?i)password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential")
+
+_HIDDEN_VALUE = "[hidden]"
+
+
+def without_secrets(value: Any, depth: int = 0) -> Any:
+    """
+    Structured content with secrets hidden: a value under a key named like a secret, and what hide_secrets() finds
+    in every string.
+    """
+    if depth > 20:
+        return value
+    if isinstance(value, Mapping):
+        hidden: dict[Any, Any] = {}
+        for key, item in value.items():
+            is_secret = _SECRET_KEY.search(str(key)) is not None and isinstance(item, (str, int, float))
+            hidden[key] = _HIDDEN_VALUE if is_secret else without_secrets(item, depth + 1)
+        return hidden
+    if isinstance(value, list):
+        return [without_secrets(item, depth + 1) for item in value]
+    if isinstance(value, str):
+        return hide_secrets(value)
+    return value
 
 
 _LINES_AROUND = 12

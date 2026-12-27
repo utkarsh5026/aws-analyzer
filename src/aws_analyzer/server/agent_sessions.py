@@ -7,6 +7,7 @@ The agent's sessions in a browser tab: several conversations at once, each with 
 - POST /api/agent/sessions: a question that starts a session (or a command, '/slow', with the page's service and the
   thing it has open as `service` and `target`), what the page shows as `focus`, and the page's own name for what it's
   about (`about`, so the Ask drawer finds the session about a function again): the session, and the question's job.
+- POST /api/agent/investigations: an investigation of what a page shows wrong (agent_cases.py), a session of its own.
 - GET /api/agent/sessions/<id>: one session, its answers as the page draws them (agent_chat.turn_json), the model it
   answers with, and the job of the question at work, if any. PATCH renames it, DELETE forgets it, stopping it first.
 - POST /api/agent/sessions/<id>/ask, /resume ({"choice": "go" | "smaller" | "skip"}, on a big read) and /stop.
@@ -35,6 +36,7 @@ from pydantic import BaseModel
 
 from .agent_chat import (AGENT_PAGE, SERVICE, AgentChats, CantAsk, FocusRequest, _model_json, _or_refused, page_focus,
                          step_json, turn_json)
+from .agent_cases import add_case_routes, case_outcome
 from .jobs import DONE, FAILED, STOPPED, Job
 from .notifications.errands import AGENT, Errand, Outcome, first_words, quoted
 
@@ -73,10 +75,10 @@ def session_address(session_id: str) -> str:
     return f"{AGENT_PAGE}/{quote(session_id)}"
 
 
-def answer_outcome(answer: Any) -> Outcome:
+def answer_outcome(answer: Any, page: str = "") -> Outcome:
     """
     How a question to the agent ended, as its notification says it: it waits for a choice, it couldn't answer, or how
-    its answer begins.
+    its answer begins. An investigation opens the `page` it was asked from.
     """
     asked = quoted(answer.question)
     if answer.waiting:
@@ -84,6 +86,8 @@ def answer_outcome(answer: Any) -> Outcome:
                        action="Choose")
     if answer.error:
         return Outcome(True, f"The agent couldn't answer {asked}", answer.error, action="See why")
+    if answer.case is not None:
+        return case_outcome(answer.case, asked, page)
     return Outcome(False, f"The agent answered {asked}", first_words(answer.text), action="Read it")
 
 
@@ -135,10 +139,11 @@ class _JobTurn:
     events, and ends with it.
     """
 
-    def __init__(self, jobs: Any, job: Job, session: Any):
+    def __init__(self, jobs: Any, job: Job, session: Any, page: str = ""):
         self.jobs = jobs
         self.job = job
         self.session = session
+        self.page = page
         self.running: set[int] = set()
 
     def accepted(self, turn: Any) -> None:
@@ -169,7 +174,7 @@ class _JobTurn:
             if turn.answer is not None:
                 self.job.add("turn", {"turn": turn_json(self.session.view, turn.answer, len(self.session.answers))})
                 if state != STOPPED:
-                    self.job.outcome = answer_outcome(turn.answer)
+                    self.job.outcome = answer_outcome(turn.answer, self.page)
             elif turn.problem:
                 self.job.add("note", {"text": turn.problem, "level": "warn"})
         finally:
@@ -259,6 +264,20 @@ class AgentSessions:
         return self._submit(session, text, lambda view, stop, on_step: view.core.ask(
             text, stop=stop, on_step=on_step, focus=focus, **scope))
 
+    def investigate(self, request: Any, *, about: str = "", focus: Any = None, page: str = "") -> dict[str, Any]:
+        """
+        Starts a session that investigates what a `page` shows wrong (a CaseRequest), its agent with show_case, which it
+        keeps for whatever is asked next.
+        """
+        from ..agent.cases import case_label, case_prompt
+        from ..agent.toolkits.case_tools import for_cases
+
+        label, prompt = case_label(request), case_prompt(request)
+        issues = [issue.text for issue in request.issues]
+        session = self.board.new_session(label, about=about[:ABOUT_MOST])
+        return self._submit(session, label, lambda view, stop, on_step: for_cases(view.core, issues).ask(
+            label, prompt=prompt, stop=stop, on_step=on_step, focus=focus), page=page)
+
     def resume(self, session_id: str, choice: str) -> dict[str, Any]:
         """
         Goes on with a session's question that waits for a choice on a big read.
@@ -271,7 +290,7 @@ class AgentSessions:
             choice, stop=stop, on_step=on_step), is_resuming=True)
 
     def _submit(self, session: Any, question: str, work: Callable[..., Any], *,
-                is_resuming: bool = False) -> dict[str, Any]:
+                is_resuming: bool = False, page: str = "") -> dict[str, Any]:
         """
         Hands a question to the board with the job the page follows it by (the question in its arguments, so a page
         opened while it runs can say what it's answering).
@@ -281,7 +300,7 @@ class AgentSessions:
         call = "resume()" if is_resuming else f"ask({question!r})"
         job = Job(SERVICE, "resume" if is_resuming else "ask", call, {"question": question, "session": session.id},
                   errand=Errand(AGENT, SERVICE, f"The agent on {quoted(question)}", session_address(session.id)))
-        listener = _JobTurn(self.runner.jobs, job, session)
+        listener = _JobTurn(self.runner.jobs, job, session, page)
         turn = Turn(session, question, lambda view: work(view, job.stop, listener.step), listener, stop=job.stop,
                     is_resuming=is_resuming)
         job.on_stop = lambda: self.board.stop_turn(turn)
@@ -402,6 +421,7 @@ def add_session_routes(app: FastAPI, sessions: AgentSessions, check_token: Calla
     """
     needs_token = [Depends(check_token)]
     _add_page_route(app, sessions, has_cookie)
+    add_case_routes(app, sessions, check_token)
 
     @app.get("/api/agent/sessions", dependencies=needs_token)
     def every_session() -> dict[str, Any]:

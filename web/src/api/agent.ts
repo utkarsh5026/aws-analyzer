@@ -68,12 +68,61 @@ export interface PlanStep {
   status: "pending" | "in_progress" | "completed";
 }
 
+/** How an investigation stands: still looking, or how it ended. */
+export type CaseStatus = "looking" | "found" | "likely" | "not_found" | "harmless";
+
+/** A step of the chain from the cause to what the user sees; `evidence` is the refs of the calls that show it. */
+export interface CaseStep {
+  id: string;
+  title: string;
+  detail: MarkdownNode[];
+  kind: string;
+  role: "cause" | "step" | "effect" | "aside";
+  when: string;
+  evidence: number[];
+  /** No check shows it: it only fits. */
+  is_guess: boolean;
+}
+
+/** Something to do about it: a command to run, or lines to change in a file. */
+export interface CaseFix {
+  title: string;
+  why: MarkdownNode[];
+  command: string;
+  file: string;
+  before: string;
+  after: string;
+  evidence: number[];
+}
+
+export interface CaseNote {
+  text: MarkdownNode[];
+  evidence: number[];
+}
+
+/** What an investigation has found so far (agent/cases/case.py), filled in as the agent works. */
+export interface AgentCase {
+  status: CaseStatus;
+  headline: string;
+  detail: string;
+  steps: CaseStep[];
+  links: { from: string; to: string; says: string }[];
+  fixes: CaseFix[];
+  ruled_out: CaseNote[];
+  unexplained: CaseNote[];
+  /** The page's problems it explains, as the page words them. */
+  explained: string[];
+  /** Names and numbers in it that no tool returned. */
+  doubts: string[];
+}
+
 /** Something the agent did while answering, as it did it. */
 export interface AgentStep {
-  kind: "thinking" | "tool" | "asking" | "tool_done" | "plan";
+  kind: "thinking" | "tool" | "asking" | "tool_done" | "plan" | "case";
   text?: string;
   plan?: PlanStep[];
   call?: AgentCall;
+  case?: AgentCase;
 }
 
 /** What it found: the agent's own findings (with the command that shows more), then how the answer was reached. */
@@ -134,6 +183,8 @@ export interface AgentTurn {
   rechecked: boolean;
   /** Questions the user may want to ask next, written by the model from the conversation; none already asked. */
   follow_ups?: string[];
+  /** What an investigation found; null for any other question. */
+  case?: AgentCase | null;
   waiting: AgentCall[];
 }
 
@@ -344,6 +395,22 @@ export function readSession(id: string): Promise<OpenedSession> {
 /** Starts a session with a question (or a command, run on the scope when it names no target). */
 export function startSession(question: string, about: string, asking: Asking): Promise<AskedSession> {
   return api<AskedSession>(`${BASE}/sessions`, { ...questionBody(question, asking), about });
+}
+
+/** What to investigate: a page's thing, the problems it shows, and the one clicked (from 1; 0 for all of them). */
+export interface InvestigationAsked {
+  service: string;
+  name: string;
+  region: string;
+  verdict: string;
+  issues: { level: string; text: string }[];
+  clicked: number;
+  about: string;
+}
+
+/** Starts a session that investigates what a page shows. */
+export function startInvestigation(asked: InvestigationAsked): Promise<AskedSession> {
+  return api<AskedSession>(`${BASE}/investigations`, asked);
 }
 
 /** Asks a session something more. */

@@ -33,12 +33,14 @@ import {
   stateTone,
   windowOf,
 } from "../lib/errors";
+import { causeIssue, type Issue, issuesOf } from "../lib/investigate";
 import { asksOf } from "../lib/nimAnswers";
 import { actionLabel } from "../lib/overview";
 import { CODE_TAB, functionPage, LOGS_TAB, pageForAction, SETTINGS_TAB } from "../lib/pages";
 import { runPage } from "../lib/runPage";
 import { type TimeWindow, windowArgs, windowKey } from "../lib/timeWindow";
 import { Icon } from "./Icon";
+import { InvestigateOne } from "./investigate/Investigations";
 import { Sparkline } from "./lambda/OverviewCharts";
 import { RunLog } from "./lambda/RunLog";
 import { B_NOTE, CHART, CHIP, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, PILL, QUIET, SHEEN } from "./look";
@@ -383,16 +385,21 @@ function CauseRuns({ name, cause }: { name: string; cause: PageCause }) {
   );
 }
 
+/** With causes to list, the verdict only sums them up: it's no problem of its own. */
+const NO_VERDICT = { headline: "", detail: "", tone: "" };
+
 interface PanelProps {
   name: string;
   cause: PageCause;
+  /** What the tab shows wrong, its causes first, for the agent to look into. */
+  issues: Issue[];
   place: number;
   count: number;
   isImage: boolean;
   onStep: (place: number) => void;
 }
 
-function CausePanel({ name, cause, place, count, isImage, onStep }: PanelProps) {
+function CausePanel({ name, cause, issues, place, count, isImage, onStep }: PanelProps) {
   return (
     <aside class={ERR_PANEL} aria-label={`Cause: ${cause.message}`}>
       <div class="aa-err-panel-head tw:flex tw:items-center tw:gap-2">
@@ -425,6 +432,9 @@ function CausePanel({ name, cause, place, count, isImage, onStep }: PanelProps) 
       <p
         class={QUIET}
       >{`${cause.state_says} · ${cause.count.toLocaleString()} lines · first ${new Date(cause.first).toLocaleString()}`}</p>
+      <span class="tw:self-start">
+        <InvestigateOne issues={issues} clicked={place + 1} />
+      </span>
       <section class={ERR_ADVICE}>
         <h3>What it means</h3>
         <p>
@@ -559,9 +569,18 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
   const [picked, setPicked] = useState(0);
   const columns = chartColumns(page);
   const cause = page.causes[picked];
+  const issues = [
+    ...page.causes.map(causeIssue),
+    ...(page.causes.length ? issuesOf(page.findings, NO_VERDICT) : issuesOf(page.findings, page.verdict)),
+  ];
   return (
     <>
-      <VerdictPanel verdict={page.verdict} asks={asksOf(page.answers)} links={verdictLinks(name, page)} />
+      <VerdictPanel
+        verdict={page.verdict}
+        issues={issues}
+        asks={asksOf(page.answers)}
+        links={verdictLinks(name, page)}
+      />
       <Strip page={page} />
       <ReadNotes page={page} />
       {page.causes.length ? (
@@ -593,6 +612,7 @@ function ErrorsBody({ name, page }: { name: string; page: ErrorsPage }) {
           <CausePanel
             name={name}
             cause={cause}
+            issues={issues}
             place={picked}
             count={page.causes.length}
             isImage={page.function.package_type === "Image"}

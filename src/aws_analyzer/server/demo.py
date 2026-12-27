@@ -51,6 +51,7 @@ LIVE_EVERY = timedelta(seconds=40)
 LIVE_EXECUTIONS = 90
 LIVE_ENDED = 3
 INVOKE_SECONDS = "6"
+THINK_SECONDS = "1.5"
 REPORT_API_AGE = timedelta(days=20)
 
 ONLY_ANSWERS = (
@@ -81,6 +82,7 @@ def leave_aws_behind() -> None:
     os.environ.update(FAKE_AWS)
     os.environ.update(dict.fromkeys(KEPT_FILES, "off"))
     os.environ.setdefault("AWS_ANALYZER_DEMO_INVOKE_SECONDS", INVOKE_SECONDS)
+    os.environ.setdefault("AWS_ANALYZER_DEMO_THINK_SECONDS", THINK_SECONDS)
     logging.getLogger("botocore.credentials").setLevel(logging.WARNING)
 
 

@@ -25,7 +25,7 @@ uvx aws-analyzer serve
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/site-function-dark.webp">
-  <img src="docs/images/site-function-light.webp" alt="A Lambda function's page in the browser: orders-etl is failing 9 times more often since it was changed 3 days ago, with buttons for what changed and errors by cause; under it calls, failures, run times and cost, then a chart of the share of calls that failed, jumping after the change">
+  <img src="docs/images/site-function-light.webp" alt="A Lambda function's page in the browser: orders-etl is failing 9 times more often since it was changed 2 days ago, with buttons to investigate, for what changed and for errors by cause; under it calls, failures, run times and cost, then a chart of the share of calls that failed, jumping after the change">
 </picture>
 
 <p align="center"><sub>One function's page: what's wrong, since when, and where to click next.</sub></p>

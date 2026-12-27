@@ -5,7 +5,7 @@
  * answer's [n] markers name, and the numbers under an answer in words.
  */
 
-import type { AgentCall, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
+import type { AgentCall, AgentCase, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
 
 /** The agent page's place in the address, #/agent: not a catalog service, so the page names it itself. */
 export const AGENT_PAGE = "agent";
@@ -18,15 +18,18 @@ export interface Work {
   question: string;
   items: WorkItem[];
   plan: PlanStep[];
+  /** What an investigation has found so far, null until it says. */
+  found: AgentCase | null;
 }
 
 export function startWork(question: string): Work {
-  return { question, items: [], plan: [] };
+  return { question, items: [], plan: [], found: null };
 }
 
 /** The work with one more step taken in: a call's later steps replace its line, in place. */
 export function applyStep(work: Work, step: AgentStep): Work {
   if (step.kind === "plan") return { ...work, plan: step.plan ?? [] };
+  if (step.kind === "case") return { ...work, found: step.case ?? work.found };
   if (step.kind === "thinking") {
     if (!step.text) return work;
     return { ...work, items: [...work.items, { kind: "thinking", text: step.text }] };

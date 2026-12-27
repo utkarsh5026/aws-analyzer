@@ -11,10 +11,18 @@ import { Prose } from "../../blocks/actions";
 import { Commands, RunButtons } from "../../blocks/Findings";
 import { cliCommands, findingImpact, runnableCalls } from "../../blocks/findingParts";
 import type { Action } from "../../blocks/types";
+import { type Issue, issuesOf, verdictText } from "../../lib/investigate";
 import { type Mood, moodOfTone } from "../../lib/nim";
 import { firstStep, type NimAsk } from "../../lib/nimAnswers";
 import { fixGroups } from "../../lib/overviewCharts";
 import { Icon } from "../Icon";
+import {
+  ExplainedAbove,
+  InvestigateAll,
+  InvestigateOne,
+  InvestigationSlot,
+  useCanInvestigate,
+} from "../investigate/Investigations";
 import { B_NOTE, OV_ENTER } from "../look";
 import { LiveNim } from "../nim/LiveNim";
 import { Bubble, Questions, useTalk } from "../nim/Talk";
@@ -205,6 +213,8 @@ function PageLinks({ finding, place }: { finding: PageFinding; place: FixPlace }
 
 interface FixProps {
   finding: PageFinding;
+  /** Every problem the page shows, this one among them, for the agent to look into. */
+  issues: Issue[];
   rank: number;
   isFirst: boolean;
   startsOpen: boolean;
@@ -212,7 +222,7 @@ interface FixProps {
   step: number;
 }
 
-function Fix({ finding, rank, isFirst, startsOpen, place, step }: FixProps) {
+function Fix({ finding, issues, rank, isFirst, startsOpen, place, step }: FixProps) {
   const [isOpen, setOpen] = useState(startsOpen);
   const impact = findingImpact(finding);
   const [why, ...rest] = finding.points;
@@ -224,21 +234,27 @@ function Fix({ finding, rank, isFirst, startsOpen, place, step }: FixProps) {
       class={`${FIX} ${isFirst ? "aa-first" : "aa-later"}${isOpen ? " aa-open" : ""} ${OV_ENTER}`}
       style={{ "--aa-step": step }}
     >
-      <button type="button" class={FIX_FACE} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
-        <span class={RANK}>{rank}</span>
-        <span class="aa-ov-fix-head tw:font-semibold tw:text-[.92rem] tw:leading-snug tw:[.aa-later_&]:font-medium">
-          <Prose parts={finding.headline} shortCli />
-        </span>
-        {impact ? <span class={IMPACT}>{impact}</span> : null}
-        {shownWhy ? (
-          <span class="aa-ov-fix-why tw:col-start-2 tw:col-span-2 tw:text-muted tw:text-[.86rem] tw:leading-normal">
-            <Prose parts={shownWhy} shortCli />
+      <div class="tw:flex tw:items-start">
+        <button type="button" class={FIX_FACE} aria-expanded={isOpen} onClick={() => setOpen(!isOpen)}>
+          <span class={RANK}>{rank}</span>
+          <span class="aa-ov-fix-head tw:font-semibold tw:text-[.92rem] tw:leading-snug tw:[.aa-later_&]:font-medium">
+            <Prose parts={finding.headline} shortCli />
           </span>
-        ) : null}
-        <span class={CHEVRON}>
-          <Icon of={ChevronDown} size={15} />
+          {impact ? <span class={IMPACT}>{impact}</span> : null}
+          {shownWhy ? (
+            <span class="aa-ov-fix-why tw:col-start-2 tw:col-span-2 tw:text-muted tw:text-[.86rem] tw:leading-normal">
+              <Prose parts={shownWhy} shortCli />
+            </span>
+          ) : null}
+          <span class={CHEVRON}>
+            <Icon of={ChevronDown} size={15} />
+          </span>
+        </button>
+        <span class="tw:flex-none tw:pt-2 tw:pr-2.5 tw:empty:hidden">
+          <InvestigateOne issues={issues} clicked={issues.findIndex((issue) => issue.text === finding.message) + 1} />
         </span>
-      </button>
+      </div>
+      <ExplainedAbove text={finding.message} />
       <div class={FIX_BODY}>
         <div class="tw:overflow-hidden">
           <div class={FIX_INNER}>
@@ -257,13 +273,22 @@ function Fix({ finding, rank, isFirst, startsOpen, place, step }: FixProps) {
   );
 }
 
-function FixList(props: { findings: PageFinding[]; start: number; isFirst: boolean; place: FixPlace }) {
+interface FixListProps {
+  findings: PageFinding[];
+  issues: Issue[];
+  start: number;
+  isFirst: boolean;
+  place: FixPlace;
+}
+
+function FixList(props: FixListProps) {
   return (
     <ol class="aa-ov-fixes tw:flex tw:flex-col tw:gap-2 tw:m-0 tw:mb-4.5 tw:p-0 tw:list-none">
       {props.findings.map((finding, index) => (
         <Fix
           key={finding.message}
           finding={finding}
+          issues={props.issues}
           rank={props.start + index}
           isFirst={props.isFirst}
           startsOpen={props.isFirst && index === 0}
@@ -282,19 +307,20 @@ function FixList(props: { findings: PageFinding[]; start: number; isFirst: boole
  */
 export function Fixes(props: { findings: PageFinding[]; passing: string[]; empty: string } & FixPlace) {
   const { first, later } = fixGroups(props.findings);
+  const issues = props.findings.map((finding) => ({ level: finding.level, text: finding.message }));
   const place = { pageFor: props.pageFor, labelFor: props.labelFor, offered: props.offered };
   return (
     <div class="aa-ov-todo tw:min-w-0">
       {first.length ? (
         <>
           <h2 class={GROUP}>Fix first</h2>
-          <FixList findings={first} start={1} isFirst place={place} />
+          <FixList findings={first} issues={issues} start={1} isFirst place={place} />
         </>
       ) : null}
       {later.length ? (
         <>
           <h2 class={GROUP}>When you have time</h2>
-          <FixList findings={later} start={first.length + 1} isFirst={false} place={place} />
+          <FixList findings={later} issues={issues} start={first.length + 1} isFirst={false} place={place} />
         </>
       ) : null}
       {!props.findings.length ? <p class={`${B_NOTE} aa-b-ok`}>{props.empty}</p> : null}
@@ -324,13 +350,15 @@ export interface VerdictLink {
 
 /**
  * The verdict that opens an Overview: Nim with the weather of its tone (or the mood given), the sentence in bold, the
- * numbers behind it, what Nim can be asked about it, and one or two buttons for what to do next, the first filled.
+ * numbers behind it, what Nim can be asked about it, and one or two buttons for what to do next, the first filled. On a
+ * page that can be investigated (investigate/Investigations), Investigate comes first, and what it finds goes under it.
  */
 export function VerdictPanel({
   verdict,
   links,
   mood = moodOfTone(verdict.tone),
   findings,
+  issues,
   asks = [],
 }: {
   verdict: { headline: string; detail: string; tone: string };
@@ -338,31 +366,45 @@ export function VerdictPanel({
   mood?: Mood | undefined;
   /** The page's findings: the first warning is what Nim says to do first. */
   findings?: PageFinding[] | undefined;
+  /** What the agent can be asked to look into here: its findings when not given; a tab with neither has no button. */
+  issues?: Issue[] | undefined;
   /** What else Nim can be asked here. */
   asks?: NimAsk[];
 }) {
+  const canInvestigate = useCanInvestigate() && (issues ?? findings) !== undefined;
+  const toLookInto = issues ?? issuesOf(findings ?? [], verdict);
   const talk = useTalk([...asks, ...firstStep(findings)]);
   const shownMood = talk.mood ?? mood;
   const tone = verdict.tone ? ` aa-tone-${verdict.tone}` : "";
   return (
-    <section class={`${VERDICT}${tone} ${OV_ENTER}`} role="status" aria-label="Verdict">
-      <LiveNim key={shownMood} mood={shownMood} size={VERDICT_NIM} isTalking={talk.isTalking} />
-      <div class="tw:min-w-0">
-        <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.08rem] tw:font-semibold tw:leading-snug">{verdict.headline}</h2>
-        {verdict.detail ? (
-          <p class="aa-ov-verdict-detail tw:mt-0.5 tw:mb-0 tw:text-muted tw:text-[.88rem]">{verdict.detail}</p>
-        ) : null}
-        <Questions talk={talk} />
-      </div>
-      <div class="tw:flex tw:gap-2">
-        {links.map((link) => (
-          <a key={link.label} class={`${BUTTON}${link.isPrimary ? " aa-primary" : ""}`} href={link.href}>
-            {link.label}
-            {link.isPrimary ? <Icon of={ArrowRight} size={14} /> : null}
-          </a>
-        ))}
-      </div>
-      <Bubble talk={talk} />
-    </section>
+    <>
+      <section class={`${VERDICT}${tone} ${OV_ENTER}`} role="status" aria-label="Verdict">
+        <LiveNim key={shownMood} mood={shownMood} size={VERDICT_NIM} isTalking={talk.isTalking} />
+        <div class="tw:min-w-0">
+          <h2 class="aa-ov-verdict-head tw:m-0 tw:text-[1.08rem] tw:font-semibold tw:leading-snug">
+            {verdict.headline}
+          </h2>
+          {verdict.detail ? (
+            <p class="aa-ov-verdict-detail tw:mt-0.5 tw:mb-0 tw:text-muted tw:text-[.88rem]">{verdict.detail}</p>
+          ) : null}
+          <Questions talk={talk} />
+        </div>
+        <div class="tw:flex tw:flex-wrap tw:justify-end tw:gap-2">
+          {canInvestigate ? <InvestigateAll issues={toLookInto} verdict={verdictText(verdict)} /> : null}
+          {links.map((link) => (
+            <a
+              key={link.label}
+              class={`${BUTTON}${link.isPrimary && !canInvestigate ? " aa-primary" : ""}`}
+              href={link.href}
+            >
+              {link.label}
+              {link.isPrimary ? <Icon of={ArrowRight} size={14} /> : null}
+            </a>
+          ))}
+        </div>
+        <Bubble talk={talk} />
+      </section>
+      <InvestigationSlot />
+    </>
   );
 }

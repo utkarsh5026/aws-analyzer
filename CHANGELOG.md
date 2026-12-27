@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: one click has the agent find the cause**
+  - *Investigate* on a Lambda function's page, on every problem and beside the verdict, reads the logs, code, changes and limits behind it. On a healthy function it's *Look deeper*.
+  - The case fills in on the page: how it happened step by step, what to do in order, what it ruled out and what it can't explain. Each claim opens the check behind it, and a guess says so.
+  - It only reads, counts towards the agent's daily limit, and can be asked more. Lambda first; other services follow.
 - 🤖 **Browser: several agents at work at once** ([#555](https://github.com/utkarsh5026/aws-analyzer/pull/555))
   - Start a new session while others work: they're listed beside the conversation, what needs you first, each saying what it's doing now.
   - *Ask the agent* beside a page keeps a session for each function, bucket or knowledge base, and the bar shows who is working or needs you on any page.

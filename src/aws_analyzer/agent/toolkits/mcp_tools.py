@@ -20,7 +20,6 @@ import inspect
 import json
 import keyword
 import os
-import re
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping
 
@@ -46,7 +45,7 @@ from ..mcp_servers import (
     write_servers,
 )
 from ..mcp_servers.config import clean_name, unique_name
-from ..results import hide_secrets
+from ..results import hide_secrets, without_secrets
 from .base import Toolkit
 
 MCP_READ = "mcp:CallTool"
@@ -55,31 +54,9 @@ _SUMMARY_CHARACTERS = 90
 _ARGUMENT_CHARACTERS = 160
 _DESCRIPTION_CHARACTERS = 1500
 _LISTED_TOOLS = 12
-_SECRET_KEY = re.compile(r"(?i)password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential")
 _JSON_TYPES: dict[str, Any] = {"string": str, "integer": int, "number": float, "boolean": bool, "array": list,
                                "object": dict}
-_HIDDEN_VALUE = "[hidden]"
 GIVEN_IN_CODE = "AgentView(mcp=...)"
-
-
-def _without_secrets(value: Any, depth: int = 0) -> Any:
-    """
-    Structured content with secrets hidden: a value under a key named like a secret, and what hide_secrets() finds
-    in every string.
-    """
-    if depth > 20:
-        return value
-    if isinstance(value, Mapping):
-        hidden: dict[Any, Any] = {}
-        for key, item in value.items():
-            is_secret = _SECRET_KEY.search(str(key)) is not None and isinstance(item, (str, int, float))
-            hidden[key] = _HIDDEN_VALUE if is_secret else _without_secrets(item, depth + 1)
-        return hidden
-    if isinstance(value, list):
-        return [_without_secrets(item, depth + 1) for item in value]
-    if isinstance(value, str):
-        return hide_secrets(value)
-    return value
 
 
 def _content_parts(content: list[Any]) -> tuple[list[str], list[str]]:
@@ -141,7 +118,7 @@ def summarize_mcp_result(result: Mapping[str, Any], *, characters: int = _RESULT
     out: dict[str, Any] = {}
     structured = result.get("structuredContent")
     if structured is not None and _structured_only(structured, said):
-        out["data"] = _without_secrets(structured)
+        out["data"] = without_secrets(structured)
         summary = f"{len(json.dumps(structured, default=str)):,} characters of data"
     else:
         out["text"] = text[:characters]

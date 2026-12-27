@@ -316,6 +316,8 @@ from .workspace.sandboxes import PYODIDE_VERSION, LocalSandbox
 from .toolkits.python_tools import PythonToolkit, summarize_run, summarize_workspace
 from .pages import AgentPage
 from .toolkits.page_tools import PageToolkit
+from .cases import AgentCase, CaseFix, CaseLink, CaseNote, CaseRequest, CaseStep, PageIssue, case_of, checked_case
+from .toolkits.case_tools import CaseToolkit
 from .toolkits.runbook_tools import RunbookToolkit, summarize_runbook
 from .toolkits.investigator_tools import InvestigatorToolkit, summarize_investigation
 from .toolkits.mcp_tools import McpToolkit, summarize_mcp_result
@@ -389,6 +391,16 @@ __all__ = [
     "TriggerLink",
     "PythonToolkit",
     "PageToolkit",
+    "CaseToolkit",
+    "AgentCase",
+    "CaseFix",
+    "CaseLink",
+    "CaseNote",
+    "CaseRequest",
+    "CaseStep",
+    "PageIssue",
+    "case_of",
+    "checked_case",
     "RunbookToolkit",
     "InvestigatorToolkit",
     "McpHub",

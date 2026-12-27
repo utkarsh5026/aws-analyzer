@@ -220,6 +220,9 @@ const SAID = [
   "tw:before:content-['└'] tw:before:absolute tw:before:left-[calc(var(--ag-in,104px)_-_18px)] tw:before:text-line-2",
 ].join(" ");
 
+/** The badges a call's line has room for beside its number; what it opens to names every read. */
+const BADGES_MOST = 3;
+
 /** How a call went, on the right of its line: a tick and its time, its state while it has no time. */
 function CallState({ call }: { call: AgentCall }) {
   const time = <span class="tw:text-muted tw:text-[.74rem]">{seconds(call.seconds)}</span>;
@@ -266,7 +269,7 @@ function CallLine({ call, picked, onPick }: { call: AgentCall; picked: boolean; 
       >
         <span class={REF}>{call.ref ? `[${call.ref}]` : ""}</span>
         <span class="tw:flex tw:justify-end tw:self-center">
-          <ServiceBadges codes={call.services} size={16} />
+          <ServiceBadges codes={call.services.slice(0, BADGES_MOST)} size={16} />
         </span>
         <span class="tw:min-w-0">
           <CallCode call={call.call} />

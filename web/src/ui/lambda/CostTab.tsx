@@ -13,6 +13,7 @@ import { useState } from "preact/hooks";
 import type { FunctionPage } from "../../api/function";
 import type { PerformancePage } from "../../api/performance";
 import { CopyButton } from "../../blocks/actions";
+import { issuesOf } from "../../lib/investigate";
 import { costParts, monthlyTotal } from "../../lib/overview";
 import { COST_TAB, functionPage, LAMBDA, LOGS_TAB, PERFORMANCE_TAB, SETTINGS_TAB } from "../../lib/pages";
 import {
@@ -322,7 +323,11 @@ export function CostTab({ name, args }: { name: string; args: Record<string, str
     <div class={OV}>
       {error ? <Trouble>{`Couldn't read ${name}: ${error}`}</Trouble> : null}
       {functionRead.data?.cost_verdict ? (
-        <VerdictPanel verdict={functionRead.data.cost_verdict} links={verdictLinks(name, functionRead.data)} />
+        <VerdictPanel
+          verdict={functionRead.data.cost_verdict}
+          issues={issuesOf([], functionRead.data.cost_verdict)}
+          links={verdictLinks(name, functionRead.data)}
+        />
       ) : null}
       {functionRead.data ? <Strip page={functionRead.data} /> : null}
       {functionRead.data ? (

@@ -43,8 +43,8 @@ from __future__ import annotations
 
 import bisect
 import re
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Iterable
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Any, Callable, Iterable
 
 from .._kit.fmt import _plural
 from .._kit.text import _clip
@@ -349,7 +349,7 @@ def _evidence_of(calls: Iterable[ToolCall], asked: Iterable[str] = ()) -> _Evide
     for text in asked:
         found.add_text(text)
     for call in calls:
-        if call.is_investigation:
+        if call.is_own_words:
             continue
         _gather(call.args, found)
         _gather(call.result, found)
@@ -361,11 +361,13 @@ def _evidence_of(calls: Iterable[ToolCall], asked: Iterable[str] = ()) -> _Evide
 
 def _asked_of(answer: AgentAnswer) -> list[str]:
     """
-    The question as the model was sent it: its words, and each part of what the user had open.
+    The question as the model was sent it: its words (and the prompt sent in their place), and each part of what the
+    user had open.
     """
+    asked = [text for text in (answer.question, answer.prompt) if text]
     if answer.focus is None:
-        return [answer.question]
-    return [answer.question, *(f"{part.key} {part.value} {part.text}" for part in answer.focus.parts)]
+        return asked
+    return [*asked, *(f"{part.key} {part.value} {part.text}" for part in answer.focus.parts)]
 
 
 def _asked_in(answers: Iterable[AgentAnswer]) -> list[str]:
@@ -678,7 +680,7 @@ def _names_of(call: ToolCall) -> list[str]:
     its times ('24h', '2026-11-02T18:00Z') or regions. A task handed to an investigator names nothing: the calls made
     for it do.
     """
-    if call.is_investigation:
+    if call.is_own_words:
         return []
     names = []
     for value in call.args.values():
@@ -1167,6 +1169,20 @@ def check_grounding(answer: AgentAnswer, earlier: Iterable[AgentAnswer] = ()) ->
     return Grounding(unknown_names(answer, evidence), unknown_numbers(answer, evidence),
                      unchecked_regions(answer, evidence), unbacked_nones(answer), citations.unknown,
                      citations.miscited, citations.share, unbacked_causes(answer, earlier))
+
+
+def unsaid_in(answer: AgentAnswer, earlier: Iterable[AgentAnswer] = ()) -> Callable[[str], list[str]]:
+    """
+    A function that gives the names, IDs and numbers in a text that no tool returned, for the text a tool is handed
+    while the question is still being answered: `answer` holds the calls so far, `earlier` the answers before it.
+    """
+    evidence = _evidence(answer, earlier)
+
+    def unsaid(text: str) -> list[str]:
+        said = replace(answer, text=text, findings=[])
+        return [*unknown_names(said, evidence), *unknown_numbers(said, evidence)]
+
+    return unsaid
 
 
 def _listed(items: list[str]) -> str:
