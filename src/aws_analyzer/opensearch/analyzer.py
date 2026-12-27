@@ -23,9 +23,9 @@ from botocore.httpsession import URLLib3Session
 from botocore.utils import get_environ_proxies
 
 from .._kit.analyzer import _BaseAnalyzer
-from .._kit.errors import _error_code, _error_name, _Hint, _why
+from .._kit.errors import _error_code, _error_name, _why
 from .._kit.fmt import _as_int, _utcnow
-from .._kit.names import close_names, did_you_mean, matches_name, same_name
+from .._kit.names import close_names, matches_name, same_name
 from .._kit.text import _clip
 
 from .prices import EMBEDDING_MODELS, OPENSEARCH_PRICES, _EMBEDDING_ALIASES, usual_model
@@ -556,27 +556,23 @@ class OpenSearchAnalyzer(_BaseAnalyzer):
 
     def _real_index(self, store: Any, index: str, missing: OpenSearchError) -> str:
         """
-        The index whose name differs from `index` only by case. Without one, raises a _Hint with the closest names, or
-        `missing` itself when there are none.
+        The index whose name differs from `index` only by case; `missing` is raised again when there's none.
         """
         try:
             names = [info.name for info in self.cat_indices(store)]
         except OpenSearchError:
             raise missing from None
         real = same_name(index, names)
-        if real not in (None, index):
-            return real
-        close = close_names(index, names)
-        if not close:
+        if real in (None, index):
             raise missing
-        raise _Hint(f"There's no index {index!r} in {store.name}.{did_you_mean(close)}") from missing
+        return real
 
     def index(self, target: Any, index: str, *, counts: bool = True) -> IndexInfo:
         """
         Everything about one index: its counts and size (_cat/indices), mapping (fields and vector fields) and
         settings, and with counts=True how many documents have each vector field and (outside Serverless) its
         segments. Its name is taken in any case. Parts that can't be read are recorded in `errors`; an index that
-        doesn't exist raises OpenSearchError (404), or a _Hint with the closest names.
+        doesn't exist raises OpenSearchError (404).
         """
         store = self.resolve(target)
         info = IndexInfo(index)

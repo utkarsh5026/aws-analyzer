@@ -627,8 +627,9 @@ def test_notebook_instance_reads_autostop(aws):
     assert nb.volume_gb == 100 and nb.role_arn == ROLE and nb.status == "InService"
     assert core.notebook("plain").idle == "off"
     assert core.notebook(f"arn:aws:sagemaker:{REGION}:{ACCOUNT}:notebook-instance/plain").name == "plain"
+    assert core.notebook("Plain").name == "plain"
     with pytest.raises(ValueError, match="Did you mean 'plain'"):
-        core.notebook("Plain")
+        core.notebook("plian")
 
 
 def test_instance_of_this_notebook_instance(aws, tmp_path):

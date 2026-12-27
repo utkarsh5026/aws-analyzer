@@ -441,7 +441,7 @@ LAMBDA_SETTINGS = {"orders-etl": {"Timeout": 60}, "resize-image": {"Timeout": 30
 
 class FakeLambda(_Checked):
     """
-    GetFunction, ListVersionsByFunction and GetAccountSettings over `deploys`: function name -> when each published
+    GetFunction, ListFunctions, ListVersionsByFunction and GetAccountSettings over `deploys`: function name -> when each published
     version was made, oldest first (the last one is also $LATEST's LastModified). A name it doesn't hold is
     ResourceNotFound. `settings` give a function its timeout and reserved concurrency ('Timeout', 'Reserved'):
     LAMBDA_SETTINGS by default, where resize-image may run 2 at once, fewer than order-pipeline's Map starts.
@@ -465,6 +465,9 @@ class FakeLambda(_Checked):
             raise ClientError({"Error": {"Code": "ResourceNotFoundException",
                                          "Message": f"Function not found: {name}"}}, operation)
         return self.deploys[name]
+
+    def _list_functions(self, **params: Any) -> dict[str, Any]:
+        return {"Functions": [self._config(name, "$LATEST", deploys[-1]) for name, deploys in self.deploys.items()]}
 
     def _get_function(self, FunctionName: str, **params: Any) -> dict[str, Any]:
         deploys = self._deploys_of(FunctionName, "GetFunction")

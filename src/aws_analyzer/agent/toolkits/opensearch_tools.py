@@ -29,7 +29,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from ..._kit.errors import _error_code
 from ..._kit.fmt import _plural, human_money, human_size
-from ..._kit.names import close_names
+from ..._kit.names import close_names, did_you_mean
 from ..budget import Budget
 from ..results import _with_permissions, clamp_count, hide_secrets, model_findings, share_pct
 from .base import Toolkit
@@ -386,7 +386,7 @@ OpenSearch
         core = self.analyzer
         target, name = self._location(index)
         store = core.resolve(target)
-        info = core.index(store, name)
+        info = self._found(store, name, lambda: core.index(store, name))
         knn = self._knn(store, info)
         out = summarize_index(store, info, knn)
         out["region"] = core.region
@@ -419,7 +419,8 @@ OpenSearch
         """
         core = self.analyzer
         target, name = self._location(index)
-        sample = core.sample(target, name, n=1, check=clamp_count(documents, _DEFAULT_CHECKED, _MOST_CHECKED))
+        checked = clamp_count(documents, _DEFAULT_CHECKED, _MOST_CHECKED)
+        sample = self._found(target, name, lambda: core.sample(target, name, n=1, check=checked))
         out = summarize_vectors(sample)
         out["region"] = core.region
         problems = sum(f["level"] == "warn" for f in out["findings"])
@@ -437,6 +438,18 @@ OpenSearch
             raise ValueError(f"Name the index as 'store/index', not {index!r}: store_indexes({target!r}) lists "
                              "its indexes.")
         return target, name
+
+    def _found(self, store: Any, index: str, read: Callable[[], Any]) -> Any:
+        """
+        What a read of an index gives; for an index that isn't there, ValueError with the closest names.
+        """
+        try:
+            return read()
+        except _os_module().OpenSearchError as exc:
+            if exc.kind != "index_not_found_exception":
+                raise
+            close = close_names(index, [info.name for info in self.analyzer.cat_indices(store)])
+            raise ValueError(f"There's no index {index!r} there.{did_you_mean(close)}") from exc
 
     def not_found(self, exc: ClientError, arguments: dict[str, Any]) -> dict[str, Any] | None:
         """
