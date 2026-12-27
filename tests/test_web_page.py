@@ -1792,6 +1792,24 @@ def test_every_service_picks_its_time_the_same_way(page, served, address):
     expect(page.locator(".aa-tp-detail")).to_contain_text("23:59")
 
 
+RECORD_THE_PICKER = """
+    window.pickerStates = [];
+    new MutationObserver(() => {
+      const field = document.querySelector(".aa-tp-field");
+      if (!field) return;
+      const state = field.disabled ? "off" : "on";
+      if (pickerStates.at(-1) !== state) pickerStates.push(state);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+"""
+
+
+def test_the_picker_is_off_until_the_page_has_read_its_window(page, served):
+    page.add_init_script(RECORD_THE_PICKER)
+    page.goto(f"{served}/?token={TOKEN}#/vpc/@vpc/acme-prod")
+    expect(page.locator(".aa-tp-field")).to_be_enabled()
+    assert page.evaluate("pickerStates") == ["off", "on"]
+
+
 def test_a_window_stays_from_tab_to_tab_and_the_picker_refuses_one_too_long(page, served):
     page.goto(f"{served}/?token={TOKEN}#/stepfunctions/@machine/order-fulfilment?since=14d")
     expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
