@@ -2683,13 +2683,15 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
     The scripted model. `only_answers` is what it says to any question but its own (`aws-analyzer demo`, where anyone
     can type one), and `thinks_for` how long it takes over each message, in seconds, so its work can be watched; without
     the first, it answers every question with its one plan. Given the query writer's tools, it writes queries instead
-    (tests/fake_query_writer.py); given show_case, it investigates (tests/fake_investigator.py).
+    (tests/fake_query_writer.py); given show_case, it investigates (tests/fake_investigator.py). Asked for an artifact, it
+    makes one (tests/fake_artist.py).
     """
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration, ChatResult
 
     sys.path.insert(0, str(FAKES))
+    from fake_artist import next_artifact_step
     from fake_investigator import next_case_step
     from fake_query_writer import next_step
 
@@ -2785,7 +2787,13 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
                     {"name": name, "args": args, "id": f"{name}-{i}", "type": "tool_call"}
                     for i, (name, args) in enumerate(steps)])
 
-            if self.investigates:
+            artifact = None if self.investigates or self.writes else next_artifact_step(messages)
+            if artifact is not None and artifact.calls:
+                reply = calls(*artifact.calls, saying=artifact.text)
+            elif artifact is not None:
+                reply = (calls(("final_answer", {"answer": artifact.text, "findings": [], "follow_ups": []}))
+                         if self.replies else AIMessage(content=artifact.text, usage_metadata=usage))
+            elif self.investigates:
                 move = next_case_step(messages)
                 reply = calls(*move.calls) if move.calls else calls(
                     ("final_answer", {"answer": move.answer, "findings": [], "follow_ups": []}))

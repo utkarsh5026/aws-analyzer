@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: turn any answer into a page to keep and share**
+  - *Make an artifact* under an answer makes a report, a walkthrough or a short summary for someone else, and opens it beside the conversation; `/artifact` and what it should show asks for anything else.
+  - Pages have charts, causes beside their fixes, steps to click through and commands to copy, and look the same whichever model you use.
+  - Download one as an HTML file, or open it full window. The agent is told which names and numbers in it no read returned.
 - 🤖 **Browser: one click has the agent find the cause** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
   - *Investigate* on a Lambda function's page, on every problem and beside the verdict, reads the logs, code, changes and limits behind it. A VPC's page has it too, and a healthy page says *Look deeper*.
   - The case fills in on the page: how it happened step by step, what to do in order, what it ruled out and what it can't explain. Each claim opens the check behind it, and a guess says so.

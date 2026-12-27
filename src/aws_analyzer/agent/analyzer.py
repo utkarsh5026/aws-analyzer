@@ -332,9 +332,10 @@ in plain text, as does a model that can't be made to call a tool.
     checked against. An investigator never asks before a big read (it stops at the budget's limits) and never saves
     into the workspace. Each investigation costs model calls of its own, which is why it's a choice.
 
-    Pages (pages=True, the default): the model gets show_page(title, html), which puts a page it designs (any HTML,
-    CSS and JavaScript) under its answer, for when a picture explains it better than markdown: a flow, a timeline,
-    where the cost goes. The web page (aws-analyzer serve) shows it in a sandboxed frame that can't reach the app,
+    Pages (pages=True, the default): the model gets show_page(title, pieces), which makes a page beside its answer
+    from pieces it fills with data (a headline over its chart, causes beside their fixes, a walkthrough, what to do) or
+    HTML of its own, for when a picture explains it better than markdown; ask("/artifact report") asks for one of what
+    was found. The web page (aws-analyzer serve) shows it in a sandboxed frame that can't reach the app,
     your account or the network; answer.pages holds them (each page's .html is the document). pages=False leaves
     the tool out.
 

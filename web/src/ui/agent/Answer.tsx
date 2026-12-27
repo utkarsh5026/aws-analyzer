@@ -2,7 +2,7 @@
  * A question and its answer, as a conversation: the question in a bubble on the right, and on the left, beside the
  * agent's mark, what it did (the trail of its words, steps and helpers, folded once it has answered), what an
  * investigation found (investigate/CaseView), the answer's markdown (each [n] a small number that opens the call it cites in the trail), the charts it drew, the pages it
- * designed (PageFrame), then what to do (the agent's findings as a numbered list, each with the command that shows more and the calls it rests on), notes
+ * made (ArtifactCard, each opening its page), then what to do (the agent's findings as a numbered list, each with the command that shows more and the calls it rests on), notes
  * about how the answer was reached, the commands worth a closer look, and one quiet line of what it took. A question
  * that paused before a big read shows the choice instead: Go, Smaller or Skip.
  */
@@ -10,16 +10,19 @@
 import { ArrowUpRight, Hand, RotateCcw } from "lucide-preact";
 import type { JSX } from "preact";
 import { useContext, useMemo } from "preact/hooks";
-import type { AgentCall, AgentFinding, AgentTurn, NextCall } from "../../api/agent";
+import type { AgentCall, AgentFinding, AgentPageInfo, AgentTurn, NextCall } from "../../api/agent";
 import { CopyButton, Prose } from "../../blocks/actions";
 import { MarkContext, Markdown } from "../../blocks/Markdown";
 import { markRefs, money, numbersLine, sentence, trailOf, troubleOf, type WorkItem } from "../../lib/agent";
+import { ARTIFACT_COMMAND } from "../../lib/agentCommands";
+import type { ArtifactKind } from "../../lib/artifacts";
 import { type Mood, moodOfError } from "../../lib/nim";
 import { openRoute } from "../../lib/pages";
 import { LazyCaseView } from "../investigate/LazyCaseView";
 import { GHOST } from "../look";
+import { ArtifactCard } from "./ArtifactCard";
+import { MakeArtifact } from "./MakeArtifact";
 import { OpenLink } from "./opening";
-import { PageFrame } from "./PageFrame";
 import { AgentMark } from "./parts";
 import { LookCloser, Plan, Trail } from "./Work";
 
@@ -231,14 +234,15 @@ export function Waiting({
 
 /** The question in its bubble on the right, under what it was asked as and what the page showed when it came from one. */
 export function Asked({ question, command, focus = [] }: { question: string; command: string; focus?: string[] }) {
+  const isCheck = command !== "" && command !== ARTIFACT_COMMAND;
   return (
     <header class="aa-ag-asked tw:flex tw:flex-col tw:items-end tw:gap-1 tw:ml-auto tw:max-w-[min(78%,640px)]">
-      {command || focus.length ? (
+      {isCheck || focus.length ? (
         <p class={ASKED}>
-          {command ? <span class={COMMAND_MARK}>Ran a ready-made check</span> : null}
+          {isCheck ? <span class={COMMAND_MARK}>Ran a ready-made check</span> : null}
           {focus.length ? (
             <span class="aa-ag-asked-about">
-              {command ? " · " : ""}looking at {focus.join(" · ")}
+              {isCheck ? " · " : ""}looking at {focus.join(" · ")}
             </span>
           ) : null}
         </p>
@@ -284,6 +288,9 @@ export function Answered({
   busy,
   fresh = false,
   onRetry,
+  onMake,
+  openPage = "",
+  onOpenPage,
 }: {
   turn: AgentTurn;
   calls: Map<number, AgentCall>;
@@ -298,6 +305,12 @@ export function Answered({
   fresh?: boolean;
   /** Asks the question again, for an answer that failed (lib/agent.ts's canRetry); none when it can't be. */
   onRetry?: (() => void) | undefined;
+  /** Asks for a page of this answer; none while the agent is at work. */
+  onMake?: ((kind: ArtifactKind) => void) | undefined;
+  /** The page open beside the conversation, by its ID. */
+  openPage?: string;
+  /** Opens a page beside the conversation; without it, a page opens over the whole window. */
+  onOpenPage?: ((page: AgentPageInfo) => void) | undefined;
 }) {
   const cites = useMemo(
     () => (text: string) => <Cites text={text} calls={calls} picked={picked} onCite={onCite} />,
@@ -372,7 +385,7 @@ export function Answered({
                 {turn.pages?.length ? (
                   <div class="aa-ag-pages tw:flex tw:flex-col tw:gap-3 tw:mt-6">
                     {turn.pages.map((page) => (
-                      <PageFrame key={page.id} page={page} />
+                      <ArtifactCard key={page.id} page={page} isOpen={page.id === openPage} onOpen={onOpenPage} />
                     ))}
                   </div>
                 ) : null}
@@ -395,6 +408,7 @@ export function Answered({
                     ))}
                   </p>
                 ) : null}
+                {onMake && turn.text && !turn.pages?.length ? <MakeArtifact onMake={onMake} /> : null}
                 <Footer turn={turn} />
               </div>
             </>

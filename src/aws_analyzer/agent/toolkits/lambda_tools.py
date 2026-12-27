@@ -265,15 +265,29 @@ def summarize_health(functions: list[Function], metrics: dict[str, FunctionMetri
     return out
 
 
-def _cause(group: ErrorGroup, grouped: int) -> dict[str, Any]:
+def _over_time(report: ErrorReport) -> tuple[dict[str, Any], list[list[int]]]:
     """
-    One cause of errors as the model reads it, with its share of the `grouped` errors and where in the code it
-    happened when its example has a trace.
+    A function's calls and failed calls over the window, as rows a chart can take (the first column's start and how
+    long each is), and each cause's error lines in the same columns.
+    """
+    columns = _lambda_module().chart_columns(report)
+    rows: dict[str, Any] = {"start": columns.starts[0] if columns.starts else None,
+                            "step_minutes": round(columns.period / 60, 2)}
+    if columns.calls is not None and columns.failed is not None:
+        rows["calls"] = [int(count) for count in columns.calls]
+        rows["failed"] = [int(count) for count in columns.failed]
+    return rows, columns.lanes
+
+
+def _cause(group: ErrorGroup, grouped: int, over_time: list[int]) -> dict[str, Any]:
+    """
+    One cause of errors as the model reads it, with its share of the `grouped` errors, its lines in the columns of
+    _over_time() and where in the code it happened when its example has a trace.
     """
     cause = {"kind": group.kind, "message": hide_secrets(_clip(group.message, 200)), "count": group.count,
              "share_pct": share_pct(group.count, grouped),
              "first": group.first, "last": group.last, "example": hide_secrets(_clip(group.example, 300)),
-             "request_ids": group.request_ids[:3]}
+             "request_ids": group.request_ids[:3], "over_time": over_time}
     in_code = code_locations(group.example)
     if in_code:
         cause["in_code"] = in_code
@@ -286,16 +300,18 @@ def summarize_errors(report: ErrorReport, *, causes: int = 8) -> dict[str, Any]:
     """
     function_errors()'s answer: a function's errors in a window, grouped by cause, most frequent first, with an
     example line (secrets hidden), a few request IDs and, when the example has a traceback, the file and line in
-    the code each happened at (in_code), CloudWatch's counts and the analyzer's findings.
+    the code each happened at (in_code), the counts over the window (over_time), CloudWatch's counts and the analyzer's findings.
     """
     lf = _lambda_module()
     grouped = sum(group.count for group in report.groups)
+    over_time, lanes = _over_time(report)
     out: dict[str, Any] = {
         "function": report.function.name, "region": report.function.region,
         "window": _window(report.since, report.until),
         "cloudwatch": _metrics_dict(report.metrics), "error_lines_found": report.errors_found,
         "causes_found": len(report.groups), "errors_in_causes": grouped,
-        "causes": [_cause(group, grouped) for group in report.groups[:causes]],
+        "causes": [_cause(group, grouped, lane) for group, lane in zip(report.groups[:causes], lanes)],
+        "over_time": over_time,
         "counts_note": _COUNTS_NOTE,
         "cut_short": report.truncated,
         "findings": [{"level": level, "message": hide_secrets(text)} for level, text in lf.error_findings(report)],

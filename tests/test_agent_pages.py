@@ -12,7 +12,8 @@ from test_agent import aws, calls, make, says, scripted, seeded, system_text  # 
 
 from aws_analyzer.agent import AgentAnswer, AgentPage, AgentView, Budget, PageToolkit
 from aws_analyzer.agent.chats import answer_from_record, answer_record
-from aws_analyzer.agent.pages import (MAX_PAGE_BYTES, PAGE_CDNS, PAGE_FONTS, PAGE_MESSAGE, PAGE_POLICY, PAGE_STYLE,
+from aws_analyzer.agent.page_kit import kit_script
+from aws_analyzer.agent.pages import (MAX_PAGE_BYTES, PAGE_CDNS, PAGE_FONTS, PAGE_POLICY, PAGE_STYLE,
                                       framed_html, page_file_name, page_of, page_title)
 from aws_analyzer.agent.sessions import SessionState
 from aws_analyzer.server.app import TOKEN_HEADER, create_app
@@ -39,12 +40,12 @@ def test_page_of_keeps_html_and_says_what_to_change_when_it_isnt():
     assert page_title("") == "Page" and len(page_title("w " * 200)) == 120
 
 
-def test_framed_html_adds_the_height_script_before_the_body_ends_and_wraps_a_fragment():
+def test_framed_html_adds_the_kits_script_before_the_body_ends_and_wraps_a_fragment():
     whole = framed_html(AgentPage("t", PAGE))
-    assert whole.index(PAGE_MESSAGE) < whole.rindex("</body>") and whole.startswith("<!doctype html>")
+    assert whole.index(kit_script()) < whole.rindex("</body>") and whole.startswith("<!doctype html>")
 
     fragment = framed_html(AgentPage("t", "<svg><circle r='3'/></svg>"))
-    assert fragment.startswith("<!doctype html>") and "<body><svg>" in fragment and PAGE_MESSAGE in fragment
+    assert fragment.startswith("<!doctype html>") and "<body><svg>" in fragment and kit_script() in fragment
 
 
 def test_every_page_gets_the_shared_look_first_so_its_own_css_wins():
@@ -86,8 +87,8 @@ def test_show_page_puts_the_page_under_the_answer():
     assert [page.title for page in answer.pages] == ["How an upload reaches etl-nightly"]
     assert answer.pages[0].html == PAGE.strip()
     assert "show_page" in model.bound[0]
-    assert "Pages" in system_text(model) and "show_page(title, html)" in system_text(model)
-    assert "aa-verdict" in system_text(model) and "What to do next" in system_text(model)
+    assert "Pages" in system_text(model) and "show_page(title, pieces)" in system_text(model)
+    assert "aa-verdict" in system_text(model) and "walkthrough {" in system_text(model)
     assert "truly can't be done" in system_text(model)
     assert answer.calls[0].name == "show_page" and not answer.calls[0].error
 
@@ -168,7 +169,7 @@ def test_a_page_is_served_sandboxed_only_with_the_cookie(served):
     shown = client.get(f"/api/agent/pages/{page.id}")
     assert shown.status_code == 200 and shown.headers["content-type"].startswith("text/html")
     assert shown.headers["content-security-policy"] == PAGE_POLICY
-    assert "How an upload reaches etl-nightly" in shown.text and PAGE_MESSAGE in shown.text
+    assert "How an upload reaches etl-nightly" in shown.text and kit_script() in shown.text
 
     saved = client.get(f"/api/agent/pages/{page.id}?download=1")
     assert "how-an-upload-reaches-etl-nightly.html" in saved.headers["content-disposition"]

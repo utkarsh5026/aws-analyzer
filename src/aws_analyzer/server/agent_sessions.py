@@ -393,7 +393,7 @@ class LimitRequest(BaseModel):
 
 def page_response(page: Any, *, download: bool = False) -> Response:
     """
-    A page the agent designed, as the server sends it: framed_html (with the script that tells the frame its height)
+    A page the agent designed, as the server sends it: framed_html (with the look and script its pieces share)
     under PAGE_POLICY, never cached; with `download`, as a file named after its title (page_file_name).
     """
     from ..agent.pages import PAGE_POLICY, framed_html, page_file_name

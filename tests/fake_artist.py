@@ -1,0 +1,188 @@
+"""
+A stand-in for the model behind /artifact, on demo.py's Lambda functions: `next_artifact_step(messages)` is what a
+model would do next to make the page asked for (report, walkthrough or summary), from the function whose errors the
+conversation read. What it hasn't read it reads first, and every name and number on its pages comes from the results.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+from typing import Any
+
+_ASKED = re.compile(r"What was asked for: *(\w*)")
+_KINDS = ("walkthrough", "summary")
+_FIXES = {
+    "KeyError": {
+        "name": "Rows with no customer ID", "fix": "Set those rows aside instead of stopping",
+        "why": "One row without `customer_id` ends the whole run. Keep the bad rows, and carry on with the rest.",
+        "code": 'customer_id = row.get("customer_id")\nif not customer_id:\n    skipped.append(row)\n    continue\n'
+                'table.put_item(Item={"pk": customer_id, "sk": row["order_id"]})',
+        "after": "Then load the files that failed again.",
+    },
+    "Timeout": {
+        "name": "Runs cut off at the time limit", "fix": "Give it more time, then find the slow part",
+        "why": "Lambda stopped these runs part way, so what they were loading is only half done.",
+    },
+    "ClientError": {
+        "name": "Not allowed to write to the table", "error": "AccessDeniedException on PutItem", "fix": "Let its role write to the table",
+        "why": "The function's role has no permission to put items in the table it writes to.",
+        "after": "Add `dynamodb:PutItem` on the table to the role's policy in IAM.",
+    },
+}
+
+
+@dataclass
+class ArtifactMove:
+    """
+    What the stand-in does next: the calls it makes, or the answer it ends with (`text`).
+    """
+
+    text: str = ""
+    calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+
+
+def _latest(messages: list[Any], tool: str) -> dict[str, Any] | None:
+    """
+    The first good result of a tool in the conversation's latest question that called it, None when none did.
+    """
+    found: dict[str, Any] | None = None
+    fresh = True
+    for message in messages:
+        if message.type == "human":
+            fresh = True
+        elif message.type == "tool" and message.name == tool:
+            result = json.loads(message.content)
+            if "error" not in result and (fresh or found is None):
+                found, fresh = result, False
+    return found
+
+
+def _causes(errors: dict[str, Any]) -> list[dict[str, Any]]:
+    drawn = []
+    for cause in errors["causes"]:
+        known = _FIXES.get(cause["kind"], {"name": cause["kind"], "fix": "Read one of these runs"})
+        drawn.append({"error": cause["message"], **known, "count": cause["count"]})
+        if cause["kind"] == "Timeout":
+            drawn[-1]["command"] = (f"aws lambda update-function-configuration --function-name {errors['function']} "
+                                    f"--region {errors['region']} --timeout 120")
+    return drawn
+
+
+def _chart(errors: dict[str, Any]) -> dict[str, Any]:
+    over_time = errors["over_time"]
+    lanes = [{"name": drawn["name"], "values": cause["over_time"]}
+             for drawn, cause in zip(_causes(errors), errors["causes"])]
+    return {"start": over_time["start"], "step_minutes": over_time["step_minutes"], "values": over_time["failed"],
+            "what": "failed calls", "of": over_time["calls"], "of_what": "calls", "lanes": lanes}
+
+
+def _source(errors: dict[str, Any]) -> dict[str, Any]:
+    window = errors["window"]
+    return {"piece": "source", "text": f"{errors['function']} in {errors['region']}, from {window['from']} to "
+                                       f"{window['to']}. Counts are CloudWatch's; causes are from its logs."}
+
+
+def _report(errors: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    name, counts, causes = errors["function"], errors["cloudwatch"], _causes(errors)
+    logged = sum(cause["count"] for cause in causes)
+    return f"Why {name} is failing", [
+        {"piece": "hero", "headline": f"{name} failed {counts['errors']} times in a day, and it's speeding up",
+         "text": f"That's {counts['error_rate_pct']}% of its {counts['calls']:,} calls. "
+                 f"{causes[0]['name']} cause most of the errors it logged.", "chart": _chart(errors)},
+        {"piece": "causes", "title": "Three separate problems, and one is most of it",
+         "text": f"{logged} failed calls left an error in the logs. These are their causes.", "causes": causes},
+        {"piece": "todo", "steps": [
+            {"do": "Set aside rows with no customer ID", "gain": f"stops {causes[0]['count']} of {logged} errors",
+             "how": "Change `etl.py` line 22 and deploy."},
+            *[{"do": cause["fix"], "gain": f"stops {cause['count']} of {logged}"} for cause in causes[1:]]]},
+        _source(errors)]
+
+
+def _summary(errors: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    counts, causes = errors["cloudwatch"], _causes(errors)
+    return f"{errors['function']}, in short", [
+        {"piece": "hero", "headline": "Some orders aren't being loaded, and we know why",
+         "text": "The job that loads the day's orders stops when an order arrives without a customer ID."},
+        {"piece": "whole", "title": "How big it is", "text": "Every time the job ran in the last 24 hours.", "parts": [
+            {"name": "ran fine", "count": counts["calls"] - counts["errors"], "tone": "ok"},
+            {"name": "failed", "count": counts["errors"], "tone": "bad", "note": "Their orders may be missing."}]},
+        {"piece": "todo", "title": "What happens next", "steps": [
+            {"do": "Make the job skip those orders and keep them", "gain": "small code change"},
+            {"do": "Load the orders that failed again", "gain": "after the change"},
+            {"do": "Find out why the customer ID is missing", "gain": f"seen {causes[0]['count']} times"}]},
+        _source(errors)]
+
+
+def _walkthrough(errors: dict[str, Any], details: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    name = errors["function"]
+    bucket = next(each["source"] for each in details["triggers"] if each["kind"] == "S3 bucket")
+    queue = next(each["source"] for each in details["triggers"] if each["kind"] == "SQS queue")
+    function = {"name": name, "kind": "Lambda function", "service": "lambda"}
+    return f"What happens when {name} fails", [
+        {"piece": "hero", "headline": "A failed file is forgotten. A failed message comes back.",
+         "text": f"Both go to {name}. What sent it decides what happens when it fails."},
+        {"piece": "walkthrough", "title": "Follow one", "paths": [
+            {"name": "A file", "thing": "file",
+             "stops": [{"name": bucket, "kind": "S3 bucket", "service": "s3"}, function,
+                       {"name": "Nowhere", "kind": "nothing keeps it"}],
+             "steps": [
+                 {"at": 1, "title": "A file of orders arrives", "text": f"S3 tells {name} there's a new file. It "
+                                                                        "doesn't wait to hear whether it worked."},
+                 {"at": 2, "title": "The run fails", "tone": "bad",
+                  "text": "One order has no customer ID, so the run stops part way through the file."},
+                 {"at": 2, "title": "Lambda tries it again, twice", "tone": "bad",
+                  "text": "The file hasn't changed, so it fails the same way."},
+                 {"at": 3, "title": "The event is dropped", "tone": "bad",
+                  "text": f"No one is told. The file is still in {bucket}, but nothing will load it."}]},
+            {"name": "A message", "thing": "message",
+             "stops": [{"name": queue, "kind": "SQS queue", "service": "sqs"}, function],
+             "steps": [
+                 {"at": 1, "title": "A message waits in the queue",
+                  "text": f"The queue keeps it until {name} says it's done."},
+                 {"at": 2, "title": "The run fails", "tone": "bad", "text": "The queue isn't told it's done."},
+                 {"at": 1, "title": "It goes back to the queue", "tone": "ok",
+                  "text": "After a while the queue hands it out again, so nothing is lost yet."}]}]},
+        {"piece": "todo", "title": "Keep the next one", "steps": [
+            {"do": "Send events that fail every try to a queue", "gain": "nothing is dropped",
+             "command": f"aws lambda put-function-event-invoke-config --function-name {name} --region "
+                        f"{errors['region']} --destination-config "
+                        "'{\"OnFailure\":{\"Destination\":\"<your queue's ARN>\"}}'"}]},
+        _source(errors)]
+
+
+def _missing(messages: list[Any], kind: str) -> list[tuple[str, dict[str, Any]]]:
+    """
+    What the page needs and the conversation hasn't read yet.
+    """
+    errors = _latest(messages, "function_errors")
+    if errors is None:
+        return [("function_errors", {"function": "orders-etl", "since": "24h"})]
+    if kind == "walkthrough" and _latest(messages, "function_details") is None:
+        return [("function_details", {"function": errors["function"]})]
+    return []
+
+
+def next_artifact_step(messages: list[Any]) -> ArtifactMove | None:
+    """
+    The next move towards the page the last question asks for; None when it doesn't ask for one.
+    """
+    start = max(i for i, message in enumerate(messages) if message.type == "human")
+    asked = str(messages[start].content)
+    if "Command: /artifact" not in asked:
+        return None
+    word = _ASKED.search(asked)
+    kind = word.group(1).lower() if word and word.group(1).lower() in _KINDS else "report"
+
+    missing = _missing(messages, kind)
+    if missing:
+        return ArtifactMove(calls=missing)
+    errors = _latest(messages, "function_errors")
+    if kind == "walkthrough":
+        title, pieces = _walkthrough(errors, _latest(messages, "function_details"))
+    else:
+        title, pieces = (_summary if kind == "summary" else _report)(errors)
+    if any(message.type == "tool" and message.name == "show_page" for message in messages[start:]):
+        return ArtifactMove(text=f"**{title}** is beside this conversation. It only holds what I read here.")
+    return ArtifactMove(calls=[("show_page", {"title": title, "pieces": pieces})])

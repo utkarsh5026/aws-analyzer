@@ -20,6 +20,12 @@ The model's name sits in the question box, beside Send: click it to pick another
 
 Type `/` in the box for the agent's [ready-made commands](../agent.md#commands): ↑ ↓ pick one, Tab or Enter fills it in, and the line under the box says what it does and how to type it. Each service's side has an **Ask the agent** list of the commands for it; on a function's, bucket's or knowledge base's page, a click runs the command on that one (`/slow` on orders-etl's page asks about orders-etl), in the agent's tab.
 
+## Turn an answer into a page { #artifacts }
+
+**Make an artifact**, under an answer, makes a page of it you can keep, download and send to someone.
+
+Pick a **Report** (what happened, why, and what to do), a **Walkthrough** (how it works or fails, a step at a time) or a **Summary for someone else** (short, with no code and no AWS words). The page opens beside the conversation: point at a column to read it, click a cause for its fix, step through a walkthrough, copy a command. **Full window** gives it the whole tab, **Download** saves it as an HTML file, and closing it leaves a card under the answer that opens it again. Type `/artifact` and what it should show for anything else. Beside a function's, bucket's or knowledge base's page, it opens full window. [What the pages can hold, and how they're kept apart from the app](../agent.md#pages).
+
 ## Helpers, and what's running { #helpers }
 
 For a big question the agent starts helpers: agents of its own that each take a part, side by side.

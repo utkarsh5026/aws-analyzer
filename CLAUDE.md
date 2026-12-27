@@ -1241,16 +1241,27 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `AgentAnswer.runbooks` names the ones read, the answer's Runbook card shows them, and `AgentView.runbooks()` lists
   the shelf with `runbook_findings`. deepagents' `SkillsMiddleware` isn't used: it reads through a backend, needs
   YAML and can't say why a runbook didn't load.
-- **Pages** (`pages.py`, pure, with `toolkits/page_tools.py`; `framed_html` puts `PAGE_STYLE`, the app's colours, fonts and `aa-` pieces, first in every page's head, and `PAGE_DESIGN` tells the model to build with them and end with What to do next): `show_page(title, html)` (`PageToolkit`, `"pages"`, not in
-  `TOOLKITS`: the analyzer adds it before runbooks unless `pages=False`) puts a page the model designs, any HTML, CSS
-  and JavaScript, on the `_Run` (`run.pages`, at most the budget's `pages`, the same title replacing it) and so on
-  `AgentAnswer.pages` (`AgentPage`: title, html, id), kept by saved chats. The model writes it from data anyone could
-  have written, so it never goes into the app's page: `server/agent_chat.py` serves it at `GET /api/agent/pages/<id>`
-  (the page's cookie only, never `?token=`, which its scripts could read) as `framed_html` (with `PAGE_SIZER`, which
-  posts its height) under `PAGE_POLICY` (`sandbox allow-scripts`, no same origin, popups or connections; scripts,
-  styles and fonts only from `PAGE_CDNS` and Google Fonts), and `web/src/ui/agent/PageFrame.tsx` draws it in a
-  sandboxed `<iframe>` sized by `pageHeight`, with Full window and Download, never in a tab of its own (it could go
-  elsewhere there). A notebook only names the pages (`view.py`'s `_pages_note`).
+- **Pages**, the artifacts (`pages.py`, pure, with `page_kit/` and `toolkits/page_tools.py`): `show_page(title, pieces=, html=)`
+  (`PageToolkit`, `"pages"`, not in `TOOLKITS`: the analyzer adds it before runbooks unless `pages=False`) puts a page
+  on the `_Run` (`run.pages`, at most the budget's `pages`, the same title replacing it) and so on `AgentAnswer.pages`
+  (`AgentPage`: title, html, id), kept by saved chats. Most are made of **pieces** the model fills with data, so a page
+  looks designed whichever model wrote it: `page_kit/` checks and draws them (`PIECES`: `words.py`'s hero, numbers,
+  causes, todo, table, text, html and source, `charts.py`'s columns, bars and whole, `stories.py`'s walkthrough and
+  timeline; `reading.py`'s `PieceError` says what to send instead), escaping everything but an `html` piece, with
+  `kit.css` and `kit.js` (which only adds clicks: without it everything shows). **Another piece** is a `draw_<name>` there,
+  its line in `PIECES` and in `PIECES_GUIDE`, and its rules in `kit.css`. `html=` is a whole document of the model's
+  own. The result's `not_in_your_results` lists the names and numbers in the pieces no tool returned (`unsaid_in`;
+  `PAGE_TOOL` is own words, never evidence). `function_errors`' `over_time` rows are what a columns piece takes.
+  A page holds text anyone could have written, so it never goes into the app's page: `server/agent_sessions.py` serves
+  it at `GET /api/agent/pages/<id>` (the page's cookie only, never `?token=`, which its scripts could read) as
+  `framed_html` (`PAGE_STYLE`, the kit's style and script) under `PAGE_POLICY` (`sandbox allow-scripts`, no same origin,
+  popups or connections; scripts, styles and fonts only from `PAGE_CDNS` and Google Fonts), and
+  `web/src/ui/agent/ArtifactFrame.tsx` draws it in a sandboxed `<iframe>`, never in a tab of its own (it could go
+  elsewhere there). `/artifact report|walkthrough|summary` (`built_in_commands/global/artifact.md`) asks for one of what
+  was found, and so does `MakeArtifact.tsx` under an answer; `ArtifactCard.tsx` is the card that opens it,
+  `ArtifactPanel.tsx` the panel beside the conversation (`useArtifact`; the Ask drawer opens it full window), pure side
+  `lib/artifacts.ts`. `tests/fake_artist.py` plays the model for the demo and the page tests. A notebook only names the
+  pages (`view.py`'s `_pages_note`).
 - **Commands** (`commands.py`, pure, over `command_files.py`): ready-made questions, `ask("/why-failing orders-etl")`.
   Every command is a markdown file: the built-in ones in `agent/built_in_commands/global/<name>.md` (shared) or
   `agent/built_in_commands/<service>/<name>.md` (a service's own; the folder gives `toolkits` when the file names none,

@@ -3602,6 +3602,78 @@ def _ask_the_agent(page: Page, question: str) -> None:
     page.locator(".aa-as-row.aa-on", has_text=question[:len("Question 1")]).wait_for()
 
 
+def test_make_an_artifact_opens_the_page_beside_the_conversation(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+
+    page.get_by_role("button", name="Make an artifact").click()
+    expect(page.locator(".aa-make-menu button")).to_have_count(3)
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-make-menu")).to_have_count(0)
+    page.get_by_role("button", name="Make an artifact").click()
+    page.locator(".aa-make-menu button", has_text="Report").click()
+
+    panel = page.locator(".aa-artifact")
+    expect(panel.locator("h2")).to_have_text("Why orders-etl is failing")
+    expect(page.locator(".aa-as-rail")).to_be_hidden()
+    shown = page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator("h1")).to_contain_text("orders-etl failed")
+    expect(shown.locator(".aa-fix:visible")).to_have_count(1)
+    shown.locator("[data-aa-cause]").nth(1).click()
+    expect(shown.locator(".aa-fix:visible")).to_contain_text("--timeout 120")
+
+    panel.get_by_role("button", name="Full window").click()
+    expect(page.locator(".aa-ag-page-full iframe")).to_be_visible()
+    page.get_by_role("button", name="Close the full window").click()
+    expect(page.locator(".aa-ag-page-full")).to_have_count(0)
+    panel.get_by_role("button", name="Full window").click()
+    expect(page.locator(".aa-ag-page-full:modal")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".aa-ag-page-full")).to_have_count(0)
+    page.get_by_role("button", name="Close the artifact").click()
+    expect(panel).to_have_count(0)
+    expect(page.locator(".aa-as-rail")).to_be_visible()
+    page.locator(".aa-artifact-card").click()
+    expect(panel.locator("h2")).to_have_text("Why orders-etl is failing")
+
+
+def test_a_walkthrough_artifact_steps_through_and_the_first_page_is_kept(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").wait_for()
+    for kind in ("summary", "walkthrough"):
+        page.locator(".aa-ag-input").fill(f"/artifact {kind}")
+        page.locator(".aa-ag-input").press("Enter")
+        expect(page.locator(".aa-artifact iframe")).to_have_attribute(
+            "title", re.compile("in short" if kind == "summary" else "What happens when"))
+
+    shown = page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator(".aa-where:visible")).to_have_text("Step 1 of 4")
+    shown.get_by_role("button", name="Next").click()
+    expect(shown.locator(".aa-steps li.aa-on:visible h3")).to_have_text("The run fails")
+    shown.get_by_role("button", name="A message").click()
+    expect(shown.locator(".aa-where:visible")).to_have_text("Step 1 of 3")
+    expect(page.locator(".aa-artifact-card")).to_have_count(2)
+
+
+def test_the_ask_drawer_makes_an_artifact_and_shows_it_full_window(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-ask-agent").click()
+    drawer = page.locator(".aa-ask")
+    drawer.locator(".aa-ag-input").fill("Which Lambda failed last night, and why?")
+    drawer.locator(".aa-ag-input").press("Enter")
+    drawer.get_by_role("button", name="Make an artifact").click()
+    drawer.locator(".aa-make-menu button", has_text="Report").click()
+    expect(drawer.locator(".aa-ag-question").last).to_have_text("/artifact report")
+    drawer.locator(".aa-artifact-card").click()
+    expect(page.frame_locator(".aa-ag-page-full iframe").locator("h1")).to_contain_text("orders-etl failed")
+
+
 def test_several_questions_are_worked_on_at_once_and_all_are_in_view(page, served, held_answers):
     _forget_sessions()
     page.goto(f"{served}/?token={TOKEN}#/agent")
