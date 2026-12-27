@@ -6,6 +6,7 @@ the terminal command. The page itself is driven in a real browser in tests/test_
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import json
@@ -247,6 +248,32 @@ def test_the_page_needs_its_link_once_then_the_cookie_keeps_it(client):
     assert client.get("/").status_code == 200
     assert TestClient(client.app).get("/?token=wrong").status_code == 403
     assert TestClient(client.app).get("/?token=caf%C3%A9").status_code == 403
+
+
+def _asked_by_a_browser_that_left(app, path: str) -> list[str]:
+    """
+    A GET whose browser is gone before the answer (a tab closed while it loads): the kinds of message the app sent.
+    """
+    sent = []
+
+    async def receive() -> dict:
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict) -> None:
+        sent.append(message["type"])
+
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "scheme": "http",
+             "path": path, "raw_path": path.encode(), "root_path": "", "query_string": b"",
+             "headers": [(b"accept-encoding", b"gzip"), (TOKEN_HEADER.lower().encode(), TOKEN.encode())],
+             "client": ("127.0.0.1", 1), "server": ("127.0.0.1", 80)}
+    asyncio.run(app(scope, receive, send))
+    return sent
+
+
+@pytest.mark.parametrize("path", ["/static/dist/manifest.json", "/api/catalog"])
+def test_a_browser_that_leaves_before_its_answer_isnt_an_error(runner, path):
+    app = create_app(runner, TOKEN, cookie="aws_analyzer_8765")
+    assert set(_asked_by_a_browser_that_left(app, path)) <= {"http.response.start", "http.response.body"}
 
 
 def test_the_api_needs_the_token_in_its_header(client):
