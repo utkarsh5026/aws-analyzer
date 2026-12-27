@@ -77,10 +77,10 @@ body:has(> .aa-art) { padding: 0; background: var(--aa-surface); }
 .aa-live .aa-fix + .aa-fix { margin-top: 0; }
 
 .aa-copy { position: relative; margin-top: 4px; }
-.aa-copy pre { margin: 0; background: var(--aa-night); color: var(--aa-night-ink); border-radius: 10px; padding: 14px 78px 14px 16px; white-space: pre-wrap; line-height: 1.6; font-size: 13px; }
+.aa-copy pre { margin: 0; background: var(--aa-code); color: var(--aa-code-ink); border: 1px solid var(--aa-code-line); border-radius: 10px; padding: 14px 78px 14px 16px; white-space: pre-wrap; line-height: 1.6; font-size: 13px; }
 .aa-sec .aa-copy pre code { color: inherit; font-size: inherit; }
-.aa-copy button { position: absolute; top: 8px; right: 8px; padding: 4px 10px; border-radius: 7px; background: #4a372b; color: var(--aa-night-ink); font-size: 13px; }
-.aa-copy button:hover { background: #5b4637; }
+.aa-copy button { position: absolute; top: 8px; right: 8px; padding: 4px 10px; border-radius: 7px; border: 1px solid var(--aa-code-line); background: var(--aa-surface); color: var(--aa-ink); font-size: 13px; }
+.aa-copy button:hover { border-color: var(--aa-code-ink); }
 
 .aa-todo { counter-reset: aa-do; margin-top: 12px !important; }
 .aa-todo li { counter-increment: aa-do; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 5px 12px; padding: 16px 0; border-bottom: 1px solid var(--aa-line); }
