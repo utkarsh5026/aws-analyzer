@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { AgentCall, AgentNumbers, AgentTurn } from "../api/agent";
 import {
   applyStep,
-  callParts,
   callsByRef,
   canRetry,
   distinctServices,
+  helperDoing,
   markRefs,
   money,
   numbersLine,
   planProgress,
+  runningTasks,
   seconds,
   serviceLook,
   servicesOf,
@@ -18,6 +19,7 @@ import {
   trailOf,
   troubleOf,
   type WorkItem,
+  workBlocks,
   workCalls,
   workedLine,
 } from "./agent";
@@ -43,8 +45,25 @@ function call(key: string, state: AgentCall["state"] = "run", ref = 0): AgentCal
     result: null,
     result_cut: false,
     waiting: null,
+    helper: null,
   };
 }
+
+function helper(key: string, ref: number, state: AgentCall["state"]): AgentCall {
+  return { ...call(key, state, ref), helper: { title: "Lambda", services: [], task: `Read ${key}`, conclusion: "" } };
+}
+
+/** A step, words, two helpers side by side (the first done, the second at work) and a step still running. */
+const HELPED: WorkItem[] = [
+  { kind: "call", call: call("first", "ok", 1) },
+  { kind: "thinking", text: "I'll give each to a helper." },
+  { kind: "call", call: helper("h1", 2, "ok") },
+  { kind: "call", call: helper("h2", 3, "run") },
+  { kind: "call", call: { ...call("a", "ok", 4), within: 2 } },
+  { kind: "call", call: { ...call("b", "ok", 5), within: 3 } },
+  { kind: "call", call: { ...call("c", "run", 6), within: 3 } },
+  { kind: "call", call: call("d", "run", 7) },
+];
 
 const NUMBERS: AgentNumbers = {
   calls: 3,
@@ -134,18 +153,20 @@ describe("words", () => {
 
   it("tones the parts of the numbers line a warning or a refusal is about", () => {
     const parts = numbersLine(NUMBERS);
-    expect(parts[0]).toEqual({ text: "3 tool calls (1 failed)", tone: "warn" });
+    expect(parts[0]).toEqual({ text: "3 steps (1 failed)", tone: "warn" });
     expect(parts[1]).toEqual({ text: "1,240 AWS reads", tone: "" });
     expect(parts[3]?.text).toBe("≈ $0.0042 for the model");
     expect(numbersLine({ ...NUMBERS, cost: null })[3]?.text).toBe("model cost unknown");
+    expect(numbersLine({ ...NUMBERS, calls: 8 }, 2)[0]?.text).toBe("6 steps (1 failed)");
   });
 
   it("says how long the work took, how many calls it made and how many went wrong", () => {
-    expect(workedLine([call("a", "ok"), call("b", "ok")], 4.2)).toBe("Worked for 4.2s · 2 tool calls");
+    expect(workedLine([call("a", "ok"), call("b", "ok")], 4.2)).toBe("Worked for 4.2s · 2 steps");
     expect(workedLine([call("a", "err"), call("b", "off")], 4.2)).toBe(
-      "Worked for 4.2s · 2 tool calls · 1 failed · 1 not run",
+      "Worked for 4.2s · 2 steps · 1 failed · 1 not run",
     );
-    expect(workedLine([], 1)).toBe("Answered in 1.0s without a tool call");
+    expect(workedLine([helper("h", 1, "ok"), call("a", "ok")], 4.2)).toBe("Worked for 4.2s · 1 step · 1 helper");
+    expect(workedLine([], 1)).toBe("Answered in 1.0s without looking anything up");
   });
 
   it("lists the services some calls read, each once", () => {
@@ -167,30 +188,31 @@ describe("words", () => {
     expect(trailOf([call("a", "ok", 1)]).length).toBe(1);
   });
 
-  it("cuts a call as written into the parts Python reads", () => {
-    const parts = callParts("function_errors('etl', since='24h', limit=5, fates=False)");
-    const kinds = Object.fromEntries(parts.filter((part) => part.kind).map((part) => [part.text, part.kind]));
-    expect(kinds).toMatchObject({
-      function_errors: "function",
-      "'etl'": "string",
-      since: "propertyName",
-      "'24h'": "string",
-      "5": "number",
-      False: "bool",
-      "(": "operator",
-    });
-    expect(parts.map((part) => part.text).join("")).toBe("function_errors('etl', since='24h', limit=5, fates=False)");
-    expect(
-      callParts("find_files('s3://acme-raw/it''s')")
-        .map((part) => part.text)
-        .join(""),
-    ).toBe("find_files('s3://acme-raw/it''s')");
-    expect(callParts("read_runbook('lambda-failing'")[2]).toEqual({ text: "'lambda-failing'", kind: "string" });
+  it("puts each helper's steps under it, beside the helpers started with it", () => {
+    const blocks = workBlocks(HELPED);
+    expect(blocks.map((block) => block.kind)).toEqual(["steps", "message", "helpers", "steps"]);
+    const helpers = blocks[2]?.kind === "helpers" ? blocks[2].helpers : [];
+    expect(helpers.map((helper) => [helper.call.key, helper.steps.map((step) => step.key)])).toEqual([
+      ["h1", ["a"]],
+      ["h2", ["b", "c"]],
+    ]);
+    expect(workBlocks([{ kind: "call", call: { ...call("lost", "ok", 9), within: 4 } }])[0]?.kind).toBe("steps");
+  });
+
+  it("lists what runs now, helpers first with what each is doing", () => {
+    const running = runningTasks(HELPED);
+    expect(running.map((task) => [task.key, task.isHelper, task.title, task.doing])).toEqual([
+      ["h2", true, "Read h2", "Reading etl's errors"],
+      ["d", false, "Reading etl's errors", ""],
+    ]);
+    expect(runningTasks([])).toEqual([]);
+    expect(helperDoing([])).toBe("Getting started");
+    expect(helperDoing([call("a", "ok")])).toBe("Thinking over what it found");
   });
 
   it("says what went wrong first", () => {
     expect(troubleOf({ error: "boom", stopped: "error" } as AgentTurn)).toBe("boom");
-    expect(troubleOf({ error: null, stopped: "tool_calls" } as AgentTurn)).toContain("tool calls");
+    expect(troubleOf({ error: null, stopped: "tool_calls" } as AgentTurn)).toContain("budget (steps)");
     expect(troubleOf({ error: null, stopped: null } as AgentTurn)).toBe("");
   });
 

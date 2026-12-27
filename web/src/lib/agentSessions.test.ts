@@ -5,6 +5,7 @@ import {
   dayWords,
   groupSessions,
   readLimit,
+  runningWords,
   sessionAbout,
   sessionAddress,
   sessionIdOf,
@@ -15,7 +16,7 @@ import { parseRoute } from "./route";
 
 function session(id: string, fields: Partial<SessionLine> = {}): SessionLine {
   const plain = { title: id, about: "", state: "done" as const, more: "", questions: 1, ahead: 0, job: "", seconds: 1 };
-  return { id, ...plain, cost: 0.1, updated: "2026-12-26T10:00:00Z", ...fields };
+  return { id, ...plain, cost: 0.1, helpers: 0, updated: "2026-12-26T10:00:00Z", ...fields };
 }
 
 describe("a session's address", () => {
@@ -86,5 +87,21 @@ describe("the day's money", () => {
   it("reads a limit as typed", () => {
     expect(readLimit(" $1,250.50 ")).toBe(1250.5);
     for (const text of ["", "0", "-3", "ten", "Infinity"]) expect(readLimit(text)).toBeNull();
+  });
+});
+
+describe("what's running", () => {
+  const task = { key: "a", title: "", doing: "", services: [] };
+
+  it("is counted by kind, leaving out what there's none of", () => {
+    const helper = { ...task, isHelper: true };
+    expect(runningWords([helper, helper, { ...task, isHelper: false }], 1)).toBe("2 helpers, 1 step, 1 other session");
+    expect(runningWords([], 2)).toBe("2 other sessions");
+  });
+
+  it("names a session's helpers before what it's doing", () => {
+    expect(underTitle(session("a", { state: "working", more: "Reading logs", helpers: 2 }))).toBe(
+      "2 helpers · Reading logs",
+    );
   });
 });

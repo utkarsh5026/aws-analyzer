@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: the agent starts helpers, and shows what's running**
+  - A big question is split between helper agents working side by side, each a card with its task, its steps and what it reported.
+  - *Running now*, over the question box, lists every helper, step and other session at work; stop a session from there.
+  - They use more of the model: `aws-analyzer serve --no-helpers` turns them off.
 - 🤖 **Browser: several agents at work at once** ([#555](https://github.com/utkarsh5026/aws-analyzer/pull/555))
   - Start a new session while others work: they're listed beside the conversation, what needs you first, each saying what it's doing now.
   - *Ask the agent* beside a page keeps a session for each function, bucket or knowledge base, and the bar shows who is working or needs you on any page.
@@ -22,6 +26,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 🤖 **Browser: the agent's work in plain words**
+  - It says what it's about to check, then each step reads as a sentence with what it found, not as a tool call.
+  - Tools, AWS operations and raw data are under *Behind the scenes* in an opened step.
 - 🤖 **Browser: the agent's model is picked in the question box** ([#554](https://github.com/utkarsh5026/aws-analyzer/pull/554))
   - Click the model's name beside Send, then a model: new sessions answer with it, and the ones you have keep theirs.
   - One searchable list with prices, suggested models first; one switch says how far requests may travel.

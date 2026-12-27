@@ -1,12 +1,12 @@
 /**
  * The question the agent is working on, live, as the Agent page and the Ask drawer show it: the question in its
- * bubble, then beside the agent's mark its work as it happens (its plan, its thoughts and each tool call, filling in as
+ * bubble, then beside the agent's mark its work as it happens (its plan, its thoughts and each step and helper, filling in as
  * each starts and ends), and a line saying what it's doing now (the call running, else its plan's step, else
- * thinking, or that it waits for its turn), for how long and how many calls so far.
+ * thinking, or that it waits for its turn), for how long and how many steps so far.
  */
 
 import { useEffect, useState } from "preact/hooks";
-import { planProgress, seconds, type Work, workCalls } from "../../lib/agent";
+import { planProgress, seconds, sentence, stepsLine, type Work, workCalls } from "../../lib/agent";
 import { SHINE, SPIN } from "../look";
 import { Asked, REPLY } from "./Answer";
 import { AgentMark } from "./parts";
@@ -18,8 +18,10 @@ const MS_PER_SECOND = 1000;
 /** What the agent is doing now, in a few words: the call running, else the plan's step, else thinking. */
 function doingNow(work: Work): string {
   const running = workCalls(work).filter((call) => call.state === "run");
+  const helpers = running.filter((call) => call.helper).length;
+  if (helpers) return helpers === 1 ? "A helper is on it…" : `${helpers} helpers are on it…`;
   const last = running.at(-1);
-  if (last) return `${last.words[0]?.toUpperCase() ?? ""}${last.words.slice(1)}…`;
+  if (last) return `${sentence(last.words)}…`;
   const now = planProgress(work.plan).now;
   if (now) return `${now}…`;
   return work.items.length ? "Putting the answer together…" : "Working out how to answer…";
@@ -61,7 +63,7 @@ export function Working({
             <span class={SHINE}>{waiting || doingNow(work)}</span>
             <span class="tw:text-muted tw:text-[.8rem] tw:[font-variant-numeric:tabular-nums]">
               {seconds(took)}
-              {calls.length ? ` · ${calls.length} ${calls.length === 1 ? "tool call" : "tool calls"} so far` : ""}
+              {calls.length ? ` · ${stepsLine(calls)[0]} so far` : ""}
             </span>
           </p>
         </div>
