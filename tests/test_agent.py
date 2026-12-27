@@ -778,7 +778,7 @@ def test_a_new_toolkit_plugs_in_beside_lambda(capsys):
     assert "You cover:\n- AWS Lambda: which functions exist" in text and "\n- the user's notes: what" in text
     assert text.index("\nAWS Lambda\n") < text.index("\nNotes\n- Read a note") < text.index("How to answer")
     out = run(capsys, AgentView(core, mode="text").tools)
-    assert "Lambda, Notes, read-only" in out and "notes:GetNote" in out and "Tools: 16" in out
+    assert "Lambda, Notes, read-only" in out and "notes:GetNote" in out and "Tools: 17" in out
     assert "secrets files (.env, keys) are never read. Notes marked private are never read." in out
     assert viewmod._look_closer([("NotesView().note('plan', region='eu-west-1')", "the note"),
                                  ("LambdaView().errors('etl')", "errors")]) == (
@@ -1610,7 +1610,7 @@ def test_the_kb_toolkit_tells_the_model_how_to_use_it(world, capsys):
     assert "file_info on a file's s3:// path" not in text
     assert "file_info on a file's s3:// path" in AgentAnalyzer(region=REGION, toolkits=["s3", "bedrock_kb"]).instructions()
     out = run(capsys, AgentView(core, mode="text").tools)
-    assert "Bedrock Knowledge Bases, read-only" in out and "Tools: 9" in out and "bedrock:Retrieve" in out
+    assert "Bedrock Knowledge Bases, read-only" in out and "Tools: 10" in out and "bedrock:Retrieve" in out
     assert "kb-answer-wrong: A Bedrock knowledge base" in text and "lambda-failing" not in text
     assert "bedrock:RetrieveAndGenerate" in out
     assert "KB searches" in out and "ask('Why does support-docs miss the refund policy?')" in out
