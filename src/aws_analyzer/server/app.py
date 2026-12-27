@@ -7,7 +7,7 @@ stops it: jobs.py), the live streams (GET /api/live/...: live.py), GET /api/data
 as JSON (for the services whose Views have data()), GET /api/resources/<service> one service's names for the page's
 search (resources.py), GET /api/attention/<service> what needs attention in one service (attention.py) and
 GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
-Logs tab (runs.py), GET /api/lambda_functions/functions the function list in three steps (lambda_list.py),
+Logs tab (runs.py), POST /api/lambda_functions/ask-logs a request in words as a search of them (log_ask.py), GET /api/lambda_functions/functions the function list in three steps (lambda_list.py),
 GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
 errors as data (lambda_pages.py), GET .../changes what differs between two of its versions (lambda_changes.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py),
 GET .../runs/<request id>[/story|/compare] one run's page (lambda_run.py, its routes in run_routes.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
@@ -99,6 +99,7 @@ from .rds_routes import add_rds_routes
 from .redshift_routes import add_redshift_routes
 from .machine_routes import add_machine_routes
 from .sagemaker_routes import add_sagemaker_routes
+from .log_ask_routes import add_log_ask_route
 from .live import LiveHub, add_live_routes
 from .notifications.routes import add_notification_routes
 from .watch.routes import LazyWatcher, add_watch_routes
@@ -283,6 +284,7 @@ def _add_routes(app: FastAPI, runner: ReportRunner, token: str, cookie: str, age
                        lambda request: _is_token(request.cookies.get(cookie), token))
     add_agent_models_route(app, AgentModels(lambda: chats.view), check_token)
     add_writer_routes(app, runner, chats, check_token)
+    add_log_ask_route(app, chats, check_token)
     add_describe_route(app, chats, check_token)
 
 
@@ -718,17 +720,18 @@ _AWS_REFUSED = 502
 
 def _add_runs_route(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:
     """
-    GET /api/lambda_functions/runs?name=...[&since=1h][&until=...][&days=...][&search=...][&request_id=...][&region=...]:
+    GET /api/lambda_functions/runs?name=...[&since=1h][&until=...][&days=...][&search=...][&request_id=...][&region=...][&where=...][&lines=...]:
     a function's runs as JSON for its page's Logs tab (runs.py), from `since` to `until` or on separate UTC days. 400 when no function is named, 404 when there's none of that name, 502
     with AWS's words when AWS refused the read.
     """
 
     @app.get("/api/lambda_functions/runs", dependencies=[Depends(check_token)])
     def runs(name: str = "", since: str = "", until: str = "", days: str = "", search: str = "",  # noqa: PLR0913
-             request_id: str = "", region: str = "", sort: str = "", group_by: str = "") -> dict[str, Any]:
+             request_id: str = "", region: str = "", sort: str = "", group_by: str = "", where: str = "",
+             lines: str = "") -> dict[str, Any]:
         try:
             asked = RunsAsked(name, since=since, until=until, days=days, search=search, request_id=request_id,
-                              region=region, sort=sort, group_by=group_by)
+                              region=region, sort=sort, group_by=group_by, where=where, lines=lines)
             return read_runs(runner.core("lambda_functions"), asked)
         except (CantReadRuns, ValueError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

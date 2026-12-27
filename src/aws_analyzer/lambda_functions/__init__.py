@@ -110,7 +110,7 @@ from .analysis.causes import (
     chart_columns, column_counts, errors_verdict, failure_pattern, runs_verdict,
 )
 from .analysis.logs import (
-    LineParts, LogPage, LogRun, TimeBucket, line_level, parse_report, readable_line, run_console_url, shown_level,
+    LineParts, LogPage, LogRun, SearchReach, TimeBucket, line_level, parse_report, readable_line, run_console_url, shown_level,
     run_insights_query, run_timeline, slow_cutoff, split_line, split_runs,
 )
 from .analysis.invoke import Invoked, call_cost, event_payload, invoke_findings, tail_events
@@ -247,6 +247,7 @@ __all__ = [
     "LogEvent",
     "LogGroup",
     "LogPage",
+    "SearchReach",
     "LogRun",
     "TimeBucket",
     "Overview",
