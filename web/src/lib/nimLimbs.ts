@@ -19,8 +19,8 @@ export interface Reach {
 }
 
 /** The arm's two bones, the second as far as the middle of the hand. */
-export const UPPER_ARM = 20;
-export const FOREARM = 24;
+export const UPPER_ARM = 15;
+export const FOREARM = 17;
 const ARM_MOST = UPPER_ARM + FOREARM - 0.01;
 const ARM_LEAST = FOREARM - UPPER_ARM + 0.01;
 
@@ -68,21 +68,21 @@ const SITTING: Bend = { root: 76, joint: 8 };
 const KNOCK_KNEED: Bend = { root: -5, joint: 17 };
 const BRACED: Bend = { root: 24, joint: -16 };
 
-const HAND_ON_HIP: Stance = {
-  arm: bendTo({ out: 2, down: 16 }, "out"),
+const AT_EASE: Stance = {
+  arm: bendTo({ out: 9, down: 27 }, "out"),
   grip: "fist",
   lensArm: LENS_UP,
   legs: [STANDING, STANDING],
 };
 
-/** What differs from standing with a hand on the hip, for each mood. */
+/** What differs from standing with an arm at its side, for each mood. */
 const STANCES: Partial<Record<Mood, Partial<Stance>>> = {
   thinking: { arm: bendTo({ out: -13, down: 1 }, "out") },
   asking: { arm: bendTo({ out: 30, down: -18 }, "low") },
-  waiting: { arm: { root: 20, joint: 95 } },
+  waiting: { arm: { root: 25, joint: 100 } },
   napping: {
-    arm: bendTo({ out: 20, down: 22 }, "out"),
-    lensArm: bendTo({ out: 28, down: 20 }, "out"),
+    arm: bendTo({ out: 14, down: 20 }, "out"),
+    lensArm: bendTo({ out: 22, down: 21 }, "out"),
     legs: [SITTING, SITTING],
   },
   cheering: {
@@ -93,7 +93,7 @@ const STANCES: Partial<Record<Mood, Partial<Stance>>> = {
   worried: { arm: bendTo({ out: 30, down: -18 }, "low") },
   flopped: {
     arm: bendTo({ out: 36, down: -14 }, "low"),
-    lensArm: bendTo({ out: 36, down: 6 }, "low"),
+    lensArm: bendTo({ out: 30, down: -4 }, "low"),
     legs: [SITTING, SITTING],
   },
   puzzled: { arm: bendTo({ out: 29, down: 0 }, "low"), legs: [STANDING, KNOCK_KNEED] },
@@ -103,7 +103,7 @@ const STANCES: Partial<Record<Mood, Partial<Stance>>> = {
     lensArm: bendTo({ out: 38, down: -10 }, "low"),
   },
   locked: { arm: bendTo({ out: 30, down: 2 }, "low"), legs: [BRACED, BRACED] },
-  offline: { arm: bendTo({ out: 16, down: 10 }, "out"), legs: [KNOCK_KNEED, STANDING] },
+  offline: { arm: bendTo({ out: 16, down: 11 }, "low"), legs: [KNOCK_KNEED, STANDING] },
 };
 
 const PETTED: Partial<Stance> = {
@@ -113,5 +113,5 @@ const PETTED: Partial<Stance> = {
 
 /** How Nim stands, or sits, in a mood; petted, its free arm goes up whatever its weather. */
 export function stanceOf(mood: Mood, isPetted = false): Stance {
-  return { ...HAND_ON_HIP, ...STANCES[mood], ...(isPetted ? PETTED : {}) };
+  return { ...AT_EASE, ...STANCES[mood], ...(isPetted ? PETTED : {}) };
 }

@@ -22,7 +22,7 @@ const SHOULDER = { x: 40, y: 98 };
 const HIP = { x: 49, y: 113 };
 const THIGH = 9;
 const SHIN = 8;
-const SLEEVE_ENDS = 17;
+const SLEEVE_ENDS = 10;
 
 const across = (x: number, side: Side) => (side > 0 ? x : GRID - x);
 

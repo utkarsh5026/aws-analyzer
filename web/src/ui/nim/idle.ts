@@ -47,8 +47,8 @@ function steps(leg: string, shin: string, beats: number[]): Part[] {
   const lifted = (degrees: number) =>
     beats.flatMap((beat) => [by(0, beat - 0.1), by(degrees, beat), by(0, beat + 0.1)]);
   return [
-    { layer: leg, frames: lifted(42) },
-    { layer: shin, frames: lifted(-66) },
+    { layer: leg, frames: lifted(20) },
+    { layer: shin, frames: lifted(-32) },
   ];
 }
 
@@ -122,8 +122,8 @@ const MOVES: Record<Gesture, Move> = {
           { scale: "1.05 .94", translate: "0 0", offset: 0.8 },
         ],
       },
-      ...[LEFT_LEG, RIGHT_LEG].map((layer) => ({ layer, frames: [by(0, 0.2), by(26, 0.5), by(0, 0.8)] })),
-      { layer: FREE_ARM, frames: [by(36, 0.5)] },
+      ...[LEFT_LEG, RIGHT_LEG].map((layer) => ({ layer, frames: [by(0, 0.2), by(13, 0.5), by(0, 0.8)] })),
+      { layer: FREE_ARM, frames: [by(22, 0.5)] },
     ],
   },
   tilt: {
@@ -154,8 +154,8 @@ const MOVES: Record<Gesture, Move> = {
   wave: {
     ms: 2300,
     parts: [
-      { layer: FREE_ARM, frames: [at(112, 0.18), at(112, 0.82)] },
-      { layer: FREE_FOREARM, frames: [at(80, 0.18), at(20, 0.34), at(80, 0.5), at(20, 0.66), at(80, 0.82)] },
+      { layer: FREE_ARM, frames: [at(108, 0.18), at(108, 0.82)] },
+      { layer: FREE_FOREARM, frames: [at(58, 0.18), at(12, 0.34), at(58, 0.5), at(12, 0.66), at(58, 0.82)] },
       {
         layer: "torso",
         frames: [
@@ -168,42 +168,41 @@ const MOVES: Record<Gesture, Move> = {
   stretch: {
     ms: 2600,
     parts: [
-      { layer: FREE_ARM, frames: [at(150, 0.35), at(156, 0.65)] },
-      { layer: FREE_FOREARM, frames: [at(12, 0.35), at(0, 0.65)] },
-      { layer: LENS_ARM, frames: [at(132, 0.35), at(140, 0.65)] },
-      { layer: LENS_FOREARM, frames: [at(16, 0.35), at(4, 0.65)] },
+      { layer: FREE_ARM, frames: [at(128, 0.35), at(134, 0.65)] },
+      { layer: FREE_FOREARM, frames: [at(18, 0.35), at(8, 0.65)] },
+      { layer: LENS_ARM, frames: [at(128, 0.35), at(134, 0.65)] },
+      { layer: LENS_FOREARM, frames: [at(18, 0.35), at(8, 0.65)] },
       {
         layer: "torso",
         frames: [
-          { scale: ".98 1.05", offset: 0.35 },
-          { scale: ".97 1.07", offset: 0.65 },
+          { scale: ".98 1.04", offset: 0.35 },
+          { scale: ".98 1.05", offset: 0.65 },
         ],
       },
     ],
   },
   dance: {
-    ms: 2600,
+    ms: 2800,
     parts: [
       ...steps(LEFT_LEG, LEFT_SHIN, [0.2, 0.6]),
       ...steps(RIGHT_LEG, RIGHT_SHIN, [0.4, 0.8]),
       {
         layer: "torso",
         frames: [0.2, 0.4, 0.6, 0.8].map((offset, beat) => ({
-          rotate: beat % 2 ? "-8deg" : "8deg",
-          translate: "0 -3%",
+          rotate: beat % 2 ? "-7deg" : "7deg",
+          translate: "0 -2%",
           offset,
         })),
       },
-      { layer: FREE_ARM, frames: [at(105, 0.2), at(50, 0.4), at(105, 0.6), at(50, 0.8)] },
-      { layer: FREE_FOREARM, frames: [at(60, 0.2), at(-60, 0.4), at(60, 0.6), at(-60, 0.8)] },
-      { layer: LENS_ARM, frames: [by(10, 0.2), by(40, 0.4), by(10, 0.6), by(40, 0.8)] },
+      { layer: FREE_ARM, frames: [at(62, 0.2), at(38, 0.4), at(62, 0.6), at(38, 0.8)] },
+      { layer: FREE_FOREARM, frames: [at(88, 0.2), at(70, 0.4), at(88, 0.6), at(70, 0.8)] },
     ],
   },
   kick: {
     ms: 1300,
     parts: [
-      { layer: RIGHT_LEG, frames: [by(-14, 0.3), by(40, 0.5), by(36, 0.65)] },
-      { layer: RIGHT_SHIN, frames: [by(-20, 0.3), by(10, 0.5)] },
+      { layer: RIGHT_LEG, frames: [by(-4, 0.3), by(14, 0.5), by(23, 0.65)] },
+      { layer: RIGHT_SHIN, frames: [by(-10, 0.3), by(6, 0.5)] },
       {
         layer: "torso",
         frames: [
@@ -211,7 +210,7 @@ const MOVES: Record<Gesture, Move> = {
           { rotate: "-7deg", offset: 0.5 },
         ],
       },
-      { layer: FREE_ARM, frames: [by(-8, 0.3), by(26, 0.5)] },
+      { layer: FREE_ARM, frames: [by(-4, 0.3), by(14, 0.5)] },
     ],
   },
   shrug: {

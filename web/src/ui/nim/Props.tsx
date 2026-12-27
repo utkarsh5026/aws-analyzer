@@ -203,6 +203,8 @@ export function Bulb() {
   );
 }
 
+/** Far enough to the side for an arm to swing past. */
+const BESIDE = "translate(-8 0)";
 const PETALS = [0, 72, 144, 216, 288];
 
 /** The flower a calm Nim looks after, and the water it gets. */
@@ -211,32 +213,44 @@ export function PottedFlower() {
   return (
     <>
       <Layer name="flower">
-        <path d="M-2 127 V108" stroke="var(--nim-leaf-edge)" stroke-width="3.4" {...LINE} />
-        <path
-          d="M-2 121 q-10 1 -11 -8 q10 -1 11 8z M-2 118 q9 0 10 -8 q-10 0 -10 8z"
-          stroke-linejoin="round"
-          {...leaf}
-        />
-        {PETALS.map((turn) => (
-          <circle
-            key={turn}
-            cx="-2"
-            cy="96.5"
-            r="4.8"
-            transform={`rotate(${turn} -2 103)`}
-            fill="var(--nim-heart)"
-            stroke={EDGE}
-            stroke-width="2"
+        <g transform={BESIDE}>
+          <path d="M-2 127 V108" stroke="var(--nim-leaf-edge)" stroke-width="3.4" {...LINE} />
+          <path
+            d="M-2 121 q-10 1 -11 -8 q10 -1 11 8z M-2 118 q9 0 10 -8 q-10 0 -10 8z"
+            stroke-linejoin="round"
+            {...leaf}
           />
-        ))}
-        <circle cx="-2" cy="103" r="4.4" fill={SUN} stroke={EDGE} stroke-width="1.8" />
+          {PETALS.map((turn) => (
+            <circle
+              key={turn}
+              cx="-2"
+              cy="96.5"
+              r="4.8"
+              transform={`rotate(${turn} -2 103)`}
+              fill="var(--nim-heart)"
+              stroke={EDGE}
+              stroke-width="2"
+            />
+          ))}
+          <circle cx="-2" cy="103" r="4.4" fill={SUN} stroke={EDGE} stroke-width="1.8" />
+        </g>
       </Layer>
       <Layer name="pot">
-        <path d="M-11 127 h18 l-2.5 13 h-13z" fill="#d9774a" stroke={EDGE} stroke-width="2.6" stroke-linejoin="round" />
-        <path d="M-13 125.5 h22 v4.5 h-22z" fill="#e88d5f" stroke={EDGE} stroke-width="2.6" stroke-linejoin="round" />
+        <g transform={BESIDE}>
+          <path
+            d="M-11 127 h18 l-2.5 13 h-13z"
+            fill="#d9774a"
+            stroke={EDGE}
+            stroke-width="2.6"
+            stroke-linejoin="round"
+          />
+          <path d="M-13 125.5 h22 v4.5 h-22z" fill="#e88d5f" stroke={EDGE} stroke-width="2.6" stroke-linejoin="round" />
+        </g>
       </Layer>
       <Layer name="pour">
-        <path d="M-15 95 v5 M-9 99 v5 M-3 94 v5" stroke="var(--nim-rain)" stroke-width="3.8" {...LINE} />
+        <g transform={BESIDE}>
+          <path d="M-15 95 v5 M-9 99 v5 M-3 94 v5" stroke="var(--nim-rain)" stroke-width="3.8" {...LINE} />
+        </g>
       </Layer>
     </>
   );
