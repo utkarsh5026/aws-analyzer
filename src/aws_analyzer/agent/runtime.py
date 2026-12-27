@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from botocore.exceptions import ClientError
 
-from .._kit.errors import _error_code, _why
+from .._kit.errors import _error_code, _NotThere, _why
 from .._kit.text import _clip
 from . import harness
 from .answers import AgentStep, BigRead, ToolCall, choice_of, limit_read
@@ -228,7 +228,8 @@ def _asked_for(fn: Callable[..., Any], args: tuple, kwargs: dict[str, Any]) -> d
 def _failed(exc: Exception, call: ToolCall, toolkit: Toolkit, arguments: dict[str, Any]) -> dict[str, Any]:
     """
     What a tool that raised hands the model, recorded on its call. A tool never raises into the agent loop: a
-    refused call says why, an AWS error is the toolkit's to explain (_aws_error), a call the guard blocked says so,
+    refused call says why, an AWS error is the toolkit's to explain (_aws_error), a name that isn't there is what was
+    found and not an error (so "there's no such API" can rest on it), a call the guard blocked says so,
     and anything else (bad input, a region or time it can't read, a bug) says what failed.
     """
     if isinstance(exc, _Refused):
@@ -236,6 +237,9 @@ def _failed(exc: Exception, call: ToolCall, toolkit: Toolkit, arguments: dict[st
         return {"refused": exc.reason, "message": exc.message, **exc.extra}
     if isinstance(exc, ClientError):
         return _aws_error(exc, call, toolkit, arguments)
+    if isinstance(exc, _NotThere):
+        call.summary = str(exc)
+        return {"error": str(exc)}
     if isinstance(exc, ReadOnlyError):
         call.error = str(exc)
         return {"error": "blocked", "message": str(exc)}

@@ -353,7 +353,7 @@ Eighteen read-only tools over Lambda and S3, seven for [Bedrock knowledge bases]
 
     | Tool | What it returns |
     |---|---|
-    | `find_knowledge_bases(match)` | The knowledge bases in the region: status, vector store, embedding model, each data source's last sync, and how many warnings each has |
+    | `find_knowledge_bases(match)` | The knowledge bases in the region: status, vector store, embedding model, cost while idle, each data source's last sync, and how many warnings each has |
     | `kb_health(knowledge_base)` | Its status, settings in plain words, estimated idle cost, each data source's chunking, parsing and last syncs, its documents by status with why they failed, and its findings |
     | `kb_syncs(knowledge_base, data_source, n)` | Its syncs newest first, with what each indexed and why a failed one failed, and the command that syncs each data source again |
     | `kb_files(knowledge_base, state, match, data_source, limit)` | Each file of its S3 data sources next to Bedrock's record: failed (and why), changed since it was indexed, new since the last sync, skipped, deleted from S3, or indexed |
@@ -397,9 +397,9 @@ Eighteen read-only tools over Lambda and S3, seven for [Bedrock knowledge bases]
 
     | Tool | What it returns |
     |---|---|
-    | `find_tables(match)` | Every table's keys, items, size, billing, throttles, estimated cost and warnings |
+    | `find_tables(match)` | Every table's keys, items, size, billing, expiry (TTL), recovery and deletion protection, the capacity it used and its throttles over the last day, estimated cost and warnings |
     | `table_details(table)` | Keys, indexes and the query that reads each, capacity, stream, TTL, backups, its last day from CloudWatch, its cost by part, and the findings |
-    | `table_shape(table, items, index)` | A sample spread over the table (a parallel Scan, up to the budget's `dynamodb_items`): each attribute's types and fill rate, number ranges, lengths and key shapes like `USER#<number>`, never a value |
+    | `table_shape(table, items, index)` | Every item of a table up to 1 MB, else a sample spread over it (a parallel Scan, both up to the budget's `dynamodb_items`): each attribute's types and fill rate, number ranges, lengths and key shapes like `USER#<number>`, never a value |
 
     **OpenSearch**:
 

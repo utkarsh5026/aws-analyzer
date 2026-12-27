@@ -151,10 +151,10 @@ def _last_sync(ds: DataSourceInfo) -> dict[str, Any] | None:
     return {"status": ds.last_sync.status, "started": ds.last_sync.started, "failed": ds.last_sync.failed}
 
 
-def _kb_row(info: KnowledgeBaseInfo, *, described: bool) -> dict[str, Any]:
+def _kb_row(info: KnowledgeBaseInfo, *, described: bool, prices: dict[str, float] | None = None) -> dict[str, Any]:
     """
-    One knowledge base in find_knowledge_bases' list: its status, store and model, and, when it was described, its
-    data sources' last syncs and how many warnings its findings have.
+    One knowledge base in find_knowledge_bases' list: its status, and, when it was described, its store, its model, what
+    it costs while idle, its data sources' last syncs and how many warnings its findings have.
     """
     kb = _kb_module()
     row: dict[str, Any] = {"name": info.name, "id": info.id, "status": info.status or None,
@@ -164,7 +164,7 @@ def _kb_row(info: KnowledgeBaseInfo, *, described: bool) -> dict[str, Any]:
         return row
     found = kb.kb_findings(info)
     row.update(type=info.kb_type or None, vector_store=kb.store_name(info.vector_store) if info.vector_store else None,
-               embedding_model=info.embedding_model or None,
+               embedding_model=info.embedding_model or None, idle_cost_per_month=kb.idle_cost_label(info, prices),
                data_sources=[{"name": ds.name, "type": ds.source_type or None, "last_sync": _last_sync(ds)}
                              for ds in info.data_sources],
                warnings=sum(level == "warn" for level, _ in found))
@@ -174,12 +174,13 @@ def _kb_row(info: KnowledgeBaseInfo, *, described: bool) -> dict[str, Any]:
 
 
 def summarize_knowledge_bases(infos: list[KnowledgeBaseInfo], *, region: str, described: set[str],
-                              limit: int = 100) -> dict[str, Any]:
+                              prices: dict[str, float] | None = None, limit: int = 100) -> dict[str, Any]:
     """
     find_knowledge_bases()'s answer: every knowledge base in the region, the ones with warnings first, each with
-    its status and, for the ones described, its vector store, embedding model and data sources' last syncs.
+    its status and, for the ones described, its vector store, embedding model, estimated idle cost (at `prices`) and data
+    sources' last syncs.
     """
-    rows = [_kb_row(info, described=info.id in described) for info in infos]
+    rows = [_kb_row(info, described=info.id in described, prices=prices) for info in infos]
     rows.sort(key=lambda r: (-(r.get("warnings") or 0), str(r["name"]).lower()))
     out: dict[str, Any] = {"region": region, "count": len(infos), "knowledge_bases": rows[:limit]}
     if len(rows) > limit:
@@ -213,13 +214,12 @@ def summarize_kb_health(info: KnowledgeBaseInfo, docs: DocumentSummary | None, *
     with what to do.
     """
     kb = _kb_module()
-    cost = kb.vector_store_monthly_cost(info, prices)
     out: dict[str, Any] = {
         "name": info.name, "id": info.id, "region": info.region or None, "status": info.status,
         "type": info.kb_type or None, "description": _clip(info.description, _DESCRIPTION_CHARS) or None,
         "vector_store": kb.describe_vector_store(info.vector_store_detail) if info.vector_store_detail else None,
         "embedding_model": info.embedding_model or None, "embedding_dimensions": info.embedding_dims,
-        "idle_cost_per_month": human_money(cost) if cost is not None else kb.idle_cost_label(info, prices),
+        "idle_cost_per_month": kb.idle_cost_label(info, prices),
         "data_sources": [_source_row(ds) for ds in info.data_sources],
         "findings": _findings(kb.kb_findings(info, docs, prices=prices)),
     }
@@ -537,16 +537,16 @@ Amazon Bedrock Knowledge Bases
 
     def find_knowledge_bases(self, match: str = "") -> dict[str, Any]:
         """
-        Lists the Bedrock knowledge bases in the region: name, ID, status, vector store, embedding model, each data
-        source's last sync, and how many warnings each has (the ones with warnings first). match: a name glob like
-        'support-*'.
+        Lists the Bedrock knowledge bases in the region: name, ID, status, vector store, embedding model, estimated
+        cost a month while idle, each data source's last sync, and how many warnings each has (the ones with warnings
+        first). match: a name glob like 'support-*'.
         """
         core = self.analyzer
         listed = core.list_knowledge_bases(details=False)
         picked = [info for info in listed if not match or fnmatch.fnmatch(info.name.lower(), match.lower())]
         described = self._describe_all(picked[:_DESCRIBED_KBS])
         infos = [described.get(info.id, info) for info in picked]
-        out = summarize_knowledge_bases(infos, region=core.region, described=set(described))
+        out = summarize_knowledge_bases(infos, region=core.region, described=set(described), prices=core.prices)
         warned = [row for row in out["knowledge_bases"] if row.get("warnings")]
         out["_summary"] = f"{_plural(len(picked), 'knowledge base')} in {core.region}" + (
             f", {len(warned):,} with warnings" if warned else "")

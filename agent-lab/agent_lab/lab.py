@@ -57,6 +57,15 @@ SERVICES = {
     "stepfunctions": Service("Step Functions", "Step Functions state machines",
                              "State machine, state and execution names, settings, error messages and the names of an input's "
                              "fields, but not their values,"),
+    "apigateway": Service("API Gateway", "API Gateway APIs",
+                          "API, route and function names, settings, status codes and error messages, but not who called or "
+                          "what they sent,"),
+    "dynamodb": Service("DynamoDB", "DynamoDB tables",
+                        "Table, index and attribute names, settings, sizes, and the types and key shapes of items, but not "
+                        "their values,"),
+    "bedrock_kb": Service("Bedrock Knowledge Bases", "Bedrock knowledge bases",
+                          "Knowledge base, data source and file names, settings, sync counts and error messages, but not what's "
+                          "in the documents,"),
 }
 
 

@@ -60,6 +60,7 @@ _MOST_CALLS = 100
 _LINES_READ = 5_000
 _RUN_LINES = 30
 _LINE_CHARS = 400
+_LAMBDA_REQUEST_VARIABLES = {"$context.integration.requestId", "$context.awsEndpointRequestId"}
 _SECTION_PERMISSIONS = {"metrics": _METRICS, "routes": _GET, "stages": _GET, "authorizers": _GET}
 
 
@@ -102,13 +103,13 @@ def _stage_row(stage: Stage) -> dict[str, Any]:
             "waf": stage.waf or None, "detailed_metrics": stage.detailed_metrics}
 
 
-def _route_row(route: Route, numbers: RouteNumbers | None) -> dict[str, Any]:
+def _route_row(route: Route, numbers: RouteNumbers | None, *, is_open: bool) -> dict[str, Any]:
     """
-    One route: its key, who may call it, where it sends a request (the Lambda function, URL or AWS call) and how
-    long API Gateway waits, and its numbers when the stage has per-route metrics.
+    One route: its key, who may call it (`is_open`: anyone can), where it sends a request (the Lambda function, URL or
+    AWS call) and how long API Gateway waits, and its numbers when the stage has per-route metrics.
     """
     integration = route.integration
-    row: dict[str, Any] = {"route": route.key, "auth": route.auth, "open_to_anyone": route.is_open,
+    row: dict[str, Any] = {"route": route.key, "auth": route.auth, "open_to_anyone": is_open,
                            "target": integration.target if integration else None,
                            "timeout_ms": integration.timeout_ms if integration else None}
     if integration is not None and integration.function:
@@ -176,7 +177,9 @@ def summarize_api(report: ApiReport, prices: dict[str, float]) -> dict[str, Any]
     apigw = _apigw_module()
     api, stage = report.api, report.stage
     cost = apigw.monthly_cost(api, report.numbers, prices)
-    routes = [_route_row(r, report.route_numbers.get(r.key)) for r in api.routes[:_LISTED_ROUTES]]
+    can_be_called_by_anyone = {route.key for route in api.open_routes}
+    routes = [_route_row(route, report.route_numbers.get(route.key), is_open=route.key in can_be_called_by_anyone)
+              for route in api.routes[:_LISTED_ROUTES]]
     out: dict[str, Any] = {
         "name": api.name, "id": api.id, "kind": api.kind_label, "region": api.region or None,
         "url": api.url(stage.name if stage else None), "endpoint_type": api.endpoint_type or None,
@@ -303,7 +306,7 @@ def summarize_calls(page: CallPage, *, limit: int = _DEFAULT_CALLS, status: str 
         out["note"] = note
     if page.unread:
         out["unread_lines"] = page.unread
-    if page.fields and "integrationRequestId" not in " ".join(page.fields):
+    if page.fields and not page.fields & _LAMBDA_REQUEST_VARIABLES:
         out["no_lambda_request_ids"] = ("the stage's access log format doesn't record "
                                         "$context.integration.requestId, so a call's Lambda run can't be found")
     return out
