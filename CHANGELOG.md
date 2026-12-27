@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🔀 **Browser: a state machine's graph goes full screen**
+- 🔀 **Browser: a state machine's graph goes full screen** ([#577](https://github.com/utkarsh5026/aws-analyzer/pull/577))
   - *Full screen*, or `F`, on a state machine's flow or an execution's path gives it the whole window, with the state you click beside it. Esc goes back.
   - Drag it from anywhere, a state included. It zooms where you point and further in and out than before.
 - 🤖 **Browser: turn any answer into a page to keep and share** ([#576](https://github.com/utkarsh5026/aws-analyzer/pull/576))
