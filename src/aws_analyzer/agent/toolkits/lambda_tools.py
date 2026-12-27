@@ -1181,7 +1181,7 @@ AWS Lambda
         stored = self._stored_bytes(function, region)
         size = f" (its log group holds {human_size(stored)})" if stored else ""
         choice = self.ask_user(BigRead(
-            tool, what=f"{tool} would read {days:.1f} days of {function}'s logs{size}, more than the {log_days:g}-day "
+            tool, what=f"It would read {days:.1f} days of {function}'s logs{size}, more than the {log_days:g}-day "
                        "limit: long log searches are slow.",
             go=f"read all {days:.1f} days", smaller=f"read the last {log_days:g} days"))
         if choice == "go":

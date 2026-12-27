@@ -4,7 +4,7 @@
  */
 
 import type { AgentDay, SessionLine, SessionState } from "../api/agent";
-import { AGENT_PAGE } from "./agent";
+import { AGENT_PAGE, type RunningTask } from "./agent";
 import type { Route } from "./route";
 
 /** The address of a session, '' for a new one. */
@@ -72,8 +72,29 @@ export function groupSessions(sessions: SessionLine[]): SessionGroup[] {
 /** What goes under a session's title. */
 export function underTitle(session: SessionLine): string {
   if (session.state === "queued") return queueWords(session.ahead);
-  if (session.state === "working") return session.more || "Working out how to answer";
+  if (session.state === "working") return workingWords(session);
   return session.more;
+}
+
+/** What a session at work is doing, with how many helpers it has at it. */
+function workingWords(session: SessionLine): string {
+  const doing = session.more || "Working out how to answer";
+  if (!session.helpers) return doing;
+  return `${session.helpers} helper${session.helpers === 1 ? "" : "s"} · ${doing}`;
+}
+
+/** What's running, in counts: '2 helpers, 1 step, 1 other session'. */
+export function runningWords(tasks: RunningTask[], others: number): string {
+  const helpers = tasks.filter((task) => task.isHelper).length;
+  const counts: [number, string][] = [
+    [helpers, "helper"],
+    [tasks.length - helpers, "step"],
+    [others, "other session"],
+  ];
+  return counts
+    .filter(([amount]) => amount > 0)
+    .map(([amount, word]) => `${amount} ${word}${amount === 1 ? "" : "s"}`)
+    .join(", ");
 }
 
 /** Why a queued question hasn't started: how many start before it. */
