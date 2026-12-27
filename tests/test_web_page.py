@@ -1792,6 +1792,24 @@ def test_every_service_picks_its_time_the_same_way(page, served, address):
     expect(page.locator(".aa-tp-detail")).to_contain_text("23:59")
 
 
+RECORD_THE_PICKER = """
+    window.pickerStates = [];
+    new MutationObserver(() => {
+      const field = document.querySelector(".aa-tp-field");
+      if (!field) return;
+      const state = field.disabled ? "off" : "on";
+      if (pickerStates.at(-1) !== state) pickerStates.push(state);
+    }).observe(document, { subtree: true, childList: true, attributes: true });
+"""
+
+
+def test_the_picker_is_off_until_the_page_has_read_its_window(page, served):
+    page.add_init_script(RECORD_THE_PICKER)
+    page.goto(f"{served}/?token={TOKEN}#/vpc/@vpc/acme-prod")
+    expect(page.locator(".aa-tp-field")).to_be_enabled()
+    assert page.evaluate("pickerStates") == ["off", "on"]
+
+
 def test_a_window_stays_from_tab_to_tab_and_the_picker_refuses_one_too_long(page, served):
     page.goto(f"{served}/?token={TOKEN}#/stepfunctions/@machine/order-fulfilment?since=14d")
     expect(page.locator(".aa-tp-label")).to_have_text("Last 14 days")
@@ -3987,6 +4005,9 @@ def test_the_disk_opens_a_folder_and_the_other_tabs_draw_their_own(page, served)
 
 
 def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, served):
+    """
+    The search names a function as well as "jwt", which moto's random API IDs sometimes hold.
+    """
     _open(page, served, "#/apigateway/apis")
     rows = page.locator(".aa-al-row")
     expect(rows.first).to_contain_text("orders-api")
@@ -3999,7 +4020,7 @@ def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, ser
     expect(rows).to_have_count(1)
     expect(rows.first).to_contain_text("legacy-v1")
     page.locator(".aa-fl-views button", has_text="All").click()
-    page.get_by_label("Search the APIs").fill("jwt")
+    page.get_by_label("Search the APIs").fill("jwt search-q")
     expect(rows).to_have_count(1)
     rows.first.locator(".aa-fl-open").click()
     assert _hash(page) == "#/apigateway/@api/search-api"

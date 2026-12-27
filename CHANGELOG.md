@@ -55,6 +55,8 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - It replaces the route table the subnet has, where AWS refused the one shown before.
 - 📅 **Browser: the log groups' time picker no longer closes as you open it** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
   - It stays off until CloudWatch's numbers are in.
+- 📅 **Browser: no page's time picker drops a click as the page opens** ([#568](https://github.com/utkarsh5026/aws-analyzer/pull/568))
+  - It stays off until the page has read its window, where it used to be on for a moment first.
 - 📨 **Browser: a name opens the right queue, topic or rule** ([#564](https://github.com/utkarsh5026/aws-analyzer/pull/564))
   - Opening something by its name alone from another thing's page no longer brings you back to that page.
   - On every service, a slow answer for a page you left no longer takes the place of the one you're on.
