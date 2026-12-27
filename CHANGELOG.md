@@ -11,10 +11,18 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- ⚡ **Browser: say which logs you want, in your own words**
+- ⚡ **Browser: say which logs you want, in your own words** ([#575](https://github.com/utkarsh5026/aws-analyzer/pull/575))
   - Type "slow runs with a KeyError or a ClientError in the last 20 days" on a function's Logs tab and press *Ask in words*: a model writes the search, and each part it understood shows with a ✕ to leave it out.
   - When a read stops before the time you asked for, the page says how far it got and asks to raise the limit, up to 100,000 lines.
   - The model gets your request and the runs' field names, never a log line; it's the one picked on the Agent page.
+- 🪣 **Browser: describe the S3 files you want in a sentence** ([#573](https://github.com/utkarsh5026/aws-analyzer/pull/573))
+  - *Describe it*, in the S3 search box, turns "big csv files nobody has touched in a month" into the search (`.csv >1GB older:30d`), runs it, and says how it read each vague word.
+  - Your agent's model writes the search and is sent only your sentence, never a file's name. What a search can't do, such as looking inside files, it says.
+
+## [0.90.0] - 2026-12-27
+
+### Added
+
 - 🤖 **Agent: makes CSV and JSON files, with no made-up numbers** ([#570](https://github.com/utkarsh5026/aws-analyzer/pull/570))
   - Ask "give me a CSV of what failed", or have it convert a file in S3 or a table you paste to CSV, TSV, JSON or JSON Lines.
   - It never types a value: each is copied from what was read, then compared with it, and the answer says where from.
@@ -27,7 +35,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Ask "why does orders-etl hang?" and it follows the function's subnets, routes, security groups and endpoints.
   - It says what each subnet can reach, what's open to the internet, and what the NAT gateways cost, with the command to fix it.
   - `/cant-connect` asks it for you; `toolkits=` without `"vpc"` leaves it out.
-- 🤖 **Browser: the agent starts helpers, and shows what's running**
+- 🤖 **Browser: the agent starts helpers, and shows what's running** ([#563](https://github.com/utkarsh5026/aws-analyzer/pull/563))
   - A big question is split between helper agents working side by side, each a card with its task, its steps and what it reported.
   - *Running now*, over the question box, lists every helper, step and other session at work; stop a session from there.
   - They use more of the model: `aws-analyzer serve --no-helpers` turns them off.
@@ -39,10 +47,29 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - A new *Changes* tab shows the code line by line, old against new, with the settings, libraries and AWS calls that differ.
   - It says first whether the change breaks runs by itself, and marks a line that needs a new permission.
   - Pick any two versions; with none published, it gives the command that keeps a copy of each deploy.
+- ☁️ **Browser: Nim answers on every service** ([#546](https://github.com/utkarsh5026/aws-analyzer/pull/546))
+  - S3, IAM, RDS, Redshift, VPC, OpenSearch, Athena, SageMaker and CloudWatch Logs now have questions of their own under the page's first sentence.
+  - It says why something is wrong, how bad that is, whether the fix is safe (*Can I delete it?*, *Will fixing it interrupt anyone?*) and what the money is for.
+- ☁️ **Browser: Nim answers on seven more services** ([#539](https://github.com/utkarsh5026/aws-analyzer/pull/539))
+  - A failing state machine, API, queue, topic, rule, Glue job, ECS service or throttled DynamoDB table says why, whether it's serious or anything is lost, and the command that helps.
+  - A knowledge base says why some files aren't found, and whether its answers can be wrong.
+  - Only what was read is used (no AI); a question that can't be answered isn't shown.
+- 🌐 **Browser: signs you in to AWS, or says how** ([#538](https://github.com/utkarsh5026/aws-analyzer/pull/538))
+  - With no sign-in, or one that ran out, the page shows the command to run; *Try again* goes on without a restart.
+  - Pick one of the machine's AWS profiles with a click when nothing says which to use.
+  - One line on any machine, nothing to install: `uvx aws-analyzer serve`, or `uvx "aws-analyzer[demo]" demo` without an account.
+- 🔔 **Browser: a bell for everything that finished or failed** ([#536](https://github.com/utkarsh5026/aws-analyzer/pull/536))
+  - Invoke a function, start an execution, ask the agent or copy files, then leave: Nim tells you on any page when it's over.
+  - The bell keeps it all, what needs you first, with what's still running and what Watch saw fail and recover.
+  - Nim says where to start, and a failure has *Ask the agent why*.
+- 🔐 **Browser: missing permissions are caught before a job starts** ([#542](https://github.com/utkarsh5026/aws-analyzer/pull/542))
+  - Covers S3 uploads and copies, Lambda's *Invoke*, Step Functions' *Start*, Bedrock's *Sync now* and signed API test calls; nothing stops half way.
+  - It checks the role that does the work too: a sync whose role can't read the bucket is stopped before it starts.
+  - It gives the IAM policy to add, and *Try anyway*; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
 
 ### Changed
 
-- ☁️ **Browser: Nim moves its arms and legs** ([#571](https://github.com/utkarsh5026/aws-analyzer/pull/571))
+- ☁️ **Browser: Nim moves its arms and legs** ([#571](https://github.com/utkarsh5026/aws-analyzer/pull/571), [#572](https://github.com/utkarsh5026/aws-analyzer/pull/572))
   - Each mood is acted with the whole body and a prop: typing at a desk, a trophy when something worked, a white flag when it failed.
   - At rest it waters its flower, waves, stretches or dances now and then; with *reduce motion* on it stays still.
   - Its moods play a few rounds again, where most stopped after one.
@@ -50,7 +77,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - The picker of Lambda's logs is now on VPC, API Gateway, Step Functions, messaging, ECS, Redshift, RDS, SageMaker, DynamoDB, Glue, log groups and knowledge base syncs.
   - The lists have it too, and a line opens its page on the same days.
   - Pick any days, such as Nov 3 to Nov 9, not only the last 7 or 30, and the numbers, charts and findings are about them.
-- 🤖 **Browser: the agent's work in plain words**
+- 🤖 **Browser: the agent's work in plain words** ([#563](https://github.com/utkarsh5026/aws-analyzer/pull/563))
   - It says what it's about to check, then each step reads as a sentence with what it found, not as a tool call.
   - Tools, AWS operations and raw data are under *Behind the scenes* in an opened step.
 - 🤖 **Browser: the agent's model is picked in the question box** ([#554](https://github.com/utkarsh5026/aws-analyzer/pull/554))
@@ -88,30 +115,6 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🤖 **Agent: no longer installs orjson** ([#557](https://github.com/utkarsh5026/aws-analyzer/pull/557))
   - Its newest release has a critical vulnerability and no fix; saved chats and memory now use meteorjson, a patched fork.
   - `pip uninstall orjson` removes the old copy, if nothing else you use needs it.
-
-## [0.90.0] - 2026-12-26
-
-### Added
-
-- ☁️ **Browser: Nim answers on every service** ([#546](https://github.com/utkarsh5026/aws-analyzer/pull/546))
-  - S3, IAM, RDS, Redshift, VPC, OpenSearch, Athena, SageMaker and CloudWatch Logs now have questions of their own under the page's first sentence.
-  - It says why something is wrong, how bad that is, whether the fix is safe (*Can I delete it?*, *Will fixing it interrupt anyone?*) and what the money is for.
-- ☁️ **Browser: Nim answers on seven more services** ([#539](https://github.com/utkarsh5026/aws-analyzer/pull/539))
-  - A failing state machine, API, queue, topic, rule, Glue job, ECS service or throttled DynamoDB table says why, whether it's serious or anything is lost, and the command that helps.
-  - A knowledge base says why some files aren't found, and whether its answers can be wrong.
-  - Only what was read is used (no AI); a question that can't be answered isn't shown.
-- 🌐 **Browser: signs you in to AWS, or says how** ([#538](https://github.com/utkarsh5026/aws-analyzer/pull/538))
-  - With no sign-in, or one that ran out, the page shows the command to run; *Try again* goes on without a restart.
-  - Pick one of the machine's AWS profiles with a click when nothing says which to use.
-  - One line on any machine, nothing to install: `uvx aws-analyzer serve`, or `uvx "aws-analyzer[demo]" demo` without an account.
-- 🔔 **Browser: a bell for everything that finished or failed** ([#536](https://github.com/utkarsh5026/aws-analyzer/pull/536))
-  - Invoke a function, start an execution, ask the agent or copy files, then leave: Nim tells you on any page when it's over.
-  - The bell keeps it all, what needs you first, with what's still running and what Watch saw fail and recover.
-  - Nim says where to start, and a failure has *Ask the agent why*.
-- 🔐 **Browser: missing permissions are caught before a job starts** ([#542](https://github.com/utkarsh5026/aws-analyzer/pull/542))
-  - Covers S3 uploads and copies, Lambda's *Invoke*, Step Functions' *Start*, Bedrock's *Sync now* and signed API test calls; nothing stops half way.
-  - It checks the role that does the work too: a sync whose role can't read the bucket is stopped before it starts.
-  - It gives the IAM policy to add, and *Try anyway*; without `iam:SimulatePrincipalPolicy` it says it can't tell and doesn't block.
 
 ## [0.89.0] - 2026-12-26
 

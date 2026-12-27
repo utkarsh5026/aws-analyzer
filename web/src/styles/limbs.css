@@ -7,6 +7,9 @@
 .aa-nim-torso { transform-origin: 50% 97%; }
 .aa-nim-head { transform-origin: 50% 80%; }
 .aa-nim-bead, .aa-nim-spray { transform-origin: 85% 25%; }
+/* A shoe turns on its heel. */
+.aa-nim-shoe { transform-origin: 47% 115%; }
+.aa-right .aa-nim-shoe { transform-origin: 53% 115%; }
 .aa-nim-shadow { transform-origin: 50% 115%; opacity: .13; }
 :root[data-theme="dark"] .aa-nim-shadow { opacity: .38; }
 .aa-sc-lead .aa-nim-shadow, .aa-is-empty .aa-nim-shadow { display: none; }
@@ -24,15 +27,15 @@
   /* Calm: it shifts its weight from hip to hip, and taps a foot. */
   .aa-nim-torso { animation-name: aa-nim-sway; animation-duration: 2.6s; }
   .aa-nim-head { animation-name: aa-nim-loll; animation-duration: 2.6s; }
-  .aa-is-calm .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: 2.6s; --aa-by: 12deg; }
-  .aa-is-calm .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 1.3s; }
+  .aa-is-calm .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-bend; animation-duration: 2.6s; --aa-by: 9deg; }
+  .aa-is-calm .aa-right .aa-nim-shoe { animation-name: aa-nim-tap; animation-duration: 2.6s; }
 
   /* Working: at its desk, leaning in and typing with both hands, then Enter, and a foot going all the while. */
   .aa-is-working .aa-nim-torso { animation-name: aa-nim-type-on; animation-duration: 3.2s; }
   .aa-is-working .aa-nim-head { animation-name: aa-nim-read; animation-duration: 3.2s; }
   .aa-is-working .aa-nim-arm { animation-name: aa-nim-bend; animation-duration: .28s; --aa-by: 16deg; }
   .aa-is-working .aa-nim-arm.aa-right { animation-name: aa-nim-type-enter; animation-duration: 3.2s; }
-  .aa-is-working .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: .8s; }
+  .aa-is-working .aa-right .aa-nim-shoe { animation-name: aa-nim-tap; animation-duration: 1.6s; }
   .aa-is-working .aa-nim-hat { animation-name: none; }
   .aa-nim-laptop { animation-name: aa-nim-jolt; animation-duration: 3.2s; }
   .aa-nim-steam { animation-name: aa-nim-steam; animation-duration: 2.4s; }
@@ -43,12 +46,12 @@
   /* Thinking: chin on its fist, still but for a slow tilt and a foot. */
   .aa-is-thinking .aa-nim-torso { animation-name: none; }
   .aa-is-thinking .aa-nim-head { animation-name: aa-nim-mull; animation-duration: 4s; }
-  .aa-is-thinking .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 2s; }
+  .aa-is-thinking .aa-right .aa-nim-shoe { animation-name: aa-nim-tap; animation-duration: 2s; }
   .aa-is-thinking.aa-dressed .aa-nim-lens { animation-name: none; }
 
   /* Waiting: foot going, and a sip of its coffee now and then. */
   .aa-is-waiting .aa-nim-torso { animation-name: aa-nim-breathe; animation-duration: 3.2s; }
-  .aa-is-waiting .aa-nim-leg.aa-right { animation-name: aa-nim-bend; animation-duration: .42s; --aa-by: 13deg; }
+  .aa-is-waiting .aa-right .aa-nim-shoe { animation-name: aa-nim-tap; animation-duration: .84s; }
 
   .aa-is-waiting .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-sip-arm; animation-duration: 4.8s; }
   .aa-is-waiting .aa-nim-forearm:not(.aa-right) { animation-name: aa-nim-sip-forearm; animation-duration: 4.8s; }
@@ -58,7 +61,7 @@
   .aa-is-asking .aa-nim-torso { animation-name: aa-nim-lean-in; animation-duration: 3.6s; }
   .aa-is-asking .aa-nim-head { animation-name: aa-nim-cock; animation-duration: 3.6s; }
   .aa-is-asking .aa-nim-held { animation-name: aa-nim-show; animation-duration: 3.6s; }
-  .aa-is-asking .aa-nim-leg.aa-right { animation-name: aa-nim-tap; animation-duration: 1.2s; }
+  .aa-is-asking .aa-right .aa-nim-shoe { animation-name: aa-nim-tap; animation-duration: 1.2s; }
 
   /* Napping: sat down, one foot dreaming of running. */
   .aa-is-napping .aa-nim-torso { animation-name: aa-nim-breathe; animation-duration: 3.4s; }
@@ -74,10 +77,9 @@
   .aa-is-cheering .aa-nim-joint { animation-name: aa-nim-star-jump; animation-duration: .8s; --aa-rounds: 4; }
   .aa-is-cheering:hover :is(.aa-nim-shadow, .aa-nim-joint) { --aa-rounds: infinite; }
   .aa-is-cheering .aa-nim-arm { --aa-by: -30deg; }
-  .aa-is-cheering .aa-nim-arm.aa-right { --aa-by: -78deg; }
-  .aa-is-cheering .aa-nim-forearm { --aa-by: 24deg; }
-  .aa-is-cheering .aa-nim-leg { --aa-by: 14deg; --aa-up: 30deg; }
-  .aa-is-cheering .aa-nim-shin { --aa-by: -22deg; --aa-up: 12deg; }
+  .aa-is-cheering .aa-nim-forearm { --aa-by: 10deg; }
+  .aa-is-cheering .aa-nim-leg { --aa-by: 4deg; --aa-up: 20deg; }
+  .aa-is-cheering .aa-nim-shin { --aa-by: -4deg; --aa-up: 8deg; }
   .aa-is-cheering .aa-nim-lens { animation-name: none; }
 
   /* Worried: something to look at, not to panic over. It holds up a warning, and glances at it. */
@@ -88,18 +90,18 @@
   /* Flopped: a tantrum on the floor, a fist and both feet, and a white flag waved. */
   .aa-is-flopped .aa-nim-torso { animation-name: aa-nim-storm; animation-duration: 2.4s; }
   .aa-is-flopped .aa-nim-joint { animation-name: aa-nim-bend; animation-duration: .44s; --aa-rounds: 16; }
-  .aa-is-flopped .aa-nim-arm { --aa-by: -62deg; }
-  .aa-is-flopped .aa-nim-forearm { --aa-by: -24deg; }
+  .aa-is-flopped .aa-nim-arm { --aa-by: -30deg; }
+  .aa-is-flopped .aa-nim-forearm { --aa-by: -10deg; }
   .aa-is-flopped .aa-nim-arm:not(.aa-right) { --aa-by: -14deg; }
   .aa-is-flopped .aa-nim-forearm:not(.aa-right) { --aa-by: 26deg; }
-  .aa-is-flopped .aa-nim-leg { --aa-by: 24deg; }
-  .aa-is-flopped .aa-nim-shin { --aa-by: -34deg; }
+  .aa-is-flopped .aa-nim-leg { --aa-by: 14deg; }
+  .aa-is-flopped .aa-nim-shin { --aa-by: -18deg; }
   .aa-is-flopped :is(.aa-nim-arm:not(.aa-right), .aa-nim-arm:not(.aa-right) .aa-nim-joint, .aa-nim-leg.aa-right, .aa-nim-leg.aa-right .aa-nim-joint) { animation-delay: -.22s; }
   .aa-is-flopped .aa-nim-lens { animation-name: none; }
 
   /* Puzzled: its map the wrong way up, whichever way it holds it, one foot turning in the dust. */
   .aa-is-puzzled .aa-nim-torso { animation-name: aa-nim-tilt; animation-duration: 3s; }
-  .aa-is-puzzled .aa-nim-shin.aa-right { animation-name: aa-nim-bend; animation-duration: 1.5s; --aa-by: 18deg; }
+  .aa-is-puzzled .aa-right .aa-nim-shoe { animation-name: aa-nim-tap; animation-duration: 2.4s; }
 
   /* Empty: it lifts both hands: nothing here. */
   .aa-is-empty .aa-nim-self { animation-name: aa-nim-look-in; animation-duration: 4.8s; }
@@ -117,14 +119,14 @@
   /* Offline: it pushes the plug at the socket, and kicks a stone. */
   .aa-is-offline .aa-nim-torso { animation-name: aa-nim-sink; animation-duration: 3.2s; }
   .aa-is-offline .aa-nim-arm:not(.aa-right) { animation-name: aa-nim-poke; animation-duration: 3.2s; --aa-by: 9deg; }
-  .aa-is-offline .aa-nim-leg.aa-right { animation-name: aa-nim-kick; animation-duration: 3.2s; --aa-by: 32deg; }
+  .aa-is-offline .aa-nim-leg.aa-right { animation-name: aa-nim-kick; animation-duration: 3.2s; --aa-by: 20deg; }
 
   /* Talking goes with its hands; petted, it wriggles. */
   .aa-talking .aa-nim .aa-nim-self { animation-name: none; }
   .aa-talking .aa-nim .aa-nim-head { animation-name: aa-nim-nod-along; animation-duration: .57s; --aa-rounds: infinite; }
   .aa-talking .aa-nim :is(.aa-nim-arm, .aa-nim-forearm):not(.aa-right) { animation-name: aa-nim-gesture; animation-duration: 1.7s; --aa-rounds: infinite; }
-  .aa-talking .aa-nim .aa-nim-arm:not(.aa-right) { --aa-to: 50deg; --aa-by: 38deg; }
-  .aa-talking .aa-nim .aa-nim-forearm:not(.aa-right) { --aa-to: 40deg; --aa-by: 62deg; }
+  .aa-talking .aa-nim .aa-nim-arm:not(.aa-right) { --aa-to: 42deg; --aa-by: 14deg; }
+  .aa-talking .aa-nim .aa-nim-forearm:not(.aa-right) { --aa-to: 62deg; --aa-by: 34deg; }
   .aa-petted.aa-nim .aa-nim-joint { animation-name: aa-nim-bend; animation-duration: .25s; --aa-rounds: 6; }
   .aa-petted.aa-nim :is(.aa-nim-leg, .aa-nim-forearm) { --aa-by: 24deg; }
   .aa-petted.aa-nim .aa-nim-shin { --aa-by: -30deg; }
@@ -143,7 +145,7 @@
 /* A joint's moves, all from where it rests. */
 @keyframes aa-nim-bend { 50% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); } }
 @keyframes aa-nim-lift { 25% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); } 50% { rotate: calc(var(--aa-side) * var(--aa-at)); } }
-@keyframes aa-nim-tap { 15%, 45% { rotate: calc(var(--aa-side) * (var(--aa-at) + 11deg)); } 0%, 30%, 60% { rotate: calc(var(--aa-side) * var(--aa-at)); } }
+@keyframes aa-nim-tap { 0%, 30%, 60%, 100% { rotate: 0deg; } 15%, 45% { rotate: calc(var(--aa-side) * 17deg); } }
 @keyframes aa-nim-star-jump {
   0%, 100% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-by))); }
   45% { rotate: calc(var(--aa-side) * (var(--aa-at) + var(--aa-up, 0deg))); }

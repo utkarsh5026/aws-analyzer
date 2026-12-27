@@ -2674,6 +2674,63 @@ def test_the_s3_browser_searches_this_folder_first_then_below_it_on_the_server(p
     expect(page.locator(".aa-s3-empty")).to_contain_text("No match in demo-lake")
 
 
+def _describe(page, words: str) -> None:
+    page.fill("#aa-s3-words", words)
+    page.press("#aa-s3-words", "Enter")
+
+
+def test_files_described_in_a_sentence_are_searched_for(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://acme-warehouse/orders/")
+    page.locator(".aa-s3-describe").click()
+    expect(page.locator("#aa-s3-words")).to_be_focused()
+    page.locator(".aa-s3-describe-tries button").first.click()
+    expect(page.locator("#aa-s3-find")).to_have_value(".csv >1GB older:30d")
+    expect(page.locator(".aa-s3-scope button", has_text="Whole bucket")).to_have_attribute("aria-pressed", "true")
+    note = page.locator(".aa-s3-described")
+    expect(note).to_contain_text("Read big as over 1 GB, nobody has touched in a month as not changed in 30 days.")
+    expect(_browser_rows(page)).to_have_count(2, timeout=SEARCH_WAIT)
+    expect(_browser_rows(page).last.locator(".aa-s3-where")).to_have_text("orders/")
+
+    note.get_by_role("button", name="Change the words").click()
+    expect(page.locator("#aa-s3-words")).to_have_value(re.compile("^big csv files"))
+    page.press("#aa-s3-words", "Escape")
+    page.locator(".aa-s3-terms button[aria-label*='larger']").click()
+    expect(page.locator("#aa-s3-find")).to_have_value(".csv older:30d")
+    expect(note).to_have_count(0)
+
+
+def test_a_description_says_what_a_search_cant_do(page, served):
+    _open(page, served, "#/s3/browse?uri=s3://acme-warehouse/")
+    page.locator(".aa-s3-describe").click()
+    _describe(page, "CSV files with a channel column, anywhere in the bucket")
+    expect(page.locator("#aa-s3-find")).to_have_value(".csv")
+    expect(page.locator(".aa-s3-described")).to_contain_text("means opening the files")
+
+    page.locator(".aa-s3-describe").click()
+    _describe(page, "the 10 largest files")
+    page.locator(".aa-s3-described a", has_text="Open the largest files").click()
+    assert "/s3/largest?uri=s3://acme-warehouse/" in _hash(page)
+
+
+def test_a_description_without_a_model_says_where_to_pick_one(page, served):
+    page.route("**/api/s3/describe", lambda route: route.fulfill(status=409, json={"message": "None is set up."}))
+    _open(page, served, "#/s3/browse?uri=s3://demo-lake/")
+    page.locator(".aa-s3-describe").click()
+    _describe(page, "big files")
+    line = page.locator(".aa-s3-described")
+    expect(line).to_contain_text("None is set up.")
+    expect(line.locator("a")).to_have_attribute("href", "#/agent")
+    page.locator(".aa-s3-filters").click()
+    page.locator(".aa-s3-filter-panel button", has_text="Over 1 MB").click()
+    expect(page.locator("#aa-s3-find")).to_have_value(">1MB")
+
+
+def test_the_list_of_buckets_has_nothing_to_describe(page, served):
+    _open(page, served, "#/s3/browse")
+    expect(page.locator("#aa-s3-find")).to_be_visible()
+    expect(page.locator(".aa-s3-describe")).to_have_count(0)
+
+
 def test_a_name_cut_short_shows_whole_while_pointed_at(page, served):
     page.set_viewport_size({"width": 1280, "height": 800})
     _open(page, served, "#/s3/browse?uri=s3://demo-lake/&deep=1")
