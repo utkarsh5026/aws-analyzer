@@ -48,6 +48,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - One read of all your tables now says which are unused, expire items, or lack recovery or deletion protection.
 - 🤖 **Agent: compares what idle knowledge bases cost** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
   - The list of knowledge bases has each one's cost while nobody asks anything, so it needn't open them one by one.
+- 🤖 **Agent: no longer installs orjson** ([#557](https://github.com/utkarsh5026/aws-analyzer/pull/557))
+  - Its newest release has a critical vulnerability and no fix; saved chats and memory now use meteorjson, a patched fork.
+  - `pip uninstall orjson` removes the old copy, if nothing else you use needs it.
 
 ## [0.90.0] - 2026-12-26
 

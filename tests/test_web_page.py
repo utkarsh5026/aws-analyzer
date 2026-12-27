@@ -3621,7 +3621,7 @@ def test_a_session_is_renamed_while_it_works_and_deleted_on_a_second_click(page,
     expect(row.locator(".aa-as-delete")).to_have_text("Delete?")
     row.locator(".aa-as-delete").click()
 
-    page.wait_for_function("location.hash === '#/agent'")
+    _wait_until(page, "location.hash === '#/agent'")
     expect(page.locator(".aa-as-rail")).to_have_count(0)
 
 
@@ -3632,7 +3632,7 @@ def test_a_question_stopped_before_its_turn_can_be_asked_again(page, served, hel
         _ask_the_agent(page, f"Question {number}, patiently: which Lambda failed?")
         if number < 4:
             page.locator(".aa-as-new").click()
-            page.wait_for_function("location.hash === '#/agent'")
+            _wait_until(page, "location.hash === '#/agent'")
     expect(page.locator(".aa-ag-working")).to_contain_text("Next in line")
 
     page.get_by_role("button", name="Stop").click()
