@@ -1,0 +1,34 @@
+/* The calculator piece: its sliders beside what a month comes to. Without its script, or on paper, the table of tries
+   shows in their place. */
+.aa-calc-set, .aa-calc-sum { display: none; }
+.aa-calc-table td, .aa-calc-table th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.aa-art .aa-live .aa-calc-table { display: none; }
+.aa-calc.aa-live { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 28px clamp(28px, 6cqw, 72px); margin-top: 22px; align-items: center; }
+.aa-live > .aa-calc-set { display: grid; gap: 20px; }
+.aa-calc-set .aa-switch { margin: 0; justify-self: start; flex-wrap: wrap; }
+.aa-tries { display: flex; flex-wrap: wrap; gap: 8px; }
+.aa-tries[hidden], .aa-slider[hidden] { display: none; }
+.aa-art .aa-tries button { padding: 6px 12px; border: 1px solid var(--aa-line); border-radius: var(--aa-corner); font-size: 14px; }
+.aa-art .aa-tries button:hover { border-color: var(--aa-accent); }
+.aa-art .aa-tries button[aria-pressed=true] { background: var(--aa-accent-soft); border-color: var(--aa-accent); font-weight: 500; }
+.aa-slider { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; }
+.aa-slider b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.aa-slider input { grid-column: 1/-1; width: 100%; margin: 0; height: 24px; accent-color: var(--aa-accent); cursor: pointer; }
+.aa-live > .aa-calc-sum { display: block; }
+.aa-calc-sum strong { display: block; font-size: clamp(44px, 8cqw, 76px); line-height: 1; font-weight: 600; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.aa-calc-sum em { display: block; margin-top: 6px; font-style: normal; font-weight: 500; }
+.aa-calc-sum em.ok { color: var(--aa-ok); }
+.aa-calc-sum em.bad { color: var(--aa-bad); }
+.aa-calc-bar { display: flex; gap: 2px; height: 16px; margin: 20px 0 10px; }
+.aa-calc-bar i { flex: 0 1 0; min-width: 0; background: var(--aa-sand); transition: flex-grow .2s; }
+.aa-calc-bar i:nth-child(2) { background: var(--aa-accent); }
+.aa-calc-bar i:nth-child(3) { background: var(--aa-muted); }
+.aa-art .aa-calc-sum ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; }
+.aa-calc-sum li { display: flex; align-items: baseline; gap: 9px; }
+.aa-calc-sum li::before { content: ""; width: 10px; height: 10px; background: var(--aa-sand); }
+.aa-calc-sum li:nth-child(2)::before { background: var(--aa-accent); }
+.aa-calc-sum li:nth-child(3)::before { background: var(--aa-muted); }
+.aa-calc-sum li b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.aa-art .aa-calc-note { margin-top: 26px; color: var(--aa-muted); font-size: 13.5px; max-width: 74ch; }
+@container (max-width: 700px) { .aa-calc.aa-live { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .aa-calc-bar i { transition: none; } }

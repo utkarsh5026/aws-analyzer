@@ -38,6 +38,9 @@ EVERY_PIECE = [
     {"piece": "table", "columns": ["Function", "Errors"], "rows": [["orders-etl", 85], ["b", None]]},
     {"piece": "text", "title": "Why", "text": "One.\n\nTwo."},
     {"piece": "todo", "steps": [{"do": "Raise the timeout", "gain": "stops 3", "command": "aws lambda ... --timeout 120"}]},
+    {"piece": "calculator", "functions": ["orders-etl"], "source": {"functions": [
+        {"name": "orders-etl", "memory_mb": 1024, "calls": 100, "run_seconds": 50, "logged_mb": 1024,
+         "prices": {"million_calls": 0.2, "million_gb_seconds": 16.6667, "log_gb": 0.5}}]}},
     {"piece": "html", "html": "<svg><circle r='3'/></svg>"},
     {"piece": "source", "text": "The last 24 hours, us-east-1."},
 ]
@@ -45,13 +48,13 @@ EVERY_PIECE = [
 
 
 
-UNREAD = [piece for piece in EVERY_PIECE if piece["piece"] != "code"][:MOST_PIECES]
+UNREAD = [piece for piece in EVERY_PIECE if piece["piece"] not in ("code", "calculator")][:MOST_PIECES]
 
 
 def test_every_piece_is_drawn_and_described_to_the_model():
     assert {piece["piece"] for piece in EVERY_PIECE} == set(PIECES)
     drawn = "".join(pieces_html([piece]) for piece in EVERY_PIECE)
-    assert drawn.startswith('<main class="aa-art">') and drawn.count("<section") == 14
+    assert drawn.startswith('<main class="aa-art">') and drawn.count("<section") == 15
     for name in PIECES:
         assert f"{name} {{" in PIECES_GUIDE, name
 

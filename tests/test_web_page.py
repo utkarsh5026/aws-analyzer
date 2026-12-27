@@ -3701,6 +3701,22 @@ def test_a_page_of_the_costs_draws_its_map_and_follows_the_thing_picked(page, se
     expect(shown.locator(".aa-map path.aa-dim")).to_have_count(0)
     expect(shown.locator(".aa-option")).to_have_count(2)
 
+    calc = shown.locator(".aa-calc")
+    expect(calc.locator(".aa-calc-sum li b").first).to_have_text(shown.locator("[data-aa-thing='Running it'] small").inner_text())
+    written = calc.locator("tbody tr").evaluate_all(
+        "rows => rows.map((row) => [...row.cells].map((cell) => cell.textContent))")
+    total = calc.locator(".aa-calc-sum strong")
+    for label, running, logs, kept, month in written:
+        calc.get_by_role("button", name=label).click()
+        expect(calc.locator(".aa-calc-sum li b")).to_have_text([running, logs, kept])
+        expect(total).to_have_text(month)
+    calc.get_by_role("button", name="As it is now").click()
+    expect(calc.locator(".aa-calc-sum em")).to_have_text("what it costs now")
+    calc.get_by_label("What each call logs").press("ArrowLeft")
+    expect(calc.locator(".aa-calc-sum em")).to_contain_text("less than now")
+    calc.get_by_label("Calls").press("End")
+    expect(calc.locator(".aa-calc-sum em")).to_contain_text("more than now")
+
 
 def _style_of(shown) -> str:
     return shown.locator("html").evaluate("root => (root.dataset.aaStyle || 'ember') + root.style.cssText")

@@ -241,6 +241,7 @@ def _cost(details: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
                         {"label": "Risk", "text": "Older logs are gone for good."}],
              "command": f"aws logs put-retention-policy --log-group-name /aws/lambda/{name} --region "
                         f"{details['function']['region']} --retention-in-days 30"}]},
+        {"piece": "calculator", "title": "Try a change before you make it", "functions": [name]},
         {"piece": "source", "text": f"{name} in {details['function']['region']}. An {cost['basis']}."}]
 
 

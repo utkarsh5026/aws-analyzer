@@ -86,7 +86,7 @@ TOP_LEVEL_BY_OWNER = {"agent": AGENT_TOP_LEVEL, "server": SERVER_TOP_LEVEL}
 PACKAGES = {p.parent.name for p in ANALYZERS.glob("*/__init__.py") if not p.parent.name.startswith("_")} - FRONTENDS
 UI_LAYERS = {"style", "blocks", "view", "explorer", "window"}
 KIT_UI = {"blocks", "blockjson", "charts", "dataview", "options", "render", "view", "window", "progress", "highlight", "jsontree", "themes"}
-CORE_FROM_RENDER = {"_call", "_signature"}
+CORE_FROM_KIT_UI = {"render": {"_call", "_signature"}, "highlight": {"_python_html", "_json_source_html"}}
 MIXIN_RE = re.compile(r"_\w+(Commands|Tab|Pane)$")
 REACHING_RECEIVER_RE = re.compile(r"_\w+_module$")
 NEWER_STDLIB = {"compression", "annotationlib", "tomllib", "zoneinfo", "graphlib"}  # stdlib on newer Pythons
@@ -430,7 +430,8 @@ def check_layers(tree: ast.Module, rel: str, report: Report, *, owner: str, own_
     """
     A package's core (helpers, models, analysis, analyzer and the service's other core modules) never imports its
     UI (style, blocks, view, explorer, window) or _kit's (blocks, render, view, window, progress, highlight,
-    jsontree, charts, themes; render's _call and _signature, which write a call into a finding's text, are the exception), and its
+    jsontree, charts, themes; render's _call and _signature, which write a call into a finding's text, and highlight's
+    _python_html and _json_source_html, which colour the code on the agent's pages, are the exceptions), and its
     pure analysis never imports the analyzer, which talks to AWS. The UI may import anything, and the package's
     __init__.py re-exports both.
     """
@@ -448,7 +449,7 @@ def check_layers(tree: ast.Module, rel: str, report: Report, *, owner: str, own_
                 report.error(where, f"the core module {'.'.join(own_path)} imports {target[1]}, which is UI; the "
                                     "core never knows a front-end exists (move what both need into the core)")
             elif target[0] == KIT.name and target[1] in KIT_UI and not (
-                    target[1] == "render" and names and names <= CORE_FROM_RENDER):
+                    names and names <= CORE_FROM_KIT_UI.get(target[1], set())):
                 report.error(where, f"the core module {'.'.join(own_path)} imports _kit.{target[1]}, which is UI")
             elif is_analysis and target[0] == owner and target[1].startswith("analyzer"):
                 report.error(where, f"{'.'.join(own_path)} is pure analysis but imports {target[1]}, which talks "

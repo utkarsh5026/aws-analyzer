@@ -21,6 +21,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🤖 **Browser: a page can draw a map, and compare ways to go**
   - *Where the money goes*, or `/artifact cost`, draws what uses a function and what it pays for, each line as wide as its cost. Click a thing to follow its lines.
   - Ways to fix something can stand side by side: what each gives, the work and the risk.
+- 🤖 **Browser: try a change to a Lambda function's bill on a page**
+  - A page about costs has a calculator: move what each call logs, the calls or the memory, and see what a month would come to.
+  - It starts from what was measured and AWS's prices, and aws-analyzer does the sums, not the model.
 - 🤖 **Browser: pick how a page looks**
   - *Design*, over a page, redraws it at once as Ember, Newspaper, Compact, Big screen or Print, in any accent colour. New pages start with your pick.
   - Print writes out everything a click would show. Downloads keep the style.

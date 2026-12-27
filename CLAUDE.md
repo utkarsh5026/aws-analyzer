@@ -1124,7 +1124,8 @@ tests import and patch them there.
 `rules.py` checks what keeps the layers apart:
 
 - The core never imports the UI. That covers the package's UI modules and `_kit`'s `blocks`, `render`, `view`,
-  `window`, `progress`, `highlight`, `jsontree` and `charts`; `render._call` / `_signature` are allowed.
+  `window`, `progress`, `highlight`, `jsontree` and `charts`; `render._call` / `_signature` are allowed, and so are
+  `highlight._python_html` / `_json_source_html`, pure text, for the code on the agent's pages.
 - `analysis` never imports `analyzer`.
 - No function or class is defined in two modules of a package.
 - Every `*View`, `*Explorer`, `_<Topic>Commands`, `_<Topic>Tab` and `_<Topic>Pane` class (a View or window split into
@@ -1248,12 +1249,15 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   looks designed whichever model wrote it: `page_kit/` checks and draws them (`PIECES`: `words.py`'s hero, numbers,
   causes, todo, table, text, html and source, `charts.py`'s columns, bars and whole, `stories.py`'s walkthrough and
   timeline, `code.py`'s code, `maps.py`'s map
-  and compare; `reading.py`'s `PieceError` says what to send instead), escaping everything but an `html` piece, with
+  and compare, `calculator.py`'s calculator; `reading.py`'s `PieceError` says what to send instead), escaping everything but an `html` piece, with
   `kit.css` and `kit.js` (which only adds clicks: without it everything shows). **Another piece** is a `draw_<name>` there,
-  its line in `PIECES` and in `PIECES_GUIDE`, and its rules in `kit.css` (`code.css` and `map.css` for theirs). **A
-  code piece's lines are never the model's**: it names a file and a range, and `page_sources.py`'s `with_code` (pure) puts
+  its line in `PIECES` and in `PIECES_GUIDE`, and its rules in `kit.css` (`code.css`, `map.css` and `calculator.css` for theirs). **A
+  code piece's lines are never the model's**: it names a file and a range, and `page_sources.py`'s `with_sources` (pure) puts
   the lines in the piece's `source` from the newest `function_source` / `read_notebook_file` result that holds them,
-  refusing lines nothing read; its `changes` are drawn as suggested, not run. `html=` is a whole document of the model's
+  refusing lines nothing read; its `changes` are drawn as suggested, not run. **Nor are a calculator's numbers**: it
+  names Lambda functions, `with_sources` fills in their `monthly_use` and prices from `function_details`, and
+  `calculator.py`'s `monthly_cost` and `kit.js`'s `costOf` do the same sums (a page test compares them). A tool result's
+  numbers keep three decimals (`results.py`), so a small price goes in per million. `html=` is a whole document of the model's
   own. **A page's style is only rules**: `page_styles.py`'s `PAGE_STYLES` (the same list in `web/src/lib/pageDesign.ts`; a
   test compares them) names them, `page_kit/styles.css` draws each over the kit's variables (`:root[data-aa-style=...]`,
   code always on the page's own ground, so light on a light page), and `framed_html(design=)` marks the page's `<html>`

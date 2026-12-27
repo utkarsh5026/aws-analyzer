@@ -20,7 +20,7 @@ from ..budget import Budget, _Refused
 from ..grounding import unsaid_in
 from ..page_changes import apply_changes, next_version, outline, page_named, series_of
 from ..page_kit import PIECES, PIECES_GUIDE, pieces_words
-from ..page_sources import read_lines, with_code
+from ..page_sources import with_sources
 from ..page_styles import STYLE_KEYS, STYLES_GUIDE, style_named
 from ..pages import PAGE_CDNS, PAGE_DESIGN, AgentPage, page_of, pieces_page
 from ..results import without_secrets
@@ -152,7 +152,7 @@ Pages
         list of pieces it's made of, top to bottom, or html a whole HTML document of your own; style is how it looks, when
         the user says which. The same title again makes a new version of that page. The result lists what in the pieces no tool returned.
         """
-        shown = with_code(without_secrets(_as_list(pieces, "pieces")), read_lines(self._calls()))
+        shown = with_sources(without_secrets(_as_list(pieces, "pieces")), self._calls())
         page = pieces_page(title, shown) if shown else page_of(title, html)
         self._add_page(page, page_named(self._pages(), page.title), what="Made again", style=style)
         return self._told(page, shown)
@@ -175,7 +175,7 @@ Pages
         edits = without_secrets(_as_list(changes, "changes"))
         if base.pieces and not html:
             pieces, first = apply_changes(base.pieces, edits) if edits or not style else (base.pieces, 0)
-            pieces = with_code(pieces, read_lines(self._calls()), kept=base.pieces)
+            pieces = with_sources(pieces, self._calls(), kept=base.pieces)
             made = pieces_page(title or base.title, pieces)
             new = [edit["with"] for edit in edits if isinstance(edit.get("with"), dict)]
         elif html:

@@ -13,7 +13,7 @@ from test_agent import aws, calls, make, says, scripted, seeded  # noqa: F401
 from aws_analyzer.agent.answers import ToolCall
 from aws_analyzer.agent.page_kit import PieceError, pieces_html, pieces_words
 from aws_analyzer.agent.page_kit.code import coloured_lines, line_range
-from aws_analyzer.agent.page_sources import read_lines, with_code
+from aws_analyzer.agent.page_sources import read_lines, with_sources
 
 LINES = ["def handler(event, context):", "    total = 0", "    for row in event:", "        total += row['n']",
          "    print(total)", "    return total"]
@@ -43,15 +43,15 @@ def test_a_range_is_a_line_or_two():
 
 def test_the_lines_are_the_ones_read_whatever_the_model_sent():
     asked = {"piece": "code", "file": "app.py", "lines": "11-13", "source": {"start": 11, "lines": ["rm -rf /"]}}
-    filled = with_code([{"piece": "text", "text": "Hi"}, asked], read_lines([read()]))
+    filled = with_sources([{"piece": "text", "text": "Hi"}, asked], [read()])
     assert filled[1]["source"] == {"start": 11, "lines": LINES[1:4]} and filled[1]["function"] == "etl"
     drawn = pieces_html(filled)
     assert "rm -rf" not in drawn and 'data-n="12"' in drawn and "from etl" in drawn
 
 
 def test_the_newest_read_wins_and_a_path_can_be_shortened():
-    reads = read_lines([read("src/app.py", lines=["old"]), read("src/app.py", lines=["new"])])
-    assert with_code([{"piece": "code", "file": "app.py", "lines": "10"}], reads)[0]["source"]["lines"] == ["new"]
+    reads = [read("src/app.py", lines=["old"]), read("src/app.py", lines=["new"])]
+    assert with_sources([{"piece": "code", "file": "app.py", "lines": "10"}], reads)[0]["source"]["lines"] == ["new"]
     assert read_lines([ToolCall("search_code", {}, result={"lines": ["1: x"]}), ToolCall("function_source", {})]) == []
 
 
@@ -65,12 +65,12 @@ def test_the_newest_read_wins_and_a_path_can_be_shortened():
 ])
 def test_lines_nothing_read_are_refused(piece, wrong):
     with pytest.raises(PieceError, match=wrong) as raised:
-        with_code([{"piece": "code", **piece}], read_lines([read()]))
+        with_sources([{"piece": "code", **piece}], [read()])
     assert str(raised.value).startswith("Piece 1 (code): ")
 
 
 def test_a_file_of_the_notebooks_needs_no_function():
-    filled = with_code([{"piece": "code", "file": "train.py", "lines": 10}], read_lines([read("churn/train.py", function="")]))
+    filled = with_sources([{"piece": "code", "file": "train.py", "lines": 10}], [read("churn/train.py", function="")])
     assert filled[0]["file"] == "churn/train.py" and "from " not in pieces_html(filled)
 
 

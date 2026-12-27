@@ -97,7 +97,7 @@ def _inside(value: Any, what: str, start: int, count: int) -> tuple[int, int]:
     return first, last
 
 
-def _where(first: int, last: int) -> str:
+def _lines_title(first: int, last: int) -> str:
     return f"Line {first}" if first == last else f"Lines {first} to {last}"
 
 
@@ -107,7 +107,7 @@ def _figure(piece: dict[str, Any], note: str, body: str, *, tail: str = "", butt
             f'<div class="aa-lines" tabindex="0" role="region" aria-label="{_esc(file)}">{body}</div>{tail}</figure>')
 
 
-def _notes_of(piece: dict[str, Any], start: int, count: int) -> list[tuple[int, int, dict[str, Any]]]:
+def _code_notes(piece: dict[str, Any], start: int, count: int) -> list[tuple[int, int, dict[str, Any]]]:
     if not piece.get("notes"):
         return []
     notes = []
@@ -134,7 +134,7 @@ def _as_it_is(piece: dict[str, Any], start: int, lines: list[str]) -> str:
     """
     The lines as they are, with their notes and the line that failed.
     """
-    notes = _notes_of(piece, start, len(lines))
+    notes = _code_notes(piece, start, len(lines))
     failed_at, failed_text = _failure_of(piece, start, len(lines))
     body = []
     for number, html in enumerate(coloured_lines(lines, text_of(piece, "file")), start=start):
@@ -148,7 +148,7 @@ def _as_it_is(piece: dict[str, Any], start: int, lines: list[str]) -> str:
         return figure
     told = "".join(
         f'<li class="{tone_of(note)}"><button type="button" data-from="{first}" data-to="{last}">'
-        f"<small>{_where(first, last)}</small><b>{inline(text_of(note, 'title'))}</b></button>"
+        f"<small>{_lines_title(first, last)}</small><b>{inline(text_of(note, 'title'))}</b></button>"
         f"<p>{inline(text_of(note, 'text'))}</p></li>" for first, last, note in notes)
     return (f'<div class="aa-read" data-aa-read>{figure}<div class="aa-notes"><ol>{told}</ol>'
             '<div class="aa-controls"><span class="aa-where" aria-live="polite"></span>'
@@ -212,7 +212,7 @@ def _check_python(before: list[str], after: list[str]) -> None:
                          f"{(error.text or '').strip()!r}. Keep the indentation of the lines around it") from None
 
 
-def _is_whole(lines: list[str]) -> bool:
+def _is_unbroken(lines: list[str]) -> bool:
     """
     Whether the lines are the file's own, all of each: false when one was cut or had a secret hidden, since copying that
     into a file would break it.
@@ -246,7 +246,7 @@ def _as_changed(piece: dict[str, Any], start: int, lines: list[str]) -> str:
         body.append(f'<div class="{css}"><i>{line.number or ""}</i><u>{line.mark.strip()}</u>'
                     f"<code>{html or ' '}</code></div>")
     new = "\n".join(after)
-    can_copy = _is_whole(after)
+    can_copy = _is_unbroken(after)
     button = '<button type="button" data-aa-copy-new>Copy the new lines</button>' if can_copy else ""
     tail = f"<template>{_esc(new)}</template>" if can_copy else ""
     return _figure(piece, '<span class="aa-suggested">Suggested by the agent, not run</span>', "".join(body),

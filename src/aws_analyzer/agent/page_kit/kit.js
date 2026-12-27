@@ -148,6 +148,92 @@
     addEventListener("aa-restyled", draw);
   }
 
+  const usd = (amount) => `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const cents = (amount) => Math.round(amount * 100) / 100;
+  const sizeText = (mb) => {
+    const kb = mb * 1024;
+    if (kb < 1024) return `${kb < 10 ? kb.toFixed(1) : Math.round(kb)} KB`;
+    return `${(kb / 1024).toFixed(1)} MB`;
+  };
+  for (const calc of all("[data-aa-calc]")) {
+    const { uses, calls: callStops, logs: logStops } = JSON.parse(calc.dataset.aaCalc);
+    const sliders = Object.fromEntries(all("[data-aa-slider]", calc).map((each) => [each.dataset.aaSlider, each]));
+    const switches = all("[data-aa-use]", calc);
+    const tries = all(".aa-tries", calc);
+    const sum = calc.querySelector(".aa-calc-sum");
+    const asNow = (use) => ({ calls: 1, logs: 1, memory: use.memory });
+    const picked = uses.map(asNow);
+    let shown = 0;
+    const costOf = (use, { calls, logs, memory }) => {
+      const compute = use.seconds * (use.memory / 1024) * use.prices.million_gb_seconds / 1e6;
+      const requests = use.calls * use.prices.million_calls / 1e6;
+      const more = memory / use.memory;
+      return { running: cents(cents(calls * compute * more) + cents(calls * requests) + calls * use.tmp + use.ready * more),
+        logs: cents(calls * logs * (use.logged ?? 0) / 1024 * use.prices.log_gb), kept: cents(use.kept) };
+    };
+    const totals = (choices) => {
+      const parts = { running: 0, logs: 0, kept: 0 };
+      uses.forEach((use, at) => { for (const [key, cost] of Object.entries(costOf(use, choices[at]))) parts[key] += cost; });
+      return { parts, total: cents(parts.running + parts.logs + parts.kept) };
+    };
+    const now = totals(uses.map(asNow)).total;
+    const words = (use, { calls, logs, memory }) => ({
+      calls: `${Math.round(use.calls * calls).toLocaleString("en-US")} a month${calls === 1 ? ", as now" : ""}`,
+      logs: logs === 0 ? "nothing" : `${sizeText((use.logged ?? 0) / use.calls * logs)}${logs === 1 ? ", as now" : ""}`,
+      memory: `${memory.toLocaleString("en-US")} MB${memory === use.memory ? ", as now" : ""}`,
+    });
+    const drawSliders = (use, choice) => {
+      const stops = { calls: callStops, logs: logStops, memory: use.sizes };
+      const said = words(use, choice);
+      for (const [key, slider] of Object.entries(sliders)) {
+        slider.max = stops[key].length - 1;
+        slider.value = stops[key].indexOf(choice[key]);
+        slider.setAttribute("aria-valuetext", said[key]);
+        slider.previousElementSibling.textContent = said[key];
+      }
+      sliders.logs.parentElement.hidden = !use.logged;
+    };
+    const drawSum = () => {
+      const { parts, total } = totals(picked);
+      const change = cents(total - now);
+      const line = sum.querySelector("em");
+      sum.querySelector("strong").textContent = usd(total);
+      line.textContent = change === 0 ? "what it costs now" : `${usd(Math.abs(change))} ${change < 0 ? "less" : "more"} than now`;
+      line.className = change < 0 ? "ok" : change > 0 ? "bad" : "";
+      all(".aa-calc-bar i", sum).forEach((bar, at) => { bar.style.flexGrow = Object.values(parts)[at]; });
+      for (const part of all("[data-aa-part]", sum)) part.querySelector("b").textContent = usd(parts[part.dataset.aaPart]);
+    };
+    const draw = () => {
+      const [use, choice] = [uses[shown], picked[shown]];
+      drawSliders(use, choice);
+      drawSum();
+      switches.forEach((each, at) => each.setAttribute("aria-pressed", String(at === shown)));
+      tries.forEach((group, at) => { group.hidden = at !== shown; });
+      all("button", tries[shown]).forEach((button, at) => {
+        const wanted = tryOf(use, at);
+        button.setAttribute("aria-pressed", String(Object.keys(wanted).every((key) => wanted[key] === choice[key])));
+      });
+    };
+    const tryOf = (use, at) => {
+      const { memory_mb: memory = use.memory, ...rest } = use.tries[at];
+      return { ...asNow(use), ...rest, memory };
+    };
+    calc.classList.add("aa-live");
+    switches.forEach((each, at) => each.addEventListener("click", () => { shown = at; draw(); }));
+    tries.forEach((group) => all("button", group).forEach((button, at) => button.addEventListener("click", () => {
+      picked[shown] = tryOf(uses[shown], at);
+      draw();
+    })));
+    for (const [key, slider] of Object.entries(sliders)) {
+      slider.addEventListener("input", () => {
+        const stops = { calls: callStops, logs: logStops, memory: uses[shown].sizes }[key];
+        picked[shown] = { ...picked[shown], [key]: stops[Number(slider.value)] };
+        draw();
+      });
+    }
+    draw();
+  }
+
   addEventListener("message", (event) => {
     if (parent === window || event.source !== parent || event.data?.kind !== "aa-design") return;
     const root = document.documentElement;

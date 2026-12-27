@@ -49,6 +49,7 @@
   .aa-causes [aria-pressed=true] strong { color: var(--aa-accent); }
   .aa-causes :is(b, span) { display: block; }
   :is(.aa-copy pre, .aa-stage) { border-radius: 0; }
+  .aa-calc-sum strong { font: 500 clamp(52px, 9cqw, 88px)/1 var(--aa-head); }
   .aa-todo li { grid-template-columns: 48px minmax(0, 1fr) auto; }
   .aa-todo li::before { font: 500 38px/.95 var(--aa-head); grid-row: span 2; }
   .aa-todo b { font: 500 21px/1.3 var(--aa-head); }
@@ -139,6 +140,14 @@
     .aa-hero:has(.aa-chart) { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 9fr); grid-template-rows: auto 1fr; gap: 0 30px; }
     .aa-hero .aa-chart { grid-area: 1/2/3/3; margin-top: 6px; }
   }
+  .aa-is-calculator { grid-column: 1/-1; }
+  .aa-calc.aa-live { margin-top: 12px; gap: 14px 30px; }
+  .aa-live > .aa-calc-set { gap: 10px; }
+  .aa-slider { gap: 0 16px; }
+  .aa-calc-sum strong { font: 600 30px/1.2 var(--aa-mono); letter-spacing: 0; }
+  .aa-calc-bar { height: 10px; margin: 10px 0 6px; }
+  .aa-art :is(.aa-tries button, .aa-calc-sum ul) { font-size: 13px; }
+  .aa-art .aa-calc-note { margin-top: 12px; font-size: 12.5px; }
 }
 
 /* Huge type on full colour, to be read from the back of a room. */
@@ -195,6 +204,10 @@
   .aa-art :is(.aa-links, .aa-live .aa-map-says) { font-size: 17px; }
   .aa-option { border-width: 6px; }
   .aa-option > strong { font: 800 clamp(44px, 8cqw, 88px)/.95 Archivo; font-stretch: 115%; }
+  .aa-calc-sum strong { font: 800 clamp(48px, 7.6cqw, 92px)/.95 Archivo; font-stretch: 115%; color: var(--aa-accent); }
+  .aa-calc-bar { height: 28px; }
+  .aa-calc-bar i:first-child, .aa-calc-sum li:first-child::before { background: color-mix(in oklab, var(--aa-accent) 35%, var(--aa-surface)); }
+  .aa-slider, .aa-art :is(.aa-tries button, .aa-calc-sum ul) { font-size: 18px; }
 }
 
 /* Black ink on white, with everything a click would show written out. */
@@ -274,6 +287,10 @@
     .aa-causes button[data-aa-cause] { grid-template-columns: 30px minmax(0, 1fr); }
     .aa-causes span { grid-column: 2; }
   }
+  .aa-calc.aa-live { display: block; }
+  .aa-live > :is(.aa-calc-set, .aa-calc-sum) { display: none; }
+  .aa-art .aa-live .aa-calc-table { display: block; }
+  .aa-art .aa-calc-note { margin-top: 12px; }
 }
 
 :root[data-aa-style] {

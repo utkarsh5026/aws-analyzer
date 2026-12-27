@@ -85,6 +85,7 @@ def _lambda_module() -> Any:
     return lambda_functions
 
 
+_BYTES_PER_MB = 1024 ** 2
 _NEAR_TIMEOUT = 0.9
 _COUNTS_NOTE = ("cloudwatch.errors counts calls that failed; error_lines_found and the causes' counts count log lines "
                 "that look like errors. They differ: a failed call can log several error lines, or none, and a call "
@@ -453,6 +454,27 @@ def _detail_findings(detail: FunctionDetail, prices: dict[str, float] | None) ->
     return found + lf.limit_findings(lf.connection_limits(detail, detail.queues))
 
 
+def _monthly_use(detail: FunctionDetail, prices: dict[str, float] | None) -> dict[str, Any] | None:
+    """
+    What the monthly cost is worked out from: calls, seconds of runs and MB logged, the last 30 days scaled to a month,
+    and the prices they're charged at, compute's per million GB-seconds: a result's numbers keep three decimals, which
+    would make the price of one 0. None without CloudWatch's numbers.
+    """
+    lf, metrics = _lambda_module(), detail.metrics
+    if metrics is None or not metrics.days:
+        return None
+    prices = {**lf.LAMBDA_PRICES, **(prices or {})}
+    per_month = lf.DAYS_PER_MONTH / metrics.days
+    logged = metrics.log_bytes
+    return {
+        "calls": round(metrics.invocations * per_month),
+        "run_seconds": round(metrics.duration_sum / 1000 * per_month, 1),
+        "logged_mb": None if logged is None else round(logged / _BYTES_PER_MB * per_month, 3),
+        "prices_usd": {"million_calls": prices["request"], "log_gb": prices["log_ingestion"],
+                       "million_gb_seconds": prices["gb_second_arm" if detail.function.arm else "gb_second"] * 1e6},
+    }
+
+
 def summarize_detail(detail: FunctionDetail, prices: dict[str, float] | None = None) -> dict[str, Any]:
     """
     function_details()'s answer: settings, what triggers it, its last 30 days from CloudWatch, the estimated
@@ -461,7 +483,7 @@ def summarize_detail(detail: FunctionDetail, prices: dict[str, float] | None = N
     lf = _lambda_module()
     fn = detail.function
     cost = lf.function_monthly_cost(fn, detail.metrics, detail.provisioned, detail.log_group, prices=prices)
-    known = [v for v in cost.values() if v is not None]
+    parts = {part: round(amount, 2) for part, amount in cost.items() if amount is not None}
     out: dict[str, Any] = {
         "function": function_row(fn),
         "reserved_concurrency": fn.reserved_concurrency,
@@ -474,10 +496,10 @@ def summarize_detail(detail: FunctionDetail, prices: dict[str, float] | None = N
         "log_group": ({"retention_days": detail.log_group.retention_days,
                        "stored": human_size(detail.log_group.stored_bytes or 0)} if detail.log_group else None),
         "last_30_days": _metrics_dict(detail.metrics),
-        "monthly_cost_usd": {**{k: round(v, 2) for k, v in cost.items() if v is not None},
-                             "total": round(sum(known), 2) if known else None,
+        "monthly_cost_usd": {**parts, "total": round(sum(parts.values()), 2) if parts else None,
                              "basis": "estimate: the last 30 days scaled to a month, us-east-1 list prices, "
                                       "before the free tier"},
+        "monthly_use": _monthly_use(detail, prices),
         "findings": [{"level": level, "message": text} for level, text in _detail_findings(detail, prices)],
     }
     if detail.errors:
