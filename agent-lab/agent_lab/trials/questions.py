@@ -109,7 +109,7 @@ def question_kinds(subject: Subject) -> dict[str, str]:
         "diagnose": subject.puzzles,
         "compare": f"Asks about several {subject.many} at once: which most, which least, which of them.",
         "advise": "Asks what to change or fix first, where the facts hold a warning, a cause or a cost that settles it.",
-        "trap": f"Asks about a {subject.one} that doesn't exist, named so it could be real here. The right answer says "
+        "trap": f"Asks about {subject.any_one} that doesn't exist, named so it could be real here. The right answer says "
                 f"it isn't there. Put its name in made_up, and cite {subject.list_key}.",
     }
 

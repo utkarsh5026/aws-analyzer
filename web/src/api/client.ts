@@ -69,6 +69,12 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   return answered<T>(await fetch(path, options));
 }
 
+/** PATCHes `path` with `body` (renaming something) and returns the answer, or throws an Error with the server's words. */
+export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  const headers = { [TOKEN_HEADER]: pageMeta("aws-analyzer-token"), "Content-Type": "application/json" };
+  return answered<T>(await fetch(path, { method: "PATCH", headers, body: JSON.stringify(body) }));
+}
+
 /** DELETEs `path` (stopping a job) and returns the answer, or throws an Error with the server's words. */
 export async function apiDelete<T>(path: string): Promise<T> {
   const headers = { [TOKEN_HEADER]: pageMeta("aws-analyzer-token") };

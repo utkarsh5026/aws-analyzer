@@ -225,7 +225,7 @@ def seed_scene() -> DemoScene:
     demo = _data("demo")
     analyzers = _analyzers(demo, now)
     agent = AgentView(mode="html", progress="off", toolkits=["lambda", "s3"],
-                      cores={"lambda": analyzers["lambda_functions"]}, chat_model=demo._demo_model(ONLY_ANSWERS))
+                      lambda_clients=analyzers["lambda_functions"]._given, chat_model=demo._demo_model(ONLY_ANSWERS))
     agent.core._clients["bedrock"] = analyzers["bedrock_chat"]._clients["bedrock"]
     agent.core._new_chat_model = lambda: demo._demo_model(ONLY_ANSWERS).model_copy(
         update={"model_name": f"{agent.core.model_id} (scripted)"})

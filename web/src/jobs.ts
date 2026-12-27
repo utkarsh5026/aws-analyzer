@@ -8,6 +8,7 @@ import { signal } from "@preact/signals";
 import { api, apiDelete } from "./api/client";
 import { followJobEvents } from "./api/events";
 import type { DoneEvent, JobState, JobSummary, NoteEvent, Progress, Report, ReportEvent } from "./api/types";
+import { AGENT_PAGE } from "./lib/agent";
 import { isSameRoute, routeFor } from "./lib/route";
 import { reports } from "./state";
 
@@ -116,11 +117,15 @@ export function runningJobs(): TrackedJob[] {
   return trackedJobs.value.filter((job) => job.state === "running");
 }
 
-/** Follows the jobs the server is running that this page doesn't know (started before a reload, or in another tab). */
+/**
+ * Follows the jobs the server is running that this page doesn't know (started before a reload, or in another tab). The
+ * agent's questions aren't among them: its sessions have a count of their own in the bar.
+ */
 export async function followServerJobs() {
   const { jobs } = await api<{ jobs: JobSummary[] }>("api/jobs");
   const known = new Set(trackedJobs.value.map((job) => job.id));
   for (const summary of jobs.reverse()) {
-    if (summary.state === "running" && !known.has(summary.id)) track(trackedFrom(summary, jobTarget(summary)));
+    const isNew = summary.state === "running" && summary.service !== AGENT_PAGE && !known.has(summary.id);
+    if (isNew) track(trackedFrom(summary, jobTarget(summary)));
   }
 }

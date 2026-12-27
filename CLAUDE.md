@@ -1462,6 +1462,14 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   draws the answer with `_bedrock._Answer` (markdown; `.ans` rules in its `_EXTRA_CSS`), cards, `answers.py`'s
   `answer_findings()`, the table of tool calls (each window in the reports' zone, `_fmt_dt`; what the model reads
   stays ISO UTC), the AWS reads (folded) and `answer_next()` under a title naming the Views they're on.
+- **Sessions** (`sessions/`, for the web page; it imports no web package): several conversations at work side by side. An
+  `AgentAnalyzer` keeps its question, guard and conversation on itself, so each `AgentSession` has a View of its own,
+  made by `twins.py`'s `agent_beside` like the one given (same settings, chat model and MCP servers; its own guard, AWS
+  clients and conversation). `SessionBoard` (`board.py`) runs them on threads of its own: one question at a time in a
+  session, `SessionLimits.at_once` (3) sessions at work, the rest in order, one that needs the user giving its place back,
+  and `usd_a_day` ($10) over all of them (`spend.py`'s `DayBook`; tokens for a model with no known price) refusing a new
+  question. `models.py`'s `can_follow` is the only place that says which `SessionState` may follow which. It's all in
+  memory: a restart forgets it (`/harness`, phase 3). `tests/test_agent_sessions.py` holds questions with events.
 - **The chat window** (`window/`: `chat.py`'s `_AgentChat`, a `_Window`, and `model_panel.py`; `AgentView.chat()` imports it lazily and keeps it in
   `view.window`): the agent's steps drawn as they happen. `ask(on_step=)` puts a listener on the `_Run` (`_Run.tell`):
   `stream_turn` tells `AgentStep('thinking')` for a model message with tool calls and text, and `as_tool` tells
@@ -1520,7 +1528,9 @@ nothing in `src/`, `web/` or `docs/` may import, ship or link to the lab, and `a
 there. Its look is its own too (`agent-lab/web/src/lab.css`), so `/web`'s and `/redesign`'s design rules don't apply to
 it; the code style above does.
 
-- `agent_lab/trials/` is the testing, with no web in it: `lambda_facts.py`, `s3_facts.py` and `stepfunctions_facts.py`
+- `agent_lab/trials/` is the testing, with no web in it: `lambda_facts.py`, `s3_facts.py`, `stepfunctions_facts.py`,
+  `apigateway_facts.py`, `dynamodb_facts.py` (reads the items of small tables only, and says none of their values) and
+  `bedrock_kb_facts.py` (files and syncs; it never searches, since how good a result is can't be marked), on what `reading.py` shares
   (a `FactSheet`, sentences with keys, none written by a model; a part that can't be read, or is too big, becomes a
   problem and never a partial fact), `facts.py` (what they share, and `Subject`, the words a service's questions are
   asked in: 'function', 'bucket'; `parts`, the names inside a thing, a state's or an execution's, that a point may
@@ -1533,8 +1543,9 @@ it; the code style above does.
   on `scripted_model.py`, which plays the writer, the agent and the marker and slips on purpose (what it asks is
   `<service>_topics.py`).
 - **Another service** is a `<service>_facts.py` with its `Subject`, its line in `runner.py`'s `FACT_READERS`, its
-  words in `lab.py`'s `SERVICES`, its topics, and its data in `demo.py` (a copy of the agent makes each analyzer anew,
-  so fake clients stay on the toolkit: `DemoWorkflows`).
+  words in `lab.py`'s `SERVICES`, its topics, and its data in `demo.py` (`demo_tables.py` for DynamoDB's; a copy of
+  the agent makes each analyzer anew, so fake clients stay on the toolkit: `DemoWorkflows`, `DemoApis`,
+  `DemoKnowledgeBases`).
 - `web/` is the page (Preact; pure side `test.ts`, `scale.ts`, `quote.ts`), built into `agent_lab/site/`, committed:
   `npm run build` there after a change, which `tests/test_site.py` checks.
 - `cd agent-lab && python -m pytest` runs its tests; CI's Agent Lab job does too. `/agent-eval` is the other way to
@@ -2294,14 +2305,22 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   `bedrock_chat` command goes in `TEST_GROUPS` or `DONE_BY_PAGES`.
 - `agent_chat.py`: the agent's page (`#/agent`, `web/src/ui/agent/`, pure side `lib/agent.ts`; not a catalog service, so
   `App.tsx` routes it by `AGENT_PAGE`, and the bar's *Ask the agent* opens it): `GET /api/agent/setup` (the model,
-  the toolkits, `_SUGGESTIONS`, the conversation and the question running), `POST /api/agent/ask` (a question as a
-  job: a `step` event per `AgentStep`, `step_json`, then a `turn`, `turn_json`: the answer's markdown through
+  the toolkits, `_SUGGESTIONS`), `/model` (`use_model`, for new sessions) and `/focus`, and how an answer reads as JSON
+  (a `step` event per `AgentStep`, `step_json`, then a `turn`, `turn_json`: the answer's markdown through
   `agent.view.answer_tree`, its [n] markers drawn by `Markdown.tsx`'s `MarkContext` as chips that open the call they
-  cite, each call's `call_json`, findings and next calls with `call_link`, the page's command each opens), `/resume`
-  (Go / Smaller / Skip), `/new` and `/model` (`use_model`), and `GET /api/agent/commands` (`commands_json`, also in
-  the setup; `ask` takes `service` / `target`, `TOOLKIT_OF` mapping a catalog key to its toolkit). The page's `/` list and
+  cite, each call's `call_json`, findings and next calls with `call_link`, the page's command each opens),
+  and `GET /api/agent/commands` (`commands_json`, also in the setup; a question takes `service` / `target`, `TOOLKIT_OF` mapping a catalog key to its toolkit). The page's `/` list and
   each service's side's Ask the agent list (`ui/Side.tsx`, `state.openAgent`) are `lib/agentCommands.ts`. `AgentChats` keeps one `AgentView` (made from `Settings`
-  on first use, or `create_app(agent=)`'s), one question at a time (409). The page: a plain start before the first question
+  on first use, or `create_app(agent=)`'s), which answers nothing: it's what each session's own is made like.
+- `agent_sessions.py`: the agent's sessions, over the board in `agent/sessions/` (see "Sessions" under "The agent"):
+  `GET` / `POST /api/agent/sessions` (every session's `SessionLine` and the day's money; a new one with its question),
+  `GET` / `PATCH` / `DELETE .../sessions/<id>`, its `.../ask`, `.../resume` (Go / Smaller / Skip) and `.../stop`, and `POST
+  /api/agent/limits`. A question is a `Job` of its own (`_JobTurn` sends `state`, `step`, then `turn` or a `note`), kept by
+  `JobBoard.keep` but run on the session board's threads. The page asks for the list again and again
+  (`web/src/agentSessions.ts`, signals `sessions` and `agentDay`), and before a first session it loads no agent package.
+- **The agent's page** (`web/src/ui/agent/`): `#/agent` is a new session and `#/agent/<id>` one of them, with
+  `SessionList.tsx` beside it once there are any (needs you, working, finished; pure side `lib/agentSessions.ts`), and the
+  bar counts them (`Bar.tsx`'s `AgentsAtWork`). A plain start before the first question
   (`Start.tsx`: the model and what it reads with each service's badge, the box, questions as rows, the shared checks),
   then the conversation in one column, drawn as the notebook's chat window draws it: each question in a bubble on the
   right (`Answer.tsx`'s `Asked`), and beside the agent's mark its work (`Work.tsx`'s `Trail`: the plan, its thoughts,
@@ -2314,14 +2333,15 @@ them, so it still imports with only boto3), its terminal command prints, and it 
   shut by the bar's *Ask the agent*, `Bar.tsx`, when `agent/shownFocus.ts` has a thing; `state.ts`'s `askOpen`, kept as `aa-ask`): the agent beside a thing's page (a function's,
   bucket's or knowledge base's, and the S3 browser). `lib/askFocus.ts` (pure) reads the address into a `PageFocus`
   (the function and tab, the file and line open in Code, the run picked in Logs, a folder or file, a knowledge base and
-  its file) and orders the ready-made checks by it (`checksFirst`); each question is sent with it as `/api/agent/ask`'s
+  its file) and orders the ready-made checks by it (`checksFirst`); each question is sent with it as its
   `focus`, which `page_focus` checks and turns into the agent's `Focus` (with a `place`, so the model reads "the Lambda
   function's page in aws-analyzer's browser tab"), and `/api/agent/focus` answers the drawer's questions
   (`focus_questions`, no model call); a turn carries its `focus` chips. The page and the drawer share
-  `ui/agent/useConversation.ts` (one conversation per server) and `Working.tsx`; its left edge drags it wider or
+  `ui/agent/useConversation.ts` (one session, by its ID, followed through its job; the drawer's is the newest about its
+  thing, `sessionAbout`) and `Working.tsx`; its left edge drags it wider or
   narrower (`Edge`, `lib/askWidth.ts`, kept as `aa-ask-width`, the shell's `--ask`); a link in an answer opens through
   `ui/agent/opening.ts`'s `OpenLink` context: the drawer's opens one about its own thing in place (`isOnSamePage`).
-  `tests/test_server_agent.py` runs it on demo.py's `seed_agent()`.
+  `tests/test_server_agent.py` runs it on demo.py's `seed_agent()`, and `tests/test_web_page.py` several sessions at once.
 - `cli.py`: `main(argv)`, `free_port` (the next free one when the port is taken), `welcome` (the link, the region in
   use from boto3's session, a warning when `--host` isn't loopback), and `aws-analyzer url` (`show_url`: the link of
   each server running here, `--port`, `--plain`). `running.py` is how `url` knows it, since the token is new each

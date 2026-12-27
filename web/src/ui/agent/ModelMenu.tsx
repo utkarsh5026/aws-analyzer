@@ -1,8 +1,8 @@
 /**
  * Which model the agent answers with, in the question box beside Send: a quiet button naming it, that opens a menu
  * over the page (ModelPicker.tsx, loaded with import() the first time it opens) where one click switches. The menu
- * takes the side of the box with more room, and Esc or a press outside closes it. Once there's a conversation, which
- * another model starts anew, it asks first. The server makes the model at once, so a missing key or package is said in
+ * takes the side of the box with more room, and Esc or a press outside closes it. A session keeps the model it started
+ * with, so picking another in one asks first, then opens a new session. The server makes the model at once, so a missing key or package is said in
  * the menu and the agent keeps the one it had. With no model set up yet, the button says so and the menu starts open, saying why when
  * a model is named that no provider is known to serve.
  */
@@ -66,14 +66,12 @@ function usePicker(isOpen: boolean): PickerModule["default"] | null {
 
 export function ModelMenu({
   model,
-  busy,
-  hasConversation,
+  inSession,
   onChanged,
 }: {
   model: AgentModel;
-  busy: boolean;
-  /** Whether there's a conversation another model would end. */
-  hasConversation: boolean;
+  /** Whether a session is open, which keeps `model`: another one answers in a new session. */
+  inSession: boolean;
   onChanged: (setup: AgentSetup) => void;
 }) {
   const [isOpen, setOpen] = useState(!model.ready);
@@ -112,7 +110,7 @@ export function ModelMenu({
   };
   const pick = (choice: ModelChoice) => {
     setProblem("");
-    if (hasConversation) setAsking(choice);
+    if (inSession) setAsking(choice);
     else change(choice);
   };
   useLayoutEffect(() => {
@@ -140,7 +138,6 @@ export function ModelMenu({
         aria-expanded={isOpen}
         aria-label={model.ready ? `Model: ${name}. Change it` : name}
         title={about}
-        disabled={busy}
         onClick={() => (isOpen ? close() : setOpen(true))}
       >
         <span class="tw:truncate">{name}</span>
@@ -156,6 +153,7 @@ export function ModelMenu({
           {Picker ? (
             <Picker
               model={model}
+              inSession={inSession}
               switching={switching}
               problem={problem}
               asking={asking}

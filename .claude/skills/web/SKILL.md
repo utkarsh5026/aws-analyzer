@@ -556,7 +556,7 @@ How the first components are built (the pull request before Lambda's pages):
     cite, and charts drawn from their Vega-Lite specs (as SVG from the sandbox, or in Recharts).
 - **✦ Ask** in every window page: the same drawer, fed the page's `focus`, with buttons that navigate the page.
   Started: the Ask drawer (`ui/agent/AskDrawer.tsx`) beside a Lambda function's, a bucket's and a knowledge base's
-  page and the S3 browser, its focus read from the address (`lib/askFocus.ts`, sent as `/api/agent/ask`'s `focus`,
+  page and the S3 browser, its focus read from the address (`lib/askFocus.ts`, sent as a question's `focus`,
   checked by `agent_chat.py`'s `page_focus`; `/api/agent/focus` gives the questions worth asking), links about the
   page's thing opening its tab in place (`ui/agent/opening.ts`'s `OpenLink`). Next: Step Functions' and API
   Gateway's pages once they exist, and the focus naming what's picked inside a tab (a cause, a chunk).

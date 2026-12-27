@@ -2,7 +2,7 @@
  * The inside of the agent's model menu: the providers down the left, and beside them what the one picked offers. For
  * Amazon Bedrock that's one list (BedrockModels.tsx) where a click switches; for any other, its model names and the key
  * it needs (OtherProvider.tsx). Along the bottom, what's going on: the model being switched to, what went wrong, or,
- * with a conversation open, whether to start a new one. Loaded with import() by ModelMenu, so react-icons isn't in the
+ * in a session, whether to start a new one with it. Loaded with import() by ModelMenu, so react-icons isn't in the
  * first load.
  */
 
@@ -32,16 +32,18 @@ const STRIP = [
 
 interface PickerProps {
   model: AgentModel;
+  /** Whether `model` is an open session's, not the one new sessions answer with. */
+  inSession: boolean;
   /** The model being switched to; '' for none. */
   switching: string;
   problem: string;
-  /** The model picked while a conversation is open, waiting for a yes. */
+  /** The model picked in a session, waiting for a yes. */
   asking: ModelChoice | null;
   onPick: (choice: ModelChoice) => void;
   onAnswer: (isYes: boolean) => void;
 }
 
-function Strip({ switching, problem, asking, onAnswer }: Omit<PickerProps, "model" | "onPick">) {
+function Strip({ switching, problem, asking, onAnswer }: Omit<PickerProps, "model" | "inSession" | "onPick">) {
   if (switching) {
     return (
       <p class={STRIP} role="status">
@@ -60,7 +62,8 @@ function Strip({ switching, problem, asking, onAnswer }: Omit<PickerProps, "mode
   return (
     <div class={STRIP} role="alertdialog" aria-label={`Switch to ${asking.name}?`}>
       <span class="tw:flex-1 tw:min-w-0">
-        <strong class="tw:font-semibold">Switch to {asking.name}?</strong> It starts a new conversation.
+        <strong class="tw:font-semibold">Switch to {asking.name}?</strong> It answers in a new session; this one keeps
+        its model.
       </span>
       <button type="button" class={GHOST} onClick={() => onAnswer(false)}>
         Keep this one
@@ -72,7 +75,8 @@ function Strip({ switching, problem, asking, onAnswer }: Omit<PickerProps, "mode
   );
 }
 
-export default function ModelPicker({ model, switching, problem, asking, onPick, onAnswer }: PickerProps) {
+export default function ModelPicker(props: PickerProps) {
+  const { model, inSession, switching, problem, asking, onPick, onAnswer } = props;
   const [provider, setProvider] = useState(model.provider || BEDROCK);
   const choice = model.providers.find((each) => each.name === provider);
   const isBusy = Boolean(switching);
@@ -102,7 +106,12 @@ export default function ModelPicker({ model, switching, problem, asking, onPick,
           onPick={onPick}
         />
       ) : (
-        <BedrockModels busy={isBusy} picked={asking?.asked.model ?? ""} onPick={onPick} />
+        <BedrockModels
+          busy={isBusy}
+          picked={asking?.asked.model ?? ""}
+          sessionModel={inSession ? model.model : ""}
+          onPick={onPick}
+        />
       )}
       <Strip switching={switching} problem={problem} asking={asking} onAnswer={onAnswer} />
     </div>

@@ -1,8 +1,8 @@
 """
-aws-analyzer serve's agent (server/agent_chat.py): what the page opens with (the model, the toolkits, questions to
-start from), a question asked as a job whose steps stream as 'step' events then a 'turn' with its answer, citations,
-findings and the page's own commands, one question at a time, a new conversation, and the words a question that can't
-be asked gets. On demo.py's Lambda functions in moto and its scripted model.
+aws-analyzer serve's agent (server/agent_chat.py and agent_sessions.py): what the page opens with (the model, the
+toolkits, questions to start from), a question that starts a session, its job's steps streamed as 'step' events then a
+'turn' with its answer, citations, findings and the page's own commands, sessions side by side, and the words a question
+that can't be asked gets. On demo.py's Lambda functions in moto and its scripted model.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import importlib.util
 import json
 import sys
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -69,10 +70,39 @@ def _events(client: TestClient, job_id: str) -> list[tuple[str, dict]]:
     return events
 
 
-def _ask(client: TestClient, question: str = QUESTION) -> dict:
-    answer = client.post("/api/agent/ask", headers=HEADERS, json={"question": question})
+def _start(client: TestClient, question: str = QUESTION, **asked) -> dict:
+    answer = client.post("/api/agent/sessions", headers=HEADERS, json={"question": question, **asked})
     assert answer.status_code == 200, answer.text
-    return answer.json()["job"]
+    return answer.json()
+
+
+def _ask(client: TestClient, question: str = QUESTION) -> dict:
+    return _start(client, question)["job"]
+
+
+def _sessions(client: TestClient) -> dict[str, dict]:
+    listed = client.get("/api/agent/sessions", headers=HEADERS).json()["sessions"]
+    return {session["id"]: session for session in listed}
+
+
+@contextmanager
+def _held_model(seeded):
+    """
+    Holds every model call until the block ends.
+    """
+    model_class = type(seeded["chat_model"])
+    answering, release = model_class._generate, threading.Event()
+
+    def held(self, *args, **kwargs):
+        release.wait(WAIT_SECONDS)
+        return answering(self, *args, **kwargs)
+
+    model_class._generate = held
+    try:
+        yield
+    finally:
+        release.set()
+        model_class._generate = answering
 
 
 def _turn(events: list[tuple[str, dict]]) -> dict:
@@ -86,8 +116,6 @@ def test_setup_names_the_model_the_toolkits_and_questions_to_start_from(client):
     assert "lambda" in [toolkit["name"] for toolkit in setup["toolkits"]]
     assert setup["suggestions"]
     assert all("lambda" in suggestion["services"] for suggestion in setup["suggestions"])
-    assert setup["turns"] == []
-    assert setup["busy"] is None
 
 
 def test_a_question_streams_its_steps_then_the_answer_with_its_citations(client):
@@ -118,53 +146,116 @@ def test_the_answer_comes_with_questions_to_ask_next(client):
     assert all(question != QUESTION for question in turn["follow_ups"])
 
 
-def test_the_answer_is_kept_for_a_page_that_opens_later(client):
+def test_a_session_keeps_its_answers_for_a_page_that_opens_later(client):
+    started = _start(client, about="lambda_functions|orders-etl")
+    _events(client, started["job"]["id"])
+
+    opened = client.get(f"/api/agent/sessions/{started['session']['id']}", headers=HEADERS).json()
+
+    assert [turn["question"] for turn in opened["turns"]] == [QUESTION]
+    assert opened["busy"] is None and opened["model"]["ready"] is True
+    line = opened["session"]
+    assert (line["state"], line["title"], line["questions"]) == ("done", QUESTION, 1)
+    assert line["about"] == "lambda_functions|orders-etl"
+    assert line["more"] and "**" not in line["more"]
+
+
+def test_a_follow_up_goes_on_in_its_session(client):
+    started = _start(client)
+    _events(client, started["job"]["id"])
+    address = f"/api/agent/sessions/{started['session']['id']}"
+
+    asked = client.post(f"{address}/ask", headers=HEADERS, json={"question": "And why?"}).json()
+    _events(client, asked["job"]["id"])
+
+    turns = client.get(address, headers=HEADERS).json()["turns"]
+    assert [turn["question"] for turn in turns] == [QUESTION, "And why?"]
+    assert turns[1]["calls"][0]["ref"] == len(turns[0]["calls"]) + 1
+    assert len(_sessions(client)) == 1
+
+
+def test_sessions_work_side_by_side_and_the_fourth_waits(client, seeded):
+    with _held_model(seeded):
+        started = [_start(client, f"Which Lambda failed? ({number})") for number in range(4)]
+        ids = [each["session"]["id"] for each in started]
+        while_held = _sessions(client)
+        again = client.post(f"/api/agent/sessions/{ids[0]}/ask", headers=HEADERS, json={"question": "And now?"})
+        opened = client.get(f"/api/agent/sessions/{ids[0]}", headers=HEADERS).json()
+    turns = [_turn(_events(client, each["job"]["id"])) for each in started]
+
+    assert [while_held[each]["state"] for each in ids] == ["working"] * 3 + ["queued"]
+    assert again.status_code == 409 and "still answering" in again.json()["message"]
+    assert opened["busy"]["arguments"]["question"] == "Which Lambda failed? (0)"
+    assert [turn["question"] for turn in turns] == [f"Which Lambda failed? ({number})" for number in range(4)]
+    first = turns[0]["numbers"]
+    assert all(turn["numbers"]["operations"] == first["operations"] for turn in turns)
+    assert all([call["ref"] for call in turn["calls"]] == [1, 2, 3, 4] for turn in turns)
+
+
+def test_a_queued_question_stopped_never_runs(client, seeded):
+    with _held_model(seeded):
+        started = [_start(client, f"Question {number}") for number in range(4)]
+        queued = started[-1]
+        client.delete(f"/api/jobs/{queued['job']['id']}", headers=HEADERS)
+        events = _events(client, queued["job"]["id"])
+        opened = client.get(f"/api/agent/sessions/{queued['session']['id']}", headers=HEADERS).json()
+    for each in started[:-1]:
+        _events(client, each["job"]["id"])
+
+    assert events[-1] == ("done", events[-1][1]) and events[-1][1]["state"] == "stopped"
+    assert (opened["unanswered"], opened["problem"]) == ("Question 3", "Stopped before it started.")
+    assert opened["turns"] == [] and opened["session"]["state"] == "stopped"
+
+
+def test_a_session_is_renamed_and_deleted(client):
+    started = _start(client)
+    _events(client, started["job"]["id"])
+    address = f"/api/agent/sessions/{started['session']['id']}"
+
+    renamed = client.patch(address, headers=HEADERS, json={"title": " Nightly  failures "}).json()
+    empty = client.patch(address, headers=HEADERS, json={"title": " "})
+    left = client.delete(address, headers=HEADERS).json()
+    gone = client.get(address, headers=HEADERS)
+
+    assert renamed["session"]["title"] == "Nightly failures"
+    assert empty.status_code == 400 and "can't be empty" in empty.json()["message"]
+    assert left["sessions"] == []
+    assert gone.status_code == 404 and "gone" in gone.json()["message"]
+
+
+def test_the_days_limit_is_shown_and_changed(client):
+    untouched = client.get("/api/agent/sessions", headers=HEADERS).json()
     _events(client, _ask(client)["id"])
+    day = client.get("/api/agent/sessions", headers=HEADERS).json()["day"]
+    changed = client.post("/api/agent/limits", headers=HEADERS, json={"usd": 25}).json()
+    refused = client.post("/api/agent/limits", headers=HEADERS, json={"usd": 0})
 
-    setup = client.get("/api/agent/setup", headers=HEADERS).json()
-
-    assert [turn["question"] for turn in setup["turns"]] == [QUESTION]
-
-
-def test_a_new_conversation_starts_empty(client):
-    _events(client, _ask(client)["id"])
-
-    conversation = client.post("/api/agent/new", headers=HEADERS, json={}).json()
-
-    assert conversation["turns"] == []
+    assert untouched == {"sessions": [], "day": None}
+    assert (day["usd_limit"], day["at_once"]) == (10.0, 3)
+    assert changed["usd_limit"] == 25
+    assert refused.status_code == 400 and "above 0" in refused.json()["message"]
 
 
-def test_one_question_at_a_time(client, seeded):
-    model_class = type(seeded["chat_model"])
-    answering = model_class._generate
-    release = threading.Event()
+def test_its_notification_opens_the_session(client):
+    started = _start(client)
+    _events(client, started["job"]["id"])
 
-    def held(self, *args, **kwargs):
-        release.wait(WAIT_SECONDS)
-        return answering(self, *args, **kwargs)
+    kept = client.get("/api/notifications", headers=HEADERS).json()
 
-    model_class._generate = held
-    try:
-        first = _ask(client)
-        second = client.post("/api/agent/ask", headers=HEADERS, json={"question": "And now?"})
-        busy = client.get("/api/agent/setup", headers=HEADERS).json()["busy"]
-    finally:
-        release.set()
-        model_class._generate = answering
-    _events(client, first["id"])
-
-    assert second.status_code == 409
-    assert "still answering" in second.json()["message"]
-    assert busy["arguments"]["question"] == QUESTION
+    assert f"#/agent/{started['session']['id']}" in json.dumps(kept)
 
 
 @pytest.mark.parametrize(("path", "body", "says"), [
-    ("/api/agent/ask", {"question": "   "}, "Type a question"),
-    ("/api/agent/resume", {"choice": "go"}, "Nothing is waiting"),
-    ("/api/agent/resume", {"choice": "maybe"}, "Pick one of"),
+    ("", {"question": "   "}, "Type a question"),
+    ("/{id}/resume", {"choice": "go"}, "Nothing is waiting"),
+    ("/{id}/resume", {"choice": "maybe"}, "Pick one of"),
 ])
 def test_what_cant_be_asked_says_why(client, path, body, says):
-    answer = client.post(path, headers=HEADERS, json=body)
+    started = _start(client)
+    _events(client, started["job"]["id"])
+    address = "/api/agent/sessions" + path.format(id=started["session"]["id"])
+
+    answer = client.post(address, headers=HEADERS, json=body)
 
     assert answer.status_code == 400
     assert says in answer.json()["message"]
@@ -199,7 +290,7 @@ def test_setup_and_the_commands_route_list_what_it_can_run(client):
 
 
 def test_a_command_runs_on_the_pages_service_and_thing(client):
-    answer = client.post("/api/agent/ask", headers=HEADERS,
+    answer = client.post("/api/agent/sessions", headers=HEADERS,
                          json={"question": "/why-failing", "service": "lambda_functions", "target": "orders-etl"})
     assert answer.status_code == 200, answer.text
 
@@ -216,7 +307,7 @@ def test_a_command_runs_on_the_pages_service_and_thing(client):
     ({"question": "/health", "service": "athena"}, "no commands for 'athena'"),
 ])
 def test_a_command_that_cant_run_says_why_before_it_starts(client, body, says):
-    answer = client.post("/api/agent/ask", headers=HEADERS, json=body)
+    answer = client.post("/api/agent/sessions", headers=HEADERS, json=body)
 
     assert answer.status_code == 400
     assert says in answer.json()["message"]
@@ -239,14 +330,14 @@ def test_a_pages_focus_comes_back_with_questions_worth_asking(client):
     assert "function's page" in shown["told"] and "orders-etl" in shown["told"]
 
 
-def test_a_question_asked_from_a_page_tells_the_model_what_it_shows(client, view):
-    answer = client.post("/api/agent/ask", headers=HEADERS, json={"question": QUESTION, "focus": FUNCTION_FOCUS})
+def test_a_question_asked_from_a_page_tells_the_model_what_it_shows(client):
+    answer = client.post("/api/agent/sessions", headers=HEADERS, json={"question": QUESTION, "focus": FUNCTION_FOCUS})
     assert answer.status_code == 200, answer.text
 
     turn = _turn(_events(client, answer.json()["job"]["id"]))
 
     assert turn["focus"] == ["orders-etl", "Code tab", "handler.py"]
-    sent = view.core.history[-1].focus
+    sent = client.app.state.agent_sessions.board.all()[0].answers[-1].focus
     assert sent.service == "lambda" and sent.value("file") == "handler.py"
     assert "browser tab" in sent.place
 

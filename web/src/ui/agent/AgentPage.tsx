@@ -1,34 +1,43 @@
 /**
- * The Agent page (#/agent): the agent of `AgentView().chat()` in a tab, drawn as its notebook chat window is. Before
- * the first question it's a plain start: what it reads, the question box, questions it answers well and
- * the checks every service shares. Then the conversation in one column: each question in a bubble on the right, and
- * beside the agent's mark its work as it happened (its thoughts, and each tool call as code with the badges of the
- * services it reads and what it found), folded once it has answered, then the answer, whose [n] citations open the
- * call they cite in that work. The question box, which names the model and changes it (ModelMenu.tsx), stays under the
- * conversation; while the agent works it's Stop. A question is a job on the server (server/agent_chat.py): its steps
- * come as 'step' events, the answer as a 'turn'. A page opened while a question runs follows that question from its
- * start. An address with a command (#/agent?command=slow&service=...&target=..., what a service's side opens) runs it
- * on that thing, or puts it in the box when it needs a thing it wasn't given, then goes back to #/agent so a reload
- * doesn't run it again; the scope stays for the commands typed after.
+ * The Agent page: a new session (#/agent) or one of them (#/agent/<id>), with the others listed beside it once there are
+ * any (SessionList.tsx), so several questions are worked on at once and all of them are in view. A new session is a plain
+ * start: what it reads, the question box, questions it answers well and the checks every service shares. Then the
+ * conversation in one column: each question in a bubble on the right, and beside the agent's mark its work as it
+ * happened (its thoughts, and each tool call as code with the badges of the services it reads and what it found),
+ * folded once it has answered, then the answer, whose [n] citations open the call they cite in that work. The question
+ * box, which names the session's model and picks another for new ones (ModelMenu.tsx), stays under the conversation;
+ * while the agent works it's Stop. A question is a job on the server (server/agent_sessions.py): its steps come as
+ * 'step' events, the answer as a 'turn'. A session opened while its question runs follows it from its start. An address with a command (#/agent?command=slow&service=...&target=..., what a
+ * service's side opens) starts a session with it on that thing, or puts it in the box when it needs a thing it wasn't
+ * given, then goes back to #/agent so a reload doesn't run it again; the scope stays for the commands typed after.
  */
 
-import { Plus, ShieldCheck } from "lucide-preact";
+import { ShieldCheck } from "lucide-preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { AgentCommandInfo, AgentSetup, CommandScope, Suggestion } from "../../api/agent";
+import { sessions } from "../../agentSessions";
+import type { AgentCommandInfo, CommandScope, Suggestion } from "../../api/agent";
 import { AGENT_PAGE, callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { commandAsked, completed } from "../../lib/agentCommands";
+import { queueWords, sessionAddress, sessionIdOf } from "../../lib/agentSessions";
 import { currentRoute, hash } from "../../state";
-import { GHOST, LOADING } from "../look";
+import { LOADING } from "../look";
 import { Answered } from "./Answer";
 import { AskNext, useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
 import { ModelMenu } from "./ModelMenu";
-import { AgentMark, NOTE, ServiceBadges } from "./parts";
+import { NoAnswer } from "./NoAnswer";
+import { AgentMark, NOTE } from "./parts";
+import { SessionList } from "./SessionList";
+import { SessionTitle } from "./SessionTitle";
 import { Start } from "./Start";
 import { useConversation } from "./useConversation";
 import { Working } from "./Working";
 
 const PAGE = "aa-agent tw:relative tw:flex tw:flex-col tw:min-h-[calc(100vh_-_160px)]";
+const BESIDE = [
+  "aa-as-layout tw:grid tw:grid-cols-[264px_minmax(0,1fr)] tw:gap-x-9",
+  "tw:[@media(max-width:1000px)]:grid-cols-[210px_minmax(0,1fr)] tw:[@media(max-width:1000px)]:gap-x-5",
+].join(" ");
 const COLUMN = "aa-ag-column tw:flex tw:flex-col tw:flex-1 tw:min-w-0 tw:w-full tw:max-w-[880px] tw:mx-auto";
 const TOP = [
   "aa-ag-top tw:sticky tw:top-0 tw:z-4 tw:flex tw:items-center tw:gap-2.5 tw:py-3 tw:mb-8 tw:border-b tw:border-line",
@@ -43,15 +52,11 @@ const DOCK = [
   "tw:[background:linear-gradient(transparent,var(--page)_38%)]",
 ].join(" ");
 
-/** What the agent reads, as the badges of every service its toolkits read, and that it only reads. */
-function Reads({ setup }: { setup: AgentSetup }) {
-  const services = setup.toolkits.flatMap((toolkit) => toolkit.services);
+/** That the agent only reads. */
+function ReadOnly() {
   return (
-    <span class="tw:inline-flex tw:items-center tw:gap-2.5">
-      <ServiceBadges codes={services} size={17} />
-      <span class={READ_ONLY} title="Every AWS call goes through a guard that refuses anything but reads">
-        <ShieldCheck size={12} aria-hidden="true" /> read-only
-      </span>
+    <span class={READ_ONLY} title="Every AWS call goes through a guard that refuses anything but reads">
+      <ShieldCheck size={12} aria-hidden="true" /> read-only
     </span>
   );
 }
@@ -63,9 +68,35 @@ function placeholderFor(isReady: boolean, large: boolean): string {
   return "Ask a follow-up, or / for a command…";
 }
 
+/** A session that can't be opened, with the way to a new one. */
+function NotOpened({ problem }: { problem: string }) {
+  return (
+    <p class={NOTE}>
+      {problem} <a href={sessionAddress("")}>Start a new session</a>
+    </p>
+  );
+}
+
+/** The open page with the other sessions beside it, once there are any. */
 export function AgentPage() {
-  const conversation = useConversation();
-  const { setup, problem, turns, fresh, asking, watched, notes } = conversation;
+  const open = sessionIdOf(currentRoute());
+  const isListed = Boolean(sessions.value?.length);
+  const leave = (id: string) => {
+    if (id === open) location.hash = sessionAddress("");
+  };
+  return (
+    <div class={isListed ? BESIDE : undefined}>
+      {isListed ? <SessionList open={open} onDeleted={leave} /> : null}
+      <OpenSession key="open" session={open} />
+    </div>
+  );
+}
+
+function OpenSession({ session }: { session: string }) {
+  const conversation = useConversation(session, "", (line) => {
+    location.hash = sessionAddress(line.id);
+  });
+  const { setup, problem, turns, fresh, asking, watched, notes, unanswered } = conversation;
   const [picked, setPicked] = useState(0);
   const [seed, setSeed] = useState<{ text: string; times: number }>();
   const [scope, setScope] = useState<CommandScope>();
@@ -78,18 +109,17 @@ export function AgentPage() {
   }, [asking?.job]);
 
   useEffect(() => {
+    setPicked(0);
+  }, [session]);
+
+  useEffect(() => {
     if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [turns.length, Boolean(asking)]);
+  }, [session, turns.length, Boolean(asking)]);
 
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
   const next = useFollowUps(turns, Boolean(asking));
 
   const ask = (question: string, on: CommandScope | undefined = scope) => conversation.ask(question, on);
-
-  const startOver = async () => {
-    await conversation.startOver();
-    setPicked(0);
-  };
 
   const pick = (suggestion: Suggestion) => {
     if (setup?.model.ready) ask(suggestion.question);
@@ -115,21 +145,26 @@ export function AgentPage() {
     location.replace(`#/${AGENT_PAGE}`);
   }, [setup, hash.value]);
 
-  if (problem) return <p class={NOTE}>Couldn't open the agent: {problem}</p>;
-  if (!setup) return <p class={LOADING}>Opening the agent…</p>;
+  if (problem) return <NotOpened problem={problem} />;
+  if (!setup || conversation.isOpening) return <p class={LOADING}>Opening the agent…</p>;
 
   const isReady = setup.model.ready;
+  const model = conversation.model ?? setup.model;
+  const line = sessions.value?.find((each) => each.id === session);
   const shownTurns = asking ? turns.filter((turn) => !turn.waiting.length) : turns;
   const modelMenu = (
     <ModelMenu
-      model={setup.model}
-      busy={Boolean(asking)}
-      hasConversation={turns.length > 0}
-      onChanged={conversation.changed}
+      model={model}
+      inSession={Boolean(session)}
+      onChanged={(changed) => {
+        conversation.changed(changed);
+        if (session) location.hash = sessionAddress("");
+      }}
     />
   );
   const composer = (large: boolean) => (
     <Composer
+      key={session}
       large={large}
       busy={Boolean(asking)}
       disabled={!isReady}
@@ -152,7 +187,7 @@ export function AgentPage() {
     </p>
   ));
 
-  if (!turns.length && !asking) {
+  if (!turns.length && !asking && !unanswered) {
     return (
       <div class={PAGE}>
         <Start setup={setup} composer={composer(true)} onPick={pick} onCommand={runCommand} />
@@ -166,11 +201,8 @@ export function AgentPage() {
       <div class={COLUMN}>
         <div class={TOP}>
           <AgentMark size={26} />
-          <span class="tw:font-semibold">Agent</span>
-          <Reads setup={setup} />
-          <button type="button" class={`${GHOST} tw:ml-auto`} onClick={startOver} disabled={Boolean(asking)}>
-            <Plus size={14} aria-hidden="true" /> New conversation
-          </button>
+          <SessionTitle id={session} title={line?.title ?? "Agent"} />
+          <ReadOnly />
         </div>
         <div class="tw:flex tw:flex-col tw:gap-12">
           {shownTurns.map((turn) => (
@@ -187,7 +219,16 @@ export function AgentPage() {
               onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
             />
           ))}
-          {asking ? <Working work={asking.work} startedAt={asking.startedAt} picked={picked} onPick={cite} /> : null}
+          {asking ? (
+            <Working
+              work={asking.work}
+              startedAt={asking.startedAt}
+              waiting={asking.isQueued ? queueWords(line?.ahead ?? 0) : ""}
+              picked={picked}
+              onPick={cite}
+            />
+          ) : null}
+          {unanswered ? <NoAnswer unanswered={unanswered} onRetry={() => ask(unanswered.question)} /> : null}
           <AskNext
             questions={next.questions}
             active={next.active}

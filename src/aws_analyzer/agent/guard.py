@@ -21,6 +21,8 @@ READ_PREFIXES = ("Get", "List", "Describe", "Head", "Filter")
 SEARCHES = frozenset({"bedrock-agent-runtime:Retrieve", "bedrock-agent-runtime:RetrieveAndGenerate", "dynamodb:Scan",
                       "dynamodb:Query"})
 
+_MAKING_CLIENTS = threading.RLock()
+
 
 class ReadOnlyError(PermissionError):
     """
@@ -40,17 +42,21 @@ class _GuardedSession:
     """
     A boto3 session whose every client goes through the guard. An analyzer the guard attaches to reads AWS through
     one in place of its own session, so a client it makes later (in another region, for another service, in any
-    method) is hooked as it's made. Everything else is the session's own.
+    method) is hooked as it's made. Everything else is the session's own. Clients are made one at a time: agents working
+    side by side share the boto3 session, which isn't safe to make them from on several threads.
     """
 
     def __init__(self, session: Any, guard: _Guard):
         self._session, self._guard = session, guard
 
     def client(self, *args: Any, **kwargs: Any) -> Any:
-        return self._guard.watch(self._session.client(*args, **kwargs))
+        with _MAKING_CLIENTS:
+            made = self._session.client(*args, **kwargs)
+        return self._guard.watch(made)
 
     def resource(self, *args: Any, **kwargs: Any) -> Any:
-        resource = self._session.resource(*args, **kwargs)
+        with _MAKING_CLIENTS:
+            resource = self._session.resource(*args, **kwargs)
         self._guard.watch(resource.meta.client)
         return resource
 

@@ -2,8 +2,8 @@
 Testing the agent on what's true in the account right now. A bank of fixed questions only works on data whose answers
 someone knows beforehand; here nobody does, so each trial works them out first:
 
-1. facts: the service's analyzer reads the account as it is (lambda_facts.py, s3_facts.py, stepfunctions_facts.py) into
-   a FactSheet: short sentences, each with a key, and none written by a model.
+1. facts: the service's analyzer reads the account as it is (<service>_facts.py, on what reading.py
+   shares) into a FactSheet: short sentences, each with a key, and none written by a model.
 2. questions: a model (the helper) writes questions from that sheet, each with the points a right answer states and
    the facts they rest on (questions.py). A point holding a number or a name its facts don't is turned down, so the
    helper can't make up an answer.
@@ -18,6 +18,9 @@ happens, which is what the lab's page draws. A new service is a <service>_facts.
 
 from __future__ import annotations
 
+from .apigateway_facts import read_apigateway_facts
+from .bedrock_kb_facts import read_bedrock_kb_facts
+from .dynamodb_facts import read_dynamodb_facts
 from .facts import Fact, FactSheet, Subject
 from .helper import Helper, TrialProblem, agent_like, agent_on
 from .lambda_facts import read_lambda_facts
@@ -29,4 +32,5 @@ from .stepfunctions_facts import read_stepfunctions_facts
 
 __all__ = ["FACT_READERS", "Fact", "FactSheet", "Helper", "Mark", "Point", "PointMark", "Subject", "TrialEvent",
            "TrialPlan", "TrialProblem", "TrialQuestion", "TrialRunner", "WrongClaim", "agent_like", "agent_on",
-           "question_kinds", "read_lambda_facts", "read_s3_facts", "read_stepfunctions_facts"]
+           "question_kinds", "read_apigateway_facts", "read_bedrock_kb_facts", "read_dynamodb_facts", "read_lambda_facts",
+           "read_s3_facts", "read_stepfunctions_facts"]

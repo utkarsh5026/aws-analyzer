@@ -21,6 +21,9 @@ from aws_analyzer._kit.errors import _aws_refusal
 from aws_analyzer.agent.analyzer import AgentAnalyzer
 from aws_analyzer.agent.answers import AgentAnswer, AgentStep
 from aws_analyzer.agent.grounding import check_grounding
+from .apigateway_facts import read_apigateway_facts
+from .bedrock_kb_facts import read_bedrock_kb_facts
+from .dynamodb_facts import read_dynamodb_facts
 from .facts import FactSheet, moved_facts
 from .helper import Helper, TrialProblem, agent_like
 from .lambda_facts import read_lambda_facts
@@ -30,7 +33,9 @@ from .s3_facts import read_s3_facts
 from .stepfunctions_facts import read_stepfunctions_facts
 
 FACT_READERS: dict[str, Callable[..., FactSheet]] = {"lambda": read_lambda_facts, "s3": read_s3_facts,
-                                                 "stepfunctions": read_stepfunctions_facts}
+                                                 "stepfunctions": read_stepfunctions_facts,
+                                                 "apigateway": read_apigateway_facts, "dynamodb": read_dynamodb_facts,
+                                                 "bedrock_kb": read_bedrock_kb_facts}
 MOST_QUESTIONS = 100
 MOST_SIDE_BY_SIDE = 6
 MARKER_CHECKED_ON = 2

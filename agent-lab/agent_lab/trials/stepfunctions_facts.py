@@ -9,19 +9,17 @@ wrongly shows up as a wrong answer. Of an execution's input only the names of fi
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
-from botocore.exceptions import BotoCoreError, ClientError
-
-from aws_analyzer._kit.errors import _error_name, _Hint
-from aws_analyzer._kit.fmt import _duration, _plural, human_money
+from aws_analyzer._kit.errors import _Hint
+from aws_analyzer._kit.fmt import _plural, human_money
 from aws_analyzer.agent.results import hide_secrets, share_pct
 from aws_analyzer.agent.toolkits.lambda_tools import code_locations
 from aws_analyzer.agent.toolkits.stepfunctions_tools import _sfn_module
 
 from .facts import ABOUT_ALL, NAMES_LISTED, Fact, FactSheet, Subject, Tell, listed, minute, say_nothing
+from .reading import Found, region_fact, took
 
 if TYPE_CHECKING:
     from aws_analyzer.stepfunctions import (Execution, FailureGroup, FailureReport, MachineNumbers,
@@ -40,50 +38,10 @@ _STATES_SHOWN = 30
 _FIELDS_SHOWN = 5
 _CAUSE_SHOWN = 200
 _COUNTED = f"By CloudWatch, over the last {DAYS} UTC days, today included"
-_READS = (ClientError, BotoCoreError, _Hint)
-
-
-@dataclass
-class _Found:
-    """
-    What was read about one state machine: its facts, the names inside it a question may use (its states, functions,
-    errors and executions), and what couldn't be read.
-    """
-
-    facts: list[Fact] = field(default_factory=list)
-    parts: set[str] = field(default_factory=set)
-    problems: list[str] = field(default_factory=list)
-
-    def add(self, machine: StateMachine, reads: Iterable[tuple[str, Callable[[], _Found]]]) -> _Found:
-        """
-        Adds what each read finds, one that fails becoming a problem, so it never takes the others with it.
-        """
-        for what, read in reads:
-            try:
-                found = read()
-            except _READS as exc:
-                self.problems.append(f"{machine.name}'s {what}: {_why(exc)}")
-                continue
-            self.facts += found.facts
-            self.parts |= found.parts
-            self.problems += found.problems
-        return self
-
-
-def _why(exc: Exception) -> str:
-    return _error_name(exc) if isinstance(exc, (ClientError, BotoCoreError)) else str(exc)
 
 
 def _fact(machine: StateMachine, key: str, says: str, *, moves: bool = False) -> Fact:
     return Fact(f"{machine.name}.{key}", machine.name, says, moves)
-
-
-def _took(seconds: float) -> str:
-    """
-    A run time, exactly and then as people say it: '10,800 seconds (3h 00m)'.
-    """
-    exact = f"{seconds:,.2f}".rstrip("0").rstrip(".") + " seconds"
-    return exact if seconds < 60 else f"{exact} ({_duration(seconds)})"
 
 
 # ================================================================ the region
@@ -92,13 +50,6 @@ def _took(seconds: float) -> str:
 def _failed_words(numbers: MachineNumbers) -> str:
     share = share_pct(numbers.unsuccessful, numbers.succeeded + numbers.unsuccessful) or 0
     return f"{numbers.unsuccessful:,} of {numbers.started:,} executions didn't succeed ({share}%)"
-
-
-def _region_fact(key: str, rows: list[str], some: str, none: str, *, moves: bool = False) -> Fact:
-    """
-    A fact that lists the state machines something is so of, or says there are none.
-    """
-    return Fact(f"region.{key}", ABOUT_ALL, f"{some}: {listed(rows)}." if rows else none, moves)
 
 
 def _count_facts(overview: Overview, prices: dict[str, float]) -> list[Fact]:
@@ -116,15 +67,15 @@ def _count_facts(overview: Overview, prices: dict[str, float]) -> list[Fact]:
     facts = [
         Fact("region.totals_7d", ABOUT_ALL, f"{_COUNTED}, {started:,} executions started and {failed:,} failed, timed out "
                                             "or were aborted, over all the state machines.", moves=True),
-        _region_fact("failed_7d", [f"{each.name}: {_failed_words(numbers)}" for each, numbers in failing],
+        region_fact("failed_7d", [f"{each.name}: {_failed_words(numbers)}" for each, numbers in failing],
                      f"{_COUNTED}, executions that failed, timed out or were aborted, most first",
                      f"{_COUNTED}, every execution that finished succeeded.", moves=True),
-        _region_fact("busiest_7d", [f"{each.name} ({_plural(numbers.started, 'execution')})" for each, numbers in ran],
+        region_fact("busiest_7d", [f"{each.name} ({_plural(numbers.started, 'execution')})" for each, numbers in ran],
                      f"{_COUNTED}, started most often first", f"{_COUNTED}, no state machine was started.", moves=True),
-        _region_fact("not_started_7d", [each.name for each, numbers in counted if not numbers.started],
+        region_fact("not_started_7d", [each.name for each, numbers in counted if not numbers.started],
                      f"{_COUNTED}, not started at all", f"{_COUNTED}, every state machine was started at least once.",
                      moves=True),
-        _region_fact("throttled_7d", [f"{each.name} ({numbers.throttled:,})" for each, numbers in counted
+        region_fact("throttled_7d", [f"{each.name} ({numbers.throttled:,})" for each, numbers in counted
                                       if numbers.throttled],
                      f"{_COUNTED}, starts turned away by throttling", f"{_COUNTED}, no start was throttled.", moves=True)]
     if len(by_share) > 1:
@@ -168,14 +119,14 @@ def _definition_comparisons(machines: list[StateMachine]) -> list[Fact]:
             callers.setdefault(function, []).append(machine.name)
     shared = [f"{function} (by {' and '.join(names)})" for function, names in sorted(callers.items()) if len(names) > 1]
     return [
-        _region_fact("express", express, "Express workflows", "Every state machine is a Standard workflow."),
-        _region_fact("no_retry", unretried, "Calling a Lambda function with no Retry for Lambda's own errors",
+        region_fact("express", express, "Express workflows", "Every state machine is a Standard workflow."),
+        region_fact("no_retry", unretried, "Calling a Lambda function with no Retry for Lambda's own errors",
                      "Every state that calls a Lambda function retries Lambda's own errors."),
-        _region_fact("waits_for_ever", waiting, "Waiting for a callback with no timeout or heartbeat",
+        region_fact("waits_for_ever", waiting, "Waiting for a callback with no timeout or heartbeat",
                      "No state waits for a callback without a timeout or heartbeat."),
-        _region_fact("no_record", dark, "Express with logging off, so executions leave no record",
+        region_fact("no_record", dark, "Express with logging off, so executions leave no record",
                      "Every state machine's executions leave a record that can be read."),
-        _region_fact("shared_functions", shared, "Lambda functions more than one state machine calls",
+        region_fact("shared_functions", shared, "Lambda functions more than one state machine calls",
                      "No Lambda function is called by more than one state machine.")]
 
 
@@ -267,7 +218,7 @@ def _number_facts(machine: StateMachine, numbers: MachineNumbers, prices: dict[s
         f"{_failed_words(numbers)}."), moves=True)]
     if numbers.avg_ms is not None:
         facts.append(_fact(machine, "run_time", f"{_COUNTED}, an execution of {machine.name} took "
-                                                f"{_took(numbers.avg_ms / 1000)} on average.", moves=True))
+                                                f"{took(numbers.avg_ms / 1000)} on average.", moves=True))
     cost = _sfn_module().monthly_cost(machine, numbers, prices)
     if cost is not None:
         facts.append(_fact(machine, "cost", f"{machine.name} costs an estimated {human_money(cost)} a month.",
@@ -275,14 +226,14 @@ def _number_facts(machine: StateMachine, numbers: MachineNumbers, prices: dict[s
     return facts
 
 
-def _warning_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: MachineNumbers | None) -> _Found:
+def _warning_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: MachineNumbers | None) -> Found:
     """
     What the analyzer warns about, once the limits of what the state machine calls are read too.
     """
     sfn = _sfn_module()
     core.read_connections(machine)
     warnings = [text for level, text in sfn.machine_findings(machine, numbers) if level == "warn"]
-    return _Found([_fact(machine, f"warning_{number}", f"A warning about {machine.name}: {hide_secrets(text)}", moves=True)
+    return Found([_fact(machine, f"warning_{number}", f"A warning about {machine.name}: {hide_secrets(text)}", moves=True)
                    for number, text in enumerate(warnings[:_WARNINGS], 1)],
                   problems=[f"what {machine.name} calls ({section}): {code}" for section, code in machine.errors.items()])
 
@@ -318,23 +269,23 @@ def _cause_facts(report: FailureReport, group: FailureGroup, number: int) -> lis
     return facts
 
 
-def _lambda_run_facts(core: StepFunctionsAnalyzer, machine: StateMachine, failed: Execution) -> _Found:
+def _lambda_run_facts(core: StepFunctionsAnalyzer, machine: StateMachine, failed: Execution) -> Found:
     """
     The Lambda run that broke an execution: what it raised, and the line of code its traceback ends at.
     """
     detail = core.execution(failed.arn, started=failed.start)
     run, step = detail.lambda_run, detail.failed_step
     if run is None or step is None or not run.error:
-        return _Found()
+        return Found()
     frames = code_locations("\n".join(event.message for event in run.events))
     where = f", raised at {frames[-1]['file']} line {frames[-1]['line']}" if frames else ""
     memory = (f"; it used {run.report.max_memory:,} MB of its {run.report.memory:,} MB of memory" if run.report else "")
-    return _Found([_fact(machine, "behind_newest", (
+    return Found([_fact(machine, "behind_newest", (
         f"{failed.name} of {machine.name} was broken by a run of the Lambda function {step.function} in its state "
         f"{step.name}, whose log says: \"{hide_secrets(run.error[1])}\"{where}{memory}."))])
 
 
-def _missing_facts(core: StepFunctionsAnalyzer, machine: StateMachine, failed: Execution) -> _Found:
+def _missing_facts(core: StepFunctionsAnalyzer, machine: StateMachine, failed: Execution) -> Found:
     """
     The fields a failed execution's input lacked beside the newest that succeeded before it, by name. Nothing when none
     did: there's no execution to compare it with.
@@ -342,16 +293,16 @@ def _missing_facts(core: StepFunctionsAnalyzer, machine: StateMachine, failed: E
     try:
         compared = core.compare(failed.arn, machine=machine.arn)
     except _Hint:
-        return _Found()
+        return Found()
     lacking = [each.path for each in compared.inputs if each.kind == "missing"]
     if not lacking:
-        return _Found()
-    return _Found([_fact(machine, "input_lacks", (
+        return Found()
+    return Found([_fact(machine, "input_lacks", (
         f"The input of {failed.name}, an execution of {machine.name} that failed, has no {listed(lacking[:_FIELDS_SHOWN])}, "
         f"which {compared.other.execution.name}'s, that succeeded, had."))], {compared.other.execution.name})
 
 
-def _failure_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: MachineNumbers | None) -> _Found:
+def _failure_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: MachineNumbers | None) -> Found:
     """
     Why a state machine's executions fail, grouped, then the newest failure of the biggest group from the inside.
     """
@@ -359,7 +310,7 @@ def _failure_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: 
     counted = f"; CloudWatch, by UTC day, counts {numbers.unsuccessful:,}" if numbers else ""
     kept = "log" if machine.is_express else "list of executions"
     held = f"at least {report.read:,}" if report.truncated else f"{report.read:,}"
-    found = _Found([_fact(machine, "failed_7d", (
+    found = Found([_fact(machine, "failed_7d", (
         f"{machine.name}'s {kept} for the last {DAYS} days, to the minute, holds {held} that failed, timed out or were "
         f"aborted{counted}."), moves=True)])
     for number, group in enumerate(report.groups[:_CAUSES], 1):
@@ -368,27 +319,27 @@ def _failure_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: 
     newest = report.groups[0].newest if report.groups else None
     if newest is None:
         return found
-    inside: list[tuple[str, Callable[[], _Found]]] = [
+    inside: list[tuple[str, Callable[[], Found]]] = [
         ("newest failure's Lambda run", lambda: _lambda_run_facts(core, machine, newest))]
     if not machine.is_express:
         inside.append(("newest failure beside a success", lambda: _missing_facts(core, machine, newest)))
-    return found.add(machine, inside)
+    return found.add(machine.name, inside)
 
 
 # ================================================================ its executions
 
 
-def _running_facts(core: StepFunctionsAnalyzer, machine: StateMachine) -> _Found:
+def _running_facts(core: StepFunctionsAnalyzer, machine: StateMachine) -> Found:
     """
     The executions running now, however long ago they started, and where the oldest one is.
     """
     if machine.is_express:
-        return _Found()
+        return Found()
     page = core.executions(machine.arn, status="running", since=None, limit=RUNNING_READ)
     if not page.executions:
-        return _Found([_fact(machine, "running", f"No execution of {machine.name} is running now.", moves=True)])
+        return Found([_fact(machine, "running", f"No execution of {machine.name} is running now.", moves=True)])
     if page.truncated:
-        return _Found([_fact(machine, "running", f"More than {RUNNING_READ} executions of {machine.name} are running now.",
+        return Found([_fact(machine, "running", f"More than {RUNNING_READ} executions of {machine.name} are running now.",
                              moves=True)])
     oldest = page.executions[-1]
     steps = core.execution(oldest.arn, logs=False).steps
@@ -396,37 +347,37 @@ def _running_facts(core: StepFunctionsAnalyzer, machine: StateMachine) -> _Found
     at = f", and the state it's at is {waiting[-1].name}" if waiting else ""
     since = f", started at {minute(oldest.start)}" if oldest.start else ""
     says = f"{_plural(len(page.executions), 'execution')} of {machine.name} running now. The oldest is {oldest.name}{since}{at}."
-    return _Found([_fact(machine, "running", says, moves=True)], {oldest.name})
+    return Found([_fact(machine, "running", says, moves=True)], {oldest.name})
 
 
-def _success_facts(core: StepFunctionsAnalyzer, machine: StateMachine) -> _Found:
+def _success_facts(core: StepFunctionsAnalyzer, machine: StateMachine) -> Found:
     """
     The newest execution that succeeded: how long it took, and the state it spent the longest in.
     """
     if machine.is_express and machine.log_level != "ALL":
-        return _Found()
+        return Found()
     page = core.executions(machine.arn, status="succeeded", since=f"{DAYS}d", limit=1)
     if not page.executions:
-        return _Found()
+        return Found()
     newest = page.executions[0]
     detail = core.execution(newest.arn, logs=False, started=newest.start)
     timed = [step for step in detail.steps if step.depth == 0 and step.seconds is not None]
     if newest.seconds is None or newest.start is None or not timed:
-        return _Found()
+        return Found()
     slowest = max(timed, key=lambda step: step.seconds or 0)
     says = (f"The newest execution of {machine.name} that succeeded is {newest.name}: it started at {minute(newest.start)} and "
-            f"took {_took(newest.seconds)}, the longest of it in {slowest.name} ({_took(slowest.seconds or 0)}).")
-    return _Found([_fact(machine, "last_success", says, moves=True)], {newest.name})
+            f"took {took(newest.seconds)}, the longest of it in {slowest.name} ({took(slowest.seconds or 0)}).")
+    return Found([_fact(machine, "last_success", says, moves=True)], {newest.name})
 
 
-def _machine_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: MachineNumbers | None) -> _Found:
+def _machine_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: MachineNumbers | None) -> Found:
     """
     Everything looked up about one state machine. An Express workflow with logging off has no executions to read.
     """
-    whole = _Found(_definition_facts(machine), {state.name for state in machine.states} | set(machine.functions))
+    whole = Found(_definition_facts(machine), {state.name for state in machine.states} | set(machine.functions))
     if numbers is not None:
         whole.facts += _number_facts(machine, numbers, core.prices)
-    reads: list[tuple[str, Callable[[], _Found]]] = [("warnings", lambda: _warning_facts(core, machine, numbers))]
+    reads: list[tuple[str, Callable[[], Found]]] = [("warnings", lambda: _warning_facts(core, machine, numbers))]
     if machine.has_executions:
         reads += [("failures", lambda: _failure_facts(core, machine, numbers)),
                   ("running executions", lambda: _running_facts(core, machine)),
@@ -434,7 +385,7 @@ def _machine_facts(core: StepFunctionsAnalyzer, machine: StateMachine, numbers: 
     else:
         whole.facts.append(_fact(machine, "no_record", f"{machine.name} is an Express workflow with logging off, so its "
                                                        "executions leave no record and why one failed can't be read."))
-    return whole.add(machine, reads)
+    return whole.add(machine.name, reads)
 
 
 # ================================================================ the sheet
@@ -463,7 +414,7 @@ def read_stepfunctions_facts(core: StepFunctionsAnalyzer, *, looked_at: int = LO
     closer = _worth_a_look(overview, looked_at)
     sheet.looked_at = [machine.name for machine in closer]
 
-    def look(machine: StateMachine) -> _Found:
+    def look(machine: StateMachine) -> Found:
         tell(f"Reading why {machine.name}'s executions fail, and what's running")
         return _machine_facts(core, machine, overview.numbers.get(machine.arn))
 

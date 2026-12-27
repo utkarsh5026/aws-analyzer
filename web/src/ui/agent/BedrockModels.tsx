@@ -206,11 +206,14 @@ function TypedInstead({ problem, onUse }: { problem: string; onUse: (id: string)
 export function BedrockModels({
   busy,
   picked,
+  sessionModel,
   onPick,
 }: {
   busy: boolean;
   /** The model picked and waiting for a yes, which stays marked. */
   picked: string;
+  /** The open session's model, which gets the tick; '' for the one new sessions answer with. */
+  sessionModel: string;
   onPick: (choice: ModelChoice) => void;
 }) {
   const { data, problem, loading, again } = useModels();
@@ -221,6 +224,7 @@ export function BedrockModels({
 
   const groups = data ? pickerGroups(data, query, reach) : [];
   const lines = flatLines(groups);
+  const inUse = sessionModel || data?.in_use;
   const hidden = data && !query.trim() ? leftOut(data) : 0;
 
   useEffect(() => search.current?.focus(), []);
@@ -228,7 +232,7 @@ export function BedrockModels({
     if (!data) return;
     const starting = startingReach(data);
     setReach(starting);
-    setMarked(flatLines(pickerGroups(data, query, starting)).findIndex((line) => line.sends === data.in_use));
+    setMarked(flatLines(pickerGroups(data, query, starting)).findIndex((line) => line.sends === inUse));
   }, [data]);
 
   const use = (line: PickerLine | undefined) => {
@@ -298,7 +302,7 @@ export function BedrockModels({
                     line={line}
                     place={at}
                     isMarked={at === marked || (Boolean(picked) && line.sends === picked)}
-                    isInUse={Boolean(line.sends) && line.sends === data?.in_use}
+                    isInUse={Boolean(line.sends) && line.sends === inUse}
                     onPick={() => use(line)}
                     onPoint={() => setMarked(at)}
                   />

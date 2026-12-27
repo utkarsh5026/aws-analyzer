@@ -1,12 +1,12 @@
 /**
- * The agent's endpoints (server/agent_chat.py): what it answers with and reads, a question asked as a job (its steps
- * streamed as 'step' events while it works, then a 'turn'), the choice on a big read, a new conversation and another
- * model.
+ * The agent's endpoints: what it answers with and reads (server/agent_chat.py), and its sessions, several conversations
+ * at once (server/agent_sessions.py): each question a job (its steps streamed as 'step' events while it works, then a
+ * 'turn'), the choice on a big read, a session's title, and the day's limit.
  */
 
 import type { MarkdownNode } from "../blocks/bedrockTypes";
 import type { Finding } from "../blocks/types";
-import { api } from "./client";
+import { api, apiDelete, apiPatch } from "./client";
 import type { ModelRoute } from "./models";
 import type { JobSummary } from "./types";
 
@@ -236,19 +236,71 @@ export interface CommandScope {
   target: string;
 }
 
-export interface AgentConversation {
-  thread: string;
-  turns: AgentTurn[];
-  waiting: boolean;
-}
-
 /** What the page opens with. */
-export interface AgentSetup extends AgentConversation, AgentCommands {
+export interface AgentSetup extends AgentCommands {
+  /** The model new sessions answer with. */
   model: AgentModel;
   toolkits: AgentToolkit[];
   suggestions: Suggestion[];
   region: string;
+}
+
+/** What a session is doing: waiting for its turn, working, waiting for a choice, or how its last question ended. */
+export type SessionState = "queued" | "working" | "needs_you" | "done" | "failed" | "stopped";
+
+/** A session as the list shows it. */
+export interface SessionLine {
+  id: string;
+  title: string;
+  /** What it was started about, as the page that started it named it ('lambda_functions|orders-etl'); '' for nothing. */
+  about: string;
+  state: SessionState;
+  /** What it's doing now, what it waits for, why it failed, or how its last answer begins. */
+  more: string;
+  questions: number;
+  /** How many questions start before a queued one. */
+  ahead: number;
+  /** The job of the question at work, '' for none. */
+  job: string;
+  /** How long the question at work has taken, else the last one. */
+  seconds: number;
+  /** null when its model's price isn't known. */
+  cost: number | null;
+  updated: string;
+}
+
+/** What today's questions cost, every session's together, and the limits. */
+export interface AgentDay {
+  usd: number;
+  usd_limit: number;
+  /** Tokens of models whose price isn't known, held to a limit of their own. */
+  unpriced_tokens: number;
+  tokens_limit: number;
+  at_once: number;
+}
+
+export interface AgentSessions {
+  sessions: SessionLine[];
+  /** null before the first session. */
+  day: AgentDay | null;
+}
+
+/** A session as its page opens it. */
+export interface OpenedSession {
+  session: SessionLine;
+  /** The model it answers with, which stays its own when another is picked for new sessions. */
+  model: AgentModel;
+  turns: AgentTurn[];
   busy: JobSummary | null;
+  /** Its last question when that ended without an answer, and why. */
+  unanswered: string;
+  problem: string;
+}
+
+/** A question taken: its session, and the job to follow it by. */
+export interface AskedSession {
+  session: SessionLine;
+  job: JobSummary;
 }
 
 export interface ModelAsked {
@@ -266,25 +318,59 @@ export function readSetup(): Promise<AgentSetup> {
   return api<AgentSetup>(`${BASE}/setup`);
 }
 
-/**
- * Starts a question (or a command, run on `scope` when it names no target); its job's events stream the agent's
- * steps, then the turn.
- */
-export function askAgent(
-  question: string,
-  isNew = false,
-  scope?: CommandScope,
-  focus?: AskedFocus,
-): Promise<{ job: JobSummary }> {
-  return api<{ job: JobSummary }>(`${BASE}/ask`, {
-    question,
-    new: isNew,
-    ...(scope ?? {}),
-    ...(focus ? { focus } : {}),
-  });
+/** What goes with a question: for a command the page's scope, and what the page shows. */
+export interface Asking {
+  scope?: CommandScope;
+  focus?: AskedFocus;
 }
 
-/** What a page shows, as POST /api/agent/ask and /focus take it (lib/askFocus.ts's PageFocus, without its extras). */
+function questionBody(question: string, { scope, focus }: Asking) {
+  return { question, ...(scope ?? {}), ...(focus ? { focus } : {}) };
+}
+
+function sessionPath(id: string): string {
+  return `${BASE}/sessions/${encodeURIComponent(id)}`;
+}
+
+/** Every session, the one that changed last first. */
+export function readSessions(): Promise<AgentSessions> {
+  return api<AgentSessions>(`${BASE}/sessions`);
+}
+
+export function readSession(id: string): Promise<OpenedSession> {
+  return api<OpenedSession>(sessionPath(id));
+}
+
+/** Starts a session with a question (or a command, run on the scope when it names no target). */
+export function startSession(question: string, about: string, asking: Asking): Promise<AskedSession> {
+  return api<AskedSession>(`${BASE}/sessions`, { ...questionBody(question, asking), about });
+}
+
+/** Asks a session something more. */
+export function askSession(id: string, question: string, asking: Asking): Promise<AskedSession> {
+  return api<AskedSession>(`${sessionPath(id)}/ask`, questionBody(question, asking));
+}
+
+/** Goes on with a session's question that waits on a big read. */
+export function resumeSession(id: string, choice: "go" | "smaller" | "skip"): Promise<AskedSession> {
+  return api<AskedSession>(`${sessionPath(id)}/resume`, { choice });
+}
+
+export function renameSession(id: string, title: string): Promise<{ session: SessionLine }> {
+  return apiPatch<{ session: SessionLine }>(sessionPath(id), { title });
+}
+
+/** Forgets a session, stopping it first; the ones left. */
+export function deleteSession(id: string): Promise<AgentSessions> {
+  return apiDelete<AgentSessions>(sessionPath(id));
+}
+
+/** Changes what a day's questions may cost, in USD. */
+export function setDayLimit(usd: number): Promise<AgentDay> {
+  return api<AgentDay>(`${BASE}/limits`, { usd });
+}
+
+/** What a page shows, as the sessions' routes and POST /api/agent/focus take it (lib/askFocus.ts's PageFocus, without its extras). */
 export interface AskedFocus {
   service: string;
   kind: string;
@@ -304,20 +390,12 @@ export function readFocus(focus: AskedFocus): Promise<FocusRead> {
   return api<FocusRead>(`${BASE}/focus`, focus);
 }
 
-/** Goes on with the question that waits on a big read. */
-export function resumeAgent(choice: "go" | "smaller" | "skip"): Promise<{ job: JobSummary }> {
-  return api<{ job: JobSummary }>(`${BASE}/resume`, { choice });
-}
-
-export function newConversation(): Promise<AgentConversation> {
-  return api<AgentConversation>(`${BASE}/new`, {});
-}
-
 /** The region's Bedrock models, kept by the server for a few minutes; `refresh` lists them afresh. */
 export function readAgentModels(refresh = false): Promise<AgentModels> {
   return api<AgentModels>(`${BASE}/models${refresh ? "?refresh=true" : ""}`);
 }
 
+/** Picks the model new sessions answer with. */
 export function useModel(asked: ModelAsked): Promise<AgentSetup> {
   return api<AgentSetup>(`${BASE}/model`, asked);
 }
