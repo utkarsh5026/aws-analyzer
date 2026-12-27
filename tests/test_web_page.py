@@ -279,6 +279,7 @@ def served() -> Iterator[str]:
         runner = ReportRunner(Settings(region="us-east-1"), views=SERVED_VIEWS)
         port = _free_port()
         app = create_app(runner, TOKEN, cookie=f"aws_analyzer_{port}", agent=SERVED_AGENT["view"])
+        SERVED_AGENT["sessions"] = app.state.agent_sessions
         config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
         server = uvicorn.Server(config)
         thread = threading.Thread(target=server.run, daemon=True)
@@ -3397,8 +3398,181 @@ def test_a_slash_in_the_agents_box_lists_its_commands(page, served):
     page.locator(".aa-ag-hint", has_text="Why is it slow?").wait_for()
 
 
+def _forget_sessions() -> None:
+    """
+    The agent as it is before its first question: no session, whichever test ran before.
+    """
+    board = SERVED_AGENT["sessions"].board
+    for session in board.all():
+        board.delete(session.id)
+
+
+def _newest_session():
+    """
+    The agent's session that changed last.
+    """
+    return SERVED_AGENT["sessions"].board.all()[0]
+
+
+HELD_WORD = "patiently"
+FOUR_ANSWERS_MS = 30_000
+
+
+@pytest.fixture
+def held_answers(monkeypatch, served):
+    """
+    Keeps the model from answering a question with HELD_WORD in it until the event is set, so sessions stay at work for
+    as long as a test looks at them.
+    """
+    gate = threading.Event()
+    served_model = type(SERVED_AGENT["view"].core.given_chat_model)
+    generate = served_model._generate
+
+    def held(self, messages, *args, **kwargs):
+        asked = [str(message.content) for message in messages if message.type == "human"]
+        if HELD_WORD in asked[-1]:
+            gate.wait(SERVER_START_SECONDS)
+        return generate(self, messages, *args, **kwargs)
+
+    monkeypatch.setattr(served_model, "_generate", held)
+    yield gate
+    gate.set()
+    _forget_sessions()
+
+
+def _ask_the_agent(page: Page, question: str) -> None:
+    """
+    Asks it in the box, and waits until its session is the one open.
+    """
+    box = page.locator(".aa-ag-input")
+    box.fill(question)
+    box.press("Enter")
+    page.locator(".aa-as-row.aa-on", has_text=question[:len("Question 1")]).wait_for()
+
+
+def test_several_questions_are_worked_on_at_once_and_all_are_in_view(page, served, held_answers):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    assert page.locator(".aa-as-rail").count() == 0
+
+    for number in range(1, 5):
+        _ask_the_agent(page, f"Question {number}, patiently: which Lambda failed?")
+        assert _hash(page).startswith("#/agent/")
+        page.locator(".aa-as-new").click()
+        page.locator(".aa-as-new.aa-on").wait_for()
+
+    expect(page.locator(".aa-as-working .aa-as-row")).to_have_count(4)
+    expect(page.locator(".aa-as-working .aa-as-row", has_text="Next in line")).to_have_count(1)
+    expect(page.locator(".aa-agents")).to_contain_text("4 working")
+
+    held_answers.set()
+    expect(page.locator(".aa-as-ended .aa-as-row")).to_have_count(4, timeout=FOUR_ANSWERS_MS)
+    expect(page.locator(".aa-agents")).to_have_count(0)
+    page.locator(".aa-as-row", has_text="Question 2").locator(".aa-as-open").click()
+    expect(page.locator(".aa-ag-turn")).to_have_count(1)
+    expect(page.locator(".aa-ag-turn .aa-ag-answer")).to_contain_text("orders-etl")
+    expect(page.locator(".aa-as-title")).to_contain_text("Question 2")
+
+    page.reload()
+    expect(page.locator(".aa-ag-turn .aa-ag-answer")).to_contain_text("orders-etl")
+
+
+WATCH_NEW_SESSION = """() => new Promise((done) => {
+  const looks = [];
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => {
+    const isNew = document.querySelector(".aa-as-new.aa-on") !== null;
+    looks.push({ isNew, isOldShown: document.querySelector(".aa-ag-working") !== null });
+    if (looks.length < 400) port2.postMessage(0);
+    else done(looks);
+  };
+  document.querySelector(".aa-as-new").click();
+  port2.postMessage(0);
+})"""
+
+
+def test_a_new_session_never_shows_the_one_just_left(page, served, held_answers):
+    """
+    Looks at the page between every two things the browser does: a box of the old session, still there for a moment,
+    would lose what's typed in it.
+    """
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    _ask_the_agent(page, "Question 1, patiently: which Lambda failed?")
+    page.locator(".aa-ag-working").wait_for()
+
+    looks = page.evaluate(WATCH_NEW_SESSION)
+    page.locator(".aa-as-new.aa-on").wait_for()
+
+    assert [look for look in looks if look["isNew"] and look["isOldShown"]] == []
+    expect(page.locator(".aa-ag-working")).to_have_count(0)
+
+
+def test_a_session_is_renamed_while_it_works_and_deleted_on_a_second_click(page, served, held_answers):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    _ask_the_agent(page, "Question 1, patiently: which Lambda failed?")
+    page.locator(".aa-ag-working").wait_for()
+
+    page.get_by_role("button", name="Rename this session").click()
+    page.get_by_label("The session's title").fill("Last night's failures")
+    page.get_by_label("The session's title").press("Enter")
+    expect(page.locator(".aa-as-title")).to_have_text("Last night's failures")
+    expect(page.locator(".aa-as-row.aa-on")).to_contain_text("Last night's failures")
+
+    held_answers.set()
+    page.locator(".aa-ag-turn .aa-ag-answer").wait_for()
+    row = page.locator(".aa-as-row.aa-on")
+    row.hover()
+    row.locator(".aa-as-delete").click()
+    expect(row.locator(".aa-as-delete")).to_have_text("Delete?")
+    row.locator(".aa-as-delete").click()
+
+    page.wait_for_function("location.hash === '#/agent'")
+    expect(page.locator(".aa-as-rail")).to_have_count(0)
+
+
+def test_a_question_stopped_before_its_turn_can_be_asked_again(page, served, held_answers):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    for number in range(1, 5):
+        _ask_the_agent(page, f"Question {number}, patiently: which Lambda failed?")
+        if number < 4:
+            page.locator(".aa-as-new").click()
+            page.wait_for_function("location.hash === '#/agent'")
+    expect(page.locator(".aa-ag-working")).to_contain_text("Next in line")
+
+    page.get_by_role("button", name="Stop").click()
+
+    page.locator(".aa-ag-unanswered").wait_for()
+    held_answers.set()
+    page.get_by_role("button", name="Ask again").click()
+    page.locator(".aa-ag-turn .aa-ag-answer").wait_for()
+    assert page.locator(".aa-ag-unanswered").count() == 0
+
+
+def test_the_ask_drawer_keeps_a_session_for_each_thing(page, served):
+    _forget_sessions()
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-ask-agent").click()
+    drawer = page.locator(".aa-ask")
+    drawer.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours?")
+    drawer.locator(".aa-ag-input").press("Enter")
+    drawer.locator(".aa-ag-answer").first.wait_for()
+
+    page.evaluate("location.hash = '#/lambda_functions/@function/report-api'")
+    expect(drawer.locator(".aa-ag-answer")).to_have_count(0)
+    page.evaluate("location.hash = '#/lambda_functions/@function/orders-etl'")
+    expect(drawer.locator(".aa-ag-answer")).to_have_count(1)
+
+    drawer.get_by_role("button", name="New session").click()
+    expect(drawer.locator(".aa-ag-answer")).to_have_count(0)
+    assert len(SERVED_AGENT["sessions"].board.all()) == 1
+
+
 def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(page, served):
-    SERVED_AGENT["view"].core.new_conversation()
+    _forget_sessions()
     page.goto(f"{served}/?token={TOKEN}#/agent")
     page.locator(".aa-ag-input").fill("Which Lambda failed in the last 24 hours, and why?")
     page.locator(".aa-ag-input").press("Enter")
@@ -3422,7 +3596,7 @@ def test_an_answer_folds_its_tool_calls_and_a_citation_opens_the_one_it_cites(pa
 
 
 def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
-    SERVED_AGENT["view"].core.new_conversation()
+    _forget_sessions()
     _open(page, served, "#/lambda_functions/@function/orders-etl?tab=code")
     page.locator(".aa-ask-agent").click()
 
@@ -3437,7 +3611,7 @@ def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
     drawer.locator(".aa-ag-asked-about", has_text="orders-etl · Code tab").first.wait_for()
     drawer.locator(".aa-ag-answer").first.wait_for()
     assert _hash(page).startswith("#/lambda_functions/@function/orders-etl")
-    assert SERVED_AGENT["view"].core.history[-1].focus.value("function") == "orders-etl"
+    assert _newest_session().answers[-1].focus.value("function") == "orders-etl"
 
     drawer.get_by_role("button", name="Close").click()
     page.locator(".aa-ask-agent[aria-expanded=false]").wait_for()
@@ -3445,7 +3619,7 @@ def test_the_ask_drawer_asks_about_the_page_it_sits_beside(page, served):
 
 
 def test_an_answer_offers_questions_to_ask_next(page, served):
-    SERVED_AGENT["view"].core.new_conversation()
+    _forget_sessions()
     page.goto(f"{served}/?token={TOKEN}#/agent")
     box = page.locator(".aa-ag-input")
     box.fill("Which Lambda failed in the last 24 hours?")
@@ -3464,15 +3638,15 @@ def test_an_answer_offers_questions_to_ask_next(page, served):
     expect(box).to_have_value(questions[1])
     expect(page.locator(".aa-ag-ghost")).to_have_count(0)
 
-    asked = len(SERVED_AGENT["view"].core.history)
+    asked = len(_newest_session().answers)
     box.fill("")
     rows.nth(0).click()
     expect(box).to_have_value(questions[0])
-    assert len(SERVED_AGENT["view"].core.history) == asked
+    assert len(_newest_session().answers) == asked
 
 
 def test_the_ask_drawer_offers_short_questions_to_ask_next(page, served):
-    SERVED_AGENT["view"].core.new_conversation()
+    _forget_sessions()
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     page.locator(".aa-ask-agent").click()
     drawer = page.locator(".aa-ask")

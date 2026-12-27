@@ -64,7 +64,8 @@ class Job:
     arguments as form texts), when it started, its state (running, done, failed or stopped), its events and the
     Event that Stop sets. `shown` False keeps it out of GET /api/jobs (and so the page's jobs): work a page starts
     for itself, such as an S3 folder's listing, that it follows and stops on its own. `errand` makes its end a
-    notification (notifications/errands.py), and `outcome`, set before it finishes, says how it went.
+    notification (notifications/errands.py), and `outcome`, set before it finishes, says how it went. `on_stop` is called
+    when Stop is pressed, for work that has to hear it at once (a question still waiting for its turn).
     """
 
     service: str
@@ -74,6 +75,7 @@ class Job:
     shown: bool = True
     errand: Errand | None = None
     outcome: Outcome | None = None
+    on_stop: Callable[[], None] | None = None
     id: str = field(default_factory=lambda: secrets.token_urlsafe(9))
     started_at: str = field(default_factory=lambda: _utcnow().isoformat().replace("+00:00", "Z"))
     state: str = RUNNING
@@ -208,14 +210,21 @@ class JobBoard:
         """
         Keeps the job and runs work(job) on a worker thread; work must end it (job.finish).
         """
+        self.keep(job)
+        self._pool.submit(work, job)
+        return job
+
+    def keep(self, job: Job) -> None:
+        """
+        Keeps a job that runs on threads of its own (the agent's sessions), so the page follows and stops it like any
+        other; whoever runs it must end it (job.finish).
+        """
         with self._lock:
             self._forget_old()
             self._jobs[job.id] = job
         if self.desk is not None:
             job._on_end = self.desk.ended
             self.desk.started(job)
-        self._pool.submit(work, job)
-        return job
 
     def get(self, job_id: str) -> Job | None:
         with self._lock:
@@ -238,6 +247,8 @@ class JobBoard:
         job.stop.set()
         job.add("note", {"text": "Stopping: it stops at its next step, and shows what it read so far.",
                          "level": "info"})
+        if job.on_stop is not None:
+            job.on_stop()
         return job
 
     def shutdown(self) -> None:

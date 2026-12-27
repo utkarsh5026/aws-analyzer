@@ -13,9 +13,11 @@
 
 import { ArrowUpRight, Plus, X } from "lucide-preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { sessions } from "../../agentSessions";
 import { type AgentCommandInfo, type AskedFocus, readFocus } from "../../api/agent";
-import { AGENT_PAGE, callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
+import { callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { commandsFor } from "../../lib/agentCommands";
+import { aboutThing, queueWords, sessionAbout, sessionAddress } from "../../lib/agentSessions";
 import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
 import { clampAskWidth, KEY_STEP, widthAt } from "../../lib/askWidth";
 import { askWidth, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
@@ -23,6 +25,7 @@ import { LOADING } from "../look";
 import { Answered } from "./Answer";
 import { AskNext, useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
+import { NoAnswer } from "./NoAnswer";
 import { OpenLink } from "./opening";
 import { AgentMark, NOTE } from "./parts";
 import { useConversation } from "./useConversation";
@@ -76,8 +79,9 @@ function askedOf(focus: PageFocus): AskedFocus {
   return { service: focus.service, kind: focus.kind, region: focus.region, parts: focus.parts };
 }
 
-/** The drawer's head: its name, a new conversation, the conversation in the Agent tab, and close. */
-function Head({ busy, onNew }: { busy: boolean; onNew: () => void }) {
+/** The drawer's head: its name, a new session about this thing (the one at work goes on), the session in the Agent tab,
+ * and close. */
+function Head({ session, onNew }: { session: string; onNew: () => void }) {
   return (
     <header class={HEAD}>
       <AgentMark size={22} />
@@ -86,19 +90,19 @@ function Head({ busy, onNew }: { busy: boolean; onNew: () => void }) {
         <button
           type="button"
           class={ICON_BUTTON}
-          aria-label="New conversation"
-          title="New conversation"
+          aria-label="New session"
+          title="New session"
           onClick={onNew}
-          disabled={busy}
+          disabled={!session}
         >
           <Plus size={16} aria-hidden="true" />
         </button>
         <button
           type="button"
           class={ICON_BUTTON}
-          aria-label="Open the conversation in the Agent tab"
-          title="Open the conversation in the Agent tab"
-          onClick={() => openAgent(`#/${AGENT_PAGE}`)}
+          aria-label="Open it in the Agent tab"
+          title="Open it in the Agent tab"
+          onClick={() => openAgent(sessionAddress(session))}
         >
           <ArrowUpRight size={16} aria-hidden="true" />
         </button>
@@ -279,9 +283,37 @@ function useFocusQuestions(asked: AskedFocus): string[] {
   return questions;
 }
 
+/**
+ * The session the drawer shows for the thing on the page: the one started or left there, else the newest about it. ''
+ * is a new one, which New session (`choose("")`) asks for.
+ */
+function useSessionAbout(about: string): [string, (id: string) => void] {
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const listed = sessions.value ?? [];
+  const own = chosen[about];
+  const isThere = own === "" || listed.some((session) => session.id === own);
+  const choose = (id: string) => setChosen((now) => ({ ...now, [about]: id }));
+  return [own !== undefined && isThere ? own : sessionAbout(listed, about), choose];
+}
+
+/** The drawer, once it's known which sessions there are, so it opens on the right one. */
 export function AskDrawer({ focus }: { focus: PageFocus }) {
-  const conversation = useConversation();
-  const { setup, problem, turns, fresh, asking, watched, notes } = conversation;
+  if (sessions.value === null) {
+    return (
+      <aside class={DRAWER} aria-label="Ask the agent">
+        <p class={LOADING}>Opening the agent…</p>
+      </aside>
+    );
+  }
+  return <Drawer focus={focus} />;
+}
+
+function Drawer({ focus }: { focus: PageFocus }) {
+  const about = aboutThing(focus.service, focus.target);
+  const [session, setSession] = useSessionAbout(about);
+  const conversation = useConversation(session, about, (line) => setSession(line.id));
+  const { setup, problem, turns, fresh, asking, watched, notes, unanswered } = conversation;
+  const ahead = sessions.value?.find((each) => each.id === session)?.ahead ?? 0;
   const [picked, setPicked] = useState(0);
   const [isFocusUsed, setFocusUsed] = useState(true);
   const end = useRef<HTMLDivElement>(null);
@@ -299,7 +331,7 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
 
   useEffect(() => {
     if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [turns.length, Boolean(asking)]);
+  }, [session, turns.length, Boolean(asking)]);
 
   const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
   const next = useFollowUps(turns, Boolean(asking));
@@ -317,7 +349,7 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
 
   const body = () => {
     if (problem) return <p class={NOTE}>Couldn't open the agent: {problem}</p>;
-    if (!setup) return <p class={LOADING}>Opening the agent…</p>;
+    if (!setup || conversation.isOpening) return <p class={LOADING}>Opening the agent…</p>;
     return (
       <div class="tw:flex tw:flex-col tw:gap-10">
         {isReady ? null : (
@@ -326,13 +358,13 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
             <button
               type="button"
               class="tw:p-0 tw:border-0 tw:[background:none] tw:text-accent-deep tw:underline tw:cursor-pointer"
-              onClick={() => openAgent(`#/${AGENT_PAGE}`)}
+              onClick={() => openAgent(sessionAddress(""))}
             >
               Set one up in the Agent tab
             </button>
           </p>
         )}
-        {!shownTurns.length && !asking ? (
+        {!shownTurns.length && !asking && !unanswered ? (
           <>
             <OnScreen questions={questions} title="Ask about what's on screen" disabled={!isReady} onAsk={ask} />
             <Checks checks={checks} focus={focus} disabled={!isReady} onCheck={(command) => ask(`/${command.name}`)} />
@@ -356,11 +388,13 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
           <Working
             work={asking.work}
             startedAt={asking.startedAt}
+            waiting={asking.isQueued ? queueWords(ahead) : ""}
             focus={isFocusUsed ? chips : []}
             picked={picked}
             onPick={cite}
           />
         ) : null}
+        {unanswered ? <NoAnswer unanswered={unanswered} onRetry={() => ask(unanswered.question)} /> : null}
         <AskNext
           questions={next.questions}
           active={next.active}
@@ -385,13 +419,14 @@ export function AskDrawer({ focus }: { focus: PageFocus }) {
   return (
     <aside class={DRAWER} aria-label="Ask the agent">
       <Edge />
-      <Head busy={Boolean(asking)} onNew={conversation.startOver} />
+      <Head session={session} onNew={() => setSession("")} />
       <Looking chips={chips} isUsed={isFocusUsed} onUse={setFocusUsed} />
       <div class={BODY}>
         <OpenLink.Provider value={open}>{body()}</OpenLink.Provider>
       </div>
       <div class={DOCK}>
         <Composer
+          key={`${about}|${session}`}
           busy={Boolean(asking)}
           disabled={!isReady}
           commands={setup?.commands ?? []}

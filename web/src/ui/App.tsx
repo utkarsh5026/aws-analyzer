@@ -5,6 +5,7 @@
  */
 
 import { useEffect } from "preact/hooks";
+import { followSessions } from "../agentSessions";
 import type { Catalog } from "../api/types";
 import { AGENT_PAGE } from "../lib/agent";
 import { API_KIND, APIGATEWAY } from "../lib/apiPage";
@@ -213,7 +214,7 @@ function Page({ loaded }: { loaded: Catalog }) {
 
 function Main() {
   const { service, command, name } = currentRoute();
-  const main = usePageEntrance([service, command, name].join("/"));
+  const main = usePageEntrance(service === AGENT_PAGE ? service : [service, command, name].join("/"));
   const loaded = catalog.value;
   return (
     <main ref={main} class={MAIN} id="main" tabindex={-1}>
@@ -251,6 +252,7 @@ export function App() {
     if (!isReady) return;
     followWall();
     followNotifications();
+    followSessions();
   }, [isReady]);
   useEffect(() => {
     const keys = (event: KeyboardEvent) => {

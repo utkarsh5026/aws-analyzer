@@ -1,64 +1,44 @@
 """
-The agent in a browser tab (the Agent page, #/agent): ask a question about the account in plain English and watch
-the agent work, each step as it happens. What the notebook's chat window (AgentView().chat()) does through
-ipywidgets, the page does with what this module serves:
+The agent in a browser tab (the Agent page, #/agent), as it's set up and as the page draws its answers. What the
+notebook's chat window (AgentView().chat()) does through ipywidgets, the page does with what this module and
+agent_sessions.py, the conversations themselves, serve:
 
-- GET /api/agent/setup: the model it answers with (or why there's none, and how to give it one), the services it
-  has tools for, the questions worth starting with, the conversation so far and whether a question waits for a
-  choice on a big read.
-- POST /api/agent/ask: a question (or a command, '/slow', with the page's service and the thing it has open as
-  `service` and `target`), and what the page shows as `focus` (a function's page and its tab, a file, ...: the
-  model is told it, as the notebook's ✦ Ask drawer tells it an explorer window's), as a job (jobs.py) whose events are 'step' (what the agent does as it does it:
-  its words, its plan, each tool call as it starts, asks and ends), 'turn' (the answer as the page draws it:
-  `turn_json`), 'note' and 'done'. DELETE /api/jobs/<id> stops it: the tools stop, and the model writes its answer
-  from what it read.
-- POST /api/agent/resume: the user's choice on a big read ('go', 'smaller' or 'skip'), as a job of the same kind.
+- GET /api/agent/setup: the model new sessions answer with (or why there's none, and how to give it one), the services
+  it has tools for, and the questions and commands worth starting with.
 - POST /api/agent/focus: a page's focus read back, with the questions worth asking about it (the drawer's
   starting rows, from agent/window/drawer.py's rules: no model call).
 - GET /api/agent/commands: the commands it can run (/health, /why-failing, ...: agent/commands.py), each with the
   page's services it runs on, so a service's side offers its own and the question box lists them after a /.
-- GET /api/agent/pages/<id>[?download=1]: a page the agent designed for an answer (show_page), the HTML it wrote with
-  agent/pages.py's PAGE_POLICY as its Content-Security-Policy: sandboxed, so it can't reach this app, the token or
-  the network. The page draws it in an <iframe>, which can't add a header, so this takes the page's cookie (never a
-  ?token=, which the page's own scripts could read from its address).
-- POST /api/agent/new: a new conversation (follow-ups stop seeing the questions before it).
-- POST /api/agent/model: another model to answer with (provider, model and what it needs), made at once, so a
+- POST /api/agent/model: another model for new sessions (provider, model and what it needs), made at once, so a
   missing key or package is said before any question is asked. The Bedrock models to pick it from are
   agent_models.py's GET /api/agent/models.
 
-There's one agent per server, its AgentView made from the server's region and profile the first time the page asks
-(or the one create_app was given), and one question at a time, as in a notebook. Everything the page draws is built
-here from the AgentAnswer and its ToolCalls, as plain JSON: the answer's markdown as _markdown_tree's nodes (each [n]
-a marker the page links to the tool call it cites), findings in parts, and each call a View command names as the
-page's own command page (`call_link`). Nothing here writes to AWS: the agent only calls read-only tools, behind its
-guard.
+There's one agent set up per server, its AgentView made from the server's region and profile the first time the page
+asks (or the one create_app was given); each session answers with a twin of it (`AgentChats.view_beside`). Everything
+the page draws is built here from the AgentAnswer and its ToolCalls, as plain JSON: the answer's markdown as
+_markdown_tree's nodes (each [n] a marker the page links to the tool call it cites), findings in parts, and each call a
+View command names as the page's own command page (`call_link`).
 """
 
 from __future__ import annotations
 
 import base64
 import json
-import logging
 import threading
-import traceback
 from typing import Any, Callable
-from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from .catalog import SERVICES, served_names
-from .jobs import DONE, FAILED, STOPPED, Job
-from .notifications.errands import AGENT, Errand, Outcome, first_words, quoted
 
-log = logging.getLogger("aws_analyzer.server")
 SERVICE = "agent"
 AGENT_PAGE = "#/agent"
 QUESTION_MOST = 4_000
 RESULT_CHARACTERS = 6_000
 STEP_TEXT_CHARACTERS = 1_200
 SUGGESTIONS_SHOWN = 6
-_CHOICES = ("go", "smaller", "skip")
+_NOT_FOUND = 404
 _CONFLICT = 409
 _VIEW_CALL_END = "()."
 
@@ -253,20 +233,6 @@ def _numbers_json(answer: Any) -> dict[str, Any]:
             "operations": dict(sorted(answer.aws_calls.items(), key=lambda kv: (-kv[1], kv[0])))}
 
 
-def answer_outcome(answer: Any) -> Outcome:
-    """
-    How a question to the agent ended, as its notification says it: it waits for a choice, it couldn't answer, or how
-    its answer begins.
-    """
-    asked = quoted(answer.question)
-    if answer.waiting:
-        return Outcome(True, f"The agent needs your choice on {asked}", "It wants to read a lot: Go, Smaller or Skip.",
-                       action="Choose")
-    if answer.error:
-        return Outcome(True, f"The agent couldn't answer {asked}", answer.error, action="See why")
-    return Outcome(False, f"The agent answered {asked}", first_words(answer.text), action="Read it")
-
-
 def turn_json(view: Any, answer: Any, number: int) -> dict[str, Any]:
     """
     One question and its answer as the page draws it: the question, what the page showed when it was asked (the
@@ -369,16 +335,16 @@ def _suggestions(core: Any) -> list[dict[str, Any]]:
 
 class AgentChats:
     """
-    The page's agent: one AgentView (made from the server's settings when first asked for, or the one given), its
-    questions run as jobs on the runner's board, one at a time.
+    The page's agent as it's set up: one AgentView (made from the server's settings when first asked for, or the one
+    given), whose model, toolkits and commands every session starts with. It answers nothing itself: each session
+    (agent_sessions.py) answers with a twin of it.
     """
 
     def __init__(self, runner: Any, view: Any = None):
         self.runner = runner
         self._view = view
         self._making = threading.Lock()
-        self._asking = threading.Lock()
-        self.running: Job | None = None
+        self._changing = threading.Lock()
 
     @property
     def view(self) -> Any:
@@ -395,37 +361,28 @@ class AgentChats:
                                        **{name: value for name, value in options.items() if value})
             return self._view
 
+    def view_beside(self) -> Any:
+        """
+        An AgentView for a new session: the same model and toolkits, with a conversation, a guard and clients of its
+        own.
+        """
+        from ..agent import AgentView
+        from ..agent.sessions import agent_beside
+
+        view = self.view
+        with self._changing:
+            twin = agent_beside(view.core)
+        return AgentView(twin, mode="html", progress="off", max_rows=view.max_rows)
+
     def setup(self) -> dict[str, Any]:
         """
-        What the page opens with: the model, the services it reads, the questions to start with, the region, the
-        conversation so far and whether it's busy.
+        What the page opens with: the model, the services it reads, the questions to start with, the region and the
+        commands.
         """
         core = self.view.core
         return {"model": _model_json(core), "toolkits": [_toolkit_json(each) for each in core.toolkits
                                                           if each.reads],
-                "suggestions": _suggestions(core), "region": core.region, **commands_json(core),
-                **self.conversation(),
-                "busy": self.running.summary() if self.running is not None and self.running.is_running else None}
-
-    def conversation(self) -> dict[str, Any]:
-        """
-        The questions asked in the conversation so far, oldest first, and whether the last one waits for a choice.
-        """
-        view = self.view
-        core = view.core
-        asked = [answer for answer in core.history if answer.thread == core.thread]
-        turns = [turn_json(view, answer, number) for number, answer in enumerate(asked, 1)]
-        return {"thread": core.thread, "turns": turns, "waiting": bool(core.waiting)}
-
-    def page(self, page_id: str) -> Any:
-        """
-        The page with this id from any answer the agent has given (an AgentPage), or None.
-        """
-        for answer in reversed(self.view.core.history):
-            for page in getattr(answer, "pages", []):
-                if page.id == page_id:
-                    return page
-        return None
+                "suggestions": _suggestions(core), "region": core.region, **commands_json(core)}
 
     def commands(self) -> dict[str, Any]:
         """
@@ -433,10 +390,21 @@ class AgentChats:
         """
         return commands_json(self.view.core)
 
-    def _checked_command(self, text: str, service: str, target: str) -> dict[str, str]:
+    def checked_question(self, question: str) -> str:
         """
-        What ask() passes for a command on a page's service and thing ({} for a plain question), checked before the
-        job starts: CantAsk for a command the agent can't run, or one that needs a target and has none.
+        A question's text, tidied; CantAsk for an empty or overlong one.
+        """
+        text = (question or "").strip()
+        if not text:
+            raise CantAsk("Type a question first.")
+        if len(text) > QUESTION_MOST:
+            raise CantAsk(f"That question is {len(text):,} characters long: ask it in at most {QUESTION_MOST:,}.")
+        return text
+
+    def checked_command(self, text: str, service: str, target: str) -> dict[str, str]:
+        """
+        What an agent's ask() is passed for a command on a page's service and thing ({} for a plain question), checked
+        before anything starts: CantAsk for a command the agent can't run, or one that needs a target and has none.
         """
         from .._kit.errors import _Hint
 
@@ -450,26 +418,6 @@ class AgentChats:
             raise CantAsk(str(hint)) from hint
         return {"service": toolkit, "target": target.strip()} if asked is not None else {}
 
-    def ask(self, question: str, *, new: bool = False, service: str = "", target: str = "",
-            focus: Any = None) -> Job:
-        """
-        Starts a question as a job and returns it at once; CantAsk first when it can't be asked. A command
-        ('/slow') runs on the page's `service` (a catalog key) and `target` (the thing it has open) when it names
-        none itself. `focus` is what the page shows (a Focus, page_focus's), which the model is told with the
-        question.
-        """
-        text = (question or "").strip()
-        if not text:
-            raise CantAsk("Type a question first.")
-        if len(text) > QUESTION_MOST:
-            raise CantAsk(f"That question is {len(text):,} characters long: ask it in at most {QUESTION_MOST:,}.")
-        if self.view.core.waiting and not new:
-            raise CantAsk("The agent is waiting for your choice on a big read: pick Go, Smaller or Skip first, or "
-                          "start a new conversation.")
-        scope = self._checked_command(text, service, target)
-        return self._start("ask", text, lambda job: self.view.core.ask(
-            text, new=new, stop=job.stop, on_step=self._teller(job), focus=focus, **scope))
-
     @staticmethod
     def focus(focus: Any) -> dict[str, Any]:
         """
@@ -481,102 +429,21 @@ class AgentChats:
 
         return {"chips": focus.chips(), "told": looking_at(focus), "questions": focus_questions(focus)}
 
-    def resume(self, choice: str) -> Job:
-        """
-        Goes on with the question waiting for a choice on a big read, as a job.
-        """
-        if choice not in _CHOICES:
-            raise CantAsk(f"Pick one of {', '.join(_CHOICES)}.")
-        if not self.view.core.waiting:
-            raise CantAsk("Nothing is waiting for a choice.")
-        question = self._paused_question()
-        return self._start("resume", question, lambda job: self.view.core.resume(
-            choice, stop=job.stop, on_step=self._teller(job)))
-
-    def new_conversation(self) -> dict[str, Any]:
-        """
-        Starts a new conversation; refused while a question is being answered.
-        """
-        if self._asking.locked():
-            raise AgentBusy("The agent is still answering: stop it first.")
-        self.view.core.new_conversation()
-        return self.conversation()
-
     def use_model(self, provider: str, model: str, **given: str) -> dict[str, Any]:
         """
-        Switches the model (made at once, so a missing key or package says so here) and starts a new conversation.
+        Switches the model new sessions answer with (made at once, so a missing key or package says so here). The ones
+        there are keep theirs.
         """
-        if self._asking.locked():
-            raise AgentBusy("The agent is still answering: stop it first.")
         settings = {name: value for name, value in given.items() if value}
         from .._kit.errors import _Hint
 
+        view = self.view
         try:
-            self.view.core.use_model(provider or None, model or None, **settings)
+            with self._changing:
+                view.core.use_model(provider or None, model or None, **settings)
         except (_Hint, ImportError, ValueError) as exc:
             raise CantAsk(str(exc)) from exc
         return self.setup()
-
-    @staticmethod
-    def _teller(job: Job) -> Callable[[Any], None]:
-        """
-        What the agent's on_step becomes: each step sent as a 'step' event, from whichever thread it happens on.
-        """
-        return lambda step: job.add("step", step_json(step))
-
-    def _paused_question(self) -> str:
-        """
-        The question that waits for a choice: the last one asked in the conversation.
-        """
-        core = self.view.core
-        asked = [answer for answer in core.history if answer.thread == core.thread]
-        return asked[-1].question if asked else ""
-
-    def _start(self, command: str, question: str, work: Callable[[Job], Any]) -> Job:
-        """
-        Runs a question's work as a job (its call as the bar's list of running commands shows it, the question kept
-        in its arguments so a page that reloads while it runs can say what it's answering), one at a time.
-        """
-        if not self._asking.acquire(blocking=False):
-            raise AgentBusy("The agent is still answering: wait for it, or press Stop.")
-        call = f"ask({question!r})" if command == "ask" else "resume()"
-        job = Job(SERVICE, command, call, {"question": question},
-                  errand=Errand(AGENT, SERVICE, f"The agent on {quoted(question)}", AGENT_PAGE))
-        self.running = job
-        try:
-            self.runner.jobs.start(job, lambda started: self._answer(started, work))
-        except BaseException:
-            self._asking.release()
-            raise
-        return job
-
-    def _answer(self, job: Job, work: Callable[[Job], Any]) -> None:
-        """
-        A question's work, on a job's worker thread: the steps sent as they happen, then the turn; a note instead
-        when it couldn't be asked.
-        """
-        from .._kit.errors import _Hint
-
-        state = DONE
-        try:
-            answer = work(job)
-            core = self.view.core
-            number = sum(1 for each in core.history if each.thread == answer.thread)
-            job.add("turn", {"turn": turn_json(self.view, answer, number)})
-            state = STOPPED if job.stop.is_set() else (FAILED if answer.error else DONE)
-            if state != STOPPED:
-                job.outcome = answer_outcome(answer)
-        except _Hint as hint:
-            state = FAILED
-            job.add("note", {"text": str(hint), "level": "warn"})
-        except Exception as exc:  # noqa: BLE001 - the server's guard: the page gets a note, the log the traceback
-            state = FAILED
-            log.error("agent question failed:\n%s", traceback.format_exc())
-            job.add("note", {"text": f"The question stopped with {type(exc).__name__}: {exc}. The details are in the "
-                                     "terminal running aws-analyzer serve.", "level": "warn"})
-        finally:
-            self._asking.release()
-            job.finish(state)
 
 
 class FocusPartRequest(BaseModel):
@@ -629,27 +496,6 @@ def page_focus(asked: FocusRequest | None) -> Any:
                  place=FOCUS_PLACES[service])
 
 
-class AskRequest(BaseModel):
-    """
-    POST /api/agent/ask's body: the question, whether it starts a new conversation, for a command the page's
-    service (a catalog key) and the thing it has open, and what the page shows (its focus, or none).
-    """
-
-    question: str
-    new: bool = False
-    service: str = ""
-    target: str = ""
-    focus: FocusRequest | None = None
-
-
-class ResumeRequest(BaseModel):
-    """
-    POST /api/agent/resume's body: the choice on the big read that waits ('go', 'smaller' or 'skip').
-    """
-
-    choice: str
-
-
 class ModelRequest(BaseModel):
     """
     POST /api/agent/model's body: the provider and model, and what some providers need (an endpoint, a key, Azure's
@@ -670,66 +516,29 @@ def _refused(exc: CantAsk) -> HTTPException:
 
 def _or_refused(work: Callable[[], dict[str, Any]]) -> dict[str, Any]:
     """
-    What a route answers: the work's result, or the refusal its CantAsk says (400, or 409 while it's answering).
+    What a route answers: the work's result, or its refusal in words (400; 409 while a session is answering, 404 for
+    one there isn't).
     """
+    from ..agent.sessions import SessionBusy, SessionGone, SessionProblem
+
     try:
         return work()
     except CantAsk as exc:
         raise _refused(exc) from exc
+    except SessionProblem as exc:
+        status = _CONFLICT if isinstance(exc, SessionBusy) else (_NOT_FOUND if isinstance(exc, SessionGone) else 400)
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
 
 
-def page_response(page: Any, *, download: bool = False) -> Response:
+def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None]) -> None:
     """
-    A page the agent designed, as the server sends it: framed_html (with the script that tells the frame its height)
-    under PAGE_POLICY, never cached; with `download`, as a file named after its title (page_file_name).
+    GET /api/agent/setup and /api/agent/commands, POST /api/agent/focus and /api/agent/model (see the module's
+    docstring); the sessions' own routes are agent_sessions.py's. 400 for what can't be done.
     """
-    from ..agent.pages import PAGE_POLICY, framed_html, page_file_name
-
-    headers = {"Content-Security-Policy": PAGE_POLICY, "Cache-Control": "no-store"}
-    if download:
-        headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(page_file_name(page))}"
-    return Response(framed_html(page), media_type="text/html; charset=utf-8", headers=headers)
-
-
-def _add_page_route(app: FastAPI, chats: AgentChats, has_cookie: Callable[[Request], bool]) -> None:
-    """
-    GET /api/agent/pages/<id>[?download=1], for a request with the page's cookie: 403 without it, 404 for a page no
-    answer has.
-    """
-
-    @app.get("/api/agent/pages/{page_id}")
-    def page(request: Request, page_id: str, download: bool = False) -> Response:
-        if not has_cookie(request):
-            raise HTTPException(status_code=403, detail="Open the agent's page from the app: this needs its cookie.")
-        found = chats.page(page_id)
-        if found is None:
-            raise HTTPException(status_code=404, detail="There's no such page: ask the question again.")
-        return page_response(found, download=download)
-
-
-def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[..., None],
-                     has_cookie: Callable[[Request], bool] = lambda request: False) -> None:
-    """
-    GET /api/agent/setup, GET /api/agent/conversation, GET /api/agent/commands, POST /api/agent/ask,
-    /api/agent/focus, /api/agent/resume, /api/agent/new, /api/agent/model and GET /api/agent/pages/<id> (see the module's docstring). 400 for what can't be asked, 409
-    while it's answering. `has_cookie` says whether a request carries the page's cookie, which a page's frame sends.
-    """
-
-    _add_page_route(app, chats, has_cookie)
 
     @app.get("/api/agent/setup", dependencies=[Depends(check_token)])
     def setup() -> dict[str, Any]:
         return chats.setup()
-
-    @app.get("/api/agent/conversation", dependencies=[Depends(check_token)])
-    def conversation() -> dict[str, Any]:
-        return chats.conversation()
-
-    @app.post("/api/agent/ask", dependencies=[Depends(check_token)])
-    def ask(asked: AskRequest) -> dict[str, Any]:
-        return _or_refused(lambda: {"job": chats.ask(asked.question, new=asked.new, service=asked.service,
-                                                     target=asked.target,
-                                                     focus=page_focus(asked.focus)).summary()})
 
     @app.post("/api/agent/focus", dependencies=[Depends(check_token)])
     def focus(asked: FocusRequest) -> dict[str, Any]:
@@ -738,14 +547,6 @@ def add_agent_routes(app: FastAPI, chats: AgentChats, check_token: Callable[...,
     @app.get("/api/agent/commands", dependencies=[Depends(check_token)])
     def commands() -> dict[str, Any]:
         return chats.commands()
-
-    @app.post("/api/agent/resume", dependencies=[Depends(check_token)])
-    def resume(asked: ResumeRequest) -> dict[str, Any]:
-        return _or_refused(lambda: {"job": chats.resume(asked.choice).summary()})
-
-    @app.post("/api/agent/new", dependencies=[Depends(check_token)])
-    def new() -> dict[str, Any]:
-        return _or_refused(chats.new_conversation)
 
     @app.post("/api/agent/model", dependencies=[Depends(check_token)])
     def model(asked: ModelRequest) -> dict[str, Any]:

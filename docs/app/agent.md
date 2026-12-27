@@ -14,13 +14,27 @@ Type a question, or pick one of the questions under the box. While it works, its
 
 Under the latest answer, **Ask next** offers two or three questions you may want to ask now, written by the model from the conversation (*Which events did orders-etl lose, and can they be replayed?*), never one already asked. The empty box shows the first in grey: **Tab** or **→** takes it, **↑ ↓** pick another, and typing anything replaces it. A click on a question puts it in the box without sending it, so you can change it first. `AgentView(follow_ups=False)` turns them off.
 
-A question follows up on the ones before it. **New conversation** starts over, and **Change model** beside the model's name picks another: on Amazon Bedrock (which keeps what it sends in AWS), three cards offer the newest fast, balanced and most capable model, and the list below holds every model the region serves and your own inference profiles, each naming the model it points to; search it, and pick where requests may go (this region, its geography or anywhere). Models that can't call tools are greyed out. Before a big read it asks first: **Go**, **Smaller** or **Skip**. It only reads, as in a notebook: the same guard refuses anything but Get, List and Describe.
+A question follows up on the ones before it. **Change model** beside the model's name picks another for the sessions you start from then on: on Amazon Bedrock (which keeps what it sends in AWS), three cards offer the newest fast, balanced and most capable model, and the list below holds every model the region serves and your own inference profiles, each naming the model it points to; search it, and pick where requests may go (this region, its geography or anywhere). Models that can't call tools are greyed out. Before a big read it asks first: **Go**, **Smaller** or **Skip**. It only reads, as in a notebook: the same guard refuses anything but Get, List and Describe.
 
 Type `/` in the box for the agent's [ready-made commands](../agent.md#commands): ↑ ↓ pick one, Tab or Enter fills it in, and the line under the box says what it does and how to type it. Each service's side has an **Ask the agent** list of the commands for it; on a function's, bucket's or knowledge base's page, a click runs the command on that one (`/slow` on orders-etl's page asks about orders-etl), in the agent's tab.
+
+## Several questions at once { #sessions }
+
+You don't have to wait for one answer before asking about something else: **New session** starts another agent while the others go on working.
+{ .gist }
+
+Each session is a conversation of its own, with its own follow-ups. They are listed on the left of the agent's tab: the ones that need you first (a big read waiting for **Go**, **Smaller** or **Skip**), then the ones at work with what each is doing now, then the finished ones with how their answer begins. Click one to open it, the pencil beside its title to rename it, or the bin on its line, twice, to delete it. Its address is its own too, so a bookmark or a reload opens it again.
+
+You can leave the tab while they work. The top bar says how many are working, turns amber when one needs you, and the bell tells you when one has answered.
+
+Three work at a time, and the next ones wait in line. All of them share a limit of $10 a day, shown under the list with what today's questions have cost; the pencil there changes it. Once it's reached, the questions at work finish and new ones are refused. A model whose price aws-analyzer doesn't know is held to 5 million tokens a day instead.
+
+!!! note ""
+    Sessions live as long as `aws-analyzer serve` runs: stopping it forgets them, along with what was spent and a limit you changed.
 
 ## Ask beside a page { #ask-drawer }
 
 On a function's, a bucket's or a knowledge base's page, and on a folder or file in the S3 browser, **Ask the agent**, at the top, opens the agent in a panel on the right, so you can ask while you look. Click it again to close the panel.
 { .gist }
 
-Each question goes with what the page shows, listed under **Looking at**: the function and its tab, the file open in Code, the run picked in Logs, the folder or file. So *What does this file do?* on the Code tab needs no name, and untick **send it** to ask without it. Before the first question the panel offers questions about what's on screen and the ready-made checks on this thing, the ones about the tab first (**Explain the code** on Code, **Why is it failing?** on Errors). After each answer the panel offers shorter questions to ask next, in place of the ones about what's on screen, and the box takes them with Tab as in the agent's tab. A link in an answer about this thing opens its tab beside the panel; one about anything else opens a new tab. It's the same conversation as the agent's tab: the arrow at its top opens it there, and the panel stays open from one page to the next until you close it.
+Each question goes with what the page shows, listed under **Looking at**: the function and its tab, the file open in Code, the run picked in Logs, the folder or file. So *What does this file do?* on the Code tab needs no name, and untick **send it** to ask without it. Before the first question the panel offers questions about what's on screen and the ready-made checks on this thing, the ones about the tab first (**Explain the code** on Code, **Why is it failing?** on Errors). After each answer the panel offers shorter questions to ask next, in place of the ones about what's on screen, and the box takes them with Tab as in the agent's tab. A link in an answer about this thing opens its tab beside the panel; one about anything else opens a new tab. Each function, bucket or knowledge base keeps a session of its own, so coming back to orders-etl finds what you asked about it. **+** at the panel's top starts a fresh one, the arrow opens it in the agent's tab, and the panel stays open from one page to the next until you close it.
