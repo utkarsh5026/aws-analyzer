@@ -7,7 +7,7 @@
  * left spinning, and one of a session that was left goes on without the page.
  */
 
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { putSession, refreshSessions } from "../../agentSessions";
 import {
   type AgentModel,
@@ -122,7 +122,8 @@ function openedHeld({ model, turns, unanswered, problem }: OpenedSession): Held 
 
 /**
  * The session with this ID, '' for a new one, about `about` (lib/agentSessions.ts's aboutThing). `onStarted` hears the
- * session a first question made; the page then passes its ID, and what's drawn stays as it is.
+ * session a first question made; the page then passes its ID, and what's drawn stays as it is. Another session is taken
+ * up before the browser draws, so nothing typed goes into the box of the one just left.
  */
 export function useConversation(session: string, about: string, onStarted: (line: SessionLine) => void): Conversation {
   const [setup, setSetup] = useState<AgentSetup | null>(null);
@@ -216,7 +217,7 @@ export function useConversation(session: string, about: string, onStarted: (line
     return unfollow;
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (session === shown.current) return;
     shown.current = session;
     unfollow();

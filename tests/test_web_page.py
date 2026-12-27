@@ -3460,7 +3460,7 @@ def test_several_questions_are_worked_on_at_once_and_all_are_in_view(page, serve
         _ask_the_agent(page, f"Question {number}, patiently: which Lambda failed?")
         assert _hash(page).startswith("#/agent/")
         page.locator(".aa-as-new").click()
-        page.wait_for_function("location.hash === '#/agent'")
+        page.locator(".aa-as-new.aa-on").wait_for()
 
     expect(page.locator(".aa-as-working .aa-as-row")).to_have_count(4)
     expect(page.locator(".aa-as-working .aa-as-row", has_text="Next in line")).to_have_count(1)
@@ -3476,6 +3476,37 @@ def test_several_questions_are_worked_on_at_once_and_all_are_in_view(page, serve
 
     page.reload()
     expect(page.locator(".aa-ag-turn .aa-ag-answer")).to_contain_text("orders-etl")
+
+
+WATCH_NEW_SESSION = """() => new Promise((done) => {
+  const looks = [];
+  const { port1, port2 } = new MessageChannel();
+  port1.onmessage = () => {
+    const isNew = document.querySelector(".aa-as-new.aa-on") !== null;
+    looks.push({ isNew, isOldShown: document.querySelector(".aa-ag-working") !== null });
+    if (looks.length < 400) port2.postMessage(0);
+    else done(looks);
+  };
+  document.querySelector(".aa-as-new").click();
+  port2.postMessage(0);
+})"""
+
+
+def test_a_new_session_never_shows_the_one_just_left(page, served, held_answers):
+    """
+    Looks at the page between every two things the browser does: a box of the old session, still there for a moment,
+    would lose what's typed in it.
+    """
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    _ask_the_agent(page, "Question 1, patiently: which Lambda failed?")
+    page.locator(".aa-ag-working").wait_for()
+
+    looks = page.evaluate(WATCH_NEW_SESSION)
+    page.locator(".aa-as-new.aa-on").wait_for()
+
+    assert [look for look in looks if look["isNew"] and look["isOldShown"]] == []
+    expect(page.locator(".aa-ag-working")).to_have_count(0)
 
 
 def test_a_session_is_renamed_while_it_works_and_deleted_on_a_second_click(page, served, held_answers):
