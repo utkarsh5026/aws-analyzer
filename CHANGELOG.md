@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🪣 **Browser: describe the S3 files you want in a sentence**
+- 🪣 **Browser: describe the S3 files you want in a sentence** ([#573](https://github.com/utkarsh5026/aws-analyzer/pull/573))
   - *Describe it*, in the S3 search box, turns "big csv files nobody has touched in a month" into the search (`.csv >1GB older:30d`), runs it, and says how it read each vague word.
   - Your agent's model writes the search and is sent only your sentence, never a file's name. What a search can't do, such as looking inside files, it says.
 
