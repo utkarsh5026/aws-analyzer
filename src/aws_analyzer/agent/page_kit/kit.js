@@ -1,5 +1,6 @@
 /* What the pieces of a page do (page_kit): a column says its numbers, a cause shows its fix, a walkthrough steps,
-   a note lights its lines, code copies. Everything is already in the page; without this script it shows all at once. */
+   a note lights its lines, code copies, and the app's Design
+   button restyles it all. Everything is already in the page; without this script it shows all at once. */
 (() => {
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -143,8 +144,19 @@
     map.classList.add("aa-live");
     things.forEach((thing, name) => thing.addEventListener("click", () => pick(name)));
     new ResizeObserver(draw).observe(map);
-    document.fonts.ready.then(draw);
+    document.fonts.addEventListener("loadingdone", draw);
+    addEventListener("aa-restyled", draw);
   }
+
+  addEventListener("message", (event) => {
+    if (parent === window || event.source !== parent || event.data?.kind !== "aa-design") return;
+    const root = document.documentElement;
+    root.toggleAttribute("data-aa-style", event.data.style !== "ember");
+    if (event.data.style !== "ember") root.dataset.aaStyle = event.data.style;
+    root.toggleAttribute("data-aa-accent", event.data.accent !== "");
+    root.style.setProperty("--aa-accent-picked", event.data.accent);
+    dispatchEvent(new Event("aa-restyled"));
+  });
 
   const selectText = (node) => {
     const range = document.createRange();

@@ -1,5 +1,5 @@
 /**
- * The panel beside the conversation that shows an artifact: its title, its versions, Change, Download, Full window and
+ * The panel beside the conversation that shows an artifact: its title, its versions, Change, Design, Download, Full window and
  * Close over the page, the box a change is asked in under it (ChangeBox.tsx), and, while one is being made, what the
  * agent has done and is doing; a page being changed stays in view meanwhile. useArtifact says what it shows: a page opens by
  * itself when its answer comes, unless the panel was closed while it was being made.
@@ -17,10 +17,12 @@ import {
   pickedPart,
   versionsOf,
 } from "../../lib/artifacts";
+import { canRestyle } from "../../lib/pageDesign";
 import { Icon } from "../Icon";
 import { GHOST, SHINE, SPIN } from "../look";
 import { ARTIFACT_HEAD, ARTIFACT_TITLE, ChangeableFrame, DownloadPage, FullWindow } from "./ArtifactFrame";
 import { ChangeBox } from "./ChangeBox";
+import { DesignMenu } from "./DesignMenu";
 import type { Conversation } from "./useConversation";
 import { VersionMenu } from "./VersionMenu";
 
@@ -130,6 +132,7 @@ export function ArtifactPanel({
               <Icon of={PencilLine} />
               Change
             </button>
+            {canRestyle(page) ? <DesignMenu page={page} /> : null}
             <DownloadPage page={page} />
             <button type="button" class={GHOST} onClick={() => setIsFull(true)} aria-label="Full window">
               <Icon of={Maximize2} alone />

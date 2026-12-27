@@ -1254,7 +1254,13 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   code piece's lines are never the model's**: it names a file and a range, and `page_sources.py`'s `with_code` (pure) puts
   the lines in the piece's `source` from the newest `function_source` / `read_notebook_file` result that holds them,
   refusing lines nothing read; its `changes` are drawn as suggested, not run. `html=` is a whole document of the model's
-  own. **A change is a new version**: `change_page(page, what, changes)` sends only the pieces that change
+  own. **A page's style is only rules**: `page_styles.py`'s `PAGE_STYLES` (the same list in `web/src/lib/pageDesign.ts`; a
+  test compares them) names them, `page_kit/styles.css` draws each over the kit's variables (`:root[data-aa-style=...]`,
+  code always on the page's own ground, so light on a light page), and `framed_html(design=)` marks the page's `<html>`
+  (`?style=&accent=`, read by `design_of`). A new piece needs a look at all five, Print writing out what a click shows. The
+  app's `DesignMenu.tsx` tells an open page of a pick (`aa-design`, heard by `kit.js`), so nothing is loaded again;
+  `designFor` says which design a page has: the user's pick for it, else the agent's (`style=` on both tools), else the
+  last pick (`aa-page-design`). **A change is a new version**: `change_page(page, what, changes)` sends only the pieces that change
   (`page_changes.py`, pure: `apply_changes`, `next_version`; versions share an `AgentPage.series`, and one question makes
   at most one version of a page), and the app's Change this is `PageChange`, a question the server words
   (`POST /api/agent/sessions/<id>/change`; what it quotes of the page, after `PAGE_DATA_MARK`, backs nothing). Each

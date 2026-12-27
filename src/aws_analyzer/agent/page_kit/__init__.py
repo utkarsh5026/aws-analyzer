@@ -8,7 +8,7 @@ page looks designed whichever model wrote it. pieces_html() checks and draws a l
 - code.py: code, whose lines page_sources.py fills in from what the tools read
 - maps.py: map, compare
 - reading.py: how their fields are read, and PieceError, what to send instead
-- kit.css, code.css, map.css and kit.js: how they look, and what a click does (pick a cause, step through, copy)
+- kit.css, code.css, map.css, styles.css and kit.js: how they look, in each style (page_styles.py), and what a click does (pick a cause, step through, copy)
 - pick.js: Change this on each piece, in the app's frame
 
 Pure but for reading its own files. Everything the model sends is escaped but an `html` piece, which only the page's
@@ -66,7 +66,7 @@ PIECES_GUIDE = """\
   html {html}: a drawing of your own, only when no piece fits.
 - tone is "bad", "warn" or "ok"."""
 _FOLDER = Path(__file__).parent
-_STYLE_FILES = ("kit.css", "code.css", "map.css")
+_STYLE_FILES = ("kit.css", "code.css", "map.css", "styles.css")
 _FIRST_TAG = re.compile(r"^<([a-z]+)")
 
 

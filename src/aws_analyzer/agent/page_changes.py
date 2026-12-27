@@ -108,6 +108,7 @@ def next_version(page: AgentPage, base: AgentPage, pages: list[AgentPage], *, wh
     page.version = max(each.version for each in [base, *series_of(pages, base)]) + 1
     page.what = _clip(" ".join(what.split()), _WHAT_CHARACTERS)
     page.changed = changed
+    page.style, page.styled = base.style, base.styled
     return page
 
 
@@ -181,6 +182,7 @@ The user has your page "{self.page.title}" (version {self.page.version}) open an
 What they said: {self.words.strip()}
 
 {self._how()}
+If they only want it to look another way (to print, for a meeting, smaller), send style and no changes.
 Use what this conversation has read already; read again only when the change needs something it doesn't have. Every
 number and name still comes from your tools' results. If it can't be done from what can be read, change nothing and say
 why. Your text is one sentence on what changed.

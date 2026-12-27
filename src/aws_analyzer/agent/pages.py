@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .page_kit import kit_script, kit_style, pick_script, pieces_html
+from .page_styles import PageDesign
 
 MAX_PAGE_BYTES = 1024 * 1024
 MAX_TITLE_CHARACTERS = 120
@@ -37,7 +38,11 @@ PAGE_POLICY = ("sandbox allow-scripts allow-modals allow-downloads; default-src 
                "img-src data: blob:; media-src data: blob:; worker-src blob:; connect-src 'none'; "
                "form-action 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'self'")
 PAGE_FONTS = ('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600'
-              '&family=Geist+Mono:wght@400;500&display=swap">')
+              '&family=Geist+Mono:wght@400;500&display=swap">'
+              '<link rel="stylesheet" media="print" onload="this.media=\'all\'" href="https://fonts.googleapis.com/css2'
+              '?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;600'
+              '&family=IBM+Plex+Sans:wght@400;500;600&family=Libre+Franklin:wght@400;500;600'
+              '&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Source+Sans+3:wght@400;500;600&display=swap">')
 PAGE_STYLE = """<style id="aa-page-base">
 :root{color-scheme:light dark;--aa-ink:#2b2622;--aa-muted:#6e655c;--aa-accent:#a85a26;--aa-accent-soft:#f6ece0;
 --aa-page:#fbf7f0;--aa-surface:#fffdf9;--aa-line:#e8dfd2;--aa-bad:#a3241a;--aa-bad-soft:#fcefed;--aa-warn:#94620f;
@@ -103,7 +108,8 @@ class AgentPage:
     A page the agent made for an answer (show_page, change_page): its title, its HTML, and the id the server serves it
     by (/api/agent/pages/<id>). `pieces` is the data it was drawn from ([] when the agent wrote the HTML itself).
     Versions of one page share a `series` (its first version's id) and count up from 1: `what` says what a version
-    changed, and `changed` which piece to look at first (from 1; 0 for none).
+    changed, and `changed` which piece to look at first (from 1; 0 for none). `style` is the one the agent chose for it
+    (page_styles.py; '' when it left that to the user), and `styled` the version it chose it for.
     """
 
     title: str
@@ -114,6 +120,8 @@ class AgentPage:
     version: int = 1
     what: str = ""
     changed: int = 0
+    style: str = ""
+    styled: int = 0
 
     def __post_init__(self) -> None:
         self.series = self.series or self.id
@@ -169,15 +177,17 @@ def _with_base_style(html: str) -> str:
     return html[:cut] + base + html[cut:]
 
 
-def framed_html(page: AgentPage, *, can_change: bool = False) -> str:
+def framed_html(page: AgentPage, *, can_change: bool = False, design: PageDesign = PageDesign()) -> str:
     """
     The page as the server sends it: a whole document (a fragment wrapped in one), with the shared look (PAGE_FONTS,
     PAGE_STYLE, the kit's) first in its head and the kit's script before its end. `can_change` adds the Change this
-    button on each of its pieces, which tells the app around the frame which one was picked.
+    button on each of its pieces, which tells the app around the frame which one was picked. `design` is the style and
+    accent it's drawn in, for a page made of pieces: one the agent wrote itself has only the look it was given.
     """
     html = page.html
     if not _DOCUMENT_START.match(html):
-        html = (f'<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" '
+        marks = design.marks() if page.pieces else ""
+        html = (f'<!doctype html><html{marks}><head><meta charset="utf-8"><meta name="viewport" '
                 f'content="width=device-width, initial-scale=1"></head><body>{html}</body></html>')
     html = _with_base_style(html)
     ends = list(_BODY_END.finditer(html))

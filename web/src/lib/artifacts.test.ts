@@ -91,6 +91,8 @@ const version = (number: number, more: Partial<AgentPageInfo> = {}): AgentPageIn
   version: number,
   what: "",
   changed: 0,
+  style: "",
+  styled: 0,
   parts: ["One", "Two"],
   ...more,
 });

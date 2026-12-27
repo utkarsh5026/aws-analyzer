@@ -2,7 +2,7 @@
 A stand-in for the model behind /artifact, on demo.py's Lambda functions: `next_artifact_step(messages)` is what a
 model would do next to make the page asked for (report, walkthrough, code, cost or summary), from the function whose errors the
 conversation read. What it hasn't read it reads first, and every name and number on its pages comes from the results.
-Asked to change a page (Change this), it can make a part shorter or take it out, and says so when asked for more.
+Asked to change a page (Change this), it can make a part shorter, take it out or draw it all in another style, and says so when asked for more.
 """
 
 from __future__ import annotations
@@ -20,8 +20,9 @@ _CHANGE = re.compile(r'^The user has your page "(?P<page>.*)" \(version (?P<vers
 _SAID = re.compile(r"^What they said: (.*)$", re.MULTILINE)
 _PICKED = re.compile(r"^They picked piece (\d+)", re.MULTILINE)
 _HELD = re.compile(r"^(?:Piece \d+|Its pieces):\n(.*)$", re.MULTILINE)
-_CANT = ("I left the page as it was. This demo's answers are scripted, so here I can only make a part shorter or remove "
-         "it. With a real model, ask for any change.")
+_STYLES = {"print": "print", "meeting": "big-screen", "newspaper": "newspaper", "compact": "compact"}
+_CANT = ("I left the page as it was. This demo's answers are scripted, so here I can only make a part shorter, "
+         "remove it or change the style. With a real model, ask for any change.")
 _FIXES = {
     "KeyError": {
         "name": "Rows with no customer ID", "fix": "Set those rows aside instead of stopping",
@@ -274,6 +275,16 @@ def _shorter(piece: dict[str, Any]) -> dict[str, Any]:
     return kept
 
 
+def _restyled(page: str, version: int, style: str, is_made: bool) -> ArtifactMove:
+    """
+    The whole page in another style, its pieces left as they are.
+    """
+    if is_made:
+        return ArtifactMove(text=f"**{page}** has a new version in another style. What it says is as it was.")
+    changed = {"page": page, "version": version, "what": f"In the {style} style", "style": style}
+    return ArtifactMove(calls=[("change_page", changed)])
+
+
 def _next_change(asked: str, page: str, version: int, is_made: bool) -> ArtifactMove:
     """
     The next move of a change to a page: the call that makes it, then a sentence saying what changed.
@@ -281,6 +292,9 @@ def _next_change(asked: str, page: str, version: int, is_made: bool) -> Artifact
     said = _SAID.search(asked).group(1).lower()
     picked = _PICKED.search(asked)
     first = int(picked.group(1)) if picked else 1
+    style = next((key for word, key in _STYLES.items() if word in said), "")
+    if style:
+        return _restyled(page, version, style, is_made)
     is_removal = picked is not None and ("remove" in said or "take it out" in said)
     if not is_removal and "short" not in said:
         return ArtifactMove(text=_CANT)

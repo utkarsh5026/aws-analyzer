@@ -158,7 +158,8 @@ def test_the_turn_names_its_pages(served):
     client, page, session_id = served
     turns = client.get(f"/api/agent/sessions/{session_id}", headers={TOKEN_HEADER: TOKEN}).json()["turns"]
     assert turns[-1]["pages"] == [{"id": page.id, "title": page.title, "size": page.size, "series": page.id,
-                                   "version": 1, "what": "", "changed": 0, "parts": []}]
+                                   "version": 1, "what": "", "changed": 0, "style": "", "styled": 0,
+                                   "parts": []}]
 
 
 def test_a_page_is_served_sandboxed_only_with_the_cookie(served):

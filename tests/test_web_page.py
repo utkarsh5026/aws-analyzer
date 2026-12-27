@@ -3702,6 +3702,52 @@ def test_a_page_of_the_costs_draws_its_map_and_follows_the_thing_picked(page, se
     expect(shown.locator(".aa-option")).to_have_count(2)
 
 
+def _style_of(shown) -> str:
+    return shown.locator("html").evaluate("root => (root.dataset.aaStyle || 'ember') + root.style.cssText")
+
+
+def test_design_restyles_a_page_at_once_and_new_ones_start_with_it(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").wait_for()
+    page.locator(".aa-ag-input").fill("/artifact report")
+    page.locator(".aa-ag-input").press("Enter")
+    panel, shown = page.locator(".aa-artifact"), page.frame_locator(".aa-artifact iframe")
+    shown.locator(".aa-causes button").nth(1).click()
+    picked = shown.locator(".aa-fix:visible").inner_text()
+
+    panel.get_by_role("button", name="Design").click()
+    menu = page.locator(".aa-design-menu")
+    expect(menu.locator(".aa-page-style[aria-pressed=true]")).to_have_text("Ember")
+    menu.get_by_role("button", name="Compact").click()
+    menu.get_by_role("button", name="Plum").click()
+    expect(shown.locator("html[data-aa-style=compact][data-aa-accent]")).to_have_count(1)
+    assert "#8a2f7b" in _style_of(shown)
+    assert shown.locator(".aa-fix:visible").inner_text() == picked
+    download = panel.get_by_role("link", name="Download").get_attribute("href")
+    assert "style=compact&accent=8a2f7b" in download
+    menu.get_by_role("button", name="Print").click()
+    expect(shown.locator(".aa-fix:visible")).to_have_count(3)
+    expect(menu.get_by_role("button", name="Plum")).to_have_count(0)
+    menu.get_by_role("button", name="Compact").click()
+    expect(shown.locator("html[data-aa-style=compact]")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+
+    panel.get_by_role("button", name="Change", exact=True).click()
+    panel.get_by_role("textbox").fill("Make it ready to print")
+    panel.get_by_role("textbox").press("Enter")
+    expect(shown.locator("html[data-aa-style=print]")).to_have_count(1)
+    expect(panel.locator(".aa-versions")).to_contain_text("Version 2 of 2")
+    page.reload()
+    page.locator(".aa-artifact-card").last.click()
+    expect(shown.locator("html[data-aa-style=print]")).to_have_count(1)
+    page.evaluate("localStorage.removeItem('aa-page-design')")
+    page.reload()
+
+
 def test_change_this_makes_a_version_and_the_one_before_is_kept(page, served):
     _forget_sessions()
     page.goto(f"{served}/?token={TOKEN}#/agent")
@@ -3711,6 +3757,7 @@ def test_change_this_makes_a_version_and_the_one_before_is_kept(page, served):
     page.locator(".aa-ag-input").fill("/artifact report")
     page.locator(".aa-ag-input").press("Enter")
     panel, shown = page.locator(".aa-artifact"), page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator(".aa-fix:visible")).to_have_count(1)
     expect(shown.locator(".aa-fix:visible")).to_contain_text("ends the whole run")
     expect(panel.locator(".aa-versions")).to_have_count(0)
 
@@ -3728,6 +3775,7 @@ def test_change_this_makes_a_version_and_the_one_before_is_kept(page, served):
     panel.get_by_role("button", name="Shorter").click()
 
     expect(panel.locator(".aa-versions")).to_contain_text("Version 2 of 2")
+    expect(shown.locator(".aa-fix:visible")).to_have_count(1)
     expect(shown.locator(".aa-fix:visible")).not_to_contain_text("ends the whole run")
     expect(shown.locator("h1")).to_contain_text("orders-etl failed")
     expect(page.locator(".aa-ag-question").last).to_contain_text("Change “Three separate problems")
@@ -3735,6 +3783,7 @@ def test_change_this_makes_a_version_and_the_one_before_is_kept(page, served):
 
     panel.locator(".aa-versions > button").click()
     panel.locator(".aa-version-menu button", has_text="Version 1").click()
+    expect(shown.locator(".aa-fix:visible")).to_have_count(1)
     expect(shown.locator(".aa-fix:visible")).to_contain_text("ends the whole run")
     panel.get_by_role("button", name="Change", exact=True).click()
     expect(box).to_have_attribute("placeholder", "What should change in this page, from version 1?")

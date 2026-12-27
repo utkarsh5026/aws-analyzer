@@ -21,6 +21,7 @@ from ..grounding import unsaid_in
 from ..page_changes import apply_changes, next_version, outline, page_named, series_of
 from ..page_kit import PIECES, PIECES_GUIDE, pieces_words
 from ..page_sources import read_lines, with_code
+from ..page_styles import STYLE_KEYS, STYLES_GUIDE, style_named
 from ..pages import PAGE_CDNS, PAGE_DESIGN, AgentPage, page_of, pieces_page
 from ..results import without_secrets
 from .base import Toolkit
@@ -29,6 +30,8 @@ MOST_UNSAID = 12
 LAMBDA_ROWS = """
 - function_errors' over_time is what columns takes: start, step_minutes, failed (values) and calls (of); each cause's
   own over_time is a lane {name, values}. Copy them."""
+STYLE_SCHEMA = {"type": "string", "enum": list(STYLE_KEYS),
+                "description": "How it looks, when the user says or implies which; leave it out otherwise."}
 PAGE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -36,6 +39,7 @@ PAGE_SCHEMA: dict[str, Any] = {
         "pieces": {"type": "array", "description": "The page's pieces, top to bottom.", "items": {
             "type": "object", "properties": {"piece": {"type": "string", "enum": list(PIECES)}},
             "required": ["piece"], "additionalProperties": True}},
+        "style": STYLE_SCHEMA,
         "html": {"type": "string", "description": "A whole HTML document instead of pieces, only when none fits."},
     },
     "required": ["title"],
@@ -54,6 +58,7 @@ CHANGE_SCHEMA: dict[str, Any] = {
                          "additionalProperties": True},
                 "remove": {"type": "boolean", "description": "Takes the piece at `at` out."}}}},
         "title": {"type": "string", "description": "A new title, when the change calls for one."},
+        "style": STYLE_SCHEMA,
         "html": {"type": "string", "description": "The whole new document, for a page made with html=."},
         "version": {"type": "integer", "description": "The version to start from; the newest when left out."},
     },
@@ -122,6 +127,9 @@ Pages
   couldn't find there: correct it or take it out, and show the page again with the same title.
 - To change a page you've shown, call change_page(page, what, changes): it makes a new version with the pieces you send
   and keeps the rest as they are, and the user can go back to any version. Never show_page the whole page again for it.
+- style is how a page of pieces looks: {STYLES_GUIDE}. Leave it out unless they ask for one or say what the page is
+  for ("to print", "for Monday's meeting"); the user can switch it themselves. To restyle a page you've shown, call
+  change_page(page, what, style=...) with no changes: every piece stays as it is.
 - show_page(title, html=...) takes a whole HTML document instead, for something the pieces can't tell at all (an
   architecture drawn your way, a simulation). It can't fetch anything (no fetch, no XHR, no images from the web), but
   it can load libraries (D3, Chart.js, Mermaid...) with <script src> from {cdns}, never a CSS framework.
@@ -138,33 +146,35 @@ Pages
     def tools(self) -> list[Callable[..., dict[str, Any]]]:
         return [self.show_page, self.change_page]
 
-    def show_page(self, title: str, pieces: Any = None, html: str = "") -> dict[str, Any]:
+    def show_page(self, title: str, pieces: Any = None, html: str = "", style: str = "") -> dict[str, Any]:
         """
         Shows the user a page beside your answer: title says what it shows ("Why orders-etl is failing"), pieces is the
-        list of pieces it's made of, top to bottom, or html a whole HTML document of your own. The same title again makes
-        a new version of that page. The result lists what in the pieces no tool returned.
+        list of pieces it's made of, top to bottom, or html a whole HTML document of your own; style is how it looks, when
+        the user says which. The same title again makes a new version of that page. The result lists what in the pieces no tool returned.
         """
         shown = with_code(without_secrets(_as_list(pieces, "pieces")), read_lines(self._calls()))
         page = pieces_page(title, shown) if shown else page_of(title, html)
-        self._add_page(page, page_named(self._pages(), page.title), what="Made again")
+        self._add_page(page, page_named(self._pages(), page.title), what="Made again", style=style)
         return self._told(page, shown)
 
     show_page.mcp_schema = PAGE_SCHEMA  # type: ignore[attr-defined]
 
     def change_page(  # noqa: PLR0913
         self, page: str, what: str, changes: Any = None, title: str = "", html: str = "", version: int = 0,
+        style: str = "",
     ) -> dict[str, Any]:
         """
         Changes a page you've shown and keeps the version before it: page is its title, what says what changes in a few
         words ("Shorter causes"), and changes lists the pieces that do: {"at": 2, "with": {...}} replaces piece 2,
         {"after": 2, "with": {...}} adds one under it, {"at": 2, "remove": true} takes it out. Numbers count the pieces
-        as they are now, from 1. Everything you don't send stays exactly as it is. The result lists the pieces as they
-        now are, and what in the new ones no tool returned.
+        as they are now, from 1. style draws it all in another style, with or without changes. Everything you
+        don't send stays exactly as it is. The result lists the pieces as they now are, and what in the new ones no tool
+        returned.
         """
         base = self._page_to_change(page, version)
         edits = without_secrets(_as_list(changes, "changes"))
         if base.pieces and not html:
-            pieces, first = apply_changes(base.pieces, edits)
+            pieces, first = apply_changes(base.pieces, edits) if edits or not style else (base.pieces, 0)
             pieces = with_code(pieces, read_lines(self._calls()), kept=base.pieces)
             made = pieces_page(title or base.title, pieces)
             new = [edit["with"] for edit in edits if isinstance(edit.get("with"), dict)]
@@ -172,7 +182,7 @@ Pages
             made, first, new = page_of(title or base.title, without_secrets(html)), 0, []
         else:
             raise ValueError("That page is HTML of your own, with no pieces: send the whole new document in html=")
-        self._add_page(made, base, what=what, changed=first)
+        self._add_page(made, base, what=what, changed=first, style=style)
         return self._told(made, new)
 
     change_page.mcp_schema = CHANGE_SCHEMA  # type: ignore[attr-defined]
@@ -246,10 +256,22 @@ Pages
         now = AgentAnswer(question=run.asked, calls=calls, thread=agent.thread)
         return unsaid_in(now, [answer for answer in agent.history if answer.thread == agent.thread])(text)
 
-    def _add_page(self, page: AgentPage, base: AgentPage | None, *, what: str, changed: int = 0) -> None:
+    def _add_page(self, page: AgentPage, base: AgentPage | None, *, what: str, changed: int = 0,
+                  style: str = "") -> None:
         """
         Adds `page` to the question's answer, as the next version of `base` when it's made from one; a page this
-        question already made stays one version, replaced. _Refused when the answer has the budget's pages.
+        question already made stays one version, replaced. `style` is the one the agent chose for it. _Refused when the answer has the budget's pages.
+        """
+        chosen = style_named(style)
+        if style and not chosen:
+            raise ValueError(f"There's no style {style!r}: it's one of {', '.join(STYLE_KEYS)}")
+        self._place_page(page, base, what=what, changed=changed)
+        if chosen:
+            page.style, page.styled = chosen, page.version
+
+    def _place_page(self, page: AgentPage, base: AgentPage | None, *, what: str, changed: int) -> None:
+        """
+        Puts `page` among the answer's, numbered: _add_page() says how.
         """
         run = self.agent._run if self.agent is not None else None
         if run is None:
@@ -263,6 +285,7 @@ Pages
                 before = run.pages[mine]
                 page.id, page.series, page.version, page.what = before.id, before.series, before.version, before.what
                 page.changed = changed or min(before.changed, len(page.pieces))
+                page.style, page.styled = before.style, before.styled
                 run.pages[mine] = page
                 return
             if len(run.pages) >= limit:

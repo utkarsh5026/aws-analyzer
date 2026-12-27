@@ -21,6 +21,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 - 🤖 **Browser: a page can draw a map, and compare ways to go**
   - *Where the money goes*, or `/artifact cost`, draws what uses a function and what it pays for, each line as wide as its cost. Click a thing to follow its lines.
   - Ways to fix something can stand side by side: what each gives, the work and the risk.
+- 🤖 **Browser: pick how a page looks**
+  - *Design*, over a page, redraws it at once as Ember, Newspaper, Compact, Big screen or Print, in any accent colour. New pages start with your pick.
+  - Print writes out everything a click would show. Downloads keep the style.
+  - Asking works too: "make it ready to print", "for a meeting". Pages you already have can be switched.
 - 🤖 **Browser: change one part of a page, and go back**
   - *Change this* on a part of a page asks for a change to it alone (*Shorter*, *Plainer words*, or your own words); *Change* asks about the whole page.
   - Each change is a new version, and the version menu goes back to any of them.

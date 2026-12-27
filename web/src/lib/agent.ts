@@ -6,6 +6,7 @@
  */
 
 import type { AgentCall, AgentCase, AgentNumbers, AgentStep, AgentTurn, PlanStep } from "../api/agent";
+import type { PageDesign } from "./pageDesign";
 
 /** The agent page's place in the address, #/agent: not a catalog service, so the page names it itself. */
 export const AGENT_PAGE = "agent";
@@ -378,15 +379,19 @@ export function servicesWords(codes: string[]): string {
     .join(" · ");
 }
 
-/** The address a page the agent designed is served from, or downloaded from. */
-export function pageAddress(id: string, download = false): string {
-  const address = `api/agent/pages/${encodeURIComponent(id)}`;
-  return download ? `${address}?download=1` : address;
+function designOptions(design: PageDesign): Record<string, string> {
+  return { style: design.style, ...(design.accent ? { accent: design.accent.slice(1) } : {}) };
+}
+
+/** The address a page the agent designed is served from in a design, or downloaded from. */
+export function pageAddress(id: string, design: PageDesign, download = false): string {
+  const options = new URLSearchParams({ ...(download ? { download: "1" } : {}), ...designOptions(design) });
+  return `api/agent/pages/${encodeURIComponent(id)}?${options}`;
 }
 
 /** The address of a page whose parts can be changed, opened at one of them (from 1; 0 for its top). */
-export function changeableAddress(id: string, part: number): string {
-  return `${pageAddress(id)}?change=1${part ? `#aa-piece-${part}` : ""}`;
+export function changeableAddress(id: string, design: PageDesign, part: number): string {
+  return `${pageAddress(id, design)}&change=1${part ? `#aa-piece-${part}` : ""}`;
 }
 
 /** An answer's key in the conversation: its thread and number. */

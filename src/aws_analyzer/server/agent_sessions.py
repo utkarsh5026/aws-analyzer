@@ -14,7 +14,7 @@ The agent's sessions in a browser tab: several conversations at once, each with 
 - POST /api/agent/sessions/<id>/change ({"page", "piece", "words"}): changes a page one of its answers made, or one
   part of it (0 for the whole page): a question like any other, whose answer has the page's next version.
 - POST /api/agent/limits: what a day's questions may cost, in USD.
-- GET /api/agent/pages/<id>[?download=1][?change=1]: a page the agent designed for an answer (show_page), with
+- GET /api/agent/pages/<id>[?download=1][?change=1][?style=][?accent=]: a page the agent designed for an answer (show_page), with
   agent/pages.py's PAGE_POLICY as its Content-Security-Policy: sandboxed, so it can't reach this app, the token or
   the network. The page draws it in an <iframe>, which can't add a header, so this takes the page's cookie (never a
   ?token=, which the page's own scripts could read from its address).
@@ -420,24 +420,26 @@ class LimitRequest(BaseModel):
     usd: float
 
 
-def page_response(page: Any, *, download: bool = False, can_change: bool = False) -> Response:
+def page_response(page: Any, *, download: bool = False, can_change: bool = False, design: Any = None) -> Response:
     """
     A page the agent designed, as the server sends it: framed_html (with the look and script its pieces share)
     under PAGE_POLICY, never cached; with `download`, as a file named after its title (page_file_name); with `can_change`, with Change this
-    on each of its pieces.
+    on each of its pieces; drawn in `design` (page_styles.py's PageDesign).
     """
+    from ..agent.page_styles import PageDesign
     from ..agent.pages import PAGE_POLICY, framed_html, page_file_name
 
     headers = {"Content-Security-Policy": PAGE_POLICY, "Cache-Control": "no-store"}
     if download:
         headers["Content-Disposition"] = f"attachment; filename*=UTF-8''{quote(page_file_name(page))}"
-    return Response(framed_html(page, can_change=can_change and not download), media_type="text/html; charset=utf-8", headers=headers)
+    html = framed_html(page, can_change=can_change and not download, design=design or PageDesign())
+    return Response(html, media_type="text/html; charset=utf-8", headers=headers)
 
 
 def _add_page_routes(app: FastAPI, sessions: AgentSessions, check_token: Callable[..., None],
                      has_cookie: Callable[[Request], bool]) -> None:
     """
-    GET /api/agent/pages/<id>[?download=1][?change=1], for a request with the page's cookie: 403 without it, 404 for a page no
+    GET /api/agent/pages/<id>[?download=1][?change=1][?style=print][?accent=0a7480], for a request with the page's cookie: 403 without it, 404 for a page no
     answer has. POST /api/agent/sessions/<id>/change asks for its next version.
     """
 
@@ -446,13 +448,17 @@ def _add_page_routes(app: FastAPI, sessions: AgentSessions, check_token: Callabl
         return _or_refused(lambda: sessions.change(session_id, asked.page, asked.piece, asked.words))
 
     @app.get("/api/agent/pages/{page_id}")
-    def page(request: Request, page_id: str, download: bool = False, change: bool = False) -> Response:
+    def page(  # noqa: PLR0913
+        request: Request, page_id: str, download: bool = False, change: bool = False, style: str = "", accent: str = "",
+    ) -> Response:
+        from ..agent.page_styles import design_of
+
         if not has_cookie(request):
             raise HTTPException(status_code=403, detail="Open the agent's page from the app: this needs its cookie.")
         found = sessions.page(page_id)
         if found is None:
             raise HTTPException(status_code=_GONE, detail="There's no such page: ask the question again.")
-        return page_response(found, download=download, can_change=change)
+        return page_response(found, download=download, can_change=change, design=design_of(style, accent))
 
 
 def add_session_routes(app: FastAPI, sessions: AgentSessions, check_token: Callable[..., None],
