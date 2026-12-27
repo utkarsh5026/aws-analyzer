@@ -22,7 +22,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 📅 **Browser: one time picker on every service**
+- 📅 **Browser: one time picker on every service** ([#566](https://github.com/utkarsh5026/aws-analyzer/pull/566))
   - The picker of Lambda's logs is now on VPC, API Gateway, Step Functions, messaging, ECS, Redshift, RDS, SageMaker, DynamoDB, Glue, log groups and knowledge base syncs.
   - The lists have it too, and a line opens its page on the same days.
   - Pick any days, such as Nov 3 to Nov 9, not only the last 7 or 30, and the numbers, charts and findings are about them.
