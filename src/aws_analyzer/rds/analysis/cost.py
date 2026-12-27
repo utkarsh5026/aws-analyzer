@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import timedelta
 
-from ..._kit.fmt import HOURS_PER_MONTH, _plural
+from ..._kit.days import days_covered, last_days
+from ..._kit.fmt import HOURS_PER_MONTH
 from ..helpers import class_hourly, class_vcpus, trio_hourly
 from ..models import Database, DatabaseFacts, Member
 from ..prices import AURORA_OPTIMIZED_TIMES
@@ -89,7 +90,7 @@ def _instances_part(facts: DatabaseFacts, prices: dict[str, float]) -> CostPart 
     if cost is None:
         return None
     standby = " and a standby" if _machines_each(database) > 1 else ""
-    basis = (f"{database.size}, at the last {_plural(facts.days, 'day')}' average"
+    basis = (f"{database.size}, at the average of {last_days(facts.days, facts.until)}"
              if any(member.is_serverless for member in database.members)
              else f"{database.size}{standby}, every hour of the month")
     return CostPart("Instances", cost, basis)
@@ -133,7 +134,7 @@ def _requests_part(facts: DatabaseFacts, prices: dict[str, float]) -> CostPart |
     database = facts.database
     if not database.is_aurora or database.is_io_optimized or facts.requests is None or not facts.days:
         return None
-    millions = facts.requests / _MILLION * _DAYS_PER_MONTH / facts.days
+    millions = facts.requests / _MILLION * _DAYS_PER_MONTH / days_covered(facts.days, facts.until)
     return CostPart("Requests", millions * prices["aurora_million_ios"],
                     f"{millions:,.0f} million reads and writes a month")
 

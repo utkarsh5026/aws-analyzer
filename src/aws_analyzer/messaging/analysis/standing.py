@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..._kit.days import over_days
 from ..helpers import function_of
 from ..models import Feeder, FunctionFacts, Overview, Queue, Rule, Topic
 from .access import feeders_of, subscriber_allowed, target_allowed
@@ -63,7 +64,7 @@ def _waiting_standing(overview: Overview, queue: Queue) -> Standing | None:
         return Standing(EXPIRING, "about to expire", "warn")
     if queue.visible and not queue.consumers and not (numbers and numbers.received):
         return Standing(UNREAD, "no reader", "warn")
-    if _growing(queue, numbers, overview.days):
+    if _growing(queue, numbers, over_days(overview.days, overview.until)):
         return Standing(BEHIND, "falling behind", "warn")
     return None
 

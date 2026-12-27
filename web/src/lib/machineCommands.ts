@@ -5,7 +5,8 @@
  */
 
 import type { Action } from "../blocks/types";
-import { DEFAULT_DAYS, MOST_DAYS } from "./apiPage";
+import { DEFAULT_DAYS, daysOf, MOST_DAYS } from "./apiPage";
+import type { DayWindow } from "./dayWindow";
 import { COMPARE_VIEW, type ExecutionRef, executionOfArn, executionPage, onView } from "./executionPage";
 import { EXECUTIONS_TAB } from "./executions";
 import {
@@ -44,6 +45,11 @@ const CHIP_OF_STATUS: Record<string, string> = {
 
 /** The commands this module knows a place for: every one Step Functions has on the page. */
 export const MACHINE_COMMANDS = Object.keys(IN_ORDER);
+
+/** The days a command reads: its since= as the notebook writes it, or a day with its until=. */
+function daysOfCommand(args: Record<string, string>): DayWindow {
+  return args.since?.includes("-") ? daysOf(args) : { days: daysOfSince(args.since) };
+}
 
 /** A window as the notebook writes it ('7d', '36h', '30') in whole days a page can read; the usual ones otherwise. */
 export function daysOfSince(since: string | undefined): number {
@@ -89,10 +95,10 @@ function placeOnMachine(command: string, args: Record<string, string>): string |
   const name = args.name ?? "";
   if (!name) return null;
   const status = CHIP_OF_STATUS[(args.status ?? "").toLowerCase()] ?? "";
-  if (command === "graph") return machinePage(name, "", DEFAULT_DAYS, graphOptions(args));
-  if (command === "executions") return machinePage(name, EXECUTIONS_TAB, daysOfSince(args.since), { status });
-  if (command === "failures") return machinePage(name, FAILURES_TAB, daysOfSince(args.since));
-  return command === "state_machine" ? machinePage(name, "", daysOfSince(args.days)) : null;
+  if (command === "graph") return machinePage(name, "", { days: DEFAULT_DAYS }, graphOptions(args));
+  if (command === "executions") return machinePage(name, EXECUTIONS_TAB, daysOfCommand(args), { status });
+  if (command === "failures") return machinePage(name, FAILURES_TAB, daysOfCommand(args));
+  return command === "state_machine" ? machinePage(name, "", { days: daysOfSince(args.days) }) : null;
 }
 
 /** The place a command's form texts open; the State machines list when they don't say which thing. */

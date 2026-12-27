@@ -184,7 +184,7 @@ export function Queues({ page, args }: TabProps) {
       said={(queue) => [queue.kind, queue.dlq, ...queue.senders, ...queue.readers]}
       none="A queue holds messages until something reads them."
       draw={(queue) => (
-        <a key={queue.name} class={`${ROW} ${QUEUE_COLUMNS}`} href={thingPage(QUEUE_KIND, queue.name, page.days)}>
+        <a key={queue.name} class={`${ROW} ${QUEUE_COLUMNS}`} href={thingPage(QUEUE_KIND, queue.name, page)}>
           <Name name={queue.name} about={queue.kind === "standard" ? "" : queue.kind} />
           <span>
             <Pill label={queue.status} tone={queue.tone} />
@@ -227,7 +227,7 @@ export function Topics({ page, args }: TabProps) {
       said={(topic) => [topic.kind, ...topic.receivers]}
       none="A topic sends each message to everything subscribed to it."
       draw={(topic) => (
-        <a key={topic.name} class={`${ROW} ${TOPIC_COLUMNS}`} href={thingPage(TOPIC_KIND, topic.name, page.days)}>
+        <a key={topic.name} class={`${ROW} ${TOPIC_COLUMNS}`} href={thingPage(TOPIC_KIND, topic.name, page)}>
           <Name name={topic.name} about={topic.kind === "standard" ? "" : topic.kind} />
           <span>
             <Pill label={topic.status} tone={topic.tone} />
@@ -268,7 +268,7 @@ export function Rules({ page, args }: TabProps) {
       said={(rule) => [rule.bus, rule.matches, ...rule.receivers]}
       none="A rule sends the events it matches, or a schedule, to its targets."
       draw={(rule) => (
-        <a key={rule.name} class={`${ROW} ${RULE_COLUMNS}`} href={thingPage(RULE_KIND, rule.name, page.days)}>
+        <a key={rule.name} class={`${ROW} ${RULE_COLUMNS}`} href={thingPage(RULE_KIND, rule.name, page)}>
           <Name name={rule.name} about="" />
           <span>
             <Pill label={rule.status} tone={rule.tone} />

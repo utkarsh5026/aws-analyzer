@@ -5,6 +5,7 @@ command to copy. The first ones are about it working, then its bill, then its sa
 
 from __future__ import annotations
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _plural, human_money
 from ..models import UsageLimit, Warehouse, WarehouseFacts
 from ..prices import NODE_TYPES, RETIRED_FAMILIES, SAME_SIZE_NEWER
@@ -101,8 +102,8 @@ def _health_findings(facts: WarehouseFacts) -> list[Finding]:
     hours = unhealthy_hours(facts)
     if not hours:
         return []
-    return [("warn", f"It failed its health check in {_plural(hours, 'hour')} of the last {facts.days} days: Redshift "
-                     "sends it a small query every minute, and those didn't come back. The Events tab may say why.")]
+    return [("warn", f"It failed its health check in {_plural(hours, 'hour')} of {last_days(facts.days, facts.until)}: "
+                     "Redshift sends it a small query every minute, and those didn't come back. The Events tab may say why.")]
 
 
 def _waiting_findings(facts: WarehouseFacts) -> list[Finding]:
@@ -132,8 +133,8 @@ def _failed_findings(facts: WarehouseFacts) -> list[Finding]:
     share, failed = failed_share(facts), facts.queries.failed or 0
     if share is None or share < FAILED_HIGH or failed < _FEWEST_FAILED:
         return []
-    return [("warn", f"{failed:,.0f} queries failed in the last {facts.days} days, {percent(share)} of them all: the "
-                     "SQL on the Queries tab groups them by error message.")]
+    return [("warn", f"{failed:,.0f} queries failed in {last_days(facts.days, facts.until)}, {percent(share)} of "
+                     "them all: the SQL on the Queries tab groups them by error message.")]
 
 
 def _limit_finding(limit: UsageLimit) -> Finding | None:
@@ -181,7 +182,7 @@ def _idle_findings(facts: WarehouseFacts, prices: dict[str, float]) -> list[Find
     if saving is None:
         return []
     if share == _NEVER:
-        return [("warn", f"Nobody connected in the last {facts.days} days: its nodes still cost "
+        return [("warn", f"Nobody connected in {last_days(facts.days, facts.until)}: its nodes still cost "
                          f"{human_money(saving)}/month. A paused cluster keeps its data and costs only the storage: "
                          f"aws redshift pause-cluster --cluster-identifier {warehouse.name}")]
     schedule = (f"aws redshift create-scheduled-action --scheduled-action-name {warehouse.name}-pause "

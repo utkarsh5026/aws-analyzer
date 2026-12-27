@@ -9,6 +9,7 @@ import { CircleAlert, Play, Workflow } from "lucide-preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api } from "../../api/client";
 import type { ExecutionView, MachinePage, StartedExecution, StartSetup } from "../../api/stepfunctions";
+import type { DayWindow } from "../../lib/dayWindow";
 import { executionPage } from "../../lib/executionPage";
 import { executionsAddress } from "../../lib/executions";
 import { byteWords, checkEvent } from "../../lib/invoke";
@@ -61,7 +62,7 @@ function wordsOf(problem: unknown): string {
 }
 
 /** Starts an execution, one at a time and never twice for a double click; the one started last. */
-function useStart(machine: string, days: number) {
+function useStart(machine: string, days: DayWindow) {
   const [started, setStarted] = useState<StartedExecution | null>(null);
   const [problem, setProblem] = useState("");
   const [isStarting, setStarting] = useState(false);
@@ -122,7 +123,7 @@ function useFollowed(machine: string, started: StartedExecution, isKept: boolean
   return { view, stopped };
 }
 
-function Followed({ setup, started, days }: { setup: StartSetup; started: StartedExecution; days: number }) {
+function Followed({ setup, started, days }: { setup: StartSetup; started: StartedExecution; days: DayWindow }) {
   useFollowedHere(`execution|${started.arn}`);
   const { view, stopped } = useFollowed(setup.machine, started, setup.keeps_history);
   const [picked, setPicked] = useState("");
@@ -164,7 +165,7 @@ function Followed({ setup, started, days }: { setup: StartSetup; started: Starte
   );
 }
 
-function Composer({ setup, days }: { setup: StartSetup; days: number }) {
+function Composer({ setup, days }: { setup: StartSetup; days: DayWindow }) {
   const [input, setInput] = useState(() => openingInput(setup));
   const [picked, setPicked] = useState("");
   const [name, setName] = useState("");
@@ -273,7 +274,7 @@ export function StartTab({ page, args }: { page: MachinePage; args: Record<strin
           {note}
         </p>
       ))}
-      {read.data ? <Composer key={address} setup={read.data} days={page.days} /> : null}
+      {read.data ? <Composer key={address} setup={read.data} days={page} /> : null}
     </>
   );
 }

@@ -4,6 +4,7 @@
  */
 
 import type { EcsDeployment, EcsPage, EcsTask, UsagePoint } from "../api/ecs";
+import { askedDays, type DayWindow, dayArgs, dayLimits, dayQuery } from "./dayWindow";
 import { groupLinesPage } from "./logsPage";
 import { pageRoute } from "./route";
 
@@ -17,6 +18,8 @@ export const EVENTS_TAB = "events";
 export const SETTINGS_TAB = "settings";
 export const DEFAULT_DAYS = 7;
 export const MOST_DAYS = 14;
+/** The days its pages can read. */
+export const DAY_LIMITS = dayLimits("rolling", DEFAULT_DAYS, MOST_DAYS);
 
 export interface EcsTab {
   key: string;
@@ -67,24 +70,23 @@ export function ecsTabOf(args: Record<string, string>): EcsTab {
   return ECS_TABS.find((tab) => tab.key === args.tab) ?? (ECS_TABS[0] as EcsTab);
 }
 
-/** The days an address asks for (days=), DEFAULT_DAYS when it asks for none or a number out of range. */
-export function daysOf(args: Record<string, string>): number {
-  const days = Number(args.days);
-  return Number.isInteger(days) && days >= 1 && days <= MOST_DAYS ? days : DEFAULT_DAYS;
+/** The days an address asks for: since= and until=, the usual ones when it asks for none. */
+export function daysOf(args: Record<string, string>): DayWindow {
+  return askedDays(args, DAY_LIMITS);
 }
 
 /** A service's page ('prod/checkout-api'), on a tab (the Overview when ''), with a task open when it's named. */
-export function servicePage(ref: string, tab = "", options: { days?: number; task?: string } = {}): string {
+export function servicePage(ref: string, tab = "", options: { days?: DayWindow; task?: string } = {}): string {
   const args: Record<string, string> = {};
   if (tab && tab !== OVERVIEW_TAB) args.tab = tab;
-  if (options.days && options.days !== DEFAULT_DAYS) args.days = String(options.days);
+  if (options.days) Object.assign(args, dayArgs(options.days, DEFAULT_DAYS));
   if (options.task) args.task = options.task;
   return pageRoute(ECS, SERVICE_KIND, ref, args);
 }
 
 /** GET /api/ecs/service. */
-export function pageAddress(ref: string, days: number, refresh = false): string {
-  const query = new URLSearchParams({ ref, days: String(days) });
+export function pageAddress(ref: string, days: DayWindow, refresh = false): string {
+  const query = new URLSearchParams({ ref, ...dayQuery(days) });
   if (refresh) query.set("refresh", "true");
   return `api/${ECS}/service?${query.toString()}`;
 }
@@ -114,14 +116,14 @@ export function verdictLinks(page: EcsPage): { label: string; href: string; isPr
     ? [
         {
           label: "See its last lines",
-          href: servicePage(ref, TASKS_TAB, { days: page.days, task: failed.id }),
+          href: servicePage(ref, TASKS_TAB, { days: page, task: failed.id }),
           isPrimary: true,
         },
       ]
     : [
         {
           label: "Events",
-          href: servicePage(ref, EVENTS_TAB, { days: page.days }),
+          href: servicePage(ref, EVENTS_TAB, { days: page }),
           isPrimary: page.verdict.tone === "bad",
         },
       ];

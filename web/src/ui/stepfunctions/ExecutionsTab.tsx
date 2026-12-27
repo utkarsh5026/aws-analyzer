@@ -12,6 +12,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import type { MachinePage, PageExecution, ExecutionsTab as Tab } from "../../api/stepfunctions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
+import { type DayWindow, daysWords, windowEnd } from "../../lib/dayWindow";
 import { executionPage } from "../../lib/executionPage";
 import {
   chartDots,
@@ -78,7 +79,7 @@ const DOT_FILL: Record<string, string> = {
 };
 
 interface Picks {
-  days: number;
+  days: DayWindow;
   view: string;
   step: string;
   other: string;
@@ -88,7 +89,7 @@ interface Picks {
 function Strip({ tab }: { tab: Tab }) {
   return (
     <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
-      <Stat label={`Executions, ${tab.days} ${tab.days === 1 ? "day" : "days"}`}>
+      <Stat label={`Executions, ${daysWords(tab)}`}>
         <dd>
           <Counted value={tab.total} format={(value) => Math.round(value).toLocaleString("en-US")} />
           <small>{tab.truncated ? "the newest" : "read"}</small>
@@ -151,7 +152,7 @@ function Chart(props: { tab: Tab; picked: PageExecution | undefined; onPick: (ex
   const { tab, picked, onPick } = props;
   const [box, width] = useWidth<HTMLDivElement>();
   const [pointed, setPointed] = useState<Dot | null>(null);
-  const now = Date.parse(tab.read_at);
+  const now = windowEnd(tab.until, Date.parse(tab.read_at));
   const plotWidth = Math.max(0, width - AXIS_LEFT - PAD_RIGHT);
   const plotHeight = CHART_HEIGHT - PAD_TOP - AXIS_BOTTOM;
   const dots = chartDots(tab.executions, { width: plotWidth, height: plotHeight, days: tab.days, now });
@@ -169,7 +170,7 @@ function Chart(props: { tab: Tab; picked: PageExecution | undefined; onPick: (ex
         class="tw:relative"
         style={{ height: `${CHART_HEIGHT}px` }}
         role="img"
-        aria-label={`${tab.executions.length} executions over ${tab.days} days by how long each took`}
+        aria-label={`${tab.executions.length} executions over ${daysWords(tab)} by how long each took`}
       >
         {width ? (
           <svg width={width} height={CHART_HEIGHT} aria-hidden="true" class="tw:block tw:overflow-visible">
@@ -403,14 +404,14 @@ function Body(props: { tab: Tab; page: MachinePage; args: Record<string, string>
       ...change,
     };
     const filled = Object.fromEntries(Object.entries(options).filter(([, value]) => value));
-    location.replace(machinePage(page.machine.name, EXECUTIONS_TAB, page.days, filled));
+    location.replace(machinePage(page.machine.name, EXECUTIONS_TAB, page, filled));
   };
   const pick = (execution: PageExecution) => go({ execution: execution.name, step: "" });
   useSteppingKeys(kept, picked, pick, (execution) =>
-    openInNewTab(executionPage(page.machine.name, execution, args.step, page.days)),
+    openInNewTab(executionPage(page.machine.name, execution, args.step, page)),
   );
   const picks: Picks = {
-    days: tab.days,
+    days: tab,
     view: args.view || "steps",
     step: args.step ?? "",
     other: args.other ?? "",
@@ -471,7 +472,7 @@ export function ExecutionsTab(props: {
   labelFor: (action: Action) => string;
 }) {
   const { page, args, readings } = props;
-  const base = executionsAddress(page.machine.name, page.days);
+  const base = executionsAddress(page.machine.name, page);
   const read = useRead<Tab>(readings ? `${base}&refresh=true&n=${readings}` : base);
   const tab = read.data;
   if (!page.machine.keeps_history) {

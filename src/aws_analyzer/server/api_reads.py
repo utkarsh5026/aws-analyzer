@@ -10,6 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -64,9 +65,11 @@ class ApiReads:
             self._kept[key] = _Kept(value, time.monotonic())
             return value
 
-    def report(self, name: str, *, stage: str = "", days: int = 7, refresh: bool = False) -> ApiReport:
+    def report(self, name: str, *, stage: str = "", days: int = 7, until: date | None = None,
+               refresh: bool = False) -> ApiReport:
         """
-        An API's report over the last `days` days (1 to MOST_DAYS) on a stage (its main one when '').
+        An API's report over the last `days` days (1 to MOST_DAYS), or those up to the day `until`, on a stage (its
+        main one when '').
         """
         if not 1 <= days <= MOST_DAYS:
             raise ValueError(f"days must be from 1 to {MOST_DAYS}, not {days}.")
@@ -74,9 +77,9 @@ class ApiReads:
         def read() -> ApiReport:
             if refresh:
                 self.core().forget()
-            return self.core().report(name, stage=stage or None, days=days)
+            return self.core().report(name, stage=stage or None, days=days, until=until)
 
-        return self._kept_or_read(("report", name, stage, days), read, refresh)
+        return self._kept_or_read(("report", name, stage, days, until), read, refresh)
 
     def setup(self, report: ApiReport, *, refresh: bool = False) -> ApiSetup:
         """

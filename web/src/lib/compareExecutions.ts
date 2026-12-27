@@ -5,10 +5,12 @@
 
 import type { ComparedStep, InputDifference, PageExecution, StateRuns } from "../api/stepfunctions";
 import { DEFAULT_DAYS } from "./apiPage";
+import { type DayWindow, dayQuery } from "./dayWindow";
 import { EXPRESS_MARK } from "./executionPage";
 import { startedWords } from "./executions";
 import { STEPFUNCTIONS, secondsWords, statusWords } from "./machinePage";
 
+const USUAL: DayWindow = { days: DEFAULT_DAYS };
 /** With more states than this, the table opens on the ones that differ. */
 const MOST_AT_ONCE = 15;
 const LEAST_BAR = 1.5;
@@ -29,12 +31,12 @@ export interface CompareAsk {
   machine: string;
   execution: { name: string; arn: string; start?: string | null };
   other: string;
-  days?: number;
+  days?: DayWindow;
 }
 
 /** Where a comparison is read; an Express execution also sends when it started, where its log lines are. */
-export function compareAddress({ machine, execution, other, days = DEFAULT_DAYS }: CompareAsk): string {
-  const query = new URLSearchParams({ machine, ref: execution.arn || execution.name, days: String(days) });
+export function compareAddress({ machine, execution, other, days = USUAL }: CompareAsk): string {
+  const query = new URLSearchParams({ machine, ref: execution.arn || execution.name, ...dayQuery(days) });
   if (other) query.set("other", other);
   if (execution.start && execution.arn.includes(EXPRESS_MARK)) query.set("started", execution.start);
   return `api/${STEPFUNCTIONS}/compare?${query.toString()}`;

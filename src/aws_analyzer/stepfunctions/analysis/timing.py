@@ -215,7 +215,7 @@ def _retry_cost(report: TimingReport, timing: StateTiming, prices: dict[str, flo
     numbers = report.numbers
     if numbers is None or not numbers.days or not report.executions:
         return ""
-    per_month = numbers.started / numbers.days * DAYS_PER_MONTH
+    per_month = numbers.started / numbers.covered_days * DAYS_PER_MONTH
     retries_a_month = per_month * timing.retries / len(report.executions)
     if report.machine.is_express:
         return (f" An Express workflow is billed by run time, so the {_retries_text(retries_a_month)} "

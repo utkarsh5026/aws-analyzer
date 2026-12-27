@@ -15,7 +15,9 @@ import type {
   PageQuery,
   Support,
 } from "../api/rds";
+import { askedDays, type DayWindow, dayArgs, dayLimits, dayQuery, dayWindowOf, pickedWindow } from "./dayWindow";
 import { pageRoute } from "./route";
+import { readArgs, type TimeWindow, windowDays, windowFromArgs } from "./timeWindow";
 
 export const RDS = "rds";
 export const DATABASE_KIND = "database";
@@ -25,6 +27,13 @@ export const OVERVIEW_TAB = "overview";
 export const QUERIES_TAB = "queries";
 export const EVENTS_TAB = "events";
 export const SETTINGS_TAB = "settings";
+export const DEFAULT_DAYS = 7;
+/** The days its Overview can read. */
+export const DAY_LIMITS = dayLimits("rolling", DEFAULT_DAYS, 14);
+const LOAD_SINCE = "24h";
+const LOAD_MOST_DAYS = 7;
+/** What the Queries tab can read. */
+export const LOAD_LIMITS = dayLimits("moments", 1, LOAD_MOST_DAYS);
 const BYTES_PER_GB = 1024 ** 3;
 const FULL_PERCENT = 100;
 
@@ -79,16 +88,29 @@ export function databasePage(ref: string, tab = "", more: Record<string, string>
   return pageRoute(RDS, DATABASE_KIND, ref, args);
 }
 
+/** The days an address asks for: since= and until=, the usual ones when it asks for none. */
+export function daysOf(args: Record<string, string>): DayWindow {
+  return askedDays(args, DAY_LIMITS);
+}
+
 /** GET /api/rds/database. */
-export function pageAddress(ref: string, refresh = false): string {
-  const query = new URLSearchParams({ ref });
+export function pageAddress(ref: string, days: DayWindow, refresh = false): string {
+  const query = new URLSearchParams({ ref, ...dayQuery(days) });
   if (refresh) query.set("refresh", "true");
   return `api/${RDS}/database?${query.toString()}`;
 }
 
-/** GET /api/rds/load: the statements that kept `member` busy over the last day. */
-export function loadAddress(ref: string, member: string): string {
-  return `api/${RDS}/load?${new URLSearchParams({ ref, member }).toString()}`;
+/** The time the Queries tab reads: the address's when it's short enough, else its newest days, a day when none. */
+export function loadWindowOf(args: Record<string, string>, now: Date): TimeWindow {
+  const window = windowFromArgs(args, now, LOAD_SINCE, { allowDays: false });
+  if (windowDays(window) <= LOAD_LIMITS.mostDays) return window;
+  return pickedWindow(dayWindowOf(window, LOAD_LIMITS));
+}
+
+/** GET /api/rds/load: the statements that kept `member` busy, over the last day when no `window` is given. */
+export function loadAddress(ref: string, member: string, window?: TimeWindow, now = new Date()): string {
+  const query = new URLSearchParams({ ref, member, ...(window ? readArgs(window, now) : {}) });
+  return `api/${RDS}/load?${query.toString()}`;
 }
 
 const ABOUT_QUERIES = ["CPU busy", "Short of memory", "Disk at its limit", "Few connections left", "At its most"];
@@ -97,11 +119,14 @@ const ABOUT_QUERIES = ["CPU busy", "Short of memory", "Disk at its limit", "Few 
 export function verdictLinks(page: DatabasePage): { label: string; href: string; isPrimary: boolean }[] {
   const { ref, is_stopped: isStopped } = page.database;
   const { label } = page.verdict;
+  const kept = dayArgs(page, DEFAULT_DAYS);
   if (label === "Down" || label === "Full")
-    return [{ label: "Events", href: databasePage(ref, EVENTS_TAB), isPrimary: true }];
+    return [{ label: "Events", href: databasePage(ref, EVENTS_TAB, kept), isPrimary: true }];
   if (isStopped || !page.members.length) return [];
   const isPrimary = ABOUT_QUERIES.includes(label);
-  return [{ label: isPrimary ? "Find what uses it" : "Queries", href: databasePage(ref, QUERIES_TAB), isPrimary }];
+  return [
+    { label: isPrimary ? "Find what uses it" : "Queries", href: databasePage(ref, QUERIES_TAB, kept), isPrimary },
+  ];
 }
 
 /** The limit the chart draws: the one the address names, else the first that's off, else the most used. */

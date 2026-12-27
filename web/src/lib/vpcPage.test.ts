@@ -63,11 +63,11 @@ function page(subnets: PageSubnet[]): VpcPage {
 describe("a VPC's page", () => {
   it("names its tabs and days in the address", () => {
     expect(vpcPage("acme-prod")).toBe("#/vpc/@vpc/acme-prod");
-    expect(vpcPage("acme-prod", "subnets", 7)).toBe("#/vpc/@vpc/acme-prod?tab=subnets&days=7");
+    expect(vpcPage("acme-prod", "subnets", { days: 7 })).toBe("#/vpc/@vpc/acme-prod?tab=subnets&since=7d");
     expect(vpcTabOf({ tab: "groups" }).label).toBe("Security groups");
     expect(vpcTabOf({ tab: "nope" }).key).toBe("overview");
-    expect(daysOf({ days: "7" })).toBe(7);
-    expect(daysOf({ days: "900" })).toBe(30);
+    expect(daysOf({ days: "7" })).toEqual({ days: 7 });
+    expect(daysOf({ days: "900" })).toEqual({ days: 30 });
   });
 
   it("sends a finding's call to its tab, and leaves commands and other VPCs alone", () => {
@@ -87,7 +87,7 @@ describe("a VPC's page", () => {
     expect(vpcPlaceOfCommand("security_groups", { vpc: "acme-prod", run: "1" })).toBe(
       "#/vpc/@vpc/acme-prod?tab=groups",
     );
-    expect(vpcPlaceOfCommand("vpc_info", { vpc: "acme-prod", days: "7" })).toBe("#/vpc/@vpc/acme-prod?days=7");
+    expect(vpcPlaceOfCommand("vpc_info", { vpc: "acme-prod", days: "7" })).toBe("#/vpc/@vpc/acme-prod?since=7d");
     expect(vpcPlaceOfCommand("subnets", {})).toBe("#/vpc/vpcs");
     expect(vpcPlaceOfCall({ call: "vpcs()", command: "vpcs" })).toBe("#/vpc/vpcs");
     expect(vpcPlaceOfCall({ call: "routes('dev')", command: "routes", args: ["dev"] })).toBe(

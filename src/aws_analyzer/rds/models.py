@@ -7,7 +7,7 @@ the connections.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 from .helpers import CLUSTER, SERVERLESS_CLASS, class_memory_gb, engine_title
 
@@ -219,6 +219,7 @@ class DatabaseFacts:
     database: Database
     read_at: datetime
     days: int = 0
+    until: date | None = None
     hours: dict[str, list[HourUse]] = field(default_factory=dict)
     most_connections: dict[str, int] = field(default_factory=dict)
     stored_bytes: float | None = None
@@ -282,8 +283,9 @@ class LoadHistory:
 @dataclass
 class DatabaseLoad:
     """
-    What kept a member busy over `hours`: the average sessions at work, its vCPUs, and the statements behind them.
-    `history` is None, with why in `errors`, when the load over time couldn't be read.
+    What kept a member busy over the last `hours`, or those up to `end` (a midnight): the average sessions at work,
+    its vCPUs, and the statements behind them. `history` is None, with why in `errors`, when the load over time
+    couldn't be read.
     """
 
     member: str
@@ -293,4 +295,5 @@ class DatabaseLoad:
     queries: list[QueryLoad]
     engine: str = ""
     history: LoadHistory | None = None
+    end: datetime | None = None
     errors: dict[str, str] = field(default_factory=dict)

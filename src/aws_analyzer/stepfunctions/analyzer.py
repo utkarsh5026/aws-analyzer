@@ -8,14 +8,15 @@ from __future__ import annotations
 
 import difflib
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import day_end
 from .._kit.errors import _error_code, _Hint, _NotThere
-from .._kit.fmt import _as_count, _utcnow, parse_time
+from .._kit.fmt import _as_count, _fmt_dt, _utcnow, parse_time
 from .._kit.preflight import JobAccess, _PermissionAsker, as_role, job_access
 
 from .helpers import EXECUTION_ARN_RE, FAILED_STATUSES, STATE_MACHINE_ARN_RE, execution_arn, parse_execution_ref
@@ -59,6 +60,8 @@ _QUERIES_PER_CALL = 500
 _TAIL_EVENTS = 200
 
 _LIST_PAGE = 100
+_SKIPPING_PAGE = 1_000
+_SKIPPING_REQUESTS = 60
 _CAUSES_READ = 5
 
 _LOG_PAD = timedelta(minutes=2)
@@ -107,14 +110,6 @@ def _functions_in_maps(machine: StateMachine) -> set[str]:
     maps = [state.path for state in machine.states if state.type == "Map"]
     return {state.function for state in machine.states
             if state.function and any(state.path.startswith(f"{path} > ") for path in maps)}
-
-
-def _midnight_after(now: datetime) -> datetime:
-    """
-    The UTC midnight that ends today: CloudWatch's daily numbers cover whole UTC days.
-    """
-    today = now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    return today + timedelta(days=1)
 
 
 class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _PermissionAsker, _BaseAnalyzer):
@@ -314,12 +309,13 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
         return machines, errors
 
 
-    def numbers(self, machines: list[StateMachine], *, days: int = 7) -> tuple[dict[str, MachineNumbers], int]:
+    def numbers(self, machines: list[StateMachine], *, days: int = 7,
+                until: date | None = None) -> tuple[dict[str, MachineNumbers], int]:
         """
-        Each state machine's CloudWatch numbers over the last `days` whole UTC days (ARN -> MachineNumbers), and how
-        many metrics were read (GetMetricData bills per metric).
+        Each state machine's CloudWatch numbers over the last `days` whole UTC days, or those up to `until` (ARN ->
+        MachineNumbers), and how many metrics were read (GetMetricData bills per metric).
         """
-        end = _midnight_after(_utcnow())
+        end = day_end(until, _utcnow())
         start = end - timedelta(days=days)
         queries, slots = [], {}
         for i, machine in enumerate(machines):
@@ -331,7 +327,7 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
                                "Dimensions": [{"Name": "StateMachineArn", "Value": machine.arn}]},
                     "Period": _DAY_SECONDS, "Stat": stat}})
         numbers = {m.arn: MachineNumbers(days=days, daily_started=[0] * days, daily_failed=[0] * days,
-                                         daily_unsuccessful=[0] * days, first_day=start.date())
+                                         daily_unsuccessful=[0] * days, first_day=start.date(), until=until)
                    for m in machines}
         for begin in range(0, len(queries), _QUERIES_PER_CALL):
             for result in self._metric_results(queries[begin: begin + _QUERIES_PER_CALL], start, end):
@@ -371,59 +367,74 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
         *,
         status: str | None = None,
         since: Any = "7d",
+        until: Any = None,
         limit: Any = 200,
     ) -> ExecutionPage:
         """
-        A state machine's executions started since `since`, newest first, at most `limit` (truncated says when it
-        stopped there). status= keeps one outcome: 'failed', 'running', 'succeeded', 'timed_out', 'aborted'. An
-        Express workflow's come from its log group (page.source is 'logs').
+        A state machine's executions started since `since` (and before `until`), newest first, at most `limit`
+        (truncated says when it stopped there). status= keeps one outcome: 'failed', 'running', 'succeeded',
+        'timed_out', 'aborted'. An Express workflow's come from its log group (page.source is 'logs').
         """
         machine = self.state_machine(ref)
-        start = parse_time(since) if since is not None else None
+        start, end = parse_time(since), parse_time(until)
         cap = _as_count(limit, "limit")
         if machine.is_express:
-            return self._express_page(machine, _status_filter(status), start, cap)
-        page = ExecutionPage(machine, since=start)
-        page.executions, page.truncated = self._list_executions(machine, _status_filter(status), start, cap)
+            return self._express_page(machine, _status_filter(status), (start, end), cap)
+        page = ExecutionPage(machine, since=start, until=end)
+        page.executions, page.truncated = self._list_executions(machine, _status_filter(status), (start, end), cap)
         return page
 
-    def executions_with_failures(self, ref: str, *, since: Any = "7d", limit: Any = 500) -> ExecutionPage:
+    def executions_with_failures(self, ref: str, *, since: Any = "7d", until: Any = None,
+                                 limit: Any = 500) -> ExecutionPage:
         """
-        A state machine's newest `limit` executions since `since`, as executions() lists them, and when they stop
-        short of `since`, every one that didn't succeed in the range too (failed, timed out or aborted: three more
-        ListExecutions, at most `limit` of them), added after the newest, so a failure older than the newest `limit`
-        is still listed. page.with_failures says they were added.
+        A state machine's newest `limit` executions since `since` (and before `until`), as executions() lists them,
+        and when they stop short of `since`, every one that didn't succeed in the range too (failed, timed out or
+        aborted: three more ListExecutions, at most `limit` of them), added after the newest, so a failure older than
+        the newest `limit` is still listed. page.with_failures says they were added.
         """
-        page = self.executions(ref, since=since, limit=limit)
+        page = self.executions(ref, since=since, until=until, limit=limit)
         if not page.truncated or page.source != "history":
             return page
         start = page.since or datetime.min.replace(tzinfo=timezone.utc)
-        failed, page.failures_truncated = self._failed_executions(page.machine, start, _as_count(limit, "limit"))
+        failed, page.failures_truncated = self._failed_executions(page.machine, (start, page.until),
+                                                                    _as_count(limit, "limit"))
         listed = {execution.arn for execution in page.executions}
         page.executions += [execution for execution in failed if execution.arn not in listed]
         page.with_failures = True
         return page
 
-    def _list_executions(self, machine: StateMachine, status: str | None, start: datetime | None,
+    def _list_executions(self, machine: StateMachine, status: str | None,
+                         window: tuple[datetime | None, datetime | None],
                          cap: int | None) -> tuple[list[Execution], bool]:
         """
-        ListExecutions newest first, page by page, until one is older than `start` or `cap` are read.
+        ListExecutions newest first, page by page, until one is older than the window's start or `cap` are
+        read. Step Functions can't be asked for the ones before a moment, so those that started after the window are
+        read past, at most _SKIPPING_REQUESTS pages of them.
         """
+        start, end = window
         found: list[Execution] = []
-        params: dict[str, Any] = {"stateMachineArn": machine.arn, "maxResults": _LIST_PAGE}
+        params: dict[str, Any] = {"stateMachineArn": machine.arn,
+                                  "maxResults": _LIST_PAGE if end is None else _SKIPPING_PAGE}
+        requests = 0
         if status:
             params["statusFilter"] = status
         while True:
             answer = self.client.list_executions(**params)
+            requests += 1
             for item in answer.get("executions", []):
                 execution = parse_execution(item, machine.name)
                 if start is not None and execution.start is not None and execution.start < start:
                     return found, False
+                if end is not None and execution.start is not None and execution.start >= end:
+                    continue
                 if cap is not None and len(found) >= cap:
                     return found, True
                 found.append(execution)
             if not answer.get("nextToken"):
                 return found, False
+            if not found and requests >= _SKIPPING_REQUESTS:
+                raise _Hint(f"More than {requests * _SKIPPING_PAGE:,} executions of {machine.name} started after "
+                            f"{_fmt_dt(end, zone=True)}, too many to read past. Pick more recent days.")
             params["nextToken"] = answer["nextToken"]
 
     def execution_arn(self, ref: str, *, machine: str | None = None) -> str:
@@ -604,26 +615,29 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
         *,
         n: Any = TIMING_SAMPLE,
         since: Any = "7d",
+        until: Any = None,
         progress: Callable[..., None] | None = None,
     ) -> TimingReport:
         """
-        Where a state machine's time goes: the newest `n` executions that succeeded since `since`, each one's history
+        Where a state machine's time goes: the newest `n` executions that succeeded since `since` (and started before
+        `until`), each one's history
         read (GetExecutionHistory: free, but rate-limited, hence a small sample), and per state how many times it ran,
         its median and longest run, its share of the time and its tries a run. An Express workflow's are read from
         its log group, which has them only when it logs everything.
         """
         machine = self.state_machine(ref)
         start = parse_time(since) or _utcnow() - timedelta(days=7)
+        end = parse_time(until)
         asked = _as_count(n, "n") or TIMING_SAMPLE
-        report = TimingReport(machine, start, asked)
+        report = TimingReport(machine, start, asked, until=end)
         if machine.is_express:
-            details, report.note = self._express_timings(machine, start, asked)
+            details, report.note = self._express_timings(machine, (start, end), asked)
             report.source = "logs"
         else:
-            succeeded, _ = self._list_executions(machine, "SUCCEEDED", start, asked)
+            succeeded, _ = self._list_executions(machine, "SUCCEEDED", (start, end), asked)
             details = self._timed_details(machine, succeeded, progress)
         timing_report(machine, details, report)
-        report.numbers = self._numbers_or_none(machine, start)
+        report.numbers = self._numbers_or_none(machine, start, end)
         return report
 
     def _timed_details(self, machine: StateMachine, executions: list[Execution],
@@ -643,13 +657,16 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
                 progress(len(details), len(executions))
         return details
 
-    def _numbers_or_none(self, machine: StateMachine, start: datetime) -> MachineNumbers | None:
+    def _numbers_or_none(self, machine: StateMachine, start: datetime,
+                         end: datetime | None = None) -> MachineNumbers | None:
         """
-        A state machine's CloudWatch numbers from `start` to today, or None when they can't be read.
+        A state machine's CloudWatch numbers from `start` to `end` (today when None), or None when they can't be
+        read.
         """
         try:
-            days = max(1, (_utcnow() - start).days)
-            return self.numbers([machine], days=days)[0].get(machine.arn)
+            days = max(1, ((end or _utcnow()) - start).days)
+            last_day = (end - timedelta(microseconds=1)).astimezone(timezone.utc).date() if end is not None else None
+            return self.numbers([machine], days=days, until=last_day)[0].get(machine.arn)
         except (ClientError, BotoCoreError):
             return None
 
@@ -659,30 +676,33 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
         ref: str,
         *,
         since: Any = "7d",
+        until: Any = None,
         limit: Any = 50,
         progress: Callable[..., None] | None = None,
     ) -> FailureReport:
         """
-        Why a state machine's executions failed since `since`: the newest `limit` that failed, timed out or were
-        aborted, each history's end read (one request each), grouped by the state they stopped at and the error. An
-        Express workflow's are read from its log group. It also reads what changed around them (report.changes): when
-        the Lambda functions they stopped in were deployed, and when the definition was updated.
+        Why a state machine's executions failed since `since` (and before `until`): the newest `limit` that failed,
+        timed out or were aborted, each history's end read (one request each), grouped by the state they stopped at
+        and the error. An Express workflow's are read from its log group. It also reads what changed around them
+        (report.changes): when the Lambda functions they stopped in were deployed, and when the definition was
+        updated.
         """
         machine = self.state_machine(ref)
         start = parse_time(since) or _utcnow() - timedelta(days=7)
+        end = parse_time(until)
         cap = _as_count(limit, "limit")
         if machine.is_express:
-            details, truncated = self._express_failures(machine, start, cap)
+            details, truncated = self._express_failures(machine, (start, end), cap)
             report = FailureReport(machine, start, failed=[d.execution for d in details], truncated=truncated,
-                                   source="logs")
+                                   source="logs", until=end)
         else:
-            failed, truncated = self._failed_executions(machine, start, cap)
-            report = FailureReport(machine, start, failed=failed, truncated=truncated)
+            failed, truncated = self._failed_executions(machine, (start, end), cap)
+            report = FailureReport(machine, start, failed=failed, truncated=truncated, until=end)
             details = self._standard_failures(machine, failed, progress)
         report.read = len(details)
         report.groups = group_failures(details, _utcnow(), express=machine.is_express)
         self._read_changes(report)
-        report.numbers = self._numbers_or_none(machine, start)
+        report.numbers = self._numbers_or_none(machine, start, end)
         return report
 
     def _standard_failures(self, machine: StateMachine, failed: list[Execution],
@@ -706,23 +726,23 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
         if not machine.has_executions:
             return []
         if machine.is_express:
-            details, _ = self._express_failures(machine, since, most)
+            details, _ = self._express_failures(machine, (since, None), most)
         else:
             failed = [each for status in ("FAILED", "TIMED_OUT")
-                      for each in self._list_executions(machine, status, since, most)[0]]
+                      for each in self._list_executions(machine, status, (since, None), most)[0]]
             failed.sort(key=lambda each: each.start or since, reverse=True)
             details = self._standard_failures(machine, failed[:most], None)
         return group_failures(details, _utcnow(), express=machine.is_express)
 
-    def _failed_executions(self, machine: StateMachine, start: datetime,
+    def _failed_executions(self, machine: StateMachine, window: tuple[datetime, datetime | None],
                            cap: int | None) -> tuple[list[Execution], bool]:
         found: list[Execution] = []
         truncated = False
         for status in FAILED_STATUSES:
-            executions, cut = self._list_executions(machine, status, start, cap)
+            executions, cut = self._list_executions(machine, status, window, cap)
             found += executions
             truncated = truncated or cut
-        found.sort(key=lambda e: e.start or start, reverse=True)
+        found.sort(key=lambda e: e.start or window[0], reverse=True)
         if cap is not None and len(found) > cap:
             return found[:cap], True
         return found, truncated

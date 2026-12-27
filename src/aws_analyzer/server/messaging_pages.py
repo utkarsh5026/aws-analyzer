@@ -24,7 +24,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.fmt import _utcnow
@@ -133,6 +133,7 @@ class MessagingPage:
 
     region: str
     days: int
+    until: date | None
     read_at: datetime
     verdict: RegionVerdict
     numbers: RegionNumbers
@@ -211,11 +212,11 @@ def _cost(overview: Overview, prices: dict[str, float]) -> tuple[list[CostPart],
     """
     parts = []
     for queue in overview.queues:
-        monthly = queue_monthly(queue, overview.queue_numbers.get(queue.arn), overview.days, prices)
+        monthly = queue_monthly(queue, overview.queue_numbers.get(queue.arn), overview.covered_days, prices)
         if monthly is not None:
             parts.append(CostPart(queue.name, monthly))
     for topic in overview.topics:
-        monthly = topic_monthly(topic, overview.topic_numbers.get(topic.arn), overview.days, prices)
+        monthly = topic_monthly(topic, overview.topic_numbers.get(topic.arn), overview.covered_days, prices)
         if monthly is not None:
             parts.append(CostPart(topic.name, monthly))
     if not parts:
@@ -250,7 +251,7 @@ def messaging_page(overview: Overview, core: Any, read_at: datetime) -> Messagin
     cost, monthly = _cost(overview, prices)
     dead = dead_letters_from(overview)
     return MessagingPage(
-        region=overview.region, days=overview.days, read_at=read_at,
+        region=overview.region, days=overview.days, until=overview.until, read_at=read_at,
         verdict=region_verdict(overview, warnings), numbers=region_numbers(overview), map=region_map(overview),
         findings=page_findings(findings), passing=passing_checks(overview),
         let_in=let_in_of(blocked),
@@ -275,33 +276,34 @@ class MessagingPages:
 
     def __init__(self, runner: ReportRunner) -> None:
         self.runner = runner
-        self._kept: dict[int, _Kept] = {}
+        self._kept: dict[tuple[int, date | None], _Kept] = {}
         self._lock = threading.Lock()
 
-    def _read(self, days: int, refresh: bool) -> _Kept:
+    def _read(self, days: int, until: date | None, refresh: bool) -> _Kept:
         if not 1 <= days <= MOST_DAYS:
             raise ValueError(f"days must be from 1 to {MOST_DAYS}, not {days}.")
         with self._lock:
-            kept = self._kept.get(days)
+            kept = self._kept.get((days, until))
             if kept is not None and not refresh and time.monotonic() - kept.read_at < OVERVIEW_KEPT:
                 return kept
             core = self.runner.core(SERVICE)
-            overview = core.overview(days=days)
+            overview = core.overview(days=days, until=until)
             kept = _Kept(messaging_page(overview, core, _utcnow()), overview, time.monotonic())
-            self._kept[days] = kept
+            self._kept[(days, until)] = kept
             return kept
 
-    def overview_page(self, *, days: int = 7, refresh: bool = False) -> MessagingPage:
+    def overview_page(self, *, days: int = 7, until: date | None = None, refresh: bool = False) -> MessagingPage:
         """
-        The page for the last `days` days (1 to MOST_DAYS), from what's kept unless it's older than OVERVIEW_KEPT or
-        `refresh`.
+        The page for the last `days` days (1 to MOST_DAYS), or those up to the day `until`, from what's kept unless
+        it's older than OVERVIEW_KEPT or `refresh`.
         """
-        return self._read(days, refresh).page
+        return self._read(days, until, refresh).page
 
-    def thing_page(self, *, kind: str, name: str, days: int = 7, refresh: bool = False) -> ThingPage:
+    def thing_page(self, *, kind: str, name: str, days: int = 7, until: date | None = None,
+                   refresh: bool = False) -> ThingPage:
         """
         The page of one queue, topic or rule, from the same read as the region's.
         """
-        kept = self._read(days, refresh)
+        kept = self._read(days, until, refresh)
         read = RegionRead(kept.overview, kept.page.read_at, kept.page.notes)
         return thing_page(read, self.runner.core(SERVICE), kind=kind, name=name)

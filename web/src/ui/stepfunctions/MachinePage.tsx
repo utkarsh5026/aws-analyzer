@@ -18,7 +18,8 @@ import type { MachinePage as Page, PageMarks } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
-import { daysOf } from "../../lib/apiPage";
+import { DAY_LIMITS, DEFAULT_DAYS, daysOf, MOST_DAYS } from "../../lib/apiPage";
+import { type DayWindow, dayLimits, dayQuery, daysWords, lastDays } from "../../lib/dayWindow";
 import { EXECUTIONS_TAB } from "../../lib/executions";
 import { monthlyMoney } from "../../lib/functionList";
 import {
@@ -54,6 +55,7 @@ import {
 import type { ChartDay } from "../../lib/overview";
 import type { Route } from "../../lib/route";
 import { ServiceIcon } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { RateChart, RateLegend, Sparkline } from "../lambda/OverviewCharts";
 import {
@@ -94,7 +96,6 @@ import { Waterfall } from "./Waterfall";
 
 const PERCENT = 100;
 const FAILING_SHARE = 0.001;
-const DAY_CHOICES = [1, 7, 30];
 
 const TAB_ICONS: Record<string, LucideIcon> = {
   [OVERVIEW_TAB]: LayoutDashboard,
@@ -106,7 +107,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
 
 interface Place {
   name: string;
-  days: number;
+  days: DayWindow;
 }
 
 function TabLink({ place, tab, isOn }: { place: Place; tab: MachineTab; isOn: boolean }) {
@@ -151,7 +152,7 @@ function TabBar({ place, picked }: { place: Place; picked: MachineTab }) {
 function StartedStat({ page }: { page: Page }) {
   const numbers = page.numbers;
   return (
-    <Stat label={`Executions, ${page.days} days`}>
+    <Stat label={`Executions, ${daysWords(page)}`}>
       <dd>
         {numbers ? (
           <Counted value={numbers.started} format={(value) => Math.round(value).toLocaleString("en-US")} />
@@ -246,7 +247,7 @@ function ExecutionsChart({ page }: { page: Page }) {
     <section class={`${OV_PANEL} aa-sfn-chart ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="Executions a day">
       <div class={OV_PANEL_HEAD}>
         <h2>{failing ? "Didn't succeed, % of executions a day" : "Executions a day"}</h2>
-        <span>{`the last ${page.days} days`}</span>
+        <span>{`${lastDays(page)}`}</span>
       </div>
       <RateChart page={{ change: null }} days={chartDays(page)} />
       <RateLegend
@@ -355,7 +356,7 @@ function swatch(mark: keyof typeof MARK_WORDS): Record<string, string> {
 }
 
 function GraphPanel({ page, colouring, fixPlace }: { page: Page; colouring: Colouring; fixPlace: FixPlace }) {
-  const address = marksAddress(page.machine.name, colouring.by, page.days, colouring.execution);
+  const address = marksAddress(page.machine.name, colouring.by, page, colouring.execution);
   const read = useRead<PageMarks>(address);
   const marks = address ? read.data : null;
   const picked = colouring.picked ? drawnBox(page.graph, page, colouring.picked) : "";
@@ -411,7 +412,7 @@ function GraphPanel({ page, colouring, fixPlace }: { page: Page; colouring: Colo
 function OverviewBody(props: { page: Page; names: string[]; offered: Set<string>; colouring: Colouring }) {
   const { page, names, offered, colouring } = props;
   const fixPlace: FixPlace = {
-    pageFor: (action) => machinePageForAction(names, action, page.days),
+    pageFor: (action) => machinePageForAction(names, action, page),
     labelFor: machineLabelFor,
     offered,
   };
@@ -466,7 +467,7 @@ function TabBody(props: {
         args={props.args}
         readings={props.readings}
         offered={offered}
-        pageFor={(action) => machinePageForAction(names, action, page.days)}
+        pageFor={(action) => machinePageForAction(names, action, page)}
         labelFor={machineLabelFor}
       />
     );
@@ -481,7 +482,7 @@ function TabBody(props: {
       args={props.args}
       onGraph={(name) => {
         colouring.set({ picked: name });
-        location.hash = machinePage(page.machine.name, OVERVIEW_TAB, page.days);
+        location.hash = machinePage(page.machine.name, OVERVIEW_TAB, page);
       }}
     />
   );
@@ -500,36 +501,32 @@ function kindWords(page: Page): string {
     .join(" · ");
 }
 
-function DayPick({ name, tab, days }: { name: string; tab: MachineTab; days: number }) {
-  return (
-    <span class="tw:inline-flex tw:items-center tw:gap-1 tw:text-[.86rem] tw:text-muted">
-      {DAY_CHOICES.map((each) => (
-        <a
-          key={each}
-          href={machinePage(name, tab.key, each)}
-          class={`tw:py-0.5 tw:px-2 tw:rounded-md tw:no-underline tw:text-[.8rem] ${each === days ? "tw:bg-paper-2 tw:text-ink! tw:font-semibold" : "tw:text-muted!"}`}
-          aria-current={each === days ? "true" : undefined}
-        >
-          {each === 1 ? "1 day" : `${each} days`}
-        </a>
-      ))}
-    </span>
-  );
-}
+/** What the tabs read: whole UTC days from CloudWatch, and executions, which are remembered for 90 days. */
+const EXECUTION_LIMITS = dayLimits("rolling", DEFAULT_DAYS, MOST_DAYS, 90);
+const LISTING_TABS = new Set([EXECUTIONS_TAB, FAILURES_TAB]);
+const WINDOWED_TABS = new Set([OVERVIEW_TAB, ...LISTING_TABS]);
 
 function Controls(props: {
   page: Page | null;
   name: string;
   tab: MachineTab;
-  days: number;
+  days: DayWindow;
   reading: boolean;
   onRead: () => void;
 }) {
   const { page, name, tab, days, reading, onRead } = props;
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+      {WINDOWED_TABS.has(tab.key) ? (
+        <DaysPicker
+          id="aa-sfn-time"
+          days={days}
+          limits={LISTING_TABS.has(tab.key) ? EXECUTION_LIMITS : DAY_LIMITS}
+          hrefFor={(args) => machinePage(name, tab.key, { days: DEFAULT_DAYS }, args)}
+          disabled={reading}
+        />
+      ) : null}
       {page ? <span class="tw:text-muted tw:text-[.86rem]">{kindWords(page)}</span> : null}
-      <DayPick name={name} tab={tab} days={days} />
       <span class="tw:ml-auto" />
       {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
       <button type="button" class={GHOST} disabled={reading} onClick={onRead}>
@@ -580,7 +577,7 @@ function Head({ service, route, page }: { service: Service; route: Route; page: 
 function useColouring(
   name: string,
   tab: MachineTab,
-  days: number,
+  days: DayWindow,
   args: Record<string, string>,
   page: Page | null,
 ): Colouring {
@@ -608,7 +605,7 @@ export function MachinePage({ service, route }: { service: Service; route: Route
   const tab = machineTabOf(route.args);
   const days = daysOf(route.args);
   const [readings, setReadings] = useState(0);
-  const base = `api/${STEPFUNCTIONS}/machines/${encodeURIComponent(name)}?days=${days}`;
+  const base = `api/${STEPFUNCTIONS}/machines/${encodeURIComponent(name)}?${new URLSearchParams(dayQuery(days))}`;
   const read = useRead<Page>(readings ? `${base}&refresh=true&n=${readings}` : base);
   const page = read.data;
   const names = page ? [name, page.machine.name, page.machine.arn].filter(Boolean) : [name];
@@ -633,6 +630,7 @@ export function MachinePage({ service, route }: { service: Service; route: Route
             Reading its definition, CloudWatch's numbers and its newest executions…
           </Waiting>
         ) : null}
+        {tab.key === OVERVIEW_TAB ? <PastDays days={days} now="Its definition and settings" /> : null}
         {page ? (
           <TabBody
             tab={tab}

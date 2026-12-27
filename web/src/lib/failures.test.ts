@@ -28,12 +28,12 @@ function failure(key: string, executions: FailedExecution[] = []): FailureCase {
 
 describe("the Failures tab's addresses", () => {
   it("reads a state machine's failures over the page's days", () => {
-    expect(failuresAddress("orders", 7)).toBe("api/stepfunctions/failures/orders?days=7");
+    expect(failuresAddress("orders", { days: 7 })).toBe("api/stepfunctions/failures/orders?days=7");
   });
 
   it("keeps the cause picked and the days", () => {
-    expect(failureRoute("orders", "Load|KeyError", 30)).toBe(
-      "#/stepfunctions/@machine/orders?tab=failures&days=30&cause=Load%7CKeyError",
+    expect(failureRoute("orders", "Load|KeyError", { days: 30 })).toBe(
+      "#/stepfunctions/@machine/orders?tab=failures&since=30d&cause=Load%7CKeyError",
     );
   });
 });

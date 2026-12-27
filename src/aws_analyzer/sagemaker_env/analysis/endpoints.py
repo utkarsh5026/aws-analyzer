@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from ..._kit.days import last_days
 from ..._kit.fmt import HOURS_PER_MONTH, _plural, _utcnow, human_age, human_money
 
 from ..prices import SAGEMAKER_PRICES
@@ -64,8 +65,8 @@ def _idle_finding(use: EndpointUse, report: EndpointReport, prices: dict[str, fl
     b = use.endpoint
     monthly = endpoint_monthly(use, prices)
     cost = f"costing {human_money(monthly)}/month" if monthly is not None else "billing every hour"
-    return ("warn", (f"Endpoint {b.name} ({b.instance_label}) got no requests in the last {report.days} days (made "
-                     f"{human_age(b.since, now)}) but is {cost}. If nothing uses it, delete it{_bring_back(use)}: "
+    return ("warn", (f"Endpoint {b.name} ({b.instance_label}) got no requests in {last_days(report.days, report.until)} "
+                     f"(made {human_age(b.since, now)}) but is {cost}. If nothing uses it, delete it{_bring_back(use)}: "
                      f"{stop_command(b)}"))
 
 

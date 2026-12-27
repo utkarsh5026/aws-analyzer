@@ -18,6 +18,7 @@ import type {
 } from "../../api/stepfunctions";
 import { changedAgo } from "../../lib/ago";
 import { lambdaRunRoute, wholePercent } from "../../lib/apiTabs";
+import type { DayWindow } from "../../lib/dayWindow";
 import { executionPage } from "../../lib/executionPage";
 import { dayTicks, EXECUTIONS_TAB, startedWords } from "../../lib/executions";
 import {
@@ -318,7 +319,7 @@ function LambdaBox({ failure }: { failure: FailureCase }) {
   );
 }
 
-function Executions({ failure, machine, days }: { failure: FailureCase; machine: string; days: number }) {
+function Executions({ failure, machine, days }: { failure: FailureCase; machine: string; days: DayWindow }) {
   const shown = failure.executions.slice(0, EXECUTIONS_SHOWN);
   const left = failure.executions.length - shown.length;
   return (
@@ -347,7 +348,7 @@ function Executions({ failure, machine, days }: { failure: FailureCase; machine:
   );
 }
 
-function CauseDetail({ failure, machine, days }: { failure: FailureCase; machine: string; days: number }) {
+function CauseDetail({ failure, machine, days }: { failure: FailureCase; machine: string; days: DayWindow }) {
   const redrive = redriveCommands(failure);
   return (
     <section class={`${PANEL} aa-sfn-cause-detail`} aria-label={failure.title}>
@@ -386,7 +387,7 @@ function CauseDetail({ failure, machine, days }: { failure: FailureCase; machine
   );
 }
 
-function verdictLinks(failure: FailureCase | undefined, machine: string, days: number) {
+function verdictLinks(failure: FailureCase | undefined, machine: string, days: DayWindow) {
   if (!failure)
     return [{ label: "Its executions", href: machinePage(machine, EXECUTIONS_TAB, days), isPrimary: false }];
   const newest = failure.executions[0];
@@ -408,7 +409,7 @@ function verdictLinks(failure: FailureCase | undefined, machine: string, days: n
   return links;
 }
 
-function Body({ tab, days, cause }: { tab: Tab; days: number; cause: string }) {
+function Body({ tab, days, cause }: { tab: Tab; days: DayWindow; cause: string }) {
   const picked = pickedCase(tab.cases, cause);
   const pick = (failure: FailureCase) => location.replace(failureRoute(tab.machine, failure.key, days));
   return (
@@ -459,7 +460,7 @@ function Body({ tab, days, cause }: { tab: Tab; days: number; cause: string }) {
 /** The Failures tab of the state machine `page` is about, over its days. */
 export function FailuresTab(props: { page: MachinePage; args: Record<string, string>; readings: number }) {
   const { page, args, readings } = props;
-  const base = failuresAddress(page.machine.name, page.days);
+  const base = failuresAddress(page.machine.name, page);
   const read = useRead<Tab>(
     page.machine.keeps_history ? (readings ? `${base}&refresh=true&n=${readings}` : base) : null,
   );
@@ -477,7 +478,7 @@ export function FailuresTab(props: { page: MachinePage; args: Record<string, str
       {!read.data && read.reading ? (
         <Waiting service="stepfunctions">Reading where each failed execution stopped…</Waiting>
       ) : null}
-      {read.data ? <Body tab={read.data} days={page.days} cause={args.cause ?? ""} /> : null}
+      {read.data ? <Body tab={read.data} days={page} cause={args.cause ?? ""} /> : null}
     </>
   );
 }

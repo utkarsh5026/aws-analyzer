@@ -9,6 +9,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
+from ..._kit.days import day_end, is_past, last_days
 from ..._kit.fmt import _count, _fmt_dt, _utcnow, human_age, human_money, human_size
 
 from ..prices import LAMBDA_PRICES
@@ -104,13 +105,20 @@ def _last_seen(moment: datetime | None, metrics: FunctionMetrics, now: datetime)
 RECENT_DAYS = 3  # how far back "lately" reaches when daily numbers are checked for errors on the rise
 
 
+def _read_to(metrics: FunctionMetrics, now: datetime) -> datetime:
+    """
+    The moment the numbers stop at: `now`, or the end of a window that's over, which "lately" is counted back from.
+    """
+    return day_end(metrics.until, now) - timedelta(seconds=1) if is_past(metrics.until, now) else now
+
+
 def _recent(metrics: FunctionMetrics, now: datetime) -> tuple[float, float] | None:
     """
     (calls, errors) over the last RECENT_DAYS days of daily numbers; None for hourly numbers or short windows.
     """
     if metrics.period < 86400 or metrics.days < 2 * RECENT_DAYS:
         return None
-    start = _midnight(now) - timedelta(days=RECENT_DAYS - 1)
+    start = _midnight(_read_to(metrics, now)) - timedelta(days=RECENT_DAYS - 1)
     rows = [d for d in metrics.daily if d.start >= start]
     return sum(d.invocations for d in rows), sum(d.errors for d in rows)
 
@@ -129,7 +137,7 @@ def _errors_level(metrics: FunctionMetrics | None, now: datetime) -> str | None:
         high = True
     if not high:
         return "info" if metrics.errors >= 100 else None
-    lately = metrics.last_error is not None and now - metrics.last_error <= timedelta(days=7)
+    lately = metrics.last_error is not None and _read_to(metrics, now) - metrics.last_error <= timedelta(days=7)
     return "warn" if lately else "info"
 
 
@@ -139,6 +147,15 @@ def _metrics_window(metrics: FunctionMetrics) -> str:
     """
     days = math.ceil(metrics.days - 1e-6) if metrics.period >= 86400 else metrics.days
     return _window(days * 86400)
+
+
+def _in_window(metrics: FunctionMetrics) -> str:
+    """
+    'the last 30 days', or 'the 7 days to Nov 9' for a window that's over.
+    """
+    if is_past(metrics.until):
+        return last_days(math.ceil(metrics.days - 1e-6), metrics.until)
+    return f"the last {_metrics_window(metrics)}"
 
 
 def _times(count: int) -> str:
@@ -182,10 +199,10 @@ def change_effect(metrics: FunctionMetrics | None, changed: datetime | None, now
     nothing came after it yet). None for hourly numbers, a change outside the window, or no calls before it.
     """
     now = now or _utcnow()
-    if metrics is None or changed is None or metrics.period < 86400 or changed > now:
+    if metrics is None or changed is None or metrics.period < 86400 or changed > _read_to(metrics, now):
         return None
     change_day = _midnight(changed)
-    first_day = _midnight(now) - timedelta(days=math.ceil(metrics.days - 1e-6) - 1)
+    first_day = _midnight(_read_to(metrics, now)) - timedelta(days=math.ceil(metrics.days - 1e-6) - 1)
     if change_day <= first_day:
         return None
     since = max(first_day, change_day - timedelta(days=CHANGE_BEFORE_DAYS))
@@ -236,7 +253,7 @@ def _usage_findings(
     fn: Function, metrics: FunctionMetrics, detail: FunctionDetail, prices: dict[str, float], now: datetime
 ) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
-    window = _metrics_window(metrics)
+    window = _in_window(metrics)
     name, cli = fn.name, _cli(fn)
 
     def last(moment: datetime | None) -> str:
@@ -246,12 +263,12 @@ def _usage_findings(
         if not detail.provisioned:  # provisioned concurrency has its own finding, with the cost
             unused = not detail.triggers and not {"policy", "triggers"} & set(detail.errors)
             found.append(("info", (
-                f"It wasn't called in the last {window}"
+                f"It wasn't called in {window}"
                 + (
                     ", and nothing triggers it (no event source mapping or resource policy): it may be unused, or "
                     f"only called directly. If it's no longer needed, keep its code (code('{name}')), then delete "
                     f"it: aws lambda delete-function {cli}."
-                    if unused else "."
+                    if unused and not is_past(metrics.until, now) else "."
                 )
             )))
         return found
@@ -262,16 +279,17 @@ def _usage_findings(
         recent = _recent(metrics, now)
         rising = ""
         if recent and recent[0] and recent[1] >= 10 and recent[1] / recent[0] >= max(0.01, 2 * rate):
-            rising = (f", and rising: {_pct(recent[1] / recent[0])} of calls failed in the last {RECENT_DAYS} days "
+            lately = f"{'its' if is_past(metrics.until, now) else 'the'} last {RECENT_DAYS}"
+            rising = (f", and rising: {_pct(recent[1] / recent[0])} of calls failed in {lately} days "
                       f"({_count(round(recent[1]))} of {_count(round(recent[0]))})")
         found.append((level, (
-            f"{_count(round(errors))} of {_count(round(calls))} calls failed ({_pct(rate)}) in the last {window}"
+            f"{_count(round(errors))} of {_count(round(calls))} calls failed ({_pct(rate)}) in {window}"
             f"{last(metrics.last_error)}{rising}: errors('{name}') groups them by cause."
         )))
     found += _change_findings(fn, metrics, detail, now)
     if metrics.throttles >= 1:
         found.append(("warn", (
-            f"{_count(round(metrics.throttles))} calls were throttled in the last {window}"
+            f"{_count(round(metrics.throttles))} calls were throttled in {window}"
             f"{last(metrics.last_throttle)}: more arrived than it may run at once (its reserved concurrency, or the "
             f"region's limit), so they were turned away or retried later. function_info('{name}') shows its "
             "concurrency."
@@ -308,7 +326,7 @@ def _usage_findings(
     logs = cost.get("logs")
     if logs is not None and logs >= 1 and logs > compute:
         found.append(("info", (
-            f"It logs {human_size(metrics.log_bytes)} every {window} ({human_money(logs)}/month at "
+            f"It logs {human_size(metrics.log_bytes)} every {_metrics_window(metrics)} ({human_money(logs)}/month at "
             f"{human_money(prices['log_ingestion'])} per GB), more than its compute costs ({human_money(compute)}/month). Log "
             "less, or switch to JSON logs and raise the log level (console: Configuration, Monitoring and operations "
             "tools)."
@@ -390,7 +408,7 @@ def function_findings(
     if metrics is not None:
         found += _usage_findings(fn, metrics, detail, prices, now)
     found += _runtime_findings(fn, runtime_status(fn.runtime, package_type=fn.package_type, today=now.date()))
-    window = _metrics_window(metrics) if metrics else ""
+    window = _in_window(metrics) if metrics else ""
     for pc in detail.provisioned:
         copies = pc.billed or pc.requested
         money = human_money(provisioned_monthly_cost(fn, copies, prices))
@@ -404,13 +422,13 @@ def function_findings(
         elif metrics is not None and not metrics.invocations:
             found.append(("warn", (
                 f"{pc.qualifier} keeps {copies} copies started and ready (provisioned concurrency), costing {money}"
-                f"/month, but the function wasn't called in the last {window}. Remove it: {remove}."
+                f"/month, but the function wasn't called in {window}. Remove it: {remove}."
             )))
         elif peak is not None and copies >= 2 and peak < copies / 2:
             lower = max(1, math.ceil(peak * 1.5))
             found.append(("warn", (
                 f"{pc.qualifier} keeps {copies} copies ready (provisioned concurrency), costing {money}/month, but "
-                f"at most {peak:,.0f} ran at once in the last {window}. Lower it: aws lambda "
+                f"at most {peak:,.0f} ran at once in {window}. Lower it: aws lambda "
                 f"put-provisioned-concurrency-config {cli} --qualifier {pc.qualifier} "
                 f"--provisioned-concurrent-executions {lower}."
             )))

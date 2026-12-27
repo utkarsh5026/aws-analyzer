@@ -21,7 +21,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.errors import _why
@@ -116,6 +116,7 @@ class ServicePage:
 
     service: PageService
     days: int
+    until: date | None
     read_at: datetime
     verdict: Verdict
     numbers: ServiceNumbers
@@ -196,7 +197,7 @@ def service_page(facts: ServiceFacts, prices: dict[str, float], read_at: datetim
     stopped = sorted(facts.stopped, key=lambda task: task.stopped.timestamp() if task.stopped else 0.0, reverse=True)
     containers = facts.definition.containers if facts.definition else []
     return ServicePage(
-        service=_page_service(facts), days=facts.days, read_at=read_at, verdict=overview.verdict,
+        service=_page_service(facts), days=facts.days, until=facts.until, read_at=read_at, verdict=overview.verdict,
         numbers=overview.numbers, usage=facts.usage,
         deployments=[_page_deployment(each) for each in facts.service.deployments],
         findings=page_findings(overview.findings), passing=overview.passing,
@@ -235,23 +236,23 @@ class EcsPages:
 
     def __init__(self, runner: ReportRunner) -> None:
         self.runner = runner
-        self._kept: dict[tuple[str, int], tuple[float, ServicePage]] = {}
+        self._kept: dict[tuple[str, int, date | None], tuple[float, ServicePage]] = {}
         self._lock = threading.Lock()
 
-    def page(self, ref: str, *, days: int = USAGE_DAYS, refresh: bool = False) -> ServicePage:
+    def page(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None, refresh: bool = False) -> ServicePage:
         """
-        The page of the service `ref` ('cluster/service') over the last `days`. Raises ValueError for a window it can't
-        read, and _Hint when there's no such service.
+        The page of the service `ref` ('cluster/service') over the last `days` (up to the day `until` when given).
+        Raises ValueError for a window it can't read, and _Hint when there's no such service.
         """
         if not 1 <= days <= LONGEST_DAYS:
             raise ValueError(f"days= is 1 to {LONGEST_DAYS}; got {days}")
-        key = (ref, days)
+        key = (ref, days, until)
         with self._lock:
             read_before, page = self._kept.get(key, (0.0, None))
             if page is not None and not refresh and time.monotonic() - read_before < PAGE_KEPT:
                 return page
             core: Any = self.runner.core(SERVICE)
-            page = service_page(core.service(ref, days=days), core.prices, _utcnow())
+            page = service_page(core.service(ref, days=days, until=until), core.prices, _utcnow())
             self._kept[key] = (time.monotonic(), page)
             return page
 

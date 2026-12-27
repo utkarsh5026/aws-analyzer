@@ -8,8 +8,9 @@ lead, not proof, and the words say so.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
+from ..._kit.days import day_end
 from ..._kit.fmt import _duration, _fmt_dt, _plural
 from ..models import Api, ApiNumbers, Route
 from ..setup_models import ApiSetup
@@ -147,12 +148,11 @@ def waiting_changes(setup: ApiSetup) -> list[RouteChange]:
 
 def error_days(numbers: ApiNumbers | None, now: datetime) -> list[ErrorDay]:
     """
-    CloudWatch's calls and server errors a day, the oldest first, today last.
+    CloudWatch's calls and server errors a day, the oldest first, the window's last one last.
     """
     if numbers is None:
         return []
-    today = now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    first = today - timedelta(days=len(numbers.daily_requests) - 1)
+    first = day_end(numbers.until, now) - timedelta(days=len(numbers.daily_requests))
     return [ErrorDay(first + timedelta(days=index), calls, numbers.daily_5xx[index])
             for index, calls in enumerate(numbers.daily_requests)]
 
@@ -199,12 +199,14 @@ def _function_events(setup: ApiSetup) -> list[ChangeEvent]:
     return events
 
 
-def change_events(setup: ApiSetup, since: datetime, began: datetime | None) -> list[ChangeEvent]:
+def change_events(setup: ApiSetup, since: datetime, began: datetime | None,
+                  until: datetime | None = None) -> list[ChangeEvent]:
     """
-    The deployments and function changes since `since`, the oldest first. When errors began on a day, the last change
-    before that day ended (and at most LOOKS_BACK before it) is marked as the suspect.
+    The deployments and function changes since `since` (and before `until`), the oldest first. When errors began on a
+    day, the last change before that day ended (and at most LOOKS_BACK before it) is marked as the suspect.
     """
-    events = [event for event in [*_deployment_events(setup), *_function_events(setup)] if event.when >= since]
+    events = [event for event in [*_deployment_events(setup), *_function_events(setup)] if event.when >= since
+              and (until is None or event.when < until)]
     events.sort(key=lambda event: event.when)
     if began is not None:
         near = [event for event in events if began - LOOKS_BACK <= event.when < began + timedelta(days=1)]

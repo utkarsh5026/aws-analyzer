@@ -4,7 +4,8 @@
  * two clicks (its first and last day) and "Separate days" ticks days one by one (where the tab can read them, with
  * `allowDays`); a box understands what's typed ("7d", "yesterday", "nov 3 to nov 9", "nov 9, nov 27"). Apply or
  * Enter reads it, Esc or a click outside leaves it as it was. Days the tab knows something about (`marks`: deploys)
- * are underlined. Every day is a UTC day. Below 680px the panel opens as a sheet from the bottom of the screen.
+ * are underlined. A page that reads whole days, or not very far back, passes its `limits`: the quick picks it can't
+ * read are left out, and a longer window says so instead of being read. Every day is a UTC day. Below 680px the panel opens as a sheet from the bottom of the screen.
  */
 
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-preact";
@@ -19,14 +20,16 @@ import {
   monthCells,
   monthOfWindow,
   monthTitle,
-  PRESETS,
   presetOf,
+  presetsFor,
   readingSentence,
   sameWindow,
   stepMonth,
   type TimeWindow,
   toggleDay,
   understand,
+  type WindowLimits,
+  windowProblem,
 } from "../lib/timeWindow";
 import { Icon } from "./Icon";
 import { GHOST } from "./look";
@@ -200,6 +203,8 @@ export interface TimePickerProps {
   allowDays?: boolean;
   /** Days to underline on the calendar. */
   marks?: DayMark[] | undefined;
+  /** What the page can read, when that isn't any stretch of time. */
+  limits?: WindowLimits | undefined;
   disabled?: boolean | undefined;
 }
 
@@ -252,13 +257,14 @@ function cellName(cell: DayCell, now: Date, why: string): string {
 interface CalendarProps {
   draft: Draft;
   now: Date;
+  limits: WindowLimits | undefined;
   marks: Map<string, string>;
   onDay: (day: string) => void;
   onMonth: (step: number) => void;
 }
 
-function Calendar({ draft, now, marks, onDay, onMonth }: CalendarProps) {
-  const cells = monthCells(draft.month, draft.window, draft.pending, now);
+function Calendar({ draft, now, limits, marks, onDay, onMonth }: CalendarProps) {
+  const cells = monthCells(draft.month, { window: draft.window, pending: draft.pending, now, limits });
   const isThisMonth = draft.month.year === now.getUTCFullYear() && draft.month.month === now.getUTCMonth();
   return (
     <div class={TP_CALENDAR}>
@@ -294,7 +300,7 @@ function Calendar({ draft, now, marks, onDay, onMonth }: CalendarProps) {
               key={cell.day}
               type="button"
               class={cellClass(cell, why !== "")}
-              disabled={cell.isFuture}
+              disabled={cell.isFuture || cell.isTooOld}
               aria-pressed={cell.mark !== "" && cell.mark !== "inside"}
               aria-label={cellName(cell, now, why)}
               title={why || undefined}
@@ -315,7 +321,7 @@ function Calendar({ draft, now, marks, onDay, onMonth }: CalendarProps) {
   );
 }
 
-function RangeSide({ draft, now }: { draft: Draft; now: Date }) {
+function RangeSide({ draft, now, limits }: Pick<CalendarProps, "draft" | "now" | "limits">) {
   if (draft.pending) {
     return (
       <p class={TP_HINT}>
@@ -323,7 +329,7 @@ function RangeSide({ draft, now }: { draft: Draft; now: Date }) {
       </p>
     );
   }
-  const { label, detail } = describeWindow(draft.window, now);
+  const { label, detail } = describeWindow(draft.window, now, limits);
   return (
     <div class={TP_SIDE_BODY}>
       <span class={TP_KICKER}>Reading</span>
@@ -374,28 +380,31 @@ function pickedDays(window: TimeWindow): string[] {
   return window.kind === "days" ? window.days : [];
 }
 
-function canApply(draft: Draft): boolean {
-  if (draft.pending) return false;
+function canApply(draft: Draft, now: Date, limits: WindowLimits | undefined): boolean {
+  if (draft.pending || windowProblem(draft.window, now, limits)) return false;
   return draft.window.kind !== "days" || draft.window.days.length > 0;
 }
 
-function footSentence(draft: Draft, now: Date): string {
+function footSentence(draft: Draft, now: Date, limits: WindowLimits | undefined): string {
   if (draft.pending) return "Pick the last day.";
-  if (!canApply(draft)) return "Pick at least one day.";
-  return readingSentence(draft.window, now);
+  const problem = windowProblem(draft.window, now, limits);
+  if (problem) return problem;
+  if (!canApply(draft, now, limits)) return "Pick at least one day.";
+  return readingSentence(draft.window, now, limits);
 }
 
 /** A button saying what a tab reads, opening quick picks, a calendar and a box to type a time into. */
-export function TimePicker({ id, value, onPick, allowDays = false, marks = [], disabled }: TimePickerProps) {
+export function TimePicker({ id, value, onPick, allowDays = false, marks = [], limits, disabled }: TimePickerProps) {
   const now = new Date();
   const [isOpen, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => startingDraft(value, now));
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLButtonElement>(null);
   const typedBox = useRef<HTMLInputElement>(null);
-  const shown = describeWindow(value, now);
+  const shown = describeWindow(value, now, limits);
   const markedDays = new Map(marks.map((mark) => [mark.day, mark.label]));
   const current = presetOf(draft.window, now);
+  const presets = presetsFor(now, limits);
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -436,7 +445,7 @@ export function TimePicker({ id, value, onPick, allowDays = false, marks = [], d
     change({ window: { kind: "days", days: toggleDay(pickedDays(draft.window), day) ?? [] }, full: false });
   };
   const typed = (text: string) => {
-    const got = understand(text, now, { allowDays });
+    const got = understand(text, now, { allowDays, limits });
     const part: Partial<Draft> = { typed: text, said: got.says, saidOk: got.window !== null };
     if (got.window) {
       Object.assign(part, {
@@ -455,7 +464,7 @@ export function TimePicker({ id, value, onPick, allowDays = false, marks = [], d
       close(true);
     } else if (event.key === ENTER && event.target === typedBox.current) {
       event.preventDefault();
-      if (canApply(draft) && draft.saidOk) commit(draft.window);
+      if (canApply(draft, now, limits) && draft.saidOk) commit(draft.window);
     }
   };
 
@@ -481,23 +490,27 @@ export function TimePicker({ id, value, onPick, allowDays = false, marks = [], d
       {isOpen ? (
         <div class={TP_POP} role="dialog" aria-label="Pick the time to read" onKeyDown={keyed}>
           <div class={TP_PRESETS}>
-            {(["recent", "days"] as const).map((group) => (
-              <fieldset key={group} class={TP_GROUP}>
-                <legend class={TP_KICKER}>{group === "recent" ? "Recent" : "Days"}</legend>
-                {PRESETS.filter((preset) => preset.group === group).map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    class={preset.id === current?.id ? `${TP_PRESET} aa-on` : TP_PRESET}
-                    aria-pressed={preset.id === current?.id}
-                    onClick={() => commit(preset.window(now))}
-                  >
-                    <span>{preset.label}</span>
-                    {preset.short ? <code>{preset.short}</code> : null}
-                  </button>
-                ))}
-              </fieldset>
-            ))}
+            {(["recent", "days"] as const)
+              .filter((group) => presets.some((preset) => preset.group === group))
+              .map((group) => (
+                <fieldset key={group} class={TP_GROUP}>
+                  <legend class={TP_KICKER}>{group === "recent" ? "Recent" : "Days"}</legend>
+                  {presets
+                    .filter((preset) => preset.group === group)
+                    .map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        class={preset.id === current?.id ? `${TP_PRESET} aa-on` : TP_PRESET}
+                        aria-pressed={preset.id === current?.id}
+                        onClick={() => commit(preset.window(now))}
+                      >
+                        <span>{preset.label}</span>
+                        {preset.short ? <code>{preset.short}</code> : null}
+                      </button>
+                    ))}
+                </fieldset>
+              ))}
           </div>
           <div class="aa-tp-main tw:flex tw:flex-col tw:gap-2.5 tw:min-w-0 tw:py-4 tw:px-4.5">
             <div class="aa-tp-top tw:flex tw:flex-wrap tw:items-center tw:gap-2.5">
@@ -518,7 +531,11 @@ export function TimePicker({ id, value, onPick, allowDays = false, marks = [], d
                 aria-label="Type a time to read"
                 aria-describedby={`${id}-said`}
                 placeholder={
-                  allowDays ? "7d, yesterday, nov 3 to nov 9, or nov 3, nov 12" : "7d, 90m, yesterday, nov 3 to nov 9"
+                  limits && limits.clock !== "moments"
+                    ? "3d, yesterday, nov 3 to nov 9"
+                    : allowDays
+                      ? "7d, yesterday, nov 3 to nov 9, or nov 3, nov 12"
+                      : "7d, 90m, yesterday, nov 3 to nov 9"
                 }
                 autocomplete="off"
                 spellcheck={false}
@@ -537,6 +554,7 @@ export function TimePicker({ id, value, onPick, allowDays = false, marks = [], d
               <Calendar
                 draft={draft}
                 now={now}
+                limits={limits}
                 marks={markedDays}
                 onDay={clickDay}
                 onMonth={(step) => change({ month: stepMonth(draft.month, step) })}
@@ -545,17 +563,24 @@ export function TimePicker({ id, value, onPick, allowDays = false, marks = [], d
                 {draft.mode === "days" ? (
                   <DaysSide draft={draft} now={now} onDrop={dropDay} />
                 ) : (
-                  <RangeSide draft={draft} now={now} />
+                  <RangeSide draft={draft} now={now} limits={limits} />
                 )}
               </div>
             </div>
             <div class={TP_FOOT}>
-              <span class="aa-tp-sentence tw:[flex:1_1_260px] tw:text-[.88rem]">{footSentence(draft, now)}</span>
+              <span class="aa-tp-sentence tw:[flex:1_1_260px] tw:text-[.88rem]">
+                {footSentence(draft, now, limits)}
+              </span>
               <div class="aa-tp-actions tw:flex tw:gap-2">
                 <button type="button" class={GHOST} onClick={() => close(true)}>
                   Cancel
                 </button>
-                <button type="button" class={TP_APPLY} disabled={!canApply(draft)} onClick={() => commit(draft.window)}>
+                <button
+                  type="button"
+                  class={TP_APPLY}
+                  disabled={!canApply(draft, now, limits)}
+                  onClick={() => commit(draft.window)}
+                >
                   Apply
                 </button>
               </div>

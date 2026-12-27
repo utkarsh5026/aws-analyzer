@@ -14,6 +14,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _Hint
 from .page_parts import page_json
 from .runner import ReportRunner
@@ -81,5 +82,5 @@ def add_redshift_routes(app: FastAPI, runner: ReportRunner, check_token: Callabl
         return _answer(lambda: lazy.lister().read(runner.core(SERVICE), step=step, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/warehouse", dependencies=[Depends(check_token)])
-    def warehouse_page(ref: str, days: int = DAYS, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: lazy.pages().page(ref, days=days, refresh=refresh))
+    def warehouse_page(ref: str, days: int = DAYS, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: lazy.pages().page(ref, days=days, until=read_until(until), refresh=refresh))

@@ -12,6 +12,7 @@ import { ArchiveX, Inbox, LayoutDashboard, Megaphone, Workflow } from "lucide-pr
 import type { MessagingPage as Page } from "../../api/messaging";
 import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
+import { type DayWindow, dayQuery, daysWords } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import {
   DEAD_TAB,
@@ -31,7 +32,9 @@ import {
   TOPICS_TAB,
   tabCount,
 } from "../../lib/messagingPage";
+import { routeFor } from "../../lib/route";
 import { ServiceIcon } from "../bits";
+import { PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE } from "../look";
@@ -61,7 +64,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   [DEAD_TAB]: ArchiveX,
 };
 
-function TabLink({ tab, page, days, isOn }: { tab: MessagingTab; page: Page | null; days: number; isOn: boolean }) {
+function TabLink({ tab, page, days, isOn }: { tab: MessagingTab; page: Page | null; days: DayWindow; isOn: boolean }) {
   const drawing = TAB_ICONS[tab.key] ?? LayoutDashboard;
   const count = page ? tabCount(page, tab) : null;
   const isBad = tab.key === DEAD_TAB && Boolean(count);
@@ -92,7 +95,7 @@ function TabLink({ tab, page, days, isOn }: { tab: MessagingTab; page: Page | nu
   );
 }
 
-function TabBar({ picked, page, days }: { picked: MessagingTab; page: Page | null; days: number }) {
+function TabBar({ picked, page, days }: { picked: MessagingTab; page: Page | null; days: DayWindow }) {
   const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
     <nav ref={bar} class={PAGETABS} aria-label="Messaging's tabs">
@@ -142,7 +145,7 @@ function Strip({ page }: { page: Page }) {
   const { numbers } = page;
   return (
     <dl class={`${STRIP} ${OV_ENTER}`} style={{ "--aa-step": 1 }}>
-      <Stat label={`Arrived in queues, ${page.days} days`}>
+      <Stat label={`Arrived in queues, ${daysWords(page)}`}>
         <dd>
           <Counted value={numbers.arrived} format={whole} />
         </dd>
@@ -179,7 +182,7 @@ function OverviewBody({ page, offered }: { page: Page; offered: Set<string> }) {
           findings={page.findings}
           passing={page.passing}
           empty="Nothing to fix in the region's queues, topics and rules."
-          pageFor={(action) => messagingPlaceOfCall(action, page.days)}
+          pageFor={(action) => messagingPlaceOfCall(action, page)}
           labelFor={messagingLabelFor}
           offered={offered}
         />
@@ -212,7 +215,7 @@ function TabBody({ tab, page, args, offered }: BodyProps) {
 function sizeWords(page: Page): string {
   const { queues, topics, rules } = page.numbers;
   const plural = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
-  return `${plural(queues, "queue")} · ${plural(topics, "topic")} · ${plural(rules, "rule")} · the last ${page.days} days`;
+  return `${plural(queues, "queue")} · ${plural(topics, "topic")} · ${plural(rules, "rule")}`;
 }
 
 function Head({ service, page, tab }: { service: Service; page: Page | null; tab: MessagingTab }) {
@@ -252,7 +255,7 @@ export function MessagingTabPage({
 }) {
   const tab = messagingTabOf(tabKey);
   const days = daysOf(args);
-  const base = `api/${MESSAGING}/overview?days=${days}`;
+  const base = `api/${MESSAGING}/overview?${new URLSearchParams(dayQuery(days))}`;
   const read = useRegionRead<Page>(base);
   const page = read.data;
   const actions = useMessagingActions(service, days);
@@ -266,7 +269,10 @@ export function MessagingTabPage({
           readAt={page?.read_at ?? ""}
           reading={read.reading}
           onRead={read.onRead}
+          days={days}
+          hrefFor={(args) => routeFor(MESSAGING, tab.key, args)}
         />
+        <PastDays days={days} now="What's waiting, and every setting," />
         {read.error ? <Trouble>{`Couldn't read the region: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="messaging">

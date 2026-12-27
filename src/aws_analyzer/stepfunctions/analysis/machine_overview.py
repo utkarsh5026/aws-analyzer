@@ -11,6 +11,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _duration, _plural
 from ..models import Callee, MachineNumbers, StateDef, StateMachine
 from .callees import located
@@ -113,7 +114,7 @@ class MachineOverview:
 
 
 def _window(numbers: MachineNumbers) -> str:
-    return f"the last {_plural(numbers.days, 'day')}"
+    return last_days(numbers.days, numbers.until)
 
 
 def _outcomes(numbers: MachineNumbers) -> str:

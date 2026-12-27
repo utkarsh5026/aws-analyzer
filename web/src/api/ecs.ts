@@ -129,6 +129,7 @@ export interface EcsContainer {
 export interface EcsPage {
   service: EcsServiceInfo;
   days: number;
+  until?: string | null;
   read_at: string;
   verdict: { headline: string; detail: string; tone: string };
   numbers: {

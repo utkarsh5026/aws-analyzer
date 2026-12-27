@@ -170,7 +170,7 @@ Back and forward go between the reports you've opened, and show each again witho
 
 ## Pick the time to read { #time }
 
-One button on the Errors, Logs and Performance tabs says what's read, "Last 24 hours" over its exact times in UTC, and a click opens the time picker.
+Wherever a page reads a stretch of time, the same button says which, "Last 24 hours" over its exact times in UTC, and a click opens the time picker. It works the same on every service.
 { .gist }
 
 - **Quick picks** read at once: the last 15 minutes, hour, 6 or 24 hours, today, yesterday, the last 3, 7, 14 or 30 days, or last month.
@@ -178,7 +178,18 @@ One button on the Errors, Logs and Performance tabs says what's read, "Last 24 h
 - **Separate days**, on the Logs tab, reads only the days you tick (up to 14), each a whole UTC day, and nothing between them: the runs of each deploy day, say.
 - **Type it** if that's quicker: `7d`, `90m`, `yesterday`, `nov 3 to nov 9`, or `nov 9, nov 27` for separate days. The picker says what it understood, and Enter reads it.
 
-The address keeps what you picked (`since=7d`, `since=2026-11-03&until=2026-11-09`, `days=2026-11-09,2026-11-27`), so back, reload and bookmarks read the same time again.
+Some pages count by whole days: a VPC, an API, a state machine, a queue, a database, an ECS service, SageMaker's endpoints, a Lambda function's Overview. There the picker leaves out what's shorter than a day, and what's longer than the page reads:
+
+| Page | The longest it reads |
+| --- | --- |
+| Lambda's Overview, VPC, messaging, a state machine's Executions and Failures, SageMaker | 90 days |
+| An API's Overview and What changed, a state machine's Overview | 30 days |
+| ECS, Redshift, RDS and Aurora | 14 days |
+| An RDS database's Queries | 7 days |
+
+Pick days that are over and the numbers, charts and sentences are about them. Settings, and what's running or waiting, are always as they are now: a line under the picker says so.
+
+The address keeps what you picked (`since=7d`, `since=2026-11-03&until=2026-11-09`, `days=2026-11-09,2026-11-27`), so back, reload and bookmarks read the same time again. A window stays as you go from tab to tab of a page.
 
 ## What's new after an upgrade { #whats-new }
 

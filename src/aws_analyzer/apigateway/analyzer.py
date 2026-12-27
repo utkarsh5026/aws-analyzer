@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import difflib
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import day_end
 from .._kit.errors import _error_code, _Hint, _NotThere
 from .._kit.fmt import _as_count, _utcnow, parse_time
 
@@ -70,14 +71,6 @@ def _lambda_module() -> Any:
     from .. import lambda_functions
 
     return lambda_functions
-
-
-def _midnight_after(now: datetime) -> datetime:
-    """
-    The UTC midnight that ends today: CloudWatch's daily numbers cover whole UTC days.
-    """
-    today = now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    return today + timedelta(days=1)
 
 
 def _dimensions(api: Api, stage: str | None) -> list[dict[str, str]]:
@@ -307,12 +300,14 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         return apis, errors
 
 
-    def numbers(self, apis: list[Api], *, days: int = 7, stage: str | None = None) -> tuple[dict[str, ApiNumbers], int]:
+    def numbers(self, apis: list[Api], *, days: int = 7, until: date | None = None,
+                stage: str | None = None) -> tuple[dict[str, ApiNumbers], int]:
         """
-        Each API's CloudWatch numbers over the last `days` whole UTC days (API ID -> ApiNumbers), for one stage when
-        stage= names it, and how many metrics were read (GetMetricData bills per metric).
+        Each API's CloudWatch numbers over the last `days` whole UTC days, or those up to `until` (API ID ->
+        ApiNumbers), for one stage when stage= names it, and how many metrics were read (GetMetricData bills per
+        metric).
         """
-        end = _midnight_after(_utcnow())
+        end = day_end(until, _utcnow())
         start = end - timedelta(days=days)
         queries, slots = [], {}
         for i, api in enumerate(apis):
@@ -326,7 +321,7 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
                     continue
                 slots[f"t{i}_{field_name}"] = (api.id, field_name)
                 queries.append(_query(f"t{i}_{field_name}", metric, dims, days * _DAY_SECONDS, stat))
-        numbers = {a.id: ApiNumbers(days=days, daily_requests=[0] * days, daily_5xx=[0] * days) for a in apis}
+        numbers = {a.id: ApiNumbers(days=days, daily_requests=[0] * days, daily_5xx=[0] * days, until=until) for a in apis}
         for result in self._metric_results(queries, start, end):
             api_id, field_name = slots[result["Id"]]
             _add_metric(numbers[api_id], field_name, result, start)
@@ -345,14 +340,15 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
                 params["NextToken"] = answer["NextToken"]
         return results
 
-    def route_numbers(self, api: Api, stage: Stage, *, days: int = 7) -> tuple[dict[str, RouteNumbers], int]:
+    def route_numbers(self, api: Api, stage: Stage, *, days: int = 7,
+                      until: date | None = None) -> tuple[dict[str, RouteNumbers], int]:
         """
         Each route's numbers over `days` days from the stage's detailed metrics (route key -> RouteNumbers; empty
         when the stage has none, or for a WebSocket API), and how many metrics were read.
         """
         if not stage.detailed_metrics or api.kind == "WEBSOCKET":
             return {}, 0
-        end = _midnight_after(_utcnow())
+        end = day_end(until, _utcnow())
         start = end - timedelta(days=days)
         period = days * _DAY_SECONDS
         queries, slots = [], {}
@@ -387,10 +383,11 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
             overview.errors["metrics"] = _error_code(exc) if isinstance(exc, ClientError) else type(exc).__name__
         return overview
 
-    def report(self, ref: str, *, stage: str | None = None, days: int = 7) -> ApiReport:
+    def report(self, ref: str, *, stage: str | None = None, days: int = 7,
+               until: date | None = None) -> ApiReport:
         """
         One API in detail: its stage (the one named in ref or stage=, else its main one) with its numbers over `days`
-        days, and each route's when the stage has detailed metrics.
+        days (up to the day `until`, today when None), and each route's when the stage has detailed metrics.
         """
         _, named = parse_api_ref(ref)
         api = self.api(ref)
@@ -398,12 +395,12 @@ class APIGatewayAnalyzer(_SetupReads, _BaseAnalyzer):
         if (stage or named) and chosen is None:
             raise _Hint(f"{api.name} has no stage {stage or named!r}: its stages are "
                         f"{', '.join(s.name for s in api.stages) or 'none'}.")
-        report = ApiReport(api, chosen, days)
+        report = ApiReport(api, chosen, days, until=until)
         try:
-            numbers, read = self.numbers([api], days=days, stage=chosen.name if chosen else None)
+            numbers, read = self.numbers([api], days=days, until=until, stage=chosen.name if chosen else None)
             report.numbers, report.metrics_read = numbers.get(api.id), read
             if chosen is not None:
-                report.route_numbers, routes_read = self.route_numbers(api, chosen, days=days)
+                report.route_numbers, routes_read = self.route_numbers(api, chosen, days=days, until=until)
                 report.metrics_read += routes_read
         except (ClientError, BotoCoreError) as exc:
             report.errors["metrics"] = _error_code(exc) if isinstance(exc, ClientError) else type(exc).__name__

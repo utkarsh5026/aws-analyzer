@@ -7,6 +7,7 @@
 import { ScrollText } from "lucide-preact";
 import type { DeadLetterRow, MessagingPage } from "../../api/messaging";
 import { Commands } from "../../blocks/Findings";
+import type { DayWindow } from "../../lib/dayWindow";
 import { deadLettersPage, durationWords, lifeUsed, QUEUE_KIND, thingPage } from "../../lib/messagingPage";
 import { ERRORS_TAB, functionPage } from "../../lib/pages";
 import { PANEL, PANEL_HEAD } from "../apigateway/TabParts";
@@ -85,7 +86,7 @@ function WhatToDo({ row }: { row: DeadLetterRow }) {
   );
 }
 
-function QueueDetail({ row, days }: { row: DeadLetterRow; days: number }) {
+function QueueDetail({ row, days }: { row: DeadLetterRow; days: DayWindow }) {
   const setup = row.findings.slice(row.messages ? 1 : 0);
   return (
     <section class={`${PANEL} aa-mx-dead-detail`} aria-label={row.name}>
@@ -142,11 +143,11 @@ export function DeadLetters({ page, args }: { page: MessagingPage; args: Record<
               key={row.name}
               row={row}
               isOn={row.name === picked.name}
-              onPick={() => location.replace(deadLettersPage(row.name, page.days))}
+              onPick={() => location.replace(deadLettersPage(row.name, page))}
             />
           ))}
         </section>
-        <QueueDetail key={picked.name} row={picked} days={page.days} />
+        <QueueDetail key={picked.name} row={picked} days={page} />
       </div>
       <p class={`${B_NOTE} aa-b-info`}>
         The messages themselves are never shown: reading one hides it from its readers and counts as a try, so even a

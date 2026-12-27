@@ -11,7 +11,9 @@ import type { Service } from "../../api/types";
 import { Commands } from "../../blocks/Findings";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
-import { MESSAGING, messagingPlaceOfCall } from "../../lib/messagingPage";
+import type { DayWindow } from "../../lib/dayWindow";
+import { DAY_LIMITS, MESSAGING, messagingPlaceOfCall } from "../../lib/messagingPage";
+import { DaysPicker } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { B_NOTE, GHOST, OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
 import { forgetReads, type Read, useRead } from "../useRead";
@@ -32,11 +34,22 @@ export function useRegionRead<T>(address: string): RegionRead<T> {
   return { ...read, onRead };
 }
 
-/** What's shown (`about`), when it was read, and Read again. */
-export function Controls(props: { about: string; readAt: string; reading: boolean; onRead: () => void }) {
-  const { about, readAt, reading, onRead } = props;
+interface ControlsProps {
+  about: string;
+  readAt: string;
+  reading: boolean;
+  onRead: () => void;
+  days: DayWindow;
+  /** Where the page is with its window written as `args`. */
+  hrefFor: (args: Record<string, string>) => string;
+}
+
+/** The days read, what's shown (`about`), when it was read, and Read again. */
+export function Controls(props: ControlsProps) {
+  const { about, readAt, reading, onRead, days, hrefFor } = props;
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+      <DaysPicker id="aa-mx-time" days={days} limits={DAY_LIMITS} hrefFor={hrefFor} disabled={reading} />
       <span class="tw:min-w-0 tw:text-muted tw:text-[.86rem] tw:[overflow-wrap:anywhere]">{about}</span>
       <span class="tw:ml-auto" />
       {readAt ? <span class={QUIET}>{`Read ${readAgo(readAt)}`}</span> : null}
@@ -101,7 +114,7 @@ export function LetThemIn({ letIns }: { letIns: LetIn[] }) {
 }
 
 /** What a call does on messaging's pages: it opens the place that took its report's. */
-export function useMessagingActions(service: Service, days: number) {
+export function useMessagingActions(service: Service, days: DayWindow) {
   const offered = new Set(service.commands.map((command) => command.name));
   const pageFor = (action: Action) => messagingPlaceOfCall(action, days);
   const run = (action: Action) => {

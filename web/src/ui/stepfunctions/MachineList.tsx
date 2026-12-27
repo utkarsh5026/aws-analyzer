@@ -507,7 +507,7 @@ function findingTone(level: string): string {
 function findingTarget(page: MachinePage, finding: MachinePage["findings"][number]): string {
   const names = [page.machine.name, page.machine.arn];
   for (const action of finding.actions) {
-    const target = machinePageForAction(names, action, page.days);
+    const target = machinePageForAction(names, action, page);
     if (target) return target;
   }
   return machinePage(page.machine.name);

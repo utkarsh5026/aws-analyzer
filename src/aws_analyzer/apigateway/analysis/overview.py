@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ..._kit.days import is_past, last_days, over_days
 from ..._kit.fmt import _duration, _plural
 from ..models import Api, ApiNumbers, ApiReport, ErrorGroup, ErrorReport, Route, RouteNumbers
 from .access_log import route_numbers_from_calls
@@ -279,8 +280,8 @@ def _where_it_fails(lines: list[RouteLine], causes: list[Cause]) -> str:
 
 def _failing_verdict(api: Api, numbers: ApiNumbers, lines: list[RouteLine], causes: list[Cause]) -> ApiVerdict:
     headline = f"Fails {numbers.rate_5xx:.1%} of calls with a server error{_where_it_fails(lines, causes)}"
-    detail = (f"{numbers.errors_5xx:,} of {numbers.requests:,} calls in {_plural(numbers.days, 'day')} got a 5xx "
-              "instead of an answer.")
+    detail = (f"{numbers.errors_5xx:,} of {numbers.requests:,} calls in {over_days(numbers.days, numbers.until)} "
+              "got a 5xx instead of an answer.")
     trend = trend_words(numbers)
     return ApiVerdict(headline, f"{detail} {trend}".strip(), "bad")
 
@@ -302,7 +303,7 @@ def _quiet_verdict(api: Api, report: ApiReport) -> ApiVerdict | None:
                           f"CloudWatch refused ({report.errors.get('metrics', 'unknown')}): README lists "
                           "cloudwatch:GetMetricData.", "warn")
     if not report.numbers.requests:
-        return ApiVerdict(f"No calls in {_plural(report.numbers.days, 'day')}",
+        return ApiVerdict(f"No calls in {over_days(report.numbers.days, report.numbers.until)}",
                           f"Stage {report.stage.name} is deployed, but nothing called it. It may be left over.", "")
     return None
 
@@ -322,14 +323,14 @@ def api_verdict(report: ApiReport, lines: list[RouteLine], causes: list[Cause],
         return _failing_verdict(api, numbers, lines, causes)
     if numbers.p95_ms is not None and numbers.p95_ms >= SLOW_SHARE * api.max_timeout_ms:
         return _slow_verdict(api, numbers)
-    a_day = f"{round(numbers.requests / max(1, numbers.days)):,} {_unit(api)} a day"
+    a_day = f"{round(numbers.requests / numbers.covered_days):,} {_unit(api)} a day"
     warnings = sum(level == "warn" for level, _ in findings)
     if warnings:
         return ApiVerdict(f"Answering {a_day}, with {_plural(warnings, 'thing')} worth fixing",
                           f"{1 - numbers.rate_5xx:.2%} of calls got an answer, not a server error.", "warn")
     return ApiVerdict(f"Answering {a_day} without trouble",
                       f"{1 - numbers.rate_5xx:.2%} of calls got an answer, not a server error, in "
-                      f"{_plural(numbers.days, 'day')}.", "ok")
+                      f"{over_days(numbers.days, numbers.until)}.", "ok")
 
 
 def _number_checks(api: Api, numbers: ApiNumbers | None) -> list[str]:
@@ -409,15 +410,22 @@ def _unique(findings: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return [(level, message) for level, message in kept if not _repeats(message, timed_out)]
 
 
+def _log_words(report: ApiReport) -> str:
+    """
+    How much of the access log is read beside the numbers: the last 24h, or a past window's last day.
+    """
+    return last_days(1, report.until) if is_past(report.until) else "24h"
+
+
 def _route_numbers(report: ApiReport, errors: ErrorReport | None) -> tuple[dict[str, RouteNumbers], str]:
     """
     Each route's numbers and where they come from: CloudWatch's detailed metrics over the report's days, else the
     access log's window.
     """
     if report.route_numbers:
-        return report.route_numbers, f"CloudWatch, {_plural(report.days, 'day')}"
+        return report.route_numbers, f"CloudWatch, {over_days(report.days, report.until)}"
     if errors is not None and errors.page is not None and errors.page.calls:
-        return route_numbers_from_calls(errors.page.calls), "the access log, 24h"
+        return route_numbers_from_calls(errors.page.calls), f"the access log, {_log_words(report)}"
     return {}, ""
 
 
@@ -426,7 +434,9 @@ def _causes_from(report: ApiReport, errors: ErrorReport | None) -> str:
         return "no access log"
     if errors is None or errors.page is None:
         return "not read"
-    return "24h of its access log"
+    if is_past(report.until):
+        return f"its access log, {_log_words(report)}"
+    return f"{_log_words(report)} of its access log"
 
 
 def api_overview(report: ApiReport, errors: ErrorReport | None, prices: dict[str, float]) -> ApiOverview:

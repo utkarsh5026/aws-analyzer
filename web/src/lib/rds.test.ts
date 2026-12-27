@@ -19,6 +19,7 @@ import {
   loadAddress,
   loadBands,
   loadCeiling,
+  loadWindowOf,
   pageAddress,
   peakOf,
   rateWords,
@@ -69,8 +70,18 @@ describe("addresses", () => {
   });
 
   it("asks the server for the page and its load", () => {
-    expect(pageAddress("instance/a", true)).toBe("api/rds/database?ref=instance%2Fa&refresh=true");
+    expect(pageAddress("instance/a", { days: 7 }, true)).toBe("api/rds/database?ref=instance%2Fa&days=7&refresh=true");
     expect(loadAddress("cluster/a", "a-1")).toBe("api/rds/load?ref=cluster%2Fa&member=a-1");
+  });
+
+  it("reads the queries for the time picked, a week of it at most", () => {
+    const now = new Date("2026-12-01T15:20:00Z");
+    expect(loadWindowOf({}, now)).toEqual({ kind: "recent", since: "24h" });
+    expect(loadWindowOf({ since: "6h" }, now)).toEqual({ kind: "recent", since: "6h" });
+    expect(loadWindowOf({ since: "14d" }, now)).toEqual({ kind: "recent", since: "7d" });
+    const longer = loadWindowOf({ since: "2026-11-01", until: "2026-11-12" }, now);
+    expect(longer).toEqual({ kind: "span", from: "2026-11-06", to: "2026-11-12" });
+    expect(loadAddress("cluster/a", "a-1", longer, now)).toContain("until=2026-11-13T00%3A00%3A00Z");
   });
 });
 

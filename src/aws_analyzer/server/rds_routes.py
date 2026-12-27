@@ -1,7 +1,8 @@
 """
-The routes of the RDS pages: GET /api/rds/databases[?step=list|usage][&refresh=true], the region's instances and clusters
-read in two steps (rds_list.py), GET /api/rds/database?ref=instance/<name>|cluster/<name>[&days=7][&refresh=true], one's
-page, and GET /api/rds/load?ref=[&member=][&hours=24][&refresh=true], the statements that kept it busy (rds_pages.py). The
+The routes of the RDS pages: GET /api/rds/databases[?step=list|usage][&refresh=true], the region's instances and
+clusters read in two steps (rds_list.py), GET
+/api/rds/database?ref=instance/<name>|cluster/<name>[&days=7][&until=2026-11-09][&refresh=true], one's page, and GET
+/api/rds/load?ref=[&member=][&since=24h][&until=][&refresh=true], the statements that kept it busy (rds_pages.py). The
 modules, and the rds analyzer with them, are imported the first time they're asked for, so `aws_analyzer.server.app`
 alone loads no analyzer.
 """
@@ -14,6 +15,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _Hint
 from .page_parts import page_json
 from .runner import ReportRunner
@@ -23,7 +25,6 @@ _BAD_REQUEST = 400
 _NOT_FOUND = 404
 _AWS_REFUSED = 502
 DAYS = 7
-HOURS = 24
 
 
 class _LazyRDS:
@@ -82,9 +83,10 @@ def add_rds_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
         return _answer(lambda: lazy.lister().read(runner.core(SERVICE), step=step, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/database", dependencies=[Depends(check_token)])
-    def database_page(ref: str, days: int = DAYS, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: lazy.pages().page(ref, days=days, refresh=refresh))
+    def database_page(ref: str, days: int = DAYS, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: lazy.pages().page(ref, days=days, until=read_until(until), refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/load", dependencies=[Depends(check_token)])
-    def database_load(ref: str, member: str = "", hours: int = HOURS, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: lazy.pages().load(ref, member=member, hours=hours, refresh=refresh))
+    def database_load(ref: str, member: str = "", since: str = "", until: str = "",
+                      refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: lazy.pages().load(ref, member=member, since=since, until=until, refresh=refresh))

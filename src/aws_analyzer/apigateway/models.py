@@ -6,9 +6,10 @@ numbers, the calls its access log recorded, and those calls' errors grouped by c
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
+from .._kit.days import days_covered
 from .._kit.deps import _require
 
 from .helpers import ACCOUNT_RATE_LIMIT, AUTH_LABELS, DEFAULT_STAGE, KIND_LABELS, MAX_TIMEOUT_MS, PREFERRED_STAGES, service_action
@@ -278,9 +279,9 @@ class Api:
 @dataclass
 class ApiNumbers:
     """
-    An API's (or a stage's) CloudWatch numbers over `days` days: requests (WebSocket: messages), 4xx and 5xx
-    errors, the average and 95th percentile of the time a request took, and the average time its integration took,
-    with the requests and 5xx errors of each day.
+    An API's (or a stage's) CloudWatch numbers over `days` days (up to `until`, today when None): requests (WebSocket:
+    messages), 4xx and 5xx errors, the average and 95th percentile of the time a request took, and the average time
+    its integration took, with the requests and 5xx errors of each day.
     """
 
     days: int
@@ -293,6 +294,14 @@ class ApiNumbers:
     connections: int = 0
     daily_requests: list[int] = field(default_factory=list)
     daily_5xx: list[int] = field(default_factory=list)
+    until: date | None = None
+
+    @property
+    def covered_days(self) -> float:
+        """
+        How many days the numbers cover, which a day's average and a month's estimate are worked out from.
+        """
+        return days_covered(self.days, self.until)
 
     @property
     def rate_5xx(self) -> float:
@@ -352,6 +361,7 @@ class ApiReport:
     route_numbers: dict[str, RouteNumbers] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
     metrics_read: int = 0
+    until: date | None = None
 
 
 @dataclass

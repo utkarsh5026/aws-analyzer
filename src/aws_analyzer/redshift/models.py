@@ -6,7 +6,7 @@ Serverless workgroup (billed for what its queries use), so one page can answer t
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 from .helpers import CLUSTER, SERVERLESS
 
@@ -170,6 +170,7 @@ class WarehouseFacts:
 
     warehouse: Warehouse
     days: int = 7
+    until: date | None = None
     hours: list[HourUse] = field(default_factory=list)
     queries: QueryUse = field(default_factory=QueryUse)
     events: list[WarehouseEvent] = field(default_factory=list)

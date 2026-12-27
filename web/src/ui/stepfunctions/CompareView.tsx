@@ -7,6 +7,7 @@
 
 import { useState } from "preact/hooks";
 import type { ComparedStep, ExecutionComparison, InputDifference, PageExecution } from "../../api/stepfunctions";
+import { DEFAULT_DAYS } from "../../lib/apiPage";
 import {
   barWidth,
   type CompareAsk,
@@ -20,6 +21,7 @@ import {
   referenceOf,
   runsWords,
 } from "../../lib/compareExecutions";
+import type { DayWindow } from "../../lib/dayWindow";
 import { executionPage } from "../../lib/executionPage";
 import { B_NOTE, GHOST, QUIET } from "../look";
 import { Trouble } from "../nim/Said";
@@ -29,6 +31,7 @@ import { useRead } from "../useRead";
 import type { FixPlace } from "./ExecutionInspector";
 import { PartHead, SFN_PICK, SFN_TABLE, STATE_NAME, StatusPill } from "./ExecutionParts";
 
+const USUAL_DAYS: DayWindow = { days: DEFAULT_DAYS };
 const INDENT_PX = 14;
 const DIFFERENCE = [
   "tw:[&.aa-t-bad]:text-bad tw:[&.aa-t-bad]:font-medium tw:[&.aa-t-warn]:text-warn tw:[&.aa-t-idle]:text-muted",
@@ -58,7 +61,7 @@ function OtherPicker(props: { found: ExecutionComparison; other: string; onOther
   );
 }
 
-function ColumnHead({ execution, machine, days }: { execution: PageExecution; machine: string; days: number }) {
+function ColumnHead({ execution, machine, days }: { execution: PageExecution; machine: string; days: DayWindow }) {
   return (
     <span class="tw:inline-flex tw:items-center tw:gap-2 tw:flex-wrap">
       <a class="tw:font-mono tw:text-[.8rem] tw:break-all" href={executionPage(machine, execution, "", days)}>
@@ -86,7 +89,7 @@ interface StatesProps {
   found: ExecutionComparison;
   other: PageExecution;
   machine: string;
-  days: number;
+  days: DayWindow;
   /** Opens a state's step, when this execution went through it. */
   onState: (name: string) => void;
 }
@@ -196,7 +199,7 @@ export function CompareView({ ask, readings = 0, onOther, onState, fixPlace }: C
   const base = compareAddress(ask);
   const read = useRead<ExecutionComparison>(readings ? `${base}&refresh=true&n=${readings}` : base);
   const found = read.data;
-  const { machine, other, days = 0 } = ask;
+  const { machine, other, days = USUAL_DAYS } = ask;
   return (
     <div class="aa-sfn-compare tw:flex tw:flex-col tw:gap-3.5" aria-busy={read.reading}>
       {read.error ? <Trouble>{`Couldn't compare it: ${read.error}`}</Trouble> : null}

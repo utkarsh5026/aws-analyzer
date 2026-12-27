@@ -19,12 +19,13 @@ import urllib.request
 import zipfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, NamedTuple
 
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import day_end
 from .._kit.errors import _Hint, _error_code
 from .._kit.fmt import _as_int, _utcnow, human_size, parse_size, parse_time
 
@@ -731,6 +732,7 @@ class LambdaAnalyzer(
         *,
         region: str | None = None,
         days: int = 30,
+        until: date | None = None,
         metrics: bool = True,
         progress: Callable[..., None] | None = None,
     ) -> FunctionDetail:
@@ -738,7 +740,7 @@ class LambdaAnalyzer(
         Everything about one function: its configuration (GetFunction), what triggers it (event source mappings
         and its resource policy), its function URL, what happens to failed asynchronous events, versions, aliases,
         provisioned concurrency, runtime updates, whether it stops recursive loops, its log group, and CloudWatch's
-        numbers for the last `days` days.
+        numbers for the last `days` days, or those up to the day `until`.
         Sections that can't be read are named in .errors.
         """
         days = _as_int(days, "days")
@@ -776,9 +778,9 @@ class LambdaAnalyzer(
             ("apis", lambda: self._trigger_apis(fn.name, detail.triggers), None),
         ]
         if metrics:
-            until = _utcnow()
-            since = _midnight(until) - timedelta(days=days - 1)
-            later.append(("metrics", lambda: self.metrics([fn], since=since, until=until, concurrency=True), None))
+            end = min(_utcnow(), day_end(until, _utcnow()))
+            since = day_end(until, _utcnow()) - timedelta(days=days)
+            later.append(("metrics", lambda: self.metrics([fn], since=since, until=end, concurrency=True), None))
         found = read_all(later)
         detail.queues = found["queues"] or {}
         detail.load_balancers = found["load_balancers"] or {}
@@ -786,6 +788,8 @@ class LambdaAnalyzer(
         if metrics:
             numbers = found["metrics"]
             detail.metrics = numbers[0].get(fn.arn) if numbers else None
+            if detail.metrics is not None:
+                detail.metrics.until = until
         return detail
 
     # ------------------------------------------------------------------ logs

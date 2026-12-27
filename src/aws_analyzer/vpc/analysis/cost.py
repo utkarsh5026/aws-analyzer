@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..._kit.days import days_covered, last_days
 from ..._kit.fmt import HOURS_PER_MONTH, _plural
 from ..models import VpcFacts
 from ..prices import DAYS_PER_MONTH, GB
@@ -36,7 +37,7 @@ def nat_gb_a_month(facts: VpcFacts) -> float | None:
     if "metrics" in facts.errors or not facts.nat_gateways:
         return None if "metrics" in facts.errors else 0.0
     carried = sum(facts.nat_bytes.values())
-    return carried / GB * DAYS_PER_MONTH / max(facts.days, 1)
+    return carried / GB * DAYS_PER_MONTH / days_covered(facts.days, facts.until)
 
 
 def _nat_parts(facts: VpcFacts, prices: dict[str, float]) -> list[CostPart]:
@@ -49,7 +50,7 @@ def _nat_parts(facts: VpcFacts, prices: dict[str, float]) -> list[CostPart]:
     gb = nat_gb_a_month(facts)
     if gb is not None:
         parts.append(CostPart("NAT data", gb * prices["nat_gb"],
-                              f"{gb:,.1f} GB a month (from the last {facts.days} days) × ${prices['nat_gb']:.3f}"))
+                              f"{gb:,.1f} GB a month (from {last_days(facts.days, facts.until)}) × ${prices['nat_gb']:.3f}"))
     return parts
 
 

@@ -6,6 +6,7 @@
 
 import type { Callee } from "../api/stepfunctions";
 import { isArn, withoutQualifier } from "./arn";
+import type { DayWindow } from "./dayWindow";
 import { executionOfArn, executionPage } from "./executionPage";
 import { thingPage } from "./links";
 import { machinePage } from "./machinePage";
@@ -41,7 +42,7 @@ function isFunctionInAnotherRegion(callee: Callee): boolean {
 }
 
 /** Where a callee with a name opens: its page here, else its console page; null when neither is known. */
-export function calleeLink(callee: Callee, days: number): CalleeLink | null {
+export function calleeLink(callee: Callee, days: DayWindow): CalleeLink | null {
   if (!callee.name) return null;
   const onConsole = callee.console ? { href: callee.console, isConsole: true } : null;
   if (isFunctionInAnotherRegion(callee)) {
@@ -61,7 +62,7 @@ export function serviceLink(callee: Callee): { href: string; title: string } | n
 }
 
 /** The execution a startExecution step started, on its own page; null for anything else. */
-export function startedExecutionRoute(callee: Callee, days: number): string | null {
+export function startedExecutionRoute(callee: Callee, days: DayWindow): string | null {
   if (!callee.execution || !callee.name || callee.elsewhere) return null;
   return executionPage(callee.name, executionOfArn(callee.execution), "", days);
 }

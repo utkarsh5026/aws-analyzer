@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..._kit.days import days_covered, last_days
 from ..._kit.fmt import HOURS_PER_MONTH, _plural
 from ..models import WarehouseFacts
 from ..prices import NODE_TYPES, SAME_SIZE_NEWER
@@ -54,7 +55,7 @@ def monthly_rpu_hours(facts: WarehouseFacts) -> float | None:
     The RPU-hours of a month like the window.
     """
     used = rpu_hours(facts)
-    return None if used is None else used * _DAYS_PER_MONTH / facts.days
+    return None if used is None else used * _DAYS_PER_MONTH / days_covered(facts.days, facts.until)
 
 
 def _compute_part(facts: WarehouseFacts, prices: dict[str, float]) -> CostPart | None:
@@ -68,7 +69,7 @@ def _compute_part(facts: WarehouseFacts, prices: dict[str, float]) -> CostPart |
     monthly = monthly_rpu_hours(facts)
     if monthly is None:
         return None
-    basis = f"{monthly:,.0f} RPU-hours a month, at the last {_plural(facts.days, 'day')}' rate"
+    basis = f"{monthly:,.0f} RPU-hours a month, at the rate of {last_days(facts.days, facts.until)}"
     return CostPart("Compute", monthly * prices["rpu_hour"], basis)
 
 

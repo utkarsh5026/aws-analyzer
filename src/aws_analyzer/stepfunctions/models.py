@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
+from .._kit.days import days_covered
 from .._kit.deps import _require
 
 from .helpers import FAILED_STATUSES
@@ -180,6 +181,14 @@ class MachineNumbers:
     daily_failed: list[int] = field(default_factory=list)
     daily_unsuccessful: list[int] = field(default_factory=list)
     first_day: date | None = None
+    until: date | None = None
+
+    @property
+    def covered_days(self) -> float:
+        """
+        How many days the numbers cover, which a month's estimate is worked out from.
+        """
+        return days_covered(self.days, self.until)
 
     @property
     def unsuccessful(self) -> int:
@@ -226,10 +235,10 @@ class Execution:
 class ExecutionPage:
     """
     The executions of one state machine that list_executions read, newest first; truncated when it stopped at the
-    limit before `since`. with_failures says the ones that didn't succeed in the whole range were listed on their own
-    and added after the newest (executions_with_failures), and failures_truncated that there were more of those than
-    the limit. source is 'history' (ListExecutions) or 'logs' (an Express workflow's log group, read back to
-    covered_from), and note says what the logs can't tell.
+    limit before `since`, and started before `until` when it's given. with_failures says the ones that didn't succeed
+    in the whole range were listed on their own and added after the newest (executions_with_failures), and
+    failures_truncated that there were more of those than the limit. source is 'history' (ListExecutions) or 'logs'
+    (an Express workflow's log group, read back to covered_from), and note says what the logs can't tell.
     """
 
     machine: StateMachine
@@ -241,6 +250,7 @@ class ExecutionPage:
     source: str = "history"
     covered_from: datetime | None = None
     note: str = ""
+    until: datetime | None = None
 
     def to_df(self) -> Any:
         pd = _require("pandas", "to_df()")
@@ -402,6 +412,7 @@ class FailureReport:
     source: str = "history"
     changes: list[Change] = field(default_factory=list)
     change_errors: dict[str, str] = field(default_factory=dict)
+    until: datetime | None = None
 
 
 @dataclass
@@ -474,6 +485,7 @@ class TimingReport:
     source: str = "history"
     note: str = ""
     numbers: MachineNumbers | None = None
+    until: datetime | None = None
 
     def state(self, name: str) -> StateTiming | None:
         return next((s for s in self.states if s.name == name), None)

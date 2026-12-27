@@ -22,6 +22,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
+- 📅 **Browser: one time picker on every service**
+  - The picker of Lambda's logs is now on VPC, API Gateway, Step Functions, messaging, ECS, Redshift, RDS, SageMaker and Lambda's Overview.
+  - Pick any days, such as Nov 3 to Nov 9, not only the last 7 or 30, and the numbers, charts and findings are about them.
+  - Old links with `days=30` still open.
 - 🤖 **Browser: the agent's model is picked in the question box** ([#554](https://github.com/utkarsh5026/aws-analyzer/pull/554))
   - Click the model's name beside Send, then a model: new sessions answer with it, and the ones you have keep theirs.
   - One searchable list with prices, suggested models first; one switch says how far requests may travel.

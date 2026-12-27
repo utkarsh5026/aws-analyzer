@@ -20,7 +20,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.errors import _why
@@ -111,6 +111,7 @@ class WarehousePage:
 
     warehouse: PageWarehouse
     days: int
+    until: date | None
     read_at: datetime
     verdict: PageVerdict
     numbers: WarehouseNumbers
@@ -172,7 +173,7 @@ def warehouse_page(facts: WarehouseFacts, prices: dict[str, float], read_at: dat
     overview = warehouse_overview(facts, prices)
     stands = overview.standing
     return WarehousePage(
-        warehouse=_page_warehouse(facts), days=facts.days, read_at=read_at,
+        warehouse=_page_warehouse(facts), days=facts.days, until=facts.until, read_at=read_at,
         verdict=PageVerdict(stands.headline, stands.detail, stands.tone, stands.label), numbers=overview.numbers,
         hours=facts.hours, findings=page_findings(overview.findings),
         answers=page_answers(warehouse_answers(facts, prices)), passing=overview.passing,
@@ -190,22 +191,22 @@ class RedshiftPages:
 
     def __init__(self, runner: ReportRunner) -> None:
         self.runner = runner
-        self._kept: dict[tuple[str, int], tuple[float, WarehousePage]] = {}
+        self._kept: dict[tuple[str, int, date | None], tuple[float, WarehousePage]] = {}
         self._lock = threading.Lock()
 
-    def page(self, ref: str, *, days: int = USAGE_DAYS, refresh: bool = False) -> WarehousePage:
+    def page(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None, refresh: bool = False) -> WarehousePage:
         """
-        The page of the warehouse `ref` ('cluster/orders-dw') over the last `days`. Raises ValueError for a window it
-        can't read, and _Hint when there's no such warehouse.
+        The page of the warehouse `ref` ('cluster/orders-dw') over the last `days` (up to the day `until` when given).
+        Raises ValueError for a window it can't read, and _Hint when there's no such warehouse.
         """
         if not 1 <= days <= LONGEST_DAYS:
             raise ValueError(f"days= is 1 to {LONGEST_DAYS}; got {days}")
-        key = (ref, days)
+        key = (ref, days, until)
         with self._lock:
             read_before, page = self._kept.get(key, (0.0, None))
             if page is not None and not refresh and time.monotonic() - read_before < PAGE_KEPT:
                 return page
             core: Any = self.runner.core(SERVICE)
-            page = warehouse_page(core.warehouse(ref, days=days), core.prices, _utcnow())
+            page = warehouse_page(core.warehouse(ref, days=days, until=until), core.prices, _utcnow())
             self._kept[key] = (time.monotonic(), page)
             return page

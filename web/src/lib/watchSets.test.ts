@@ -38,7 +38,7 @@ describe("watchableCallees", () => {
       called("table", "orders"),
       called("function", "", { chosen_by: "$.fn" }),
     ];
-    expect(watchableCallees(callees, KINDS, 7)).toEqual([
+    expect(watchableCallees(callees, KINDS, { days: 7 })).toEqual([
       { kind: "function", name: "load-orders" },
       { kind: "queue", name: "orders" },
       { kind: "state machine", name: "refunds" },
@@ -49,7 +49,7 @@ describe("watchableCallees", () => {
     const arn = "arn:aws:lambda:eu-west-1:123456789012:function:resize";
     const far = { region: "eu-west-1", elsewhere: "eu-west-1", console: "https://console.aws.amazon.com/" };
     const callees = [called("function", "resize", { ...far, reference: arn }), called("queue", "far", far)];
-    expect(watchableCallees(callees, KINDS, 7)).toEqual([{ kind: "function", name: arn }]);
+    expect(watchableCallees(callees, KINDS, { days: 7 })).toEqual([{ kind: "function", name: arn }]);
   });
 });
 

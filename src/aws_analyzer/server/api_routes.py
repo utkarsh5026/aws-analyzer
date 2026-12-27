@@ -15,6 +15,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _error_code, _Hint
 from .api_check_routes import _api_checks, add_check_routes
 from .page_parts import page_json
@@ -132,5 +133,5 @@ def add_api_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
         return _answer(read)
 
     @app.get(f"/api/{SERVICE}/apis/{{api:path}}", dependencies=[Depends(check_token)])
-    def api_page(api: str, stage: str = "", days: int = 7, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().page(api, stage=stage, days=days, refresh=refresh))
+    def api_page(api: str, stage: str = "", days: int = 7, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().page(api, stage=stage, days=days, until=read_until(until), refresh=refresh))

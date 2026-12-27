@@ -203,7 +203,7 @@ function StateStrip({ page, state, onName, onGraph }: StripProps) {
       </div>
       <div class="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1">
         {state.calls.map((callee) => (
-          <CalleeName key={`${callee.kind}|${callee.reference}|${callee.chosen_by}`} callee={callee} days={page.days} />
+          <CalleeName key={`${callee.kind}|${callee.reference}|${callee.chosen_by}`} callee={callee} days={page} />
         ))}
         <GoesTo state={state} onName={onName} />
       </div>
@@ -276,7 +276,7 @@ export function DefinitionTab({ page, args, onGraph }: DefinitionProps) {
   const picked = stateAtLine(states, cursor.line);
   const pick = (state: StateLine) => {
     viewer.current?.goTo(state.first_line);
-    location.replace(machinePage(page.machine.name, DEFINITION_TAB, page.days, { state: state.name }));
+    location.replace(machinePage(page.machine.name, DEFINITION_TAB, page, { state: state.name }));
   };
   const pickName = (name: string) => {
     const state = states.find((each) => each.name === name);

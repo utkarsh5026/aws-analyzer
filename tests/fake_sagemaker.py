@@ -220,9 +220,11 @@ class FakeSageMaker(_Checked):
         super().__init__(REGION)
         self.jobs, self.endpoints, self.runs, self.now = jobs, endpoints, runs, now
 
-    def _list_training_jobs(self, CreationTimeAfter: datetime | None = None, StatusEquals: str | None = None,
+    def _list_training_jobs(self, CreationTimeAfter: datetime | None = None,
+                            CreationTimeBefore: datetime | None = None, StatusEquals: str | None = None,
                             NameContains: str | None = None, MaxResults: int = 100, **params: Any) -> dict[str, Any]:
         jobs = [j for j in self.jobs if (CreationTimeAfter is None or j.created > CreationTimeAfter)
+                and (CreationTimeBefore is None or j.created < CreationTimeBefore)
                 and StatusEquals in (None, j.status) and (NameContains or "") in j.name]
         jobs.sort(key=lambda j: j.created, reverse=True)
         return {"TrainingJobSummaries": [j.summary() for j in jobs[:MaxResults]]}

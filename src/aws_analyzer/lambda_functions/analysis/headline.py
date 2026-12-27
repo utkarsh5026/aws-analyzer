@@ -56,10 +56,10 @@ def _usage_verdict(detail: FunctionDetail, marks: HealthMarks, window: str) -> V
     if metrics is None:
         return None
     if not metrics.invocations:
-        return Verdict(f"Not called in the last {window}", "CloudWatch counted no calls.", "")
+        return Verdict(f"Not called in {window}", "CloudWatch counted no calls.", "")
     failed, calls = round(metrics.errors), round(metrics.invocations)
     if marks.errors_level == "warn":
-        headline = f"{_count(failed)} of {_count(calls)} calls failed in the last {window}"
+        headline = f"{_count(failed)} of {_count(calls)} calls failed in {window}"
         detail_text = f"That's {_pct(metrics.errors / metrics.invocations)} of them.{_timeout_sentence(detail)}"
         return Verdict(headline, detail_text.strip(), "bad")
     if marks.near_timeout:
@@ -70,7 +70,7 @@ def _usage_verdict(detail: FunctionDetail, marks: HealthMarks, window: str) -> V
 
 
 def overview_verdict(detail: FunctionDetail, marks: HealthMarks, warnings: int, now: datetime, *,
-                     window: str = "30 days") -> Verdict:
+                     window: str = "the last 30 days") -> Verdict:
     """
     The Overview's first sentence: failing since its last change, else failed calls worth acting on, else a run near
     the timeout, else how many warnings its settings have, else that it's healthy. `warnings` is how many findings
@@ -87,7 +87,7 @@ def overview_verdict(detail: FunctionDetail, marks: HealthMarks, warnings: int, 
         return Verdict(f"Its calls work, with {_count(warnings)} {noun} about its setup",
                        "The fixes below are about its settings, what calls it and what it costs.", "warn")
     metrics = detail.metrics
-    calls = f"{_count(round(metrics.invocations))} calls in the last {window}, " if metrics is not None else ""
+    calls = f"{_count(round(metrics.invocations))} calls in {window}, " if metrics is not None else ""
     return Verdict("Healthy", f"{calls}nothing in its settings to fix.".capitalize(), "ok")
 
 

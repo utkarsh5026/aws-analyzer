@@ -11,9 +11,10 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime
 from typing import Any, Callable, Hashable
 
+from .._kit.days import listed_window
 from .._kit.fmt import _utcnow, parse_time
 from ..sagemaker_env.analysis.answers import disk_answers, endpoint_answers, job_answers, stopping_answer, training_answer
 from ..sagemaker_env.analysis.access_story import AccessLane, AccessTotals, access_story
@@ -185,6 +186,7 @@ class EndpointsPage:
     answers: list[PageAnswer]
     region: str
     days: int
+    until: date | None
     endpoints: list[EndpointLine]
     totals: EndpointTotals | None
     notes: list[str]
@@ -228,6 +230,7 @@ class AccessPage:
     since: datetime
     until: datetime
     asked_days: int
+    last_day: date | None
     lanes: list[AccessLane]
     totals: AccessTotals | None
     cut_short: bool
@@ -396,22 +399,25 @@ class SageMakerPages:
         errors = {part: why for part, why in report.errors.items() if part != "identity"}
         return NotebookPage(name, rows, _notes({**errors, **(report.notebook.errors if report.notebook else {})}))
 
-    def training(self, *, since: str = "7d", refresh: bool = False) -> TrainingPage:
+    def training(self, *, since: str = "7d", until: str = "", refresh: bool = False) -> TrainingPage:
         """
-        The training jobs made since `since`.
+        The training jobs made since `since` (and before `until`).
         """
         start = parse_time(since)
         if start is None or start >= _utcnow():
             raise ValueError("since= has to be in the past, like '7d' or '2024-05-01'.")
-        return self._pages.read(("training", since), refresh, lambda: self._read_training(since))
+        end = parse_time(until) if until else None
+        if end is not None and end <= start:
+            raise ValueError("until= has to be after since=.")
+        return self._pages.read(("training", since, until), refresh, lambda: self._read_training(since, until))
 
-    def _read_training(self, since: str) -> TrainingPage:
+    def _read_training(self, since: str, until: str) -> TrainingPage:
         core, now = self.core, _utcnow()
-        report = core.training_jobs(since=since)
+        report = core.training_jobs(since=since, until=until or None)
         lines = problems_first([job_line(job, None, core.prices, now) for job in report.jobs])
         return TrainingPage(
             verdict=training_verdict(report, now), answers=page_answers([training_answer(lines)]),
-            region=report.region, since=report.since, until=now, jobs=lines,
+            region=report.region, since=report.since, until=report.until or now, jobs=lines,
             totals=training_totals(lines), cut_short=report.cut_short, limit=report.limit, notes=_notes(report.errors),
             read_at=now)
 
@@ -432,19 +438,19 @@ class SageMakerPages:
             inputs=list(job.inputs), outputs=_job_outputs(job), hyperparameters=sorted(job.hyperparameters.items()),
             failure=job.failure, notes=_notes(detail.errors), read_at=_utcnow())
 
-    def endpoints(self, *, days: int = 30, refresh: bool = False) -> EndpointsPage:
+    def endpoints(self, *, days: int = 30, until: date | None = None, refresh: bool = False) -> EndpointsPage:
         """
-        Every endpoint with its requests over the last `days` days.
+        Every endpoint with its requests over the last `days` days, or those up to the day `until`.
         """
         _days(days)
-        return self._pages.read(("endpoints", days), refresh, lambda: self._read_endpoints(days))
+        return self._pages.read(("endpoints", days, until), refresh, lambda: self._read_endpoints(days, until))
 
-    def _read_endpoints(self, days: int) -> EndpointsPage:
+    def _read_endpoints(self, days: int, until: date | None) -> EndpointsPage:
         core = self.core
-        report = core.endpoints(days=days)
+        report = core.endpoints(days=days, until=until)
         story = endpoint_story(report, core.prices)
-        return EndpointsPage(verdict=story.verdict, answers=page_answers(endpoint_answers(story, days)),
-                             region=report.region, days=days, endpoints=story.endpoints,
+        return EndpointsPage(verdict=story.verdict, answers=page_answers(endpoint_answers(story, days, until)),
+                             region=report.region, days=days, until=until, endpoints=story.endpoints,
                              totals=story.totals, notes=_notes(report.errors), read_at=_utcnow())
 
     def pipelines(self, *, refresh: bool = False) -> PipelinesPage:
@@ -471,18 +477,19 @@ class SageMakerPages:
         return RunPage(pipeline=pipeline, run=run_story(found), notes=_notes(found.errors), read_at=_utcnow(),
                        runs=[run_mark(each) for each in found.runs])
 
-    def access(self, *, days: int = 30, refresh: bool = False) -> AccessPage:
+    def access(self, *, days: int = 30, until: date | None = None, refresh: bool = False) -> AccessPage:
         """
-        Who opened, started and stopped the region's notebooks in the last `days` days.
+        Who opened, started and stopped the region's notebooks in the last `days` days, or those up to the day `until`.
         """
         _days(days)
-        return self._pages.read(("access", days), refresh, lambda: self._read_access(days))
+        return self._pages.read(("access", days, until), refresh, lambda: self._read_access(days, until))
 
-    def _read_access(self, days: int) -> AccessPage:
-        report, now = self.core.access(days=days), _utcnow()
+    def _read_access(self, days: int, until: date | None) -> AccessPage:
+        report, now = self.core.access(days=days, until=until), _utcnow()
+        start, end = listed_window(report.days, until, now)
         story = access_story(report, now)
         return AccessPage(
-            verdict=story.verdict, region=report.region, since=now - timedelta(days=report.days), until=now,
-            asked_days=report.asked_days, lanes=story.lanes, totals=story.totals, cut_short=report.cut_short,
+            verdict=story.verdict, region=report.region, since=start, until=end or now,
+            asked_days=report.asked_days, last_day=until, lanes=story.lanes, totals=story.totals, cut_short=report.cut_short,
             limit=report.limit, lookup_who=story.lookup_who, lookup=story.lookup, notes=_notes(report.errors),
             read_at=now)

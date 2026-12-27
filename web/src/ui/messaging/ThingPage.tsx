@@ -11,6 +11,7 @@ import { useEffect } from "preact/hooks";
 import type { Neighbour, ThingPage as Page, QueueSample, Setting, StripNumber, ThingStory } from "../../api/messaging";
 import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
+import { type DayWindow, dayQuery } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import { liveStrip } from "../../lib/liveQueue";
 import {
@@ -28,11 +29,12 @@ import {
   thingPage,
 } from "../../lib/messagingPage";
 import { asksOf } from "../../lib/nimAnswers";
-import type { Route } from "../../lib/route";
+import { pageRoute, type Route } from "../../lib/route";
 import { PANEL, PANEL_HEAD } from "../apigateway/TabParts";
 import { Pill } from "../athena/parts";
 import { ServiceIcon } from "../bits";
 import { JsonText } from "../Coloured";
+import { PastDays } from "../DaysPicker";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETITLE } from "../look";
 import { Trouble } from "../nim/Said";
@@ -204,9 +206,9 @@ function Body({ page, live, offered }: { page: Page; live: LiveQueueState; offer
         links={thingLinks(page)}
       />
       <Strip story={story} sample={live.sample} />
-      {page.kind === "queue" ? <LiveQueue key={page.name} live={live} days={page.days} /> : null}
+      {page.kind === "queue" ? <LiveQueue key={page.name} live={live} days={page} /> : null}
       <Notes notes={page.notes} />
-      <ThingFlow map={page.map} days={page.days} />
+      <ThingFlow map={page.map} days={page} />
       <LetThemIn letIns={page.let_in} />
       <div class="aa-ov-columns tw:grid tw:grid-cols-[minmax(0,1fr)_340px] tw:gap-5 tw:items-start tw:mt-1">
         <div class="tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
@@ -214,7 +216,7 @@ function Body({ page, live, offered }: { page: Page; live: LiveQueueState; offer
             findings={page.findings}
             passing={story.passing}
             empty={`Nothing to fix in this ${page.kind}.`}
-            pageFor={(action) => messagingPlaceOfCall(action, page.days)}
+            pageFor={(action) => messagingPlaceOfCall(action, page)}
             labelFor={messagingLabelFor}
             offered={offered}
           />
@@ -235,7 +237,7 @@ function cellCall(page: Page): string {
   return `ui.rule_info('${page.name.slice(slash + 1)}', bus='${page.name.slice(0, slash)}')`;
 }
 
-function Head({ service, route, page, days }: { service: Service; route: Route; page: Page | null; days: number }) {
+function Head({ service, route, page, days }: { service: Service; route: Route; page: Page | null; days: DayWindow }) {
   const tab = messagingTabOf(tabOfKind(page?.kind ?? route.command.slice(1)));
   return (
     <div class={`${HEAD} aa-pagehead`}>
@@ -271,7 +273,7 @@ function Head({ service, route, page, days }: { service: Service; route: Route; 
 export function ThingPage({ service, route }: { service: Service; route: Route }) {
   const kind = route.command.slice(1);
   const days = daysOf(route.args);
-  const asked = new URLSearchParams({ kind, name: route.name, days: String(days) });
+  const asked = new URLSearchParams({ kind, name: route.name, ...dayQuery(days) });
   const base = `api/${MESSAGING}/thing?${asked}`;
   const read = useRegionRead<Page>(base);
   const page = read.data;
@@ -285,11 +287,14 @@ export function ThingPage({ service, route }: { service: Service; route: Route }
       <Head service={service} route={route} page={page} days={days} />
       <div class={`${OV} aa-mx aa-mx-thing`}>
         <Controls
-          about={page ? `${page.story.kind_words} · ${page.story.about} · the last ${days} days` : ""}
+          about={page ? `${page.story.kind_words} · ${page.story.about}` : ""}
           readAt={page?.read_at ?? ""}
           reading={read.reading}
           onRead={read.onRead}
+          days={days}
+          hrefFor={(args) => pageRoute(MESSAGING, kind, route.name, args)}
         />
+        <PastDays days={days} now="What's waiting, and its settings," />
         {read.error ? <Trouble>{`Couldn't open ${route.name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="messaging">Reading what sends to it, what reads it and their numbers…</Waiting>

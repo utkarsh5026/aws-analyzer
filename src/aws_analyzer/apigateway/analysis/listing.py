@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..._kit.days import over_days
 from ..._kit.fmt import _duration, _plural, human_money
 from ..models import Api, ApiNumbers, Route
 from .cost import cost_parts, monthly_cost
@@ -132,7 +133,7 @@ def api_status(api: Api, numbers: ApiNumbers | None, *, read_error: str = "") ->
     if is_near_limit(api, numbers):
         return ApiStatus("Near time limit", "warn", f"slowest 5% take {_duration(numbers.p95_ms / _MS_PER_SECOND)}")
     if is_unused(api, numbers):
-        return ApiStatus("Not used", "idle", f"no calls in {_plural(numbers.days, 'day')}")
+        return ApiStatus("Not used", "idle", f"no calls in {over_days(numbers.days, numbers.until)}")
     if refuses_callers(numbers):
         return ApiStatus("Refuses callers", "warn", f"4xx on {numbers.rate_4xx:.1%} of calls")
     if is_untraced(api):

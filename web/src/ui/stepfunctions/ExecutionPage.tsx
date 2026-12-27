@@ -16,6 +16,7 @@ import type { Service } from "../../api/types";
 import { ActionsContext, CopyButton, copyText } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
 import { daysOf } from "../../lib/apiPage";
+import type { DayWindow } from "../../lib/dayWindow";
 import {
   besideOther,
   COMPARE_VIEW,
@@ -277,7 +278,7 @@ function TimePanel({ view, picks }: { view: ExecutionView; picks: StepPick }) {
   );
 }
 
-function StepPanel({ view, picks, days }: { view: ExecutionView; picks: StepPick; days: number }) {
+function StepPanel({ view, picks, days }: { view: ExecutionView; picks: StepPick; days: DayWindow }) {
   const step = picks.step;
   if (!step) return null;
   const earlier = stepBeside(view.steps, step, -1);

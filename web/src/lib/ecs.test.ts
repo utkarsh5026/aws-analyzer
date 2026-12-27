@@ -56,17 +56,24 @@ describe("addresses", () => {
     const route = parseRoute(servicePage("prod/checkout-api", "tasks", { task: "abc" }));
     expect(route.name).toBe("prod/checkout-api");
     expect(route.args).toEqual({ tab: "tasks", task: "abc" });
-    expect(servicePage("prod/checkout-api", "overview", { days: 7 })).toBe("#/ecs/@service/prod%2Fcheckout-api");
+    expect(servicePage("prod/checkout-api", "overview", { days: { days: 7 } })).toBe(
+      "#/ecs/@service/prod%2Fcheckout-api",
+    );
   });
 
   it("reads the tab and the days, forgiving both", () => {
     expect(ecsTabOf({ tab: "events" }).label).toBe("Events");
     expect(ecsTabOf({ tab: "nope" }).key).toBe("overview");
-    expect([daysOf({}), daysOf({ days: "2" }), daysOf({ days: "90" }), daysOf({ days: "x" })]).toEqual([7, 2, 7, 7]);
+    expect([daysOf({}), daysOf({ days: "2" }), daysOf({ days: "90" }), daysOf({ days: "x" })]).toEqual([
+      { days: 7 },
+      { days: 2 },
+      { days: 7 },
+      { days: 7 },
+    ]);
   });
 
   it("asks the server for a page and a task's lines", () => {
-    expect(pageAddress("prod/a", 7, true)).toBe("api/ecs/service?ref=prod%2Fa&days=7&refresh=true");
+    expect(pageAddress("prod/a", { days: 7 }, true)).toBe("api/ecs/service?ref=prod%2Fa&days=7&refresh=true");
     expect(taskLogAddress({ id: "abc", cluster: "prod" })).toBe("api/ecs/task-log?cluster=prod&task=abc");
   });
 });

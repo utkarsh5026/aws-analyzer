@@ -1,8 +1,8 @@
 """
 The routes of the VPC pages: GET /api/vpc/vpcs[?step=list|traffic][&refresh=true], the region's VPC list read in two
-steps (vpc_list.py), and GET /api/vpc/vpcs/<vpc>[?days=30][&refresh=true], a VPC's page (vpc_pages.py). Both modules,
-and the vpc analyzer with them, are imported the first time they're asked for, so `aws_analyzer.server.app` alone loads
-no analyzer.
+steps (vpc_list.py), and GET /api/vpc/vpcs/<vpc>[?days=30][&until=2026-11-09][&refresh=true], a VPC's page
+(vpc_pages.py). Both modules, and the vpc analyzer with them, are imported the first time they're asked for, so
+`aws_analyzer.server.app` alone loads no analyzer.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _error_code, _Hint
 from .page_parts import page_json
 from .runner import ReportRunner
@@ -92,5 +93,5 @@ def add_vpc_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
         return _answer(lambda: kept_lister().read(runner.core(SERVICE), step=step, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/vpcs/{{vpc:path}}", dependencies=[Depends(check_token)])
-    def vpc_page(vpc: str, days: int = 30, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().page(vpc, days=days, refresh=refresh))
+    def vpc_page(vpc: str, days: int = 30, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().page(vpc, days=days, until=read_until(until), refresh=refresh))

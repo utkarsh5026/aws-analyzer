@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from ..._kit.fmt import _plural
+from ..._kit.days import is_past, last_days
 from ..._kit.render import _call
 
 from ..models import MachineNumbers, StateMachine
@@ -111,7 +111,8 @@ def trend_findings(machine: StateMachine, numbers: MachineNumbers | None) -> lis
     jump = failure_jump(days)
     if jump is None or numbers is None:
         return []
-    since = _call("failures", machine.name, since=f"{jump.days_after}d")
-    return [("warn", f"Failures jumped on {day_label(jump.day)}: {jump.after:,} of the {jump.total:,} in the last "
-                     f"{_plural(numbers.days, 'day')} came since then, about {jump.per_day_after:.0f} a day against "
+    began = jump.day.isoformat() if is_past(numbers.until) else f"{jump.days_after}d"
+    since = _call("failures", machine.name, since=began)
+    return [("warn", f"Failures jumped on {day_label(jump.day)}: {jump.after:,} of the {jump.total:,} in "
+                     f"{last_days(numbers.days, numbers.until)} came since then, about {jump.per_day_after:.0f} a day against "
                      f"{jump.per_day_before:.1f} before (UTC days). See what changed and which executions: {since}")]

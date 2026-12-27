@@ -7,19 +7,25 @@
 
 import type { LucideIcon } from "lucide-preact";
 import { LayoutDashboard, ListTree, RotateCw, SlidersHorizontal, Timer } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { DatabasePage as Page } from "../../api/rds";
 import type { Service } from "../../api/types";
 import { ActionsContext } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { keptWindow } from "../../lib/dayWindow";
 import { asksOf } from "../../lib/nimAnswers";
 import {
   DATABASE_TABS,
+  DAY_LIMITS,
   type DatabaseTab,
   databasePage,
   databaseTabOf,
+  daysOf,
   EVENTS_TAB,
+  LOAD_LIMITS,
   limitShown,
+  loadWindowOf,
   machineWords,
   OVERVIEW_TAB,
   pageAddress,
@@ -29,7 +35,9 @@ import {
 } from "../../lib/rds";
 import { nameOfRef } from "../../lib/redshift";
 import type { Route } from "../../lib/route";
+import { windowArgs } from "../../lib/timeWindow";
 import { ServiceIcon } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { useGlide } from "../motion";
@@ -38,6 +46,7 @@ import { Fixes, VerdictPanel } from "../overview/Parts";
 import { RegionTag } from "../RegionPicker";
 import { Waiting } from "../scenes/Scene";
 import { pointerHandlers, type TipCard, WithTip } from "../TabTip";
+import { TimePicker } from "../TimePicker";
 import { useRead } from "../useRead";
 import { DatabaseSide } from "./DatabaseSide";
 import { EventsTab } from "./EventsTab";
@@ -52,7 +61,14 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   [SETTINGS_TAB]: SlidersHorizontal,
 };
 
-function TabLink({ name, tab, isOn }: { name: string; tab: DatabaseTab; isOn: boolean }) {
+interface TabLinkProps {
+  name: string;
+  tab: DatabaseTab;
+  kept: Record<string, string>;
+  isOn: boolean;
+}
+
+function TabLink({ name, tab, kept, isOn }: TabLinkProps) {
   const drawing = TAB_ICONS[tab.key] ?? LayoutDashboard;
   const card: TipCard = {
     title: tab.label,
@@ -68,7 +84,7 @@ function TabLink({ name, tab, isOn }: { name: string; tab: DatabaseTab; isOn: bo
         <a
           {...pointerHandlers(target)}
           aria-describedby={target.describedBy}
-          href={databasePage(name, tab.key)}
+          href={databasePage(name, tab.key, kept)}
           class={isOn ? "aa-on" : ""}
           aria-current={isOn ? "page" : undefined}
         >
@@ -80,12 +96,12 @@ function TabLink({ name, tab, isOn }: { name: string; tab: DatabaseTab; isOn: bo
   );
 }
 
-function TabBar({ name, picked }: { name: string; picked: DatabaseTab }) {
+function TabBar({ name, picked, kept }: Pick<TabLinkProps, "name" | "kept"> & { picked: DatabaseTab }) {
   const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
     <nav ref={bar} class={PAGETABS} aria-label={`${nameOfRef(name)}'s tabs`}>
       {DATABASE_TABS.map((tab) => (
-        <TabLink key={tab.key} name={name} tab={tab} isOn={tab.key === picked.key} />
+        <TabLink key={tab.key} name={name} tab={tab} kept={kept} isOn={tab.key === picked.key} />
       ))}
     </nav>
   );
@@ -118,16 +134,24 @@ function OverviewBody({ page, look }: { page: Page; look: string }) {
 }
 
 function TabBody({ tab, page, args }: { tab: DatabaseTab; page: Page; args: Record<string, string> }) {
-  if (tab.key === QUERIES_TAB) return <QueriesTab page={page} asked={args.member ?? ""} statement={args.query ?? ""} />;
+  if (tab.key === QUERIES_TAB) return <QueriesTab page={page} args={args} />;
   if (tab.key === EVENTS_TAB) return <EventsTab page={page} />;
   if (tab.key === SETTINGS_TAB) return <SettingsTab page={page} />;
   return <OverviewBody page={page} look={args.look ?? ""} />;
 }
 
-function Controls({ page, reading, onRead }: { page: Page | null; reading: boolean; onRead: () => void }) {
+interface ControlsProps {
+  page: Page | null;
+  picker: ComponentChildren;
+  reading: boolean;
+  onRead: () => void;
+}
+
+function Controls({ page, picker, reading, onRead }: ControlsProps) {
   const about = page ? machineWords(page) : "";
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+      {picker}
       <span class="tw:text-muted tw:text-[.86rem]">{about}</span>
       <span class="tw:ml-auto" />
       {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
@@ -157,6 +181,43 @@ function Head({ service, name, page }: { service: Service; name: string; page: P
   );
 }
 
+/** The time a tab reads, picked: days on the Overview, any stretch of a week on Queries, none on the others. */
+function Picker({ name, tab, args, disabled }: PickerProps) {
+  if (tab.key === OVERVIEW_TAB) {
+    const look = args.look ? { look: args.look } : {};
+    return (
+      <DaysPicker
+        id="aa-db-time"
+        days={daysOf(args)}
+        limits={DAY_LIMITS}
+        hrefFor={(picked) => databasePage(name, "", { ...look, ...picked })}
+        disabled={disabled}
+      />
+    );
+  }
+  if (tab.key !== QUERIES_TAB) return null;
+  const member = args.member ? { member: args.member } : {};
+  return (
+    <TimePicker
+      id="aa-db-load-time"
+      value={loadWindowOf(args, new Date())}
+      limits={LOAD_LIMITS}
+      onPick={(window) => {
+        const { since = "", until = "" } = windowArgs(window);
+        location.hash = databasePage(name, QUERIES_TAB, { ...member, since, ...(until ? { until } : {}) });
+      }}
+      disabled={disabled}
+    />
+  );
+}
+
+interface PickerProps {
+  name: string;
+  tab: DatabaseTab;
+  args: Record<string, string>;
+  disabled: boolean;
+}
+
 const NO_ACTIONS = { offered: new Set<string>(), run: () => {} };
 
 /** The page of the database `route` names, on the tab it asks for. */
@@ -164,15 +225,20 @@ export function DatabasePage({ service, route }: { service: Service; route: Rout
   const name = route.name;
   const tab = databaseTabOf(route.args);
   const [readings, setReadings] = useState(0);
-  const address = pageAddress(name, readings > 0);
+  const address = pageAddress(name, daysOf(route.args), readings > 0);
   const read = useRead<Page>(readings ? `${address}&n=${readings}` : address);
   const page = read.data;
   return (
     <ActionsContext.Provider value={NO_ACTIONS}>
       <Head service={service} name={name} page={page} />
-      <TabBar name={name} picked={tab} />
+      <TabBar name={name} picked={tab} kept={keptWindow(route.args)} />
       <div class={`${OV} aa-db`}>
-        <Controls page={page} reading={read.reading} onRead={() => setReadings(readings + 1)} />
+        <Controls
+          page={page}
+          picker={<Picker name={name} tab={tab} args={route.args} disabled={read.reading} />}
+          reading={read.reading}
+          onRead={() => setReadings(readings + 1)}
+        />
         {read.error ? <Trouble>{`Couldn't read ${nameOfRef(name)}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="rds">Reading its settings, a week of its numbers and what RDS says of it…</Waiting>
@@ -184,6 +250,7 @@ export function DatabasePage({ service, route }: { service: Service; route: Rout
                 {note}
               </p>
             ))}
+            {tab.key === OVERVIEW_TAB ? <PastDays days={page} now="Its settings, and what it runs on," /> : null}
             <TabBody tab={tab} page={page} args={route.args} />
           </>
         ) : null}

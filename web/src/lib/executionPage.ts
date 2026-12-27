@@ -6,9 +6,11 @@
 
 import type { PageExecution, StepDetail } from "../api/stepfunctions";
 import { DEFAULT_DAYS } from "./apiPage";
+import { type DayWindow, dayArgs } from "./dayWindow";
 import { STEPFUNCTIONS } from "./machinePage";
 import { pageRoute, type Route } from "./route";
 
+const USUAL: DayWindow = { days: DEFAULT_DAYS };
 export const EXECUTION_KIND = "execution";
 
 export const EXPRESS_MARK = ":express:";
@@ -32,13 +34,13 @@ export function executionOfArn(arn: string): ExecutionRef {
 }
 
 /** An execution's own page, on a step (by index) when one is picked; `days` is for its link back to the list. */
-export function executionPage(machine: string, execution: ExecutionRef, step = "", days = DEFAULT_DAYS): string {
+export function executionPage(machine: string, execution: ExecutionRef, step = "", days: DayWindow = USUAL): string {
   const isExpress = execution.arn.includes(EXPRESS_MARK);
   return pageRoute(STEPFUNCTIONS, EXECUTION_KIND, execution.name, {
     machine,
     ref: isExpress ? execution.arn : "",
     started: isExpress ? (execution.start ?? "") : "",
-    days: days === DEFAULT_DAYS ? "" : String(days),
+    ...dayArgs(days, DEFAULT_DAYS),
     step,
   });
 }

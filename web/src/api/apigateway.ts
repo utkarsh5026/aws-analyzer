@@ -102,6 +102,7 @@ export interface ApiCostPart {
 export interface ApiPage {
   api: PageApi;
   days: number;
+  until?: string | null;
   read_at: string;
   verdict: ApiVerdict;
   numbers: ApiNumbers | null;

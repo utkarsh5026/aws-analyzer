@@ -8,6 +8,7 @@ import { ExternalLink } from "lucide-preact";
 import type { ExecutionView, StepDetail } from "../../api/stepfunctions";
 import { lambdaRunRoute } from "../../lib/apiTabs";
 import { startedExecutionRoute } from "../../lib/callees";
+import type { DayWindow } from "../../lib/dayWindow";
 import { isUnsuccessful, retriesOf, toneOf } from "../../lib/executions";
 import { secondsWords } from "../../lib/machinePage";
 import { pageRoute } from "../../lib/route";
@@ -78,7 +79,7 @@ function LambdaRun({ view, step }: { view: ExecutionView; step: StepDetail }) {
   );
 }
 
-function WhatItCalled({ step, days }: { step: StepDetail; days: number }) {
+function WhatItCalled({ step, days }: { step: StepDetail; days: DayWindow }) {
   const shown = step.calls.filter((callee) => callee.kind !== "function" || callee.name !== step.function);
   if (!shown.length) return null;
   return (
@@ -116,7 +117,7 @@ function whyWords(step: StepDetail): string {
 }
 
 /** The step whole: what happened, then its data, each as wide as the box. */
-export function StepCard({ view, step, days }: { view: ExecutionView; step: StepDetail; days: number }) {
+export function StepCard({ view, step, days }: { view: ExecutionView; step: StepDetail; days: DayWindow }) {
   const retries = retriesOf(step);
   return (
     <section class="aa-sfn-step tw:flex tw:flex-col tw:gap-3.5" aria-label={`The step ${step.name}`}>
@@ -175,13 +176,13 @@ export function CommandsView({ view }: { view: ExecutionView }) {
  * The verdict's buttons: the Lambda run that broke it, else the execution its failed step started, then, for one that
  * didn't succeed, it beside one that did (`compareHref`).
  */
-export function verdictLinks(view: ExecutionView, days: number, compareHref: string): VerdictLink[] {
+export function verdictLinks(view: ExecutionView, days: DayWindow, compareHref: string): VerdictLink[] {
   const causes = causeLinks(view, days);
   if (!isUnsuccessful(view.execution.status)) return causes;
   return [...causes, { label: "Compare with one that worked", href: compareHref, isPrimary: !causes.length }];
 }
 
-function causeLinks(view: ExecutionView, days: number): VerdictLink[] {
+function causeLinks(view: ExecutionView, days: DayWindow): VerdictLink[] {
   const failed = view.marks.failed_step;
   if (failed?.function && failed.request_id) {
     return [

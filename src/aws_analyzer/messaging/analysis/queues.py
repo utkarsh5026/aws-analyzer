@@ -6,6 +6,7 @@ settings that lose or repeat messages. Each finding says why it matters and what
 
 from __future__ import annotations
 
+from ..._kit.days import last_days, over_days
 from ..._kit.fmt import _plural, human_money
 from ..helpers import seconds_words
 from ..models import Consumer, Queue, QueueNumbers, QueueReport
@@ -58,22 +59,22 @@ def _near_expiry(queue: Queue, numbers: QueueNumbers | None) -> Finding | None:
                     f"{queue_attribute_command(queue.url, 'MessageRetentionPeriod', LONGEST_RETENTION_S)}")
 
 
-def _unread(queue: Queue, numbers: QueueNumbers | None, days: int) -> Finding | None:
+def _unread(queue: Queue, numbers: QueueNumbers | None, window: str) -> Finding | None:
     if queue.is_dlq or not queue.visible or queue.consumers or numbers is None or numbers.received:
         return None
-    return ("warn", f"{_plural(queue.visible, 'message')} wait in {queue.name} and nothing received one in the "
-                    f"last {_plural(days, 'day')}: no Lambda function reads it, and no other reader came. Check "
+    return ("warn", f"{_plural(queue.visible, 'message')} wait in {queue.name} and nothing received one in "
+                    f"{window}: no Lambda function reads it, and no other reader came. Check "
                     "whatever should read it is running.")
 
 
-def _growing(queue: Queue, numbers: QueueNumbers | None, days: int) -> Finding | None:
+def _growing(queue: Queue, numbers: QueueNumbers | None, window: str) -> Finding | None:
     if queue.is_dlq or numbers is None or not queue.visible or numbers.sent <= GROWING_SHARE * numbers.deleted:
         return None
     if not numbers.received:
         return None
     behind = numbers.sent - numbers.deleted
     return ("warn", f"{queue.name} is falling behind: {numbers.sent:,} messages came in over "
-                    f"{_plural(days, 'day')} and {numbers.deleted:,} were handled, {behind:,} short, and "
+                    f"{window} and {numbers.deleted:,} were handled, {behind:,} short, and "
                     f"{queue.visible:,} wait now. Give its consumer more room (concurrency, batch size), or find "
                     "out why it fails.")
 
@@ -156,13 +157,14 @@ def dlq_too_short(queue: Queue, dlq: Queue | None) -> Finding | None:
                     f"{queue_attribute_command(dlq.url, 'MessageRetentionPeriod', LONGEST_RETENTION_S)}")
 
 
-def _polling(queue: Queue, numbers: QueueNumbers | None, days: int, prices: dict[str, float]) -> Finding | None:
-    monthly = empty_receives_monthly(queue, numbers, days, prices)
+def _polling(report: QueueReport, prices: dict[str, float]) -> Finding | None:
+    queue, numbers = report.queue, report.numbers
+    monthly = empty_receives_monthly(queue, numbers, report.covered_days, prices)
     if queue.wait_s or monthly < COSTLY_POLLING_USD or numbers is None:
         return None
     return ("info", f"{numbers.empty_receives:,} receives from {queue.name} found nothing in "
-                    f"{_plural(days, 'day')} (costing {human_money(monthly)}/month): its readers ask again at once. "
-                    "Long polling waits for a message instead: "
+                    f"{over_days(report.days, report.until)} (costing {human_money(monthly)}/month): "
+                    "its readers ask again at once. Long polling waits for a message instead: "
                     f"{queue_attribute_command(queue.url, 'ReceiveMessageWaitTimeSeconds', LONG_POLL_SECONDS)}")
 
 
@@ -189,13 +191,15 @@ def queue_findings(report: QueueReport, prices: dict[str, float]) -> list[Findin
     What needs attention about one queue, warnings first: its messages failing, expiring or waiting unread, the
     senders it keeps out, and settings that lose or repeat messages, each with the command to fix it.
     """
-    queue, numbers, days = report.queue, report.numbers, report.days
+    queue, numbers = report.queue, report.numbers
+    window = over_days(report.days, report.until)
     candidates = [
         *_blocked_feeders(report), _locked_queue(queue, len(report.feeders)), dlq_holding(queue, numbers),
         dlq_holding(report.dlq, report.dlq_numbers) if report.dlq else None, _near_expiry(queue, numbers),
-        _unread(queue, numbers, days), _growing(queue, numbers, days), *_consumer_findings(queue),
+        _unread(queue, numbers, last_days(report.days, report.until)), _growing(queue, numbers, window),
+        *_consumer_findings(queue),
         dlq_too_short(queue, report.dlq), _few_receives(queue), _queue_without_dlq(queue),
-        _polling(queue, numbers, days, prices),
+        _polling(report, prices),
     ]
     findings = [f for f in candidates if f]
     return [f for f in findings if f[0] == "warn"] + [f for f in findings if f[0] != "warn"]

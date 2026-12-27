@@ -6,9 +6,10 @@ numbers, and the reports built from them. Plain dataclasses; a few have to_df() 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
+from .._kit.days import days_covered
 from .._kit.deps import _require
 
 from .helpers import PROTOCOL_WORDS, arn_kind, arn_name, arn_service
@@ -307,6 +308,14 @@ class Overview:
     errors: dict[str, str] = field(default_factory=dict)
     metrics_read: int = 0
     cut_short: list[str] = field(default_factory=list)
+    until: date | None = None
+
+    @property
+    def covered_days(self) -> float:
+        """
+        How many days the numbers cover, which a month's estimate is scaled from.
+        """
+        return days_covered(self.days, self.until)
 
     def queue(self, arn: str) -> Queue | None:
         return next((q for q in self.queues if q.arn == arn), None)
@@ -363,6 +372,14 @@ class QueueReport:
     feeders: list[Feeder] = field(default_factory=list)
     errors: dict[str, str] = field(default_factory=dict)
     metrics_read: int = 0
+    until: date | None = None
+
+    @property
+    def covered_days(self) -> float:
+        """
+        How many days the numbers cover, which a month's estimate is scaled from.
+        """
+        return days_covered(self.days, self.until)
 
 
 @dataclass
@@ -379,6 +396,14 @@ class TopicReport:
     functions: dict[str, FunctionFacts] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
     metrics_read: int = 0
+    until: date | None = None
+
+    @property
+    def covered_days(self) -> float:
+        """
+        How many days the numbers cover, which a month's estimate is scaled from.
+        """
+        return days_covered(self.days, self.until)
 
 
 @dataclass
@@ -395,6 +420,14 @@ class RuleReport:
     functions: dict[str, FunctionFacts] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
     metrics_read: int = 0
+    until: date | None = None
+
+    @property
+    def covered_days(self) -> float:
+        """
+        How many days the numbers cover, which a month's estimate is scaled from.
+        """
+        return days_covered(self.days, self.until)
 
 
 @dataclass

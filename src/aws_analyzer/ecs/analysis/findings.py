@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import shlex
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _plural, human_money
 from ..helpers import image_tag, looks_secret, memory_words
 from ..models import FARGATE_SPOT, ContainerDef, Deployment, ServiceFacts
@@ -94,8 +95,8 @@ def _usage_findings(facts: ServiceFacts) -> list[Finding]:
     memory, busiest = peak(facts, "memory_most"), peak(facts, "cpu")
     ran_out = any(group.stop.kind == OUT_OF_MEMORY for group in failing_stops(facts.stopped))
     if memory is not None and memory >= MEMORY_HIGH and not ran_out:
-        window = _plural(facts.days, "day")
-        found.append(("warn", f"Memory reached {memory:.0f}% of what a task has in the last {window}: past 100% the "
+        window = last_days(facts.days, facts.until)
+        found.append(("warn", f"Memory reached {memory:.0f}% of what a task has in {window}: past 100% the "
                               "container is killed. Give the task more memory, or find what it holds on to."))
     if busiest is not None and busiest >= CPU_HIGH:
         found.append(("warn", f"CPU averaged {busiest:.0f}% in its busiest hour: requests wait when tasks have no CPU "
@@ -112,9 +113,9 @@ def _saving_findings(facts: ServiceFacts, prices: dict[str, float]) -> list[Find
     if smaller is None or smaller.saves < _WORTH_SAVING or failing_stops(facts.stopped):
         return []
     on_spot = " at the on-demand price" if facts.service.launch == FARGATE_SPOT else ""
-    window, now = _plural(facts.days, "day"), facts.definition.size
-    return [("info", f"A smaller task would do: {smaller.words} still leaves 40% to spare over the busiest hour of the "
-                     f"last {window}, and saves about {human_money(smaller.saves)}/month{on_spot}. Set it in the task "
+    window, now = last_days(facts.days, facts.until), facts.definition.size
+    return [("info", f"A smaller task would do: {smaller.words} still leaves 40% to spare over the busiest hour of "
+                     f"{window}, and saves about {human_money(smaller.saves)}/month{on_spot}. Set it in the task "
                      f"definition, now {now}.")]
 
 

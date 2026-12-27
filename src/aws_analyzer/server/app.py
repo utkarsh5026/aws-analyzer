@@ -67,6 +67,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 from .. import __version__
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _error_code
 from .assets import MissingBuild, PageAssets, page_assets
 from .catalog import SERVICES
@@ -462,7 +463,7 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
     Lambda's function list (lambda_list.py): GET /api/lambda_functions/functions?region=&step=list|numbers|extras,
     the region's functions read in three steps, each answering the whole list as far as it's read (&refresh=true reads
     again). A Lambda function's page as data (lambda_pages.py): GET /api/lambda_functions/functions/<name> (its settings,
-    wiring, numbers, cost and how it's worked out, and findings; ?days=30), .../performance (every run's time and
+    wiring, numbers, cost and how it's worked out, and findings; ?days=30&until=), .../performance (every run's time and
     memory, the verdict and what the memory what-if works from; ?since=24h&until=), .../errors (each cause, the chart's columns and what happened to
     the failed events; ?since=24h&until=), .../network (a function in a VPC: each subnet's way out and its security
     groups' HTTPS) and .../source?file=&line= (the lines of its package around one; ?around=8), and the Code tab's (_add_code_routes). Each takes ?region= too. A run's lines are the Logs tab's: GET /api/lambda_functions/runs (runs.py).
@@ -486,8 +487,9 @@ def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable
         return runner.core(LAMBDA)
 
     @app.get(base, dependencies=[Depends(check_token)])
-    def function(name: str, region: str | None = None, days: int = 30) -> dict[str, Any]:
-        return _page_answer(lambda: _lambda_pages().function_page(core(), ref(name, region), days=days), name)
+    def function(name: str, region: str | None = None, days: int = 30, until: str = "") -> dict[str, Any]:
+        return _page_answer(lambda: _lambda_pages().function_page(core(), ref(name, region), days=days,
+                                                                  until=read_until(until)), name)
 
     @app.get(f"{base}/errors", dependencies=[Depends(check_token)])
     def errors(name: str, region: str | None = None, since: str = "24h", until: str | None = None) -> dict[str, Any]:

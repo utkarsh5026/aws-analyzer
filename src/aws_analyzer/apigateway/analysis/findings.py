@@ -6,6 +6,7 @@ returned, so they run on any Api / ApiNumbers you build.
 
 from __future__ import annotations
 
+from ..._kit.days import over_days
 from ..._kit.fmt import _duration, _plural, human_money
 from ..._kit.render import _call
 
@@ -72,7 +73,7 @@ def numbers_findings(api: Api, numbers: ApiNumbers | None) -> list[tuple[str, st
     if numbers is None or not numbers.requests:
         return []
     findings: list[tuple[str, str]] = []
-    window = f"{_plural(numbers.days, 'day')}"
+    window = over_days(numbers.days, numbers.until)
     if numbers.errors_5xx >= FEWEST_ERRORS and numbers.rate_5xx >= SERVER_ERROR_RATE:
         findings.append(("warn", f"{api.name} returns 5xx on {numbers.rate_5xx:.1%} of calls: {numbers.errors_5xx:,} "
                                  f"server errors in {window}, so its callers got errors instead of answers. See "
@@ -109,7 +110,7 @@ def idle_findings(api: Api, numbers: ApiNumbers | None) -> list[tuple[str, str]]
     """
     if numbers is None or numbers.requests or not api.stages:
         return []
-    return [("info", f"{api.name} had no calls in {_plural(numbers.days, 'day')}: it still has "
+    return [("info", f"{api.name} had no calls in {over_days(numbers.days, numbers.until)}: it still has "
                      f"{_plural(len(api.stages), 'stage')} deployed. Delete it if nothing uses it "
                      f"({delete_command(api)}).")]
 
