@@ -15,12 +15,28 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - Start a new session while others work: they're listed beside the conversation, what needs you first, each saying what it's doing now.
   - *Ask the agent* beside a page keeps a session for each function, bucket or knowledge base, and the bar shows who is working or needs you on any page.
   - Three work at a time, and all of them share a limit of $10 a day, which you can change under the list. Changing the model applies to new sessions.
+- ⚡ **Browser: what changed between two versions of a function** ([#553](https://github.com/utkarsh5026/aws-analyzer/pull/553))
+  - A new *Changes* tab shows the code line by line, old against new, with the settings, libraries and AWS calls that differ.
+  - It says first whether the change breaks runs by itself, and marks a line that needs a new permission.
+  - Pick any two versions; with none published, it gives the command that keeps a copy of each deploy.
 
 ### Changed
 
 - ⚡ **Browser: Lambda links open the function's own page** ([#545](https://github.com/utkarsh5026/aws-analyzer/pull/545))
   - A link to a function's errors, logs, runs, performance or code opens that tab, from the agent's answers too, not a notebook report.
   - Old bookmarks go there by themselves, and *See it as a report* is gone; in a notebook nothing changes.
+
+### Fixed
+
+- 🤖 **Agent: three slips about API Gateway** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
+  - It no longer says an API's access log lacks Lambda's request IDs when the log records them.
+  - A WebSocket API's routes behind `$connect` aren't called open to anyone.
+  - An API or state machine that doesn't exist is a plain answer, no longer a failed read the agent checks twice.
+- 🤖 **Agent: sees all of a small DynamoDB table** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
+  - Up to 1 MB, it reads every item instead of a sample, so a rare odd item isn't missed.
+  - One read of all your tables now says which are unused, expire items, or lack recovery or deletion protection.
+- 🤖 **Agent: compares what idle knowledge bases cost** ([#548](https://github.com/utkarsh5026/aws-analyzer/pull/548))
+  - The list of knowledge bases has each one's cost while nobody asks anything, so it needn't open them one by one.
 
 ## [0.90.0] - 2026-12-26
 

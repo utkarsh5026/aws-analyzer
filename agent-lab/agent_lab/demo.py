@@ -1,7 +1,7 @@
 """
-`agent-lab --demo`: a test on a made-up account in this process (the Lambda functions, S3 buckets and Step Functions
-state machines of aws-analyzer's own demo), where a scripted model writes the questions, answers them and marks them.
-Nothing reaches AWS or a model, and it needs no key.
+`agent-lab --demo`: a test on a made-up account in this process (the Lambda functions, S3 buckets, Step Functions state
+machines, APIs, DynamoDB tables and Bedrock knowledge bases of aws-analyzer's own demo), where a scripted model writes the
+questions, answers them and marks them. Nothing reaches AWS or a model, and it needs no key.
 """
 
 from __future__ import annotations
@@ -15,8 +15,9 @@ from functools import partial
 from typing import Any
 
 from aws_analyzer.agent import AgentAnalyzer
-from aws_analyzer.agent.toolkits import StepFunctionsToolkit
+from aws_analyzer.agent.toolkits import APIGatewayToolkit, BedrockKBToolkit, StepFunctionsToolkit
 
+from .demo_tables import seed_tables
 from .scripted_model import TrialModel
 from .trials import FACT_READERS
 
@@ -82,18 +83,52 @@ class DemoWorkflows(StepFunctionsToolkit):
         return StepFunctionsAnalyzer(session, region=REGION, **self._seeded)
 
 
-def toolkits_on(workflows: dict[str, Any]) -> list[Any]:
+class DemoApis(APIGatewayToolkit):
     """
-    A toolkit per service the lab tests, Step Functions' on the demo's state machines.
+    The API Gateway tools on the demo's APIs, whose numbers moto doesn't keep: `seeded` is seed_apigateway()'s fake
+    CloudWatch and the analyzer that reads the Lambda runs behind a call, kept as DemoWorkflows keeps its own.
     """
-    return [DemoWorkflows(workflows) if name == DemoWorkflows.name else name for name in FACT_READERS]
+
+    def __init__(self, seeded: dict[str, Any]):
+        super().__init__()
+        self._seeded = seeded
+
+    def make_analyzer(self, session: Any) -> Any:
+        from aws_analyzer.apigateway import APIGatewayAnalyzer
+
+        return APIGatewayAnalyzer(session, region=REGION, **self._seeded)
+
+
+class DemoKnowledgeBases(BedrockKBToolkit):
+    """
+    The Bedrock knowledge base tools on the demo's, which moto doesn't have: `seeded` is seed_bedrock_kb()'s fake clients,
+    kept as DemoWorkflows keeps its own.
+    """
+
+    def __init__(self, seeded: dict[str, Any]):
+        super().__init__()
+        self._seeded = seeded
+
+    def make_analyzer(self, session: Any) -> Any:
+        from aws_analyzer.bedrock_kb import BedrockKBAnalyzer
+
+        return BedrockKBAnalyzer(session, region=REGION, **self._seeded)
+
+
+def toolkits_on(workflows: dict[str, Any], apis: dict[str, Any], knowledge_bases: dict[str, Any]) -> list[Any]:
+    """
+    A toolkit per service the lab tests; the ones moto can't play are on what the demo seeded for them.
+    """
+    seeded = {DemoWorkflows.name: DemoWorkflows(workflows), DemoApis.name: DemoApis(apis),
+              DemoKnowledgeBases.name: DemoKnowledgeBases(knowledge_bases)}
+    return [seeded.get(name, name) for name in FACT_READERS]
 
 
 @contextlib.contextmanager
 def demo_agent(pace: float = PACE_SECONDS) -> Iterator[AgentAnalyzer]:
     """
-    An agent on the made-up account's functions, buckets and state machines, for as long as it's open. ImportError says what to install when
-    moto isn't there.
+    An agent on the made-up account's functions, buckets, state machines, APIs, tables and knowledge bases, for
+    as long as it's open. ImportError says what to install when moto isn't there.
     """
     try:
         from moto import mock_aws
@@ -109,5 +144,8 @@ def demo_agent(pace: float = PACE_SECONDS) -> Iterator[AgentAnalyzer]:
         clients = demo._data("demo").seed_lambda_functions()["clients"]
         seed_buckets(demo._data)
         workflows = demo._data("demo").seed_stepfunctions()
-        yield AgentAnalyzer(region=REGION, toolkits=toolkits_on(workflows), chat_model=TrialModel(pace=pace),
-                            lambda_clients=clients, remember_model=False, mcp=False)
+        apis = demo._data("demo").seed_apigateway()
+        seed_tables(demo._data, REGION)
+        knowledge_bases = demo._data("demo").seed_bedrock_kb()
+        yield AgentAnalyzer(region=REGION, toolkits=toolkits_on(workflows, apis, knowledge_bases),
+                            chat_model=TrialModel(pace=pace), lambda_clients=clients, remember_model=False, mcp=False)

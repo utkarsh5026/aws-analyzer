@@ -31,6 +31,8 @@ _QUESTIONS: dict[tuple[str, str], tuple[str, ...]] = {
     ("lambda", "performance"): ("Why is {function} slow, and how can it be faster?",
                                 "Are {function}'s memory and timeout set right?"),
     ("lambda", "code"): ("What does {file} do?", "Which AWS services does {function} call, and how?"),
+    ("lambda", "changes"): ("What changed in {function}, and could it be why it fails?",
+                            "Does {function}'s role allow what the new code calls?"),
     ("s3", "buckets"): ("Which buckets do I have, and how big are they?",
                         "Which buckets are public, or cost the most?"),
     ("s3", "folder"): ("What's in {folder}, and what changed lately?", "Were the files that arrived here processed?"),

@@ -14,7 +14,7 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
-from .._kit.errors import _error_code, _Hint
+from .._kit.errors import _error_code, _Hint, _NotThere
 from .._kit.fmt import _as_count, _utcnow, parse_time
 from .._kit.preflight import JobAccess, _PermissionAsker, as_role, job_access
 
@@ -195,7 +195,7 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
 
     def resolve(self, ref: str) -> str:
         """
-        A state machine's ARN from its name or ARN; an unknown name raises a _Hint with the closest names.
+        A state machine's ARN from its name or ARN; an unknown name raises _NotThere with the closest names.
         """
         text = (ref or "").strip()
         if STATE_MACHINE_ARN_RE.match(text):
@@ -208,7 +208,7 @@ class StepFunctionsAnalyzer(_ChangeReads, _CompareReads, _ExpressReads, _Permiss
             return names[text]
         close = difflib.get_close_matches(text, list(names), n=3, cutoff=0.5)
         hint = f" Did you mean {', '.join(repr(c) for c in close)}?" if close else ""
-        raise _Hint(f"No state machine named {text!r} in {self.region}.{hint} overview() lists them.")
+        raise _NotThere(f"No state machine named {text!r} in {self.region}.{hint} overview() lists them.")
 
     def state_machine(self, ref: str) -> StateMachine:
         """

@@ -42,7 +42,7 @@ describe("where a call goes on a function's page", () => {
 
   it("leaves for another function, a command with no tab, or an option a box can't hold", () => {
     expect(pageForAction("etl", call("errors", ["report-api"]))).toBeNull();
-    expect(pageForAction("etl", call("diff", ["etl"]))).toBeNull();
+    expect(pageForAction("etl", call("how_it_works", ["etl"]))).toBeNull();
     expect(pageForAction("etl", call("code", ["etl", "utils.py"]))).toBeNull();
     expect(pageForAction("etl", call("errors", ["etl"], { regions: ["a"] }))).toBeNull();
     expect(pageForAction("etl", { call: "aws lambda get-function", cli: true })).toBeNull();
@@ -70,6 +70,7 @@ describe("where Lambda's commands went", () => {
       `${page}?tab=logs&search=cold&sort=-duration&group=hour`,
     );
     expect(place("code", { name: "etl", file: "app.py" })).toBe(`${page}?tab=code&file=app.py`);
+    expect(place("diff", { name: "etl", old: "3", new: "5" })).toBe(`${page}?tab=changes&old=3&new=5`);
   });
 
   it("reads the whole day a moment is in, since a tab reads whole days", () => {
@@ -84,7 +85,6 @@ describe("where Lambda's commands went", () => {
   });
 
   it("is still the report for a command no page does, and for a name in another region", () => {
-    expect(place("diff", { name: "etl" })).toBeNull();
     expect(place("how_it_works", { name: "etl" })).toBeNull();
     expect(place("errors", { name: "etl", region: "eu-west-1" })).toBeNull();
   });
@@ -94,7 +94,7 @@ describe("where Lambda's commands went", () => {
       pageForCall("lambda_functions", call(command, args, kwargs));
     expect(goes("errors", ["etl"], { since: "7d" })).toBe(`${page}?tab=errors&since=7d`);
     expect(goes("code", ["etl", "app.py"])).toBe(`${page}?tab=code&file=app.py`);
-    expect(goes("diff", ["etl", 3])).toBeNull();
+    expect(goes("diff", ["etl", 3, 5])).toBe(`${page}?tab=changes&old=3&new=5`);
     expect(pageForCall("lambda_functions", { call: "aws lambda get-function", cli: true })).toBeNull();
   });
 });

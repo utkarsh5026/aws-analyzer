@@ -70,6 +70,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / ".claude" / "skills" / "demo" / "demo.py"
 TOKEN = "page-test-token"
 BUCKET_FOLDER = "s3://demo-lake/raw/"
+ELSEWHERE = "#/lambda_functions/function_info?name=gdpr-export&region=eu-west-1&run=1"
 REQUIRED = os.environ.get("AWS_ANALYZER_PAGE_TESTS") == "required"
 CHROMIUM = os.environ.get("AWS_ANALYZER_TEST_CHROMIUM")
 SERVER_START_SECONDS = 20
@@ -1067,10 +1068,10 @@ def test_back_and_forward_show_a_report_again_without_running_it(page, served):
 
 
 def test_an_address_with_run_runs_its_command_when_opened(page, served):
-    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
+    _open(page, served, ELSEWHERE)
     _wait_for_report(page)
-    expect(_status(page).locator("code")).to_have_text("diff('orders-etl')")
-    expect(page.locator("#f-name")).to_have_value("orders-etl")
+    expect(_status(page).locator("code")).to_have_text("function_info('gdpr-export', region='eu-west-1')")
+    expect(page.locator("#f-name")).to_have_value("gdpr-export")
 
 
 def _without_job_streams(page) -> list[str]:
@@ -1131,26 +1132,26 @@ def test_a_next_step_opens_its_place_in_the_s3_browser(page, served):
 
 
 def test_a_long_report_opens_in_parts_one_at_a_time(page, served):
-    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
+    _open(page, served, ELSEWHERE)
     _wait_for_report(page)
     parts = page.locator(".aa-b-partlist [role=tab]")
     expect(parts.first).to_have_attribute("aria-selected", "true")
-    parts.filter(has_text="Settings that changed").click()
-    expect(page.locator(".aa-b-partlist [aria-selected=true]")).to_have_text("Settings that changed")
+    parts.filter(has_text="What triggers it").click()
+    expect(page.locator(".aa-b-partlist [aria-selected=true]")).to_have_text("What triggers it")
     expect(page.locator(".aa-report table")).to_have_count(1)
     page.keyboard.press("ArrowDown")
-    expect(page.locator(".aa-b-partlist [aria-selected=true]")).to_have_text(re.compile("^AWS calls new in"))
+    expect(page.locator(".aa-b-partlist [aria-selected=true]")).to_have_text("The last 30 days")
     expect(page.locator(".aa-b-next")).to_be_visible()
     expect(page.locator(".aa-report")).not_to_contain_text("Ran with")
 
 
 def test_a_report_in_parts_can_be_read_as_one_page_and_the_page_remembers(page, served):
-    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
+    _open(page, served, ELSEWHERE)
     _wait_for_report(page)
     page.locator("button", has_text="Show as one page").click()
     expect(page.locator(".aa-b-partlist")).to_have_count(0)
-    expect(page.locator(".aa-report")).to_contain_text("Settings that changed")
-    expect(page.locator(".aa-report")).to_contain_text("Its own files that changed")
+    expect(page.locator(".aa-report")).to_contain_text("What triggers it")
+    expect(page.locator(".aa-report")).to_contain_text("What it can reach")
     page.reload()
     _wait_for_report(page)
     expect(page.locator(".aa-b-partlist")).to_have_count(0)
@@ -1159,17 +1160,18 @@ def test_a_report_in_parts_can_be_read_as_one_page_and_the_page_remembers(page, 
 
 
 def test_a_call_in_a_lambda_report_opens_its_tab_on_the_functions_page(page, served):
-    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
+    _open(page, served, "#/lambda_functions/how_it_works?name=support-agent-actions&run=1")
     _wait_for_report(page)
-    page.locator(".aa-b-next li", has_text="errors('orders-etl')").locator(".aa-step-run").click()
-    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Errors")
-    assert _hash(page) == "#/lambda_functions/@function/orders-etl?tab=errors"
+    page.locator(".aa-b-next li", has_text="file='actions.py'").locator(".aa-step-run").click()
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Code")
+    assert _hash(page) == "#/lambda_functions/@function/support-agent-actions?tab=code&file=actions.py"
 
 
 @pytest.mark.parametrize("address, goes_to", [
     ("errors?name=orders-etl&since=7d&run=1", "@function/orders-etl?tab=errors&since=7d"),
     ("performance?name=orders-etl&run=1", "@function/orders-etl?tab=performance"),
     ("runs?name=orders-etl&where=cold&run=1", "@function/orders-etl?tab=logs&search=cold"),
+    ("diff?name=orders-etl&old=1&run=1", "@function/orders-etl?tab=changes&old=1"),
     ("function_info?name=orders-etl&run=1", "@function/orders-etl"),
     ("functions", "list"),
 ])
@@ -1223,20 +1225,55 @@ def test_lambdas_icon_opens_the_function_list_with_no_menu_beside_it(page, serve
 
 
 def test_the_call_is_shown_before_a_run_and_behind_its_button_after(page, served):
-    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
+    _open(page, served, "#/lambda_functions/how_it_works?name=support-agent-actions&run=1")
     _wait_for_report(page)
     expect(page.locator(".aa-callbox")).to_be_hidden()
     expect(page.locator(".aa-options")).to_have_text("2 options")
     page.locator(".aa-callswitch").click()
-    expect(page.locator(".aa-callbox input")).to_have_value("diff('orders-etl')")
+    expect(page.locator(".aa-callbox input")).to_have_value("how_it_works('support-agent-actions')")
 
 
 def test_the_form_folds_away_under_a_report(page, served):
-    _open(page, served, "#/lambda_functions/diff?name=orders-etl&run=1")
+    _open(page, served, "#/lambda_functions/how_it_works?name=support-agent-actions&run=1")
     _wait_for_report(page)
     expect(page.locator("#f-region")).to_be_hidden()
     page.locator(".aa-options").click()
     expect(page.locator("#f-region")).to_be_visible()
+
+
+def test_the_changes_tab_compares_the_code_now_with_the_version_before_it(page, served):
+    _open(page, served, "#/lambda_functions/@function/orders-etl")
+    page.locator(".aa-ov-go", has_text="What changed").click()
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Changes")
+    expect(page.locator(".aa-ov-verdict-head")).to_have_text("It now calls DynamoDB PutItem, which it didn't before")
+    expect(page.locator(".aa-ch-stop [aria-current]")).to_have_count(2)
+    expect(page.locator(".aa-ch-file")).to_have_count(2)
+    expect(page.locator(".aa-ch-row.aa-added")).to_have_count(2)
+    expect(page.locator(".aa-ch-call")).to_have_text("New here: DynamoDB PutItem. Its role needs dynamodb:PutItem")
+    page.locator(".aa-ch-file", has_text="requirements.txt").click()
+    expect(page.locator(".aa-ch-row.aa-removed")).to_contain_text("psycopg2-binary==2.9.9")
+    page.reload()
+    expect(page.locator(".aa-ch-file-head h2")).to_have_text("requirements.txt")
+    page.locator(".aa-ch-file", has_text="etl.py").click()
+    page.locator(".aa-ch-file-head a").click()
+    expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Code")
+
+
+def test_the_changes_tab_compares_the_versions_picked(page, served):
+    _open(page, served, "#/lambda_functions/@function/churn-scoring?tab=changes&new=2")
+    expect(page.locator(".aa-ov-verdict-detail")).to_contain_text("Version 2 compared with version 1")
+    page.get_by_label("The newer version").select_option("$LATEST")
+    expect(page.locator(".aa-ov-verdict-detail")).to_contain_text("$LATEST compared with version 1")
+    page.locator(".aa-ch-stop a", has_text="v1").click()
+    expect(page.locator(".aa-ov-verdict-head")).to_have_text("Nothing to compare version 1 with")
+
+
+def test_the_changes_tab_says_how_to_keep_versions_when_there_are_none(page, served):
+    _open(page, served, "#/lambda_functions/@function/report-api?tab=changes")
+    expect(page.locator(".aa-ov-verdict-head")).to_have_text("Nothing to compare $LATEST with")
+    expect(page.locator(".aa-b-command")).to_contain_text("aws lambda publish-version --function-name report-api")
+    _open(page, served, "#/lambda_functions/@function/report-api?tab=changes&old=9")
+    expect(page.locator("main")).to_contain_text("report-api has no version or alias named 9.")
 
 
 def test_a_functions_settings_tab_reads_each_setting_in_words(page, served):
@@ -1268,7 +1305,7 @@ def test_a_functions_page_opens_on_its_overview_with_its_tabs(page, served):
     _open(page, served, "#/lambda_functions/@function/orders-etl")
     expect(page.locator(".aa-ov-strip")).to_be_visible()
     expect(page.locator(".aa-pagetitle code")).to_have_text("orders-etl")
-    tabs = ["Overview", "Settings", "Errors", "Logs", "Performance", "Cost", "Code", "Invoke"]
+    tabs = ["Overview", "Settings", "Errors", "Logs", "Performance", "Cost", "Code", "Changes", "Invoke"]
     expect(page.locator(".aa-pagetabs a")).to_have_text(tabs)
     expect(page.locator(".aa-pagetabs a.aa-on")).to_have_text("Overview")
     expect(page.locator(".aa-ov-center")).to_contain_text("orders-etl")

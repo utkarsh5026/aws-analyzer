@@ -9,7 +9,7 @@ search (resources.py), GET /api/attention/<service> what needs attention in one 
 GET /api/attention the checks already made, GET /api/lambda_functions/runs a function's runs for its page's
 Logs tab (runs.py), GET /api/lambda_functions/functions the function list in three steps (lambda_list.py),
 GET /api/lambda_functions/functions/<name>[/errors|/source] a function's page and its
-errors as data (lambda_pages.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py),
+errors as data (lambda_pages.py), GET .../changes what differs between two of its versions (lambda_changes.py), GET and POST .../invoke[/setup] its Invoke tab, the call a job (invoke_routes.py),
 GET .../runs/<request id>[/story|/compare] one run's page (lambda_run.py, its routes in run_routes.py), GET and POST /api/bedrock_chat/... a conversation with a knowledge base, its answers
 streamed (kb_chat.py), GET /api/bedrock_chat/models the models by company with every way to call each
 (bedrock_models.py), GET and POST /api/agent/... the agent, its sessions side by side, their steps streamed as they work (agent_chat.py, agent_sessions.py),
@@ -377,6 +377,15 @@ def _lambda_code() -> ModuleType:
     return lambda_code
 
 
+def _lambda_changes() -> ModuleType:
+    """
+    lambda_changes, imported the first time a function's Changes tab is asked for.
+    """
+    from . import lambda_changes
+
+    return lambda_changes
+
+
 def _said_in_words(request: Request, exc: StarletteHTTPException) -> str:
     """
     What an HTTP error says to the page: a route's own words, or for an address no route matches (Starlette's bare
@@ -412,7 +421,8 @@ def _add_code_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[.
     A Lambda function's Code tab (lambda_code.py): GET /api/lambda_functions/functions/<name>/code?file= (its package's
     files and one file's text), .../code/search?q=&regex=&files= (the lines that hold some text) and
     .../code/symbol?symbol= (where a Python name is defined and used) and .../code/marks (the lines worth marking: each
-    AWS call and each line a finding is about), each with ?region= too.
+    AWS call and each line a finding is about), and its Changes tab (lambda_changes.py): GET .../changes?old=&new= (what
+    differs between two versions), each with ?region= too.
     """
     base = f"/api/{LAMBDA}/functions/{{name}}"
 
@@ -439,6 +449,12 @@ def _add_code_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[.
     @app.get(f"{base}/code/marks", dependencies=[Depends(check_token)])
     def code_marks(name: str, region: str | None = None) -> dict[str, Any]:
         return _page_answer(lambda: _lambda_code().marks_page(core(), ref(name, region)), name)
+
+    @app.get(f"{base}/changes", dependencies=[Depends(check_token)])
+    def changes(name: str, old: str = "", new: str = "", region: str | None = None) -> dict[str, Any]:
+        module = _lambda_changes()
+        asked = module.Compared(old or None, new or None)
+        return _page_answer(lambda: module.changes_page(core(), ref(name, region), asked), name)
 
 
 def _add_lambda_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..., None]) -> None:

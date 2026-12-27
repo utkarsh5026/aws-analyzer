@@ -35,6 +35,13 @@ class Subject:
     list_key: str
     puzzles: str
 
+    @property
+    def any_one(self) -> str:
+        """
+        'a function', 'an API'.
+        """
+        return f"{'an' if self.one[0].lower() in 'aeiou' else 'a'} {self.one}"
+
 
 @dataclass(frozen=True)
 class Fact:
@@ -95,7 +102,14 @@ class FactSheet:
 
 
 def _names_in(names: Iterable[str], text: str) -> set[str]:
-    return {name for name in names if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text)}
+    """
+    The names a text holds whole. One with a path in it ends where the path does: 'GET /orders' isn't in 'GET /orders/{id}'.
+    """
+    def is_in(name: str) -> bool:
+        goes_on = r"[\w/-]" if "/" in name else r"[\w-]"
+        return re.search(rf"(?<![\w-]){re.escape(name)}(?!{goes_on})", text) is not None
+
+    return {name for name in names if is_in(name)}
 
 
 def minute(moment: datetime) -> str:

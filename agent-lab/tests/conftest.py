@@ -1,6 +1,6 @@
 """
-Fake AWS credentials and no real model or saved file, and the demo's Lambda functions, S3 buckets and Step
-Functions state machines.
+Fake AWS credentials and no real model or saved file, and the demo's Lambda functions, S3 buckets, Step
+Functions state machines and APIs.
 """
 
 from __future__ import annotations
@@ -56,3 +56,35 @@ def workflows(seeded):
     from aws_analyzer.server.demo import _data
 
     return _data("demo").seed_stepfunctions()
+
+
+@pytest.fixture
+def apis(seeded):
+    """
+    What APIGatewayAnalyzer() takes to read the demo's APIs (clients, lambda_core), beside its functions.
+    """
+    from aws_analyzer.server.demo import _data
+
+    return _data("demo").seed_apigateway()
+
+
+@pytest.fixture
+def tables(seeded):
+    """
+    The demo's DynamoDB tables, beside its functions.
+    """
+    from agent_lab.demo_tables import seed_tables
+    from aws_analyzer.server.demo import _data
+
+    seed_tables(_data, "us-east-1")
+    return seeded
+
+
+@pytest.fixture
+def knowledge_bases(seeded):
+    """
+    What BedrockKBAnalyzer() takes to read the demo's knowledge bases (client, clients), beside its functions.
+    """
+    from aws_analyzer.server.demo import _data
+
+    return _data("demo").seed_bedrock_kb()

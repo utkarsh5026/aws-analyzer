@@ -1408,6 +1408,8 @@ def test_kb_tools_say_whether_a_knowledge_base_is_healthy(world):
     found = tool(core, "find_knowledge_bases")()
     support, sales = found["knowledge_bases"]
     assert (support["name"], support["warnings"], sales["name"], sales["warnings"]) == ("support-docs", 1, "sales", 0)
+    assert (support["idle_cost_per_month"], sales["idle_cost_per_month"]) == (
+        "$350.40", tool(core, "kb_health")("sales")["idle_cost_per_month"])
     assert support["vector_store"] == "OpenSearch Serverless" and support["data_sources"][0]["last_sync"]["failed"] == 1
 
     health = tool(core, "kb_health")("support-docs")

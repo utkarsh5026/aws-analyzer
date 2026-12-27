@@ -128,10 +128,10 @@ Commands that write files or change something (`download`, `invoke`, `new_env`, 
 A long report opens in parts: its answer on top, then one part at a time, picked from the tabs above it.
 { .gist }
 
-![What changed in orders-etl, in parts: the cards across the top, version 1 against $LATEST, 2 of 7 files changed, +3 −1 lines; under them the parts as tabs, Findings, Settings that changed, AWS calls new in $LATEST, Its own files that changed (picked) and the change to etl.py; the part picked, a table of the two files with their lines; then the next steps](../images/browser-parts-light.webp#only-light){ width="984" height="615" loading=lazy }
-![What changed in orders-etl, in parts: the cards across the top, version 1 against $LATEST, 2 of 7 files changed, +3 −1 lines; under them the parts as tabs, Findings, Settings that changed, AWS calls new in $LATEST, Its own files that changed (picked) and the change to etl.py; the part picked, a table of the two files with their lines; then the next steps](../images/browser-parts-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The setup of gdpr-export, a function in eu-west-1, in parts: the cards across the top, python3.11, 512 MB, 120 s, 1,452 calls and $0.18 a month; under them the parts as tabs, from Findings with one warning to Configuration, What triggers it picked; the part picked, a table with the SQS queue Lambda reads](../images/browser-parts-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The setup of gdpr-export, a function in eu-west-1, in parts: the cards across the top, python3.11, 512 MB, 120 s, 1,452 calls and $0.18 a month; under them the parts as tabs, from Findings with one warning to Configuration, What triggers it picked; the part picked, a table with the SQS queue Lambda reads](../images/browser-parts-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-`diff('orders-etl')` in parts, on *Its own files that changed*.
+`function_info('gdpr-export', region='eu-west-1')` in parts, on *What triggers it*.
 { .muted }
 
 The verdict and the cards stay on top, so the answer is always in view. Each table, chart or panel of the report is a tab, named by its title, with a count where it holds warnings; ↑ and ↓ move through it, and *Next part* under each part goes on to the next. The next steps sit under whichever part is open. A report of one or two parts is drawn as it is.
@@ -160,10 +160,10 @@ A report's Next steps each get a Run button: it opens the step on its own page, 
 
 A call inside a finding or a note works the same way: click it to open or run it. An AWS CLI command, or a call to something the page doesn't offer, copies with a click instead, ready for a terminal or a notebook cell. Copy beside a step does the same.
 
-![The end of a report on what changed in orders-etl: the Next box with two steps, code('orders-etl', 'etl.py') and errors('orders-etl'), each with a Run button, a Copy button and what it shows](../images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
-![The end of a report on what changed in orders-etl: the Next box with two steps, code('orders-etl', 'etl.py') and errors('orders-etl'), each with a Run button, a Copy button and what it shows](../images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+![The end of gdpr-export's setup: the Next box with three steps, performance, code and logs of gdpr-export in eu-west-1, each with a Run button, a Copy button and what it shows](../images/browser-next-light.webp#only-light){ width="984" height="615" loading=lazy }
+![The end of gdpr-export's setup: the Next box with three steps, performance, code and logs of gdpr-export in eu-west-1, each with a Run button, a Copy button and what it shows](../images/browser-next-dark.webp#only-dark){ width="984" height="615" loading=lazy }
 
-The next steps of `diff('orders-etl')`. Run beside the second opens the function's Errors tab.
+The next steps of `function_info('gdpr-export', region='eu-west-1')`. For a function in the page's own region, Run opens the step's tab.
 { .muted }
 
 Back and forward go between the reports you've opened, and show each again without asking AWS; ↻ Run again reads it afresh.

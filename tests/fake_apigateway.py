@@ -174,8 +174,8 @@ class _Checked:
 
 class FakeCloudWatch(_Checked):
     """
-    GetMetricData over `numbers` (API name -> Traffic), whatever the stage: a daily count gives a value a day, the
-    rest one value for the window. ids: an HTTP or WebSocket API's ID -> its name.
+    GetMetricData over `numbers` (API name -> Traffic), whatever the stage: a daily count gives a value for each of the
+    window's days it has, the newest last, the rest one value for the window. ids: an HTTP or WebSocket API's ID -> its name.
     """
 
     service = "cloudwatch"
@@ -194,13 +194,14 @@ class FakeCloudWatch(_Checked):
             dims = {d["Name"]: d["Value"] for d in metric["Dimensions"]}
             name = dims.get("ApiName") or self.ids.get(dims.get("ApiId", ""), "")
             found = self.numbers.get(name)
-            stamps, values = self._values(found, dims, metric["MetricName"], stat, StartTime) if found else ([], [])
+            stamps, values = self._values(found, dims, metric["MetricName"], stat, (StartTime, EndTime)) if found else ([], [])
             results.append({"Id": query["Id"], "Label": metric["MetricName"], "Timestamps": stamps, "Values": values,
                             "StatusCode": "Complete"})
         return {"MetricDataResults": results}
 
     def _values(self, found: Traffic, dims: dict[str, str], metric: str, stat: dict[str, Any],
-                start: datetime) -> tuple[list[datetime], list[float]]:
+                window: tuple[datetime, datetime]) -> tuple[list[datetime], list[float]]:
+        start, end = window
         if "Route" in dims or "Resource" in dims:
             route = dims.get("Route") or f"{dims.get('Method')} {dims.get('Resource')}"
             numbers = found.routes.get(route)
@@ -210,7 +211,8 @@ class FakeCloudWatch(_Checked):
         if metric in _COUNT_METRICS:
             daily = getattr(found, _COUNT_METRICS[metric])
             if period == 86_400:
-                return [start + timedelta(days=i) for i in range(len(daily))], [float(v) for v in daily]
+                asked = daily[-max(1, (end - start).days):]
+                return [end - timedelta(days=len(asked) - i) for i in range(len(asked))], [float(v) for v in asked]
             share = min(1.0, period / (DAYS * 86_400))
             return [start], [float(round(sum(daily) * share))]
         value = self._single(found, metric, stat["Stat"], period)

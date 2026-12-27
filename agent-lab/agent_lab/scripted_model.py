@@ -19,6 +19,9 @@ from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
+from .apigateway_topics import APIGATEWAY_TOPICS
+from .bedrock_kb_topics import BEDROCK_KB_TOPICS
+from .dynamodb_topics import DYNAMODB_TOPICS
 from .lambda_topics import LAMBDA_TOPICS
 from .s3_topics import S3_TOPICS
 from .scripted_topics import Facts, Topic
@@ -33,22 +36,30 @@ SLOT = re.compile(r"^slot (\d+): (\w+), about (.+)$", re.MULTILINE)
 POINT = re.compile(r"^(\d+)\. (.+) \(facts: [^)]*\)$", re.MULTILINE)
 ALL_NUMBERS = re.compile(r"\d[\d,]*")
 MOVED = re.compile(r"^\[[^\]\s]+\] (.+) \(read again after the answers: (.+)\)$", re.MULTILINE)
-TOPICS = (*LAMBDA_TOPICS, *S3_TOPICS, *STEPFUNCTIONS_TOPICS)
-LISTS = ("region.functions", "account.buckets", "region.machines")
+TOPICS_BY_LIST = {"region.functions": LAMBDA_TOPICS, "account.buckets": S3_TOPICS, "region.machines": STEPFUNCTIONS_TOPICS,
+                  "region.apis": APIGATEWAY_TOPICS, "region.tables": DYNAMODB_TOPICS,
+                  "region.kbs": BEDROCK_KB_TOPICS}
+TOPICS = tuple(topic for topics in TOPICS_BY_LIST.values() for topic in topics)
 NAME = re.compile(r"\b(?:[a-z]+(?:-[a-z0-9]+)+|(?:[A-Z][a-z]+){2,})\b")
 NOT_THERE = re.compile(r"^There is (no [\w ]+?) called")
-COUNTED = ("calls failed", "files were written", "executions didn't succeed")
+MISSING = re.compile(r"no access log|no request limit|wasn't called|no secondary index|nothing read or wrote|"
+                     r"one type of value|recovery is o(?:n|ff)|is (?:ACTIVE|FAILED|COMPLETE|DELETE|RETAIN)|none of the syncs|never been synced|"
+                     r"indexed as it is now")
+COUNTED = ("calls failed", "files were written", "executions didn't succeed", "calls got a server error",
+           "were throttled", "are up to date")
+ABOUT = re.compile(r"^([\w-]+): ")
 
 
 def _written(slot: tuple[str, str, str], facts: Facts, asked: str) -> dict[str, Any] | None:
     """
-    A question for a slot, from the first topic of its kind the facts hold an answer to that hasn't been asked.
+    A question for a slot, from the first topic of its kind the facts hold an answer to that hasn't been asked. The fact
+    that lists everything there is (TOPICS_BY_LIST) says which service's topics these are.
     """
     number, kind, about = slot
-    everything = next((facts[key] for key in LISTS if key in facts), "")
-    listed = re.findall(r"[\w-]+", everything.partition(": ")[2])
+    list_key = next(key for key in TOPICS_BY_LIST if key in facts)
+    listed = re.findall(r"[\w-]+", facts[list_key].partition(": ")[2])
     names = [f"{name}-v2" for name in reversed(listed)] if kind == "trap" else [about]
-    for name, topic in product(names, (topic for topic in TOPICS if topic.kind == kind)):
+    for name, topic in product(names, (topic for topic in TOPICS_BY_LIST[list_key] if topic.kind == kind)):
         text, points = topic.asks.format(n=name), topic.points(name, facts)
         if points and text not in asked:
             return {"slot": int(number), "question": text, "made_up": name if kind == "trap" else "",
@@ -86,21 +97,31 @@ def _both_readings(says: str, text: str) -> list[set[str]]:
     return [numbers, *readings]
 
 
+def _holds(line: str, name: str) -> bool:
+    """
+    Whether a line names a thing, a longer name that starts the same not counted.
+    """
+    return re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", line) is not None
+
+
 def _marked(number: str, says: str, answer: str, text: str) -> dict[str, Any]:
     """
-    A point's mark: stated when a line of the answer holds its numbers, errors and names, wrong when a line says the
-    same thing with another number.
+    A point's mark: stated when a line of the answer holds its numbers, errors, names and what it says is missing, wrong
+    when no line does and one says the same thing with another number.
     """
     made_up = NOT_THERE.search(says)
     if made_up:
-        line = next((each for each in answer.splitlines() if made_up.group(1) in each.lower()), "")
+        line = next((each for each in answer.splitlines() if made_up.group(1).lower() in each.lower()), "")
         return {"number": int(number), "verdict": "stated" if line else "missing", "quote": line}
-    words = errors_in(says) | set(NAME.findall(says))
+    words = errors_in(says) | set(NAME.findall(says)) | set(MISSING.findall(says))
     wanted = [words | numbers for numbers in _both_readings(says, text)]
-    for line in answer.splitlines():
-        held = numbers_in(line) | errors_in(line) | set(NAME.findall(line))
+    about = ABOUT.findall(says)
+    lines = [line for line in answer.splitlines() if all(_holds(line, name) for name in about)]
+    for line in lines:
+        held = numbers_in(line) | errors_in(line) | set(NAME.findall(line)) | set(MISSING.findall(line))
         if any(each and each <= held for each in wanted):
             return {"number": int(number), "verdict": "stated", "quote": line}
+    for line in lines:
         if any(counted in says and counted in line for counted in COUNTED):
             return {"number": int(number), "verdict": "wrong", "quote": line}
     return {"number": int(number), "verdict": "missing", "quote": ""}
@@ -156,7 +177,7 @@ class TrialModel(BaseChatModel):
                 name = topic.name_in(str(messages[start].content))
                 if name is not None:
                     self._wait()
-                    results = [json.loads(each.content) for each in messages[start + 1:] if each.type == "tool"]
+                    results = [json.loads(each.content) for each in messages[start + 1:] if _is_result(each)]
                     return self._turn(topic, name, results)
         if self.fallback is None:
             return _said("I only know this trial's own questions.")
@@ -175,6 +196,13 @@ class TrialModel(BaseChatModel):
             return _said(text)
         return _said("", [{"name": "final_answer", "args": {"answer": text, "findings": []}, "id": "reply",
                            "type": "tool_call"}])
+
+
+def _is_result(message: Any) -> bool:
+    """
+    Whether a message is what a tool of the agent read, and not the note that takes the place of its answer's.
+    """
+    return message.type == "tool" and str(message.content).startswith("{")
 
 
 def _said(text: str, calls: list[dict[str, Any]] | None = None) -> ChatResult:
