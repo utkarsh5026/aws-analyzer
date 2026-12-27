@@ -408,7 +408,7 @@ export function Answered({
                     ))}
                   </p>
                 ) : null}
-                {onMake && turn.text && !turn.pages?.length ? <MakeArtifact onMake={onMake} /> : null}
+                {onMake && turn.text && !turn.pages?.length ? <MakeArtifact turn={turn} onMake={onMake} /> : null}
                 <Footer turn={turn} />
               </div>
             </>

@@ -2,7 +2,8 @@
 
 import { ChevronDown, PanelsTopLeft } from "lucide-preact";
 import { useRef, useState } from "preact/hooks";
-import { ARTIFACT_KINDS, type ArtifactKind } from "../../lib/artifacts";
+import type { AgentTurn } from "../../api/agent";
+import { type ArtifactKind, kindsFor } from "../../lib/artifacts";
 import { POP } from "../chat/Popup";
 import { Icon } from "../Icon";
 import { GHOST } from "../look";
@@ -16,11 +17,19 @@ const KIND = [
 ].join(" ");
 
 /** The kinds of page, each asked for with a click. */
-function Kinds({ onPick, onClose }: { onPick: (kind: ArtifactKind) => void; onClose: () => void }) {
+function Kinds({
+  turn,
+  onPick,
+  onClose,
+}: {
+  turn: AgentTurn;
+  onPick: (kind: ArtifactKind) => void;
+  onClose: () => void;
+}) {
   useEscape(onClose);
   return (
     <div class={MENU}>
-      {ARTIFACT_KINDS.map(({ kind, title, about }) => (
+      {kindsFor(turn).map(({ kind, title, about }) => (
         <button key={kind} type="button" class={KIND} onClick={() => onPick(kind)}>
           <span class="tw:block tw:font-medium">{title}</span>
           <span class="tw:block tw:text-muted tw:text-[.86rem]">{about}</span>
@@ -30,7 +39,7 @@ function Kinds({ onPick, onClose }: { onPick: (kind: ArtifactKind) => void; onCl
   );
 }
 
-export function MakeArtifact({ onMake }: { onMake: (kind: ArtifactKind) => void }) {
+export function MakeArtifact({ turn, onMake }: { turn: AgentTurn; onMake: (kind: ArtifactKind) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -45,6 +54,7 @@ export function MakeArtifact({ onMake }: { onMake: (kind: ArtifactKind) => void 
       </button>
       {isOpen ? (
         <Kinds
+          turn={turn}
           onPick={(kind) => {
             close();
             onMake(kind);

@@ -8,13 +8,15 @@ import type { AgentPageInfo, AgentTurn } from "../api/agent";
 import { sentence, turnKey, type Work, workCalls } from "./agent";
 import { ARTIFACT_COMMAND } from "./agentCommands";
 
-export type ArtifactKind = "report" | "walkthrough" | "summary";
+export type ArtifactKind = "report" | "walkthrough" | "code" | "summary";
 
 export const ARTIFACT_KINDS: { kind: ArtifactKind; title: string; about: string }[] = [
   { kind: "report", title: "Report", about: "What happened, why, and what to do" },
   { kind: "walkthrough", title: "Walkthrough", about: "How it works or fails, a step at a time" },
+  { kind: "code", title: "The code", about: "What it does line by line, and the change to make" },
   { kind: "summary", title: "Summary for someone else", about: "Short, with no code and no AWS words" },
 ];
+const READS_CODE = /^(function_|search_code$|find_symbol$|read_notebook_file$)/;
 const PAGE_TOOLS = ["show_page", "change_page"];
 const CHANGE_START = "Change “";
 const CHANGE_MESSAGE = "aa-change";
@@ -22,6 +24,12 @@ const CHANGE_MESSAGE = "aa-change";
 export const CHANGE_IDEAS = ["Shorter", "Plainer words", "More detail"];
 const QUESTION_MOST = 140;
 const COMMAND = `/${ARTIFACT_COMMAND}`;
+
+/** The kinds an answer can be made into: its code only when it's about something that has code. */
+export function kindsFor(turn: AgentTurn): typeof ARTIFACT_KINDS {
+  const hasCode = turn.calls.some((call) => READS_CODE.test(call.name));
+  return ARTIFACT_KINDS.filter(({ kind }) => kind !== "code" || hasCode);
+}
 
 /** What asks for a page of an answer: the command alone for the last one, which it's about anyway. */
 export function artifactRequest(kind: ArtifactKind, turn: AgentTurn, turns: AgentTurn[]): string {
@@ -59,7 +67,7 @@ export function makingOf(work: Work): Making {
   const running = calls.find((call) => call.state === "run" && !PAGE_TOOLS.includes(call.name));
   const done = calls.filter((call) => call.state !== "run" && !PAGE_TOOLS.includes(call.name));
   const lines = done.map((call) => sentence(call.words));
-  const title = `Making your ${kind ?? "page"}`;
+  const title = `Making your ${kind === "code" ? "page of the code" : (kind ?? "page")}`;
   if (running) return { title, done: lines, now: sentence(running.words) };
   if (hasPage(work)) return { title, done: [...lines, "Drew the page"], now: "Checking it against what was read" };
   if (isChanging(work)) return { title, done: lines, now: "Working out the change" };

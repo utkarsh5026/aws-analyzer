@@ -3609,7 +3609,7 @@ def test_make_an_artifact_opens_the_page_beside_the_conversation(page, served):
     _ask_the_agent(page, "Which Lambda failed last night, and why?")
 
     page.get_by_role("button", name="Make an artifact").click()
-    expect(page.locator(".aa-make-menu button")).to_have_count(3)
+    expect(page.locator(".aa-make-menu button")).to_have_count(4)
     page.keyboard.press("Escape")
     expect(page.locator(".aa-make-menu")).to_have_count(0)
     page.get_by_role("button", name="Make an artifact").click()
@@ -3658,6 +3658,26 @@ def test_a_walkthrough_artifact_steps_through_and_the_first_page_is_kept(page, s
     shown.get_by_role("button", name="A message").click()
     expect(shown.locator(".aa-where:visible")).to_have_text("Step 1 of 3")
     expect(page.locator(".aa-artifact-card")).to_have_count(2)
+
+
+def test_a_page_of_the_code_lights_the_lines_a_note_is_about(page, served):
+    _forget_sessions()
+    page.goto(f"{served}/?token={TOKEN}#/agent")
+    page.locator(".aa-ag-input").wait_for()
+    _ask_the_agent(page, "Which Lambda failed last night, and why?")
+    page.get_by_role("button", name="Make an artifact").click()
+    page.locator(".aa-make-menu button", has_text="The code").click()
+
+    shown = page.frame_locator(".aa-artifact iframe")
+    expect(shown.locator(".aa-pin")).to_contain_text("KeyError: 'customer_id'")
+    expect(shown.locator(".aa-ln.aa-lit")).to_contain_text("table.put_item(")
+    expect(shown.locator(".aa-where")).to_have_text("Step 5 of 5")
+    shown.get_by_role("button", name="Start again").click()
+    expect(shown.locator(".aa-ln.aa-lit")).to_have_count(3)
+    shown.get_by_role("button", name="Next").click()
+    expect(shown.locator(".aa-ln.aa-lit").first).to_contain_text("json.loads")
+    shown.get_by_role("button", name="Copy the new lines").click()
+    expect(shown.locator("[data-aa-copy-new]")).to_have_text("Copied")
 
 
 def test_change_this_makes_a_version_and_the_one_before_is_kept(page, served):

@@ -7,6 +7,7 @@ import {
   freshPage,
   isChanging,
   isMaking,
+  kindsFor,
   makingOf,
   pickedPart,
   versionsOf,
@@ -32,6 +33,17 @@ describe("artifactRequest", () => {
     expect(artifactRequest("summary", turns[0] as AgentTurn, turns)).toBe(
       '/artifact summary of your answer to "Question 1?"',
     );
+  });
+});
+
+describe("kindsFor", () => {
+  const kinds = (...names: string[]) =>
+    kindsFor({ ...turn(1), calls: names.map((name) => ({ name })) } as unknown as AgentTurn).map(({ kind }) => kind);
+
+  it("offers the code only when the answer is about something with code", () => {
+    expect(kinds("find_tables")).toEqual(["report", "walkthrough", "summary"]);
+    expect(kinds("find_tables", "function_errors")).toContain("code");
+    expect(kinds("read_notebook_file")).toContain("code");
   });
 });
 

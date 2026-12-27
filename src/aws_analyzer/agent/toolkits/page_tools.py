@@ -15,11 +15,12 @@ from typing import Any, Callable
 import boto3
 
 from ..._kit.fmt import _plural, human_size
-from ..answers import AgentAnswer
+from ..answers import AgentAnswer, ToolCall
 from ..budget import Budget, _Refused
 from ..grounding import unsaid_in
 from ..page_changes import apply_changes, next_version, outline, page_named, series_of
 from ..page_kit import PIECES, PIECES_GUIDE, pieces_words
+from ..page_sources import read_lines, with_code
 from ..pages import PAGE_CDNS, PAGE_DESIGN, AgentPage, page_of, pieces_page
 from ..results import without_secrets
 from .base import Toolkit
@@ -143,7 +144,7 @@ Pages
         list of pieces it's made of, top to bottom, or html a whole HTML document of your own. The same title again makes
         a new version of that page. The result lists what in the pieces no tool returned.
         """
-        shown = without_secrets(_as_list(pieces, "pieces"))
+        shown = with_code(without_secrets(_as_list(pieces, "pieces")), read_lines(self._calls()))
         page = pieces_page(title, shown) if shown else page_of(title, html)
         self._add_page(page, page_named(self._pages(), page.title), what="Made again")
         return self._told(page, shown)
@@ -164,6 +165,7 @@ Pages
         edits = without_secrets(_as_list(changes, "changes"))
         if base.pieces and not html:
             pieces, first = apply_changes(base.pieces, edits)
+            pieces = with_code(pieces, read_lines(self._calls()), kept=base.pieces)
             made = pieces_page(title or base.title, pieces)
             new = [edit["with"] for edit in edits if isinstance(edit.get("with"), dict)]
         elif html:
@@ -203,6 +205,18 @@ Pages
         with run.lock:
             now = list(run.pages)
         return [page for answer in agent.history if answer.thread == agent.thread for page in answer.pages] + now
+
+    def _calls(self) -> list[ToolCall]:
+        """
+        The conversation's tool calls, oldest first.
+        """
+        agent = self.agent
+        run = agent._run if agent is not None else None
+        if agent is None or run is None:
+            return []
+        with run.lock:
+            now = list(run.calls)
+        return [call for answer in agent.history if answer.thread == agent.thread for call in answer.calls] + now
 
     def _page_to_change(self, title: str, version: int) -> AgentPage:
         """

@@ -5,8 +5,9 @@ page looks designed whichever model wrote it. pieces_html() checks and draws a l
 - words.py: hero, numbers, causes, todo, table, text, html, source
 - charts.py: columns, bars, whole
 - stories.py: walkthrough, timeline
+- code.py: code, whose lines page_sources.py fills in from what the tools read
 - reading.py: how their fields are read, and PieceError, what to send instead
-- kit.css and kit.js: how they look, and what a click does (pick a cause, step through, copy)
+- kit.css, code.css and kit.js: how they look, and what a click does (pick a cause, step through, copy)
 - pick.js: Change this on each piece, in the app's frame
 
 Pure but for reading its own files. Everything the model sends is escaped but an `html` piece, which only the page's
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 from .charts import draw_bars, draw_columns, draw_whole
+from .code import draw_code
 from .reading import PieceError as PieceError
 from .stories import draw_timeline, draw_walkthrough
 from .words import draw_causes, draw_hero, draw_html, draw_numbers, draw_source, draw_table, draw_text, draw_todo
@@ -29,7 +31,7 @@ MOST_PIECES = 14
 PIECES: dict[str, Callable[[dict[str, Any]], str]] = {
     "hero": draw_hero, "numbers": draw_numbers, "columns": draw_columns, "bars": draw_bars, "whole": draw_whole,
     "causes": draw_causes, "walkthrough": draw_walkthrough, "timeline": draw_timeline, "table": draw_table,
-    "text": draw_text, "todo": draw_todo, "html": draw_html, "source": draw_source,
+    "code": draw_code, "text": draw_text, "todo": draw_todo, "html": draw_html, "source": draw_source,
 }
 PIECES_GUIDE = """\
 - Every piece is an object with "piece" and its fields; all but hero and source also take "title" (say what it shows
@@ -44,12 +46,18 @@ PIECES_GUIDE = """\
   walkthrough {stops: [{name, kind?, service?}], steps: [{at, title, text, tone?}], thing?}, or {paths: [{name, stops,
     steps, thing?}]} for ways it can go: something moving from stop to stop (at counts stops from 1; service is
     lambda, s3, sqs...; thing is a short label for what moves, "file").
+  code {file, function?, lines: "13-25", notes?: [{lines, title, text, tone?}], failed?: {line, text}}: lines of a file
+    you read, as they are, with notes that say what they do in plain words; failed pins an error under its line. You
+    never send the code itself: the lines are put in from what function_source returned, so read them first.
+    With changes: [{lines: "22" or after: 20, with: "new lines"}] instead of notes and failed, it shows a change you
+    suggest (lines are replaced, after adds under one; keep the indentation), marked as suggested and not run.
   timeline {events: [{when, title, text?, tone?}]}. table {columns, rows}. text {text}.
   todo {steps: [{do, gain?, how?, command?}]}: what to do, most useful first.
   source {text}: the window, region and what couldn't be read. End with one.
   html {html}: a drawing of your own, only when no piece fits.
 - tone is "bad", "warn" or "ok"."""
 _FOLDER = Path(__file__).parent
+_STYLE_FILES = ("kit.css", "code.css")
 _FIRST_TAG = re.compile(r"^<([a-z]+)")
 
 
@@ -58,7 +66,7 @@ def kit_style() -> str:
     """
     How the pieces look, as a <style>.
     """
-    return f"<style>{(_FOLDER / 'kit.css').read_text(encoding='utf-8')}</style>"
+    return "<style>" + "\n".join((_FOLDER / name).read_text(encoding="utf-8") for name in _STYLE_FILES) + "</style>"
 
 
 @lru_cache(maxsize=1)
@@ -113,10 +121,13 @@ def _texts_in(value: Any) -> Iterator[str]:
             yield from _texts_in(each)
     elif isinstance(value, dict):
         for key, each in value.items():
+            if key == _READ_CODE:
+                continue
             if key in _SENTENCES or isinstance(each, (list, dict)):
                 yield from _texts_in(each)
 
 
+_READ_CODE = "source"
 _SENTENCES = frozenset({"headline", "title", "text", "note", "name", "label", "fix", "why", "after", "do", "gain", "how"})
 
 

@@ -1,5 +1,5 @@
 /* What the pieces of a page do (page_kit): a column says its numbers, a cause shows its fix, a walkthrough steps,
-   code copies. Everything is already in the page; without this script it shows all at once. */
+   a note lights its lines, code copies. Everything is already in the page; without this script it shows all at once. */
 (() => {
   const all = (selector, root = document) => [...root.querySelectorAll(selector)];
 
@@ -63,6 +63,32 @@
     draw();
   }
 
+  for (const read of all("[data-aa-read]")) {
+    const notes = all(".aa-notes li", read);
+    const lines = all(".aa-ln", read);
+    const [back, next] = [read.querySelector("[data-aa-back]"), read.querySelector("[data-aa-next]")];
+    let now = 0;
+    const show = (at) => {
+      now = (at + notes.length) % notes.length;
+      const { from, to } = notes[now].firstElementChild.dataset;
+      notes.forEach((note, index) => {
+        note.classList.toggle("aa-on", index === now);
+        note.firstElementChild.setAttribute("aria-pressed", String(index === now));
+      });
+      for (const line of lines) {
+        line.classList.toggle("aa-lit", Number(line.dataset.n) >= Number(from) && Number(line.dataset.n) <= Number(to));
+      }
+      read.querySelector(".aa-where").textContent = `Step ${now + 1} of ${notes.length}`;
+      back.disabled = now === 0;
+      next.textContent = now === notes.length - 1 ? "Start again" : "Next";
+    };
+    read.classList.add("aa-live");
+    notes.forEach((note, index) => note.firstElementChild.addEventListener("click", () => show(index)));
+    back.addEventListener("click", () => show(now - 1));
+    next.addEventListener("click", () => show(now + 1));
+    show(Math.max(0, notes.findIndex((note) => note.classList.contains("bad"))));
+  }
+
   const selectText = (node) => {
     const range = document.createRange();
     range.selectNodeContents(node);
@@ -74,6 +100,21 @@
     if (document.execCommand("copy")) return Promise.resolve();
     return navigator.clipboard ? navigator.clipboard.writeText(node.textContent) : Promise.reject(new Error("no clipboard"));
   };
+  const copyHidden = (text) => {
+    const box = document.createElement("pre");
+    box.textContent = text;
+    box.style.cssText = "position:fixed;left:-9999px";
+    document.body.append(box);
+    return copy(box).finally(() => box.remove());
+  };
+  for (const button of all("[data-aa-copy-new]")) {
+    const label = button.textContent;
+    button.addEventListener("click", () => {
+      copyHidden(button.closest("figure").querySelector("template").content.textContent)
+        .then(() => { button.textContent = "Copied"; }, () => { button.textContent = "Couldn't copy"; })
+        .then(() => setTimeout(() => { button.textContent = label; }, 1600));
+    });
+  }
   for (const button of all("[data-aa-copy]")) {
     const label = button.textContent;
     button.addEventListener("click", () => {

@@ -26,6 +26,10 @@ EVERY_PIECE = [
                                     "code": "if x < 3:\n    pass"}, {"name": "Timeout", "count": 3}]},
     {"piece": "walkthrough", "thing": "file", "stops": STOPS,
      "steps": [{"at": 1, "title": "A file arrives"}, {"at": 3, "title": "It's dropped", "tone": "bad"}]},
+    {"piece": "code", "file": "app.py", "lines": "1-2", "source": {"start": 1, "lines": ["def handler(event, context):",
+                                                                                      "    return event['customer_id']"]},
+     "notes": [{"lines": 2, "title": "Reads the customer ID", "tone": "bad"}],
+     "failed": {"line": 2, "text": "KeyError, 40 times"}},
     {"piece": "timeline", "events": [{"when": "2026-11-03T14:15:00Z", "title": "Deployed"},
                                      {"when": "later", "title": "Failing", "tone": "bad"}]},
     {"piece": "table", "columns": ["Function", "Errors"], "rows": [["orders-etl", 85], ["b", None]]},
@@ -38,10 +42,13 @@ EVERY_PIECE = [
 
 
 
+UNREAD = [piece for piece in EVERY_PIECE if piece["piece"] != "code"]
+
+
 def test_every_piece_is_drawn_and_described_to_the_model():
     assert {piece["piece"] for piece in EVERY_PIECE} == set(PIECES)
     drawn = pieces_html(EVERY_PIECE)
-    assert drawn.startswith('<main class="aa-art">') and drawn.count("<section") == 11
+    assert drawn.startswith('<main class="aa-art">') and drawn.count("<section") == 12
     for name in PIECES:
         assert f"{name} {{" in PIECES_GUIDE, name
 
@@ -161,7 +168,7 @@ def test_function_errors_gives_the_rows_a_chart_takes():
 
 @pytest.mark.usefixtures("seeded")
 def test_artifact_asks_for_a_page_of_what_was_found():
-    model = scripted(calls(("show_page", {"title": "Why", "pieces": json.dumps(EVERY_PIECE)})), says("It's there."))
+    model = scripted(calls(("show_page", {"title": "Why", "pieces": json.dumps(UNREAD)})), says("It's there."))
     answer = make(model, findings=False).ask("/artifact walkthrough")
     sent = model.prompts[0][-1].content
     assert "function_errors' over_time is what columns takes" in system_text(model)

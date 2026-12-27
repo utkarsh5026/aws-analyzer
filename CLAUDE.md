@@ -1247,9 +1247,12 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   (`AgentPage`: title, html, id), kept by saved chats. Most are made of **pieces** the model fills with data, so a page
   looks designed whichever model wrote it: `page_kit/` checks and draws them (`PIECES`: `words.py`'s hero, numbers,
   causes, todo, table, text, html and source, `charts.py`'s columns, bars and whole, `stories.py`'s walkthrough and
-  timeline; `reading.py`'s `PieceError` says what to send instead), escaping everything but an `html` piece, with
+  timeline, `code.py`'s code; `reading.py`'s `PieceError` says what to send instead), escaping everything but an `html` piece, with
   `kit.css` and `kit.js` (which only adds clicks: without it everything shows). **Another piece** is a `draw_<name>` there,
-  its line in `PIECES` and in `PIECES_GUIDE`, and its rules in `kit.css`. `html=` is a whole document of the model's
+  its line in `PIECES` and in `PIECES_GUIDE`, and its rules in `kit.css` (`code.css` is the code's). **A
+  code piece's lines are never the model's**: it names a file and a range, and `page_sources.py`'s `with_code` (pure) puts
+  the lines in the piece's `source` from the newest `function_source` / `read_notebook_file` result that holds them,
+  refusing lines nothing read; its `changes` are drawn as suggested, not run. `html=` is a whole document of the model's
   own. **A change is a new version**: `change_page(page, what, changes)` sends only the pieces that change
   (`page_changes.py`, pure: `apply_changes`, `next_version`; versions share an `AgentPage.series`, and one question makes
   at most one version of a page), and the app's Change this is `PageChange`, a question the server words
@@ -1262,7 +1265,7 @@ functions); a test patches a name in the module that looks it up (`harness._hide
   `framed_html` (`PAGE_STYLE`, the kit's style and script) under `PAGE_POLICY` (`sandbox allow-scripts`, no same origin,
   popups or connections; scripts, styles and fonts only from `PAGE_CDNS` and Google Fonts), and
   `web/src/ui/agent/ArtifactFrame.tsx` draws it in a sandboxed `<iframe>`, never in a tab of its own (it could go
-  elsewhere there). `/artifact report|walkthrough|summary` (`built_in_commands/global/artifact.md`) asks for one of what
+  elsewhere there). `/artifact report|walkthrough|code|summary` (`built_in_commands/global/artifact.md`) asks for one of what
   was found, and so does `MakeArtifact.tsx` under an answer; `ArtifactCard.tsx` is the card that opens it,
   `ArtifactPanel.tsx` the panel beside the conversation (`useArtifact`; the Ask drawer opens it full window; `ChangeBox.tsx`,
   `VersionMenu.tsx`), pure side

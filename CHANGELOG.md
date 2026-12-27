@@ -15,6 +15,9 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
   - *Make an artifact* under an answer makes a report, a walkthrough or a short summary for someone else, and opens it beside the conversation; `/artifact` and what it should show asks for anything else.
   - Pages have charts, causes beside their fixes, steps to click through and commands to copy, and look the same whichever model you use.
   - Download one as an HTML file, or open it full window. The agent is told which names and numbers in it no read returned.
+- 🤖 **Browser: a page can show your code, explained**
+  - *The code*, or `/artifact code`, shows the lines that matter with notes in plain words, and the error pinned to its line.
+  - The lines are copied from what the agent read, never retyped. A change it suggests is marked as not run, with a button to copy it.
 - 🤖 **Browser: change one part of a page, and go back**
   - *Change this* on a part of a page asks for a change to it alone (*Shorter*, *Plainer words*, or your own words); *Change* asks about the whole page.
   - Each change is a new version, and the version menu goes back to any of them.

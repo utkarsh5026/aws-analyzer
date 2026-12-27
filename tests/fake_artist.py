@@ -1,6 +1,6 @@
 """
 A stand-in for the model behind /artifact, on demo.py's Lambda functions: `next_artifact_step(messages)` is what a
-model would do next to make the page asked for (report, walkthrough or summary), from the function whose errors the
+model would do next to make the page asked for (report, walkthrough, code or summary), from the function whose errors the
 conversation read. What it hasn't read it reads first, and every name and number on its pages comes from the results.
 Asked to change a page (Change this), it can make a part shorter or take it out, and says so when asked for more.
 """
@@ -13,7 +13,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 _ASKED = re.compile(r"What was asked for: *(\w*)")
-_KINDS = ("walkthrough", "summary")
+_KINDS = ("walkthrough", "summary", "code")
+_FAILING_LINE = "table.put_item("
+_SHOWN_FROM = "def handler("
 _CHANGE = re.compile(r'^The user has your page "(?P<page>.*)" \(version (?P<version>\d+)\) open', re.MULTILINE)
 _SAID = re.compile(r"^What they said: (.*)$", re.MULTILINE)
 _PICKED = re.compile(r"^They picked piece (\d+)", re.MULTILINE)
@@ -159,6 +161,52 @@ def _walkthrough(errors: dict[str, Any], details: dict[str, Any]) -> tuple[str, 
         _source(errors)]
 
 
+def _line_of(lines: list[str], text: str) -> int:
+    """
+    The number of the first line read that holds `text`.
+    """
+    return next(int(line.removeprefix(">> ").split(":")[0]) for line in lines if text in line)
+
+
+def _code(errors: dict[str, Any], source: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+    name, file, lines, causes = errors["function"], source["file"], source["lines"], _causes(errors)
+    failing, first = _line_of(lines, _FAILING_LINE), _line_of(lines, _SHOWN_FROM)
+    logged = sum(cause["count"] for cause in causes)
+    part = {"piece": "code", "file": file, "function": name, "lines": f"{first}-{source['total_lines']}"}
+    return f"The code behind {name}'s errors", [
+        {"piece": "hero", "headline": "One row without a customer ID stops the whole file",
+         "text": f"{name} loads a file of orders one row at a time. Line {failing} expects every row to have a customer "
+                 f"ID, and {causes[0]['count']} runs in the last 24 hours met one that didn't."},
+        {**part, "title": "What the code does, step by step",
+         "failed": {"line": failing, "text": f"{causes[0]['error']}, {causes[0]['count']} times in the last 24 hours"},
+         "notes": [
+             {"lines": f"{first}-{first + 2}", "title": "Takes one message at a time",
+              "text": "Each message says which file of orders to load."},
+             {"lines": f"{first + 3}-{first + 4}", "title": "Fetches the file",
+              "text": "The message holds a bucket and a key. S3 returns the file they name."},
+             {"lines": first + 5, "title": "Reads all of it into memory",
+              "text": "The whole file becomes a list of rows, so a very big file needs a lot of memory."},
+             {"lines": f"{first + 6}-{failing - 1}", "title": "Adds the row to the database",
+              "text": "This happens before the next line can fail, so a row can be in the database and not in DynamoDB."},
+             {"lines": failing, "title": "Writes the same row to DynamoDB", "tone": "bad",
+              "text": '`row["customer_id"]` fails when a row has no customer ID, and nothing here catches it. The rows '
+                      "after it are never saved."}]},
+        {**part, "title": "Skip that row, and carry on with the rest",
+         "text": "Rows without a customer ID are set aside before anything is saved, and the log says how many.",
+         "changes": [
+             {"after": first + 1, "with": "    skipped = []"},
+             {"after": failing - 2, "with": '                if not row.get("customer_id"):\n'
+                                            "                    skipped.append(row)\n                    continue"},
+             {"lines": failing + 2, "with": '    print(f"loaded {loaded} orders, skipped {len(skipped)}")'}]},
+        {"piece": "todo", "steps": [
+            {"do": "Make the change and deploy it", "gain": f"stops {causes[0]['count']} of {logged} errors"},
+            {"do": "Decide where skipped rows should go", "gain": "so they aren't lost",
+             "how": "The change only counts them. A file in S3 would keep them."},
+            {"do": "Load the files that failed again", "gain": "after the change",
+             "how": "Rows saved before a failure may be added twice, so check for them first."}]},
+        _source(errors)]
+
+
 def _missing(messages: list[Any], kind: str) -> list[tuple[str, dict[str, Any]]]:
     """
     What the page needs and the conversation hasn't read yet.
@@ -168,6 +216,8 @@ def _missing(messages: list[Any], kind: str) -> list[tuple[str, dict[str, Any]]]
         return [("function_errors", {"function": "orders-etl", "since": "24h"})]
     if kind == "walkthrough" and _latest(messages, "function_details") is None:
         return [("function_details", {"function": errors["function"]})]
+    if kind == "code" and _latest(messages, "function_source") is None:
+        return [("function_source", {"function": errors["function"]})]
     return []
 
 
@@ -227,6 +277,8 @@ def next_artifact_step(messages: list[Any]) -> ArtifactMove | None:
     errors = _latest(messages, "function_errors")
     if kind == "walkthrough":
         title, pieces = _walkthrough(errors, _latest(messages, "function_details"))
+    elif kind == "code":
+        title, pieces = _code(errors, _latest(messages, "function_source"))
     else:
         title, pieces = (_summary if kind == "summary" else _report)(errors)
     if any(message.type == "tool" and message.name == "show_page" for message in messages[start:]):
