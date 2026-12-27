@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 from botocore.exceptions import BotoCoreError
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from .._bedrock.blocks import _Answer
+from .._bedrock.blocks import _Answer, _download_css
 from .._bedrock.markdown import _markdown_tree
 from .._bedrock.prices import _per_million, short_model
 from .._kit.blocks import _Cards, _Findings, _Next, _Note, _Report, _Table, _Text, _Title, _Tone, _draws
@@ -40,7 +40,7 @@ from .prompt import asked_at, parse_query_reply, query_prompt
 from .chats import ChatSummary
 from .answers import (INVESTIGATE_TOOL, AgentAnswer, PlanStep, ToolCall, answer_findings, answer_next,
                       reply_findings)
-from .workspace.charts import CHARTS_FOLDER, Chart
+from .workspace.charts import Chart
 from .llm import Rates, cache_saving, model_place, no_model_hint, provider_info
 from .model_setup import (
     KernelState,
@@ -76,6 +76,7 @@ from .memory import MemoryState, Note, is_notes_file, match_words, memory_findin
 from .runbooks import RUNBOOK_FILE, runbook_findings
 from .saved_model import saved_model_note
 from .window.model_commands import _ModelCommands
+from .window.saving_commands import _files_blocks, _saving_steps, _SavingCommands
 from .window.slash_commands import _SlashCommands
 
 if TYPE_CHECKING:
@@ -118,8 +119,9 @@ _EXTRA_CSS = """\
 .agt .pln .pln-done .pln-m{color:#10b981;opacity:1}
 .agt .pln .pln-now{font-weight:600}
 .agt .pln .pln-now .pln-m{color:#3b82f6;opacity:1}"""
-_CSS = _base_css(_ROOT, _EXTRA_CSS)
+_CSS = _base_css(_ROOT, f"{_EXTRA_CSS}\n{_download_css(_ROOT)}")
 _BADGE = "🤖 Agent"
+_MOST_NEXT = 3
 
 _LOOK = _Look(_CSS, _ROOT, _BADGE)
 
@@ -419,7 +421,7 @@ def _pages_note(answer: AgentAnswer) -> _Note:
                  "aws-analyzer serve's agent page to see it, or read its HTML in the answer's .pages.", "info")
 
 
-class AgentView(_ModelCommands, _SlashCommands, _BaseView):
+class AgentView(_ModelCommands, _SlashCommands, _SavingCommands, _BaseView):
     """
     Notebook UI over AgentAnalyzer: ask questions about your AWS account in plain English. Each method renders a
     report and returns nothing; for the data, call the matching method on `view.core` (ask() -> AgentAnswer).
@@ -435,7 +437,7 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
     _GROUPS = {
         "💬 Ask": ("chat", "ask", "new_conversation"),
         "✋ Big reads": ("go", "smaller", "skip"),
-        "🔎 Look back": ("transcript", "save_charts"),
+        "🔎 Look back": ("transcript", "save_charts", "save_files"),
         "🗂 Saved chats": ("chats", "open_chat", "rename_chat", "delete_chat"),
         "🧠 Memory": ("memory", "forget", "forget_all"),
         "🔑 Set up": ("setup", "use_model", "saved_models", "use_saved_model", "model_names", "rename_model",
@@ -444,7 +446,7 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
         "🔌 MCP servers": ("mcp", "add_mcp", "remove_mcp", "enable_mcp", "disable_mcp", "reconnect_mcp", "import_mcp"),
         "❓ Help": ("help", "next"),
     }
-    _CHANGES = frozenset({"save_charts", "forget_model", "rename_model", "add_mcp", "remove_mcp", "import_mcp", "forget", "forget_all", "rename_chat",
+    _CHANGES = frozenset({"save_charts", "save_files", "forget_model", "rename_model", "add_mcp", "remove_mcp", "import_mcp", "forget", "forget_all", "rename_chat",
                           "delete_chat"})
     _START = (
         ("setup()", "set up the model it answers with: the steps to copy, checked against this notebook"),
@@ -630,6 +632,7 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
             blocks.append(_Charts(answer.charts))
         if answer.pages:
             blocks.append(_pages_note(answer))
+        blocks += _files_blocks(answer)
         if not answer.text and not answer.error:
             blocks.append(_Note("The agent stopped before it wrote an answer: the table below shows what it read.",
                                 "warn"))
@@ -674,6 +677,7 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
             answer.model or "model not named",
             _plural(len(answer.calls), "tool call"),
             _plural(len(answer.charts), "chart") if answer.charts else "",
+            _plural(len(answer.files), "file") if answer.files else "",
             _duration(answer.seconds),
             "follow-up" if is_follow_up else "",
         ]))
@@ -735,10 +739,7 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
         blocks.append(_Note(" ".join(basis)))
         if answer.error:
             blocks.append(_Note(answer.error, "warn"))
-        nxt = answer_next(answer)
-        if answer.charts:
-            nxt = [("save_charts()", f"the {_plural(len(answer.charts), 'chart')} as pictures, in {CHARTS_FOLDER}/"),
-                   *nxt][:3]
+        nxt = [*_saving_steps(answer), *answer_next(answer)][:_MOST_NEXT]
         if nxt:
             blocks.append(_Next(nxt, title=_look_closer(nxt)))
         return blocks
@@ -789,6 +790,7 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
                           _Note(answer.error or "No answer: it stopped before writing one.", "warn"))
             if answer.charts:
                 blocks.append(_Charts(answer.charts))
+            blocks += _files_blocks(answer)
         self._show(blocks)
 
     def _chat_titles(self) -> dict[str, str]:
@@ -799,25 +801,12 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
             return {}
         return {chat.thread: chat.title for chat in self.core.chats()}
 
-    @_friendly_errors
-    def save_charts(self, folder: str | os.PathLike = CHARTS_FOLDER, *, answer: int = -1) -> None:
-        """
-        Saves the charts of the last answer as pictures (SVG, or the PNG the code drew, each named after its title) in a
-        folder beside the notebook, agent-charts/ unless you name another, to put in a slide or a report; a Vega-Lite
-        chart's spec goes beside it (.vl.json). answer= picks an earlier answer (answer=0 is the first asked). A file
-        that's there already is never replaced: the new one gets a number.
-        """
-        paths = self.core.save_charts(folder, answer=answer)
-        rows = [[str(path), chart.title, chart.size] for path, chart in zip(paths, self.core.history[answer].charts)]
-        self._show([_Title("Charts saved", f"{_plural(len(paths), 'file')} in {paths[0].parent}"),
-                    _Table(["File", "Chart", "Size"], rows, path_cols=(0,), sortable=False)])
-
-
     def _kits_line(self) -> str:
         """
         The tools() report's subtitle: the toolkits, read-only, and the MCP servers whose tools it has besides.
         """
-        kits = [t.title for t in self.core.toolkits if t.name not in ("runbooks", "mcp", "investigators", "pages")]
+        kits = [t.title for t in self.core.toolkits if t.name not in ("runbooks", "mcp", "investigators", "pages",
+                                                                    "files")]
         line = f"{', '.join(kits)}, read-only"
         mcp = self.core.mcp_kit
         ready = [state for state in mcp.states if state.is_ready] if mcp is not None else []
@@ -1192,6 +1181,7 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
                           _Note(answer.error or "No answer: it stopped before writing one.", "warn"))
             if answer.charts:
                 blocks.append(_Charts(answer.charts))
+            blocks += _files_blocks(answer)
         blocks.append(_Note("The chat is open: your next ask() follows its last question.", "ok"))
         blocks.append(_Next([("ask('What changed since then?')", "a follow-up in this chat"),
                              ("rename_chat('Nightly ETL failures')", "give it a title of your own"),
@@ -1265,10 +1255,13 @@ class AgentView(_ModelCommands, _SlashCommands, _BaseView):
             ]
         if core.memory_file is not None:
             limits.append(["Notes", human_size(budget.memory_bytes), "a note that would go past it isn't kept"])
-        if any(toolkit.name == "bedrock_kb" for toolkit in core.toolkits):
-            limits.append(["KB searches", f"{budget.kb_searches:,}", "search_kb, file_chunks and answer_kb stop running"])
-        if any(toolkit.name == "dynamodb" for toolkit in core.toolkits):
-            limits.append(["DynamoDB items", f"{budget.dynamodb_items:,}", "table_shape samples no more in one scan"])
+        of_one_toolkit = {
+            "bedrock_kb": ["KB searches", f"{budget.kb_searches:,}", "search_kb, file_chunks and answer_kb stop running"],
+            "dynamodb": ["DynamoDB items", f"{budget.dynamodb_items:,}", "table_shape samples no more in one scan"],
+            "files": ["Files", f"{budget.files:,}", "save_file makes no more for one answer"],
+        }
+        names = [toolkit.name for toolkit in core.toolkits]
+        limits += [limit for name, limit in of_one_toolkit.items() if name in names]
         if core.ask_more:
             limits.append(["Used up", "tool calls, time, cost, runs, searches, charts, workspace",
                            "it asks first: raise the limit for the question (twice as much) or answer now"])

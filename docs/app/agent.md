@@ -20,6 +20,15 @@ The model's name sits in the question box, beside Send: click it to pick another
 
 Type `/` in the box for the agent's [ready-made commands](../agent.md#commands): ↑ ↓ pick one, Tab or Enter fills it in, and the line under the box says what it does and how to type it. Each service's side has an **Ask the agent** list of the commands for it; on a function's, bucket's or knowledge base's page, a click runs the command on that one (`/slow` on orders-etl's page asks about orders-etl), in the agent's tab.
 
+## Ask for a file { #files }
+
+Ask for a CSV or JSON of anything the agent can read, or paste a table and ask for it in another format: the answer has the file, with **Download**.
+{ .gist }
+
+No number in it is made up. The agent only picks where the rows come from and which to keep; the values are copied from there, then read back and compared one by one. The card says where they were copied from (click the small number to see that step), what was kept, and shows the first rows. If the step behind it stopped early, the card says the file holds only a part.
+
+It converts files in S3 too: *Convert s3://acme-raw/exports/customers.parquet to CSV*. The box takes 4,000 characters, so put anything longer in S3. [Formats and limits](../agent.md#files) are in the agent's guide.
+
 ## Helpers, and what's running { #helpers }
 
 For a big question the agent starts helpers: agents of its own that each take a part, side by side.
