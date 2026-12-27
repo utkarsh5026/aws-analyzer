@@ -237,7 +237,7 @@ function Strip({ view }: { view: ExecutionView }) {
   );
 }
 
-function PathPanel({ view, picks }: { view: ExecutionView; picks: StepPick }) {
+function PathPanel({ view, picks, days }: { view: ExecutionView; picks: StepPick; days: DayWindow }) {
   if (!view.graph?.nodes.length) return null;
   return (
     <section class={`${PATH} tw:flex tw:flex-col tw:gap-2.5`} aria-label="The path it took">
@@ -251,6 +251,7 @@ function PathPanel({ view, picks }: { view: ExecutionView; picks: StepPick }) {
         picked={picks.step?.name ?? ""}
         onPick={(name) => picks.pick(stepNamed(view.steps, name))}
         height={GRAPH_HEIGHT}
+        detail={picks.step ? <StepCard view={view} step={picks.step} days={days} /> : null}
       />
     </section>
   );
@@ -373,7 +374,7 @@ function Body({ view, route, offered }: { view: ExecutionView; route: Route; off
       ) : null}
       {view.steps.length ? (
         <div class={view.graph?.nodes.length ? BENCH : ""}>
-          <PathPanel view={view} picks={picks} />
+          <PathPanel view={view} picks={picks} days={days} />
           <div class="tw:flex tw:flex-col tw:gap-4.5 tw:min-w-0">
             <TimePanel view={view} picks={picks} />
             <StepPanel view={view} picks={picks} days={days} />
