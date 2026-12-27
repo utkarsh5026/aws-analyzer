@@ -11,7 +11,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
-- 🤖 **Agent: a much better code search** ([#577](https://github.com/utkarsh5026/aws-analyzer/pull/577))
+- 🤖 **Agent: a much better code search** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
   - It finds a text in any case, matches patterns that run over several lines, and says which function each match is in.
   - It can count matches per file first, show more lines around each, and page through the rest.
   - `lam.search_code(...)` and the browser's Code tab got the same, with `Aa` to tell upper from lower case.
@@ -93,7 +93,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Changed
 
-- 🧰 **Names and searches ignore case, and typos get a suggestion** ([#577](https://github.com/utkarsh5026/aws-analyzer/pull/577))
+- 🧰 **Names and searches ignore case, and typos get a suggestion** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
   - `Orders-ETL` is `orders-etl` on every service, in notebooks, in the browser and for the agent; a typo is answered with the closest real names.
   - Log searches ignore case too: `keyerror` finds `KeyError`.
   - S3 folders and DynamoDB keys do differ by case in AWS, so there the close ones are offered instead.
@@ -118,7 +118,7 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Fixed
 
-- ⚡ **Lambda: a log search that found many runs no longer miscounts them** ([#577](https://github.com/utkarsh5026/aws-analyzer/pull/577))
+- ⚡ **Lambda: a log search that found many runs no longer miscounts them** ([#578](https://github.com/utkarsh5026/aws-analyzer/pull/578))
   - Runs it hadn't read whole could count as ones that worked, or slip past a `NOT`. The agent now counts only those it read, and says how far back it got.
 - 🛜 **VPC: the command that moves a subnet to another route table works** ([#567](https://github.com/utkarsh5026/aws-analyzer/pull/567))
   - It replaces the route table the subnet has, where AWS refused the one shown before.
