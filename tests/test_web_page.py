@@ -4005,6 +4005,9 @@ def test_the_disk_opens_a_folder_and_the_other_tabs_draw_their_own(page, served)
 
 
 def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, served):
+    """
+    The search names a function as well as "jwt", which moto's random API IDs sometimes hold.
+    """
     _open(page, served, "#/apigateway/apis")
     rows = page.locator(".aa-al-row")
     expect(rows.first).to_contain_text("orders-api")
@@ -4017,7 +4020,7 @@ def test_the_api_list_leads_with_the_worst_api_and_filters_in_the_page(page, ser
     expect(rows).to_have_count(1)
     expect(rows.first).to_contain_text("legacy-v1")
     page.locator(".aa-fl-views button", has_text="All").click()
-    page.get_by_label("Search the APIs").fill("jwt")
+    page.get_by_label("Search the APIs").fill("jwt search-q")
     expect(rows).to_have_count(1)
     rows.first.locator(".aa-fl-open").click()
     assert _hash(page) == "#/apigateway/@api/search-api"
