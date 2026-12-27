@@ -2661,6 +2661,7 @@ ITS_FILE_QUESTION = re.compile(r"\b(?:csv|json|spreadsheet)\b.*\bfail|\bfail.*\b
                                re.IGNORECASE | re.DOTALL)
 FAILED_FILE = "failed-lambdas"
 INVESTIGATOR = "You are an investigator"
+SEARCH_WRITER = "You turn a description of files in Amazon S3"
 
 
 def _file_step(question: str, results: list[dict]) -> tuple[list, str]:
@@ -2707,7 +2708,8 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
     The scripted model. `only_answers` is what it says to any question but its own (`aws-analyzer demo`, where anyone
     can type one), and `thinks_for` how long it takes over each message, in seconds, so its work can be watched; without
     the first, it answers every question with its one plan. Given the query writer's tools, it writes queries instead
-    (tests/fake_query_writer.py); given show_case, it investigates (tests/fake_investigator.py).
+    (tests/fake_query_writer.py); given show_case, it investigates (tests/fake_investigator.py); asked for an S3 search, it writes one
+    (tests/fake_search_writer.py).
     """
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
@@ -2716,6 +2718,7 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
     sys.path.insert(0, str(FAKES))
     from fake_investigator import next_case_step
     from fake_query_writer import next_step
+    from fake_search_writer import search_reply
 
     def answer(health: dict, reports: list[dict]) -> str:
         failed = health.get("failed") or []
@@ -2809,7 +2812,9 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
                     {"name": name, "args": args, "id": f"{name}-{i}", "type": "tool_call"}
                     for i, (name, args) in enumerate(steps)])
 
-            if self.investigates:
+            if str(messages[0].content).startswith(SEARCH_WRITER):
+                reply = AIMessage(content=search_reply(question), usage_metadata=usage)
+            elif self.investigates:
                 move = next_case_step(messages)
                 reply = calls(*move.calls) if move.calls else calls(
                     ("final_answer", {"answer": move.answer, "findings": [], "follow_ups": []}))

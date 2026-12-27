@@ -10,6 +10,7 @@ import { Info } from "lucide-preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { BrowsedEntry, Service } from "../../api/types";
 import { readDenied } from "../../lib/denied";
+import { orderFor, scopeFor } from "../../lib/describe";
 import {
   browseRoute,
   fileFromUri,
@@ -43,6 +44,7 @@ import { LazyAnalytics } from "./analytics/LazyAnalytics";
 import { ArrivalPanel, ClipBar, ComingIn, DropVeil } from "./arrivals/ArrivalPanel";
 import { landedIn } from "./arrivals/transfers";
 import { useArrivals } from "./arrivals/useArrivals";
+import { useDescribing } from "./DescribeSearch";
 import { FileList, type ListProps, type Sorting } from "./FileList";
 import { FilePanel } from "./FilePanel";
 import { FolderPanel } from "./FolderPanel";
@@ -356,6 +358,12 @@ function FilesView({ service, args }: { service: Service; args: Record<string, s
   }, [place.uri, place.deep]);
 
   const scopes = scopeChoices(place.uri, place.deep);
+  const describing = useDescribing(place.uri, (described) => {
+    setText(described.search);
+    setScope(scopeFor(described.where, scopes, place.deep));
+    const order = orderFor(described.sort);
+    if (order) setSorting(order);
+  });
   const root = text.trim() ? scopeRoot(place.uri, scope) : "";
   const { search, stop: stopSearch } = useWideSearch(root, text);
   const lookedUp = useAutoLookUp(text, listing, scope === "here", lookUp);
@@ -433,6 +441,8 @@ function FilesView({ service, args }: { service: Service; args: Record<string, s
               scope={scope}
               scopes={scopes}
               onScope={setScope}
+              describing={bucket ? describing : null}
+              uri={place.uri}
               subfolders={{
                 deep: place.deep,
                 oneLevel: browseRoute({ uri: place.uri, deep: false }),
