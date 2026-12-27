@@ -1,0 +1,1 @@
+import{Od as e,Og as t,Rr as n,xg as r}from"./main-BuxaTuNI.js";t();function i({role:t}){return t?n(`a`,{href:e(t.split(`/`).at(-1)??t),children:n(`code`,{children:t})}):n(r,{children:`none`})}export{i as t};
