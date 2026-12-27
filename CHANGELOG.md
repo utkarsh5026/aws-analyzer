@@ -11,6 +11,10 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- ⚡ **Browser: say which logs you want, in your own words** ([#575](https://github.com/utkarsh5026/aws-analyzer/pull/575))
+  - Type "slow runs with a KeyError or a ClientError in the last 20 days" on a function's Logs tab and press *Ask in words*: a model writes the search, and each part it understood shows with a ✕ to leave it out.
+  - When a read stops before the time you asked for, the page says how far it got and asks to raise the limit, up to 100,000 lines.
+  - The model gets your request and the runs' field names, never a log line; it's the one picked on the Agent page.
 - 🪣 **Browser: describe the S3 files you want in a sentence** ([#573](https://github.com/utkarsh5026/aws-analyzer/pull/573))
   - *Describe it*, in the S3 search box, turns "big csv files nobody has touched in a month" into the search (`.csv >1GB older:30d`), runs it, and says how it read each vague word.
   - Your agent's model writes the search and is sent only your sentence, never a file's name. What a search can't do, such as looking inside files, it says.

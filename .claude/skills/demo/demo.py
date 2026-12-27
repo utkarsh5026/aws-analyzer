@@ -2708,8 +2708,8 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
     The scripted model. `only_answers` is what it says to any question but its own (`aws-analyzer demo`, where anyone
     can type one), and `thinks_for` how long it takes over each message, in seconds, so its work can be watched; without
     the first, it answers every question with its one plan. Given the query writer's tools, it writes queries instead
-    (tests/fake_query_writer.py); given show_case, it investigates (tests/fake_investigator.py); asked for an S3 search, it writes one
-    (tests/fake_search_writer.py).
+    (tests/fake_query_writer.py); given show_case, it investigates (tests/fake_investigator.py); asked for an S3 search
+    or one of a function's logs, it writes it (tests/fake_search_writer.py, tests/fake_log_search.py).
     """
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import AIMessage
@@ -2717,6 +2717,7 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
 
     sys.path.insert(0, str(FAKES))
     from fake_investigator import next_case_step
+    from fake_log_search import PROMPT_START, log_search_reply
     from fake_query_writer import next_step
     from fake_search_writer import search_reply
 
@@ -2812,7 +2813,9 @@ def _demo_model(only_answers: str = "", thinks_for: float = 0.0):
                     {"name": name, "args": args, "id": f"{name}-{i}", "type": "tool_call"}
                     for i, (name, args) in enumerate(steps)])
 
-            if str(messages[0].content).startswith(SEARCH_WRITER):
+            if str(messages[0].content).startswith(PROMPT_START):
+                reply = AIMessage(content=log_search_reply(question), usage_metadata=usage)
+            elif str(messages[0].content).startswith(SEARCH_WRITER):
                 reply = AIMessage(content=search_reply(question), usage_metadata=usage)
             elif self.investigates:
                 move = next_case_step(messages)

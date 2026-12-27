@@ -120,6 +120,7 @@ packages = ["src/aws_analyzer"]
 "tests/fake_investigator.py" = "aws_analyzer/server/demo_data/fake_investigator.py"
 "tests/fake_vpc_investigator.py" = "aws_analyzer/server/demo_data/fake_vpc_investigator.py"
 "tests/fake_live_execution.py" = "aws_analyzer/server/demo_data/fake_live_execution.py"
+"tests/fake_log_search.py" = "aws_analyzer/server/demo_data/fake_log_search.py"
 "tests/fake_logs.py" = "aws_analyzer/server/demo_data/fake_logs.py"
 "tests/fake_messaging.py" = "aws_analyzer/server/demo_data/fake_messaging.py"
 "tests/fake_opensearch.py" = "aws_analyzer/server/demo_data/fake_opensearch.py"

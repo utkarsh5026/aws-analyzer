@@ -57,16 +57,26 @@ export function runSummary(run: RunInfo): string {
 
 /**
  * The read the tab asks for: GET /api/lambda_functions/runs with the function, the time (`time`, the TimePicker's
- * readArgs: since=, until= or days=; none for the server's own, the last hour or a day for a request ID) and the
- * search.
+ * readArgs: since=, until= or days=; none for the server's own, the last hour or a day for a request ID), the search,
+ * the condition beside it (`where`) and how many log lines to go through (`lines`).
  */
 export function runsAddress(
   name: string,
-  options: { time: Record<string, string>; search: string; request: string; sort?: string; group?: string },
+  options: {
+    time: Record<string, string>;
+    search: string;
+    request: string;
+    sort?: string;
+    group?: string;
+    where?: string;
+    lines?: string;
+  },
 ): string {
   const query = new URLSearchParams({ name, ...options.time });
   if (options.request) query.set("request_id", options.request);
   else if (options.search) query.set("search", options.search);
+  if (options.where && !options.request) query.set("where", options.where);
+  if (options.lines) query.set("lines", options.lines);
   if (options.sort) query.set("sort", options.sort);
   if (options.group) query.set("group_by", options.group);
   return `api/lambda_functions/runs?${query.toString()}`;
