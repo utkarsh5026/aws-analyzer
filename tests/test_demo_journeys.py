@@ -182,7 +182,7 @@ def test_a_name_alone_opens_its_own_page_from_another_things(page, demo, name, m
     _go(page, f"#/messaging/@any/{name}")
     expect(_title(page)).to_contain_text(name)
     expect(page.locator(".aa-ov-verdict-head")).to_be_visible(timeout=READ_MS)
-    assert _hash(page) == moved_to
+    expect(page).to_have_url(re.compile(f"{re.escape(moved_to)}$"))
 
 
 def test_a_name_that_isnt_there_says_so_and_stays(page, demo):
