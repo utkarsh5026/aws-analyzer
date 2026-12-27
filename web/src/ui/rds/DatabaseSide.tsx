@@ -2,9 +2,10 @@
 
 import { Fragment } from "preact";
 import type { DatabasePage, LoadPage } from "../../api/rds";
+import { dayArgs, isOver } from "../../lib/dayWindow";
 import { dateWords } from "../../lib/ecs";
 import { monthlyMoney } from "../../lib/functionList";
-import { databasePage, loadAddress, QUERIES_TAB, supportWords } from "../../lib/rds";
+import { DEFAULT_DAYS, databasePage, loadAddress, loadWindowOf, QUERIES_TAB, supportWords } from "../../lib/rds";
 import { shareWords } from "../../lib/redshift";
 import { SqlText } from "../athena/parts";
 import { FL_STATUS, FL_STATUS_DOT } from "../listLook";
@@ -78,7 +79,7 @@ function Instances({ page }: { page: DatabasePage }) {
     <section class={`${OV_PANEL} aa-db-members ${OV_ENTER}`} style={{ "--aa-step": 7 }} aria-label="Its instances">
       <div class={OV_PANEL_HEAD}>
         <h2>{`${page.members.length} instances`}</h2>
-        <a href={databasePage(page.database.ref, QUERIES_TAB)}>Queries</a>
+        <a href={databasePage(page.database.ref, QUERIES_TAB, dayArgs(page, DEFAULT_DAYS))}>Queries</a>
       </div>
       <ul class="tw:m-0 tw:p-0 tw:list-none tw:text-[.86rem]">
         {page.members.map((member) => {
@@ -111,14 +112,16 @@ const SHOWN_STATEMENTS = 3;
 /** The statements that keep it busy, the heaviest first, read once the page is drawn; the Queries tab has them all. */
 function Busiest({ page }: { page: DatabasePage }) {
   const member = page.members.find((each) => each.load_days > 0);
-  const address = member && !page.database.is_stopped ? loadAddress(page.database.ref, member.name) : null;
+  const kept = dayArgs(page, DEFAULT_DAYS);
+  const window = isOver(page) ? loadWindowOf(kept, new Date()) : undefined;
+  const address = member && !page.database.is_stopped ? loadAddress(page.database.ref, member.name, window) : null;
   const { data } = useRead<LoadPage>(address);
   if (!member || !data?.queries.length) return null;
   return (
     <section class={`${OV_PANEL} aa-db-busiest ${OV_ENTER}`} style={{ "--aa-step": 4 }} aria-label="What keeps it busy">
       <div class={OV_PANEL_HEAD}>
         <h2>What keeps it busy</h2>
-        <a href={databasePage(page.database.ref, QUERIES_TAB, { member: member.name })}>All of them</a>
+        <a href={databasePage(page.database.ref, QUERIES_TAB, { member: member.name, ...kept })}>All of them</a>
       </div>
       <ol class="tw:m-0 tw:p-0 tw:list-none">
         {data.queries.slice(0, SHOWN_STATEMENTS).map((query) => (

@@ -103,7 +103,7 @@ def test_a_page_is_kept_until_its_refreshed(client, core):
     ("database", {"ref": "instance/nope"}, 404), ("database", {"ref": "table/orders"}, 400),
     ("database", {"ref": "instance/orders-db", "days": 90}, 400), ("load", {"ref": "instance/legacy-crm"}, 404),
     ("load", {"ref": "instance/orders-db", "member": "nope"}, 404),
-    ("load", {"ref": "instance/orders-db", "hours": 999}, 400),
+    ("load", {"ref": "instance/orders-db", "since": "42d"}, 400),
 ])
 def test_what_cant_be_read_says_why(client, path, params, status):
     answer = _get(client, path, **params)

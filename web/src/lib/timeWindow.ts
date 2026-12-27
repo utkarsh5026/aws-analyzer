@@ -3,12 +3,15 @@
  * another, or separate days), read from and written to the address (since=, until=, days=), turned into what the
  * server is asked for, described in words, understood from what someone types ("7d", "yesterday", "nov 3 to nov 9",
  * "nov 9, nov 27"), and laid out as a month of days to click. Every day is a UTC day, as the reports' numbers are.
+ * A page that reads whole days, at most so many, or no further back than AWS keeps, says so in `WindowLimits`.
  * Nothing here touches the page or the network; `now` is always passed in.
  */
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
 const DAYS_PER_WEEK = 7;
+const UNIT_MINUTES_PER_DAY = 1440;
+const LONGEST_PRESET = "90d";
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const UNIT_MINUTES: Record<string, number> = { m: 1, h: 60, d: 1440, w: 10080 };
 const UNIT_WORDS: Record<string, [string, string]> = {
@@ -32,6 +35,17 @@ export const MOST_DAYS = 14;
  */
 export type TimeWindow =
   { kind: "recent"; since: string } | { kind: "span"; from: string; to: string } | { kind: "days"; days: string[] };
+
+/**
+ * What a page can read. `clock` is how its days are counted: "moments" reads any stretch back from now; "rolling"
+ * reads days of 24 hours back from now; "calendar" reads whole UTC days, today's being the last. `mostDays` is the
+ * longest window, and `keepsDays` how far back there's anything to read.
+ */
+export interface WindowLimits {
+  clock: "moments" | "rolling" | "calendar";
+  mostDays: number;
+  keepsDays: number;
+}
 
 /** A quick pick: its id, what it's called, its short form beside it, and the window it stands for at `now`. */
 export interface Preset {
@@ -61,6 +75,7 @@ export interface DayCell {
   inMonth: boolean;
   isToday: boolean;
   isFuture: boolean;
+  isTooOld: boolean;
   mark: "" | "start" | "end" | "single" | "inside" | "picked";
   rowStart: boolean;
   rowEnd: boolean;
@@ -135,6 +150,7 @@ export const PRESETS: Preset[] = [
   { id: "7d", label: "Last 7 days", short: "7d", group: "days", window: () => recent("7d") },
   { id: "14d", label: "Last 14 days", short: "14d", group: "days", window: () => recent("14d") },
   { id: "30d", label: "Last 30 days", short: "30d", group: "days", window: () => recent("30d") },
+  { id: "90d", label: "Last 90 days", short: "90d", group: "days", window: () => recent("90d") },
   { id: "lastmonth", label: "Last month", short: "", group: "days", window: lastMonth },
 ];
 
@@ -149,6 +165,39 @@ function span(from: string, to: string): TimeWindow {
 /** Whether two windows read the same. */
 export function sameWindow(a: TimeWindow, b: TimeWindow): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** How many UTC days a window touches or, for a stretch, how many days of 24 hours it is. */
+export function windowDays(window: TimeWindow): number {
+  if (window.kind === "days") return window.days.length;
+  if (window.kind === "span") return daysBetween(window.from, window.to) + 1;
+  return relativeMinutes(window.since) / UNIT_MINUTES_PER_DAY;
+}
+
+/** Why a page can't read a window, in a sentence that says what it can ('' when it can). */
+export function windowProblem(window: TimeWindow, now: Date, limits: WindowLimits | undefined): string {
+  if (!limits) return "";
+  const days = windowDays(window);
+  if (limits.clock !== "moments" && !Number.isInteger(days)) return "This page reads whole days: try 1d, 3d or 7d.";
+  if (days > limits.mostDays) return `This page reads at most ${plural(limits.mostDays, "day")} at a time: pick fewer.`;
+  const ends = windowEnds(window, now);
+  if (ends && ends.from < oldestDay(now, limits))
+    return `That’s too far back: AWS keeps this for ${limits.keepsDays} days.`;
+  return "";
+}
+
+/** The first day there's anything to read. */
+function oldestDay(now: Date, limits: WindowLimits): string {
+  return addDays(dayOf(now), -limits.keepsDays);
+}
+
+/** The quick picks a page offers: every one it can read, the long ones only where it says how far it goes. */
+export function presetsFor(now: Date, limits?: WindowLimits): Preset[] {
+  if (!limits) return PRESETS.filter((preset) => preset.id !== LONGEST_PRESET);
+  return PRESETS.filter((preset) => {
+    if (limits.clock === "calendar" && preset.group === "recent") return false;
+    return !windowProblem(preset.window(now), now, limits);
+  });
 }
 
 /** The quick pick a window is, or null for one picked another way. */
@@ -241,7 +290,7 @@ function plural(count: number, word: string): string {
 }
 
 /** What the picker's button says for a window, and the exact times (or days) under it. */
-export function describeWindow(window: TimeWindow, now: Date): WindowWords {
+export function describeWindow(window: TimeWindow, now: Date, limits?: WindowLimits): WindowWords {
   if (window.kind === "days") {
     const label =
       window.days.length === 1 ? dayWords(window.days[0] ?? "", now) : `${window.days.length} separate days`;
@@ -249,8 +298,13 @@ export function describeWindow(window: TimeWindow, now: Date): WindowWords {
   }
   const preset = presetOf(window, now);
   if (window.kind === "recent") {
+    const label = preset?.label ?? stretchWords(window.since);
+    if (limits?.clock === "calendar") {
+      const first = windowEnds(window, now, limits)?.from ?? dayOf(now);
+      return { label, detail: `${dayWords(first, now)} 00:00 → now · UTC` };
+    }
     const from = now.getTime() - relativeMinutes(window.since) * MS_PER_MINUTE;
-    return { label: preset?.label ?? stretchWords(window.since), detail: `${momentWords(from, now)} → now · UTC` };
+    return { label, detail: `${momentWords(from, now)} → now · UTC` };
   }
   const reachesToday = window.to >= dayOf(now);
   const end = reachesToday ? "now" : `${dayWords(window.to, now)} 23:59`;
@@ -260,8 +314,8 @@ export function describeWindow(window: TimeWindow, now: Date): WindowWords {
 }
 
 /** The sentence under the picker saying what will be read. */
-export function readingSentence(window: TimeWindow, now: Date): string {
-  const { detail } = describeWindow(window, now);
+export function readingSentence(window: TimeWindow, now: Date, limits?: WindowLimits): string {
+  const { detail } = describeWindow(window, now, limits);
   const times = detail.replace(" · UTC", "");
   if (window.kind === "days") {
     const count = window.days.length;
@@ -319,8 +373,20 @@ function understoodDays(parts: string[], now: Date, allowDays: boolean): Underst
   return { window, says: `Understood: ${describeWindow(window, now).label}.` };
 }
 
-/** What someone typed, as a window, with a sentence saying what was understood (or what to try instead). */
-export function understand(text: string, now: Date, { allowDays = true } = {}): Understood {
+/** What's understood when someone types a time, and what it can't be. */
+interface UnderstandOptions {
+  allowDays?: boolean;
+  limits?: WindowLimits | undefined;
+}
+
+/** What someone typed, as a window this page can read, with a sentence saying what was understood (or what to try). */
+export function understand(text: string, now: Date, { allowDays = true, limits }: UnderstandOptions = {}): Understood {
+  const understood = understoodText(text, now, allowDays);
+  const problem = understood.window ? windowProblem(understood.window, now, limits) : "";
+  return problem ? { window: null, says: problem } : understood;
+}
+
+function understoodText(text: string, now: Date, allowDays: boolean): Understood {
   const typed = text.trim().toLowerCase();
   if (!typed) return { window: null, says: "" };
   const preset = PRESETS.find((each) => each.label.toLowerCase() === typed || each.id === typed);
@@ -342,17 +408,20 @@ export function understand(text: string, now: Date, { allowDays = true } = {}): 
 }
 
 /** The days a window covers, as the calendar marks them: its first and last day (a stretch's from its start). */
-export function windowEnds(window: TimeWindow, now: Date): { from: string; to: string } | null {
+export function windowEnds(window: TimeWindow, now: Date, limits?: WindowLimits): { from: string; to: string } | null {
   if (window.kind === "days") return null;
   if (window.kind === "span") return { from: window.from, to: window.to };
+  if (limits?.clock === "calendar") {
+    return { from: addDays(dayOf(now), 1 - Math.ceil(windowDays(window))), to: dayOf(now) };
+  }
   const from = dayOf(now.getTime() - relativeMinutes(window.since) * MS_PER_MINUTE);
   return { from, to: dayOf(now) };
 }
 
-function markOf(day: string, window: TimeWindow, pending: string | null, now: Date): DayCell["mark"] {
+function markOf(day: string, { window, pending, now, limits }: CalendarLook): DayCell["mark"] {
   if (window.kind === "days") return window.days.includes(day) ? "picked" : "";
   if (pending) return day === pending ? "single" : "";
-  const ends = windowEnds(window, now);
+  const ends = windowEnds(window, now, limits);
   if (!ends) return "";
   if (ends.from === ends.to) return day === ends.from ? "single" : "";
   if (day === ends.from) return "start";
@@ -382,16 +451,25 @@ export function monthTitle(at: Month): string {
   });
 }
 
+/** What the calendar marks: the window being picked, the first day clicked of a range, and what can be read. */
+export interface CalendarLook {
+  window: TimeWindow;
+  pending: string | null;
+  now: Date;
+  limits?: WindowLimits | undefined;
+}
+
 /**
  * The calendar's days for a month, in weeks from Monday: the days of the weeks it touches (the other months' dimmed),
  * each marked by the window being picked (or the first day clicked of a range, `pending`).
  */
-export function monthCells(at: Month, window: TimeWindow, pending: string | null, now: Date): DayCell[] {
+export function monthCells(at: Month, look: CalendarLook): DayCell[] {
   const first = Date.UTC(at.year, at.month, 1);
   const leading = (new Date(first).getUTCDay() + 6) % DAYS_PER_WEEK;
   const inMonth = new Date(Date.UTC(at.year, at.month + 1, 0)).getUTCDate();
   const total = Math.ceil((leading + inMonth) / DAYS_PER_WEEK) * DAYS_PER_WEEK;
-  const today = dayOf(now);
+  const today = dayOf(look.now);
+  const oldest = look.limits ? oldestDay(look.now, look.limits) : "";
   const start = dayOf(first - leading * MS_PER_DAY);
   return Array.from({ length: total }, (_, index) => {
     const day = addDays(start, index);
@@ -401,7 +479,8 @@ export function monthCells(at: Month, window: TimeWindow, pending: string | null
       inMonth: Number(day.slice(5, 7)) - 1 === at.month,
       isToday: day === today,
       isFuture: day > today,
-      mark: markOf(day, window, pending, now),
+      isTooOld: day < oldest,
+      mark: markOf(day, look),
       rowStart: index % DAYS_PER_WEEK === 0,
       rowEnd: index % DAYS_PER_WEEK === DAYS_PER_WEEK - 1,
     };

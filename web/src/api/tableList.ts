@@ -51,7 +51,8 @@ export interface TableListNote {
 export interface TableListing {
   region: string;
   steps: TableListStep[];
-  hours: number;
+  days: number;
+  until: string | null;
   tables: ListedTable[];
   notes: TableListNote[];
   metrics_read: number;

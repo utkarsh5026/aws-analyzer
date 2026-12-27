@@ -11,8 +11,9 @@ import json
 import shlex
 import statistics
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _duration, _plural, human_age
 from ..helpers import FAILED_STATUSES, STATUS_WORDS, console_url, loads, short_cause
 from ..models import Attempt, Callee, Execution, ExecutionDetail, StepRun
@@ -167,12 +168,13 @@ def _time_words(summary: ExecutionsSummary) -> str:
     return f"Typically {_duration(summary.median)}{slowest}."
 
 
-def executions_verdict(summary: ExecutionsSummary, *, days: int, truncated: bool, now: datetime) -> MachineVerdict:
+def executions_verdict(summary: ExecutionsSummary, *, days: int, truncated: bool, now: datetime,
+                       until: date | None = None) -> MachineVerdict:
     """
-    How the executions listed went, in one sentence, the facts under it and its tone: none started, some didn't
-    succeed (bad when as many as FAILURE_RATE_WARN), or all succeeded.
+    How the executions listed over `days` days (up to `until`) went, in one sentence, the facts under it and its tone:
+    none started, some didn't succeed (bad when as many as FAILURE_RATE_WARN), or all succeeded.
     """
-    window = f"in the last {_plural(days, 'day')}"
+    window = f"in {last_days(days, until)}"
     which = f"the newest {summary.total:,}" if truncated else f"the {summary.total:,}"
     if not summary.total:
         return MachineVerdict(f"No execution started {window}.", "Pick a longer window to see older ones.", "")

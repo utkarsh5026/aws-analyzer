@@ -1,5 +1,5 @@
 /**
- * An instance's load over the last day: the sessions at work or waiting at once, stacked by what they waited for, against
+ * An instance's load over time: the sessions at work or waiting at once, stacked by what they waited for, against
  * the line of its vCPUs, the most it can run at once. What's above the line waits its turn. The statement picked under the
  * chart is drawn over it, so its part of each moment shows.
  */
@@ -32,6 +32,8 @@ interface ChartProps {
   load: LoadPage;
   history: LoadHistory;
   picked: PageQuery;
+  /** The time it covers, in words. */
+  when: string;
 }
 
 function scaleOf({ load, history }: ChartProps, width: number) {
@@ -192,13 +194,13 @@ function Plot({ width, ...props }: ChartProps & { width: number }) {
 }
 
 export function LoadChart(props: ChartProps) {
-  const { history, picked, load } = props;
+  const { history, picked, when } = props;
   const [box, width] = useWidth<HTMLDivElement>();
   return (
     <section class={`${OV_PANEL} aa-db-load ${OV_ENTER}`} style={{ "--aa-step": 1 }} aria-label="Its load over time">
       <div class={OV_PANEL_HEAD}>
         <h2>{history.peak ? `Busiest on ${momentWords(history.peak.at)}` : "Its load"}</h2>
-        <span>{`sessions working or waiting at once, the last ${load.hours} hours`}</span>
+        <span>{`sessions working or waiting at once · ${when}`}</span>
       </div>
       <div ref={box} class="tw:relative tw:mt-2">
         {width > 0 ? <Plot {...props} width={width} /> : <div style={{ height: `${HEIGHT}px` }} />}

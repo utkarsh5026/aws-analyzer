@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass, field
-from datetime import datetime
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime
 
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -29,12 +29,15 @@ from ..dynamodb.answers import serious_answer, why_answer
 from ..dynamodb.models import TableInfo, TableMetrics
 from ..dynamodb.overview import AccessPath, TableCostPart, TableVerdict, table_overview
 from ..dynamodb.words import _STREAM_VIEWS, _TABLE_CLASSES, _TTL_STATES, _billing_label
+from .list_windows import ListWindow, WindowReads, list_window
 from .page_parts import PageAnswer, PageFinding, page_answers, page_findings
 from .runner import ReportRunner
 
 SERVICE = "dynamodb"
 PAGE_KEPT = 120
-METRIC_HOURS = 24
+DAYS = 1
+LONGEST_DAYS = 30
+HOURS_A_DAY = 24
 _ARN_REGION = 3
 
 
@@ -109,6 +112,8 @@ class TablePage:
     tags: dict[str, str] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
     answers: list[PageAnswer] = field(default_factory=list)
+    days: int = DAYS
+    until: date | None = None
 
 
 def _region_of(arn: str) -> str:
@@ -171,8 +176,8 @@ def _settings(info: TableInfo) -> list[PageSetting]:
 def table_page(info: TableInfo, metrics: TableMetrics | None, prices: dict[str, float], read_at: datetime,
                read_errors: dict[str, str]) -> TablePage:
     """
-    The page, from what was read (pure): the table, its last day in CloudWatch (None when it couldn't be read), the
-    prices, when it was read and what couldn't be.
+    The page, from what was read (pure): the table, its numbers in CloudWatch (None when they couldn't be read),
+    the prices, when it was read and what couldn't be.
     """
     overview = table_overview(info, metrics, prices)
     return TablePage(
@@ -187,7 +192,7 @@ def table_page(info: TableInfo, metrics: TableMetrics | None, prices: dict[str, 
 @dataclass
 class _Kept:
     page: TablePage
-    read_at: float
+    seconds_at: float
 
 
 class TablePages:
@@ -197,27 +202,28 @@ class TablePages:
 
     def __init__(self, runner: ReportRunner) -> None:
         self.runner = runner
-        self._kept: dict[str, _Kept] = {}
+        self._reads: WindowReads[_Kept] = WindowReads(PAGE_KEPT)
         self._lock = threading.Lock()
 
-    def page(self, name: str, *, refresh: bool = False) -> TablePage:
+    def page(self, name: str, *, days: int = DAYS, until: date | None = None, refresh: bool = False) -> TablePage:
         """
-        One table's page, from what's kept unless it's older than PAGE_KEPT or `refresh`.
+        One table's page, its numbers over the last `days` or those up to the day `until`, from what's kept unless it's
+        older than PAGE_KEPT or `refresh`. Raises ValueError for too many days.
         """
+        window = list_window(days, until, most=LONGEST_DAYS)
         with self._lock:
-            kept = self._kept.get(name)
-            if kept is not None and not refresh and time.monotonic() - kept.read_at < PAGE_KEPT:
-                return kept.page
-            page = self._read(name)
-            self._kept[name] = _Kept(page, time.monotonic())
-            return page
+            kept = None if refresh else self._reads.fresh((name, window))
+            if kept is None:
+                kept = self._reads.keep((name, window), _Kept(self._read(name, window), time.monotonic()))
+            return kept.page
 
-    def _read(self, name: str) -> TablePage:
+    def _read(self, name: str, window: ListWindow) -> TablePage:
         core = self.runner.core(SERVICE)
         info = core.describe(name)
         metrics, errors = None, {}
         try:
-            metrics = core.table_metrics(name, hours=METRIC_HOURS)
+            metrics = core.table_metrics(name, hours=window.days * HOURS_A_DAY, until=window.until)
         except (ClientError, BotoCoreError) as exc:
             errors["CloudWatch numbers"] = _error_name(exc)
-        return table_page(info, metrics, core.prices, _utcnow(), errors)
+        page = table_page(info, metrics, core.prices, _utcnow(), errors)
+        return replace(page, days=window.days, until=window.until)

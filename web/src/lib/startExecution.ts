@@ -5,9 +5,11 @@
 
 import type { ExecutionView, StartedExecution, StartingInput, StartSetup } from "../api/stepfunctions";
 import { DEFAULT_DAYS } from "./apiPage";
+import type { DayWindow } from "./dayWindow";
 import type { ExecutionRef } from "./executionPage";
 import { machinePage, START_TAB, STEPFUNCTIONS } from "./machinePage";
 
+const USUAL: DayWindow = { days: DEFAULT_DAYS };
 export const EMPTY_INPUT = "{}";
 
 const EXPRESS_MARK = ":express:";
@@ -15,7 +17,7 @@ const BAD_IN_NAME = /[\s<>{}[\]?*"#%\\^|~`$&,;:/]/;
 const OPEN = new Set(["RUNNING", "PENDING_REDRIVE"]);
 
 /** The Start tab, with an execution's input when one is to be started again. */
-export function startPage(machine: string, execution?: ExecutionRef, days = DEFAULT_DAYS): string {
+export function startPage(machine: string, execution?: ExecutionRef, days: DayWindow = USUAL): string {
   if (!execution) return machinePage(machine, START_TAB, days);
   const isExpress = execution.arn.includes(EXPRESS_MARK);
   const options: Record<string, string> = { execution: isExpress ? execution.arn : execution.name };

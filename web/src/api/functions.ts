@@ -69,6 +69,7 @@ export interface FunctionList {
   region_choices: string[];
   steps: ListStep[];
   days: number;
+  until: string | null;
   functions: ListedFunction[];
   notes: ListNote[];
   metrics_read: number;

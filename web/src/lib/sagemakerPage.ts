@@ -19,8 +19,10 @@ import type {
   TrainingPage,
 } from "../api/sagemaker";
 import type { Action } from "../blocks/types";
+import { askedDays, type DayLimits, type DayWindow, dayLimits, dayQuery, pickedWindow } from "./dayWindow";
 import { pageRoute, routeFor } from "./route";
 import { MACHINE_PAGE, SAGEMAKER } from "./thisMachine";
+import { readArgs } from "./timeWindow";
 
 export const TRAINING_JOB_KIND = "training_job";
 export const MACHINE_TAB = MACHINE_PAGE;
@@ -31,13 +33,16 @@ export const TRAINING_TAB = "training";
 export const ENDPOINTS_TAB = "endpoints";
 export const PIPELINES_TAB = "pipelines";
 export const ACCESS_TAB = "access";
-export const DAY_CHOICES = [1, 7, 30, 90];
 
 const DAY_MS = 86_400_000;
 const PERCENT = 100;
-const MOST_DAYS = 90;
 const SMALL_MONEY = 0.01;
-const DEFAULT_DAYS: Record<string, number> = { [TRAINING_TAB]: 7, [ENDPOINTS_TAB]: 30, [ACCESS_TAB]: 30 };
+/** What each tab that reads a window can read: jobs and events by when they happened, requests by the UTC day. */
+const TAB_LIMITS: Record<string, DayLimits> = {
+  [TRAINING_TAB]: dayLimits("rolling", 7, 90),
+  [ENDPOINTS_TAB]: dayLimits("calendar", 30, 90),
+  [ACCESS_TAB]: dayLimits("rolling", 30, 90, 90),
+};
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** One tab: its address, its label, what its hover card says, and whether it's about the whole account. */
@@ -146,19 +151,23 @@ export function sagemakerAddress(part: string, options: Record<string, string> =
   return `api/${SAGEMAKER}/${part}${filled.length ? `?${new URLSearchParams(filled).toString()}` : ""}`;
 }
 
-/** The days a tab reads: the address's days=, a since= of whole days ('30d'), else the tab's own. */
-export function tabDays(tab: string, args: Record<string, string>): number {
-  const asked = Number(args.days || /^(\d+)d$/.exec(args.since ?? "")?.[1] || 0);
-  const isUsable = Number.isInteger(asked) && asked >= 1 && asked <= MOST_DAYS;
-  return isUsable ? asked : (DEFAULT_DAYS[tab] ?? 0);
+/** The days a tab reads and what it can read, or null for a tab that shows how things are now. */
+export function tabDays(
+  tab: string,
+  args: Record<string, string>,
+  now = new Date(),
+): { days: DayWindow; limits: DayLimits } | null {
+  const limits = TAB_LIMITS[tab];
+  return limits ? { days: askedDays(args, limits, now), limits } : null;
 }
 
 /** The address a tab is read from, for the options its own address holds. */
-export function tabAddress(tab: string, args: Record<string, string>): string {
+export function tabAddress(tab: string, args: Record<string, string>, now = new Date()): string {
   if (tab === DISK_TAB) return sagemakerAddress(tab, { path: args.path ?? "" });
-  if (tab === TRAINING_TAB) return sagemakerAddress(tab, { since: `${tabDays(tab, args)}d` });
-  if (tab === ENDPOINTS_TAB || tab === ACCESS_TAB) return sagemakerAddress(tab, { days: String(tabDays(tab, args)) });
-  return sagemakerAddress(tab);
+  const asked = tabDays(tab, args, now);
+  if (!asked) return sagemakerAddress(tab);
+  if (tab === TRAINING_TAB) return sagemakerAddress(tab, readArgs(pickedWindow(asked.days), now));
+  return sagemakerAddress(tab, dayQuery(asked.days));
 }
 
 const FIRST_ARGUMENT: Record<string, string> = {
@@ -180,7 +189,7 @@ const TAB_OF_COMMAND: Record<string, string> = {
   pipelines: PIPELINES_TAB,
   pipeline_run: PIPELINES_TAB,
 };
-const KEPT_OPTIONS = new Set(["path", "since", "days", "pipeline", "run"]);
+const KEPT_OPTIONS = new Set(["path", "since", "until", "days", "pipeline", "run"]);
 
 function textsOf(action: Action): Record<string, string> {
   const named: Record<string, unknown> = { ...action.kwargs };
@@ -309,14 +318,15 @@ export interface Tick {
 }
 
 /** `count` ticks evenly spread from `since` to `until`, the last one 'now'. */
-export function timeTicks(since: string, until: string, count: number): Tick[] {
+export function timeTicks(since: string, until: string, count: number, now = Date.now()): Tick[] {
   const start = Date.parse(since);
   const length = Date.parse(until) - start;
+  const reachesNow = Date.parse(until) > now - DAY_MS / 24;
   return Array.from({ length: count }, (_, index) => {
     const share = index / Math.max(1, count - 1);
     const moment = start + length * share;
     const label = length <= DAY_MS ? clockWords(moment) : dayLabel(moment);
-    return { at: share * PERCENT, label: index === count - 1 ? "now" : label };
+    return { at: share * PERCENT, label: index === count - 1 && reachesNow ? "now" : label };
   });
 }
 

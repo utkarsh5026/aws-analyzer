@@ -6,6 +6,7 @@
 
 import { Fragment } from "preact";
 import type { Advice, SqlQuestion, WarehousePage } from "../../api/redshift";
+import { daysWords } from "../../lib/dayWindow";
 import { shareWords } from "../../lib/redshift";
 import { SqlBlock } from "../athena/parts";
 import { CodeCard } from "../CodeCard";
@@ -27,7 +28,7 @@ function TimeSpent({ page }: { page: WarehousePage }) {
     <section class={`${OV_PANEL} aa-rs-stages`} aria-label="Where their time went">
       <div class={OV_PANEL_HEAD}>
         <h2>Where their time went</h2>
-        <span>{`${page.days} days`}</span>
+        <span>{`${daysWords(page)}`}</span>
       </div>
       {page.stages.length ? (
         <>

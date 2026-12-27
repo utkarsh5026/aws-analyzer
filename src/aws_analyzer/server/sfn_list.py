@@ -18,7 +18,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -33,10 +33,12 @@ from ..stepfunctions.analysis import (
 )
 from ..stepfunctions.helpers import machine_name
 from ..stepfunctions.models import MachineNumbers, StateMachine
+from .list_windows import ListWindow, WindowReads, list_window
 from .page_parts import PageFinding, page_findings
 
 STEPS = ("list", "numbers")
 DAYS = 7
+LONGEST_DAYS = 30
 LIST_KEPT = 300.0
 _MOST_NAMED = 3
 
@@ -104,6 +106,7 @@ class MachineList:
     region: str
     steps: list[str]
     days: int
+    until: date | None
     machines: list[ListedMachine]
     notes: list[ListNote]
     metrics_read: int
@@ -194,35 +197,37 @@ class MachineLister:
     """
 
     def __init__(self) -> None:
-        self._kept: _Kept | None = None
+        self._reads: WindowReads[_Kept] = WindowReads(LIST_KEPT)
         self._lock = threading.Lock()
 
-    def read(self, core: Any, *, step: str = "list", refresh: bool = False) -> MachineList:
+    def read(self, core: Any, *, step: str = "list", refresh: bool = False, days: int = DAYS,
+             until: date | None = None) -> MachineList:
         """
         The region's state machines read up to `step` ('list' or 'numbers'), the list made first when it wasn't;
-        refresh=True reads them again. Raises ValueError for a step there isn't.
+        refresh=True reads them again. The numbers cover the last `days`, or those up to the day `until`. Raises ValueError for a
+        step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
+        window = list_window(days, until, most=LONGEST_DAYS)
         wanted = list(STEPS[: STEPS.index(step) + 1])
         with self._lock:
-            kept = self._kept
-            is_stale = kept is None or refresh or time.monotonic() - kept.seconds_at >= LIST_KEPT
-            if kept is None or is_stale:
+            kept = None if refresh else self._reads.fresh(window)
+            is_stale = kept is None
+            if kept is None:
                 machines, errors = core.state_machines()
-                kept = _Kept(machines, dict(errors), ["list"], time.monotonic())
-                self._kept = kept
+                kept = self._reads.keep(window, _Kept(machines, dict(errors), ["list"], time.monotonic()))
             missing = [name for name in wanted if name not in kept.steps]
             for name in missing:
-                self._add(core, kept, name)
+                self._add(core, kept, name, window)
             from_memory = not is_stale and not missing
-        return self._answer(core, kept, from_memory=from_memory)
+        return self._answer(core, kept, window, from_memory=from_memory)
 
     @staticmethod
-    def _add(core: Any, kept: _Kept, step: str) -> None:
+    def _add(core: Any, kept: _Kept, step: str, window: ListWindow) -> None:
         if step == "numbers" and kept.machines:
             try:
-                kept.numbers, kept.metrics_read = core.numbers(kept.machines, days=DAYS)
+                kept.numbers, kept.metrics_read = core.numbers(kept.machines, days=window.days, until=window.until)
             except ClientError as exc:
                 kept.errors["metrics"] = _error_code(exc)
             except BotoCoreError as exc:
@@ -230,12 +235,12 @@ class MachineLister:
         kept.steps.append(step)
 
     @staticmethod
-    def _answer(core: Any, kept: _Kept, *, from_memory: bool) -> MachineList:
+    def _answer(core: Any, kept: _Kept, window: ListWindow, *, from_memory: bool) -> MachineList:
         has_numbers = "numbers" in kept.steps and "metrics" not in kept.errors
         machines = [listed_machine(machine, kept.numbers.get(machine.arn) if has_numbers else None, core.prices)
                     for machine in kept.machines]
         return MachineList(
-            region=core.region, steps=list(kept.steps), days=DAYS, machines=machines,
+            region=core.region, steps=list(kept.steps), days=window.days, until=window.until, machines=machines,
             notes=list_notes(core.region, kept.errors), metrics_read=kept.metrics_read,
             read_cost=kept.metrics_read * core.prices["metric_read"], read_at=_utcnow(), from_memory=from_memory,
         )

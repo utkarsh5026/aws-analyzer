@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import statistics
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from ..._kit.fmt import _plural, human_age
 from ..models import DataSourceInfo, FileInventory, IngestionJob, KnowledgeBaseInfo
@@ -143,16 +143,23 @@ def sync_outcome(job: IngestionJob) -> tuple[str, str]:
     return OUTCOMES.get(job.status, (job.status.capitalize().replace("_", " "), ""))
 
 
-def sync_totals(jobs: list[IngestionJob], since: datetime) -> SyncTotals:
+def syncs_within(jobs: list[IngestionJob], since: datetime, until: datetime | None = None) -> list[IngestionJob]:
     """
-    The syncs that started since `since`, added up (see SyncTotals).
+    The syncs that started from `since` on, before `until` when there is one.
     """
-    recent = [job for job in jobs if job.started and job.started >= since]
-    took = [job.duration.total_seconds() for job in recent if job.status == COMPLETE_SYNC and job.duration]
+    started = [job for job in jobs if job.started and job.started >= since]
+    return started if until is None else [job for job in started if job.started < until]
+
+
+def sync_totals(jobs: list[IngestionJob]) -> SyncTotals:
+    """
+    These syncs added up (see SyncTotals).
+    """
+    took = [job.duration.total_seconds() for job in jobs if job.status == COMPLETE_SYNC and job.duration]
     return SyncTotals(
-        ran=len(recent),
-        failed=sum(1 for job in recent if job.status == FAILED_SYNC),
-        changed=sum(job.new + job.modified + job.deleted for job in recent),
+        ran=len(jobs),
+        failed=sum(1 for job in jobs if job.status == FAILED_SYNC),
+        changed=sum(job.new + job.modified + job.deleted for job in jobs),
         typical_seconds=statistics.median(took) if took else None,
     )
 
@@ -198,10 +205,3 @@ def syncs_verdict(info: KnowledgeBaseInfo, jobs: list[IngestionJob], waiting: in
     if waiting:
         return OverviewVerdict(waiting_words, f"{ago} Answers use the old versions until the next one.".strip(), "warn")
     return OverviewVerdict("The last syncs took in every file", ago, "ok")
-
-
-def syncs_since(now: datetime, days: int) -> datetime:
-    """
-    When a window of the last `days` days starts.
-    """
-    return now - timedelta(days=days)

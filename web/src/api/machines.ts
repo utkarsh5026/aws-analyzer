@@ -61,6 +61,7 @@ export interface MachineList {
   region: string;
   steps: MachineListStep[];
   days: number;
+  until: string | null;
   machines: ListedMachine[];
   notes: MachineListNote[];
   metrics_read: number;

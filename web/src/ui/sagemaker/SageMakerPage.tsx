@@ -17,7 +17,6 @@ import type {
 import type { Service } from "../../api/types";
 import {
   ACCESS_TAB,
-  DAY_CHOICES,
   DISK_TAB,
   ENDPOINTS_TAB,
   ENVS_TAB,
@@ -31,6 +30,7 @@ import {
   tabAddress,
   tabDays,
 } from "../../lib/sagemakerPage";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { OV } from "../look";
 import { Trouble } from "../nim/Said";
 import { Waiting } from "../scenes/Scene";
@@ -61,23 +61,6 @@ interface TabProps {
   tab: SageMakerTab;
 }
 
-function DayPick({ tab, days }: { tab: string; days: number }) {
-  return (
-    <span class="aa-sm-days tw:inline-flex tw:items-center tw:gap-1">
-      {DAY_CHOICES.map((each) => (
-        <a
-          key={each}
-          href={sagemakerPage(tab, { days: String(each) })}
-          class={`tw:py-0.5 tw:px-2 tw:rounded-md tw:no-underline tw:text-[.8rem] ${each === days ? "tw:bg-paper-2 tw:text-ink tw:font-semibold" : "tw:text-muted"}`}
-          aria-current={each === days ? "true" : undefined}
-        >
-          {each === 1 ? "1 day" : `${each} days`}
-        </a>
-      ))}
-    </span>
-  );
-}
-
 function Body({ tab, page, args }: { tab: string; page: unknown; args: Record<string, string> }) {
   if (tab === DISK_TAB) return <Disk page={page as DiskPage} />;
   if (tab === ENVS_TAB) return <Environments page={page as EnvsPage} />;
@@ -94,7 +77,7 @@ function ReadTab({ service, args, tab }: TabProps) {
   const again = `${base.includes("?") ? "&" : "?"}refresh=true&n=${readings}`;
   const read = useRead<{ read_at: string; region?: string }>(readings ? `${base}${again}` : base);
   const page = read.data;
-  const days = tabDays(tab.key, args);
+  const asked = tabDays(tab.key, args);
   useEffect(() => {
     if (page) rememberCount(tab.key, page);
   }, [page, tab.key]);
@@ -106,13 +89,24 @@ function ReadTab({ service, args, tab }: TabProps) {
         line={aboutLine(tab, page?.region ?? "")}
         controls={
           <ReadControls readAt={page?.read_at ?? ""} reading={read.reading} onRead={() => setReadings(readings + 1)}>
-            {days ? <DayPick tab={tab.key} days={days} /> : null}
+            {asked ? (
+              <DaysPicker
+                id="aa-sm-time"
+                days={asked.days}
+                limits={asked.limits}
+                hrefFor={(picked) => sagemakerPage(tab.key, picked)}
+                disabled={read.reading}
+              />
+            ) : null}
           </ReadControls>
         }
       />
       <div class={`${OV} aa-sm`}>
         {read.error ? <Trouble>{`Couldn't read ${tab.label.toLowerCase()}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? <Waiting service="sagemaker_env">{WAITING[tab.key]}</Waiting> : null}
+        {asked && tab.key === ENDPOINTS_TAB ? (
+          <PastDays days={asked.days} now="Which endpoints there are, and their cost," />
+        ) : null}
         {page ? <Body tab={tab.key} page={page} args={args} /> : null}
       </div>
     </>

@@ -8,6 +8,7 @@ nothing themselves, drop it. All of it comes from the Overview already read; no 
 from __future__ import annotations
 
 from ..._kit.answers import SERIOUS, WHY, QuickAnswer
+from ..._kit.days import over_days
 from ..._kit.fmt import _plural
 from ..helpers import agree, arn_name, seconds_words
 from ..models import Consumer, Overview, Queue, Rule, Subscription, Target, Topic
@@ -131,7 +132,7 @@ def _backlog_why(overview: Overview, queue: Queue, key: str) -> QuickAnswer:
     Why messages wait: no reader, one that's off, or one that finishes fewer than arrive.
     """
     numbers = overview.queue_numbers.get(queue.arn)
-    days = _plural(overview.days, "day")
+    days = over_days(overview.days, overview.until)
     if key == OFF:
         return _reader_off(queue.consumers)
     if numbers is None or not numbers.received:

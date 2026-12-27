@@ -19,7 +19,7 @@ from moto import mock_aws
 from aws_analyzer.bedrock_kb import BedrockKBAnalyzer, BedrockKBView
 from aws_analyzer.bedrock_kb.analysis.deciding import compare_retrievals
 from aws_analyzer.bedrock_kb.analysis.search_story import check_verdict, compare_verdict, search_verdict
-from aws_analyzer.bedrock_kb.analysis.syncs import sync_outcome, sync_totals, syncs_verdict
+from aws_analyzer.bedrock_kb.analysis.syncs import sync_outcome, sync_totals, syncs_verdict, syncs_within
 from aws_analyzer.bedrock_kb.models import (
     DataSourceInfo, EvalCase, EvalReport, IngestionJob, KnowledgeBaseInfo, Passage, Retrieval,
 )
@@ -147,7 +147,7 @@ def test_every_syncs_verdict_on_its_own():
 
 def test_the_totals_count_only_the_window():
     jobs = [_job("COMPLETE", 1, new=2, deleted=1), _job("FAILED", 2), _job("COMPLETE", 40, new=9)]
-    totals = sync_totals(jobs, NOW - timedelta(days=30))
+    totals = sync_totals(syncs_within(jobs, NOW - timedelta(days=30)))
     assert (totals.ran, totals.failed, totals.changed, totals.typical_seconds) == (2, 1, 3, 120.0)
     assert sync_outcome(_job("STOPPED", 1)) == ("Stopped", "warn")
 

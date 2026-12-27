@@ -14,15 +14,16 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.blockjson import _prose_parts
 from .._kit.errors import _why
 from .._kit.fmt import _utcnow
 from ..rds.analysis import Limit, database_overview, monthly_cost, problem_rank, tightest
-from ..rds.analyzer import PERMISSIONS, USAGE_DAYS
+from ..rds.analyzer import LONGEST_DAYS, PERMISSIONS, USAGE_DAYS
 from ..rds.models import DatabaseFacts, RegionDatabases
+from .list_windows import ListWindow, WindowReads, list_window
 from .page_parts import PageFinding, page_findings
 
 STEPS = ("list", "usage")
@@ -79,6 +80,7 @@ class DatabaseListing:
     region: str
     steps: list[str]
     days: int
+    until: date | None
     databases: list[ListedDatabase]
     notes: list[ListNote]
     metrics_read: int
@@ -136,32 +138,35 @@ class DatabaseLister:
     """
 
     def __init__(self) -> None:
-        self._kept: _Kept | None = None
+        self._reads: WindowReads[_Kept] = WindowReads(LIST_KEPT)
         self._lock = threading.Lock()
 
-    def read(self, core: Any, *, step: str = "list", refresh: bool = False) -> DatabaseListing:
+    def read(self, core: Any, *, step: str = "list", refresh: bool = False, days: int = USAGE_DAYS,
+             until: date | None = None) -> DatabaseListing:
         """
         The region's databases read up to `step` ('list' or 'usage'), the list made first when it wasn't; refresh=True
-        reads them again. Raises ValueError for a step there isn't.
+        reads them again. The numbers cover the last `days`, or those up to the day `until`. Raises ValueError for a
+        step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
+        window = list_window(days, until, most=LONGEST_DAYS)
         with self._lock:
-            kept = self._kept
-            if kept is None or refresh or time.monotonic() - kept.seconds_at >= LIST_KEPT:
-                kept = self._kept = _Kept(core.databases(), ["list"], time.monotonic(), _utcnow())
+            kept = None if refresh else self._reads.fresh(window)
+            if kept is None:
+                kept = self._reads.keep(window, _Kept(core.databases(), ["list"], time.monotonic(), _utcnow()))
             if step == "usage" and step not in kept.steps:
                 before = core.metrics_read
-                core.add_usage(kept.found.databases)
+                core.add_usage(kept.found.databases, days=days, until=until)
                 kept.metrics_read = core.metrics_read - before
                 kept.steps.append(step)
-            return self._answer(core, kept)
+            return self._answer(core, kept, window)
 
     @staticmethod
-    def _answer(core: Any, kept: _Kept) -> DatabaseListing:
+    def _answer(core: Any, kept: _Kept, window: ListWindow) -> DatabaseListing:
         found = kept.found
         return DatabaseListing(
-            region=found.region, steps=list(kept.steps), days=USAGE_DAYS,
+            region=found.region, steps=list(kept.steps), days=window.days, until=window.until,
             databases=[listed_database(facts, core.prices) for facts in found.databases], notes=list_notes(found),
             metrics_read=kept.metrics_read, read_cost=kept.metrics_read * core.prices["metric_read"],
             read_at=kept.read_at,

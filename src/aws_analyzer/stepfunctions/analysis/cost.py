@@ -32,7 +32,7 @@ def monthly_cost(machine: StateMachine, numbers: MachineNumbers | None, prices: 
     """
     if numbers is None or not numbers.days:
         return None
-    per_month = numbers.started / numbers.days * DAYS_PER_MONTH
+    per_month = numbers.started / numbers.covered_days * DAYS_PER_MONTH
     if machine.is_express:
         seconds = (numbers.avg_ms or 0) / MS_PER_SECOND
         per_execution = prices["express_request"] + seconds * prices["express_memory_gb"] * prices["express_gb_second"]

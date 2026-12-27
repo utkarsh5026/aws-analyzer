@@ -26,8 +26,8 @@ function step(index: number, name: string, change: Partial<StepDetail> = {}): St
 describe("an execution's own page", () => {
   it("names the execution and its state machine, and nothing it doesn't need", () => {
     expect(executionPage("refunds", STANDARD)).toBe("#/stepfunctions/@execution/r-1?machine=refunds");
-    expect(executionPage("refunds", STANDARD, "4", 30)).toBe(
-      "#/stepfunctions/@execution/r-1?machine=refunds&days=30&step=4",
+    expect(executionPage("refunds", STANDARD, "4", { days: 30 })).toBe(
+      "#/stepfunctions/@execution/r-1?machine=refunds&since=30d&step=4",
     );
   });
 
@@ -41,8 +41,8 @@ describe("an execution's own page", () => {
   });
 
   it("keeps the rest of its address on another step", () => {
-    const route = parseRoute(executionPage("refunds", STANDARD, "4", 30));
-    expect(onStep(route, "5")).toBe("#/stepfunctions/@execution/r-1?machine=refunds&days=30&step=5");
+    const route = parseRoute(executionPage("refunds", STANDARD, "4", { days: 30 }));
+    expect(onStep(route, "5")).toBe("#/stepfunctions/@execution/r-1?machine=refunds&since=30d&step=5");
   });
 
   it("finds an execution's name in either kind of ARN", () => {

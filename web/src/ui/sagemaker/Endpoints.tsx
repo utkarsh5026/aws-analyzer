@@ -6,6 +6,7 @@
 
 import type { EndpointLine, EndpointsPage } from "../../api/sagemaker";
 import { changedAgo } from "../../lib/ago";
+import { type DayWindow, inDays, lastDays } from "../../lib/dayWindow";
 import { asksOf } from "../../lib/nimAnswers";
 import { dollars, wholeDollars } from "../../lib/sagemakerPage";
 import { Command } from "../apigateway/TabParts";
@@ -48,15 +49,15 @@ function Days({ endpoint }: { endpoint: EndpointLine }) {
   );
 }
 
-function trafficWords(endpoint: EndpointLine, days: number): string {
+function trafficWords(endpoint: EndpointLine, days: DayWindow): string {
   if (endpoint.is_serverless && endpoint.requests === null) return "traffic isn't counted for serverless";
   if (endpoint.requests === null) return "its requests couldn't be read";
-  if (!endpoint.requests) return `no requests in ${days} days`;
+  if (!endpoint.requests) return `no requests ${inDays(days)}`;
   const failed = endpoint.failed ? ` · ${whole(endpoint.failed)} failed (${shareWords(endpoint.failed_share)})` : "";
   return `${whole(endpoint.requests)} requests${failed}`;
 }
 
-function Line({ endpoint, days }: { endpoint: EndpointLine; days: number }) {
+function Line({ endpoint, days }: { endpoint: EndpointLine; days: DayWindow }) {
   const isPerRequest = endpoint.is_serverless;
   return (
     <div class={LINE}>
@@ -116,7 +117,7 @@ function Numbers({ page }: { page: EndpointsPage }) {
       >
         <Counted value={totals.idle_monthly} format={wholeDollars} />
       </Figure>
-      <Figure label="Requests" about={`in the last ${page.days} days`}>
+      <Figure label="Requests" about={`in ${lastDays(page)}`}>
         <Counted value={totals.requests} format={whole} />
       </Figure>
       <Figure label="Failed" about={`${whole(totals.failed)} with a 5xx error`}>
@@ -135,9 +136,9 @@ export function Endpoints({ page }: { page: EndpointsPage }) {
       {page.endpoints.length ? (
         <>
           <Numbers page={page} />
-          <Panel title="Every endpoint" note={`requests a day, the last ${page.days} days (UTC)`}>
+          <Panel title="Every endpoint" note={`requests a day, ${lastDays(page)} (UTC)`}>
             {page.endpoints.map((endpoint) => (
-              <Line key={endpoint.name} endpoint={endpoint} days={page.days} />
+              <Line key={endpoint.name} endpoint={endpoint} days={page} />
             ))}
           </Panel>
           {idle.map((endpoint, index) => (

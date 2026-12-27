@@ -303,6 +303,7 @@ export interface RunningPage {
   answers: NimAnswer[];
   region: string;
   days: number;
+  until?: string | null;
   running: BilledThing[];
   stopped: StoppedDisk[];
   totals: BillingTotals | null;
@@ -418,6 +419,7 @@ export interface EndpointsPage {
   answers: NimAnswer[];
   region: string;
   days: number;
+  until?: string | null;
   endpoints: EndpointLine[];
   totals: {
     endpoints: number;
@@ -532,6 +534,8 @@ export interface AccessPage {
   since: string;
   until: string;
   asked_days: number;
+  /** The last day asked for, null for a window up to now. */
+  last_day: string | null;
   lanes: AccessLane[];
   totals: {
     sign_ins: number;

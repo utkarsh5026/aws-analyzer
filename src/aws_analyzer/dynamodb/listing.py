@@ -50,7 +50,7 @@ def _trouble_status(info: TableInfo, metrics: TableMetrics | None) -> TableStatu
         return TableStatus("Not known", "warn", "its settings couldn't be read")
     throttled = throttled_requests(metrics)
     if metrics and throttled:
-        return TableStatus("Throttled", "bad", f"{_plural(throttled, 'request')} in {metrics.hours}h")
+        return TableStatus("Throttled", "bad", f"{_plural(throttled, 'request')} in {metrics.over}")
     if info.status and info.status != "ACTIVE":
         return TableStatus(info.status.capitalize(), "warn", "not ready to use yet")
     share = busiest_share(info, metrics)
@@ -75,7 +75,7 @@ def table_status(info: TableInfo, metrics: TableMetrics | None, findings: list[t
     if metrics is None:
         return TableStatus("Active", "", "")
     if not metrics.has_data:
-        return TableStatus("Unused", "idle", f"no reads or writes in {metrics.hours}h")
+        return TableStatus("Unused", "idle", f"no reads or writes in {metrics.over}")
     return TableStatus("Healthy", "ok", "")
 
 

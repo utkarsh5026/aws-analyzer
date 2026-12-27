@@ -7,13 +7,16 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Iterable
 
+from .._kit.days import days_covered, last_days, over_days
 from .._kit.deps import _require
 from .._kit.fmt import Stat
 
 from .helpers import _raw_bytes, dynamo_type, flatten_item, to_json
+
+_HOURS_A_DAY = 24
 
 
 @dataclass
@@ -143,7 +146,8 @@ class IndexMetrics:
 @dataclass
 class TableMetrics:
     """
-    CloudWatch usage of a table over the last `hours`, in `period`-second buckets. The fields are the table's own: its
+    CloudWatch usage of a table over the last `hours`, or whole UTC days of them up to the day `until`, in
+    `period`-second buckets. The fields are the table's own: its
     global indexes, which CloudWatch counts apart, are in `indexes`, and the all_* properties and `throttles` add both
     up. So do `hourly_reads` and `hourly_writes`, the units consumed each hour, the oldest first.
     """
@@ -162,6 +166,39 @@ class TableMetrics:
     hourly_reads: list[float] = field(default_factory=list)
     hourly_writes: list[float] = field(default_factory=list)
     indexes: list[IndexMetrics] = field(default_factory=list)
+    until: date | None = None
+
+    @property
+    def _is_said_in_hours(self) -> bool:
+        return self.until is None and (self.hours <= _HOURS_A_DAY or self.hours % _HOURS_A_DAY != 0)
+
+    @property
+    def over(self) -> str:
+        """
+        How long the window is, where a sentence says so: '24h', '7 days', 'the 7 days to Nov 9' for one that's over.
+        """
+        if self._is_said_in_hours:
+            return f"{self.hours}h"
+        return over_days(self.hours // _HOURS_A_DAY, self.until)
+
+    @property
+    def last(self) -> str:
+        """
+        The window as a sentence says it: 'the last 24h', 'the last 7 days', 'the 7 days to Nov 9'.
+        """
+        if self._is_said_in_hours:
+            return f"the last {self.hours}h"
+        return last_days(self.hours // _HOURS_A_DAY, self.until)
+
+    @property
+    def hours_covered(self) -> float:
+        """
+        How many of its hours have gone by, which a month's estimate is scaled from: fewer than `hours` when its last
+        day is today.
+        """
+        if self.until is None:
+            return self.hours
+        return days_covered(self.hours // _HOURS_A_DAY, self.until) * _HOURS_A_DAY
 
     @property
     def has_data(self) -> bool:

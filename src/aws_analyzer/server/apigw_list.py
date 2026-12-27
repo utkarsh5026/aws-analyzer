@@ -18,7 +18,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -32,10 +32,12 @@ from ..apigateway.analysis import (
     trend_days,
 )
 from ..apigateway.models import Api, ApiNumbers
+from .list_windows import ListWindow, WindowReads, list_window
 from .page_parts import PageFinding, page_findings
 
 STEPS = ("list", "numbers")
 DAYS = 7
+LONGEST_DAYS = 30
 LIST_KEPT = 300.0
 _MOST_NAMED = 3
 
@@ -105,6 +107,7 @@ class ApiList:
     region: str
     steps: list[str]
     days: int
+    until: date | None
     apis: list[ListedApi]
     notes: list[ListNote]
     metrics_read: int
@@ -211,35 +214,37 @@ class ApiLister:
     """
 
     def __init__(self) -> None:
-        self._kept: _Kept | None = None
+        self._reads: WindowReads[_Kept] = WindowReads(LIST_KEPT)
         self._lock = threading.Lock()
 
-    def read(self, core: Any, *, step: str = "list", refresh: bool = False) -> ApiList:
+    def read(self, core: Any, *, step: str = "list", refresh: bool = False, days: int = DAYS,
+             until: date | None = None) -> ApiList:
         """
         The region's APIs read up to `step` ('list' or 'numbers'), the list made first when it wasn't; refresh=True
-        reads them again. Raises ValueError for a step there isn't.
+        reads them again. The numbers cover the last `days`, or those up to the day `until`. Raises ValueError for a
+        step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
+        window = list_window(days, until, most=LONGEST_DAYS)
         wanted = list(STEPS[: STEPS.index(step) + 1])
         with self._lock:
-            kept = self._kept
-            is_stale = kept is None or refresh or time.monotonic() - kept.seconds_at >= LIST_KEPT
-            if kept is None or is_stale:
+            kept = None if refresh else self._reads.fresh(window)
+            is_stale = kept is None
+            if kept is None:
                 apis, errors = core.apis()
-                kept = _Kept(apis, dict(errors), ["list"], time.monotonic())
-                self._kept = kept
+                kept = self._reads.keep(window, _Kept(apis, dict(errors), ["list"], time.monotonic()))
             missing = [name for name in wanted if name not in kept.steps]
             for name in missing:
-                self._add(core, kept, name)
+                self._add(core, kept, name, window)
             from_memory = not is_stale and not missing
-        return self._answer(core, kept, from_memory=from_memory)
+        return self._answer(core, kept, window, from_memory=from_memory)
 
     @staticmethod
-    def _add(core: Any, kept: _Kept, step: str) -> None:
+    def _add(core: Any, kept: _Kept, step: str, window: ListWindow) -> None:
         if step == "numbers" and kept.apis:
             try:
-                kept.numbers, kept.metrics_read = core.numbers(kept.apis, days=DAYS)
+                kept.numbers, kept.metrics_read = core.numbers(kept.apis, days=window.days, until=window.until)
             except ClientError as exc:
                 kept.errors["metrics"] = _error_code(exc)
             except BotoCoreError as exc:
@@ -247,14 +252,14 @@ class ApiLister:
         kept.steps.append(step)
 
     @staticmethod
-    def _answer(core: Any, kept: _Kept, *, from_memory: bool) -> ApiList:
+    def _answer(core: Any, kept: _Kept, window: ListWindow, *, from_memory: bool) -> ApiList:
         has_numbers = "numbers" in kept.steps and "metrics" not in kept.errors
         numbers = kept.numbers if has_numbers else {}
         costs = [monthly_cost(api, numbers.get(api.id), core.prices) for api in kept.apis]
         bill = _Bill(core.prices, sum(cost for cost in costs if cost))
         apis = [listed_api(api, numbers.get(api.id) if has_numbers else None, bill) for api in kept.apis]
         return ApiList(
-            region=core.region, steps=list(kept.steps), days=DAYS, apis=apis,
+            region=core.region, steps=list(kept.steps), days=window.days, until=window.until, apis=apis,
             notes=list_notes(core.region, kept.errors), metrics_read=kept.metrics_read,
             read_cost=kept.metrics_read * core.prices["metric_read"], read_at=_utcnow(), from_memory=from_memory,
         )

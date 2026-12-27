@@ -8,6 +8,7 @@
 import { ArrowRight, Copy, CornerDownRight, TriangleAlert, X } from "lucide-preact";
 import type { MachinePage, PageMarks, StateLine } from "../../api/stepfunctions";
 import { copyText } from "../../blocks/actions";
+import type { DayWindow } from "../../lib/dayWindow";
 import { DEFINITION_TAB, enclosing, MARK_WORDS, machinePage, secondsWords, shareWords } from "../../lib/machinePage";
 import { JsonText } from "../Coloured";
 import { Icon } from "../Icon";
@@ -28,7 +29,7 @@ function Row({ label, children }: { label: string; children: preact.ComponentChi
   );
 }
 
-function Callees({ state, days }: { state: StateLine; days: number }) {
+function Callees({ state, days }: { state: StateLine; days: DayWindow }) {
   return (
     <>
       {state.calls.map((callee) => (
@@ -166,7 +167,7 @@ export function StatePanel({ page, state, marks, onPick, onClose }: StatePanelPr
       ) : null}
       {state.comment ? <p class="tw:mt-2 tw:mb-0 tw:text-[.84rem]">{state.comment}</p> : null}
       <dl class="tw:mt-2.5 tw:mb-0">
-        <Callees state={state} days={page.days} />
+        <Callees state={state} days={page} />
         <NextSteps state={state} onPick={onPick} />
         {isTask(state) ? (
           <>
@@ -199,7 +200,7 @@ export function StatePanel({ page, state, marks, onPick, onClose }: StatePanelPr
             </pre>
           </div>
           <p class="tw:mt-1.5 tw:mb-0 tw:text-[.8rem]">
-            <a href={machinePage(page.machine.name, DEFINITION_TAB, page.days, { state: state.name })}>
+            <a href={machinePage(page.machine.name, DEFINITION_TAB, page, { state: state.name })}>
               See it in the whole definition
             </a>
           </p>

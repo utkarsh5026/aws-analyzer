@@ -5,6 +5,7 @@
  */
 
 import type { FileSquare, KbOverview, KbSync, StateCount } from "../api/kb";
+import { type DayWindow, lastDays } from "./dayWindow";
 import { FILES_TAB, kbPage, SYNCS_TAB } from "./kbPages";
 
 const DAY_MS = 86_400_000;
@@ -119,9 +120,8 @@ export function syncWords(sync: KbSync): string {
  * What the timeline says when it has nothing to draw: no sync in the window, and when the newest one was and how it
  * went, or that none ever ran.
  */
-export function noSyncWords(page: Pick<KbOverview, "newest_sync" | "sync_days">, ago: string): string {
-  const newest = page.newest_sync;
+export function noSyncWords(newest: KbSync | null, days: DayWindow, ago: string): string {
   if (!newest) return "It has never been synced, so there is nothing to draw.";
   const outcome = newest.status === COMPLETE ? "finished" : newest.status.toLowerCase().replaceAll("_", " ");
-  return `No sync in the last ${page.sync_days} days. The newest, ${ago}, ${outcome}.`;
+  return `No sync in ${lastDays(days)}. The newest, ${ago}, ${outcome}.`;
 }

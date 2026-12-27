@@ -14,15 +14,16 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.blockjson import _prose_parts
 from .._kit.errors import _why
 from .._kit.fmt import _utcnow
 from ..glue.analysis import job_overview, problem_rank, starts_words, version_words
-from ..glue.analyzer import LIST_DAYS, PERMISSIONS
+from ..glue.analyzer import LIST_DAYS, LONGEST_DAYS, PERMISSIONS
 from ..glue.models import JobFacts, RegionJobs
+from .list_windows import WindowReads, list_window
 from .glue_parts import PageRun, page_run
 from .page_parts import PageFinding, page_findings
 
@@ -80,6 +81,7 @@ class JobListing:
     region: str
     steps: list[str]
     days: int
+    until: date | None
     jobs: list[ListedJob]
     notes: list[ListNote]
     read_at: datetime
@@ -134,25 +136,29 @@ class JobLister:
     """
 
     def __init__(self) -> None:
-        self._kept: _Kept | None = None
+        self._reads: WindowReads[_Kept] = WindowReads(LIST_KEPT)
         self._lock = threading.Lock()
 
-    def read(self, core: Any, *, step: str = "list", refresh: bool = False) -> JobListing:
+    def read(self, core: Any, *, step: str = "list", refresh: bool = False, days: int = LIST_DAYS,
+             until: date | None = None) -> JobListing:
         """
         The region's jobs read up to `step` ('list' or 'runs'), the list made first when it wasn't; refresh=True reads
-        them again. Raises ValueError for a step there isn't.
+        them again. They're the runs of the last `days`, or of those up to the day `until`. Raises ValueError for a
+        step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
+        window = list_window(days, until, most=LONGEST_DAYS)
         with self._lock:
-            kept = self._kept
-            if kept is None or refresh or time.monotonic() - kept.seconds_at >= LIST_KEPT:
-                kept = self._kept = _Kept(core.jobs(), ["list"], time.monotonic(), _utcnow())
+            kept = None if refresh else self._reads.fresh(window)
+            if kept is None:
+                found = core.jobs(days=days, until=until)
+                kept = self._reads.keep(window, _Kept(found, ["list"], time.monotonic(), _utcnow()))
             if step == "runs" and step not in kept.steps:
                 core.add_runs(kept.found.jobs)
                 kept.steps.append(step)
             return JobListing(
-                region=kept.found.region, steps=list(kept.steps), days=LIST_DAYS,
+                region=kept.found.region, steps=list(kept.steps), days=days, until=until,
                 jobs=[listed_job(facts, core.prices) for facts in kept.found.jobs], notes=list_notes(kept.found),
                 read_at=kept.read_at,
             )

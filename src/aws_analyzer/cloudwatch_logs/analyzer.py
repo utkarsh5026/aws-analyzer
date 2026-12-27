@@ -9,12 +9,13 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, replace
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import day_end
 from .._kit.errors import _error_name
 from .._kit.fmt import _utcnow, parse_time
 
@@ -26,6 +27,7 @@ from .prices import CLOUDWATCH_LOGS_PRICES
 GROUPS_MOST = 2_000
 MEASURED_MOST = 500
 ACTIVITY_DAYS = 7
+LONGEST_DAYS = 90
 LINES_PER_GROUP = 500
 AROUND_LINES = 25
 READ_SECONDS = 25.0
@@ -120,13 +122,13 @@ class CloudWatchLogsAnalyzer(_BaseAnalyzer):
                 return GroupList(found[:GROUPS_MOST], cut_short=bool(page.get("nextToken")))
         return GroupList(found)
 
-    def add_activity(self, listing: GroupList, *, days: int = ACTIVITY_DAYS) -> None:
+    def add_activity(self, listing: GroupList, *, days: int = ACTIVITY_DAYS, until: date | None = None) -> None:
         """
-        Fills in what each group was sent on each of the last `days` UTC days, today so far included, for the
-        MEASURED_MOST that keep the most (two CloudWatch metrics each). A refusal is noted in listing.errors.
+        Fills in what each group was sent on each of the last `days` UTC days, today so far included, or of those
+        up to the day `until`, for the MEASURED_MOST that keep the most (two CloudWatch metrics each). A refusal is noted in listing.errors.
         """
         measured = sorted(listing.groups, key=lambda group: -group.stored_bytes)[:MEASURED_MOST]
-        end = _midnight(_utcnow()) + timedelta(days=1)
+        end = day_end(until, _utcnow())
         start = end - timedelta(days=days)
         queries = [self._activity_query(f"m{index * len(_METRICS) + place}", group.name, metric)
                    for index, group in enumerate(measured) for place, metric in enumerate(_METRICS)]

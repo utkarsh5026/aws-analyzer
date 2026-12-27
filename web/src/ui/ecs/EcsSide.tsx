@@ -21,7 +21,7 @@ function Deployments({ page }: { page: EcsPage }) {
     <section class={`${OV_PANEL} aa-ecs-deployments ${OV_ENTER}`} style={{ "--aa-step": 6 }} aria-label="Deployments">
       <div class={OV_PANEL_HEAD}>
         <h2>Versions</h2>
-        <a href={servicePage(page.service.ref, EVENTS_TAB, { days: page.days })}>Events</a>
+        <a href={servicePage(page.service.ref, EVENTS_TAB, { days: page })}>Events</a>
       </div>
       <ul class="tw:m-0 tw:p-0 tw:list-none">
         {page.deployments.map((deployment) => (

@@ -151,7 +151,7 @@ def table_verdict(info: TableInfo, metrics: TableMetrics | None, findings: list[
     throttled = _throttles(metrics)
     if metrics and throttled:
         return TableVerdict(
-            f"{_plural(throttled, 'request')} throttled in the last {metrics.hours} hours",
+            f"{_plural(throttled, 'request')} throttled in {metrics.last}",
             f"{_throttled_words(metrics)} rejected and had to be tried again, which slows whatever uses the table."
             f"{_throttled_places(metrics)}",
             "bad")
@@ -163,7 +163,7 @@ def table_verdict(info: TableInfo, metrics: TableMetrics | None, findings: list[
     if metrics is None:
         return TableVerdict("Nothing to fix in its settings", f"{_size_words(info)} CloudWatch wasn't read.".strip(), "")
     if not metrics.has_data:
-        return TableVerdict(f"Nothing read or wrote it in the last {metrics.hours} hours", _size_words(info), "")
+        return TableVerdict(f"Nothing read or wrote it in {metrics.last}", _size_words(info), "")
     return TableVerdict("Healthy: no throttles, and nothing to fix first", _size_words(info), "ok")
 
 
@@ -173,7 +173,7 @@ def table_passing(info: TableInfo, metrics: TableMetrics | None, prices: dict[st
     """
     passed = []
     if metrics and metrics.has_data and not _throttles(metrics):
-        passed.append(f"No throttles in {metrics.hours}h")
+        passed.append(f"No throttles in {metrics.over}")
     if metrics and metrics.has_data and not info.on_demand and not _capacity_findings(info, metrics, prices):
         passed.append("Capacity fits its traffic")
     if info.pitr:
@@ -221,7 +221,7 @@ def _cost_basis(part: str, info: TableInfo, metrics: TableMetrics | None) -> str
     if part == "capacity":
         return "today's units, used or not"
     if part == "requests" and metrics:
-        return f"the last {metrics.hours}h on the table and its indexes, extended to a month"
+        return f"{metrics.last} on the table and its indexes, extended to a month"
     return "continuous backups of the table"
 
 

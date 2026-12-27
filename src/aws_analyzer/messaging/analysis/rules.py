@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import shlex
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _plural
 from ..helpers import agree, function_of
 from ..models import RuleReport
@@ -40,8 +41,8 @@ def _failed_events(report: RuleReport) -> Finding | None:
                 f"{target_dlq_command(rule.arn, first.id, first.arn, '<dlq-arn>')}")
     else:
         kept = f" They went to the targets' dead-letter queues ({numbers.to_dlq:,} sent there): dead_letters()."
-    return ("warn", f"{numbers.failed:,} deliveries from {rule.label} failed for good in the last "
-                    f"{_plural(report.days, 'day')}, after EventBridge's retries.{kept}")
+    return ("warn", f"{numbers.failed:,} deliveries from {rule.label} failed for good in "
+                    f"{last_days(report.days, report.until)}, after EventBridge's retries.{kept}")
 
 
 def _dlq_failed(report: RuleReport) -> Finding | None:
@@ -93,7 +94,7 @@ def _never_matched(report: RuleReport) -> Finding | None:
     if numbers is None or numbers.matched or rule.pattern is None or not rule.is_enabled:
         return None
     sample = shlex.quote(json.dumps(rule.pattern, separators=(",", ":")))
-    return ("info", f"{rule.label} matched no event in the last {_plural(report.days, 'day')}. It waits for "
+    return ("info", f"{rule.label} matched no event in {last_days(report.days, report.until)}. It waits for "
                     f"{describe_pattern(rule.pattern)}: if events should match, check one against it: aws events "
                     f"test-event-pattern --event-pattern {sample} --event file://event.json")
 

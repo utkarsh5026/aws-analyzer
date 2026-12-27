@@ -37,16 +37,18 @@ function page(ref: string, label: string, stages = [{ key: "QueryWaiting", label
 
 describe("addresses", () => {
   it("keeps a warehouse's kind in its page's address", () => {
-    const route = parseRoute(warehousePage("cluster/orders-dw", "queries", 14));
+    const route = parseRoute(warehousePage("cluster/orders-dw", "queries", { days: 14 }));
     expect(route.name).toBe("cluster/orders-dw");
-    expect(route.args).toEqual({ tab: "queries", days: "14" });
+    expect(route.args).toEqual({ tab: "queries", since: "14d" });
     expect(warehousePage("serverless/dev", "overview")).toBe("#/redshift/@warehouse/serverless%2Fdev");
   });
 
   it("asks the server for the days in range, else for a week", () => {
-    expect(daysOf({ days: "3" })).toBe(3);
-    expect(daysOf({ days: "90" })).toBe(7);
-    expect(pageAddress("cluster/a", 3, true)).toBe("api/redshift/warehouse?ref=cluster%2Fa&days=3&refresh=true");
+    expect(daysOf({ days: "3" })).toEqual({ days: 3 });
+    expect(daysOf({ days: "90" })).toEqual({ days: 7 });
+    expect(pageAddress("cluster/a", { days: 3 }, true)).toBe(
+      "api/redshift/warehouse?ref=cluster%2Fa&days=3&refresh=true",
+    );
   });
 
   it("leaves Events out for a workgroup, and opens the Overview for a tab there isn't", () => {

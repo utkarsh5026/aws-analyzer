@@ -7,6 +7,7 @@ answers the question, then the facts it rests on. API Gateway never repeats a fa
 from __future__ import annotations
 
 from ..._kit.answers import SERIOUS, WHY, QuickAnswer
+from ..._kit.days import over_days
 from ..._kit.fmt import _plural
 from ..models import Api, ApiNumbers, ErrorReport
 from .failures import FailureCase, failure_cases, window_words
@@ -44,7 +45,7 @@ def _unrecorded(report: ErrorReport, numbers: ApiNumbers | None) -> QuickAnswer 
     """
     if report.stage is None or numbers is None or not numbers.errors_5xx:
         return None
-    counted = f"CloudWatch counted {_plural(numbers.errors_5xx, 'server error')} in {_plural(numbers.days, 'day')}"
+    counted = f"CloudWatch counted {_plural(numbers.errors_5xx, 'server error')} in {over_days(numbers.days, numbers.until)}"
     if not report.stage.has_access_log:
         return QuickAnswer(WHY, "Nothing recorded why: its access log is off.",
                            [f"{counted}, but not which route failed or what went wrong.",

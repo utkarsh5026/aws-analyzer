@@ -119,6 +119,7 @@ export type VpcTable = "subnets" | "routes" | "groups" | "endpoints" | "inside";
 export interface VpcPage {
   vpc: PageVpc;
   days: number;
+  until?: string | null;
   read_at: string;
   verdict: VpcVerdict;
   numbers: VpcNumbers;

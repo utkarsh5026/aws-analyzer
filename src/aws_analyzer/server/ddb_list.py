@@ -16,7 +16,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from itertools import zip_longest
 from typing import Any
 
@@ -29,10 +29,13 @@ from ..dynamodb.analyzer import DynamoDBAnalyzer
 from ..dynamodb.listing import busiest_share, leading_finding, problem_rank, table_status, throttled_requests
 from ..dynamodb.models import TableReport
 from ..dynamodb.words import _capacity_label
+from .list_windows import ListWindow, WindowReads, list_window
 from .page_parts import PageFinding, page_findings
 
 STEPS = ("list", "numbers")
-HOURS = 24
+DAYS = 1
+LONGEST_DAYS = 30
+HOURS_A_DAY = 24
 LIST_KEPT = 300.0
 METRICS_PER_TABLE = 4
 _PARTS = {
@@ -95,7 +98,8 @@ class TableListing:
 
     region: str
     steps: list[str]
-    hours: int
+    days: int
+    until: date | None
     tables: list[ListedTable]
     notes: list[ListNote]
     metrics_read: int
@@ -181,33 +185,37 @@ class TableLister:
     """
 
     def __init__(self) -> None:
-        self._kept: _Kept | None = None
+        self._reads: WindowReads[_Kept] = WindowReads(LIST_KEPT)
         self._lock = threading.Lock()
 
-    def read(self, core: DynamoDBAnalyzer, *, step: str = "list", refresh: bool = False) -> TableListing:
+    def read(self, core: DynamoDBAnalyzer, *, step: str = "list", refresh: bool = False, days: int = DAYS,
+             until: date | None = None) -> TableListing:
         """
         The region's tables read up to `step` ('list' or 'numbers'), the list made first when it wasn't; refresh=True
-        reads them again. Raises ValueError for a step there isn't.
+        reads them again. The numbers cover the last `days`, or those up to the day `until`. Raises ValueError for a
+        step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
+        window = list_window(days, until, most=LONGEST_DAYS)
         with self._lock:
-            kept = self._kept
-            is_stale = kept is None or refresh or time.monotonic() - kept.seconds_at >= LIST_KEPT
-            if kept is None or is_stale:
-                kept = _Kept(core.table_reports(metrics=False), ["list"], time.monotonic(), _utcnow())
-                self._kept = kept
+            kept = None if refresh else self._reads.fresh(window)
+            is_stale = kept is None
+            if kept is None:
+                reports = core.table_reports(metrics=False)
+                kept = self._reads.keep(window, _Kept(reports, ["list"], time.monotonic(), _utcnow()))
             needs_numbers = step == "numbers" and step not in kept.steps
             if needs_numbers:
-                core.add_metrics(kept.reports)
+                core.add_metrics(kept.reports, hours=days * HOURS_A_DAY, until=until)
                 kept.steps.append("numbers")
-            return self._answer(core, kept, from_memory=not is_stale and not needs_numbers)
+            return self._answer(core, kept, window, from_memory=not is_stale and not needs_numbers)
 
     @staticmethod
-    def _answer(core: DynamoDBAnalyzer, kept: _Kept, *, from_memory: bool) -> TableListing:
+    def _answer(core: DynamoDBAnalyzer, kept: _Kept, window: ListWindow, *,
+                from_memory: bool) -> TableListing:
         measured = sum(report.metrics is not None for report in kept.reports)
         return TableListing(
-            region=core.region, steps=list(kept.steps), hours=HOURS,
+            region=core.region, steps=list(kept.steps), days=window.days, until=window.until,
             tables=[listed_table(report, core.prices) for report in kept.reports],
             notes=list_notes(core.region, kept.reports), metrics_read=measured * METRICS_PER_TABLE,
             read_at=kept.read_at, from_memory=from_memory,

@@ -20,6 +20,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from pydantic import ValidationError
 
 from .._kit.errors import _aws_refusal, _error_code
+from .list_windows import asked_days
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -126,12 +127,14 @@ def add_ddb_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[...
     lister = _MadeOnce(lambda: _ddb_list().TableLister())
 
     @app.get(f"/api/{SERVICE}/tables", dependencies=[Depends(check_token)])
-    def table_list(step: str = "list", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: lister.get().read(runner.core(SERVICE), step=step, refresh=refresh))
+    def table_list(step: str = "list", days: int | None = None, until: str = "",
+                   refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: lister.get().read(runner.core(SERVICE), step=step, refresh=refresh,
+                                                 **asked_days(days, until)))
 
     @app.get(f"/api/{SERVICE}/tables/{{table}}", dependencies=[Depends(check_token)])
-    def table_page(table: str, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().page(table, refresh=refresh))
+    def table_page(table: str, days: int | None = None, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().page(table, refresh=refresh, **asked_days(days, until)))
 
     @app.get(f"/api/{SERVICE}/items/{{table}}", dependencies=[Depends(check_token)])
     def table_items(  # noqa: PLR0913

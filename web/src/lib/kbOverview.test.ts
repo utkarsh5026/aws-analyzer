@@ -99,10 +99,8 @@ describe("syncWords and noSyncWords", () => {
   });
 
   it("says why there's nothing to draw", () => {
-    expect(noSyncWords({ newest_sync: null, sync_days: 30 }, "")).toBe(
-      "It has never been synced, so there is nothing to draw.",
-    );
-    expect(noSyncWords({ newest_sync: sync({ status: "FAILED" }), sync_days: 30 }, "2 mo ago")).toBe(
+    expect(noSyncWords(null, { days: 30 }, "")).toBe("It has never been synced, so there is nothing to draw.");
+    expect(noSyncWords(sync({ status: "FAILED" }), { days: 30 }, "2 mo ago")).toBe(
       "No sync in the last 30 days. The newest, 2 mo ago, failed.",
     );
   });

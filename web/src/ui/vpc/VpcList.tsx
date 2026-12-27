@@ -15,6 +15,8 @@ import type { Service } from "../../api/types";
 import type { ListedVpc, VpcListing as Listing, VpcListStep } from "../../api/vpcList";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { askedDays, type DayWindow, isUsual, windowKey } from "../../lib/dayWindow";
+import { routeFor } from "../../lib/route";
 import {
   bannerTarget,
   chipCounts,
@@ -41,11 +43,12 @@ import {
   type VpcSortColumn,
   type VpcSorting,
 } from "../../lib/vpcList";
-import { vpcPage } from "../../lib/vpcPage";
+import { DAY_LIMITS, VPC, VPC_LIST_PAGE, vpcPage } from "../../lib/vpcPage";
 import { Crumbs } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useColumnLabel, useInWindow } from "../ListFrame";
 import {
-  FL,
   FL_AGAIN,
   FL_COL,
   FL_EMPTY,
@@ -71,8 +74,8 @@ import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { ThingIcon } from "./ThingIcon";
 
-/** The list read this session, kept so coming back to the page shows it at once. */
-let kept: Listing | null = null;
+/** The lists read this session, by their days, kept so coming back to the page shows one at once. */
+const kept = new Map<string, Listing>();
 
 /** The list's six columns: the VPC, its status, what runs inside, its subnets, NAT traffic and the cost. */
 const VL_GRID =
@@ -115,7 +118,7 @@ const COLUMNS: { column: VpcSortColumn; label: string; title: string; align: str
   },
   { column: "inside", label: "Runs inside", title: "Sort by how many things run in it", align: LEFT },
   { column: "subnets", label: "Subnets by zone", title: "Sort by how many subnets it has", align: LEFT },
-  { column: "traffic", label: "NAT · 30 days", title: "Sort by what its NAT gateways carried", align: LEFT },
+  { column: "traffic", label: "NAT", title: "Sort by what its NAT gateways carried", align: LEFT },
   { column: "cost", label: "$ / month", title: "Sort by the estimated monthly cost", align: RIGHT },
 ];
 
@@ -158,12 +161,14 @@ function remember(listing: Listing): void {
  * The list, read step by step: each answer replaces the one before, and is kept for the session. A first visit this
  * session starts from the list kept from the last visit, if there's one, shown until the first step comes back.
  */
-function useVpcList(refreshed: number): Reading {
+function useVpcList(days: DayWindow, refreshed: number): Reading {
+  const key = windowKey(days);
+  const atFirst = () => (isUsual(days, DAY_LIMITS) ? remembered() : null);
   const [reading, setReading] = useState<Reading>(() => ({
-    listing: kept ?? remembered(),
+    listing: kept.get(key) ?? atFirst(),
     step: "list",
     error: "",
-    isRemembered: !kept,
+    isRemembered: !kept.has(key),
     took: {},
     startedAt: Date.now(),
   }));
@@ -172,8 +177,8 @@ function useVpcList(refreshed: number): Reading {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      const inSession = refresh ? null : kept;
-      let listing = inSession ?? remembered();
+      const inSession = refresh ? null : (kept.get(key) ?? null);
+      let listing = inSession ?? atFirst();
       let isRemembered = !inSession && listing !== null;
       let step: VpcListStep | null = inSession ? nextStep(inSession) : "list";
       const took: Partial<Record<VpcListStep, number>> = {};
@@ -181,7 +186,7 @@ function useVpcList(refreshed: number): Reading {
       setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       while (step && isCurrent) {
         try {
-          listing = await api<Listing>(listAddress(step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(step, refresh && step === "list", days));
         } catch (problem) {
           if (isCurrent) setReading({ listing, step, error: messageOf(problem), isRemembered, took, startedAt });
           return;
@@ -190,9 +195,9 @@ function useVpcList(refreshed: number): Reading {
         took[step] = Date.now() - startedAt;
         startedAt = Date.now();
         isRemembered = false;
-        kept = listing;
+        kept.set(key, listing);
         step = nextStep(listing);
-        if (!step) remember(listing);
+        if (!step && isUsual(days, DAY_LIMITS)) remember(listing);
         setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       }
     };
@@ -200,7 +205,7 @@ function useVpcList(refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [refreshed]);
+  }, [key, refreshed]);
 
   return reading;
 }
@@ -295,6 +300,7 @@ function StatusLine({ reading }: { reading: Reading }) {
 
 /** The worst problem in the region in a sentence, and the button to its VPC. */
 function Banner({ vpcs }: { vpcs: ListedVpc[] }) {
+  const inWindow = useInWindow();
   const leading = leadingVpc(vpcs);
   const warning = leading?.findings.find((finding) => finding.level === "warn");
   if (!leading || !warning) return null;
@@ -310,7 +316,7 @@ function Banner({ vpcs }: { vpcs: ListedVpc[] }) {
         {". "}
         {meaning ? <Prose parts={meaning} /> : null}
       </p>
-      <a class={GHOST} href={bannerTarget(leading)}>
+      <a class={GHOST} href={inWindow(bannerTarget(leading))}>
         {`Open ${leading.label}`}
       </a>
     </div>
@@ -321,12 +327,13 @@ const SKELETON_ROWS = 6;
 
 /** Rows drawn while the first list is read, the shape of the table to come. */
 function SkeletonTable() {
+  const labelOf = useColumnLabel("traffic");
   return (
     <div class={`${FL_TABLE} aa-fl-skeleton`} aria-hidden="true">
       <div class={VL_HEAD}>
         {COLUMNS.map(({ column, label, align }) => (
           <span key={column} class={`${FL_COL} ${align}`}>
-            {label}
+            {labelOf(column, label)}
           </span>
         ))}
       </div>
@@ -414,6 +421,7 @@ interface HeaderProps {
 }
 
 function Header({ sorting, onSort }: HeaderProps) {
+  const labelOf = useColumnLabel("traffic");
   return (
     <div class={VL_HEAD}>
       {COLUMNS.map(({ column, label, title, align }) => {
@@ -428,7 +436,7 @@ function Header({ sorting, onSort }: HeaderProps) {
             title={title}
             onClick={() => onSort(column)}
           >
-            {isSorted ? `${arrow} ${label}` : label}
+            {isSorted ? `${arrow} ${labelOf(column, label)}` : labelOf(column, label)}
           </button>
         );
       })}
@@ -553,12 +561,13 @@ interface RowProps {
 }
 
 function Row({ vpc, hasTraffic, arrivingAt }: RowProps) {
+  const inWindow = useInWindow();
   return (
     <li
       class={`${VL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
-      <a class={FL_OPEN} href={vpcPage(vpc.ref)}>
+      <a class={FL_OPEN} href={inWindow(vpcPage(vpc.ref))}>
         <span class={SR}>{`${vpc.label}: ${vpc.status}`}</span>
       </a>
       <Who vpc={vpc} />
@@ -600,9 +609,10 @@ function Legend() {
   );
 }
 
-export function VpcList({ service }: { service: Service; args: Record<string, string> }) {
+export function VpcList({ service, args }: { service: Service; args: Record<string, string> }) {
+  const days = askedDays(args, DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useVpcList(refreshed);
+  const reading = useVpcList(days, refreshed);
   const [text, setText] = useState("");
   const [chip, setChip] = useState("all");
   const [sorting, setSorting] = useState<VpcSorting>(FIRST_SORT);
@@ -615,7 +625,7 @@ export function VpcList({ service }: { service: Service; args: Record<string, st
   const isStale = reading.isRemembered && isReading;
 
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <Crumbs service={service} group="VPCs" />
@@ -623,6 +633,12 @@ export function VpcList({ service }: { service: Service; args: Record<string, st
           <StatusLine reading={reading} />
         </div>
         <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <DaysPicker
+            id="vpc-list-days"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(window) => routeFor(VPC, VPC_LIST_PAGE, window)}
+          />
           <button
             type="button"
             class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
@@ -634,6 +650,7 @@ export function VpcList({ service }: { service: Service; args: Record<string, st
           </button>
         </div>
       </div>
+      <PastDays days={days} />
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
         <>
@@ -670,6 +687,6 @@ export function VpcList({ service }: { service: Service; args: Record<string, st
           ) : null}
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }

@@ -16,7 +16,7 @@ Nothing here reads a message: receiving one hides it from its readers and counts
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.errors import _Hint
@@ -57,6 +57,7 @@ class ThingPage:
     arn: str
     region: str
     days: int
+    until: date | None
     read_at: datetime
     story: ThingStory
     map: RegionMap
@@ -123,7 +124,7 @@ def thing_page(read: RegionRead, core: Any, *, kind: str, name: str) -> ThingPag
     story, findings = _told(overview, thing, core.prices)
     return ThingPage(
         kind=_kind_of(thing), name=thing.label if isinstance(thing, Rule) else thing.name, arn=thing.arn, region=overview.region,
-        days=overview.days, read_at=read.read_at, story=story, map=thing_map(overview, thing.arn),
+        days=overview.days, until=overview.until, read_at=read.read_at, story=story, map=thing_map(overview, thing.arn),
         findings=page_findings(findings), let_in=let_in_of(fixes_for(overview, thing)),
         notes=read.notes, answers=page_answers(thing_answers(overview, thing)),
     )

@@ -129,7 +129,7 @@ function TabBody({ service, route, tab }: { service: Service; route: Route; tab:
     );
   if (tab.key === CHAT_TAB)
     return <ChatPage key={`${route.name}|${route.args.question ?? ""}`} args={route.args} pinnedKb={route.name} />;
-  if (tab.key === SYNCS_TAB) return <SyncsTab key={route.name} service={service} name={route.name} />;
+  if (tab.key === SYNCS_TAB) return <SyncsTab key={route.name} service={service} name={route.name} args={route.args} />;
   return <FilesTab key={route.name} service={service} name={route.name} args={route.args} />;
 }
 

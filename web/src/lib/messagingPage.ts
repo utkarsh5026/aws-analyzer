@@ -7,6 +7,7 @@
 
 import type { Listed, ListedQueue, MapBox, MessagingPage, Opens, ThingPage } from "../api/messaging";
 import type { Action } from "../blocks/types";
+import { askedDays, type DayWindow, dayArgs, dayLimits } from "./dayWindow";
 import { openRoute } from "./pages";
 import { pageRoute, routeFor } from "./route";
 
@@ -23,6 +24,9 @@ export const RULE_KIND = "rule";
 export const ANY_KIND = "any";
 export const DEFAULT_DAYS = 7;
 export const MOST_DAYS = 90;
+const USUAL: DayWindow = { days: DEFAULT_DAYS };
+/** The days its pages can read. */
+export const DAY_LIMITS = dayLimits("calendar", DEFAULT_DAYS, MOST_DAYS);
 
 /** One of the verdict's buttons: where it goes, and whether it's the one to press first. */
 export interface MessagingLink {
@@ -83,16 +87,14 @@ export function messagingTabOf(key: string): MessagingTab {
   return MESSAGING_TABS.find((tab) => tab.key === key) ?? (MESSAGING_TABS[0] as MessagingTab);
 }
 
-/** The days an address asks for (days=), DEFAULT_DAYS when it asks for none or a number out of range. */
-export function daysOf(args: Record<string, string>): number {
-  const days = Number(args.days);
-  const isUsable = Number.isInteger(days) && days >= 1 && days <= MOST_DAYS;
-  return isUsable ? days : DEFAULT_DAYS;
+/** The days an address asks for: since= and until=, the usual ones when it asks for none. */
+export function daysOf(args: Record<string, string>): DayWindow {
+  return askedDays(args, DAY_LIMITS);
 }
 
 /** A tab of the page, for `days` days (left out of the address when it's the default). */
-export function messagingPage(tab = OVERVIEW_TAB, days = DEFAULT_DAYS): string {
-  return routeFor(MESSAGING, tab, days === DEFAULT_DAYS ? {} : { days: String(days) });
+export function messagingPage(tab = OVERVIEW_TAB, days: DayWindow = USUAL): string {
+  return routeFor(MESSAGING, tab, dayArgs(days, DEFAULT_DAYS));
 }
 
 /** What a tab's label counts: queues, topics, rules or messages in dead-letter queues; null for none. */
@@ -117,13 +119,13 @@ export function tabOfKind(kind: string): string {
 }
 
 /** A queue's, topic's or rule's own page, for `days` days (left out of the address when it's the default). */
-export function thingPage(kind: string, name: string, days = DEFAULT_DAYS): string {
-  return pageRoute(MESSAGING, kind, name, days === DEFAULT_DAYS ? {} : { days: String(days) });
+export function thingPage(kind: string, name: string, days: DayWindow = USUAL): string {
+  return pageRoute(MESSAGING, kind, name, dayArgs(days, DEFAULT_DAYS));
 }
 
 /** The dead letters tab with one queue picked. */
-export function deadLettersPage(queue: string, days = DEFAULT_DAYS): string {
-  return routeFor(MESSAGING, DEAD_TAB, { queue, ...(days === DEFAULT_DAYS ? {} : { days: String(days) }) });
+export function deadLettersPage(queue: string, days: DayWindow = USUAL): string {
+  return routeFor(MESSAGING, DEAD_TAB, { queue, ...dayArgs(days, DEFAULT_DAYS) });
 }
 
 const DEFAULT_BUS = "default";
@@ -155,13 +157,13 @@ export function messagingPlaceOfCommand(command: string, args: Record<string, st
 }
 
 /** Where a call in a finding or a report goes; null for an AWS command and a command that isn't messaging's. */
-export function messagingPlaceOfCall(action: Action, days = DEFAULT_DAYS): string | null {
+export function messagingPlaceOfCall(action: Action, days: DayWindow = USUAL): string | null {
   if (action.cli || !action.command || !MESSAGING_COMMANDS.includes(action.command)) return null;
   const { name, bus, days: asked } = action.kwargs ?? {};
   const args = {
     name: String(action.args?.[0] ?? name ?? ""),
     bus: String(action.args?.[1] ?? bus ?? ""),
-    days: String(asked ?? days),
+    ...(asked ? { days: String(asked) } : dayArgs(days, DEFAULT_DAYS)),
   };
   return messagingPlaceOfCommand(action.command, args);
 }
@@ -195,14 +197,14 @@ function failingTopic(page: MessagingPage): string {
 export function messagingVerdictLinks(page: MessagingPage): MessagingLink[] {
   const links: MessagingLink[] = [];
   if (page.numbers.dead) {
-    links.push({ label: "Open dead letters", href: messagingPage(DEAD_TAB, page.days), isPrimary: true });
+    links.push({ label: "Open dead letters", href: messagingPage(DEAD_TAB, page), isPrimary: true });
   }
   const topic = failingTopic(page);
   if (topic) {
-    const href = thingPage(TOPIC_KIND, topic, page.days);
+    const href = thingPage(TOPIC_KIND, topic, page);
     links.push({ label: `Open ${topic}`, href, isPrimary: !links.length });
   } else if (page.numbers.unread) {
-    links.push({ label: "Open queues", href: messagingPage(QUEUES_TAB, page.days), isPrimary: !links.length });
+    links.push({ label: "Open queues", href: messagingPage(QUEUES_TAB, page), isPrimary: !links.length });
   }
   return links;
 }
@@ -215,7 +217,7 @@ export function thingLinks(page: ThingPage): MessagingLink[] {
   const holding = page.map.boxes.find((box) => box.stuck > 0 && (box.is_here || page.kind === QUEUE_KIND));
   if (!holding) return [];
   const label = holding.is_here ? "Why they failed" : `Open ${holding.name}`;
-  return [{ label, href: deadLettersPage(holding.name, page.days), isPrimary: true }];
+  return [{ label, href: deadLettersPage(holding.name, page), isPrimary: true }];
 }
 
 const UNITS: [string, number][] = [

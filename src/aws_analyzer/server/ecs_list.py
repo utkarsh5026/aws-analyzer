@@ -15,15 +15,16 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.blockjson import _prose_parts
 from .._kit.errors import _why
 from .._kit.fmt import _utcnow
 from ..ecs.analysis import lone_task_rank, problem_rank, service_overview
-from ..ecs.analyzer import PERMISSIONS
+from ..ecs.analyzer import LONGEST_DAYS, PERMISSIONS, USAGE_DAYS
 from ..ecs.models import RegionServices, ServiceFacts
+from .list_windows import ListWindow, WindowReads, list_window
 from .ecs_parts import PageTask, page_task
 from .page_parts import PageFinding, page_findings
 
@@ -82,6 +83,8 @@ class ServiceListing:
 
     region: str
     steps: list[str]
+    days: int
+    until: date | None
     clusters: list[str]
     services: list[ListedService]
     lone_tasks: list[PageTask]
@@ -141,33 +144,36 @@ class ServiceLister:
     """
 
     def __init__(self) -> None:
-        self._kept: _Kept | None = None
+        self._reads: WindowReads[_Kept] = WindowReads(LIST_KEPT)
         self._lock = threading.Lock()
 
-    def read(self, core: Any, *, step: str = "list", refresh: bool = False) -> ServiceListing:
+    def read(self, core: Any, *, step: str = "list", refresh: bool = False, days: int = USAGE_DAYS,
+             until: date | None = None) -> ServiceListing:
         """
         The region's services read up to `step` ('list' or 'usage'), the list made first when it wasn't; refresh=True
-        reads them again. Raises ValueError for a step there isn't.
+        reads them again. The numbers cover the last `days`, or those up to the day `until`. Raises ValueError for a
+        step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
+        window = list_window(days, until, most=LONGEST_DAYS)
         with self._lock:
-            kept = self._kept
-            if kept is None or refresh or time.monotonic() - kept.seconds_at >= LIST_KEPT:
-                kept = self._kept = _Kept(core.services(), ["list"], time.monotonic(), _utcnow())
+            kept = None if refresh else self._reads.fresh(window)
+            if kept is None:
+                kept = self._reads.keep(window, _Kept(core.services(), ["list"], time.monotonic(), _utcnow()))
             if step == "usage" and step not in kept.steps:
                 before = core.metrics_read
-                core.add_usage(kept.found.services)
+                core.add_usage(kept.found.services, days=days, until=until)
                 kept.metrics_read = core.metrics_read - before
                 kept.steps.append(step)
-            return self._answer(core, kept)
+            return self._answer(core, kept, window)
 
     @staticmethod
-    def _answer(core: Any, kept: _Kept) -> ServiceListing:
+    def _answer(core: Any, kept: _Kept, window: ListWindow) -> ServiceListing:
         found = kept.found
         lone = sorted(found.lone_tasks, key=lone_task_rank, reverse=True)[:LONE_TASKS_MOST]
         return ServiceListing(
-            region=found.region, steps=list(kept.steps), clusters=found.clusters,
+            region=found.region, steps=list(kept.steps), days=window.days, until=window.until, clusters=found.clusters,
             services=[listed_service(facts, core.prices) for facts in found.services],
             lone_tasks=[page_task(task) for task in lone], notes=list_notes(found), metrics_read=kept.metrics_read,
             read_cost=kept.metrics_read * core.prices["metric_read"], read_at=kept.read_at,

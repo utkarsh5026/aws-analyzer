@@ -18,6 +18,8 @@ import type { MachinePage } from "../../api/stepfunctions";
 import type { Service } from "../../api/types";
 import { Prose } from "../../blocks/actions";
 import { readAgo } from "../../lib/ago";
+import { DAY_LIMITS } from "../../lib/apiPage";
+import { askedDays, type DayWindow, daysWords, isUsual, lastDays, windowKey } from "../../lib/dayWindow";
 import {
   analyzeAddress,
   chipCounts,
@@ -47,12 +49,14 @@ import {
   totalWords,
   typeWord,
 } from "../../lib/machineList";
-import { machinePage, machinePageForAction } from "../../lib/machinePage";
+import { MACHINES_PAGE, machinePage, machinePageForAction, STEPFUNCTIONS } from "../../lib/machinePage";
 import { functionPage } from "../../lib/pages";
+import { routeFor } from "../../lib/route";
 import { Crumbs } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useInWindow, useListDays } from "../ListFrame";
 import {
-  FL,
   FL_AGAIN,
   FL_ANALYZE,
   FL_ANALYZE_GO,
@@ -95,8 +99,8 @@ import { useEscape } from "../useEscape";
 import { useRead } from "../useRead";
 import { WatchLineButton } from "../watch/WatchButton";
 
-/** The list read this session, kept so coming back to the page shows it at once. */
-let kept: Listing | null = null;
+/** The lists read this session, by their days, kept so coming back to the page shows one at once. */
+const kept = new Map<string, Listing>();
 
 /** The look's column class each column takes: its executions and failures sit where Lambda's calls and errors do. */
 const COLUMN_CLASS: Record<MachineSortColumn, string> = {
@@ -164,12 +168,14 @@ function remember(listing: Listing): void {
  * The list, read step by step: each answer replaces the one before, and is kept for the session. A first visit this
  * session starts from the list kept from the last visit, if there's one, shown until the first step comes back.
  */
-function useMachineList(refreshed: number): Reading {
+function useMachineList(days: DayWindow, refreshed: number): Reading {
+  const key = windowKey(days);
+  const atFirst = () => (isUsual(days, DAY_LIMITS) ? remembered() : null);
   const [reading, setReading] = useState<Reading>(() => ({
-    listing: kept ?? remembered(),
+    listing: kept.get(key) ?? atFirst(),
     step: "list",
     error: "",
-    isRemembered: !kept,
+    isRemembered: !kept.has(key),
     took: {},
     startedAt: Date.now(),
   }));
@@ -178,8 +184,8 @@ function useMachineList(refreshed: number): Reading {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      const inSession = refresh ? null : kept;
-      let listing = inSession ?? remembered();
+      const inSession = refresh ? null : (kept.get(key) ?? null);
+      let listing = inSession ?? atFirst();
       let isRemembered = !inSession && listing !== null;
       let step: MachineListStep | null = inSession ? nextStep(inSession) : "list";
       const took: Partial<Record<MachineListStep, number>> = {};
@@ -187,7 +193,7 @@ function useMachineList(refreshed: number): Reading {
       setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       while (step && isCurrent) {
         try {
-          listing = await api<Listing>(listAddress(step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(step, refresh && step === "list", days));
         } catch (problem) {
           if (isCurrent) setReading({ listing, step, error: messageOf(problem), isRemembered, took, startedAt });
           return;
@@ -196,9 +202,9 @@ function useMachineList(refreshed: number): Reading {
         took[step] = Date.now() - startedAt;
         startedAt = Date.now();
         isRemembered = false;
-        kept = listing;
+        kept.set(key, listing);
         step = nextStep(listing);
-        if (!step) remember(listing);
+        if (!step && isUsual(days, DAY_LIMITS)) remember(listing);
         setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       }
     };
@@ -206,7 +212,7 @@ function useMachineList(refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [refreshed]);
+  }, [key, refreshed]);
 
   return reading;
 }
@@ -300,7 +306,7 @@ function StatusLine({ reading }: { reading: Reading }) {
       <span>{listing.region}</span>
       {worth ? <span class="aa-fl-worth tw:text-bad tw:font-medium">{`${worth} worth a look`}</span> : null}
       {!worth && listing.machines.length ? <span>all healthy</span> : null}
-      {totals ? totalWords(totals, listing.days).map((words) => <span key={words}>{words}</span>) : null}
+      {totals ? totalWords(totals, listing).map((words) => <span key={words}>{words}</span>) : null}
       <span>{`read ${readAgo(listing.read_at)}`}</span>
     </p>
   );
@@ -456,6 +462,7 @@ interface RowProps {
 }
 
 function Row({ machine, isOpen, arrivingAt, onOpen }: RowProps) {
+  const inWindow = useInWindow();
   const tone = failureTone(machine);
   return (
     <li
@@ -471,7 +478,7 @@ function Row({ machine, isOpen, arrivingAt, onOpen }: RowProps) {
       />
       <span class={FL_WHO}>
         <span class={FL_NAME}>
-          <a href={machinePage(machine.name)}>{machine.name}</a>
+          <a href={inWindow(machinePage(machine.name))}>{machine.name}</a>
           <WatchLineButton href={machinePage(machine.name)} />
         </span>
         <span class={`${FL_RT}${machine.describe_error ? " aa-tone-bad" : ""}`}>{kindLine(machine)}</span>
@@ -507,7 +514,7 @@ function findingTone(level: string): string {
 function findingTarget(page: MachinePage, finding: MachinePage["findings"][number]): string {
   const names = [page.machine.name, page.machine.arn];
   for (const action of finding.actions) {
-    const target = machinePageForAction(names, action, page.days);
+    const target = machinePageForAction(names, action, page);
     if (target) return target;
   }
   return machinePage(page.machine.name);
@@ -519,8 +526,10 @@ function findingTarget(page: MachinePage, finding: MachinePage["findings"][numbe
  * so the same state machine analyzed again shows at once.
  */
 function Analysis({ name }: { name: string }) {
+  const days = useListDays();
+  const inWindow = useInWindow();
   const [isAsked, setAsked] = useState(false);
-  const read = useRead<MachinePage>(isAsked ? analyzeAddress(name) : null);
+  const read = useRead<MachinePage>(isAsked ? analyzeAddress(name, days) : null);
   if (!isAsked) {
     return (
       <div class={FL_ANALYZE}>
@@ -528,14 +537,14 @@ function Analysis({ name }: { name: string }) {
           <Icon of={ScanSearch} />
           Analyze
         </button>
-        <a class={GHOST} href={machinePage(name, "executions")}>
+        <a class={GHOST} href={inWindow(machinePage(name, "executions"))}>
           Executions
         </a>
-        <a class={GHOST} href={machinePage(name, "failures")}>
+        <a class={GHOST} href={inWindow(machinePage(name, "failures"))}>
           Failures
         </a>
         <p class="aa-fl-hint tw:[flex-basis:100%] tw:mt-0.5 tw:mx-0 tw:mb-0 tw:text-muted tw:text-[.8rem]">
-          Reads its definition, 7 days of numbers and its newest executions, then says what's worth fixing.
+          {`Reads its definition, ${daysWords(days)} of numbers and its newest executions, then says what's worth fixing.`}
         </p>
       </div>
     );
@@ -588,7 +597,7 @@ function Analysis({ name }: { name: string }) {
           Its definition and numbers show nothing worth fixing.
         </p>
       )}
-      <a class={FL_DEEPER} href={machinePage(name)}>
+      <a class={FL_DEEPER} href={inWindow(machinePage(name))}>
         See the full analysis
         <Icon of={ArrowRight} />
       </a>
@@ -624,7 +633,7 @@ function Calls({ machine }: { machine: ListedMachine }) {
 
 interface PanelProps {
   machine: ListedMachine;
-  days: number;
+  days: DayWindow;
   place: number;
   total: number;
   onStep: (step: number) => void;
@@ -632,6 +641,7 @@ interface PanelProps {
 }
 
 function MachinePanel({ machine, days, place, total, onStep, onClose }: PanelProps) {
+  const inWindow = useInWindow();
   useEscape(onClose);
   const split = failureSplit(machine);
   const summary = machine.headline || machine.description || machine.describe_error;
@@ -666,13 +676,13 @@ function MachinePanel({ machine, days, place, total, onStep, onClose }: PanelPro
       </div>
       <div class="aa-fl-panel-title tw:flex tw:flex-wrap tw:items-center tw:gap-[8px_12px]">
         <h2>
-          <a href={machinePage(machine.name)}>{machine.name}</a>
+          <a href={inWindow(machinePage(machine.name))}>{machine.name}</a>
         </h2>
         <StatusPill machine={machine} />
       </div>
       <p class="aa-fl-summary tw:-mt-1.5 tw:mx-0 tw:mb-0 tw:text-muted tw:leading-[1.55]">
         {summary || kindLine(machine)}
-        {split ? <span class="tw:block tw:mt-1">{`In the last ${days} days: ${split}.`}</span> : null}
+        {split ? <span class="tw:block tw:mt-1">{`In ${lastDays(days)}: ${split}.`}</span> : null}
       </p>
       <dl class={FL_FACTS}>
         {glanceFacts(machine, days).map((fact) => (
@@ -699,9 +709,10 @@ function emptyWords(listing: Listing, text: string, chip: string): string {
     : "Nothing is worth a look: every state machine is healthy.";
 }
 
-export function MachineList({ service }: { service: Service; args: Record<string, string> }) {
+export function MachineList({ service, args }: { service: Service; args: Record<string, string> }) {
+  const days = askedDays(args, DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useMachineList(refreshed);
+  const reading = useMachineList(days, refreshed);
   const [text, setText] = useState("");
   const [chip, setChip] = useState("all");
   const [sorting, setSorting] = useState<MachineSorting>(FIRST_SORT);
@@ -717,7 +728,7 @@ export function MachineList({ service }: { service: Service; args: Record<string
   const bodyClass = `${FL_BODY}${open ? " aa-with-panel" : ""}${isStale ? " aa-fl-stale tw:opacity-72 tw:[transition:opacity_.2s]" : ""}`;
 
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <Crumbs service={service} group="State machines" />
@@ -725,6 +736,12 @@ export function MachineList({ service }: { service: Service; args: Record<string
           <StatusLine reading={reading} />
         </div>
         <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <DaysPicker
+            id="machine-list-days"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(window) => routeFor(STEPFUNCTIONS, MACHINES_PAGE, window)}
+          />
           <button
             type="button"
             class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
@@ -736,6 +753,7 @@ export function MachineList({ service }: { service: Service; args: Record<string
           </button>
         </div>
       </div>
+      <PastDays days={days} />
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
         <>
@@ -771,7 +789,7 @@ export function MachineList({ service }: { service: Service; args: Record<string
             {open ? (
               <MachinePanel
                 machine={open}
-                days={listing.days}
+                days={listing}
                 place={place}
                 total={shown.length}
                 onStep={(step) => setPicked(shown[place + step]?.arn ?? picked)}
@@ -781,6 +799,6 @@ export function MachineList({ service }: { service: Service; args: Record<string
           </div>
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }

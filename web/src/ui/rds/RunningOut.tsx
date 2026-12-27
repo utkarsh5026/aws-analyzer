@@ -4,8 +4,10 @@
  */
 
 import type { DatabaseListing, Limit, ListedDatabase } from "../../api/rds";
+import { lastDays } from "../../lib/dayWindow";
 import { databasePage } from "../../lib/rds";
 import { type CostSlice, costSlices, monthlyMoney, runningOut, urgency } from "../../lib/rdsList";
+import { useListDays } from "../ListFrame";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD } from "../look";
 import { LiveNim } from "../nim/LiveNim";
 import { GROW_RIGHT, partColour } from "../overview/Parts";
@@ -95,6 +97,7 @@ function Money({ databases }: { databases: ListedDatabase[] }) {
 
 /** The region in two panels; nothing until the numbers are read. */
 export function RunningOut({ listing }: { listing: DatabaseListing }) {
+  const days = useListDays();
   if (!listing.steps.includes("usage") || !listing.databases.length) return null;
   const short = runningOut(listing.databases);
   return (
@@ -102,7 +105,7 @@ export function RunningOut({ listing }: { listing: DatabaseListing }) {
       <section class={`${OV_PANEL} aa-db-next tw:px-0! ${OV_ENTER}`} aria-label="Runs out next">
         <div class={`${OV_PANEL_HEAD} tw:px-4.5`}>
           <h2>{short.length ? "Runs out next" : "Nothing is about to run out"}</h2>
-          <span>{short.length ? "in the last 7 days' busiest hours" : ""}</span>
+          <span>{short.length ? `in the busiest hours of ${lastDays(days)}` : ""}</span>
         </div>
         {short.length ? (
           <div class="tw:grid tw:grid-flow-col tw:auto-cols-fr tw:mt-1">

@@ -14,6 +14,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
 from .._kit.errors import _error_code, _why
+from .list_windows import asked_days
 from .page_parts import page_json
 from .runner import ReportRunner
 
@@ -102,8 +103,10 @@ def add_logs_routes(app: FastAPI, runner: ReportRunner, check_token: Callable[..
         return _answer(read, "logs:FilterLogEvents")
 
     @app.get(f"/api/{SERVICE}/groups", dependencies=[Depends(check_token)])
-    def groups_page(step: str = "list", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().groups(step=step, refresh=refresh), "logs:DescribeLogGroups")
+    def groups_page(step: str = "list", days: int | None = None, until: str = "",
+                    refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().groups(step=step, refresh=refresh,
+                                                  **asked_days(days, until)), "logs:DescribeLogGroups")
 
     @app.get(f"/api/{SERVICE}/around", dependencies=[Depends(check_token)])
     def around(group: str, stream: str, at: str) -> dict[str, Any]:

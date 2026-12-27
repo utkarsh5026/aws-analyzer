@@ -8,6 +8,7 @@
 
 import type { LucideIcon } from "lucide-preact";
 import { Boxes, LayoutDashboard, Network, RotateCw, Route as RouteIcon, ShieldCheck, Waypoints } from "lucide-preact";
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { Service } from "../../api/types";
 import type { VpcPage as Page } from "../../api/vpc";
@@ -15,13 +16,16 @@ import { ActionsContext, copyText } from "../../blocks/actions";
 import { PlainReport } from "../../blocks/Report";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
+import { type DayWindow, dayQuery, daysWords } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import { asksOf } from "../../lib/nimAnswers";
-import type { Route } from "../../lib/route";
+import { pageRoute, type Route } from "../../lib/route";
 import {
+  DAY_LIMITS,
   daysOf,
   OVERVIEW_TAB,
   VPC,
+  VPC_KIND,
   VPC_TABS,
   type VpcTab,
   vpcLabelFor,
@@ -32,6 +36,7 @@ import {
   vpcVerdictLinks,
 } from "../../lib/vpcPage";
 import { ServiceIcon } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { Sparkline } from "../lambda/OverviewCharts";
 import { B_NOTE, CRUMBS, GHOST, HEAD, OV, OV_ENTER, PAGETABS, PAGETITLE, QUIET } from "../look";
@@ -57,7 +62,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   inside: Boxes,
 };
 
-function TabLink({ name, tab, days, isOn }: { name: string; tab: VpcTab; days: number; isOn: boolean }) {
+function TabLink({ name, tab, days, isOn }: { name: string; tab: VpcTab; days: DayWindow; isOn: boolean }) {
   const drawing = TAB_ICONS[tab.key] ?? LayoutDashboard;
   const card: TipCard = {
     title: tab.label,
@@ -85,7 +90,7 @@ function TabLink({ name, tab, days, isOn }: { name: string; tab: VpcTab; days: n
   );
 }
 
-function TabBar({ name, picked, days }: { name: string; picked: VpcTab; days: number }) {
+function TabBar({ name, picked, days }: { name: string; picked: VpcTab; days: DayWindow }) {
   const bar = useGlide<HTMLElement>({ entersBelow: true });
   return (
     <nav ref={bar} class={PAGETABS} aria-label={`${name}'s tabs`}>
@@ -132,7 +137,7 @@ function FreeStat({ page }: { page: Page }) {
 function NatStat({ page }: { page: Page }) {
   const gb = page.numbers.nat_gb;
   return (
-    <Stat label={`Through the NAT, ${page.days} days`}>
+    <Stat label={`Through the NAT, ${daysWords(page)}`}>
       <dd>
         {gb === null ? "—" : <Counted value={gb} format={(value) => value.toFixed(gb >= 10 ? 0 : 1)} />}
         <small>{gb === null ? "not read" : "GB"}</small>
@@ -199,7 +204,7 @@ function OverviewBody({ page, names, offered }: { page: Page; names: string[]; o
           findings={page.findings}
           passing={page.passing}
           empty="Nothing to fix: every subnet where something runs gets out."
-          pageFor={(action) => vpcPageForAction(names, action, page.days)}
+          pageFor={(action) => vpcPageForAction(names, action, page)}
           labelFor={vpcLabelFor}
           offered={offered}
         />
@@ -215,7 +220,14 @@ function OverviewBody({ page, names, offered }: { page: Page; names: string[]; o
 }
 
 function TabBody({ tab, page, names, offered }: { tab: VpcTab; page: Page; names: string[]; offered: Set<string> }) {
-  if (!tab.table) return <OverviewBody page={page} names={names} offered={offered} />;
+  if (!tab.table) {
+    return (
+      <>
+        <PastDays days={page} now="Its subnets, routes and what runs there" />
+        <OverviewBody page={page} names={names} offered={offered} />
+      </>
+    );
+  }
   return (
     <div class="aa-vpc-table tw:mt-1">
       <PlainReport report={page.tables[tab.table]} service={VPC} />
@@ -229,9 +241,17 @@ function sizeWords(page: Page): string {
   return `${page.vpc.cidr} · ${subnets} subnet${subnets === 1 ? "" : "s"} in ${zones} zone${zones === 1 ? "" : "s"}`;
 }
 
-function Controls({ page, reading, onRead }: { page: Page | null; reading: boolean; onRead: () => void }) {
+interface ControlsProps {
+  page: Page | null;
+  picker: ComponentChildren;
+  reading: boolean;
+  onRead: () => void;
+}
+
+function Controls({ page, picker, reading, onRead }: ControlsProps) {
   return (
     <div class="aa-ov-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+      {picker}
       {page ? <span class="tw:text-muted tw:text-[.86rem]">{sizeWords(page)}</span> : null}
       <span class="tw:ml-auto" />
       {page ? <span class={QUIET}>{`Read ${readAgo(page.read_at)}`}</span> : null}
@@ -275,7 +295,7 @@ function Head({ service, name, page }: { service: Service; name: string; page: P
   );
 }
 
-function useActions(service: Service, names: string[], days: number) {
+function useActions(service: Service, names: string[], days: DayWindow) {
   const offered = new Set(service.commands.map((command) => command.name));
   const run = (action: Action) => {
     const onPage = vpcPageForAction(names, action, days);
@@ -291,7 +311,7 @@ export function VpcPage({ service, route }: { service: Service; route: Route }) 
   const tab = vpcTabOf(route.args);
   const days = daysOf(route.args);
   const [readings, setReadings] = useState(0);
-  const base = `api/${VPC}/vpcs/${encodeURIComponent(name)}?days=${days}`;
+  const base = `api/${VPC}/vpcs/${encodeURIComponent(name)}?${new URLSearchParams(dayQuery(days))}`;
   const read = useRead<Page>(readings ? `${base}&refresh=true&n=${readings}` : base);
   const page = read.data;
   const names = page ? [name, page.vpc.label, page.vpc.id, page.vpc.name].filter(Boolean) : [name];
@@ -301,7 +321,22 @@ export function VpcPage({ service, route }: { service: Service; route: Route }) 
       <Head service={service} name={name} page={page} />
       <TabBar name={name} picked={tab} days={days} />
       <div class={`${OV} aa-vpc`}>
-        <Controls page={page} reading={read.reading} onRead={() => setReadings(readings + 1)} />
+        <Controls
+          page={page}
+          picker={
+            tab.key === OVERVIEW_TAB ? (
+              <DaysPicker
+                id="aa-vpc-time"
+                days={days}
+                limits={DAY_LIMITS}
+                hrefFor={(args) => pageRoute(VPC, VPC_KIND, name, args)}
+                disabled={read.reading}
+              />
+            ) : null
+          }
+          reading={read.reading}
+          onRead={() => setReadings(readings + 1)}
+        />
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
           <Waiting service="vpc">

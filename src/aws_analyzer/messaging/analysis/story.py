@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from ..._kit.days import last_days, over_days
 from ..._kit.fmt import _plural
 from ..helpers import agree, arn_name, seconds_words
 from ..models import Consumer, Overview, Queue, QueueNumbers, Rule, RuleNumbers, Topic, TopicNumbers
@@ -107,7 +108,7 @@ class ThingStory:
 
 
 def _window(overview: Overview) -> str:
-    return f"in the last {_plural(overview.days, 'day')}"
+    return f"in {last_days(overview.days, overview.until)}"
 
 
 def _day_sides(numbers: QueueNumbers | TopicNumbers | RuleNumbers | None) -> list[DaySides]:
@@ -214,13 +215,13 @@ def _queue_strip(overview: Overview, queue: Queue, prices: dict[str, float]) -> 
         left = time_left(overview, queue)
         strip.append(StripNumber("First one deleted in", left, SECONDS, tone="bad" if left is not None else ""))
     else:
-        strip += [StripNumber(f"Came in, {overview.days} days", numbers.sent if numbers else None,
+        strip += [StripNumber(f"Came in, {over_days(overview.days, overview.until)}", numbers.sent if numbers else None,
                               daily=[sent for _, sent, _ in numbers.daily] if numbers else []),
-                  StripNumber(f"Handled, {overview.days} days", numbers.deleted if numbers else None)]
+                  StripNumber(f"Handled, {over_days(overview.days, overview.until)}", numbers.deleted if numbers else None)]
     if dlq is not None:
         strip.append(StripNumber("Failed for good", dlq.messages, note=f"in {dlq.name}",
                                  tone="bad" if dlq.messages else ""))
-    strip.append(StripNumber("Cost a month", queue_monthly(queue, numbers, overview.days, prices), MONEY, "estimate"))
+    strip.append(StripNumber("Cost a month", queue_monthly(queue, numbers, overview.covered_days, prices), MONEY, "estimate"))
     return strip
 
 
@@ -368,7 +369,7 @@ def _topic_strip(overview: Overview, topic: Topic, prices: dict[str, float]) -> 
     numbers = overview.topic_numbers.get(topic.arn)
     pending = len(topic.pending)
     return [
-        StripNumber(f"Published, {overview.days} days", numbers.published if numbers else None,
+        StripNumber(f"Published, {over_days(overview.days, overview.until)}", numbers.published if numbers else None,
                     daily=[published for _, published, _ in numbers.daily] if numbers else []),
         StripNumber("Deliveries that got through", numbers.delivered if numbers else None),
         StripNumber("Failed for good", numbers.failed if numbers else None, note="after SNS's retries",
@@ -376,7 +377,7 @@ def _topic_strip(overview: Overview, topic: Topic, prices: dict[str, float]) -> 
         StripNumber("Dropped by filters", numbers.filtered if numbers else None, note="on purpose"),
         StripNumber("Subscriptions", len(topic.subscriptions), note=f"{pending} not confirmed" if pending else "",
                     tone="warn" if pending else ""),
-        StripNumber("Cost a month", topic_monthly(topic, numbers, overview.days, prices), MONEY, "estimate"),
+        StripNumber("Cost a month", topic_monthly(topic, numbers, overview.covered_days, prices), MONEY, "estimate"),
     ]
 
 
@@ -474,7 +475,7 @@ def _rule_strip(overview: Overview, rule: Rule) -> list[StripNumber]:
     numbers = overview.rule_numbers.get(rule.arn)
     first = "Ran" if rule.schedule else "Events matched"
     return [
-        StripNumber(f"{first}, {overview.days} days", numbers.matched if numbers else None,
+        StripNumber(f"{first}, {over_days(overview.days, overview.until)}", numbers.matched if numbers else None,
                     daily=[matched for _, matched, _ in numbers.daily] if numbers else []),
         StripNumber("Sent to targets", numbers.invocations if numbers else None),
         StripNumber("Failed for good", numbers.failed if numbers else None, note="after EventBridge's retries",

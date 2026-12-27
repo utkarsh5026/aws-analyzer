@@ -22,7 +22,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.blockjson import _report_json
@@ -170,6 +170,7 @@ class VpcPage:
 
     vpc: PageVpc
     days: int
+    until: date | None
     read_at: datetime
     verdict: VpcVerdict
     numbers: VpcNumbers
@@ -289,7 +290,8 @@ def vpc_page(facts: VpcFacts, core: Any, read_at: datetime) -> VpcPage:
     overview = vpc_overview(facts, core.prices)
     vpc = facts.vpc
     return VpcPage(
-        vpc=PageVpc(vpc.id, vpc.name, vpc.label, vpc.cidr, facts.region, vpc.is_default), days=facts.days,
+        vpc=PageVpc(vpc.id, vpc.name, vpc.label, vpc.cidr, facts.region, vpc.is_default),
+        days=facts.days, until=facts.until,
         read_at=read_at, verdict=overview.verdict, numbers=overview.numbers, map=vpc_map(overview),
         findings=page_findings(overview.findings), answers=page_answers(vpc_answers(overview, core.prices)),
         passing=overview.passing, things=_things(overview),
@@ -313,21 +315,21 @@ class VpcPages:
 
     def __init__(self, runner: ReportRunner) -> None:
         self.runner = runner
-        self._kept: dict[tuple[str, int], _Kept] = {}
+        self._kept: dict[tuple[str, int, date | None], _Kept] = {}
         self._lock = threading.Lock()
 
-    def page(self, vpc: str, *, days: int = 30, refresh: bool = False) -> VpcPage:
+    def page(self, vpc: str, *, days: int = 30, until: date | None = None, refresh: bool = False) -> VpcPage:
         """
-        One VPC's page over the last `days` days (1 to MOST_DAYS), from what's kept unless it's older than PAGE_KEPT
-        or `refresh`.
+        One VPC's page over the last `days` days (1 to MOST_DAYS), or those up to the day `until`, from what's kept
+        unless it's older than PAGE_KEPT or `refresh`.
         """
         if not 1 <= days <= MOST_DAYS:
             raise ValueError(f"days must be from 1 to {MOST_DAYS}, not {days}.")
         with self._lock:
-            kept = self._kept.get((vpc, days))
+            kept = self._kept.get((vpc, days, until))
             if kept is not None and not refresh and time.monotonic() - kept.read_at < PAGE_KEPT:
                 return kept.page
             core = self.runner.core(SERVICE)
-            page = vpc_page(core.read(vpc, days=days), core, _utcnow())
-            self._kept[(vpc, days)] = _Kept(page, time.monotonic())
+            page = vpc_page(core.read(vpc, days=days, until=until), core, _utcnow())
+            self._kept[(vpc, days, until)] = _Kept(page, time.monotonic())
             return page

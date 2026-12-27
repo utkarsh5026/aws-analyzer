@@ -13,11 +13,16 @@ from typing import Any, Callable
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import Depends, FastAPI, HTTPException
 
+from .._kit.days import read_until
 from .._kit.errors import _aws_refusal, _Hint
 from .page_parts import page_json
 from .runner import ReportRunner
 
 SERVICE = "sagemaker_env"
+TRAIL_DAYS = 90
+"""
+How far back CloudTrail's event history goes.
+"""
 _NOT_FOUND = 404
 _AWS_REFUSED = 502
 _IN_THE_PAGE = (
@@ -105,16 +110,16 @@ def _add_account_routes(app: FastAPI, pages: _LazyPages, check_token: Callable[.
         return _answer(lambda: pages.get().notebook(name))
 
     @app.get(f"/api/{SERVICE}/training", dependencies=[Depends(check_token)])
-    def sagemaker_training(since: str = "7d", refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().training(since=since, refresh=refresh))
+    def sagemaker_training(since: str = "7d", until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().training(since=since, until=until, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/job", dependencies=[Depends(check_token)])
     def sagemaker_job(name: str, refresh: bool = False) -> dict[str, Any]:
         return _answer(lambda: pages.get().job(name, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/endpoints", dependencies=[Depends(check_token)])
-    def sagemaker_endpoints(days: int = 30, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().endpoints(days=days, refresh=refresh))
+    def sagemaker_endpoints(days: int = 30, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().endpoints(days=days, until=read_until(until), refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/pipelines", dependencies=[Depends(check_token)])
     def sagemaker_pipelines(refresh: bool = False) -> dict[str, Any]:
@@ -125,5 +130,6 @@ def _add_account_routes(app: FastAPI, pages: _LazyPages, check_token: Callable[.
         return _answer(lambda: pages.get().run(pipeline, run, refresh=refresh))
 
     @app.get(f"/api/{SERVICE}/access", dependencies=[Depends(check_token)])
-    def sagemaker_access(days: int = 30, refresh: bool = False) -> dict[str, Any]:
-        return _answer(lambda: pages.get().access(days=days, refresh=refresh))
+    def sagemaker_access(days: int = 30, until: str = "", refresh: bool = False) -> dict[str, Any]:
+        return _answer(lambda: pages.get().access(days=days, until=read_until(until, keeps=TRAIL_DAYS),
+                                                refresh=refresh))

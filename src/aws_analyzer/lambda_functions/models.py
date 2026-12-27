@@ -226,7 +226,8 @@ class ChangeEffect:
 @dataclass
 class FunctionMetrics:
     """
-    What CloudWatch counted for a function over a window: runs, failures, throttles, run time, log volume.
+    What CloudWatch counted for a function over a window: runs, failures, throttles, run time, log volume. `until` is
+    the last day of a window asked for by its end, None for one that reaches now.
     """
 
     name: str
@@ -240,6 +241,7 @@ class FunctionMetrics:
     concurrency_max: float | None = None  # the most running at once
     log_bytes: float | None = None  # bytes it sent to CloudWatch Logs (None: not read)
     daily: list[DailyUsage] = field(default_factory=list)  # oldest first; periods with no data are left out
+    until: date | None = None
 
     @property
     def avg_duration(self) -> float | None:

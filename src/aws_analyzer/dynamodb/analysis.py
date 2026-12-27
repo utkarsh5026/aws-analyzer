@@ -480,7 +480,7 @@ def table_monthly_cost(
         cost["capacity"] = capacity_cost(reads, writes, prices)
     if info.on_demand and metrics is not None and metrics.has_data:
         spent = request_cost(metrics.all_read_units, metrics.all_write_units, prices)
-        cost["requests"] = spent * HOURS_PER_MONTH / metrics.hours
+        cost["requests"] = spent * HOURS_PER_MONTH / metrics.hours_covered
     if info.pitr:
         cost["backup"] = (info.size_bytes or 0) / GB * prices["pitr"]
     return cost
@@ -646,7 +646,7 @@ def _capacity_findings(
     on_demand = (
         request_cost(metrics.read_units or 0.0, metrics.write_units or 0.0, prices)
         * HOURS_PER_MONTH
-        / metrics.hours
+        / metrics.hours_covered
     )
     options = []
     if lowered < now:
@@ -663,8 +663,8 @@ def _capacity_findings(
     found.append(
         (
             "warn" if saving >= 10 else "info",
-            f"Most of the provisioned capacity goes unused: {text} in the last {metrics.hours}h. The table's own "
-            f"capacity costs {human_money(now)}/month; {' and '.join(options)}. If the last {metrics.hours}h were "
+            f"Most of the provisioned capacity goes unused: {text} in {metrics.last}. The table's own "
+            f"capacity costs {human_money(now)}/month; {' and '.join(options)}. If {metrics.last} were "
             f"typical, that saves up to {human_money(saving)}/month. Auto scaling can also adjust the capacity for "
             "you.",
         )
@@ -682,12 +682,12 @@ def _throttled_table(info: TableInfo, metrics: TableMetrics) -> str:
     else:
         fix = "Raise the capacity or turn on auto scaling; if that doesn't help, one partition key may be hot"
     key = info.partition_key or "<partition key>"
-    return (f"{metrics.read_throttles:,} read and {metrics.write_throttles:,} write throttle events in the last "
-            f"{metrics.hours}h: some requests were rejected and retried, which slows the application. {fix}. "
+    return (f"{metrics.read_throttles:,} read and {metrics.write_throttles:,} write throttle events in "
+            f"{metrics.last}: some requests were rejected and retried, which slows the application. {fix}. "
             f"value_counts({info.name!r}, {key!r}) shows whether a few partition keys hold most of the items.")
 
 
-def _throttled_index(info: TableInfo, index: IndexInfo, usage: IndexMetrics, hours: int) -> str:
+def _throttled_index(info: TableInfo, index: IndexInfo, usage: IndexMetrics, window: str) -> str:
     """
     The finding about throttle events on a global index, whose throughput is its own.
     """
@@ -700,7 +700,7 @@ def _throttled_index(info: TableInfo, index: IndexInfo, usage: IndexMetrics, hou
                "write units a second) or turn on its auto scaling; if that doesn't help, one of its partition keys "
                "may be hot")
     return (f"Index {index.name} had {usage.read_throttles:,} read and {usage.write_throttles:,} write throttle events "
-            f"in the last {hours}h: {held_back}. {fix}. value_counts({info.name!r}, {index.partition_key!r}) shows "
+            f"in {window}: {held_back}. {fix}. value_counts({info.name!r}, {index.partition_key!r}) shows "
             "whether a few of its keys hold most of the items.")
 
 
@@ -713,7 +713,7 @@ def _throttle_findings(info: TableInfo, metrics: TableMetrics) -> list[tuple[str
         found.append((metrics.read_throttles + metrics.write_throttles, _throttled_table(info, metrics)))
     for usage in metrics.indexes:
         if usage.throttles:
-            found.append((usage.throttles, _throttled_index(info, info.index(usage.index), usage, metrics.hours)))
+            found.append((usage.throttles, _throttled_index(info, info.index(usage.index), usage, metrics.last)))
     return [("warn", message) for _, message in sorted(found, key=lambda each: -each[0])]
 
 

@@ -209,7 +209,7 @@ def _table(**settings: object) -> TableInfo:
 def test_throttles_lead_the_verdict_and_a_sound_table_passes_its_checks():
     throttled = table_overview(_table(pitr=False), _metrics(read_throttles=1, write_throttles=11), DYNAMODB_PRICES)
     assert throttled.verdict.tone == "bad"
-    assert throttled.verdict.headline == "12 requests throttled in the last 24 hours"
+    assert throttled.verdict.headline == "12 requests throttled in the last 24h"
     assert throttled.verdict.detail.startswith("1 read and 11 writes were rejected")
     assert "throttle events" in throttled.findings[0][1]
     writes_only = table_overview(_table(), _metrics(write_throttles=1), DYNAMODB_PRICES)
@@ -231,7 +231,7 @@ def test_a_throttled_index_is_the_tables_problem_and_its_writes_are_billed(clien
                                      ("ConsumedWriteCapacityUnits", [table, index], 1000.0),
                                      ("WriteThrottleEvents", [table, index], 5000.0))])
     page = _get(client, "tables", "orders", refresh=True).json()
-    assert page["verdict"]["headline"] == "5,000 requests throttled in the last 24 hours"
+    assert page["verdict"]["headline"] == "5,000 requests throttled in the last 24h"
     assert page["verdict"]["detail"].endswith("All of it was on the index by-status.")
     assert not any("No throttles" in passed for passed in page["passing"])
     assert page["usage"]["write_units"] == 2000 and page["usage"]["write_throttles"] == 5000

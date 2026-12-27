@@ -6,10 +6,9 @@
 
 import type { ChangeEvent, CheckedRoute, ErrorDay, GateStep, RouteCheck, TestRoute } from "../api/apiChecks";
 import type { LastChange } from "../api/function";
-import { APIGATEWAY, MOST_DAYS } from "./apiPage";
+import { APIGATEWAY } from "./apiPage";
 import type { Mood } from "./nim";
 import type { ChartDay } from "./overview";
-import { relativeMinutes, type TimeWindow } from "./timeWindow";
 
 const MINUTE_MS = 60_000;
 const HOUR_MINUTES = 60;
@@ -182,15 +181,6 @@ export function errorJump(daily: ErrorDay[], began: string | null): LastChange |
     days_before: split,
     worse: true,
   };
-}
-
-/** The whole days from a picked window's start to now, 1 to MOST_DAYS. */
-export function daysBack(window: TimeWindow, now: Date): number {
-  if (window.kind === "days") return MOST_DAYS;
-  const minutes =
-    window.kind === "recent" ? relativeMinutes(window.since) : (now.getTime() - Date.parse(window.from)) / MINUTE_MS;
-  const days = Math.ceil(minutes / DAY_MINUTES);
-  return Math.min(MOST_DAYS, Math.max(1, days));
 }
 
 /** A body to show as a tree, or null when it isn't a JSON object or list. */

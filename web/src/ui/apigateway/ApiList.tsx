@@ -46,11 +46,14 @@ import {
   tookWords,
   worthALook,
 } from "../../lib/apiList";
-import { apiPage } from "../../lib/apiPage";
+import { API_LIST_PAGE, APIGATEWAY, apiPage, DAY_LIMITS } from "../../lib/apiPage";
+import { askedDays, type DayWindow, inDays, isUsual, windowKey } from "../../lib/dayWindow";
+import { routeFor } from "../../lib/route";
 import { Crumbs } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
+import { ListFrame, useColumnLabel, useInWindow } from "../ListFrame";
 import {
-  FL,
   FL_AGAIN,
   FL_COL,
   FL_EMPTY,
@@ -77,8 +80,8 @@ import { Puzzled } from "../scenes/Scene";
 import { useArrival } from "../useArrival";
 import { WatchLineButton } from "../watch/WatchButton";
 
-/** The list read this session, kept so coming back to the page shows it at once. */
-let kept: Listing | null = null;
+/** The lists read this session, by their days, kept so coming back to the page shows one at once. */
+const kept = new Map<string, Listing>();
 
 /** The list's six columns: the API, its status, calls a day, server errors, the slowest calls and the cost. */
 const AL_GRID = "tw:grid tw:items-center tw:gap-4 tw:px-5 tw:grid-cols-[minmax(0,1fr)_11em_10.5em_4.2em_10.5em_7.5em]";
@@ -119,7 +122,7 @@ const AL_FOOT = "aa-al-foot tw:flex tw:flex-wrap tw:justify-between tw:gap-2 tw:
 const COLUMNS: { column: ApiSortColumn; label: string; title: string }[] = [
   { column: "name", label: "API", title: "Sort by name" },
   { column: "problems", label: "Status", title: "Problems first: failing and open to anyone, then the most warnings" },
-  { column: "calls", label: "Calls · 7 days", title: "Sort by calls (WebSocket: messages)" },
+  { column: "calls", label: "Calls", title: "Sort by calls (WebSocket: messages)" },
   { column: "errors", label: "5xx", title: "Sort by the share of calls that got a server error" },
   {
     column: "slowest",
@@ -178,12 +181,14 @@ function remember(listing: Listing): void {
  * The list, read step by step: each answer replaces the one before, and is kept for the session. A first visit this
  * session starts from the list kept from the last visit, if there's one, shown until the first step comes back.
  */
-function useApiList(refreshed: number): Reading {
+function useApiList(days: DayWindow, refreshed: number): Reading {
+  const key = windowKey(days);
+  const atFirst = () => (isUsual(days, DAY_LIMITS) ? remembered() : null);
   const [reading, setReading] = useState<Reading>(() => ({
-    listing: kept ?? remembered(),
+    listing: kept.get(key) ?? atFirst(),
     step: "list",
     error: "",
-    isRemembered: !kept,
+    isRemembered: !kept.has(key),
     took: {},
     startedAt: Date.now(),
   }));
@@ -192,8 +197,8 @@ function useApiList(refreshed: number): Reading {
     let isCurrent = true;
     const refresh = refreshed > 0;
     const read = async () => {
-      const inSession = refresh ? null : kept;
-      let listing = inSession ?? remembered();
+      const inSession = refresh ? null : (kept.get(key) ?? null);
+      let listing = inSession ?? atFirst();
       let isRemembered = !inSession && listing !== null;
       let step: ApiListStep | null = inSession ? nextStep(inSession) : "list";
       const took: Partial<Record<ApiListStep, number>> = {};
@@ -201,7 +206,7 @@ function useApiList(refreshed: number): Reading {
       setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       while (step && isCurrent) {
         try {
-          listing = await api<Listing>(listAddress(step, refresh && step === "list"));
+          listing = await api<Listing>(listAddress(step, refresh && step === "list", days));
         } catch (problem) {
           if (isCurrent) setReading({ listing, step, error: messageOf(problem), isRemembered, took, startedAt });
           return;
@@ -210,9 +215,9 @@ function useApiList(refreshed: number): Reading {
         took[step] = Date.now() - startedAt;
         startedAt = Date.now();
         isRemembered = false;
-        kept = listing;
+        kept.set(key, listing);
         step = nextStep(listing);
-        if (!step) remember(listing);
+        if (!step && isUsual(days, DAY_LIMITS)) remember(listing);
         setReading({ listing, step, error: "", isRemembered, took: { ...took }, startedAt });
       }
     };
@@ -220,7 +225,7 @@ function useApiList(refreshed: number): Reading {
     return () => {
       isCurrent = false;
     };
-  }, [refreshed]);
+  }, [key, refreshed]);
 
   return reading;
 }
@@ -284,7 +289,7 @@ function totals(listing: Listing): string[] {
   const calls = read.reduce((sum, each) => sum + (each.requests ?? 0), 0);
   const bill = listing.apis.reduce((sum, each) => sum + (each.monthly_cost ?? 0), 0);
   return [
-    `${shortCount(calls)} calls in ${listing.days} days`,
+    `${shortCount(calls)} calls ${inDays(listing)}`,
     `about $${Math.round(bill).toLocaleString("en-US")} a month`,
   ];
 }
@@ -331,6 +336,7 @@ function StatusLine({ reading }: { reading: Reading }) {
 
 /** The worst problem in the region in a sentence, and the button to where it's fixed. */
 function Banner({ apis }: { apis: ListedApi[] }) {
+  const inWindow = useInWindow();
   const leading = leadingApi(apis);
   const warning = leading?.findings.find((finding) => finding.level === "warn");
   if (!leading || !warning) return null;
@@ -347,7 +353,7 @@ function Banner({ apis }: { apis: ListedApi[] }) {
           </span>
         ))}
       </p>
-      <a class={GHOST} href={bannerTarget(leading)}>
+      <a class={GHOST} href={inWindow(bannerTarget(leading))}>
         {`Open ${leading.name}`}
       </a>
     </div>
@@ -358,12 +364,13 @@ const SKELETON_ROWS = 6;
 
 /** Rows drawn while the first list is read, the shape of the table to come. */
 function SkeletonTable() {
+  const labelOf = useColumnLabel("calls");
   return (
     <div class={`${FL_TABLE} aa-fl-skeleton`} aria-hidden="true">
       <div class={AL_HEAD}>
         {COLUMNS.map(({ column, label }) => (
           <span key={column} class={`${FL_COL} ${ALIGN[column]}`}>
-            {label}
+            {labelOf(column, label)}
           </span>
         ))}
       </div>
@@ -451,6 +458,7 @@ interface HeaderProps {
 }
 
 function Header({ sorting, onSort }: HeaderProps) {
+  const labelOf = useColumnLabel("calls");
   return (
     <div class={AL_HEAD}>
       {COLUMNS.map(({ column, label, title }) => {
@@ -465,7 +473,7 @@ function Header({ sorting, onSort }: HeaderProps) {
             title={title}
             onClick={() => onSort(column)}
           >
-            {isSorted ? `${arrow} ${label}` : label}
+            {isSorted ? `${arrow} ${labelOf(column, label)}` : labelOf(column, label)}
           </button>
         );
       })}
@@ -587,6 +595,7 @@ interface RowProps {
 }
 
 function Row({ item, arrivingAt }: RowProps) {
+  const inWindow = useInWindow();
   const isRead = item.requests !== null;
   const tone = errorTone(item);
   return (
@@ -594,7 +603,7 @@ function Row({ item, arrivingAt }: RowProps) {
       class={`${AL_ROW}${arrivingAt === null ? "" : ` ${RISE}`}`}
       style={arrivingAt === null ? undefined : { "--aa-row": arrivingAt }}
     >
-      <a class={FL_OPEN} href={apiPage(item.name)}>
+      <a class={FL_OPEN} href={inWindow(apiPage(item.name))}>
         <span class={SR}>{`${item.name}: ${item.status}`}</span>
       </a>
       <span class={FL_WHO}>
@@ -621,9 +630,10 @@ function Row({ item, arrivingAt }: RowProps) {
   );
 }
 
-export function ApiList({ service }: { service: Service; args: Record<string, string> }) {
+export function ApiList({ service, args }: { service: Service; args: Record<string, string> }) {
+  const days = askedDays(args, DAY_LIMITS);
   const [refreshed, setRefreshed] = useState(0);
-  const reading = useApiList(refreshed);
+  const reading = useApiList(days, refreshed);
   const [text, setText] = useState("");
   const [chip, setChip] = useState("all");
   const [sorting, setSorting] = useState<ApiSorting>(FIRST_SORT);
@@ -635,7 +645,7 @@ export function ApiList({ service }: { service: Service; args: Record<string, st
   const isStale = reading.isRemembered && isReading;
 
   return (
-    <div class={FL}>
+    <ListFrame days={days} limits={DAY_LIMITS}>
       <div class={FL_TOP}>
         <div class={HEAD}>
           <Crumbs service={service} group="APIs" />
@@ -643,6 +653,12 @@ export function ApiList({ service }: { service: Service; args: Record<string, st
           <StatusLine reading={reading} />
         </div>
         <div class="aa-fl-controls tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <DaysPicker
+            id="api-list-days"
+            days={days}
+            limits={DAY_LIMITS}
+            hrefFor={(window) => routeFor(APIGATEWAY, API_LIST_PAGE, window)}
+          />
           <button
             type="button"
             class={`${GHOST} ${FL_AGAIN}${isReading ? " aa-on" : ""}`}
@@ -654,6 +670,7 @@ export function ApiList({ service }: { service: Service; args: Record<string, st
           </button>
         </div>
       </div>
+      <PastDays days={days} />
       {!listing && isReading ? <SkeletonTable /> : null}
       {listing ? (
         <>
@@ -690,6 +707,6 @@ export function ApiList({ service }: { service: Service; args: Record<string, st
           ) : null}
         </>
       ) : null}
-    </div>
+    </ListFrame>
   );
 }

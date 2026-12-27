@@ -72,7 +72,9 @@ const LIST = [
 
 describe("addresses", () => {
   it("names the machine and the window", () => {
-    expect(executionsAddress("order pipeline", 7)).toBe("api/stepfunctions/executions/order%20pipeline?days=7");
+    expect(executionsAddress("order pipeline", { days: 7 })).toBe(
+      "api/stepfunctions/executions/order%20pipeline?days=7",
+    );
   });
 
   it("reads one execution by its ARN and when it started", () => {

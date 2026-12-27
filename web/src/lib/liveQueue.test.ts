@@ -57,11 +57,11 @@ describe("the live chart", () => {
 
 describe("where the live panel sends you", () => {
   it("opens the reader's log, or its errors and the failed messages once some fail", () => {
-    expect(liveLinks(sample(), 7).map((link) => link.href)).toEqual([
+    expect(liveLinks(sample(), { days: 7 }).map((link) => link.href)).toEqual([
       "#/lambda_functions/@function/orders-etl?tab=logs",
     ]);
     const failed = sample({ story: { headline: "", detail: "", tone: "bad", failed: 2 } });
-    const links = liveLinks(failed, 7);
+    const links = liveLinks(failed, { days: 7 });
     expect(links.map((link) => link.label)).toEqual(["Why orders-etl failed", "Open orders-dlq"]);
     expect(links[0]?.href).toContain("tab=errors");
   });

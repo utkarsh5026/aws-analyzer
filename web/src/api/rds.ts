@@ -45,6 +45,7 @@ export interface DatabaseListing {
   region: string;
   steps: DatabaseListStep[];
   days: number;
+  until: string | null;
   databases: ListedDatabase[];
   notes: { level: string; message: string; parts: Part[] }[];
   metrics_read: number;

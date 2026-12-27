@@ -6,6 +6,7 @@ messages. Each finding says why it matters and what to run. Pure: no AWS calls.
 
 from __future__ import annotations
 
+from ..._kit.days import last_days, over_days
 from ..._kit.fmt import _plural, human_money
 from ..helpers import agree, function_of
 from ..models import Subscription, TopicReport
@@ -35,8 +36,9 @@ def _failed_deliveries(report: TopicReport) -> Finding | None:
     unlogged = list(dict.fromkeys(s.protocol for s in topic.subscriptions if s.protocol not in topic.logged))
     why = (f" To see why, log failed deliveries: {delivery_logging_command(topic.arn, unlogged[0])}"
            if unlogged else " Its delivery logs in CloudWatch Logs say why.")
-    return ("warn", f"{numbers.failed:,} deliveries from {topic.name} failed in the last "
-                    f"{_plural(report.days, 'day')} ({share:.1%} of {attempts:,}), after SNS's retries.{kept}{why}")
+    return ("warn", f"{numbers.failed:,} deliveries from {topic.name} failed in "
+                    f"{last_days(report.days, report.until)} ({share:.1%} of {attempts:,}), "
+                    f"after SNS's retries.{kept}{why}")
 
 
 def _redrive_failed(report: TopicReport) -> Finding | None:
@@ -92,9 +94,9 @@ def _nobody(report: TopicReport, prices: dict[str, float]) -> Finding | None:
     numbers, topic = report.numbers, report.topic
     if topic.subscriptions or numbers is None or not numbers.published:
         return None
-    cost = topic_monthly(topic, numbers, report.days, prices)
-    return ("warn", f"{numbers.published:,} messages published to {topic.name} in {_plural(report.days, 'day')} went "
-                    f"to no one (costing {human_money(cost)}/month): it has no subscriptions. Subscribe what should "
+    cost = topic_monthly(topic, numbers, report.covered_days, prices)
+    return ("warn", f"{numbers.published:,} messages published to {topic.name} in {over_days(report.days, report.until)} "
+                    f"went to no one (costing {human_money(cost)}/month): it has no subscriptions. Subscribe what should "
                     "get them, or stop publishing.")
 
 
@@ -126,7 +128,7 @@ def _quiet(report: TopicReport) -> Finding | None:
     numbers, topic = report.numbers, report.topic
     if numbers is None or numbers.published or not topic.subscriptions:
         return None
-    return ("info", f"Nothing was published to {topic.name} in the last {_plural(report.days, 'day')}: if messages "
+    return ("info", f"Nothing was published to {topic.name} in {last_days(report.days, report.until)}: if messages "
                     "are missing downstream, the publisher never sent them.")
 
 

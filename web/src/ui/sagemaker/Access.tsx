@@ -6,6 +6,7 @@
 
 import type { AccessLane, AccessMoment, AccessPage } from "../../api/sagemaker";
 import { changedAgo } from "../../lib/ago";
+import { lastDays } from "../../lib/dayWindow";
 import {
   laneWords,
   latestMoments,
@@ -130,7 +131,7 @@ function Numbers({ page }: { page: AccessPage }) {
   if (!totals) return null;
   return (
     <Strip>
-      <Figure label="Sign-ins" about={`in the last ${page.asked_days} days`}>
+      <Figure label="Sign-ins" about={`in ${lastDays({ days: page.asked_days, until: page.last_day })}`}>
         <Counted value={totals.sign_ins} format={whole} />
       </Figure>
       <Figure label="People" about="who got in">

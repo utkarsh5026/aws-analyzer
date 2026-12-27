@@ -173,6 +173,7 @@ export interface FunctionPage {
   prices: string;
   findings: PageFinding[];
   days: number;
+  until?: string | null;
   read_at: string;
   verdict: OverviewVerdict;
   change: LastChange | null;

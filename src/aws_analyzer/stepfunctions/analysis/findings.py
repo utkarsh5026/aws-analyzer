@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _duration, _plural, human_money
 from ..._kit.render import _call
 
@@ -111,7 +112,7 @@ def numbers_findings(machine: StateMachine, numbers: MachineNumbers | None) -> l
     if numbers is None:
         return []
     found: list[Finding] = []
-    window = f"the last {_plural(numbers.days, 'day')}"
+    window = last_days(numbers.days, numbers.until)
     if numbers.unsuccessful:
         level = "warn" if numbers.failure_rate >= FAILURE_RATE_WARN or numbers.timed_out else "info"
         parts = [f"{numbers.failed:,} failed" if numbers.failed else "",
@@ -138,7 +139,7 @@ def idle_findings(machine: StateMachine, numbers: MachineNumbers | None) -> list
     """
     if numbers is None or numbers.started:
         return []
-    return [("info", f"{machine.name} wasn't started in the last {_plural(numbers.days, 'day')}: if it's no longer "
+    return [("info", f"{machine.name} wasn't started in {last_days(numbers.days, numbers.until)}: if it's no longer "
                      "used, its definition and role can go (it costs nothing while idle).")]
 
 

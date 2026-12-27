@@ -6,6 +6,7 @@
 
 import type { Exit, PageSubnet, Resident, VpcPage, VpcTable, ZoneRow } from "../api/vpc";
 import type { Action } from "../blocks/types";
+import { askedDays, type DayWindow, dayArgs, dayLimits } from "./dayWindow";
 import { pageRoute, routeFor } from "./route";
 
 export const VPC = "vpc";
@@ -15,6 +16,9 @@ export const VPC_LIST_PAGE = "vpcs";
 export const OVERVIEW_TAB = "overview";
 export const DEFAULT_DAYS = 30;
 export const MOST_DAYS = 90;
+const USUAL: DayWindow = { days: DEFAULT_DAYS };
+/** The days its pages can read. */
+export const DAY_LIMITS = dayLimits("calendar", DEFAULT_DAYS, MOST_DAYS);
 
 /** One tab of a VPC's page: its address, what it says, and the report of the page's data it draws ('' for Overview). */
 export interface VpcTab {
@@ -95,18 +99,16 @@ export function vpcTabOf(args: Record<string, string>): VpcTab {
   return VPC_TABS.find((tab) => tab.key === args.tab) ?? (VPC_TABS[0] as VpcTab);
 }
 
-/** The days an address asks for (days=), DEFAULT_DAYS when it asks for none or a number out of range. */
-export function daysOf(args: Record<string, string>): number {
-  const days = Number(args.days);
-  const isUsable = Number.isInteger(days) && days >= 1 && days <= MOST_DAYS;
-  return isUsable ? days : DEFAULT_DAYS;
+/** The days an address asks for: since= and until=, the usual ones when it asks for none. */
+export function daysOf(args: Record<string, string>): DayWindow {
+  return askedDays(args, DAY_LIMITS);
 }
 
 /** A VPC's page, on a tab (the Overview when ''), for `days` days (left out when it's the default). */
-export function vpcPage(name: string, tab = "", days = DEFAULT_DAYS): string {
+export function vpcPage(name: string, tab = "", days: DayWindow = USUAL): string {
   const args: Record<string, string> = {};
   if (tab && tab !== OVERVIEW_TAB) args.tab = tab;
-  if (days !== DEFAULT_DAYS) args.days = String(days);
+  Object.assign(args, dayArgs(days, DEFAULT_DAYS));
   return pageRoute(VPC, VPC_KIND, name, args);
 }
 
@@ -120,7 +122,7 @@ function namedVpc(action: Action): string {
  * Subnets tab, security_groups() -> Security groups, vpc_info() -> Overview; null for a command, a call about another
  * VPC or one with no tab.
  */
-export function vpcPageForAction(names: string[], action: Action, days = DEFAULT_DAYS): string | null {
+export function vpcPageForAction(names: string[], action: Action, days: DayWindow = USUAL): string | null {
   if (action.cli || !action.command) return null;
   const tab = TAB_OF_COMMAND.get(action.command);
   const named = namedVpc(action);
@@ -202,8 +204,8 @@ export function vpcVerdictLinks(page: VpcPage): { label: string; href: string; i
   const links = [];
   const broken = mappedSubnets(page).filter((subnet) => subnet.state === "broken");
   if (broken.length) links.push({ label: "See the fix", href: "#aa-vpc-fixes", isPrimary: true });
-  links.push({ label: "Subnets", href: vpcPage(name, "subnets", page.days), isPrimary: !broken.length });
-  links.push({ label: "What runs inside", href: vpcPage(name, "inside", page.days), isPrimary: false });
+  links.push({ label: "Subnets", href: vpcPage(name, "subnets", page), isPrimary: !broken.length });
+  links.push({ label: "What runs inside", href: vpcPage(name, "inside", page), isPrimary: false });
   return links.slice(0, 2);
 }
 

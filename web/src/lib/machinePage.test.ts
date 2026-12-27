@@ -169,12 +169,14 @@ function page(unsuccessful: number, started: number, keepsHistory = true): Machi
 describe("machinePage", () => {
   it("leaves the Overview and the usual days out of the address", () => {
     expect(machinePage("orders")).toBe("#/stepfunctions/@machine/orders");
-    expect(machinePage("orders", "overview", 7)).toBe("#/stepfunctions/@machine/orders");
+    expect(machinePage("orders", "overview", { days: 7 })).toBe("#/stepfunctions/@machine/orders");
   });
 
   it("keeps the tab, the days and the colouring", () => {
-    expect(machinePage("orders", "failures", 30)).toBe("#/stepfunctions/@machine/orders?tab=failures&days=30");
-    expect(machinePage("orders", "", 7, { by: "execution", execution: "run-1" })).toBe(
+    expect(machinePage("orders", "failures", { days: 30 })).toBe(
+      "#/stepfunctions/@machine/orders?tab=failures&since=30d",
+    );
+    expect(machinePage("orders", "", { days: 7 }, { by: "execution", execution: "run-1" })).toBe(
       "#/stepfunctions/@machine/orders?by=execution&execution=run-1",
     );
   });
@@ -204,13 +206,15 @@ describe("colouring", () => {
 
 describe("marksAddress", () => {
   it("reads nothing for a plain graph, or one execution not yet picked", () => {
-    expect(marksAddress("orders", PLAIN, 7)).toBeNull();
-    expect(marksAddress("orders", BY_EXECUTION, 7)).toBeNull();
+    expect(marksAddress("orders", PLAIN, { days: 7 })).toBeNull();
+    expect(marksAddress("orders", BY_EXECUTION, { days: 7 })).toBeNull();
   });
 
   it("names what colours it and over which days", () => {
-    expect(marksAddress("orders", BY_FAILURES, 30)).toBe("api/stepfunctions/machines/orders/marks?by=failures&days=30");
-    expect(marksAddress("my flow", BY_EXECUTION, 7, "run 1")).toBe(
+    expect(marksAddress("orders", BY_FAILURES, { days: 30 })).toBe(
+      "api/stepfunctions/machines/orders/marks?by=failures&days=30",
+    );
+    expect(marksAddress("my flow", BY_EXECUTION, { days: 7 }, "run 1")).toBe(
       "api/stepfunctions/machines/my%20flow/marks?by=execution&days=7&execution=run+1",
     );
   });
@@ -222,8 +226,8 @@ describe("machinePageForAction", () => {
   it("sends calls about this state machine to their tab", () => {
     const failures: Action = { call: "failures('orders')", command: "failures", args: ["orders"] };
     const graph: Action = { call: "graph('orders')", command: "graph", kwargs: { name: names[1] } };
-    expect(machinePageForAction(names, failures, 7)).toBe("#/stepfunctions/@machine/orders?tab=failures");
-    expect(machinePageForAction(names, graph, 7)).toBe("#/stepfunctions/@machine/orders");
+    expect(machinePageForAction(names, failures, { days: 7 })).toBe("#/stepfunctions/@machine/orders?tab=failures");
+    expect(machinePageForAction(names, graph, { days: 7 })).toBe("#/stepfunctions/@machine/orders");
   });
 
   it("leaves another state machine's calls, CLI commands and commands that are not its own", () => {
@@ -272,7 +276,7 @@ describe("executions", () => {
 
   it("opens an execution's report, run", () => {
     expect(executionRoute("orders", "run-1")).toBe("#/stepfunctions/@machine/orders?tab=executions&execution=run-1");
-    expect(executionRoute("orders", "run-1", 30)).toContain("days=30");
+    expect(executionRoute("orders", "run-1", { days: 30 })).toContain("since=30d");
   });
 
   it("puts the executions that didn't succeed first", () => {

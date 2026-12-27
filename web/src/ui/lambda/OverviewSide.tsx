@@ -6,6 +6,7 @@
 
 import { Fragment } from "preact";
 import type { FunctionPage, WireNode } from "../../api/function";
+import { lastDays } from "../../lib/dayWindow";
 import { monthlyMoney } from "../../lib/functionList";
 import { type ChartDay, costParts, wireTarget } from "../../lib/overview";
 import { costLead } from "../../lib/overviewCharts";
@@ -129,7 +130,7 @@ function Cost({ page }: { page: FunctionPage }) {
         ))}
       </dl>
       <p class={`${QUIET} tw:mt-2.5 tw:mb-0 tw:text-[.8rem]`}>
-        {`${lead ? `${lead} ` : ""}At ${page.prices}, from the last ${page.days} days.`}
+        {`${lead ? `${lead} ` : ""}At ${page.prices}, from ${lastDays(page)}.`}
       </p>
     </section>
   );

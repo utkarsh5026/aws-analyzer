@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _plural
 from ..helpers import arn_name, arn_service, function_of, seconds_words
 from ..models import Overview, Queue, Rule, Topic
@@ -146,9 +147,8 @@ def _blocked_sentence(overview: Overview) -> str:
 
 
 def _troubled(overview: Overview, failed: int, dead: list[Queue]) -> RegionVerdict:
-    days = _plural(overview.days, "day")
     if failed:
-        headline = f"Messages are being lost: {failed:,} deliveries failed in the last {days}"
+        headline = f"Messages are being lost: {failed:,} deliveries failed in {last_days(overview.days, overview.until)}"
     else:
         headline = f"{_plural(sum(q.messages for q in dead), 'message')} failed for good and wait in a dead-letter queue"
     detail = " ".join(part for part in (_blocked_sentence(overview), _dlq_sentence(overview, dead) if dead else "")
@@ -181,7 +181,7 @@ def region_verdict(overview: Overview, warnings: int) -> RegionVerdict:
         return RegionVerdict("No dead-letter queue holds messages", "CloudWatch couldn't be read, so failed "
                              "deliveries can't be told.", "")
     moved = sum(n.sent for n in overview.queue_numbers.values())
-    return RegionVerdict(f"Every message got where it was going in the last {_plural(overview.days, 'day')}",
+    return RegionVerdict(f"Every message got where it was going in {last_days(overview.days, overview.until)}",
                          f"{moved:,} messages arrived in queues, nothing failed and nothing waits unread.", "ok")
 
 

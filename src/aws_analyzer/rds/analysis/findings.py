@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from ..._kit.days import over_days
 from ..._kit.fmt import _plural, human_money
 from ..helpers import bigger_class, class_vcpus, smaller_class
 from ..models import DatabaseFacts, Member
@@ -193,7 +194,7 @@ def _bill_findings(facts: DatabaseFacts, prices: dict[str, float]) -> list[Findi
         return []
     if is_never_used(facts):
         price = f"{human_money(instances)} a month" if instances else "money every hour"
-        return [("warn", f"Nobody connected to it in {_plural(facts.days, 'day')}: its instances cost {price} all the "
+        return [("warn", f"Nobody connected to it in {over_days(facts.days, facts.until)}: its instances cost {price} all the "
                          "same. Stop it, though AWS starts it again after 7 days, or take a last snapshot and delete it "
                          f"({commands.stop(database)}).")]
     found: list[Finding] = []

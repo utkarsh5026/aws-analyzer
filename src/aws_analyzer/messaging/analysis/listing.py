@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _plural
 from ..helpers import agree, seconds_words
 from ..models import Overview, Queue, Rule, Topic
@@ -129,7 +130,7 @@ def _listed_queue(overview: Overview, queue: Queue, prices: dict[str, float]) ->
         sent=traffic.sent if traffic else None, handled=traffic.deleted if traffic else None,
         daily=[sent for _, sent, _ in traffic.daily] if traffic else [], senders=senders,
         readers=[c.function for c in queue.consumers], dlq=queue.redrive.dlq_name if queue.redrive else "",
-        monthly=queue_monthly(queue, numbers, overview.days, prices),
+        monthly=queue_monthly(queue, numbers, overview.covered_days, prices),
     )
 
 
@@ -142,7 +143,7 @@ def _listed_topic(overview: Overview, topic: Topic, prices: dict[str, float]) ->
         published=numbers.published if numbers else None, delivered=numbers.delivered if numbers else None,
         failed=numbers.failed if numbers else None, filtered=numbers.filtered if numbers else None,
         daily=[published for _, published, _ in numbers.daily] if numbers else [],
-        monthly=topic_monthly(topic, numbers, overview.days, prices),
+        monthly=topic_monthly(topic, numbers, overview.covered_days, prices),
     )
 
 
@@ -169,7 +170,7 @@ def _verb(names: list[str], one: str, many: str) -> str:
 def _quiet_verdict(what: str, overview: Overview) -> RegionVerdict:
     if _nothing_read(overview):
         return RegionVerdict(f"CloudWatch couldn't be read, so how busy each {what} is can't be told", "", "")
-    return RegionVerdict(f"No {what} was used in the last {_plural(overview.days, 'day')}", "", "")
+    return RegionVerdict(f"No {what} was used in {last_days(overview.days, overview.until)}", "", "")
 
 
 def _nothing_read(overview: Overview) -> bool:

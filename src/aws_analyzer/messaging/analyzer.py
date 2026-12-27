@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import difflib
 import threading
+from datetime import date
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
@@ -396,18 +397,20 @@ class MessagingAnalyzer(_MetricReads, _BaseAnalyzer):
 
     def _read_numbers(self, overview: Overview) -> None:
         before = self.metrics_read
-        days = overview.days
-        overview.queue_numbers = self.queue_numbers(overview.queues, days=days)
-        overview.topic_numbers = self.topic_numbers(overview.topics, days=days)
-        overview.rule_numbers = self.rule_numbers(overview.rules, days=days)
+        days, until = overview.days, overview.until
+        overview.queue_numbers = self.queue_numbers(overview.queues, days=days, until=until)
+        overview.topic_numbers = self.topic_numbers(overview.topics, days=days, until=until)
+        overview.rule_numbers = self.rule_numbers(overview.rules, days=days, until=until)
         overview.metrics_read = self.metrics_read - before
 
-    def overview(self, *, days: int = 7, progress: Callable[..., None] | None = None) -> Overview:
+    def overview(self, *, days: int = 7, until: date | None = None,
+                 progress: Callable[..., None] | None = None) -> Overview:
         """
         Every queue, topic, bus and rule in the region, with the Lambda functions that read the queues, the functions
-        subscriptions and rules invoke, and their CloudWatch numbers over the last `days` whole UTC days.
+        subscriptions and rules invoke, and their CloudWatch numbers over the last `days` whole UTC days, or those up
+        to the day `until`.
         """
-        overview = Overview(region=self.region, days=days)
+        overview = Overview(region=self.region, days=days, until=until)
         self._read_all(overview, progress)
         overview.functions = self._safely(overview.errors, "functions",
                                           lambda: self.functions(self._receivers(overview)), {})

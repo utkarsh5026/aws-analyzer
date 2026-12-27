@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import threading
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Callable
 
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import hours_window
 from .._kit.errors import _error_code, _error_name, _Hint
 from .._kit.fmt import _utcnow
 
@@ -167,14 +168,13 @@ class ECSAnalyzer(_BaseAnalyzer):
             region.errors.update(found.errors)
         return region
 
-    def add_usage(self, services: list[ServiceFacts], *, days: int = USAGE_DAYS) -> None:
+    def add_usage(self, services: list[ServiceFacts], *, days: int = USAGE_DAYS, until: date | None = None) -> None:
         """
-        Fills in each service's CPU and memory, an hour at a time over the last `days` (two CloudWatch metrics each). A
-        refusal is noted in each one's errors.
+        Fills in each service's CPU and memory, an hour at a time over the last `days`, or whole UTC days
+        up to `until` (two CloudWatch metrics each). A refusal is noted in each one's errors.
         """
         days = min(max(days, 1), LONGEST_DAYS)
-        end = _utcnow().replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-        start = end - timedelta(days=days)
+        start, end = hours_window(days, until, _utcnow())
         queries = [self._usage_query(f"s{index}_{place}", facts.service, metric, stat)
                    for index, facts in enumerate(services) for place, (_, metric, stat) in enumerate(_USAGE)]
         errors: dict[str, str] = {}
@@ -183,7 +183,7 @@ class ECSAnalyzer(_BaseAnalyzer):
         self.metrics_read += 0 if errors else len(services) * _METRICS_PER_SERVICE
         values = {name: points for answer in answers for name, points in answer.items()}
         for index, facts in enumerate(services):
-            facts.days = days
+            facts.days, facts.until = days, until
             facts.errors.update(errors)
             facts.usage = self._usage_points([values.get(f"s{index}_{place}", {}) for place in range(len(_USAGE))])
 
@@ -209,7 +209,7 @@ class ECSAnalyzer(_BaseAnalyzer):
         return [UsagePoint(moment, **{name: points.get(moment) for (name, _, _), points in zip(_USAGE, series)})
                 for moment in moments]
 
-    def service(self, ref: str, *, days: int = USAGE_DAYS) -> ServiceFacts:
+    def service(self, ref: str, *, days: int = USAGE_DAYS, until: date | None = None) -> ServiceFacts:
         """
         One service ('cluster/service' or its ARN) with its tasks, the ones that stopped lately, its task definition and
         its CPU and memory over the last `days`. Raises _Hint when there's no such service.
@@ -225,7 +225,7 @@ class ECSAnalyzer(_BaseAnalyzer):
         facts = self._facts(found[0], stopped, errors)
         facts.tasks = self._try(facts.errors, "tasks", lambda: self._tasks_of(
             named.cluster, serviceName=named.service), [])
-        self.add_usage([facts], days=days)
+        self.add_usage([facts], days=days, until=until)
         return facts
 
     def task_log(self, cluster: str, task_id: str, container: str = "", *, lines: int = LOG_LINES) -> TaskLog:

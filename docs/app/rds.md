@@ -24,7 +24,7 @@ A database runs on a machine of a fixed size, so nearly everything that goes wro
 - **CPU** and **disk speed**: past their most, queries queue.
 - **Capacity**: how far Aurora Serverless may scale up.
 
-**Runs out next** puts the most urgent on top, each as a drum filled as far as it's used. Under it, a line per database says how much it uses of each limit in its busiest hours of the last 7 days, in red where there's little left. **Status** says what that means: *Filling up, full in about 6 days*, *Few connections left, 93% used*, *Not used, nobody connected in 7 days*.
+**Runs out next** puts the most urgent on top, each as a drum filled as far as it's used. Under it, a line per database says how much it uses of each limit in its busiest hours of the last 7 days (or the [days you pick](around.md#time)), in red where there's little left. **Status** says what that means: *Filling up, full in about 6 days*, *Few connections left, 93% used*, *Not used, nobody connected in 7 days*.
 
 *Near a limit* keeps the ones that need room soon. Click a database to open its page, or paste its name, ARN or console link in the search.
 

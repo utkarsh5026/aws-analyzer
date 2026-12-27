@@ -64,6 +64,7 @@ export interface ApiList {
   region: string;
   steps: ApiListStep[];
   days: number;
+  until: string | null;
   apis: ListedApi[];
   notes: ApiListNote[];
   metrics_read: number;

@@ -9,6 +9,7 @@
  */
 
 import type { MapBox, MapWire, MessagingPage, RegionMap } from "../../api/messaging";
+import { type DayWindow, inDays } from "../../lib/dayWindow";
 import { boxRoute, messagingPage, QUEUES_TAB } from "../../lib/messagingPage";
 import { type Curve, dotsFor, type Flow, wirePath } from "../../lib/traffic";
 import { OV_ENTER, OV_PANEL, OV_PANEL_HEAD, QUIET } from "../look";
@@ -251,11 +252,11 @@ function LegendLine({ tone }: { tone: string }) {
   );
 }
 
-function Legend({ days }: { days: number }) {
+function Legend({ days }: { days: DayWindow }) {
   const said: [string, string][] = [
     ["", "delivering"],
     ["bad", "every message fails"],
-    ["quiet", `nothing in ${days} days`],
+    ["quiet", `nothing ${inDays(days)}`],
   ];
   return (
     <p class="aa-mx-legend tw:flex tw:flex-wrap tw:gap-4.5 tw:items-center tw:mt-2 tw:mb-0 tw:text-muted tw:text-[.76rem]">
@@ -312,7 +313,7 @@ function Canvas({ map }: { map: RegionMap }) {
 }
 
 /** The map in a panel, with its legend and what was left out. */
-function MapPanel({ map, days, about }: { map: RegionMap; days: number; about: string }) {
+function MapPanel({ map, days, about }: { map: RegionMap; days: DayWindow; about: string }) {
   return (
     <section class={`${OV_PANEL} aa-mx-flow ${OV_ENTER}`} style={{ "--aa-step": 3 }} aria-label="Where messages go">
       <div class={OV_PANEL_HEAD}>
@@ -340,11 +341,11 @@ function MapPanel({ map, days, about }: { map: RegionMap; days: number; about: s
 /** The whole region's map. */
 export function FlowMap({ page }: { page: MessagingPage }) {
   const about = "senders, then what they land in, then who reads it · a click opens one";
-  return <MapPanel map={page.map} days={page.days} about={about} />;
+  return <MapPanel map={page.map} days={page} about={about} />;
 }
 
 /** The part of the map about one thing; nothing when it stands alone, since there's no way to draw. */
-export function ThingFlow({ map, days }: { map: RegionMap; days: number }) {
+export function ThingFlow({ map, days }: { map: RegionMap; days: DayWindow }) {
   if (map.boxes.length < 2) return null;
   return <MapPanel map={map} days={days} about="what sends to it, and everything a message reaches from it" />;
 }

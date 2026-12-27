@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Callee } from "../api/stepfunctions";
 import { calleeLink, serviceLink, startedExecutionRoute } from "./callees";
 
-const DAYS = 7;
+const DAYS = { days: 7 };
 
 function callee(kind: string, name: string, extra: Partial<Callee> = {}): Callee {
   return {

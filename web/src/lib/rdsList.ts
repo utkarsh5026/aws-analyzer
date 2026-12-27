@@ -5,6 +5,7 @@
  */
 
 import type { DatabaseListing, DatabaseListStep, Limit, ListedDatabase } from "../api/rds";
+import { type DayWindow, dayQuery } from "./dayWindow";
 import { monthlyMoney, type StepState, tookWords } from "./functionList";
 import { matchesTyped } from "./pasted";
 import { RDS } from "./rds";
@@ -182,9 +183,10 @@ export function nextStep(listing: DatabaseListing): DatabaseListStep | null {
 }
 
 /** GET /api/rds/databases for a step. */
-export function listAddress(step: DatabaseListStep, refresh = false): string {
+export function listAddress(step: DatabaseListStep, refresh = false, days?: DayWindow): string {
   const query = new URLSearchParams({ step });
   if (refresh) query.set("refresh", "true");
+  if (days) for (const [key, value] of Object.entries(dayQuery(days))) query.set(key, value);
   return `api/${RDS}/databases?${query.toString()}`;
 }
 
@@ -197,7 +199,7 @@ export interface DatabaseStepLine {
 
 const STEP_WORDS: Record<DatabaseListStep, { label: string; title: string }> = {
   list: { label: "Instances and clusters", title: "Reading every database and how it's set up…" },
-  usage: { label: "A week of their numbers", title: "Reading how busy and how full each is from CloudWatch…" },
+  usage: { label: "Their numbers", title: "Reading how busy and how full each is from CloudWatch…" },
 };
 
 /** The tracker's two lines, from the steps read so far, the one being read, and whether it failed. */

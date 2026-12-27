@@ -17,7 +17,7 @@ import threading
 import time
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .._kit.blockjson import _prose_parts
@@ -32,10 +32,12 @@ from ..vpc.analyzer import permission_for
 from ..vpc.helpers import kind_words
 from ..vpc.models import VpcFacts
 from ..vpc.prices import GB
+from .list_windows import ListWindow, WindowReads, list_window
 from .page_parts import PageFinding, page_findings
 
 STEPS = ("list", "traffic")
 DAYS = 30
+LONGEST_DAYS = 90
 LIST_KEPT = 300.0
 _PART_WORDS = {"subnets": "subnets", "routes": "route tables", "nat": "NAT gateways", "gateways": "internet gateways",
                "endpoints": "VPC endpoints", "groups": "security groups", "interfaces": "network interfaces",
@@ -124,6 +126,7 @@ class VpcListing:
     region: str
     steps: list[str]
     days: int
+    until: date | None
     vpcs: list[ListedVpc]
     notes: list[ListNote]
     metrics_read: int
@@ -202,26 +205,29 @@ class VpcLister:
     """
 
     def __init__(self) -> None:
-        self._kept: _Kept | None = None
+        self._reads: WindowReads[_Kept] = WindowReads(LIST_KEPT)
         self._lock = threading.Lock()
 
-    def read(self, core: Any, *, step: str = "list", refresh: bool = False) -> VpcListing:
+    def read(self, core: Any, *, step: str = "list", refresh: bool = False, days: int = DAYS,
+             until: date | None = None) -> VpcListing:
         """
         The region's VPCs read up to `step` ('list' or 'traffic'), the list made first when it wasn't; refresh=True
-        reads them again. Raises ValueError for a step there isn't.
+        reads them again. The numbers cover the last `days`, or those up to the day `until`. Raises ValueError for a
+        step there isn't, or too many days.
         """
         if step not in STEPS:
             raise ValueError(f"step= is one of {', '.join(STEPS)}; got {step!r}")
+        window = list_window(days, until, most=LONGEST_DAYS)
         with self._lock:
-            kept = self._kept
-            is_stale = kept is None or refresh or time.monotonic() - kept.seconds_at >= LIST_KEPT
-            if kept is None or is_stale:
-                kept = _Kept(core.read_all(days=DAYS), ["list"], time.monotonic(), _utcnow())
-                self._kept = kept
+            kept = None if refresh else self._reads.fresh(window)
+            is_stale = kept is None
+            if kept is None:
+                found = core.read_all(days=days, until=until)
+                kept = self._reads.keep(window, _Kept(found, ["list"], time.monotonic(), _utcnow()))
             needs_traffic = step == "traffic" and step not in kept.steps
             if needs_traffic:
                 self._add_traffic(core, kept)
-            return self._answer(core, kept, from_memory=not is_stale and not needs_traffic)
+            return self._answer(core, kept, window, from_memory=not is_stale and not needs_traffic)
 
     @staticmethod
     def _add_traffic(core: Any, kept: _Kept) -> None:
@@ -232,14 +238,14 @@ class VpcLister:
         kept.steps.append("traffic")
 
     @staticmethod
-    def _answer(core: Any, kept: _Kept, *, from_memory: bool) -> VpcListing:
+    def _answer(core: Any, kept: _Kept, window: ListWindow, *, from_memory: bool) -> VpcListing:
         names = Counter(facts.vpc.name.lower() for facts in kept.vpcs)
         shared_names = {name for name, count in names.items() if count > 1}
         has_traffic = "traffic" in kept.steps
         vpcs = [listed_vpc(vpc_overview(facts, core.prices), has_traffic=has_traffic, shared_names=shared_names)
                 for facts in kept.vpcs]
         return VpcListing(
-            region=core.region, steps=list(kept.steps), days=DAYS, vpcs=vpcs,
+            region=core.region, steps=list(kept.steps), days=window.days, until=window.until, vpcs=vpcs,
             notes=list_notes(core.region, kept.vpcs), metrics_read=kept.metrics_read,
             read_cost=kept.metrics_read * core.prices["metric_read"], read_at=kept.read_at, from_memory=from_memory,
         )

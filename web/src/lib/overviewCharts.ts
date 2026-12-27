@@ -97,11 +97,13 @@ export function runsOfDays<T>(values: (T | null)[]): { start: number; values: T[
 
 /** Each day's average and longest run, from CloudWatch's daily numbers, on the same days as the other chart. */
 export function runDays(page: FunctionPage, days: { day: string }[]): RunDay[] {
-  const daily = new Map((page.metrics?.daily ?? []).map((usage) => [usage.start.slice(0, 10), usage]));
+  const usages = page.metrics?.daily ?? [];
   return days.map(({ day }) => {
-    const usage = daily.get(day);
-    if (!usage?.invocations) return { day, average: null, longest: null };
-    return { day, average: usage.duration_sum / usage.invocations, longest: usage.duration_max };
+    const ran = usages.filter((usage) => usage.start.startsWith(day) && usage.invocations);
+    if (!ran.length) return { day, average: null, longest: null };
+    const calls = ran.reduce((sum, usage) => sum + usage.invocations, 0);
+    const time = ran.reduce((sum, usage) => sum + usage.duration_sum, 0);
+    return { day, average: time / calls, longest: Math.max(...ran.map((usage) => usage.duration_max ?? 0)) };
   });
 }
 

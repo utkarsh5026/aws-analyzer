@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 
+from ..._kit.days import is_past
 from ..models import DatabaseFacts, HourUse, Member
 
 FEWEST_HOURS = 24
@@ -95,8 +96,11 @@ def disk_growth(facts: DatabaseFacts, member: Member) -> float | None:
 
 def days_until_full(facts: DatabaseFacts, member: Member) -> float | None:
     """
-    In how many days its disk is full at the window's rate; None when that's over a year away.
+    In how many days its disk is full at the window's rate; None when that's over a year away, or the window ended
+    before today: what it had left then says nothing about now.
     """
+    if is_past(facts.until):
+        return None
     daily, free = disk_growth(facts, member), newest(facts.hours.get(member.name, []), "disk_free")
     if daily is None or free is None:
         return None

@@ -22,10 +22,12 @@ import type { Service } from "../../api/types";
 import { ActionsContext, copyText } from "../../blocks/actions";
 import type { Action } from "../../blocks/types";
 import { readAgo } from "../../lib/ago";
+import { askedDays } from "../../lib/dayWindow";
 import type { Route } from "../../lib/route";
 import { parseRoute } from "../../lib/route";
 import {
   ADVISOR_TAB,
+  DAY_LIMITS,
   DYNAMODB,
   ITEMS_TAB,
   OVERVIEW_TAB,
@@ -33,12 +35,14 @@ import {
   SCHEMA_TAB,
   TABLE_TABS,
   type TableTab,
+  tableAddress,
   tablePage,
   tablePageForAction,
   tableTabOf,
   WRITER_TAB,
 } from "../../lib/tablePage";
 import { ServiceIcon } from "../bits";
+import { DaysPicker, PastDays } from "../DaysPicker";
 import { Icon } from "../Icon";
 import { CRUMBS, GHOST, HEAD, OV, PAGETABS, PAGETITLE, QUIET } from "../look";
 import { useGlide } from "../motion";
@@ -161,27 +165,34 @@ export function TablePage({ service, route }: { service: Service; route: Route }
   const { name } = route;
   const tab = tableTabOf(route.args);
   const [readings, setReadings] = useState(0);
-  const base = `api/${DYNAMODB}/tables/${encodeURIComponent(name)}`;
-  const read = useRead<Page>(readings ? `${base}?refresh=true&n=${readings}` : base);
+  const isOverview = tab.key === OVERVIEW_TAB;
+  const days = askedDays(isOverview ? route.args : {}, DAY_LIMITS);
+  const read = useRead<Page>(tableAddress(name, days, readings));
   const page = read.data;
   const actions = useActions(service);
   const readAgain = () => setReadings(readings + 1);
   return (
     <ActionsContext.Provider value={actions}>
-      <Head
-        service={service}
-        name={name}
-        page={page}
-        isReading={read.reading}
-        onRead={tab.key === OVERVIEW_TAB ? readAgain : null}
-      />
+      <Head service={service} name={name} page={page} isReading={read.reading} onRead={isOverview ? readAgain : null} />
       <TabBar name={name} picked={tab} />
       <div class={`${OV} aa-ddb`}>
+        {isOverview ? (
+          <div class="aa-ov-controls tw:flex tw:items-center tw:gap-2">
+            <DaysPicker
+              id="ddb-days"
+              days={days}
+              limits={DAY_LIMITS}
+              hrefFor={(window) => tablePage(name, OVERVIEW_TAB, window)}
+              disabled={read.reading}
+            />
+          </div>
+        ) : null}
+        <PastDays days={days} now="Its size, settings and capacity" />
         {read.error ? <Trouble>{`Couldn't read ${name}: ${read.error}`}</Trouble> : null}
         {!page && read.reading ? (
-          <Waiting service="dynamodb">Reading its keys, indexes and settings, and the last day's traffic…</Waiting>
+          <Waiting service="dynamodb">Reading its keys, indexes and settings, and its traffic…</Waiting>
         ) : null}
-        {page && tab.key === OVERVIEW_TAB ? <OverviewTab page={page} offered={actions.offered} /> : null}
+        {page && isOverview ? <OverviewTab page={page} offered={actions.offered} /> : null}
         {page && tab.key === ITEMS_TAB ? <ItemsTab page={page} route={route} /> : null}
         {page && tab.key === WRITER_TAB ? <WriterTab page={page} route={route} /> : null}
         {page && tab.key === ADVISOR_TAB ? <AdvisorTab page={page} route={route} /> : null}

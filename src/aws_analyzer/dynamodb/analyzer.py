@@ -11,12 +11,13 @@ import math
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Callable, Iterable, Iterator
 
 from botocore.exceptions import BotoCoreError, ClientError, NoRegionError
 
 from .._kit.analyzer import _BaseAnalyzer
+from .._kit.days import day_end
 from .._kit.errors import _error_name
 from .._kit.fmt import _as_count, _as_int, _plural, _utcnow
 
@@ -33,11 +34,24 @@ _FROM_RE = re.compile(
     r'\bFROM\s+(?:"([^"]+)"|([\w.-]+))(?:\."([^"]+)")?', re.IGNORECASE
 )
 _MOST_POINTS = 1440
+_FIVE_MINUTES = 300
+_ONE_HOUR = 3600
+_FIVE_MINUTES_KEPT = timedelta(days=62)
 _READ_UNITS = "ConsumedReadCapacityUnits"
 _WRITE_UNITS = "ConsumedWriteCapacityUnits"
 _READ_THROTTLES = "ReadThrottleEvents"
 _WRITE_THROTTLES = "WriteThrottleEvents"
 _METRICS = (_READ_UNITS, _WRITE_UNITS, _READ_THROTTLES, _WRITE_THROTTLES)
+
+
+def _metric_period(hours: int, age: timedelta) -> int:
+    """
+    The seconds each CloudWatch point covers for a window of `hours` that began `age` ago: as fine as _MOST_POINTS
+    allows, from five minutes up, and an hour once CloudWatch has dropped the finer ones.
+    """
+    if age > _FIVE_MINUTES_KEPT:
+        return _ONE_HOUR
+    return max(1, math.ceil(hours * _ONE_HOUR / _MOST_POINTS / _FIVE_MINUTES)) * _FIVE_MINUTES
 
 
 class DynamoDBAnalyzer(_BaseAnalyzer):
@@ -115,26 +129,27 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
         except (ClientError, BotoCoreError) as exc:
             return TableInfo(name, errors={"describe": _error_name(exc)})
 
-    def _read_metrics(self, report: TableReport) -> None:
+    def _read_metrics(self, report: TableReport, hours: int = 24, until: date | None = None) -> None:
         """
         Fills in a report's CloudWatch usage, or why it couldn't be read.
         """
         try:
-            report.metrics = self.table_metrics(report.info.name)
+            report.metrics = self.table_metrics(report.info.name, hours=hours, until=until)
         except (ClientError, BotoCoreError) as exc:
             report.metrics_error = _error_name(exc)
 
-    def add_metrics(self, reports: list[TableReport], *, max_workers: int = 8) -> None:
+    def add_metrics(self, reports: list[TableReport], *, hours: int = 24, until: date | None = None,
+                    max_workers: int = 8) -> None:
         """
-        Fills in the last day's CloudWatch usage of reports made with table_reports(metrics=False), in parallel. A
-        table that couldn't be described is left as it is.
+        Fills in the CloudWatch usage of reports made with table_reports(metrics=False), in parallel: the last `hours`,
+        or whole UTC days of them up to the day `until`. A table that couldn't be described is left as it is.
         """
         described = [report for report in reports if "describe" not in report.info.errors]
         if not described:
             return
         self._cloudwatch()
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            list(pool.map(self._read_metrics, described))
+            list(pool.map(lambda report: self._read_metrics(report, hours, until), described))
 
     def table_reports(
         self,
@@ -231,16 +246,18 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
             if not token:
                 return tags
 
-    def table_metrics(self, table: str, *, hours: int = 24) -> TableMetrics:
+    def table_metrics(self, table: str, *, hours: int = 24, until: date | None = None) -> TableMetrics:
         """
         Read / write units consumed (in total and in the busiest period) and throttle events from CloudWatch, for the
-        table and each of its global indexes, which CloudWatch counts apart. Needs cloudwatch:GetMetricData.
+        table and each of its global indexes, which CloudWatch counts apart: over the last `hours`, or over whole UTC
+        days of them up to the day `until`. Needs cloudwatch:GetMetricData.
         """
-        period = max(300, math.ceil(hours * 3600 / _MOST_POINTS / 60) * 60)
         now = _utcnow()
-        start = now - timedelta(hours=hours)
+        end = now if until is None else day_end(until, now)
+        start = end - timedelta(hours=hours)
+        period = _metric_period(hours, now - start)
         indexes = [index.name for index in self.table(table).indexes if index.kind == "global"]
-        points = self._metric_points(table, ["", *indexes], period, start, now)
+        points = self._metric_points(table, ["", *indexes], period, start, min(end, now))
 
         def total(source: str, metric: str) -> float | None:
             values = [value for _, value in points[source, metric]]
@@ -276,6 +293,7 @@ class DynamoDBAnalyzer(_BaseAnalyzer):
                 )
                 for name in indexes
             ],
+            until=until,
         )
 
     def _metric_points(

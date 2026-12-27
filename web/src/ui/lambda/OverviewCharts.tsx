@@ -24,6 +24,7 @@ import {
   smoothPath,
   spreadFlags,
 } from "../../lib/overviewCharts";
+import { dayOf } from "../../lib/timeWindow";
 import { useWidth } from "../useWidth";
 
 const PERCENT = 100;
@@ -264,6 +265,9 @@ function RateLines({ pieces, base, fills }: { pieces: LinePiece[]; base: number;
         if (!first || !last) return null;
         const colour = piece.isWorse ? "var(--bad)" : "var(--accent)";
         const delay = piece.isWorse ? "1.4s" : ".25s";
+        if (piece.points.length === 1) {
+          return <circle key={index} class={`aa-ov-rate-dot ${FADE}`} cx={last[0]} cy={last[1]} r={4} fill={colour} />;
+        }
         return (
           <g key={index} class="aa-ov-rate-line">
             <path
@@ -300,6 +304,7 @@ export function RateChart({ page, days }: { page: Pick<FunctionPage, "change">; 
   const [hovered, setHovered] = useState<number | null>(null);
   const fill = useId();
   const rated = rateDays(days);
+  const today = dayOf(new Date());
   const failing = hasFailures(days);
   const frame = rateFrame(width, rated.length);
   const plotH = plotHeight(frame, RATE_HEIGHT);
@@ -373,7 +378,7 @@ export function RateChart({ page, days }: { page: Pick<FunctionPage, "change">; 
             ))}
             {labelledDays(rated.length).map((index) => (
               <text key={index} x={dayX(frame, index)} y={RATE_HEIGHT - 4} text-anchor="middle">
-                {index === rated.length - 1 ? "today" : shortDate(rated[index]?.day ?? "")}
+                {rated[index]?.day === today ? "today" : shortDate(rated[index]?.day ?? "")}
               </text>
             ))}
           </g>

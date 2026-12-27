@@ -26,7 +26,8 @@ def queue_report_from(overview: Overview, queue: Queue) -> QueueReport:
     A queue's report from the overview: its numbers, its dead-letter queue and what feeds it.
     """
     dlq = overview.queue(queue.redrive.dlq_arn) if queue.redrive else None
-    return QueueReport(queue=queue, days=overview.days, numbers=overview.queue_numbers.get(queue.arn), dlq=dlq,
+    return QueueReport(queue=queue, days=overview.days, until=overview.until,
+                       numbers=overview.queue_numbers.get(queue.arn), dlq=dlq,
                        dlq_numbers=overview.queue_numbers.get(dlq.arn) if dlq else None,
                        feeders=feeders_of(queue, overview.topics, overview.rules))
 
@@ -35,7 +36,8 @@ def topic_report_from(overview: Overview, topic: Topic) -> TopicReport:
     """
     A topic's report from the overview: its numbers and what's known about each subscriber.
     """
-    return TopicReport(topic=topic, days=overview.days, numbers=overview.topic_numbers.get(topic.arn),
+    return TopicReport(topic=topic, days=overview.days, until=overview.until,
+                       numbers=overview.topic_numbers.get(topic.arn),
                        queues={q.arn: q for q in overview.queues}, functions=overview.functions)
 
 
@@ -43,7 +45,7 @@ def rule_report_from(overview: Overview, rule: Rule) -> RuleReport:
     """
     A rule's report from the overview: its numbers and what's known about each target.
     """
-    return RuleReport(rule=rule, days=overview.days, numbers=overview.rule_numbers.get(rule.arn),
+    return RuleReport(rule=rule, days=overview.days, until=overview.until, numbers=overview.rule_numbers.get(rule.arn),
                       queues={q.arn: q for q in overview.queues}, functions=overview.functions)
 
 

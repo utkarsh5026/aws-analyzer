@@ -5,11 +5,15 @@ What keeps a database busy, pure: its load by statement in one sentence, and wha
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from ..._kit.days import last_days
 from ..._kit.fmt import _plural
 from ..models import DatabaseLoad, LoadHistory
 from .usage import percent_words
+
+_HOURS_PER_DAY = 24
+_MOMENT = timedelta(microseconds=1)
 
 _QUIET = 0.05
 _ONE_QUERY = 0.4
@@ -90,7 +94,7 @@ def _load_detail(load: DatabaseLoad, peak: LoadPeak | None) -> str:
     """
     The sessions at work against the vCPUs: at the busiest when it's known, else on average.
     """
-    window = _window_words(load.hours)
+    window = _window_words(load)
     on_vcpus = f", on {_plural(load.vcpus, 'vCPU')}" if load.vcpus else ""
     if peak is None:
         return f"{load.total:.1f} sessions were at work at once on average over {window}{on_vcpus}."
@@ -100,7 +104,10 @@ def _load_detail(load: DatabaseLoad, peak: LoadPeak | None) -> str:
     return detail
 
 
-def _window_words(hours: int) -> str:
+def _window_words(load: DatabaseLoad) -> str:
+    hours = load.hours
+    if load.end is not None:
+        return last_days(max(round(hours / _HOURS_PER_DAY), 1), (load.end - _MOMENT).date())
     return "the last hour" if hours == 1 else f"the last {hours} hours"
 
 
@@ -109,7 +116,7 @@ def load_verdict(load: DatabaseLoad) -> LoadVerdict:
     Whether more sessions were at work than it has vCPUs for, and whether one statement is behind it.
     """
     if load.total < _QUIET or not load.queries:
-        return LoadVerdict("Hardly anything ran", f"Nothing kept it busy over {_window_words(load.hours)}.", "ok")
+        return LoadVerdict("Hardly anything ran", f"Nothing kept it busy over {_window_words(load)}.", "ok")
     top, peak = load.queries[0], load_peak(load)
     share, wait = top.load / load.total, next(iter(top.waits), "")
     reason = f", mostly {wait_words(wait)[0].lower()}{wait_words(wait)[1:]}" if wait else ""

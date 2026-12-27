@@ -688,6 +688,7 @@ not started, needs the user.
 | An S3 file's own page | in review | #510 | Right-click a line of the S3 list for its menu (`ui/s3/rowMenu.ts`); a file opens at `#/s3/@file/<bucket>/<key>` (`ui/s3/FilePage.tsx`) with the panel's looks (`ui/s3/FileLooks.tsx`) over the whole page. |
 | A queue live on its page | in review | #522 | *Right now* on a queue's page (`server/queue_live.py`, `messaging/analysis/live.py`, `ui/messaging/LiveQueue.tsx`): draining, growing, idle or just failed, with links to its reader's log and errors. Not yet: live counts for topics and rules, or the reader's own log lines beside the chart. |
 | Log lines in colour | in review | #519 | One badge per level and IDs in violet wherever a log line shows (`ui/LogLook.tsx`, `lib/logText.ts`); *OK* only from a SUCCESS level or a 2xx (`_kit/loglevels.py`). ECS tasks and Glue runs read each level with `server/log_lines.py`. |
+| One time picker everywhere | in review | | `ui/DaysPicker.tsx` over `lib/dayWindow.ts` on every list (`ui/ListFrame.tsx`: a line opens its page on the list's days; `server/list_windows.py` keeps what each window read) and every page that counts by the day (VPC, messaging, API Gateway, Step Functions, ECS, Redshift, RDS, SageMaker, Lambda's Overview and Cost, a table's Overview, a knowledge base's syncs), each server read taking `until=` (`_kit/days.py`). The knowledge base list and OpenSearch's have no days to pick. |
 
 ### Motion (December 2026)
 

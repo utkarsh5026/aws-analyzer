@@ -68,7 +68,7 @@ export function LogsTabPage(props: { service: Service; args: Record<string, stri
         ))}
       </nav>
       <div class={`${OV} aa-lg ${PAGE_FONT}`}>
-        {tab.key === GROUPS_TAB ? <GroupsTab onRegion={setRegion} /> : null}
+        {tab.key === GROUPS_TAB ? <GroupsTab args={args} onRegion={setRegion} /> : null}
         {tab.key === REQUEST_TAB ? <RequestTab args={args} onRegion={setRegion} /> : null}
         {tab.key === LINES_TAB ? <LinesTab args={args} onRegion={setRegion} /> : null}
       </div>

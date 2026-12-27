@@ -10,7 +10,7 @@ it and keeps it. Nothing here redrives an execution: every command is to copy.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 from ..stepfunctions.analysis.answers import failed_answer, why_answer
 from ..stepfunctions.analysis.failure_cases import (
@@ -34,6 +34,7 @@ class FailuresTab:
 
     machine: str
     days: int
+    until: date | None
     since: datetime
     read_at: datetime
     verdict: MachineVerdict
@@ -50,18 +51,18 @@ class FailuresTab:
     answers: list[PageAnswer]
 
 
-def failures_tab(report: FailureReport, *, days: int, now: datetime) -> FailuresTab:
+def failures_tab(report: FailureReport, *, days: int, until: date | None = None, now: datetime) -> FailuresTab:
     """
     The tab from what failures() read (pure).
     """
     cases = failure_cases(report, now)
     numbers = report.numbers
     return FailuresTab(
-        machine=report.machine.name, days=days, since=report.since, read_at=now,
-        verdict=failures_verdict(report, cases, days=days, now=now), cases=cases,
+        machine=report.machine.name, days=days, until=until, since=report.since, read_at=now,
+        verdict=failures_verdict(report, cases, days=days, until=until, now=now), cases=cases,
         unsuccessful=unsuccessful_of(report), failed=len(report.failed),
         redrivable=sum(group.redrivable for group in report.groups), truncated=report.truncated,
         started=numbers.started if numbers is not None else None, daily=machine_days(numbers),
         changes=window_changes(report), source=report.source, notes=reading_notes(report),
-        answers=page_answers([why_answer(report, cases, days=days), failed_answer(report, cases)]),
+        answers=page_answers([why_answer(report, cases, days=days, until=until), failed_answer(report, cases)]),
     )

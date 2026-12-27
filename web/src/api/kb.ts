@@ -330,14 +330,16 @@ export function syncLookAddress(kb: string, dataSourceId: string, id: string): s
 export interface KbSyncsPage {
   kb: KbSummary;
   verdict: KbVerdict;
-  /** The syncs of the last `sync_days` added up. */
+  /** The syncs of the `sync_days` read added up. */
   totals: { ran: number; failed: number; changed: number; typical_seconds: number | null };
-  /** Every sync read, newest first, at most `most`. */
+  /** Those syncs, newest first, at most `most`. */
   history: ListedSync[];
-  /** Those of the last `sync_days`, oldest first. */
+  /** The same, oldest first. */
   syncs: ListedSync[];
+  /** The newest one there is, whatever the days read. */
   newest_sync: ListedSync | null;
   sync_days: number;
+  until: string | null;
   most: number;
   sources: KbSource[];
   waiting: number;
