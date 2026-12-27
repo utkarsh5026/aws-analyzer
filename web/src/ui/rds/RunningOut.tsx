@@ -60,7 +60,7 @@ function Money({ databases }: { databases: ListedDatabase[] }) {
         <span>estimate</span>
       </div>
       <div
-        class={`tw:flex tw:gap-0.5 tw:h-3 tw:my-3 tw:rounded-[6px] tw:overflow-hidden ${GROW_RIGHT}`}
+        class={`tw:flex tw:gap-0.5 tw:h-3 tw:my-3 tw:rounded-sm tw:overflow-hidden ${GROW_RIGHT}`}
         aria-hidden="true"
       >
         {[...unused, ...used].map((slice) => (

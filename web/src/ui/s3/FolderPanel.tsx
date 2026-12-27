@@ -20,14 +20,14 @@ import type { Listing } from "./useFolder";
 
 const FP_PART = [
   "aa-fp-part tw:[&_h3]:mt-0 tw:[&_h3]:mx-0 tw:[&_h3]:mb-2 tw:[&_h3]:text-muted tw:[&_h3]:text-[.74rem]",
-  "tw:[&_h3]:font-semibold tw:[&_h3]:[letter-spacing:.06em] tw:[&_h3]:uppercase tw:[&_p]:mt-0",
+  "tw:[&_h3]:font-semibold tw:[&_p]:mt-0",
   "tw:[&_p]:mx-0 tw:[&_p]:mb-1 tw:[&_p]:text-[.86rem] tw:[&_a]:text-accent",
 ].join(" ");
 const FP_NAMES = "aa-fp-names tw:text-muted tw:[overflow-wrap:anywhere] tw:[&_span]:text-ink tw:[&_span]:font-semibold";
 const S3_PANEL = [
   "aa-s3-panel tw:[container:aa-s3-panel_/_inline-size] tw:sticky tw:top-17.5 tw:flex tw:flex-col",
   "tw:gap-2.5 tw:min-w-0 tw:max-h-[calc(100vh_-_90px)] tw:py-3.5 tw:px-4 tw:overflow-auto tw:border",
-  "tw:border-line tw:rounded-xl tw:bg-paper tw:[box-shadow:var(--shadow)]",
+  "tw:border-line tw:rounded-xl tw:bg-paper",
   "tw:[@media(max-width:1100px)]:static tw:[@media(max-width:1100px)]:max-h-none",
   "tw:[&:has(.aa-pv-full)]:z-60",
 ].join(" ");

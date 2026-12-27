@@ -49,17 +49,16 @@ const FILTERS = [
   "tw:[&.aa-pressed]:text-accent tw:[&.aa-pressed]:bg-accent-soft",
 ].join(" ");
 const COUNT = [
-  "aa-s3-filter-count tw:inline-grid tw:place-items-center tw:min-w-[18px] tw:h-[18px] tw:px-1 tw:rounded-full",
+  "aa-s3-filter-count tw:inline-grid tw:place-items-center tw:min-w-[18px] tw:h-[18px] tw:px-1 tw:rounded-sm",
   "tw:bg-accent tw:text-surface tw:text-[.7rem] tw:font-semibold",
 ].join(" ");
 const PANEL = [
   "aa-s3-filter-panel tw:absolute tw:-right-1 tw:top-[calc(100%_+_6px)] tw:z-30 tw:w-[420px] tw:max-w-[calc(100vw_-_40px)]",
   "tw:max-h-[70vh] tw:overflow-auto tw:p-4 tw:border tw:border-line tw:rounded-xl tw:bg-surface",
-  "tw:[box-shadow:var(--shadow)] tw:text-ink tw:text-[.84rem]",
+  "tw:text-ink tw:text-[.84rem]",
 ].join(" ");
 const SECTION = "aa-s3-filter-part tw:mb-3.5 tw:last:mb-0";
-const HEADING =
-  "aa-s3-filter-head tw:m-0 tw:mb-1.5 tw:text-muted tw:text-[.7rem] tw:font-semibold tw:uppercase tw:tracking-[.06em]";
+const HEADING = "aa-s3-filter-head tw:m-0 tw:mb-1.5 tw:text-muted tw:text-[.7rem] tw:font-semibold";
 const PICKS = "aa-s3-picks-row tw:flex tw:flex-wrap tw:gap-1.5";
 const PICK = [
   CHIP,
@@ -77,7 +76,7 @@ const TERM = [
   "aa-s3-term tw:inline-flex tw:items-center tw:gap-1 tw:py-[1px] tw:pl-2.5 tw:pr-0.5 tw:border",
   "tw:border-line-2 tw:rounded-full tw:bg-surface tw:text-ink",
   "tw:[&.aa-bad]:border-warn tw:[&.aa-bad]:bg-warn-soft tw:[&.aa-bad]:text-warn",
-  "tw:[&_button]:inline-flex tw:[&_button]:p-0.5 tw:[&_button]:border-0 tw:[&_button]:rounded-full",
+  "tw:[&_button]:inline-flex tw:[&_button]:p-0.5 tw:[&_button]:border-0 tw:[&_button]:rounded-sm",
   "tw:[&_button]:[background:none] tw:[&_button]:text-muted tw:[&_button]:cursor-pointer",
   "tw:[&_button:hover]:text-ink tw:[&_button:hover]:bg-paper-2",
 ].join(" ");

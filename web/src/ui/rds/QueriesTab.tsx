@@ -34,7 +34,7 @@ const PERCENT = 100;
 const LINE = [
   "aa-db-query tw:grid tw:grid-cols-[3.2rem_minmax(0,1fr)] tw:gap-3 tw:py-3 tw:px-4.5 tw:border-t tw:border-line",
   "tw:text-ink! tw:no-underline tw:motion-safe:[transition:background-color_.15s] tw:hover:bg-paper",
-  "tw:border-l-2 tw:border-l-transparent tw:[&.aa-on]:bg-paper tw:[&.aa-on]:border-l-accent",
+  "tw:[&:is(html_*).aa-on]:bg-accent-soft",
 ].join(" ");
 const SQL = [
   "tw:font-mono tw:text-[.82rem] tw:leading-[1.55] tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]",
@@ -48,9 +48,9 @@ const SMALL_HEAD = "tw:m-0 tw:text-[.88rem] tw:font-semibold";
 type Args = Record<string, string>;
 
 const QUESTION = [
-  "aa-db-question tw:block tw:w-full tw:py-2.5 tw:px-4.5 tw:border-0 tw:border-l-2 tw:border-transparent tw:bg-transparent",
+  "aa-db-question tw:block tw:w-full tw:py-2.5 tw:px-4.5 tw:border-0 tw:bg-transparent",
   "tw:text-left tw:font-sans tw:text-[.88rem] tw:text-ink tw:cursor-pointer tw:hover:bg-paper",
-  "tw:[&.aa-on]:bg-paper tw:[&.aa-on]:border-accent tw:[&.aa-on]:font-semibold",
+  "tw:[&:is(html_*).aa-on]:bg-accent-soft tw:[&.aa-on]:font-semibold",
 ].join(" ");
 
 /** Which instance's statements are shown, when there's more than one. */

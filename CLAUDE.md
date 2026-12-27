@@ -2720,8 +2720,8 @@ notebook cell and this page isn't opened from one.
   language and an optional `title="IAM policy"`; callouts are `!!! note ""` / `!!! warning ""`, troubleshooting
   entries `??? question "..."`, card grids `<div class="grid cards" markdown>`, the set-up steps
   `<div class="steps" markdown>` and the command reference `<div class="ref" markdown>`; `docs/stylesheets/extra.css`
-  styles them. The site looks like the app (`web/src/styles/base.css`), so a change to the app's colours or
-  type changes them here too: warm cream paper (`--aa-page`, `--aa-paper`), soft ink (`--aa-ink`) rather than black, a
+  styles them. The site looks as the app does in its Terracotta scheme (`web/src/styles/schemes.css`; the app's own default is
+  White), so a change to that scheme or to the app's type changes them here too: warm cream paper (`--aa-page`, `--aa-paper`), soft ink (`--aa-ink`) rather than black, a
   warm charcoal in dark mode, never near-black; `--aa-accent`, terracotta (`#a85a26` on light, `#e3a56c` on dark), for
   links, the primary button and the bar beside every report, `--aa-orange` for the few fills; highlighter amber
   (`--aa-mark`, `<mark>`) only for what a report wants noticed; Geist for all text (headings at 600, `.85rem`,

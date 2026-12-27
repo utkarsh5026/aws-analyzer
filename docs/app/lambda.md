@@ -168,7 +168,7 @@ orders-etl's runs: three hung until the timeout, in red on the dashed line.
 { .muted }
 
 - **The verdict and cards** say how long a typical run takes, how close the slow ones come to the timeout, and how that compares with the same length of time before.
-- **Every run** is a dot by when it started and how long it took: grey warm, orange cold starts, red failed or timed out. **Drag across the chart** and the numbers under it cover only that stretch; **click a dot** to open that run's lines in Logs.
+- **Every run** is a dot by when it started and how long it took: grey warm, black cold starts, red failed or timed out. **Drag across the chart** and the numbers under it cover only that stretch; **click a dot** to open that run's lines in Logs.
 - **How long runs take**, cold starts against warm runs, the memory used against what it has, and a container whose memory climbs run after run (a leak), then the findings.
 
 The time to read is picked with the [time picker](around.md#time) and kept in the address. It reads each run's REPORT line from CloudWatch Logs, and the same length of time before, to compare.

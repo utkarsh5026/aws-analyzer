@@ -72,7 +72,7 @@ const DOC_HEADINGS = [
   "tw:[&_.aa-md-h2]:tracking-[-.008em]",
   "tw:[&_.aa-md-h3]:text-[1.03rem] tw:[&_.aa-md-h3]:leading-[1.4] tw:[&_.aa-md-h3]:mt-[1.6em]",
   "tw:[&_.aa-md-h3]:mb-[.45em]",
-  "tw:[&_.aa-md-h4]:text-[.76rem] tw:[&_.aa-md-h4]:uppercase tw:[&_.aa-md-h4]:tracking-[.07em]",
+  "tw:[&_.aa-md-h4]:text-[.76rem]",
   "tw:[&_.aa-md-h4]:text-muted! tw:[&_.aa-md-h4]:mt-[1.6em] tw:[&_.aa-md-h4]:mb-[.5em]",
 ].join(" ");
 const DOC_BLOCKS = [
@@ -90,23 +90,23 @@ const DOC_BLOCKS = [
 ].join(" ");
 const DOC = [DOC_TEXT, DOC_HEADINGS, DOC_BLOCKS].join(" ");
 const DOC_TABLE = [
-  "aa-md-table tw:my-[1.3em] tw:overflow-auto tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "aa-md-table tw:my-[1.3em] tw:overflow-auto tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:[&_table]:w-full tw:[&_table]:[border-collapse:collapse] tw:[&_table]:text-[.92rem]",
   "tw:[&_:is(th,td)]:py-2.5 tw:[&_:is(th,td)]:px-4 tw:[&_:is(th,td)]:text-left tw:[&_:is(th,td)]:align-top",
   "tw:[&_th]:py-2 tw:[&_th]:bg-paper tw:[&_th]:text-muted tw:[&_th]:text-[.72rem] tw:[&_th]:font-semibold",
-  "tw:[&_th]:uppercase tw:[&_th]:tracking-[.06em] tw:[&_th]:border-b tw:[&_th]:border-line tw:[&_th]:whitespace-nowrap",
+  "tw:[&_th]:border-b tw:[&_th]:border-line tw:[&_th]:whitespace-nowrap",
   "tw:[&_tbody_tr+tr_td]:border-t tw:[&_tbody_tr+tr_td]:border-line tw:[&_tbody_tr:hover]:bg-paper/60",
   "tw:[&_.aa-md-center]:text-center! tw:[&_.aa-md-right]:text-right!",
   "tw:[&_.aa-md-right]:[font-variant-numeric:tabular-nums]",
 ].join(" ");
 const DOC_CODE = [
-  "aa-md-code tw:my-[1.2em] tw:border tw:border-line tw:rounded-[10px] tw:bg-paper tw:overflow-hidden",
+  "aa-md-code tw:my-[1.2em] tw:border tw:border-line tw:rounded-lg tw:bg-paper tw:overflow-hidden",
   "tw:[&_pre]:m-0 tw:[&_pre]:py-3 tw:[&_pre]:px-4 tw:[&_pre]:overflow-auto",
   "tw:[&_pre]:[font:.84rem/1.7_var(--mono)] tw:[&_pre_code]:[font:inherit]",
 ].join(" ");
 const DOC_CODE_BAR = [
   "aa-md-code-bar tw:flex tw:items-center tw:justify-between tw:gap-3 tw:min-h-[34px] tw:py-1 tw:pl-4 tw:pr-1.5",
-  "tw:border-b tw:border-line tw:bg-paper-2/55 tw:text-muted tw:[font:.72rem_var(--mono)] tw:tracking-[.02em]",
+  "tw:border-b tw:border-line tw:bg-paper-2/55 tw:text-muted tw:[font:.72rem_var(--mono)]",
 ].join(" ");
 
 /** How a block of markdown is laid out: inside a report, or as the page itself. */

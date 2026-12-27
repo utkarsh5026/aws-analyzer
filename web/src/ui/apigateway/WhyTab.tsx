@@ -39,9 +39,9 @@ const REASON = [
   "tw:first:border-t-0",
 ].join(" ");
 const REASON_PILL = [
-  "tw:self-start tw:py-px tw:px-2 tw:rounded-full tw:text-[.74rem] tw:font-semibold tw:bg-paper-2 tw:text-muted",
-  "tw:whitespace-nowrap tw:[.aa-why-it_&]:bg-bad-soft tw:[.aa-why-it_&]:text-bad",
-  "tw:[.aa-why-likely_&]:bg-warn-soft tw:[.aa-why-likely_&]:text-warn",
+  "tw:self-start tw:text-[.74rem] tw:font-semibold tw:text-muted",
+  "tw:whitespace-nowrap tw:[.aa-why-it_&]:text-bad",
+  "tw:[.aa-why-likely_&]:text-warn",
 ].join(" ");
 
 const REASON_LOOKS: Record<string, { icon: LucideIcon; words: string; colour: string }> = {

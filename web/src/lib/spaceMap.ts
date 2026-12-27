@@ -49,9 +49,9 @@ const MOST_BLOCKS = 40;
 
 const AGE_BANDS: { upTo: number; key: string; words: string; strength: number }[] = [
   { upTo: 30, key: "month", words: "changed this month", strength: 9 },
-  { upTo: 90, key: "quarter", words: "1 to 3 months ago", strength: 22 },
-  { upTo: 365, key: "year", words: "3 to 12 months ago", strength: 37 },
-  { upTo: Number.POSITIVE_INFINITY, key: "older", words: "over a year ago", strength: 56 },
+  { upTo: 90, key: "quarter", words: "1 to 3 months ago", strength: 17 },
+  { upTo: 365, key: "year", words: "3 to 12 months ago", strength: 27 },
+  { upTo: Number.POSITIVE_INFINITY, key: "older", words: "over a year ago", strength: 39 },
 ];
 
 const CLASS_COLOURS: Record<string, string> = {

@@ -16,7 +16,7 @@ const TITLE = [
 ].join(" ");
 const ABOUT = "tw:mt-2 tw:mb-0 tw:mx-auto tw:max-w-[56ch] tw:text-center tw:text-muted";
 const FIRST = [
-  "aa-chat-first tw:py-1.5 tw:px-3.5 tw:border tw:border-line-2 tw:rounded-full tw:bg-transparent tw:font-sans",
+  "aa-chat-first tw:py-1.5 tw:px-3.5 tw:border tw:border-line-2 tw:rounded-sm tw:bg-transparent tw:font-sans",
   "tw:text-[.86rem] tw:text-ink tw:cursor-pointer tw:hover:border-accent tw:hover:bg-surface",
 ].join(" ");
 export function Start({

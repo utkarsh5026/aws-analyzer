@@ -14,7 +14,7 @@ import type { Arrivals } from "./useArrivals";
 const PANEL = [
   "aa-ar tw:sticky tw:top-[calc(var(--bar)_+_10px)] tw:flex tw:flex-col tw:gap-3 tw:min-w-0 tw:py-3.5 tw:px-4",
   "tw:max-h-[max(420px,calc(100vh_-_220px))] tw:overflow-auto tw:border tw:border-line tw:rounded-xl tw:bg-paper",
-  "tw:[box-shadow:var(--shadow)] tw:[&>*]:flex-none",
+  "tw:[&>*]:flex-none",
 ].join(" ");
 const VEIL = [
   "aa-ar-veil tw:fixed tw:left-0 tw:right-0 tw:bottom-0 tw:top-[var(--bar)] tw:z-50 tw:grid tw:place-items-center",
@@ -26,7 +26,7 @@ const VEIL_CARD = [
 ].join(" ");
 const STRIP = [
   "tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:mb-2.5 tw:py-2 tw:px-3 tw:border tw:border-dashed",
-  "tw:border-accent tw:rounded-[9px] tw:bg-accent-soft tw:text-[.84rem]",
+  "tw:border-accent tw:rounded-lg tw:bg-accent-soft tw:text-[.84rem]",
 ].join(" ");
 const VEIL_ICON = 30;
 const NAMES_SHOWN = 4;

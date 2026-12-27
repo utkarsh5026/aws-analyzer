@@ -48,7 +48,7 @@ const FIELD = [
   "tw:[&_label]:text-muted tw:[&_label_b]:text-accent-deep tw:[&_label_b]:font-semibold",
   "tw:[&_input[type=text]]:w-full tw:[&_input[type=text]]:py-[7px] tw:[&_input[type=text]]:px-2.5",
   "tw:[&_input[type=text]]:border tw:[&_input[type=text]]:border-line-2",
-  "tw:[&_input[type=text]]:rounded-[7px] tw:[&_input[type=text]]:bg-page",
+  "tw:[&_input[type=text]]:rounded-lg tw:[&_input[type=text]]:bg-page",
   "tw:[&_input[type=text]]:text-ink tw:[&_input[type=text]]:[font:.88rem_var(--mono)]",
   "tw:[&:is(html_*)_input[type=text]:focus]:[outline:2px_solid_var(--accent-soft)]",
   "tw:[&:is(html_*)_input[type=text]:focus]:border-accent tw:[&.aa-flag_label]:flex",
@@ -64,9 +64,9 @@ const DOC = [
 ].join(" ");
 const SWITCH_LIST = [
   "aa-switch-list tw:absolute tw:z-30 tw:top-[calc(100%_+_6px)] tw:left-0 tw:flex tw:flex-col",
-  "tw:w-[min(380px,86vw)] tw:max-h-[min(70vh,520px)] tw:border tw:border-line-2 tw:rounded-[10px]",
-  "tw:bg-surface tw:[box-shadow:0_12px_32px_rgba(43,38,34,.16)] tw:[&_input]:m-2 tw:[&_input]:py-[7px]",
-  "tw:[&_input]:px-2.5 tw:[&_input]:border tw:[&_input]:border-line-2 tw:[&_input]:rounded-[7px]",
+  "tw:w-[min(380px,86vw)] tw:max-h-[min(70vh,520px)] tw:border tw:border-line-2 tw:rounded-lg",
+  "tw:bg-surface tw:[box-shadow:0_12px_32px_rgba(20,32,28,.16)] tw:[&_input]:m-2 tw:[&_input]:py-[7px]",
+  "tw:[&_input]:px-2.5 tw:[&_input]:border tw:[&_input]:border-line-2 tw:[&_input]:rounded-lg",
   "tw:[&_input]:bg-page tw:[&_input]:text-ink tw:[&_input]:[font-style:inherit]",
   "tw:[&_input]:[font-variant:inherit] tw:[&_input]:[font-weight:inherit]",
   "tw:[&_input]:leading-[inherit] tw:[&_input]:[font-family:inherit] tw:[&_input]:text-[.88rem]",
@@ -80,7 +80,6 @@ const SWITCH_ITEMS = [
 ].join(" ");
 const SWITCH_GROUP = [
   "aa-switch-group tw:mt-2.5 tw:mx-1.5 tw:mb-[3px] tw:text-muted tw:text-[.7rem] tw:font-semibold",
-  "tw:[letter-spacing:.06em] tw:uppercase",
 ].join(" ");
 const SWITCH = [
   "aa-switch tw:relative tw:flex-none tw:[&_h1]:m-0 tw:[&_h1]:text-[1rem] tw:[&_h1_button]:flex",
@@ -96,7 +95,7 @@ const SWITCH = [
 const FORM = [
   "aa-form tw:[:where(&)_:is(code,kbd,pre)]:font-mono tw:[:where(&)_:is(code,kbd,pre)]:text-[.9em]",
   "tw:[:where(&):is(html_*)_button]:[font:inherit] tw:[:where(&)_button]:text-inherit tw:max-w-[72rem]",
-  "tw:p-1.5 tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface tw:[box-shadow:var(--shadow)]",
+  "tw:p-1.5 tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface",
 ].join(" ");
 const FIELDS = [
   "aa-fields tw:[&[hidden]]:hidden tw:grid tw:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]",
@@ -116,7 +115,7 @@ const OPTION_FIELDS =
 const CALLBOX = [
   "aa-callbox tw:[&[hidden]]:hidden tw:flex tw:items-center tw:gap-2 tw:min-w-0 tw:mt-1.5 tw:mx-0",
   "tw:mb-0 tw:pt-[5px] tw:pr-1.5 tw:pb-[5px] tw:pl-2.5 tw:border tw:border-dashed tw:border-line-2",
-  "tw:rounded-[7px] tw:bg-page tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:border-0",
+  "tw:rounded-lg tw:bg-page tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:border-0",
   "tw:[&_input]:[background:none] tw:[&_input]:text-ink tw:[&_input]:[font:.85rem_var(--mono)]",
   "tw:[&:is(html_*)_input]:[outline:none]",
 ].join(" ");

@@ -27,18 +27,18 @@ import { NetworkCheck } from "./NetworkCheck";
 
 const NAV = [
   "aa-st-nav tw:sticky tw:top-16 tw:flex tw:flex-col tw:gap-0.5 tw:text-[.86rem] tw:[&_a]:flex tw:[&_a]:items-center",
-  "tw:[&_a]:justify-between tw:[&_a]:gap-2 tw:[&_a]:py-1.5 tw:[&_a]:px-2.5 tw:[&_a]:rounded-[7px]",
+  "tw:[&_a]:justify-between tw:[&_a]:gap-2 tw:[&_a]:py-1.5 tw:[&_a]:px-2.5 tw:[&_a]:rounded-lg",
   "tw:[&_a]:no-underline tw:[&_a]:text-muted! tw:[&_a:hover]:text-ink! tw:[&_a.aa-on]:text-ink! tw:[&_a.aa-on]:font-medium",
   "tw:[&_a.aa-on]:bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))]",
 ].join(" ");
 const COUNT = [
-  "aa-st-count tw:min-w-[18px] tw:h-[18px] tw:grid tw:place-items-center tw:rounded-full tw:px-1 tw:text-[.7rem]",
+  "aa-st-count tw:min-w-[18px] tw:h-[18px] tw:grid tw:place-items-center tw:rounded-sm tw:px-1 tw:text-[.7rem]",
   "tw:font-semibold tw:bg-warn-soft tw:text-warn tw:[&.aa-tone-bad]:bg-bad-soft tw:[&.aa-tone-bad]:text-bad",
 ].join(" ");
 const SECTION = [
   "aa-st-group tw:bg-surface tw:border tw:border-line tw:rounded-xl tw:pt-1.5 tw:px-4.5 tw:pb-1",
-  "tw:scroll-mt-16 tw:[&_h2]:mt-2.5 tw:[&_h2]:mb-1 tw:[&_h2]:text-[.72rem] tw:[&_h2]:font-semibold",
-  "tw:[&_h2]:uppercase tw:[&_h2]:[letter-spacing:.07em] tw:[&_h2]:text-muted tw:[&_dl]:m-0",
+  "tw:scroll-mt-16 tw:[&_h2]:mt-2.5 tw:[&_h2]:mb-1 tw:[&_h2]:text-[.95rem] tw:[&_h2]:font-semibold",
+  "tw:[&_h2]:text-ink tw:[&_dl]:m-0",
 ].join(" ");
 const ROW = [
   "aa-st-row tw:grid tw:grid-cols-[160px_minmax(0,1fr)] tw:gap-4 tw:py-3 tw:border-t tw:border-line",
@@ -54,7 +54,7 @@ const MEANS = "aa-st-means tw:text-[.85rem] tw:text-muted tw:leading-normal tw:m
 const ITEMS = "aa-st-items tw:my-1 tw:pl-4.5 tw:text-[.84rem] tw:text-ink tw:[&_li]:my-0.5 tw:[overflow-wrap:anywhere]";
 const CHIPS = "aa-st-chips tw:flex tw:flex-wrap tw:gap-1.5 tw:my-0.5";
 const CHIP = [
-  "aa-st-chip tw:py-px tw:px-2 tw:rounded-full tw:text-[.76rem] tw:font-mono tw:bg-paper-2 tw:text-muted",
+  "aa-st-chip tw:py-px tw:px-2 tw:rounded-sm tw:text-[.76rem] tw:font-mono tw:bg-paper-2 tw:text-muted",
   "tw:[&.aa-marked]:bg-warn-soft tw:[&.aa-marked]:text-warn",
 ].join(" ");
 const METER = "aa-st-meter tw:flex tw:items-center tw:gap-2.5 tw:max-w-[420px] tw:text-[.8rem] tw:text-muted";

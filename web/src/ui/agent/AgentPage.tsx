@@ -53,8 +53,8 @@ const TOP = [
   "tw:bg-page tw:whitespace-nowrap",
 ].join(" ");
 const READ_ONLY = [
-  "aa-ag-readonly tw:inline-flex tw:items-center tw:gap-1 tw:py-px tw:px-2 tw:rounded-full tw:text-ok",
-  "tw:text-[.74rem] tw:font-medium tw:bg-[color-mix(in_srgb,var(--ok)_10%,var(--surface))]",
+  "aa-ag-readonly tw:inline-flex tw:items-center tw:gap-1 tw:text-ok",
+  "tw:text-[.74rem] tw:font-medium",
 ].join(" ");
 const DOCK = [
   "aa-ag-dock tw:sticky tw:bottom-0 tw:z-4 tw:mt-auto tw:pt-6 tw:pb-5",

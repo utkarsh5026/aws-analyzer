@@ -33,7 +33,7 @@ const PROGRESS_TRACK = [
   "tw:motion-reduce:[&_span]:[transition:none] tw:motion-reduce:[&_span::after]:hidden",
 ].join(" ");
 const RUNNING_CARD = [
-  "aa-running-card tw:py-3 tw:px-4 tw:rounded-[10px] tw:border-[1.5px] tw:border-transparent",
+  "aa-running-card tw:py-3 tw:px-4 tw:rounded-lg tw:border-[1.5px] tw:border-transparent",
   "tw:[background:linear-gradient(var(--surface),var(--surface))_padding-box,conic-gradient(from_var(--aa-orbit),transparent_0_62%,color-mix(in_srgb,var(--accent)_40%,transparent)_80%,var(--accent)_92%,transparent_100%)_border-box,linear-gradient(var(--line),var(--line))_border-box]",
   "tw:[animation:aa-orbit_2.6s_linear_infinite] tw:motion-reduce:[animation:none]",
   "tw:motion-reduce:[background:var(--surface)] tw:motion-reduce:border-line",
@@ -44,16 +44,14 @@ const CARET = [
 ].join(" ");
 const COMING = "aa-coming tw:grid tw:flex-1 tw:gap-2.5 tw:[&_i]:block tw:[&_i]:h-2.5 tw:[&_i]:rounded-md";
 const REPORT = [
-  "aa-report tw:pt-1 tw:px-5.5 tw:pb-4.5 tw:border tw:border-line tw:border-l-3 tw:border-l-accent",
-  "tw:rounded-[10px] tw:bg-surface tw:[box-shadow:var(--shadow)] tw:[overflow-x:clip]",
+  "aa-report tw:[overflow-x:clip]",
   "tw:[&.aa-waiting]:opacity-45 tw:[&_:is(button,code,pre)]:[font-family:inherit]",
   "tw:[&_:is(code,pre,.aa-call,.aa-b-path)]:font-mono",
   "tw:[&_:is(code,pre,.aa-call,.aa-b-path)]:text-[.86em]",
   "tw:[&_:is(code,pre,.aa-call,.aa-b-path)]:[font-feature-settings:'calt'_0,'liga'_0]",
   "tw:[&_:is(button,a,summary,[tabindex]):focus-visible]:[outline:2px_solid_var(--focus)]",
   "tw:[&_:is(button,a,summary,[tabindex]):focus-visible]:[outline-offset:2px]",
-  "tw:[&_:is(button,a,summary,[tabindex]):focus-visible]:rounded-[5px] tw:[container-type:inline-size]",
-  "tw:[.aa-s3-panel_&]:pt-0.5 tw:[.aa-s3-panel_&]:px-3.5 tw:[.aa-s3-panel_&]:pb-3",
+  "tw:[&_:is(button,a,summary,[tabindex]):focus-visible]:rounded-sm tw:[container-type:inline-size]",
 ].join(" ");
 
 const TICK_MS = 1000;

@@ -17,7 +17,7 @@ const LINE = [
   "tw:[&.aa-lv-error]:text-bad tw:[&.aa-lv-warn]:bg-warn-wash",
 ].join(" ");
 /** The lines that say what went wrong. */
-const TELLING = "aa-telling tw:bg-bad-soft tw:[box-shadow:inset_3px_0_0_var(--bad)]";
+const TELLING = "aa-telling tw:bg-bad-soft";
 
 interface Props {
   lines: WrittenLine[];

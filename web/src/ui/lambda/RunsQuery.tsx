@@ -15,7 +15,7 @@ import { GHOST } from "../look";
 
 const MENU = [
   "aa-runs-menu tw:inline-flex tw:items-center tw:gap-1.5 tw:text-[.82rem] tw:text-muted tw:[&_select]:py-[5px]",
-  "tw:[&_select]:px-2 tw:[&_select]:border tw:[&_select]:border-line-2 tw:[&_select]:rounded-[7px]",
+  "tw:[&_select]:px-2 tw:[&_select]:border tw:[&_select]:border-line-2 tw:[&_select]:rounded-lg",
   "tw:[&_select]:bg-surface tw:[&_select]:text-ink tw:[&_select]:max-w-[15em]",
 ].join(" ");
 const FIELDS = [
@@ -24,7 +24,7 @@ const FIELDS = [
 ].join(" ");
 const FIELDS_PANEL = [
   "aa-runs-fields-panel tw:absolute tw:z-20 tw:right-0 tw:top-[calc(100%+6px)] tw:w-[min(520px,80vw)]",
-  "tw:max-h-[420px] tw:overflow-y-auto tw:bg-surface tw:border tw:border-line tw:rounded-[10px]",
+  "tw:max-h-[420px] tw:overflow-y-auto tw:bg-surface tw:border tw:border-line tw:rounded-lg",
   "tw:[box-shadow:0_12px_32px_rgb(0_0_0/.14)] tw:p-2",
 ].join(" ");
 const FIELD = [
@@ -32,12 +32,11 @@ const FIELD = [
   "tw:py-1.5 tw:px-2 tw:rounded-md tw:border-0 tw:[background:none] tw:text-left tw:cursor-pointer",
   "tw:hover:bg-paper tw:[&_code]:text-accent-deep tw:[&_code]:text-[.8rem] tw:[&_code]:[overflow-wrap:anywhere]",
 ].join(" ");
-const FIELD_HEAD =
-  "tw:mt-2 tw:mb-1 tw:mx-2 tw:text-[.7rem] tw:font-semibold tw:uppercase tw:tracking-[.07em] tw:text-muted";
+const FIELD_HEAD = "tw:mt-2 tw:mb-1 tw:mx-2 tw:text-[.7rem] tw:font-semibold tw:text-muted";
 const GROUPS = [
-  "aa-runs-groups tw:w-full tw:border tw:border-line tw:rounded-[10px] tw:bg-surface tw:overflow-hidden",
+  "aa-runs-groups tw:w-full tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:overflow-hidden",
   "tw:[border-collapse:separate] tw:[border-spacing:0] tw:text-[.84rem]",
-  "tw:[&_th]:text-left tw:[&_th]:font-semibold tw:[&_th]:text-[.7rem] tw:[&_th]:uppercase tw:[&_th]:tracking-[.06em]",
+  "tw:[&_th]:text-left tw:[&_th]:font-semibold tw:[&_th]:text-[.7rem]",
   "tw:[&_th]:text-muted tw:[&_th]:py-2 tw:[&_th]:px-3 tw:[&_th]:bg-paper",
   "tw:[&_td]:py-2 tw:[&_td]:px-3 tw:[&_td]:border-t tw:[&_td]:border-line",
   "tw:[&_.aa-num]:text-right tw:[&_.aa-num]:[font-variant-numeric:tabular-nums]",

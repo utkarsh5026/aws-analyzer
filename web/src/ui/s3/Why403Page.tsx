@@ -45,7 +45,7 @@ const WHY_VERDICT = [
   "tw:[&_h2]:leading-[1.4]",
 ].join(" ");
 const WHY_LABEL = [
-  "aa-why-label tw:text-[.75rem] tw:font-semibold tw:[letter-spacing:.05em] tw:uppercase tw:text-muted",
+  "aa-why-label tw:text-[.75rem] tw:font-semibold tw:text-muted",
   "tw:[.aa-why-found_&]:text-bad tw:[.aa-why-ok_&]:text-ok",
 ].join(" ");
 const WHY_STEPS = [

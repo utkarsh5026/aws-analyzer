@@ -11,7 +11,7 @@ import { Icon } from "../Icon";
 import { HEAD } from "../look";
 import { BedrockTabs } from "./BedrockTabs";
 
-const GROUP = "aa-test-group tw:mt-6 tw:border tw:border-line tw:rounded-[14px] tw:bg-surface tw:overflow-hidden";
+const GROUP = "aa-test-group tw:mt-6 tw:border tw:border-line tw:rounded-lg tw:bg-surface tw:overflow-hidden";
 const LINE = [
   "aa-test-line tw:flex tw:items-center tw:gap-3 tw:py-3 tw:px-4 tw:border-t tw:border-line tw:text-ink",
   "tw:no-underline tw:hover:bg-paper-2/60 tw:[&:focus-visible]:[outline:2px_solid_var(--focus)]",

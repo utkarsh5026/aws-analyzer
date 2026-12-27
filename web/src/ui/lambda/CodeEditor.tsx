@@ -52,8 +52,8 @@ const CM_OUTLINE = [
   "tw:[&_button]:cursor-pointer tw:[&_button:hover]:bg-paper-2",
 ].join(" ");
 const CM_OUTLINE_KIND = [
-  "aa-cm-outline-kind tw:flex-none tw:min-w-[5.6em] tw:text-muted tw:text-[.68rem] tw:uppercase",
-  "tw:[letter-spacing:.04em] tw:[:where(&).aa-cm-outline-class]:[color:var(--code-type)]",
+  "aa-cm-outline-kind tw:flex-none tw:min-w-[5.6em] tw:text-muted tw:text-[.68rem]",
+  "tw:[:where(&).aa-cm-outline-class]:[color:var(--code-type)]",
 ].join(" ");
 const CM_OUTLINE_NAME =
   "aa-cm-outline-name tw:min-w-0 tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap tw:font-mono";
@@ -114,7 +114,7 @@ const CE_TAB = [
 ].join(" ");
 const CE_TABTOOL = [
   "aa-ce-tabtool tw:inline-flex tw:items-center tw:justify-center tw:w-5.5 tw:h-5.5 tw:border-0",
-  "tw:rounded-[5px] tw:[background:none] tw:text-muted tw:cursor-pointer tw:hover:bg-paper-2",
+  "tw:rounded-sm tw:[background:none] tw:text-muted tw:cursor-pointer tw:hover:bg-paper-2",
   "tw:hover:text-ink",
 ].join(" ");
 const CE_BESIDE = [

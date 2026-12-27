@@ -17,14 +17,14 @@ export const SMALL = "tw:block tw:text-[.76rem] tw:text-muted";
 export const NUMBER = "tw:text-right tw:whitespace-nowrap tw:[font-variant-numeric:tabular-nums]";
 /** A line that picks what's shown beside the list. */
 export const ROW = [
-  "aa-sm-row tw:grid tw:gap-3.5 tw:items-center tw:w-full tw:py-2 tw:px-3 tw:rounded-[10px] tw:border",
+  "aa-sm-row tw:grid tw:gap-3.5 tw:items-center tw:w-full tw:py-2 tw:px-3 tw:rounded-lg tw:border",
   "tw:border-transparent tw:bg-transparent tw:text-left tw:text-ink tw:[font:inherit] tw:text-[.86rem]",
   "tw:cursor-pointer tw:hover:bg-paper tw:[&.aa-on]:bg-accent-soft",
   "tw:[&.aa-on]:[border-color:color-mix(in_srgb,var(--accent)_30%,transparent)]",
 ].join(" ");
 export const TABLE = [
   "aa-sm-table tw:w-full tw:border-collapse tw:text-[.84rem] tw:[&_th]:text-left tw:[&_th]:text-[.7rem]",
-  "tw:[&_th]:font-semibold tw:[&_th]:uppercase tw:[&_th]:tracking-[.06em] tw:[&_th]:text-muted tw:[&_th]:pb-2",
+  "tw:[&_th]:font-semibold tw:[&_th]:text-muted tw:[&_th]:pb-2",
   "tw:[&_td]:py-2 tw:[&_td]:pr-4 tw:[&_th]:pr-4 tw:[&_td]:border-t tw:[&_td]:border-line tw:[&_td]:align-middle",
   "tw:[&_:is(th,td):last-child]:pr-0",
 ].join(" ");
@@ -34,8 +34,7 @@ const FACTS = [
 ].join(" ");
 const BOX = [
   "aa-sm-box tw:py-2.5 tw:px-3 tw:rounded-lg tw:border tw:border-line tw:bg-paper tw:text-[.86rem]",
-  "tw:[&_p]:m-0 tw:[&_p+*]:mt-2 tw:[&_pre+p]:mt-2! tw:[&.aa-tone-warn]:bg-warn-soft tw:[&.aa-tone-warn]:border-warn-ring",
-  "tw:[&.aa-tone-bad]:bg-bad-soft tw:[&.aa-tone-bad]:[border-color:color-mix(in_srgb,var(--bad)_22%,var(--line))]",
+  "tw:[&_p]:m-0 tw:[&_p+*]:mt-2 tw:[&_pre+p]:mt-2!",
 ].join(" ");
 const SUB = "aa-sm-sub tw:mt-px tw:mb-0 tw:text-[.74rem] tw:text-muted";
 

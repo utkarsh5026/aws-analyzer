@@ -20,7 +20,7 @@ const BUTTON = [
 ].join(" ");
 const BOX = "aa-chat-files-pop tw:left-0 tw:flex tw:flex-col tw:w-[400px] tw:max-w-[calc(100vw_-_32px)]";
 const SEARCH = [
-  "tw:m-2 tw:py-[7px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-paper tw:text-ink",
+  "tw:m-2 tw:py-[7px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper tw:text-ink",
   "tw:text-[.88rem] tw:[.aa-chat_&:focus-visible]:[outline:none] tw:[.aa-chat_&:focus-visible]:border-accent",
 ].join(" ");
 const LIST = [
@@ -28,10 +28,10 @@ const LIST = [
   "tw:[overscroll-behavior:contain] tw:[scrollbar-width:thin] tw:[scrollbar-color:var(--line-2)_transparent]",
 ].join(" ");
 const LINE = [
-  "aa-chat-file tw:flex tw:items-start tw:gap-2.5 tw:py-[7px] tw:px-2 tw:rounded-[7px] tw:cursor-pointer",
+  "aa-chat-file tw:flex tw:items-start tw:gap-2.5 tw:py-[7px] tw:px-2 tw:rounded-lg tw:cursor-pointer",
   "tw:hover:bg-paper-2 tw:[&_input]:mt-[3px] tw:[&_input]:accent-accent tw:[&_input]:flex-none",
 ].join(" ");
-const PARTIAL = "tw:flex-none tw:px-1.5 tw:rounded-[9px] tw:bg-warn-soft tw:text-[.7rem] tw:font-medium";
+const PARTIAL = "tw:flex-none tw:px-1.5 tw:rounded-lg tw:bg-warn-soft tw:text-[.7rem] tw:font-medium";
 const SAID = "tw:m-0 tw:px-3.5 tw:py-2 tw:text-muted tw:text-[.8rem] tw:leading-[1.45]";
 const FOOT = "tw:flex tw:items-center tw:gap-2 tw:py-1.5 tw:pl-3.5 tw:pr-2 tw:border-t tw:border-t-line";
 /** Under the box of an empty chat, the list is no taller than what's left of the window. */

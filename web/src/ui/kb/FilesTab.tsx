@@ -27,19 +27,18 @@ import { SyncPanel } from "./SyncPanel";
 import { useFiles } from "./useFiles";
 
 const RUNS_SEARCH = [
-  "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-[7px] tw:bg-surface",
+  "aa-runs-search tw:py-[5px] tw:px-2.5 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:[flex:1_1_320px] tw:min-w-0",
 ].join(" ");
 const RUNS_WINDOW = [
   "aa-runs-window tw:flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.85rem]",
   "tw:[&_select]:py-[5px] tw:[&_select]:px-2.5 tw:[&_select]:border tw:[&_select]:border-line-2",
-  "tw:[&:is(html_*)_select]:rounded-[7px] tw:[&_select]:bg-surface",
+  "tw:[&:is(html_*)_select]:rounded-lg tw:[&_select]:bg-surface",
 ].join(" ");
 const KB_FILE = [
   "aa-kb-file tw:grid tw:grid-cols-[10.5em_minmax(0,2fr)_5.5em_5.5em_minmax(0,3fr)] tw:gap-2.5",
   "tw:items-center tw:w-full tw:py-[7px] tw:px-3 tw:border-0 tw:[background:none] tw:text-left",
   "tw:cursor-pointer tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
-  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)]",
   "tw:focus-visible:[outline:2px_solid_var(--focus)] tw:focus-visible:[outline-offset:-2px]",
   "tw:[.aa-with-panel_&]:grid-cols-[10.5em_minmax(0,1fr)_4.8em]",
 ].join(" ");
@@ -61,14 +60,18 @@ const RUNS = [
   "tw:[&_:is(button,select,input):focus-visible]:[outline-offset:2px]",
   "tw:[&_:is(button,select,input):focus-visible]:rounded-md",
 ].join(" ");
-const KB = "aa-kb tw:[&_h2]:mt-0 tw:[&_h2]:mx-0 tw:[&_h2]:mb-1.5 tw:[&_h2]:text-[.9rem] tw:[&_h2]:font-semibold";
+const KB = [
+  "aa-kb tw:[&_h2:not(.aa-ov-verdict-head)]:mt-0 tw:[&_h2:not(.aa-ov-verdict-head)]:mx-0",
+  "tw:[&_h2:not(.aa-ov-verdict-head)]:mb-1.5 tw:[&_h2:not(.aa-ov-verdict-head)]:text-[.95rem]",
+  "tw:[&_h2:not(.aa-ov-verdict-head)]:font-semibold",
+].join(" ");
 /** The list, and the file open beside it. */
 const BODY = [
   "aa-runs-body tw:grid tw:grid-cols-[minmax(0,1fr)] tw:gap-4 tw:items-start",
   "tw:[&.aa-with-panel]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]",
 ].join(" ");
 const RUN_LIST = [
-  "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-[10px] tw:bg-surface",
+  "aa-run-list tw:m-0 tw:p-0 tw:list-none tw:border tw:border-line tw:rounded-lg tw:bg-surface",
   "tw:[&_>_li_+_li]:border-t tw:[&_>_li_+_li]:border-t-line",
 ].join(" ");
 

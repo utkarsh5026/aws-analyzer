@@ -3,7 +3,7 @@
  * opens the Query writer's tab, which asks it there. A query that doesn't work goes to the tab's check side.
  */
 
-import { ArrowUp, Bug, WandSparkles } from "lucide-preact";
+import { ArrowUp, Bug } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { TablePage } from "../../api/dynamodb";
 import { CHECK_MODE, startersFor, writerRoute } from "../../lib/queryWriter";
@@ -36,9 +36,7 @@ export function AskForQuery({ page }: { page: TablePage }) {
   return (
     <section class={`${OV_PANEL} aa-qw-ask ${OV_ENTER}`} style={{ "--aa-step": 2 }} aria-label="Ask for a query">
       <div class={OV_PANEL_HEAD}>
-        <h2>
-          <Icon of={WandSparkles} size={15} /> Say what you want, get the query
-        </h2>
+        <h2>Say what you want, get the query</h2>
         <span>an agent reads the table's structure, then writes and tries it</span>
       </div>
       <form class="tw:flex tw:flex-col tw:gap-2.5" onSubmit={submit}>

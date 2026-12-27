@@ -13,7 +13,7 @@ import { isSendKey } from "../../lib/chat";
 const BOX = [
   "aa-chat-composer tw:relative tw:flex tw:flex-col tw:gap-1 tw:w-full tw:pt-3 tw:pr-2.5 tw:pb-2.5 tw:pl-4.5 tw:border",
   "tw:border-line-2 tw:rounded-2xl tw:bg-surface tw:cursor-text",
-  "tw:[box-shadow:0_12px_32px_-20px_rgba(43,38,34,.35)]",
+  "tw:[box-shadow:0_12px_32px_-20px_rgba(20,32,28,.35)]",
   "tw:[transition:border-color_.15s_ease,box-shadow_.2s_ease] tw:motion-reduce:[transition:none]",
   "tw:focus-within:border-accent",
   "tw:focus-within:[box-shadow:0_0_0_3px_color-mix(in_srgb,var(--accent)_12%,transparent)]",

@@ -22,7 +22,7 @@ import { Flag } from "./Flag";
 
 const REGION_TAG = [
   "aa-region-tag tw:inline-flex tw:items-center tw:gap-[5px] tw:whitespace-nowrap",
-  "tw:[vertical-align:baseline] tw:[&_code]:font-mono tw:[&_code]:text-[.92em] tw:[&_code]:text-muted",
+  "tw:[vertical-align:bottom] tw:[line-height:inherit] tw:[&_code]:font-mono tw:[&_code]:text-[.92em] tw:[&_code]:text-muted",
 ].join(" ");
 const RP_PLACE = [
   "aa-rp-place tw:[.aa-rp-field_&]:font-medium tw:[.aa-rp-field_&]:whitespace-nowrap",
@@ -31,13 +31,10 @@ const RP_PLACE = [
   "tw:[.aa-rp-names_&]:text-[.9rem] tw:[.aa-rp-names_&]:font-medium",
 ].join(" ");
 const RP_CODE = "aa-rp-code tw:[font:.8rem_var(--mono)] tw:text-muted tw:whitespace-nowrap";
-const RP_NOTE = [
-  "aa-rp-note tw:text-[.72rem] tw:text-muted tw:border tw:border-line-2 tw:rounded-full tw:py-0",
-  "tw:px-1.5",
-].join(" ");
+const RP_NOTE = ["aa-rp-note tw:text-[.72rem] tw:text-muted"].join(" ");
 const RP_LINE = [
   "aa-rp-line tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-2.5 tw:py-1.5",
-  "tw:px-2 tw:rounded-[7px] tw:cursor-pointer tw:[&.aa-marked]:bg-paper-2",
+  "tw:px-2 tw:rounded-lg tw:cursor-pointer tw:[&.aa-marked]:bg-paper-2",
 ].join(" ");
 const RP_COUNTRY = [
   "aa-rp-country tw:text-muted tw:text-[.76rem] tw:overflow-hidden tw:text-ellipsis",
@@ -45,7 +42,7 @@ const RP_COUNTRY = [
 ].join(" ");
 const RP_TAG = [
   "aa-rp-tag tw:text-[.7rem] tw:whitespace-nowrap tw:text-muted tw:border tw:border-line-2",
-  "tw:rounded-full tw:py-0 tw:px-1.5 tw:[@media(max-width:680px)]:[&:not(.aa-rp-yours)]:hidden",
+  "tw:rounded-sm tw:py-0 tw:px-1.5 tw:[@media(max-width:680px)]:[&:not(.aa-rp-yours)]:hidden",
 ].join(" ");
 const RP = "aa-rp tw:relative tw:inline-flex tw:flex-col tw:gap-[3px] tw:min-w-0 tw:[.aa-field-region_&]:flex";
 const RP_FIELD = [
@@ -65,7 +62,7 @@ const RP_CARET = [
 const RP_POP = [
   "aa-rp-pop tw:absolute tw:top-[100%] tw:left-0 tw:z-30 tw:flex tw:flex-col",
   "tw:w-[min(420px,calc(100vw_-_32px))] tw:max-h-[min(480px,70vh)] tw:mt-1.5 tw:border tw:border-line-2",
-  "tw:rounded-[10px] tw:bg-surface tw:[box-shadow:0_10px_28px_rgba(20,16,12,.16)] tw:overflow-hidden",
+  "tw:rounded-lg tw:bg-surface tw:[box-shadow:0_10px_28px_rgba(20,32,28,.16)] tw:overflow-hidden",
   "tw:[@media(max-width:680px)]:fixed tw:[@media(max-width:680px)]:top-auto",
   "tw:[@media(max-width:680px)]:left-2 tw:[@media(max-width:680px)]:right-2",
   "tw:[@media(max-width:680px)]:bottom-[calc(8px_+_env(safe-area-inset-bottom,0px))]",
@@ -75,7 +72,7 @@ const RP_SEARCH = [
   "aa-rp-search tw:[.aa-rp-pop_&:is(html_*):is(input)]:w-auto tw:[.aa-rp-pop_&:is(input)]:m-2",
   "tw:[.aa-rp-pop_&:is(html_*):is(input)]:py-2 tw:[.aa-rp-pop_&:is(html_*):is(input)]:px-2.5",
   "tw:[.aa-rp-pop_&:is(input)]:border tw:[.aa-rp-pop_&:is(input)]:border-line-2",
-  "tw:[.aa-rp-pop_&:is(input)]:rounded-[7px] tw:[.aa-rp-pop_&:is(input)]:bg-page",
+  "tw:[.aa-rp-pop_&:is(input)]:rounded-lg tw:[.aa-rp-pop_&:is(input)]:bg-page",
   "tw:[.aa-rp-pop_&:is(input)]:text-ink tw:[.aa-rp-pop_&:is(html_*):is(input)]:[font:1rem_var(--sans)]",
   "tw:[.aa-rp-pop_&:is(html_*):is(html_*):focus:is(input)]:[outline:none]",
   "tw:[.aa-rp-pop_&:focus:is(input)]:border-accent",
@@ -83,7 +80,7 @@ const RP_SEARCH = [
   "tw:[.aa-rp-pop_&:focus-visible:is(input)]:border-accent",
 ].join(" ");
 const RP_SAID = [
-  "aa-rp-said tw:mt-0 tw:mx-2 tw:mb-1 tw:py-[7px] tw:px-2.5 tw:rounded-[7px] tw:bg-accent-soft",
+  "aa-rp-said tw:mt-0 tw:mx-2 tw:mb-1 tw:py-[7px] tw:px-2.5 tw:rounded-lg tw:bg-accent-soft",
   "tw:text-[.84rem] tw:[&_code]:font-mono",
 ].join(" ");
 const RP_LIST = [
@@ -350,7 +347,7 @@ export function RegionPicker(props: RegionPickerProps) {
   return (
     <div class={`${RP}${isOpen ? " aa-open" : ""}`} ref={box}>
       <span
-        class="aa-rp-label tw:text-muted tw:text-[.8rem] tw:[.aa-field-region_&]:[font:.8rem_var(--mono)]"
+        class="aa-rp-label tw:[.aa-fl-controls_&]:sr-only tw:text-muted tw:text-[.8rem] tw:[.aa-field-region_&]:[font:.8rem_var(--mono)]"
         id={`${id}-label`}
       >
         {label}

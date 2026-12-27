@@ -41,7 +41,7 @@ const NUMBER = [
 ].join(" ");
 const WHY = "tw:mt-0.5 tw:text-muted tw:max-w-[76ch] tw:[&_p]:m-0 tw:[&_.aa-md]:text-[.88rem]";
 const DIFF = [
-  "aa-iv-diff tw:relative tw:mt-2 tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-paper tw:overflow-hidden",
+  "aa-iv-diff tw:relative tw:mt-2 tw:border tw:border-line-2 tw:rounded-lg tw:bg-paper tw:overflow-hidden",
   "tw:[&_pre]:m-0 tw:[&_pre]:py-2 tw:[&_pre]:overflow-auto tw:[&_pre]:[font:.78rem/1.65_var(--code)]",
 ].join(" ");
 const DIFF_HEAD = [

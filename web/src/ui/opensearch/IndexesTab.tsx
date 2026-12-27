@@ -29,7 +29,7 @@ import { IndexPill, NoIndex, SETTINGS } from "./parts";
 
 const LINE = [
   "aa-os-line tw:block tw:py-2.5 tw:px-3 tw:rounded-lg tw:[&]:no-underline tw:[&]:text-ink tw:hover:bg-paper",
-  "tw:[&.aa-on]:bg-paper-2 tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)]",
+  "tw:[&.aa-on]:bg-accent-soft",
 ].join(" ");
 const FIELD_ROW = [
   "tw:grid tw:grid-cols-[minmax(0,1fr)_9em_minmax(0,1.2fr)] tw:gap-x-4 tw:items-center tw:py-1.5 tw:text-[.84rem]",

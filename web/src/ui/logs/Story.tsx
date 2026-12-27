@@ -68,8 +68,8 @@ const DOT = [
   "tw:motion-safe:[animation:aa-rise_.4s_ease_both]",
 ].join(" ");
 const TAG = [
-  "aa-lg-tag tw:inline-flex tw:items-center tw:gap-1 tw:px-1.5 tw:rounded-full tw:text-[.7rem] tw:font-medium",
-  "tw:bg-paper-2 tw:text-muted tw:[&.aa-new]:bg-bad tw:[&.aa-new]:text-surface tw:[&.aa-more]:bg-bad-soft",
+  "aa-lg-tag tw:inline-flex tw:items-center tw:gap-1 tw:text-[.7rem] tw:font-medium",
+  "tw:text-muted tw:[&.aa-new]:text-bad",
   "tw:[&.aa-more]:text-bad",
 ].join(" ");
 const PICKED = "tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:pl-[3.2em] tw:pb-2.5 tw:text-[.84rem]";

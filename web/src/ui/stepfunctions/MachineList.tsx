@@ -619,7 +619,7 @@ function Calls({ machine }: { machine: ListedMachine }) {
           <a
             key={each.href}
             href={each.href}
-            class="aa-fl-caller tw:py-0.5 tw:px-[9px] tw:rounded-[7px] tw:bg-paper-2 tw:font-mono tw:text-[.8rem]"
+            class="aa-fl-caller tw:py-0.5 tw:px-[9px] tw:rounded-lg tw:bg-paper-2 tw:font-mono tw:text-[.8rem]"
           >
             {each.name}
           </a>

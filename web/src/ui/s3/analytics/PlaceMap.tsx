@@ -52,7 +52,7 @@ const BLOCK_NAME = [
 ].join(" ");
 const TILE = [
   "aa-an-tile tw:absolute tw:block tw:overflow-hidden tw:py-1 tw:px-1.5 tw:text-[.74rem] tw:leading-[1.3]",
-  "tw:no-underline tw:[&]:text-ink! tw:border tw:border-surface tw:rounded-[5px]",
+  "tw:no-underline tw:[&]:text-ink! tw:border tw:border-surface tw:rounded-sm",
   "tw:motion-safe:[transition:background-color_.35s,opacity_.2s] tw:[&_b]:block tw:[&_b]:font-mono",
   "tw:[&_b]:font-medium tw:[&_b]:overflow-hidden tw:[&_b]:text-ellipsis tw:[&_b]:whitespace-nowrap",
   "tw:hover:[outline:2px_solid_var(--accent)] tw:hover:[outline-offset:-2px] tw:[&.aa-dim]:opacity-25",

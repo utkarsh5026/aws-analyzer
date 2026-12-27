@@ -43,8 +43,7 @@ function Settings({ page }: { page: StorePage }) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          OpenSearch Dashboards
-          <Icon of={ExternalLink} size={13} />
+          OpenSearch Dashboards <Icon of={ExternalLink} size={13} />
         </a>
       ) : null}
     </section>

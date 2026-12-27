@@ -53,7 +53,7 @@ const MENU_ID = "aa-ag-commands";
 const MENU = [
   "aa-ag-menu tw:absolute tw:left-0 tw:right-0 tw:bottom-[calc(100%_+_8px)] tw:z-10 tw:m-0 tw:p-1.5 tw:list-none",
   "tw:max-h-[320px] tw:overflow-y-auto tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface",
-  "tw:[box-shadow:0_18px_40px_-18px_rgba(43,38,34,.4)]",
+  "tw:[box-shadow:0_18px_40px_-18px_rgba(20,32,28,.4)]",
 ].join(" ");
 const OPTION = [
   "aa-ag-option tw:flex tw:items-baseline tw:gap-3 tw:py-1.5 tw:px-2.5 tw:rounded-lg tw:cursor-pointer",
@@ -66,7 +66,7 @@ const HINT = [
   "tw:text-[.8rem] tw:[&_code]:font-mono tw:[&_code]:text-ink",
 ].join(" ");
 const SCOPE = [
-  "aa-ag-scope tw:inline-flex tw:items-center tw:gap-1 tw:py-[1px] tw:pl-2 tw:pr-1 tw:rounded-full",
+  "aa-ag-scope tw:inline-flex tw:items-center tw:gap-1 tw:py-[1px] tw:pl-2 tw:pr-1 tw:rounded-sm",
   "tw:border tw:border-line-2 tw:bg-paper-2 tw:text-ink",
 ].join(" ");
 const SCOPE_CLEAR = [

@@ -47,10 +47,7 @@ const LOG_LINE = [
   "tw:[:where(&):is(html_*).aa-log-lv-warn]:[background:var(--warn-wash)]",
   "tw:[:where(&):is(html_*).aa-log-lv-error:hover]:[background:var(--log-bad-ground)]",
 ].join(" ");
-const LOG_MATCHED = [
-  "aa-log-matched tw:[box-shadow:inset_3px_0_0_var(--log-warn)]",
-  "tw:[&:is(html_*)]:[background:var(--log-mark)]",
-].join(" ");
+const LOG_MATCHED = ["aa-log-matched", "tw:[&:is(html_*)]:[background:var(--log-mark)]"].join(" ");
 const LOG = [
   "aa-log tw:[.aa-run-open_&]:max-h-[560px] tw:flex-1 tw:min-h-0 tw:m-0 tw:pt-1.5 tw:px-0 tw:pb-2.5",
   "tw:overflow-auto tw:list-none tw:font-mono tw:[font-feature-settings:'calt'_0,'liga'_0]",
@@ -86,8 +83,8 @@ const LOG_TOOLS = [
 ].join(" ");
 const LOG_MODES = [
   "aa-log-modes tw:inline-flex tw:gap-0.5 tw:m-0 tw:p-0.5 tw:[border:1px_solid_var(--log-rule)]",
-  "tw:rounded-[7px] tw:[&_button]:py-[3px] tw:[&_button]:px-[9px] tw:[&_button]:border-0",
-  "tw:[&:is(html_*)_button]:rounded-[5px] tw:[&_button]:[background:none]",
+  "tw:rounded-lg tw:[&_button]:py-[3px] tw:[&_button]:px-[9px] tw:[&_button]:border-0",
+  "tw:[&:is(html_*)_button]:rounded-sm tw:[&_button]:[background:none]",
   "tw:[&:is(html_*)_button]:[color:var(--log-dim)] tw:[&:is(html_*)_button]:text-[.76rem]",
   "tw:[&_button]:cursor-pointer tw:[&_button.aa-on]:[background:var(--log-ink)]",
   "tw:[&_button.aa-on]:[color:var(--log-ground)]",

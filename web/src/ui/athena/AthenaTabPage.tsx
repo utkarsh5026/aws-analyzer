@@ -51,7 +51,7 @@ import { Queries } from "./Queries";
 import { Tables } from "./Tables";
 
 const COUNT = [
-  "aa-at-count tw:ml-1 tw:py-px tw:px-1.5 tw:rounded-full tw:font-mono tw:text-[.7rem] tw:font-medium",
+  "aa-at-count tw:ml-1 tw:py-px tw:px-1.5 tw:rounded-sm tw:font-mono tw:text-[.7rem] tw:font-medium",
   "tw:bg-paper-2 tw:text-muted tw:[&.aa-bad]:bg-bad-soft tw:[&.aa-bad]:text-bad",
 ].join(" ");
 const TAB_ICONS: Record<string, LucideIcon> = {

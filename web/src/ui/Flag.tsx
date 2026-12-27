@@ -37,7 +37,7 @@ import { Globe } from "lucide-preact";
 
 const FLAG_PIC = [
   "aa-flag-pic tw:inline-block tw:flex-none tw:w-4.5 tw:h-3 tw:rounded-xs tw:[vertical-align:-1px]",
-  "tw:[box-shadow:0_0_0_1px_rgba(43,38,34,.14)] tw:[object-fit:cover]",
+  "tw:[box-shadow:0_0_0_1px_rgba(20,32,28,.14)] tw:[object-fit:cover]",
 ].join(" ");
 const FLAG_PIC_NONE = [
   "aa-flag-pic-none tw:inline-grid tw:[place-items:center] tw:bg-paper-2 tw:text-muted",

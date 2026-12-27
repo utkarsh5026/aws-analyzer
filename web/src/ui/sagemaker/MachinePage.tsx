@@ -39,8 +39,8 @@ const GB = 1024 ** 3;
 const SUB =
   "aa-mx-sub tw:mt-px tw:text-[.74rem] tw:text-muted tw:whitespace-nowrap tw:overflow-hidden tw:text-ellipsis";
 const PILL = [
-  "aa-mx-live tw:inline-flex tw:items-center tw:gap-2 tw:py-1 tw:px-3 tw:border tw:border-line-2 tw:rounded-full",
-  "tw:bg-surface tw:text-ink tw:text-[.8rem] tw:font-medium tw:whitespace-nowrap",
+  "aa-mx-live tw:inline-flex tw:items-center tw:gap-2",
+  "tw:text-ink tw:text-[.8rem] tw:font-medium tw:whitespace-nowrap",
 ].join(" ");
 const LIVE_DOT = [
   "aa-mx-dot tw:relative tw:w-2 tw:h-2 tw:rounded-full tw:bg-ok tw:after:absolute tw:after:inset-0",

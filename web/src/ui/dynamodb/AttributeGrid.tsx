@@ -34,7 +34,7 @@ const KIND_HEAD = [
   "tw:[&_strong]:text-ink tw:[&_strong]:[overflow-wrap:anywhere] tw:hover:[&_strong]:text-accent",
   "tw:[&.aa-on_strong]:text-accent tw:[&.aa-on_strong]:underline tw:[&.aa-on_strong]:underline-offset-4",
 ].join(" ");
-const TRACK = "tw:relative tw:block tw:h-[18px] tw:rounded-[5px] tw:overflow-hidden tw:bg-paper-2";
+const TRACK = "tw:relative tw:block tw:h-[18px] tw:rounded-sm tw:overflow-hidden tw:bg-paper-2";
 const FILL = [
   "tw:absolute tw:inset-y-0 tw:left-0 tw:[transform-origin:left] tw:bg-[color-mix(in_srgb,var(--accent)_38%,var(--surface))]",
   "tw:motion-safe:[animation:aa-grow-right_.8s_cubic-bezier(.2,.7,.2,1)_both]",

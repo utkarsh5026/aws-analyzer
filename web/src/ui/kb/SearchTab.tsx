@@ -37,7 +37,7 @@ import { QuestionsChecked, SearchCompared, SearchFound } from "./SearchResults";
 
 const FORM = `aa-kbs-form ${OV_PANEL} tw:flex tw:flex-col tw:gap-3 tw:my-4`;
 const FIELD = [
-  "tw:w-full tw:py-2 tw:px-3 tw:border tw:border-line-2 tw:rounded-[10px] tw:bg-surface tw:text-ink",
+  "tw:w-full tw:py-2 tw:px-3 tw:border tw:border-line-2 tw:rounded-lg tw:bg-surface tw:text-ink",
   "tw:font-sans tw:text-[.95rem] tw:leading-[1.5]",
 ].join(" ");
 const OPTION = [

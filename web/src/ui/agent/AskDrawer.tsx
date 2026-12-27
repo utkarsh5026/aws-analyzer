@@ -54,7 +54,7 @@ const LOOKING = [
   "tw:text-[.8rem] tw:text-muted",
 ].join(" ");
 const CHIP = [
-  "aa-ask-chip tw:inline-flex tw:items-center tw:py-[1px] tw:px-2 tw:rounded-full tw:border tw:border-line-2",
+  "aa-ask-chip tw:inline-flex tw:items-center tw:py-[1px] tw:px-2 tw:rounded-sm tw:border tw:border-line-2",
   "tw:bg-surface tw:text-ink tw:max-w-[220px] tw:truncate tw:[.aa-ask-off_&]:opacity-45",
   "tw:[.aa-ask-off_&]:line-through",
 ].join(" ");
@@ -63,7 +63,7 @@ const BODY = [
   NARROW_ANSWERS,
 ].join(" ");
 const DOCK = "aa-ask-dock tw:py-3 tw:px-4 tw:border-t tw:border-line";
-const GROUP = "tw:m-0 tw:mb-2 tw:text-muted tw:text-[.74rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.05em]";
+const GROUP = "tw:m-0 tw:mb-2 tw:text-muted tw:text-[.74rem] tw:font-semibold";
 const ROW = [
   "aa-ask-row tw:flex tw:flex-col tw:items-start tw:gap-0.5 tw:w-full tw:py-2 tw:px-2.5 tw:rounded-lg tw:border-0",
   "tw:[background:none] tw:text-left tw:cursor-pointer tw:text-ink tw:hover:bg-surface tw:[font:inherit]",

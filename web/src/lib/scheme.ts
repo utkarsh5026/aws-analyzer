@@ -1,6 +1,7 @@
 /**
  * The page's colour schemes: each is a set of colours for light and dark (styles/schemes.css), picked in the top bar's
- * Appearance menu beside the light / dark switch and kept in the browser. Terracotta is the guides' own look, and the default.
+ * Appearance menu beside the light / dark switch and kept in the browser. White is the default:
+ * colour there is kept for problems, health and the services' own icons.
  */
 
 export interface Scheme {
@@ -38,6 +39,15 @@ function swatch(light: Colours, dark: Colours): Scheme["swatch"] {
 }
 
 export const SCHEMES: Scheme[] = [
+  {
+    key: "white",
+    label: "White",
+    about: "White paper and ink; colour only for problems",
+    swatch: swatch(
+      ["#ffffff", "#ffffff", "#14201c", "#14201c", "#e9eeeb", "#c3cdc8"],
+      ["#111816", "#151d1a", "#e6ece9", "#e6ece9", "#22302b", "#394842"],
+    ),
+  },
   {
     key: "terracotta",
     label: "Terracotta",
@@ -139,7 +149,7 @@ export const SCHEMES: Scheme[] = [
   },
 ];
 
-export const DEFAULT_SCHEME = "terracotta";
+export const DEFAULT_SCHEME = "white";
 
 /** A kept scheme read back: anything that isn't one is the default. */
 export function schemeFrom(text: string | null): string {

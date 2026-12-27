@@ -13,7 +13,7 @@ import { shortCommand } from "./findingParts";
 import type { Action, Part } from "./types";
 
 const COPY = [
-  "aa-copy tw:[:where(&)]:[font-family:inherit] tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-[5px] tw:bg-surface tw:text-muted",
+  "aa-copy tw:[:where(&)]:[font-family:inherit] tw:py-0 tw:px-2 tw:border tw:border-line-2 tw:rounded-sm tw:bg-surface tw:text-muted",
   "tw:text-[.75rem] tw:leading-[1.6] tw:cursor-pointer tw:hover:border-accent tw:hover:text-accent",
   "tw:[.aa-b-pre_&]:absolute tw:[.aa-b-pre_&]:top-1.5 tw:[.aa-b-pre_&]:right-1.5",
   "tw:motion-safe:[:where(&)]:[transition:border-color_.12s_ease,color_.12s_ease]",
@@ -32,7 +32,7 @@ const COPY = [
   "tw:[.aa-bk-pre_&]:absolute tw:[.aa-bk-pre_&]:top-1.5 tw:[.aa-bk-pre_&]:right-1.5",
 ].join(" ");
 const CALL = [
-  "aa-call tw:py-[1px] tw:px-[5px] tw:border tw:border-line tw:rounded-[5px] tw:bg-paper",
+  "aa-call tw:py-[1px] tw:px-[5px] tw:border tw:border-line tw:rounded-sm tw:bg-paper",
   "tw:text-accent-deep tw:leading-[1.7] tw:[overflow-wrap:anywhere] tw:[cursor:copy]",
   "tw:[-webkit-box-decoration-break:clone] tw:[box-decoration-break:clone] tw:hover:border-accent",
   "tw:motion-safe:[:where(&)]:[transition:border-color_.12s_ease,color_.12s_ease]",

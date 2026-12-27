@@ -42,8 +42,8 @@ const HIT = [
   "tw:grid-cols-[24px_minmax(0,max-content)_minmax(0,1fr)_auto] tw:items-center tw:gap-3 tw:min-h-12",
   "tw:box-border tw:py-2 tw:px-4.5 tw:border-t tw:border-t-line tw:cursor-default",
   "tw:[.aa-results-head_+_&]:border-t-0 tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
-  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)] tw:[&_img]:w-6 tw:[&_img]:h-6",
-  "tw:[&:is(html_*)_img]:rounded-[5px] tw:[@media(max-width:820px)]:grid-cols-[24px_minmax(0,1fr)]",
+  "tw:[&_img]:w-6 tw:[&_img]:h-6",
+  "tw:[&:is(html_*)_img]:rounded-sm tw:[@media(max-width:820px)]:grid-cols-[24px_minmax(0,1fr)]",
 ].join(" ");
 const HIT_NAME = [
   "aa-hit-name tw:text-ink tw:[font:500_.92rem_var(--mono)] tw:no-underline tw:overflow-hidden",
@@ -68,38 +68,26 @@ const MEMORY = [
   "tw:[&_a]:text-[.88rem] tw:[&_a]:py-[3px] tw:[&_a]:px-0 tw:[&_a:hover_code]:text-accent",
   "tw:[&_img]:w-4.5 tw:[&_img]:h-4.5 tw:[&_img]:rounded-sm tw:[&_span]:text-muted",
 ].join(" ");
-const CACHED = [
-  "aa-cached tw:ml-1.5 tw:py-[1px] tw:px-2 tw:border tw:border-dashed tw:border-line-2 tw:rounded-full",
-  "tw:[letter-spacing:0] tw:[text-transform:none] tw:font-medium",
-].join(" ");
+const CACHED = ["aa-cached tw:ml-1.5", "tw:[letter-spacing:0] tw:[text-transform:none] tw:font-medium"].join(" ");
 const HOME_TILES = [
-  "aa-home-tiles tw:m-0 tw:p-0 tw:border-0 tw:min-w-0 tw:grid",
-  "tw:grid-cols-[repeat(auto-fit,minmax(142px,1fr))] tw:gap-2.5",
+  "aa-home-tiles tw:grid tw:grid-cols-[repeat(4,minmax(0,1fr))] tw:gap-x-7 tw:min-w-0 tw:mt-1.5 tw:mx-0 tw:mb-3.5 tw:p-0",
+  "tw:border-0 tw:[@media(max-width:900px)]:grid-cols-[repeat(2,minmax(0,1fr))]",
 ].join(" ");
 const HOME_TILE = [
-  "aa-home-tile tw:flex tw:flex-col tw:items-start tw:gap-1.5 tw:pt-3 tw:px-3 tw:pb-[11px] tw:border",
-  "tw:border-line tw:rounded-xl tw:bg-surface tw:text-left tw:cursor-pointer",
-  "tw:[transition:border-color_.12s_ease,box-shadow_.12s_ease,background-color_.12s_ease]",
-  "tw:hover:border-line-2 tw:hover:bg-paper tw:[&:is(html_*).aa-on]:border-accent",
-  "tw:[&.aa-on]:[box-shadow:0_0_0_3px_var(--accent-soft)] tw:[&_img]:w-7 tw:[&_img]:h-7",
-  "tw:[&_img]:rounded-md tw:[&_img]:mb-0.5 tw:motion-reduce:[transition:none]",
+  "aa-home-tile tw:grid tw:grid-cols-[22px_minmax(0,1fr)_auto] tw:items-center tw:gap-[11px] tw:py-2.5 tw:px-1.5",
+  "tw:border-0 tw:border-b tw:border-b-line tw:hover:rounded-md tw:[&.aa-on]:rounded-md tw:bg-transparent tw:text-left tw:cursor-pointer",
+  "tw:[transition:background-color_.12s_ease] tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
+  "tw:[&_img]:w-5 tw:[&_img]:h-5 tw:[&_img]:rounded-[3px] tw:motion-reduce:[transition:none]",
 ].join(" ");
 const HOME_TILE_STATE = [
   "aa-home-tile-state tw:flex tw:items-center tw:gap-1.5 tw:min-w-0 tw:text-muted tw:text-[.76rem]",
   "tw:overflow-hidden tw:text-ellipsis tw:whitespace-nowrap",
 ].join(" ");
-const UNREAD = [
-  "aa-unread tw:flex-none tw:w-[7px] tw:h-[7px] tw:box-border tw:rounded-[50%]",
-  "tw:[border:1.5px_solid_var(--line-2)]",
-].join(" ");
 const RESULTS_HEAD = [
   "aa-results-head tw:flex tw:flex-wrap tw:items-center tw:gap-[6px_14px] tw:py-3 tw:px-4.5 tw:border-b",
   "tw:border-b-line tw:text-[.88rem]",
 ].join(" ");
-const RESULTS = [
-  "aa-results tw:border tw:border-line tw:rounded-2xl tw:bg-surface tw:[box-shadow:var(--shadow)]",
-  "tw:overflow-hidden",
-].join(" ");
+const RESULTS = ["aa-results tw:border tw:border-line tw:rounded-2xl tw:bg-surface", "tw:overflow-hidden"].join(" ");
 const RESULTS_NOTE = [
   "aa-results-note tw:flex tw:items-center tw:gap-2 tw:m-0 tw:py-3.5 tw:px-4.5 tw:text-muted",
   "tw:[&.aa-bad]:text-bad",
@@ -116,21 +104,20 @@ const BROWSE = [
 ].join(" ");
 const SEARCHBOX = [
   "aa-searchbox tw:flex tw:items-center tw:gap-3 tw:min-h-16 tw:pt-2 tw:pr-3.5 tw:pb-2 tw:pl-2",
-  "tw:border tw:border-line-2 tw:rounded-[18px] tw:bg-surface",
-  "tw:[box-shadow:0_1px_2px_rgba(43,38,34,.05),0_14px_36px_-20px_rgba(80,50,20,.35),0_0_0_6px_var(--accent-soft)]",
-  "tw:[transition:border-color_.15s_ease,box-shadow_.15s_ease] tw:focus-within:border-accent",
+  "tw:border-[1.5px] tw:border-ink tw:rounded-2xl tw:bg-surface tw:focus-within:[outline:2px_solid_var(--focus)]",
+  "tw:focus-within:[outline-offset:2px]",
   "tw:[&_input]:flex-1 tw:[&_input]:min-w-0 tw:[&_input]:py-2.5 tw:[&_input]:px-0 tw:[&_input]:border-0",
   "tw:[&_input]:[background:none] tw:[&_input]:text-ink tw:[&_input]:[font:1.15rem_var(--sans)]",
   "tw:[&:is(html_*)_input]:[outline:none] tw:[&_input::placeholder]:text-muted",
   "tw:[&_input::placeholder]:opacity-85 tw:[&_:focus-visible]:[outline:none]",
   "tw:[&_input::-webkit-search-cancel-button]:[filter:grayscale(1)]",
-  "tw:[&_input::-webkit-search-cancel-button]:opacity-50 tw:motion-reduce:[transition:none]",
+  "tw:[&_input::-webkit-search-cancel-button]:opacity-50",
 ].join(" ");
 const PICKER = [
   "aa-picker tw:relative tw:flex-none tw:flex tw:items-center tw:gap-2 tw:h-11.5 tw:pt-0 tw:pr-2.5",
   "tw:pb-0 tw:pl-3 tw:rounded-xl tw:bg-paper-2 tw:text-ink tw:font-semibold tw:text-[.95rem]",
   "tw:cursor-pointer tw:hover:bg-accent-soft tw:[&_img]:w-5.5 tw:[&_img]:h-5.5",
-  "tw:[&:is(html_*)_img]:rounded-[5px] tw:[&_select]:absolute tw:[&_select]:inset-0",
+  "tw:[&:is(html_*)_img]:rounded-sm tw:[&_select]:absolute tw:[&_select]:inset-0",
   "tw:[&_select]:w-full tw:[&_select]:h-full tw:[&_select]:opacity-0 tw:[&_select]:border-0",
   "tw:[&_select]:cursor-pointer tw:[&_select]:[font:inherit]",
   "tw:[&:has(select:focus-visible)]:[outline:2px_solid_var(--focus)]",
@@ -143,20 +130,17 @@ const SEARCH_KEYS = [
   "tw:[&_kbd]:[border-right-style:solid] tw:[&_kbd]:border-r-line-2",
   "tw:[&_kbd]:[border-bottom-style:solid] tw:[&_kbd]:border-b-line-2 tw:[&_kbd]:[border-left-width:1px]",
   "tw:[&_kbd]:[border-left-style:solid] tw:[&_kbd]:border-l-line-2 tw:[&_kbd]:[border-bottom-width:2px]",
-  "tw:[&:is(html_*)_kbd]:rounded-[5px] tw:[&_kbd]:bg-surface tw:[&_kbd]:text-muted",
+  "tw:[&:is(html_*)_kbd]:rounded-sm tw:[&_kbd]:bg-surface tw:[&_kbd]:text-muted",
   "tw:[&_kbd]:[font:.74rem_var(--mono)] tw:[@media(max-width:820px)]:hidden",
 ].join(" ");
-const HERO_PILL = [
-  "aa-hero-pill tw:inline-flex tw:items-center tw:gap-1.5 tw:h-7 tw:py-0 tw:px-[11px] tw:border",
-  "tw:border-line-2 tw:rounded-full tw:bg-surface tw:text-muted tw:text-[.8rem]",
-].join(" ");
+const HERO_PILL = ["aa-hero-pill tw:inline-flex tw:items-center tw:gap-1.5 tw:text-muted tw:text-[.84rem]"].join(" ");
 const HOME_TITLE = [
-  "aa-home-title tw:mt-1.5 tw:mx-0 tw:mb-0 tw:text-[length:clamp(1.9rem,4vw,2.75rem)] tw:font-semibold",
-  "tw:[letter-spacing:-.025em] tw:leading-[1.1]",
+  "aa-home-title tw:m-0 tw:text-[2.5rem] tw:font-semibold",
+  "tw:[letter-spacing:-.04em] tw:leading-[1.1]",
 ].join(" ");
 const HERO_LEDE = [
-  "aa-hero-lede tw:max-w-[38rem] tw:m-0 tw:text-muted tw:text-[1rem] tw:leading-[1.6]",
-  "tw:[&_code]:py-[1px] tw:[&_code]:px-[5px] tw:[&:is(html_*)_code]:rounded-[5px]",
+  "aa-hero-lede tw:max-w-[62ch] tw:m-0 tw:text-muted tw:text-[1rem] tw:leading-[1.6]",
+  "tw:[&_code]:py-[1px] tw:[&_code]:px-[5px] tw:[&:is(html_*)_code]:rounded-sm",
   "tw:[&_code]:bg-paper-2 tw:[&_code]:text-ink tw:[&_code]:[font:.88em_var(--mono)]",
 ].join(" ");
 const HOME = [
@@ -167,7 +151,7 @@ const HOME = [
   "tw:[&_kbd]:border-t-line-2 tw:[&_kbd]:[border-right-width:1px] tw:[&_kbd]:[border-right-style:solid]",
   "tw:[&_kbd]:border-r-line-2 tw:[&_kbd]:[border-bottom-style:solid] tw:[&_kbd]:border-b-line-2",
   "tw:[&_kbd]:[border-left-width:1px] tw:[&_kbd]:[border-left-style:solid] tw:[&_kbd]:border-l-line-2",
-  "tw:[&_kbd]:[border-bottom-width:2px] tw:[&:is(html_*)_kbd]:rounded-[5px] tw:[&_kbd]:bg-surface",
+  "tw:[&_kbd]:[border-bottom-width:2px] tw:[&:is(html_*)_kbd]:rounded-sm tw:[&_kbd]:bg-surface",
   "tw:[&_kbd]:text-muted tw:[&_kbd]:[font:.74rem_var(--mono)] tw:[@media(max-width:820px)]:pt-5",
 ].join(" ");
 const FOUND = [
@@ -178,7 +162,7 @@ const FOUND = [
 const PLACE = [
   "tw:grid tw:grid-cols-[24px_minmax(0,1fr)] tw:items-center tw:gap-[2px_12px] tw:w-full tw:py-3 tw:px-4.5",
   "tw:border-0 tw:bg-surface tw:text-left tw:cursor-pointer tw:hover:bg-paper tw:[&:is(html_*).aa-on]:bg-accent-soft",
-  "tw:[&.aa-on]:[box-shadow:inset_3px_0_0_var(--accent)] tw:[&_.aa-place-about]:col-start-2",
+  "tw:[&_.aa-place-about]:col-start-2",
 ].join(" ");
 const PLACE_NAME = "aa-place-name tw:text-ink tw:[font:500_.92rem_var(--mono)] tw:[overflow-wrap:anywhere]";
 const HOME_MORE = [
@@ -313,7 +297,7 @@ function tileState(service: Service, reading: Reading | null): string {
   const index = indexes.value.get(service.key);
   if (index) return plainKinds(index);
   if (reading?.key === service.key && !reading.error) return "Reading…";
-  return "Not read yet";
+  return "";
 }
 
 function ServiceTiles({
@@ -341,13 +325,7 @@ function ServiceTiles({
           >
             <ServiceIcon service={service} />
             <span class="aa-home-tile-name tw:font-semibold tw:text-[.88rem] tw:leading-[1.3]">{service.title}</span>
-            <span class={HOME_TILE_STATE}>
-              <span
-                class={isRead ? "aa-read tw:flex-none tw:w-[7px] tw:h-[7px] tw:rounded-[50%] tw:bg-ok" : UNREAD}
-                aria-hidden="true"
-              />
-              {tileState(service, reading)}
-            </span>
+            <span class={`${HOME_TILE_STATE}${isRead ? " aa-read" : ""}`}>{tileState(service, reading)}</span>
           </button>
         );
       })}
@@ -537,22 +515,24 @@ interface HeroProps {
 function Hero({ region, uploads, isDemo, service, isReading }: HeroProps) {
   const access = accessOf(uploads, isDemo);
   return (
-    <header class="aa-hero tw:flex tw:flex-col tw:items-center tw:gap-2.5 tw:text-center tw:mb-2">
+    <header class="aa-hero tw:grid tw:grid-cols-[minmax(0,1fr)_auto] tw:items-end tw:gap-8 tw:mb-2">
+      <div class="tw:flex tw:flex-col tw:gap-2.5">
+        <h1 class={HOME_TITLE}>Find anything in your account</h1>
+        <p class={HERO_LEDE}>
+          Search one service at a time: only the one you pick is read. Paste an <code>s3://</code> path, an ARN or a
+          console link and it picks the service for you.
+        </p>
+        <p class="aa-hero-pills tw:flex tw:flex-wrap tw:gap-4.5 tw:m-0">
+          <span class={`${HERO_PILL} aa-access`} title={access.about}>
+            <Icon of={accessIcon(uploads, isDemo)} />
+            {access.label}
+          </span>
+          <span class={HERO_PILL}>
+            <RegionTag code={region} />
+          </span>
+        </p>
+      </div>
       <Scene key={service} service={service} isWorking={isReading} />
-      <p class="aa-hero-pills tw:flex tw:flex-wrap tw:justify-center tw:gap-2 tw:m-0">
-        <span class={`${HERO_PILL} aa-access`} title={access.about}>
-          <Icon of={accessIcon(uploads, isDemo)} />
-          {access.label}
-        </span>
-        <span class={HERO_PILL}>
-          <RegionTag code={region} />
-        </span>
-      </p>
-      <h1 class={HOME_TITLE}>Find anything in your account</h1>
-      <p class={HERO_LEDE}>
-        Search one service at a time: only the one you pick is read. Paste an <code>s3://</code> path, an ARN or a
-        console link and it picks the service for you.
-      </p>
     </header>
   );
 }

@@ -65,7 +65,7 @@ const PATH = [
 ].join(" ");
 const TOTAL = [
   "aa-an-total tw:sticky tw:bottom-3 tw:z-3 tw:flex tw:flex-wrap tw:items-center tw:gap-3 tw:py-2.5 tw:px-4.5 tw:rounded-xl",
-  "tw:border tw:border-accent tw:bg-surface tw:shadow-[0_6px_24px_rgba(43,38,34,.14)] tw:text-[.9rem]",
+  "tw:border tw:border-accent tw:bg-surface tw:shadow-[0_6px_24px_rgba(20,32,28,.14)] tw:text-[.9rem]",
   "tw:mr-56",
 ].join(" ");
 const ICONED = "tw:[&]:inline-flex tw:[&]:items-center tw:[&]:gap-1.5";

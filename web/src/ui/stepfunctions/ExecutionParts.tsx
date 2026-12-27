@@ -14,11 +14,11 @@ import { statusWords } from "../../lib/machinePage";
 import { QUIET, SEG } from "../look";
 
 const PILL = [
-  "aa-sfn-status tw:inline-flex tw:items-center tw:gap-1.5 tw:py-px tw:px-2 tw:rounded-full tw:text-[.72rem]",
-  "tw:font-semibold tw:whitespace-nowrap tw:leading-[1.6] tw:bg-paper-2 tw:text-muted",
-  "tw:[&.aa-t-bad]:bg-bad-soft tw:[&.aa-t-bad]:text-bad tw:[&.aa-t-warn]:bg-warn-soft tw:[&.aa-t-warn]:text-warn",
-  "tw:[&.aa-t-ok]:[background:color-mix(in_srgb,var(--ok)_12%,var(--surface))] tw:[&.aa-t-ok]:text-ok",
-  "tw:[&.aa-t-run]:bg-accent-soft tw:[&.aa-t-run]:text-accent",
+  "aa-sfn-status tw:inline-flex tw:items-center tw:gap-1.5 tw:text-[.72rem]",
+  "tw:font-semibold tw:whitespace-nowrap tw:leading-[1.6] tw:text-muted",
+  "tw:[&.aa-t-bad]:text-bad tw:[&.aa-t-warn]:text-warn",
+  "tw:[&.aa-t-ok]:text-ok",
+  "tw:[&.aa-t-run]:text-accent",
 ].join(" ");
 const DOT = [
   "aa-sfn-dot tw:relative tw:inline-block tw:w-1.5 tw:h-1.5 tw:rounded-full tw:bg-current",
@@ -28,10 +28,10 @@ const DOT = [
 ].join(" ");
 const DATA_HEAD = [
   "aa-sfn-data-head tw:flex tw:items-center tw:justify-between tw:gap-2 tw:mb-1.5 tw:text-[.72rem]",
-  "tw:font-semibold tw:uppercase tw:tracking-[.07em] tw:text-muted",
+  "tw:font-semibold tw:text-muted",
 ].join(" ");
 const TEXT = [
-  "aa-sfn-text tw:m-0 tw:max-h-[42vh] tw:overflow-auto tw:py-2 tw:px-2.5 tw:border tw:border-line tw:rounded-[9px]",
+  "aa-sfn-text tw:m-0 tw:max-h-[42vh] tw:overflow-auto tw:py-2 tw:px-2.5 tw:border tw:border-line tw:rounded-lg",
   "tw:bg-surface tw:font-mono tw:text-[.78rem] tw:leading-[1.55] tw:whitespace-pre-wrap tw:[overflow-wrap:anywhere]",
 ].join(" ");
 
@@ -65,12 +65,17 @@ export function StatusPill({ status, words }: { status: string; words?: string }
   );
 }
 
+/** The colour of what's still running, for a legend. */
+export function RunningMark() {
+  return <i class="tw:inline-block tw:w-2 tw:h-2 tw:rounded-[2px] tw:bg-accent" aria-hidden="true" />;
+}
+
 /** A small heading over a part of the inspector, with what goes on its right. */
 export function PartHead({ title, children }: { title: string; children?: ComponentChildren }) {
   return (
     <div class={DATA_HEAD}>
       <span>{title}</span>
-      {children ? <span class="tw:normal-case tw:tracking-normal tw:font-normal">{children}</span> : null}
+      {children ? <span class="tw:font-normal">{children}</span> : null}
     </div>
   );
 }

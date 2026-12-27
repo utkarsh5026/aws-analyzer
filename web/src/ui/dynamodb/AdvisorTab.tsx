@@ -4,7 +4,7 @@
  * the index to add when no key fits, and why the other keys don't. What's asked is in the address.
  */
 
-import { Check, Plus, Sparkle, X } from "lucide-preact";
+import { Check, Plus, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { AccessPath, AdvicePage, AdvisedWay, IndexIdea, TablePage } from "../../api/dynamodb";
@@ -304,7 +304,6 @@ function Advice({ table, advice }: { table: string; advice: AdvicePage }) {
 function Starters({ paths, onPick }: { paths: AccessPath[]; onPick: (path: AccessPath) => void }) {
   return (
     <p class={`${QUIET} aa-ddb-starters tw:flex tw:flex-wrap tw:items-center tw:gap-2`}>
-      <Icon of={Sparkle} />
       This table's keys are
       {paths.map((path) => (
         <button key={path.index} type="button" class={GHOST} onClick={() => onPick(path)}>

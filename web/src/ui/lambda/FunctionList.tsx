@@ -396,9 +396,7 @@ function Notes({ listing }: { listing: Listing }) {
 const FL_SAVING = "aa-fl-saving tw:block tw:text-[.74rem] tw:font-medium tw:text-ok tw:whitespace-nowrap";
 
 const FL_RUNTIMES = [
-  "aa-fl-runtimes tw:flex tw:flex-wrap tw:items-center tw:gap-[10px_18px] tw:m-0 tw:py-3 tw:px-4",
-  "tw:border tw:border-warn-ring tw:bg-warn-soft tw:rounded-[12px]",
-  "tw:[&.aa-tone-bad]:border-bad tw:[&.aa-tone-bad]:bg-bad-soft",
+  "aa-fl-runtimes tw:flex tw:flex-wrap tw:items-center tw:gap-[10px_18px] tw:m-0 tw:py-3 tw:border-y tw:border-line-2",
 ].join(" ");
 const FL_RUNTIMES_WORDS = "aa-fl-runtimes-words tw:flex-1 tw:min-w-[260px] tw:m-0 tw:text-[.88rem] tw:leading-normal";
 const FL_RUNTIMES_ICON = ["aa-fl-runtimes-icon tw:shrink-0 tw:text-warn tw:[.aa-tone-bad_&]:text-bad"].join(" ");
@@ -699,7 +697,7 @@ function FunctionPanel({ fn, isMulti, days, hasCallers, place, total, onStep, on
   let callers: ComponentChildren = <span class={QUIET}>Reading…</span>;
   if (hasCallers && fn.triggers.length) {
     callers = fn.triggers.map((trigger) => (
-      <span key={trigger} class="aa-fl-caller tw:py-0.5 tw:px-[9px] tw:rounded-[7px] tw:bg-paper-2">
+      <span key={trigger} class="aa-fl-caller tw:py-0.5 tw:px-[9px] tw:rounded-lg tw:bg-paper-2">
         {trigger}
       </span>
     ));

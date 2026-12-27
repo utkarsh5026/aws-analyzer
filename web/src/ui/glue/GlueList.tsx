@@ -80,8 +80,8 @@ const GL_ROW = [
 ].join(" ");
 const GL_SMALL = "tw:block tw:mt-1 tw:text-[.76rem] tw:text-muted";
 const GL_BANNER = [
-  "aa-gl-banner tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-4 tw:py-3.5 tw:px-4.5",
-  "tw:rounded-xl tw:bg-bad-soft tw:[border:1px_solid_color-mix(in_srgb,var(--bad)_30%,transparent)]",
+  "aa-gl-banner tw:grid tw:grid-cols-[auto_minmax(0,1fr)_auto] tw:items-center tw:gap-4 tw:py-3.5",
+  "tw:border-y tw:border-line-2",
   "tw:[&_>_svg]:text-bad tw:[&_p]:m-0 tw:[&_p]:text-[.92rem] tw:[&_p]:leading-[1.55]",
 ].join(" ");
 const GL_BARS = "aa-gl-bars tw:flex tw:items-end tw:gap-[2px] tw:h-6.5";

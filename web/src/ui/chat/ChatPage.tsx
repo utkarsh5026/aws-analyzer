@@ -56,8 +56,8 @@ const DOCK = [
 ].join(" ");
 const LATEST = [
   "aa-chat-latest tw:absolute tw:left-1/2 tw:-translate-x-1/2 tw:-top-2 tw:inline-flex tw:items-center tw:py-1",
-  "tw:px-3 tw:border tw:border-line-2 tw:rounded-full tw:bg-surface tw:font-sans tw:text-[.8rem] tw:text-ink",
-  "tw:cursor-pointer tw:[box-shadow:0_6px_16px_-8px_rgba(43,38,34,.4)] tw:hover:border-accent",
+  "tw:px-3 tw:border tw:border-line-2 tw:rounded-sm tw:bg-surface tw:font-sans tw:text-[.8rem] tw:text-ink",
+  "tw:cursor-pointer tw:[box-shadow:0_6px_16px_-8px_rgba(20,32,28,.4)] tw:hover:border-accent",
 ].join(" ");
 
 /** The end counts as seen once it's this far above the window's bottom: clear of the question box, near enough. */

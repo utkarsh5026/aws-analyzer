@@ -63,7 +63,7 @@ const NAME = [
 ].join(" ");
 const JOIN = [
   "aa-lx-join tw:flex tw:items-center tw:gap-2 tw:mr-[22px] tw:ml-[62px] tw:py-2 tw:px-3 tw:text-[.82rem]",
-  "tw:border tw:border-line tw:border-t-0 tw:rounded-b-[9px] tw:bg-surface tw:[&.aa-bad]:bg-bad-soft",
+  "tw:border tw:border-line tw:border-t-0 tw:rounded-b-xl tw:bg-surface tw:[&.aa-bad]:bg-bad-soft",
   "tw:[&.aa-bad]:text-bad",
 ].join(" ");
 

@@ -1,0 +1,1 @@
+import{W_ as e,Z_ as t,bf as n,fi as r}from"./main-ND_F5wuv.js";t();function i({role:t}){return t?r(`a`,{href:n(t.split(`/`).at(-1)??t),children:r(`code`,{children:t})}):r(e,{children:`none`})}export{i as t};

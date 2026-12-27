@@ -7,15 +7,7 @@
  */
 
 import type { LucideIcon } from "lucide-preact";
-import {
-  Braces,
-  LayoutDashboard,
-  RotateCw,
-  Route as RouteIcon,
-  Rows3,
-  SquareTerminal,
-  WandSparkles,
-} from "lucide-preact";
+import { Braces, LayoutDashboard, RotateCw, Route as RouteIcon, Rows3, SquarePen, SquareTerminal } from "lucide-preact";
 import { useState } from "preact/hooks";
 import type { TablePage as Page } from "../../api/dynamodb";
 import type { Service } from "../../api/types";
@@ -62,7 +54,7 @@ import { WriterTab } from "./WriterTab";
 const TAB_ICONS: Record<string, LucideIcon> = {
   [OVERVIEW_TAB]: LayoutDashboard,
   [ITEMS_TAB]: Rows3,
-  [WRITER_TAB]: WandSparkles,
+  [WRITER_TAB]: SquarePen,
   [ADVISOR_TAB]: RouteIcon,
   [SCHEMA_TAB]: Braces,
   [PARTIQL_TAB]: SquareTerminal,

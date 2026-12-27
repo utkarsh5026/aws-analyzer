@@ -105,7 +105,7 @@ const TAB_LINK = [
 ].join(" ");
 const TAB_CLOSE = [
   "aa-tab-close tw:mr-1.5 tw:opacity-0 tw:[.aa-tab:is(:hover,:focus-within,.aa-on)_&]:opacity-100",
-  "tw:focus-visible:opacity-100 tw:border-0 tw:rounded-[5px] tw:[background:none] tw:text-muted",
+  "tw:focus-visible:opacity-100 tw:border-0 tw:rounded-sm tw:[background:none] tw:text-muted",
   "tw:text-[1rem] tw:leading-[1.3] tw:cursor-pointer tw:hover:bg-line tw:hover:text-ink tw:grid",
   "tw:[place-items:center] tw:w-5 tw:h-5 tw:p-0 tw:flex-none",
   "tw:[.aa-tab:not(.aa-on)_&]:absolute tw:[.aa-tab:not(.aa-on)_&]:right-0",

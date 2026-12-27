@@ -20,7 +20,8 @@ const BUTTON = [
 ].join(" ");
 const ON_PAGE = "tw:py-[3px] tw:px-2.5 tw:[&]:text-[.8rem]";
 /** The two buttons at the end of a page's title, with the title's other button right after them. */
-const PAIR = "tw:inline-flex tw:items-center tw:gap-2 tw:flex-none tw:ml-auto tw:[.aa-pagetitle_&_+_.aa-ghost]:ml-0";
+const PAIR =
+  "tw:inline-flex tw:items-center tw:gap-2 tw:flex-none tw:ml-auto tw:-mr-1 tw:[&_>_*]:flex tw:[.aa-pagetitle_&_+_.aa-ghost]:ml-0";
 /** On a list's line it shows once the line is pointed at or focused, or while it's watched. */
 const ON_LINE = [
   "tw:relative tw:[pointer-events:auto] tw:py-0 tw:px-1.5 tw:text-[.72rem]! tw:leading-[1.7] tw:self-center",

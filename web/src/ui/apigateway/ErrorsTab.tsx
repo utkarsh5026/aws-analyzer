@@ -328,8 +328,7 @@ function RunBox({ cause }: { cause: FailureCase }) {
         >{`${cause.function} · ${cause.lambda_request}`}</small>
       </div>
       <a class={BUTTON} href={lambdaRunRoute(cause.function, cause.lambda_request)}>
-        Open in Lambda
-        <Icon of={ExternalLink} size={13} />
+        Open in Lambda <Icon of={ExternalLink} size={13} />
       </a>
     </div>
   );

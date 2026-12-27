@@ -1,6 +1,6 @@
 /** What the update card and the What's new page both draw: a line's parts, and the mark of what a change is about. */
 
-import { Sparkles } from "lucide-preact";
+import { Gift } from "lucide-preact";
 import type { NewsPart } from "../../api/whatsNew";
 import { AGENT_PAGE } from "../../lib/agent";
 import { catalog } from "../../state";
@@ -39,14 +39,14 @@ export function Line({ parts }: { parts: NewsPart[] }) {
   );
 }
 
-/** What a change is about: its service's icon, the agent's face, or a spark for the whole tool. */
+/** What a change is about: its service's icon, the agent's face, or a gift for the whole tool. */
 export function ChangeMark({ about }: { about: string }) {
   if (about === AGENT_PAGE) return <AgentMark size={MARK_SIZE} />;
   const service = catalog.value?.services.find((each) => each.key === about);
   if (service) return <ServiceIcon service={service} />;
   return (
     <span class={TOOL_MARK}>
-      <Icon of={Sparkles} alone size={14} />
+      <Icon of={Gift} alone size={14} />
     </span>
   );
 }

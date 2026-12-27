@@ -586,7 +586,7 @@ function Shares({ store }: { store: ListedStore }) {
       {store.shares_with.map((name) => (
         <a
           key={name}
-          class="aa-fl-caller tw:py-0.5 tw:px-[9px] tw:rounded-[7px] tw:bg-paper-2 tw:font-mono tw:text-[.8rem]"
+          class="aa-fl-caller tw:py-0.5 tw:px-[9px] tw:rounded-lg tw:bg-paper-2 tw:font-mono tw:text-[.8rem]"
           href={storePage(name)}
         >
           {name}

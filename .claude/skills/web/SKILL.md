@@ -88,16 +88,24 @@ commands that read them. What was decided, in order of how much it shapes the co
   commands. Tab moves it to another service.
 - **The map** (the account as boxes and moving arrows, red where it breaks) is a later, separate view, once most
   services have pages.
-- **The look:** the guides' calm look, polished for reading all day: warm paper (`#f6f1e9` page, `#fffdf9` cards),
-  soft ink, a terracotta accent (`#a85a26`); verdicts on the card colour with a thin red border, not red blocks;
-  quiet pills with a fine border; tabular numbers, numbers right-aligned in tables; monospace for every identifier,
+- **The look:** white paper and near-black ink (`styles/base.css`), and colour only where it says something: a
+  problem, health, a service's icon. A page is words and ruled lines first, boxes second, one box deep. No coloured
+  stripe down an edge (a picked row is filled with `--accent-soft`), no tinted wash behind a verdict, no pill round a
+  status (its word is in its colour), no capitals or letter-spacing on a label, no resting shadow, no grid of equal
+  cards for a few numbers (a ruled row, or `blocks/Shared.tsx`'s `Cards`, a list of facts). Corners are round and come from the
+  theme (`--radius-*` in `styles/index.css`), rounder the bigger the box. **Things line up**: controls that share a row
+  are one height (36px beside a time picker, set once in `styles/index.css`) on one centre line, and a page's panels,
+  rules and tables share their left and right edges; measure it, a 2px slip doesn't show in a small picture. Tabular numbers, numbers
+  right-aligned in tables; monospace for every identifier,
   ligatures off; code and commands to copy in Cascadia Code (`--code`), always in colour, never a bare `<pre>`: a
   snippet of its own is `ui/CodeCard.tsx` (AWS's mark over an AWS CLI command), one inside another box
-  `ui/Coloured.tsx`'s `<CodeText>`, a shell command coloured by the pure `lib/shell.ts`; a visible focus ring; short hover transitions, none under reduced motion. **Dark mode**: warm charcoal
-  (`#24201c` page, `#2d2823` cards), never black, an apricot accent (`#e3a56c`); a Light / Dark / Auto switch in the
+  `ui/Coloured.tsx`'s `<CodeText>`, a shell command coloured by the pure `lib/shell.ts`; a visible focus ring; short hover transitions, none under reduced motion. **Dark mode**: a green-black page
+  (`#111816`), never pure black, with light ink as its accent; a Light / Dark / Auto switch in the
   top bar's Appearance menu (`ui/Appearance.tsx`, a palette button), Auto (the system's) by default, kept in
   localStorage. **Colour schemes**: a tile per scheme in the same menu, a tiny app window in its colours (`lib/scheme.ts`, `styles/schemes.css`, `<html data-scheme>`, kept as `aa-scheme`) swaps the page's colour variables
-  for Graphite, Deep teal, Indigo night, Mono, Moss or Nordic steel, each with its dark half; Terracotta is the default.
+  for Graphite, Deep teal, Indigo night, Mono, Moss or Nordic steel, each with its dark half; White is the default, and Terracotta is
+  the guides' cream paper. So a sentence on the page never names the accent by a colour ("orange running"): it shows
+  a mark of it.
   The reports' own colours stay the notebook's.
 - **The notebook stays one click away:** every page has "Copy as cell", and the command pages (the form and the
   cell's report) stay reachable from each service's page and Ctrl K.
@@ -154,8 +162,7 @@ These come on top of CLAUDE.md's product goal and hard constraints, which still 
   `ui/Icon.tsx`), or react-icons for one Lucide hasn't got; never an emoji or a symbol character standing in for an
   icon. AWS services keep their architecture icons.
 - **It works for everyone.** Keyboard first (every action reachable without a mouse), visible focus, ARIA roles on
-  custom widgets, `prefers-reduced-motion` honoured, light and dark from `prefers-color-scheme`, and the guides' calm
-  look (warm paper, terracotta accent; see CLAUDE.md's docs section).
+  custom widgets, `prefers-reduced-motion` honoured, light and dark from `prefers-color-scheme`.
 - **Desktop only, for now (the user's call, December 2026).** The page is used on a laptop or desktop screen beside
   a notebook, so mobile and phone layouts are not a priority: don't design for narrow screens, add phone breakpoints,
   touch-only gestures or "folded on a phone" behaviour, or test at phone widths. What's already there can stay; just
@@ -693,6 +700,7 @@ not started, needs the user.
 | One time picker everywhere | in review | | `ui/DaysPicker.tsx` over `lib/dayWindow.ts` on every list (`ui/ListFrame.tsx`: a line opens its page on the list's days; `server/list_windows.py` keeps what each window read) and every page that counts by the day (VPC, messaging, API Gateway, Step Functions, ECS, Redshift, RDS, SageMaker, Lambda's Overview and Cost, a table's Overview, a knowledge base's syncs), each server read taking `until=` (`_kit/days.py`). The knowledge base list and OpenSearch's have no days to pick. |
 | The agent makes files | in review | #570 | `save_file` (`agent/made_files/`, `agent/toolkits/file_tools.py`) copies values from a check, an S3 file or pasted data, never from the model, and compares the file with them. `ui/agent/FileCard.tsx` shows where they came from, with a preview and Download (`GET /api/agent/files/<id>`). Not yet: Excel files, or sums and joins without the Python sandbox. |
 | Logs asked for in words | in review | | *Ask in words* on a Lambda function's Logs tab (`agent/log_search.py`, `server/log_ask.py`, `ui/lambda/AskLogs.tsx`, `lib/logAsk.ts`): one model call writes `search`, `where`, the time and the sort, and no log line is sent. `server/run_limits.py` says when a read fell short, and the page asks before it reads more. Not yet: the same on CloudWatch Logs' pages. |
+| The white look | in review | | The page's default colours are White (`lib/scheme.ts`, `styles/base.css`), Terracotta one of the picks (`styles/schemes.css`), and what read as generated is gone from every page: stripes, washes, pills round words, capitals, card grids, shadows. The shared looks are `ui/look.ts`, `ui/listLook.ts`, `ui/overview/Parts.tsx`, `blocks/Shared.tsx` and `blocks/Findings.tsx`. Not yet: the guide site, still cream and terracotta. |
 
 ### Motion (December 2026)
 

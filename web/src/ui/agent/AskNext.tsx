@@ -12,7 +12,7 @@ import { Icon } from "../Icon";
 
 const HEADING = [
   "aa-ag-next-head tw:flex tw:items-baseline tw:gap-2.5 tw:m-0 tw:pb-1.5 tw:border-0 tw:border-b tw:border-solid tw:border-line",
-  "tw:text-muted tw:text-[.74rem] tw:font-semibold tw:uppercase tw:[letter-spacing:.05em]",
+  "tw:text-muted tw:text-[.74rem] tw:font-semibold",
 ].join(" ");
 const ABOUT = "tw:normal-case tw:font-normal tw:[letter-spacing:0] tw:text-[.78rem]";
 const ROW = [

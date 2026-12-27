@@ -31,9 +31,9 @@ export const SIDE_COLUMNS = "tw:grid tw:grid-cols-[minmax(0,1fr)_360px] tw:gap-4
 export const MONO = "tw:font-mono tw:text-[.78rem]";
 export const AXIS = "tw:[&_text]:[font:11px_var(--sans)] tw:[&_text]:fill-muted";
 const PILL = [
-  "aa-ag-status tw:inline-block tw:min-w-[38px] tw:text-center tw:py-px tw:px-[7px] tw:rounded-full",
-  "tw:font-mono tw:text-[.74rem] tw:font-semibold tw:bg-paper-2 tw:text-muted",
-  "tw:[&.aa-s5]:bg-bad-soft tw:[&.aa-s5]:text-bad tw:[&.aa-s4]:bg-warn-soft tw:[&.aa-s4]:text-warn",
+  "aa-ag-status tw:inline-block tw:min-w-[38px] tw:text-center",
+  "tw:font-mono tw:text-[.74rem] tw:font-semibold tw:text-muted",
+  "tw:[&.aa-s5]:text-bad tw:[&.aa-s4]:text-warn",
 ].join(" ");
 const CODE = [
   "aa-ag-code tw:relative tw:m-0 tw:py-2.5 tw:pr-[84px] tw:pl-3 tw:rounded-lg tw:bg-paper tw:border tw:border-line",
@@ -114,7 +114,7 @@ export function TabState({ name, read, what }: { name: string; read: Read<unknow
   return null;
 }
 
-/** A status as a pill: red for a server error, amber for a refused call, grey otherwise. */
+/** A status in its colour: red for a server error, amber for a refused call, grey otherwise. */
 export function StatusPill({ status }: { status: number | null }) {
   const family = status === null ? "" : status >= 500 ? " aa-s5" : status >= 400 ? " aa-s4" : "";
   return <span class={`${PILL}${family}`}>{status ?? "—"}</span>;

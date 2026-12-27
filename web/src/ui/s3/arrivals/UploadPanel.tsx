@@ -23,7 +23,7 @@ import { startUpload } from "./transfers";
 import type { Planned } from "./usePlan";
 
 const ZONE = [
-  "aa-ar-zone tw:py-8 tw:px-4 tw:border-[1.5px] tw:border-dashed tw:border-line-2 tw:rounded-[10px] tw:bg-surface",
+  "aa-ar-zone tw:py-8 tw:px-4 tw:border-[1.5px] tw:border-dashed tw:border-line-2 tw:rounded-lg tw:bg-surface",
   "tw:text-center tw:text-muted tw:[&>svg]:text-accent",
 ].join(" ");
 const ICON_BIG = 26;

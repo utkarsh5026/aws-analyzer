@@ -11,24 +11,17 @@ import { Findings } from "../../blocks/Shared";
 import { humanSize } from "../../lib/progress";
 import { money, unreadWords } from "../../lib/s3Plans";
 import { CodeCard } from "../CodeCard";
-import { B_FOLD, B_H, B_NOTE, PLAN, PLAN_NOTE } from "../look";
+import { B_FOLD, B_H, B_NOTE, PLAN, PLAN_CARDS, PLAN_NOTE } from "../look";
 import { Waiting } from "../scenes/Scene";
 import { useRead } from "../useRead";
 
-const PLAN_CARDS = [
-  "aa-plan-cards tw:grid tw:grid-cols-[repeat(auto-fit,minmax(170px,1fr))] tw:gap-2.5 tw:m-0",
-  "tw:[&_div]:py-2.5 tw:[&_div]:px-3.5 tw:[&_div]:border tw:[&_div]:border-line",
-  "tw:[&:is(html_*)_div]:rounded-[10px] tw:[&_div]:bg-surface tw:[&_dt]:text-muted",
-  "tw:[&_dt]:text-[.78rem] tw:[&_dd]:mt-0.5 tw:[&_dd]:mx-0 tw:[&_dd]:mb-0 tw:[&_dd]:text-[1.15rem]",
-  "tw:[&_dd]:font-semibold",
-].join(" ");
 const PLAN_WAY = [
   "aa-plan-way tw:py-3.5 tw:px-4 tw:border tw:border-line-2 tw:rounded-xl tw:bg-surface tw:flex",
   "tw:flex-col tw:gap-2 tw:min-w-0 tw:[&.aa-on]:border-2 tw:[&.aa-on]:border-accent",
   "tw:[&.aa-on]:py-[13px] tw:[&.aa-on]:px-[15px] tw:[&_p]:m-0 tw:[&_p]:text-[.9rem]",
 ].join(" ");
 const PLAN_BADGE = [
-  "aa-plan-badge tw:ml-1.5 tw:py-[1px] tw:px-2 tw:rounded-full tw:bg-accent tw:text-surface",
+  "aa-plan-badge tw:ml-1.5 tw:text-ok",
   "tw:text-[.72rem] tw:font-semibold tw:[vertical-align:2px]",
 ].join(" ");
 const PLAN_TWO = [

@@ -52,7 +52,7 @@ const LEGEND = [
 ].join(" ");
 const SWATCH = `tw:inline-block tw:w-2.5 tw:h-2.5 tw:rounded-[3px] ${STATE_FILL}`;
 const WHOLE = [
-  "aa-kbo-whole tw:flex tw:h-3 tw:gap-0.5 tw:my-2 tw:rounded-[5px] tw:overflow-hidden",
+  "aa-kbo-whole tw:flex tw:h-3 tw:gap-0.5 tw:my-2 tw:rounded-sm tw:overflow-hidden",
   "tw:[transform-origin:left] tw:motion-safe:[animation:aa-grow-right_1s_cubic-bezier(.2,.7,.2,1)_.3s_both]",
 ].join(" ");
 const NOTE = `${QUIET} tw:mt-2.5 tw:mb-0 tw:text-[.82rem]`;
