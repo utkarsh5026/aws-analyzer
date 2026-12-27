@@ -718,7 +718,7 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **A service's scene** (`drawings.tsx`): it does the service's job. S3: it dives into a bucket for files. Lambda: it
   wakes functions. Step Functions: it hops the states. VPC: it bumps into the wall, then finds the route out.
 - **A mood**, its weather, which says how things went before the words do (`lib/nim.ts`, pure and tested): '' calm,
-  `working` typing on a laptop, sweating, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a "?" sign, for a question to
+  `working` at a desk, typing on its laptop, sweating, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a "?" sign, for a question to
   answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` holding up a warning sign (warnings: something to look at, never panic), `flopped`
   a storm (problems, any other error), `puzzled` fog (no match, not found), `empty` an empty box and a moth, `locked` a padlock (no
   permission), `offline` a pulled plug (the server is gone). `moodOfError(words)` picks one for an error and

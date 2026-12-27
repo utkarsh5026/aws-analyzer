@@ -210,6 +210,18 @@ export function LensArm({ bend, children }: { bend: Bend; children: ComponentChi
   );
 }
 
+/** An arm reaching forward to the keys, so it looks short: its hand rests on the desk beside the laptop. */
+export function TypingArm({ side }: { side: Side }) {
+  const bones: [number, number] = [11, 7];
+  return (
+    <Limb {...ARM} bones={bones} side={side} bend={{ root: 66, joint: -36 }}>
+      <Layer name="hand">
+        <Hand x={across(SHOULDER.x, side)} y={SHOULDER.y - 2 + bones[0] + bones[1]} side={side} grip="fist" />
+      </Layer>
+    </Limb>
+  );
+}
+
 /** One trouser leg and its shoe. */
 export function Leg({ side, bend }: { side: Side; bend: Bend }) {
   const x = across(HIP.x, side);

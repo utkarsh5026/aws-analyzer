@@ -21,7 +21,7 @@ import type { Mood } from "../../lib/nim";
 import { stanceOf } from "../../lib/nimLimbs";
 import { mascotShown } from "../../state";
 import { Layer } from "./Layer";
-import { FreeArm, type Held, Leg, LensArm } from "./Limbs";
+import { FreeArm, type Held, Leg, LensArm, TypingArm } from "./Limbs";
 import { MoodIcon } from "./MoodIcon";
 
 const INK = "var(--nim-ink)";
@@ -72,9 +72,9 @@ function Words({ text, x, y, size }: { text: string; x: number; y: number; size:
 
 /** Bits of code that come off the laptop: brackets, a tag, a finished line. */
 const CODE_BITS = [
-  { text: "{ }", x: -8, y: 62, size: 20 },
-  { text: "</>", x: 120, y: 82, size: 18 },
-  { text: ";", x: 18, y: 24, size: 24 },
+  { text: "{ }", x: -18, y: 74, size: 20 },
+  { text: "</>", x: 122, y: 70, size: 18 },
+  { text: ";", x: 8, y: 34, size: 24 },
 ];
 
 /** What's behind the cloud: the sun, or the moon and its stars. */
@@ -389,9 +389,9 @@ function Eyes({ look }: { look: Look }) {
   if (look === "straining") {
     return (
       <>
-        <Eye x={LEFT_EYE} y={EYES_AT + 1} r={8} />
-        <Eye x={RIGHT_EYE} y={EYES_AT + 1} r={8} />
-        <Brows path="M37 48 L50 51.5 M71 50 L84 47" />
+        <Eye x={LEFT_EYE} y={EYES_AT + 3} r={8} />
+        <Eye x={RIGHT_EYE} y={EYES_AT + 3} r={8} />
+        <Brows path="M37 51 q7 -1.5 13 1.5 M71 50.5 q6 -3.5 13 -2.5" />
       </>
     );
   }
@@ -458,7 +458,7 @@ const MOUTHS: Partial<Record<Mood, string>> = {
   puzzled: "M50 84 q4 -5 7 -1 t7 -3",
   waiting: "M51 82 q5 4 10 0",
   thinking: "M50 82 L63 79.5",
-  working: "M50 83 q3.5 -4 7 0 t6 -1",
+  working: "M52 82 q5 -1.5 9 0",
   asking: "M51 81 q6 4 11 0",
 };
 
@@ -676,29 +676,31 @@ function Face({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
   );
 }
 
-/** The laptop on Nim's lap, its lid towards us with the smile on it, and the keys' edge its hands reach round to. */
-function Laptop() {
+/** Where Nim works: a desk with its laptop on it, the lid towards us, and a coffee. */
+function Desk() {
+  const wood = { fill: "var(--nim-desk)", stroke: "var(--nim-desk-edge)", "stroke-width": 2.6 };
   return (
-    <Layer name="laptop">
-      <path
-        d="M34 124 H86 L89 129.5 Q89 131.5 86 131.5 H34 Q31 131.5 31 129.5Z"
-        fill="var(--nim-steel)"
-        stroke="var(--nim-suit-edge)"
-        stroke-width="2.6"
-        stroke-linejoin="round"
-      />
-      <rect
-        x="41"
-        y="103"
-        width="38"
-        height="23"
-        rx="4"
-        fill="var(--nim-lid)"
-        stroke="var(--nim-suit-edge)"
-        stroke-width="2.8"
-      />
-      <path d="M52 112.5 Q60 119.5 68 113 M64 111.5 L69 112 L67.5 117" stroke={GOLD} stroke-width="3.2" {...LINE} />
-    </Layer>
+    <>
+      <Layer name="desk">
+        <path d="M3 122 h7 v17 h-7z M114 122 h7 v17 h-7z" stroke-linejoin="round" {...wood} />
+        <rect x="-7" y="116" width="138" height="8" rx="3.5" {...wood} />
+        <path d="M119 106 q7 -1 7 3.5 t-7 3.5" stroke={SUIT_EDGE} stroke-width="2.6" {...LINE} />
+        <path
+          d="M108 103 h11.5 v10 q0 2.5 -2.5 2.5 h-6.5 q-2.5 0 -2.5 -2.5z"
+          fill={GOLD}
+          stroke={SUIT_EDGE}
+          stroke-width="2.6"
+          stroke-linejoin="round"
+        />
+      </Layer>
+      <Layer name="steam">
+        <path d="M114 98 q-3 -3 0 -6 t0 -6" stroke="var(--nim-steel)" stroke-width="2.6" {...LINE} />
+      </Layer>
+      <Layer name="laptop">
+        <rect x="39" y="91" width="42" height="25" rx="4" fill="var(--nim-lid)" stroke={SUIT_EDGE} stroke-width="2.8" />
+        <path d="M52 103 q8 6 15.5 1 M63.5 101.5 l4.5 .5 -1.5 4.5" stroke={GOLD} stroke-width="2.8" {...LINE} />
+      </Layer>
+    </>
   );
 }
 
@@ -723,7 +725,7 @@ function Portrait({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
  */
 function Figure({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
   const { arm, grip, lensArm, legs } = stanceOf(mood, isPetted);
-  const isTyping = mood === "working";
+  const isTyping = mood === "working" && !isPetted;
   return (
     <span class="aa-nim-stance">
       <Layer name="shadow">
@@ -737,16 +739,26 @@ function Figure({ mood, isPetted }: { mood: Mood; isPetted: boolean }) {
           <span class="aa-nim-head">
             <Cloud hasBlush={isPetted || !SERIOUS.has(mood)} />
           </span>
-          {isTyping ? <Laptop /> : null}
-          <LensArm bend={lensArm}>{isTyping ? null : <Glass />}</LensArm>
+          {isTyping ? (
+            <TypingArm side={-1} />
+          ) : (
+            <LensArm bend={lensArm}>
+              <Glass />
+            </LensArm>
+          )}
           <span class="aa-nim-head">
             <Face mood={mood} isPetted={isPetted} />
             <Headwear mood={mood} isSmall={false} />
             {FACE_WEATHERS[mood]}
           </span>
-          <FreeArm bend={arm} grip={grip} held={isPetted ? "" : (HELD[mood] ?? "")} />
+          {isTyping ? (
+            <TypingArm side={1} />
+          ) : (
+            <FreeArm bend={arm} grip={grip} held={isPetted ? "" : (HELD[mood] ?? "")} />
+          )}
         </span>
       </span>
+      {isTyping ? <Desk /> : null}
     </span>
   );
 }

@@ -62,8 +62,6 @@ export const LENS_UP = bendTo({ out: 22, down: -4 }, "low");
 
 const STANDING: Bend = { root: 5, joint: -5 };
 const SITTING: Bend = { root: 76, joint: 8 };
-/** Sat down with something on its lap: the feet out either side of it. */
-const LAP: Bend = { root: 66, joint: 14 };
 const KNOCK_KNEED: Bend = { root: -5, joint: 17 };
 const BRACED: Bend = { root: 24, joint: -16 };
 
@@ -76,11 +74,6 @@ const HAND_ON_HIP: Stance = {
 
 /** What differs from standing with a hand on the hip, for each mood. */
 const STANCES: Partial<Record<Mood, Partial<Stance>>> = {
-  working: {
-    arm: bendTo({ out: 5, down: 21 }, "out"),
-    lensArm: bendTo({ out: 5, down: 21 }, "out"),
-    legs: [LAP, LAP],
-  },
   thinking: { arm: bendTo({ out: -13, down: 1 }, "out") },
   asking: { arm: bendTo({ out: 30, down: -18 }, "low") },
   napping: {
