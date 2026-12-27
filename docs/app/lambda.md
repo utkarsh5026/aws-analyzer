@@ -223,11 +223,31 @@ etl.py on line 22, with db.py beside it and the lines worth a look on the left.
 - **Go to** (Ctrl P) finds a file by part of its name: `pars` finds `parse.py`, `parse.py:12` opens it on line 12, and `:40` goes to line 40 of the file shown. Enter opens it; Ctrl Enter opens it beside.
 - **Each file you open is a tab.** The split icon on a tab opens that file beside the first, to read a caller and what it calls together.
 - **The rail on the left** switches between the files, the file's outline (its functions, classes and methods, a click on one going to its line) and its lines worth a look.
-- **Esc** closes Go to, then a name's panel, then the editor. The editor and the file beside are in the address too (`editor=1`, `beside=`).
+- **Where you are**: the path above the code names the function, loops and conditions the cursor's line is inside, and a function's first line stays at the top as you scroll through it. The strip on the right is the whole file in small; click it to go there.
+- **Esc** closes Go to, then what the agent has open, then a name's panel, then the editor. The editor and the file beside are in the address too (`editor=1`, `beside=`).
+
+#### Ask about the code, in the code { #code-ask }
+
+Select some lines and ask the agent about them. The answer opens under the lines, and a change it suggests is drawn in the file for you to copy.
+{ .gist }
+
+![etl.py in the editor with lines 20 to 23 in red, five suggested lines in green under them that use batch_writer(), and a bar saying Suggested, not applied, with Copy the change and Hide; below it the agent's card, Make this faster, about etl.py 20 to 22](../images/browser-code-ask-light.webp#only-light){ width="984" height="615" loading=lazy }
+![etl.py in the editor with lines 20 to 23 in red, five suggested lines in green under them that use batch_writer(), and a bar saying Suggested, not applied, with Copy the change and Hide; below it the agent's card, Make this faster, about etl.py 20 to 22](../images/browser-code-ask-dark.webp#only-dark){ width="984" height="615" loading=lazy }
+
+*Make faster* on lines 20 to 22 of etl.py, and the change it suggests, shown in the code.
+{ .muted }
+
+- **Ask from a selection.** The bar under it has *Explain*, *Why does this fail?* and *Make faster*; **Ask**, or **Ctrl K**, lets you type your own question. On the Code tab the same bar opens the editor with your question.
+- **Lines that failed are marked** in red, with the error and how often it happened in the last 24 hours. Click the mark to ask why.
+- **Lines an answer names are links**: point at one to light it in the code, click it to go there. *1 answer here* at a line's end opens that answer again.
+- **A suggested change is never applied.** *Show the change in the code* draws it over the file, and *Copy the change* copies the new lines. The lines it replaces come from the file, not from the model.
+- **Ctrl I** opens the whole conversation beside the code. It's the same one as *Ask the agent* on the function's page.
+
+The agent needs [a model](agent.md) to answer with. It reads the function's code, errors and logs as it does anywhere else, and secrets are hidden before the model sees them.
 
 ??? more "What it reads"
 
-    `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=`, `.../code/symbol?symbol=` and `.../code/marks`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file, searching or marking reads nothing new from AWS. Nothing in it is run: Python names and the lines worth marking are found by reading the code with Python's `ast`, as `how_it_works()` does. The editor is [CodeMirror](https://codemirror.net), read-only, loaded only when a file is first shown, with each language's support loaded when a file in it is.
+    The last 24 hours of the function's errors, once, to mark the lines that failed (`.../errors?since=24h`). `GET /api/lambda_functions/functions/<name>/code?file=`, `.../code/search?q=`, `.../code/symbol?symbol=` and `.../code/marks`. The deployment package is downloaded once from the short-lived link Lambda's GetFunction gives, as `code()` does, and kept, so opening another file, searching or marking reads nothing new from AWS. Nothing in it is run: Python names and the lines worth marking are found by reading the code with Python's `ast`, as `how_it_works()` does. The editor is [CodeMirror](https://codemirror.net), read-only, loaded only when a file is first shown, with each language's support loaded when a file in it is.
 
 ### What changed: the Changes tab { #changes }
 

@@ -19,6 +19,7 @@ from .._kit.fmt import _duration, _plural, human_money, human_size
 if TYPE_CHECKING:
     from .answers import AgentAnswer, AgentStep, PlanStep, ToolCall
     from .cases import AgentCase
+    from .code_changes import CodeChange
     from .made_files import AgentFile
     from .pages import AgentPage
     from .workspace.charts import Chart
@@ -119,6 +120,7 @@ class _Run:
         pages         the HTML pages show_page put in the answer, in the order it showed them
         files         the files save_file made for the answer, in the order it made them
         case          the case show_case last showed, for an investigation
+        suggested     the changes to the code suggest_change showed, the later one where two take out the same line
         plan          the plan the model last wrote (write_todos), which the answer keeps
         paused_at     when it paused for the user's choice on a big read (time.monotonic), or None: the wait doesn't
                       count against the time budget
@@ -147,6 +149,7 @@ class _Run:
     pages: list[AgentPage] = field(default_factory=list)
     files: list[AgentFile] = field(default_factory=list)
     case: AgentCase | None = None
+    suggested: list[CodeChange] = field(default_factory=list)
     plan: list[PlanStep] = field(default_factory=list)
     paused_at: float | None = None
     ask_more: bool = False
@@ -210,12 +213,13 @@ class _Run:
 
     def fill(self, answer: AgentAnswer) -> None:
         """
-        Gives the answer what the question's tools did and showed: its calls, plan, charts, pages, files, case and the
-        metrics read.
+        Gives the answer what the question's tools did and showed: its calls, plan, charts, pages, files, case,
+        suggested changes and the metrics read.
         """
         answer.calls, answer.plan = list(self.calls), list(self.plan)
         answer.charts, answer.pages = list(self.charts), list(self.pages)
         answer.files, answer.case, answer.metrics_read = list(self.files), self.case, self.metrics_read
+        answer.suggested = list(self.suggested)
 
     def raise_limit(self, name: str, value: float) -> None:
         """

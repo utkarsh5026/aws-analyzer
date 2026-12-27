@@ -387,3 +387,29 @@ def test_the_served_agent_has_helpers_unless_told_otherwise():
     for wanted in (True, False):
         chats = AgentChats(ReportRunner(Settings(region="us-east-1", agent_helpers=wanted)))
         assert (chats.view.core.investigator_kit is not None) is wanted
+
+
+def _asked_about(lines: str) -> dict:
+    parts = [{"key": "function", "value": "orders-etl", "text": "orders-etl"}]
+    parts += [{"key": "lines", "value": lines, "text": lines}] if lines else []
+    return {"service": "lambda_functions", "kind": "code", "region": "us-east-1", "parts": parts}
+
+
+def _ask_about(client: TestClient, question: str, lines: str) -> dict:
+    asked = client.post("/api/agent/sessions", headers=HEADERS, json={
+        "question": question, "service": "lambda_functions", "target": "orders-etl", "focus": _asked_about(lines)})
+    assert asked.status_code == 200, asked.text
+    return _turn(_events(client, asked.json()["job"]["id"]))
+
+
+def test_a_question_about_lines_picked_in_the_editor_can_suggest_a_change_to_them(client):
+    turn = _ask_about(client, "Make this faster", "etl.py:20-22")
+    [change] = turn["suggested"]
+    assert (change["file"], change["start"], len(change["old"])) == ("etl.py", 20, 4)
+    assert change["old"][0].strip() == "for row in rows:"
+    assert "batch_writer()" in change["new"][0]
+    assert "etl.py:20-22" in turn["focus"]
+
+
+def test_a_question_about_no_lines_has_no_change_to_suggest(client):
+    assert _ask_about(client, QUESTION, "")["suggested"] == []

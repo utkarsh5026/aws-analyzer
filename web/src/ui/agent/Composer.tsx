@@ -216,7 +216,7 @@ export function Composer({
     const box = area.current;
     if (!box) return;
     box.style.height = "auto";
-    box.style.height = `${box.scrollHeight + LINE_HEIGHT_ROOM}px`;
+    if (box.scrollHeight) box.style.height = `${box.scrollHeight + LINE_HEIGHT_ROOM}px`;
   };
 
   useEffect(() => {

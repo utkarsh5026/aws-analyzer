@@ -11,6 +11,13 @@ changes what one shows, and a patch (0.1.1) only fixes things. A change that cou
 
 ### Added
 
+- 🤖 **Browser: ask the agent about code, in the code**
+  - Select lines of a Lambda function's code and pick *Explain*, *Why does this fail?* or *Make faster*, or press Ctrl K for your own question. The answer opens under the lines.
+  - A change it suggests is drawn in the file, old lines in red and new ones in green, for you to copy. Nothing is applied.
+  - Lines that failed in the last 24 hours are marked in the code; click one to ask why.
+- ⚡ **Browser: find your way in the code editor**
+  - A small map of the whole file, the path to the line you're on, and a function's first line kept in view as you scroll.
+  - Rest the mouse on a name to see where it's defined and how often it's used.
 - 🤖 **Browser: turn any answer into a page to keep and share** ([#576](https://github.com/utkarsh5026/aws-analyzer/pull/576))
   - *Make an artifact* under an answer makes a report, a walkthrough or a short summary for someone else, and opens it beside the conversation; `/artifact` and what it should show asks for anything else.
   - Pages have charts, causes beside their fixes, steps to click through and commands to copy, and look the same whichever model you use.

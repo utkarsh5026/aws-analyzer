@@ -2,7 +2,8 @@
  * A file shown in the read-only CodeMirror editor (code/editor.ts, loaded with import() the first time a file is
  * shown): the file's text as plain lines until it's in, then the editor, kept and told each new look rather than made
  * again, so moving to another line or file keeps the reader's place in the page. The handlers are read through a ref,
- * so a new function each render doesn't rebuild anything.
+ * so a new function each render doesn't rebuild anything. `assist` lets the agent be asked about what's selected
+ * (code/assist.ts).
  */
 
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -23,12 +24,14 @@ function loadEditor(): Promise<EditorModule> {
 }
 
 interface CodeViewProps extends ViewerHandlers {
+  /** Read once, when the viewer is made: it keeps the handlers it's given then. */
+  assist?: ViewerHandlers["assist"];
   look: ViewerLook;
   onViewer?: (viewer: Viewer | null) => void;
 }
 
 /** `look.text` in the editor, with `look`'s line, marks and search shown, telling the handlers what the reader does. */
-export function CodeView({ look, onLine, onName, onCursor, onViewer }: CodeViewProps) {
+export function CodeView({ look, onLine, onName, onCursor, onViewer, assist }: CodeViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const handlers = useRef<ViewerHandlers & { onViewer?: CodeViewProps["onViewer"] }>({ onLine, onName, onCursor });
@@ -46,6 +49,7 @@ export function CodeView({ look, onLine, onName, onCursor, onViewer }: CodeViewP
         onLine: (line) => handlers.current.onLine(line),
         onName: (name) => handlers.current.onName(name),
         onCursor: (line, column) => handlers.current.onCursor(line, column),
+        assist,
       });
       if (!isCurrent) {
         made.destroy();

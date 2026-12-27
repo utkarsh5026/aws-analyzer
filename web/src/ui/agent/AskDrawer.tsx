@@ -9,29 +9,27 @@
  * opening its tab here, so the drawer
  * stays beside it. It's the Agent page's conversation (one per server): "Open in a tab" shows it there. Its left edge
  * drags to make it wider or narrower (arrow keys too, a double click puts the default back), and the width is kept.
+ * The full-window code editor covers the page and has the same conversation in it (ui/lambda/ask/), so App leaves the
+ * drawer out while it's open.
  */
 
 import { ArrowUpRight, Plus, X } from "lucide-preact";
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
 import { sessions } from "../../agentSessions";
 import { type AgentCommandInfo, type AskedFocus, readFocus } from "../../api/agent";
-import { callsByRef, canRetry, turnKey, workCalls } from "../../lib/agent";
 import { commandsFor, startingCommands } from "../../lib/agentCommands";
-import { aboutThing, queueWords, sessionAbout, sessionAddress } from "../../lib/agentSessions";
-import { artifactRequest } from "../../lib/artifacts";
+import { aboutThing, sessionAbout, sessionAddress } from "../../lib/agentSessions";
 import { checksFirst, isOnSamePage, type PageFocus } from "../../lib/askFocus";
 import { clampAskWidth, KEY_STEP, widthAt } from "../../lib/askWidth";
 import { askWidth, openAgent, openInNewTab, setAskWidth, toggleAsk } from "../../state";
 import { LOADING } from "../look";
-import { Answered } from "./Answer";
-import { AskNext, useFollowUps } from "./AskNext";
+import { useFollowUps } from "./AskNext";
 import { Composer } from "./Composer";
-import { NoAnswer } from "./NoAnswer";
 import { OpenLink } from "./opening";
-import { AgentMark, NARROW_ANSWERS, NOTE } from "./parts";
+import { AgentMark, NARROW_ANSWERS } from "./parts";
 import { RunningNow } from "./RunningNow";
+import { Talk } from "./Talk";
 import { useConversation } from "./useConversation";
-import { Working } from "./Working";
 
 const DRAWER = [
   "aa-ask tw:sticky tw:top-[var(--bar)] tw:flex tw:flex-col tw:h-[calc(100vh_-_var(--bar))] tw:min-w-0 tw:border-l tw:border-l-line",
@@ -70,7 +68,7 @@ const ROW = [
   "tw:disabled:cursor-default tw:disabled:opacity-50",
 ].join(" ");
 /** The focus as the server takes it: the page's, without the drawer's own words. */
-function askedOf(focus: PageFocus): AskedFocus {
+export function askedOf(focus: PageFocus): AskedFocus {
   return { service: focus.service, kind: focus.kind, region: focus.region, parts: focus.parts };
 }
 
@@ -282,7 +280,7 @@ function useFocusQuestions(asked: AskedFocus): string[] {
  * The session the drawer shows for the thing on the page: the one started or left there, else the newest about it. ''
  * is a new one, which New session (`choose("")`) asks for.
  */
-function useSessionAbout(about: string): [string, (id: string) => void] {
+export function useSessionAbout(about: string): [string, (id: string) => void] {
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const listed = sessions.value ?? [];
   const own = chosen[about];
@@ -307,15 +305,12 @@ function Drawer({ focus }: { focus: PageFocus }) {
   const about = aboutThing(focus.service, focus.target);
   const [session, setSession] = useSessionAbout(about);
   const conversation = useConversation(session, about, (line) => setSession(line.id));
-  const { setup, problem, turns, fresh, asking, watched, notes, unanswered } = conversation;
+  const { setup, turns, asking } = conversation;
   const ahead = sessions.value?.find((each) => each.id === session)?.ahead ?? 0;
-  const [picked, setPicked] = useState(0);
   const [isFocusUsed, setFocusUsed] = useState(true);
-  const end = useRef<HTMLDivElement>(null);
   const asked = useMemo(() => askedOf(focus), [JSON.stringify(focus)]);
   const questions = useFocusQuestions(asked);
 
-  const cite = useCallback((ref: number) => setPicked((now) => (now === ref ? 0 : ref)), []);
   const open = useCallback(
     (address: string) => {
       if (isOnSamePage(focus, address)) location.hash = address;
@@ -324,93 +319,16 @@ function Drawer({ focus }: { focus: PageFocus }) {
     [focus.service, focus.target],
   );
 
-  useEffect(() => {
-    if (asking || turns.length) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [session, turns.length, Boolean(asking)]);
-
-  const calls = useMemo(() => callsByRef(turns, asking ? workCalls(asking.work) : []), [turns, asking]);
   const next = useFollowUps(turns, Boolean(asking));
   const [seed, setSeed] = useState<{ text: string; times: number }>();
   const putInBox = (text: string) => setSeed((now) => ({ text, times: (now?.times ?? 0) + 1 }));
   const scope = { service: focus.service, target: focus.target };
   const ask = (question: string) => {
-    setPicked(0);
     conversation.ask(question, scope, isFocusUsed ? asked : undefined);
   };
   const isReady = Boolean(setup?.model.ready);
   const checks = checksFirst(commandsFor(startingCommands(setup?.commands ?? []), focus.service), focus);
-  const shownTurns = asking ? turns.filter((turn) => !turn.waiting.length) : turns;
   const chips = focus.parts.map((part) => part.text);
-
-  const body = () => {
-    if (problem) return <p class={NOTE}>Couldn't open the agent: {problem}</p>;
-    if (!setup || conversation.isOpening) return <p class={LOADING}>Opening the agent…</p>;
-    return (
-      <div class="tw:flex tw:flex-col tw:gap-10">
-        {isReady ? null : (
-          <p class={NOTE}>
-            The agent has no model to answer with yet.{" "}
-            <button
-              type="button"
-              class="tw:p-0 tw:border-0 tw:[background:none] tw:text-accent-deep tw:underline tw:cursor-pointer"
-              onClick={() => openAgent(sessionAddress(""))}
-            >
-              Set one up in the Agent tab
-            </button>
-          </p>
-        )}
-        {!shownTurns.length && !asking && !unanswered ? (
-          <>
-            <OnScreen questions={questions} title="Ask about what's on screen" disabled={!isReady} onAsk={ask} />
-            <Checks checks={checks} focus={focus} disabled={!isReady} onCheck={(command) => ask(`/${command.name}`)} />
-          </>
-        ) : null}
-        {shownTurns.map((turn) => (
-          <Answered
-            key={turnKey(turn)}
-            turn={turn}
-            calls={calls}
-            watched={watched.get(turnKey(turn))}
-            picked={picked}
-            onCite={cite}
-            onChoose={conversation.choose}
-            busy={Boolean(asking)}
-            fresh={fresh.has(turnKey(turn))}
-            onRetry={!asking && canRetry(turn, turns) ? () => ask(turn.question) : undefined}
-            onMake={!asking ? (kind) => ask(artifactRequest(kind, turn, turns)) : undefined}
-          />
-        ))}
-        {asking ? (
-          <Working
-            work={asking.work}
-            startedAt={asking.startedAt}
-            waiting={asking.isQueued ? queueWords(ahead) : ""}
-            focus={isFocusUsed ? chips : []}
-            picked={picked}
-            onPick={cite}
-          />
-        ) : null}
-        {unanswered ? <NoAnswer unanswered={unanswered} onRetry={() => ask(unanswered.question)} /> : null}
-        <AskNext
-          questions={next.questions}
-          active={next.active}
-          disabled={!isReady}
-          compact
-          onPick={putInBox}
-          onPoint={next.setActive}
-        />
-        {shownTurns.length && !asking && !next.questions.length ? (
-          <OnScreen questions={questions} title="Ask next about what's on screen" disabled={!isReady} onAsk={ask} />
-        ) : null}
-        {notes.map((note) => (
-          <p key={note} class={NOTE}>
-            {note}
-          </p>
-        ))}
-        <div ref={end} />
-      </div>
-    );
-  };
 
   return (
     <aside class={DRAWER} aria-label="Ask the agent">
@@ -418,7 +336,31 @@ function Drawer({ focus }: { focus: PageFocus }) {
       <Head session={session} onNew={() => setSession("")} />
       <Looking chips={chips} isUsed={isFocusUsed} onUse={setFocusUsed} />
       <div class={BODY}>
-        <OpenLink.Provider value={open}>{body()}</OpenLink.Provider>
+        <OpenLink.Provider value={open}>
+          <Talk
+            key={session}
+            conversation={conversation}
+            ahead={ahead}
+            ask={ask}
+            chips={isFocusUsed ? chips : []}
+            next={next}
+            onPutInBox={putInBox}
+            start={
+              <>
+                <OnScreen questions={questions} title="Ask about what's on screen" disabled={!isReady} onAsk={ask} />
+                <Checks
+                  checks={checks}
+                  focus={focus}
+                  disabled={!isReady}
+                  onCheck={(command) => ask(`/${command.name}`)}
+                />
+              </>
+            }
+            more={
+              <OnScreen questions={questions} title="Ask next about what's on screen" disabled={!isReady} onAsk={ask} />
+            }
+          />
+        </OpenLink.Provider>
       </div>
       <div class={DOCK}>
         <RunningNow session={session} items={asking?.work.items ?? []} />

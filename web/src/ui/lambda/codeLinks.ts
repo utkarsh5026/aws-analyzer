@@ -40,6 +40,11 @@ export function marksAddress(name: string): string {
   return `${functionAddress(name)}/code/marks`;
 }
 
+/** Its errors of the last 24 hours, for the lines that failed. */
+export function errorsAddress(name: string): string {
+  return `${functionAddress(name)}/errors?since=24h`;
+}
+
 /** The tab's address with some of its options changed ('' drops one), the rest kept. */
 export function codeRoute(name: string, args: Record<string, string>, change: Record<string, string>): string {
   const kept: Record<string, string> = {};
