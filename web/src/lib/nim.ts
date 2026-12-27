@@ -80,20 +80,21 @@ export function moodOfCheck(check: { attention: Attention | undefined; checking:
 }
 
 /** The small things Nim does while it rests (ui/nim/idle.ts). */
-export type Gesture = "blink" | "glance" | "peer" | "hop" | "tilt" | "sigh";
+export type Gesture =
+  "blink" | "glance" | "peer" | "hop" | "tilt" | "sigh" | "wave" | "stretch" | "dance" | "kick" | "shrug" | "water";
 
 /** What suits each mood; one that never rests (working, thinking, waiting) has none, and shut eyes don't blink. */
 const GESTURES: Partial<Record<Mood, Gesture[]>> = {
-  "": ["blink", "glance", "peer", "hop"],
-  asking: ["blink", "tilt"],
-  napping: ["sigh", "tilt"],
-  cheering: ["hop", "tilt"],
-  worried: ["blink", "glance", "sigh"],
-  flopped: ["sigh", "tilt"],
-  puzzled: ["glance", "peer", "tilt"],
-  empty: ["blink", "glance", "peer"],
-  locked: ["blink", "tilt"],
-  offline: ["blink", "sigh"],
+  "": ["water", "glance", "peer", "hop", "wave", "stretch", "dance", "kick"],
+  asking: ["blink", "hop", "tilt"],
+  napping: ["sigh", "tilt", "kick"],
+  cheering: ["hop", "wave", "dance"],
+  worried: ["glance", "sigh", "shrug"],
+  flopped: ["sigh", "tilt", "kick"],
+  puzzled: ["glance", "peer", "shrug"],
+  empty: ["blink", "glance", "tilt"],
+  locked: ["blink", "tilt", "kick"],
+  offline: ["sigh", "shrug", "kick"],
 };
 
 /** The gesture for a mood, picked by `chance` (0 up to 1); undefined for a mood that never rests. */
@@ -102,8 +103,14 @@ export function pickGesture(mood: Mood, chance: number): Gesture | undefined {
   return gestures[Math.floor(chance * gestures.length)];
 }
 
-const IDLE_LEAST_MS = 6_000;
-const IDLE_MOST_MS = 13_000;
+/** How long Nim is there before its first gesture: calm, it sees to its plant as soon as it has settled. */
+export function firstWait(mood: Mood): number {
+  return mood ? IDLE_MOST_MS : SETTLED_MS;
+}
+
+const SETTLED_MS = 1_500;
+const IDLE_LEAST_MS = 4_000;
+const IDLE_MOST_MS = 9_000;
 
 /** How long Nim rests before its next gesture, by `chance` (0 to 1): never an even beat. */
 export function idleWait(chance: number): number {

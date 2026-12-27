@@ -719,21 +719,26 @@ one stars Nim, never another face. `ui/nim/Nim.tsx` draws it in layers (body, le
 - **A service's scene** (`drawings.tsx`): it does the service's job. S3: it dives into a bucket for files. Lambda: it
   wakes functions. Step Functions: it hops the states. VPC: it bumps into the wall, then finds the route out.
 - **A mood**, its weather, which says how things went before the words do (`lib/nim.ts`, pure and tested): '' calm,
-  `working` a hard hat and gears, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a question to
-  answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` teary in the rain (warnings), `flopped`
-  a storm (problems, any other error), `puzzled` fog (no match, not found), `empty` an empty box and a moth, `locked` a padlock (no
+  `working` at a desk, typing on its laptop, sweating, `thinking` thought bubbles, `waiting` an hourglass (a read past 12 seconds), `asking` a "?" sign, for a question to
+  answer, `napping` the moon (nothing needs doing), `cheering` sun and confetti, `worried` holding up a warning sign (warnings: something to look at, never panic), `flopped`
+  a storm (problems, any other error), `puzzled` a map it keeps turning (no match, not found), `empty` an empty box and a moth, `locked` a padlock (no
   permission), `offline` a pulled plug (the server is gone). `moodOfError(words)` picks one for an error and
   `moodOfCheck(check)` for a service.
 - **Where nothing can be shown** (`ui/nim/Said.tsx`): `<Trouble>` for an error in place of a page or a tab, `<Nothing>`
   for a place with nothing in it. An error in a part of a page is `<SmallTrouble class=...>`, a line of text. Both show
   `ui/AccessNeeded.tsx` instead when the error names a missing permission (`lib/denied.ts`).
 - **A verdict** (`VerdictPanel`, through `ui/nim/LiveNim.tsx`): `moodOfTone(tone)`'s weather in place of a dot. Its eyes
-  follow the pointer and a click pets it; its weather stays. At rest it makes a small gesture every 6 to 13 seconds (`ui/nim/idle.ts`:
+  follow the pointer and a click pets it; its weather stays. At rest it makes a gesture with its whole body (a wave, a stretch, a dance) every 4 to 9 seconds (`ui/nim/idle.ts`:
   a timer, not a CSS loop, none in a tab at the back or under reduced motion); errors and empty places use it too.
-- **Its suit**: jacket, tie, trousers and shoes at full size, one hand on the glass and the other posed by mood
-  (`POSES`); a small one is a portrait, head and
+- **Its suit**: jacket, tie, trousers and shoes at full size, one hand on the glass and the other posed by mood; a small one is a portrait, head and
   shoulders (`Bust`). Never draw the cloud without it: a bare orange cloud reads as something else.
-- **Its hat** (`Headwear`): the navy AWS cap (`BaseballCap`) in every mood but `working` (the hard hat) and `napping`
+- **Its arms and legs** (`ui/nim/Limbs.tsx`): two bones and two joints each. Where they rest in a mood is `lib/nimLimbs.ts`'s
+  `stanceOf` (pure: an arm is posed by where its hand goes, `bendTo`), how they move from there `styles/limbs.css`: a joint
+  rests at `--aa-at` and `aa-nim-bend` takes it `--aa-by` further. In Nim's CSS say `animation-name` and
+  `animation-duration`, never the `animation` shorthand, which puts the rounds back to one.
+- **A prop per mood** (`ui/nim/Props.tsx`, moved by `styles/props.css`): what its free hand holds is a line in `HELD` (sign, coffee, trophy, white flag, map, key; a settled calm Nim waters a flower, `idle.ts`'s `water`), drawn upright round the hand; one main prop a mood, never over its face for long or over the cap's mark.
+- **Cute in every mood**: big round eyes, small mouths, no bared teeth; a hand near the lips or crossed legs reads as flirting.
+- **Its hat** (`Headwear`): the navy AWS cap (`BaseballCap`) in every mood but a small `working` (the hard hat) and `napping`
   (the nightcap, at full size). A small Nim's cap has only the smile, since letters don't read there. Weather that sits
   beside the head starts right of the cap, about 100 on the grid.
 - **Its colours**: warm while things are fine, cool (blue, purple, mint) or red when they aren't, never a duller orange,
