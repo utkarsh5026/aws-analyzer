@@ -3632,7 +3632,7 @@ def test_a_question_stopped_before_its_turn_can_be_asked_again(page, served, hel
         _ask_the_agent(page, f"Question {number}, patiently: which Lambda failed?")
         if number < 4:
             page.locator(".aa-as-new").click()
-            _wait_until(page, "location.hash === '#/agent'")
+            page.locator(".aa-as-new.aa-on").wait_for()
     expect(page.locator(".aa-ag-working")).to_contain_text("Next in line")
 
     page.get_by_role("button", name="Stop").click()
